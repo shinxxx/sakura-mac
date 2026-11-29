@@ -2,7 +2,7 @@
 
 Mac 版在 `macos` 分支开发，原版代码（`sakura_core/`、`src/test/`）和上游 [sakura-editor/sakura](https://github.com/sakura-editor/sakura) 共用。为了让 Mac 版能编译，第 15 步把原版代码里的宽字符写法机械地换成了在两个平台上都能用的写法（约 1 万行，Windows 上展开后与原来完全相同，见 [phase1-char-type.md](phase1-char-type.md)）。上游新提交的代码仍然用 `L"…"`、`wchar_t`、`std::wstring` 等写法，所以每次合并后都要再替换一次。
 
-> **当前状态**：2026-11-09 按项目负责人的要求，把上游 `master` 到 `4fe60275c` 为止的全部更新合并进了 `macos` 分支（见下面“合并记录”）。Windows 的构建和检查（MSVC、MinGW、Cppcheck、Doxygen）在本仓库里都只手动运行。项目负责人随后确认：此后开发期间不再合并上游的更新，等到计划第 50 步“核对对照表”时，再按下面的流程统一合并，并相应修改 Mac 版，让 Mac 版与最新的 Windows 版一致。
+> **当前状态**：2026-11-29 第 50 步把上游 `master` 到 `448bdf616` 为止的更新合并进了 `macos` 分支（见“合并记录”）。以下是以前的经过：2026-11-09 按项目负责人的要求，把上游 `master` 到 `4fe60275c` 为止的全部更新合并进了 `macos` 分支（见下面“合并记录”）。Windows 的构建和检查（MSVC、MinGW、Cppcheck、Doxygen）在本仓库里都只手动运行。项目负责人随后确认：此后开发期间不再合并上游的更新，等到计划第 50 步“核对对照表”时，再按下面的流程统一合并，并相应修改 Mac 版，让 Mac 版与最新的 Windows 版一致。
 
 ## 步骤
 
@@ -48,6 +48,7 @@ Mac 版在 `macos` 分支开发，原版代码（`sakura_core/`、`src/test/`）
 | 日期 | 合并到的上游提交 | 冲突 | 第 3 步替换 | 确认 |
 |---|---|---|---|---|
 | 2026-11-09 | `4fe60275c`（上一次的共同祖先 `52a7f1859` 之后的 21 个提交，其中 13 个是普通提交） | 无 | 3 个文件 5 处 `std::wstring_view`（`CDropTarget.cpp`、`CDropTarget.h`、`CEditView_Mouse.cpp`） | 第 4 步的检查没有新出现的写法；Mac 核心库构建通过，595 个测试全部通过 |
+| 2026-11-29（第 50 步） | `448bdf616`（上一次之后的 217 个提交） | 156 个文件：137 个只差第 3 步的替换，按上游的内容替换后自动解决；19 个人工解决（Mac 版的 `#if defined(_WIN32)` 与上游的修改并存，如 `CGrepAgent.cpp` 的 `CGrepRunningRestorer`、`CMutex.cpp`、`CLayoutMgr.h`） | 再运行 `convert_wchar.py`；`std::format(LTEXT` 换成 `sakura::format(LTEXT`；用反斜杠拼路径的两处改为 `PATH_DELIMITER` | Mac 核心库与测试构建通过；上游新的测试（Grep 的消息格式、CProfile 等）也在 Mac 上编译运行；Mac 版的 Grep 对话框跟上上游的两处修正（除外ファイル・除外フォルダー也检查、上階層へ超过长度时不变） |
 
 注意：仓库是浅克隆时 `git merge-base` 找不到真正的共同祖先，合并前先用 `git fetch --deepen=300 origin macos` 和 `git fetch --deepen=300 upstream master` 补全历史。
 
