@@ -10,7 +10,7 @@ import EditorBridge
 /// 测试用启动参数 `-SakuraUITesting YES` 启动 App。这时：
 /// - 设置文件 sakura.ini 放在临时目录，结束时不写出（不碰用户自己的设置）
 /// - 剪贴板用测试专用的（不碰用户自己的剪贴板）
-/// - 编辑区只用英文输入（日文、中文输入法打开时，测试输入的字母会变成未确定文字）
+/// - 编辑区和对话框的输入栏只用英文输入（日文、中文输入法打开时，测试输入的字母会变成未确定文字）
 /// - 键位方案用默认的 Mac 方案（第 34 步）
 /// 普通启动时什么也不改。
 ///
@@ -58,6 +58,12 @@ enum UITesting {
         Self.home = home
         EditorTextView.defaultPasteboard = NSPasteboard(name: pasteboardName)
         EditorTextView.romanInputOnly = true
+        // 对话框的输入栏（窗口的 field editor）也只用英文输入：中文输入法是默认时，测试输入的小写字母会变成拼音的未确定文字
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? NSWindow,
+                  let editor = window.fieldEditor(true, for: nil) as? NSTextView else { return }
+            editor.inputContext?.allowedInputSourceLocales = [NSAllRomanInputSourcesLocaleIdentifier]
+        }
         // 第 34 步：键位方案每次从默认（Mac 方案）开始（测试里切换过也不留到下一次）
         UserDefaults.standard.removeObject(forKey: KeyScheme.defaultsKey)
     }
