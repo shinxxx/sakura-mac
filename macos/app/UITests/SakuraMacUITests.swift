@@ -1350,11 +1350,15 @@ final class SakuraMacUITests: XCTestCase {
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
         if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
         defer { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
+        usleep(300_000)	// 入力法の切り替えが効くまで（最初の欄の文字が中文の入力法に入って空になることがあった）
         for (id, value) in [("IDC_COMBO_TEXT", key), ("IDC_COMBO_FILE", "*.txt"), ("IDC_COMBO_FOLDER", folder)] {
             let box = dialog.comboBoxes[id]
-            box.click()
-            box.typeKey("a", modifierFlags: .command)
-            box.typeText(value)
+            for _ in 0..<3 where (box.value as? String) != value {
+                box.click()
+                box.typeKey("a", modifierFlags: .command)
+                box.typeText(value)
+            }
+            XCTAssertEqual(box.value as? String, value, id)
         }
         let sub = dialog.checkBoxes["IDC_CHK_SUBFOLDER"]
         if (sub.value as? Int) != 1 { sub.click() }
