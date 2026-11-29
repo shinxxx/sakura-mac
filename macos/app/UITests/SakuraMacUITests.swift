@@ -1955,6 +1955,10 @@ final class SakuraMacUITests: XCTestCase {
         keepScreenshot(XCUIScreen.main, "menubar-edit-open")
         selectAll.click()
         keepScreenshot(window, "menubar-select-all")
+        // 入力先は編集画面のまま（メニューバーを押しても入力先は変わらない）
+        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        XCTAssertEqual(app.state, .runningForeground, "App が手前")
+        XCTAssertEqual(focused.exists ? focused.identifier : "(なし)", "editor", "入力先")
         let convert = title("変換(C)")
         convert.click()
         try XCTUnwrap(shownMenuItem("大文字", under: convert), "変換(C) のメニュー").click()

@@ -251,6 +251,9 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
             displayIfNeeded()
             let menu = items[current].menu
             let origin = NSPoint(x: rect.minX, y: rect.maxY)
+            // メニューの機能・使える状態は手前の窓口の編集画面で決まる：開く前にこの窓口を手前に（裏の窓口のメニューバーを押したとき）、
+            // 入力先がどこにもない（窓口自身・このバー）ときは編集画面に戻す
+            prepareResponder()
             if let popUp = Self.popUpForTesting {
                 popUp(menu, origin, self)
             } else {
@@ -267,6 +270,14 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
             hoverIndex = self.index(at: convert(window.mouseLocationOutsideOfEventStream, from: nil))
         }
         needsDisplay = true
+    }
+
+    private func prepareResponder() {
+        guard let window else { return }
+        if !window.isKeyWindow { window.makeKeyAndOrderFront(nil) }
+        if let textView, window.firstResponder === window || window.firstResponder === self || window.firstResponder == nil {
+            window.makeFirstResponder(textView)
+        }
     }
 
     /// メニューを開いている間、マウスがほかの項目に来たらそのメニューへ切り替える（メニューの追跡中も動くタイマー）
