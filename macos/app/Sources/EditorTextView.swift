@@ -1079,7 +1079,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 var point = CGPoint(x: displayX(row: r, index: index), y: 0)
                 var scale: CGFloat = 1
                 if substituted {
-                    let next = k + 1 < count ? base + indicesInRun[k + 1] : base + visible.count
+                    // 下一个字的下标（补充平面的字是 2 个 UTF-16）
+                    let next = index + (UTF16.isLeadSurrogate(c) ? 2 : 1)
                     let cell = cellWidth(row: r, index: index, next: next)
                     let fit = Self.cellFit(advance: advances[k].width, cell: cell)
                     scale = fit.scale

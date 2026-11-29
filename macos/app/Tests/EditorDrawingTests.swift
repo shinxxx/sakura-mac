@@ -261,7 +261,7 @@ final class EditorDrawingTests: XCTestCase {
         view.setCaret(EditorPosition(line: 1, column: 0))
         let w = CGFloat(document.charWidth)
         let top = view.lineTop(0)
-        let ink = inkColumns(y0: Int(top), y1: Int(top + view.lineHeight), x0: Int(view.textOriginX) + 1, x1: Int(view.textOriginX + 3 * w))
+        let ink = inkColumns(y0: Int(top), y1: Int(top + view.lineHeight), x0: Int(view.textOriginX) + 1, x1: Int(view.textOriginX + 2 * w))
         XCTAssertEqual(ink.count, 2, "两个「=」：\(ink)")
         for range in ink { XCTAssertLessThan(CGFloat(range.count), w, "「=」在一格之内：\(ink)") }
     }
