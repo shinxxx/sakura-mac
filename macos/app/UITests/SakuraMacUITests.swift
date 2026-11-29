@@ -2082,6 +2082,12 @@ final class SakuraMacUITests: XCTestCase {
         app.typeKey("v", modifierFlags: .command)
     }
 
+    /// 回车确定。从预测候选里选了时，第一次回车只关候选窗口（还是未确定），再按一次才确定
+    private func commitJapanese() {
+        pressKeys("\r")
+        if !waitFor(timeout: 2, { self.marked(self.imeEditor).isEmpty }) { pressKeys("\r") }
+    }
+
     /// 日文（ローマ字入力）：nihongo → にほんご（未确定，文档不变）→ 空格转换（候选，以「日本語」开头）→ 回车确定。
     /// Esc 取消、长句的转换、贴付中日文、保存后重新打开
     func testJapaneseInputMethod() throws {
@@ -2099,7 +2105,7 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(waitFor { self.marked(editor).hasPrefix("日本語") }, "空格转换：\(marked(editor))")
         let converted = marked(editor)
         keepScreenshot(window, "ime-ja-2-convert")
-        pressKeys("\r")
+        commitJapanese()
         expected += converted
         XCTAssertTrue(waitFor { self.value(editor) == expected }, "回车确定：\(value(editor))")
         XCTAssertEqual(marked(editor), "")
@@ -2123,7 +2129,7 @@ final class SakuraMacUITests: XCTestCase {
         pressKeys(" ")
         XCTAssertTrue(waitFor { self.marked(editor).contains("天気") }, "長い文の変換：\(marked(editor))")
         keepScreenshot(window, "ime-ja-3-sentence")
-        pressKeys("\r")
+        commitJapanese()
         XCTAssertTrue(waitFor { self.marked(editor).isEmpty && self.value(editor).contains("天気") }, "確定：\(value(editor))")
         let sentence = value(editor).components(separatedBy: .newlines).last ?? ""
         XCTAssertTrue(sentence.hasPrefix("今日") && sentence.contains("天気"), "長い文：\(sentence)")	// 予測候補で「ですね」等が付くことがある
