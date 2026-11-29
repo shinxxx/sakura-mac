@@ -62,7 +62,28 @@ struct LicenseComponent {
         guard let url = L10n.bundle.resourceURL?.appendingPathComponent("Licenses/\(file)"),
               var text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
-        return text
+        return expandTabs(text.replacingOccurrences(of: "\r\n", with: "\n"))
+    }
+
+    /// タブを 8 桁ごとの空白に（原文の桁揃えを等幅で保つ）
+    static func expandTabs(_ text: String) -> String {
+        guard text.contains("\t") else { return text }
+        return text.components(separatedBy: "\n").map { line -> String in
+            var out = ""
+            for ch in line {
+                if ch == "\t" {
+                    out += String(repeating: " ", count: 8 - out.count % 8)
+                } else {
+                    out.append(ch)
+                }
+            }
+            return out
+        }.joined(separator: "\n")
+    }
+
+    /// 原文の一番長い行の桁数（窓の幅はこれが折り返さずに入るようにする）
+    static var longestLine: Int {
+        all.flatMap(\.files).compactMap(fileText).flatMap { $0.components(separatedBy: "\n") }.map(\.count).max() ?? 80
     }
 
     /// 右側に出す文字：名前・ライセンス・URL・説明、そのあと許可证的原文
@@ -156,16 +177,25 @@ final class LicenseWindowController: NSObject, NSWindowDelegate, NSTableViewData
 
     static let listWidth: CGFloat = 200
     static let rowHeight: CGFloat = 38
+    static var textFont: NSFont { NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular) }
+    static let textInset: CGFloat = 6
+    /// 右の文字の欄の幅：原文の一番長い行（と区切りの線）が折り返さずに入る幅
+    static var textWidth: CGFloat {
+        let columns = CGFloat(max(longestLine, 72) + 2)
+        let advance = ("0" as NSString).size(withAttributes: [.font: textFont]).width
+        return ceil(columns * advance + textInset * 2 + 10 + NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy))
+    }
 
     private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 500),
+        let width = 16 + Self.listWidth + 12 + Self.textWidth + 16
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 520),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = L10n.tr("ライセンス情報", comment: "ライセンス情報")
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.identifier = NSUserInterfaceItemIdentifier("licenses")
         window.setAccessibilityIdentifier("licenses")
-        window.minSize = NSSize(width: 520, height: 320)
+        window.contentMinSize = NSSize(width: width, height: 320)
 
         let table = NSTableView()
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name"))
@@ -189,8 +219,8 @@ final class LicenseWindowController: NSObject, NSWindowDelegate, NSTableViewData
         let text = textScroll.documentView as? NSTextView
         text?.isEditable = false
         text?.isSelectable = true
-        text?.font = NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
-        text?.textContainerInset = NSSize(width: 6, height: 6)
+        text?.font = Self.textFont
+        text?.textContainerInset = NSSize(width: Self.textInset, height: Self.textInset)
         text?.setAccessibilityIdentifier("licenseText")
 
         let ok = NSButton(title: L10n.tr("OK", comment: "IDD_ABOUT"), target: self, action: #selector(closeWindow(_:)))

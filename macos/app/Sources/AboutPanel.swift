@@ -27,9 +27,22 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         let build = info["CFBundleVersion"] as? String ?? "0"
         var lines = ["\(appName) for Mac Ver. \(version) (\(build))"]
         lines.append("")
-        lines.append("      macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        lines.append("      \(osVersion)")
         lines.append("      Architecture: arm64")	// 只支持 Apple 芯片（Config/App.xcconfig 的 ARCHS）
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// 「macOS 27.0.1 (26A434)」：原版的 Compile Info 等の行と同じく、界面の語言によらない英数字だけ
+    /// （operatingSystemVersionString は系统的语言で「バージョン」「版本」などが入る）
+    static var osVersion: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        var size = 0
+        var build = ""
+        if sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 1 {
+            var buffer = [CChar](repeating: 0, count: size)
+            if sysctlbyname("kern.osversion", &buffer, &size, nil, 0) == 0 { build = String(cString: buffer) }
+        }
+        return "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)" + (build.isEmpty ? "" : " (\(build))")
     }
 
     /// 说明的部分（原版 IDC_EDIT_ABOUT 的 IDS_ABOUT_DESCRIPTION），后面是修改版的声明和许可证

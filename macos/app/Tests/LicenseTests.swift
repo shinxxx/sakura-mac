@@ -111,6 +111,17 @@ final class LicenseTests: XCTestCase {
         }
     }
 
+    /// バージョン情報の macOS の行は界面の語言によらない（「macOS 27.0.1 (26A434)」）
+    func testAboutOSVersionIsNotLocalized() throws {
+        let pattern = #"^macOS \d+\.\d+\.\d+ \([0-9A-Za-z]+\)$"#
+        XCTAssertNotNil(AboutPanel.osVersion.range(of: pattern, options: .regularExpression), AboutPanel.osVersion)
+        for language in LocalizationTests.languages {
+            LocalizationTests.inLanguage(language) {
+                XCTAssertTrue(AboutPanel.versionText.contains("\n      \(AboutPanel.osVersion)\n"), language)
+            }
+        }
+    }
+
     /// バージョン情報の zlib 許可证 与仓库的 LICENSE 相同
     func testAboutLicenseMatchesRepository() throws {
         var license = try String(contentsOf: Self.root.appendingPathComponent("LICENSE"), encoding: .utf8)
@@ -156,6 +167,29 @@ final class LicenseTests: XCTestCase {
             }
         }
         XCTAssertEqual(Self.layoutProblems(try XCTUnwrap(window.contentView)), [])
+        // 原文の行が右の欄で折り返さない（全部の項目・全部の行。等幅で 1 行の高さに収まる）
+        let layout = try XCTUnwrap(text.layoutManager)
+        let container = try XCTUnwrap(text.textContainer)
+        XCTAssertGreaterThanOrEqual(LicenseComponent.longestLine, 75)
+        for index in 0..<controller.components.count {
+            controller.selectedIndex = index
+            layout.ensureLayout(for: container)
+            let source = text.string as NSString
+            var wrapped: [String] = []
+            var lineStart = 0
+            while lineStart < source.length {
+                let range = source.lineRange(for: NSRange(location: lineStart, length: 0))
+                let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+                var fragments = 0
+                layout.enumerateLineFragments(forGlyphRange: glyphs) { _, _, _, _, _ in fragments += 1 }
+                let line = source.substring(with: range).trimmingCharacters(in: .newlines)
+                // 説明の段落（原文の前）は折り返してよい
+                if fragments > 1 && !text.string.hasPrefix(line) && !controller.components[index].note.contains(line) { wrapped.append(line) }
+                lineStart = NSMaxRange(range)
+            }
+            XCTAssertEqual(wrapped, [], "\(controller.components[index].id) の折り返した行")
+        }
+        XCTAssertFalse(text.string.contains("\t"), "タブは空白に")
         controller.closeWindow(nil)
         XCTAssertNil(controller.window)
     }
