@@ -107,6 +107,20 @@ class Client:
     def post(self, path, body):
         return self.request("POST", path, body=body)
 
+    def patch(self, path, body):
+        return self.request("PATCH", path, body=body)
+
+    def delete(self, path):
+        return self.request("DELETE", path)
+
+    def upload(self, method, url, data, headers):
+        """截图的上传（App Store Connect 给的 uploadOperations 的网址，不加令牌）"""
+        req = urllib.request.Request(url, data=data, method=method)
+        for h in headers:
+            req.add_header(h["name"], h["value"])
+        with urllib.request.urlopen(req, timeout=120) as res:
+            res.read()
+
 
 def client_from_env():
     missing = [k for k in ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_PATH") if not os.environ.get(k)]

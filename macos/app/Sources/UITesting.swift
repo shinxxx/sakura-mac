@@ -215,8 +215,11 @@ enum UITesting {
     static func openTestFileIfRequested() {
         guard isEnabled else { return }
         if let path = UserDefaults.standard.string(forKey: "SakuraUITestingOpenPath") {
-            NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: path), display: true) { _, _, error in
+            NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: path), display: true) { document, _, error in
                 if let error { NSApp.presentError(error) }
+                if let scene = storeScene, let controller = document?.windowControllers.first as? EditorWindowController {
+                    DispatchQueue.main.async { prepareStoreScene(scene, controller) }
+                }
             }
             return
         }
@@ -226,5 +229,53 @@ enum UITesting {
             try? testFileContent.write(to: url, atomically: true, encoding: .utf8)
         }
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+    }
+
+    // MARK: - 第 53 步：商店的截图
+
+    /// `-SakuraUITestingStoreScene 名字`（和 `-SakuraUITestingOpenPath` 一起用）：文件打开后把窗口调成截图用的大小，再打开这个场面的窗口。
+    /// editor：只有编辑画面；outline：アウトライン解析（左ドッキング）；find：検索ダイアログ；settings：タイプ別設定のカラー
+    /// （界面测试 testStoreScreenshots 截图，macos/tools/store/compose_screenshots.swift 合成商店用的图）
+    static var storeScene: String? {
+        isEnabled ? UserDefaults.standard.string(forKey: "SakuraUITestingStoreScene") : nil
+    }
+
+    /// 截图用的编辑窗口的大小（点。16:10，Retina 是 2240×1400 像素）
+    static let storeWindowSize = NSSize(width: 1120, height: 700)
+
+    static let storeScenes = ["editor", "outline", "find", "settings"]
+
+    static func prepareStoreScene(_ scene: String, _ controller: EditorWindowController) {
+        guard let window = controller.window else { return }
+        // 截图统一用浅色的外观（与 Mac 的深色模式的设置无关）
+        NSApp.appearance = NSAppearance(named: .aqua)
+        window.setContentSize(storeWindowSize)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        let view = controller.textView
+        window.makeFirstResponder(view)
+        // カーソルは addLine の行（样本的第 19 行。アウトラインではその関数が選ばれる）
+        view.jumpFromOutline(line: 18, column: 9)
+        switch scene {
+        case "outline":
+            OutlineDockSettings.set(["eOutlineDockSide": String(DockSide.left.rawValue)], typeIndex: view.document.typeIndex)
+            CommandTable.perform(30930, from: view)	// F_OUTLINE アウトライン解析
+            view.outlinePanel?.menuExpandAll(nil)	// すべて展開（クラスの中の関数も見える）
+            window.makeFirstResponder(view)
+            // 遅い機械（CI）では解析結果の表示が後になることがあるので、少し後にもう一度展開する
+            for delay in [0.3, 1.0, 2.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak view] in
+                    guard let view else { return }
+                    view.outlinePanel?.menuExpandAll(nil)
+                    view.window?.makeFirstResponder(view)
+                }
+            }
+        case "find":
+            CommandTable.perform(30901, from: view)	// F_SEARCH_DIALOG
+        case "settings":
+            CommandTable.perform(31116, from: view)	// F_TYPE_COLOR タイプ別設定 > カラー
+        default:
+            break
+        }
     }
 }

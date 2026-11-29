@@ -1877,6 +1877,74 @@ final class SakuraMacUITests: XCTestCase {
         keepScreenshot(helpWindow, "step49-help-find-page")
     }
 
+    // MARK: - 第 53 步：商店的截图
+
+    /// 商店用的截图的素材：3 个语言 × 4 个场面（编辑画面、アウトライン解析、検索、タイプ別設定のカラー）。
+    /// App 用 `-SakuraUITestingStoreScene` 启动，自己把窗口调成固定的大小、打开场面的窗口（UITesting.swift）。
+    /// 截图（编辑窗口的范围，上面的对话框也在里面）附在结果里，名字是 store-<语言>-<序号>-<场面>。
+    /// run-tests.sh 之后由 macos/tools/store/compose_screenshots.swift 加上说明文字，合成 2880×1800 的商店用的图
+    func testStoreScreenshots() throws {
+        let samples = URL(fileURLWithPath: #filePath).deletingLastPathComponent()	// UITests
+            .deletingLastPathComponent().deletingLastPathComponent()	// macos
+            .appendingPathComponent("store/screenshots")
+        for language in ["ja", "en", "zh-Hans"] {
+            let sample = samples.appendingPathComponent("sample-\(language).cpp")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: sample.path), sample.path)
+            for (index, scene) in ["editor", "outline", "find", "settings"].enumerated() {
+                app.terminate()
+                app = XCUIApplication()
+                // 外观统一用浅色（App 那边设 NSApp.appearance）
+                app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(\(language))",
+                                       "-SakuraUITestingOpenPath", sample.path, "-SakuraUITestingStoreScene", scene]
+                app.launch()
+                let window = documentWindow(app, sample.lastPathComponent)
+                XCTAssertTrue(window.waitForExistence(timeout: 10), "\(language) \(scene)：打开了样本")
+                let editor = window.textViews["editor"]
+                XCTAssertTrue(waitFor { (editor.value as? String)?.contains("TextStats") == true }, "\(language) \(scene)：样本的内容")
+                switch scene {
+                case "outline":
+                    let tree = app.outlines["IDC_TREE_FL_outline"]
+                    XCTAssertTrue(tree.waitForExistence(timeout: 5), "\(language)：アウトライン解析")
+                    XCTAssertTrue(app.staticTexts["outlineDockTitle"].exists, "\(language)：左ドッキング")
+                    let found = waitFor { tree.staticTexts.allElementsBoundByIndex.contains { ($0.value as? String ?? "").contains("addLine") } }
+                    XCTAssertTrue(found, "\(language)：関数の一覧：\(found ? [] : tree.staticTexts.allElementsBoundByIndex.map { $0.value as? String ?? "" })")
+                    // 名前空間・クラスはまとまって 1 つずつ（中文で関数ごとに別の項目になっていたことがある）
+                    let labels = tree.staticTexts.allElementsBoundByIndex.map { $0.value as? String ?? "" }
+                    XCTAssertEqual(labels.filter { $0.hasPrefix("sample") }.count, 1, "\(language)：名前空間は 1 つ：\(labels)")
+                    XCTAssertEqual(labels.filter { $0.hasPrefix("TextStats") }.count, 1, "\(language)：クラスは 1 つ：\(labels)")
+                case "find":
+                    let combo = app.comboBoxes["findText"]
+                    XCTAssertTrue(combo.waitForExistence(timeout: 5), "\(language)：検索ダイアログ")
+                    combo.click()
+                    combo.typeKey("a", modifierFlags: .command)
+                    combo.typeText("count\\w*")
+                    let regex = app.checkBoxes["findRegex"]
+                    if regex.value as? Int != 1 { regex.click() }
+                    XCTAssertEqual(regex.value as? Int, 1, "\(language)：正規表現")
+                    // 「下検索」は押さない（見つけるとダイアログが閉じる設定がある。截图にはダイアログを残す）
+                    XCTAssertEqual(combo.value as? String, "count\\w*")
+                case "settings":
+                    let settings = app.windows["TypeSettings"]
+                    XCTAssertTrue(settings.waitForExistence(timeout: 5), "\(language)：タイプ別設定")
+                    XCTAssertTrue(settings.tables["IDC_LIST_COLORS_table"].waitForExistence(timeout: 5), "\(language)：カラーのページ")
+                    // 設定の窓は編集窓の中（編集窓の範囲の截图に入る）
+                    XCTAssertTrue(window.frame.insetBy(dx: -1, dy: -1).contains(settings.frame), "\(window.frame) \(settings.frame)")
+                default:
+                    break
+                }
+                usleep(500_000)	// 描画が落ち着くまで
+                let shot = window.screenshot()
+                // 16:10 に近い（タイトルバーの分だけ縦が長い）
+                let ratio = shot.image.size.width / max(shot.image.size.height, 1)
+                XCTAssertGreaterThan(ratio, 1.4, "\(language) \(scene)：\(shot.image.size)")
+                let attachment = XCTAttachment(screenshot: shot)
+                attachment.name = "store-\(language)-\(index + 1)-\(scene)"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+        }
+    }
+
     // MARK: - 第 48 步：界面本地化
 
     /// 系统的语言是英文、简体中文时，菜单栏、窗口的标题、共通設定窗口是那个语言（日文的假名、英文时汉字也没有）。

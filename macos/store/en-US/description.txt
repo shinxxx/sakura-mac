@@ -1,0 +1,33 @@
+A Mac port of Sakura Editor, the open-source text editor that has been popular in Japan for many years, built for Mac computers with Apple silicon. The menus, key assignments, settings and macros work the way they do in Sakura Editor.
+
+This app is a modified version of Sakura Editor ported to macOS. It is not the official release of Sakura Editor. Its source code is available under the zlib License, the same license as the original Sakura Editor.
+
+■ Encodings and line endings
+• Read and write Shift_JIS, JIS, EUC-JP, UTF-8, UTF-16, UTF-7 and more, with automatic encoding detection
+• Detect and convert line endings (CRLF, LF, CR)
+• Opens large files quickly
+
+■ Editing
+• Syntax coloring for C/C++, Java, HTML, SQL, Python, Perl and many other languages
+• Keyword sets, regular-expression keywords, and detailed color, bold and underline settings
+• Box (rectangular) selection and paste, auto indent, bracket matching, word completion, bookmarks
+• Line numbers, ruler, line wrapping, and visible tabs, spaces and line breaks
+
+■ Search
+• Find and replace with regular expressions (Onigmo), incremental search
+• Grep and Grep Replace in folders you allow, with tag jump from the results
+• Outline view (list of functions), file tree, and diff markers
+
+■ Make it yours
+• Customize key assignments, the main menu and the toolbar
+• Switch between standard Mac shortcuts and Sakura Editor's original shortcuts
+• Import settings from Sakura Editor (sakura.ini)
+• Record and run key macros, and run JavaScript macros
+
+■ And more
+• Printing and print preview (headers, footers, line numbers)
+• Auto save, backups, and detection of changes made by other apps
+• Sakura Editor's help, shown inside the app
+• Japanese, English and Simplified Chinese interface
+
+The app collects no data and does not connect to the internet. The files you open and your settings stay on your Mac.

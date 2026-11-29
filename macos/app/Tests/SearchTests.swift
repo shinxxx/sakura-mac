@@ -337,6 +337,41 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(EditorCore.searchSettings.autoCloseFind, true)
     }
 
+    /// 第 53 步：日文・英文・中文的検索・置換・ジャンプ对话框里，标签不被截断、控件不重叠、不出窗口
+    /// （商店的截图里英文的「Find what」曾经被截成「Find w…」）。输入框的右端与日文相同
+    func testSearchDialogsLayoutInLanguages() throws {
+        for language in ["ja"] + LocalizationTests.languages {
+            try LocalizationTests.inLanguage(language) {
+                let find = FindPanelController(view: view)
+                let findContent = try XCTUnwrap(find.window?.contentView)
+                XCTAssertEqual(LicenseTests.layoutProblems(findContent), [], "IDD_FIND \(language)")
+                let findText = try XCTUnwrap(LicenseTests.allSubviews(findContent).first { $0.accessibilityIdentifier() == "findText" })
+                XCTAssertEqual(findText.frame.maxX, DialogBuilder.rect(34, 4, 183, 0).maxX, accuracy: 0.5, language)
+                find.close()
+
+                let replace = ReplacePanelController(view: view)
+                let replaceContent = try XCTUnwrap(replace.window?.contentView)
+                XCTAssertEqual(LicenseTests.layoutProblems(replaceContent), [], "IDD_REPLACE \(language)")
+                let subviews = LicenseTests.allSubviews(replaceContent)
+                let text1 = try XCTUnwrap(subviews.first { $0.accessibilityIdentifier() == "replaceText" })
+                let text2 = try XCTUnwrap(subviews.first { $0.accessibilityIdentifier() == "replaceText2" })
+                XCTAssertEqual(text1.frame.minX, text2.frame.minX, "置換前・置換後の入力欄は揃える \(language)")
+                XCTAssertEqual(text1.frame.maxX, DialogBuilder.rect(43, 4, 191, 0).maxX, accuracy: 0.5, language)
+                replace.close()
+
+                JumpDialogController.shared.begin(for: view, in: window)
+                let sheet = try XCTUnwrap(window.attachedSheet)
+                let jumpContent = try XCTUnwrap(JumpDialogController.shared.content)
+                XCTAssertEqual(LicenseTests.layoutProblems(jumpContent), [], "IDD_JUMP \(language)")
+                window.endSheet(sheet)
+                let deadline = Date().addingTimeInterval(2)
+                while window.attachedSheet != nil && Date() < deadline {
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+                }
+            }
+        }
+    }
+
     func testFindPanelEmptyText() {
         load("abc\n")
         view.setCaret(pos(1, 0))

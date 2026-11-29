@@ -1,5 +1,5 @@
 {
-  "_comment": "第 48 步：原版语言包（sakura_lang/sakura_rc_en-US.rc、sakura_rc_zh-CN.rc）里缺少或没有翻译的字符串的 Mac 版翻译。rc_strings.py 生成字符串表时补上",
+  "_comment": "第 48 步：原版语言包（sakura_lang/sakura_rc_en-US.rc、sakura_rc_zh-CN.rc）里缺少或没有翻译的字符串的 Mac 版翻译。rc_strings.py 生成字符串表时补上。中文的アウトライン的追加文字列（STR_DLGFNCLST_APND_*）前面要有半角空格：C++ 的树按「名字 + 空格」找已经有的类・名前空間（原版语言包没有空格，同一个类分成好几个）",
   "en": {
     "STR_MAXWINDOW": "The maximum number of editor windows is %d.\nNo more windows can be opened at the same time.",
     "STR_DLGGREP_THISDOC_ERROR": ":HWND: cannot be specified as a target file.",
@@ -20,6 +20,12 @@
     "F_WINMINIMIZE": "最小化",
     "F_WINRESTORE": "还原",
     "IDS_BAD_ALLOC": "内存不足。\n程序将退出。",
-    "IDS_UNHANDLED": "发生了意外的错误。\n程序将退出。"
+    "IDS_UNHANDLED": "发生了意外的错误。\n程序将退出。",
+    "STR_DLGFNCLST_APND_CLASS": " 类",
+    "STR_DLGFNCLST_APND_STRUCT": " 结构体",
+    "STR_DLGFNCLST_APND_ENUM": " 枚举",
+    "STR_DLGFNCLST_APND_UNION": " 联合体",
+    "STR_DLGFNCLST_APND_NAMESPACE": " 命名空间",
+    "STR_DLGFNCLST_APND_INTERFACE": " 接口"
   }
 }

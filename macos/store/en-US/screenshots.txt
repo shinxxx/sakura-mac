@@ -1,0 +1,4 @@
+Syntax coloring for many languages
+Jump to any function with the outline view
+Find and replace with regular expressions
+Set colors and comment styles per language

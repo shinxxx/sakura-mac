@@ -215,6 +215,15 @@ final class OutlineDockTests: XCTestCase {
         let cell = try XCTUnwrap(panel.treeView.view(atColumn: 0, row: row, makeIfNecessary: true) as? OutlineCell)
         cell.backgroundStyle = .emphasized
         XCTAssertEqual(cell.textField?.textColor?.usingColorSpace(.sRGB), OutlineRowView.inverted(fore).usingColorSpace(.sRGB), "選んだ行の文字は反転")
+        // フォーカスが編集画面にあるとき（AppKit は行を強調なしにする）も、背景は反転色なので文字も反転（第 53 步の截图で見つけた：黒地に黒の文字）
+        let rowView = try XCTUnwrap(panel.treeView.rowView(atRow: row, makeIfNecessary: true) as? OutlineRowView)
+        rowView.isEmphasized = false
+        XCTAssertTrue(rowView.isSelected)
+        XCTAssertEqual(rowView.interiorBackgroundStyle, .emphasized, "フォーカスがなくても選んだ行の文字は反転")
+        // 標準の色（フローティング）の行は AppKit のまま
+        let plain = OutlineRowView(back: nil)
+        plain.isEmphasized = false
+        XCTAssertFalse(plain.isEmphasized)
         let inv = try XCTUnwrap(OutlineRowView.inverted(NSColor(srgbRed: 1, green: 0.98, blue: 0.94, alpha: 1)).usingColorSpace(.sRGB))
         XCTAssertEqual(inv.redComponent, 0, accuracy: 0.01)
         XCTAssertEqual(inv.blueComponent, 0.06, accuracy: 0.01)

@@ -1186,6 +1186,13 @@ final class OutlineRowView: NSTableRowView {
         return NSColor(srgbRed: 1 - c.redComponent, green: 1 - c.greenComponent, blue: 1 - c.blueComponent, alpha: 1)
     }
 
+    /// 色を指定したとき、選んだ行はフォーカスがなくても（編集画面にあっても）反転色の背景なので、文字も反転させる
+    /// （AppKit はフォーカスのない表の行を強調なしにし、文字が背景と同じ暗い色になって読めなかった）
+    override var isEmphasized: Bool {
+        get { back != nil ? true : super.isEmphasized }
+        set { super.isEmphasized = newValue }
+    }
+
     override func drawSelection(in dirtyRect: NSRect) {
         guard let back else {
             super.drawSelection(in: dirtyRect)

@@ -101,6 +101,19 @@ else
     tail -20 "$OUT/core-build.log" | tee -a "$SUMMARY"
 fi
 
+# 第 53 步：商店资料的检查、上传工具的测试（不连网）
+say ""
+say "== 商店资料・发布工具 =="
+if python3 "$ROOT/macos/tools/store/check_store.py" > "$OUT/store-check.log" 2>&1 \
+    && python3 "$ROOT/macos/tools/release/test_store_upload.py" > "$OUT/store-tools.log" 2>&1 \
+    && python3 "$ROOT/macos/tools/release/test_asc.py" >> "$OUT/store-tools.log" 2>&1; then
+    say "商店资料的检查、上传工具的测试：通过"
+else
+    FAILED=1
+    say "商店资料的检查或上传工具的测试失败："
+    tail -20 "$OUT/store-check.log" "$OUT/store-tools.log" | tee -a "$SUMMARY"
+fi
+
 # 2. App 的测试（单元测试 + 界面测试）
 cd "$ROOT/macos/app"
 if ! command -v xcodegen > /dev/null; then
@@ -198,6 +211,18 @@ PY
     if [ "$RUN_UI" = 1 ] && xcrun xcresulttool export attachments --path "$RESULT" --output-path "$OUT/screenshots" > /dev/null 2>&1; then
         SHOTS=$(find "$OUT/screenshots" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.heic' \) 2>/dev/null | wc -l | tr -d ' ')
         [ "$SHOTS" != 0 ] && say "界面测试的截图：$OUT/screenshots（$SHOTS 张，manifest.json 里有名字）"
+        # 第 53 步：商店用的截图（testStoreScreenshots 的截图加上说明文字，2880×1800），合成时自动检查大小・文字
+        if grep -q '"store-' "$OUT/screenshots/manifest.json" 2>/dev/null; then
+            COMPOSE="$ROOT/build/compose_screenshots"
+            if xcrun swiftc -O -o "$COMPOSE" "$ROOT/macos/tools/store/compose_screenshots.swift" > "$OUT/compose-build.log" 2>&1 \
+                && "$COMPOSE" "$OUT/screenshots" "$ROOT/macos/store" "$OUT/store-screenshots" > "$OUT/compose.log" 2>&1; then
+                say "商店用的截图：$OUT/store-screenshots（$(find "$OUT/store-screenshots" -name '*.png' | wc -l | tr -d ' ') 张，检查没有问题）"
+            else
+                FAILED=1
+                say "商店用的截图的合成・检查失败："
+                tail -20 "$OUT/compose-build.log" "$OUT/compose.log" 2>/dev/null | tee -a "$SUMMARY"
+            fi
+        fi
     fi
 else
     say "App 的测试没有运行起来（多半是编译失败），日志的最后部分："

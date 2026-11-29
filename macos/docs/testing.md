@@ -47,7 +47,11 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
 - `summary.txt`：结果摘要（屏幕上打印的内容）
 - `app.xcresult`：Xcode 的完整结果，双击用 Xcode 打开
 - `failures/`：失败的界面测试当时的截图
+- `screenshots/`：界面测试留下的截图（全部，`manifest.json` 里有名字）
+- `store-screenshots/`：商店用的截图（第 53 步，`testStoreScreenshots` 的截图合成的 2880×1800 的图，见 [phase4-store.md](phase4-store.md)）
 - `*.log`：各阶段的完整日志
+
+核心库的测试之后还运行商店资料的检查（`macos/tools/store/check_store.py`）和发布工具的测试（`test_store_upload.py`、`test_asc.py`，不连网）。
 
 全部通过时脚本返回 0，有失败时返回 1。
 
