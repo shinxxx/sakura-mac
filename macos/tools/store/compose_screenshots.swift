@@ -94,7 +94,7 @@ func cornerLeaks(_ shot: CGImage) -> [String] {
     ctx.draw(shot, in: CGRect(x: 0, y: 0, width: w, height: h))
     let p = data.assumingMemoryBound(to: UInt8.self)
     func color(_ x: Int, _ yTop: Int) -> (Int, Int, Int) {
-        let o = (h - 1 - yTop) * ctx.bytesPerRow + x * 4
+        let o = yTop * ctx.bytesPerRow + x * 4	// ビットマップのメモリは上の行から
         return (Int(p[o]), Int(p[o + 1]), Int(p[o + 2]))
     }
     let ppp = pixelsPerPoint(shot)

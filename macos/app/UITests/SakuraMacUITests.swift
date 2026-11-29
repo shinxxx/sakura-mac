@@ -1917,6 +1917,8 @@ final class SakuraMacUITests: XCTestCase {
                     let regex = app.checkBoxes["findRegex"]
                     if regex.value as? Int != 1 { regex.click() }
                     XCTAssertEqual(regex.value as? Int, 1, "\(language)：正規表現")
+                    let autoClose = app.checkBoxes["findAutoClose"]	// 見つけたら閉じる設定のときは外す（截图にダイアログを残す）
+                    if autoClose.value as? Int == 1 { autoClose.click() }
                     app.buttons["findNext"].click()
                     XCTAssertTrue(combo.exists, "検索ダイアログは開いたまま")
                 case "settings":
