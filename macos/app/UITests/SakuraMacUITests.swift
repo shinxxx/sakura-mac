@@ -2049,12 +2049,15 @@ final class SakuraMacUITests: XCTestCase {
     /// 经过输入法按键。XCUIApplication.typeText 把文字直接交给 App，输入法收不到；用 CGEvent 发送又要「辅助功能」的权限。
     /// 所以把要按的键写到测试专用的剪贴板，按 ⌃⌥⌘K，App（UITesting.swift）一个一个做成按键的事件，
     /// 像普通的按键一样交给输入法。App 按完后清空剪贴板
+    private var lastKeysResult = ""
     private func pressKeys(_ keys: String) {
         let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.keys"))
         board.clearContents()
         board.setString(keys, forType: .string)
         app.typeKey("k", modifierFlags: [.control, .option, .command])
-        XCTAssertTrue(waitFor { board.string(forType: .string) == nil }, "App 按完了「\(keys)」")
+        XCTAssertTrue(waitFor { board.string(forType: .string)?.hasPrefix("完了") == true }, "App 按完了「\(keys)」")
+        lastKeysResult = board.string(forType: .string) ?? ""
+        print("按键「\(keys)」：\(lastKeysResult)")
     }
 
     /// 输入法的测试的文件（编辑区每次按窗口的标题重新找）
@@ -2088,7 +2091,7 @@ final class SakuraMacUITests: XCTestCase {
         var expected = Self.testFileContent
 
         pressKeys("nihongo")
-        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字（\(lastKeysResult)）")
         XCTAssertTrue(["にほんご", "日本語"].contains(marked(editor)), "未确定文字：\(marked(editor))（ライブ変換のときは漢字）")
         XCTAssertEqual(value(editor), expected, "未确定文字不进文档")
         keepScreenshot(window, "ime-ja-1-marked")
@@ -2103,7 +2106,7 @@ final class SakuraMacUITests: XCTestCase {
 
         // Esc：输入中取消，文档不变
         pressKeys("tesuto")
-        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字：\(marked(editor))")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字：\(marked(editor))（\(lastKeysResult)）")
         pressKeys("\u{1B}")
         if !waitFor(timeout: 2, { self.marked(editor).isEmpty }) {
             pressKeys("\u{1B}")	// 変換中は 1 回目で読みに戻る
@@ -2140,7 +2143,7 @@ final class SakuraMacUITests: XCTestCase {
         var expected = Self.testFileContent
 
         pressKeys("zhongwen")
-        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字（\(lastKeysResult)）")
         let pinyin = marked(editor).filter { $0.isLetter && $0.isASCII }
         XCTAssertEqual(pinyin, "zhongwen", "未确定文字是拼音：\(marked(editor))")
         XCTAssertEqual(value(editor), expected, "未确定文字不进文档")

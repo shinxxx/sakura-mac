@@ -111,9 +111,9 @@ enum UITesting {
     /// XCUITest 的 typeText 把文字直接交给 App，输入法收不到；测试程序发送 CGEvent 又需要「辅助功能」的权限。
     /// 所以测试那边把要按的键（小写字母・数字・空格・回车・Esc）写到 `jp.sakura-editor.uitesting.keys` 剪贴板，
     /// 再按 ⌃⌥⌘K；这里一个一个做成按键的 NSEvent，按普通的按键（keyDown → interpretKeyEvents → 输入法）处理。
-    /// 按完清空那个剪贴板，测试那边等它变空
+    /// 按完在那个剪贴板写「完了 …」，测试那边等它
     static let keysPasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting.keys")
-    private static let keyCodes: [Character: UInt16] = [
+    private static let keyCodes: [Character: CGKeyCode] = [
         "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12,
         "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23,
         "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40,
@@ -124,19 +124,28 @@ enum UITesting {
         guard event.keyCode == 40, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == trigger else { return false }
         let board = NSPasteboard(name: keysPasteboardName)
         let keys = Array(board.string(forType: .string) ?? "")
+        var log = ""
         func press(_ index: Int) {
-            guard index < keys.count, let window = view.window else { board.clearContents(); return }
-            let c = keys[index], text = String(c)
-            if let code = keyCodes[c] {
-                for type in [NSEvent.EventType.keyDown, .keyUp] {
-                    guard let key = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
-                                                     timestamp: ProcessInfo.processInfo.systemUptime,
-                                                     windowNumber: window.windowNumber, context: nil, characters: text,
-                                                     charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) else { continue }
-                    if type == .keyDown { view.keyDown(with: key) } else { view.keyUp(with: key) }
-                }
+            guard index < keys.count else {
+                // 按完：把每个键的结果写回去（测试那边等「完了」，失败时把这一行放进信息里）
+                let source = view.inputContext?.selectedKeyboardInputSource ?? "?"
+                board.clearContents()
+                board.setString("完了 输入法=\(source) 处理=\(log)", forType: .string)
+                return
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { press(index + 1) }
+            let c = keys[index]
+            // 键码做成 CGEvent 再变成 NSEvent（有完整的事件记录，输入法当作真的按键）。不发送 CGEvent，所以不需要辅助功能的权限
+            if let code = keyCodes[c], let cg = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: code, keyDown: true) {
+                cg.flags = []
+                if let key = NSEvent(cgEvent: cg), key.type == .keyDown {
+                    let handled = view.inputContext?.handleEvent(key) ?? false
+                    log += handled ? "Y" : "N"
+                    if !handled { view.keyDown(with: key) }
+                }
+            } else {
+                log += "?"
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { press(index + 1) }
         }
         press(0)
         return true
