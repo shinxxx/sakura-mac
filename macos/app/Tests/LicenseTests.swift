@@ -182,7 +182,7 @@ final class LicenseTests: XCTestCase {
     func testLocalizedShots() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sakura-dialog-shots")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for language in LocalizationTests.languages {
+        for language in ["ja"] + LocalizationTests.languages {
             try LocalizationTests.inLanguage(language) {
                 LicenseWindowController.shared.closeWindow(nil)
                 AboutPanel.shared.closePanel(nil)
@@ -198,7 +198,7 @@ final class LicenseTests: XCTestCase {
             }
         }
         print("截图：\(directory.path)")
-        for language in LocalizationTests.languages {
+        for language in ["ja"] + LocalizationTests.languages {
             XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent("licenses-\(language).png").path), language)
         }
     }
