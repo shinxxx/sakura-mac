@@ -26,7 +26,7 @@
 | `macos/app/UITests/` | 自动界面测试（XCUITest）：真的启动 App 用键盘和菜单操作 |
 | `macos/tools/run-tests.sh` | 一次跑完全部自动测试，只打印结果摘要（见 [docs/testing.md](docs/testing.md)） |
 | `macos/tools/release/` | 签名、上传 TestFlight、公证（`release.sh`）和发布前的检查（`check-release.sh`）（见 [docs/phase2-release.md](docs/phase2-release.md)） |
-| `macos/store/` | Mac App Store 的商店资料：三语的说明・关键词・截图的说明文字、隐私政策・支持页面、截图用的样本（见 [docs/phase4-store.md](docs/phase4-store.md)）。检查和截图的合成在 `macos/tools/store/`，上传是 `macos/tools/release/store.sh` |
+| `macos/store/` | Mac App Store 的商店资料：三语的说明・关键词・截图的说明文字、隐私政策・支持页面、截图用的样本、审核备注（见 [docs/phase4-store.md](docs/phase4-store.md)、[docs/phase4-review-notes.md](docs/phase4-review-notes.md)）。检查和截图的合成在 `macos/tools/store/`，上传是 `macos/tools/release/store.sh` |
 
 核心逻辑继续使用 `sakura_core/` 中的原版代码，不复制到本目录。
 
