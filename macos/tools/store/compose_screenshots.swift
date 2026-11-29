@@ -29,6 +29,8 @@ guard args.count == 4 else {
     FileHandle.standardError.write("用法：compose_screenshots <截图的文件夹> <macos/store> <输出的文件夹>\n".data(using: .utf8)!)
     exit(2)
 }
+/// 环境变量 SAKURA_STORE_CORNERS_WARN=1（CI）：窗口角的检查只打印提醒
+let cornersAreWarnings = ProcessInfo.processInfo.environment["SAKURA_STORE_CORNERS_WARN"] == "1"
 let shotsDir = URL(fileURLWithPath: args[1])
 let storeDir = URL(fileURLWithPath: args[2])
 let outDir = URL(fileURLWithPath: args[3])
@@ -199,7 +201,10 @@ for locale in locales {
             continue
         }
         if colorVariety(shot) < 40 { problems.append("\(key)：截图几乎是空白") }
-        for leak in cornerLeaks(shot) { problems.append("\(key)：\(leak)") }
+        // CI（1 倍的画面、别的 macOS）的窗口角不同：只作为提醒，不算失败（CI 的图不上传，商店用的图在 Mac 上做）
+        for leak in cornerLeaks(shot) {
+            if cornersAreWarnings { print("提醒（CI）：\(key)：\(leak)") } else { problems.append("\(key)：\(leak)") }
+        }
         let ratio = CGFloat(shot.width) / CGFloat(shot.height)
         if ratio < 1.3 || ratio > 1.8 { problems.append("\(key)：截图的比例不对（\(shot.width)×\(shot.height)）") }
         let caption = i < captions.count ? captions[i] : ""

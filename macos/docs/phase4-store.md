@@ -53,12 +53,13 @@ App Store 的 Mac 的截图要 16:10 的 1280×800、1440×900、2560×1600、28
 做法：
 
 1. 界面测试 `testStoreScreenshots`：App 用 `-SakuraUITestingStoreScene <场面>` 和 `-SakuraUITestingOpenPath <样本>` 启动
-   （`UITesting.swift`：窗口调成 1120×700 点、打开场面的窗口），浅色外观（`-NSRequiresAquaSystemAppearance YES`），
+   （`UITesting.swift`：窗口调成 1120×700 点、打开场面的窗口），浅色外观（App 里设 `NSApp.appearance`），
    截编辑窗口的范围（上面的对话框也在里面），名字是 `store-<语言>-<序号>-<场面>`。同时确认窗口的内容（関数の一覧、正規表現的勾、カラーのページ等）。
 2. `run-tests.sh` 取出截图后用 `compose_screenshots` 合成：浅色的背景、上面一行说明文字（日文用ヒラギノ、中文用苹方，
    避免汉字用错字形）、下面放截图（窗口的圆角外面剪掉、加阴影）。结果在 `macos/app/build/test-results/<时间>/store-screenshots/<语言>/`。
-3. 合成时自动检查：每个语言 4 张都有、2880×1800、没有透明通道、截图不是空白、说明文字一行放得下（字号不小于 56 点）。
-   有问题时 `run-tests.sh` 算失败。CI 也合成一遍，结果放在 Actions 的 `store-screenshots`（CI 的画面小，只用来确认能合成）。
+3. 合成时自动检查：每个语言 4 张都有、2880×1800、没有透明通道、截图不是空白、说明文字一行放得下（字号不小于 56 点）、
+   窗口的圆角外面没有桌面的颜色。
+   有问题时 `run-tests.sh` 算失败。CI 也合成一遍，结果放在 Actions 的 `store-screenshots`（CI 的画面小、是 1 倍的，只用来确认能合成；窗口角的检查在 CI 上只打印提醒）。
 4. 合成的图由 Claude 逐张查看（截断、重叠、文字、字形），确认后上传。
 
 ## 放到 App Store Connect

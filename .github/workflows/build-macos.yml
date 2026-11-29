@@ -687,7 +687,7 @@ jobs:
         run: |
           xcrun xcresulttool export attachments --path build/ui-tests.xcresult --output-path build/ui-shots
           xcrun swiftc -O -o build/compose_screenshots ../tools/store/compose_screenshots.swift
-          build/compose_screenshots build/ui-shots ../store build/store-screenshots
+          SAKURA_STORE_CORNERS_WARN=1 build/compose_screenshots build/ui-shots ../store build/store-screenshots
 
       - name: Upload store screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
