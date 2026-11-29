@@ -6,7 +6,7 @@
 #   check-release.sh --developer-id App      Developer ID 签名、公证过的 App
 #
 # 检查项（全部模式）：Info.plist（Bundle ID、版本、分类、出口合规、图标名）、Assets.car 里有 1024 像素的图标、
-# 许可证文件（第 51 步）、不含 GPL 的词典等、只含 arm64、签名有效（--deep --strict）、开启沙盒、没有临时例外（temporary-exception）、没有 get-task-allow。
+# 许可证文件（第 51 步）、隐私清单（第 52 步）、不含 GPL 的词典等、只含 arm64、签名有效（--deep --strict）、开启沙盒、没有临时例外（temporary-exception）、没有 get-task-allow。
 # --app-store 另查：用发布证书签名、嵌入了描述文件、application-identifier 是「团队ID.BundleID」、安装包用安装包证书签名。
 # --developer-id 另查：Developer ID 证书、Hardened Runtime、已公证（stapler、spctl）。
 # 全部通过时返回 0，有不合格的项目时返回 1。每项打印「OK」或「NG」。
@@ -88,6 +88,19 @@ done
 [ -z "$MISSING" ] && ok "许可证：Contents/Resources/Licenses 里有 5 个文件" || ng "许可证：App 里没有$MISSING"
 GPL_FILES="$(find "$APP" \( -iname 'SKK-JISYO*' -o -iname 'migemo-dict' -o -iname '*ctags*' -o -iname 'diff.exe' -o -iname 'cmp' \) 2>/dev/null | head -3)"
 [ -z "$GPL_FILES" ] && ok "不含 GPL 的 Migemo 词典・ctags・diffutils" || ng "App 里有 GPL 的文件：$GPL_FILES"
+
+# 第 52 步：隐私清单（App Store 必须）：在 App 里、格式正确、不跟踪、不收集数据
+PRIV="$APP/Contents/Resources/PrivacyInfo.xcprivacy"
+if [ -f "$PRIV" ] && plutil -lint -s "$PRIV" > /dev/null 2>&1; then
+    pv() { /usr/libexec/PlistBuddy -c "Print :$1" "$PRIV" 2>/dev/null; }
+    if [ "$(pv NSPrivacyTracking)" = "false" ] && [ "$(pv NSPrivacyCollectedDataTypes | grep -c Dict)" = "0" ] && pv NSPrivacyAccessedAPITypes:0 > /dev/null; then
+        ok "隐私清单：不跟踪、不收集数据，申报了 $(pv NSPrivacyAccessedAPITypes | grep -c NSPrivacyAccessedAPICategory) 种 API"
+    else
+        ng "隐私清单的内容不对（NSPrivacyTracking・NSPrivacyCollectedDataTypes・NSPrivacyAccessedAPITypes）"
+    fi
+else
+    ng "App 里没有 PrivacyInfo.xcprivacy，或者格式不对"
+fi
 
 # 架构：只含 arm64
 ARCH_FILES=("$EXE")

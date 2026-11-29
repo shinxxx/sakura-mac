@@ -716,4 +716,8 @@ HRESULT VariantClear(VARIANTARG* pvarg);
 HRESULT VariantCopy(VARIANTARG* pvargDest, const VARIANTARG* pvargSrc);
 HRESULT VariantCopyInd(VARIANT* pvarDest, const VARIANTARG* pvargSrc);
 
+// 第 52 步：路径所在的卷是不是本机的（IsLocalDrive 的 Mac 版。macos/platform/src/volume.cpp，用 CoreFoundation）
+#include <string>
+bool SakuraIsLocalVolume(const std::string& utf8Path);
+
 #endif /* SAKURA_PLATFORM_H_ */

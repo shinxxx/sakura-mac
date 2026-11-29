@@ -9,6 +9,7 @@
 #include "pch.h"
 #include "io/CBinaryStream.h"
 #include "io/CTextStream.h"
+#include "util/file.h"
 
 #include <filesystem>
 #include <fstream>
@@ -138,4 +139,13 @@ TEST_F(MacIoTest, TextStreamShiftJis)
 	CTextInputStream in(path.c_str());
 	ASSERT_TRUE(in.Good());
 	EXPECT_EQ(in.ReadLineW(), LTEXT("あ①ｱ"));
+}
+
+//! 第 52 步：IsLocalDrive（Mac 版は CoreFoundation の kCFURLVolumeIsLocalKey。statfs を使わない）
+TEST_F(MacIoTest, IsLocalDriveForLocalAndMissingPaths)
+{
+	EXPECT_TRUE(IsLocalDrive(wdir.c_str()));								// 一時フォルダーは本機のディスク
+	EXPECT_TRUE(IsLocalDrive(sakura::path_to_wstring(dir / "no-such-file.txt").c_str()));	// 無いファイル：本機扱い（原来と同じ）
+	EXPECT_TRUE(IsLocalDrive(u""));
+	EXPECT_TRUE(SakuraIsLocalVolume("/"));
 }

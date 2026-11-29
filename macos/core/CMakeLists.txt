@@ -253,6 +253,7 @@ add_library(sakura_core STATIC
   "${SAKURA_ROOT}/macos/platform/src/ole_types.cpp"      # 第 20 步：BSTR、VARIANT
   "${SAKURA_ROOT}/macos/platform/src/file_api.cpp"       # 第 20 步：CreateFileW、文件映射
   "${SAKURA_ROOT}/macos/platform/src/resources.cpp"      # 第 21 步：FindResource、LoadResource
+  "${SAKURA_ROOT}/macos/platform/src/volume.cpp"         # 第 52 步：IsLocalDrive（CoreFoundation。不用 statfs）
   "${CMAKE_CURRENT_SOURCE_DIR}/src/layout_support.cpp"   # 第 27 步：排版用到的 DpiScale、BlockingHook 的替代
   "${CMAKE_CURRENT_SOURCE_DIR}/src/color_support.cpp"    # 第 33 步：色分け对象的文档（类型别设置、正则关键字）
   "${GEN_DIR}/sakura_rc_strings.cpp")
@@ -268,6 +269,11 @@ set_source_files_properties("${SAKURA_ROOT}/macos/platform/src/codepage_data.cpp
   SKIP_PRECOMPILE_HEADERS ON)
 add_dependencies(sakura_core sakura_funccode sakura_version)
 target_link_libraries(sakura_core PUBLIC bregonig cmigemo)
+# 第 52 步：volume.cpp 用 CoreFoundation（不包含 Windows 类型的替身，所以不用预编译头）
+set_source_files_properties("${SAKURA_ROOT}/macos/platform/src/volume.cpp" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+if(APPLE)
+  target_link_libraries(sakura_core PUBLIC "-framework CoreFoundation")
+endif()
 target_include_directories(sakura_core PUBLIC
   "${SAKURA_ROOT}/macos/platform/include"   # Mac 版 StdAfx.h 优先
   "${SAKURA_CORE}"
