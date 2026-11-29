@@ -10,7 +10,8 @@ import EditorBridge
 /// 测试用启动参数 `-SakuraUITesting YES` 启动 App。这时：
 /// - 设置文件 sakura.ini 放在临时目录，结束时不写出（不碰用户自己的设置）
 /// - 剪贴板用测试专用的（不碰用户自己的剪贴板）
-/// - 编辑区只用英文输入，对话框的输入栏成为输入对象时切换成「ABC」（日文、中文输入法打开时，测试输入的字母会变成未确定文字）
+/// - 编辑区只用英文输入，对话框的输入栏成为输入对象时切换成「ABC」（日文、中文输入法打开时，测试输入的字母会变成未确定文字）。
+///   `-SakuraUITestingInputSource 输入法ID` 指定时编辑区用这个输入法（第 50 步，真的日文・中文输入法的测试）
 /// - 键位方案用默认的 Mac 方案（第 34 步）
 /// 普通启动时什么也不改。
 ///
@@ -57,7 +58,9 @@ enum UITesting {
         setenv("HOME", home.path, 1)
         Self.home = home
         EditorTextView.defaultPasteboard = NSPasteboard(name: pasteboardName)
-        EditorTextView.romanInputOnly = true
+        // 第 50 步：`-SakuraUITestingInputSource` 指定时，编辑区用这个输入法（真的日文・中文输入法的测试），否则只用英文
+        EditorTextView.romanInputOnly = editorInputSource == nil
+        if editorInputSource != nil { watchKeysPasteboard() }
         // 对话框的输入栏（窗口的 field editor）也只用英文输入：中文输入法是默认时，测试输入的小写字母会变成拼音的未确定文字
         // 输入栏每次成为输入对象时都切换（第二个输入栏会拿到新的 input context，只在窗口变成 key 时切换一次不够）
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
@@ -85,11 +88,106 @@ enum UITesting {
     /// 不用 allowedInputSourceLocales 限制：XCUITest 输入汉字时用「Unicode 16 进制输入」，限制了就变成 Option 键的符号
     private static let abcInputSource = "com.apple.keylayout.ABC"
     private static func restrictToRoman(_ responder: NSResponder?) {
+        if let editor = responder as? EditorTextView {
+            selectEditorInputSource(editor)
+            return
+        }
         guard let textView = responder as? NSTextView, !(textView is EditorTextView),
               let context = textView.inputContext,
               context.selectedKeyboardInputSource != abcInputSource,
               context.keyboardInputSources?.contains(abcInputSource) == true else { return }
         context.selectedKeyboardInputSource = abcInputSource
+    }
+
+    /// 第 50 步：`-SakuraUITestingInputSource 输入法ID`：编辑区成为输入对象时切换成这个输入法
+    /// （例：com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese、com.apple.inputmethod.SCIM.ITABC）。
+    /// 只在已启用的输入法里选，不改输入法的设置。测试结束后 run-tests.sh 切回开始时的输入法
+    static var editorInputSource: String? {
+        guard isEnabled else { return nil }
+        return UserDefaults.standard.string(forKey: "SakuraUITestingInputSource")
+    }
+
+    /// 第 50 步：真的输入法的测试的按键。
+    /// XCUITest 的 typeText 把文字直接交给 App，输入法收不到；测试程序发送 CGEvent 又需要「辅助功能」的权限。
+    /// 所以测试那边把要按的键（小写字母・数字・空格・回车・Esc）写到 `jp.sakura-editor.uitesting.keys` 剪贴板，
+    /// App 一个一个做成按键的事件，交给编辑区的 input context（输入法）。
+    /// 按完在那个剪贴板写「DONE …」，测试那边等它
+    static let keysPasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting.keys")
+    private static let keyCodes: [Character: CGKeyCode] = [
+        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12,
+        "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23,
+        "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40,
+        "n": 45, "m": 46, " ": 49, "\r": 36, "\u{1B}": 53,
+    ]
+    private static var activatedContexts: Set<ObjectIdentifier> = []
+    /// 测试那边写了剪贴板就开始按（每 0.1 秒看 changeCount）。
+    /// 不用 XCUITest 的按键触发：XCUITest 按键时会临时切换键盘，日文输入法因此把输入中的文字确定掉
+    private static var keysChangeCount = 0
+    private static var feeding = false
+    private static func watchKeysPasteboard() {
+        let board = NSPasteboard(name: keysPasteboardName)
+        board.clearContents()
+        keysChangeCount = board.changeCount
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+            guard !feeding, board.changeCount != keysChangeCount else { return }
+            keysChangeCount = board.changeCount
+            guard let keys = board.string(forType: .string), !keys.hasPrefix("DONE"),
+                  let view = NSApp.keyWindow?.firstResponder as? EditorTextView else { return }
+            feedKeys(Array(keys), to: view, board: board)
+        }
+    }
+
+    private static func feedKeys(_ keys: [Character], to view: EditorTextView, board: NSPasteboard) {
+        feeding = true
+        var log = ""
+        func press(_ index: Int) {
+            guard index < keys.count else {
+                // 按完：把每个键的结果写回去（测试那边等「DONE」，失败时把这一行放进信息里）
+                let source = view.inputContext?.selectedKeyboardInputSource ?? "?"
+                board.clearContents()
+                board.setString("DONE source=\(source) handled=\(log)", forType: .string)
+                keysChangeCount = board.changeCount
+                feeding = false
+                return
+            }
+            let c = keys[index]
+            // 键码做成 CGEvent 再变成 NSEvent（有完整的事件记录，输入法当作真的按键）。不发送 CGEvent，所以不需要辅助功能的权限
+            if let code = keyCodes[c], let cg = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: code, keyDown: true) {
+                cg.flags = []
+                if let key = NSEvent(cgEvent: cg), key.type == .keyDown {
+                    let handled = view.inputContext?.handleEvent(key) ?? false
+                    log += handled ? "Y" : "N"
+                    if !handled { view.keyDown(with: key) }
+                }
+
+            } else {
+                log += "?"
+            }
+            view.window?.update()	// 普通的事件处理后 AppKit 做的更新（ステータスバー等）。这里不是事件循环来的，自己做
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { press(index + 1) }
+        }
+        // 第一次：输入法确实换成了指定的，再让 input context 重新开始（日文输入法在 activate 时才准备好这个输入对象），稍等后开始按。
+        // 第二次以后不再 activate（会把输入中的文字确定掉）
+        if !activatedContexts.contains(ObjectIdentifier(view)), let context = view.inputContext, let id = editorInputSource {
+            activatedContexts.insert(ObjectIdentifier(view))
+            if context.selectedKeyboardInputSource != id { context.selectedKeyboardInputSource = id }
+            context.deactivate()
+            context.activate()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { press(0) }
+        } else {
+            // 输入法被换掉了时换回来（不 activate）
+            if let context = view.inputContext, let id = editorInputSource, context.selectedKeyboardInputSource != id {
+                context.selectedKeyboardInputSource = id
+            }
+            press(0)
+        }
+    }
+
+    private static func selectEditorInputSource(_ editor: EditorTextView) {
+        guard let id = editorInputSource, let context = editor.inputContext,
+              context.selectedKeyboardInputSource != id,
+              context.keyboardInputSources?.contains(id) == true else { return }
+        context.selectedKeyboardInputSource = id
     }
 
     /// 第 35 步：`-SakuraUITestingImportFile` 指定时，设置的导入用测试用的 ini。核心库启动以后调用

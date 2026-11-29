@@ -69,6 +69,9 @@
     <ClCompile Include="..\src\test\cpp\mock\util\os\MockKernel32.cpp">
       <Filter>Mock Files\util\os</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\test\cpp\mock\util\os\MockOle32.cpp">
+      <Filter>Mock Files\util\os</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\test\cpp\mock\util\os\MockShell32.cpp">
       <Filter>Mock Files\util\os</Filter>
     </ClCompile>
@@ -255,6 +258,9 @@
     <ClCompile Include="..\src\test\cpp\tests1\test-string_ex.cpp">
       <Filter>Test Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\test\cpp\tests1\test-tagjump.cpp">
+      <Filter>Test Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\test\cpp\tests1\test-window.cpp">
       <Filter>Test Files</Filter>
     </ClCompile>
@@ -265,6 +271,9 @@
       <Filter>Test Files</Filter>
     </ClCompile>
     <ClCompile Include="..\src\test\cpp\tests1\view\test-color-strategy.cpp">
+      <Filter>Test Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\test\cpp\tests1\view\test-editview-isearch.cpp">
       <Filter>Test Files</Filter>
     </ClCompile>
     <ClCompile Include="..\src\test\cpp\tests1\view\test-figure-strategy.cpp">
@@ -313,6 +322,9 @@
       <Filter>Mock Files\util\os</Filter>
     </ClInclude>
     <ClInclude Include="..\src\test\cpp\mock\util\os\MockKernel32.hpp">
+      <Filter>Mock Files\util\os</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\test\cpp\mock\util\os\MockOle32.hpp">
       <Filter>Mock Files\util\os</Filter>
     </ClInclude>
     <ClInclude Include="..\src\test\cpp\mock\util\os\MockShell32.hpp">

@@ -13,6 +13,7 @@
 #include "grep/CGrepEnumFilterFolders.h"
 #include "agent/CSearchAgent.h"
 #if defined(_WIN32)	// Mac 版: ダイアログ・編集画面・ウィンドウは界面层(移植計画のステップ 43)
+#include "cmd/CViewCommander_inline.h"	//GetOpeBlk
 #include "dlg/CDlgCancel.h"
 #include "_main/CAppMode.h"
 #include "_main/CMutex.h"
@@ -24,6 +25,7 @@
 #include "env/CDocTypeManager.h"
 #include "types/CType.h"
 #include "charset/CCodeMediator.h"
+#include "extmodule/CUchardet.h"
 #include "view/colors/CColorStrategy.h"
 #include "charset/CCodeFactory.h"
 #include "charset/CCodeBase.h"
@@ -44,6 +46,7 @@
 #include "config/system_constants.h"
 
 #include <filesystem>
+#include <numeric>
 
 #define UICHECK_INTERVAL_MILLISEC 100	// UI確認の時間間隔
 #define ADDTAIL_INTERVAL_MILLISEC 50	// 結果出力の時間間隔
@@ -198,6 +201,149 @@ bool IsGrepCanceled( IGrepProgress* pProgress )
 	/* 表示設定をチェック */
 	pProgress->ApplyRealTimeView();
 	return false;
+}
+
+/*!
+	@brief スコープを抜けるときに、中断のフラグを立てる
+
+	ワーカーの終わりを待つ前に立てて、ワーカーを早く止める。
+*/
+class CCancelOnExit {
+public:
+	/*!
+		@param[in,out]	bCancel	スコープを抜けるときに立てる中断のフラグ(このオブジェクトより長く残す)
+	*/
+	explicit CCancelOnExit( std::atomic<bool>& bCancel )
+		: m_bCancel( bCancel )
+	{
+	}
+
+	CCancelOnExit( const CCancelOnExit& ) = delete;
+	CCancelOnExit& operator = ( const CCancelOnExit& ) = delete;
+
+	//! 中断のフラグを立てる
+	~CCancelOnExit()
+	{
+		m_bCancel = true;
+	}
+
+private:
+	std::atomic<bool>&	m_bCancel;	//!< 中断のフラグ
+};
+
+/*!
+	@brief DoGrep() が始めに変えた状態を、戻るときに戻す
+
+	Grep 実行中のフラグ、出力先のビューの「元に戻すを記録しない」のフラグと操作ブロック(AddRef() した分)、
+	表示処理の ON/OFF(切り替えた後だけ)を戻す。
+	エラーで戻るときは、メッセージを出す前に Restore() を呼ぶ。例外で抜けるときは、デストラクターで戻す。
+*/
+class CGrepRunningRestorer {
+public:
+	/*!
+		@param[in,out]	bGrepRunning	Grep 実行中のフラグ(立てた後に作る。このオブジェクトより長く残す)
+		@param[in,out]	pcViewDst		出力先のビュー(m_bDoing_UndoRedo を立て、操作ブロックを AddRef() した後に作る)
+	*/
+	CGrepRunningRestorer( bool& bGrepRunning, CGrepResultView* pcViewDst ) noexcept
+		: m_bGrepRunning( bGrepRunning )
+		, m_pcViewDst( pcViewDst )
+	{
+	}
+
+	CGrepRunningRestorer( const CGrepRunningRestorer& ) = delete;
+	CGrepRunningRestorer& operator = ( const CGrepRunningRestorer& ) = delete;
+
+	//! まだ戻していなければ戻す
+	~CGrepRunningRestorer()
+	{
+		Restore();
+	}
+
+	//! 表示処理の ON/OFF を切り替えたときに、切り替える前の値を渡す(戻すときは、すべてのビューをこの値にする)
+	void SetDrawSwitchOld( bool bDrawSwitchOld ) noexcept
+	{
+		m_optDrawSwitchOld = bDrawSwitchOld;
+	}
+
+	//! 状態を戻す(2 回目からは何もしない)
+	void Restore()
+	{
+		if( m_bRestored ){
+			return;
+		}
+		m_bRestored = true;
+#if defined(_WIN32)
+		m_pcViewDst->SetUndoBuffer();
+#endif
+		m_bGrepRunning = false;
+#if defined(_WIN32)	// Mac 版: アンドゥ・描画は界面层が受け持つ(移植計画のステップ 43)
+		m_pcViewDst->m_bDoing_UndoRedo = false;
+		if( m_optDrawSwitchOld.has_value() ){
+			CEditWnd::getInstance()->SetDrawSwitchOfAllViews( *m_optDrawSwitchOld );
+		}
+#endif
+	}
+
+private:
+	bool&				m_bGrepRunning;		//!< Grep 実行中のフラグ
+	CGrepResultView*	m_pcViewDst;		//!< 出力先のビュー
+	std::optional<bool>	m_optDrawSwitchOld;	//!< 表示処理の ON/OFF を切り替える前の値(切り替えるまでは空)
+	bool				m_bRestored = false;	//!< 戻したか
+};
+
+/*!
+	@brief 1 つのフォルダーの中のファイルを並列に検索するときの、ワーカーごとの正規表現を作る
+
+	編集中のテキストの検索(:HWND:)・Grep置換・単語単位は直列のままにする(空を返す)。
+	単語単位は、文字の種類の判定が文字幅のキャッシュ(スレッドセーフでない)を使うため。
+	正規表現でなければコンパイルはしない(数だけ作る)。
+
+	@param[in]	pattern		検索パターン(SetPattern() でコンパイル済み)
+	@param[in]	gi			Grep実行の入力一式
+	@param[in]	bHwnd		編集中のテキストを検索するか
+	@param[in]	nMaxThreads	スレッドの数の上限(コア数でも抑える。コアが 1 つか、数が取れないときは 2 とみなす。1 なら直列)
+	@return ワーカーごとの正規表現。並列にしないとき・作れなかったときは空
+*/
+std::vector<std::unique_ptr<CBregexp>> CreateWorkerRegexps( const CSearchStringPattern& pattern, const GrepInfo& gi, bool bHwnd, size_t nMaxThreads )
+{
+	std::vector<std::unique_ptr<CBregexp>> vRegexps;
+	if( bHwnd || gi.bGrepReplace || gi.sGrepSearchOption.bWordOnly ){
+		return vRegexps;
+	}
+	// コアが 1 つ(または数が取れずに 0)の環境でも、2 スレッドで並列に検索する(上限が 1 なら直列のまま)
+	const size_t nThreads = std::min<size_t>( nMaxThreads, std::max<size_t>( 2, std::thread::hardware_concurrency() ) );
+	for( size_t i = 0; 1 < nThreads && i < nThreads; ++i ){
+		auto pRegexp = std::make_unique<CBregexp>();
+		if( !pattern.CompileRegexp( *pRegexp ) ){
+			vRegexps.clear();
+			break;
+		}
+		vRegexps.push_back( std::move( pRegexp ) );
+	}
+	return vRegexps;
+}
+
+/*!
+	@brief 検索したファイルの合計(KB)に、ファイル 1 つの大きさを足す
+
+	1KB に満たない端数は切り上げる。足すと上限(10000KB、約 10MB)を超えるなら足さずに、false を返す。
+	ファイルの大きさは 64 ビットのまま比べるので、2TB を超えるファイルでも合計は負にならず、あふれない。
+
+	@param[in,out]	nWorkKB		今までの合計(KB。0 以上、上限以下)。足せたときだけ、足した後の合計にする
+	@param[in]		nFileSize	足すファイルの大きさ(バイト)
+	@retval true	足した
+	@retval false	足すと上限を超えるので、足さなかった(nWorkKB は変えない)
+*/
+bool AddFileSizeKB( int& nWorkKB, ULONGLONG nFileSize )
+{
+	constexpr ULONGLONG LIMIT_KB = 10000;
+	const ULONGLONG nFileSizeKB = nFileSize / 1024 + ( 0 != nFileSize % 1024 ? 1 : 0 );
+	const ULONGLONG nSumKB = static_cast<ULONGLONG>( nWorkKB ) + nFileSizeKB;
+	if( LIMIT_KB < nSumKB ){
+		return false;
+	}
+	nWorkKB = static_cast<int>( nSumKB );
+	return true;
 }
 
 } // namespace grep
@@ -534,6 +680,9 @@ int GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, WCHAR* pszWindowName, WC
 		WCHAR szGrep[100];
 		editInfo->m_bIsModified = false;
 		const EditNode* node = CAppNodeManager::getInstance()->GetEditNode(hWndTarget);
+		if( nullptr == node ){
+			return -1; // 編集ウィンドウの一覧に無い(起動中・終了中のウィンドウなど)
+		}
 		WCHAR* pszTagName = szTitle;
 		if( editInfo->m_bIsGrep ){
 			// Grepは検索キーとタグがぶつかることがあるので単に(Grep)と表示
@@ -677,23 +826,21 @@ DWORD CGrepAgent::DoGrep(
 	pcViewDst->m_bDoing_UndoRedo		= true;
 
 	/* アンドゥバッファの処理 */
-	if( nullptr != pcViewDst->GetDocument()->m_cDocEditor.m_pcOpeBlk ){	/* 操作ブロック */
+	if( nullptr != pcViewDst->GetCommander().GetOpeBlk() ){	/* 操作ブロック */
 //@@@2002.2.2 YAZAKI NULLじゃないと進まないので、とりあえずコメント。＆NULLのときは、new COpeBlkする。
 //		while( NULL != m_pcOpeBlk ){}
 //		delete m_pcOpeBlk;
 //		m_pcOpeBlk = NULL;
 	}
 	else {
-		pcViewDst->GetDocument()->m_cDocEditor.m_pcOpeBlk = new COpeBlk;
-		pcViewDst->GetDocument()->m_cDocEditor.m_nOpeBlkRedawCount = 0;
+		pcViewDst->GetCommander().SetOpeBlk(new COpeBlk);
 	}
-	pcViewDst->GetDocument()->m_cDocEditor.m_pcOpeBlk->AddRef();
+	pcViewDst->GetCommander().GetOpeBlk()->AddRef();
 
-	pcViewDst->m_bCurSrchKeyMark = true;								/* 検索文字列のマーク */
-	pcViewDst->m_strCurSearchKey = gi.cmGrepKey.GetStringPtr();				/* 検索文字列 */
-	pcViewDst->m_sCurSearchOption = gi.sGrepSearchOption;						// 検索オプション
-	pcViewDst->m_nCurSearchKeySequence = GetDllShareData().m_Common.m_sSearch.m_nSearchKeySequence;
 #endif
+
+	// 戻るとき(例外で抜けるときも)に、上で変えた状態を戻す
+	grep::CGrepRunningRestorer cRestorer( this->m_bGrepRunning, pcViewDst );
 
 	// 置換後文字列の準備
 	CNativeW cmemReplace;
@@ -711,8 +858,7 @@ DWORD CGrepAgent::DoGrep(
 			bool bColmnSelect;
 			bool bLineSelect = false;
 			if( !pcViewDst->MyGetClipboardData( cmemReplace, &bColmnSelect, GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste? &bLineSelect: nullptr ) ){
-				this->m_bGrepRunning = false;
-				pcViewDst->m_bDoing_UndoRedo = false;
+				cRestorer.Restore();
 				ErrorMessage( pcViewDst->m_hwndParent, LS(STR_DLGREPLC_CLIPBOARD) );
 				return 0;
 			}
@@ -745,11 +891,15 @@ DWORD CGrepAgent::DoGrep(
 		Grep対象パターンではないことに注意
 	*/
 #if defined(_WIN32)	// Mac 版: 結果の文書の検索文字列の色分けは界面层
+	//	出力先のビューの検索語・検索オプションは、置換後文字列を用意できてから書き換える。
+	//	用意できずに戻ると、検索パターンを作り直さないので、色分けに使う検索パターンと食い違うため。
+	pcViewDst->m_bCurSrchKeyMark = true;								/* 検索文字列のマーク */
+	pcViewDst->m_strCurSearchKey = gi.cmGrepKey.GetStringPtr();				/* 検索文字列 */
+	pcViewDst->m_sCurSearchOption = gi.sGrepSearchOption;						// 検索オプション
+	pcViewDst->m_nCurSearchKeySequence = GetDllShareData().m_Common.m_sSearch.m_nSearchKeySequence;
 	if (!pcViewDst->RefreshSearchPattern())
 	{
-		this->m_bGrepRunning = false;
-		pcViewDst->m_bDoing_UndoRedo = false;
-		pcViewDst->SetUndoBuffer();
+		cRestorer.Restore();
 		return 0;
 	}
 
@@ -769,9 +919,7 @@ DWORD CGrepAgent::DoGrep(
 		pcDlgRunning = std::make_unique<grep::CDlgGrepRunning>();
 		if( nullptr == pcDlgRunning->DoModeless( G_AppInstance(), pcViewDst->m_hwndParent, IDD_GREPRUNNING ) ){
 			// ダイアログを出せなければ、検索せずに終える
-			this->m_bGrepRunning = false;
-			pcViewDst->m_bDoing_UndoRedo = false;
-			pcViewDst->SetUndoBuffer();
+			cRestorer.Restore();
 			return 0;
 		}
 	}
@@ -812,11 +960,7 @@ DWORD CGrepAgent::DoGrep(
 				gi.sGrepSearchOption, &cRegexp);
 		}
 		if( bError ){
-			this->m_bGrepRunning = false;
-#if defined(_WIN32)
-			pcViewDst->m_bDoing_UndoRedo = false;
-			pcViewDst->SetUndoBuffer();
-#endif
+			cRestorer.Restore();
 			return 0;
 		}
 	}
@@ -856,11 +1000,7 @@ DWORD CGrepAgent::DoGrep(
 			nErrorNo = 3;
 		}
 		if( nErrorNo != 0 ){
-			this->m_bGrepRunning = false;
-#if defined(_WIN32)
-			pcViewDst->m_bDoing_UndoRedo = false;
-			pcViewDst->SetUndoBuffer();
-#endif
+			cRestorer.Restore();
 
 			const WCHAR* pszErrorMessage = LS(STR_GREP_ERR_ENUMKEYS0);
 			if( nErrorNo == 1 ){
@@ -893,11 +1033,7 @@ DWORD CGrepAgent::DoGrep(
 
 	// 存在しないフォルダーが含まれるときは、検索・置換を始める前に止める(Issue #2707)
 	if( !AllFoldersExist( vPaths ) ){
-		this->m_bGrepRunning = false;
-#if defined(_WIN32)
-		pcViewDst->m_bDoing_UndoRedo = false;
-		pcViewDst->SetUndoBuffer();
-#endif
+		cRestorer.Restore();
 
 		const sakura::wstring strMessage = LS( STR_DLGGREP5 );
 		if( sGrepOption.bGrepStdout ){
@@ -932,7 +1068,7 @@ DWORD CGrepAgent::DoGrep(
 	if( gi.bGrepReplace ){
 		cmemMessage.AppendString( LS(STR_GREP_REPLACE_TO) );
 		if( gi.bGrepPaste ){
-			cmemMessage.AppendString( LS(STR_GREP_PASTE_CLIPBOAD) );
+			cmemMessage.AppendStringF( LTEXT("%s\r\n"), LS(STR_GREP_PASTE_CLIPBOAD) );
 		}else{
 			cmemMessage.AppendString( LTEXT("\"") );
 			cmemMessage += EscapeStringLiteral(type, cmemReplace);
@@ -958,6 +1094,7 @@ DWORD CGrepAgent::DoGrep(
 			if( sGrepOption.bGrepHeader ){
 				AppendResult( *pcOutput, cmemMessage );
 			}
+			cRestorer.Restore();
 			return 0;
 		}else if( 0 == nHwndRet ){
 			{
@@ -1088,7 +1225,7 @@ DWORD CGrepAgent::DoGrep(
 #if defined(_WIN32)	// Mac 版: リアルタイム表示は界面层(IGrepOutputTarget::IsDrawing)
 	if( !CEditWnd::getInstance()->UpdateTextWrap() )	// 折り返し方法関連の更新
 		CEditWnd::getInstance()->RedrawAllViews( pcViewDst );	//	他のペインの表示を更新
-	const bool bDrawSwitchOld = pcViewDst->SetDrawSwitch(0 != GetDllShareData().m_Common.m_sSearch.m_bGrepRealTimeView);
+	cRestorer.SetDrawSwitchOld( pcViewDst->SetDrawSwitch(0 != GetDllShareData().m_Common.m_sSearch.m_bGrepRealTimeView) );
 #endif
 
 	CGrepEnumOptions cGrepEnumOptions;
@@ -1097,8 +1234,19 @@ DWORD CGrepAgent::DoGrep(
 	CGrepEnumFolders cGrepExceptAbsFolders;
 	cGrepExceptAbsFolders.Enumerates(LTEXT(""), cGrepEnumKeys.m_vecExceptAbsFolderKeys, cGrepEnumOptions);
 
+	// 文字コードの自動判別に使う uchardet.dll を、Grep の間はメインスレッドでも読み込んでおく。
+	// ワーカーのスレッドはファイルごとに作られ、終わるときに DLL を解放するので、
+	// メインスレッドが持っていないと、ファイルごとに DLL が外れては読み込み直すことになる
+	CUchardet cUchardet;
+	cUchardet.InitDll();
+
+	// 1 つのフォルダーの中のファイルを並列に検索するときの、ワーカーごとの正規表現(DoGrep() の間、使い回す)
+	const auto vWorkerRegexpHolders = grep::CreateWorkerRegexps( pattern, gi, nullptr != hWndTarget, m_nMaxGrepThreads );
+	std::vector<CBregexp*> vWorkerRegexps;
+	std::ranges::transform( vWorkerRegexpHolders, std::back_inserter( vWorkerRegexps ), []( const auto& pRegexp ){ return pRegexp.get(); } );
+
 	// 検索の条件と列挙の条件(全ファイル・全フォルダーで共通)
-	const SGrepSearchCond cond{ gi.cmGrepKey.GetStringPtr(), cmemReplace, gi.sGrepSearchOption, sGrepOption, pattern };
+	const SGrepSearchCond cond{ gi.cmGrepKey.GetStringPtr(), cmemReplace, gi.sGrepSearchOption, sGrepOption, pattern, vWorkerRegexps };
 	const SGrepEnumCond enumCond{ cGrepEnumKeys, cGrepExceptAbsFiles, cGrepExceptAbsFolders };
 
 	int nGrepTreeResult = 0;
@@ -1186,18 +1334,12 @@ DWORD CGrepAgent::DoGrep(
 	/* アクティブにする */
 	ActivateFrameWindow( CEditWnd::getInstance()->GetHwnd() );
 
-	/* アンドゥバッファの処理 */
-	pcViewDst->SetUndoBuffer();
+	/* アンドゥバッファの処理・Grep 実行中のフラグ・表示処理ON/OFF を戻す */
+	cRestorer.Restore();
 
 	//	Apr. 13, 2001 genta
 	//	Grep実行後はファイルを変更無しの状態にする．
 	pcViewDst->m_pcEditDoc->m_cDocEditor.SetModified(false,false);
-
-	this->m_bGrepRunning = false;
-	pcViewDst->m_bDoing_UndoRedo = false;
-
-	/* 表示処理ON/OFF */
-	pCEditWnd->SetDrawSwitchOfAllViews( bDrawSwitchOld );
 
 	/* 再描画 */
 	if( !pCEditWnd->UpdateTextWrap() )	// 折り返し方法関連の更新	// 2008.06.10 ryoji
@@ -1206,8 +1348,14 @@ DWORD CGrepAgent::DoGrep(
 	if (!gi.bGrepCurFolder &&
 		!vPaths.empty())
 	{
-		// 現行フォルダーを検索したフォルダーに変更
-		cxx::SetCurrentDirectoryW(vPaths.front());
+		// 現行フォルダーを検索したフォルダーに変更する。
+		// 検索の間にフォルダーが消えた・ネットワークが切れたなどで変えられないときは、変えずにおく
+		try{
+			cxx::SetCurrentDirectoryW(vPaths.front());
+		}
+		catch( const std::system_error& e ){
+			TRACE( "fail: %hs", e.what() );
+		}
 	}
 #else
 	this->m_bGrepRunning = false;
@@ -1237,7 +1385,7 @@ std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
 	const int count = cGrepEnumFilterFiles.GetCount();
 	vFiles.reserve( count );
 	for( int i = 0; i < count; i++ ){
-		vFiles.emplace_back( cGrepEnumFilterFiles.GetFileName( i ), cGrepEnumFilterFiles.GetFileSizeLow( i ) );
+		vFiles.emplace_back( cGrepEnumFilterFiles.GetFileName( i ), cGrepEnumFilterFiles.GetFileSize( i ) );
 	}
 	return vFiles;
 }
@@ -1269,38 +1417,62 @@ int CGrepAgent::DoGrepFiles(
 	// フォルダー名の見出しは、フォルダーごとに 1 回出す
 	out.heading.bFolderName = false;
 
-	for( const auto& target : vFiles ){
-		const LPCWSTR lpFileName = target.strFileName.c_str();
+	// ワーカーごとの正規表現があり、対象ファイルが 2 つ以上なら並列に検索する
+	if( 2 <= std::min( cond.workerRegexps.size(), vFiles.size() ) ){
+		return DoGrepFilesParallel( cond, pRegexp, out, vFiles, { pszPath, pszBasePath, pszFolder } );
+	}
 
+	for( const auto& target : vFiles ){
 		if( grep::IsGrepCanceled( pProgress ) ){
 			return -1;
 		}
 
 		// 定期的に grep 中のファイル名表示を更新
 		if( pProgress->IsFileNameTime() ){
-			pProgress->SetFileName( lpFileName );
+			pProgress->SetFileName( target.strFileName );
 		}
 
-		sakura::wstring currentFile = pszPath;
-		currentFile += PATH_DELIMITER;
-		currentFile += lpFileName;
-		const WCHAR* pszRelPath = (sGrepOption.bGrepSeparateFolder ? lpFileName : currentFile.c_str() + nBasePathLen + 1);
-
-		/* ファイル内の検索 */
-		const SGrepFilePath path{ lpFileName, currentFile.c_str(), pszBasePath, pszFolder, pszRelPath };
-		int nRet;
-		if( sGrepOption.bGrepReplace ){
-			nRet = DoGrepReplaceFile( cond, pRegexp, out, path );
-		}else{
-			nRet = DoGrepFile( cond, pRegexp, out, nullptr, path );
-		}
-
-		AppendResultIfDue( out, cond.pszKey, target.dwFileSizeLow, nWork, nHitCountOld );
+		const int nRet = DoGrepTargetFile( cond, pRegexp, out, target, { pszPath, pszBasePath, pszFolder } );
+		AppendResultIfDue( out, cond.pszKey, target.nFileSize, nWork, nHitCountOld );
 		if( -1 == nRet ){
 			return -1;
 		}
 	}
 	return 0;
+}
+
+/*!
+	@brief 対象ファイル 1 つを、このスレッドで検索する(Grep置換なら置換する)
+
+	@param[in]		cond	検索の条件(全ファイルで共通)
+	@param[in]		pRegexp	正規表現コンパイルデータ。既にコンパイルされている必要がある
+	@param[in,out]	out		結果の出力先と出力の状態
+	@param[in]		target	検索するファイル
+	@param[in]		folder	検索するフォルダーのパス一式
+	@retval -1	中断した
+*/
+int CGrepAgent::DoGrepTargetFile(
+	const SGrepSearchCond&	cond,
+	CBregexp*				pRegexp,
+	SGrepOutput&			out,
+	const SGrepTargetFile&	target,
+	const SGrepFolderPath&	folder
+)
+{
+	const GrepInfo&	sGrepOption = cond.sGrepOption;
+	const LPCWSTR	lpFileName = target.strFileName.c_str();
+	sakura::wstring currentFile = folder.pszPath;
+	currentFile += PATH_DELIMITER;	// Mac 版: パスの区切りは /
+	currentFile += target.strFileName;
+	const size_t	nBasePathLen = sakura::wstring_view( folder.pszBasePath ).size();
+	const WCHAR* pszRelPath = (sGrepOption.bGrepSeparateFolder ? lpFileName : currentFile.c_str() + nBasePathLen + 1);
+
+	/* ファイル内の検索 */
+	const SGrepFilePath path{ lpFileName, currentFile.c_str(), folder.pszBasePath, folder.pszFolder, pszRelPath };
+	if( sGrepOption.bGrepReplace ){
+		return DoGrepReplaceFile( cond, pRegexp, out, path );
+	}
+	return DoGrepFile( cond, pRegexp, out, nullptr, path );
 }
 
 /*!
@@ -1311,18 +1483,18 @@ int CGrepAgent::DoGrepFiles(
 
 	@param[in,out]	out				結果の出力先と出力の状態
 	@param[in]		pszKey			検索キー(空ならファイル検索)
-	@param[in]		dwFileSizeLow	検索したファイルのサイズの下位 32 ビット
+	@param[in]		nFileSize		検索したファイルの大きさ(バイト)
 	@param[in,out]	nWork			前回の出力から検索したファイルの合計(KB)。出力したら 0 にする
 	@param[in,out]	nHitCountOld	前回の出力のときのヒット数の合計。出力したら今の合計にする
 */
-void CGrepAgent::AppendResultIfDue( SGrepOutput& out, const WCHAR* pszKey, DWORD dwFileSizeLow, int& nWork, int& nHitCountOld )
+void CGrepAgent::AppendResultIfDue( SGrepOutput& out, const WCHAR* pszKey, ULONGLONG nFileSize, int& nWork, int& nHitCountOld )
 {
 	// 2003.06.23 Moca リアルタイム表示のときは早めに表示
 	// データ検索のときファイルの合計が最大10MBを超えたら表示
-	if( out.pOutput->IsDrawing() && LCHAR('\0') != pszKey[0] ){
-		nWork += ( dwFileSizeLow + 1023 ) / 1024;
-	}
-	if( out.pOutput->IsDrawing() && 10000 < nWork ){
+	if( out.pOutput->IsDrawing() &&
+		LCHAR('\0') != pszKey[0] &&
+		!grep::AddFileSizeKB( nWork, nFileSize ) ){
+		// 足すと 10MB を超える、または、ファイルが大きすぎる(足せたときは nWork が増える)
 		nHitCountOld = -100; // 即表示
 	}
 	/* 結果出力 */
@@ -1335,6 +1507,251 @@ void CGrepAgent::AppendResultIfDue( SGrepOutput& out, const WCHAR* pszKey, DWORD
 		nWork = 0;
 		nHitCountOld = *out.pnHitCount;
 	}
+}
+
+/*!
+	@brief フォルダー 1 つぶんの対象ファイルを並列に検索し、列挙した順に出力する
+
+	ワーカーごとの正規表現の数だけ、ファイルをワーカーのスレッドで同時に検索する。
+	メインスレッドは列挙した順に結果を待ち、出力していない結果の末尾に足す。
+	先頭のファイルの結果を待つ間も、検索が終わったワーカーの正規表現で次のファイルを検索する
+	(先に終わったファイルの結果は、受け取るまでためておく。ためる数はワーカーの数の 4 倍まで)。
+	中断の確認と進み具合の表示はメインスレッドだけが行い、ファイルの途中の進み具合(大きいファイルの読んだ割合など)は表示しない。
+	m_nMaxParallelFileSize を超えるファイルは、前のファイルの結果を全部受け取ってから、メインスレッドで検索する。
+	ワーカーはファイル全体をメモリに割り当てて読み、結果もファイルの終わりまでためるので、
+	大きいファイルを同時に割り当てない(32 ビット版でアドレス空間が足りなくなる)ためと、途中で結果を出すため。
+
+	@param[in]		cond		検索の条件(全ファイルで共通)
+	@param[in]		pRegexp		メインスレッドで検索するときの正規表現コンパイルデータ
+	@param[in,out]	out			結果の出力先と出力の状態
+	@param[in]		vFiles		対象ファイル(EnumerateGrepTargetFiles() の結果)
+	@param[in]		folder		検索するフォルダーのパス一式
+	@retval 0	正常
+	@retval -1	中断した。出力していない結果は out.cmemMessage に残っている
+*/
+int CGrepAgent::DoGrepFilesParallel(
+	const SGrepSearchCond&	cond,
+	CBregexp*				pRegexp,
+	SGrepOutput&			out,
+	const std::vector<SGrepTargetFile>& vFiles,
+	const SGrepFolderPath&	folder
+)
+{
+	IGrepProgress* const	pProgress = out.pProgress;
+	pProgress->SetFolder( folder.pszFolder );
+	const size_t			nWorkers = std::min( cond.workerRegexps.size(), vFiles.size() );
+	int			nWork = 0;
+	int			nHitCountOld = -100;
+
+	// 結果を受け取っていないワーカーは、ワーカーの数の 4 倍まで(先に終わったファイルの結果をためすぎない)
+	constexpr size_t PENDING_PER_WORKER = 4;
+
+	// 中断のフラグはワーカーより長く残す。抜けるときは、フラグを立ててからワーカーの終わりを待つ(ワーカーを消すときに待つ)
+	std::atomic			bCancel{ false };
+	SGrepWorkerQueue	queue;
+	const grep::CCancelOnExit	cancelOnExit( bCancel );
+	queue.freeRegexps.resize( nWorkers );
+	std::iota( queue.freeRegexps.begin(), queue.freeRegexps.end(), size_t{ 0 } );
+	queue.nMaxPending = nWorkers * PENDING_PER_WORKER;
+
+	for( const auto& target : vFiles ){
+		// 中断されたら、新しいファイルはワーカーに渡さない
+		if( bCancel || grep::IsGrepCanceled( pProgress ) ){
+			return -1;
+		}
+
+		LaunchGrepFiles( queue, cond, bCancel, vFiles, folder );
+		if( pProgress->IsFileNameTime() ){
+			pProgress->SetFileName( target.strFileName );
+		}
+
+		// ワーカーに渡さなかったファイル(大きいファイルか、スレッドを作れなかったとき)は、メインスレッドで検索する
+		// (前のファイルの結果は受け取り済みで、ワーカーは動いていない)
+		if( queue.workers.empty() ){
+			const int nRet = DoGrepTargetFile( cond, pRegexp, out, target, folder );
+			++queue.nNext;
+			AppendResultIfDue( out, cond.pszKey, target.nFileSize, nWork, nHitCountOld );
+			if( -1 == nRet ){
+				return -1;
+			}
+			continue;
+		}
+
+		// 結果を待つ間も、処理中のユーザー操作を受け付け、検索が終わったワーカーの分だけ次のファイルを渡す(待つ前に 1 回は確かめる)
+		do{
+			if( grep::IsGrepCanceled( pProgress ) ){
+				bCancel = true;
+			}
+			LaunchGrepFiles( queue, cond, bCancel, vFiles, folder );
+		}while( !WaitFrontWorker( queue ) );
+		SGrepFileWorker& worker = queue.workers.front();
+		const SGrepFileResult result = worker.result.get();
+		// 待っている間に終わったときは、正規表現をまだ空けていない
+		if( !worker.bReleased ){
+			queue.freeRegexps.push_back( worker.nRegexp );
+		}
+		queue.workers.pop_front();
+
+		MergeGrepFileResult( out, cond.sGrepOption, folder.pszBasePath, folder.pszFolder, result );
+		pProgress->SetHitCount( *out.pnHitCount );
+		AppendResultIfDue( out, cond.pszKey, target.nFileSize, nWork, nHitCountOld );
+		// ワーカーがやめたら(-1)、直列と同じく次のファイルに進まない(次の確認で抜ける)
+		bCancel = bCancel || ( -1 == result.nRet );
+	}
+	// 最後のファイルを待つ間に中断されたときも、中断したことを返す
+	return bCancel ? -1 : 0;
+}
+
+/*!
+	@brief ファイル 1 つの検索を、ワーカーのスレッドで始める
+
+	ワーカーは、見出しを出していない状態から検索し、結果をファイル 1 つぶんの文字列にためる(途中で出力先には足さない)。
+	中断は、メインスレッドが立てるフラグで受け取る。
+
+	@param[in,out]	queue	ワーカーの列(末尾に足す)
+	@param[in]	cond		検索の条件(全ファイルで共通。ワーカーは読むだけ)
+	@param[in]	nRegexp		このワーカーの正規表現(cond.workerRegexps の添字。ほかのワーカーと同時には使わない)
+	@param[in]	bCancel		中断のフラグ(結果を受け取るまで残す)
+	@param[in]	target		検索するファイル(結果を受け取るまで残す)
+	@param[in]	folder		検索するフォルダーのパス一式(指す文字列は結果を受け取るまで残す)
+	@retval false	スレッドを作れなかった(列には足さない。このファイルはメインスレッドで検索する)
+*/
+bool CGrepAgent::LaunchGrepFile(
+	SGrepWorkerQueue&		queue,
+	const SGrepSearchCond&	cond,
+	size_t					nRegexp,
+	const std::atomic<bool>&	bCancel,
+	const SGrepTargetFile&	target,
+	const SGrepFolderPath&	folder
+)
+{
+	CBregexp* const pRegexp = cond.workerRegexps[nRegexp];
+	sakura::wstring currentFile = folder.pszPath;
+	currentFile += PATH_DELIMITER;	// Mac 版: パスの区切りは /
+	currentFile += target.strFileName;
+	const WCHAR* const pszBasePath = folder.pszBasePath;
+	const WCHAR* const pszFolder = folder.pszFolder;
+	const size_t nBasePathLen = sakura::wstring_view( pszBasePath ).size();
+	std::packaged_task<SGrepFileResult()> task( [this, &cond, pRegexp, &bCancel, &target, currentFile = std::move( currentFile ), pszBasePath, pszFolder, nBasePathLen]{
+		const WCHAR* pszRelPath = (cond.sGrepOption.bGrepSeparateFolder ? target.strFileName.c_str() : currentFile.c_str() + nBasePathLen + 1);
+		SGrepFileResult result;
+		grep::CGrepWorkerProgress progress( bCancel );
+		CNativeW cUnicodeBuffer;
+		// ワーカーは出力先に足さない(結果は result.cmemMessage にためる)ので、出力先は無い
+		SGrepOutput out{ nullptr, &progress, &result.nHitCount, result.cmemMessage, cUnicodeBuffer, {}, true };
+		result.nRet = DoGrepFile( cond, pRegexp, out, nullptr, { target.strFileName.c_str(), currentFile.c_str(), pszBasePath, pszFolder, pszRelPath } );
+		result.heading = out.heading;
+		return result;
+	} );
+	SGrepFileWorker& worker = queue.workers.emplace_back();
+	worker.result = task.get_future();
+	worker.nRegexp = nRegexp;
+	try{
+		// 結果ができてから知らせる(知らせを受けたメインスレッドが、結果を見て次のファイルを渡せるように)
+		worker.thread = std::jthread( [fileTask = std::move( task ), &done = queue.done]() mutable {
+			fileTask();
+			done.Notify();
+		} );
+	}catch( const std::system_error& ){
+		queue.workers.pop_back();
+		return false;
+	}
+	return true;
+}
+
+/*!
+	@brief 先頭のワーカーの検索が終わったかを返す
+
+	終わっていなければ、どれかのワーカーが終わるか 10ms たつまで待ってから、もう一度確かめる。
+	ほかのワーカーが終わったときは、呼び出し元がすぐに次のファイルを渡せる。
+
+	@param[in,out]	queue	ワーカーの列(空でないこと)
+	@retval true	先頭のワーカーの検索が終わった
+*/
+bool CGrepAgent::WaitFrontWorker( SGrepWorkerQueue& queue )
+{
+	const auto IsFrontReady = [&queue]{
+		return std::future_status::ready == queue.workers.front().result.wait_for( std::chrono::seconds( 0 ) );
+	};
+	if( IsFrontReady() ){
+		return true;
+	}
+	queue.done.WaitFor( std::chrono::milliseconds( 10 ) );
+	return IsFrontReady();
+}
+
+/*!
+	@brief 検索が終わったワーカーの正規表現を空け、空いた数だけ次のファイルをワーカーに渡す
+
+	正規表現は、ワーカーの検索が終わったら、結果を受け取る前でも次のファイルに使ってよい
+	(検索が終わった後は、そのワーカーは正規表現を使わない)。
+	中断されたとき、結果を受け取っていないワーカーが queue.nMaxPending 個のとき、
+	次のファイルが大きいとき(m_nMaxParallelFileSize を超える。メインスレッドで検索する)、
+	スレッドを作れなかったとき(そのファイルはメインスレッドで検索する)は渡さない。
+
+	@param[in,out]	queue	ワーカーの列と空いている正規表現
+	@param[in]		cond	検索の条件(全ファイルで共通)
+	@param[in]		bCancel	中断のフラグ(結果を受け取るまで残す)
+	@param[in]		vFiles	対象ファイル(結果を受け取るまで残す)
+	@param[in]		folder	検索するフォルダーのパス一式(指す文字列は結果を受け取るまで残す)
+*/
+void CGrepAgent::LaunchGrepFiles(
+	SGrepWorkerQueue&		queue,
+	const SGrepSearchCond&	cond,
+	const std::atomic<bool>&	bCancel,
+	const std::vector<SGrepTargetFile>& vFiles,
+	const SGrepFolderPath&	folder
+)
+{
+	for( auto& worker : queue.workers ){
+		if( !worker.bReleased && std::future_status::ready == worker.result.wait_for( std::chrono::seconds( 0 ) ) ){
+			queue.freeRegexps.push_back( worker.nRegexp );
+			worker.bReleased = true;
+		}
+	}
+	while( !bCancel && !queue.freeRegexps.empty() && queue.workers.size() < queue.nMaxPending
+		&& queue.nNext < vFiles.size() && vFiles[queue.nNext].nFileSize <= m_nMaxParallelFileSize ){
+		if( !LaunchGrepFile( queue, cond, queue.freeRegexps.back(), bCancel, vFiles[queue.nNext], folder ) ){
+			return;
+		}
+		queue.freeRegexps.pop_back();
+		++queue.nNext;
+	}
+}
+
+/*!
+	@brief ワーカーが検索したファイル 1 つぶんの結果を、出力していない結果の末尾に足す
+
+	ワーカーは見出しを出していない状態から検索するので、見出しを出していれば結果の先頭にある。
+	その見出しを除き、まだ出していない見出しだけを出してから、残りを足す。ヒット数の合計も足す。
+
+	@param[in,out]	out			結果の出力先と出力の状態
+	@param[in]		gi			Grep実行の入力一式(正規化済み)
+	@param[in]		baseFolder	検索対象パス(ベースフォルダー)
+	@param[in]		folder		結果に表示するフォルダー
+	@param[in]		result		ワーカーが検索したファイル 1 つぶんの結果(中断していても、途中までの結果を足す)
+*/
+void CGrepAgent::MergeGrepFileResult(
+	SGrepOutput&			out,
+	const GrepInfo&			gi,
+	sakura::wstring_view		baseFolder,
+	sakura::wstring_view		folder,
+	const SGrepFileResult&	result
+)
+{
+	int nHeadingLen = 0;
+	if( result.heading.bBaseFolder || result.heading.bFolderName ){
+		// ワーカーが出した見出しの長さ(見出しを出していない状態から出したもの)
+		CNativeW cmemHeading;
+		SGrepHeading heading;
+		AppendFolderHeadings( cmemHeading, gi, baseFolder, folder, heading.bBaseFolder, heading.bFolderName );
+		nHeadingLen = cmemHeading.GetStringLength();
+		AppendFolderHeadings( out.cmemMessage, gi, baseFolder, folder, out.heading.bBaseFolder, out.heading.bFolderName );
+	}
+	if( const int nLen = result.cmemMessage.GetStringLength(); nHeadingLen < nLen ){
+		out.cmemMessage.AppendString( result.cmemMessage.GetStringPtr() + nHeadingLen, size_t( nLen - nHeadingLen ) );
+	}
+	*out.pnHitCount += result.nHitCount;
 }
 
 /*! @brief Grep実行
@@ -1434,8 +1851,8 @@ int CGrepAgent::DoGrepFile(
 )
 {
 	// 構造体にまとめた引数を、本体で使ってきた名前で受ける(置換後文字列は使わない)
-	[[maybe_unused]] const auto& [pszKey, cmGrepReplace, sSearchOption, sGrepOption, pattern] = cond;
-	auto& [pOutput, pProgress, pnHitCount, cmemMessage, cUnicodeBuffer, heading] = out;
+	[[maybe_unused]] const auto& [pszKey, cmGrepReplace, sSearchOption, sGrepOption, pattern, workerRegexps] = cond;
+	auto& [pOutput, pProgress, pnHitCount, cmemMessage, cUnicodeBuffer, heading, bWorker] = out;
 	const auto& [pszFile, pszFullPath, pszBaseFolder, pszFolder, pszRelPath] = path;
 	int		nHitCount;
 	LONGLONG	nLine;
@@ -1630,7 +2047,7 @@ int CGrepAgent::DoGrepFile(
 					} );
 				}
 			}
-			if( 0 < cmemMessage.GetStringLength() &&
+			if( !bWorker && 0 < cmemMessage.GetStringLength() &&
 				(nHitCount - nOutputHitCount >= 10) &&
 				(::GetTickCount64() - m_lastAddTailTime) >= ADDTAIL_INTERVAL_MILLISEC
 			){
@@ -1794,8 +2211,8 @@ int CGrepAgent::DoGrepReplaceFile(
 )
 {
 	// 構造体にまとめた引数を、本体で使ってきた名前で受ける(検索語は使わない)
-	[[maybe_unused]] const auto& [pszKey, cmGrepReplace, sSearchOption, sGrepOption, pattern] = cond;
-	auto& [pOutput, pProgress, pnHitCount, cmemMessage, cUnicodeBuffer, heading] = out;
+	[[maybe_unused]] const auto& [pszKey, cmGrepReplace, sSearchOption, sGrepOption, pattern, workerRegexps] = cond;
+	[[maybe_unused]] auto& [pOutput, pProgress, pnHitCount, cmemMessage, cUnicodeBuffer, heading, bWorker] = out;
 	const auto& [pszFile, pszFullPath, pszBaseFolder, pszFolder, pszRelPath] = path;
 	LONGLONG	nLine = 0;
 	int		nHitCount = 0;
@@ -1916,9 +2333,9 @@ int CGrepAgent::DoGrepReplaceFile(
 					cOutBuffer.AppendString( &pLine[nCopyFrom], std::max( 0, match->nIndex - nCopyFrom ) );
 					cOutBuffer.AppendNativeData( cmGrepReplace );
 					//	2003.06.10 Moca マッチした文字列の後ろから次の検索を開始する
-					//	長さ 0 の一致では、写し始める位置も探し始める位置と一緒に 1 文字進む(#2743 の 4。今の動きのまま)
 					nStart = CLineMatchFinder::GetNextStart( pLine, nLineLen, *match );
-					nCopyFrom = nStart;
+					//	長さ 0 の一致では探し始める位置だけを 1 文字進め、飛ばした文字は次に写す(#2851)
+					nCopyFrom = match->nIndex + match->nLength;
 				}
 				if( nCopyFrom < nLineLen ){
 					cOutBuffer.AppendString( &pLine[nCopyFrom], nLineLen - nCopyFrom );

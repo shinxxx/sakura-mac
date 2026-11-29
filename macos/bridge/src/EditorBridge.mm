@@ -1943,10 +1943,10 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 }
 
 + (ECGrepDialogCheck *)checkDialogFile:(NSString *)file excludeFile:(NSString *)excludeFile excludeFolder:(NSString *)excludeFolder
-	folders:(NSString *)folders base:(NSString *)base fromThisText:(BOOL)fromThisText
+	folders:(NSString *)folders base:(NSString *)base fromThisText:(BOOL)fromThisText exceptFileRegexp:(BOOL)exceptFileRegexp
 {
 	return [[ECGrepDialogCheck alloc] initWithCheck:core::CheckGrepDialog(ToText(file), ToText(excludeFile), ToText(excludeFolder),
-		ToText(folders), ToText(base), fromThisText == YES)];
+		ToText(folders), ToText(base), fromThisText == YES, exceptFileRegexp == YES)];
 }
 
 + (NSString *)sourceToken:(uint64_t)sourceID { return ToNSString(core::GrepSourceToken(sourceID)); }

@@ -46,7 +46,7 @@ jobs:
           python-version: ${{ vars.PYTHON_VERSION || '3.14.3' }}
 
       - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           activate-environment: true
 
@@ -96,7 +96,7 @@ jobs:
         python-version: ${{ vars.PYTHON_VERSION || '3.14.3' }}
 
     - name: Install the latest version of uv
-      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         activate-environment: true
 
@@ -276,7 +276,7 @@ jobs:
     # SonarQubeのBuild Wrapperをインストールする
     - name: Install Build Wrapper
       if: ${{ matrix.platform == 'x64' && matrix.config == 'Debug' }}
-      uses: SonarSource/sonarqube-scan-action/install-build-wrapper@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8.4.0
+      uses: SonarSource/sonarqube-scan-action/install-build-wrapper@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
 
     # OpenCppCoverageをインストールする
     - name: Install OpenCppCoverage (winget)
@@ -337,7 +337,7 @@ jobs:
         architecture: ${{ matrix.platform == 'Win32' && 'x86' || 'x64' }}
 
     - name: Install the latest version of uv
-      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         activate-environment: true
 
@@ -456,13 +456,14 @@ jobs:
       if: ${{ matrix.config == 'Release' }}
       shell: cmd
 
+    ## リリースできる状態になるまで、公開停止
     ## see https://github.com/actions/upload-artifact
-    - name: Upload Installer
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: ${{ matrix.config == 'Release' }}
-      with:
-        name: Installer ${{ matrix.platform }} ${{ matrix.config }}
-        path: 'sakura-*-Installer.zip'
+    ## - name: Upload Installer
+    ##   uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+    ##   if: ${{ matrix.config == 'Release' }}
+    ##   with:
+    ##     name: Installer ${{ matrix.platform }} ${{ matrix.config }}
+    ##     path: 'sakura-*-Installer.zip'
 
     - name: Upload Exe
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

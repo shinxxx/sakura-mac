@@ -47,6 +47,11 @@
 #include "sakura_rc.h"
 #include "config/system_constants.h"
 
+auto GetDragSourceView()
+{
+	return GetEditWnd().GetDragSourceView();
+}
+
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
 //                      マウスイベント                         //
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
@@ -1662,25 +1667,51 @@ void CEditView::OnLBUTTONDBLCLK( WPARAM fwKeys, int _xPos , int _yPos )
 //                           D&D                               //
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
 
-STDMETHODIMP CEditView::DragEnter( LPDATAOBJECT pDataObject, DWORD dwKeyState, POINTL pt, LPDWORD pdwEffect )
+void CEditView::EnterDragMode()
+{
+	_SetDragMode(true);
+}
+
+void CEditView::LeaveDragMode()
+{
+	_SetDragMode(false);
+
+	// 非アクティブ時は表示状態を非アクティブに戻す
+	if (!::GetActiveWindow()) {
+		OnKillFocus();
+	}
+}
+
+IFACEMETHODIMP CEditView::DragEnter(
+	LPDATAOBJECT pDataObject,
+	DWORD dwKeyState,
+	POINTL pt,
+	LPDWORD pdwEffect
+)
 {
 	DEBUG_TRACE( LTEXT("CEditView::DragEnter()\n") );
 	//「OLEによるドラッグ & ドロップを使う」オプションが無効の場合にはドロップを受け付けない
 	if(!GetDllShareData().m_Common.m_sEdit.m_bUseOLE_DragDrop)return E_UNEXPECTED;
 
 	//編集禁止の場合はドロップを受け付けない
-	if(!m_pcEditDoc->IsEditable())return E_UNEXPECTED;
+	if (!GetDocument()->IsEditable()) return E_UNEXPECTED;
 
-	if( pDataObject == nullptr || pdwEffect == nullptr )
+	if (!pDataObject)
+		return E_UNEXPECTED;
+
+	if (!pdwEffect)
 		return E_INVALIDARG;
 
-	m_cfDragData = GetAvailableClipFormat( pDataObject );
-	if( m_cfDragData == 0 )
+	m_Formats = GetAvailableClipFormats(pDataObject);
+
+	// ドラッグデータがフォーマットを含んでいない（あり得ない。）
+	if (m_Formats.empty()) return E_INVALIDARG;
+
+	// ファイルを受け付けるのは右ボタンで入ってきたときだけ
+	if (IsDragFile() &&
+		!(dwKeyState & MK_RBUTTON))
+	{
 		return E_INVALIDARG;
-	else if( m_cfDragData == CF_HDROP ){
-		// 右ボタンで入ってきたときだけファイルをビューで取り扱う
-		if( !(MK_RBUTTON & dwKeyState) )
-			return E_INVALIDARG;
 	}
 
 	/* 自分をアクティブペインにする */
@@ -1691,16 +1722,23 @@ STDMETHODIMP CEditView::DragEnter( LPDATAOBJECT pDataObject, DWORD dwKeyState, P
 	m_nCaretPosX_Prev_DragEnter = GetCaret().m_nCaretPosX_Prev;
 
 	// ドラッグデータは矩形か
-	m_bDragBoxData = IsDataAvailable( pDataObject, (CLIPFORMAT)::RegisterClipboardFormat( LTEXT("MSDEVColumnSelect") ) );
+	m_bDragBoxData = m_Formats.contains(CDataObject::cfColumnSelect);
 
-	/* 選択テキストのドラッグ中か */
-	_SetDragMode( TRUE );
+	// ドラッグモードを開始する
+	EnterDragMode();
 
-	DragOver( dwKeyState, pt, pdwEffect );
-	return S_OK;
+	return DragOver(
+		dwKeyState,
+		pt,
+		pdwEffect
+	);
 }
 
-STDMETHODIMP CEditView::DragOver( DWORD dwKeyState, POINTL pt, LPDWORD pdwEffect )
+IFACEMETHODIMP CEditView::DragOver(
+	DWORD dwKeyState,
+	POINTL pt,
+	LPDWORD pdwEffect
+)
 {
 	DEBUG_TRACE( LTEXT("CEditView::DragOver()\n") );
 
@@ -1708,16 +1746,16 @@ STDMETHODIMP CEditView::DragOver( DWORD dwKeyState, POINTL pt, LPDWORD pdwEffect
 	::ScreenToClient( GetHwnd(), (LPPOINT)&pt );
 	OnMOUSEMOVE( dwKeyState, pt.x , pt.y );
 
-	if ( pdwEffect == nullptr )
+	if (!pdwEffect)
 		return E_INVALIDARG;
 
-	*pdwEffect = TranslateDropEffect( m_cfDragData, dwKeyState, pt, *pdwEffect );
-
-	CEditView* pcDragSourceView = GetEditWnd().GetDragSourceView();
+	*pdwEffect = TranslateDropEffect(dwKeyState, *pdwEffect);
 
 	// ドラッグ元が他ビューで、このビューのカーソルがドラッグ元の選択範囲内の場合は禁止マークにする
 	// ※自ビューのときは禁止マークにしない（他アプリでも多くはそうなっている模様）	// 2009.06.09 ryoji
-	if( pcDragSourceView && !IsDragSource() &&
+	if (auto pcDragSourceView = GetDragSourceView();
+		pcDragSourceView &&
+		IsDragSource() &&
 		!pcDragSourceView->IsCurrentPositionSelected( GetCaret().GetCaretLayoutPos() )
 	){
 		*pdwEffect = DROPEFFECT_NONE;
@@ -1726,26 +1764,29 @@ STDMETHODIMP CEditView::DragOver( DWORD dwKeyState, POINTL pt, LPDWORD pdwEffect
 	return S_OK;
 }
 
-STDMETHODIMP CEditView::DragLeave( void )
+IFACEMETHODIMP CEditView::DragLeave()
 {
 	DEBUG_TRACE( LTEXT("CEditView::DragLeave()\n") );
-	/* 選択テキストのドラッグ中か */
-	_SetDragMode( FALSE );
+
+	// ドラッグモードを終了する
+	LeaveDragMode();
 
 	// DragEnter時のカーソル位置を復元	// 2007.12.09 ryoji
 	// ※範囲選択中のときに選択範囲とカーソルが分離すると変だから
 	GetCaret().MoveCursor( m_ptCaretPos_DragEnter, false );
 	GetCaret().m_nCaretPosX_Prev = m_nCaretPosX_Prev_DragEnter;
-	RedrawAll();	// ルーラー、アンダーライン、カーソル位置表示更新
-
-	// 非アクティブ時は表示状態を非アクティブに戻す	// 2007.12.09 ryoji
-	if( ::GetActiveWindow() == nullptr )
-		OnKillFocus();
+	if (!IsDragSource())	// ドラッグ元の場合はここでは再描画不要（DragDrop後処理のSetActivePaneで再描画される）
+		RedrawAll();		// ルーラー、アンダーライン、カーソル位置表示更新
 
 	return S_OK;
 }
 
-STDMETHODIMP CEditView::Drop( LPDATAOBJECT pDataObject, DWORD dwKeyState, POINTL pt, LPDWORD pdwEffect )
+IFACEMETHODIMP CEditView::Drop(
+	LPDATAOBJECT pDataObject,
+	DWORD dwKeyState,
+	POINTL pt,
+	LPDWORD pdwEffect
+)
 {
 	DEBUG_TRACE( LTEXT("CEditView::Drop()\n") );
 	BOOL		bBoxData;
@@ -1758,33 +1799,30 @@ STDMETHODIMP CEditView::Drop( LPDATAOBJECT pDataObject, DWORD dwKeyState, POINTL
 	CLayoutRange sSelectBgn_Old;
 	CLayoutRange sSelect_Old;
 
-	/* 選択テキストのドラッグ中か */
-	_SetDragMode( FALSE );
+	// ドラッグモードを終了する
+	LeaveDragMode();
 
-	// 非アクティブ時は表示状態を非アクティブに戻す	// 2007.12.09 ryoji
-	if( ::GetActiveWindow() == nullptr )
-		OnKillFocus();
+	if (!pDataObject)
+		return E_UNEXPECTED;
 
-	if( pDataObject == nullptr || pdwEffect == nullptr )
+	if (!pdwEffect)
 		return E_INVALIDARG;
 
-	CLIPFORMAT cf;
-	cf = GetAvailableClipFormat( pDataObject );
-	if( cf == 0 )
+	// ドラッグデータがフォーマットを含んでいない（あり得ない。）
+	if (m_Formats.empty()) return E_INVALIDARG;
+
+	*pdwEffect = TranslateDropEffect(dwKeyState, *pdwEffect);
+
+	if (DROPEFFECT_NONE == *pdwEffect)
 		return E_INVALIDARG;
 
-	*pdwEffect = TranslateDropEffect( cf, dwKeyState, pt, *pdwEffect );
-	if( *pdwEffect == DROPEFFECT_NONE )
-		return E_INVALIDARG;
-
-	// ファイルドロップは PostMyDropFiles() で処理する
-	if( cf == CF_HDROP )
-		return PostMyDropFiles( pDataObject );
+	// ファイルドロップは WM_DROPFILESハンドラ で処理する
+	if (IsDragFile())
+		return SendDropFiles(pDataObject);
 
 	// 外部からのドロップは以後の処理ではコピーと同様に扱う
-	CEditView* pcDragSourceView = GetEditWnd().GetDragSourceView();
+	const auto pcDragSourceView = GetDragSourceView();
 	bMove = (*pdwEffect == DROPEFFECT_MOVE) && pcDragSourceView;
-	bBoxData = m_bDragBoxData;
 
 	// カーソルが選択範囲内にあるときはコピー／移動しない	// 2009.06.09 ryoji
 	if( pcDragSourceView &&
@@ -1793,12 +1831,17 @@ STDMETHODIMP CEditView::Drop( LPDATAOBJECT pDataObject, DWORD dwKeyState, POINTL
 		// DragEnter時のカーソル位置を復元
 		// Note. ドラッグ元が他ビューでもマウス移動が速いと稀にここにくる可能性がありそう
 		*pdwEffect = DROPEFFECT_NONE;
-		GetCaret().MoveCursor( m_ptCaretPos_DragEnter, false );
-		GetCaret().m_nCaretPosX_Prev = m_nCaretPosX_Prev_DragEnter;
-		if( !IsDragSource() )	// ドラッグ元の場合はここでは再描画不要（DragDrop後処理のSetActivePaneで再描画される）
-			RedrawAll();	// ←主に以後の非アクティブ化に伴うアンダーライン消しのために一度更新して整合をとる
-		return S_OK;
+
+		return DragLeave();
 	}
+
+	bBoxData = m_bDragBoxData;
+
+	CLIPFORMAT cf = 0;
+
+	if (m_Formats.contains(CDataObject::cfSakuraClip)) cf = CDataObject::cfSakuraClip;
+	if (0 == cf && m_Formats.contains(CF_UNICODETEXT)) cf = CF_UNICODETEXT;
+	if (0 == cf && m_Formats.contains(CF_TEXT)) cf = CF_TEXT;
 
 	// ドロップデータの取得
 	HGLOBAL hData = GetGlobalData( pDataObject, cf );
@@ -1824,10 +1867,7 @@ STDMETHODIMP CEditView::Drop( LPDATAOBJECT pDataObject, DWORD dwKeyState, POINTL
 	}
 
 	// アンドゥバッファの準備
-	if( nullptr == m_cCommander.GetOpeBlk() ){
-		m_cCommander.SetOpeBlk(new COpeBlk);
-	}
-	m_cCommander.GetOpeBlk()->AddRef();
+	auto undoBuffer = GetDocEditor().AllocUndoBuffer();
 
 	/* 移動の場合、位置関係を算出 */
 	if( bMove ){
@@ -2015,8 +2055,8 @@ STDMETHODIMP CEditView::Drop( LPDATAOBJECT pDataObject, DWORD dwKeyState, POINTL
 	}
 	GetSelectionInfo().DrawSelectArea();
 
-	/* アンドゥバッファの処理 */
-	SetUndoBuffer();
+	// アンドゥバッファの後始末
+	undoBuffer = nullptr;
 
 	::GlobalUnlock( hData );
 	// 2004.07.12 fotomo/もか メモリリークの修正
@@ -2027,41 +2067,146 @@ STDMETHODIMP CEditView::Drop( LPDATAOBJECT pDataObject, DWORD dwKeyState, POINTL
 	return S_OK;
 }
 
-/** 独自ドロップファイルメッセージをポストする
-	@date 2008.06.20 ryoji 新規作成
-*/
-STDMETHODIMP CEditView::PostMyDropFiles( LPDATAOBJECT pDataObject )
+/*!
+ * @brief ファイルリストをドロップする
+ *
+ * @param[in] hDrop ドロップされたファイルリストのハンドル
+ * @param[in] nCommand 独自ポッパップメニューのコマンドID
+ */
+void CEditView::DropFiles(
+	HDROP hDrop,
+	int nCommand
+)
 {
-	HGLOBAL hData = GetGlobalData( pDataObject, CF_HDROP );
-	if( hData == nullptr )
-		return E_INVALIDARG;
-	LPVOID pData = ::GlobalLock( hData );
-	SIZE_T nSize = ::GlobalSize( hData );
+	// ドロップされたファイルリストを取得する
+	cxx::GlobalDropFiles files{ hDrop };
 
-	// ドロップデータをコピーしてあとで独自のドロップファイル処理を行う
-	HGLOBAL hDrop = ::GlobalAlloc( GHND | GMEM_DDESHARE, nSize );
-	memcpy_raw( ::GlobalLock( hDrop ), pData, nSize );
-	::GlobalUnlock( hDrop );
-	::PostMessageAny(
-		GetHwnd(),
-		MYWM_DROPFILES,
-		(WPARAM)hDrop,
-		0
+	// 取得できなければ抜ける
+	if (!files) return;
+
+	// ファイルパスの配列を取得する
+	const auto paths = files.data();
+
+	// 不要になった紐付けを解除する
+	files.release();
+
+	// 配列が空なら抜ける
+	if (paths.empty()) return;
+
+	// ドキュメントの改行コードを取得する
+	sakura::wstring eol{ GetDocument()->m_cDocEditor.GetNewLineCode().GetValue2()};
+
+	// 挿入するテキストを作成するバッファ
+	sakura::wstring buffer;
+
+	// ドロップされたファイルパスをバッファに詰める
+	for (const auto& path : paths) {
+		if (100 == nCommand) {	// パス名
+			buffer += path;
+		} else if (101 == nCommand) {	// ファイル名
+			buffer += path.filename();
+		}
+
+		buffer += eol;
+	}
+
+	buffer.resize(buffer.length() - eol.length());	// 最後の改行を削除
+
+	// ドロップされたテキストを挿入する
+	DropText(buffer);
+}
+
+/*!
+ * @brief テキストをドロップする
+ *
+ * @param[in] text ドロップされたテキスト
+ *
+ * @note 仮置き
+ * @note CViewCommanderに移植したほうがよいはず。
+ */
+void CEditView::DropText(
+	sakura::wstring_view text
+)
+{
+	// 選択範囲の選択解除
+	if (GetSelectionInfo().IsTextSelected()) {
+		GetSelectionInfo().DisableSelectArea(true);
+	}
+
+	auto& cLayoutMgr = GetLayoutMgr();
+
+	// 挿入前のキャレット位置を記憶する
+	// ドラッグ＆ドロップではキャレット位置が行終端より右側になることはない。
+	const auto logicPos = GetCaret().GetCaretLogicPos();
+
+	// テキスト挿入
+	GetCommander().HandleCommand( F_INSTEXT_W, true, LPARAM(text.data()), LPARAM(text.length()), TRUE, 0L );
+
+	// 挿入したテキストを選択する
+	CLayoutPoint ptSelectFrom;
+	cLayoutMgr.LogicToLayout(
+		logicPos,
+		&ptSelectFrom
 	);
 
-	::GlobalUnlock( hData );
-	if( 0 == (GMEM_LOCKCOUNT & ::GlobalFlags( hData )) ){
-		::GlobalFree( hData );
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );
+	GetSelectionInfo().DrawSelectArea();
+}
+
+/*!
+ * @brief WM_DROPFILESハンドラを呼び出す
+ *
+ * OLEクリップボードデータからHDROPを取得し、
+ * WM_DROPFILESハンドラを呼び出す。
+ *
+ * @date 2008.06.20 ryoji 独自メッセージをポストする関数として新規作成
+ */
+HRESULT CEditView::SendDropFiles(
+	LPDATAOBJECT pDataObject
+)
+{
+	STGMEDIUM me = {};
+
+	FORMATETC fe{};
+	fe.cfFormat = CF_HDROP;
+	fe.ptd = nullptr;
+	fe.dwAspect = DVASPECT_CONTENT;
+	fe.lindex = -1;
+	fe.tymed = TYMED_HGLOBAL;
+
+	if (!pDataObject ||
+		FAILED(pDataObject->QueryGetData(&fe)) ||
+		FAILED(pDataObject->GetData(&fe, &me)))
+	{
+		return E_INVALIDARG;
 	}
+
+	// 取得したデータを複製する
+	const auto hDrop = HDROP(::OleDuplicateData(me.hGlobal, CF_HDROP, GMEM_MOVEABLE));
+
+	// IDataObjectが確保したストレージを解放する
+	::ReleaseStgMedium(&me);
+
+	// メモリ確保に失敗していたら抜けておく
+	if (!hDrop) return E_OUTOFMEMORY;
+
+	// 複製したHDROPはWM_DROPFILESハンドラ内のDragFinishで解放される
+	FORWARD_WM_DROPFILES(GetHwnd(), hDrop, DispatchEvent);
 
 	return S_OK;
 }
 
-/** 独自ドロップファイルメッセージ処理
-	@date 2008.06.20 ryoji 新規作成
-*/
-void CEditView::OnMyDropFiles( HDROP hDrop )
+/*!
+ * @brief WM_DROPFILESハンドラ
+ *
+ * ファイルがドロップされたときに送られてくる。
+ *
+ * @date 2008.06.20 ryoji 独自メッセージのハンドラとして新規作成
+ */
+void CEditView::OnDropFiles(HWND, HDROP hDrop)
 {
+	if (!hDrop) return;
+
 	// 普通にメニュー操作ができるように入力状態をフォアグランドウィンドウにアタッチする
 	int nTid2 = ::GetWindowThreadProcessId( ::GetForegroundWindow(), nullptr );
 	int nTid1 = ::GetCurrentThreadId();
@@ -2083,10 +2228,18 @@ void CEditView::OnMyDropFiles( HDROP hDrop )
 	::InsertMenu( hMenu, 3, MF_BYPOSITION | MF_STRING, 110, LS(STR_VIEW_MOUSE_MENU_OPEN) );
 	::InsertMenu( hMenu, 4, MF_BYPOSITION | MF_SEPARATOR, 0, nullptr);	// セパレータ
 	::InsertMenu( hMenu, 5, MF_BYPOSITION | MF_STRING, IDCANCEL, LS(STR_VIEW_MOUSE_MENU_CANCEL) );
-	int nId = ::TrackPopupMenu( hMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_LEFTBUTTON | TPM_RETURNCMD,
-									( pt.x > rcWork.left )? pt.x: rcWork.left,
-									( pt.y < rcWork.bottom )? pt.y: rcWork.bottom,
-								0, hwnd, nullptr);
+
+	const auto nId = GetEditWnd().TrackPopupMenu(
+		hMenu,
+		TPM_LEFTALIGN
+		| TPM_TOPALIGN
+		| TPM_RETURNCMD		//選択されたメニューIDを戻り値で返す
+		,
+		rcWork.left < pt.x ? pt.x : rcWork.left,
+		pt.y < rcWork.bottom ? pt.y : rcWork.bottom,
+		hwnd
+	);
+
 	::DestroyMenu( hMenu );
 
 	::DestroyWindow( hwnd );
@@ -2098,102 +2251,31 @@ void CEditView::OnMyDropFiles( HDROP hDrop )
 	switch( nId ){
 	case 110:	// ファイルを開く
 		// 通常のドロップファイル処理を行う
-		::SendMessageAny( GetEditWnd().GetHwnd(), WM_DROPFILES, (WPARAM)hDrop, 0 );
+		FORWARD_WM_DROPFILES(GetEditWnd().GetHwnd(), hDrop, GetEditWnd().DispatchEvent);
 		break;
 
 	case 100:	// パス名を貼り付ける
 	case 101:	// ファイル名を貼り付ける
-	{
-		CNativeW cmemBuf;
-		UINT nFiles;
-		WCHAR szPath[_MAX_PATH];
-		WCHAR szExt[_MAX_EXT];
-		WCHAR szWork[_MAX_PATH];
+		// ドロップされたファイルリストを挿入する
+		DropFiles(hDrop, nId);
 
-		nFiles = ::DragQueryFile( hDrop, 0xFFFFFFFF, nullptr, 0 );
-		for( UINT i = 0; i < nFiles; i++ ){
-			::DragQueryFile( hDrop, i, szPath, int(std::size(szPath)) );
-			if( !::GetLongFileName( szPath, szWork ) )
-				continue;
-			if( nId == 100 ){	// パス名
-				::lstrcpy( szPath, szWork );
-			}else if( nId == 101 ){	// ファイル名
-				_wsplitpath_s( szWork, nullptr, 0, nullptr, 0, szPath, std::size(szPath), szExt, std::size(szExt) );
-				::wcsncat_s(szPath, szExt, _TRUNCATE);
-			}
-			cmemBuf.AppendString( szPath );
-			if( nFiles > 1 ){
-				cmemBuf.AppendString( m_pcEditDoc->m_cDocEditor.GetNewLineCode().GetValue2() );
-			}
-		}
-		::DragFinish( hDrop );
+		// 意図的に fallthrough させる
+		[[fallthrough]];
 
-		// 選択範囲の選択解除
-		if( GetSelectionInfo().IsTextSelected() ){
-			GetSelectionInfo().DisableSelectArea( true );
-		}
-
-		// 挿入前のキャレット位置を記憶する
-		// （キャレットが行終端より右の場合は埋め込まれる空白分だけ桁位置をシフト）
-		CLogicPoint ptCaretLogicPos_Old = GetCaret().GetCaretLogicPos();
-		const CLayout* pcLayout;
-		CLogicInt nLineLen;
-		CLayoutPoint ptCaretLayoutPos_Old = GetCaret().GetCaretLayoutPos();
-		if( m_pcEditDoc->m_cLayoutMgr.GetLineStr( ptCaretLayoutPos_Old.GetY2(), &nLineLen, &pcLayout ) ){
-			CLayoutInt nLineAllColLen;
-			LineColumnToIndex2( pcLayout, ptCaretLayoutPos_Old.GetX2(), &nLineAllColLen );
-			if( nLineAllColLen > CLayoutInt(0) ){	// 行終端より右の場合には nLineAllColLen に行全体の表示桁数が入っている
-				ptCaretLogicPos_Old.SetX(
-					ptCaretLogicPos_Old.GetX2()
-					+ (Int)(ptCaretLayoutPos_Old.GetX2() - nLineAllColLen)
-				);
-			}
-		}
-
-		// テキスト挿入
-		GetCommander().HandleCommand( F_INSTEXT_W, true, (LPARAM)cmemBuf.GetStringPtr(), cmemBuf.GetStringLength(), TRUE, 0 );
-
-		// 挿入前のキャレット位置から挿入後のキャレット位置までを選択範囲にする
-		CLayoutPoint ptSelectFrom;
-		m_pcEditDoc->m_cLayoutMgr.LogicToLayout(
-			ptCaretLogicPos_Old,
-			&ptSelectFrom
-		);
-		GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
-		GetSelectionInfo().DrawSelectArea();
-		break;
-	}
 	default:
+		// メモリ解放
+		::DragFinish(hDrop);
 		break;
 	}
-
-	// メモリ解放
-	::GlobalFree( hDrop );
 }
 
-CLIPFORMAT CEditView::GetAvailableClipFormat( LPDATAOBJECT pDataObject )
+DWORD CEditView::TranslateDropEffect(
+	DWORD dwKeyState,
+	DWORD dwEffect
+) const
 {
-	CLIPFORMAT cf = 0;
-	CLIPFORMAT cfSAKURAClip = CClipboard::GetSakuraFormat();
-
-	if( IsDataAvailable(pDataObject, cfSAKURAClip) )
-		cf = cfSAKURAClip;
-	else if( IsDataAvailable(pDataObject, CF_UNICODETEXT) )
-		cf = CF_UNICODETEXT;
-	else if( IsDataAvailable(pDataObject, CF_TEXT) )
-		cf = CF_TEXT;
-	else if( IsDataAvailable(pDataObject, CF_HDROP) )	// 2008.06.20 ryoji
-		cf = CF_HDROP;
-
-	return cf;
-}
-
-DWORD CEditView::TranslateDropEffect( CLIPFORMAT cf, DWORD dwKeyState, [[maybe_unused]] POINTL pt, DWORD dwEffect )
-{
-	if( cf == CF_HDROP )	// 2008.06.20 ryoji
+	if (IsDragFile())
 		return DROPEFFECT_LINK;
-
-	CEditView* pcDragSourceView = GetEditWnd().GetDragSourceView();
 
 	// 2008.06.21 ryoji
 	// Win 98/Me 環境では外部からのドラッグ時に GetKeyState() ではキー状態を正しく取得できないため、
@@ -2201,7 +2283,9 @@ DWORD CEditView::TranslateDropEffect( CLIPFORMAT cf, DWORD dwKeyState, [[maybe_u
 #if 1
 	// ドラッグ元が外部ウィンドウかどうかによって受け方を変える
 	// ※汎用テキストエディタではこちらが主流っぽい
-	if( pcDragSourceView ){
+	if (const auto pcDragSourceView = GetDragSourceView();
+		pcDragSourceView)
+	{
 #else
 	// ドラッグ元が移動を許すかどうかによって受け方を変える
 	// ※MS 製品（MS Office, Visual Studioなど）ではこちらが主流っぽい
@@ -2214,9 +2298,24 @@ DWORD CEditView::TranslateDropEffect( CLIPFORMAT cf, DWORD dwKeyState, [[maybe_u
 	return dwEffect;
 }
 
-bool CEditView::IsDragSource( void )
+bool CEditView::IsDragFile() const
 {
-	return ( this == GetEditWnd().GetDragSourceView() );
+	return
+		!IsDragText() &&
+		m_Formats.contains(CF_HDROP);
+}
+
+bool CEditView::IsDragSource() const
+{
+	return this == GetDragSourceView();
+}
+
+bool CEditView::IsDragText() const
+{
+	return
+		m_Formats.contains(CClipboard::GetSakuraFormat()) ||
+		m_Formats.contains(CF_UNICODETEXT) ||
+		m_Formats.contains(CF_TEXT);
 }
 
 /*!
@@ -2259,15 +2358,14 @@ void CEditView::DragSelection()
 		// 移動範囲を削除する
 		// ドロップ先が移動を処理したが自ドキュメントにここまで変更が無い
 		// →ドロップ先は外部のウィンドウである
-		if (!GetCommander().GetOpeBlk()) {
-			GetCommander().SetOpeBlk(new COpeBlk);
-		}
-		GetCommander().GetOpeBlk()->AddRef();
+
+		// アンドゥバッファの準備
+		auto undoBuffer = GetDocEditor().AllocUndoBuffer();
 
 		// 選択範囲を削除
 		DeleteData(true);
 
-		// アンドゥバッファの処理
-		SetUndoBuffer();
+		// アンドゥバッファの後始末
+		undoBuffer = nullptr;
 	}
 }

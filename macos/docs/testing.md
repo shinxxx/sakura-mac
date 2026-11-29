@@ -61,6 +61,12 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
 
 编辑区把全部文字作为辅助功能的值（`accessibilityValue`）公开，标识是 `editor`，测试用 `app.textViews["editor"].value` 读出文字来比较。
 
+### 中文・日文输入法的测试（第 50 步）
+
+- 单元测试 `CJKInputTests`：用 `NSTextInputClient` 的 `setMarkedText`・`insertText` 模拟输入法（未确定文字、分文节转换、确定、Esc 取消），再测贴付、撤销、字形的绘制（宽度、不重叠、各字形不同），以及 UTF-8・UTF-16・SJIS・EUC-JP・GBK・GB18030・Big5 的保存（逐字节对照）和重新打开。不依赖用户 Mac 上的输入法，GitHub 上也跑。
+- 界面测试 `testJapaneseInputMethod`・`testChineseInputMethod`：用真的输入法（日文ローマ字入力、简体拼音）。`-SakuraUITestingInputSource <ID>` 让编辑区成为输入对象时切换到这个输入法。按键的经过：测试把要按的键写到测试专用的剪贴板 `jp.sakura-editor.uitesting.keys`，App 看到后按 US 配列的虚拟键码一个一个做成按键事件，交给编辑区的 input context（输入法）。不用 `XCUIApplication.typeText`（把文字直接交给 App，经过不了输入法；按键时还会临时切换键盘，日文输入法因此把输入中的文字确定掉），也不从测试程序发送 `CGEvent`（需要「辅助功能」的权限）。未确定文字通过编辑区的 `accessibilityPlaceholderValue` 读出。没有启用这个输入法的机器（GitHub）上跳过，不替用户启用。测试结束时切回开始时的输入法，run-tests.sh 结束时再确认一次。
+- 界面测试的截图（`keepScreenshot`，只截窗口；失败时的截图也只截 App 的窗口，不截全屏）由 run-tests.sh 导出到 `<输出目录>/screenshots/`。
+
 ## 加测试
 
 - 每一步加新功能时，在对应的层加测试；界面测试只加用户会走的主要操作。

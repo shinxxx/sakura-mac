@@ -1004,9 +1004,9 @@ TEST_F(CSearchAgentSearchTest, WordBackwardLastLineWithoutEol)
 /*!
 	単語単位・後方: カーソルが行末より右でも、行末とみなしてその行を探す
 
-	今はその行を飛ばすので DISABLED_ にしている(#2743 の 1)。文字列の後方検索は同じ位置からその行を探す。
+	文字列の後方検索と同じく、その行から探す(#2848)。
  */
-TEST_F(CSearchAgentSearchTest, DISABLED_WordBackwardCursorPastTextSearchesLine)
+TEST_F(CSearchAgentSearchTest, WordBackwardCursorPastTextSearchesLine)
 {
 	SetDocument({ LTEXT("abc\n"), LTEXT("abc") });
 	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, true), IsTrue());
@@ -1058,18 +1058,70 @@ TEST_F(CSearchAgentSearchTest, WordProlongedSoundMarkJoinsBothSides)
 	EXPECT_THAT(Search(3, 0, SEARCH_BACKWARD), IsEmpty());
 }
 
-/*!
-	文字列: 検索語がサロゲートペアの片方だけ(UTF-16 のコード片)なら、文字の途中では一致しない
-
-	今はペアの途中に一致するので DISABLED_ にしている(#2743 の 2)。
- */
-TEST_F(CSearchAgentSearchTest, DISABLED_StringKeyDoesNotCutCharacter)
+//! 文字列: 検索語がサロゲートペアの片方だけ(UTF-16 のコード片)なら、文字の途中では一致しない
+TEST_F(CSearchAgentSearchTest, StringKeyDoesNotCutCharacter)
 {
 	SetDocument({ LTEXT("\U00020BB7\n") });	// 𠮷
 	ASSERT_THAT(SetKey(LTEXT("\xDFB7"), false, true, false), IsTrue());
 	EXPECT_THAT(Search(0, 0, SEARCH_FORWARD), IsEmpty());
 	ASSERT_THAT(SetKey(LTEXT("\xD842"), false, true, false), IsTrue());
 	EXPECT_THAT(Search(0, 0, SEARCH_FORWARD), IsEmpty());
+}
+
+//! 文字列・大文字小文字を区別しない: 一致の始まりがサロゲートペアの途中なら一致しない
+TEST_F(CSearchAgentSearchTest, StringIgnoreCaseKeyDoesNotStartInsideCharacter)
+{
+	SetDocument({ LTEXT("A\U00020BB7") LTEXT("B\n") });	// A𠮷B
+	ASSERT_THAT(SetKey(LTEXT("\xDFB7") LTEXT("b"), false, false, false), IsTrue());
+	EXPECT_THAT(Search(0, 0, SEARCH_FORWARD), IsEmpty());
+}
+
+//! 文字列・大文字小文字を区別しない: 一致の終わりがサロゲートペアの途中なら一致しない
+TEST_F(CSearchAgentSearchTest, StringIgnoreCaseKeyDoesNotEndInsideCharacter)
+{
+	SetDocument({ LTEXT("A\U00020BB7") LTEXT("B\n") });	// A𠮷B
+	ASSERT_THAT(SetKey(LTEXT("a\xD842"), false, false, false), IsTrue());
+	EXPECT_THAT(Search(0, 0, SEARCH_FORWARD), IsEmpty());
+}
+
+//! 文字列・大文字小文字を区別しない: サロゲートペアをまるごと含む検索語は一致する
+TEST_F(CSearchAgentSearchTest, StringIgnoreCaseKeyWithWholeCharacter)
+{
+	SetDocument({ LTEXT("A\U00020BB7") LTEXT("B\n") });	// A𠮷B
+	ASSERT_THAT(SetKey(LTEXT("a\U00020BB7") LTEXT("b"), false, false, false), IsTrue());	// a𠮷b
+	EXPECT_THAT(Search(0, 0, SEARCH_FORWARD), ElementsAre(0, 0, 4, 0));
+}
+
+//! 文字列: 行の先頭の、ペアになっていない下位サロゲートには一致する
+TEST_F(CSearchAgentSearchTest, StringKeyLoneLowSurrogateAtLineHead)
+{
+	SetDocument({ LTEXT("\xDFB7") LTEXT("a\n") });
+	ASSERT_THAT(SetKey(LTEXT("\xDFB7"), false, true, false), IsTrue());
+	EXPECT_THAT(Search(0, 0, SEARCH_FORWARD), ElementsAre(0, 0, 1, 0));
+}
+
+//! 文字列: ペアになっていない上位サロゲートには一致する
+TEST_F(CSearchAgentSearchTest, StringKeyLoneHighSurrogate)
+{
+	SetDocument({ LTEXT("a\xD842") LTEXT("b\n") });
+	ASSERT_THAT(SetKey(LTEXT("\xD842"), false, true, false), IsTrue());
+	EXPECT_THAT(Search(0, 0, SEARCH_FORWARD), ElementsAre(1, 0, 2, 0));
+}
+
+//! 文字列: 改行の無い最後の行の、行末の上位サロゲートには一致する
+TEST_F(CSearchAgentSearchTest, StringKeyLoneHighSurrogateAtLineEnd)
+{
+	SetDocument({ LTEXT("a\xD842") });
+	ASSERT_THAT(SetKey(LTEXT("\xD842"), false, true, false), IsTrue());
+	EXPECT_THAT(Search(0, 0, SEARCH_FORWARD), ElementsAre(1, 0, 2, 0));
+}
+
+//! 文字列: ペアを切る一致を捨てた後も、同じ行の続きの一致を見つける
+TEST_F(CSearchAgentSearchTest, StringKeyFindsMatchAfterCutMatch)
+{
+	SetDocument({ LTEXT("\U00020BB7\xDFB7\n") });	// 𠮷 と、ペアになっていない下位サロゲート
+	ASSERT_THAT(SetKey(LTEXT("\xDFB7"), false, true, false), IsTrue());
+	EXPECT_THAT(Search(0, 0, SEARCH_FORWARD), ElementsAre(2, 0, 3, 0));
 }
 
 //! 正規表現: 行末(長さ 0)は、LF・CR・行末なしのどの行でも改行文字の前に一致する
@@ -1169,6 +1221,163 @@ TEST_F(CLineMatchFinderTest, StringNotFound)
 	ASSERT_THAT(SetKey(LTEXT("ab"), false, true, false), IsTrue());
 	EXPECT_THAT(FindAll(LTEXT("xyz")), IsEmpty());
 	EXPECT_THAT(FindAll(LTEXT("a")), IsEmpty());
+}
+
+//! 文字列: 大文字と小文字を区別する短い検索語(5 文字以下)は、行の先頭・途中・行末で見つかる
+TEST_F(CLineMatchFinderTest, StringMatchCaseShortKey)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("abc xabcx abc")), ElementsAre(0, 3, 5, 3, 10, 3));
+}
+
+//! 文字列: 大文字と小文字を区別する長い検索語(6 文字以上)は、行の先頭・途中・行末で見つかる
+TEST_F(CLineMatchFinderTest, StringMatchCaseLongKey)
+{
+	ASSERT_THAT(SetKey(LTEXT("abcdef"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("abcdef xabcdefx abcdef")), ElementsAre(0, 6, 8, 6, 16, 6));
+}
+
+//! 文字列: 大文字と小文字を区別しない短い検索語(5 文字以下)は、検索語と行のどちらが大文字でも見つかる
+TEST_F(CLineMatchFinderTest, StringIgnoreCaseShortKey)
+{
+	ASSERT_THAT(SetKey(LTEXT("aBc"), false, false, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("ABC xabCx Abc")), ElementsAre(0, 3, 5, 3, 10, 3));
+}
+
+//! 文字列: 大文字と小文字を区別しない長い検索語(6 文字以上)は、検索語と行のどちらが大文字でも見つかる
+TEST_F(CLineMatchFinderTest, StringIgnoreCaseLongKey)
+{
+	ASSERT_THAT(SetKey(LTEXT("aBcDeF"), false, false, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("ABCDEF xabcdefx AbCdEf")), ElementsAre(0, 6, 8, 6, 16, 6));
+}
+
+//! 文字列: 大文字と小文字を区別する短い検索語は、大文字と小文字が違う所では見つからない
+TEST_F(CLineMatchFinderTest, StringMatchCaseShortKeyRejectsDifferentCase)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("ABC aBc abc")), ElementsAre(8, 3));
+}
+
+//! 文字列: 大文字と小文字を区別する長い検索語は、大文字と小文字が違う所では見つからない
+TEST_F(CLineMatchFinderTest, StringMatchCaseLongKeyRejectsDifferentCase)
+{
+	ASSERT_THAT(SetKey(LTEXT("abcdef"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("ABCDEF abcdeF abcdef")), ElementsAre(14, 6));
+}
+
+//! 文字列: 短い検索語が行より長い(行が空のときも)なら、見つからない
+TEST_F(CLineMatchFinderTest, StringShortKeyLongerThanLine)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("ab")), IsEmpty());
+	EXPECT_THAT(FindAll(LTEXT("")), IsEmpty());
+}
+
+//! 文字列: 長い検索語が行より長いなら、見つからない
+TEST_F(CLineMatchFinderTest, StringLongKeyLongerThanLine)
+{
+	ASSERT_THAT(SetKey(LTEXT("abcdef"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("abcde")), IsEmpty());
+}
+
+//! 文字列: 大文字と小文字を区別する空の検索語は、見つからない
+TEST_F(CLineMatchFinderTest, StringEmptyKeyMatchCase)
+{
+	ASSERT_THAT(SetKey(LTEXT(""), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("abc")), IsEmpty());
+}
+
+//! 文字列: 大文字と小文字を区別しない空の検索語は、見つからない
+TEST_F(CLineMatchFinderTest, StringEmptyKeyIgnoreCase)
+{
+	ASSERT_THAT(SetKey(LTEXT(""), false, false, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("abc")), IsEmpty());
+}
+
+//! 文字列: 探し始める位置から検索語が収まらなければ、見つからない
+TEST_F(CLineMatchFinderTest, StringStartNearLineEnd)
+{
+	ASSERT_THAT(SetKey(LTEXT("ab"), false, true, false), IsTrue());
+	EXPECT_THAT(Find(LTEXT("abab"), 2), ElementsAre(2, 2));
+	EXPECT_THAT(Find(LTEXT("abab"), 3), IsEmpty());
+	EXPECT_THAT(Find(LTEXT("abab"), 4), IsEmpty());
+	EXPECT_THAT(Find(LTEXT("abab"), 5), IsEmpty());
+}
+
+//! 文字列: 大文字と小文字を区別する 1 文字の検索語
+TEST_F(CLineMatchFinderTest, StringSingleCharKeyMatchCase)
+{
+	ASSERT_THAT(SetKey(LTEXT("a"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("a bab A")), ElementsAre(0, 1, 3, 1));
+}
+
+//! 文字列: 大文字と小文字を区別しない 1 文字の検索語
+TEST_F(CLineMatchFinderTest, StringSingleCharKeyIgnoreCase)
+{
+	ASSERT_THAT(SetKey(LTEXT("a"), false, false, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("A bab a")), ElementsAre(0, 1, 3, 1, 6, 1));
+}
+
+/*!
+	文字列: 読み飛ばす幅の表で同じ場所を使う文字(「あ」と「乂」)が行に混ざっても、見落とさず、取り違えない
+
+	表は、上位バイトが 0 でない文字を下位バイトだけで分けるので、「あ」(U+3042)と「乂」(U+4E42)は同じ場所になる。
+ */
+TEST_F(CLineMatchFinderTest, StringCharsSharingSkipTableSlot)
+{
+	ASSERT_THAT(SetKey(LTEXT("あい"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("xx乂あい")), ElementsAre(3, 2));
+	EXPECT_THAT(FindAll(LTEXT("乂い あい")), ElementsAre(3, 2));
+}
+
+//! 文字列: 検索語の側が「乂」でも、行の「あ」と取り違えない
+TEST_F(CLineMatchFinderTest, StringCharsSharingSkipTableSlotInKey)
+{
+	ASSERT_THAT(SetKey(LTEXT("乂い"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("あい乂い")), ElementsAre(2, 2));
+}
+
+//! 文字列: 長い検索語(6 文字以上)でも、表の同じ場所を使う文字で見落とさない
+TEST_F(CLineMatchFinderTest, StringCharsSharingSkipTableSlotLongKey)
+{
+	ASSERT_THAT(SetKey(LTEXT("あいうえおか"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("乂いうえおか あいうえおか")), ElementsAre(7, 6));
+}
+
+//! 文字列: 大文字と小文字を区別しないときも、表の同じ場所を使う文字で見落とさない
+TEST_F(CLineMatchFinderTest, StringCharsSharingSkipTableSlotIgnoreCase)
+{
+	ASSERT_THAT(SetKey(LTEXT("あい"), false, false, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("xx乂あい")), ElementsAre(3, 2));
+}
+
+/*!
+	文字列: 行の後ろに終端の NUL が無くても、行の長さまでを探す(短い検索語)
+
+	長い文字列の前半だけを行として渡す。行の後ろに続く文字は、一致に含めない。
+ */
+TEST_F(CLineMatchFinderTest, StringLineWithoutTerminator)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(sakura::wstring_view(LTEXT("xxabcabc"), 5)), ElementsAre(2, 3));
+	EXPECT_THAT(FindAll(sakura::wstring_view(LTEXT("abdabc"), 3)), IsEmpty());
+	EXPECT_THAT(FindAll(sakura::wstring_view(LTEXT("xabc"), 3)), IsEmpty());
+}
+
+//! 文字列: 行の後ろに終端の NUL が無くても、行の長さまでを探す(長い検索語)
+TEST_F(CLineMatchFinderTest, StringLineWithoutTerminatorLongKey)
+{
+	ASSERT_THAT(SetKey(LTEXT("abcdef"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(sakura::wstring_view(LTEXT("xabcdefabcdef"), 7)), ElementsAre(1, 6));
+	EXPECT_THAT(FindAll(sakura::wstring_view(LTEXT("abcdexabcdef"), 6)), IsEmpty());
+}
+
+//! 文字列: 行の後ろに終端の NUL が無くても、行の長さまでを探す(大文字と小文字を区別しない)
+TEST_F(CLineMatchFinderTest, StringLineWithoutTerminatorIgnoreCase)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, false, false), IsTrue());
+	EXPECT_THAT(FindAll(sakura::wstring_view(LTEXT("xxABCabc"), 5)), ElementsAre(2, 3));
+	EXPECT_THAT(FindAll(sakura::wstring_view(LTEXT("ABDabc"), 3)), IsEmpty());
 }
 
 //! 単語単位: 単語の一部(foobar・foo_bar の foo)は飛ばす
@@ -1321,6 +1530,139 @@ TEST_F(CompileRegexpTest, BeforeSetPattern)
 {
 	EXPECT_THAT(m_cPattern.CompileRegexp(m_cOtherRegexp), IsTrue());
 	EXPECT_THAT(m_cOtherRegexp.IsAvailable(), IsFalse());
+}
+
+//! 区別する設定の後で、区別しない設定にし直すと、区別しないで探す
+TEST_F(CLineMatchFinderTest, SetPatternIgnoreCaseAfterMatchCase)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, false), IsTrue());
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, false, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("ABC abc")), ElementsAre(0, 3, 4, 3));
+}
+
+//! 区別しない設定の後で、区別する設定にし直すと、区別して探す
+TEST_F(CLineMatchFinderTest, SetPatternMatchCaseAfterIgnoreCase)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, false, false), IsTrue());
+	ASSERT_THAT(SetKey(LTEXT("ABC"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("ABC abc")), ElementsAre(0, 3));
+}
+
+//! 文字列の設定の後で、正規表現の設定にし直すと、正規表現で探す
+TEST_F(CLineMatchFinderTest, SetPatternRegexAfterString)
+{
+	ASSERT_THAT(SetKey(LTEXT("a.c"), false, true, false), IsTrue());
+	ASSERT_THAT(SetKey(LTEXT("a.c"), true, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("abc a.c")), ElementsAre(0, 3, 4, 3));
+}
+
+//! 正規表現の設定の後で、文字列の設定にし直すと、文字列で探す
+TEST_F(CLineMatchFinderTest, SetPatternStringAfterRegex)
+{
+	ASSERT_THAT(SetKey(LTEXT("a.c"), true, true, false), IsTrue());
+	ASSERT_THAT(SetKey(LTEXT("a.c"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("abc a.c")), ElementsAre(4, 3));
+}
+
+//! 文字列の設定の後で、単語単位の設定にし直すと、単語単位で探す
+TEST_F(CLineMatchFinderTest, SetPatternWordAfterString)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, false), IsTrue());
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, true), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("abcd abc")), ElementsAre(5, 3));
+}
+
+//! 単語単位の設定の後で、文字列の設定にし直すと、文字列で探す
+TEST_F(CLineMatchFinderTest, SetPatternStringAfterWord)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, true), IsTrue());
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("abcd abc")), ElementsAre(0, 3, 5, 3));
+}
+
+//! 正規表現をコンパイルできなくても、検索語と検索の条件は覚えている
+TEST_F(CLineMatchFinderTest, SetPatternRemembersKeyWhenCompileFails)
+{
+	ASSERT_THAT(SetKey(LTEXT("("), true, false, false), IsFalse());
+	EXPECT_THAT(sakura::wstring_view(m_cPattern.GetKey()), Eq(LTEXT("(")));
+	EXPECT_THAT(m_cPattern.GetLen(), Eq(1));
+	EXPECT_THAT(m_cPattern.GetSearchOption().bRegularExp, IsTrue());
+	EXPECT_THAT(m_cPattern.GetIgnoreCase(), IsTrue());
+}
+
+//! 正規表現をコンパイルできなかった後でも、設定し直せば探せる
+TEST_F(CLineMatchFinderTest, SetPatternStringAfterFailedRegex)
+{
+	ASSERT_THAT(SetKey(LTEXT("("), true, false, false), IsFalse());
+	ASSERT_THAT(SetKey(LTEXT("ab"), false, true, false), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("xab")), ElementsAre(1, 2));
+}
+
+//! 正規表現の置換: 空の置換後文字列は、置換後文字列として引き継ぐ(一致した所を消す)
+TEST_F(CompileRegexpTest, EmptyReplacePattern)
+{
+	m_strKey = LTEXT("HIT");
+	m_sSearchOption = SSearchOption(true, true, false);
+	ASSERT_THAT(m_cPattern.SetPattern(nullptr, m_strKey.c_str(), m_strKey.length(), LTEXT(""), m_sSearchOption, &m_cRegexp, true), IsTrue());
+	ASSERT_THAT(m_cPattern.CompileRegexp(m_cOtherRegexp), IsTrue());
+
+	constexpr sakura::wstring_view target = LTEXT("HIT x HIT");
+	EXPECT_THAT(m_cOtherRegexp.Replace(target.data(), static_cast<int>(target.length())), Eq(2));
+	EXPECT_THAT(sakura::wstring_view(m_cOtherRegexp.GetString(), m_cOtherRegexp.GetStringLen()), Eq(LTEXT(" x ")));
+}
+
+//! SetPattern() の後で呼び出し側の検索語・検索オプションを書き換えても、設定したときの条件で探す
+TEST_F(CLineMatchFinderTest, SetPatternCopiesKeyAndOption)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, false), IsTrue());
+	m_strKey = LTEXT("xyz");
+	m_sSearchOption.bLoHiCase = false;
+	EXPECT_THAT(sakura::wstring_view(m_cPattern.GetKey()), Eq(LTEXT("abc")));
+	EXPECT_THAT(m_cPattern.GetLoHiCase(), IsTrue());
+	EXPECT_THAT(FindAll(LTEXT("ABC abc xyz")), ElementsAre(4, 3));
+}
+
+//! 設定の前のパターンでは、文字列検索は何も返さない
+TEST_F(CLineMatchFinderTest, SearchStringBeforeSetPattern)
+{
+	constexpr sakura::wstring_view line = LTEXT("abc abc");
+	EXPECT_THAT(CSearchAgent::SearchString(line.data(), static_cast<int>(line.length()), 0, m_cPattern), IsNull());
+}
+
+//! 正規表現のパターンでは、文字列検索は何も返さない(文字列検索の表を作らない)
+TEST_F(CLineMatchFinderTest, SearchStringWithRegexPattern)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), true, true, false), IsTrue());
+	constexpr sakura::wstring_view line = LTEXT("abc abc");
+	EXPECT_THAT(CSearchAgent::SearchString(line.data(), static_cast<int>(line.length()), 0, m_cPattern), IsNull());
+}
+
+//! 単語単位のパターンでは、文字列検索は何も返さない(文字列検索の表を作らない)
+TEST_F(CLineMatchFinderTest, SearchStringWithWordPattern)
+{
+	ASSERT_THAT(SetKey(LTEXT("abc"), false, true, true), IsTrue());
+	constexpr sakura::wstring_view line = LTEXT("abc abc");
+	EXPECT_THAT(CSearchAgent::SearchString(line.data(), static_cast<int>(line.length()), 0, m_cPattern), IsNull());
+}
+
+//! 正規表現: SetPattern() の後で呼び出し側の検索語・検索オプションを書き換えても、設定したときのパターンをコンパイルする
+TEST_F(CompileRegexpTest, CopiesKeyAndOption)
+{
+	ASSERT_THAT(SetKey(LTEXT("H.T"), true, true, false), IsTrue());
+	m_strKey = LTEXT("(");
+	m_sSearchOption = SSearchOption(false, false, false);
+	ASSERT_THAT(m_cPattern.CompileRegexp(m_cOtherRegexp), IsTrue());
+	EXPECT_THAT(FindAllWithOther(LTEXT("xHIT HAT hit\n")), ElementsAre(1, 3, 5, 3));
+}
+
+//! 設定する前は、検索語は空で、検索オプションは既定の値。文字列検索の準備もできていない
+TEST(CSearchStringPattern, BeforeSetPattern)
+{
+	const CSearchStringPattern pattern;
+	EXPECT_THAT(sakura::wstring_view(pattern.GetKey()), IsEmpty());
+	EXPECT_THAT(pattern.GetLen(), Eq(0));
+	EXPECT_THAT(pattern.GetSearchOption() == SSearchOption(), IsTrue());
+	EXPECT_THAT(pattern.IsStringSearchReady(), IsFalse());
 }
 
 //! 次に探し始める位置: 一致の後ろ。長さ 0 の一致なら 1 文字(サロゲートペアは 2)進め、行の末尾でも 1 進める

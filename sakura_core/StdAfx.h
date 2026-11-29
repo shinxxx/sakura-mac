@@ -168,25 +168,9 @@
 #include <wrl.h>
 #include <wrl/client.h>
 
-/*!
- * NORETURNマクロ
- *
- * 関数の制御が戻らないことを示す。
- */
-#if defined(_MSC_VER)
-#  define NORETURN __declspec(noreturn)
-#elif defined(__GNUC__)
-#  define NORETURN __attribute__((noreturn))
-#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
-#  define NORETURN _Noreturn
-#else
-#  define NORETURN
-#endif
-
 // 文字型 WCHAR とワイド文字列リテラル LTEXT/LCHAR、sakura::wstring（Mac 版移植 第 14・15 步）
 #include "util/std_macro.h"
 #include "util/wchar16.h"
-
 // プロジェクト内のファイルだがプリコンパイル対象とする。
 // プリコンパイルの有無がビルドパフォーマンスに大きく影響するため。
 #include "env/DLLSHAREDATA.h"

@@ -271,6 +271,12 @@ const WCHAR* GetFileTitlePointer(const WCHAR* pszPath)
 	return pszPath;
 }
 
+WCHAR* GetFileTitlePointer(WCHAR* pszPath)
+{
+	const auto p = GetFileTitlePointer(const_cast<const WCHAR*>(pszPath));
+	return pszPath + (p - pszPath);
+}
+
 /*! fnameが相対パスの場合は、実行ファイルのパスからの相対パスとして開く
 	@author Moca
 	@date 2003.06.23
@@ -1116,7 +1122,9 @@ void GetExistPathW( WCHAR *po , const WCHAR *pi )
 	*pw = LCHAR('\0');		/* 文字列終端 */
 
 	dl = GetExistPath_NO_DriveLetter;	/*「ドライブレターが無い」にしておく*/
-	if( *(po+1)==LCHAR(':') && WCODE::IsAZ(*po) ){	/* 先頭にドライブレターがある。そのドライブが有効かどうか判定する */
+	if (LCHAR(':') == *(po + 1) &&
+		WCODE::IsAZ(*po))
+	{	/* 先頭にドライブレターがある。そのドライブが有効かどうか判定する */
 		WCHAR	drv[4] = LTEXT("_:\\");
 		drv[0] = *po;
 		if( _waccess(drv,0) == 0 )	dl = GetExistPath_AV_Drive;		/* 有効 */
@@ -1181,7 +1189,8 @@ void my_splitpath_w (
 	WCHAR *ext
 )
 {
-	WCHAR	ppp[_MAX_PATH];		/* パス格納（作業用） */
+	SFilePath ppp{};		/* パス格納（作業用） */
+
 	WCHAR	*pd;
 	WCHAR	*pf;
 	WCHAR	*pe;

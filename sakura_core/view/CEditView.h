@@ -361,11 +361,21 @@ public: /* テスト用にアクセス属性を変更 */
 	STDMETHODIMP DragOver(DWORD dwKeyState, POINTL pt, LPDWORD pdwEffect);
 	STDMETHODIMP DragLeave( void );
 	STDMETHODIMP Drop(LPDATAOBJECT pDataObject, DWORD dwKeyState, POINTL pt, LPDWORD pdwEffect);
-	STDMETHODIMP PostMyDropFiles( LPDATAOBJECT pDataObject );		/* 独自ドロップファイルメッセージをポストする */	// 2008.06.20 ryoji
-	void OnMyDropFiles( HDROP hDrop );								/* 独自ドロップファイルメッセージ処理 */	// 2008.06.20 ryoji
-	CLIPFORMAT GetAvailableClipFormat( LPDATAOBJECT pDataObject );
-	DWORD TranslateDropEffect( CLIPFORMAT cf, DWORD dwKeyState, POINTL pt, DWORD dwEffect );
-	bool IsDragSource( void );
+
+	void	DropFiles(HDROP hDrop, int nCommand);
+	void	DropText(sakura::wstring_view text);
+	HRESULT	SendDropFiles(LPDATAOBJECT pDataObject);
+	void	OnDropFiles(HWND hWnd, HDROP hDrop);
+
+	void EnterDragMode();
+	bool IsDragFile() const;
+	bool IsDragSource() const;
+	bool IsDragText() const;
+	void LeaveDragMode();
+	DWORD TranslateDropEffect(
+		DWORD dwKeyState,
+		DWORD dwEffect
+	) const;
 
 	void _SetDragMode(BOOL b)
 	{
@@ -688,7 +698,10 @@ public:
 	//D&D
 	DropTargetWndHolder	m_DropTargetWnd = std::make_unique<CDropTargetWnd>();
 	BOOL			m_bDragMode = FALSE;	/* 選択テキストのドラッグ中か */
-	CLIPFORMAT		m_cfDragData = 0;	/* ドラッグデータのクリップ形式 */	// 2008.06.20 ryoji
+
+	using SCfArray = std::set<CLIPFORMAT>;
+	SCfArray		m_Formats{};						/* ドラッグデータのクリップ形式 */
+
 	BOOL			m_bDragBoxData = FALSE;	/* ドラッグデータは矩形か */
 	CLayoutPoint	m_ptCaretPos_DragEnter;			/* ドラッグ開始時のカーソル位置 */	// 2007.12.09 ryoji
 	CLayoutInt		m_nCaretPosX_Prev_DragEnter = CLayoutInt(0);	/* ドラッグ開始時のX座標記憶 */	// 2007.12.09 ryoji
@@ -782,4 +795,7 @@ public:
 	virtual bool IsEnableRunningDlg(){ return true; }
 	virtual bool IsActiveDebugWindow(){ return true; }
 };
+
+CEditView& GetActiveView();
+
 #endif /* SAKURA_CEDITVIEW_54DE503F_6F97_4A16_8165_27F5F0D232E2_H_ */

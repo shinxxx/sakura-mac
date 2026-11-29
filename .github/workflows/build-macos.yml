@@ -8,6 +8,9 @@ on:
     paths:
       - 'macos/**'
       - 'help/**'
+      # 第 50 步：合并上游时只改原版代码的 PR 也要跑 Mac 版的测试
+      - 'sakura_core/**'
+      - 'src/test/**'
       - '.github/workflows/build-macos.yml'
   workflow_dispatch:
 

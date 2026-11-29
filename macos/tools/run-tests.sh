@@ -8,6 +8,7 @@
 #   summary.txt     结果摘要
 #   *.xcresult      Xcode 的完整结果（双击用 Xcode 打开）
 #   failures/       失败的界面测试当时的截图
+#   screenshots/    界面测试留下的截图（全部，manifest.json 里有每张的名字）
 # 全部通过时返回 0，有失败时返回 1。
 set -u -o pipefail
 
@@ -192,6 +193,11 @@ PY
     if [ "${APP_FAILED:-0}" = 1 ] && xcrun xcresulttool export attachments --path "$RESULT" --output-path "$OUT/failures" > /dev/null 2>&1; then
         SHOTS=$(find "$OUT/failures" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.heic' \) 2>/dev/null | wc -l | tr -d ' ')
         [ "$SHOTS" != 0 ] && say "失败时的截图：$OUT/failures（$SHOTS 张）"
+    fi
+    # 界面测试留下的截图（keepScreenshot。第 50 步的输入法测试的未确定文字・候选窗口等），由 Claude 逐张查看
+    if [ "$RUN_UI" = 1 ] && xcrun xcresulttool export attachments --path "$RESULT" --output-path "$OUT/screenshots" > /dev/null 2>&1; then
+        SHOTS=$(find "$OUT/screenshots" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.heic' \) 2>/dev/null | wc -l | tr -d ' ')
+        [ "$SHOTS" != 0 ] && say "界面测试的截图：$OUT/screenshots（$SHOTS 张，manifest.json 里有名字）"
     fi
 else
     say "App 的测试没有运行起来（多半是编译失败），日志的最后部分："

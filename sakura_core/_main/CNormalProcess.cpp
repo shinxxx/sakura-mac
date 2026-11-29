@@ -133,10 +133,16 @@ bool CNormalProcess::InitializeProcess(
 	EventHolder grepEvent;
 
 	// コントロールプロセスが起動している状態にする
-	if (!CProcessFactory::IsExistControlProcess() &&
-		!CProcessFactory::StartControlProcess())
-	{
-		return false;
+	try {
+		CProcessFactory::StartControlProcess();
+	}
+	// エラーが発生した場合
+	catch (const std::system_error&) {
+		throw basis::make_initialization_error(
+			// L"エディタまたはシステムがビジー状態です。\nしばらく待って開きなおしてください。
+			LS(STR_ERR_DLGPROCFACT5)
+			, static_cast<int>(EAppExitCode::Exited)	//エラーなのに正常っぽいコードを返すのは妥当か？
+		);
 	}
 
 	// 共有メモリを初期化する
@@ -312,12 +318,8 @@ bool CNormalProcess::InitializeProcess(
 			//	引数の設定がBOXに反映されない
 			pEditWnd->m_cDlgGrep.m_strText = gi.cmGrepKey.GetStringPtr();		/* 検索文字列 */
 			pEditWnd->m_cDlgGrep.m_bSetText = true;
-			int nSize = std::size(pEditWnd->m_cDlgGrep.m_szFile);
-			wcsncpy( pEditWnd->m_cDlgGrep.m_szFile, gi.cmGrepFile.GetStringPtr(), nSize );	/* 検索ファイル */
-			pEditWnd->m_cDlgGrep.m_szFile[nSize-1] = LCHAR('\0');
-			nSize = std::size(pEditWnd->m_cDlgGrep.m_szFolder);
-			wcsncpy( pEditWnd->m_cDlgGrep.m_szFolder, cmemGrepFolder.GetStringPtr(), nSize );	/* 検索フォルダー */
-			pEditWnd->m_cDlgGrep.m_szFolder[nSize-1] = LCHAR('\0');
+			pEditWnd->m_cDlgGrep.m_szFile = gi.cmGrepFile.GetStringPtr();	/* 検索ファイル */
+			pEditWnd->m_cDlgGrep.m_szFolder = cmemGrepFolder.GetStringPtr();	/* 検索フォルダー */
 
 			// Feb. 23, 2003 Moca Owner windowが正しく指定されていなかった
 			if (pEditWnd->m_cDlgGrep.DoModal(GetProcessInstance(), hEditWnd,  LPCWSTR(nullptr))) {

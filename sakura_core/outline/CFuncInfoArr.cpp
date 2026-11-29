@@ -104,7 +104,8 @@ void CFuncInfoArr::AppendData(
 
 void CFuncInfoArr::DUMP()
 {
-#ifdef _DEBUG
+#if ENABLE_DEBUG_DUMP
+
 	MYTRACE( LTEXT("=============================\n") );
 	for (int i = 0; i < GetNum(); ++i) {
 		MYTRACE( LTEXT("[%d]------------------\n"), i );
@@ -118,7 +119,8 @@ void CFuncInfoArr::DUMP()
 		MYTRACE( LTEXT("m_nInfo\t\t\t=%d\n"), m_funcInfoArr[i]->m_nInfo );
 	}
 	MYTRACE( LTEXT("=============================\n") );
-#endif
+
+#endif // if ENABLE_DEBUG_DUMP
 }
 
 void CFuncInfoArr::SetAppendText( int info, sakura::wstring s, bool overwrite )

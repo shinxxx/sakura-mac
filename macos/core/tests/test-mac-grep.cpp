@@ -1970,14 +1970,17 @@ TEST_F(GrepProgressTest, SkipsCheckUntilCheckTime)
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_SUSPENDED)), IsTrue());
 }
 
-//! サブフォルダーから戻ると、元のフォルダーを表示する
+//! サブフォルダーから戻ると、元のフォルダーを表示する。
+//! 上游 e06ebb17f 以后，并列检索（ファイルが複数あるフォルダー）では最初にもフォルダーを表示する（Mac 版はスレッド数の上限が原版の既定 8 のまま）
 TEST_F(GrepProgressTest, ShowsFolderAfterSubFolder)
 {
 	AddBasicFiles();
 	FakeGrepProgress progress;
 	EXPECT_THAT(GrepWith(progress, u"HIT", u"*.txt", u"XS"), Eq(4u));
-	ASSERT_THAT(progress.folders, ::testing::SizeIs(1));
-	EXPECT_THAT(progress.folders[0].ends_with(u"GrepProgressTest.ShowsFolderAfterSubFolder"), IsTrue());
+	ASSERT_THAT(progress.folders, ::testing::Not(::testing::IsEmpty()));
+	for (const auto& folder : progress.folders) {
+		EXPECT_THAT(folder.ends_with(u"GrepProgressTest.ShowsFolderAfterSubFolder"), IsTrue());
+	}
 }
 
 //! GrepSession: 中断すると「中断しました」を出し、cancelled になる（原版の「キャンセル」ボタン）
@@ -2308,6 +2311,10 @@ TEST_F(GrepDialogDataTest, FoldersUp)
 	EXPECT_THAT(GrepFoldersUp(u"/", u"/"), Eq(std::nullopt));
 	EXPECT_THAT(GrepFoldersUp(u"", u"/"), Eq(std::nullopt));
 	EXPECT_THAT(GrepFoldersUp(u"/x;\"/c;d/e\"", u"/"), Eq(std::optional<Text>(u"/x;\"/c;d\"")));
+	// 相対パスを基準からの絶対パスにして、つないだ結果がフォルダー欄に収まらないときは変えない（上游 8da2ea64f。第 50 步）
+	const Text longBase = u"/" + Text(MAX_GREP_PATH, u'x');
+	EXPECT_THAT(GrepFoldersUp(u"a/b", longBase), Eq(std::nullopt));
+	EXPECT_THAT(GrepFoldersUp(u"a/b", u"/base"), Eq(std::optional<Text>(u"/base/a")));
 }
 
 //! OK のときの確かめ（原版 CDlgGrep::GetData）：エラーの順番と文言は原版と同じ
@@ -2324,6 +2331,11 @@ TEST_F(GrepDialogDataTest, Check)
 	// フォルダー部分のワイルドカード、フルパス
 	EXPECT_THAT(CheckGrepDialog(u"*/a.c", u"", u"", base, base, false).error, Eq(Text(LS(STR_DLGGREP2))));
 	EXPECT_THAT(CheckGrepDialog(u"/x/*.c", u"", u"", base, base, false).error, Eq(Text(LS(STR_DLGGREP3))));
+	// 除外ファイル・除外フォルダーの欄も同じメッセージで止める（上游 2aece4307。第 50 步）
+	EXPECT_THAT(CheckGrepDialog(u"*.txt", u"sub*/a.txt", u"", base, base, false).error, Eq(Text(LS(STR_DLGGREP2))));
+	EXPECT_THAT(CheckGrepDialog(u"*.txt", u"", u"sub*/d", base, base, false).error, Eq(Text(LS(STR_DLGGREP2))));
+	// 除外ファイルが正規表現なら、* の後に / があってもパスとしては確かめない
+	EXPECT_THAT(CheckGrepDialog(u"*", u".*/README$", u"", base, base, false, true).error, IsEmpty());
 	// フォルダーが空・無い
 	EXPECT_THAT(CheckGrepDialog(u"*.c", u"", u"", u"", base, false).error, Eq(Text(LS(STR_DLGGREP4))));
 	EXPECT_THAT(CheckGrepDialog(u"*.c", u"", u"", base + u";" + folder.PathOf(u"none"), base, false).error, Eq(Text(LS(STR_DLGGREP5))));

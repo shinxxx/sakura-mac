@@ -5623,9 +5623,8 @@ std::vector<Text> Document::HokanCandidates(const Text& key, const Position& car
 		const bool bKeyStartWithMark = wcschr(LTEXT("$@#\\"), pszKey[0]) != nullptr;
 		bool full = false;
 		for (CLogicInt i(0); i < nLines && !full; i++) {
-			CLogicInt nLineLenL(0);
-			const WCHAR* pszLine = CDocReader(const_cast<CDocLineMgr&>(d.lines)).GetLineStrWithoutEOL(i, &nLineLenL);
-			const int nLineLen = nLineLenL;
+			int nLineLen = 0;
+			const WCHAR* pszLine = d.lines.GetLineStrWithoutEOL(i, nLineLen);
 			int nCharSize = 1;
 			for (int j = 0; j < nLineLen; j += nCharSize) {
 				nCharSize = CNativeW::GetSizeOfChar(pszLine, nLineLen, j);

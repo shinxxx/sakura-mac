@@ -475,6 +475,61 @@ TEST(CDataProfile, IOProfileData_EditInfo)
 /*!
  * @brief IOProfileDataのテスト
  */
+TEST(CDataProfile, IOProfileData_KeyBind)
+{
+	CDataProfile cProfile;
+	cProfile.SetReadingMode();
+
+	CommonSetting_KeyBind sKeyBind{};
+
+	const auto MAX_ENTRY = std::size(sKeyBind.m_pKeyNameArr) - 1;	// 最後の１要素はダミー用に予約 2012.11.25 aroka
+
+	for (auto& vkeyToKeyName : sKeyBind.m_VKeyToKeyNameArr) {
+		vkeyToKeyName = MAX_ENTRY;
+	}
+
+	sKeyBind.m_nKeyNameArrNum = 2;
+	wcscpy_s(sKeyBind.m_pKeyNameArr[0].m_szKeyName, LTEXT("A"));
+	sKeyBind.m_pKeyNameArr[0].m_nKeyCode = LCHAR('A');
+	wcscpy_s(sKeyBind.m_pKeyNameArr[1].m_szKeyName, LTEXT("B"));
+	sKeyBind.m_pKeyNameArr[1].m_nKeyCode = LCHAR('B');
+
+	// 旧バージョンを想定した値を入れる
+	cProfile.SetProfileData(LTEXT("KeyBind"), LTEXT("A"), LTEXT("1,2,3,4,5,6,7"));	// 揃っていない
+	cProfile.SetProfileData(LTEXT("KeyBind"), LTEXT("B"), LTEXT("1,2,3,4,5,6,7,8"));	// 揃っている
+
+	ShareData_IO_KeyBind(cProfile, sKeyBind, false);
+
+	// 現行バージョンを想定した値を入れる
+	cProfile.SetProfileData(LTEXT("KeyBind"), LTEXT("KeyBind[000]"), LTEXT("0043,1,2,3,4,5,6,7,8,C"));
+	cProfile.SetProfileData(LTEXT("KeyBind"), LTEXT("KeyBind[001]"), LTEXT("0044,1,2,3,4,5,6,7,8,D"));
+	cProfile.SetProfileData(LTEXT("KeyBind"), LTEXT("KeyBind[002]"), LTEXT("0043,1,2,3,4,5,6,7,8,C"));
+
+	ShareData_IO_KeyBind(cProfile, sKeyBind, false);
+}
+
+/*!
+ * @brief IOProfileDataのテスト
+ */
+TEST(CDataProfile, IOProfileData_KeyData)
+{
+	CDataProfile cProfile;
+	cProfile.SetReadingMode();
+
+	KEYDATA keydata{};
+
+	// 設定項目がないと読めない
+	EXPECT_FALSE(ShareData_IO_KeyData(cProfile, LTEXT("Test"), LTEXT("KeyBind[000]"), keydata));
+
+	// 不適切な値を設定
+	cProfile.SetProfileData(LTEXT("Test"), LTEXT("KeyBind[000]"), sakura::format(LTEXT("{},{},{}"), LTEXT("true"), LTEXT("ABOUT"), LTEXT("PATH")));
+
+	EXPECT_FALSE(ShareData_IO_KeyData(cProfile, LTEXT("Test"), LTEXT("KeyBind[000]"), keydata));
+}
+
+/*!
+ * @brief IOProfileDataのテスト
+ */
 TEST(CDataProfile, IOProfileData_KeyHelpInfo)
 {
 	CDataProfile cProfile;

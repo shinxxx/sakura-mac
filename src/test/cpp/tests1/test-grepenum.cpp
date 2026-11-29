@@ -11,8 +11,12 @@
 #include "grep/CGrepEnumFilterFiles.h"
 #include "grep/CGrepEnumFilterFolders.h"
 
+#include <algorithm>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
+
+#include <Shlwapi.h>
 
 namespace {
 
@@ -204,15 +208,27 @@ TEST(CGrepEnumFiles, SpecialCharactersInFileName)
 	EXPECT_THAT(Names(files), Eq(std::vector<sakura::wstring>{ LTEXT("!y.txt"), LTEXT("#x.txt"), LTEXT("a b.txt"), LTEXT("a,b.txt"), LTEXT("a;b.txt"), LTEXT("テスト.txt") }));
 }
 
+#if defined(_WIN32)	// Mac 版: 短いファイル名(8.3形式)は Windows だけ
 /*!
 	@brief 短いファイル名(8.3形式)で一致しても、長いファイル名で一致しなければ列挙されないこと
 
 	FindFirstFile は短いファイル名にも一致するが、PathMatchSpec で長いファイル名を確かめ直している。
+	短いファイル名を作らないドライブでは確かめたい状況にならないので、結果の XML に記録して、確かめずに終える。
+	(GTEST_SKIP() は Visual Studio のテスト エクスプローラーで失敗の扱いになるので使わない)
 */
 TEST(CGrepEnumFiles, ShortNameDoesNotMatch)
 {
 	TempFolder folder;
 	folder.AddFile(LTEXT("a.html"));
+
+	// 短いファイル名(A~1.HTM など)が *.htm に一致するかを先に確かめる
+	const auto path = folder.Path() / LTEXT("a.html");
+	sakura::wstring shortPath(MAX_PATH, LCHAR('\0'));
+	shortPath.resize(::GetShortPathNameW(path.c_str(), shortPath.data(), DWORD(shortPath.size())));
+	if (!::PathMatchSpecW(shortPath.c_str(), LTEXT("*.htm"))) {
+		RecordProperty("ShortName", "not created");
+		return;
+	}
 
 	CGrepEnumFiles files;
 	auto keys = Keys({ LTEXT("*.htm") });
@@ -220,6 +236,7 @@ TEST(CGrepEnumFiles, ShortNameDoesNotMatch)
 	files.Enumerates(folder.Path().c_str(), keys, options);
 	EXPECT_THAT(files.GetCount(), Eq(0));
 }
+#endif
 
 /*!
 	@brief 隠し・読み取り専用・システムの各属性を、オプションに従って除外すること
@@ -419,6 +436,34 @@ TEST(CGrepEnumFilterFiles, ExceptAbsolutePath)
 }
 
 /*!
+	@brief 絶対パスの除外ファイルは、英大文字小文字の違うパスでも除外されること
+
+	ExceptAbsolutePath は、検索するフォルダーと除外のパスを同じ文字列から作るので、この違いを確かめられない。
+	今は除外の一覧とファイルのパスを文字列の完全一致で比べ、除外されないので DISABLED_ にしている。
+*/
+TEST(CGrepEnumFilterFiles, DISABLED_ExceptAbsolutePathIgnoresCase)
+{
+	TempFolder folder;
+	folder.AddFile(LTEXT("a.txt"));
+	folder.AddFile(LTEXT("b.txt"));
+
+	CGrepEnumKeys keys;
+	auto excludePath = (folder.Path() / LTEXT("a.txt")).wstring();
+	std::ranges::transform(excludePath, excludePath.begin(), [](WCHAR ch) { return WCHAR(std::towupper(ch)); });
+	const sakura::wstring fileKeys = LTEXT("*;!\"") + excludePath + LTEXT("\"");
+	EXPECT_THAT(keys.SetFileKeys(fileKeys.c_str()), Eq(0));
+
+	CGrepEnumOptions options;
+	CGrepEnumFiles absExcept;
+	absExcept.Enumerates(LTEXT(""), keys.m_vecExceptAbsFileKeys, options);
+	EXPECT_THAT(absExcept.GetCount(), Eq(1));	// 前提: 大文字にしたパスでもファイルは見つかる
+
+	CGrepEnumFilterFiles files;
+	files.Enumerates(folder.Path().c_str(), keys, options, absExcept);
+	EXPECT_THAT(Names(files), Eq(std::vector<sakura::wstring>{ LTEXT("b.txt") }));
+}
+
+/*!
 	@brief 絶対パスの除外ファイルにワイルドカードを使えること
 */
 TEST(CGrepEnumFilterFiles, ExceptAbsolutePathWithWildcard)
@@ -482,6 +527,33 @@ TEST(CGrepEnumFilterFolders, ExceptAbsolutePath)
 	CGrepEnumFolders absExcept;
 	absExcept.Enumerates(LTEXT(""), keys.m_vecExceptAbsFolderKeys, options);
 	EXPECT_THAT(absExcept.GetCount(), Eq(1));
+
+	CGrepEnumFilterFolders folders;
+	folders.Enumerates(folder.Path().c_str(), keys, options, absExcept);
+	EXPECT_THAT(Names(folders), Eq(std::vector<sakura::wstring>{ LTEXT("src") }));
+}
+
+/*!
+	@brief 絶対パスの除外フォルダーは、英大文字小文字の違うパスでも除外されること
+
+	今は文字列の完全一致で比べ、除外されないので DISABLED_ にしている(除外ファイルと同じ)。
+*/
+TEST(CGrepEnumFilterFolders, DISABLED_ExceptAbsolutePathIgnoresCase)
+{
+	TempFolder folder;
+	folder.AddFolder(LTEXT("obj"));
+	folder.AddFolder(LTEXT("src"));
+
+	CGrepEnumKeys keys;
+	auto excludePath = (folder.Path() / LTEXT("obj")).wstring();
+	std::ranges::transform(excludePath, excludePath.begin(), [](WCHAR ch) { return WCHAR(std::towupper(ch)); });
+	const sakura::wstring fileKeys = LTEXT("*;#\"") + excludePath + LTEXT("\"");
+	EXPECT_THAT(keys.SetFileKeys(fileKeys.c_str()), Eq(0));
+
+	CGrepEnumOptions options;
+	CGrepEnumFolders absExcept;
+	absExcept.Enumerates(LTEXT(""), keys.m_vecExceptAbsFolderKeys, options);
+	EXPECT_THAT(absExcept.GetCount(), Eq(1));	// 前提: 大文字にしたパスでもフォルダーは見つかる
 
 	CGrepEnumFilterFolders folders;
 	folders.Enumerates(folder.Path().c_str(), keys, options, absExcept);

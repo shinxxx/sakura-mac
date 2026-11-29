@@ -366,7 +366,8 @@ void CProfile::SetProfileData(
 
 void CProfile::DUMP( void )
 {
-#ifdef _DEBUG
+#if ENABLE_DEBUG_DUMP
+
 	//	2006.02.20 ryoji: MAP_STR_STR_ITER削除時の修正漏れによるコンパイルエラー修正
 	MYTRACE( LTEXT("\n\nCProfile::DUMP()======================") );
 	for (const auto& section : m_ProfileData) {
@@ -376,6 +377,8 @@ void CProfile::DUMP( void )
 		}
 	}
 	MYTRACE( LTEXT("========================================\n") );
-#endif
+	
+#endif // if ENABLE_DEBUG_DUMP
+
 	return;
 }
