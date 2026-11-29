@@ -164,6 +164,7 @@ enum UITesting {
             } else {
                 log += "?"
             }
+            view.window?.update()	// 普通的事件处理后 AppKit 做的更新（ステータスバー等）。这里不是事件循环来的，自己做
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { press(index + 1) }
         }
         // 第一次：输入法确实换成了指定的，再让 input context 重新开始（日文输入法在 activate 时才准备好这个输入对象），稍等后开始按。

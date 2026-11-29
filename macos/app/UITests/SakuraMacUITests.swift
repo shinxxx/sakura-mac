@@ -2123,7 +2123,7 @@ final class SakuraMacUITests: XCTestCase {
 
         // 改行（未确定文字が無いときの回车はアプリに届く）して長い文：文節に分かれて変換される
         pressKeys("\r")
-        XCTAssertTrue(waitFor { self.value(editor).hasSuffix("日本語\n") || self.value(editor).hasSuffix("日本語\r\n") }, "改行")
+        XCTAssertTrue(waitFor { self.value(editor).hasSuffix(converted + "\n") || self.value(editor).hasSuffix(converted + "\r\n") }, "改行")
         pressKeys("kyouhaiitenkidesu")
         XCTAssertTrue(waitFor { !self.marked(editor).isEmpty })
         pressKeys(" ")
