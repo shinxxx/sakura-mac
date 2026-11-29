@@ -70,7 +70,8 @@ macos/tools/release/store.sh upload    # 改成仓库里的资料、上传最近
 macos/tools/release/store.sh status    # 只读：和仓库比较（相同时返回 0）
 ```
 
-用 `~/.config/sakura-mac/signing.env` 的 API 密钥（第 37 步），不用 Apple ID 的密码。提交审核之前可以随时再改、再上传；
+用 `~/.config/sakura-mac/signing.env` 的 API 密钥（第 37 步），不用 Apple ID 的密码。年龄分级的 PATCH 一定带 `socialMedia`
+（GET 不返回却是必需的，2026-11-29 的 HTTP 409）；Apple 以后再加知道的项目时按错误信息补上「无」再发一次。提交审核之前可以随时再改、再上传；
 截图只在和仓库的图不同时全部换掉。价格已经设成免费以外时、销售范围已经设置过时不自动改（只报告）。
 
 ## 只能在网页上做的
@@ -78,6 +79,17 @@ macos/tools/release/store.sh status    # 只读：和仓库比较（相同时返
 - **App 隐私标签**：App Store Connect →「App」→ Sakura Editor for Mac →「App 隐私」→「开始」→
   「否，我们不从此 App 中收集数据」→ 存储 →「发布」（第 52 步，没有 API）。隐私政策网址由 `store.sh upload` 填好。
 - 审核信息的联系人（姓名、电话、邮件）：个人信息，不放进仓库（第 54 步的备注由工具填）。
+
+## 上传的结果（2026-11-29）
+
+`store.sh upload` 放好了全部资料（3 个语言的名字・副标题・说明・关键词・宣传文本・网址、分类、年龄分级、免费、所有国家和地区、
+版本 0.1.0 和版权、每个语言 4 张截图），之后的 `status` 是「与仓库相同」。截图是 Mac 上的 run-tests.sh
+（test-results/20261129-232624）做的，Claude 逐张看过。
+
+看截图时发现并修好的：英文的查找对话框「Find what」被截断（标签放不下时加宽，三个语言的布局测试）、
+ジャンプ对话框的「テキストの」也被截断（测试发现）、中文的大纲里同一个名前空間・クラス按函数分成了好几项
+（原版中文语言包的追加文字列没有空格；`rc_supplement.json` 补上，核心库和界面测试确认）、
+ドッキングしたアウトラインの選択行が黒地に黒（`OutlineRowView.isEmphasized`）。
 
 ## 自动测试
 
