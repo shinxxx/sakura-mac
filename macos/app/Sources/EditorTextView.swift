@@ -1473,6 +1473,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 第 34 步：原版的按键分配表里有、并且已经移植了的功能直接执行（KeyCommands、CommandTable）。
         // 输入法输入中（有未确定文字）的键全部交给输入法
         restartKeywordTipTimer()	// 第 44 步：キーを押したら辞書 Tip を消す
+        if let hook = Self.uiTestingKeyHook, hook(self, event) { return }	// 第 50 步：界面测试的按键（UITesting.swift）
         if !hasMarkedText() {
             if hokanHandleKey(event) { return }	// 第 44 步：補完ウィンドウの一覧の移動・決定
             let code = KeyCommands.command(for: event)
@@ -1606,6 +1607,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     static var defaultPasteboard: NSPasteboard = .general
     /// 只用英文输入（自动界面测试时：日文、中文输入法打开时，测试输入的字母会变成未确定文字）
     static var romanInputOnly = false
+
+    /// 第 50 步：界面测试用（UITesting.swift 设置）。返回 true 时这个键不再处理
+    static var uiTestingKeyHook: ((EditorTextView, NSEvent) -> Bool)?
 
     /// 剪贴板（单元测试时换成别的）
     var pasteboard: NSPasteboard = EditorTextView.defaultPasteboard

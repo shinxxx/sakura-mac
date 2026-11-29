@@ -2029,8 +2029,6 @@ final class SakuraMacUITests: XCTestCase {
     private func launchWithInputSource(_ id: String, home: String, file: String) throws -> (XCUIElement, XCUIElement) {
         // 窗口和编辑区每次重新找（输入法切换时辅助功能的元素会重建，一直用最初找到的元素会找不到）
         try XCTSkipUnless(inputSourceEnabled(id), "没有启用输入法 \(id)")
-        // 发送按键需要「辅助功能」的权限（运行 UI 测试的 Xcode 已经有）。没有时失败，不替用户改系统设置
-        XCTAssertTrue(CGPreflightPostEventAccess(), "测试没有发送按键的权限（系统设置 > 隐私与安全性 > 辅助功能）")
         imeFile = file
         let saved = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
         addTeardownBlock { if let saved { TISSelectInputSource(saved) } }
@@ -2048,26 +2046,15 @@ final class SakuraMacUITests: XCTestCase {
         return (documentWindow(app, file), documentWindow(app, file).textViews["editor"])
     }
 
-    /// 按物理键输入（经过输入法）。XCUIApplication.typeText 直接把文字交给 App，输入法收不到，
-    /// 所以用 CGEvent 发送 US 配列的虚拟键码（只用到小写字母・数字・空格・回车・Esc）
-    private static let keyCodes: [Character: CGKeyCode] = [
-        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12,
-        "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23,
-        "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40,
-        "n": 45, "m": 46, " ": 49, "\r": 36, "\u{1B}": 53,
-    ]
+    /// 经过输入法按键。XCUIApplication.typeText 把文字直接交给 App，输入法收不到；用 CGEvent 发送又要「辅助功能」的权限。
+    /// 所以把要按的键写到测试专用的剪贴板，按 ⌃⌥⌘K，App（UITesting.swift）一个一个做成按键的事件，
+    /// 像普通的按键一样交给输入法。App 按完后清空剪贴板
     private func pressKeys(_ keys: String) {
-        let source = CGEventSource(stateID: .hidSystemState)
-        for c in keys {
-            guard let code = Self.keyCodes[c] else { XCTFail("没有键码：\(c)"); return }
-            for down in [true, false] {
-                let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
-                event?.flags = []
-                event?.post(tap: .cghidEventTap)
-                usleep(20_000)
-            }
-            usleep(40_000)
-        }
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.keys"))
+        board.clearContents()
+        board.setString(keys, forType: .string)
+        app.typeKey("k", modifierFlags: [.control, .option, .command])
+        XCTAssertTrue(waitFor { board.string(forType: .string) == nil }, "App 按完了「\(keys)」")
     }
 
     /// 输入法的测试的文件（编辑区每次按窗口的标题重新找）
