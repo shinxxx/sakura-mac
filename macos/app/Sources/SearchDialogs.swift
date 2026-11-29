@@ -700,8 +700,10 @@ final class JumpDialogController: NSObject {
         b.group(L10n.tr("PL/SQLコンパイルエラー行", comment: "IDD_JUMP"), 5, 35, 184, 80)
         plsqlCheck = b.check(L10n.tr("PL/SQLコンパイルエラー行を処理する", comment: "IDD_JUMP"), 10, 50, 170, id: "jumpPlsql",
                              target: self, action: #selector(plsqlChanged(_:)))
-        plsqlLabels.append(b.label(L10n.tr("テキストの", comment: "IDD_JUMP"), 15, 66, 32))
+        let textLabel = b.label(L10n.tr("テキストの", comment: "IDD_JUMP"), 15, 66, 32)
+        plsqlLabels.append(textLabel)
         plsqlField = b.field(47, 64, 30, id: "jumpPlsqlLine")
+        b.fit(textLabel, before: plsqlField)
         plsqlLabels.append(b.label(L10n.tr("行目をブロックの1行目とする", comment: "IDD_JUMP"), 80, 66, 105))
         plsqlLabels.append(b.label(L10n.tr("検出されたPL/SQLパッケージのブロックから選択", comment: "IDD_JUMP"), 15, 82, 170))
         // PL/SQL のブロック一覧はアウトライン解析（後のステップ）の移植まで空
