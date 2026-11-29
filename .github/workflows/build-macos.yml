@@ -57,6 +57,7 @@ jobs:
       - name: Check store metadata
         run: |
           python3 macos/tools/store/check_store.py
+          python3 macos/tools/store/test_check_store.py -v
           python3 macos/tools/release/test_store_upload.py -v
 
   # 第 14 步：UTF-16 字符类型（sakura_core/util/wchar16.h）在两个平台上编译并运行测试

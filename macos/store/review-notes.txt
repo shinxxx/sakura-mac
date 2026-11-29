@@ -1,0 +1,23 @@
+Sakura Editor for Mac is a port of Sakura Editor, an open-source text editor for programmers (zlib License). It is not the official release of Sakura Editor; the original copyright notices and licenses are shown in the About window and in "Licenses…" (app menu). No account or sign-in is needed, and the app does not connect to the internet.
+
+HOW TO TRY IT
+- File > "Open..." (or drag a file onto the window) to open a text file. Encoding and line endings are detected automatically.
+- Search > "Find" / "Replace" (regular expressions), Search > "Outline analysis" (list of functions).
+- Search > "Grep": choose a folder in the dialog. The app then asks for permission to read that folder with the standard macOS folder dialog.
+- Option > "Common Settings" / "File type settings": key assignments, colors, menus.
+- Help > "Open help contents": the original help, shown in an in-app window.
+
+SANDBOX
+The app is sandboxed. Compared with the original version for another platform:
+- Files are read and written only after the user chooses them in an Open/Save dialog or drags them onto the window. Recent files and folders are reopened with security-scoped bookmarks.
+- "Grep", "Grep Replace..." and the file tree only search folders the user has chosen in a folder dialog; this permission is also remembered with a security-scoped bookmark.
+- Commands that would start other programs are not available on the Mac: running external commands, opening a command prompt, SQL*Plus integration, external HTML help, tag file generation (ctags) and DLL plug-ins. Menu items for commands that are not available on the Mac are shown disabled (grayed out), as the original lets users arrange the same menus.
+- Entitlements: user-selected files (read/write), app-scoped bookmarks, printing, and network client. The network client entitlement is required only because the help window uses WKWebView (its helper processes check it at launch). The help pages are bundled in the app; links to web pages open in the default browser. The app itself makes no network connections.
+
+MACROS
+- Tool > "Start/Stop recording Key Macro" and "Run Key Macro" record the user's own keystrokes and editor commands and play them back.
+- Tool > "Run an Existing macro" runs a JavaScript macro file (.js) that the user writes and chooses with an Open dialog. It runs in JavaScriptCore inside the sandbox and can only call the editor's own commands (move the cursor, insert text, search, and so on).
+- The app does not download, install or update any code. No macros are included or fetched from the internet; macros only run when the user selects them (or registers them to run when a file is opened or saved).
+
+PRIVACY
+The app collects no data (privacy manifest included). Settings are stored in the app's container.

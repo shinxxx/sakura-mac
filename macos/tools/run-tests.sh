@@ -105,13 +105,14 @@ fi
 say ""
 say "== 商店资料・发布工具 =="
 if python3 "$ROOT/macos/tools/store/check_store.py" > "$OUT/store-check.log" 2>&1 \
+    && python3 "$ROOT/macos/tools/store/test_check_store.py" > "$OUT/store-check-tests.log" 2>&1 \
     && python3 "$ROOT/macos/tools/release/test_store_upload.py" > "$OUT/store-tools.log" 2>&1 \
     && python3 "$ROOT/macos/tools/release/test_asc.py" >> "$OUT/store-tools.log" 2>&1; then
     say "商店资料的检查、上传工具的测试：通过"
 else
     FAILED=1
     say "商店资料的检查或上传工具的测试失败："
-    tail -20 "$OUT/store-check.log" "$OUT/store-tools.log" | tee -a "$SUMMARY"
+    tail -20 "$OUT/store-check.log" "$OUT/store-check-tests.log" "$OUT/store-tools.log" | tee -a "$SUMMARY"
 fi
 
 # 2. App 的测试（单元测试 + 界面测试）

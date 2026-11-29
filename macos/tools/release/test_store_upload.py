@@ -136,7 +136,7 @@ class StoreUploadTests(unittest.TestCase):
         for locale, data in local["locales"].items():
             info_locs.append({"id": f"IL-{locale}", "attributes": {"locale": locale, **data["info"]}})
             version_locs.append({"id": f"VL-{locale}", "attributes": {"locale": locale, **data["version"]}})
-        return {
+        state = {
             "app": {"primaryLocale": cfg["primaryLocale"], "contentRightsDeclaration": cfg["contentRightsDeclaration"]},
             "categories": {"primaryCategory": {"data": {"id": cfg["primaryCategory"]}},
                            "secondaryCategory": {"data": {"id": cfg["secondaryCategory"]}}},
@@ -148,6 +148,9 @@ class StoreUploadTests(unittest.TestCase):
                                                     "versionString": local["versionString"], "copyright": cfg["copyright"]}}],
             "versionLocs": version_locs,
         }
+        if local.get("reviewNotes"):
+            state["review"] = {"notes": local["reviewNotes"], "demoAccountRequired": False}
+        return state
 
     def test_local_store_reads_repository(self):
         local = self.local()
@@ -274,14 +277,16 @@ class StoreUploadTests(unittest.TestCase):
     def test_review_notes(self):
         local = self.local(shots=False)
         local["reviewNotes"] = "notes for review"
-        fake = FakeASC(self.filled_state(local))
+        state = self.filled_state(local)
+        del state["review"]
+        fake = FakeASC(state)
         store_upload.Sync(fake, local, apply=True).run(BUNDLE)
         body = next(b for m, p, b in fake.requests if p == "/v1/appStoreReviewDetails")
         self.assertEqual(body["data"]["attributes"], {"notes": "notes for review", "demoAccountRequired": False})
-        state = self.filled_state(local)
-        state["review"] = {"notes": "notes for review", "demoAccountRequired": False}
-        fake = FakeASC(state)
+        fake = FakeASC(self.filled_state(local))
         self.assertEqual(store_upload.Sync(fake, local, apply=False).run(BUNDLE), [])
+        # 仓库的 review-notes.txt 会被读进来
+        self.assertIn("collects no data", self.local(shots=False)["reviewNotes"])
 
     def test_usage(self):
         self.assertEqual(store_upload.main([]), 2)

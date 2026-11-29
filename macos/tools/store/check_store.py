@@ -12,6 +12,8 @@
   - 分类是 App Store 的分类，主分类与 Info.plist 的 LSApplicationCategoryType 相同
   - 隐私政策网址・支持网址指向本仓库（默认分支）里存在的文件；隐私政策与隐私清单（PrivacyInfo.xcprivacy）一致：不收集数据
   - 截图的说明的行数与 App 的截图场面（UITesting.storeScenes）的个数相同，每个界面测试的语言都有样本文件
+  - 第 54 步：审核备注（review-notes.txt）：英文、4000 字以内；写明不是官方版、沙盒的限制、网络权限只给帮助（WKWebView）、
+    宏是用户自己的（不下载代码）、不收集数据；写到的菜单项目是英文界面里真有的名字；不写联系人等个人信息、别的平台的名字
 """
 import json
 import plistlib
@@ -77,6 +79,65 @@ def store_scenes():
 def read(locale, name):
     path = STORE / locale / f"{name}.txt"
     return path.read_text(encoding="utf-8").strip() if path.exists() else None
+
+
+# 审核备注里必须写的内容（审核员会问的地方）
+REVIEW_NOTES_REQUIRED = {
+    "not the official release": "不是官方版",
+    "sandbox": "沙盒",
+    "security-scoped bookmark": "沙盒下的文件访问",
+    "network client": "网络权限的理由",
+    "WKWebView": "网络权限的理由（帮助）",
+    "makes no network connections": "App 不联网",
+    "does not download, install or update any code": "不下载代码（审核指南 2.5.2）",
+    "JavaScriptCore": "宏的执行方式",
+    "collects no data": "隐私",
+}
+# 审核备注里写的菜单：「File > "Open..."」那样把项目的名字放在引号里，每个都要是英文界面里真有的名字
+MENU_LINE = re.compile(r"\b(?:File|Edit|Search|Tool|Option|Window|Help) > |\(app menu\)|\bfile tree\b")
+
+
+def english_ui_names():
+    """英文界面的文字：原版英文语言包的字符串表 + Mac 版的 en.lproj/Localizable.strings"""
+    names = set()
+    rc = ROOT / "sakura_lang" / "sakura_rc_en-US.rc"
+    raw = rc.read_bytes()
+    text = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8", "replace")
+    for m in re.finditer(r'^\s+\w+\s+"((?:[^"]|"")*)"', text, re.M):
+        names.add(m.group(1).replace("&", "").strip())
+    strings = APP / "Resources" / "en.lproj" / "Localizable.strings"
+    for m in re.finditer(r'^"(?:[^"\\]|\\.)*"\s*=\s*"((?:[^"\\]|\\.)*)";', strings.read_text(encoding="utf-8"), re.M):
+        names.add(m.group(1).strip())
+    return names
+
+
+def check_review_notes():
+    problems = []
+    path = STORE / "review-notes.txt"
+    if not path.exists():
+        return ["review-notes.txt 不存在（第 54 步：审核备注）"]
+    notes = path.read_text(encoding="utf-8").strip()
+    if len(notes) > 4000:
+        problems.append(f"review-notes.txt：{len(notes)} 个字，超过 4000")
+    if any(ord(c) > 0x2FFF for c in notes):
+        problems.append("review-notes.txt：审核员读英文，不要写日文・中文")
+    for phrase, why in REVIEW_NOTES_REQUIRED.items():
+        if phrase not in notes:
+            problems.append(f"review-notes.txt：要写{why}（{phrase}）")
+    for w in OTHER_PLATFORMS:
+        if w in notes.lower():
+            problems.append(f"review-notes.txt：不要写别的平台的名字（{w}）")
+    if re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", notes) or re.search(r"\+?\d[\d -]{8,}\d", notes):
+        problems.append("review-notes.txt：不要写邮件地址・电话号码（联系人在网页上填，不放进仓库）")
+    names = english_ui_names()
+    menu_lines = [line for line in notes.splitlines() if MENU_LINE.search(line)]
+    if not menu_lines:
+        problems.append("review-notes.txt：没有写怎么试（菜单的项目）")
+    for line in menu_lines:
+        for item in re.findall(r'"([^"]+)"', line):
+            if item not in names:
+                problems.append(f"review-notes.txt：英文界面里没有「{item}」")
+    return problems
 
 
 def check(store_dir=None):
@@ -182,6 +243,7 @@ def check(store_dir=None):
         sample = STORE / "screenshots" / f"sample-{language}.cpp"
         if not sample.is_file():
             problems.append(f"截图用的样本不存在：{sample.relative_to(ROOT)}")
+    problems += check_review_notes()
     return problems
 
 
