@@ -222,6 +222,50 @@ final class EditorDrawingTests: XCTestCase {
         XCTAssertFalse(UserDefaults.standard.bool(forKey: "ApplePressAndHoldEnabled"))
     }
 
+    // MARK: - 汉字的宽度（代わりのフォント）
+
+    /// 放大率的计算：排版宽度比字形宽时放大（最多 1.3 倍），剩下的左右平分；不比字形宽时原样
+    func testCellFitScale() {
+        let fit = EditorTextView.cellFit(advance: 13, cell: 16)
+        XCTAssertEqual(fit.scale, 1.23, accuracy: 0.001)
+        XCTAssertEqual(fit.offset, (16 - 13 * 1.23) / 2, accuracy: 0.001)
+        XCTAssertEqual(EditorTextView.cellFit(advance: 10, cell: 20).scale, EditorTextView.maxCellFitScale)
+        XCTAssertEqual(EditorTextView.cellFit(advance: 10, cell: 20).offset, (20 - 13) / 2, accuracy: 0.001)
+        XCTAssertEqual(EditorTextView.cellFit(advance: 8, cell: 8).scale, 1)
+        XCTAssertEqual(EditorTextView.cellFit(advance: 16, cell: 13).scale, 1)
+        XCTAssertEqual(EditorTextView.cellFit(advance: 0, cell: 16).scale, 1)
+    }
+
+    /// 汉字之间不空出空隙（shin 2026-11-29 指出「申哲」之间像有空格）：
+    /// Menlo 没有汉字，换成的字体的汉字比排版的宽度（半角的 2 倍）窄。放大到填满，与原版ＭＳ ゴシック相同。
+    /// 「一」的横线几乎占满一个字的宽：两个「一」之间的空白应该和字形自己的左右余白差不多（3 点以内）
+    func testFullWidthGlyphsFillTheirCells() {
+        load("一一\nab\n")
+        view.setCaret(EditorPosition(line: 1, column: 0))	// 第 1 行没有光标和アンダーライン
+        let w = CGFloat(document.charWidth)
+        let top = view.lineTop(0)
+        let ink = inkColumns(y0: Int(top), y1: Int(top + view.lineHeight), x0: Int(view.textOriginX) + 1, x1: Int(view.textOriginX + 4 * w))
+        XCTAssertEqual(ink.count, 2, "两个「一」：\(ink)")
+        guard ink.count == 2 else { return }
+        let gap = ink[1].lowerBound - ink[0].upperBound
+        XCTAssertLessThanOrEqual(gap, 3, "汉字之间的空白（点）：\(ink)")
+        // 字形宽度：至少两格的 80%
+        XCTAssertGreaterThanOrEqual(CGFloat(ink[0].count), 2 * w * 0.8, "「一」的宽度：\(ink)")
+        // 第 2 个字从第 3 格开始（排版不变：全角＝半角 2 格）
+        XCTAssertEqual(Double(ink[1].lowerBound), Double(view.textOriginX + 2 * w), accuracy: 3)
+    }
+
+    /// 半角的 ASCII（编辑字体自己的字形）不放大
+    func testAsciiGlyphsUnchanged() {
+        load("==\nab\n")
+        view.setCaret(EditorPosition(line: 1, column: 0))
+        let w = CGFloat(document.charWidth)
+        let top = view.lineTop(0)
+        let ink = inkColumns(y0: Int(top), y1: Int(top + view.lineHeight), x0: Int(view.textOriginX) + 1, x1: Int(view.textOriginX + 3 * w))
+        XCTAssertEqual(ink.count, 2, "两个「=」：\(ink)")
+        for range in ink { XCTAssertLessThan(CGFloat(range.count), w, "「=」在一格之内：\(ink)") }
+    }
+
     // MARK: - 字体
 
     func testChangeFontRelayouts() throws {
@@ -266,6 +310,32 @@ final class EditorDrawingTests: XCTestCase {
                 return
             }
         }
+    }
+
+    /// 指定范围里有墨迹（比背景暗很多）的列，连起来的列为一段
+    private func inkColumns(y0: Int, y1: Int, x0: Int, x1: Int) -> [Range<Int>] {
+        let width = Int(view.bounds.width), height = Int(view.bounds.height)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            return []
+        }
+        view.displayIgnoringOpacity(view.bounds, in: NSGraphicsContext(cgContext: context, flipped: false))
+        guard let data = context.data else { return [] }
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        var result: [Range<Int>] = []
+        var start: Int?
+        for x in max(0, x0)..<min(width, x1) {
+            var dark = false
+            for y in max(0, y0)..<min(height, y1) {
+                let offset = y * context.bytesPerRow + x * 4
+                if Int(bytes[offset]) + Int(bytes[offset + 1]) + Int(bytes[offset + 2]) < 3 * 160 { dark = true; break }
+            }
+            if dark, start == nil { start = x }
+            if !dark, let s = start { result.append(s..<x); start = nil }
+        }
+        if let s = start { result.append(s..<min(width, x1)) }
+        return result
     }
 
     /// 视图上一点画出来的颜色（0xRRGGBB）。画到 sRGB 的位图上，不经过颜色空间的换算
