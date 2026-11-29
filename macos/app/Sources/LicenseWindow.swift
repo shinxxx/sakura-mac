@@ -181,7 +181,7 @@ final class LicenseWindowController: NSObject, NSWindowDelegate, NSTableViewData
     static let textInset: CGFloat = 6
     /// 右の文字の欄の幅：原文の一番長い行（と区切りの線）が折り返さずに入る幅
     static var textWidth: CGFloat {
-        let columns = CGFloat(max(longestLine, 72) + 2)
+        let columns = CGFloat(max(LicenseComponent.longestLine, 72) + 2)
         let advance = ("0" as NSString).size(withAttributes: [.font: textFont]).width
         return ceil(columns * advance + textInset * 2 + 10 + NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy))
     }
