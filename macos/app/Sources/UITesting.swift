@@ -262,6 +262,14 @@ enum UITesting {
             CommandTable.perform(30930, from: view)	// F_OUTLINE アウトライン解析
             view.outlinePanel?.menuExpandAll(nil)	// すべて展開（クラスの中の関数も見える）
             window.makeFirstResponder(view)
+            // 遅い機械（CI）では解析結果の表示が後になることがあるので、少し後にもう一度展開する
+            for delay in [0.3, 1.0, 2.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak view] in
+                    guard let view else { return }
+                    view.outlinePanel?.menuExpandAll(nil)
+                    view.window?.makeFirstResponder(view)
+                }
+            }
         case "find":
             CommandTable.perform(30901, from: view)	// F_SEARCH_DIALOG
         case "settings":

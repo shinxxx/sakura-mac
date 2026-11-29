@@ -1906,8 +1906,8 @@ final class SakuraMacUITests: XCTestCase {
                     let tree = app.outlines["IDC_TREE_FL_outline"]
                     XCTAssertTrue(tree.waitForExistence(timeout: 5), "\(language)：アウトライン解析")
                     XCTAssertTrue(app.staticTexts["outlineDockTitle"].exists, "\(language)：左ドッキング")
-                    XCTAssertTrue(waitFor { tree.staticTexts.allElementsBoundByIndex.contains { ($0.value as? String ?? "").contains("addLine") } },
-                                  "\(language)：関数の一覧")
+                    let found = waitFor { tree.staticTexts.allElementsBoundByIndex.contains { ($0.value as? String ?? "").contains("addLine") } }
+                    XCTAssertTrue(found, "\(language)：関数の一覧：\(found ? [] : tree.staticTexts.allElementsBoundByIndex.map { $0.value as? String ?? "" })")
                 case "find":
                     let combo = app.comboBoxes["findText"]
                     XCTAssertTrue(combo.waitForExistence(timeout: 5), "\(language)：検索ダイアログ")
