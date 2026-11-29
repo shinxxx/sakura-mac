@@ -167,4 +167,4 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
   点了在项目下打开、打开中换到别的项目、共通設定『ウィンドウ』「メニューバー表示(M)」。截图 `$TMPDIR/sakura-dialog-shots/menubar-window.png`，
   并自动确认每个项目的文字在项目里面（不被截断、不跑到隔壁）。打开菜单换成测试用的（`WindowMenuBarView.popUpForTesting`）。
 - 单元测试・界面测试中「メニューバー表示」只存在内存里（不改自己平时用的设置），每次从显示开始。
-- 界面测试 `testWindowMenuBar`：用窗口里的菜单操作（編集(E) > すべて選択 → 削除、変換(C) を開く），截图 `menubar-window`、`menubar-edit-open`、`menubar-search-open`、`menubar-common-settings`。详见 [phase2-menu-keys.md](phase2-menu-keys.md)。
+- 界面测试 `testWindowMenuBar`：用窗口里的菜单操作（編集(E) > すべて選択 → 削除、変換(C) を開く），截图 `menubar-window`、`menubar-edit-open`、`menubar-select-all`、`menubar-search-open`、`menubar-common-settings`。详见 [phase2-menu-keys.md](phase2-menu-keys.md)。
