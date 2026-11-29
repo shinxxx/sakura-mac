@@ -118,6 +118,7 @@ enum UITesting {
         "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23,
         "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40,
         "n": 45, "m": 46, " ": 49, "\r": 36, "\u{1B}": 53,
+        "あ": 104,	// かなキー（kVK_JIS_Kana）：日文输入法换到ひらがな
     ]
     private static func feedKeysIfRequested(_ view: EditorTextView, _ event: NSEvent) -> Bool {
         let trigger: NSEvent.ModifierFlags = [.control, .option, .command]
@@ -141,6 +142,11 @@ enum UITesting {
                     let handled = view.inputContext?.handleEvent(key) ?? false
                     log += handled ? "Y" : "N"
                     if !handled { view.keyDown(with: key) }
+                }
+                // 键抬起也交给输入法（有的输入法看按下・抬起的成对）
+                if let up = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: code, keyDown: false) {
+                    up.flags = []
+                    if let key = NSEvent(cgEvent: up) { _ = view.inputContext?.handleEvent(key) }
                 }
             } else {
                 log += "?"
