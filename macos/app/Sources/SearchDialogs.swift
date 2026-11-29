@@ -121,6 +121,17 @@ class DialogBuilder: NSObject {
         return button
     }
 
+    /// 标签的文字放不下时（英文・中文比日文长），把标签加宽，右边的控件往右移、变窄（右端不变）。
+    /// 原版的英文・中文的资源也是同样地改了这些坐标（IDD_FIND 的「Find what」45 DLU 等）
+    func fit(_ label: NSTextField, before control: NSView, width: CGFloat? = nil, gap: CGFloat = 2) {
+        let needed = width ?? ceil(label.fittingSize.width)
+        guard needed > label.frame.width else { return }
+        let delta = needed - label.frame.width + gap
+        label.frame.size.width += delta
+        control.frame.origin.x += delta
+        control.frame.size.width -= delta
+    }
+
     func group(_ title: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
         let box = NSBox()
         box.title = title
@@ -246,8 +257,9 @@ final class FindPanelController: SearchPanelBase {
     init(view: EditorTextView) {
         super.init(view: view, title: L10n.tr("検索", comment: "IDD_FIND"), size: DialogBuilder.size(284, 93))
         let b = builder
-        b.label(L10n.tr("条件", comment: "IDD_FIND"), 5, 6, 28)
+        let findLabel = b.label(L10n.tr("条件", comment: "IDD_FIND"), 5, 6, 28)
         combo = b.combo(34, 4, 183, id: "findText")
+        b.fit(findLabel, before: combo)
         wordCheck = b.check(L10n.tr("単語単位で探す", comment: "IDD_FIND"), 5, 21, 180, id: "findWord")
         caseCheck = b.check(L10n.tr("英大文字と小文字を区別する", comment: "IDD_FIND"), 5, 32, 180, id: "findCase")
         regexCheck = b.check(L10n.tr("正規表現", comment: "IDD_FIND"), 5, 43, 56, id: "findRegex",
@@ -403,10 +415,15 @@ final class ReplacePanelController: SearchPanelBase {
     init(view: EditorTextView) {
         super.init(view: view, title: L10n.tr("置換", comment: "IDD_REPLACE"), size: DialogBuilder.size(298, 149))
         let b = builder
-        b.label(L10n.tr("置換前", comment: "IDD_REPLACE"), 5, 6, 37)
+        let beforeLabel = b.label(L10n.tr("置換前", comment: "IDD_REPLACE"), 5, 6, 37)
         combo = b.combo(43, 4, 191, id: "replaceText")
-        b.label(L10n.tr("置換後", comment: "IDD_REPLACE"), 5, 21, 37)
+        let afterLabel = b.label(L10n.tr("置換後", comment: "IDD_REPLACE"), 5, 21, 37)
         combo2 = b.combo(43, 19, 191, id: "replaceText2")
+        // 两行的输入框对齐：用宽的那个标签
+        let labelWidth = max(ceil(beforeLabel.fittingSize.width), ceil(afterLabel.fittingSize.width))
+        b.fit(beforeLabel, before: combo, width: labelWidth)
+        afterLabel.frame.size.width = beforeLabel.frame.width
+        combo2.frame = NSRect(x: combo.frame.minX, y: combo2.frame.minY, width: combo.frame.width, height: combo2.frame.height)
         pasteCheck = b.check(L10n.tr("クリップボードから貼り付ける", comment: "IDD_REPLACE"), 5, 41, 148, id: "replacePaste",
                              target: self, action: #selector(pasteChanged(_:)))
         wordCheck = b.check(L10n.tr("単語単位で探す", comment: "IDD_REPLACE"), 5, 52, 148, id: "replaceWord")
@@ -655,6 +672,8 @@ final class JumpDialogController: NSObject {
     private(set) var plsqlFirstLine = 1
 
     private var sheet: NSWindow?
+    /// 表单的内容（布局的测试用）
+    private(set) weak var content: NSView?
     private weak var view: EditorTextView?
     private var lineField: NSTextField!
     private var layoutRadio: NSButton!
@@ -671,8 +690,9 @@ final class JumpDialogController: NSObject {
         let b = DialogBuilder()
         let size = DialogBuilder.size(252, 121)
         b.content.frame = NSRect(origin: .zero, size: size)
-        b.label(L10n.tr("行番号", comment: "IDD_JUMP"), 5, 6, 34)
+        let lineLabel = b.label(L10n.tr("行番号", comment: "IDD_JUMP"), 5, 6, 34)
         lineField = b.field(40, 4, 50, id: "jumpLine")
+        b.fit(lineLabel, before: lineField)
         layoutRadio = b.radio(L10n.tr("折り返し単位の行番号", comment: "IDD_JUMP"), 94, 5, 100, id: "jumpLayout",
                               target: self, action: #selector(unitChanged(_:)))
         crlfRadio = b.radio(L10n.tr("改行単位の行番号", comment: "IDD_JUMP"), 94, 20, 100, id: "jumpCRLF",
@@ -712,6 +732,7 @@ final class JumpDialogController: NSObject {
         let panel = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: true)
         panel.title = L10n.tr("指定行へジャンプ", comment: "IDD_JUMP")
         panel.contentView = b.content
+        content = b.content
         panel.initialFirstResponder = lineField
         sheet = panel
         window.beginSheet(panel) { [weak self] _ in self?.sheet = nil }
