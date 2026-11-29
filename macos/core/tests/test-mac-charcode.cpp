@@ -17,7 +17,7 @@
 
 namespace {
 
-//! 假的测量函数：ASCII 为 6，字号 10 的“あ”为 11（不是半角的 2 倍），其余为 12，控制字符为 1
+//! 假的测量函数：ASCII 为 6，字号 10 的“あ”为 11（不是半角的 2 倍），“ｱ”为 5，结合字符 U+0300 为 0，其余为 12，控制字符为 1
 int FakeMeasure(const LOGFONT& font, const WCHAR* text, size_t length)
 {
 	int w = 0;
@@ -26,6 +26,8 @@ int FakeMeasure(const LOGFONT& font, const WCHAR* text, size_t length)
 		if (c < 0x20) w += 1;
 		else if (c < 0x80) w += 6;
 		else if (c == u'あ' && font.lfHeight == 10) w += 11;
+		else if (c == u'ｱ') w += 5;		// 半角カタカナ：代わりのフォントで半角より狭い
+		else if (c == u'\u0300') w += 0;	// 結合文字：幅 0
 		else w += 12;
 	}
 	return w;
@@ -91,6 +93,20 @@ TEST_F(MacCharWidthCache, CalcPxWidthByFont3)
 	CCharWidthCache& cache = GetCharWidthCache();
 	EXPECT_EQ(cache.CalcPxWidthByFont(LCHAR('a')), 6);
 	EXPECT_EQ(cache.CalcPxWidthByFont(LCHAR('あ')), 12);
+	// 比半角窄的半角片假名（代わりのフォント）算半角一格（原版的ＭＳ ゴシック是半角宽）
+	EXPECT_EQ(cache.CalcPxWidthByFont(u'ｱ'), 6);
+	EXPECT_TRUE(cache.CalcHankakuByFont(u'ｱ'));
+	// 宽度 0 的结合字符不变（最小 1）
+	EXPECT_EQ(cache.CalcPxWidthByFont(u'\u0300'), 1);
+}
+
+TEST_F(MacCharWidthCache, CalcPxWidthByFontProportional)
+{
+	// 非等宽字体：照测量的宽度
+	SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
+	InitCharWidthCache(lf1);
+	CCharWidthCache& cache = GetCharWidthCache();
+	EXPECT_EQ(cache.CalcPxWidthByFont(u'ｱ'), 5);
 }
 
 TEST_F(MacCharWidthCache, FontNo)
