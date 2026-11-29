@@ -1,0 +1,1 @@
+text,code,regex,grep,macro,encoding,Shift_JIS,EUC-JP,Japanese,programming,notepad,outline,syntax

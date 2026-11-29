@@ -1,0 +1,1 @@
+Sakura Editor's menus, keys, settings and macros, now on the Mac. An editor with encoding detection, regex search and replace, Grep and an outline view.

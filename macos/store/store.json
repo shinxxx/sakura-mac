@@ -1,0 +1,15 @@
+{
+  "_comment": "第 53 步：App Store Connect 的商店资料里各语言共用的部分。App 的名字不在这里：用 macos/app/Config/App.xcconfig 的 APP_DISPLAY_NAME（名字只放在一处）。各语言的说明在 ja/、en-US/、zh-Hans/。上传：macos/tools/release/asc.py store-upload",
+  "locales": ["ja", "en-US", "zh-Hans"],
+  "primaryLocale": "ja",
+  "primaryCategory": "DEVELOPER_TOOLS",
+  "secondaryCategory": "PRODUCTIVITY",
+  "price": "free",
+  "availableInAllTerritories": true,
+  "contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
+  "copyright": "1998-2026 Norio Nakatani & Collaborators, Sakura Editor Organization",
+  "privacyPolicyUrl": "https://github.com/shinxxx/sakura-mac/blob/macos/macos/store/privacy-policy.md",
+  "supportUrl": "https://github.com/shinxxx/sakura-mac/blob/macos/macos/store/support.md",
+  "marketingUrl": "https://github.com/shinxxx/sakura-mac",
+  "ageRating": "all-none"
+}
