@@ -48,7 +48,10 @@ AGE_RATING_NONE = {
 AGE_RATING_FALSE = {
     "gambling", "unrestrictedWebAccess", "lootBox", "messagingAndChat", "parentalControls", "ageAssurance",
     "userGeneratedContent", "advertising", "healthOrWellnessTopics", "gamblingAndContests", "seventeenPlus",
+    "socialMedia",
 }
+# 改年龄分级时一定要发的项目（GET 不返回，PATCH 却要求：2026-11-29「You must provide a value for the attribute 'socialMedia'」）
+AGE_RATING_REQUIRED = {"socialMedia": False}
 
 
 def xcconfig_value(key):
@@ -196,8 +199,23 @@ class Sync:
                 wanted[k] = False
         d = self.diff(attrs, wanted)
         if d:
-            self.change(f"年龄分级：{len(d)} 项改成「无」", "PATCH", f"/v1/ageRatingDeclarations/{decl['id']}",
-                        {"data": {"type": "ageRatingDeclarations", "id": decl["id"], "attributes": d}})
+            body = dict(d)
+            for k, v in AGE_RATING_REQUIRED.items():
+                body.setdefault(k, v)
+            # 还缺别的必需项目时（Apple 以后加的）：是知道的项目就补上「无」再发一次
+            for _ in range(5):
+                try:
+                    self.change(f"年龄分级：{len(d)} 项改成「无」", "PATCH", f"/v1/ageRatingDeclarations/{decl['id']}",
+                                {"data": {"type": "ageRatingDeclarations", "id": decl["id"], "attributes": body}})
+                    break
+                except SystemExit as e:
+                    m = re.search(r"provide a value for the attribute '(\w+)'", str(e))
+                    key = m.group(1) if m else None
+                    if key in body or not (key in AGE_RATING_NONE or key in AGE_RATING_FALSE):
+                        raise
+                    body[key] = "NONE" if key in AGE_RATING_NONE else False
+                    self.changes.pop()
+                    print(f"年龄分级：App Store Connect 要求「{key}」，补上「无」再发一次", flush=True)
 
     def sync_price(self):
         if self.local["config"].get("price") != "free":

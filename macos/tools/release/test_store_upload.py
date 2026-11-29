@@ -31,6 +31,13 @@ class FakeASC:
 
     def request(self, method, path, body=None, params=None):
         self.requests.append((method, path, body))
+        # 年龄分级：PATCH 时缺少 required_age 的项目就像真的 API 一样 409（GET 不返回这些项目）
+        if method == "PATCH" and path.startswith("/v1/ageRatingDeclarations/"):
+            sent = body["data"]["attributes"]
+            for key in self.state.get("required_age", []):
+                if key not in sent:
+                    raise SystemExit(f"App Store Connect API 出错（PATCH {path}，HTTP 409）：The provided entity is missing a "
+                                     f"required attribute: You must provide a value for the attribute '{key}' with this request")
         if method == "GET":
             return self.respond(path, params or {})
         if method == "POST":
@@ -182,7 +189,8 @@ class StoreUploadTests(unittest.TestCase):
         self.assertEqual(len(fake.uploads), 24, "每张分两段上传")
         bodies = {(m, p): b for m, p, b in fake.requests if m != "GET"}
         age = bodies[("PATCH", "/v1/ageRatingDeclarations/AGE")]["data"]["attributes"]
-        self.assertEqual(age, {"violenceRealistic": "NONE", "gambling": False}, "只发返回的项目；kidsAgeBand 不动")
+        self.assertEqual(age, {"violenceRealistic": "NONE", "gambling": False, "socialMedia": False},
+                         "返回的项目和必需的 socialMedia；kidsAgeBand 不动")
         price = bodies[("POST", "/v1/appPriceSchedules")]
         self.assertEqual(price["included"][0]["relationships"]["appPricePoint"]["data"]["id"], "PP0", "免费的价格点")
         version = bodies[("PATCH", "/v1/appStoreVersions/V")]["data"]["attributes"]
@@ -193,6 +201,27 @@ class StoreUploadTests(unittest.TestCase):
         # 名字
         info_names = [b["data"]["attributes"]["name"] for m, p, b in fake.requests if p == "/v1/appInfoLocalizations"]
         self.assertEqual(set(info_names), {store_upload.xcconfig_value("APP_DISPLAY_NAME")})
+
+    def test_age_rating_required_attributes(self):
+        """2026-11-29：GET 不返回 socialMedia，PATCH 却要求（HTTP 409）。一定发 socialMedia；
+        以后 Apple 再加知道的项目时，按错误信息补上「无」再发一次；不知道的项目照样报错"""
+        fake = FakeASC({"required_age": ["socialMedia", "lootBox"]})
+        sync = store_upload.Sync(fake, self.local(), apply=True)
+        sync.sync_age_rating({"id": "INFO"})
+        patches = [b for m, p, b in fake.requests if m == "PATCH" and p == "/v1/ageRatingDeclarations/AGE"]
+        self.assertEqual(len(patches), 2, "lootBox が足りない 409 のあと 1 回だけ再送")
+        self.assertEqual(patches[-1]["data"]["attributes"]["lootBox"], False)
+        self.assertEqual(patches[-1]["data"]["attributes"]["socialMedia"], False)
+        self.assertEqual(sum("年龄分级" in c for c in sync.changes), 1)
+        # 知らない項目は推測しない
+        fake = FakeASC({"required_age": ["somethingNew"]})
+        with self.assertRaises(SystemExit):
+            store_upload.Sync(fake, self.local(), apply=True).sync_age_rating({"id": "INFO"})
+        # 全部「無」のとき（GET の項目が同じ）は何も送らない：status が一致する
+        fake = FakeASC({"age": {"violenceRealistic": "NONE", "gambling": False}, "required_age": ["socialMedia"]})
+        sync = store_upload.Sync(fake, self.local(), apply=True)
+        sync.sync_age_rating({"id": "INFO"})
+        self.assertEqual(writes(fake), [])
 
     def test_no_version_creates_one(self):
         fake = FakeASC({"versions": [{"id": "OLD", "attributes": {"appVersionState": "READY_FOR_DISTRIBUTION"}}]})
