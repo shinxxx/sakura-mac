@@ -32,6 +32,16 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// App の图标（原版 IDI_ICON_STD から作った AppIcon）。NSApp.applicationIconImage は界面测试などで
+    /// 灰色の占位图标を返すことがある（同じ Bundle ID の App が LaunchServices に複数登録されているとき）ので、
+    /// App の中の AppIcon を先に使う
+    static var appIcon: NSImage {
+        if let icon = NSImage(named: "AppIcon") { return icon }
+        let path = Bundle.main.bundlePath
+        if path.hasSuffix(".app") { return NSWorkspace.shared.icon(forFile: path) }
+        return NSApp.applicationIconImage ?? NSImage()
+    }
+
     /// 「macOS 27.0.1 (26A434)」：原版的 Compile Info 等の行と同じく、界面の語言によらない英数字だけ
     /// （operatingSystemVersionString は系统的语言で「バージョン」「版本」などが入る）
     static var osVersion: String {
@@ -124,7 +134,8 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.setAccessibilityIdentifier("about")
 
-        let icon = NSImageView(image: NSApp.applicationIconImage ?? NSImage())
+        let icon = NSImageView(image: Self.appIcon)
+        icon.setAccessibilityIdentifier("aboutIcon")
         icon.imageScaling = .scaleProportionallyUpOrDown
         let version = NSTextField(wrappingLabelWithString: Self.versionText)
         version.isSelectable = true

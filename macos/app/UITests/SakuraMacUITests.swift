@@ -647,6 +647,19 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertFalse(author.waitForExistence(timeout: 1))
     }
 
+    /// 彩度の高い画素（品红・青など）がある：灰色の占位图标では false
+    static func hasColorfulPixels(_ image: NSImage) -> Bool {
+        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return false }
+        var colorful = 0
+        for y in stride(from: 0, to: rep.pixelsHigh, by: 2) {
+            for x in stride(from: 0, to: rep.pixelsWide, by: 2) {
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                if c.saturationComponent > 0.5 && c.brightnessComponent > 0.3 { colorful += 1 }
+            }
+        }
+        return colorful >= 10
+    }
+
     /// 第 51 步：バージョン情報の「ライセンス情報…」と App 菜单の「ライセンス情報…」：一覧、選ぶと原文、OK で閉じる。截图を残す
     func testLicenses() {
         let help = app.menuBars.menuBarItems["ヘルプ"]
@@ -656,6 +669,10 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 5), "バージョン情報の「ライセンス情報…」")
         let about = app.descendants(matching: .any).matching(identifier: "about").firstMatch
         keepScreenshot(about.exists ? about : app.windows.firstMatch, "license-01-バージョン情報")
+        // 图标是原版の图标（品红・青の点がある）で、灰色の占位图标ではない
+        let icon = app.images["aboutIcon"]
+        XCTAssertTrue(icon.exists, "バージョン情報の图标")
+        XCTAssertTrue(Self.hasColorfulPixels(icon.screenshot().image), "图标が灰色（占位图标）")
         open.click()
         let window = app.windows["licenses"]
         XCTAssertTrue(window.waitForExistence(timeout: 5), "ライセンス情報の窓")
