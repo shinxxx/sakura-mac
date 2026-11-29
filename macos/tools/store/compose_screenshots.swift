@@ -7,7 +7,7 @@
 //
 // 输出：<输出的文件夹>/<商店的语言>/<序号>-<场面>.png。同时自动检查（有问题时打印出来，返回 1）：
 //   - 每个语言 4 张都有，大小正好 2880×1800，没有透明通道
-//   - 截图不是空白（颜色的种类够多）、比例是横长的；窗口的圆角外面（拍到的桌面）剪掉
+//   - 截图不是空白（颜色的种类够多）、比例是横长的；窗口的圆角外面（拍到的桌面）剪掉，剪的内侧没有桌面的颜色
 //   - 说明文字在一行里放得下（字号不小于 56 点），不超出画面
 //
 // 编译：xcrun swiftc -O -o build/compose_screenshots macos/tools/store/compose_screenshots.swift
@@ -76,6 +76,51 @@ func colorVariety(_ image: CGImage) -> Int {
     return set.count
 }
 
+/// 剪掉窗口的圆角时的半径（点）
+let cornerRadiusPoints: CGFloat = 18
+
+/// 截图的像素/点 = 截图的宽 / 窗口的宽（1120 点，UITesting.storeWindowSize）
+func pixelsPerPoint(_ shot: CGImage) -> CGFloat {
+    CGFloat(shot.width) / 1120
+}
+
+/// 窗口的圆角（右上、左下、右下）在剪的圆的内侧没有桌面：角的半径大小的范围里、剪剩的像素与那条边的窗口的颜色（离角 80 点的地方）差不多。
+/// 左上有信号灯的按钮，不看
+func cornerLeaks(_ shot: CGImage) -> [String] {
+    let w = shot.width, h = shot.height
+    guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+          let data = ctx.data else { return ["读不了截图"] }
+    ctx.draw(shot, in: CGRect(x: 0, y: 0, width: w, height: h))
+    let p = data.assumingMemoryBound(to: UInt8.self)
+    func color(_ x: Int, _ yTop: Int) -> (Int, Int, Int) {
+        let o = (h - 1 - yTop) * ctx.bytesPerRow + x * 4
+        return (Int(p[o]), Int(p[o + 1]), Int(p[o + 2]))
+    }
+    let ppp = pixelsPerPoint(shot)
+    let r = cornerRadiusPoints * ppp
+    let box = Int(r.rounded(.up))
+    let refOffset = Int(80 * ppp)
+    var leaks: [String] = []
+    // (名字, 角的 x, 角的 y, x 的方向, y 的方向)
+    for (name, cx, cy, dx, dy) in [("右上", w - 1, 0, -1, 1), ("左下", 0, h - 1, 1, -1), ("右下", w - 1, h - 1, -1, -1)] {
+        let ref = color(cx + dx * refOffset, cy + dy * 2)
+        var bad = 0
+        for i in 0..<box {
+            for j in 0..<box {
+                // 剪的圆角的内侧（圆心は角から r 内側）
+                let fx = CGFloat(i) + 0.5, fy = CGFloat(j) + 0.5
+                if hypot(r - fx, r - fy) > r - 1 { continue }
+                if i < 2 || j < 2 { continue }	// 窓の縁の線
+                let c = color(cx + dx * i, cy + dy * j)
+                if abs(c.0 - ref.0) + abs(c.1 - ref.1) + abs(c.2 - ref.2) > 90 { bad += 1 }
+            }
+        }
+        if bad > 0 { leaks.append("\(name)の角に窓の外（桌面）の色が \(bad) 像素") }
+    }
+    return leaks
+}
+
 /// 一张商店用的图。截图在下面，说明文字在上面
 func compose(shot: CGImage, caption: String, locale: String, name: String) -> CGContext? {
     guard let ctx = CGContext(data: nil, width: Int(canvasSize.width), height: Int(canvasSize.height), bitsPerComponent: 8,
@@ -111,8 +156,8 @@ func compose(shot: CGImage, caption: String, locale: String, name: String) -> CG
     let drawSize = CGSize(width: (shotSize.width * scale).rounded(), height: (shotSize.height * scale).rounded())
     let rect = CGRect(x: (area.midX - drawSize.width / 2).rounded(), y: (area.maxY - drawSize.height).rounded(),
                       width: drawSize.width, height: drawSize.height)
-    // macOS 的窗口的圆角（约 10 点）。截图的像素/点 = 截图的宽 / 窗口的宽（1120 点，UITesting.storeWindowSize）。稍大一点剪，不留桌面
-    let radius = 12 * (CGFloat(shot.width) / 1120) * scale
+    // 窗口的圆角的外面（拍到的桌面）剪掉。macOS 26 的窗口的圆角约 16 点，稍大一点剪
+    let radius = cornerRadiusPoints * pixelsPerPoint(shot) * scale
     let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -24), blur: 70, color: CGColor(gray: 0, alpha: 0.28))
@@ -154,6 +199,7 @@ for locale in locales {
             continue
         }
         if colorVariety(shot) < 40 { problems.append("\(key)：截图几乎是空白") }
+        for leak in cornerLeaks(shot) { problems.append("\(key)：\(leak)") }
         let ratio = CGFloat(shot.width) / CGFloat(shot.height)
         if ratio < 1.3 || ratio > 1.8 { problems.append("\(key)：截图的比例不对（\(shot.width)×\(shot.height)）") }
         let caption = i < captions.count ? captions[i] : ""

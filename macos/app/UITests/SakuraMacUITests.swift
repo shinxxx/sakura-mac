@@ -1893,9 +1893,8 @@ final class SakuraMacUITests: XCTestCase {
             for (index, scene) in ["editor", "outline", "find", "settings"].enumerated() {
                 app.terminate()
                 app = XCUIApplication()
-                // 截图统一用浅色的外观（与 Mac 的深色模式的设置无关）
+                // 外观统一用浅色（App 那边设 NSApp.appearance）
                 app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(\(language))",
-                                       "-NSRequiresAquaSystemAppearance", "YES",
                                        "-SakuraUITestingOpenPath", sample.path, "-SakuraUITestingStoreScene", scene]
                 app.launch()
                 let window = documentWindow(app, sample.lastPathComponent)

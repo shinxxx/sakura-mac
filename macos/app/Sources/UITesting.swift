@@ -247,15 +247,20 @@ enum UITesting {
 
     static func prepareStoreScene(_ scene: String, _ controller: EditorWindowController) {
         guard let window = controller.window else { return }
+        // 截图统一用浅色的外观（与 Mac 的深色模式的设置无关）
+        NSApp.appearance = NSAppearance(named: .aqua)
         window.setContentSize(storeWindowSize)
         window.center()
         window.makeKeyAndOrderFront(nil)
         let view = controller.textView
         window.makeFirstResponder(view)
+        // カーソルは addLine の行（样本的第 19 行。アウトラインではその関数が選ばれる）
+        view.jumpFromOutline(line: 18, column: 9)
         switch scene {
         case "outline":
             OutlineDockSettings.set(["eOutlineDockSide": String(DockSide.left.rawValue)], typeIndex: view.document.typeIndex)
             CommandTable.perform(30930, from: view)	// F_OUTLINE アウトライン解析
+            view.outlinePanel?.menuExpandAll(nil)	// すべて展開（クラスの中の関数も見える）
             window.makeFirstResponder(view)
         case "find":
             CommandTable.perform(30901, from: view)	// F_SEARCH_DIALOG
