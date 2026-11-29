@@ -20,7 +20,6 @@
 #include <unistd.h>
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
-#include <sys/mount.h>
 #endif
 #endif
 
@@ -221,15 +220,8 @@ bool IsLocalDrive( const WCHAR* pszDrive )
 #if !defined(_WIN32)
 	// Mac 版：ドライブ名は無い。パスのあるボリュームがローカルかどうかで判定する
 	// （外付けディスクもローカル扱い。Windows のリムーバブルドライブの判定は Mac には無い）
-#if defined(__APPLE__)
-	struct statfs st{};
-	if (::statfs(sakura::u16::to_utf8(pszDrive).c_str(), &st) == 0) {
-		return (st.f_flags & MNT_LOCAL) != 0;
-	}
-#else
-	(void)pszDrive;
-#endif
-	return true;
+	// （第 52 步：statfs は Apple の「理由の申告が必要な API」なので CoreFoundation で判定。macos/platform/src/volume.cpp）
+	return SakuraIsLocalVolume(sakura::u16::to_utf8(pszDrive));
 #else
 	WCHAR	szDriveType[_MAX_DRIVE+1];	// "A:\ "登録用
 	long	lngRet;
