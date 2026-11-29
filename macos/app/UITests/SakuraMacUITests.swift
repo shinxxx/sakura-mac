@@ -2024,7 +2024,9 @@ final class SakuraMacUITests: XCTestCase {
     /// 输入法没有启用时跳过（GitHub 的机器上没有启用日文・中文输入法；不替用户启用）。
     /// 测试结束时切回开始时的输入法（run-tests.sh 结束时也会再确认一次）
     private func launchWithInputSource(_ id: String, home: String, file: String) throws -> (XCUIElement, XCUIElement) {
+        // 窗口和编辑区每次重新找（输入法切换时辅助功能的元素会重建，一直用最初找到的元素会找不到）
         try XCTSkipUnless(inputSourceEnabled(id), "没有启用输入法 \(id)")
+        imeFile = file
         let saved = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
         addTeardownBlock { if let saved { TISSelectInputSource(saved) } }
         app.terminate()
@@ -2035,14 +2037,17 @@ final class SakuraMacUITests: XCTestCase {
         app.launch()
         let window = documentWindow(app, file)
         XCTAssertTrue(window.waitForExistence(timeout: 10), "テスト用のファイル")
-        let editor = window.textViews["editor"]
-        editor.click()	// クリックでカーソルは末尾
         XCTAssertTrue(waitFor { self.currentInputSourceID() == id }, "编辑区换成了 \(id)（现在是 \(currentInputSourceID() ?? "?")）")
-        return (window, editor)
+        // 光标移到文件末尾（⌘↓：ファイルの最後に移動）。键盘输入给 App（编辑区是输入对象）
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: .command)
+        return (documentWindow(app, file), documentWindow(app, file).textViews["editor"])
     }
 
-    private func marked(_ editor: XCUIElement) -> String { editor.placeholderValue ?? "" }
-    private func value(_ editor: XCUIElement) -> String { editor.value as? String ?? "" }
+    /// 输入法的测试的文件（编辑区每次按窗口的标题重新找）
+    private var imeFile = ""
+    private var imeEditor: XCUIElement { documentWindow(app, imeFile).textViews["editor"] }
+    private func marked(_ editor: XCUIElement) -> String { imeEditor.placeholderValue ?? "" }
+    private func value(_ editor: XCUIElement) -> String { imeEditor.value as? String ?? "" }
 
     /// 保存（Cmd+S）后用 App 重新打开，确认文字与保存前相同
     private func saveAndReopen(_ window: XCUIElement, home: String, file: String, expected: String) throws {
@@ -2058,7 +2063,7 @@ final class SakuraMacUITests: XCTestCase {
         let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting"))
         board.clearContents()
         board.setString(Self.pastedCJK, forType: .string)
-        editor.typeKey("v", modifierFlags: .command)
+        app.typeKey("v", modifierFlags: .command)
     }
 
     /// 日文（ローマ字入力）：nihongo → にほんご（未确定，文档不变）→ 空格转换（候选）→ 回车确定「日本語」。
@@ -2068,39 +2073,39 @@ final class SakuraMacUITests: XCTestCase {
         let (window, editor) = try launchWithInputSource(Self.japaneseInputSource, home: home, file: file)
         var expected = Self.testFileContent
 
-        editor.typeText("nihongo")
+        app.typeText("nihongo")
         XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字")
         XCTAssertTrue(["にほんご", "日本語"].contains(marked(editor)), "未确定文字：\(marked(editor))（ライブ変換のときは漢字）")
         XCTAssertEqual(value(editor), expected, "未确定文字不进文档")
         keepScreenshot(window, "ime-ja-1-marked")
-        editor.typeKey(" ", modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(waitFor { self.marked(editor) == "日本語" }, "空格转换：\(marked(editor))")
-        keepScreenshot(XCUIScreen.main, "ime-ja-2-convert")
-        editor.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        keepScreenshot(window, "ime-ja-2-convert")
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
         expected += "日本語"
         XCTAssertTrue(waitFor { self.value(editor) == expected }, "回车确定：\(value(editor))")
         XCTAssertEqual(marked(editor), "")
         XCTAssertTrue(window.title.contains("(更新)"))
 
         // Esc：输入中取消，文档不变
-        editor.typeText("tesuto")
+        app.typeText("tesuto")
         XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字：\(marked(editor))")
-        editor.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         if !waitFor(timeout: 2, { self.marked(editor).isEmpty }) {
-            editor.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])	// 変換中は 1 回目で読みに戻る
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])	// 変換中は 1 回目で読みに戻る
         }
         XCTAssertTrue(waitFor { self.marked(editor).isEmpty }, "Esc で取消：\(marked(editor))")
         XCTAssertEqual(value(editor), expected, "取消しても文档不变")
 
         // 改行（未确定文字が無いときの回车はアプリに届く）して長い文：文節に分かれて変換される
-        editor.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
         XCTAssertTrue(waitFor { self.value(editor).hasSuffix("日本語\n") || self.value(editor).hasSuffix("日本語\r\n") }, "改行")
-        editor.typeText("kyouhaiitenkidesu")
+        app.typeText("kyouhaiitenkidesu")
         XCTAssertTrue(waitFor { !self.marked(editor).isEmpty })
-        editor.typeKey(" ", modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
         XCTAssertTrue(waitFor { self.marked(editor).contains("天気") }, "長い文の変換：\(marked(editor))")
-        keepScreenshot(XCUIScreen.main, "ime-ja-3-sentence")
-        editor.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        keepScreenshot(window, "ime-ja-3-sentence")
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
         XCTAssertTrue(waitFor { self.marked(editor).isEmpty && self.value(editor).contains("天気") }, "確定：\(value(editor))")
         let sentence = value(editor).components(separatedBy: .newlines).last ?? ""
         XCTAssertTrue(sentence.hasPrefix("今日") && sentence.hasSuffix("です"), "長い文：\(sentence)")
@@ -2120,28 +2125,28 @@ final class SakuraMacUITests: XCTestCase {
         let (window, editor) = try launchWithInputSource(Self.chineseInputSource, home: home, file: file)
         var expected = Self.testFileContent
 
-        editor.typeText("zhongwen")
+        app.typeText("zhongwen")
         XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字")
         let pinyin = marked(editor).filter { $0.isLetter && $0.isASCII }
         XCTAssertEqual(pinyin, "zhongwen", "未确定文字是拼音：\(marked(editor))")
         XCTAssertEqual(value(editor), expected, "未确定文字不进文档")
-        keepScreenshot(XCUIScreen.main, "ime-zh-1-candidates")
-        editor.typeKey(" ", modifierFlags: [])
+        keepScreenshot(window, "ime-zh-1-candidates")
+        app.typeKey(" ", modifierFlags: [])
         expected += "中文"
         XCTAssertTrue(waitFor { self.value(editor) == expected }, "空格选第一个候选：\(value(editor))")
         XCTAssertEqual(marked(editor), "")
 
         // Esc：输入中取消
-        editor.typeText("ceshi")
+        app.typeText("ceshi")
         XCTAssertTrue(waitFor { !self.marked(editor).isEmpty })
-        editor.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         XCTAssertTrue(waitFor { self.marked(editor).isEmpty }, "Esc で取消：\(marked(editor))")
         XCTAssertEqual(value(editor), expected, "取消しても文档不变")
 
         // 数字键选候选：nihao → 1「你好」
-        editor.typeText("nihao")
+        app.typeText("nihao")
         XCTAssertTrue(waitFor { !self.marked(editor).isEmpty })
-        editor.typeKey("1", modifierFlags: [])
+        app.typeKey("1", modifierFlags: [])
         expected += "你好"
         XCTAssertTrue(waitFor { self.value(editor) == expected }, "数字键选候选：\(value(editor))")
         keepScreenshot(window, "ime-zh-2-committed")

@@ -143,15 +143,19 @@ final class CJKInputTests: XCTestCase {
         var patterns: [String: [Bool]] = [:]
         let ns = all as NSString
         var index = 0
+        var previousMaxX = -CGFloat.greatestFiniteMagnitude
         while index < ns.length {
             let range = ns.rangeOfComposedCharacterSequence(at: index)
             index = NSMaxRange(range)
             let char = ns.substring(with: range)
             let rect = rectInView(range)
-            XCTAssertEqual(rect.width / view.charWidth, 2, accuracy: 0.2, "全角「\(char)」的宽度是半角的 2 倍")
-            // 上下各去掉 2 点（光标行的下划线不算）
+            // 全角比半角宽（补充平面的「𠮷」用别的字体，宽度是那个字体的宽度，约 1.6 倍）
+            XCTAssertGreaterThan(rect.width, view.charWidth * 1.5, "全角「\(char)」的宽度")
+            XCTAssertGreaterThanOrEqual(rect.minX, previousMaxX - 0.5, "「\(char)」不和前一个字重叠")
+            previousMaxX = rect.maxX
+            // 上下各去掉 2 点（光标行的下划线不算）。「・」「、」这样的小记号也至少有几个点
             let pattern = image.ink(in: rect.insetBy(dx: 0, dy: 2))
-            XCTAssertGreaterThan(pattern.filter { $0 }.count, 10, "「\(char)」画出了笔画")
+            XCTAssertGreaterThan(pattern.filter { $0 }.count, "・、".contains(char) ? 2 : 10, "「\(char)」画出了笔画")
             patterns[char] = pattern
         }
         // 不同的字画出来不一样（缺字的方框都一样）

@@ -64,6 +64,30 @@ enum MacroHost {
         static let isTextSelectingLock = 40055, getViewLines = 40056, getViewColumns = 40057, getViewTop = 40059
     }
 
+    /// handleCommand が自分で引数を扱う命令（ここにない命令は CommandTable に渡す）。
+    /// 功能对照表的核对（第 50 步，Tests/FeatureMatrixTests.swift）で「マクロから使える」と数える
+    static let commandsHandledHere: Set<Int> = [
+        Code.wchar, Code.imeChar, Code.ctrlCode, Code.chgmodEol, Code.insText, Code.addTail, Code.insBoxText, Code.chgCharset,
+        Code.jump, Code.bookmarkPattern, Code.searchNext, Code.searchPrev, Code.replace, Code.replaceAll,
+        Code.moveCursor, Code.moveCursorLayout, Code.messageBox, Code.errorMsg, Code.warnMsg, Code.infoMsg,
+        Code.okCancelBox, Code.yesNoBox, Code.macroSleep, Code.setDrawSwitch, Code.chgTabWidth, Code.chgWrapColumn,
+        Code.statusMsg, Code.msgBeep, Code.clipboardEmpty, Code.setViewTop, Code.setViewLeft,
+        Code.commitUndoBuffer, Code.addRefUndoBuffer, Code.setUndoBuffer, Code.appendUndoBufferCursor,
+        Code.setQuoteString, Code.textWrapMethod, Code.changeType, 30210, 30211,
+        Code.execExtMacro, Code.recKeyMacro, Code.saveKeyMacro, Code.loadKeyMacro, Code.execKeyMacro,
+    ]
+    /// handleFunction が値を返す関数（ここにない関数は nil）
+    static let functionsHandledHere: Set<Int> = [
+        Code.getFilename, Code.getSaveFilename, Code.getSelected, Code.expandParameter, Code.getLineStr, Code.getLineCount,
+        Code.isTextSelected, Code.getSelLineFrom, Code.getSelColumnFrom, Code.getSelLineTo, Code.getSelColumnTo,
+        Code.isInsMode, Code.getCharCode, Code.getLineCode, Code.isPossibleUndo, Code.isPossibleRedo, Code.compareVersion,
+        Code.messageBox, Code.errorMsg, Code.warnMsg, Code.infoMsg, Code.okCancelBox, Code.yesNoBox, Code.inputBox,
+        Code.getClipboard, Code.setClipboard, Code.layoutToLogicLineNum, Code.lineColumnToIndex, Code.logicToLayoutLineNum,
+        Code.lineIndexToColumn, Code.getCookie, Code.getCookieDefault, Code.setCookie, Code.deleteCookie, Code.getCookieNames,
+        Code.setDrawSwitch, Code.getDrawSwitch, Code.chgWrapColumn, Code.fileOpenDialog, Code.fileSaveDialog, Code.folderDialog,
+        Code.isShownStatus, Code.isTextSelectingLock, Code.getViewLines, Code.getViewColumns, Code.getViewTop, Code.macroSleep,
+    ]
+
     /// 原版 STR_ERR_DLGMACRO02
     static var errorTitle: String { L10n.tr("Macro実行エラー", comment: "STR_ERR_DLGMACRO02") }
 
