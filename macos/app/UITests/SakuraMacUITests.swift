@@ -1176,7 +1176,10 @@ final class SakuraMacUITests: XCTestCase {
         window.buttons["IDC_BUTTON_RULEFILE_REF"].click()
         let panel = openPanel(of: first)
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
-        if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
+        // 「ABC」（なければ英字の入力ができるもの）。中文の拼音も ASCII を入力できる扱いなので、ID で選ぶ
+        let abcFilter = [kTISPropertyInputSourceID as String: "com.apple.keylayout.ABC"] as CFDictionary
+        let abc = (TISCreateInputSourceList(abcFilter, false)?.takeRetainedValue() as? [TISInputSource])?.first
+        if let ascii = abc ?? TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
         defer { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
         panel.typeKey("g", modifierFlags: [.command, .shift])
         sleep(1)
@@ -1346,15 +1349,30 @@ final class SakuraMacUITests: XCTestCase {
         menu.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Grep' AND NOT (title CONTAINS '置換')")).firstMatch.click()
         let dialog = app.dialogs["Grep"]
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), "Grep の対話框")
+        // 対話框が出てくる途中（位置が動いている間）に押すと欄の外を押すことがある：位置が止まるまで待つ
+        var lastFrame = CGRect.null
+        for _ in 0..<20 {
+            let frame = dialog.comboBoxes["IDC_COMBO_TEXT"].frame
+            if frame == lastFrame && !frame.isEmpty { break }
+            lastFrame = frame
+            usleep(250_000)
+        }
         // 対話框の入力欄は英字の入力にする（编辑区以外は入力法の影響を受ける）
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
-        if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
+        // 「ABC」（なければ英字の入力ができるもの）。中文の拼音も ASCII を入力できる扱いなので、ID で選ぶ
+        let abcFilter = [kTISPropertyInputSourceID as String: "com.apple.keylayout.ABC"] as CFDictionary
+        let abc = (TISCreateInputSourceList(abcFilter, false)?.takeRetainedValue() as? [TISInputSource])?.first
+        if let ascii = abc ?? TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
         defer { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
+        usleep(300_000)	// 入力法の切り替えが効くまで（最初の欄の文字が中文の入力法に入って空になることがあった）
         for (id, value) in [("IDC_COMBO_TEXT", key), ("IDC_COMBO_FILE", "*.txt"), ("IDC_COMBO_FOLDER", folder)] {
             let box = dialog.comboBoxes[id]
-            box.click()
-            box.typeKey("a", modifierFlags: .command)
-            box.typeText(value)
+            for _ in 0..<3 where (box.value as? String) != value {
+                box.click()
+                box.typeKey("a", modifierFlags: .command)
+                box.typeText(value)
+            }
+            XCTAssertEqual(box.value as? String, value, id)
         }
         let sub = dialog.checkBoxes["IDC_CHK_SUBFOLDER"]
         if (sub.value as? Int) != 1 { sub.click() }
@@ -1454,7 +1472,10 @@ final class SakuraMacUITests: XCTestCase {
         let dialog = app.dialogs["ファイルツリー設定"]
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), "ファイルツリー設定")
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
-        if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
+        // 「ABC」（なければ英字の入力ができるもの）。中文の拼音も ASCII を入力できる扱いなので、ID で選ぶ
+        let abcFilter = [kTISPropertyInputSourceID as String: "com.apple.keylayout.ABC"] as CFDictionary
+        let abc = (TISCreateInputSourceList(abcFilter, false)?.takeRetainedValue() as? [TISInputSource])?.first
+        if let ascii = abc ?? TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
         defer { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
         let path = dialog.textFields["IDC_EDIT_PATH"]
         path.click()
@@ -1895,5 +1916,90 @@ final class SakuraMacUITests: XCTestCase {
         settings.click()
         tabItem.click()
     }
-}
 
+    // MARK: - 窓口の中のメニューバー（Windows 版と同じ。WindowMenuBar.swift）
+
+    /// 窓口の中のメニューバーの項目の下に開いたメニューの項目（上部のメニューバーの同じ項目や、
+    /// 閉じているサブメニューの同じ名前の項目（編集 > 選択 > すべて選択 等）ではなく、その項目のすぐ下の列にあるもの）
+    private func shownMenuItem(_ title: String, under barItem: XCUIElement, tries: Int = 15) -> XCUIElement? {
+        let left = barItem.frame.minX, top = barItem.frame.maxY
+        for _ in 0..<tries {
+            let candidates = app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
+            if let item = candidates.first(where: { c in
+                let f = c.frame
+                return !f.isEmpty && abs(f.minX - left) < 30 && f.minY >= top - 4 && c.isHittable
+            }) {
+                return item
+            }
+            usleep(200_000)
+        }
+        return nil
+    }
+
+    /// タイトルバーとツールバーの間に「ファイル(F) 編集(E) …」。押すとメニュー、ほかの項目へ移ると切り替わる、
+    /// 選んだ機能が動く。共通設定『ウィンドウ』「メニューバー表示(M)」で消える・出る
+    func testWindowMenuBar() throws {
+        let bar = app.descendants(matching: .any)["windowMenuBar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "窓口の中のメニューバー")
+        let window = app.windows.firstMatch
+        let toolbar = app.descendants(matching: .any)["toolbar"]
+        XCTAssertTrue(toolbar.exists)
+        XCTAssertEqual(bar.frame.maxY, toolbar.frame.minY, accuracy: 1, "ツールバーのすぐ上")
+        XCTAssertGreaterThan(bar.frame.minY, window.frame.minY + 20, "タイトルバーの下")
+        XCTAssertEqual(bar.frame.minX, window.frame.minX, accuracy: 1)
+        XCTAssertEqual(bar.frame.height, 20, accuracy: 1, "Windows 版と同じ高さ")
+        let titles = bar.children(matching: .any).allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(titles, ["ファイル(F)", "編集(E)", "変換(C)", "検索(S)", "ツール(T)", "設定(O)", "ウィンドウ(W)", "ヘルプ(H)"])
+        keepScreenshot(window, "menubar-window")
+
+        // 編集(E) > すべて選択 → 削除
+        editor.typeText("abc")
+        func title(_ label: String) -> XCUIElement {
+            bar.children(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        }
+        let edit = title("編集(E)")
+        edit.click()
+        let selectAll = try XCTUnwrap(shownMenuItem("すべて選択", under: edit), "編集(E) のメニュー")
+        keepScreenshot(XCUIScreen.main, "menubar-edit-open")
+        selectAll.click()
+        keepScreenshot(window, "menubar-select-all")
+        // 入力先は編集画面のまま（メニューバーを押しても入力先は変わらない）
+        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        XCTAssertEqual(app.state, .runningForeground, "App が手前")
+        XCTAssertEqual(focused.exists ? focused.identifier : "(なし)", "editor", "入力先")
+        // 選んだ範囲を 編集(E) > 削除（変換(C) の機能はまだ移植していないので使えない）
+        edit.click()
+        try XCTUnwrap(shownMenuItem("削除", under: edit), "編集(E) > 削除").click()
+        XCTAssertTrue(waitFor { self.normalizedText.isEmpty }, "編集(E) > すべて選択 → 削除：\(normalizedText)")
+        // 変換(C) を開き（項目は上部のメニューバーと同じ）、開いたままほかの項目へ移る → そのメニュー
+        let convert = title("変換(C)")
+        convert.click()
+        XCTAssertNotNil(shownMenuItem("大文字", under: convert), "変換(C) のメニュー")
+        let search = title("検索(S)")
+        search.hover()
+        XCTAssertNotNil(shownMenuItem("次を検索", under: search), "検索(S) に切り替わる")
+        keepScreenshot(XCUIScreen.main, "menubar-search-open")
+        // 閉じる（Esc。閉じるまで待つ：開いたままだと次の操作がメニューを閉じるだけになる）
+        for _ in 0..<3 where shownMenuItem("次を検索", under: search, tries: 1) != nil {
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+            _ = waitFor(timeout: 2) { self.shownMenuItem("次を検索", under: search, tries: 1) == nil }
+        }
+        XCTAssertNil(shownMenuItem("次を検索", under: search, tries: 1), "検索(S) のメニューが閉じた")
+
+        // 共通設定で消す・出す
+        for on in [false, true] {
+            key(",", .command)
+            let settings = app.windows["CommonSettings"]
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
+            settings.staticTexts["CommonSettingsPage_ウィンドウ"].click()
+            let check = settings.checkBoxes["IDC_CHECK_DispMENUBAR"]
+            XCTAssertTrue(check.waitForExistence(timeout: 2), "メニューバー表示(M)")
+            XCTAssertEqual(check.title, "メニューバー表示(M)")
+            if !on { keepScreenshot(settings, "menubar-common-settings") }
+            check.click()
+            settings.buttons["CommonSettingsOK"].click()
+            XCTAssertTrue(waitFor { bar.exists == on }, on ? "出る" : "消える")
+        }
+        XCTAssertEqual(bar.frame.maxY, toolbar.frame.minY, accuracy: 1)
+    }
+}

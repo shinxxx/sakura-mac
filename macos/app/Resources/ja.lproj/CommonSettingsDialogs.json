@@ -43,6 +43,7 @@
   {"id": "IDC_CHECK_bMenuIcon", "kind": "check", "frame": [195, 17, 87, 10], "text": "アイコン付きメニュー(I)"},
   {"id": "IDC_CHECK_bDarkMode", "kind": "check", "frame": [104, 30, 89, 10], "text": "ダークモード(D)"},
   {"id": "IDC_BUTTON_WINSIZE", "kind": "button", "frame": [195, 30, 90, 14], "text": "位置と大きさの設定(W)..."},
+  {"id": "IDC_CHECK_DispMENUBAR", "kind": "check", "frame": [195, 46, 88, 10], "text": "メニューバー表示(M)", "flags": ["mac"]},
   {"id": "IDC_STATIC", "kind": "label", "frame": [104, 43, 85, 20], "text": "タブバー表示は\n[タブバー]タブにあります"},
   {"id": "IDC_STATIC", "kind": "group", "frame": [3, 3, 285, 70], "text": "基本設定", "flags": ["group"]},
   {"id": "IDC_STATIC", "kind": "label", "frame": [7, 89, 58, 10], "text": "ルーラーの高さ(E)"},

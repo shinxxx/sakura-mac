@@ -205,6 +205,8 @@ targets:
       - path: Sources/EditorToolbar.swift
       - path: Sources/TabBar.swift
       - path: Sources/WindowBars.swift
+      # 窗口里的菜单栏（2026-11-29）
+      - path: Sources/WindowMenuBar.swift
       # 第 30 步：第 18 步的编码样本（在 App 里打开再保存，字节不变）
       - path: ../core/tests/data/roundtrip
         type: folder

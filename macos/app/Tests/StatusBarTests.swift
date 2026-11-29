@@ -247,8 +247,9 @@ final class StatusBarTests: XCTestCase {
         let area = container.editorArea
         let toolbar = try XCTUnwrap(controller.toolbarView)
         let status = try XCTUnwrap(controller.statusBar)
+        let menuBar = try XCTUnwrap(controller.menuBarView)	// 窓口の中のメニューバー（WindowMenuBar.swift）
         XCTAssertEqual(status.frame.height, StatusBarView.height)
-        XCTAssertEqual(area.height, 500 - toolbar.frame.height - status.frame.height, accuracy: 0.5)
+        XCTAssertEqual(area.height, 500 - menuBar.frame.height - toolbar.frame.height - status.frame.height, accuracy: 0.5)
         XCTAssertEqual(area.width, 700)
     }
 
@@ -348,6 +349,10 @@ final class StatusBarTests: XCTestCase {
             window.setContentSize(NSSize(width: 760, height: 360))
             controller.container.arrange()
             controller.updateWindowBars()
+            // 単体テストでは NSApp.mainMenu がない：App と同じメニューで窓口の中のメニューバーの文字も描く
+            controller.menuBarView?.reload(from: MainMenuBuilder.build(installingAppMenus: false))
+            XCTAssertEqual(controller.menuBarView?.items.map(\.title), WindowMenuBarTests.windowsTitles, "メニューバーの文字")
+            controller.container.arrange()
             let view = try XCTUnwrap(window.contentView?.superview ?? window.contentView)
             view.layoutSubtreeIfNeeded()
             view.display()

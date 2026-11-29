@@ -30,11 +30,14 @@ protocol CommonSettingsStore: AnyObject {
 /// 核心库的共通設定（sakura::core::GetCommonSetting 等）
 final class CoreCommonSettingsStore: CommonSettingsStore {
     func value(section: String, key: String) -> String? {
-        EditorCore.commonSetting(section: section, key: key)
+        // Mac 版で追加した項目（sakura.ini にない。App の設定）：「メニューバー表示」
+        if section == WindowMenuBarSettings.section { return WindowMenuBarSettings.value(key: key) }
+        return EditorCore.commonSetting(section: section, key: key)
     }
 
     func setValues(_ values: [String: String], section: String) -> Bool {
-        EditorCore.setCommonSettings(values, section: section)
+        if section == WindowMenuBarSettings.section { return WindowMenuBarSettings.setValues(values) }
+        return EditorCore.setCommonSettings(values, section: section)
     }
 
     func save() -> Bool {

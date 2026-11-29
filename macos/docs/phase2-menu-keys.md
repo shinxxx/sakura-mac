@@ -138,3 +138,18 @@ Mac 方案里为了和 Mac 的其它 App 一致，下面的键与原版不同（
 - `macos/bridge/include/EditorBridge.h`、`macos/bridge/src/EditorBridge.mm`
 - `macos/app/Sources/EditorTextView.swift`、`CommandTable.swift`、`SakuraDocument.swift`、`FileDialogAccessory.swift`、`MainMenuBuilder.swift`、`SearchCommands.swift`
 - `macos/app/UITests/SakuraMacUITests.swift`、`macos/app/project.yml`、`macos/core/tests/tests.cmake`
+
+## 窗口里的菜单栏（2026-11-29 项目负责人要求）
+
+与 Windows 版一样，编辑窗口的标题栏和工具栏之间有一行菜单「ファイル(F) 編集(E) 変換(C) 検索(S) ツール(T) 設定(O) ウィンドウ(W) ヘルプ(H)」
+（`macos/app/Sources/WindowMenuBar.swift`）。macOS 屏幕上方的菜单栏照旧保留（macOS 的规矩）。
+
+- 内容就是上方菜单栏的同一组菜单（同一个 `NSMenu`），项目、顺序、子菜单、快捷键、能不能用都一样；共通設定『メインメニュー』改了以后两边一起变。
+- 文字与 Windows 版相同带访问键（「ファイル(F)」，原版 `CKeyBind::MakeMenuLabel`；上方菜单栏只有名字）。下划线与 Windows 版的默认相同不显示。
+- 高度 20、项目左右的余白 8、鼠标所在・打开的项目的颜色与 Windows 10 的菜单栏相同；窗口窄时与 Windows 版一样折到下一行。
+- 点项目在它下面打开菜单；打开时把鼠标移到别的项目，换成那个菜单（与 Windows 版相同）。
+- 共通設定『ウィンドウ』加了「メニューバー表示(M)」（Mac 版追加，默认显示；原版总是显示）。
+  原版的 sakura.ini 里没有这一项，存在 App 的设置（UserDefaults `SakuraShowWindowMenuBar`）里；设置窗口里按节「Mac」读写（`CoreCommonSettingsStore`）。
+  布局由 `make_prop_dialogs.py` 的 `MAC_EXTRA_CONTROLS` 加进各语言的 `CommonSettingsDialogs.json`（「位置と大きさの設定」的下面）。
+- 测试：`WindowMenuBarTests`（项目、位置、折行、打开・切换、共通設定、截图 `menubar-window.png` 和文字不被截断的检查）、
+  界面测试 `testWindowMenuBar`（位置、編集(E) > すべて選択 → 削除、打开変換(C)（変換的功能还没移植）、切换、共通設定里关掉・打开，截图 `menubar-*`）。

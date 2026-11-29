@@ -10,7 +10,7 @@ import EditorBridge
 /// 测试用启动参数 `-SakuraUITesting YES` 启动 App。这时：
 /// - 设置文件 sakura.ini 放在临时目录，结束时不写出（不碰用户自己的设置）
 /// - 剪贴板用测试专用的（不碰用户自己的剪贴板）
-/// - 编辑区只用英文输入（日文、中文输入法打开时，测试输入的字母会变成未确定文字）
+/// - 编辑区只用英文输入，对话框的输入栏成为输入对象时切换成「ABC」（日文、中文输入法打开时，测试输入的字母会变成未确定文字）
 /// - 键位方案用默认的 Mac 方案（第 34 步）
 /// 普通启动时什么也不改。
 ///
@@ -58,8 +58,38 @@ enum UITesting {
         Self.home = home
         EditorTextView.defaultPasteboard = NSPasteboard(name: pasteboardName)
         EditorTextView.romanInputOnly = true
+        // 对话框的输入栏（窗口的 field editor）也只用英文输入：中文输入法是默认时，测试输入的小写字母会变成拼音的未确定文字
+        // 输入栏每次成为输入对象时都切换（第二个输入栏会拿到新的 input context，只在窗口变成 key 时切换一次不够）
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? NSWindow else { return }
+            restrictToRoman(window.fieldEditor(true, for: nil))
+            restrictToRoman(window.firstResponder)
+            let id = ObjectIdentifier(window)
+            guard firstResponderObservations[id] == nil else { return }
+            firstResponderObservations[id] = window.observe(\.firstResponder, options: [.new]) { window, _ in
+                DispatchQueue.main.async { restrictToRoman(window.firstResponder) }
+                restrictToRoman(window.firstResponder)
+            }
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? NSWindow else { return }
+            firstResponderObservations[ObjectIdentifier(window)] = nil
+        }
         // 第 34 步：键位方案每次从默认（Mac 方案）开始（测试里切换过也不留到下一次）
         UserDefaults.standard.removeObject(forKey: KeyScheme.defaultsKey)
+    }
+
+    private static var firstResponderObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
+
+    /// 输入栏（field editor 等的 NSTextView）成为输入对象时切换成「ABC」。
+    /// 不用 allowedInputSourceLocales 限制：XCUITest 输入汉字时用「Unicode 16 进制输入」，限制了就变成 Option 键的符号
+    private static let abcInputSource = "com.apple.keylayout.ABC"
+    private static func restrictToRoman(_ responder: NSResponder?) {
+        guard let textView = responder as? NSTextView, !(textView is EditorTextView),
+              let context = textView.inputContext,
+              context.selectedKeyboardInputSource != abcInputSource,
+              context.keyboardInputSources?.contains(abcInputSource) == true else { return }
+        context.selectedKeyboardInputSource = abcInputSource
     }
 
     /// 第 35 步：`-SakuraUITestingImportFile` 指定时，设置的导入用测试用的 ini。核心库启动以后调用
