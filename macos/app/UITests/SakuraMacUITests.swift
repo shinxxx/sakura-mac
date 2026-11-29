@@ -647,6 +647,60 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertFalse(author.waitForExistence(timeout: 1))
     }
 
+    /// 彩度の高い画素（品红・青など）がある：灰色の占位图标では false
+    static func hasColorfulPixels(_ image: NSImage) -> Bool {
+        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return false }
+        var colorful = 0
+        for y in stride(from: 0, to: rep.pixelsHigh, by: 2) {
+            for x in stride(from: 0, to: rep.pixelsWide, by: 2) {
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                if c.saturationComponent > 0.5 && c.brightnessComponent > 0.3 { colorful += 1 }
+            }
+        }
+        return colorful >= 10
+    }
+
+    /// 第 51 步：バージョン情報の「ライセンス情報…」と App 菜单の「ライセンス情報…」：一覧、選ぶと原文、OK で閉じる。截图を残す
+    func testLicenses() {
+        let help = app.menuBars.menuBarItems["ヘルプ"]
+        help.click()
+        help.menuItems["バージョン情報"].click()
+        let open = app.buttons["showLicenses"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "バージョン情報の「ライセンス情報…」")
+        let about = app.descendants(matching: .any).matching(identifier: "about").firstMatch
+        keepScreenshot(about.exists ? about : app.windows.firstMatch, "license-01-バージョン情報")
+        // 图标是原版の图标（品红・青の点がある）で、灰色の占位图标ではない
+        let icon = app.images["aboutIcon"]
+        XCTAssertTrue(icon.exists, "バージョン情報の图标")
+        XCTAssertTrue(Self.hasColorfulPixels(icon.screenshot().image), "图标が灰色（占位图标）")
+        open.click()
+        let window = app.windows["licenses"]
+        XCTAssertTrue(window.waitForExistence(timeout: 5), "ライセンス情報の窓")
+        let text = window.textViews["licenseText"]
+        XCTAssertTrue((text.value as? String ?? "").hasPrefix("Sakura Editor\nzlib License"), "最初はサクラエディタ")
+        let list = window.tables["licenseList"]
+        for (title, head) in [("Onigmo 6.2.0", "Onigmo 6.2.0\nBSD 2-Clause License"), ("bregonig 4.20", "bregonig 4.20\nArtistic License"), ("C/Migemo 1.3e", "C/Migemo 1.3e\nMIT License")] {
+            let row = list.staticTexts[title]
+            XCTAssertTrue(row.waitForExistence(timeout: 2), "一覧の \(title)")
+            row.click()
+            let value = text.value as? String ?? ""
+            XCTAssertTrue(value.hasPrefix(head), "\(title)：\(value.prefix(60))")
+        }
+        XCTAssertTrue((text.value as? String ?? "").contains("SKK 辞書、GPL）は同梱していません"))
+        keepScreenshot(window, "license-02-ライセンス情報-C/Migemo")
+        window.buttons["licensesOK"].click()
+        XCTAssertFalse(window.waitForExistence(timeout: 1))
+        if app.buttons["aboutOK"].exists { app.buttons["aboutOK"].click() }
+
+        // App 菜单
+        let appMenu = app.menuBars.menuBarItems.element(boundBy: 1)
+        appMenu.click()
+        appMenu.menuItems["ライセンス情報…"].click()
+        XCTAssertTrue(window.waitForExistence(timeout: 5), "App 菜单から")
+        window.buttons["licensesOK"].click()
+        XCTAssertFalse(window.waitForExistence(timeout: 1))
+    }
+
     // MARK: - 第 39 步：共通設定窗口
 
     /// ⌘,（App 菜单的「設定…」）打开共通設定：左边是原版的页，换页，改一项按 OK，再打开时是改过的值、上次的页

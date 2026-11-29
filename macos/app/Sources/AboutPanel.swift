@@ -7,7 +7,7 @@ import AppKit
 /// バージョン情報（计划第 34 步。原版 CDlgAbout、IDD_ABOUT）。
 ///
 /// 与原版的对话框相同的内容：图标、版本、原作者、版权、Project URL、说明（IDS_ABOUT_DESCRIPTION），
-/// 「OK」和「情報をコピー」。说明里加上 zlib 许可证的全文和「这是修改过的版本」的声明
+/// 「OK」和「情報をコピー」，另有 Mac 版的「ライセンス情報…」（第 51 步：第三方库的许可证，LicenseWindow.swift）。说明里加上 zlib 许可证的全文和「这是修改过的版本」的声明
 /// （zlib 许可证第 2、3 条：修改过的版本要明确标出，许可证的声明不能去掉）。
 /// App 菜单的「について」和ヘルプ > バージョン情報 都打开这里。
 final class AboutPanel: NSObject, NSWindowDelegate {
@@ -27,9 +27,32 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         let build = info["CFBundleVersion"] as? String ?? "0"
         var lines = ["\(appName) for Mac Ver. \(version) (\(build))"]
         lines.append("")
-        lines.append("      macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        lines.append("      \(osVersion)")
         lines.append("      Architecture: arm64")	// 只支持 Apple 芯片（Config/App.xcconfig 的 ARCHS）
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// App の图标（原版 IDI_ICON_STD から作った AppIcon）。NSApp.applicationIconImage は界面测试などで
+    /// 灰色の占位图标を返すことがある（同じ Bundle ID の App が LaunchServices に複数登録されているとき）ので、
+    /// App の中の AppIcon を先に使う
+    static var appIcon: NSImage {
+        if let icon = NSImage(named: "AppIcon") { return icon }
+        let path = Bundle.main.bundlePath
+        if path.hasSuffix(".app") { return NSWorkspace.shared.icon(forFile: path) }
+        return NSApp.applicationIconImage ?? NSImage()
+    }
+
+    /// 「macOS 27.0.1 (26A434)」：原版的 Compile Info 等の行と同じく、界面の語言によらない英数字だけ
+    /// （operatingSystemVersionString は系统的语言で「バージョン」「版本」などが入る）
+    static var osVersion: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        var size = 0
+        var build = ""
+        if sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 1 {
+            var buffer = [CChar](repeating: 0, count: size)
+            if sysctlbyname("kern.osversion", &buffer, &size, nil, 0) == 0 { build = String(cString: buffer) }
+        }
+        return "macOS \(v.majorVersion).\(v.minorVersion).\(v.patchVersion)" + (build.isEmpty ? "" : " (\(build))")
     }
 
     /// 说明的部分（原版 IDC_EDIT_ABOUT 的 IDS_ABOUT_DESCRIPTION），后面是修改版的声明和许可证
@@ -90,6 +113,11 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         window?.close()
     }
 
+    /// ライセンス情報…（第 51 步）
+    @objc func showLicenses(_ sender: Any?) {
+        LicenseWindowController.shared.show()
+    }
+
     @objc private func openProjectURL(_ sender: Any?) {
         NSWorkspace.shared.open(Self.projectURL)
     }
@@ -106,7 +134,8 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.setAccessibilityIdentifier("about")
 
-        let icon = NSImageView(image: NSApp.applicationIconImage ?? NSImage())
+        let icon = NSImageView(image: Self.appIcon)
+        icon.setAccessibilityIdentifier("aboutIcon")
         icon.imageScaling = .scaleProportionallyUpOrDown
         let version = NSTextField(wrappingLabelWithString: Self.versionText)
         version.isSelectable = true
@@ -132,6 +161,9 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         ok.setAccessibilityIdentifier("aboutOK")
         let copy = NSButton(title: L10n.tr("情報をコピー", comment: "IDD_ABOUT"), target: self, action: #selector(copyInfo(_:)))
         copy.setAccessibilityIdentifier("copyInfo")
+        // 第 51 步：第三方库的许可证（LicenseWindow.swift）
+        let licenses = NSButton(title: L10n.tr("ライセンス情報…", comment: "バージョン情報（Mac 版）"), target: self, action: #selector(showLicenses(_:)))
+        licenses.setAccessibilityIdentifier("showLicenses")
 
         let urlRow = NSStackView(views: [urlCaption, urlButton])
         let info = NSStackView(views: [version, author, copyright, urlRow])
@@ -140,7 +172,7 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         info.spacing = 4
         let top = NSStackView(views: [icon, info])
         top.alignment = .top
-        let buttons = NSStackView(views: [ok, copy])
+        let buttons = NSStackView(views: [ok, copy, licenses])
         let all = NSStackView(views: [top, scroll, buttons])
         all.orientation = .vertical
         all.alignment = .centerX

@@ -25,6 +25,12 @@ targets:
       # 第 37 步：App 的图标 Assets.xcassets（AppIcon）
       - path: Resources
         buildPhase: resources
+        excludes:
+          - "Licenses/**"
+      # 第 51 步：许可证的原文（LicenseWindow.swift）。文件夹原样放进 App（Contents/Resources/Licenses/）
+      - path: Resources/Licenses
+        type: folder
+        buildPhase: resources
       # 第 49 步：原版的 HTML 帮助（sakura.chm、macro.chm 的原稿）原样放进 App（Resources/sakura/、Resources/macro/）。
       # 目次・キーワード・话题编号是 Resources/HelpTopics.json（macos/tools/help/make_help_data.py 生成）
       - path: ../../help/sakura
@@ -200,6 +206,11 @@ targets:
         type: folder
         buildPhase: resources
         group: HelpBooks   # 仓库根目录的文件夹：不加 group 时 xcodegen 做出 ".." 属于两个组的工程（Copy Headers 的路径错乱）
+      # 第 51 步：ライセンス情報
+      - path: Sources/LicenseWindow.swift
+      - path: Resources/Licenses
+        type: folder
+        buildPhase: resources
       # 第 38 步：ツールバー・タブバー・ステータスバー
       - path: Sources/StatusBar.swift
       - path: Sources/EditorToolbar.swift

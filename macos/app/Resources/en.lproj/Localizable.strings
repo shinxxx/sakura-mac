@@ -88,6 +88,8 @@
 "Macro実行エラー" = "Macro Execution Error";
 /* Migemo 辞書のフォルダーの許可 */
 "Migemo の辞書「%@」を読むには、このフォルダーへのアクセスを許可してください。" = "To read the Migemo dictionary \"%@\", please allow access to this folder.";
+/* ライセンス情報 */
+"Migemo 検索のエンジン。Migemo の辞書（SKK 辞書、GPL）は同梱していません。辞書は共通設定で指定したフォルダから読み込みます。" = "Engine for Migemo search. The Migemo dictionary (SKK dictionary, GPL) is not included; the dictionary is loaded from the folder specified in Common Settings.";
 /* IDD_ABOUT */
 "OK" = "OK";
 /* IDD_JUMP */
@@ -356,6 +358,10 @@
 "メニューアイテムのアクセスキー設定" = "Menu Item Access Settings";
 /* 編集窓口の中のメニューバー（アクセシビリティ） */
 "メニューバー" = "Menu Bar";
+/* ライセンス情報 */
+"ライセンス情報" = "Licenses";
+/* バージョン情報（Mac 版） */
+"ライセンス情報…" = "Licenses…";
 /* STR_CODECHECKER_LOSESOME_SAVE */
 "一部の文字情報が、セーブ時の変換により失われました" = "lose some char info by saving encoding conversion.";
 /* STR_CODECHECKER_LOSESOME_ROAD */
@@ -604,10 +610,14 @@
 "正規表現" = "Regex";
 /* STR_REGEX_COMPILE_ERR_PREAMBLE */
 "正規表現の構文に誤りがあります。" = "The given regular expression is incorrect.";
+/* ライセンス情報 */
+"正規表現エンジン。" = "Regular expression engine.";
 /* STR_PROPTYPEREGEX_NOUSE */
 "正規表現キーワードは使えません。" = "Cannot use Regular Expression";
 /* STR_PROPTYPEREGEX_KAKOMI */
 "正規表現キーワードを / と /k で囲ってください。\nキーワードに / がある場合は m# と #k で囲ってください。" = "RegEx Keyword should be enclosed in / and /k \nWhen the keyword has a / use m# and #k to enclose it.";
+/* ライセンス情報 */
+"正規表現ライブラリ（BREGEXP 互換）。GNU General Public License と Artistic License のどちらかを選べるライセンスで、このアプリは Artistic License を選んでいます。ソースコードは変更せずに使っています（入手先は上の URL）。" = "Regular expression library (BREGEXP compatible). It may be distributed under either the GNU General Public License or the Artistic License; this app uses it under the Artistic License. The source code is used without modification (available at the URL above).";
 /* STR_IME_STATE_NO */
 "無変換" = "No Conversion";
 /* MB_ABORTRETRYIGNORE */
@@ -752,3 +762,5 @@
 "非表示" = "Hide";
 /* IDD_FUNCLIST */
 "順序(S)" = "Sort";
+/* ライセンス情報 */
+"（%@ が見つかりません）" = "(%@ not found)";

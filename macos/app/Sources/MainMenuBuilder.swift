@@ -167,6 +167,7 @@ enum MainMenuBuilder {
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Sakura Editor for Mac"
         let menu = NSMenu(title: name)
         menu.addItem(withTitle: String(format: L10n.tr("%@ について", comment: "App 菜单（macOS）"), name), action: #selector(NSApplication.showSakuraAbout(_:)), keyEquivalent: "")	// 原版のバージョン情報
+        menu.addItem(withTitle: L10n.tr("ライセンス情報…", comment: "バージョン情報（Mac 版）"), action: #selector(NSApplication.showSakuraLicenses(_:)), keyEquivalent: "")	// 第 51 步：第三方库的许可证
         menu.addItem(.separator())
         // 共通設定（第 39 步：CommonSettingsWindow.swift。与 設定 > 共通設定 相同，打开上次的页）。
         // tag 不设功能编号：⌘, 是 macOS 的设置的键，不按键位方案换
