@@ -152,4 +152,4 @@ Mac 方案里为了和 Mac 的其它 App 一致，下面的键与原版不同（
   原版的 sakura.ini 里没有这一项，存在 App 的设置（UserDefaults `SakuraShowWindowMenuBar`）里；设置窗口里按节「Mac」读写（`CoreCommonSettingsStore`）。
   布局由 `make_prop_dialogs.py` 的 `MAC_EXTRA_CONTROLS` 加进各语言的 `CommonSettingsDialogs.json`（「位置と大きさの設定」的下面）。
 - 测试：`WindowMenuBarTests`（项目、位置、折行、打开・切换、共通設定、截图 `menubar-window.png` 和文字不被截断的检查）、
-  界面测试 `testWindowMenuBar`（位置、编辑(E) > すべて選択 → 変換(C) > 大文字、切换、共通設定里关掉・打开，截图 `menubar-*`）。
+  界面测试 `testWindowMenuBar`（位置、編集(E) > すべて選択 → 削除、打开変換(C)（変換的功能还没移植）、切换、共通設定里关掉・打开，截图 `menubar-*`）。
