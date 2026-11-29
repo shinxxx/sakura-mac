@@ -120,6 +120,7 @@ enum UITesting {
         "n": 45, "m": 46, " ": 49, "\r": 36, "\u{1B}": 53,
         "あ": 104,	// かなキー（kVK_JIS_Kana）：日文输入法换到ひらがな
     ]
+    private static var activatedContexts: Set<ObjectIdentifier> = []
     private static func feedKeysIfRequested(_ view: EditorTextView, _ event: NSEvent) -> Bool {
         let trigger: NSEvent.ModifierFlags = [.control, .option, .command]
         guard event.keyCode == 40, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == trigger else { return false }
@@ -149,13 +150,17 @@ enum UITesting {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { press(index + 1) }
         }
-        // 输入法确实换成了指定的，再让 input context 重新开始（日文输入法在 activate 时才准备好这个输入对象），稍等后开始按
-        if let context = view.inputContext, let id = editorInputSource {
+        // 第一次：输入法确实换成了指定的，再让 input context 重新开始（日文输入法在 activate 时才准备好这个输入对象），稍等后开始按。
+        // 第二次以后不再 activate（会把输入中的文字确定掉）
+        if !activatedContexts.contains(ObjectIdentifier(view)), let context = view.inputContext, let id = editorInputSource {
+            activatedContexts.insert(ObjectIdentifier(view))
             if context.selectedKeyboardInputSource != id { context.selectedKeyboardInputSource = id }
             context.deactivate()
             context.activate()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { press(0) }
+        } else {
+            press(0)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { press(0) }
         return true
     }
 
