@@ -10,7 +10,8 @@ import EditorBridge
 /// 测试用启动参数 `-SakuraUITesting YES` 启动 App。这时：
 /// - 设置文件 sakura.ini 放在临时目录，结束时不写出（不碰用户自己的设置）
 /// - 剪贴板用测试专用的（不碰用户自己的剪贴板）
-/// - 编辑区只用英文输入，对话框的输入栏成为输入对象时切换成「ABC」（日文、中文输入法打开时，测试输入的字母会变成未确定文字）
+/// - 编辑区只用英文输入，对话框的输入栏成为输入对象时切换成「ABC」（日文、中文输入法打开时，测试输入的字母会变成未确定文字）。
+///   `-SakuraUITestingInputSource 输入法ID` 指定时编辑区用这个输入法（第 50 步，真的日文・中文输入法的测试）
 /// - 键位方案用默认的 Mac 方案（第 34 步）
 /// 普通启动时什么也不改。
 ///
@@ -57,7 +58,8 @@ enum UITesting {
         setenv("HOME", home.path, 1)
         Self.home = home
         EditorTextView.defaultPasteboard = NSPasteboard(name: pasteboardName)
-        EditorTextView.romanInputOnly = true
+        // 第 50 步：`-SakuraUITestingInputSource` 指定时，编辑区用这个输入法（真的日文・中文输入法的测试），否则只用英文
+        EditorTextView.romanInputOnly = editorInputSource == nil
         // 对话框的输入栏（窗口的 field editor）也只用英文输入：中文输入法是默认时，测试输入的小写字母会变成拼音的未确定文字
         // 输入栏每次成为输入对象时都切换（第二个输入栏会拿到新的 input context，只在窗口变成 key 时切换一次不够）
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
@@ -85,11 +87,30 @@ enum UITesting {
     /// 不用 allowedInputSourceLocales 限制：XCUITest 输入汉字时用「Unicode 16 进制输入」，限制了就变成 Option 键的符号
     private static let abcInputSource = "com.apple.keylayout.ABC"
     private static func restrictToRoman(_ responder: NSResponder?) {
+        if let editor = responder as? EditorTextView {
+            selectEditorInputSource(editor)
+            return
+        }
         guard let textView = responder as? NSTextView, !(textView is EditorTextView),
               let context = textView.inputContext,
               context.selectedKeyboardInputSource != abcInputSource,
               context.keyboardInputSources?.contains(abcInputSource) == true else { return }
         context.selectedKeyboardInputSource = abcInputSource
+    }
+
+    /// 第 50 步：`-SakuraUITestingInputSource 输入法ID`：编辑区成为输入对象时切换成这个输入法
+    /// （例：com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese、com.apple.inputmethod.SCIM.ITABC）。
+    /// 只在已启用的输入法里选，不改输入法的设置。测试结束后 run-tests.sh 切回开始时的输入法
+    static var editorInputSource: String? {
+        guard isEnabled else { return nil }
+        return UserDefaults.standard.string(forKey: "SakuraUITestingInputSource")
+    }
+
+    private static func selectEditorInputSource(_ editor: EditorTextView) {
+        guard let id = editorInputSource, let context = editor.inputContext,
+              context.selectedKeyboardInputSource != id,
+              context.keyboardInputSources?.contains(id) == true else { return }
+        context.selectedKeyboardInputSource = id
     }
 
     /// 第 35 步：`-SakuraUITestingImportFile` 指定时，设置的导入用测试用的 ini。核心库启动以后调用

@@ -231,6 +231,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         document.text
     }
 
+    /// 自动界面测试（第 50 步，真的日文・中文输入法）：未确定文字作为占位文字公开（测试用 placeholderValue 读）。
+    /// 未确定文字不进文档，所以 accessibilityValue 里没有
+    override func accessibilityPlaceholderValue() -> String? {
+        UITesting.isEnabled ? markedText.string : nil
+    }
+
     deinit {
         caretBlinkTimer?.invalidate()
         NotificationCenter.default.removeObserver(self)

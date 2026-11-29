@@ -2002,4 +2002,156 @@ final class SakuraMacUITests: XCTestCase {
         }
         XCTAssertEqual(bar.frame.maxY, toolbar.frame.minY, accuracy: 1)
     }
+
+    // MARK: - 第 50 步：真的日文・中文输入法（只在用户的 Mac 上）
+
+    private static let japaneseInputSource = "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"
+    private static let chineseInputSource = "com.apple.inputmethod.SCIM.ITABC"
+
+    private func currentInputSourceID() -> String? {
+        guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
+              let ptr = TISGetInputSourceProperty(source, kTISPropertyInputSourceID) else { return nil }
+        return Unmanaged<CFString>.fromOpaque(ptr).takeUnretainedValue() as String
+    }
+
+    private func inputSourceEnabled(_ id: String) -> Bool {
+        let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+        let list = TISCreateInputSourceList(filter, false)?.takeRetainedValue() as? [TISInputSource] ?? []
+        return !list.isEmpty
+    }
+
+    /// 编辑区用这个输入法启动 App，打开测试用的文件，光标放在末尾。
+    /// 输入法没有启用时跳过（GitHub 的机器上没有启用日文・中文输入法；不替用户启用）。
+    /// 测试结束时切回开始时的输入法（run-tests.sh 结束时也会再确认一次）
+    private func launchWithInputSource(_ id: String, home: String, file: String) throws -> (XCUIElement, XCUIElement) {
+        try XCTSkipUnless(inputSourceEnabled(id), "没有启用输入法 \(id)")
+        let saved = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
+        addTeardownBlock { if let saved { TISSelectInputSource(saved) } }
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)",
+                               "-SakuraUITestingHome", home, "-SakuraUITestingOpenFile", file,
+                               "-SakuraUITestingInputSource", id]
+        app.launch()
+        let window = documentWindow(app, file)
+        XCTAssertTrue(window.waitForExistence(timeout: 10), "テスト用のファイル")
+        let editor = window.textViews["editor"]
+        editor.click()	// クリックでカーソルは末尾
+        XCTAssertTrue(waitFor { self.currentInputSourceID() == id }, "编辑区换成了 \(id)（现在是 \(currentInputSourceID() ?? "?")）")
+        return (window, editor)
+    }
+
+    private func marked(_ editor: XCUIElement) -> String { editor.placeholderValue ?? "" }
+    private func value(_ editor: XCUIElement) -> String { editor.value as? String ?? "" }
+
+    /// 保存（Cmd+S）后用 App 重新打开，确认文字与保存前相同
+    private func saveAndReopen(_ window: XCUIElement, home: String, file: String, expected: String) throws {
+        app.typeKey("s", modifierFlags: .command)
+        XCTAssertTrue(waitFor { !window.title.contains("(更新)") }, "保存した：\(window.title)")
+        let url = try XCTUnwrap(appTestFile(home: home, file), "App の一時フォルダーのファイル")
+        XCTAssertEqual(contentInApp(url), expected, "保存して開き直しても同じ")
+    }
+
+    /// 贴付：测试专用的剪贴板放中日文混合的文字，Cmd+V
+    private static let pastedCJK = "繁體中文・简体中文、ひらがな・カタカナ（全角）𠮷"
+    private func pasteCJK(_ editor: XCUIElement) {
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting"))
+        board.clearContents()
+        board.setString(Self.pastedCJK, forType: .string)
+        editor.typeKey("v", modifierFlags: .command)
+    }
+
+    /// 日文（ローマ字入力）：nihongo → にほんご（未确定，文档不变）→ 空格转换（候选）→ 回车确定「日本語」。
+    /// Esc 取消、长句的转换、贴付中日文、保存后重新打开
+    func testJapaneseInputMethod() throws {
+        let home = "ime-ja-\(UUID().uuidString.prefix(8))", file = "ime-ja.txt"
+        let (window, editor) = try launchWithInputSource(Self.japaneseInputSource, home: home, file: file)
+        var expected = Self.testFileContent
+
+        editor.typeText("nihongo")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字")
+        XCTAssertTrue(["にほんご", "日本語"].contains(marked(editor)), "未确定文字：\(marked(editor))（ライブ変換のときは漢字）")
+        XCTAssertEqual(value(editor), expected, "未确定文字不进文档")
+        keepScreenshot(window, "ime-ja-1-marked")
+        editor.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(waitFor { self.marked(editor) == "日本語" }, "空格转换：\(marked(editor))")
+        keepScreenshot(XCUIScreen.main, "ime-ja-2-convert")
+        editor.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        expected += "日本語"
+        XCTAssertTrue(waitFor { self.value(editor) == expected }, "回车确定：\(value(editor))")
+        XCTAssertEqual(marked(editor), "")
+        XCTAssertTrue(window.title.contains("(更新)"))
+
+        // Esc：输入中取消，文档不变
+        editor.typeText("tesuto")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字：\(marked(editor))")
+        editor.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        if !waitFor(timeout: 2, { self.marked(editor).isEmpty }) {
+            editor.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])	// 変換中は 1 回目で読みに戻る
+        }
+        XCTAssertTrue(waitFor { self.marked(editor).isEmpty }, "Esc で取消：\(marked(editor))")
+        XCTAssertEqual(value(editor), expected, "取消しても文档不变")
+
+        // 改行（未确定文字が無いときの回车はアプリに届く）して長い文：文節に分かれて変換される
+        editor.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        XCTAssertTrue(waitFor { self.value(editor).hasSuffix("日本語\n") || self.value(editor).hasSuffix("日本語\r\n") }, "改行")
+        editor.typeText("kyouhaiitenkidesu")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty })
+        editor.typeKey(" ", modifierFlags: [])
+        XCTAssertTrue(waitFor { self.marked(editor).contains("天気") }, "長い文の変換：\(marked(editor))")
+        keepScreenshot(XCUIScreen.main, "ime-ja-3-sentence")
+        editor.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        XCTAssertTrue(waitFor { self.marked(editor).isEmpty && self.value(editor).contains("天気") }, "確定：\(value(editor))")
+        let sentence = value(editor).components(separatedBy: .newlines).last ?? ""
+        XCTAssertTrue(sentence.hasPrefix("今日") && sentence.hasSuffix("です"), "長い文：\(sentence)")
+
+        // 貼り付け
+        pasteCJK(editor)
+        XCTAssertTrue(waitFor { self.value(editor).hasSuffix(Self.pastedCJK) }, "貼り付け：\(value(editor))")
+        keepScreenshot(window, "ime-ja-4-pasted")
+
+        try saveAndReopen(window, home: home, file: file, expected: value(editor))
+    }
+
+    /// 中文（简体拼音）：zhongwen → 拼音（未确定，文档不变）→ 空格选第一个候选「中文」。
+    /// Esc 取消、数字键选候选、贴付中日文、保存后重新打开
+    func testChineseInputMethod() throws {
+        let home = "ime-zh-\(UUID().uuidString.prefix(8))", file = "ime-zh.txt"
+        let (window, editor) = try launchWithInputSource(Self.chineseInputSource, home: home, file: file)
+        var expected = Self.testFileContent
+
+        editor.typeText("zhongwen")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字")
+        let pinyin = marked(editor).filter { $0.isLetter && $0.isASCII }
+        XCTAssertEqual(pinyin, "zhongwen", "未确定文字是拼音：\(marked(editor))")
+        XCTAssertEqual(value(editor), expected, "未确定文字不进文档")
+        keepScreenshot(XCUIScreen.main, "ime-zh-1-candidates")
+        editor.typeKey(" ", modifierFlags: [])
+        expected += "中文"
+        XCTAssertTrue(waitFor { self.value(editor) == expected }, "空格选第一个候选：\(value(editor))")
+        XCTAssertEqual(marked(editor), "")
+
+        // Esc：输入中取消
+        editor.typeText("ceshi")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty })
+        editor.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(waitFor { self.marked(editor).isEmpty }, "Esc で取消：\(marked(editor))")
+        XCTAssertEqual(value(editor), expected, "取消しても文档不变")
+
+        // 数字键选候选：nihao → 1「你好」
+        editor.typeText("nihao")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty })
+        editor.typeKey("1", modifierFlags: [])
+        expected += "你好"
+        XCTAssertTrue(waitFor { self.value(editor) == expected }, "数字键选候选：\(value(editor))")
+        keepScreenshot(window, "ime-zh-2-committed")
+
+        // 貼り付け
+        pasteCJK(editor)
+        expected += Self.pastedCJK
+        XCTAssertTrue(waitFor { self.value(editor) == expected }, "貼り付け：\(value(editor))")
+        keepScreenshot(window, "ime-zh-3-pasted")
+
+        try saveAndReopen(window, home: home, file: file, expected: expected)
+    }
 }
