@@ -158,6 +158,50 @@ TEST_F(MacL10nTest, CommandNamesFollowLanguage)
 	EXPECT_EQ(u"ファイル", ResourceString(F_FILE_TOPMENU));
 }
 
+//! 第 53 步（商店的截图里发现）：アウトライン解析の C++ のツリーは「名前 + 半角スペース + 追加文字列」で既存のクラス・名前空間を探す。
+//! 原版の中国語の語言包は追加文字列に空格がなく、同じ名前空間・クラスが関数ごとに別々の項目になっていた → rc_supplement.json で空格を付ける
+TEST_F(MacL10nTest, CppOutlineTreeGroupsMembersInEveryLanguage)
+{
+	const UINT appendIds[] = { STR_DLGFNCLST_APND_CLASS, STR_DLGFNCLST_APND_STRUCT, STR_DLGFNCLST_APND_ENUM,
+							   STR_DLGFNCLST_APND_UNION, STR_DLGFNCLST_APND_NAMESPACE, STR_DLGFNCLST_APND_INTERFACE };
+	for (std::size_t language = 0; language < sakura::platform::ResourceLanguageCount(); ++language) {
+		for (const UINT id : appendIds) {
+			const auto text = Load(language, id);
+			EXPECT_TRUE(text.size() > 1 && text[0] == u' ') << sakura::platform::ResourceLanguageName(language) << " " << id;
+		}
+	}
+	const char16_t* source =
+		u"namespace sample {\r\n"
+		u"class TextStats {\r\n"
+		u"public:\r\n"
+		u"\tvoid addLine(int n) {\r\n\t}\r\n"
+		u"\tint lineCount() const {\r\n\t\treturn 0;\r\n\t}\r\n"
+		u"};\r\n"
+		u"}\r\n";
+	for (const UILanguage language : { UILanguage::Japanese, UILanguage::English, UILanguage::Chinese }) {
+		SetUILanguage(language);
+		ASSERT_TRUE(Startup());
+		auto doc = Document::Create();
+		ASSERT_EQ(Result::Ok, doc->Insert({ 0, 0 }, source));
+		const auto result = doc->AnalyzeOutline(OutlineType::Cpp);
+		ASSERT_TRUE(result.isTree);
+		// 名前空間 1 つ → クラス 1 つ → 関数 2 つ
+		ASSERT_EQ(1u, result.tree.size()) << int(language);
+		const auto& ns = result.tree.front();
+		EXPECT_EQ(0u, ns.label.find(u"sample ")) << int(language);
+		std::size_t classes = 0, members = 0;
+		for (const auto& child : ns.children) {
+			if (child.label.find(u"TextStats ") == 0) {
+				++classes;
+				members += child.children.size();
+			}
+		}
+		EXPECT_EQ(1u, classes) << int(language);
+		EXPECT_EQ(2u, members) << int(language);
+		Shutdown(false);
+	}
+}
+
 //! 主菜单：MainMenu.ini 没有名字的项目是功能名（原版 LayoutMainMenu）→ 选的语言
 TEST_F(MacL10nTest, MainMenuFollowsLanguage)
 {
