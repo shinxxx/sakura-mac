@@ -661,12 +661,13 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(window.waitForExistence(timeout: 5), "ライセンス情報の窓")
         let text = window.textViews["licenseText"]
         XCTAssertTrue((text.value as? String ?? "").hasPrefix("Sakura Editor\nzlib License"), "最初はサクラエディタ")
-        for (id, head) in [("onigmo", "Onigmo 6.2.0"), ("bregonig", "bregonig 4.20\nArtistic License"), ("cmigemo", "C/Migemo 1.3e\nMIT License")] {
-            let row = window.descendants(matching: .any).matching(identifier: "license_\(id)").firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 2), "一覧の \(id)")
+        let list = window.tables["licenseList"]
+        for (title, head) in [("Onigmo 6.2.0", "Onigmo 6.2.0\nBSD 2-Clause License"), ("bregonig 4.20", "bregonig 4.20\nArtistic License"), ("C/Migemo 1.3e", "C/Migemo 1.3e\nMIT License")] {
+            let row = list.staticTexts[title]
+            XCTAssertTrue(row.waitForExistence(timeout: 2), "一覧の \(title)")
             row.click()
             let value = text.value as? String ?? ""
-            XCTAssertTrue(value.hasPrefix(head), "\(id)：\(value.prefix(60))")
+            XCTAssertTrue(value.hasPrefix(head), "\(title)：\(value.prefix(60))")
         }
         XCTAssertTrue((text.value as? String ?? "").contains("SKK 辞書、GPL）は同梱していません"))
         keepScreenshot(window, "license-02-ライセンス情報-C/Migemo")

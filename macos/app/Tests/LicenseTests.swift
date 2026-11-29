@@ -198,6 +198,9 @@ final class LicenseTests: XCTestCase {
             }
         }
         print("截图：\(directory.path)")
+        for language in LocalizationTests.languages {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent("licenses-\(language).png").path), language)
+        }
     }
 
     // MARK: - 外観の自動検査
@@ -212,6 +215,9 @@ final class LicenseTests: XCTestCase {
         var problems: [String] = []
         let controls = allSubviews(root).filter { view in
             guard !view.isHiddenOrHasHiddenAncestor, view is NSButton || view is NSTextField else { return false }
+            // 控件里面的部件（按钮内部的文字等）不算
+            var parent = view.superview
+            while let p = parent, p !== root { if p is NSControl { return false }; parent = p.superview }
             return !(view.enclosingScrollView != nil)	// 一覧・テキストの中は別に確かめる
         }
         var frames: [(String, NSRect)] = []
