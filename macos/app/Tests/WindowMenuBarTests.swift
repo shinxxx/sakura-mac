@@ -98,6 +98,11 @@ final class WindowMenuBarTests: XCTestCase {
         container.arrange()
         XCTAssertEqual(bar.frame.minY, 0)
         XCTAssertEqual(bar.frame.height, 20)
+        // メニューの機能は編集画面へ（上部のメニューバーと同じ）：すべて選択が編集画面に届く
+        XCTAssertTrue(bar.nextResponder === controller.textView)
+        controller.textView.insertText("abc", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(bar.tryToPerform(#selector(NSText.selectAll(_:)), with: bar))
+        XCTAssertNotNil(controller.textView.selection, "すべて選択")
         XCTAssertEqual(bar.frame.width, 760)
         if let toolbar = controller.toolbarView {
             XCTAssertEqual(toolbar.frame.minY, bar.frame.maxY, "ツールバーはメニューバーのすぐ下")

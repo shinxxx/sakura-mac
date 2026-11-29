@@ -107,6 +107,7 @@ extension EditorWindowController {
         if WindowMenuBarSettings.isOn {
             if menuBarView == nil {
                 let bar = WindowMenuBarView()
+                bar.textView = textView
                 menuBarView = bar
                 container.menuBar = bar
             }

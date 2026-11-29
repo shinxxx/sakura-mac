@@ -39,6 +39,14 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
     private(set) var openIndex: Int?
     /// メニューを開いている間に移った項目（閉じた後に開く）
     private var pendingIndex: Int?
+    /// 編集画面。メニューの機能（宛先なし）はここから応答の連鎖をたどる
+    /// （このビューで開いたメニューの機能はこのビューの連鎖に送られる。上部のメニューバーと同じく編集画面へ）
+    weak var textView: NSView?
+
+    override var nextResponder: NSResponder? {
+        get { textView ?? super.nextResponder }
+        set { super.nextResponder = newValue }
+    }
 
     init(menu: NSMenu? = NSApp.mainMenu) {
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: Self.rowHeight))
