@@ -1921,9 +1921,9 @@ final class SakuraMacUITests: XCTestCase {
 
     /// 窓口の中のメニューバーの項目の下に開いたメニューの項目（上部のメニューバーの同じ項目や、
     /// 閉じているサブメニューの同じ名前の項目（編集 > 選択 > すべて選択 等）ではなく、その項目のすぐ下の列にあるもの）
-    private func shownMenuItem(_ title: String, under barItem: XCUIElement) -> XCUIElement? {
+    private func shownMenuItem(_ title: String, under barItem: XCUIElement, tries: Int = 15) -> XCUIElement? {
         let left = barItem.frame.minX, top = barItem.frame.maxY
-        for _ in 0..<15 {
+        for _ in 0..<tries {
             let candidates = app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
             if let item = candidates.first(where: { c in
                 let f = c.frame
@@ -1971,20 +1971,20 @@ final class SakuraMacUITests: XCTestCase {
         edit.click()
         try XCTUnwrap(shownMenuItem("削除", under: edit), "編集(E) > 削除").click()
         XCTAssertTrue(waitFor { self.normalizedText.isEmpty }, "編集(E) > すべて選択 → 削除：\(normalizedText)")
-        // 変換(C) も開く（項目は上部のメニューバーと同じ）
+        // 変換(C) を開き（項目は上部のメニューバーと同じ）、開いたままほかの項目へ移る → そのメニュー
         let convert = title("変換(C)")
         convert.click()
         XCTAssertNotNil(shownMenuItem("大文字", under: convert), "変換(C) のメニュー")
-        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
-
-        // 開いている間にほかの項目へ移る → そのメニュー
-        edit.click()
-        XCTAssertNotNil(shownMenuItem("すべて選択", under: edit))
         let search = title("検索(S)")
         search.hover()
         XCTAssertNotNil(shownMenuItem("次を検索", under: search), "検索(S) に切り替わる")
         keepScreenshot(XCUIScreen.main, "menubar-search-open")
-        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        // 閉じる（Esc。閉じるまで待つ：開いたままだと次の操作がメニューを閉じるだけになる）
+        for _ in 0..<3 where shownMenuItem("次を検索", under: search, tries: 1) != nil {
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+            _ = waitFor(timeout: 2) { self.shownMenuItem("次を検索", under: search, tries: 1) == nil }
+        }
+        XCTAssertNil(shownMenuItem("次を検索", under: search, tries: 1), "検索(S) のメニューが閉じた")
 
         // 共通設定で消す・出す
         for on in [false, true] {
