@@ -1176,7 +1176,10 @@ final class SakuraMacUITests: XCTestCase {
         window.buttons["IDC_BUTTON_RULEFILE_REF"].click()
         let panel = openPanel(of: first)
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
-        if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
+        // 「ABC」（なければ英字の入力ができるもの）。中文の拼音も ASCII を入力できる扱いなので、ID で選ぶ
+        let abcFilter = [kTISPropertyInputSourceID as String: "com.apple.keylayout.ABC"] as CFDictionary
+        let abc = (TISCreateInputSourceList(abcFilter, false)?.takeRetainedValue() as? [TISInputSource])?.first
+        if let ascii = abc ?? TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
         defer { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
         panel.typeKey("g", modifierFlags: [.command, .shift])
         sleep(1)
@@ -1348,7 +1351,10 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), "Grep の対話框")
         // 対話框の入力欄は英字の入力にする（编辑区以外は入力法の影響を受ける）
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
-        if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
+        // 「ABC」（なければ英字の入力ができるもの）。中文の拼音も ASCII を入力できる扱いなので、ID で選ぶ
+        let abcFilter = [kTISPropertyInputSourceID as String: "com.apple.keylayout.ABC"] as CFDictionary
+        let abc = (TISCreateInputSourceList(abcFilter, false)?.takeRetainedValue() as? [TISInputSource])?.first
+        if let ascii = abc ?? TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
         defer { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
         usleep(300_000)	// 入力法の切り替えが効くまで（最初の欄の文字が中文の入力法に入って空になることがあった）
         for (id, value) in [("IDC_COMBO_TEXT", key), ("IDC_COMBO_FILE", "*.txt"), ("IDC_COMBO_FOLDER", folder)] {
@@ -1458,7 +1464,10 @@ final class SakuraMacUITests: XCTestCase {
         let dialog = app.dialogs["ファイルツリー設定"]
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), "ファイルツリー設定")
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
-        if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
+        // 「ABC」（なければ英字の入力ができるもの）。中文の拼音も ASCII を入力できる扱いなので、ID で選ぶ
+        let abcFilter = [kTISPropertyInputSourceID as String: "com.apple.keylayout.ABC"] as CFDictionary
+        let abc = (TISCreateInputSourceList(abcFilter, false)?.takeRetainedValue() as? [TISInputSource])?.first
+        if let ascii = abc ?? TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() { TISSelectInputSource(ascii) }
         defer { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
         let path = dialog.textFields["IDC_EDIT_PATH"]
         path.click()
@@ -1902,10 +1911,16 @@ final class SakuraMacUITests: XCTestCase {
 
     // MARK: - 窓口の中のメニューバー（Windows 版と同じ。WindowMenuBar.swift）
 
-    /// 開いているメニューの項目（上部のメニューバーの同じ項目ではなく、画面に出ているもの）
-    private func shownMenuItem(_ title: String) -> XCUIElement? {
+    /// 窓口の中のメニューバーの項目の下に開いたメニューの項目（上部のメニューバーの同じ項目や、
+    /// 閉じているサブメニューの同じ名前の項目（編集 > 選択 > すべて選択 等）ではなく、その項目のすぐ下の列にあるもの）
+    private func shownMenuItem(_ title: String, under barItem: XCUIElement) -> XCUIElement? {
+        let left = barItem.frame.minX, top = barItem.frame.maxY
         for _ in 0..<15 {
-            if let item = app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex.first(where: { $0.isHittable }) {
+            let candidates = app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex
+            if let item = candidates.first(where: { c in
+                let f = c.frame
+                return !f.isEmpty && abs(f.minX - left) < 30 && f.minY >= top - 4 && c.isHittable
+            }) {
                 return item
             }
             usleep(200_000)
@@ -1936,18 +1951,21 @@ final class SakuraMacUITests: XCTestCase {
         }
         let edit = title("編集(E)")
         edit.click()
-        let selectAll = try XCTUnwrap(shownMenuItem("すべて選択"), "編集(E) のメニュー")
+        let selectAll = try XCTUnwrap(shownMenuItem("すべて選択", under: edit), "編集(E) のメニュー")
         keepScreenshot(XCUIScreen.main, "menubar-edit-open")
         selectAll.click()
-        title("変換(C)").click()
-        try XCTUnwrap(shownMenuItem("大文字"), "変換(C) のメニュー").click()
+        keepScreenshot(window, "menubar-select-all")
+        let convert = title("変換(C)")
+        convert.click()
+        try XCTUnwrap(shownMenuItem("大文字", under: convert), "変換(C) のメニュー").click()
         XCTAssertTrue(waitFor { self.normalizedText == "ABC" }, "変換(C) > 大文字：\(normalizedText)")
 
         // 開いている間にほかの項目へ移る → そのメニュー
         edit.click()
-        XCTAssertNotNil(shownMenuItem("すべて選択"))
-        title("検索(S)").hover()
-        XCTAssertNotNil(shownMenuItem("次を検索"), "検索(S) に切り替わる")
+        XCTAssertNotNil(shownMenuItem("すべて選択", under: edit))
+        let search = title("検索(S)")
+        search.hover()
+        XCTAssertNotNil(shownMenuItem("次を検索", under: search), "検索(S) に切り替わる")
         keepScreenshot(XCUIScreen.main, "menubar-search-open")
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
 
