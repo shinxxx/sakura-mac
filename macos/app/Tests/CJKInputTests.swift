@@ -118,7 +118,8 @@ final class CJKInputTests: XCTestCase {
         view.insertNewline(nil)
         paste()
         XCTAssertEqual(lines, ["日本語", "中文", "今日はいい天気です", Self.pasted])
-        XCTAssertEqual(view.caret, EditorPosition(line: 3, column: (Self.pasted as NSString).length), "光标在贴付的文字后面")
+        XCTAssertEqual(view.caret.line, 3, "光标在贴付的文字后面")
+        XCTAssertEqual(view.caret.column, (Self.pasted as NSString).length)
         // 撤销：贴付、换行、长句……每次确定是一步
         XCTAssertEqual(view.document.undo(), .success)
         XCTAssertEqual(lines, ["日本語", "中文", "今日はいい天気です", ""])

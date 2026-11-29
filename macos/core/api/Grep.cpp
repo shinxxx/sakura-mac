@@ -387,11 +387,14 @@ std::optional<Text> GrepFoldersUp(const Text& folders, const Text& baseFolder)
 	if (slash == Text::npos) return std::nullopt;
 	last.resize(slash == 0 ? 1 : slash);
 	paths.back() = last;
-	return JoinGrepFolders(paths);
+	// つないだ結果がフォルダー欄（MAX_GREP_PATH 文字）に収まらないときは変えない（上游 8da2ea64f の SetJoinedGrepFolders。第 50 步）
+	auto joined = JoinGrepFolders(paths);
+	if (static_cast<size_t>(MAX_GREP_PATH) <= joined.size()) return std::nullopt;
+	return joined;
 }
 
 GrepDialogCheck CheckGrepDialog(const Text& file, const Text& excludeFile, const Text& excludeFolder,
-								const Text& folders, const Text& baseFolder, bool fromThisText)
+								const Text& folders, const Text& baseFolder, bool fromThisText, bool exceptFileRegexp)
 {
 	GrepDialogCheck check;
 	check.file = file;
@@ -405,9 +408,10 @@ GrepDialogCheck CheckGrepDialog(const Text& file, const Text& excludeFile, const
 		check.error = LS(STR_DLGGREP_QUOTE_ERROR);
 		return check;
 	}
-	if (!file.empty()) {
+	{
+		// 除外ファイル・除外フォルダーの欄も、Grep の実行時と同じく、まとめた形で確かめる（上游 2aece4307。第 50 步）
 		CGrepEnumKeys enumKeys;
-		const int nErrorNo = enumKeys.SetFileKeys(file.c_str());
+		const int nErrorNo = enumKeys.SetFileKeys(PackGrepFiles(file, excludeFile, excludeFolder).c_str(), exceptFileRegexp);
 		if (nErrorNo == 1) {
 			check.error = LS(STR_DLGGREP2);
 			return check;

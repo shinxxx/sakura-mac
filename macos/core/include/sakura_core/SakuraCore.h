@@ -1359,7 +1359,7 @@ std::vector<Text> SplitGrepFolders(const Text& folders, const Text& baseFolder);
 //! 文件夹连成 検索場所（含 ; 的用 " 括起来。原版 CDlgGrep::GetData）
 Text JoinGrepFolders(const std::vector<Text>& folders);
 
-//! 「上階層へ」（原版 IDC_BUTTON_FOLDER_UP）：最后一个文件夹往上一层。不能往上时 nullopt
+//! 「上階層へ」（原版 IDC_BUTTON_FOLDER_UP）：最后一个文件夹往上一层。不能往上、连起来超过 MAX_GREP_PATH 时 nullopt
 std::optional<Text> GrepFoldersUp(const Text& folders, const Text& baseFolder);
 
 //! Grep 对话框的「OK」的检查（原版 CDlgGrep::GetData 的检查部分）
@@ -1371,10 +1371,11 @@ struct GrepDialogCheck {
 /*!
 	@param fromThisText 「編集中のテキストから検索」（这时 file 是 GrepSourceToken）
 	@param baseFolder 相对路径的起点（原版是当前文件夹）
+	@param exceptFileRegexp 除外ファイルを正規表現で指定する（这时除外ファイル不按路径检查）
 	文件夹必须能访问（沙盒的授权由界面层先做）。正规表现的检查（RegexpSyntaxError）和历史的登记由界面层做。
 */
 GrepDialogCheck CheckGrepDialog(const Text& file, const Text& excludeFile, const Text& excludeFolder,
-								const Text& folders, const Text& baseFolder, bool fromThisText);
+								const Text& folders, const Text& baseFolder, bool fromThisText, bool exceptFileRegexp = false);
 
 class Document;
 

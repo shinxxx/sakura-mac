@@ -1055,8 +1055,8 @@ NS_SWIFT_NAME(GrepCore)
 + (NSString *)joinFolders:(NSArray<NSString *> *)folders NS_SWIFT_NAME(joinFolders(_:));
 + (nullable NSString *)foldersUp:(NSString *)folders base:(NSString *)base NS_SWIFT_NAME(foldersUp(_:base:));
 + (ECGrepDialogCheck *)checkDialogFile:(NSString *)file excludeFile:(NSString *)excludeFile excludeFolder:(NSString *)excludeFolder
-	folders:(NSString *)folders base:(NSString *)base fromThisText:(BOOL)fromThisText
-	NS_SWIFT_NAME(checkDialog(file:excludeFile:excludeFolder:folders:base:fromThisText:));
+	folders:(NSString *)folders base:(NSString *)base fromThisText:(BOOL)fromThisText exceptFileRegexp:(BOOL)exceptFileRegexp
+	NS_SWIFT_NAME(checkDialog(file:excludeFile:excludeFolder:folders:base:fromThisText:exceptFileRegexp:));
 + (NSString *)sourceToken:(uint64_t)sourceID NS_SWIFT_NAME(sourceToken(_:));
 //! Grep 的结果的文档的タイプ別設定的番号（扩展名 grepout 的类型）
 @property (class, readonly) NSInteger outputTypeIndex;

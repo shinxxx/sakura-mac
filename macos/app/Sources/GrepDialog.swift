@@ -404,7 +404,8 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
         }
         let check = GrepCore.checkDialog(file: file, excludeFile: state.fromThisText ? "" : excludeFile,
                                          excludeFolder: state.fromThisText ? "" : excludeFolder,
-                                         folders: folder, base: baseFolder, fromThisText: state.fromThisText)
+                                         folders: folder, base: baseFolder, fromThisText: state.fromThisText,
+                                         exceptFileRegexp: exceptFileRegexp)
         if !check.error.isEmpty {
             Self.showMessage(check.error, window)
             return false
