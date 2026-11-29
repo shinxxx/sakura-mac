@@ -2047,14 +2047,13 @@ final class SakuraMacUITests: XCTestCase {
     }
 
     /// 经过输入法按键。XCUIApplication.typeText 把文字直接交给 App，输入法收不到；用 CGEvent 发送又要「辅助功能」的权限。
-    /// 所以把要按的键写到测试专用的剪贴板，按 ⌃⌥⌘K，App（UITesting.swift）一个一个做成按键的事件，
+    /// 所以把要按的键写到测试专用的剪贴板，App（UITesting.swift）看到后一个一个做成按键的事件，
     /// 像普通的按键一样交给输入法。App 按完后清空剪贴板
     private var lastKeysResult = ""
     private func pressKeys(_ keys: String) {
         let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.keys"))
         board.clearContents()
         board.setString(keys, forType: .string)
-        app.typeKey("k", modifierFlags: [.control, .option, .command])
         XCTAssertTrue(waitFor { board.string(forType: .string)?.hasPrefix("完了") == true }, "App 按完了「\(keys)」")
         lastKeysResult = board.string(forType: .string) ?? ""
         print("按键「\(keys)」：\(lastKeysResult)")

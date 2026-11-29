@@ -60,7 +60,7 @@ enum UITesting {
         EditorTextView.defaultPasteboard = NSPasteboard(name: pasteboardName)
         // 第 50 步：`-SakuraUITestingInputSource` 指定时，编辑区用这个输入法（真的日文・中文输入法的测试），否则只用英文
         EditorTextView.romanInputOnly = editorInputSource == nil
-        if editorInputSource != nil { EditorTextView.uiTestingKeyHook = feedKeysIfRequested }
+        if editorInputSource != nil { watchKeysPasteboard() }
         // 对话框的输入栏（窗口的 field editor）也只用英文输入：中文输入法是默认时，测试输入的小写字母会变成拼音的未确定文字
         // 输入栏每次成为输入对象时都切换（第二个输入栏会拿到新的 input context，只在窗口变成 key 时切换一次不够）
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
@@ -110,7 +110,7 @@ enum UITesting {
     /// 第 50 步：真的输入法的测试的按键。
     /// XCUITest 的 typeText 把文字直接交给 App，输入法收不到；测试程序发送 CGEvent 又需要「辅助功能」的权限。
     /// 所以测试那边把要按的键（小写字母・数字・空格・回车・Esc）写到 `jp.sakura-editor.uitesting.keys` 剪贴板，
-    /// 再按 ⌃⌥⌘K；这里一个一个做成按键的 NSEvent，按普通的按键（keyDown → interpretKeyEvents → 输入法）处理。
+    /// App 一个一个做成按键的事件，交给编辑区的 input context（输入法）。
     /// 按完在那个剪贴板写「完了 …」，测试那边等它
     static let keysPasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting.keys")
     private static let keyCodes: [Character: CGKeyCode] = [
@@ -121,11 +121,25 @@ enum UITesting {
         "あ": 104,	// かなキー（kVK_JIS_Kana）：日文输入法换到ひらがな
     ]
     private static var activatedContexts: Set<ObjectIdentifier> = []
-    private static func feedKeysIfRequested(_ view: EditorTextView, _ event: NSEvent) -> Bool {
-        let trigger: NSEvent.ModifierFlags = [.control, .option, .command]
-        guard event.keyCode == 40, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == trigger else { return false }
+    /// 测试那边写了剪贴板就开始按（每 0.1 秒看 changeCount）。
+    /// 不用 XCUITest 的按键触发：XCUITest 按键时会临时切换键盘，日文输入法因此把输入中的文字确定掉
+    private static var keysChangeCount = 0
+    private static var feeding = false
+    private static func watchKeysPasteboard() {
         let board = NSPasteboard(name: keysPasteboardName)
-        let keys = Array(board.string(forType: .string) ?? "")
+        board.clearContents()
+        keysChangeCount = board.changeCount
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+            guard !feeding, board.changeCount != keysChangeCount else { return }
+            keysChangeCount = board.changeCount
+            guard let keys = board.string(forType: .string), !keys.hasPrefix("完了"),
+                  let view = NSApp.keyWindow?.firstResponder as? EditorTextView else { return }
+            feedKeys(Array(keys), to: view, board: board)
+        }
+    }
+
+    private static func feedKeys(_ keys: [Character], to view: EditorTextView, board: NSPasteboard) {
+        feeding = true
         var log = ""
         func press(_ index: Int) {
             guard index < keys.count else {
@@ -133,6 +147,8 @@ enum UITesting {
                 let source = view.inputContext?.selectedKeyboardInputSource ?? "?"
                 board.clearContents()
                 board.setString("完了 输入法=\(source) 处理=\(log)", forType: .string)
+                keysChangeCount = board.changeCount
+                feeding = false
                 return
             }
             let c = keys[index]
@@ -159,9 +175,12 @@ enum UITesting {
             context.activate()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { press(0) }
         } else {
+            // 输入法被换掉了时换回来（不 activate）
+            if let context = view.inputContext, let id = editorInputSource, context.selectedKeyboardInputSource != id {
+                context.selectedKeyboardInputSource = id
+            }
             press(0)
         }
-        return true
     }
 
     private static func selectEditorInputSource(_ editor: EditorTextView) {
