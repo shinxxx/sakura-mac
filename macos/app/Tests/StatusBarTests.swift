@@ -349,6 +349,10 @@ final class StatusBarTests: XCTestCase {
             window.setContentSize(NSSize(width: 760, height: 360))
             controller.container.arrange()
             controller.updateWindowBars()
+            // 単体テストでは NSApp.mainMenu がない：App と同じメニューで窓口の中のメニューバーの文字も描く
+            controller.menuBarView?.reload(from: MainMenuBuilder.build(installingAppMenus: false))
+            XCTAssertEqual(controller.menuBarView?.items.map(\.title), WindowMenuBarTests.windowsTitles, "メニューバーの文字")
+            controller.container.arrange()
             let view = try XCTUnwrap(window.contentView?.superview ?? window.contentView)
             view.layoutSubtreeIfNeeded()
             view.display()
