@@ -330,7 +330,7 @@ enum WindowMenuBarSettings {
     /// テスト中の値（ユーザーの設定を変えない。起動ごとに既定の表示から）
     private static var testingValue = true
     /// 界面测试・单元测试（App がテストの宿主のときも）
-    private static let isTesting = UITesting.isEnabled
+    private static let isTesting = UserDefaults.standard.bool(forKey: "SakuraUITesting")	// UITesting.isEnabled と同じ（单元测试の対象に UITesting.swift はない）
         || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || NSClassFromString("XCTestCase") != nil
 
     static var isOn: Bool {
