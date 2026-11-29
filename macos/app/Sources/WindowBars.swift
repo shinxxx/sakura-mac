@@ -72,6 +72,10 @@ extension EditorWindowController {
         barObservers.append(center.addObserver(forName: NSWindow.didUpdateNotification, object: window, queue: .main) { [weak self] _ in
             self?.updateWindowBars()
         })
+        // 上部のメニューバーを作り直した（共通設定『メインメニュー』・キー割り当て）：窓口の中のメニューバーも
+        barObservers.append(center.addObserver(forName: MainMenuBuilder.mainMenuDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.async { self?.menuBarView?.reload() }	// AppDelegate が NSApp.mainMenu を作り直した後
+        })
         for name in [WindowBarSettings.didChangeNotification, EditorTextView.commonSettingsDidChangeNotification] {
             barObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 self?.applyWindowBarSettings()
@@ -99,6 +103,17 @@ extension EditorWindowController {
     /// initial：窓口を作ったとき（ほかの窓口のまとめ表示は変えない）
     func applyWindowBarSettings(initial: Bool = false) {
         let container = editorContainer
+        // メニューバー（Windows 版と同じ窓口の中のメニュー。WindowMenuBar.swift）
+        if WindowMenuBarSettings.isOn {
+            if menuBarView == nil {
+                let bar = WindowMenuBarView()
+                menuBarView = bar
+                container.menuBar = bar
+            }
+        } else if menuBarView != nil {
+            menuBarView = nil
+            container.menuBar = nil
+        }
         // ツールバー（並びが変わったら作り直す）
         if WindowBarSettings.showsToolbar {
             let current = EditorToolbarView.currentItems()

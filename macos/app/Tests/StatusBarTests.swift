@@ -247,8 +247,9 @@ final class StatusBarTests: XCTestCase {
         let area = container.editorArea
         let toolbar = try XCTUnwrap(controller.toolbarView)
         let status = try XCTUnwrap(controller.statusBar)
+        let menuBar = try XCTUnwrap(controller.menuBarView)	// 窓口の中のメニューバー（WindowMenuBar.swift）
         XCTAssertEqual(status.frame.height, StatusBarView.height)
-        XCTAssertEqual(area.height, 500 - toolbar.frame.height - status.frame.height, accuracy: 0.5)
+        XCTAssertEqual(area.height, 500 - menuBar.frame.height - toolbar.frame.height - status.frame.height, accuracy: 0.5)
         XCTAssertEqual(area.width, 700)
     }
 

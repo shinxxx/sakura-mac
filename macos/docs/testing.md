@@ -160,3 +160,11 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
 - 画面（左 Mac 版、右 Windows 版。Windows 版は CI の `statusbar-windows` の画面）：
   ![](images/step38/mac-statusbar.png) ![](images/step38/windows-statusbar.png)
   ![](images/step38/mac-tabbar.png) ![](images/step38/windows-tabbar.png)
+
+## 窗口里的菜单栏（2026-11-29）
+
+- App 的 `WindowMenuBarTests`：项目与上方菜单栏是同一组菜单、文字与 Windows 版相同（「ファイル(F)」…）、在标题栏下・工具栏上、高度和余白、窄时折行、
+  点了在项目下打开、打开中换到别的项目、共通設定『ウィンドウ』「メニューバー表示(M)」。截图 `$TMPDIR/sakura-dialog-shots/menubar-window.png`，
+  并自动确认每个项目的文字在项目里面（不被截断、不跑到隔壁）。打开菜单换成测试用的（`WindowMenuBarView.popUpForTesting`）。
+- 单元测试・界面测试中「メニューバー表示」只存在内存里（不改自己平时用的设置），每次从显示开始。
+- 界面测试 `testWindowMenuBar`：用窗口里的菜单操作（編集(E) > すべて選択、変換(C) > 大文字），截图 `menubar-window`、`menubar-edit-open`、`menubar-search-open`、`menubar-common-settings`。详见 [phase2-menu-keys.md](phase2-menu-keys.md)。

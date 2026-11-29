@@ -235,6 +235,31 @@ MISSING_CONTROL_TEXT = {
 }
 JA_LINES = None
 
+# Mac 版で追加した控件（原版の模板にない）。位置は同じページの控件に合わせる（各语言の模板で位置が違う）：
+# (对话框, 控件的 ID, 种类, x を借りる控件, この控件の 2 下に置く, 幅, 高さ, 各语言の文字)
+MAC_EXTRA_CONTROLS = [
+    # ウィンドウ > 基本設定「メニューバー表示(M)」：窓口の中の Windows 版と同じメニューバー（WindowMenuBar.swift）。
+    # 「アイコン付きメニュー」の列、「位置と大きさの設定」の下（どの语言でも空いている所）
+    ("IDD_PROP_WIN", "IDC_CHECK_DispMENUBAR", "check", "IDC_CHECK_bMenuIcon", "IDC_BUTTON_WINSIZE", 88, 10, {
+        "sakura_core/sakura_rc.rc": "メニューバー表示(M)",
+        "sakura_lang/sakura_rc_en-US.rc": "Show Menu Bar",
+        "sakura_lang/sakura_rc_zh-CN.rc": "显示菜单栏(M)",
+    }),
+]
+
+
+def add_mac_controls(source, dialog, items):
+    """Mac 版で追加した控件を加える（下に置く控件の直後）"""
+    for dlg, cid, kind, x_of, below, w, h, texts in MAC_EXTRA_CONTROLS:
+        if dlg != dialog:
+            continue
+        xs = next(c for c in items if c["id"] == x_of)
+        above = next(c for c in items if c["id"] == below)
+        y = above["frame"][1] + above["frame"][3] + 2
+        control = {"id": cid, "kind": kind, "frame": [xs["frame"][0], y, w, h], "text": texts[source], "flags": ["mac"]}
+        items.insert(items.index(above) + 1, control)
+    return items
+
 
 def add_keys(source, dialog, items):
     """IDC_STATIC 的标签在 App 里按文字找（PropPage.label、setEnabled）：英文、中文的加上日文的文字 "key"。
@@ -294,7 +319,7 @@ def write(lines, pages_def, dialog_names, out, source="sakura_core/sakura_rc.rc"
     pages = []
     for name, dialog, _ in pages_def:
         size, items = controls(lines, dialog)
-        items = add_keys(source, dialog, fill_missing(source, dialog, items))
+        items = add_mac_controls(source, dialog, add_keys(source, dialog, fill_missing(source, dialog, items)))
         title = table.get(PAGE_TITLES.get(dialog, ""), name)
         pages.append({"name": name, "title": title, "dialog": dialog, "size": size, "controls": items})
     dialogs = []

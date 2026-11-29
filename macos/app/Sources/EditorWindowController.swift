@@ -20,6 +20,8 @@ final class EditorWindowController: NSWindowController {
     let container: EditorContainerView
     /// 第 38 步：ツールバー・タブバー・ステータスバー（WindowBars.swift。不显示时 nil）
     var toolbarView: EditorToolbarView?
+    /// 窓口の中のメニューバー（Windows 版と同じ。WindowMenuBar.swift。不显示时 nil）
+    var menuBarView: WindowMenuBarView?
     var tabBarView: TabBarView?
     var statusBar: StatusBarView?
     var barObservers: [NSObjectProtocol] = []

@@ -164,8 +164,12 @@ final class EditorContainerView: NSView {
     }
 
     // MARK: 第 38 步：ツールバー・タブバー・ステータスバー（原版 CEditWnd::OnSize の並び：
-    // 上からツールバー、タブバー（上）、編集画面とアウトライン、タブバー（下）、ステータスバー）
+    // 上からメニューバー（原版は窓口の枠のメニュー）、ツールバー、タブバー（上）、編集画面とアウトライン、タブバー（下）、ステータスバー）
 
+    /// 窓口の中のメニューバー（Windows 版と同じ。WindowMenuBar.swift。nil は非表示）。いちばん上
+    var menuBar: NSView? {
+        didSet { replaceBar(oldValue, menuBar) }
+    }
     /// ツールバー（nil は非表示）
     var toolbar: NSView? {
         didSet { replaceBar(oldValue, toolbar) }
@@ -198,7 +202,7 @@ final class EditorContainerView: NSView {
     /// 編集画面とアウトラインの範囲（バーを除く）
     var editorArea: NSRect {
         var area = bounds
-        let top = barHeight(toolbar, width: area.width) + (tabBarAtBottom ? 0 : barHeight(tabBar, width: area.width))
+        let top = barHeight(menuBar, width: area.width) + barHeight(toolbar, width: area.width) + (tabBarAtBottom ? 0 : barHeight(tabBar, width: area.width))
         let bottom = barHeight(statusBar, width: area.width) + (tabBarAtBottom ? barHeight(tabBar, width: area.width) : 0)
         area.origin.y += top
         area.size.height = max(0, area.height - top - bottom)
@@ -208,6 +212,11 @@ final class EditorContainerView: NSView {
     private func arrangeBars() {
         let width = bounds.width
         var y: CGFloat = 0
+        if let menuBar {
+            let h = barHeight(menuBar, width: width)
+            menuBar.frame = NSRect(x: 0, y: y, width: width, height: h)
+            y += h
+        }
         if let toolbar {
             let h = barHeight(toolbar, width: width)
             toolbar.frame = NSRect(x: 0, y: y, width: width, height: h)

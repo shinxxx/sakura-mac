@@ -1895,5 +1895,72 @@ final class SakuraMacUITests: XCTestCase {
         settings.click()
         tabItem.click()
     }
-}
 
+    // MARK: - 窓口の中のメニューバー（Windows 版と同じ。WindowMenuBar.swift）
+
+    /// 開いているメニューの項目（上部のメニューバーの同じ項目ではなく、画面に出ているもの）
+    private func shownMenuItem(_ title: String) -> XCUIElement? {
+        for _ in 0..<15 {
+            if let item = app.menuItems.matching(NSPredicate(format: "title == %@", title)).allElementsBoundByIndex.first(where: { $0.isHittable }) {
+                return item
+            }
+            usleep(200_000)
+        }
+        return nil
+    }
+
+    /// タイトルバーとツールバーの間に「ファイル(F) 編集(E) …」。押すとメニュー、ほかの項目へ移ると切り替わる、
+    /// 選んだ機能が動く。共通設定『ウィンドウ』「メニューバー表示(M)」で消える・出る
+    func testWindowMenuBar() throws {
+        let bar = app.descendants(matching: .any)["windowMenuBar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "窓口の中のメニューバー")
+        let window = app.windows.firstMatch
+        let toolbar = app.descendants(matching: .any)["toolbar"]
+        XCTAssertTrue(toolbar.exists)
+        XCTAssertEqual(bar.frame.maxY, toolbar.frame.minY, accuracy: 1, "ツールバーのすぐ上")
+        XCTAssertGreaterThan(bar.frame.minY, window.frame.minY + 20, "タイトルバーの下")
+        XCTAssertEqual(bar.frame.minX, window.frame.minX, accuracy: 1)
+        XCTAssertEqual(bar.frame.height, 20, accuracy: 1, "Windows 版と同じ高さ")
+        let titles = bar.children(matching: .any).allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(titles, ["ファイル(F)", "編集(E)", "変換(C)", "検索(S)", "ツール(T)", "設定(O)", "ウィンドウ(W)", "ヘルプ(H)"])
+        keepScreenshot(window, "menubar-window")
+
+        // 編集(E) > すべて選択、変換(C) > 大文字
+        editor.typeText("abc")
+        func title(_ label: String) -> XCUIElement {
+            bar.children(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        }
+        let edit = title("編集(E)")
+        edit.click()
+        let selectAll = try XCTUnwrap(shownMenuItem("すべて選択"), "編集(E) のメニュー")
+        keepScreenshot(XCUIScreen.main, "menubar-edit-open")
+        selectAll.click()
+        title("変換(C)").click()
+        try XCTUnwrap(shownMenuItem("大文字"), "変換(C) のメニュー").click()
+        XCTAssertTrue(waitFor { self.normalizedText == "ABC" }, "変換(C) > 大文字：\(normalizedText)")
+
+        // 開いている間にほかの項目へ移る → そのメニュー
+        edit.click()
+        XCTAssertNotNil(shownMenuItem("すべて選択"))
+        title("検索(S)").hover()
+        XCTAssertNotNil(shownMenuItem("次を検索"), "検索(S) に切り替わる")
+        keepScreenshot(XCUIScreen.main, "menubar-search-open")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+
+        // 共通設定で消す・出す
+        for on in [false, true] {
+            key(",", .command)
+            let settings = app.windows["CommonSettings"]
+            XCTAssertTrue(settings.waitForExistence(timeout: 5))
+            settings.staticTexts["CommonSettingsPage_ウィンドウ"].click()
+            let check = settings.checkBoxes["IDC_CHECK_DispMENUBAR"]
+            XCTAssertTrue(check.waitForExistence(timeout: 2), "メニューバー表示(M)")
+            XCTAssertEqual(check.title, "メニューバー表示(M)")
+            if !on { keepScreenshot(settings, "menubar-common-settings") }
+            check.click()
+            settings.buttons["CommonSettingsOK"].click()
+            XCTAssertTrue(waitFor { bar.exists == on }, on ? "出る" : "消える")
+        }
+        XCTAssertEqual(bar.frame.maxY, toolbar.frame.minY, accuracy: 1)
+    }
+}

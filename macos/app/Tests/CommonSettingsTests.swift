@@ -20,7 +20,7 @@ final class CommonSettingsTests: XCTestCase {
         var saveCount = 0
 
         func value(section: String, key: String) -> String? {
-            values["\(section)/\(key)"] ?? EditorCore.commonSetting(section: section, key: key)
+            values["\(section)/\(key)"] ?? CoreCommonSettingsStore().value(section: section, key: key)	// Mac 版の節「Mac」も
         }
 
         func setValues(_ values: [String: String], section: String) -> Bool {

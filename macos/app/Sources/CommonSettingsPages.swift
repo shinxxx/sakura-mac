@@ -269,8 +269,14 @@ struct WindowPage: CommonSettingsPageLogic {
     /// 言語（语言 DLL。Mac 版的语言跟着系统，偏离项 9）
     var unavailable: Set<String> { [idc("COMBO_LANGUAGE")] }
 
+    /// Mac 版で追加：「メニューバー表示(M)」（窓口の中の Windows 版と同じメニューバー。App の設定）
+    private let macChecks: [(id: String, key: String)] = [
+        (idc("CHECK_DispMENUBAR"), WindowMenuBarSettings.key),
+    ]
+
     func setData(_ page: PropPage, _ values: CommonSettingsValues) {
         page.loadChecks(checks, values)
+        page.loadChecks(macChecks, values, section: WindowMenuBarSettings.section)
         page.setChecked(values.int("nFUNCKEYWND_Place") == 0 ? idc("RADIO_FUNCKEYWND_PLACE1") : idc("RADIO_FUNCKEYWND_PLACE2"), true)
         for item in ints { page.setInt(item.id, values.int(item.key)) }
         page.setText(idc("WINCAPTION_ACTIVE"), values.string("szWinCaptionActive"))
@@ -280,6 +286,7 @@ struct WindowPage: CommonSettingsPageLogic {
 
     func getData(_ page: PropPage, _ values: CommonSettingsValues) {
         page.storeChecks(checks, values)
+        page.storeChecks(macChecks, values, section: WindowMenuBarSettings.section)
         if page.isChecked(idc("RADIO_FUNCKEYWND_PLACE1")) { values.set(0, "nFUNCKEYWND_Place") }
         if page.isChecked(idc("RADIO_FUNCKEYWND_PLACE2")) { values.set(1, "nFUNCKEYWND_Place") }
         for item in ints { values.set(clamp(page.int(item.id), item.range), item.key) }
