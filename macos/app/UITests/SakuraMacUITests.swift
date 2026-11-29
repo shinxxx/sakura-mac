@@ -647,6 +647,42 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertFalse(author.waitForExistence(timeout: 1))
     }
 
+    /// 第 51 步：バージョン情報の「ライセンス情報…」と App 菜单の「ライセンス情報…」：一覧、選ぶと原文、OK で閉じる。截图を残す
+    func testLicenses() {
+        let help = app.menuBars.menuBarItems["ヘルプ"]
+        help.click()
+        help.menuItems["バージョン情報"].click()
+        let open = app.buttons["showLicenses"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "バージョン情報の「ライセンス情報…」")
+        let about = app.descendants(matching: .any).matching(identifier: "about").firstMatch
+        keepScreenshot(about.exists ? about : app.windows.firstMatch, "license-01-バージョン情報")
+        open.click()
+        let window = app.windows["licenses"]
+        XCTAssertTrue(window.waitForExistence(timeout: 5), "ライセンス情報の窓")
+        let text = window.textViews["licenseText"]
+        XCTAssertTrue((text.value as? String ?? "").hasPrefix("Sakura Editor\nzlib License"), "最初はサクラエディタ")
+        for (id, head) in [("onigmo", "Onigmo 6.2.0"), ("bregonig", "bregonig 4.20\nArtistic License"), ("cmigemo", "C/Migemo 1.3e\nMIT License")] {
+            let row = window.descendants(matching: .any).matching(identifier: "license_\(id)").firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 2), "一覧の \(id)")
+            row.click()
+            let value = text.value as? String ?? ""
+            XCTAssertTrue(value.hasPrefix(head), "\(id)：\(value.prefix(60))")
+        }
+        XCTAssertTrue((text.value as? String ?? "").contains("SKK 辞書、GPL）は同梱していません"))
+        keepScreenshot(window, "license-02-ライセンス情報-C/Migemo")
+        window.buttons["licensesOK"].click()
+        XCTAssertFalse(window.waitForExistence(timeout: 1))
+        if app.buttons["aboutOK"].exists { app.buttons["aboutOK"].click() }
+
+        // App 菜单
+        let appMenu = app.menuBars.menuBarItems.element(boundBy: 1)
+        appMenu.click()
+        appMenu.menuItems["ライセンス情報…"].click()
+        XCTAssertTrue(window.waitForExistence(timeout: 5), "App 菜单から")
+        window.buttons["licensesOK"].click()
+        XCTAssertFalse(window.waitForExistence(timeout: 1))
+    }
+
     // MARK: - 第 39 步：共通設定窗口
 
     /// ⌘,（App 菜单的「設定…」）打开共通設定：左边是原版的页，换页，改一项按 OK，再打开时是改过的值、上次的页

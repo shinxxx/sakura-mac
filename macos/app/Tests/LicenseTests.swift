@@ -1,0 +1,246 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import XCTest
+
+/// 第 51 步：バージョン情報とライセンス情報（AboutPanel.swift、LicenseWindow.swift）
+final class LicenseTests: XCTestCase {
+    /// 仓库的根目录
+    static var root: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent()	// Tests
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()	// app, macos, 根
+    }
+
+    override func setUp() {
+        _ = TestCore.home
+        _ = NSApplication.shared
+    }
+
+    override func tearDown() {
+        LicenseWindowController.shared.closeWindow(nil)
+        AboutPanel.shared.closePanel(nil)
+    }
+
+    /// Resources/Licenses/ 的文件与仓库里的原文件（LICENSE、子模块的许可证）逐字节相同，App（这里是测试的 bundle）里也有
+    func testLicenseFilesMatchUpstream() throws {
+        let licenses = Self.root.appendingPathComponent("macos/app/Resources/Licenses")
+        var expected: Set<String> = []
+        for component in LicenseComponent.all {
+            XCTAssertEqual(component.files.count, component.upstream.count, component.id)
+            for (file, upstream) in zip(component.files, component.upstream) {
+                expected.insert(file)
+                let copy = try Data(contentsOf: licenses.appendingPathComponent(file))
+                let original = try Data(contentsOf: Self.root.appendingPathComponent(upstream))
+                XCTAssertEqual(copy, original, "\(file) 与 \(upstream) 不同（更新子模块后请重新复制）")
+                let text = try XCTUnwrap(LicenseComponent.fileText(file), "bundle 里没有 Licenses/\(file)")
+                XCTAssertGreaterThan(text.count, 500, file)
+                XCTAssertFalse(text.hasPrefix("\u{FEFF}"), "去掉 BOM")
+            }
+        }
+        // 文件夹里没有多余的文件
+        let present = Set(try FileManager.default.contentsOfDirectory(atPath: licenses.path))
+        XCTAssertEqual(present, expected)
+    }
+
+    /// 链接进 App 的库（project.yml 的 OTHER_LDFLAGS）都有许可证
+    func testEveryLinkedLibraryHasLicense() throws {
+        let project = try String(contentsOf: Self.root.appendingPathComponent("macos/app/project.yml"), encoding: .utf8)
+        let line = try XCTUnwrap(project.split(separator: "\n").first { $0.contains("OTHER_LDFLAGS:") })
+        let linked = Set(line.split(separator: " ").filter { $0.hasPrefix("-l") }.map { String($0.dropFirst(2)) })
+        XCTAssertEqual(linked, ["sakura_core_api", "sakura_core", "bregonig", "onigmo", "cmigemo"])
+        let covered = Set(LicenseComponent.all.flatMap(\.libraries))
+        XCTAssertEqual(linked.subtracting(covered), [], "许可证没有列出的库")
+        // Swift Package 等别的依赖也没有（有的话也要加到许可证里）
+        XCTAssertFalse(project.contains("packages:"), "project.yml 加了 Swift Package：许可证也要加")
+    }
+
+    /// 版本与子模块相同（更新子模块时提醒改 LicenseComponent.all）
+    func testVersionsMatchSubmodules() throws {
+        func read(_ path: String) throws -> String {
+            try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
+        }
+        func define(_ text: String, _ name: String) -> String? {
+            for line in text.split(separator: "\n") {
+                let parts = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
+                if parts.count >= 3 && parts[0] == "#define" && parts[1] == name { return String(parts[2]) }
+            }
+            return nil
+        }
+        let onigmo = try read("externals/Onigmo/onigmo.h")
+        let onigmoVersion = ["MAJOR", "MINOR", "TEENY"].compactMap { define(onigmo, "ONIGMO_VERSION_\($0)") }.joined(separator: ".")
+        let bregonig = try read("externals/bregonig/src/version.h")
+        let bregonigVersion = ["MAJOR", "MINOR"].compactMap { define(bregonig, "BREGONIG_VERSION_\($0)") }.joined(separator: ".")
+        let cmigemo = try read("externals/cmigemo/VERSION").trimmingCharacters(in: .whitespacesAndNewlines)
+        let versions = Dictionary(uniqueKeysWithValues: LicenseComponent.all.map { ($0.id, $0.version) })
+        XCTAssertEqual(versions["onigmo"], onigmoVersion)
+        XCTAssertEqual(versions["bregonig"], bregonigVersion)
+        XCTAssertEqual(versions["cmigemo"], cmigemo)
+    }
+
+    /// 每一项的文字：名字、许可证、URL、说明、原文
+    func testComponentTexts() throws {
+        let ids = LicenseComponent.all.map(\.id)
+        XCTAssertEqual(ids, ["sakura", "onigmo", "bregonig", "cmigemo"])
+        let byID = Dictionary(uniqueKeysWithValues: LicenseComponent.all.map { ($0.id, $0) })
+        let sakura = try XCTUnwrap(byID["sakura"]).text
+        XCTAssertTrue(sakura.hasPrefix("Sakura Editor\nzlib License\nhttps://github.com/sakura-editor/sakura\n"))
+        XCTAssertTrue(sakura.contains("サクラエディタの公式版ではありません"), "修改版的声明（zlib 第 2 条）")
+        XCTAssertTrue(sakura.contains("3. This notice may not be removed or altered from any source distribution."))
+        let onigmo = try XCTUnwrap(byID["onigmo"]).text
+        XCTAssertTrue(onigmo.hasPrefix("Onigmo 6.2.0\nBSD 2-Clause License\n"))
+        XCTAssertTrue(onigmo.contains("Copyright (c) 2002-2018  K.Kosako"))
+        XCTAssertTrue(onigmo.contains("Redistributions in binary form must reproduce the above copyright"))
+        let bregonig = try XCTUnwrap(byID["bregonig"]).text
+        XCTAssertTrue(bregonig.contains("Artistic License を選んでいます"))
+        XCTAssertTrue(bregonig.contains("The \"Perl Artistic License\""))
+        XCTAssertTrue(bregonig.contains("Copyright (C) 2006  K.Takata"), "bsd_license.txt も")
+        let cmigemo = try XCTUnwrap(byID["cmigemo"]).text
+        XCTAssertTrue(cmigemo.contains("Copyright (c) 2003-2007 MURAOKA Taro (KoRoN)"))
+        XCTAssertTrue(cmigemo.contains("辞書（SKK 辞書、GPL）は同梱していません"))
+        for component in LicenseComponent.all {
+            XCTAssertFalse(component.text.contains("が見つかりません"), component.id)
+        }
+        // 英語・中国語
+        try LocalizationTests.inLanguage("en") {
+            XCTAssertTrue(try XCTUnwrap(byID["bregonig"]).text.contains("this app uses it under the Artistic License"))
+        }
+        try LocalizationTests.inLanguage("zh-Hans") {
+            XCTAssertTrue(try XCTUnwrap(byID["cmigemo"]).text.contains("不附带 Migemo 词典"))
+        }
+    }
+
+    /// バージョン情報の zlib 許可证 与仓库的 LICENSE 相同
+    func testAboutLicenseMatchesRepository() throws {
+        var license = try String(contentsOf: Self.root.appendingPathComponent("LICENSE"), encoding: .utf8)
+        if license.hasPrefix("\u{FEFF}") { license.removeFirst() }
+        let norm = { (s: String) in s.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines) }
+        XCTAssertEqual(norm(AboutPanel.license), norm(license))
+    }
+
+    /// App に Migemo の辞書（GPL）を入れていない（project.yml に辞書がない）
+    func testMigemoDictionaryNotBundled() throws {
+        let project = try String(contentsOf: Self.root.appendingPathComponent("macos/app/project.yml"), encoding: .utf8)
+        for line in project.split(separator: "\n") where line.contains("path:") {
+            XCTAssertFalse(line.contains("cmigemo-dict") || line.contains("migemo-dict") || line.contains("SKK-JISYO"), String(line))
+        }
+        let resources = try XCTUnwrap(Bundle(for: Self.self).resourceURL)
+        let names = (FileManager.default.enumerator(atPath: resources.path)?.allObjects as? [String]) ?? []
+        XCTAssertFalse(names.contains { $0.contains("migemo-dict") || $0.contains("SKK-JISYO") }, "辞書がテストの bundle に入っている")
+    }
+
+    /// ライセンス情報の窓：一覧、選ぶと右に原文、OK で閉じる。文字が切れない・重ならない
+    func testLicenseWindow() throws {
+        let controller = LicenseWindowController.shared
+        controller.show()
+        let window = try XCTUnwrap(controller.window)
+        XCTAssertEqual(window.title, "ライセンス情報")
+        XCTAssertTrue(window.isVisible)
+        let table = try XCTUnwrap(controller.table)
+        XCTAssertEqual(table.numberOfRows, 4)
+        XCTAssertEqual(controller.selectedIndex, 0)
+        let text = try XCTUnwrap(controller.textView)
+        XCTAssertTrue(text.string.hasPrefix("Sakura Editor\nzlib License"))
+        controller.selectedIndex = 2
+        XCTAssertTrue(text.string.hasPrefix("bregonig 4.20\nArtistic License"))
+        XCTAssertEqual(text.font?.isFixedPitch, true, "許可证は等幅（原文の桁揃え）")
+        // 一覧の名前が切れない
+        window.contentView?.layoutSubtreeIfNeeded()
+        for row in 0..<table.numberOfRows {
+            let cell = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: true) as? NSTableCellView)
+            cell.layoutSubtreeIfNeeded()
+            for case let label as NSTextField in cell.subviews {
+                XCTAssertLessThanOrEqual(label.fittingSize.width, label.frame.width + 0.5, "切れている：\(label.stringValue)")
+                XCTAssertLessThanOrEqual(label.frame.maxY, cell.bounds.maxY + 0.5, "行からはみ出す：\(label.stringValue)")
+            }
+        }
+        XCTAssertEqual(Self.layoutProblems(try XCTUnwrap(window.contentView)), [])
+        controller.closeWindow(nil)
+        XCTAssertNil(controller.window)
+    }
+
+    /// バージョン情報の「ライセンス情報…」で開く。ボタンが切れない
+    func testAboutPanelOpensLicenses() throws {
+        AboutPanel.shared.show()
+        let panel = try XCTUnwrap(AboutPanel.shared.window)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        let buttons = Self.allSubviews(try XCTUnwrap(panel.contentView)).compactMap { $0 as? NSButton }
+        let button = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier() == "showLicenses" })
+        XCTAssertEqual(button.title, "ライセンス情報…")
+        button.performClick(nil)
+        XCTAssertTrue(LicenseWindowController.shared.window?.isVisible == true)
+        XCTAssertEqual(Self.layoutProblems(try XCTUnwrap(panel.contentView)), [])
+        // App 菜单にも
+        let appMenu = try XCTUnwrap(MainMenuBuilder.build(installingAppMenus: false).items.first?.submenu)
+        let item = try XCTUnwrap(appMenu.items.first { $0.action == #selector(NSApplication.showSakuraLicenses(_:)) })
+        XCTAssertEqual(item.title, "ライセンス情報…")
+        XCTAssertEqual(appMenu.index(of: item), 1, "について の次")
+    }
+
+    /// 3 つの言語で：ボタン・ラベルが切れない、重ならない。截图（$TMPDIR/sakura-dialog-shots/licenses-<语言>.png、about-<语言>.png）
+    func testLocalizedShots() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sakura-dialog-shots")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for language in LocalizationTests.languages {
+            try LocalizationTests.inLanguage(language) {
+                LicenseWindowController.shared.closeWindow(nil)
+                AboutPanel.shared.closePanel(nil)
+                AboutPanel.shared.show()
+                let about = try XCTUnwrap(AboutPanel.shared.window?.contentView)
+                XCTAssertEqual(Self.layoutProblems(about), [], language)
+                try Self.writePNG(about, directory.appendingPathComponent("about-\(language).png"))
+                LicenseWindowController.shared.show()
+                LicenseWindowController.shared.selectedIndex = 3
+                let licenses = try XCTUnwrap(LicenseWindowController.shared.window?.contentView)
+                XCTAssertEqual(Self.layoutProblems(licenses), [], language)
+                try Self.writePNG(licenses, directory.appendingPathComponent("licenses-\(language).png"))
+            }
+        }
+        print("截图：\(directory.path)")
+    }
+
+    // MARK: - 外観の自動検査
+
+    static func allSubviews(_ view: NSView) -> [NSView] {
+        view.subviews + view.subviews.flatMap { allSubviews($0) }
+    }
+
+    /// ボタン・1 行のラベルの文字が切れていない、ボタン同士・ラベル同士が重ならない、窓からはみ出さない
+    static func layoutProblems(_ root: NSView) -> [String] {
+        root.layoutSubtreeIfNeeded()
+        var problems: [String] = []
+        let controls = allSubviews(root).filter { view in
+            guard !view.isHiddenOrHasHiddenAncestor, view is NSButton || view is NSTextField else { return false }
+            return !(view.enclosingScrollView != nil)	// 一覧・テキストの中は別に確かめる
+        }
+        var frames: [(String, NSRect)] = []
+        for control in controls {
+            let name: String
+            let frame = control.convert(control.bounds, to: root)
+            if let button = control as? NSButton {
+                name = button.title
+                if button.fittingSize.width > button.frame.width + 0.5 { problems.append("ボタンが切れている：\(name)") }
+            } else if let label = control as? NSTextField {
+                name = label.stringValue
+                if !label.stringValue.contains("\n") && label.cell?.wraps == false && label.fittingSize.width > label.frame.width + 0.5 {
+                    problems.append("ラベルが切れている：\(name)")
+                }
+            } else { continue }
+            if !root.bounds.insetBy(dx: -0.5, dy: -0.5).contains(frame) { problems.append("窓からはみ出す：\(name) \(frame)") }
+            for (other, otherFrame) in frames where frame.insetBy(dx: 0.5, dy: 0.5).intersects(otherFrame) {
+                problems.append("重なっている：\(name) / \(other)")
+            }
+            frames.append((name, frame))
+        }
+        return problems
+    }
+
+    static func writePNG(_ view: NSView, _ url: URL) throws {
+        view.layoutSubtreeIfNeeded()
+        view.display()
+        let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: url)
+    }
+}

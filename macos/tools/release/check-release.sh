@@ -6,7 +6,7 @@
 #   check-release.sh --developer-id App      Developer ID 签名、公证过的 App
 #
 # 检查项（全部模式）：Info.plist（Bundle ID、版本、分类、出口合规、图标名）、Assets.car 里有 1024 像素的图标、
-# 只含 arm64、签名有效（--deep --strict）、开启沙盒、没有临时例外（temporary-exception）、没有 get-task-allow。
+# 许可证文件（第 51 步）、不含 GPL 的词典等、只含 arm64、签名有效（--deep --strict）、开启沙盒、没有临时例外（temporary-exception）、没有 get-task-allow。
 # --app-store 另查：用发布证书签名、嵌入了描述文件、application-identifier 是「团队ID.BundleID」、安装包用安装包证书签名。
 # --developer-id 另查：Developer ID 证书、Hardened Runtime、已公证（stapler、spctl）。
 # 全部通过时返回 0，有不合格的项目时返回 1。每项打印「OK」或「NG」。
@@ -78,6 +78,16 @@ then
 else
     ng "图标：Assets.car 里没有 1024 像素的 AppIcon"
 fi
+
+# 第 51 步：许可证的原文（ライセンス情報）都在 App 里；不含 Migemo 词典（SKK 词典，GPL）和 GPL 的 ctags・diffutils
+LIC="$APP/Contents/Resources/Licenses"
+MISSING=""
+for f in SakuraEditor-LICENSE.txt Onigmo-COPYING.txt bregonig-perl_license.txt bregonig-bsd_license.txt cmigemo-LICENSE_MIT.txt; do
+    [ -s "$LIC/$f" ] || MISSING="$MISSING $f"
+done
+[ -z "$MISSING" ] && ok "许可证：Contents/Resources/Licenses 里有 5 个文件" || ng "许可证：App 里没有$MISSING"
+GPL_FILES="$(find "$APP" \( -iname 'SKK-JISYO*' -o -iname 'migemo-dict' -o -iname '*ctags*' -o -iname 'diff.exe' -o -iname 'cmp' \) 2>/dev/null | head -3)"
+[ -z "$GPL_FILES" ] && ok "不含 GPL 的 Migemo 词典・ctags・diffutils" || ng "App 里有 GPL 的文件：$GPL_FILES"
 
 # 架构：只含 arm64
 ARCH_FILES=("$EXE")

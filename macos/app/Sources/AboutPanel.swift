@@ -7,7 +7,7 @@ import AppKit
 /// バージョン情報（计划第 34 步。原版 CDlgAbout、IDD_ABOUT）。
 ///
 /// 与原版的对话框相同的内容：图标、版本、原作者、版权、Project URL、说明（IDS_ABOUT_DESCRIPTION），
-/// 「OK」和「情報をコピー」。说明里加上 zlib 许可证的全文和「这是修改过的版本」的声明
+/// 「OK」和「情報をコピー」，另有 Mac 版的「ライセンス情報…」（第 51 步：第三方库的许可证，LicenseWindow.swift）。说明里加上 zlib 许可证的全文和「这是修改过的版本」的声明
 /// （zlib 许可证第 2、3 条：修改过的版本要明确标出，许可证的声明不能去掉）。
 /// App 菜单的「について」和ヘルプ > バージョン情報 都打开这里。
 final class AboutPanel: NSObject, NSWindowDelegate {
@@ -90,6 +90,11 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         window?.close()
     }
 
+    /// ライセンス情報…（第 51 步）
+    @objc func showLicenses(_ sender: Any?) {
+        LicenseWindowController.shared.show()
+    }
+
     @objc private func openProjectURL(_ sender: Any?) {
         NSWorkspace.shared.open(Self.projectURL)
     }
@@ -132,6 +137,9 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         ok.setAccessibilityIdentifier("aboutOK")
         let copy = NSButton(title: L10n.tr("情報をコピー", comment: "IDD_ABOUT"), target: self, action: #selector(copyInfo(_:)))
         copy.setAccessibilityIdentifier("copyInfo")
+        // 第 51 步：第三方库的许可证（LicenseWindow.swift）
+        let licenses = NSButton(title: L10n.tr("ライセンス情報…", comment: "バージョン情報（Mac 版）"), target: self, action: #selector(showLicenses(_:)))
+        licenses.setAccessibilityIdentifier("showLicenses")
 
         let urlRow = NSStackView(views: [urlCaption, urlButton])
         let info = NSStackView(views: [version, author, copyright, urlRow])
@@ -140,7 +148,7 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         info.spacing = 4
         let top = NSStackView(views: [icon, info])
         top.alignment = .top
-        let buttons = NSStackView(views: [ok, copy])
+        let buttons = NSStackView(views: [ok, copy, licenses])
         let all = NSStackView(views: [top, scroll, buttons])
         all.orientation = .vertical
         all.alignment = .centerX
