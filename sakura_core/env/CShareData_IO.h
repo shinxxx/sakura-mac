@@ -25,6 +25,7 @@ struct CommonSetting_Macro;
 struct CommonSetting_Plugin;
 struct CommonSetting_View;
 struct ColorInfo; // defined doc/CDocTypeSetting.h
+struct KEYDATA; // defined func/CKeyBind.h
 struct PRINTSETTING;
 struct SFileTree;
 struct SFileTreeItem;
@@ -96,6 +97,14 @@ void ShareData_IO_KeyBind(
 	CDataProfile&			cProfile,
 	CommonSetting_KeyBind&	sKeyBind,
 	bool					bOutCmdName
+);
+
+bool ShareData_IO_KeyData(
+	CDataProfile& cProfile,
+	sakura::wstring_view szSecName,
+	sakura::wstring_view szKeyName,
+	KEYDATA& keydata,
+	bool bOutCmdName = false
 );
 
 void ShareData_IO_KeyHelp(

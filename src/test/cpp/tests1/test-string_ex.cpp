@@ -25,6 +25,73 @@ using namespace testing;
 // CStrictIntegerっぽい型を検出するコンセプトのテスト
 static_assert(!cxx::StrictIntegerLike<int>);
 
+constexpr bool FixedArrayWcscpyUsesSafeOverload()
+{
+	WCHAR buffer[4]{};
+	LPCWSTR source = LTEXT("abc");
+
+	wcscpy(buffer, source);
+
+	return sakura::wstring_view(buffer) == LTEXT("abc");
+}
+
+constexpr bool FixedArrayWcscatUsesSafeOverload()
+{
+	WCHAR buffer[7] = LTEXT("abc");
+	LPCWSTR source = LTEXT("DEF");
+
+	wcscat(buffer, source);
+
+	return sakura::wstring_view(buffer) == LTEXT("abcDEF");
+}
+
+constexpr bool FixedArrayWcsncpyAcceptsCountLargerThanSource()
+{
+	WCHAR buffer[8]{};
+
+	wcsncpy(buffer, LTEXT("abc"), std::size(buffer));
+
+	return sakura::wstring_view(buffer) == LTEXT("abc");
+}
+
+constexpr bool FixedArrayWcsncatAcceptsCountLargerThanSource()
+{
+	WCHAR buffer[8] = LTEXT("a");
+
+	wcsncat(buffer, LTEXT("bc"), std::size(buffer) - 2);
+
+	return sakura::wstring_view(buffer) == LTEXT("abc");
+}
+
+static_assert(FixedArrayWcscpyUsesSafeOverload());
+static_assert(FixedArrayWcscatUsesSafeOverload());
+static_assert(FixedArrayWcsncpyAcceptsCountLargerThanSource());
+static_assert(FixedArrayWcsncatAcceptsCountLargerThanSource());
+
+TEST(string_ex, FixedArrayWcscpyTruncates)
+{
+	WCHAR buffer[4]{};
+
+	EXPECT_THAT(wcscpy(buffer, LTEXT("abcdef")), Eq(buffer));
+	EXPECT_THAT(buffer, StrEq(LTEXT("abc")));
+}
+
+TEST(string_ex, FixedArrayWcscatTruncates)
+{
+	WCHAR buffer[5] = LTEXT("ab");
+
+	EXPECT_THAT(wcscat(buffer, LTEXT("cdef")), Eq(buffer));
+	EXPECT_THAT(buffer, StrEq(LTEXT("abcd")));
+}
+
+TEST(string_ex, FixedArraySwprintfTruncates)
+{
+	WCHAR buffer[4]{};
+
+	EXPECT_THAT(_swprintf(buffer, LTEXT("%s"), LTEXT("abcdef")), Lt(0));
+	EXPECT_THAT(buffer, StrEq(LTEXT("abc")));
+}
+
 #ifdef USE_STRICT_INT
 
 static_assert(cxx::StrictIntegerLike<CLayoutInt>);

@@ -10,6 +10,8 @@
 #pragma once
 
 #include <optional>
+#include <string>
+#include <vector>
 #include "_main/global.h"
 #include "util/design_template.h"
 #include "basis/SakuraBasis.h"
@@ -19,57 +21,48 @@ struct DocLineReplaceArg;
 class CBregexp;
 class CNativeW;
 
-// #define SEARCH_STRING_KMP
-#define SEARCH_STRING_SUNDAY_QUICK
-
 class CSearchStringPattern
 {
 public:
 	CSearchStringPattern();
-	~CSearchStringPattern();
 	void Reset();
 	bool SetPattern(HWND hwnd, const WCHAR* pszPattern, size_t nPatternLen, const SSearchOption& sSearchOption, CBregexp* pRegexp){
 		return SetPattern(hwnd, pszPattern, nPatternLen, nullptr, sSearchOption, pRegexp, false);
 	}
 	bool SetPattern(HWND, const WCHAR* pszPattern, size_t cchPattern, const WCHAR* pszPattern2, const SSearchOption& sSearchOption, CBregexp* pRegexp, bool bGlobal);
-	const WCHAR* GetKey() const{ return m_pszKey; }
-	const WCHAR* GetCaseKey() const{ return m_pszCaseKeyRef; }
-	int GetLen() const{ return m_nPatternLen; }
-	bool GetIgnoreCase() const{ return !m_psSearchOption->bLoHiCase; }
-	bool GetLoHiCase() const{ return m_psSearchOption->bLoHiCase; }
-	const SSearchOption& GetSearchOption() const{ return *m_psSearchOption; }
+	const WCHAR* GetKey() const{ return m_strKey.c_str(); }
+	int GetLen() const{ return static_cast<int>(m_strKey.length()); }
+	bool GetIgnoreCase() const{ return !m_sSearchOption.bLoHiCase; }
+	bool GetLoHiCase() const{ return m_sSearchOption.bLoHiCase; }
+	const SSearchOption& GetSearchOption() const{ return m_sSearchOption; }
 	CBregexp* GetRegexp() const{ return m_pRegexp; }
 	bool CompileRegexp( CBregexp& regexp ) const;
-#ifdef SEARCH_STRING_KMP
-	const int* GetKMPNextTable() const{ return m_pnNextPossArr; }
-#endif
-#ifdef SEARCH_STRING_SUNDAY_QUICK
-	const int* GetUseCharSkipMap() const{ return m_pnUseCharSkipArr; }
-
-	static int GetMapIndex( WCHAR c );
-#endif
+	//! 文字列検索の準備ができているか(正規表現・単語単位・設定の前は false)
+	bool IsStringSearchReady() const{ return !m_skipMap.empty(); }
+	//! pText から検索語の長さの範囲が、検索語と同じか(大文字小文字の区別は検索オプションに従う)
+	bool EqualsAt( const WCHAR* pText ) const;
+	//! 検索語の次の文字が c のときに進める幅(Sunday 法)
+	int GetSkip( WCHAR c ) const;
 
 private:
+	static constexpr int SKIP_MAP_SIZE = 0x200;	//!< 読み飛ばす幅の表の大きさ
+
+	static int GetMapIndex( WCHAR c );
 	int GetRegexpOption() const;
+	const WCHAR* GetKey2() const;
+	//! 文字列検索で比べる検索語(大文字小文字を区別しないときは小文字にそろえたもの)
+	const WCHAR* GetCaseKey() const{ return GetIgnoreCase() ? m_strCaseKey.c_str() : m_strKey.c_str(); }
 
-	// 外部依存
-	const WCHAR*	m_pszKey = nullptr;
-	const WCHAR*	m_pszKey2 = nullptr;	//!< 正規表現の置換後文字列(置換でなければ nullptr)
-	const SSearchOption* m_psSearchOption = nullptr;
-	CBregexp* m_pRegexp = nullptr;
-	bool	m_bGlobal = false;				//!< 正規表現の全域オプション(/g)
+	// SetPattern() に渡されたものの写し
+	sakura::wstring	m_strKey;						//!< 検索語
+	std::optional<sakura::wstring>	m_strKey2;			//!< 正規表現の置換後文字列(置換でなければ値なし)
+	SSearchOption	m_sSearchOption;				//!< 検索オプション
+	CBregexp* m_pRegexp = nullptr;					//!< 正規表現(持ち主は呼び出し側)
+	bool	m_bGlobal = false;						//!< 正規表現の全域オプション(/g)
 
-	const WCHAR* m_pszCaseKeyRef = nullptr;
-
-	// 内部バッファ
-	WCHAR* m_pszPatternCase = nullptr;
-	int  m_nPatternLen;
-#ifdef SEARCH_STRING_KMP
-	int* m_pnNextPossArr = nullptr;
-#endif
-#ifdef SEARCH_STRING_SUNDAY_QUICK
-	int* m_pnUseCharSkipArr = nullptr;
-#endif
+	// SetPattern() で作るもの
+	sakura::wstring	m_strCaseKey;					//!< 小文字にそろえた検索語(大文字小文字を区別しない文字列検索のときだけ)
+	std::vector<int>	m_skipMap;					//!< 読み飛ばす幅の表(文字列検索のときだけ)
 
 	DISALLOW_COPY_AND_ASSIGN(CSearchStringPattern);
 };

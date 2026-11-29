@@ -10,6 +10,7 @@
 #pragma once
 
 #include "basis/CEol.h"
+#include "cmd/ECopyAndPasteMode.hpp"
 #include "env/DLLSHAREDATA.h"
 #include "types/CType.h"
 #include "util/MessageBoxF.h"
@@ -25,6 +26,7 @@ class CColorStrategy;
 class CColorStrategyPool;
 class CSMacroMgr;
 class CStringRef;
+class CDocLineMgr;
 
 class CViewCommander{
 public:
@@ -204,14 +206,29 @@ public:
 	void Command_CUT( void );						/* 切り取り（選択範囲をクリップボードにコピーして削除）*/
 	void Command_COPY( bool bIgnoreLockAndDisable, bool bAddCRLFWhenCopy, EEolType neweol = EEolType::none );/* コピー(選択範囲をクリップボードにコピー) */
 	void Command_PASTE( int option );						/* 貼り付け（クリップボードから貼り付け）*/
-	void Command_PASTEBOX( LPARAM option );					/* 矩形貼り付け（クリップボードから矩形貼り付け）*/
+
 	//<< 2002/03/29 Azumaiya
 	/* 矩形貼り付け（引数渡しでの張り付け）*/
 	void Command_PASTEBOX( const WCHAR *szPaste, size_t nPasteSize );
 	//>> 2002/03/29 Azumaiya
 	void Command_INSBOXTEXT(const WCHAR *pszPaste, int nPasteSize); // 矩形貼り付け
-	void Command_INSTEXT( bool bRedraw, const WCHAR* pszText, ptrdiff_t nTextLen, bool bNoWaitCursor,
-		bool bLinePaste = false, bool bFastMode = false, const CLogicRange*	psDelRangeLogicFast = nullptr ); // 2004.05.14 Moca テキストを貼り付け '\0'対応
+
+	/*!
+	 * @brief テキストを貼り付け
+	 *
+	 * 現在のキャレット位置に指定したテキストを挿入します。
+	 * Windows標準 EM_REPLACESEL に相当します。
+	 */
+	void Command_INSTEXT(
+		bool bRedraw,										//!< [in] 再描画するかどうか。🌟常にtrueとすべきです。
+		const WCHAR* pszText,								//!< [in] 貼り付ける文字列。
+		ptrdiff_t nTextLen,									//!< [in] pszTextの長さ。-1を指定すると、pszTextをNUL終端文字列とみなして長さを自動計算する。🌟自動計算の仕様はそのうち削除します。
+		bool bNoWaitCursor [[maybe_unused]],				//!< [in] 🌟そのうち削除します。
+		bool bLinePaste = false,							//!< [in, opt] ラインモード貼り付け。🌟そのうち削除します。
+		bool bFastMode = false,								//!< [in, opt] 高速モード🌟そのうち削除します。
+		const CLogicRange*	psDelRangeLogicFast = nullptr	//!< [out, opt] 高速モードのときの削除範囲ロジック単位。🌟そのうち削除します。
+	);
+
 	void Command_ADDTAIL( const WCHAR* pszData, int nDataLen);	/* 最後にテキストを追加 */
 	void Command_COPYFILENAME( void );				/* このファイル名をクリップボードにコピー */ //2002/2/3 aroka
 	void Command_COPYPATH( void );					/* このファイルのパス名をクリップボードにコピー */
@@ -441,5 +458,21 @@ void	Command_WINMINIMIZE();			/* ウィンドウを最小化 */
 void	Command_WINRESTORE();			/* ウィンドウを元のサイズに戻す */
 
 } // namespace cmd::window
+
+namespace cmd::tagjump {
+
+//! タグジャンプ先
+struct STagJumpTarget {
+	sakura::wstring	strFile;		//!< ジャンプ先のファイル(無題のウィンドウでは :HWND: のタグ)
+	int				nLine = 0;		//!< ジャンプ先の行(1開始。0以下は指定なし)
+	int				nColumn = 0;	//!< ジャンプ先の桁(1開始。0以下は指定なし)
+
+	//! ジャンプ先を読めたか(ファイルが空なら読めていない)
+	explicit operator bool() const noexcept { return !strFile.empty(); }
+};
+
+STagJumpTarget GetTagJumpTarget( const CDocLineMgr& cDocLineMgr, CLogicInt nLineY, bool bEnableExtEol );	// 行からタグジャンプ先を読む(tags ファイルは見ない。読めなければファイルが空)
+
+} // namespace cmd::tagjump
 
 #endif /* SAKURA_CVIEWCOMMANDER_2790DAD1_148B_4DC5_8BCB_A2CE3D595F50_H_ */

@@ -15,12 +15,14 @@
 #include "cxx/type_of_Nth_lambda_arg.hpp"
 #include "util/design_template.h"
 
+#include <set>
 #include <string>
 #include <string_view>
 
 #include <objidl.h> // LPDATAOBJECT
 
 //クリップボード
+std::set<CLIPFORMAT> GetAvailableClipFormats(LPDATAOBJECT pDataObject);
 bool SetClipboardText( HWND hwnd, const WCHAR* pszText, int nLength ); //!< クリープボードにText形式でコピーする。UNICODE版。nLengthは文字単位。
 BOOL IsDataAvailable( LPDATAOBJECT pDataObject, CLIPFORMAT cfFormat );
 HGLOBAL GetGlobalData( LPDATAOBJECT pDataObject, CLIPFORMAT cfFormat );
@@ -242,12 +244,6 @@ private:
 public:
 	//HGLOBALを指定して構築（メモリ変更は行わない）
 	using Base::Base;
-
-	//データ数だけ指定して構築（確保したメモリはゼロクリアされる）
-	explicit GlobalData(int count) : GlobalMemory(count * sizeof(T)) {}
-
-	//1データで構築
-	GlobalData() : GlobalData(1) {}
 
 	//データを指定して更新する
 	bool SetData(std::span<const T> data) const

@@ -18,17 +18,13 @@
 #include "_os/CDropTarget.h"
 
 #include "basis/primitive.h"
+#include "util/os/Ole32.hpp"
+
 #include "window/CEditWnd.h"	// 2008.06.20 ryoji
 #include "view/CEditView.h"// 2002/2/3 aroka
 #include "_main/global.h"
 #include "CClipboard.h"
 #include "CSelectLang.h"
-
-CDropTarget::CDropTarget(CEditWnd* pCEditWnd)
-	: m_pcEditWnd{ pCEditWnd }
-{
-	return;
-}
 
 CDropTarget::CDropTarget(CEditView* pCEditView)
 	: m_pcEditView{ pCEditView }
@@ -49,9 +45,6 @@ IFACEMETHODIMP CDropTarget::DragEnter(
 )
 {
 	DEBUG_TRACE( LTEXT("CDropTarget::DragEnter()\n") );
-	if( m_pcEditWnd ){	// 2008.06.20 ryoji
-		return m_pcEditWnd->DragEnter( pDataObject, dwKeyState, pt, pdwEffect );
-	}
 	return m_pcEditView->DragEnter( pDataObject, dwKeyState, pt, pdwEffect );
 }
 
@@ -61,17 +54,11 @@ IFACEMETHODIMP CDropTarget::DragOver(
 	LPDWORD pdwEffect
 )
 {
-	if( m_pcEditWnd ){	// 2008.06.20 ryoji
-		return m_pcEditWnd->DragOver( dwKeyState, pt, pdwEffect );
-	}
 	return m_pcEditView->DragOver( dwKeyState, pt, pdwEffect );
 }
 
 IFACEMETHODIMP CDropTarget::DragLeave()
 {
-	if( m_pcEditWnd ){	// 2008.06.20 ryoji
-		return m_pcEditWnd->DragLeave();
-	}
 	return m_pcEditView->DragLeave();
 }
 
@@ -82,9 +69,6 @@ IFACEMETHODIMP CDropTarget::Drop(
 	LPDWORD pdwEffect
 )
 {
-	if( m_pcEditWnd ){	// 2008.06.20 ryoji
-		return m_pcEditWnd->Drop( pDataObject, dwKeyState, pt, pdwEffect );
-	}
 	return m_pcEditView->Drop( pDataObject, dwKeyState, pt, pdwEffect );
 }
 
@@ -98,7 +82,7 @@ IFACEMETHODIMP CDropTarget::Drop(
 
 	const auto dropSource = Base::make_instance<Me>(bLeft);
 
-	if (FAILED(::DoDragDrop(
+	if (FAILED(Ole32::getInstance()->DoDragDrop(
 			pDataObject,
 			dropSource,
 			dwDesiredEffects,
@@ -133,6 +117,11 @@ IFACEMETHODIMP CDropSource::GiveFeedback(
 {
 	return DRAGDROP_S_USEDEFAULTCURSORS;
 }
+
+/* static */ CLIPFORMAT CDataObject::cfColumnSelect	= (CLIPFORMAT)::RegisterClipboardFormatW(LTEXT("MSDEVColumnSelect"));
+/* static */ CLIPFORMAT CDataObject::cfLineSelect1	= (CLIPFORMAT)::RegisterClipboardFormatW(LTEXT("MSDEVLineSelect"));
+/* static */ CLIPFORMAT CDataObject::cfLineSelect2	= (CLIPFORMAT)::RegisterClipboardFormatW(LTEXT("VisualStudioEditorOperationsLineCutCopyClipboardTag"));
+/* static */ CLIPFORMAT CDataObject::cfSakuraClip	= (CLIPFORMAT)::RegisterClipboardFormatW(LTEXT("SAKURAClipW"));
 
 CDataObject::CDataObject(
 	sakura::wstring_view text,
@@ -201,7 +190,7 @@ void CDataObject::SetText(
 
 		if( bColumnSelect ){
 			i++;
-			m_pData[i].cfFormat = (CLIPFORMAT)::RegisterClipboardFormat( LTEXT("MSDEVColumnSelect") );
+			m_pData[i].cfFormat = CDataObject::cfColumnSelect;
 			m_pData[i].size = 1;
 			m_pData[i].data = new BYTE[1];
 			m_pData[i].data[0] = '\0';

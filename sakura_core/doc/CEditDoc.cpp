@@ -154,6 +154,36 @@ CEditDoc& GetEditDoc()
 	return *doc;
 }
 
+/*!
+ * @brief 行データマネージャーの参照を取得する
+ *
+ * @throws CEditDocが生成されていない
+ */
+CDocLineMgr& GetDocLineMgr()
+{
+	return GetEditDoc().m_cDocLineMgr;
+}
+
+/*!
+ * @brief エディターの参照を取得する
+ *
+ * @throws CEditDocが生成されていない
+ */
+CDocEditor& GetDocEditor()
+{
+	return GetEditDoc().m_cDocEditor;
+}
+
+/*!
+ * @brief レイアウトマネージャーの参照を取得する
+ *
+ * @throws CEditDocが生成されていない
+ */
+CLayoutMgr& GetLayoutMgr()
+{
+	return GetEditDoc().m_cLayoutMgr;
+}
+
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
 //                        生成と破棄                           //
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //

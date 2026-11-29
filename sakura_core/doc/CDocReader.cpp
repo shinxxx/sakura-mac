@@ -1,85 +1,49 @@
 ﻿/*! @file */
 /*
-	Copyright (C) 2018-2022, Sakura Editor Organization
+	Copyright (C) 2018-2026, Sakura Editor Organization
 
 	SPDX-License-Identifier: Zlib
 */
 #include "StdAfx.h"
-#include "CDocReader.h"
-#include "logic/CDocLine.h"
-#include "logic/CDocLineMgr.h"
-#include "CSelectLang.h"
+#include "doc/CDocReader.h"
 
-/* 全行データを返す
-	改行コードは、CRLFに統一される。
-	@retval 全行データ。freeで解放しなければならない。
-	@note   Debug版のテストにのみ使用している。
-*/
-WCHAR* CDocReader::GetAllData(int* pnDataLen)
-{
-	int			nDataLen;
-	int			nLineLen;
-	const CDocLine* 	pDocLine;
-
-	pDocLine = m_pcDocLineMgr->GetDocLineTop();
-	nDataLen = 0;
-	while( nullptr != pDocLine ){
-		//	Oct. 7, 2002 YAZAKI
-		nDataLen += pDocLine->GetLengthWithoutEOL() + 2;	//	\r\nを追加して返すため+2する。
-		pDocLine = pDocLine->GetNextLine();
-	}
-
-	WCHAR* pData = (WCHAR*)malloc( (nDataLen + 1) * sizeof(WCHAR) );
-	if( nullptr == pData ){
-		TopErrorMessage( nullptr, LS(STR_ERR_DLGDOCLM6), nDataLen + 1 );
-		return nullptr;
-	}
-	pDocLine = m_pcDocLineMgr->GetDocLineTop();
-
-	nDataLen = 0;
-	while( nullptr != pDocLine ){
-		//	Oct. 7, 2002 YAZAKI
-		nLineLen = pDocLine->GetLengthWithoutEOL();
-		if( 0 < nLineLen ){
-			wmemcpy( &pData[nDataLen], pDocLine->GetPtr(), nLineLen );
-			nDataLen += nLineLen;
-		}
-		pData[nDataLen++] = LCHAR('\r');
-		pData[nDataLen++] = LCHAR('\n');
-		pDocLine = pDocLine->GetNextLine();
-	}
-	pData[nDataLen] = LCHAR('\0');
-	*pnDataLen = nDataLen;
-	return pData;
-}
-
-const WCHAR* CDocReader::GetLineStr( CLogicInt nLine, CLogicInt* pnLineLen )
-{
-	const CDocLine* pDocLine;
-	pDocLine = m_pcDocLineMgr->GetLine( nLine );
-	if( nullptr == pDocLine ){
-		*pnLineLen = CLogicInt(0);
-		return nullptr;
-	}
-	// 2002/2/10 aroka CMemory のメンバ変数に直接アクセスしない(inline化されているので速度的な問題はない)
-	return pDocLine->GetDocLineStrWithEOL( pnLineLen );
-}
+#include "doc/logic/CDocLine.h"
+#include "doc/logic/CDocLineMgr.h"
 
 /*!
-	指定された行番号の文字列と改行コードを除く長さを取得
-	
-	@author Moca
-	@date 2003.06.22
-*/
-const WCHAR* CDocReader::GetLineStrWithoutEOL( CLogicInt nLine, int* pnLineLen )
+ * @brief 全行データを返す
+ *
+ * @returns 全行データ。
+ * @note Debug版のテストにのみ使用している。
+ * @note 設定されたデータをそのまま返すよう実装を変更。（改行コードをCRLFに変更する機能はドロップ。）
+ */
+sakura::wstring CDocReader::GetAllText() const
 {
-	const CDocLine* pDocLine = m_pcDocLineMgr->GetLine( nLine );
-	if( nullptr == pDocLine ){
-		*pnLineLen = 0;
-		return nullptr;
+	sakura::wstring buffer{};
+
+	// 全行データのサイズを計測する
+	size_t allDataSize = 0;
+	for (auto pDocLine = m_pcDocLineMgr->GetDocLineTop();
+		pDocLine;
+		pDocLine = pDocLine->GetNextLine())
+	{
+		allDataSize += pDocLine->length();
 	}
-	*pnLineLen = pDocLine->GetLengthWithoutEOL();
-	return pDocLine->GetPtr();
+
+	// データが空でない場合
+	if (allDataSize) {
+		// バッファサイズを調整する
+		buffer.reserve(allDataSize);
+
+		for (auto pDocLine = m_pcDocLineMgr->GetDocLineTop();
+			pDocLine;
+			pDocLine = pDocLine->GetNextLine())
+		{
+			buffer.append(pDocLine->data(), pDocLine->length());
+		}
+	}
+
+	return buffer;
 }
 
 /*! 順アクセスモード：先頭行を得る
@@ -91,16 +55,9 @@ const WCHAR* CDocReader::GetLineStrWithoutEOL( CLogicInt nLine, int* pnLineLen )
 */
 const WCHAR* CDocReader::GetFirstLinrStr( int* pnLineLen )
 {
-	const WCHAR* pszLine;
-	if( CLogicInt(0) == m_pcDocLineMgr->GetLineCount() ){
-		pszLine = nullptr;
-		*pnLineLen = 0;
-	}else{
-		pszLine = m_pcDocLineMgr->GetDocLineTop()->GetDocLineStrWithEOL( pnLineLen );
+	if (!pnLineLen) throw std::invalid_argument("pnLineLen is required");
 
-		m_pcDocLineMgr->m_pDocLineCurrent = const_cast<CDocLine*>(m_pcDocLineMgr->GetDocLineTop()->GetNextLine());
-	}
-	return pszLine;
+	return m_pcDocLineMgr->GetFirstLinrStr(*pnLineLen);
 }
 
 /*!
@@ -113,15 +70,7 @@ const WCHAR* CDocReader::GetFirstLinrStr( int* pnLineLen )
 */
 const WCHAR* CDocReader::GetNextLinrStr( int* pnLineLen )
 {
-	const WCHAR* pszLine;
-	if( nullptr == m_pcDocLineMgr->m_pDocLineCurrent ){
-		pszLine = nullptr;
-		*pnLineLen = 0;
-	}
-	else{
-		pszLine = m_pcDocLineMgr->m_pDocLineCurrent->GetDocLineStrWithEOL( pnLineLen );
+	if (!pnLineLen) throw std::invalid_argument("pnLineLen is required");
 
-		m_pcDocLineMgr->m_pDocLineCurrent = m_pcDocLineMgr->m_pDocLineCurrent->GetNextLine();
-	}
-	return pszLine;
+	return m_pcDocLineMgr->GetNextLinrStr(*pnLineLen);
 }

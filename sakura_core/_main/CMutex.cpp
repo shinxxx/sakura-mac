@@ -16,43 +16,10 @@
 
 #include "basis/primitive.h"
 #if defined(_WIN32)
-#include "util/os/Kernel32.hpp"
-#include "util/os/ntstatus_category.hpp"
+#include "util/sync/HandleHolder.hpp"
 #else
 #include <map>
 #include <mutex>
-#endif
-
-#if defined(_WIN32)
-namespace cxx {
-
-DWORD WaitForSingleObject(
-	_In_ HANDLE hHandle,
-	_In_ DWORD dwMilliseconds
-)
-{
-	const auto dwRet = Kernel32::getInstance()->WaitForSingleObject(
-		hHandle,
-		dwMilliseconds
-	);
-
-	if (const auto bRet =
-		dwRet == WAIT_OBJECT_0 ||
-		dwRet == WAIT_ABANDONED;
-		!bRet)
-	{
-		// システムエラー例外を発生させる
-		throw std::system_error(
-			int(dwRet),
-			ntstatus_category(),
-			"WaitForSingleObject() failed"
-		);
-	}
-
-	return dwRet;
-}
-
-}	// namespace cxx
 #endif
 
 /*!

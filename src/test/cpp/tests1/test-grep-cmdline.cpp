@@ -8,6 +8,8 @@
 #include "grep/GrepTestSuite.hpp"
 
 #include "grep/CGrepEnumKeys.h"
+#include "agent/CSearchAgent.h"
+#include "cmd/CViewCommander_inline.h"	// GetOpeBlk
 #include "types/CType.h"
 #include "charset/CCodeBase.h"
 #include "charset/CCodeFactory.h"
@@ -511,7 +513,9 @@ TEST_F(GrepCommandLineTest, ReplaceWithOutputOptions)
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP x REP\r\nnone\r\nREP\r\n"));
 }
 
-//! 置換 + C(クリップボードから貼り付け)
+/*!
+	置換 + C(クリップボードから貼り付け): クリップボードの内容で置換する。見出しの「置換後」の行は改行で終わる(#2878)
+*/
 TEST_F(GrepCommandLineTest, ReplaceWithClipboard)
 {
 	AddBasicFiles();
@@ -528,6 +532,57 @@ TEST_F(GrepCommandLineTest, ReplaceWithClipboard)
 
 	Grep(L"HIT", L"a.txt", L"XC", LR"(-GREPR="unused")");
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("CLIP x CLIP\r\nnone\r\nCLIP\r\n"));
+
+	// 見出しの「置換後」の行は改行で終わり、次の行が「検索対象」になる
+	const auto header = std::format(L"{}{}\r\n{}", LS(STR_GREP_REPLACE_TO), LS(STR_GREP_PASTE_CLIPBOAD), LS(STR_GREP_SEARCH_TARGET));
+	EXPECT_THAT(Contains(GetDocumentText(), header), IsTrue()) << header;
+}
+
+/*!
+	置換 + C(クリップボードから貼り付け): クリップボードが空なら、出力先のビューの検索語・検索オプション・色分けの印を変えない(#2868)
+
+	マクロの GrepReplace(0x100000)・コマンドライン(-GOPT=C)は、Grep 置換ダイアログのクリップボードの確かめを通らない。
+	CGrepAgent::DoGrep() はエラーのメッセージを出して 0 を返す。
+	他の 0 を返す経路と同じく、操作ブロックも片付ける。
+*/
+TEST_F(GrepCommandLineTest, ReplaceWithEmptyClipboardKeepsViewSearch)
+{
+	AddBasicFiles();
+	ASSERT_THAT(::OpenClipboard(pcEditWnd->GetHwnd()), IsTrue());
+	::EmptyClipboard();
+	::CloseClipboard();
+
+	// 出力先のビューの検索語・検索オプション・色分けの印・検索キーシーケンスを、Grep の条件と全部違う値にしておく
+	auto& view = pcEditWnd->GetActiveView();
+	const SSearchOption viewOption(true, true, true);
+	const int viewSequence = GetDllShareData().m_Common.m_sSearch.m_nSearchKeySequence - 1;
+	view.m_strCurSearchKey = L"before";
+	view.m_sCurSearchOption = viewOption;
+	view.m_bCurSrchKeyMark = false;
+	view.m_nCurSearchKeySequence = viewSequence;
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());	// 前提
+
+	std::wstring shown;
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillOnce(Invoke([&shown](HWND, LPCWSTR text, LPCWSTR, UINT, WORD) {
+		shown = text ? text : L"";
+		return IDOK;
+	}));
+
+	EXPECT_THAT(Grep(L"HIT", L"a.txt", L"XC", LR"(-GREPR="unused")"), Eq(0u));
+
+	// クリップボードが取れずに戻る経路を通った
+	EXPECT_THAT(shown, Eq(std::wstring(LS(STR_DLGREPLC_CLIPBOARD))));
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+
+	// 出力先のビューは変わらない
+	EXPECT_THAT(view.m_strCurSearchKey, Eq(L"before"));
+	EXPECT_THAT(view.m_sCurSearchOption, Eq(viewOption));
+	EXPECT_THAT(view.m_bCurSrchKeyMark, IsFalse());
+	EXPECT_THAT(view.m_nCurSearchKeySequence, Eq(viewSequence));
+
+	// 操作ブロックは残らない
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());
 }
 
 // ---------------------------------------------------------------------------
@@ -554,7 +609,8 @@ TEST_F(GrepCommandLineTest, RejectsReentry)
 		ThrowsMessage<std::domain_error>(Eq("The DoGrep method is not reentrant"))
 	);
 
-	// Grep実行中のフラグはTearDownで落ちる
+	// テストで立てたフラグは、ここで戻す(TearDown は残っていたら失敗にする)
+	CEditApp::getInstance()->m_pcGrepAgent->m_bGrepRunning = false;
 }
 
 //! Grep 実行中は閉じられない。実行後は閉じられる
@@ -786,17 +842,23 @@ TEST_F(GrepCommandLineTest, InvalidHwndTarget)
 }
 
 /*!
-	【不具合】無効な :HWND: の後も、同じウィンドウで Grep できること(Issue #xxxx で修正予定)
+	無効な :HWND: の後も、同じウィンドウで Grep できること(#2877)
 
-	DoGrep() の :HWND: のエラー経路だけが m_bGrepRunning を戻さずに return するので、
-	以後の Grep が再入とみなされる。後始末は GrepTestSuite::TearDown() がフラグを戻す。
+	DoGrep() の :HWND: のエラーの経路も、他の 0 を返す経路と同じく、
+	Grep 実行中のフラグ・出力先のビューの m_bDoing_UndoRedo・操作ブロックを片付けてから戻る。
 */
-TEST_F(GrepCommandLineTest, DISABLED_InvalidHwndTargetResetsRunningFlag)
+TEST_F(GrepCommandLineTest, InvalidHwndTargetResetsRunningFlag)
 {
 	AddBasicFiles();
+	auto& view = pcEditWnd->GetActiveView();
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());	// 前提
+
 	EXPECT_THAT(Grep(L"HIT", L":HWND:0", L"X"), Eq(0u));
-	// フラグが残ったまま次の Grep を呼ぶと、再入の assert_warning で止まる(Debug ビルド)ので、ここで打ち切る
-	ASSERT_THAT(CEditApp::getInstance()->m_pcGrepAgent->m_bGrepRunning, IsFalse());
+	EXPECT_THAT(CEditApp::getInstance()->m_pcGrepAgent->m_bGrepRunning, IsFalse());
+	EXPECT_THAT(view.m_bDoing_UndoRedo, IsFalse());
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());
+
+	// 同じウィンドウで、もう一度 Grep できる(再入とみなされない)
 	ResetDocument();
 	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"X"), Eq(3u));
 }
@@ -1123,6 +1185,30 @@ TEST_F(GrepOutputSnapshotTest, Style3LineTypes)
 	EXPECT_THAT(GrepStdout(L"needle", L"snap.txt", L"3P"), Eq(L"alpha needle one\r\n"));
 }
 
+/*!
+	K(文字コードの自動判別): 文字コード名が付いた結果の行の全体
+
+	文字コード名は前に空白 2 つ。BOM 付きの UTF-8 にして、判別の結果を決める。
+	タグジャンプは、これらの行からファイル名と行・桁を読む。
+*/
+TEST_F(GrepOutputSnapshotTest, CharsetNameInEachStyle)
+{
+	folder.AddFile(L"snap.txt", std::string(Utf8Bom) + std::string(SNAPSHOT_TEXT));
+	const auto path = LongPath(folder.Path() / L"snap.txt");
+	const auto base = LongPath(folder.Path());
+
+	// 形式 1(ノーマル): 文字コード名は(行,桁)の後ろ
+	EXPECT_THAT(GrepStdout(L"needle", L"snap.txt", L"1K"), Eq(path + L"(1,7)  [UTF-8]: needle\r\n"));
+
+	// 形式 2(WZ 風): 文字コード名はファイルの見出しに付く
+	const std::wstring style2 = std::format(L"■\"{}\"  [UTF-8]\r\n", path) + L"・(     1,7    ): needle\r\n";
+	EXPECT_THAT(GrepStdout(L"needle", L"snap.txt", L"2K"), Eq(style2));
+
+	// B(ベースフォルダー表示): 結果の行は「・」＋ベースからの相対パス
+	const std::wstring baseFolder = std::format(L"■\"{}\"\r\n", base) + L"・snap.txt(1,7)  [UTF-8]: needle\r\n";
+	EXPECT_THAT(GrepStdout(L"needle", L"snap.txt", L"1KB"), Eq(baseFolder));
+}
+
 //! B(ベースフォルダー表示): 見出しは 1 回、結果は「・」＋ベースからの相対パス。ファイルが先、サブフォルダーが後
 TEST_F(GrepOutputSnapshotTest, BaseFolderRelativePath)
 {
@@ -1327,6 +1413,45 @@ TEST_F(GrepReplaceDetailTest, RegexCountsEachMatch)
 	EXPECT_THAT(folder.ReadFile(L"r.txt"), Eq("ZIZ ZAZ\r\nZUZ\r\n"));
 }
 
+/*!
+	@brief 正規表現の置換後の文字列の、特殊な記号を置換するテスト
+
+	置換後の文字列は、コマンドラインの引用符の扱いを避けるため、解析した後の GrepInfo に入れる。
+*/
+struct GrepRegexReplacementTest : public GrepReplaceDetailTest {
+	//! aHITb の HIT を、正規表現で replace に置換し、ファイルの中身を返す
+	std::string ReplaceHit(std::wstring_view replace) const
+	{
+		folder.AddFile(L"r.txt", "aHITb\r\n");
+		auto gi = ParseGrepCommandLine(Args(L"HIT", L"r.txt", L"XR", LR"(-GREPR="unused")"));
+		gi.cmGrepRep.SetString(replace.data(), replace.length());
+		EXPECT_THAT(RunGrep(gi), Eq(1u));
+		ResetDocument();
+		return folder.ReadFile(L"r.txt");
+	}
+};
+
+//! \t・\n・\\ は制御文字と \ に、$& は一致した文字列になる
+TEST_F(GrepRegexReplacementTest, Symbols)
+{
+	EXPECT_THAT(ReplaceHit(LR"([\t])"), Eq("a[\t]b\r\n"));
+	EXPECT_THAT(ReplaceHit(LR"([\n])"), Eq("a[\n]b\r\n"));
+	EXPECT_THAT(ReplaceHit(LR"([\\])"), Eq("a[\\]b\r\n"));
+	EXPECT_THAT(ReplaceHit(L"[$&]"), Eq("a[HIT]b\r\n"));
+}
+
+/*!
+	$0・$$ は記号にならず、そのまま書く。無いグループ($9)は空になる
+
+	bregonig は、置換後の文字列の $0・$$ を記号として扱わない。一致した文字列は $& で書く。
+*/
+TEST_F(GrepRegexReplacementTest, EdgeSymbols)
+{
+	EXPECT_THAT(ReplaceHit(L"[$0]"), Eq("a[$0]b\r\n"));
+	EXPECT_THAT(ReplaceHit(L"[$$]"), Eq("a[$$]b\r\n"));
+	EXPECT_THAT(ReplaceHit(L"[$9]"), Eq("a[]b\r\n"));
+}
+
 //! 正規表現 + C(クリップボードから貼り付け): 一致を探して、前の部分と貼り付ける文字列をつなぐ
 TEST_F(GrepReplaceDetailTest, PasteRegexMultipleInLine)
 {
@@ -1334,6 +1459,24 @@ TEST_F(GrepReplaceDetailTest, PasteRegexMultipleInLine)
 	SetClipboardText(L"Z");
 	EXPECT_THAT(Grep(L"X", L"p.txt", L"XRC", LR"(-GREPR="unused")"), Eq(2u));
 	EXPECT_THAT(folder.ReadFile(L"p.txt"), Eq("aZbZc\r\n"));
+}
+
+//! 正規表現 + C: 行頭(^)の長さ 0 の一致では、一致の次の文字を消さない(#2851)
+TEST_F(GrepReplaceDetailTest, PasteRegexLineTopKeepsNextChar)
+{
+	folder.AddFile(L"p.txt", "HIT\r\nx\r\n");
+	SetClipboardText(L"Z");
+	EXPECT_THAT(Grep(L"^", L"p.txt", L"XRC", LR"(-GREPR="unused")"), Eq(2u));
+	EXPECT_THAT(folder.ReadFile(L"p.txt"), Eq("ZHIT\r\nZx\r\n"));
+}
+
+//! 正規表現 + C: 行末($)の長さ 0 の一致では、一致の次の文字(行末の CR)を消さない(#2851)
+TEST_F(GrepReplaceDetailTest, PasteRegexLineEndKeepsEol)
+{
+	folder.AddFile(L"p.txt", "HIT\r\nx\r\n");
+	SetClipboardText(L"Z");
+	EXPECT_THAT(Grep(L"$", L"p.txt", L"XRC", LR"(-GREPR="unused")"), Eq(2u));
+	EXPECT_THAT(folder.ReadFile(L"p.txt"), Eq("HITZ\r\nxZ\r\n"));
 }
 
 //! F(ファイル毎最初のみ): 結果に出すのは最初の 1 件だけで、置換はすべて行い、置換した数を返す
@@ -1750,6 +1893,21 @@ TEST_F(GrepHwndTargetTest, ReadsWindowNotFile)
 	EXPECT_THAT(GrepStdout(L"HIT", window.Target(), L"1"), StrEq(expected));
 }
 
+/*!
+	パスが空の文書(無題)で、編集ウィンドウの一覧に無いウィンドウは、ハンドルのエラーにする
+
+	GetHwndTitle() は、パスが空のとき、編集ウィンドウの一覧からウィンドウの番号を読む。
+	一覧に無いウィンドウ(この偽のウィンドウ・起動中や終了中のウィンドウ)では、番号を読まずにハンドルのエラーにする。
+*/
+TEST_F(GrepHwndTargetTest, UntitledWindowNotInListIsHandleError)
+{
+	FakeEditWindow window(L"", { L"alpha HIT one\r\n" });
+	EXPECT_THAT(window.GetHwnd(), Ne(nullptr));
+
+	EXPECT_THAT(Grep(L"HIT", window.Target(), L"X"), Eq(0u));
+	EXPECT_THAT(Contains(GetDocumentText(), L"HWND handle error."), IsTrue());
+}
+
 //! 該当行(P): CRLF・LF・CR・改行なし(最後の行)のどれでも、改行コードを除いて出力する
 TEST_F(GrepHwndTargetTest, LineEndings)
 {
@@ -1969,6 +2127,21 @@ private:
 	Grep はファイルの 32 行ごと、Grep 置換は 1 行ごと、サブフォルダーに入る前に 1 回呼ばれる。
 */
 struct GrepProgressTest : public GrepCommandLineTest {
+	size_t oldMaxGrepThreads = 0;	//!< 変える前のスレッドの数の上限
+
+	//! FakeGrepProgress が呼ばれる順を確かめるので、直列にする
+	void SetUp() override
+	{
+		GrepCommandLineTest::SetUp();
+		oldMaxGrepThreads = std::exchange(CEditApp::getInstance()->m_pcGrepAgent->m_nMaxGrepThreads, 1);
+	}
+
+	//! スレッドの数の上限を戻す
+	void TearDown() override
+	{
+		CEditApp::getInstance()->m_pcGrepAgent->m_nMaxGrepThreads = oldMaxGrepThreads;
+		GrepCommandLineTest::TearDown();
+	}
 	//! 引数を解析し、progress を渡して Grep を実行する
 	DWORD GrepWith(FakeGrepProgress& progress, std::wstring_view key, std::wstring_view file, std::wstring_view opt, std::wstring_view extra = L"") const
 	{
@@ -2031,15 +2204,28 @@ TEST_F(GrepProgressTest, CancelBeforeSubFolder)
 	EXPECT_THAT(Contains(text, L"d.txt"), IsFalse());
 }
 
-//! Grep 置換をファイルの途中(2 行目)で中断すると、1 行目は数えるが、ファイルは書き換えず、一時ファイルも残さない
+//! Grep 置換をファイルの途中(2 行目)で中断すると、ファイルは書き換えず、一時ファイルも残さない
 TEST_F(GrepProgressTest, CancelReplaceKeepsFile)
 {
 	folder.AddFile(L"r.txt", "HIT\r\nHIT\r\n");
 	FakeGrepProgress progress(4);
-	EXPECT_THAT(GrepWith(progress, L"HIT", L"r.txt", L"X", LR"(-GREPR="REP")"), Eq(1u));
+	GrepWith(progress, L"HIT", L"r.txt", L"X", LR"(-GREPR="REP")");	// 置換した数は DISABLED_CancelReplaceIsNotCounted で確かめる
 	EXPECT_THAT(folder.ReadFile(L"r.txt"), StrEq("HIT\r\nHIT\r\n"));
 	EXPECT_THAT(folder.Exists(L"r.txt.skrnew"), IsFalse());
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_SUSPENDED)), IsTrue());
+}
+
+/*!
+	Grep 置換をファイルの途中で中断したファイルは、書き換えないので、置換した数に数えない
+
+	置換に失敗したファイルを数えない(DISABLED_FailedReplaceIsNotCounted)のと同じ考え方。
+	今は中断までの 1 件を数えるので DISABLED_ にしている(#2887 の 3)。
+*/
+TEST_F(GrepProgressTest, DISABLED_CancelReplaceIsNotCounted)
+{
+	folder.AddFile(L"r.txt", "HIT\r\nHIT\r\n");
+	FakeGrepProgress progress(4);
+	EXPECT_THAT(GrepWith(progress, L"HIT", L"r.txt", L"X", LR"(-GREPR="REP")"), Eq(0u));
 }
 
 //! ファイル名だけを返す(検索キーが空)ときは、ファイルごとにヒット数を表示する。最後はファイル名を消す
@@ -2128,6 +2314,9 @@ class FakeGrepOutput : public IGrepOutputTarget {
 public:
 	void Append(const CNativeW& cmem) override
 	{
+		if (onAppend) {
+			onAppend(chunks.size());
+		}
 		chunks.emplace_back(cmem.GetStringPtr(), cmem.GetStringLength());
 		std::this_thread::sleep_for(appendDelay);
 	}
@@ -2162,6 +2351,7 @@ public:
 	std::vector<std::wstring> chunks;	//!< 足された文字列
 	bool drawing = false;				//!< IsDrawing() が返す値
 	std::chrono::milliseconds appendDelay{ 0 };	//!< 足すたびに待つ時間
+	std::function<void(size_t)> onAppend;	//!< 足す前に呼ぶ(引数は、それまでに足した数)。例外を投げると、足さずに DoGrep() から抜ける
 };
 
 /*!
@@ -2263,9 +2453,6 @@ TEST_F(GrepOutputTargetTest, NonexistentFolderMessageToTarget)
 
 /*!
 	無効な :HWND: のエラーも出力先に足される
-
-	このエラーの経路は m_bGrepRunning を戻さない(DISABLED_InvalidHwndTargetResetsRunningFlag の件)。
-	後始末は GrepTestSuite::TearDown() が行うので、このテストでは DoGrep() を 1 回だけ呼ぶ。
 */
 TEST_F(GrepOutputTargetTest, HwndErrorToTarget)
 {
@@ -2273,6 +2460,371 @@ TEST_F(GrepOutputTargetTest, HwndErrorToTarget)
 	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L":HWND:0", L"X"))), Eq(0u));
 	EXPECT_THAT(Contains(output.Text(), L"HWND handle error."), IsTrue());
 	EXPECT_THAT(GetDocumentText(), ::testing::IsEmpty());
+}
+
+/*!
+	出力先が例外を投げて DoGrep() から抜けても、Grep 実行中のフラグ・元に戻すを記録しないフラグ・操作ブロック・表示処理の ON/OFF を戻す
+
+	見出しの次に足すとき(表示処理の ON/OFF を切り替えた後)に投げる。
+	リアルタイム表示の設定を、今の表示処理の ON/OFF と逆にして、Grep の間に切り替えさせる
+	(テストの編集ウィンドウはウィンドウを作らないので、表示処理は初めから OFF のことがある)。
+*/
+TEST_F(GrepOutputTargetTest, ExceptionFromTargetRestoresState)
+{
+	AddBasicFiles();
+	auto& view = pcEditWnd->GetActiveView();
+	const bool bDrawSwitchBefore = view.GetDrawSwitch();
+	auto& search = GetDllShareData().m_Common.m_sSearch;
+	const auto saved = search.m_bGrepRealTimeView;
+	search.m_bGrepRealTimeView = bDrawSwitchBefore ? FALSE : TRUE;	// Grep の間は、今と逆の値に切り替えさせる
+
+	FakeGrepOutput output;
+	output.onAppend = [](size_t count) {
+		if (count == 1) {
+			throw std::runtime_error("Append failed");
+		}
+	};
+	EXPECT_THAT(([this, &output] { GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"XS"))); }),
+		ThrowsMessage<std::runtime_error>(Eq("Append failed")));
+	search.m_bGrepRealTimeView = saved;	// 後続のテストのために戻す
+
+	EXPECT_THAT(output.chunks.size(), Eq(1u));
+	EXPECT_THAT(CEditApp::getInstance()->m_pcGrepAgent->m_bGrepRunning, IsFalse());
+	EXPECT_THAT(view.m_bDoing_UndoRedo, IsFalse());
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());
+	EXPECT_THAT(view.GetDrawSwitch(), Eq(bDrawSwitchBefore));
+}
+
+/*!
+	X が無いとき、Grep の後に検索したフォルダーへ移れなくても(検索の間に消えた)、例外を投げず、カレントディレクトリを変えない
+
+	見出しを足すとき(検索の前)に、検索するフォルダーを消す。
+*/
+TEST_F(GrepOutputTargetTest, KeepsCurrentDirectoryWhenFolderRemoved)
+{
+	folder.AddFolder(L"gone");
+	const auto target = folder.Path() / L"gone";
+	const auto current = std::filesystem::current_path();
+
+	FakeGrepOutput output;
+	output.onAppend = [&target](size_t count) {
+		if (count == 0) {
+			std::error_code ec;
+			std::filesystem::remove(target, ec);
+		}
+	};
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.txt" -GFOLDER="{}" -GOPT=S)", target.native());
+	DWORD hitCount = 1;
+	EXPECT_NO_THROW(hitCount = GrepTo(output, ParseGrepCommandLine(args)));
+
+	EXPECT_THAT(std::filesystem::exists(target), IsFalse());
+	EXPECT_THAT(hitCount, Eq(0u));
+	EXPECT_THAT(std::filesystem::current_path().native(), StrEq(current.native()));
+}
+
+/*!
+	@brief 1 つのフォルダーの中のファイルを並列に検索するテスト
+
+	スレッドの数の上限を変えて Grep し、出力先に足された文字列を比べる。
+	上限 1 は直列。上限が 2 以上なら、コアの数に関係なく並列になる。
+*/
+struct GrepParallelTest : public GrepOutputTargetTest {
+	/*!
+		ファイルを 30 個ずつ、フォルダーとサブフォルダーに作る
+
+		HIT を含む行の数は、ファイルごとに 0〜3 行。
+	*/
+	void AddManyFiles() const
+	{
+		for (int i = 0; i < 30; ++i) {
+			std::string data;
+			for (int j = 0; j < i % 4; ++j) {
+				data += "HIT\r\n";
+			}
+			data += "none\r\n";
+			folder.AddFile(std::format(L"f{:02d}.txt", i), data);
+			folder.AddFile(std::format(LR"(sub\g{:02d}.txt)", i), data);
+		}
+	}
+
+	/*!
+		HIT の行が 64 行のファイル big.txt(320 バイト)を作る
+
+		AddManyFiles() のファイル(21 バイトまで)より大きい。名前の順で、フォルダーの中で最初に検索する。
+	*/
+	void AddBigFile() const
+	{
+		std::string data;
+		for (int i = 0; i < 64; ++i) {
+			data += "HIT\r\n";
+		}
+		folder.AddFile(L"big.txt", data);
+	}
+
+	/*!
+		スレッドの数の上限を maxThreads にして Grep し、出力先に足された文字列を返す
+
+		@param[in]	maxThreads	スレッドの数の上限(1 なら直列)
+		@param[in]	key			検索キー
+		@param[in]	opt			-GOPT の値
+		@param[in]	extra		ほかの引数(-GCODE など)
+		@return 出力先に足された文字列
+	*/
+	std::wstring GrepText(size_t maxThreads, std::wstring_view key, std::wstring_view opt, std::wstring_view extra = L"") const
+	{
+		auto& agent = *CEditApp::getInstance()->m_pcGrepAgent;
+		const auto oldMaxThreads = std::exchange(agent.m_nMaxGrepThreads, maxThreads);
+		FakeGrepProgress progress;
+		FakeGrepOutput output;
+		GrepTo(output, ParseGrepCommandLine(Args(key, L"*.txt", opt, extra)), &progress);
+		agent.m_nMaxGrepThreads = oldMaxThreads;
+		return output.Text();
+	}
+};
+
+//! 出力形式・見出し・行の出し方が違っても、並列の結果は直列と同じ
+TEST_F(GrepParallelTest, SameAsSerial)
+{
+	AddManyFiles();
+	for (const auto opt : { L"XS", L"XS1BD", L"XS2D", L"XS2B", L"XS3BD", L"XSF", L"XSN", L"XSP", L"XSL", L"XSRL" }) {
+		EXPECT_THAT(GrepText(4, L"HIT", opt), StrEq(GrepText(1, L"HIT", opt))) << opt;
+	}
+}
+
+//! 正規表現(ワーカーごとの正規表現)でも、並列の結果は直列と同じ
+TEST_F(GrepParallelTest, RegexpSameAsSerial)
+{
+	AddManyFiles();
+	EXPECT_THAT(GrepText(4, L"H.T", L"XSR"), StrEq(GrepText(1, L"H.T", L"XSR")));
+}
+
+//! 単語単位は直列のまま(上限を変えても結果は同じ)
+TEST_F(GrepParallelTest, WordOnlyStaysSerial)
+{
+	AddManyFiles();
+	EXPECT_THAT(GrepText(4, L"HIT", L"XSW"), StrEq(GrepText(1, L"HIT", L"XSW")));
+}
+
+//! 検索キーが空(ファイルの一覧)でも、並列の結果は直列と同じ
+TEST_F(GrepParallelTest, FileListSameAsSerial)
+{
+	AddManyFiles();
+	for (const auto opt : { L"XS", L"XS2BD", L"XS3D" }) {
+		EXPECT_THAT(GrepText(4, L"", opt), StrEq(GrepText(1, L"", opt))) << opt;
+	}
+}
+
+/*!
+	大きさの上限を超えるファイルは、メインスレッドで検索する(結果は直列と同じ)
+
+	メインスレッドで検索すると、32 行ごとに進み具合へヒット数を知らせるので、ファイルの途中のヒット数(31)が出る。
+	ワーカーで検索すると、メインスレッドが知らせるのはファイルごとの合計だけなので、途中のヒット数は出ない。
+*/
+TEST_F(GrepParallelTest, LargeFileOnMainThread)
+{
+	AddManyFiles();
+	AddBigFile();
+	auto& agent = *CEditApp::getInstance()->m_pcGrepAgent;
+	const auto oldMaxFileSize = std::exchange(agent.m_nMaxParallelFileSize, 100);
+	const auto oldMaxThreads = std::exchange(agent.m_nMaxGrepThreads, 4);
+	FakeGrepProgress progress;
+	FakeGrepOutput output;
+	GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"XS")), &progress);
+	agent.m_nMaxGrepThreads = oldMaxThreads;
+	const auto serialText = GrepText(1, L"HIT", L"XS");
+	agent.m_nMaxParallelFileSize = oldMaxFileSize;
+	EXPECT_THAT(output.Text(), StrEq(serialText));
+	EXPECT_THAT(progress.hitCounts, ::testing::Contains(31));
+}
+
+/*!
+	メインスレッドで大きいファイルを検索している途中でも、中断できる
+
+	何回目の確認で中断しても、「中断しました」を出し、すべてのファイルの結果は出さない。
+*/
+TEST_F(GrepParallelTest, CancelWhileSearchingLargeFile)
+{
+	AddManyFiles();
+	AddBigFile();
+	auto& agent = *CEditApp::getInstance()->m_pcGrepAgent;
+	const auto oldMaxFileSize = std::exchange(agent.m_nMaxParallelFileSize, 100);
+	const auto oldMaxThreads = std::exchange(agent.m_nMaxGrepThreads, 4);
+	for (int cancelAt = 2; cancelAt <= 5; ++cancelAt) {
+		FakeGrepProgress progress(cancelAt);
+		FakeGrepOutput output;
+		const auto hitCount = GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"XS")), &progress);
+		EXPECT_THAT(hitCount, ::testing::Lt(150u)) << cancelAt;	// 中断しなければ 150 件(big.txt の 64 件と、ほかの 86 件)
+		EXPECT_THAT(Contains(output.Text(), LS(STR_GREP_SUSPENDED)), IsTrue()) << cancelAt;
+	}
+	agent.m_nMaxGrepThreads = oldMaxThreads;
+	agent.m_nMaxParallelFileSize = oldMaxFileSize;
+}
+
+/*!
+	先頭のファイルが長くても、結果は直列と同じ
+
+	先頭のファイルを検索している間に後ろの小さいファイルの検索が終わり、空いた正規表現で次のファイルを検索する。
+	先に終わったファイルの結果は、先頭のファイルの結果の後に出す。
+*/
+TEST_F(GrepParallelTest, LongFirstFileSameAsSerial)
+{
+	AddManyFiles();
+	std::string data;
+	for (int i = 0; i < 100000; ++i) {
+		data += "none\r\n";
+	}
+	data += "HIT\r\n";
+	folder.AddFile(L"a_long.txt", data);	// 600KB ほど。名前の順で、フォルダーの中で最初に検索する
+	EXPECT_THAT(GrepText(2, L"HIT", L"XS"), StrEq(GrepText(1, L"HIT", L"XS")));
+}
+
+//! 文字コードを決めて読む(-GCODE)ときも、並列の結果は直列と同じ
+TEST_F(GrepParallelTest, FixedCodeSameAsSerial)
+{
+	AddManyFiles();
+	const auto code = std::format(L"-GCODE={}", int(CODE_UTF8));
+	EXPECT_THAT(GrepText(4, L"HIT", L"XS", code), StrEq(GrepText(1, L"HIT", L"XS", code)));
+}
+
+//! ワーカーの検索が終わった知らせは、待つ前に来ても取りこぼさず、1 回の知らせで 1 回だけ返る
+TEST(GrepWorkerSignalTest, WaitsForNotify)
+{
+	grep::CGrepWorkerSignal signal;
+	EXPECT_THAT(signal.WaitFor(std::chrono::milliseconds(0)), IsFalse());
+	signal.Notify();
+	EXPECT_THAT(signal.WaitFor(std::chrono::milliseconds(0)), IsTrue());
+	EXPECT_THAT(signal.WaitFor(std::chrono::milliseconds(0)), IsFalse());
+	std::jthread worker([&signal] { signal.Notify(); });
+	EXPECT_THAT(signal.WaitFor(std::chrono::seconds(10)), IsTrue());
+}
+
+//! 最初の確認で中断すると、どのファイルの結果も出さずに「中断しました」を出す(ワーカーは止まる)
+TEST_F(GrepParallelTest, CancelBeforeFirstFile)
+{
+	AddManyFiles();
+	auto& agent = *CEditApp::getInstance()->m_pcGrepAgent;
+	const auto oldMaxThreads = std::exchange(agent.m_nMaxGrepThreads, 4);
+	FakeGrepProgress progress(1);
+	FakeGrepOutput output;
+	const auto hitCount = GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"XS")), &progress);
+	agent.m_nMaxGrepThreads = oldMaxThreads;
+	EXPECT_THAT(hitCount, Eq(0u));
+	EXPECT_THAT(Contains(output.Text(), LS(STR_GREP_SUSPENDED)), IsTrue());
+	EXPECT_THAT(Contains(output.Text(), L"f01.txt"), IsFalse());
+}
+
+/*!
+	検索の途中で中断すると、「中断しました」を出し、すべてのファイルの結果は出さない(ワーカーは止まる)
+
+	メインスレッドは、ファイルごとに、ワーカーに渡す前と、結果を待つ前に中断を確かめる。
+	何回目の確認で中断しても同じになることを確かめる(どちらの確認でも中断する)。
+*/
+TEST_F(GrepParallelTest, CancelWhileSearching)
+{
+	AddManyFiles();
+	auto& agent = *CEditApp::getInstance()->m_pcGrepAgent;
+	const auto oldMaxThreads = std::exchange(agent.m_nMaxGrepThreads, 4);
+	for (int cancelAt = 2; cancelAt <= 6; ++cancelAt) {
+		FakeGrepProgress progress(cancelAt);
+		FakeGrepOutput output;
+		const auto hitCount = GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"XS")), &progress);
+		EXPECT_THAT(hitCount, ::testing::Lt(86u)) << cancelAt;	// 中断しなければ 86 件(フォルダーとサブフォルダーで 43 件ずつ)
+		EXPECT_THAT(Contains(output.Text(), LS(STR_GREP_SUSPENDED)), IsTrue()) << cancelAt;
+	}
+	agent.m_nMaxGrepThreads = oldMaxThreads;
+}
+
+/*!
+	並列で検索するときも、検索しているフォルダーを表示する
+
+	ワーカーは表示に触らないので、メインスレッドがフォルダーごとに表示する。
+	フォルダー → サブフォルダー → (サブフォルダーから戻って)フォルダー の順になる。
+*/
+TEST_F(GrepParallelTest, ShowsCurrentFolder)
+{
+	AddManyFiles();
+	auto& agent = *CEditApp::getInstance()->m_pcGrepAgent;
+	const auto oldMaxThreads = std::exchange(agent.m_nMaxGrepThreads, 4);
+	FakeGrepProgress progress;
+	FakeGrepOutput output;
+	const auto hitCount = GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"XS")), &progress);
+	agent.m_nMaxGrepThreads = oldMaxThreads;
+	EXPECT_THAT(hitCount, Eq(86u));
+	EXPECT_THAT(progress.folders, ::testing::ElementsAre(
+		::testing::EndsWith(L"GrepParallelTest.ShowsCurrentFolder"),
+		::testing::EndsWith(L"GrepParallelTest.ShowsCurrentFolder\\sub"),
+		::testing::EndsWith(L"GrepParallelTest.ShowsCurrentFolder")));
+}
+
+//! ワーカー用の進み具合は、毎回確かめる時機で、中断はフラグに従う。ファイル名を表示する時機は来ず、表示の関数は呼んでも何もしない
+TEST(GrepWorkerProgressTest, FollowsCancelFlag)
+{
+	std::atomic<bool> bCancel = false;
+	grep::CGrepWorkerProgress progress(bCancel);
+	EXPECT_THAT(progress.IsCheckTime(), IsTrue());
+	EXPECT_THAT(progress.IsFileNameTime(), IsFalse());
+	EXPECT_THAT(progress.IsCancelRequested(), IsFalse());
+	progress.ApplyRealTimeView();
+	progress.SetHitCount(1);
+	progress.SetFileName(L"a.txt");
+	progress.SetFolder(L"sub");
+	bCancel = true;
+	EXPECT_THAT(progress.IsCancelRequested(), IsTrue());
+}
+
+//! 検索したファイルの合計(KB)は、1KB に満たない端数を切り上げて足し、10000KB を超えるなら足さずに false を返す
+TEST(GrepFileSizeKBTest, AddsUntilLimit)
+{
+	constexpr ULONGLONG TB = 1024ull * 1024 * 1024 * 1024;
+	const auto Add = [](int nWorkKB, ULONGLONG nFileSize) {
+		const bool bAdded = grep::AddFileSizeKB(nWorkKB, nFileSize);
+		return std::make_pair(nWorkKB, bAdded);
+	};
+	EXPECT_THAT(Add(0, 0), Eq(std::make_pair(0, true)));
+	EXPECT_THAT(Add(0, 1), Eq(std::make_pair(1, true)));
+	EXPECT_THAT(Add(5, 1024), Eq(std::make_pair(6, true)));
+	EXPECT_THAT(Add(5, 1025), Eq(std::make_pair(7, true)));
+	EXPECT_THAT(Add(9999, 1024), Eq(std::make_pair(10000, true)));	// ちょうど上限までは足す
+	EXPECT_THAT(Add(10000, 1), Eq(std::make_pair(10000, false)));	// 超えるなら足さない
+	EXPECT_THAT(Add(0, 10000 * 1024ull + 1), Eq(std::make_pair(0, false)));
+	EXPECT_THAT(Add(0, 2 * TB), Eq(std::make_pair(0, false)));	// int にすると負になる大きさ
+	EXPECT_THAT(Add(9999, ~0ull), Eq(std::make_pair(9999, false)));	// 64 ビットの上限でもあふれない
+}
+
+//! 編集中のテキストの検索(:HWND:)では、ワーカーごとの正規表現を作らない(直列のまま)
+TEST_F(GrepParallelTest, NoWorkerRegexpsForHwnd)
+{
+	CBregexp regexp;
+	const SSearchOption option(true, true, false);
+	CSearchStringPattern pattern;
+	ASSERT_THAT(pattern.SetPattern(nullptr, L"H.T", 3, option, &regexp), IsTrue());
+	EXPECT_THAT(grep::CreateWorkerRegexps(pattern, GrepInfo(), true, 4), ::testing::IsEmpty());
+}
+
+//! ワーカーごとの正規表現をコンパイルできなければ、1 つも作らない(直列で検索する)
+TEST_F(GrepParallelTest, NoWorkerRegexpsWhenCompileFails)
+{
+	CBregexp regexp;
+	const SSearchOption option(true, true, false);
+	CSearchStringPattern pattern;
+	ASSERT_THAT(pattern.SetPattern(nullptr, L"(", 1, option, &regexp), IsFalse());	// 正しくない正規表現(キーは覚えている)
+	EXPECT_THAT(grep::CreateWorkerRegexps(pattern, GrepInfo(), false, 4), ::testing::IsEmpty());
+}
+
+/*!
+	ワーカーごとの正規表現は、コアの数に関係なく、上限が 2 以上なら 2 つ以上作る(並列で検索する)
+
+	コアが 1 つ(または数が取れずに 0)と報告される環境でも、2 つ作る。上限が 1 なら作らない(直列)。
+*/
+TEST_F(GrepParallelTest, WorkerRegexpsRegardlessOfCores)
+{
+	CBregexp regexp;
+	const SSearchOption option(true, true, false);
+	CSearchStringPattern pattern;
+	ASSERT_THAT(pattern.SetPattern(nullptr, L"H.T", 3, option, &regexp), IsTrue());
+	EXPECT_THAT(grep::CreateWorkerRegexps(pattern, GrepInfo(), false, 2), ::testing::SizeIs(2));
+	EXPECT_THAT(grep::CreateWorkerRegexps(pattern, GrepInfo(), false, 4), ::testing::SizeIs(::testing::AllOf(::testing::Ge(2u), ::testing::Le(4u))));
+	EXPECT_THAT(grep::CreateWorkerRegexps(pattern, GrepInfo(), false, 1), ::testing::IsEmpty());
 }
 
 } // namespace grep_test

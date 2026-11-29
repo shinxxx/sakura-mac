@@ -18,13 +18,13 @@ protected:
 	void SetUp() override {
 		lf1 = LOGFONT();
 		lf1.lfCharSet = DEFAULT_CHARSET;
-		std::wcscpy(lf1.lfFaceName, LTEXT("MS Gothic"));
+		(std::wcscpy)(lf1.lfFaceName, LTEXT("MS Gothic"));
 		lf2 = LOGFONT();
 		lf2.lfCharSet = DEFAULT_CHARSET;
-		std::wcscpy(lf2.lfFaceName, LTEXT("Meiryo"));
+		(std::wcscpy)(lf2.lfFaceName, LTEXT("Meiryo"));
 		lf3 = LOGFONT();
 		lf3.lfCharSet = DEFAULT_CHARSET;
-		std::wcscpy(lf3.lfFaceName, LTEXT("MS Gothic")); // UD デジタル 教科書体 N-B
+		(std::wcscpy)(lf3.lfFaceName, LTEXT("MS Gothic")); // UD デジタル 教科書体 N-B
 		lf3.lfPitchAndFamily = FIXED_PITCH;
 		lf3.lfHeight = 10;
 		lf3.lfWeight = FW_BOLD;

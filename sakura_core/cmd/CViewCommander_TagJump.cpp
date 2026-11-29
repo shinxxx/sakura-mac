@@ -72,36 +72,31 @@ static bool IsFileExists2( const WCHAR* pszFile )
 
 static bool IsHWNDTag( const WCHAR* pLine, sakura::wstring& str, int* pnLen = nullptr )
 {
-	if( 0 == wcsncmp(pLine, LTEXT(":HWND:["), 7) ){
-		const WCHAR* pFileEnd = wcschr( pLine, LCHAR(']') );
-		if( pFileEnd ){
-			const int nLen = int(pFileEnd - pLine + 1);
-			int i = 7;
-			for( ; i < nLen; i++ ){
-				if( !(WCODE::Is09(pLine[i]) || (LCHAR('a') <= pLine[i] && LCHAR('f') <= pLine[i])) ){
-					break;
-				}
-			}
-			if( i != nLen && nLen <= 16 + 8 ){
-				if( pnLen ){
-					*pnLen = nLen;
-					return true;
-				}
-				str.assign(pLine, nLen);
-				return true;
-			}
-		}
+	if( 0 != wcsncmp( pLine, LTEXT(":HWND:["), 7 ) ){
+		return false;
 	}
-	return false;
+	// 「[」の後ろが 1 文字以上 16 文字以下の 16 進数で、そのすぐ後ろが「]」のとき
+	const size_t nHex = wcsspn( &pLine[7], LTEXT("0123456789abcdefABCDEF") );
+	if( nHex == 0 || 16 < nHex || pLine[7 + nHex] != LCHAR(']') ){
+		return false;
+	}
+	const auto nLen = int(7 + nHex + 1);
+	if( pnLen ){
+		*pnLen = nLen;
+		return true;
+	}
+	str.assign( pLine, nLen );
+	return true;
 }
 
 static int GetLineColumnPos(const WCHAR* pLine)
 {
 	// filename(1234,56): str
 	const WCHAR* pTagEnd = wcsstr( pLine, LTEXT("): ") );
-	if( !pTagEnd ){
+	// 文字コード名の後ろの「]: 」が、本文の「): 」より前にあれば、文字コード名のほうを見る
+	if( const WCHAR* pCodeNameEnd = wcsstr( pLine, LTEXT("]: ") ); !pTagEnd || (pCodeNameEnd && pCodeNameEnd < pTagEnd) ){
 		// filename(1234,56)  [SJIS]: str
-		pTagEnd = wcsstr( pLine, LTEXT("]: ") );
+		pTagEnd = pCodeNameEnd;
 		if( pTagEnd ){
 			int fileEnd = int(pTagEnd - pLine - 1);
 			for( ; 1 < fileEnd; fileEnd-- ){
@@ -130,6 +125,350 @@ static int GetLineColumnPos(const WCHAR* pLine)
 	return 0;
 }
 
+//! タグジャンプ先として読めるパスの長さの上限
+constexpr int MAX_TAG_PATH = MAX_PATH;
+
+namespace {
+
+//! Grep の結果の見出しの行をさかのぼるときに、探しているもの
+enum class ETagListSearchMode {
+	FilePath,	//!< ファイルのパス(・(行,桁) の行から、■"フルパス" か ◆"ファイル名" を探す)
+	SubPath,	//!< ファイル名の上のフォルダー(■"フォルダー")
+	Root,		//!< 相対パスの上のベースフォルダー(◎"フォルダー")
+};
+
+//! タグジャンプ先を読む途中の状態
+struct STagJumpParse {
+	sakura::wstring		strJumpToFile;							//!< ジャンプ先のファイル(見つかったら空でなくなる)
+	sakura::wstring		strFile;								//!< 上の見出しのフォルダーに足すパス
+	int					nJumpToLine = 0;						//!< ジャンプ先の行(1開始。0以下は指定なし)
+	int					nJumpToColumn = 0;						//!< ジャンプ先の桁(1開始。0以下は指定なし)
+	ETagListSearchMode	searchMode = ETagListSearchMode::FilePath;	//!< 見出しの行をさかのぼるときに探しているもの
+};
+
+//! IsFilePath() で見つけたパスの位置
+struct SFilePathPos {
+	size_t	nBgn = 0;		//!< パスの先頭
+	size_t	nPathLen = 0;	//!< パスの長さ
+};
+
+} // namespace
+
+/*!
+	パスの後ろが、Grep の結果の文字コード名(「  [UTF-8]」など)だけかを調べる
+
+	ファイル毎(WZ風)のファイル名の見出しと、検索キーが空のときのファイル名の行では、
+	パスの後ろに文字コード名だけが付く。文字コード名の数字を行番号として読まないために使う。
+	Windows はパスの末尾の空白を無視するので、IsFilePath() は「[」の前の空白までをパスとして読むことがある。
+	そのため、「[」の前の空白の数は問わない。
+
+	@param[in] pszRest パスの直後(閉じる「"」があれば、その位置)
+*/
+static bool IsGrepCodeNameOnly( const WCHAR* pszRest )
+{
+	if( *pszRest == LCHAR('"') ){
+		++pszRest;
+	}
+	pszRest += wcsspn( pszRest, LTEXT(" ") );
+	if( *pszRest != LCHAR('[') ){
+		return false;
+	}
+	const WCHAR* pszEnd = wcschr( pszRest + 1, LCHAR(']') );
+	if( nullptr == pszEnd ){
+		return false;
+	}
+	++pszEnd;
+	return *pszEnd == LCHAR('\0') || *pszEnd == LCHAR('\r') || *pszEnd == LCHAR('\n');
+}
+
+/*!
+	ファイル毎(WZ風)の Grep の結果の行の、行・桁の部分(「(    12,34   ): 」)かを調べる
+
+	ノーマルの形式の、「(」で始まるファイル名の行(「・(1)memo.txt(5,2): 」)と区別するために使う。
+
+	@param[in] p 「(」の位置
+*/
+static bool IsWzStyleLineColumn( const WCHAR* p )
+{
+	// ・(%6I64d,%-5d): str
+	p += 1 + wcsspn( p + 1, LTEXT(" ") );
+	const size_t nLineDigits = wcsspn( p, LTEXT("0123456789") );
+	if( nLineDigits == 0 || p[nLineDigits] != LCHAR(',') ){
+		return false;
+	}
+	p += nLineDigits + 1;
+	const size_t nColumnDigits = wcsspn( p, LTEXT("0123456789") );
+	if( nColumnDigits == 0 ){
+		return false;
+	}
+	p += nColumnDigits;
+	p += wcsspn( p, LTEXT(" ") );
+	return 0 == wcsncmp( p, LTEXT("): "), 3 );
+}
+
+/*!
+	Grep の結果の「・」で始まる行を読む
+
+	@retval true  見出しの行をさかのぼって、ファイルのパスを決める
+	@retval false さかのぼらない(:HWND: のタグが見つかったか、この形式の行ではない)
+*/
+static bool ReadTagJumpItemLine( const WCHAR* pLine, STagJumpParse& s )
+{
+	if( pLine[1] == LCHAR('"') ){
+		// ・"FileName.ext"
+		if( !GetQuoteFilePath( &pLine[2], s.strFile, MAX_TAG_PATH ) ){
+			return false;
+		}
+		if( IsHWNDTag( &pLine[2], s.strJumpToFile ) ){
+			return false;
+		}
+		s.searchMode = ETagListSearchMode::SubPath;
+		return true;
+	}
+	if( pLine[1] == LCHAR('(') && IsWzStyleLineColumn( &pLine[1] ) ){
+		// ファイル毎(WZ風)
+		// ・(    12,34   ): str
+		GetLineColumn( &pLine[1], &s.nJumpToLine, &s.nJumpToColumn );
+		s.searchMode = ETagListSearchMode::FilePath;
+		return true;
+	}
+	// ノーマル/ファイル相対パス
+	// ・FileName.ext(123,45): str
+	// ・FileName.ext(123,45)  [SJIS]: str
+	// ・subpath\FileName.ext(123,45): str
+	// ・:HWND:[01234567](無題)2(123,45): str
+	const int fileEnd = GetLineColumnPos( pLine );
+	if( fileEnd <= 1 || LCHAR('(') != pLine[fileEnd] || MAX_TAG_PATH <= fileEnd - 1 ){
+		return false;
+	}
+	s.strFile.assign( pLine + 1, fileEnd - 1 );
+	GetLineColumn( &pLine[fileEnd + 1], &s.nJumpToLine, &s.nJumpToColumn );
+	if( IsHWNDTag( pLine + 1, s.strJumpToFile ) ){
+		return false;
+	}
+	s.searchMode = ETagListSearchMode::SubPath;
+	return true;
+}
+
+/*!
+	カーソルの行を、Grep の結果の行として読む
+
+	@retval true  見出しの行をさかのぼって、ファイルのパスを決める
+	@retval false さかのぼらない(ジャンプ先が決まったか、Grep の結果の形式の行ではない)
+*/
+static bool ReadTagJumpCursorLine( const WCHAR* pLine, STagJumpParse& s )
+{
+	if( 0 == wmemcmp( pLine, LTEXT("■\""), 2 ) ){
+		/* WZ風のタグリストか */
+		if( SFilePathPos pos; IsFilePath( &pLine[2], &pos.nBgn, &pos.nPathLen ) && !_IS_REL_PATH( &pLine[2] ) ){
+			s.strJumpToFile.assign( &pLine[2 + pos.nBgn], pos.nPathLen );
+			if( !IsGrepCodeNameOnly( &pLine[2 + pos.nPathLen] ) ){
+				GetLineColumn( &pLine[2 + pos.nPathLen], &s.nJumpToLine, &s.nJumpToColumn );
+			}
+			return false;
+		}
+		if( !GetQuoteFilePath( &pLine[2], s.strFile, MAX_TAG_PATH ) ){
+			return false;
+		}
+		s.searchMode = ETagListSearchMode::Root;
+		return true;
+	}
+	if( 0 == wmemcmp( pLine, LTEXT("◆\""), 2 ) ){
+		if( !GetQuoteFilePath( &pLine[2], s.strFile, MAX_TAG_PATH ) ){
+			return false;
+		}
+		if( IsHWNDTag( &pLine[2], s.strJumpToFile ) ){
+			return false;
+		}
+		s.searchMode = ETagListSearchMode::SubPath;
+		return true;
+	}
+	if( 0 == wmemcmp( pLine, LTEXT("・"), 1 ) ){
+		return ReadTagJumpItemLine( pLine, s );
+	}
+	return false;
+}
+
+/*!
+	さかのぼった「◆"」の行(フォルダー毎のファイル名)を読む
+
+	@retval true  さらにさかのぼる
+	@retval false さかのぼるのをやめる
+*/
+static bool ReadTagJumpFileNameHeading( const WCHAR* pLine, STagJumpParse& s )
+{
+	using enum ETagListSearchMode;
+	if( s.searchMode == SubPath || s.searchMode == Root ){
+		return true;
+	}
+	if( IsHWNDTag( &pLine[2], s.strJumpToFile ) ){
+		return false;
+	}
+	// フォルダー毎：ファイル名
+	if( GetQuoteFilePath( &pLine[2], s.strFile, MAX_TAG_PATH ) ){
+		s.searchMode = ETagListSearchMode::SubPath;
+		return true;
+	}
+	return false;
+}
+
+/*!
+	さかのぼった「■"」の行(ファイルのフルパス・フォルダー・相対パス)を読む
+
+	@retval true  さらにさかのぼる
+	@retval false さかのぼるのをやめる
+*/
+static bool ReadTagJumpFolderHeading( const WCHAR* pLine, STagJumpParse& s )
+{
+	if( s.searchMode == ETagListSearchMode::Root ){
+		return true;
+	}
+	if( IsHWNDTag( &pLine[2], s.strJumpToFile ) ){
+		return false;
+	}
+	// ファイル毎(WZ風)：フルパス
+	if( SFilePathPos pos; IsFilePath( &pLine[2], &pos.nBgn, &pos.nPathLen ) && !_IS_REL_PATH( &pLine[2] ) ){
+		s.strJumpToFile.assign( &pLine[2 + pos.nBgn], pos.nPathLen );
+		return false;
+	}
+	// 相対フォルダーorファイル名
+	sakura::wstring strPath;
+	if( !GetQuoteFilePath( &pLine[2], strPath, MAX_TAG_PATH ) ){
+		return false;
+	}
+	if( !s.strFile.empty() ){
+		strPath = AddLastYenPath( strPath );
+	}
+	strPath.append( s.strFile );
+	if( MAX_TAG_PATH <= strPath.size() ){
+		return false;
+	}
+	if( IsFileExists2( strPath.c_str() ) ){
+		s.strJumpToFile = std::move( strPath );
+		return false;
+	}
+	// 相対パスだった→◎”を探す
+	s.strFile = std::move( strPath );
+	s.searchMode = ETagListSearchMode::Root;
+	return true;
+}
+
+/*!
+	さかのぼった「◎"」の行(ベースフォルダー)を読む。この行より上はさかのぼらない
+*/
+static void ReadTagJumpBaseFolderHeading( const WCHAR* pLine, STagJumpParse& s )
+{
+	sakura::wstring strPath;
+	if( !GetQuoteFilePath( &pLine[2], strPath, MAX_TAG_PATH ) ){
+		return;
+	}
+	strPath = AddLastYenPath( strPath );
+	strPath.append( s.strFile );
+	if( MAX_TAG_PATH <= strPath.size() ){
+		return;
+	}
+	if( IsFileExists2( strPath.c_str() ) ){
+		s.strJumpToFile = std::move( strPath );
+	}
+}
+
+/*!
+	さかのぼった行を 1 行読む
+
+	@retval true  さらにさかのぼる
+	@retval false さかのぼるのをやめる(パスが決まったか、見出しの行ではない)
+*/
+static bool ReadTagJumpHeadingLine( const WCHAR* pLine, CLogicInt nLineLen, STagJumpParse& s )
+{
+	if( 0 == wmemcmp( pLine, LTEXT("・"), 1 ) ){
+		return true;
+	}
+	if( 3 <= nLineLen && 0 == wmemcmp( pLine, LTEXT("◆\""), 2 ) ){
+		return ReadTagJumpFileNameHeading( pLine, s );
+	}
+	if( 2 <= nLineLen && pLine[0] == LCHAR('■') && (pLine[1] == LCHAR('\r') || pLine[1] == LCHAR('\n')) ){
+		// ルートフォルダー
+		s.searchMode = ETagListSearchMode::Root;
+		return true;
+	}
+	if( 3 <= nLineLen && 0 == wmemcmp( pLine, LTEXT("■\""), 2 ) ){
+		return ReadTagJumpFolderHeading( pLine, s );
+	}
+	if( 3 <= nLineLen && 0 == wmemcmp( pLine, LTEXT("◎\""), 2 ) ){
+		ReadTagJumpBaseFolderHeading( pLine, s );
+	}
+	return false;
+}
+
+/*!
+	Grep の結果の見出しの行をさかのぼって、ファイルのパスを決める
+
+	・→◆→■→◎ の順に探してパスを結合する
+*/
+static void FindTagJumpFileFromHeadings( const CDocLineMgr& cDocLineMgr, CLogicInt nLineY, STagJumpParse& s )
+{
+	for( CLogicInt y = nLineY - 1; 0 <= y; y-- ){
+		CLogicInt		nLineLen;
+		const WCHAR*	pLine = CDocLine::GetDocLineStrWithEOL_Safe( cDocLineMgr.GetLine( y ), &nLineLen );
+		if( nullptr == pLine || !ReadTagJumpHeadingLine( pLine, nLineLen, s ) ){
+			break;
+		}
+	}
+}
+
+/*!
+	:HWND: のタグで始まる行(ノーマルの形式で、無題のウィンドウを Grep した結果)を読む
+*/
+static void ReadTagJumpHwndLine( const WCHAR* pLine, STagJumpParse& s )
+{
+	int nLen = 0;
+	if( sakura::wstring strTag; !IsHWNDTag( pLine, strTag, &nLen ) ){
+		return;
+	}
+	const int nFileEnd = GetLineColumnPos( pLine );
+	if( nFileEnd ){
+		s.strJumpToFile.assign( pLine, nLen );
+		GetLineColumn( &pLine[nFileEnd + 1], &s.nJumpToLine, &s.nJumpToColumn );
+	}
+}
+
+/*!
+	ファイルのパスで始まる語を探して読む(ノーマルの形式の Grep の結果、Borland 形式のメッセージなど)
+
+	@date Aug. 27, 2001 genta Borland 形式のメッセージからのTAG JUMP
+*/
+static void ReadTagJumpFilePathLine( const WCHAR* pLine, CLogicInt nLineLen, bool bEnableExtEol, STagJumpParse& s )
+{
+	const WCHAR* p = pLine;
+	const WCHAR* const p_end = pLine + nLineLen;
+	while( p < p_end ){
+		//	skip space
+		while( p < p_end && ( *p == LCHAR(' ') || *p == LCHAR('\t') || WCODE::IsLineDelimiter( *p, bEnableExtEol ) ) ){
+			++p;
+		}
+		if( p >= p_end ){
+			break;
+		}
+
+		//	Check Path
+		if( SFilePathPos pos; IsFilePath( p, &pos.nBgn, &pos.nPathLen ) ){
+			s.strJumpToFile.assign( &p[pos.nBgn], pos.nPathLen );
+			if( IsGrepCodeNameOnly( &p[pos.nBgn + pos.nPathLen] ) ){
+				// 文字コード名の前の空白をパスに含めない
+				s.strJumpToFile.erase( s.strJumpToFile.find_last_not_of( LCHAR(' ') ) + 1 );
+			}else{
+				GetLineColumn( &p[pos.nBgn + pos.nPathLen], &s.nJumpToLine, &s.nJumpToColumn );
+			}
+			break;
+		}
+		//	Jan. 04, 2001 genta Directoryを対象外にしたので文字列には柔軟に対応
+		//	skip non-space
+		while( p < p_end && *p != LCHAR(' ') && *p != LCHAR('\t') ){
+			++p;
+		}
+	}
+}
+
 /*! タグジャンプ
 
 	@param bClose [in] true:元ウィンドウを閉じる
@@ -149,35 +488,57 @@ bool CViewCommander::Command_TAGJUMP( bool bClose )
 
 bool CViewCommander::Command_TagJumpNoMessage( bool bClose )
 {
-	//	2004.05.13 Moca 初期値を1ではなく元の位置を継承するように
-	// 0以下は未指定扱い。(1開始)
-	int			nJumpToLine;
-	int			nJumpToColumn;
-	nJumpToLine = 0;
-	nJumpToColumn = 0;
-
-	//ファイル名バッファ
-	size_t		nBgn;
-	size_t		nPathLen;
-
 	/*
 	  カーソル位置変換
 	  レイアウト位置(行頭からの表示桁位置、折り返しあり行位置)
 	  →
 	  物理位置(行頭からのバイト数、折り返し無し行位置)
 	*/
-	CLogicPoint ptXY, ptXYOrg;
+	CLogicPoint ptXY;
 	GetDocument()->m_cLayoutMgr.LayoutToLogic(
 		GetCaret().GetCaretLayoutPos(),
 		&ptXY
 	);
-	ptXYOrg = ptXY;
-
-	/* 現在行のデータを取得 */
-	CLogicInt		nLineLen;
-	const WCHAR*	pLine = CDocLine::GetDocLineStrWithEOL_Safe(GetDocument()->m_cDocLineMgr.GetLine(ptXY.GetY2()), &nLineLen);
-	if( nullptr == pLine ){
+	if( nullptr == GetDocument()->m_cDocLineMgr.GetLine( ptXY.GetY2() ) ){
 		return false;
+	}
+
+	//	2004.05.13 Moca 初期値を1ではなく元の位置を継承するように
+	// 0以下は未指定扱い。(1開始)
+	const auto target = cmd::tagjump::GetTagJumpTarget( GetDocument()->m_cDocLineMgr, ptXY.GetY2(), GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol );
+	if( !target ){
+		// 2011.11.29 Grep形式で失敗した後もTagsを検索する
+		return Command_TagJumpByTagsFile( bClose );	//@@@ 2003.04.13
+	}
+
+	//	Apr. 21, 2003 genta bClose追加
+	return m_pCommanderView->TagJumpSub( target.strFile.c_str(), CMyPoint( target.nColumn, target.nLine ), bClose );	//@@@ 2003.04.13
+}
+
+namespace cmd::tagjump {
+
+/*!
+	行から、タグジャンプ先のファイルと位置を読む
+
+	Grep の結果の行(見出しの行をさかのぼってパスを組み立てる)、:HWND: のタグで始まる行、
+	ファイルのパスを含む行(Borland 形式のメッセージなど)を読む。tags ファイルは見ない。
+
+	@param[in]  cDocLineMgr   文書の行
+	@param[in]  nLineY        読む行(0開始)
+	@param[in]  bEnableExtEol NEL・LS・PS を改行として扱うか
+	@return ジャンプ先。読めなければファイルが空(false に変換される)
+*/
+STagJumpTarget GetTagJumpTarget(
+	const CDocLineMgr&	cDocLineMgr,
+	CLogicInt			nLineY,
+	bool				bEnableExtEol
+)
+{
+	/* 行のデータを取得 */
+	CLogicInt		nLineLen;
+	const WCHAR*	pLine = CDocLine::GetDocLineStrWithEOL_Safe( cDocLineMgr.GetLine( nLineY ), &nLineLen );
+	if( nullptr == pLine ){
+		return STagJumpTarget{};
 	}
 
 	// ノーマル
@@ -271,207 +632,21 @@ bool CViewCommander::Command_TagJumpNoMessage( bool bClose )
 	// ◆"FileName.ext"  [UTF-8]
 	// ・(   150,60   ): str
 
-	sakura::wstring	strJumpToFile;
-	sakura::wstring	strFile;
-	constexpr int MAX_TAG_PATH = MAX_PATH;
-
-	do{
-		enum TagListSeachMode{
-			TAGLIST_FILEPATH,
-			TAGLIST_SUBPATH,
-			TAGLIST_ROOT,
-		} searchMode = TAGLIST_FILEPATH;
-		if( 0 == wmemcmp( pLine, LTEXT("■\""), 2 ) ){
-			/* WZ風のタグリストか */
-			if( IsFilePath( &pLine[2], &nBgn, &nPathLen ) && !_IS_REL_PATH( &pLine[2] ) ){
-				strJumpToFile.assign(&pLine[2 + nBgn], nPathLen);
-				GetLineColumn( &pLine[2 + nPathLen], &nJumpToLine, &nJumpToColumn );
-				break;
-			}else if (!GetQuoteFilePath(&pLine[2], strFile, MAX_TAG_PATH)) {
-				break;
-			}
-			searchMode = TAGLIST_ROOT;
-		}else if( 0 == wmemcmp( pLine, LTEXT("◆\""), 2 ) ){
-			if (!GetQuoteFilePath(&pLine[2], strFile, MAX_TAG_PATH)) {
-				break;
-			}else if( IsHWNDTag(&pLine[2], strJumpToFile) ){
-				break;
-			}
-			searchMode = TAGLIST_SUBPATH;
-		}else if( 0 == wmemcmp( pLine, LTEXT("・"), 1 ) ){
-			if( pLine[1] == LCHAR('"') ){
-				// ・"FileName.ext"
-				if (!GetQuoteFilePath(&pLine[2], strFile, MAX_TAG_PATH)) {
-					break;
-				}
-			if( IsHWNDTag(&pLine[2], strJumpToFile) ){
-				break;
-			}
-				searchMode = TAGLIST_SUBPATH;
-			}else if( pLine[1] == LCHAR('(') ){
-				// ファイル毎(WZ風)
-				// ・(    12,34   ): str
-				GetLineColumn( &pLine[1], &nJumpToLine, &nJumpToColumn );
-				searchMode = TAGLIST_FILEPATH;
-			}else{
-				// ノーマル/ファイル相対パス
-				// ・FileName.ext(123,45): str
-				// ・FileName.ext(123,45)  [SJIS]: str
-				// ・subpath\FileName.ext(123,45): str
-				// ・:HWND:[01234567](無題)2(123,45): str
-				int fileEnd = GetLineColumnPos(pLine);
-				if (1 < fileEnd && LCHAR('(') == pLine[fileEnd] && fileEnd - 1 < MAX_TAG_PATH) {
-					strFile.assign(pLine + 1, fileEnd - 1);
-					GetLineColumn( &pLine[fileEnd + 1], &nJumpToLine, &nJumpToColumn );
-					if( IsHWNDTag(pLine + 1, strJumpToFile) ){
-						break;
-					}
-					searchMode = TAGLIST_SUBPATH;
-				}else{
-					break;
-				}
-			}
-		}else{
-			break;
-		}
-		ptXY.y--;
-
-		for( ; 0 <= ptXY.y; ptXY.y-- ){
-			pLine = GetDocument()->m_cDocLineMgr.GetLine(ptXY.GetY2())->GetDocLineStrWithEOL(&nLineLen);
-			if( nullptr == pLine ){
-				break;
-			}
-			if( 0 == wmemcmp( pLine, LTEXT("・"), 1 ) ){
-				continue;
-			}else if( 3 <= nLineLen && 0 == wmemcmp( pLine, LTEXT("◆\""), 2 ) ){
-				if( searchMode == TAGLIST_SUBPATH || searchMode == TAGLIST_ROOT ){
-					continue;
-				}
-				if( IsHWNDTag(&pLine[2], strJumpToFile) ){
-					break;
-				}
-				// フォルダー毎：ファイル名
-				if (GetQuoteFilePath(&pLine[2], strFile, MAX_TAG_PATH)) {
-					searchMode = TAGLIST_SUBPATH;
-					continue;
-				}
-				break;
-			}else if( 2 <= nLineLen && pLine[0] == LCHAR('■') && (pLine[1] == LCHAR('\r') || pLine[1] == LCHAR('\n')) ){
-				// ルートフォルダー
-				if( searchMode == TAGLIST_ROOT ){
-					continue;
-				}
-				searchMode = TAGLIST_ROOT;
-			}else if( 3 <= nLineLen && 0 == wmemcmp( pLine, LTEXT("■\""), 2 ) ){
-				if( searchMode == TAGLIST_ROOT ){
-					continue;
-				}
-				if( IsHWNDTag(&pLine[2], strJumpToFile) ){
-					break;
-				}
-				// ファイル毎(WZ風)：フルパス
-				if( IsFilePath( &pLine[2], &nBgn, &nPathLen ) && !_IS_REL_PATH( &pLine[2] ) ){
-					strJumpToFile.assign(&pLine[2 + nBgn], nPathLen);
-					break;
-				}
-				// 相対フォルダーorファイル名
-				sakura::wstring strPath;
-				if (GetQuoteFilePath(&pLine[2], strPath, MAX_TAG_PATH)) {
-					if (strFile.empty() == false) {
-						strPath = AddLastYenPath(strPath);
-					}
-					strPath.append(strFile);
-					if( MAX_TAG_PATH <= strPath.size() ){
-						break;
-					}
-					if( IsFileExists2(strPath.c_str()) ){
-						strJumpToFile = strPath;
-						break;
-					}
-					// 相対パスだった→◎”を探す
-					strFile = std::move(strPath);
-					searchMode = TAGLIST_ROOT;
-					continue;
-				}
-				break;
-			}else if( 3 <= nLineLen && 0 == wmemcmp( pLine, LTEXT("◎\""), 2 ) ){
-				sakura::wstring strPath;
-				if (GetQuoteFilePath(&pLine[2], strPath, MAX_TAG_PATH)) {
-					strPath = AddLastYenPath(strPath);
-					strPath.append(strFile);
-					if (MAX_TAG_PATH <= strPath.size()) {
-						break;
-					}
-					if (IsFileExists2(strPath.c_str())) {
-						strJumpToFile = std::move(strPath);
-						break;
-					}
-				}
-				break;
-			}
-			else{
-				break;
-			}
-		}
-	}while(0);
-
-	if (strJumpToFile.empty()) {
-		pLine = GetDocument()->m_cDocLineMgr.GetLine(ptXYOrg.GetY2())->GetDocLineStrWithEOL(&nLineLen);
-		if( nullptr == pLine ){
-			return false;
-		}
-		int nLen = 0;
-		sakura::wstring test;
-		if (IsHWNDTag(pLine, test, &nLen)) {
-			int nFileEnd = GetLineColumnPos(pLine);
-			if( nFileEnd ){
-				strJumpToFile.assign(pLine, nLen);
-				GetLineColumn(&pLine[nFileEnd + 1], &nJumpToLine, &nJumpToColumn);
-			}
-		}
+	STagJumpParse s;
+	if( ReadTagJumpCursorLine( pLine, s ) ){
+		FindTagJumpFileFromHeadings( cDocLineMgr, nLineY, s );
 	}
-	if (strJumpToFile.empty()) {
-		//@@@ 2001.12.31 YAZAKI
-		const WCHAR *p = pLine;
-		const WCHAR *p_end = p + nLineLen;
-
-		//	From Here Aug. 27, 2001 genta
-		//	Borland 形式のメッセージからのTAG JUMP
-		while( p < p_end ){
-			//	skip space
-			for( ; p < p_end && ( *p == LCHAR(' ') || *p == LCHAR('\t') || WCODE::IsLineDelimiter(*p, GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol) ); ++p )
-				;
-			if( p >= p_end )
-				break;
-
-			//	Check Path
-			if( IsFilePath( p, &nBgn, &nPathLen ) ){
-				strJumpToFile.assign(&p[nBgn], nPathLen);
-				GetLineColumn( &p[nBgn + nPathLen], &nJumpToLine, &nJumpToColumn );
-				break;
-			}
-			//	Jan. 04, 2001 genta Directoryを対象外にしたので文字列には柔軟に対応
-			//	break;	//@@@ 2001.12.31 YAZAKI 「working ...」問題に対処
-			//	skip non-space
-			for( ; p < p_end && ( *p != LCHAR(' ') && *p != LCHAR('\t') ); ++p )
-				;
-		}
+	if( s.strJumpToFile.empty() ){
+		ReadTagJumpHwndLine( pLine, s );
+	}
+	if( s.strJumpToFile.empty() ){
+		ReadTagJumpFilePathLine( pLine, nLineLen, bEnableExtEol, s );
 	}
 
-	// 2011.11.29 Grep形式で失敗した後もTagsを検索する
-	if (strJumpToFile.empty() && Command_TagJumpByTagsFile(bClose) ){	//@@@ 2003.04.13
-		return true;
-		//	From Here Aug. 27, 2001 genta
-	}
-
-	//	Apr. 21, 2003 genta bClose追加
-	if (strJumpToFile.empty() == false &&
-		m_pCommanderView->TagJumpSub(strJumpToFile.c_str(), CMyPoint(nJumpToColumn, nJumpToLine), bClose ) ){	//@@@ 2003.04.13
-		return true;
-	}
-
-	return false;
+	return STagJumpTarget{ std::move( s.strJumpToFile ), s.nJumpToLine, s.nJumpToColumn };
 }
+
+} // namespace cmd::tagjump
 
 /* タグジャンプバック */
 void CViewCommander::Command_TAGJUMPBACK( void )
@@ -539,7 +714,8 @@ bool CViewCommander::Command_TagsMake( void )
 		return false;
 	}
 
-	HANDLE	hStdOutWrite, hStdOutRead;
+	HANDLE hStdOutWrite;
+	HANDLE hStdOutRead;
 	CDlgCancel	cDlgCancel;
 	CWaitCursor	cWaitCursor( m_pCommanderView->GetHwnd() );
 
@@ -577,14 +753,14 @@ bool CViewCommander::Command_TagsMake( void )
 	//	To Here Dec. 28, 2002 MIK
 
 	WCHAR	options[1024];
-	wcscpy( options, LTEXT("--excmd=n") );	//デフォルトのオプション
+	wcscpy_s( options, LTEXT("--excmd=n") );	//デフォルトのオプション
 	if( cDlgTagsMake.m_nTagsOpt & 0x0001 ) wcscat( options, LTEXT(" -R") );	//サブフォルダーも対象
 	if( cDlgTagsMake.m_szTagsCmdLine[0] != LCHAR('\0') )	//個別指定のコマンドライン
 	{
 		wcscat( options, LTEXT(" ") );
 		wcscat( options, cDlgTagsMake.m_szTagsCmdLine );
 	}
-	wcscat( options, LTEXT(" *") );	//配下のすべてのファイル
+	wcscat_s( options, LTEXT(" *") );	//配下のすべてのファイル
 
 	//コマンドライン文字列作成(MAX:1024)
 	{
@@ -601,18 +777,25 @@ bool CViewCommander::Command_TagsMake( void )
 	}
 
 	//コマンドライン実行
-	BOOL bProcessResult = CreateProcess(
-		nullptr, cmdline, nullptr, nullptr, TRUE,
-		CREATE_NEW_CONSOLE, nullptr, cDlgTagsMake.m_szPath, &sui, &pi
+	if (const auto bProcessResult = CreateProcessW(
+		nullptr,				//実行ファイルパス
+		cmdline,				//コマンドライン
+		nullptr,
+		nullptr,
+		TRUE,					//子プロセスにハンドルを継承させる
+		CREATE_NEW_CONSOLE,
+		nullptr,
+		cDlgTagsMake.m_szPath,
+		&sui,
+		&pi
 	);
-	if( !bProcessResult )
+		!bProcessResult)
 	{
 		WarningMessage( m_pCommanderView->GetHwnd(), LS(STR_ERR_CEDITVIEW_CMD04), cmdline );
 		goto finish;
 	}
 
 	{
-		DWORD	read_cnt;
 		DWORD	new_cnt;
 		char	work[1024];
 		bool	bLoopFlag = true;
@@ -653,17 +836,21 @@ bool CViewCommander::Command_TagsMake( void )
 				break;
 			}
 
+			//パイプの中の読み出し待機中の文字数を取得
 			new_cnt = 0;
-			if( PeekNamedPipe( hStdOutRead, nullptr, 0, nullptr, &new_cnt, nullptr ) )	//パイプの中の読み出し待機中の文字数を取得
+			if (PeekNamedPipe(hStdOutRead, nullptr, 0, nullptr, &new_cnt, nullptr) &&
+				//待機中のものがある
+				0 < new_cnt)
 			{
-				if( new_cnt > 0 )												//待機中のものがある
 				{
 					if( new_cnt >= int(std::size(work)) - 2 )							//パイプから読み出す量を調整
 					{
 						new_cnt = int(std::size(work)) - 2;
 					}
-					::ReadFile( hStdOutRead, &work[0], new_cnt, &read_cnt, nullptr );	//パイプから読み出し
-					if( read_cnt == 0 )
+
+					DWORD read_cnt = 0;
+					if (!::ReadFile(hStdOutRead, work, new_cnt, &read_cnt, nullptr) ||
+						0 == read_cnt)
 					{
 						continue;
 					}
@@ -679,7 +866,9 @@ bool CViewCommander::Command_TagsMake( void )
 
 						cDlgCancel.CloseDialog( TRUE );
 
-						work[ read_cnt ] = LCHAR('\0');	// Nov. 15, 2003 genta 表示用に0終端する
+						read_cnt = DWORD((std::min)(size_t(read_cnt), std::size(work) - 1));
+						work[read_cnt] = LCHAR('\0');	// Nov. 15, 2003 genta 表示用に0終端する
+
 						WarningMessage( m_pCommanderView->GetHwnd(), LS(STR_ERR_CEDITVIEW_CMD06), work ); // 2003.11.09 じゅうじ
 
 						return true;

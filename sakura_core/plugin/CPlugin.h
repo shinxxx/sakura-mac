@@ -12,12 +12,15 @@
 #define SAKURA_CPLUGIN_9E2D4124_CD2F_46B4_BEFA_4887FCCB2D0A_H_
 #pragma once
 
-#include <algorithm>
 #if defined(_WIN32)	// Mac 版：プラグイン（WSH / DLL）は使えない。設定の読み書きに使う番号の計算などだけ使う（移植計画のステップ 21）
 #include "macro/CWSHIfObj.h"
 #endif
 #include "env/CDataProfile.h"
 #include "util/string_ex.h"
+
+#include <algorithm>
+#include <string>
+#include <string_view>
 
 //! プラグインの管理番号index
 typedef int PluginId;
@@ -66,7 +69,13 @@ public:
 
 	//コンストラクタ
 public:
-	CPlug( CPlugin& plugin, PlugId id, sakura::wstring sJack, sakura::wstring sHandler, sakura::wstring sLabel )
+	CPlug(
+		CPlugin& plugin,
+		PlugId id,
+		sakura::wstring_view sJack,
+		sakura::wstring_view sHandler,
+		sakura::wstring_view sLabel
+	)
 		: m_id( id )
 		, m_sJack( sJack )
 		, m_sHandler( sHandler )
@@ -74,9 +83,10 @@ public:
 		, m_cPlugin( plugin )
 	{
 	}
+
 	//デストラクタ
 public:
-	virtual ~CPlug() {}
+	virtual ~CPlug() = default;
 
 	//操作
 public:

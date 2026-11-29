@@ -115,6 +115,9 @@
     <Filter Include="Cpp Source Files\util\format">
       <UniqueIdentifier>{d15ac9af-e9e5-4790-b727-661075a4abc7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Cpp Source Files\util\ole">
+      <UniqueIdentifier>{b13f504c-d3c4-40f6-a8b7-a04f418747ab}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Cpp Source Files\util\os">
       <UniqueIdentifier>{455493d8-e520-4f42-86bf-780a426fc2fe}</UniqueIdentifier>
     </Filter>
@@ -205,6 +208,9 @@
     <ClInclude Include="..\src\main\cpp\basis\make_initialization_error.hpp">
       <Filter>Cpp Source Files\basis</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\main\cpp\cmd\ECopyAndPasteMode.hpp">
+      <Filter>Cpp Source Files\cmd</Filter>
+    </ClInclude>
     <ClInclude Include="..\src\main\cpp\cxx\com_pointer.hpp">
       <Filter>Cpp Source Files\cxx</Filter>
     </ClInclude>
@@ -262,6 +268,9 @@
     <ClInclude Include="..\src\main\cpp\util\format\PrintfArg.hpp">
       <Filter>Cpp Source Files\util\format</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\main\cpp\util\ole\OleInit.hpp">
+      <Filter>Cpp Source Files\util\ole</Filter>
+    </ClInclude>
     <ClInclude Include="..\src\main\cpp\util\os\Bcrypt.hpp">
       <Filter>Cpp Source Files\util\os</Filter>
     </ClInclude>
@@ -277,16 +286,31 @@
     <ClInclude Include="..\src\main\cpp\util\os\ntstatus_category.hpp">
       <Filter>Cpp Source Files\util\os</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\main\cpp\util\os\Ole32.hpp">
+      <Filter>Cpp Source Files\util\os</Filter>
+    </ClInclude>
     <ClInclude Include="..\src\main\cpp\util\os\Shell32.hpp">
       <Filter>Cpp Source Files\util\os</Filter>
     </ClInclude>
     <ClInclude Include="..\src\main\cpp\util\os\User32.hpp">
       <Filter>Cpp Source Files\util\os</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\main\cpp\util\sync\EditorProcessHolder.hpp">
+      <Filter>Cpp Source Files\util\sync</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\main\cpp\util\sync\HandleHolder.hpp">
+      <Filter>Cpp Source Files\util\sync</Filter>
+    </ClInclude>
     <ClInclude Include="..\src\main\cpp\util\sync\MutexHandle.hpp">
       <Filter>Cpp Source Files\util\sync</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\main\cpp\util\sync\ProcessHolder.hpp">
+      <Filter>Cpp Source Files\util\sync</Filter>
+    </ClInclude>
     <ClInclude Include="..\src\main\cpp\window\CAppMainWnd.hpp">
+      <Filter>Cpp Source Files\window</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\main\cpp\window\CCustomizedWnd.hpp">
       <Filter>Cpp Source Files\window</Filter>
     </ClInclude>
     <ClInclude Include="..\src\main\cpp\window\CDropTargetWnd.hpp">
@@ -1381,6 +1405,9 @@
     <ClCompile Include="..\src\main\cpp\util\file\NamedFilePointer.cpp">
       <Filter>Cpp Source Files\util\file</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\main\cpp\util\ole\OleInit.cpp">
+      <Filter>Cpp Source Files\util\ole</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\main\cpp\util\os\Bcrypt.cpp">
       <Filter>Cpp Source Files\util\os</Filter>
     </ClCompile>
@@ -1393,16 +1420,31 @@
     <ClCompile Include="..\src\main\cpp\util\os\ntstatus_category.cpp">
       <Filter>Cpp Source Files\util\os</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\main\cpp\util\os\Ole32.cpp">
+      <Filter>Cpp Source Files\util\os</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\main\cpp\util\os\Shell32.cpp">
       <Filter>Cpp Source Files\util\os</Filter>
     </ClCompile>
     <ClCompile Include="..\src\main\cpp\util\os\User32.cpp">
       <Filter>Cpp Source Files\util\os</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\main\cpp\util\sync\EditorProcessHolder.cpp">
+      <Filter>Cpp Source Files\util\sync</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\main\cpp\util\sync\HandleHolder.cpp">
+      <Filter>Cpp Source Files\util\sync</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\main\cpp\util\sync\MutexHandle.cpp">
       <Filter>Cpp Source Files\util\sync</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\main\cpp\util\sync\ProcessHolder.cpp">
+      <Filter>Cpp Source Files\util\sync</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\main\cpp\window\CAppMainWnd.cpp">
+      <Filter>Cpp Source Files\window</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\main\cpp\window\CCustomizedWnd.cpp">
       <Filter>Cpp Source Files\window</Filter>
     </ClCompile>
     <ClCompile Include="..\src\main\cpp\window\CDropTargetWnd.cpp">

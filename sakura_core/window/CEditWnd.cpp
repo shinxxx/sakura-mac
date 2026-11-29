@@ -216,6 +216,41 @@ CViewFont* GetViewFont(bool isMiniMap)
 	return GetEditWnd().GetViewFont(isMiniMap);
 }
 
+/*!
+ * @brief アクティブな編集ビューの参照を取得する
+ *
+ * @throws CEditWndが生成されていない
+ */
+CEditView& GetActiveView()
+{
+	return GetEditWnd().GetActiveView();
+}
+
+/*!
+ * @brief キャレット情報の参照を取得する
+ *
+ * @throws CEditWndが生成されていない
+ */
+CCaret& GetCaret()
+{
+	return GetActiveView().GetCaret();
+}
+
+/*!
+ * @brief 選択情報の参照を取得する
+ *
+ * 選択情報は事実上のシングルトン。
+ *
+ * 2箇所以上の選択をサポートしても「現在の選択」は1つ。
+ *（≒2箇所以上選択している、という1つの情報になる。）
+ *
+ * @throws CEditWndが生成されていない
+ */
+CViewSelect& GetSelectionInfo()
+{
+	return GetActiveView().m_cViewSelect;
+}
+
 extern template
 bool CDropTargetWnd::AttachDropTarget<CEditWnd>(
 	CEditWnd* pThis
@@ -917,7 +952,7 @@ void CEditWnd::LayoutMainMenu()
 			/* メニューラベルの作成 */
 			// 2014.05.04 Moca プラグイン/マクロ等を置けるようにFunccode2Nameを使うように
 			GetDocument()->m_cFuncLookup.Funccode2Name( cMainMenu->m_nFunc, szLabel, int(std::size(szLabel)) );
-			wcscpy( szKey, cMainMenu->m_sKey );
+			wcscpy_s( szKey, cMainMenu->m_sKey );
 			if (CKeyBind::GetMenuLabel(
 				G_AppInstance(),
 				m_pShareData->m_Common.m_sKeyBind.m_nKeyNameArrNum,
@@ -1063,8 +1098,8 @@ void CEditWnd::LayoutTabBar( void )
 	if( m_pShareData->m_Common.m_sTabBar.m_bDispTabWnd ){	/* タブバーを表示する */
 		if( nullptr == m_cTabWnd.GetHwnd() ){
 			m_cTabWnd.Open( G_AppInstance(), GetHwnd() );
-			// タブバーが後から作成された場合、ダークモードのテーマを適用する
-			if( IsDarkModeActive() ){
+			// darkmodelibはライトモードでもタブを独自描画するため、ダーク時だけの登録にはしない
+			if( m_cTabWnd.GetHwnd() ){
 				DarkMode::setChildCtrlsSubclassAndTheme( m_cTabWnd.GetHwnd() );
 			}
 		}else{
@@ -1218,6 +1253,10 @@ LRESULT CEditWnd::DispatchEvent(
 	CTypeConfig			cTypeNew;
 
 	switch( uMsg ){
+// clang-format off
+	HANDLE_MSG(hWnd, WM_DROPFILES,						OnDropFiles);
+// clang-format on
+
 	case WM_PAINTICON:
 		return 0;
 	case WM_ICONERASEBKGND:
@@ -1584,10 +1623,7 @@ LRESULT CEditWnd::DispatchEvent(
 	case WM_INITMENUPOPUP:
 		InitMenu( (HMENU)wParam, (UINT)LOWORD( lParam ), (BOOL)HIWORD( lParam ) );
 		return 0L;
-	case WM_DROPFILES:
-		/* ファイルがドロップされた */
-		OnDropFiles( (HDROP) wParam );
-		return 0L;
+
 	case WM_QUERYENDSESSION:	//OSの終了
 		if( OnClose( nullptr, false ) ){
 			::DestroyWindow( hwnd );
@@ -2798,64 +2834,78 @@ void CEditWnd::SetMenuFuncSel( HMENU hMenu, EFunctionCode nFunc, const WCHAR* sK
 	m_cMenuDrawer.MyAppendMenu( hMenu, MF_BYPOSITION | MF_STRING, nFunc, sName, sKey );
 }
 
-STDMETHODIMP CEditWnd::DragEnter(
+IFACEMETHODIMP CDropTarget_CEditWnd::DragEnter(
 	LPDATAOBJECT pDataObject,
 	DWORD dwKeyState,
 	POINTL pt [[maybe_unused]],
 	LPDWORD pdwEffect
-) const
+)
 {
-	if( pDataObject == nullptr || pdwEffect == nullptr ){
-		return E_INVALIDARG;
-	}
+	if (!pDataObject) return E_UNEXPECTED;
 
-	// 右ボタンファイルドロップの場合だけ処理する
-	if( !((MK_RBUTTON & dwKeyState) && IsDataAvailable(pDataObject, CF_HDROP)) ){
-		*pdwEffect = DROPEFFECT_NONE;
-		return E_INVALIDARG;
-	}
+	if (!pdwEffect) return E_INVALIDARG;
 
-	// 印刷プレビューでは受け付けない
-	if( m_pPrintPreview ){
+	if (
+		// 印刷プレビューでは受け付けない
+		GetEditWnd().m_pPrintPreview ||
+		// 右ボタンファイルドロップの場合だけ処理する
+		!(MK_RBUTTON & dwKeyState) ||
+		!IsDataAvailable(pDataObject, CF_HDROP))
+	{
 		*pdwEffect = DROPEFFECT_NONE;
+
 		return E_INVALIDARG;
 	}
 
 	*pdwEffect &= DROPEFFECT_LINK;
+
 	return S_OK;
 }
 
-STDMETHODIMP CEditWnd::DragOver(
+IFACEMETHODIMP CDropTarget_CEditWnd::DragOver(
 	DWORD dwKeyState [[maybe_unused]],
 	POINTL pt [[maybe_unused]],
 	LPDWORD pdwEffect
-) const
+)
 {
-	if( pdwEffect == nullptr )
-		return E_INVALIDARG;
+	if (!pdwEffect) return E_INVALIDARG;
 
 	*pdwEffect &= DROPEFFECT_LINK;
+
 	return S_OK;
 }
 
-STDMETHODIMP CEditWnd::DragLeave() const
+IFACEMETHODIMP CDropTarget_CEditWnd::DragLeave()
 {
 	return S_OK;
 }
 
-STDMETHODIMP CEditWnd::Drop(LPDATAOBJECT pDataObject, [[maybe_unused]] DWORD dwKeyState, [[maybe_unused]] POINTL pt, LPDWORD pdwEffect)
+IFACEMETHODIMP CDropTarget_CEditWnd::Drop(
+	LPDATAOBJECT pDataObject,
+	DWORD dwKeyState [[maybe_unused]],
+	POINTL pt [[maybe_unused]],
+	LPDWORD pdwEffect
+)
 {
-	if( pDataObject == nullptr || pdwEffect == nullptr )
-		return E_INVALIDARG;
+	if (!pDataObject) return E_UNEXPECTED;
+
+	if (!pdwEffect) return E_INVALIDARG;
 
 	// ファイルドロップをアクティブビューで処理する
 	*pdwEffect &= DROPEFFECT_LINK;
-	return GetActiveView().PostMyDropFiles( pDataObject );
+
+	return GetEditWnd().GetActiveView().SendDropFiles(pDataObject);
 }
 
-/* ファイルがドロップされた */
-void CEditWnd::OnDropFiles( HDROP hDrop )
+/*!
+ * @brief WM_DROPFILESハンドラ
+ *
+ * ファイルがドロップされたときに送られてくる。
+ */
+void CEditWnd::OnDropFiles(HWND hWnd, HDROP hDrop)
 {
+	if (!hWnd || !hDrop) return;
+
 	POINT		pt;
 	int			cFiles, i;
 	EditInfo*	pfi;

@@ -118,6 +118,7 @@
     <ClCompile Include="..\src\test\cpp\mock\util\os\MockBcrypt.cpp" />
     <ClCompile Include="..\src\test\cpp\mock\util\os\MockComdlg32.cpp" />
     <ClCompile Include="..\src\test\cpp\mock\util\os\MockKernel32.cpp" />
+    <ClCompile Include="..\src\test\cpp\mock\util\os\MockOle32.cpp" />
     <ClCompile Include="..\src\test\cpp\mock\util\os\MockShell32.cpp" />
     <ClCompile Include="..\src\test\cpp\mock\util\os\MockUser32.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\window\TrayWndTestSuite.cpp" />
@@ -130,6 +131,7 @@
     <ClCompile Include="..\src\test\cpp\tests1\env\ShareDataTestSuite.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\macro\test-macro.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\view\test-color-strategy.cpp" />
+    <ClCompile Include="..\src\test\cpp\tests1\view\test-editview-isearch.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\view\test-figure-strategy.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\window\EditorTestSuite.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\window\UiaTestSuite.cpp" />
@@ -195,7 +197,10 @@
     <ClCompile Include="..\src\test\cpp\tests1\test-statictype.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-StdControl.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-string_ex.cpp" />
-    <ClCompile Include="..\src\test\cpp\tests1\test-window.cpp" />
+    <ClCompile Include="..\src\test\cpp\tests1\test-tagjump.cpp" />
+    <ClCompile Include="..\src\test\cpp\tests1\test-window.cpp">
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
     <ClCompile Include="..\src\test\cpp\tests1\test-zoom.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-winmain.cpp" />
   </ItemGroup>
@@ -205,6 +210,7 @@
     <ClInclude Include="..\src\test\cpp\mock\util\os\MockBcrypt.hpp" />
     <ClInclude Include="..\src\test\cpp\mock\util\os\MockComdlg32.hpp" />
     <ClInclude Include="..\src\test\cpp\mock\util\os\MockKernel32.hpp" />
+    <ClInclude Include="..\src\test\cpp\mock\util\os\MockOle32.hpp" />
     <ClInclude Include="..\src\test\cpp\mock\util\os\MockShell32.hpp" />
     <ClInclude Include="..\src\test\cpp\mock\util\os\MockUser32.hpp" />
     <ClInclude Include="..\src\test\cpp\tests1\window\TrayWndTestSuite.hpp" />

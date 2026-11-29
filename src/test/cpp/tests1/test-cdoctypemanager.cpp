@@ -100,3 +100,31 @@ TEST(CDocTypeManager, ConvertTypesExtToDlgExtExts64LongFileExt)
 	sakura::wstring actual = CDocTypeManager::ConvertTypesExtToDlgExt(LTEXT("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,1,2,3,4,5,6"), LTEXT(".extension_260_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long_long"));
 	EXPECT_EQ(expected, actual);
 }
+
+TEST(CDocTypeManager, GetFirstExtReturnsFirstExt)
+{
+	WCHAR szExt[MAX_TYPES_EXTS] = LTEXT("x");
+	CDocTypeManager::GetFirstExt(LTEXT("c,cpp,h"), szExt, int(std::size(szExt)));
+	EXPECT_THAT(sakura::wstring(szExt), StrEq(LTEXT("c")));
+}
+
+TEST(CDocTypeManager, GetFirstExtSkipsWildcardExts)
+{
+	WCHAR szExt[MAX_TYPES_EXTS] = LTEXT("x");
+	CDocTypeManager::GetFirstExt(LTEXT("*,?x;*.ini txt,cpp"), szExt, int(std::size(szExt)));
+	EXPECT_THAT(sakura::wstring(szExt), StrEq(LTEXT("txt")));
+}
+
+TEST(CDocTypeManager, GetFirstExtReturnsEmptyWhenAllExtsHaveWildcard)
+{
+	WCHAR szExt[MAX_TYPES_EXTS] = LTEXT("x");
+	CDocTypeManager::GetFirstExt(LTEXT("*"), szExt, int(std::size(szExt)));
+	EXPECT_THAT(sakura::wstring(szExt), IsEmpty());
+}
+
+TEST(CDocTypeManager, GetFirstExtReturnsEmptyWhenNoExt)
+{
+	WCHAR szExt[MAX_TYPES_EXTS] = LTEXT("x");
+	CDocTypeManager::GetFirstExt(LTEXT(""), szExt, int(std::size(szExt)));
+	EXPECT_THAT(sakura::wstring(szExt), IsEmpty());
+}

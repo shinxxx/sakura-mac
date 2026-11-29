@@ -16,6 +16,7 @@
 #include "dlg/CDlgCancel.h"
 #endif
 #include "util/string_ex.h"
+#include "charset/codechecker.h"
 #include <algorithm>
 #include <limits>
 #include "sakura_rc.h"
@@ -37,11 +38,6 @@ inline int CSearchStringPattern::GetMapIndex( WCHAR c )
 
 CSearchStringPattern::CSearchStringPattern()
 {
-}
-
-CSearchStringPattern::~CSearchStringPattern()
-{
-	Reset();
 }
 
 /*!
@@ -67,37 +63,37 @@ int CSearchStringPattern::GetRegexpOption() const
 	@retval true	コンパイルした。正規表現でなければ何もせず true
 	@retval false	正規表現ライブラリを使えないか、コンパイルに失敗した
 
-	@note SetPattern() に渡したパターン・置換後文字列・検索オプションを、このオブジェクトと同じく参照する。
+	@note SetPattern() で写したパターン・置換後文字列・検索オプションを使う。
 */
 bool CSearchStringPattern::CompileRegexp( CBregexp& regexp ) const
 {
-	if( !m_psSearchOption || !m_psSearchOption->bRegularExp ){
+	if( !m_sSearchOption.bRegularExp ){
 		return true;
 	}
 	if( !InitRegexp( nullptr, regexp, false ) ){
 		return false;
 	}
-	return regexp.Compile( m_pszKey, m_pszKey2, GetRegexpOption() );
+	return regexp.Compile( m_strKey.c_str(), GetKey2(), GetRegexpOption() );
+}
+
+/*!
+	@brief 正規表現の置換後文字列を返す。置換でなければ nullptr
+*/
+const WCHAR* CSearchStringPattern::GetKey2() const
+{
+	return m_strKey2 ? m_strKey2->c_str() : nullptr;
 }
 
 void CSearchStringPattern::Reset(){
-	m_pszKey = nullptr;
-	m_pszKey2 = nullptr;
-	m_pszCaseKeyRef = nullptr;
-	m_psSearchOption = nullptr;
+	m_strKey.clear();
+	m_strKey2.reset();
+	m_sSearchOption = SSearchOption();
 	m_pRegexp = nullptr;
 	m_bGlobal = false;
 
-	delete [] m_pszPatternCase;
-	m_pszPatternCase = nullptr;
-#ifdef SEARCH_STRING_KMP
-	delete [] m_pnNextPossArr;
-	m_pnNextPossArr = nullptr;
-#endif
-#ifdef SEARCH_STRING_SUNDAY_QUICK
-	delete [] m_pnUseCharSkipArr;
-	m_pnUseCharSkipArr = nullptr;
-#endif
+	m_strCaseKey.clear();
+	m_skipMap.clear();
+	m_skipMap.shrink_to_fit();	// 文字列検索でなくなったときに、表の領域を持ち続けない
 }
 
 bool CSearchStringPattern::SetPattern(
@@ -110,83 +106,85 @@ bool CSearchStringPattern::SetPattern(
 	bool bGlobal
 )
 {
-	auto nPatternLen = int(cchPattern);
+	// 呼び出し側の検索語・オプションが後で変わっても、作った表と食い違わないように写して持つ
 	Reset();
-	m_pszCaseKeyRef = m_pszKey = pszPattern;
-	m_nPatternLen = nPatternLen;
-	m_psSearchOption = &sSearchOption;
+	m_strKey.assign( pszPattern, cchPattern );
+	if( pszPattern2 ){
+		m_strKey2 = pszPattern2;
+	}
+	m_sSearchOption = sSearchOption;
 	m_pRegexp = regexp;
-	m_pszKey2 = pszPattern2;
 	m_bGlobal = bGlobal;
-	if( m_psSearchOption->bRegularExp ){
+	if( m_sSearchOption.bRegularExp ){
 		if( !m_pRegexp ){
 			return false;
 		}
 		if( !InitRegexp( hwnd, *m_pRegexp, true ) ){
 			return false;
 		}
-		const int nFlag = GetRegexpOption();
 		/* 検索パターンのコンパイル */
-		if( pszPattern2 ){
-			if( !m_pRegexp->Compile( pszPattern, pszPattern2, nFlag ) ){
-				return false;
-			}
-		}else{
-			if( !m_pRegexp->Compile( pszPattern, nFlag ) ){
-				return false;
-			}
+		if( !m_pRegexp->Compile( m_strKey.c_str(), GetKey2(), GetRegexpOption() ) ){
+			return false;
 		}
-	}else if( m_psSearchOption->bWordOnly ){
+	}else if( m_sSearchOption.bWordOnly ){
+		// 単語単位では何も作らない。単語の一覧は、探す側が検索語から作る(CSearchAgent::CreateWordList())
 	}else{
+		const int nPatternLen = GetLen();
 		if( GetIgnoreCase() ){
-			m_pszPatternCase = new WCHAR[nPatternLen + 1];
-			m_pszCaseKeyRef = m_pszPatternCase;
 			//note: 合成文字,サロゲートの「大文字小文字同一視」未対応
-			for( int i = 0; i < m_nPatternLen; i++ ){
-				m_pszPatternCase[i] = (WCHAR)skr_towlower(pszPattern[i]);
-			}
-			m_pszPatternCase[nPatternLen] = LCHAR('\0');
+			m_strCaseKey = m_strKey;
+			std::transform( m_strCaseKey.cbegin(), m_strCaseKey.cend(), m_strCaseKey.begin(),
+				[]( WCHAR c ){ return static_cast<WCHAR>(skr_towlower( c )); } );
 		}
 
-#ifdef SEARCH_STRING_KMP
-	// "ABCDE" => {-1, 0, 0, 0, 0}
-	// "AAAAA" => {-1, 0, 1, 2, 3}
-	// "AABAA" => {-1, 0, 0, 0, 0}
-	// "ABABA" => {-1, 0, 0, 2, 0}
-//	if( GetIgnoreCase() ){
-		m_pnNextPossArr = new int[nPatternLen + 1];
-		int* next = m_pnNextPossArr;
-		const WCHAR* key = m_pszPatternCase;
-		for( int i = 0, k = -1; i < nPatternLen; ++i, ++k ){
-			next[i] = k;
-			while( -1 < k && key[i] != key[k] ){
-				k = next[k];
-			}
-		}
-//	}
-#endif
-
-#ifdef SEARCH_STRING_SUNDAY_QUICK
-		const int BM_MAPSIZE = 0x200;
 		// 64KB も作らないで、ISO-8859-1 それ以外(包括) の2つの情報のみ記録する
 		// 「あ」と「乂」　「ぅ」と「居」は値を共有している
-		m_pnUseCharSkipArr = new int[BM_MAPSIZE];
-		for( int n = 0; n < BM_MAPSIZE; ++n ){
-			m_pnUseCharSkipArr[n] = nPatternLen + 1;
-		}
+		const WCHAR* pszCaseKey = GetCaseKey();
+		m_skipMap.assign( SKIP_MAP_SIZE, nPatternLen + 1 );
 		for( int n = 0; n < nPatternLen; ++n ){
-			const int index = GetMapIndex(m_pszCaseKeyRef[n]);
-			m_pnUseCharSkipArr[index] = nPatternLen - n;
+			const int index = GetMapIndex(pszCaseKey[n]);
+			m_skipMap[index] = nPatternLen - n;
 		}
-#endif
 	}
 	return true;
 }
 
-#define toLoHiLower(bLoHiCase, ch) (bLoHiCase? (ch) : skr_towlower(ch))
+bool CSearchStringPattern::EqualsAt( const WCHAR* pText ) const
+{
+	if( !GetIgnoreCase() ){
+		return 0 == wmemcmp( pText, m_strKey.data(), m_strKey.length() );
+	}
+	// 行の側も小文字にそろえて、小文字にそろえた検索語と比べる
+	return std::equal( m_strCaseKey.cbegin(), m_strCaseKey.cend(), pText,
+		[]( WCHAR k, WCHAR c ){ return k == static_cast<WCHAR>(skr_towlower( c )); } );
+}
+
+int CSearchStringPattern::GetSkip( WCHAR c ) const
+{
+	// 表は比べる検索語(区別しないときは小文字)で作ったので、引く文字もそろえる
+	const WCHAR cCase = GetIgnoreCase() ? static_cast<WCHAR>(skr_towlower( c )) : c;
+	return m_skipMap[GetMapIndex( cCase )];
+}
 
 /*!
-	文字列検索
+	pLine[nPos] から nLen の範囲が、文書の中のサロゲートペアの途中で始まるか終わるか
+
+	範囲の中は検索語と同じなので、ペアを切るのは両端だけ。始まりの前と終わりの後ろの 1 つずつを見る。
+	ペアになっていない片方だけのサロゲートは切らない。
+*/
+static bool CutsSurrogatePair( const WCHAR* pLine, int nLineLen, int nPos, int nLen )
+{
+	if( 0 < nPos && IsUTF16Low( pLine[nPos] ) && IsUTF16High( pLine[nPos - 1] ) ){
+		return true;
+	}
+	const int nEnd = nPos + nLen;
+	return nEnd < nLineLen && IsUTF16High( pLine[nEnd - 1] ) && IsUTF16Low( pLine[nEnd] );
+}
+
+/*!
+	文字列検索(Sunday 法)
+
+	一致の端がサロゲートペアの途中になるところは、一致としない。
 	@return 見つかった場所のポインタ。見つからなかったらNULL。
 */
 const WCHAR* CSearchAgent::SearchString(
@@ -196,94 +194,24 @@ const WCHAR* CSearchAgent::SearchString(
 	const CSearchStringPattern& pattern
 )
 {
-	const int      nPatternLen = pattern.GetLen();
-	const WCHAR* pszPattern  = pattern.GetCaseKey();
-#ifdef SEARCH_STRING_SUNDAY_QUICK
-	const int* const useSkipMap = pattern.GetUseCharSkipMap();
-#endif
-	bool bLoHiCase = pattern.GetLoHiCase();
-
-	if( nLineLen < nPatternLen ){
-		return nullptr;
-	}
-	if( 0 >= nPatternLen || 0 >= nLineLen){
+	// 文字列検索用に作られていないパターン(正規表現・単語単位・設定の前)では探さない
+	const int nPatternLen = pattern.GetLen();
+	if( !pattern.IsStringSearchReady() || nPatternLen <= 0 ){
 		return nullptr;
 	}
 
-	// 線形探索
-	const int nCompareTo = nLineLen - nPatternLen;	//	Mar. 4, 2001 genta
-
-#if defined(SEARCH_STRING_SUNDAY_QUICK) && !defined(SEARCH_STRING_KMP)
-	// SUNDAY_QUICKのみ版
-	if( !bLoHiCase || nPatternLen > 5 ){
-		for( int nPos = nIdxPos; nPos <= nCompareTo;){
-			int i;
-			for( i = 0; i < nPatternLen && toLoHiLower(bLoHiCase, pLine[nPos + i]) == pszPattern[i]; i++ ){
-			}
-			if( i >= nPatternLen ){
-				return &pLine[nPos];
-			}
-			int index = CSearchStringPattern::GetMapIndex((WCHAR)toLoHiLower(bLoHiCase, pLine[nPos + nPatternLen]));
-			nPos += useSkipMap[index];
+	int nPos = nIdxPos;
+	while( nPos + nPatternLen <= nLineLen ){
+		// 端がペアを切る一致は捨てる。進める幅は一致しなかったときと同じ
+		if( pattern.EqualsAt( &pLine[nPos] ) && !CutsSurrogatePair( pLine, nLineLen, nPos, nPatternLen ) ){
+			return &pLine[nPos];
 		}
-	} else {
-		for( int nPos = nIdxPos; nPos <= nCompareTo; ){
-			int n = wmemcmp( &pLine[nPos], pszPattern, nPatternLen );
-			if( n == 0 ){
-				return &pLine[nPos];
-			}
-			int index = CSearchStringPattern::GetMapIndex(pLine[nPos + nPatternLen]);
-			nPos += useSkipMap[index];
+		if( nPos + nPatternLen == nLineLen ){
+			break;	// 行の終わり。検索語の次の文字は無い
 		}
+		// 一致しなければ、検索語の次の文字で進める幅を決める
+		nPos += pattern.GetSkip( pLine[nPos + nPatternLen] );
 	}
-#else
-#ifdef SEARCH_STRING_KMP
-	/* 大文字小文字を区別しない、かつ、検索語が5文字以下の場合は通常の検索を行う
-	 * そうでない場合はKMP＋SUNDAY QUICKアルゴリズムを使った検索を行う */
-	if ( !bLoHiCase || nPatternLen > 5 ) {
-		const WCHAR pattern0 = pszPattern[0];
-		const int* const nextTable = pattern.GetKMPNextTable();
-		for( int nPos = nIdxPos; nPos <= nCompareTo; ){
-			if( toLoHiLower(bLoHiCase, pLine[nPos]) != pattern0 ){
-#ifdef SEARCH_STRING_SUNDAY_QUICK
-				int index = CSearchStringPattern::GetMapIndex((WCHAR)toLoHiLower( bLoHiCase, pLine[nPos + nPatternLen]) );
-				nPos += useSkipMap[index];
-#else
-				nPos++;
-#endif
-				continue;
-			}
-			// 途中まで一致ならずらして継続(KMP)
-			int i = 1;
-			nPos++;
-			while ( 0 < i ){
-				while( i < nPatternLen && toLoHiLower( bLoHiCase, pLine[nPos] ) == pszPattern[i] ){
-					i++;
-					nPos++;
-				}
-				if( i >= nPatternLen ){
-					return &pLine[nPos - nPatternLen];
-				}
-				i = nextTable[i];
-			}
-			assert( 0 == i ); // -1チェック
-		}
-	} else {
-#endif
-		// 通常版
-		int	nPos;
-		for( nPos = nIdxPos; nPos <= nCompareTo; nPos += CNativeW::GetSizeOfChar(pLine, nLineLen, nPos) ){
-			int n = bLoHiCase?
-						wmemcmp( &pLine[nPos], pszPattern, nPatternLen ):
-						wmemicmp( &pLine[nPos], pszPattern, nPatternLen );
-			if( n == 0 ){
-				return &pLine[nPos];
-			}
-		}
-#ifdef SEARCH_STRING_KMP
-	}
-#endif
-#endif // defined(SEARCH_STRING_) && !defined(SEARCH_STRING_KMP)
 	return nullptr;
 }
 
@@ -641,6 +569,7 @@ int CSearchAgent::SearchWord(
 	単語単位の後方検索
 
 	カーソルの位置から単語を 1 つずつさかのぼり、検索語のどれかの単語と同じ単語を探す。
+	カーソルが改行より右にあるときは、改行を除いた行の長さからさかのぼる。
 	行の先頭まで来たら、前の行の行末からさかのぼる。
 	@retval true 見つかった。pMatchRange に一致の範囲を返す
 */
@@ -658,6 +587,11 @@ bool CSearchAgent::SearchWordBackwardByWord(
 	CLogicInt	nLinePos = ptSerachBegin.GetY2();
 	const CDocLine*	pDocLine = m_pcDocLineMgr->GetLine( nLinePos );
 	CLogicInt	nNextWordFrom = ptSerachBegin.GetX2();
+	// カーソルが改行より右にあるときは、改行を除いた行の長さからさかのぼる
+	// (PrevOrNextWord() は改行の位置を返し、WhereCurrentWord() が単語でないとして、その行を飛ばすため)
+	if( nullptr != pDocLine ){
+		nNextWordFrom = t_min( nNextWordFrom, pDocLine->GetLengthWithoutEOL() );
+	}
 	CLogicInt	nWork(0);		// さかのぼった単語の先頭
 	CLogicInt	nWordFrom(0);	// その単語の範囲の始まり
 	CLogicInt	nWordTo(0);		// その単語の範囲の終わりの次
@@ -986,8 +920,7 @@ prev_line:;
 		/* 直前の行のオブジェクトのポインタ */
 		pCDocLine = pCDocLinePrev;
 		/* 最近参照した行番号と行データ */
-		--m_pcDocLineMgr->m_nPrevReferLine;
-		m_pcDocLineMgr->m_pCodePrevRefer = pCDocLine;
+		m_pcDocLineMgr->SetPrevRefer1(pCDocLinePrev);
 
 #if defined(_WIN32)
 		if( nullptr != hwndCancel){
@@ -1036,12 +969,7 @@ prev_line:;
 			if( 0 == pArg->sDelRange.GetFrom().x ){
 				// 挿入データの最後が改行で行頭に挿入するとき、現在行を維持する
 				bInsertLineMode = true;
-				if( pCDocLine && m_pcDocLineMgr->m_pCodePrevRefer == pCDocLine ){
-					m_pcDocLineMgr->m_pCodePrevRefer = pCDocLine->GetPrevLine();
-					if( m_pcDocLineMgr->m_pCodePrevRefer ){
-						m_pcDocLineMgr->m_nPrevReferLine--;
-					}
-				}
+				m_pcDocLineMgr->SetPrevRefer2(pCDocLine);
 			}
 		}else{
 			bLastInsert = true;
