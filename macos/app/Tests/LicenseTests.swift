@@ -47,8 +47,8 @@ final class LicenseTests: XCTestCase {
     /// 链接进 App 的库（project.yml 的 OTHER_LDFLAGS）都有许可证
     func testEveryLinkedLibraryHasLicense() throws {
         let project = try String(contentsOf: Self.root.appendingPathComponent("macos/app/project.yml"), encoding: .utf8)
-        let line = try XCTUnwrap(project.split(separator: "\n").first { $0.contains("OTHER_LDFLAGS:") })
-        let linked = Set(line.split(separator: " ").filter { $0.hasPrefix("-l") }.map { String($0.dropFirst(2)) })
+        let line = try XCTUnwrap(project.components(separatedBy: .newlines).first { $0.contains("OTHER_LDFLAGS:") })
+        let linked = Set(line.split(whereSeparator: { $0.isWhitespace }).filter { $0.hasPrefix("-l") }.map { String($0.dropFirst(2)) })
         XCTAssertEqual(linked, ["sakura_core_api", "sakura_core", "bregonig", "onigmo", "cmigemo"])
         let covered = Set(LicenseComponent.all.flatMap(\.libraries))
         XCTAssertEqual(linked.subtracting(covered), [], "许可证没有列出的库")
@@ -62,7 +62,7 @@ final class LicenseTests: XCTestCase {
             try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
         }
         func define(_ text: String, _ name: String) -> String? {
-            for line in text.split(separator: "\n") {
+            for line in text.components(separatedBy: .newlines) {
                 let parts = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
                 if parts.count >= 3 && parts[0] == "#define" && parts[1] == name { return String(parts[2]) }
             }
@@ -122,7 +122,7 @@ final class LicenseTests: XCTestCase {
     /// App に Migemo の辞書（GPL）を入れていない（project.yml に辞書がない）
     func testMigemoDictionaryNotBundled() throws {
         let project = try String(contentsOf: Self.root.appendingPathComponent("macos/app/project.yml"), encoding: .utf8)
-        for line in project.split(separator: "\n") where line.contains("path:") {
+        for line in project.components(separatedBy: .newlines) where line.contains("path:") {
             XCTAssertFalse(line.contains("cmigemo-dict") || line.contains("migemo-dict") || line.contains("SKK-JISYO"), String(line))
         }
         let resources = try XCTUnwrap(Bundle(for: Self.self).resourceURL)
