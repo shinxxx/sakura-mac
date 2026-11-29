@@ -143,17 +143,19 @@ enum UITesting {
                     log += handled ? "Y" : "N"
                     if !handled { view.keyDown(with: key) }
                 }
-                // 键抬起也交给输入法（有的输入法看按下・抬起的成对）
-                if let up = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: code, keyDown: false) {
-                    up.flags = []
-                    if let key = NSEvent(cgEvent: up) { _ = view.inputContext?.handleEvent(key) }
-                }
+
             } else {
                 log += "?"
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { press(index + 1) }
         }
-        press(0)
+        // 输入法确实换成了指定的，再让 input context 重新开始（日文输入法在 activate 时才准备好这个输入对象），稍等后开始按
+        if let context = view.inputContext, let id = editorInputSource {
+            if context.selectedKeyboardInputSource != id { context.selectedKeyboardInputSource = id }
+            context.deactivate()
+            context.activate()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { press(0) }
         return true
     }
 

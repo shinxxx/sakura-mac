@@ -2089,7 +2089,6 @@ final class SakuraMacUITests: XCTestCase {
         let home = "ime-ja-\(UUID().uuidString.prefix(8))", file = "ime-ja.txt"
         let (window, editor) = try launchWithInputSource(Self.japaneseInputSource, home: home, file: file)
         var expected = Self.testFileContent
-        pressKeys("あ")	// かなキー：输入法的模式换到ひらがな（切换输入法后有时停在英数）
 
         pressKeys("nihongo")
         XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字（\(lastKeysResult)）")
