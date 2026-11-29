@@ -1908,6 +1908,10 @@ final class SakuraMacUITests: XCTestCase {
                     XCTAssertTrue(app.staticTexts["outlineDockTitle"].exists, "\(language)：左ドッキング")
                     let found = waitFor { tree.staticTexts.allElementsBoundByIndex.contains { ($0.value as? String ?? "").contains("addLine") } }
                     XCTAssertTrue(found, "\(language)：関数の一覧：\(found ? [] : tree.staticTexts.allElementsBoundByIndex.map { $0.value as? String ?? "" })")
+                    // 名前空間・クラスはまとまって 1 つずつ（中文で関数ごとに別の項目になっていたことがある）
+                    let labels = tree.staticTexts.allElementsBoundByIndex.map { $0.value as? String ?? "" }
+                    XCTAssertEqual(labels.filter { $0.hasPrefix("sample") }.count, 1, "\(language)：名前空間は 1 つ：\(labels)")
+                    XCTAssertEqual(labels.filter { $0.hasPrefix("TextStats") }.count, 1, "\(language)：クラスは 1 つ：\(labels)")
                 case "find":
                     let combo = app.comboBoxes["findText"]
                     XCTAssertTrue(combo.waitForExistence(timeout: 5), "\(language)：検索ダイアログ")
