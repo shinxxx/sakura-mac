@@ -71,6 +71,21 @@ final class EditorLayoutTests: XCTestCase {
         XCTAssertEqual(xs, [0, width, 3 * width, 4 * width, 5 * width])
     }
 
+    /// 日文的各种字（shin 2026-11-29 问「日文也没问题吗」）：平假名・片假名・全角英数・记号占两格，
+    /// 半角片假名（Menlo 里没有，换成的字体比半角窄）也占一格，与原版ＭＳ ゴシック相同，上下的列对齐
+    func testJapaneseWidthsOnGrid() {
+        let w = document.charWidth
+        let full = "あアＡ０＠「」、。・ー～漢　"
+        let half = "aｱｲﾞﾟｰ"
+        XCTAssertEqual(document.insert(full + half + "\n", at: EditorPosition(line: 0, column: 0)), .success)
+        _ = document.setWrap(.none, columns: 0)
+        let xs = document.charPositions(ofLayoutLine: 0).map(\.intValue)
+        var expected = [0]
+        for _ in full { expected.append(expected.last! + 2 * w) }
+        for _ in half { expected.append(expected.last! + w) }
+        XCTAssertEqual(Array(xs.prefix(expected.count)), expected)
+    }
+
     // MARK: - 桥接层
 
     func testBridgeLayoutLines() {

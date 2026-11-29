@@ -263,6 +263,12 @@ int CCharWidthCache::QueryPixelWidth(WCHAR c) const
 	if ((WORD(m_lf.lfPitchAndFamily) & FIXED_PITCH) && m_han_size.cx < cx) {
 		cx = 2 * m_han_size.cx;
 	}
+	// Mac 版：等幅フォントにない半角文字（半角カタカナ等）は代わりのフォントで測ると半角より狭い
+	// （Menlo 13 の半角 8 に対して PingFang の「ｱ」は 6.5）。原版のＭＳ ゴシックでは半角幅ちょうどなので、
+	// 半角の半分以上の幅なら半角幅に揃える（結合文字のような幅 0 の文字はそのまま）
+	else if ((WORD(m_lf.lfPitchAndFamily) & FIXED_PITCH) && cx < m_han_size.cx && 2 * cx >= m_han_size.cx) {
+		cx = m_han_size.cx;
+	}
 
 	return std::max<int>(1, cx);
 }

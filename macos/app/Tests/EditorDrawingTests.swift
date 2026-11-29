@@ -255,6 +255,23 @@ final class EditorDrawingTests: XCTestCase {
         XCTAssertEqual(Double(ink[1].lowerBound), Double(view.textOriginX + 2 * w), accuracy: 3)
     }
 
+    /// 半角片假名：每个字在自己的一格里（不跑到下一格，也不和下一个字重叠），与上一行的 ASCII 对齐
+    func testHalfWidthKatakanaOnGrid() {
+        load("ｱ ｲ ｳ ｴ ｵ\nab\n")	// 隔一格放，墨迹不连在一起
+        view.setCaret(EditorPosition(line: 1, column: 0))
+        let w = CGFloat(document.charWidth)
+        let top = view.lineTop(0)
+        let origin = view.textOriginX
+        let ink = inkColumns(y0: Int(top), y1: Int(top + view.lineHeight), x0: Int(origin) + 1, x1: Int(origin + 9 * w))
+        XCTAssertEqual(ink.count, 5, "5 个半角片假名：\(ink)")
+        guard ink.count == 5 else { return }
+        for (i, range) in ink.enumerated() {
+            let cell = CGFloat(2 * i)
+            XCTAssertGreaterThanOrEqual(CGFloat(range.lowerBound), origin + cell * w - 1, "第 \(i) 个字在第 \(2 * i) 格：\(ink)")
+            XCTAssertLessThanOrEqual(CGFloat(range.upperBound), origin + (cell + 1) * w + 1, "第 \(i) 个字在第 \(2 * i) 格：\(ink)")
+        }
+    }
+
     /// 半角的 ASCII（编辑字体自己的字形）不放大
     func testAsciiGlyphsUnchanged() {
         load("==\nab\n")
