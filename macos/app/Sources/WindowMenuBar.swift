@@ -41,11 +41,19 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
     private var pendingIndex: Int?
     /// 編集画面。メニューの機能（宛先なし）はここから応答の連鎖をたどる
     /// （このビューで開いたメニューの機能はこのビューの連鎖に送られる。上部のメニューバーと同じく編集画面へ）
-    weak var textView: NSView?
+    /// （AppKit は addSubview で親のビューを次に設定するので、設定のたびに編集画面に置き換える）
+    weak var textView: NSView? {
+        didSet { super.nextResponder = textView ?? superview }
+    }
 
     override var nextResponder: NSResponder? {
         get { textView ?? super.nextResponder }
-        set { super.nextResponder = newValue }
+        set { super.nextResponder = textView ?? newValue }
+    }
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        if let textView { super.nextResponder = textView }
     }
 
     init(menu: NSMenu? = NSApp.mainMenu) {
