@@ -111,14 +111,13 @@ enum UITesting {
     /// XCUITest 的 typeText 把文字直接交给 App，输入法收不到；测试程序发送 CGEvent 又需要「辅助功能」的权限。
     /// 所以测试那边把要按的键（小写字母・数字・空格・回车・Esc）写到 `jp.sakura-editor.uitesting.keys` 剪贴板，
     /// App 一个一个做成按键的事件，交给编辑区的 input context（输入法）。
-    /// 按完在那个剪贴板写「完了 …」，测试那边等它
+    /// 按完在那个剪贴板写「DONE …」，测试那边等它
     static let keysPasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting.keys")
     private static let keyCodes: [Character: CGKeyCode] = [
         "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12,
         "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23,
         "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40,
         "n": 45, "m": 46, " ": 49, "\r": 36, "\u{1B}": 53,
-        "あ": 104,	// かなキー（kVK_JIS_Kana）：日文输入法换到ひらがな
     ]
     private static var activatedContexts: Set<ObjectIdentifier> = []
     /// 测试那边写了剪贴板就开始按（每 0.1 秒看 changeCount）。
@@ -132,7 +131,7 @@ enum UITesting {
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
             guard !feeding, board.changeCount != keysChangeCount else { return }
             keysChangeCount = board.changeCount
-            guard let keys = board.string(forType: .string), !keys.hasPrefix("完了"),
+            guard let keys = board.string(forType: .string), !keys.hasPrefix("DONE"),
                   let view = NSApp.keyWindow?.firstResponder as? EditorTextView else { return }
             feedKeys(Array(keys), to: view, board: board)
         }
@@ -143,10 +142,10 @@ enum UITesting {
         var log = ""
         func press(_ index: Int) {
             guard index < keys.count else {
-                // 按完：把每个键的结果写回去（测试那边等「完了」，失败时把这一行放进信息里）
+                // 按完：把每个键的结果写回去（测试那边等「DONE」，失败时把这一行放进信息里）
                 let source = view.inputContext?.selectedKeyboardInputSource ?? "?"
                 board.clearContents()
-                board.setString("完了 输入法=\(source) 处理=\(log)", forType: .string)
+                board.setString("DONE source=\(source) handled=\(log)", forType: .string)
                 keysChangeCount = board.changeCount
                 feeding = false
                 return
