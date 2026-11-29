@@ -1349,6 +1349,14 @@ final class SakuraMacUITests: XCTestCase {
         menu.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Grep' AND NOT (title CONTAINS '置換')")).firstMatch.click()
         let dialog = app.dialogs["Grep"]
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), "Grep の対話框")
+        // 対話框が出てくる途中（位置が動いている間）に押すと欄の外を押すことがある：位置が止まるまで待つ
+        var lastFrame = CGRect.null
+        for _ in 0..<20 {
+            let frame = dialog.comboBoxes["IDC_COMBO_TEXT"].frame
+            if frame == lastFrame && !frame.isEmpty { break }
+            lastFrame = frame
+            usleep(250_000)
+        }
         // 対話框の入力欄は英字の入力にする（编辑区以外は入力法の影響を受ける）
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
         // 「ABC」（なければ英字の入力ができるもの）。中文の拼音も ASCII を入力できる扱いなので、ID で選ぶ
@@ -1944,7 +1952,7 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertEqual(titles, ["ファイル(F)", "編集(E)", "変換(C)", "検索(S)", "ツール(T)", "設定(O)", "ウィンドウ(W)", "ヘルプ(H)"])
         keepScreenshot(window, "menubar-window")
 
-        // 編集(E) > すべて選択、変換(C) > 大文字
+        // 編集(E) > すべて選択 → 削除
         editor.typeText("abc")
         func title(_ label: String) -> XCUIElement {
             bar.children(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
@@ -1959,10 +1967,15 @@ final class SakuraMacUITests: XCTestCase {
         let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         XCTAssertEqual(app.state, .runningForeground, "App が手前")
         XCTAssertEqual(focused.exists ? focused.identifier : "(なし)", "editor", "入力先")
+        // 選んだ範囲を 編集(E) > 削除（変換(C) の機能はまだ移植していないので使えない）
+        edit.click()
+        try XCTUnwrap(shownMenuItem("削除", under: edit), "編集(E) > 削除").click()
+        XCTAssertTrue(waitFor { self.normalizedText.isEmpty }, "編集(E) > すべて選択 → 削除：\(normalizedText)")
+        // 変換(C) も開く（項目は上部のメニューバーと同じ）
         let convert = title("変換(C)")
         convert.click()
-        try XCTUnwrap(shownMenuItem("大文字", under: convert), "変換(C) のメニュー").click()
-        XCTAssertTrue(waitFor { self.normalizedText == "ABC" }, "変換(C) > 大文字：\(normalizedText)")
+        XCTAssertNotNil(shownMenuItem("大文字", under: convert), "変換(C) のメニュー")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
 
         // 開いている間にほかの項目へ移る → そのメニュー
         edit.click()
