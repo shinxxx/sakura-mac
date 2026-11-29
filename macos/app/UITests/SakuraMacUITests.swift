@@ -2082,7 +2082,7 @@ final class SakuraMacUITests: XCTestCase {
         app.typeKey("v", modifierFlags: .command)
     }
 
-    /// 日文（ローマ字入力）：nihongo → にほんご（未确定，文档不变）→ 空格转换（候选）→ 回车确定「日本語」。
+    /// 日文（ローマ字入力）：nihongo → にほんご（未确定，文档不变）→ 空格转换（候选，以「日本語」开头）→ 回车确定。
     /// Esc 取消、长句的转换、贴付中日文、保存后重新打开
     func testJapaneseInputMethod() throws {
         let home = "ime-ja-\(UUID().uuidString.prefix(8))", file = "ime-ja.txt"
@@ -2094,11 +2094,13 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(["にほんご", "日本語"].contains(marked(editor)), "未确定文字：\(marked(editor))（ライブ変換のときは漢字）")
         XCTAssertEqual(value(editor), expected, "未确定文字不进文档")
         keepScreenshot(window, "ime-ja-1-marked")
+        // 空格：ライブ変換时选预测候选的第一个（例：「日本語訳」），不是时转换成「日本語」
         pressKeys(" ")
-        XCTAssertTrue(waitFor { self.marked(editor) == "日本語" }, "空格转换：\(marked(editor))")
+        XCTAssertTrue(waitFor { self.marked(editor).hasPrefix("日本語") }, "空格转换：\(marked(editor))")
+        let converted = marked(editor)
         keepScreenshot(window, "ime-ja-2-convert")
         pressKeys("\r")
-        expected += "日本語"
+        expected += converted
         XCTAssertTrue(waitFor { self.value(editor) == expected }, "回车确定：\(value(editor))")
         XCTAssertEqual(marked(editor), "")
         XCTAssertTrue(window.title.contains("(更新)"))
@@ -2124,7 +2126,7 @@ final class SakuraMacUITests: XCTestCase {
         pressKeys("\r")
         XCTAssertTrue(waitFor { self.marked(editor).isEmpty && self.value(editor).contains("天気") }, "確定：\(value(editor))")
         let sentence = value(editor).components(separatedBy: .newlines).last ?? ""
-        XCTAssertTrue(sentence.hasPrefix("今日") && sentence.hasSuffix("です"), "長い文：\(sentence)")
+        XCTAssertTrue(sentence.hasPrefix("今日") && sentence.contains("天気"), "長い文：\(sentence)")	// 予測候補で「ですね」等が付くことがある
 
         // 貼り付け
         pasteCJK(editor)
