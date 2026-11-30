@@ -92,6 +92,23 @@ enum CommandTable {
         30795: #selector(EditorTextView.insertRecentFolders(_:)),	// F_INS_FOLDER_USED_RECENTLY 最近使ったフォルダー挿入
         30285: #selector(EditorTextView.reconvert(_:)),				// F_RECONVERT 再変換
 
+        // 第 58 步：コード変換（ConvertCommands.swift）、デコードして保存・ビューモード・ファイルのプロパティ（ViewModeCommands.swift）
+        30850: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_AUTO2SJIS 自動判別→SJISコード変換
+        30851: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_EMAIL E-Mail(JIS→SJIS)コード変換
+        30852: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_EUC2SJIS EUC→SJISコード変換
+        30853: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_UNICODE2SJIS Unicode→SJISコード変換
+        30856: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_UNICODEBE2SJIS UnicodeBE→SJISコード変換
+        30854: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_UTF82SJIS UTF-8→SJISコード変換
+        30855: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_UTF72SJIS UTF-7→SJISコード変換
+        30860: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_SJIS2JIS SJIS→JISコード変換
+        30861: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_SJIS2EUC SJIS→EUCコード変換
+        30862: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_SJIS2UTF8 SJIS→UTF-8コード変換
+        30863: #selector(EditorTextView.convertSelection(_:)),		// F_CODECNV_SJIS2UTF7 SJIS→UTF-7コード変換
+        30870: #selector(EditorTextView.base64DecodeAndSave(_:)),	// F_BASE64DECODE Base64デコードして保存
+        30880: #selector(EditorTextView.uudecodeAndSave(_:)),		// F_UUDECODE uudecodeして保存
+        30185: #selector(EditorTextView.toggleViewMode(_:)),		// F_VIEWMODE ビューモード
+        30190: #selector(EditorTextView.showFileProperty(_:)),		// F_PROPERTY_FILE ファイルのプロパティ
+
         // 移動・選択・矩形選択（第 34 步：CursorCommands.swift。普通、(範囲選択)、(矩形選択) 都经过 cursorCommandAction）
         30360: #selector(EditorTextView.curLineCenter(_:)),			// F_CURLINECENTER
         30361: #selector(EditorTextView.curLineTop(_:)),			// F_CURLINETOP
@@ -249,6 +266,11 @@ enum CommandTable {
     @discardableResult
     static func perform(_ code: Int, from responder: NSResponder?) -> Bool {
         guard let selector = selector(for: code) else { return false }
+        // 第 58 步：ビューモードでは書き換えの機能を実行しない（原版 HandleCommand → IsFuncEnable → IsModificationForbidden。
+        // 記録・実行回数の前に戻る）
+        let target = (responder as? EditorTextView) ?? (NSApp.keyWindow?.firstResponder as? EditorTextView)
+        if let target, target.isModificationForbidden(code) { return true }
+        target?.document.commandExecCount += 1	// 原版 ++m_nCommandExecNum（ファイルのプロパティ）
         // 第 55 步：F_AUTOSCROLL 以外の命令でオートスクロールを終わる（原版 CViewCommander::HandleCommand）
         if let view = responder as? EditorTextView, view.autoScroll.mode != 0, code != EditorTextView.autoScrollCode {
             view.autoScrollExit()

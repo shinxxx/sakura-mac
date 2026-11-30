@@ -171,7 +171,7 @@ extension SakuraDocument {
 
     /// 上書き保存できるか（原版 IsFuncEnable の F_FILESAVE：変更あり、文字コードセットの変更、無変更でも上書き）
     var canSaveInPlace: Bool {
-        fileURL != nil && (editor.isEnabled(30103) || editor.isEncodingChanged)
+        fileURL != nil && !editor.viewMode && (editor.isEnabled(30103) || editor.isEncodingChanged)
     }
 
     /// 上書き保存(限定動作)（F_FILESAVE_QUIET）：ファイル名がない（無題）ときは何もしない
@@ -206,6 +206,9 @@ extension SakuraDocument {
             return true
         case #selector(saveQuietly(_:)):
             return canSaveInPlace
+        case #selector(save(_:)):
+            // 第 58 步：ビューモードでは上書き保存できない（原版 IsFuncEnable の F_FILESAVE）
+            return editor.viewMode ? false : nil
         default:
             return nil
         }

@@ -592,6 +592,10 @@ NS_SWIFT_NAME(EditorCore)
 @property (class) ECUILanguage uiLanguage;
 //! 按资源编号读界面字符串（原版的 LS()，当前的语言）
 + (NSString *)resourceString:(NSInteger)resourceID NS_SWIFT_NAME(resourceString(_:));
+//! Base64 解码（第 58 步。原版 CDecode_Base64Decode）。失败时 nil
++ (nullable NSData *)base64Decode:(NSString *)text NS_SWIFT_NAME(base64Decode(_:));
+//! uudecode（第 58 步。原版 CDecode_UuDecode）。失败时 nil。fileName 是 begin 行的文件名
++ (nullable NSData *)uudecode:(NSString *)text fileName:(NSString * _Nullable * _Nullable)fileName NS_SWIFT_NAME(uudecode(_:fileName:));
 //! sakura.ini 的路径（沙盒里在 App 的容器中）
 @property (class, readonly, copy) NSString *settingsFilePath;
 //! path 是不是サクラエディタ的设置文件（sakura.ini）（第 35 步）
@@ -1551,6 +1555,10 @@ NS_SWIFT_NAME(EditorDocument)
 @property (readonly) NSInteger typeIndex;				//!< 类型别设置的编号
 @property (readonly, copy) NSString *typeName;			//!< 类型别设置的名字（“テキスト”“C/C++” 等）
 @property (readonly, getter=isModified) BOOL modified;
+//! 第 58 步：ビューモード（原版 CAppMode::IsViewMode。原版は窓口＝プロセスごと、Mac 版は文書ごと）。書き換えの機能は使えない
+@property (nonatomic) BOOL viewMode;
+//! 第 58 步：コマンド実行回数（原版 CEditDoc::m_nCommandExecNum。ファイルのプロパティに出す。開いたとき 0）
+@property (nonatomic) NSInteger commandExecCount;
 //! 文字コードセット指定（第 34 步）：下次保存用的编码和 BOM（不能加 BOM 的编码时 BOM 是 NO）
 - (void)setEncoding:(ECEncoding)encoding bom:(BOOL)bom NS_SWIFT_NAME(setEncoding(_:bom:));
 //! 文字コードセット指定改过打开（保存）时的编码或 BOM（新文件时 NO）

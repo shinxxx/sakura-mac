@@ -192,6 +192,8 @@ targets:
       - path: Sources/LineEditCommands.swift
       # 第 57 步：大小写・全半角・TAB 的转换、插入、再変換
       - path: Sources/ConvertCommands.swift
+      # 第 58 步：Base64・uudecode して保存、ビューモード、ファイルのプロパティ
+      - path: Sources/ViewModeCommands.swift
       - path: Resources/AutoScroll	# 原版的光标・开始位置的图标（src/main/resources/images へのリンク）
         buildPhase: resources
       # 第 46 步：ファイルの安全機能（バックアップ・自動保存・更新の監視）

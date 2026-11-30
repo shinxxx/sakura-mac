@@ -28,8 +28,8 @@
 命令,文件操作,F_ACTIVATE_SQLPLUS,30170,Oracle SQL*Plusをアクティブ表示,激活SQL*Plus,沙盒下不可行,可选,依赖 Windows 版 SQL*Plus 的窗口消息,不移植,依赖 Windows 版 SQL*Plus 的窗口消息
 命令,文件操作,F_PLSQL_COMPILE_ON_SQLPLUS,30171,Oracle SQL*Plusで実行,在SQL*Plus上执行,沙盒下不可行,可选,依赖 Windows 版 SQL*Plus 的窗口消息,不移植,依赖 Windows 版 SQL*Plus 的窗口消息
 命令,文件操作,F_BROWSE,30180,ブラウズ,浏览,需要改造,追平,改用系统默认浏览器打开,未移植,
-命令,文件操作,F_VIEWMODE,30185,ビューモード,查看模式,直接移植,追平,,未移植,
-命令,文件操作,F_PROPERTY_FILE,30190,ファイルのプロパティ,文件属性,需要改造,追平,,未移植,
+命令,文件操作,F_VIEWMODE,30185,ビューモード,查看模式,直接移植,追平,,已移植,菜单・快捷键
+命令,文件操作,F_PROPERTY_FILE,30190,ファイルのプロパティ,文件属性,需要改造,追平,,已移植,菜单・快捷键
 命令,文件操作,F_PROFILEMGR,30191,プロファイルマネージャ,配置文件管理器,需要改造,可选,原版按进程切换配置；需重新设计,未移植,
 命令,文件操作,F_EXITALLEDITORS,30194,編集の全終了,退出所有编辑器,需要改造,追平,单进程后语义变为退出 App,未移植,
 命令,文件操作,F_EXITALL,30195,サクラエディタの全終了,完全退出Sakura,需要改造,追平,单进程后语义变为退出 App,已移植,菜单・快捷键
@@ -180,19 +180,19 @@
 命令,转换,F_TOHANEI,30816,全角英数→半角英数,全角字母→半角字母,直接移植,追平,,已移植,菜单・快捷键
 命令,转换,F_TABTOSPACE,30830,TAB→空白,TAB转为空格,直接移植,追平,,已移植,菜单・快捷键
 命令,转换,F_SPACETOTAB,30831,空白→TAB,空格转为TAB,直接移植,追平,,已移植,菜单・快捷键
-命令,转换,F_CODECNV_AUTO2SJIS,30850,自動判別→SJISコード変換,自动编码→SJIS编码,直接移植,追平,,未移植,
-命令,转换,F_CODECNV_EMAIL,30851,E-Mail(JIS→SJIS)コード変換,邮件编码转换(JIS→SJIS),直接移植,追平,,未移植,
-命令,转换,F_CODECNV_EUC2SJIS,30852,EUC→SJISコード変換,EUC→SJIS编码,直接移植,追平,,未移植,
-命令,转换,F_CODECNV_UNICODE2SJIS,30853,Unicode→SJISコード変換,UTF-16→SJIS编码,直接移植,追平,,未移植,
-命令,转换,F_CODECNV_UNICODEBE2SJIS,30856,UnicodeBE→SJISコード変換,UTF-16 BE→SJIS编码,直接移植,追平,,未移植,
-命令,转换,F_CODECNV_UTF82SJIS,30854,UTF-8→SJISコード変換,UTF-8→SJIS编码,直接移植,追平,,未移植,
-命令,转换,F_CODECNV_UTF72SJIS,30855,UTF-7→SJISコード変換,UTF-7→SJIS编码,直接移植,追平,,未移植,
-命令,转换,F_CODECNV_SJIS2JIS,30860,SJIS→JISコード変換,SJIS→JIS编码,直接移植,追平,,未移植,
-命令,转换,F_CODECNV_SJIS2EUC,30861,SJIS→EUCコード変換,SJIS→EUC编码,直接移植,追平,,未移植,
-命令,转换,F_CODECNV_SJIS2UTF8,30862,SJIS→UTF-8コード変換,SJIS→UTF-8编码,直接移植,追平,,未移植,
-命令,转换,F_CODECNV_SJIS2UTF7,30863,SJIS→UTF-7コード変換,SJIS→UTF-7编码,直接移植,追平,,未移植,
-命令,转换,F_BASE64DECODE,30870,Base64デコードして保存,Base64解码并保存,需要改造,可选,保存时改用系统文件面板,未移植,
-命令,转换,F_UUDECODE,30880,uudecodeして保存,UUDecode解码并保存,需要改造,可选,保存时改用系统文件面板,未移植,
+命令,转换,F_CODECNV_AUTO2SJIS,30850,自動判別→SJISコード変換,自动编码→SJIS编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_EMAIL,30851,E-Mail(JIS→SJIS)コード変換,邮件编码转换(JIS→SJIS),直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_EUC2SJIS,30852,EUC→SJISコード変換,EUC→SJIS编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_UNICODE2SJIS,30853,Unicode→SJISコード変換,UTF-16→SJIS编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_UNICODEBE2SJIS,30856,UnicodeBE→SJISコード変換,UTF-16 BE→SJIS编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_UTF82SJIS,30854,UTF-8→SJISコード変換,UTF-8→SJIS编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_UTF72SJIS,30855,UTF-7→SJISコード変換,UTF-7→SJIS编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_SJIS2JIS,30860,SJIS→JISコード変換,SJIS→JIS编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_SJIS2EUC,30861,SJIS→EUCコード変換,SJIS→EUC编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_SJIS2UTF8,30862,SJIS→UTF-8コード変換,SJIS→UTF-8编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_CODECNV_SJIS2UTF7,30863,SJIS→UTF-7コード変換,SJIS→UTF-7编码,直接移植,追平,,已移植,菜单・快捷键
+命令,转换,F_BASE64DECODE,30870,Base64デコードして保存,Base64解码并保存,需要改造,可选,保存时改用系统文件面板,已移植,菜单・快捷键
+命令,转换,F_UUDECODE,30880,uudecodeして保存,UUDecode解码并保存,需要改造,可选,保存时改用系统文件面板,已移植,菜单・快捷键
 命令,查找,F_SEARCH_DIALOG,30901,検索(単語検索ダイアログ),查找,需要改造,MVP,对话框重写,已移植,菜单・快捷键
 命令,查找,F_SEARCH_NEXT,30902,次を検索,查找下一个,直接移植,MVP,,已移植,菜单・快捷键・宏
 命令,查找,F_SEARCH_PREV,30903,前を検索,查找上一个,直接移植,MVP,,已移植,菜单・快捷键・宏

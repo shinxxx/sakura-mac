@@ -75,6 +75,7 @@ EDIT_SUPPORT_DIALOGS = [
     "IDD_COMPARE",
     "IDD_TAGJUMPLIST",
     "IDD_CTRLCODE",		# 第 57 步：コントロールコードの入力（原版 CDlgCtrlCode）
+    "IDD_PROPERTY_FILE",	# 第 58 步：ファイルのプロパティ（原版 CDlgProperty）
 ]
 
 # ファイルの安全機能（第 46 步。原版 CDlgFileUpdateQuery）

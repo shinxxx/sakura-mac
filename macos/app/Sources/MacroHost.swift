@@ -204,6 +204,8 @@ enum MacroHost {
             showError(errorTitle, message)
             return false
         }
+        // 第 58 步：ビューモードでは書き換えの機能は何もしない（原版 CMacro::HandleCommand → HandleCommand → IsFuncEnable）
+        if view.isModificationForbidden(code) { return true }
 
         switch code {
         case Code.wchar, Code.imeChar, Code.ctrlCode:
@@ -827,6 +829,7 @@ extension EditorTextView {
         v.grepKey = sakuraDocument?.grepKey ?? ""
         v.macroPath = MacroHost.currentMacroPath
         v.recordingKeyMacro = KeyMacroRecorder.shared.isRecording(in: window)
+        v.viewMode = document.viewMode	// 第 58 步：$R・${R?…$}（原版 CAppMode::IsViewMode）
         v.minimized = window?.isMiniaturized ?? false
         let now = Date()
         let common = { (key: String) in EditorCore.commonSetting(section: "Common", key: key) ?? "" }

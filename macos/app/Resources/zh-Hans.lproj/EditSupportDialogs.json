@@ -52,5 +52,10 @@
   {"id": "IDOK", "kind": "button", "frame": [19, 168, 50, 14], "text": "确定(O)"},
   {"id": "IDCANCEL", "kind": "button", "frame": [73, 168, 50, 14], "text": "取消(X)"},
   {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [127, 168, 50, 14], "text": "帮助(H)"}
+ ]},
+ {"name": "文件属性", "dialog": "IDD_PROPERTY_FILE", "size": [270, 225], "controls": [
+  {"id": "IDOK", "kind": "button", "frame": [155, 208, 50, 14], "text": "关闭(C)"},
+  {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [215, 208, 50, 14], "text": "帮助(H)"},
+  {"id": "IDC_EDIT_PROPERTY", "kind": "edit", "frame": [5, 5, 260, 200], "flags": ["multiline", "readonly"]}
  ]}
 ]}

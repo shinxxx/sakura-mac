@@ -1646,6 +1646,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     override func doCommand(by selector: Selector) {
+        // 第 58 步：ビューモードでは文字の入力・削除をしない（原版 F_WCHAR・F_DELETE_BACK 等は IsModificationForbidden）
+        if document.viewMode && Self.isEditingSelector(selector) { return }
         if isearchHandleSelector(selector) { return }	// 第 44 步：インクリメンタルサーチ中
         if hokanActive && selector != #selector(deleteBackward(_:)) { hokanHide() }	// 原版 PreprocessCommand_hokan
         if responds(to: selector) { recordKeyMacro(selector: selector) }	// 第 45 步：キーマクロの記録
@@ -2165,6 +2167,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        // 第 58 步：ビューモードでは書き換えの機能は使えない（原版 IsFuncEnable → IsModificationForbidden）
+        if let code = Self.commandCode(of: menuItem), isModificationForbidden(code) { return false }
         switch menuItem.action {
         case #selector(selectAll(_:)): return !hasMarkedText()
         // 第 29 步（原版 IsFuncEnable：选择范围、「選択なしでコピーを可能にする」、剪贴板）
@@ -2192,7 +2196,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 ?? validateISearchMenuItem(menuItem) ?? validateDiffMenuItem(menuItem) ?? validateKeywordHelpMenuItem(menuItem)
                 ?? validateTagJumpMenuItem(menuItem) ?? validateKeyMacroMenuItem(menuItem)
                 ?? validateWindowBarMenuItem(menuItem) ?? validateStep55MenuItem(menuItem) ?? validateLineEditMenuItem(menuItem)
-                ?? validateConvertMenuItem(menuItem) ?? true
+                ?? validateConvertMenuItem(menuItem) ?? validateViewModeMenuItem(menuItem) ?? true
         }
     }
 
@@ -2205,6 +2209,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     func insertText(_ string: Any, replacementRange: NSRange) {
         let text = Self.plainString(string)
+        // 第 58 步：ビューモードでは入力しない（原版 F_WCHAR・F_IME_CHAR は IsModificationForbidden）。入力法の未確定文字も捨てる
+        if document.viewMode && !isearch.isActive {
+            clearMarkedText()
+            contentDidChange(keepCaches: true)
+            return
+        }
+        document.commandExecCount += 1	// 原版 F_WCHAR・F_IME_CHAR も HandleCommand で ++m_nCommandExecNum
         recordKeyMacro(typed: text, fromInputMethod: hasMarkedText())	// 第 45 步：キーマクロの記録（Char・CharIme）
         // 第 44 步：インクリメンタルサーチ中の文字入力は検索文字列に（原版 F_WCHAR、F_IME_CHAR → F_ISEARCH_ADD_CHAR）
         if isearch.isActive {
@@ -2239,6 +2250,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        // 第 58 步：ビューモードでは入力しない（確定しても入らない文字を未確定で見せない。再変換も文書を変えない）
+        if document.viewMode && !isearch.isActive {
+            inputContext?.discardMarkedText()
+            return
+        }
         // 开始输入时有选择范围：先删掉（与直接输入文字时相同）
         if !hasMarkedText() && replacementRange.location == NSNotFound {
             // 矩形选择时保留选择，确定后每行插入（insertText）

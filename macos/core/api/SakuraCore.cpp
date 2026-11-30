@@ -52,6 +52,8 @@
 #include "outline/CFuncInfoArr.h"
 #include "mem/CMemoryIterator.h"
 #include "convert/CConvert.h"
+#include "convert/CDecode_Base64Decode.h"
+#include "convert/CDecode_UuDecode.h"
 #include "config/app_constants.h"
 #include "env/CDocTypeManager.h"
 #include "doc/CDocTypeSetting.h"
@@ -258,6 +260,34 @@ Text ResourceString(std::uint32_t id)
 	sakura::wstring s;
 	sakura::platform::LoadResourceString(id, s);
 	return Text(s);
+}
+
+namespace {
+std::string RawBytes(const CMemory& m)
+{
+	if (m.GetRawLength() <= 0) return {};
+	return std::string(reinterpret_cast<const char*>(m.GetRawPtr()), static_cast<size_t>(m.GetRawLength()));
+}
+} // namespace
+
+std::optional<std::string> Base64Decode(const Text& text)
+{
+	// CallDecode は失敗時に ErrorMessage を出すので、DoDecode を呼んで App がメッセージを出す
+	CNativeW src(text.data(), text.size());
+	CMemory dst;
+	if (!CDecode_Base64Decode().DoDecode(src, &dst)) return std::nullopt;
+	return RawBytes(dst);
+}
+
+std::optional<UuDecodeResult> UuDecode(const Text& text)
+{
+	CNativeW src(text.data(), text.size());
+	CMemory dst;
+	CDecode_UuDecode decoder;
+	if (!decoder.DoDecode(src, &dst)) return std::nullopt;
+	WCHAR szPath[_MAX_PATH] = LTEXT("");
+	decoder.CopyFilename(szPath);
+	return UuDecodeResult{ RawBytes(dst), Text(szPath) };
 }
 
 bool Startup()

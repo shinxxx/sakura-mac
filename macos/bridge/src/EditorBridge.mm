@@ -620,6 +620,21 @@ static_assert(static_cast<NSInteger>(core::ImportResult::WriteFailed) == ECImpor
 	return ToNSString(core::ResourceString(static_cast<std::uint32_t>(resourceID)));
 }
 
++ (nullable NSData *)base64Decode:(NSString *)text
+{
+	const auto data = core::Base64Decode(ToText(text));
+	if (!data) return nil;
+	return [NSData dataWithBytes:data->data() length:data->size()];
+}
+
++ (nullable NSData *)uudecode:(NSString *)text fileName:(NSString * _Nullable * _Nullable)fileName
+{
+	const auto result = core::UuDecode(ToText(text));
+	if (!result) return nil;
+	if (fileName) *fileName = ToNSString(result->fileName);
+	return [NSData dataWithBytes:result->data.data() length:result->data.size()];
+}
+
 + (NSString *)settingsFilePath
 {
 	return ToNSString(core::SettingsFilePath());

@@ -78,6 +78,17 @@ UILanguage GetUILanguage();
 //! 按资源编号读界面字符串（原版的 LS()，当前的语言）。编号不存在时是空
 Text ResourceString(std::uint32_t id);
 
+//! Base64 解码（第 58 步。原版 Command_BASE64DECODE 的 CDecode_Base64Decode::DoDecode）。失败时 nullopt
+std::optional<std::string> Base64Decode(const Text& text);
+
+//! uudecode 的结果（第 58 步）：数据和 begin 行的文件名
+struct UuDecodeResult {
+	std::string data;
+	Text fileName;
+};
+//! uudecode（原版 Command_UUDECODE 的 CDecode_UuDecode::DoDecode・CopyFilename）。失败时 nullopt
+std::optional<UuDecodeResult> UuDecode(const Text& text);
+
 // ---------------------------------------------------------------------------
 // 导入设置（第 35 步）
 // ---------------------------------------------------------------------------
