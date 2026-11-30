@@ -26,11 +26,11 @@ extension EditorTextView {
     }
 
     /// 選択範囲の変換の命令（原版 IsFuncEnable：テキストが選択されていれば有効）
-    static let selectionConvertCodes: Set<Int> = [
+    static let selectionConvertCodes: Set<Int> = Set<Int>([
         ConvertCode.toLower, ConvertCode.toUpper, ConvertCode.toHankaku, ConvertCode.toZenkakuKata, ConvertCode.toZenkakuHira,
         ConvertCode.hankataToZenkata, ConvertCode.hankataToZenhira, ConvertCode.toZenei, ConvertCode.toHanei, ConvertCode.toHankata,
         ConvertCode.tabToSpace, ConvertCode.spaceToTab,
-    ].union(codeConvertCodes)
+    ]).union(codeConvertCodes)
 
     /// 第 58 步：コード変換（原版 Command_CODECNV_*。→SJIS 7 つ、SJIS→ 4 つ）。原版と同じく SJIS として変換する
     static let codeConvertCodes: Set<Int> = [

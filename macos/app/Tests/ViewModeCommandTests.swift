@@ -43,6 +43,7 @@ final class ViewModeCommandTests: XCTestCase {
         EditorTextView.chooseDecodeSaveURL = savedChoose
         EditorTextView.decodeErrorMessage = savedError
         SakuraDocument.viewModeCloseQuestion = nil
+        SakuraDocument.viewModeSaveMessage = nil
         FilePropertyDialog.runModal = nil
         for document in documents {
             for controller in document.windowControllers {
@@ -180,7 +181,7 @@ final class ViewModeCommandTests: XCTestCase {
         panelResult = url
         run(view, Code.uudecode)
         XCTAssertEqual(panels.first?.name, "sakura.txt")
-        XCTAssertEqual(panels.first?.folder, workDir.path, "初めのフォルダーは文書のフォルダー")
+        XCTAssertEqual(panels.first?.folder, (view.document.path as NSString).deletingLastPathComponent, "初めのフォルダーは文書のフォルダー")
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "sakura")
     }
 
@@ -307,12 +308,15 @@ final class ViewModeCommandTests: XCTestCase {
         XCTAssertFalse(document.validateUserInterfaceItem(save), "上書き保存は無効（原版 IsFuncEnable の F_FILESAVE）")
         XCTAssertFalse(document.canSaveInPlace)
         // 同じファイルへの保存は止める（原版 STR_SAVEAGENT_VIEW_FILE）
+        var messages: [String] = []
+        SakuraDocument.viewModeSaveMessage = { messages.append($0) }
         let done = expectation(description: "save")
         document.save(to: try XCTUnwrap(document.fileURL), ofType: "public.plain-text", for: .saveOperation) { error in
             XCTAssertNotNil(error)
             done.fulfill()
         }
         wait(for: [done], timeout: 5)
+        XCTAssertEqual(messages, [EditorCore.resourceString(EditorTextView.ViewModeString.saveViewFile)])
         XCTAssertEqual(try String(contentsOf: try XCTUnwrap(document.fileURL), encoding: .utf8), "abc")
         // 名前を付けて保存のダイアログはファイル名を入れない
         let panel = NSSavePanel()
@@ -339,7 +343,7 @@ final class ViewModeCommandTests: XCTestCase {
         let receiver = CloseReceiver()
         document.canClose(withDelegate: receiver, shouldClose: #selector(CloseReceiver.document(_:shouldClose:contextInfo:)), contextInfo: nil)
         XCTAssertEqual(asked.count, 1)
-        XCTAssertTrue(asked.first?.hasPrefix("close.txt\n") ?? false, asked.first ?? "")
+        XCTAssertTrue(asked.first?.hasPrefix(document.displayName + "\n") ?? false, asked.first ?? "")
         XCTAssertEqual(receiver.answers, [false])
         SakuraDocument.viewModeCloseQuestion = { _, _, answer in answer(.alertSecondButtonReturn) }	// いいえ：保存しないで閉じる
         document.canClose(withDelegate: receiver, shouldClose: #selector(CloseReceiver.document(_:shouldClose:contextInfo:)), contextInfo: nil)

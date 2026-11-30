@@ -166,7 +166,8 @@ final class SakuraDocument: NSDocument {
         // 第 58 步：ビューモードでは同じファイルに保存しない（原版 CSaveAgent::OnCheckSave → STR_SAVEAGENT_VIEW_FILE）
         if editor.viewMode, let fileURL, Self.encodingKey(fileURL) == Self.encodingKey(url) {
             NSSound.beep()
-            showMessage(EditorCore.resourceString(EditorTextView.ViewModeString.saveViewFile))
+            let message = EditorCore.resourceString(EditorTextView.ViewModeString.saveViewFile)
+            if let hook = Self.viewModeSaveMessage { hook(message) } else { showMessage(message) }
             completionHandler(CocoaError(.userCancelled))
             return
         }
@@ -448,6 +449,9 @@ final class SakuraDocument: NSDocument {
         if editor.viewMode { return }
         super.save(sender)
     }
+
+    /// 第 58 步：ビューモードで同じファイルに保存しようとしたときのメッセージ。単体テストで差し替える
+    static var viewModeSaveMessage: ((String) -> Void)?
 
     /// 第 58 步：ビューモードで閉じるときの問い合わせ。単体テストで差し替える（文書、メッセージ、答え）
     static var viewModeCloseQuestion: ((SakuraDocument, String, @escaping (NSApplication.ModalResponse) -> Void) -> Void)?
