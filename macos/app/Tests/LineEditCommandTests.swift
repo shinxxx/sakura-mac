@@ -420,13 +420,23 @@ final class LineEditCommandTests: XCTestCase {
         assertUndo("a\na\nb\nb\nb\nc\n")
 
         messages = []
+        // 1 行の中の選択：改行のある行は行全体になる（原版：終点が行頭でなく改行があれば次の行まで）ので 1 行のマージ
         view.setSelection(from: pos(0, 0), to: pos(0, 1))
-        run(Code.merge)	// 1 行の中（原版 IsLineOne）：何もしない
-        XCTAssertTrue(messages.isEmpty)
+        run(Code.merge)
         view.setSelection(from: pos(1, 0), to: pos(3, 0))
         run(Code.merge)
         XCTAssertEqual(text, "a\na\nb\nb\nb\nc\n")
-        XCTAssertEqual(messages, [L10n.tr("マージ可能な行がみつかりませんでした。", comment: "STR_ERR_DLGEDITVWCMDNW8")])
+        let notFound = L10n.tr("マージ可能な行がみつかりませんでした。", comment: "STR_ERR_DLGEDITVWCMDNW8")
+        XCTAssertEqual(messages, [notFound, notFound])
+    }
+
+    /// 改行のない最後の行の中の選択（原版 IsLineOne）：何もしない
+    func testMergeInLastLineDoesNothing() {
+        load("x", caret: pos(0, 0))
+        view.setSelection(from: pos(0, 0), to: pos(0, 1))
+        run(Code.merge)
+        XCTAssertEqual(text, "x")
+        XCTAssertTrue(messages.isEmpty)
     }
 
     func testMergeInBoxDoesNothing() {
