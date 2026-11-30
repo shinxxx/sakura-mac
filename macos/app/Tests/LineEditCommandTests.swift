@@ -78,8 +78,14 @@ final class LineEditCommandTests: XCTestCase {
 
     /// 撤销一次就回到 expected（命令是撤销的一步）
     private func assertUndo(_ expected: String, file: StaticString = #filePath, line: UInt = #line) {
+        let after = text
         XCTAssertEqual(view.document.undo(), .success, file: file, line: line)
         XCTAssertEqual(text, expected, "撤销一次回到原来", file: file, line: line)
+        // 重做一次回到操作后，再撤销一次又回到原来（撤销・重做都是一步）
+        XCTAssertEqual(view.document.redo(), .success, file: file, line: line)
+        XCTAssertEqual(text, after, "重做一次回到操作后", file: file, line: line)
+        XCTAssertEqual(view.document.undo(), .success, file: file, line: line)
+        XCTAssertEqual(text, expected, "再撤销一次回到原来", file: file, line: line)
         view.contentDidChange()
     }
 
