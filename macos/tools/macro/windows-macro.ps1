@@ -64,23 +64,36 @@ using System.Text;
 public static class SakuraDialogs {
 	delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
 	[DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr lParam);
+	[DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr hwnd, EnumProc proc, IntPtr lParam);
 	[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 	[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
-	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder s, int n);
-	[DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
-	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder s, int n);
-	[DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
+	[DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr hwnd);
 	[DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
-	[DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr hwnd, EnumProc proc, IntPtr lParam);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder s, int n);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder s, int n);
+	[DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
 	[DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr hwnd);
+	[DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
+	[DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+	[DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
 	static string ClassOf(IntPtr h) {
 		var c = new StringBuilder(64);
 		GetClassName(h, c, 64);
 		return c.ToString();
 	}
-	// sakura のプロセスのメッセージボックス（#32770 でアイコン〔ID 20〕のあるもの。「マクロ実行中」の窓は除く）の文字
-	// （ID 0xFFFF の STATIC）を読んで、ボタンを押したこと（WM_COMMAND BN_CLICKED）にして閉じる。閉じなければ WM_CLOSE。閉じるまで待つ
+	static string TextOf(IntPtr h) {
+		var b = new StringBuilder(1024);
+		if (h != IntPtr.Zero) GetWindowText(h, b, 1024);
+		return b.ToString();
+	}
+	static bool WaitClosed(IntPtr h, int ms) {
+		for (int i = 0; i < ms / 100 && IsWindow(h); i++) System.Threading.Thread.Sleep(100);
+		return !IsWindow(h);
+	}
 	static HashSet<IntPtr> seen = new HashSet<IntPtr>();
+	public static List<string> Log = new List<string>();
+	// sakura のプロセスのメッセージボックス（#32770。「マクロ実行中」の窓は除く）の文字（ID 0xFFFF の STATIC）を読んで、
+	// ボタンを押して閉じる（WM_COMMAND BN_CLICKED → BM_CLICK → WM_CLOSE の順に、閉じるまで）。どうやって閉じたかは Log に書く
 	public static List<string> Dismiss() {
 		var pids = new HashSet<uint>();
 		foreach (var p in Process.GetProcessesByName("sakura")) pids.Add((uint)p.Id);
@@ -88,27 +101,34 @@ public static class SakuraDialogs {
 		EnumWindows((h, l) => {
 			uint pid;
 			GetWindowThreadProcessId(h, out pid);
-			if (!pids.Contains(pid) || !IsWindowVisible(h)) return true;
-			if (ClassOf(h) == "#32770" && GetDlgItem(h, 20) != IntPtr.Zero && !seen.Contains(h)) found.Add(h);
+			if (pids.Contains(pid) && IsWindowVisible(h) && ClassOf(h) == "#32770" && !seen.Contains(h)) found.Add(h);
 			return true;
 		}, IntPtr.Zero);
 		var texts = new List<string>();
 		foreach (var h in found) {
+			var text = TextOf(GetDlgItem(h, 0xFFFF));
+			if (text.StartsWith("マクロ実行中")) continue;
 			seen.Add(h);
-			var s = GetDlgItem(h, 0xFFFF);
-			var b = new StringBuilder(1024);
-			if (s != IntPtr.Zero) GetWindowText(s, b, 1024);
-			texts.Add(b.ToString());
+			texts.Add(text);
 			var button = IntPtr.Zero;
+			var children = new StringBuilder();
 			EnumChildWindows(h, (c, l) => {
-				if (button == IntPtr.Zero && ClassOf(c) == "Button") button = c;
+				var cls = ClassOf(c);
+				children.AppendFormat(" [{0} {1} '{2}']", cls, GetDlgCtrlID(c), TextOf(c));
+				if (button == IntPtr.Zero && cls == "Button") button = c;
 				return true;
 			}, IntPtr.Zero);
+			Log.Add("dialog '" + TextOf(h) + "' enabled=" + IsWindowEnabled(h) + children);
 			if (button != IntPtr.Zero) PostMessage(h, 0x0111, (IntPtr)GetDlgCtrlID(button), button);	// WM_COMMAND BN_CLICKED
-			for (int i = 0; i < 20 && IsWindow(h); i++) System.Threading.Thread.Sleep(100);
-			if (IsWindow(h)) PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);	// WM_CLOSE
-			for (int i = 0; i < 30 && IsWindow(h); i++) System.Threading.Thread.Sleep(100);
-			if (IsWindow(h)) Console.WriteLine("::warning::dialog not closed");
+			if (WaitClosed(h, 2000)) { Log.Add("closed by WM_COMMAND"); continue; }
+			if (button != IntPtr.Zero) {
+				SetForegroundWindow(h);
+				IntPtr r;
+				SendMessageTimeout(button, 0x00F5, IntPtr.Zero, IntPtr.Zero, 0x0002, 2000, out r);	// BM_CLICK, SMTO_ABORTIFHUNG
+			}
+			if (WaitClosed(h, 2000)) { Log.Add("closed by BM_CLICK"); continue; }
+			PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);	// WM_CLOSE
+			Log.Add(WaitClosed(h, 3000) ? "closed by WM_CLOSE" : "not closed");
 		}
 		return texts;
 	}
@@ -118,7 +138,9 @@ $dialogs = @()
 $deadline = (Get-Date).AddMinutes(5)
 while ((Get-Date) -lt $deadline -and -not (Test-Path $done)) {
 	Start-Sleep -Milliseconds 500
-	foreach ($t in [SakuraDialogs]::Dismiss()) { $dialogs += $t; Write-Host "dialog: $t" }
+	foreach ($t in [SakuraDialogs]::Dismiss()) { $dialogs += $t }
+	foreach ($l in [SakuraDialogs]::Log) { Write-Host $l }
+	[SakuraDialogs]::Log.Clear()
 }
 if (-not (Test-Path $done)) {
 	# 止まったときの画面（メッセージボックス等）
