@@ -311,6 +311,17 @@ final class LineEditCommandTests: XCTestCase {
                        L10n.tr("★逆インデントは選択時のみ", comment: "STR_ERR_UNINDENT1"))
     }
 
+    /// 1 行（排版行）の中の選択は空白の入力で置き換える（原版 GetSelect().IsLineOne() → Command_WCHAR）
+    func testIndentSpaceWithSelectionInOneLineReplacesIt() {
+        load("abc\ndef\n")
+        view.setSelection(from: pos(0, 0), to: pos(0, 2))
+        run(Code.indentSpace)
+        XCTAssertEqual(text, " c\ndef\n")
+        assertCaret(0, 1)
+        XCTAssertNil(view.selection)
+        assertUndo("abc\ndef\n")
+    }
+
     func testIndentSpaceInBox() {
         load("abcd\nefgh\n")
         view.setBoxSelection(EditorBoxRange(top: 0, bottom: 1, left: w, right: 2 * w))

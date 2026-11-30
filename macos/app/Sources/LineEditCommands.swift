@@ -162,7 +162,7 @@ extension EditorTextView {
 
     /// SPACEインデント（F_INDENT_SPACE。原版 Command_INDENT(' ', INDENT_SPACE)）：
     /// 普通の選択は各行の先頭（折り返しの続き・空行を除く）、矩形選択は各行の矩形の前に空白を入れる。
-    /// 選択がなければ空白を一文字入力
+    /// 選択がない、または選択が 1 行（排版行）の中なら空白を一文字入力（選択は置き換え）
     @objc func indentSpace(_ sender: Any?) {
         guard !hasMarkedText() else { return }
         if let box = boxRange {
@@ -174,7 +174,9 @@ extension EditorTextView {
             indentBox(box, text: " ", kind: .space)
             return
         }
-        if let selected = selection {
+        // 通常選択（複数行）。1 行内の選択は空白の入力で置き換える（原版 GetSelect().IsLineOne()）
+        if let selected = selection,
+           document.layoutPosition(of: selected.from).line != document.layoutPosition(of: selected.to).line {
             let rows = selectedRows(selected)
             let bottom = document.indentLines(from: rows.top, to: rows.bottom, text: " ")
             selectRows(top: rows.top, bottom: bottom)

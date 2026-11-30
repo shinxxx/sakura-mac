@@ -43,13 +43,10 @@ function state(name) {
 function clip(name) {
 	put(name + ".clip", "[" + esc(Editor.GetClipboard(0)) + "]");
 }
-//! 文書を作る（行の配列。最後の行は改行なし）。カーソルは先頭
+//! 文書を作る（行の配列。最後の行は改行なし）。カーソルは先頭。改行は InsText で入れる（Char(13) の自動インデントを避ける）
 function setup(lines) {
 	clear();
-	for (var i = 0; i < lines.length; i++) {
-		if (i > 0) Editor.Char(13);
-		Editor.InsText(lines[i]);
-	}
+	Editor.InsText(lines.join("\r\n"));
 	Editor.MoveCursor(1, 1, 0);
 }
 function resetClip() {
