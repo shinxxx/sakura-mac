@@ -119,8 +119,9 @@ final class ConvertCommandTests: XCTestCase {
         (Code.toZenkakuHira, "カナかなｶﾅ", "かなかなかな"),
         (Code.hankataToZenkata, "カナかなｶﾅ", "カナかなカナ"),
         (Code.hankataToZenhira, "カナかなｶﾅ", "カナかなかな"),
-        (Code.tabToSpace, "\t", "    "),
-        (Code.spaceToTab, "    ", "\t"),
+        // 選択は 1 列目（「[」の後）から。TAB 幅 4：1 列目の TAB は 3 桁、1～4 列目の空白 4 つは TAB（4 列目まで）＋空白 1 つ
+        (Code.tabToSpace, "\t", "   "),
+        (Code.spaceToTab, "    ", "\t "),
     ]
 
     // MARK: - 命令表

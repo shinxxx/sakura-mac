@@ -218,8 +218,9 @@ final class CtrlCodeDialog: NSObject, NSWindowDelegate {
         code <= 0x1F ? "^" + String(UnicodeScalar(UInt8(0x40 + code))) : "^?"
     }
 
-    init?() {
-        guard let definition = PropDialogs.load("EditSupportDialogs")?.dialog("IDD_CTRLCODE") else { return nil }
+    /// dialogID は原版の IDD_CTRLCODE（引数なしの init() は NSObject の init と重なるので名前付きにする）
+    init?(dialogID: String = "IDD_CTRLCODE") {
+        guard let definition = PropDialogs.load("EditSupportDialogs")?.dialog(dialogID) else { return nil }
         page = PropPage(definition: definition)
         window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: true)
         window.title = definition.name
@@ -232,14 +233,13 @@ final class CtrlCodeDialog: NSObject, NSWindowDelegate {
         (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
         page.onButton = { [weak self] id in self?.buttonClicked(id) }
         if let list = page.list("IDC_LIST_CTRLCODE") {
-            // 列（原版 OnInitDialog：幅は一覧の幅の 15・15・15・46%）
-            let width = list.table.enclosingScrollView?.frame.width ?? 260
-            list.setColumns((0..<4).map { EditorCore.resourceString(Self.columnTitleID + $0) },
-                            widths: [15, 15, 15, 46].map { width * CGFloat($0) / 100 })
-            list.setRows(Self.entries.enumerated().map { index, entry in
+            let titles = (0..<4).map { EditorCore.resourceString(Self.columnTitleID + $0) }
+            let rows = Self.entries.enumerated().map { index, entry in
                 [String(format: "0x%02X", entry.code), Self.symbol(entry.code), entry.name,
                  EditorCore.resourceString(Self.descriptionID + index)]
-            })
+            }
+            list.setColumns(titles, widths: fitColumns(list, titles: titles, rows: rows))
+            list.setRows(rows)
             list.onDoubleClick = { [weak self] _, _ in self?.buttonClicked("IDOK") }
             list.select(0)	// 原版：最初の行を選択
             list.table.identifier = NSUserInterfaceItemIdentifier("CtrlCodeList")
@@ -248,6 +248,33 @@ final class CtrlCodeDialog: NSObject, NSWindowDelegate {
     }
 
     var list: PropList? { page.list("IDC_LIST_CTRLCODE") }
+
+    /// 列の幅。原版 OnInitDialog は一覧の幅の 15・15・15・46% だが、Mac の文字は広く説明が切れるので、
+    /// 各列を文字に合わせ、残りを説明の列に足す。それでも入らないときは対話框と一覧を右へ広げ、ボタンも右へずらす（第 57 步）
+    private func fitColumns(_ list: PropList, titles: [String], rows: [[String]]) -> [CGFloat] {
+        guard let scroll = list.table.enclosingScrollView else { return [] }
+        list.table.columnAutoresizingStyle = .noColumnAutoresizing
+        let font = PropPage.font
+        var widths = titles.indices.map { index in
+            ([titles[index]] + rows.map { $0[index] })
+                .map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }.max()! + 12
+        }
+        let spacing = list.table.intercellSpacing.width * CGFloat(widths.count)
+        let available = scroll.contentSize.width - spacing
+        let total = widths.reduce(0, +)
+        if total <= available {
+            widths[widths.count - 1] += available - total
+        } else {
+            let extra = ceil(total - available)
+            for view in page.view.subviews where view !== scroll {
+                view.frame.origin.x += extra	// 一覧の下のボタン（一覧の右端に揃えたまま）
+            }
+            scroll.frame.size.width += extra
+            page.view.frame.size.width += extra
+            window.setContentSize(page.view.frame.size)
+        }
+        return widths
+    }
 
     /// 表記の文字のキー（原版 LVN_KEYDOWN の vKey。@ [ \ ] ^ _ ? も）：その行を選んで決定
     func selectKey(_ key: String) -> Bool {

@@ -575,6 +575,9 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
             left = min(left, max(0, frame.minX - (group.minX + Self.groupMargin)))
             right = min(right, max(0, group.maxX - Self.groupMargin - frame.maxX))
         }
+        // ページの右端・左端の外には出さない（第 57 步：IDD_CTRLCODE のヘルプは右端から 2 単位）
+        left = min(left, max(0, frame.minX))
+        right = min(right, max(0, view.frame.width - frame.maxX))
         for other in definition.controls where other.id != id && other.kind != "group" {
             let r = Self.rect(other.frame)
             guard r.maxY > frame.minY, r.minY < frame.maxY else { continue }
