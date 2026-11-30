@@ -66,6 +66,8 @@ extension EditorTextView {
     /// 文字が変わったときだけ出し、選択がなくなったら自分の出した文字だけ消す（ほかのメッセージは消さない）
     func updateSelectionInfo() {
         guard statusBarView != nil else { return }	// 原版もステータスバーがないときは何もしない
+        // インクリメンタルサーチ中は I-Search のメッセージを残す（原版は Redraw で選択範囲情報を出した後に ISearchSetStatusMsg で上書きする）
+        guard !isearch.isActive else { return }
         let message = selectionInfoMessage
         if message.isEmpty {
             if let shown = selectionInfoShown {
