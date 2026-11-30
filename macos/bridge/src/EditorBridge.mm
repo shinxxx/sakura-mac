@@ -2534,6 +2534,52 @@ static ECSearchResult *InvalidViewResult()
 - (NSString *)convertEolToNewLine:(NSString *)text { return ToNSString(_doc->ConvertEolToNewLine(ToText(text))); }
 - (ECPosition)deleteLayoutLine:(NSInteger)line x:(NSInteger)x { return FromCore(_doc->DeleteLayoutLine(ClampInt32(line), ClampInt32(x))); }
 
+// ----- 单词・行单位的编辑、ソート、トリム（第 56 步） -----
+
+static void StoreLineBlock(const std::optional<core::Document::LineBlock>& b, ECLineBlock* block)
+{
+	if (b && block) *block = ECLineBlock{ b->fromLine, b->toLine, b->removed };
+}
+
+- (BOOL)duplicateLayoutLine:(ECLayoutPosition)caret caret:(nullable ECPosition *)newCaret
+{
+	core::Position c{};
+	if (!_doc->DuplicateLayoutLine(ToCore(caret), &c)) return NO;
+	if (newCaret) *newCaret = FromCore(c);
+	return YES;
+}
+
+- (ECPosition)convertRange:(ECRange)range code:(NSInteger)code
+{
+	return FromCore(_doc->ConvertRange(ToCore(range), static_cast<core::FunctionCode>(ClampInt32(code))));
+}
+
+- (ECPosition)convertBox:(ECBoxRange)box code:(NSInteger)code
+{
+	return FromCore(_doc->ConvertBox(ToCore(box), static_cast<core::FunctionCode>(ClampInt32(code))));
+}
+
+- (BOOL)sortLines:(ECRange)selection ascending:(BOOL)ascending block:(nullable ECLineBlock *)block
+{
+	const auto b = _doc->SortLines(ToCore(selection), ascending);
+	StoreLineBlock(b, block);
+	return b.has_value();
+}
+
+- (BOOL)sortBoxLines:(ECBoxRange)box ascending:(BOOL)ascending block:(nullable ECLineBlock *)block
+{
+	const auto b = _doc->SortBoxLines(ToCore(box), ascending);
+	StoreLineBlock(b, block);
+	return b.has_value();
+}
+
+- (BOOL)mergeLines:(ECRange)selection block:(nullable ECLineBlock *)block
+{
+	const auto b = _doc->MergeLines(ToCore(selection));
+	StoreLineBlock(b, block);
+	return b.has_value();
+}
+
 // ----- アウトライン解析（第 42 步） -----
 
 - (ECOutlineResult *)analyzeOutline:(ECOutlineType)type

@@ -1652,7 +1652,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
     }
 
-    private func replace(_ range: EditorRange, with text: String) {
+    func replace(_ range: EditorRange, with text: String) {
         var end = EditorPosition()
         guard document.replace(range, with: text, newEnd: &end) == .success else {
             NSSound.beep()
@@ -1721,20 +1721,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 排版位置 → 逻辑位置（光标用：不放在行末之后）
-    private func logicPosition(row r: Int, x: Int) -> EditorPosition {
+    func logicPosition(row r: Int, x: Int) -> EditorPosition {
         if r >= document.layoutLineCount { return document.endPosition }
         let p = document.logicPosition(of: EditorLayoutPosition(line: r, x: x))
         return EditorPosition(line: p.line, column: min(p.column, lineLength(p.line)))
     }
 
     /// 光标的排版位置
-    private var caretLayoutPosition: EditorLayoutPosition {
+    var caretLayoutPosition: EditorLayoutPosition {
         let c = caretRowAndIndex
         return EditorLayoutPosition(line: c.row, x: Int(row(c.row).xs[min(c.index, row(c.row).xs.count - 1)]))
     }
 
     /// 几个编辑合成撤销的一步，之后光标放在 body 返回的位置
-    private func edit(_ body: () -> EditorPosition) {
+    func edit(_ body: () -> EditorPosition) {
         document.beginEdit()
         let position = body()
         document.endEdit()
@@ -1754,7 +1754,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 写进剪贴板（原版 MySetClipboardData）
-    private func setClipboard(_ text: String, column: Bool = false, line: Bool = false) {
+    func setClipboard(_ text: String, column: Bool = false, line: Bool = false) {
         pasteboard.clearContents()
         var types: [NSPasteboard.PasteboardType] = [.string]
         if column { types.append(Self.columnSelectType) }
@@ -1903,7 +1903,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 矩形选择中的输入、TAB（原版 Command_INDENT）：每行插入，之后矩形往右移
-    private func indentBox(_ box: EditorBoxRange, text: String, kind: EditorIndentKind) {
+    func indentBox(_ box: EditorBoxRange, text: String, kind: EditorIndentKind) {
         var newCaret = caret
         var newBox = box
         edit {
@@ -1914,14 +1914,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 普通选择的多行范围：排版行 top～bottom（不包括 bottom）。终点在行首时不包括那一行（原版相同）
-    private func selectedRows(_ selection: EditorRange) -> (top: Int, bottom: Int) {
+    func selectedRows(_ selection: EditorRange) -> (top: Int, bottom: Int) {
         let from = document.layoutPosition(of: selection.from)
         let to = document.layoutPosition(of: selection.to)
         return (from.line, to.x > 0 ? to.line + 1 : to.line)
     }
 
     /// 缩进之后选择整行（原版：行頭から行頭まで、カーソルは終点）
-    private func selectRows(top: Int, bottom: Int) {
+    func selectRows(top: Int, bottom: Int) {
         let anchor = logicPosition(row: top, x: 0)
         caret = logicPosition(row: bottom, x: 0)
         textChanged()
@@ -1995,17 +1995,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 没有选择时与原版相同，当作 TAB 输入；矩形选择时不能执行
     override func insertBacktab(_ sender: Any?) {
         guard !hasMarkedText() else { return }
-        if boxRange != nil {
-            NSSound.beep()
-            return
-        }
-        guard let selected = selection else {
-            insertTab(sender)
-            return
-        }
-        let rows = selectedRows(selected)
-        let bottom = document.unindentLines(from: rows.top, to: rows.bottom, character: 0x09)
-        selectRows(top: rows.top, bottom: bottom)
+        unindent(character: 0x09)	// 第 56 步：逆SPACEインデントと共通（LineEditCommands.swift）。選択なしは「★逆インデントは選択時のみ」
     }
 
     /// BackSpace（F_DELETE_BACK）：有选择时删除选择范围，否则删除光标前的一个字
@@ -2198,7 +2188,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return validateSearchMenuItem(menuItem) ?? validateCursorMenuItem(menuItem) ?? validateModeMenuItem(menuItem)
                 ?? validateISearchMenuItem(menuItem) ?? validateDiffMenuItem(menuItem) ?? validateKeywordHelpMenuItem(menuItem)
                 ?? validateTagJumpMenuItem(menuItem) ?? validateKeyMacroMenuItem(menuItem)
-                ?? validateWindowBarMenuItem(menuItem) ?? validateStep55MenuItem(menuItem) ?? true
+                ?? validateWindowBarMenuItem(menuItem) ?? validateStep55MenuItem(menuItem) ?? validateLineEditMenuItem(menuItem) ?? true
         }
     }
 

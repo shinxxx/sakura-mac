@@ -51,6 +51,7 @@
 #include "outline/CFuncInfo.h"
 #include "outline/CFuncInfoArr.h"
 #include "mem/CMemoryIterator.h"
+#include "convert/CConvert.h"
 #include "config/app_constants.h"
 #include "env/CDocTypeManager.h"
 #include "doc/CDocTypeSetting.h"
@@ -2034,12 +2035,21 @@ struct Document::Impl {
 		if (0 < nDataLen) {
 			StringToOpeLineData(pData, nDataLen, insData, opeSeq);
 		}
+		return ReplaceLinesWithUndo(range, insData, opeSeq);
+	}
+
+	/*!
+		按行的数据替换（原版 ReplaceData_CEditView3 的 COpeLineData：Command_SORT・Command_MERGE）。
+		insData 的每一行是带换行符的一行，序号是 opeSeq（opeBuf.GetNextSeq()）。内容会被移走
+	*/
+	CLogicPoint ReplaceLinesWithUndo(const CLogicRange& range, COpeLineData& insData, int opeSeq)
+	{
 		auto* pcReplaceOpe = new CReplaceOpe();
 		pcReplaceOpe->m_ptCaretPos_PHY_Before = range.GetFrom();
 		pcReplaceOpe->m_ptCaretPos_PHY_To = range.GetTo();
 		COpeLineData deleted;
 		int nInsSeq = 0;
-		const CLogicPoint ptNew = ReplaceRaw(range, 0 < nDataLen ? &insData : nullptr, &deleted, opeSeq, &nInsSeq);
+		const CLogicPoint ptNew = ReplaceRaw(range, insData.empty() ? nullptr : &insData, &deleted, opeSeq, &nInsSeq);
 		pcReplaceOpe->m_pcmemDataDel.swap(deleted);
 		pcReplaceOpe->m_ptCaretPos_PHY_After = ptNew;
 		pcReplaceOpe->m_nOrgInsSeq = nInsSeq;
@@ -3928,6 +3938,295 @@ Position Document::DeleteLayoutLine(std::int32_t layoutLine, std::int32_t x)
 		xNew = LineIndexToColumn(d.layout, pcNew, nIndex);
 	}
 	return LayoutToLogicInLine(*this, LayoutPosition{ layoutLine, static_cast<std::int32_t>(xNew) });
+}
+
+// ----- 単語・行単位の編集、ソート、トリム（第 56 步） -----
+
+bool Document::DuplicateLayoutLine(const LayoutPosition& caret, Position* pCaret)
+{
+	// Command_DUPLICATELINE：行頭に移動して、その排版行（改行を含む）を挿入、カーソルは次の行の同じ位置
+	auto& d = *m_impl;
+	const CLayout* pcLayout = d.layout.SearchLineByLayoutY(CLayoutInt(caret.line));
+	if (caret.line < 0 || !pcLayout) return false;
+	const bool bCRLF = pcLayout->GetLayoutEol().IsValid();
+	const bool bAddCRLF = !bCRLF && caret.line == static_cast<std::int32_t>(d.layout.GetLineCount()) - 1;
+	// ※pcLayout->GetLengthWithEOL() は EOL の長さを必ず 1 にするので使えない（原版のコメント）
+	Text buf(pcLayout->GetPtr(), pcLayout->GetLengthWithoutEOL() + pcLayout->GetLayoutEol().GetLen());
+	if (bAddCRLF) {
+		buf.append(d.newLineEol.GetValue2(), d.newLineEol.GetLen());
+	}
+	BeginEdit();
+	InsertAtLayout(LayoutPosition{ caret.line, 0 }, buf);
+	EndEdit();
+	if (pCaret) *pCaret = LayoutToLogicInLine(*this, LayoutPosition{ caret.line + 1, caret.x });
+	return true;
+}
+
+namespace {
+
+//! CConversionFacade の変換（原版 CEditView::ConvSelectedArea の中）。nStartColumn は桁（TAB の位置）
+void ConvertText(const CLayoutMgr& layout, const STypeConfig& type, EFunctionCode code, int nStartColumn, CNativeW& data)
+{
+	CConversionFacade(layout.GetTabSpaceKetas(), nStartColumn, ExtEolEnabled(), type.m_encoding, GetCharWidthCache())
+		.ConvMemory(code, data);
+}
+
+} // namespace
+
+Position Document::ConvertRange(const Range& range, FunctionCode code)
+{
+	// ConvSelectedArea の通常選択：選択範囲のテキスト（GetSelectedDataSimple）を変換して ReplaceData_CEditView
+	auto& d = *m_impl;
+	if (!d.IsValidPosition(range.from) || !d.IsValidPosition(range.to) || range.to < range.from) return range.to;
+	const Text text = GetText(range);
+	CNativeW cmemBuf(text.data(), text.size());
+	const int nLayoutXDefault = std::max<int>(1, static_cast<int>(d.layout.GetWidthPerKeta()));
+	const int nStartColumn = LogicToLayout(range.from).x / nLayoutXDefault;
+	ConvertText(d.layout, d.typeConfig, static_cast<EFunctionCode>(code), nStartColumn, cmemBuf);
+	BeginEdit();
+	const CLogicPoint ptNew = d.ReplaceWithUndo(CLogicRange(ToLogic(range.from), ToLogic(range.to)),
+												cmemBuf.GetStringPtr(), static_cast<int>(cmemBuf.GetStringLength()));
+	EndEdit();
+	return FromLogic(ptNew);
+}
+
+Position Document::ConvertBox(const BoxRange& box, FunctionCode code)
+{
+	// ConvSelectedArea の矩形選択：下の行から、各行の矩形の部分を削除して変換したものを同じ位置に挿入
+	auto& d = *m_impl;
+	const bool bExtEol = ExtEolEnabled();
+	const int nLayoutXDefault = std::max<int>(1, static_cast<int>(d.layout.GetWidthPerKeta()));
+	BeginEdit();
+	for (std::int32_t nLineNum = box.bottom; nLineNum >= box.top; nLineNum--) {
+		CLogicInt nLineLen;
+		const CLayout* pcLayout = nullptr;
+		const WCHAR* pLine = d.layout.GetLineStr(CLayoutInt(nLineNum), &nLineLen, &pcLayout);
+		if (!pLine) continue;
+		const CLogicInt nIdxFrom = LineColumnToIndex(d.layout, pcLayout, CLayoutInt(box.left));
+		CLogicInt nIdxTo = LineColumnToIndex(d.layout, pcLayout, CLayoutInt(box.right));
+		for (CLogicInt i = nIdxFrom; i <= nIdxTo && i < nLineLen; ++i) {
+			if (WCODE::IsLineDelimiter(pLine[i], bExtEol)) {
+				nIdxTo = i;
+				break;
+			}
+		}
+		if (nIdxTo - nIdxFrom <= 0) continue;
+		// 指定位置の指定長データ削除（DeleteData2）、変換、挿入（InsertData_CEditView）
+		CNativeW cmemBuf(&pLine[nIdxFrom], nIdxTo - nIdxFrom);
+		const int nStartColumn = static_cast<int>(LineIndexToColumn(d.layout, pcLayout, nIdxFrom)) / nLayoutXDefault;
+		ConvertText(d.layout, d.typeConfig, static_cast<EFunctionCode>(code), nStartColumn, cmemBuf);
+		const CLogicRange sRange(LayoutIndexToLogic(pcLayout, nIdxFrom), LayoutIndexToLogic(pcLayout, nIdxTo));
+		d.ReplaceWithUndo(sRange, cmemBuf.GetStringPtr(), static_cast<int>(cmemBuf.GetStringLength()));
+	}
+	EndEdit();
+	// 挿入データの先頭位置（矩形の左上）へカーソルを移動
+	return LayoutToLogicInLine(*this, LayoutPosition{ box.top, box.left });
+}
+
+namespace {
+
+//! Command_SORT の SORTDATA
+struct SortData {
+	const CNativeW* pLine;
+	const WCHAR* pKey;
+	int nKeyLen;
+};
+
+//! 原版 CNativeW_comp：終端 NUL を含めて wmemcmp（WCHAR は符号なしの 16 ビット）
+int CompareNativeW(const CNativeW& lhs, const CNativeW& rhs)
+{
+	const int n = std::min(lhs.GetStringLength(), rhs.GetStringLength()) + 1;
+	for (int i = 0; i < n; ++i) {
+		const auto a = static_cast<std::uint16_t>(i < lhs.GetStringLength() ? lhs.GetStringPtr()[i] : 0);
+		const auto b = static_cast<std::uint16_t>(i < rhs.GetStringLength() ? rhs.GetStringPtr()[i] : 0);
+		if (a != b) return a < b ? -1 : 1;
+	}
+	return 0;
+}
+
+//! 原版 CStringRef_comp：短い方の長さまで wmemcmp、同じなら長さの差
+int CompareKey(const SortData& x, const SortData& y)
+{
+	const int n = std::min(x.nKeyLen, y.nKeyLen);
+	for (int i = 0; i < n; ++i) {
+		const auto a = static_cast<std::uint16_t>(x.pKey[i]);
+		const auto b = static_cast<std::uint16_t>(y.pKey[i]);
+		if (a != b) return a < b ? -1 : 1;
+	}
+	return x.nKeyLen - y.nKeyLen;
+}
+
+//! CViewCalc::LineColumnToIndex( const CDocLine*, CLayoutInt )：論理行の先頭からの桁 nColumn の位置
+CLogicInt DocLineColumnToIndex(const CLayoutMgr& mgr, const CDocLine* pcDocLine, CLayoutInt nColumn)
+{
+	CMemoryIterator it(pcDocLine, mgr.GetTabSpace(), mgr.m_tsvInfo, mgr.GetWidthPerKeta(), mgr.GetCharSpacing());
+	while (!it.end()) {
+		it.scanNext();
+		if (it.getColumn() + it.getColumnDelta() > nColumn) {
+			break;
+		}
+		it.addDelta();
+	}
+	return it.getIndex();
+}
+
+} // namespace
+
+namespace {
+
+//! Command_SORT・Command_MERGE の通常選択の対象行：終端が行頭でなく、その行に改行があればその行も入れる
+std::pair<std::int32_t, std::int32_t> SelectedLogicLines(const CDocLineMgr& lines, const Range& selection)
+{
+	std::int32_t toLine = selection.to.line;
+	if (selection.to.column > 0) {
+		const CDocLine* pcDocLine = lines.GetLine(CLogicInt(toLine));
+		if (pcDocLine && pcDocLine->GetEol().IsValid()) {
+			toLine++;
+		}
+	}
+	return { selection.from.line, toLine };
+}
+
+} // namespace
+
+std::optional<Document::LineBlock> Document::SortLines(const Range& selection, bool ascending)
+{
+	auto& d = *m_impl;
+	const auto [fromLine, toLine] = SelectedLogicLines(d.lines, selection);
+	if (fromLine == toLine) return std::nullopt;	// 行選択されてない（IsLineOne）
+	return SortLogicLines(fromLine, toLine, ascending, std::nullopt);
+}
+
+std::optional<Document::LineBlock> Document::SortBoxLines(const BoxRange& boxIn, bool ascending)
+{
+	auto& d = *m_impl;
+	BoxRange box = boxIn;
+	if (box.left == box.right) {
+		box.right = static_cast<std::int32_t>(d.layout.GetMaxLineLayout());	// 折り返し幅
+	}
+	const std::int32_t fromLine = LayoutToLogic(LayoutPosition{ box.top, box.left }).line;
+	const std::int32_t toLine = LayoutToLogic(LayoutPosition{ box.bottom, box.right }).line + 1;
+	if (fromLine == toLine) return std::nullopt;
+	return SortLogicLines(fromLine, toLine, ascending, std::pair{ box.left, box.right });
+}
+
+std::optional<Document::LineBlock> Document::SortLogicLines(std::int32_t fromLine, std::int32_t toLine, bool ascending,
+															std::optional<std::pair<std::int32_t, std::int32_t>> columns)
+{
+	// Command_SORT：論理行を改行を含めて（矩形選択のときはその範囲をキーに）安定ソートして置き換える
+	auto& d = *m_impl;
+	const bool bExtEol = ExtEolEnabled();
+	toLine = std::min<std::int32_t>(toLine, d.lines.GetLineCount());	// 原版は [EOF] より下の矩形で落ちる
+	if (toLine <= fromLine) return std::nullopt;
+	std::vector<SortData> sta;
+	sta.reserve(std::max(0, toLine - fromLine));
+	for (std::int32_t i = fromLine; i < toLine; i++) {
+		const CDocLine* pcDocLine = d.lines.GetLine(CLogicInt(i));
+		if (!pcDocLine) continue;
+		const CNativeW& cmemLine = pcDocLine->_GetDocLineDataWithEOL();
+		const WCHAR* pLine = cmemLine.GetStringPtr();
+		if (!pLine) continue;
+		SortData st{ &cmemLine, LTEXT(""), 0 };
+		if (columns) {
+			const CLogicInt nLineLenWithoutEOL = pcDocLine->GetLengthWithoutEOL();
+			const CLogicInt nColumnFrom = DocLineColumnToIndex(d.layout, pcDocLine, CLayoutInt(columns->first));
+			const CLogicInt nColumnTo = DocLineColumnToIndex(d.layout, pcDocLine, CLayoutInt(columns->second));
+			if (nColumnTo < nLineLenWithoutEOL) {			// BOX選択範囲の右端が行内に収まっている場合
+				st.pKey = &pLine[nColumnFrom];
+				st.nKeyLen = nColumnTo - nColumnFrom;
+			} else if (nColumnFrom < nLineLenWithoutEOL) {	// BOX選択範囲の右端が行末より右にはみ出している場合
+				st.pKey = &pLine[nColumnFrom];
+				st.nKeyLen = nLineLenWithoutEOL - nColumnFrom;
+			}
+		}
+		sta.push_back(st);
+	}
+	// 最後の行に改行がなければそのポインタ
+	const CNativeW* pStrLast = nullptr;
+	if (!sta.empty()) {
+		const CNativeW* pLast = sta.back().pLine;
+		const int nlen = pLast->GetStringLength();
+		if (0 < nlen && !WCODE::IsLineDelimiter(pLast->GetStringPtr()[nlen - 1], bExtEol)) {
+			pStrLast = pLast;
+		}
+	}
+	if (columns) {
+		std::stable_sort(sta.begin(), sta.end(), [ascending](const SortData& x, const SortData& y) {
+			return ascending ? CompareKey(x, y) < 0 : CompareKey(x, y) > 0;
+		});
+	} else {
+		std::stable_sort(sta.begin(), sta.end(), [ascending](const SortData& x, const SortData& y) {
+			return ascending ? CompareNativeW(*x.pLine, *y.pLine) < 0 : CompareNativeW(*x.pLine, *y.pLine) > 0;
+		});
+	}
+	COpeLineData repData;
+	repData.resize(sta.size());
+	const int opeSeq = d.opeBuf.GetNextSeq();
+	for (size_t i = 0; i < sta.size(); i++) {
+		repData[i].nSeq = opeSeq;
+		repData[i].cmemLine.SetString(sta[i].pLine->GetStringPtr(), sta[i].pLine->GetStringLength());
+		if (pStrLast == sta[i].pLine) {
+			// 元最終行に改行がないのでつける
+			repData[i].cmemLine.AppendString(d.newLineEol.GetValue2(), d.newLineEol.GetLen());
+		}
+	}
+	if (pStrLast && !repData.empty()) {
+		// 最終行の改行を削除
+		CNativeW& last = repData.back().cmemLine;
+		int nLen = last.GetStringLength();
+		while (0 < nLen && WCODE::IsLineDelimiter(last[nLen - 1], bExtEol)) {
+			nLen--;
+		}
+		last._SetStringLength(nLen);
+	}
+	const CLogicPoint ptFrom(CLogicInt(0), CLogicInt(fromLine));
+	const CLogicPoint ptTo = toLine < d.lines.GetLineCount() ? CLogicPoint(CLogicInt(0), CLogicInt(toLine)) : ToLogic(EndPosition());
+	BeginEdit();
+	d.ReplaceLinesWithUndo(CLogicRange(ptFrom, ptTo), repData, opeSeq);
+	EndEdit();
+	return LineBlock{ fromLine, toLine, 0 };
+}
+
+std::optional<Document::LineBlock> Document::MergeLines(const Range& selection)
+{
+	// Command_MERGE：連続する同じ論理行（改行を含めて比べる）を 1 行にまとめる
+	auto& d = *m_impl;
+	auto [fromLine, toLine] = SelectedLogicLines(d.lines, selection);
+	if (fromLine == toLine) return std::nullopt;	// 行選択されてない
+	toLine = std::min<std::int32_t>(toLine, d.lines.GetLineCount());
+	const int nLinesBefore = d.lines.GetLineCount();
+	std::vector<std::pair<const WCHAR*, int>> lineArr;
+	const WCHAR* pLinew = nullptr;
+	int nLineLenw = 0;
+	bool bMerge = false;
+	for (std::int32_t i = fromLine; i < toLine; i++) {
+		CLogicInt nLineLen;
+		const WCHAR* pLine = d.lines.GetLine(CLogicInt(i))->GetDocLineStrWithEOL(&nLineLen);
+		if (!pLine) continue;
+		if (!pLinew || nLineLen != nLineLenw || !std::equal(pLine, pLine + nLineLen, pLinew)) {
+			lineArr.emplace_back(pLine, static_cast<int>(nLineLen));
+		} else {
+			bMerge = true;
+		}
+		pLinew = pLine;
+		nLineLenw = nLineLen;
+	}
+	if (bMerge) {
+		COpeLineData repData;
+		repData.resize(lineArr.size());
+		const int opeSeq = d.opeBuf.GetNextSeq();
+		for (size_t idx = 0; idx < lineArr.size(); idx++) {
+			repData[idx].nSeq = opeSeq;
+			repData[idx].cmemLine.SetString(lineArr[idx].first, lineArr[idx].second);
+		}
+		const CLogicPoint ptFrom(CLogicInt(0), CLogicInt(fromLine));
+		const CLogicPoint ptTo = toLine < d.lines.GetLineCount() ? CLogicPoint(CLogicInt(0), CLogicInt(toLine)) : ToLogic(EndPosition());
+		BeginEdit();
+		d.ReplaceLinesWithUndo(CLogicRange(ptFrom, ptTo), repData, opeSeq);
+		EndEdit();
+	}
+	const std::int32_t removed = nLinesBefore - d.lines.GetLineCount();
+	return LineBlock{ fromLine, toLine - removed, removed };
 }
 
 } // namespace sakura::core
