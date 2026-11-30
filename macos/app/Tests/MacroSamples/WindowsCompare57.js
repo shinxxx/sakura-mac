@@ -60,13 +60,15 @@ Editor.ChangeWrapColumn(20);
 
 // ----- 12 の変換：一行の文字（英数・全角英数・カナ・ひらがな・半角カナ・濁点・ギリシャ・キリル・ラテン 1・記号） -----
 var MIX = ["AbＣｄ12３ カナかなｶﾅｶﾞﾊﾟヴ", "ΑβЁжÀé!＃"];
+// 矩形は桁で選ぶので、幅がフォントで違う文字（ギリシャ・キリル・ラテン 1：Windows の MS ゴシックは全角幅、Mac は半角幅）を使わない
+var MIXBOX = ["AbＣｄ12３ カナかなｶﾅｶﾞﾊﾟヴ", "ｶﾞａB!＃かナ"];
 var CONV = ["ToLower", "ToUpper", "ToHankaku", "ToHankata", "ToZenKata", "ToZenHira",
 	"HanKataToZenKata", "HanKataToZenHira", "ToZenEi", "ToHanEi"];
 for (var k = 0; k < CONV.length; k++) {
 	var f = CONV[k];
 	setup(MIX); Editor.SelectAll(); Editor[f](); state(f + ".all");
 	setup(MIX); select(2, 2, 1, 3); Editor[f](); state(f + ".backward");
-	setup(MIX); box(1, 3, 2, 9); Editor[f](); state(f + ".box");
+	setup(MIXBOX); box(1, 3, 2, 9); Editor[f](); state(f + ".box");
 }
 // 選択なし：何もしない
 setup(MIX); Editor.MoveCursor(1, 2, 0); Editor.ToUpper(); state("toupper.none");
