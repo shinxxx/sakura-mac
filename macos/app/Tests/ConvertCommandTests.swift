@@ -326,10 +326,10 @@ final class ConvertCommandTests: XCTestCase {
                 // 列の合計は一覧の幅に収まる（横スクロールしない）
                 let total = columns.reduce(0) { $0 + $1.width + list.table.intercellSpacing.width }
                 XCTAssertLessThanOrEqual(total, (list.table.enclosingScrollView?.contentSize.width ?? 0) + 1, language)
-                // ボタンの右端は一覧の右端に揃う（原版）。Mac のボタンの枠は見た目より 4 点ほど広い
+                // ボタンの右端は一覧の右端に揃う（原版）
                 let scroll = try XCTUnwrap(list.table.enclosingScrollView)
                 let help = try XCTUnwrap(dialog.window.contentView?.subviews.compactMap { $0 as? NSButton }.map(\.frame.maxX).max())
-                XCTAssertEqual(help, scroll.frame.maxX + 4, accuracy: 4.5, language)
+                XCTAssertEqual(help, scroll.frame.maxX, accuracy: 0.5, language)
             }
         }
     }
