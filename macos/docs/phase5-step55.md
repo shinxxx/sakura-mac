@@ -38,6 +38,8 @@
   对象 0 共通设定的字体、1 タイプ別設定的字体（タイプ別フォント打开）、2 一时（不保存）。
 - SelectCountMode：0 文字数⇔バイト数 切换、1 文字数、2 バイト数（每个窗口，不保存）。0 以外的初始状态用共通设定「選択文字数をバイト単位で表示」。
   菜单的勾表示「バイト数」。选择范围信息（「6 chars (2 lines) selected.」「10 bytes (2 lines) selected.」「box selecting」「selecting」）出在状态栏的消息处（原版也只在有状态栏时出）。
+- ChangeInsertSpace：只对 TAB インデント（TAB 键、宏 IndentTab）起作用。宏 Char(9) 总是 TAB 字符（原版 Command_WCHAR；Mac 版以前把 Char(9) 当作 TAB 键，改成与原版相同）。
+- GetStrLayoutLength 的第 2 个参数（开始位置）是排版的单位（点），Windows 版是一字 7 点，与 Mac 版不同，比较宏里不比较。
 - GetLineAttribute：行 0 是光标的行，负数・超出范围・种类 0～4 以外失败。
 - オートスクロール（原版 OnMBUTTONDOWN・OnMBUTTONUP・OnMOUSEMOVE・AutoScrollOnTimer）：
   - 「中クリック」分配了オートスクロール（原版的默认）时：点一下开始、再点一下结束；按着拖动（超过 4 点）时放开就结束。

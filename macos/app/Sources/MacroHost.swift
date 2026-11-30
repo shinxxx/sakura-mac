@@ -704,7 +704,8 @@ enum MacroHost {
 // MARK: - 編集画面の側（マクロ用の操作）
 
 extension EditorTextView {
-    /// 文字入力（原版 Command_WCHAR、Command_IME_CHAR）：CR・LF は改行、TAB は TAB 入力、ほかは一文字入力
+    /// 文字入力（原版 Command_WCHAR、Command_IME_CHAR）：CR・LF は改行、ほかは一文字入力。
+    /// TAB もその文字（第 55 步：原版の Command_WCHAR は「SPACEの挿入」を見ない。SPACE にするのは TAB インデント F_INDENT_TAB）
     func macroInsertCharacter(_ value: Int, code: Int) {
         var value = value, code = code
         // CharIme の上位バイトが 0 なら Char と同じ（原版 Command_IME_CHAR）
@@ -714,10 +715,6 @@ extension EditorTextView {
         }
         if code == MacroHost.Code.wchar && (value == 0x0D || value == 0x0A) {
             insertNewline(nil)
-            return
-        }
-        if value == 0x09 && code == MacroHost.Code.wchar {
-            insertTab(nil)
             return
         }
         guard let scalar = Unicode.Scalar(UInt32(truncatingIfNeeded: value & 0xFFFF)) ?? Unicode.Scalar(0xFFFD) else { return }

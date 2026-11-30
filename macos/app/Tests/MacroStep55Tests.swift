@@ -249,8 +249,10 @@ final class MacroStep55Tests: XCTestCase {
         XCTAssertTrue(view.document.insertSpace)
         XCTAssertEqual(function(MacroHost.Code.chgInsSpace, [.int(2)]), .int(1), "0・1 以外は取得だけ")
         XCTAssertTrue(view.document.insertSpace)
-        view.macroInsertCharacter(9, code: MacroHost.Code.wchar)
+        _ = CommandTable.perform(30260, from: view)	// F_INDENT_TAB（TAB キー）
         XCTAssertEqual(text, String(repeating: " ", count: view.document.viewSettings.tabColumns), "TAB の代わりに空白")
+        view.macroInsertCharacter(9, code: MacroHost.Code.wchar)
+        XCTAssertTrue(text.hasSuffix("\t"), "Char(9) はいつも TAB の文字（原版 Command_WCHAR）")
         XCTAssertTrue(command(MacroHost.Code.chgInsSpace, ["0"]), "命令としても使える")
         XCTAssertFalse(view.document.insertSpace)
         XCTAssertNil(function(MacroHost.Code.chgInsSpace, []))

@@ -112,8 +112,8 @@ put("sametype", Editor.IsSameTypeExt("c", "cpp") + "," + Editor.IsSameTypeExt("c
 put("strwidth", Editor.GetStrWidth("ab\tあ") + "," + Editor.GetStrWidth("ab\tあ", 3) + "," + Editor.GetStrWidth("𠮷ｱ") + "," +
 	Editor.GetStrWidth("abc\r\n") + "," + Editor.GetStrWidth("") + "," + Editor.GetStrWidth("\t", 2));
 var dw = Editor.GetDefaultCharLength();
-put("strlayout", (Editor.GetStrLayoutLength("abc") / dw) + "," + (Editor.GetStrLayoutLength("ab\tあ") / dw) + "," +
-	(Editor.GetStrLayoutLength("\t", 3) / dw));
+// 2 つ目の引数（開始位置）はレイアウトの単位（点）なので比べない（Windows は一文字 7 点）
+put("strlayout", (Editor.GetStrLayoutLength("abc") / dw) + "," + (Editor.GetStrLayoutLength("ab\tあ") / dw));
 
 // ----- 行属性 -----
 setup();
@@ -124,16 +124,17 @@ put("attr.bookmark", Editor.GetLineAttribute(1, 2) + "," + Editor.GetLineAttribu
 put("attr.diff", Editor.GetLineAttribute(1, 3) + "," + Editor.GetLineAttribute(2, 3));
 put("attr.funclist", Editor.GetLineAttribute(1, 4));
 
-// ----- SPACEの挿入 -----
+// ----- SPACEの挿入（TAB インデント IndentTab に効く。Char(9) はいつも TAB の文字） -----
 clear();
 put("insspace.old", Editor.ChangeInsertSpace(1));
-Editor.Char(9);
+Editor.IndentTab();
 Editor.InsText("x");
+Editor.IndentTab();
 Editor.Char(9);
-put("insspace.on", "[" + docText() + "]");
+put("insspace.on", "[" + docText().replace(/\t/g, "<TAB>") + "]");
 put("insspace.get", Editor.ChangeInsertSpace(2));
 put("insspace.off", Editor.ChangeInsertSpace(0));
-Editor.Char(9);
+Editor.IndentTab();
 Editor.InsText("y");
 put("insspace.after", "[" + docText().replace(/\t/g, "<TAB>") + "]");
 
