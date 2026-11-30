@@ -61,6 +61,7 @@ enum UITesting {
         // 第 50 步：`-SakuraUITestingInputSource` 指定时，编辑区用这个输入法（真的日文・中文输入法的测试），否则只用英文
         EditorTextView.romanInputOnly = editorInputSource == nil
         if editorInputSource != nil { watchKeysPasteboard() }
+        watchMousePasteboard()	// 第 55 步：中ボタンのオートスクロール
         // 对话框的输入栏（窗口的 field editor）也只用英文输入：中文输入法是默认时，测试输入的小写字母会变成拼音的未确定文字
         // 输入栏每次成为输入对象时都切换（第二个输入栏会拿到新的 input context，只在窗口变成 key 时切换一次不够）
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
@@ -181,6 +182,80 @@ enum UITesting {
             }
             press(0)
         }
+    }
+
+    // MARK: - 第 55 步：中ボタン（オートスクロール）
+
+    /// XCUITest は中ボタンを押せない（クリック・ドラッグは左ボタンだけ）。測試那边把操作を
+    /// `jp.sakura-editor.uitesting.mouse` 剪贴板に書くと、App が中ボタンの事件（CGEvent → NSEvent）を作って編集区に渡す
+    /// （CGEvent は送らないので辅助功能的权限は要らない）。マウスの位置は EditorTextView.autoScrollMouseLocation を差し替える。
+    /// - `down <dx> <dy>`：編集区の真ん中で中ボタンを押し、(dx, dy) 点（右・下が正）動かす（ドラッグ）
+    /// - `click`：中ボタンを押して放す（動かさない）
+    /// - `move <dx> <dy>`：真ん中から (dx, dy) 点の位置にマウスを動かす（ボタンは押さない）
+    /// - `up`：中ボタンを放す
+    /// 終わったら「DONE mode=… drag=… ticks=… top=… cursor=… marker=…」を書く（ticks はその操作までの 0.2 秒ごとのスクロールの回数）
+    static let mousePasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting.mouse")
+    private static var mouseChangeCount = 0
+    private static var mouseOrigin = NSPoint.zero
+    private static var mouseLocation = NSPoint.zero
+
+    private static func watchMousePasteboard() {
+        let board = NSPasteboard(name: mousePasteboardName)
+        board.clearContents()
+        mouseChangeCount = board.changeCount
+        EditorTextView.autoScrollMouseLocation = { mouseLocation }
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+            guard board.changeCount != mouseChangeCount else { return }
+            mouseChangeCount = board.changeCount
+            guard let command = board.string(forType: .string), !command.hasPrefix("DONE"),
+                  let view = NSApp.keyWindow?.firstResponder as? EditorTextView else { return }
+            let result = performMouse(command.split(separator: " ").map(String.init), view: view)
+            board.clearContents()
+            board.setString("DONE " + result, forType: .string)
+            mouseChangeCount = board.changeCount
+        }
+    }
+
+    private static func middleEvent(_ type: CGEventType) -> NSEvent? {
+        CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: type,
+                mouseCursorPosition: .zero, mouseButton: .center).flatMap { NSEvent(cgEvent: $0) }
+    }
+
+    private static func performMouse(_ words: [String], view: EditorTextView) -> String {
+        let dx = words.count > 1 ? CGFloat(Double(words[1]) ?? 0) : 0
+        let dy = words.count > 2 ? CGFloat(Double(words[2]) ?? 0) : 0
+        func center() {
+            guard let window = view.window else { return }
+            let rect = view.convert(view.visibleRect, to: nil)
+            mouseOrigin = window.convertPoint(toScreen: NSPoint(x: rect.midX, y: rect.midY))
+            mouseLocation = mouseOrigin
+        }
+        switch words.first {
+        case "down":
+            center()
+            EditorTextView.autoScrollTickCount = 0
+            if let e = middleEvent(.otherMouseDown) { view.otherMouseDown(with: e) }
+            mouseLocation = NSPoint(x: mouseOrigin.x + dx, y: mouseOrigin.y - dy)	// 画面の座標は上が正
+            if let e = middleEvent(.otherMouseDragged) { view.otherMouseDragged(with: e) }
+        case "click":
+            if view.autoScroll.mode == 0 {
+                center()
+                EditorTextView.autoScrollTickCount = 0
+            }
+            if let e = middleEvent(.otherMouseDown) { view.otherMouseDown(with: e) }
+            if let e = middleEvent(.otherMouseUp) { view.otherMouseUp(with: e) }
+        case "move":
+            mouseLocation = NSPoint(x: mouseOrigin.x + dx, y: mouseOrigin.y - dy)
+            _ = view.autoScrollMouseMoved()
+        case "up":
+            if let e = middleEvent(.otherMouseUp) { view.otherMouseUp(with: e) }
+        default:
+            return "unknown"
+        }
+        view.window?.update()
+        let s = view.autoScroll
+        return "mode=\(s.mode) drag=\(s.dragMode ? 1 : 0) ticks=\(EditorTextView.autoScrollTickCount) top=\(view.topVisibleRow)"
+            + " cursor=\(s.mode == 2 ? view.autoScrollCursorName : "-") marker=\(s.marker?.superview != nil ? 1 : 0)"
     }
 
     private static func selectEditorInputSource(_ editor: EditorTextView) {

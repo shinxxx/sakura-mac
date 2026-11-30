@@ -523,6 +523,13 @@ bool SetCommonSettings(const Text& section, const std::vector<std::pair<Text, Te
 	return true;
 }
 
+std::int32_t TypeIndexOfExtension(const Text& extension)
+{
+	if (!IsStarted()) return 0;
+	// 原版 CDocTypeManager::GetDocumentTypeOfExt（宏 IsCurTypeExt・IsSameTypeExt）
+	return CDocTypeManager().GetDocumentTypeOfExt(extension.c_str()).GetIndex();
+}
+
 std::vector<TypeSettingInfo> TypeSettings()
 {
 	std::vector<TypeSettingInfo> result;
@@ -1819,6 +1826,19 @@ FunctionCode FunctionForKey(std::uint16_t keyCode, std::uint8_t modifiers)
 	if (!IsStarted() || 0x100 <= keyCode || 8 <= modifiers) return 0;
 	const auto& bind = GetDllShareData().m_Common.m_sKeyBind;
 	// 原版 CKeyBind::GetFuncCode：键码→表的下标（m_VKeyToKeyNameArr）
+	const int idx = bind.m_VKeyToKeyNameArr[keyCode];
+	if (idx < 0 || bind.m_nKeyNameArrNum < idx || int(std::size(bind.m_pKeyNameArr)) <= idx) return 0;
+	const KEYDATA& key = bind.m_pKeyNameArr[idx];
+	if (key.m_nKeyCode != keyCode) return 0;
+	return key.m_nFuncCodeArr[modifiers];
+}
+
+FunctionCode FunctionForMouse(std::int32_t button, std::uint8_t modifiers)
+{
+	// 原版 CEditView::OnMBUTTONDOWN 等：m_pKeyNameArr[MOUSEFUNCTION_*]。键码 VKEX_DBL_CLICK（0x100）+ button 的那一项
+	if (!IsStarted() || button < 0 || 10 <= button || 8 <= modifiers) return 0;
+	const auto& bind = GetDllShareData().m_Common.m_sKeyBind;
+	const int keyCode = 0x100 + button;
 	const int idx = bind.m_VKeyToKeyNameArr[keyCode];
 	if (idx < 0 || bind.m_nKeyNameArrNum < idx || int(std::size(bind.m_pKeyNameArr)) <= idx) return 0;
 	const KEYDATA& key = bind.m_pKeyNameArr[idx];
@@ -6120,6 +6140,263 @@ std::unique_ptr<PrintLayout> Document::CreatePrintLayout(const PrintSetting& set
 	Impl* impl = m_impl.get();
 	source.activateColors = [impl] { impl->ActivateColors(); };
 	return CreatePrintLayoutMac(source, setting);
+}
+
+// ---------------------------------------------------------------------------
+// 宏用的小命令（第 55 步）
+// ---------------------------------------------------------------------------
+
+Result Document::PutFile(const Text& path, Encoding encoding, const std::optional<Text>& selection) const
+{
+	// 原版 CViewCommander::Command_PUTFILE
+	const auto& d = *m_impl;
+	if (path.empty()) return Result::InvalidArgument;
+	ECodeType nSaveCharCode = static_cast<ECodeType>(encoding);
+	if (nSaveCharCode == CODE_AUTODETECT) nSaveCharCode = static_cast<ECodeType>(d.info.encoding);
+	if (!IsValidCodeOrCPType(nSaveCharCode)) return Result::InvalidArgument;
+	std::unique_ptr<CCodeBase> pcSaveCode(CCodeFactory::CreateCodeBase(nSaveCharCode, 0));
+	bool bBom = false;
+	if (CCodeTypeName(nSaveCharCode).UseBom()) {
+		bBom = d.info.bom;
+	}
+	if (selection) {
+		// 選択範囲を出力
+		CNativeW cMem;
+		if (bBom) {
+			CNativeW cmemBom;
+			CUnicode().GetBom(cmemBom._GetMemory());
+			cMem.AppendNativeData(cmemBom);
+		}
+		cMem.AppendString(selection->c_str(), selection->size());
+		CMemory cDst;
+		const EConvertResult e = pcSaveCode->UnicodeToCode(cMem, &cDst);
+		if (e == RESULT_FAILURE) return Result::Failed;
+		try {
+			if (0 < cDst.GetRawLength()) {
+				CBinaryOutputStream out(path.c_str(), true);
+				out.Write(cDst.GetRawPtr(), cDst.GetRawLength());
+				out.Close();
+			}
+		}
+		catch (const CError_FileOpen&) {
+			return Result::Failed;
+		}
+		catch (const CError_FileWrite&) {
+			return Result::Failed;
+		}
+		return FromConvertResult(e);
+	}
+	// ファイル全体を出力（CWriteManager::WriteFile_From_CDocLineMgr、改行コードは変換しない）
+	EConvertResult nRetVal = RESULT_COMPLETE;
+	try {
+		CBinaryOutputStream out(path.c_str(), true);
+		bool first = true;
+		for (const CDocLine* pcDocLine = d.lines.GetDocLineTop(); first || pcDocLine; first = false) {
+			CNativeW cstrSrc;
+			if (first) {
+				CMemory cstrBomCheck;
+				pcSaveCode->GetBom(&cstrBomCheck);
+				if (bBom && 0 < cstrBomCheck.GetRawLength()) CUnicode().GetBom(cstrSrc._GetMemory());
+			}
+			if (pcDocLine) cstrSrc.AppendNativeData(pcDocLine->_GetDocLineDataWithEOL());
+			CMemory cmemOutputBuffer;
+			const EConvertResult e = pcSaveCode->UnicodeToCode(cstrSrc, &cmemOutputBuffer);
+			if (e == RESULT_LOSESOME) nRetVal = RESULT_LOSESOME;
+			if (e == RESULT_FAILURE) throw CError_FileWrite();
+			out.Write(cmemOutputBuffer.GetRawPtr(), cmemOutputBuffer.GetRawLength());
+			if (pcDocLine) pcDocLine = pcDocLine->GetNextLine();
+		}
+		out.Close();
+	}
+	catch (const CError_FileOpen&) {
+		return Result::Failed;
+	}
+	catch (const CError_FileWrite&) {
+		return Result::Failed;
+	}
+	return FromConvertResult(nRetVal);
+}
+
+std::optional<Text> Document::ReadFileForInsert(const Text& path, Encoding encoding, Result* pResult) const
+{
+	// 原版 CViewCommander::Command_INSFILE の読み込み
+	const auto& d = *m_impl;
+	if (pResult) *pResult = Result::Failed;
+	if (path.empty()) return std::nullopt;
+	ECodeType nSaveCharCode = static_cast<ECodeType>(encoding);
+	if (nSaveCharCode == CODE_AUTODETECT) {
+		EditInfo fi;
+		if (CMRUFile().GetEditInfo(path.c_str(), &fi)) {
+			nSaveCharCode = fi.m_nCharCode;
+		} else {
+			nSaveCharCode = static_cast<ECodeType>(d.info.encoding);
+		}
+	}
+	// ここまできて文字コードが決定しないならどこかおかしい
+	if (!IsValidCodeOrCPType(nSaveCharCode)) nSaveCharCode = CODE_SJIS;
+	EConvertResult eRet = RESULT_COMPLETE;
+	Text result;
+	try {
+		CFileLoad cfl(d.typeConfig.m_encoding);
+		cfl.FileOpen(path.c_str(), true, nSaveCharCode, 0);
+		CNativeW cBuf;
+		CEol cEol;
+		EConvertResult eRead;
+		while (RESULT_FAILURE != (eRead = cfl.ReadLine(&cBuf, &cEol))) {
+			if (eRead == RESULT_LOSESOME) eRet = RESULT_LOSESOME;
+			result.append(cBuf.GetStringPtr(), cBuf.GetStringLength());
+		}
+		cfl.FileClose();
+	}
+	catch (const CError_FileOpen&) {
+		return std::nullopt;
+	}
+	catch (const CError_FileRead&) {
+		return std::nullopt;
+	}
+	if (pResult) *pResult = FromConvertResult(eRet);
+	return result;
+}
+
+std::optional<Document::LineAttributes> Document::GetLineAttributes(std::int32_t line) const
+{
+	// 原版 CMacro::HandleFunction の F_GETLINEATTRIBUTE
+	const auto& d = *m_impl;
+	if (line < 0) return std::nullopt;
+	const CDocLine* pcDocLine = d.lines.GetLine(CLogicInt(line));
+	if (pcDocLine == nullptr) return std::nullopt;
+	LineAttributes a;
+	a.modified = CModifyVisitor().IsLineModified(pcDocLine, d.opeBuf.GetNoModifiedSeq());
+	a.modifiedSeq = pcDocLine->m_sMark.m_cModified.GetSeq();
+	a.bookmarked = pcDocLine->m_sMark.m_cBookmarked;
+	a.diff = static_cast<DiffMark>(static_cast<int>(pcDocLine->m_sMark.m_cDiffmarked));
+	a.funcListMark = pcDocLine->m_sMark.m_cFuncList.GetFuncListMark();
+	return a;
+}
+
+bool Document::InsertSpace() const
+{
+	return m_impl->typeConfig.m_bInsSpace;
+}
+
+void Document::SetInsertSpace(bool on)
+{
+	m_impl->typeConfig.m_bInsSpace = on;
+}
+
+std::int32_t Document::StrWidth(const Text& text, std::int32_t startColumn) const
+{
+	// 原版 CMacro::HandleFunction の F_GETSTRWIDTH
+	const auto& d = *m_impl;
+	const WCHAR* pLine = text.c_str();
+	int nLen = static_cast<int>(text.size());
+	if (2 <= nLen && pLine[nLen - 2] == WCODE::CR && pLine[nLen - 1] == WCODE::LF) {
+		nLen--;
+	}
+	const int nTabWidth = std::max<int>(1, (Int)d.layout.GetTabSpaceKetas());
+	int nPosX = startColumn - 1;
+	for (int i = 0; i < nLen; ) {
+		if (pLine[i] == WCODE::TAB) {
+			nPosX += nTabWidth - (nPosX % nTabWidth);
+		} else {
+			nPosX += (Int)CNativeW::GetKetaOfChar(pLine, nLen, i);
+		}
+		i += std::max(1, (int)(Int)CNativeW::GetSizeOfChar(pLine, nLen, i));
+	}
+	nPosX -= startColumn - 1;
+	return nPosX;
+}
+
+std::int32_t Document::StrLayoutLength(const Text& text, std::int32_t startColumn) const
+{
+	// 原版 CMacro::HandleFunction の F_GETSTRLAYOUTLENGTH
+	const auto& d = *m_impl;
+	CDocLine tmpDocLine;
+	tmpDocLine.SetDocLineString(text.c_str(), static_cast<int>(text.size()), ExtEolEnabled());
+	const int tmpLenWithEol1 = tmpDocLine.GetLengthWithoutEOL() + (0 < tmpDocLine.GetEol().GetLen() ? 1 : 0);
+	const CLayoutInt offset(startColumn - 1);
+	const CLayout tmpLayout(&tmpDocLine, CLogicPoint(0, 0), CLogicInt(tmpLenWithEol1), COLORIDX_TEXT, offset, nullptr);
+	const CLayoutInt width = LineIndexToColumn(d.layout, &tmpLayout, tmpDocLine.GetLengthWithEOL()) - offset;
+	return (Int)width;
+}
+
+Text Document::SelectionInfoMessage(bool hasSelection, const LayoutPosition& fromPos, const LayoutPosition& toPos,
+	bool box, bool selectingLock, bool byByte) const
+{
+	// 原版 CViewSelect::PrintSelectionInfoMsg（差分だけ変換する最適化はしない。結果は同じ）
+	const auto& d = *m_impl;
+	const CLayoutInt nLineCount = d.layout.GetLineCount();
+	if (!hasSelection || fromPos.line >= nLineCount) {
+		if (box) return Text(u"box selecting");
+		if (selectingLock) return Text(u"selecting");
+		return {};
+	}
+	const CLayoutPoint from(CLayoutInt(fromPos.x), CLayoutInt(fromPos.line));
+	const CLayoutPoint to(CLayoutInt(toPos.x), CLayoutInt(toPos.line));
+	int select_line;
+	if (to.y >= nLineCount) {	// 最終行が実在しない
+		select_line = (Int)(nLineCount - from.y + 1);
+	} else {
+		select_line = (Int)(to.y - from.y + 1);
+	}
+	WCHAR msg[128];
+	if (box) {
+		// 矩形の場合は幅と高さだけでごまかす
+		int select_col = std::abs((Int)(from.x - to.x));
+		const int nLayoutXDefault = std::max<int>(1, (Int)d.layout.GetWidthPerKeta());
+		auto_sprintf(msg, u"%d col (%dpx) * %d lines selected.", select_col / nLayoutXDefault, select_col, select_line);
+		return Text(msg);
+	}
+	int select_sum = 0;
+	const CLayout* pcLayout = d.layout.SearchLineByLayoutY(from.GetY2());
+	if (pcLayout) {
+		if (byByte) {
+			// 最終行の処理
+			pcLayout = d.layout.SearchLineByLayoutY(to.GetY2());
+			if (pcLayout) {
+				if (LineColumnToIndex(d.layout, pcLayout, to.GetX2()) == 0) --select_line;
+			} else {
+				--select_line;
+			}
+			// 選択範囲の文字（原版 GetSelectedDataSimple）を文書の文字コードに変換したバイト数
+			CLogicPoint ptFrom, ptTo;
+			d.layout.LayoutToLogic(from, &ptFrom);
+			d.layout.LayoutToLogic(to, &ptTo);
+			const Text sel = GetText(Range{ Position{ (Int)ptFrom.y, (Int)ptFrom.x }, Position{ (Int)ptTo.y, (Int)ptTo.x } });
+			CNativeW cmemW(sel.c_str(), sel.size());
+			CMemory cmemCode;
+			std::unique_ptr<CCodeBase> pCode(CCodeFactory::CreateCodeBase(static_cast<ECodeType>(d.info.encoding), false));
+			pCode->UnicodeToCode(cmemW, &cmemCode);
+			select_sum = (int)cmemCode.GetRawLength();
+		} else {
+			// 文字数でカウント
+			if (from.y == to.y) {
+				select_sum = (Int)(LineColumnToIndex(d.layout, pcLayout, to.GetX2()) - LineColumnToIndex(d.layout, pcLayout, from.GetX2()));
+			} else {
+				select_sum = (Int)(pcLayout->GetLengthWithoutEOL() + pcLayout->GetLayoutEol().GetLen()
+					- LineColumnToIndex(d.layout, pcLayout, from.GetX2()));
+				CLayoutInt nLineNum = from.GetY2() + CLayoutInt(1);
+				const CLayoutInt nLineTo = to.GetY2();
+				pcLayout = d.layout.SearchLineByLayoutY(nLineNum);
+				for (; nLineNum < nLineTo && pcLayout; ++nLineNum) {
+					const CLogicInt eolLen = pcLayout->GetLayoutEol().GetLen();
+					select_sum += (Int)(pcLayout->GetLengthWithEOL() - (eolLen ? 1 : 0) + eolLen);
+					pcLayout = pcLayout->GetNextLayout();
+				}
+				// 最終行の処理
+				pcLayout = d.layout.SearchLineByLayoutY(nLineNum);
+				if (pcLayout) {
+					const int last_line_chars = (Int)LineColumnToIndex(d.layout, pcLayout, to.GetX2());
+					select_sum += last_line_chars;
+					if (last_line_chars == 0) --select_line;
+				} else {
+					--select_line;
+				}
+			}
+		}
+	}
+	auto_sprintf(msg, u"%d %s (%d lines) selected.", select_sum, (byByte ? u"bytes" : u"chars"), select_line);
+	return Text(msg);
 }
 
 } // namespace sakura::core

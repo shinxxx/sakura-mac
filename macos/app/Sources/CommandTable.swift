@@ -63,6 +63,7 @@ enum CommandTable {
         30372: #selector(EditorTextView.jumpHistorySet(_:)),		// F_JUMPHIST_SET
         30380: #selector(EditorTextView.wndScrollDown(_:)),			// F_WndScrollDown
         30381: #selector(EditorTextView.wndScrollUp(_:)),			// F_WndScrollUp
+        30384: #selector(EditorTextView.autoScrollCommand(_:)),		// F_AUTOSCROLL オートスクロール（第 55 步：AutoScroll.swift）
         30400: #selector(EditorTextView.selectCurrentWord(_:)),		// F_SELECTWORD
         30403: #selector(EditorTextView.selectCurrentLine(_:)),		// F_SELECTLINE
         30410: #selector(EditorTextView.beginSelection(_:)),		// F_BEGIN_SEL
@@ -127,6 +128,7 @@ enum CommandTable {
         // 設定（第 27、28 步）
         31120: #selector(EditorTextView.showFontPanel(_:)),			// F_FONT フォント設定
         31122: #selector(EditorTextView.fontSizeUp(_:)),			// F_SETFONTSIZEUP フォントサイズ拡大（第 34 步）
+        31144: #selector(EditorTextView.selectCountModeCommand(_:)),	// F_SELECT_COUNT_MODE 文字カウントの方法（第 55 步：MacroFileCommands.swift）
         31123: #selector(EditorTextView.fontSizeDown(_:)),			// F_SETFONTSIZEDOWN フォントサイズ縮小
         31140: #selector(EditorTextView.wrapWindowWidthToggle(_:)),	// F_WRAPWINDOWWIDTH 現在のウィンドウ幅で折り返し
         31141: #selector(EditorTextView.wrapNone(_:)),				// F_TMPWRAPNOWRAP
@@ -171,6 +173,7 @@ enum CommandTable {
 
         // ウィンドウ（第 26 步）
         31320: #selector(NSWindow.performClose(_:)),				// F_WINCLOSE 閉じる
+        31360: #selector(EditorTextView.redrawCommand(_:)),			// F_REDRAW 再描画（第 55 步）
         31340: Selector(("activateNextWindow:")),					// F_NEXTWINDOW（AppDelegate）
         31341: Selector(("activatePreviousWindow:")),				// F_PREVWINDOW（AppDelegate）
 
@@ -208,6 +211,10 @@ enum CommandTable {
     @discardableResult
     static func perform(_ code: Int, from responder: NSResponder?) -> Bool {
         guard let selector = selector(for: code) else { return false }
+        // 第 55 步：F_AUTOSCROLL 以外の命令でオートスクロールを終わる（原版 CViewCommander::HandleCommand）
+        if let view = responder as? EditorTextView, view.autoScroll.mode != 0, code != EditorTextView.autoScrollCode {
+            view.autoScrollExit()
+        }
         // 第 45 步：キーマクロの記録中なら記録する（原版 CViewCommander::HandleCommand）
         if let view = responder as? EditorTextView { KeyMacroRecorder.shared.record(code, view: view) }
         let sender = CommandSender(code)

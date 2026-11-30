@@ -91,6 +91,17 @@ CSV 加了两列：「Mac 版」（已移植／未移植／不移植）和「Mac
 
 不移植的 18 项：沙盒下不可行的 9 项、VBScript・PPA・Python 宏、插件、文件独占锁、任务托盘、ctags（GPL）、タグジャンプ一覧（原版也没有处理）、外部帮助。
 
+## 第 55 步之后（2026-11-30）
+
+上架前必须的 3 项（F_FILESAVEAS・F_AUTOSCROLL・F_SETFONTSIZE）和宏用的 12 项移植了（[phase5-step55.md](phase5-step55.md)）。MVP 全部已移植。
+
+| 优先级 | 已移植 | 未移植 | 不移植 |
+| --- | ---: | ---: | ---: |
+| MVP | 150 | 0 | 0 |
+| 追平 | 164 | 122 | 1 |
+| 可选 | 4 | 11 | 17 |
+| **合计（469）** | **318** | **133** | **18** |
+
 ## 如何重新生成
 
 「Mac 版」两列：`python3 macos/tools/feature_matrix_status.py`（`--check` 只检查）。

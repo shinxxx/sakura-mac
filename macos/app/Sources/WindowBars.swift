@@ -183,6 +183,7 @@ extension EditorWindowController {
             let texts = textView.statusBarTexts(encoding: editorDocument.encoding, bom: editorDocument.hasBOM)
             for (part, text) in texts { statusBar.setText(part, text) }
             statusBar.isRecording = KeyMacroRecorder.shared.isRecording(in: window)
+            textView.updateSelectionInfo()	// 第 55 步：選択範囲情報メッセージ（原版 PrintSelectionInfoMsg）
         }
         if let toolbarView {
             toolbarView.updateStates()

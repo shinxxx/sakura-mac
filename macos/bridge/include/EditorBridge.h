@@ -645,6 +645,10 @@ NS_SWIFT_NAME(EditorCore)
 @property (class, readonly, copy) NSArray<ECKeyBinding *> *keyBindings;
 //! 这个按键（Windows 虚拟键码）和修饰键分配的功能。没有分配时是 0
 + (ECCommand)commandForKeyCode:(NSInteger)keyCode modifiers:(ECKeyModifiers)modifiers NS_SWIFT_NAME(command(forKeyCode:modifiers:));
+//! 鼠标按钮分配的功能（第 55 步。button 是原版 MOUSEFUNCTION_*：2 中クリック、3・4 サイドボタン）。没有分配时是 0
++ (ECCommand)commandForMouseButton:(NSInteger)button modifiers:(ECKeyModifiers)modifiers NS_SWIFT_NAME(command(forMouseButton:modifiers:));
+//! 拡張子 → タイプ別設定的编号（第 55 步。原版 GetDocumentTypeOfExt：宏 IsCurTypeExt・IsSameTypeExt）
++ (NSInteger)typeIndexOfExtension:(NSString *)extension NS_SWIFT_NAME(typeIndex(ofExtension:));
 //! 换行符的文字（"\r\n" 等）
 + (NSString *)textOfEol:(ECEol)eol NS_SWIFT_NAME(text(ofEol:));
 
@@ -658,6 +662,8 @@ NS_SWIFT_NAME(EditorCore)
 + (BOOL)encodingBOMDefault:(ECEncoding)encoding NS_SWIFT_NAME(bomDefault(_:));
 //! 能否作为タイプ別設定的デフォルトの文字コード（原版 CCodeTypeName::CanDefault，第 40 步）
 + (BOOL)encodingCanBeDefault:(ECEncoding)encoding NS_SWIFT_NAME(canBeDefault(_:));
+//! 有效的编码（原版 IsValidCodeOrCPType。第 55 步：宏 FileSaveAs 的文字コード）
++ (BOOL)isValidEncoding:(ECEncoding)encoding NS_SWIFT_NAME(isValidEncoding(_:));
 
 //! 「最近使ったファイル」菜单里显示的历史（新的在前，「ファイルの履歴MAX」个）（第 31 步）
 @property (class, readonly, copy) NSArray<ECRecentFile *> *recentFiles;
@@ -1825,6 +1831,24 @@ NS_SWIFT_NAME(EditorDocument)
 //! 0：成功、1：scope が違う、2：名前が違う、5：ない
 - (NSInteger)deleteCookie:(NSString *)scope name:(NSString *)name NS_SWIFT_NAME(deleteCookie(scope:name:));
 - (NSString *)cookieNames:(NSString *)scope NS_SWIFT_NAME(cookieNames(scope:));
+
+// ----- 宏用的小命令（第 55 步） -----
+//! 作業中ファイルの一時出力（原版 Command_PUTFILE）。selection 不是 nil 时只写这些文字。文书的文件名、修改标记不变
+- (ECResult)putFileToPath:(NSString *)path encoding:(ECEncoding)encoding selection:(nullable NSString *)selection
+	NS_SWIFT_NAME(putFile(path:encoding:selection:));
+//! キャレット位置にファイル挿入的读入（原版 Command_INSFILE）。AutoDetect 是历史里的编码或文书的编码。打不开时 nil
+- (nullable NSString *)readFileForInsertAtPath:(NSString *)path encoding:(ECEncoding)encoding NS_SWIFT_NAME(readFileForInsert(path:encoding:));
+//! 行属性（原版 GetLineAttribute）：0 変更行、1 変更の番号、2 ブックマーク、3 差分、4 関数リストマーク。行・种类不对时 NO
+- (BOOL)lineAttribute:(NSInteger)line type:(NSInteger)type value:(NSInteger *)value NS_SWIFT_NAME(lineAttribute(_:type:value:));
+//! SPACEの挿入（原版 ChangeInsertSpace：这个文书的类型别设置的复制）
+@property BOOL insertSpace;
+//! 文字列幅取得（原版 GetStrWidth）：半角单位。startColumn 从 1 起
+- (NSInteger)strWidth:(NSString *)text startColumn:(NSInteger)startColumn NS_SWIFT_NAME(strWidth(_:startColumn:));
+//! 文字列のレイアウト幅取得（原版 GetStrLayoutLength）：排版的宽度（点）
+- (NSInteger)strLayoutLength:(NSString *)text startColumn:(NSInteger)startColumn NS_SWIFT_NAME(strLayoutLength(_:startColumn:));
+//! 選択範囲情報メッセージ（原版 PrintSelectionInfoMsg）。hasSelection が NO のとき from・to は使わない
+- (NSString *)selectionInfoMessage:(BOOL)hasSelection from:(ECLayoutPosition)from to:(ECLayoutPosition)to box:(BOOL)box
+	selectingLock:(BOOL)selectingLock byByte:(BOOL)byByte NS_SWIFT_NAME(selectionInfoMessage(hasSelection:from:to:box:selectingLock:byByte:));
 
 // ----- 印刷（第 47 步） -----
 //! この文書の印刷ページ設定の番号（タイプ別設定）

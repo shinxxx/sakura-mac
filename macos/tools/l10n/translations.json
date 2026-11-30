@@ -358,5 +358,13 @@
   "（%@ が見つかりません）": {
     "en": "(%@ not found)",
     "zh": "（找不到 %@）"
+  },
+  "'%@'\nファイルを保存できません。\nパスが存在しないか、他のアプリケーションで使用されている可能性があります。": {
+    "en": "'%@'\nCould not save the file.\nPath may not be correct, or the file is in use by another application.",
+    "zh": "'%@'\n无法保存文件。\n路径可能不正确或文件被其他应用程序占用。"
+  },
+  "file open error [%@]\r\n": {
+    "en": "file open error [%@]\r\n",
+    "zh": "文件打开错误 [%@]\r\n"
   }
 }

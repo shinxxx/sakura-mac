@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Zlib
 #
 # 第 45 步：Windows 版 sakura.exe で Tests/MacroSamples/WindowsCompare.js を実行して、最後の文書を <OutDir>\WindowsCompare.txt（UTF-8、LF）に書く。
+# 第 55 步：ほかのマクロ（WindowsCompare55.js）も同じ。結果のファイルはマクロの名前（<OutDir>\<名前>.txt）
 # Mac 版は App 単元テスト JSMacroTests.testWindowsCompare が同じマクロを実行して、同じ期待値（Tests/MacroSamples/WindowsCompare.txt）と比べる。
 param(
 	[Parameter(Mandatory = $true)][string]$SakuraExe,
@@ -20,6 +21,7 @@ Get-ChildItem (Split-Path $SakuraExe) -Filter 'sakura_lang_*.dll' | ForEach-Obje
 
 $shared = Get-Content $Macro -Raw -Encoding utf8
 $out = $OutDir.Replace('\', '\\')
+$name = [System.IO.Path]::GetFileNameWithoutExtension($Macro)
 $tail = @"
 
 function writeUtf8(path, text) {
@@ -42,7 +44,7 @@ function writeUtf8(path, text) {
 var __lines = [];
 var __n = Editor.GetLineCount(0);
 for (var __i = 1; __i <= __n; __i++) __lines.push(Editor.GetLineStr(__i).replace(/[\r\n]+`$/, ""));
-writeUtf8("$out\\WindowsCompare.txt", __lines.join("\n"));
+writeUtf8("$out\\$name.txt", __lines.join("\n"));
 writeUtf8("$out\\done.txt", "done\n");
 "@
 $js = "try {`r`n" + $shared + "`r`n} catch (e) {`r`n`tnew ActiveXObject(`"Scripting.FileSystemObject`").CreateTextFile(`"$out\\error.txt`", true).Write(String(e.message));`r`n}`r`n" + $tail

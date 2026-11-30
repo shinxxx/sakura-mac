@@ -113,6 +113,7 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
 ## マクロ（第 45 步）
 
 - CI 的 `macro-windows` 在 Windows 上用官方版 sakura.exe 执行 `Tests/MacroSamples/WindowsCompare.js`，与 `WindowsCompare.txt` 比较；Mac 版由 `JSMacroTests.testWindowsCompare` 执行同一个宏、比较同一个文件。详见 [phase3-macro.md](phase3-macro.md)。
+  第 55 步的宏用小命令是 `WindowsCompare55.js`・`WindowsCompare55.txt`（`JSMacroTests.testWindowsCompare55`）。
 
 - 核心库 `test-mac-macro.cpp`：関数表、キーマクロ（.mac）の読み書き（原版の書式、エスケープ、読み込みエラーのメッセージ）、ExpandParameter、Cookie、JScript の前処理。
 - App 的 `KeyMacroTests`：記録（入力・矢印キー等の選択子・キー割り当て・ダイアログ）→ RecKey.mac → 実行（一つの取り消し単位）、保存・読み込み、
@@ -178,3 +179,10 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
   并自动确认每个项目的文字在项目里面（不被截断、不跑到隔壁）。打开菜单换成测试用的（`WindowMenuBarView.popUpForTesting`）。
 - 单元测试・界面测试中「メニューバー表示」只存在内存里（不改自己平时用的设置），每次从显示开始。
 - 界面测试 `testWindowMenuBar`：用窗口里的菜单操作（編集(E) > すべて選択 → 削除、変換(C) を開く），截图 `menubar-window`、`menubar-edit-open`、`menubar-select-all`、`menubar-search-open`、`menubar-common-settings`。详见 [phase2-menu-keys.md](phase2-menu-keys.md)。
+
+## 宏用的小命令・オートスクロール（第 55 步）
+
+- 核心库 `test-mac-macro-step55.cpp`、App 的 `MacroStep55Tests`、与 Windows 版比较 `WindowsCompare55.js`（CI 的 `macro-windows`）。
+- 界面测试 `testAutoScrollMiddleButton`：XCUITest 不能按中ボタン。测试把操作（`down 0 80`・`click`・`move 0 -40`・`up`）写到
+  测试专用的剪贴板 `jp.sakura-editor.uitesting.mouse`，App（`UITesting.swift`）做成中ボタン的事件交给编辑区，
+  鼠标的位置也换成模拟的。不发送系统事件，所以不需要辅助功能的权限。详见 [phase5-step55.md](phase5-step55.md)。

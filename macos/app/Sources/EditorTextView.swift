@@ -63,6 +63,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return true
     }
 
+    /// 第 55 步：宏 SetFontSize の一時的な大きさ（mode 2。原版 m_lfCur・m_nPointSizeCur、倍率は 1 に戻る）
+    static func setTemporaryFontSize(_ points: Int) {
+        fontZoom = 1.0
+        zoomedFontSize = points == fontSize ? nil : max(1, points)
+        EditorCore.setLayoutFont(name: fontName, size: displayFontSize)
+        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+    }
+
     /// 现在的字体
     static var currentFont: NSFont {
         NSFont(name: fontName, size: CGFloat(displayFontSize))
@@ -175,6 +183,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var keywordTipKey: String?
     var keywordTipHit = false
     private var keywordTrackingArea: NSTrackingArea?
+    /// 第 55 步：オートスクロール（AutoScroll.swift）
+    let autoScroll = AutoScrollState()
+    /// 第 55 步：選択範囲情報メッセージ（原版 PrintSelectionInfoMsg）を出しているときの文字。選択がなくなったら消す
+    var selectionInfoShown: String?
+    /// 第 55 步：文字カウント方法（原版 CEditWnd::m_nSelectCountMode。0 共通設定のまま、1 文字数、2 バイト数）。設定には保存しない
+    var selectCountMode = 0
     /// 查找、置换对话框（第 32 步。原版的 CEditWnd::m_cDlgFind、m_cDlgReplace，一个窗口一个）
     var findPanel: FindPanelController?
     /// アウトライン解析（第 42 步。原版 CEditWnd::m_cDlgFuncList）
@@ -1502,6 +1516,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     override func resignFirstResponder() -> Bool {
         needsDisplay = true
+        if autoScroll.mode != 0 { autoScrollExit() }	// 第 55 步（原版 OnKILLFOCUS）
         if hokanActive { hokanHide() }	// 第 44 步：フォーカスを失ったら補完ウィンドウを消す（原版 OnKillFocus）
         hideKeywordTip()
         caretBlinkTimer?.invalidate()
@@ -1519,6 +1534,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     override func mouseMoved(with event: NSEvent) {
+        if autoScrollMouseMoved() { return }	// 第 55 步：オートスクロール中は光标の形だけ（原版 OnMOUSEMOVE）
         super.mouseMoved(with: event)
         restartKeywordTipTimer()
     }
@@ -1527,6 +1543,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 第 34 步：原版的按键分配表里有、并且已经移植了的功能直接执行（KeyCommands、CommandTable）。
         // 输入法输入中（有未确定文字）的键全部交给输入法
         restartKeywordTipTimer()	// 第 44 步：キーを押したら辞書 Tip を消す
+        // 第 55 步：キーを押したらオートスクロールを終わる（原版 HandleCommand：F_AUTOSCROLL 以外の命令）
+        if autoScroll.mode != 0 && KeyCommands.command(for: event) != Self.autoScrollCode { autoScrollExit() }
         if !hasMarkedText() {
             if hokanHandleKey(event) { return }	// 第 44 步：補完ウィンドウの一覧の移動・決定
             let code = KeyCommands.command(for: event)
@@ -1538,9 +1556,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         interpretKeyEvents([event])
     }
 
+    /// 第 55 步：右ボタンでオートスクロールを終わる（原版 OnRBUTTONDOWN）
+    override func rightMouseDown(with event: NSEvent) {
+        if autoScroll.mode != 0 { autoScrollExit() }
+        super.rightMouseDown(with: event)
+    }
+
     override func mouseDown(with event: NSEvent) {
         if inputContext?.handleEvent(event) == true { return }
         isearchExit()	// 第 44 步：クリックでインクリメンタルサーチを抜ける（原版 OnLBUTTONDOWN）
+        if autoScroll.mode != 0 { autoScrollExit() }	// 第 55 步（原版 OnLBUTTONDOWN）
         if hokanActive { hokanHide() }
         window?.makeFirstResponder(self)
         if hasMarkedText() {
@@ -2173,7 +2198,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return validateSearchMenuItem(menuItem) ?? validateCursorMenuItem(menuItem) ?? validateModeMenuItem(menuItem)
                 ?? validateISearchMenuItem(menuItem) ?? validateDiffMenuItem(menuItem) ?? validateKeywordHelpMenuItem(menuItem)
                 ?? validateTagJumpMenuItem(menuItem) ?? validateKeyMacroMenuItem(menuItem)
-                ?? validateWindowBarMenuItem(menuItem) ?? true
+                ?? validateWindowBarMenuItem(menuItem) ?? validateStep55MenuItem(menuItem) ?? true
         }
     }
 
