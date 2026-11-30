@@ -53,6 +53,25 @@ enum CommandTable {
         30401: #selector(EditorTextView.selectAll(_:)),				// F_SELECTALL
         30260: #selector(EditorTextView.indentTab(_:)),				// F_INDENT_TAB
         30261: #selector(EditorTextView.unindentTab(_:)),			// F_UNINDENT_TAB
+        // 第 56 步：単語・行単位の編集、SPACEインデント、TRIM、ソート、マージ（LineEditCommands.swift）
+        30230: #selector(EditorTextView.wordDeleteToStart(_:)),		// F_WordDeleteToStart 単語の左端まで削除
+        30231: #selector(EditorTextView.wordDeleteToEnd(_:)),		// F_WordDeleteToEnd 単語の右端まで削除
+        30232: #selector(EditorTextView.wordCut(_:)),				// F_WordCut 単語切り取り
+        30233: #selector(EditorTextView.wordDelete(_:)),			// F_WordDelete 単語削除
+        30240: #selector(EditorTextView.lineCutToStart(_:)),		// F_LineCutToStart 行頭まで切り取り(改行単位)
+        30241: #selector(EditorTextView.lineCutToEnd(_:)),			// F_LineCutToEnd 行末まで切り取り(改行単位)
+        30242: #selector(EditorTextView.lineDeleteToStart(_:)),		// F_LineDeleteToStart 行頭まで削除(改行単位)
+        30243: #selector(EditorTextView.lineDeleteToEnd(_:)),		// F_LineDeleteToEnd 行末まで削除(改行単位)
+        30244: #selector(EditorTextView.cutLine(_:)),				// F_CUT_LINE 行切り取り(折り返し単位)
+        30245: #selector(EditorTextView.deleteLine(_:)),			// F_DELETE_LINE 行削除(折り返し単位)
+        30250: #selector(EditorTextView.duplicateLine(_:)),			// F_DUPLICATELINE 行の二重化(折り返し単位)
+        30262: #selector(EditorTextView.indentSpace(_:)),			// F_INDENT_SPACE SPACEインデント
+        30263: #selector(EditorTextView.unindentSpace(_:)),			// F_UNINDENT_SPACE 逆SPACEインデント
+        30280: #selector(EditorTextView.lTrim(_:)),					// F_LTRIM 左(先頭)の空白を削除
+        30281: #selector(EditorTextView.rTrim(_:)),					// F_RTRIM 右(末尾)の空白を削除
+        30282: #selector(EditorTextView.sortAsc(_:)),				// F_SORT_ASC 選択行の昇順ソート
+        30283: #selector(EditorTextView.sortDesc(_:)),				// F_SORT_DESC 選択行の降順ソート
+        30284: #selector(EditorTextView.merge(_:)),					// F_MERGE 選択行のマージ
 
         // 移動・選択・矩形選択（第 34 步：CursorCommands.swift。普通、(範囲選択)、(矩形選択) 都经过 cursorCommandAction）
         30360: #selector(EditorTextView.curLineCenter(_:)),			// F_CURLINECENTER

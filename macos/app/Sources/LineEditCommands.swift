@@ -1,0 +1,342 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import EditorBridge
+
+/// 第 56 步：单词・行单位的编辑、SPACE インデント、トリム、ソート、マージ（18 个命令）。
+///
+/// 原版 CViewCommander_Edit_word_line.cpp（単語の左端まで削除～行の二重化）、CViewCommander_Edit_advanced.cpp
+/// （Command_INDENT・Command_UNINDENT の SPACE、Command_TRIM、Command_SORT、Command_MERGE）、
+/// CEditView::ConvSelectedArea（TRIM の変換）。排版・行数据的处理在核心库（SakuraCore.h 的「第 56 步」）。
+extension EditorTextView {
+    /// 功能编号（Funccode_x.hsrc）
+    enum LineEditCode {
+        static let wordDeleteToStart = 30230, wordDeleteToEnd = 30231, wordCut = 30232, wordDelete = 30233
+        static let lineCutToStart = 30240, lineCutToEnd = 30241, lineDeleteToStart = 30242, lineDeleteToEnd = 30243
+        static let cutLine = 30244, deleteLine = 30245, duplicateLine = 30250
+        static let indentSpace = 30262, unindentSpace = 30263
+        static let lTrim = 30280, rTrim = 30281, sortAsc = 30282, sortDesc = 30283, merge = 30284
+    }
+
+    // MARK: - 単語
+
+    /// 単語の左端まで削除（F_WordDeleteToStart）：単語の左端まで選択して削除。矩形選択中は実行しない
+    @objc func wordDeleteToStart(_ sender: Any?) {
+        wordDeleteTo(left: true)
+    }
+
+    /// 単語の右端まで削除（F_WordDeleteToEnd）
+    @objc func wordDeleteToEnd(_ sender: Any?) {
+        wordDeleteTo(left: false)
+    }
+
+    private func wordDeleteTo(left: Bool) {
+        guard !hasMarkedText() else { return }
+        if isBoxSelection && hasSelection {
+            Self.beep()	// 矩形選択状態では実行不能
+            return
+        }
+        // 単語の左端（右端）に移動（Command_WORDLEFT・WORDRIGHT の選択あり）
+        cursorCommand(left ? .wordLeft : .wordRight, .select)
+        guard hasSelection else {
+            Self.beep()
+            return
+        }
+        deleteData()
+    }
+
+    /// 単語切り取り（F_WordCut）：選択があれば切り取り。なければ現在位置の単語を選択して切り取り。
+    /// 単語を選択できなかったら次の文字を選ぶ
+    @objc func wordCut(_ sender: Any?) {
+        guard !hasMarkedText() else { return }
+        if hasSelection {
+            cut(sender)
+            return
+        }
+        selectCurrentWord(sender)
+        if !hasSelection { cursorCommand(.right, .select) }
+        cut(sender)
+    }
+
+    /// 単語削除（F_WordDelete）：選択があれば削除。なければ現在位置の単語を選択して削除（選択できなければ一文字削除）
+    @objc func wordDelete(_ sender: Any?) {
+        guard !hasMarkedText() else { return }
+        if !hasSelection { selectCurrentWord(sender) }
+        deleteData()
+    }
+
+    /// 原版 CEditView::DeleteData：選択範囲（矩形も）を削除。選択がなければカーソル位置の一文字
+    private func deleteData() {
+        if let box = boxRange {
+            edit { document.deleteBox(box) }
+        } else if let selection {
+            replace(selection, with: "")
+        } else {
+            deleteForward(nil)
+        }
+    }
+
+    // MARK: - 行頭・行末まで（改行単位）
+
+    /// 行頭まで切り取り（F_LineCutToStart）
+    @objc func lineCutToStart(_ sender: Any?) { lineEdit(toEnd: false, cut: true) }
+    /// 行末まで切り取り（F_LineCutToEnd）
+    @objc func lineCutToEnd(_ sender: Any?) { lineEdit(toEnd: true, cut: true) }
+    /// 行頭まで削除（F_LineDeleteToStart）
+    @objc func lineDeleteToStart(_ sender: Any?) { lineEdit(toEnd: false, cut: false) }
+    /// 行末まで削除（F_LineDeleteToEnd）
+    @objc func lineDeleteToEnd(_ sender: Any?) { lineEdit(toEnd: true, cut: false) }
+
+    /// 原版 Command_LineCutToStart 等：選択があればそれを切り取り（削除）。なければ論理行の先頭（改行の前）から
+    /// カーソルまでを選択して切り取り（削除）。[EOF] の行、すでに行頭（行末）のときはビープ
+    private func lineEdit(toEnd: Bool, cut isCut: Bool) {
+        guard !hasMarkedText() else { return }
+        if hasSelection {
+            if isCut { cut(nil) } else { deleteData() }
+            return
+        }
+        let line = caret.line
+        guard line < document.lineCount else {
+            Self.beep()
+            return
+        }
+        let target = EditorPosition(line: line, column: toEnd ? lineLength(line) : 0)
+        if toEnd ? caret.column >= target.column : Self.same(caret, target) {
+            Self.beep()
+            return
+        }
+        if toEnd {
+            setSelection(from: caret, to: target)
+        } else {
+            setSelection(from: target, to: caret)
+        }
+        if isCut { cut(nil) } else { deleteData() }
+    }
+
+    // MARK: - 行（折り返し単位）
+
+    /// 行切り取り（F_CUT_LINE）：カーソルの排版行をコピーして削除。選択中はビープ
+    @objc func cutLine(_ sender: Any?) {
+        guard !hasMarkedText() else { return }
+        let position = caretLayoutPosition
+        guard !hasSelection, position.line < document.layoutLineCount else {
+            Self.beep()
+            return
+        }
+        // 原版 CopyCurLine（共通設定「折り返し行に改行を付けてコピー」「ラインモード貼り付けを可能にする」）
+        let text = document.copyText(ofLayoutLine: position.line)
+        setClipboard(text, line: document.editSettings.lineModePaste)
+        edit { document.deleteLayoutLine(position.line, x: position.x) }
+    }
+
+    /// 行削除（F_DELETE_LINE）：カーソルの排版行を削除。カーソルは同じ桁（行末より右なら行末）。選択中はビープ
+    @objc func deleteLine(_ sender: Any?) {
+        guard !hasMarkedText() else { return }
+        let position = caretLayoutPosition
+        guard !hasSelection, position.line < document.layoutLineCount else {
+            Self.beep()
+            return
+        }
+        edit { document.deleteLayoutLine(position.line, x: position.x) }
+    }
+
+    /// 行の二重化（F_DUPLICATELINE）：選択を解除して、カーソルの排版行をその前に入れる。カーソルは次の行の同じ位置
+    @objc func duplicateLine(_ sender: Any?) {
+        guard !hasMarkedText() else { return }
+        if hasSelection { clearSelection() }
+        let position = caretLayoutPosition
+        guard position.line < document.layoutLineCount else {
+            Self.beep()
+            return
+        }
+        edit {
+            var newCaret = caret
+            _ = document.duplicateLayoutLine(position, caret: &newCaret)
+            return newCaret
+        }
+    }
+
+    // MARK: - SPACE インデント
+
+    /// SPACEインデント（F_INDENT_SPACE。原版 Command_INDENT(' ', INDENT_SPACE)）：
+    /// 普通の選択は各行の先頭（折り返しの続き・空行を除く）、矩形選択は各行の矩形の前に空白を入れる。
+    /// 選択がない、または選択が 1 行（排版行）の中なら空白を一文字入力（選択は置き換え）
+    @objc func indentSpace(_ sender: Any?) {
+        guard !hasMarkedText() else { return }
+        if let box = boxRange {
+            if box.left == box.right {
+                // 幅 0 の矩形：右端を最大にするだけ（原版 Command_INDENT ver1）
+                setBoxSelection(document.indentBox(box, text: " ", kind: .space, caret: nil))
+                return
+            }
+            indentBox(box, text: " ", kind: .space)
+            return
+        }
+        // 通常選択（複数行）。1 行内の選択は空白の入力で置き換える（原版 GetSelect().IsLineOne()）
+        if let selected = selection,
+           document.layoutPosition(of: selected.from).line != document.layoutPosition(of: selected.to).line {
+            let rows = selectedRows(selected)
+            let bottom = document.indentLines(from: rows.top, to: rows.bottom, text: " ")
+            selectRows(top: rows.top, bottom: bottom)
+            return
+        }
+        insertCharacterWithoutRecording(" ")
+    }
+
+    /// 逆SPACEインデント（F_UNINDENT_SPACE。原版 Command_UNINDENT(' ')）：選択した各行の先頭の空白を一つ削除。
+    /// 選択がなければ SPACE インデント（空白の入力）と「★逆インデントは選択時のみ」。矩形選択中はビープ
+    @objc func unindentSpace(_ sender: Any?) {
+        guard !hasMarkedText() else { return }
+        unindent(character: 0x20)
+    }
+
+    /// 原版 Command_UNINDENT（逆TABインデント も）
+    func unindent(character: unichar) {
+        guard let selected = selection else {
+            if boxRange != nil {
+                Self.beep()	// 箱型逆インデントについては、保留とする（原版）
+                return
+            }
+            if character == 0x09 { insertTab(nil) } else { indentSpace(nil) }
+            sendStatusMessage(L10n.tr("★逆インデントは選択時のみ", comment: "STR_ERR_UNINDENT1"))
+            return
+        }
+        let rows = selectedRows(selected)
+        let bottom = document.unindentLines(from: rows.top, to: rows.bottom, character: character)
+        selectRows(top: rows.top, bottom: bottom)
+    }
+
+    /// 一文字入力（原版 Command_WCHAR）。命令の中の入力なのでキーマクロには記録しない（命令のほうを記録する）
+    private func insertCharacterWithoutRecording(_ text: String) {
+        KeyMacroRecorder.shared.suppressed += 1
+        defer { KeyMacroRecorder.shared.suppressed -= 1 }
+        insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
+    // MARK: - TRIM
+
+    /// 左(先頭)の空白を削除（F_LTRIM）
+    @objc func lTrim(_ sender: Any?) { trim(code: LineEditCode.lTrim) }
+    /// 右(末尾)の空白を削除（F_RTRIM）
+    @objc func rTrim(_ sender: Any?) { trim(code: LineEditCode.rTrim) }
+
+    /// 原版 Command_TRIM：選択がなければカーソルの排版行を対象にして、終わったら選択を解除する
+    private func trim(code: Int) {
+        guard !hasMarkedText() else { return }
+        if hasSelection {
+            convertSelectedArea(code: code)
+            return
+        }
+        let r = caretRowAndIndex.row
+        let current = row(r)
+        let from = current.start
+        var to = current.isLayoutLine ? EditorPosition(line: from.line, column: from.column + current.text.length) : from
+        // 原版は選択の終わりを排版行の最大幅（GetMaxLineLayout）にする。行の幅がそれより短く改行のある行は、改行まで含む
+        // （カーソルは次の行の先頭へ）。折り返さない設定では最大幅はいつも行より長い
+        if current.isLayoutLine && current.eol != .none {
+            let settings = document.viewSettings
+            let width = Int(current.xs.last ?? 0)
+            if settings.wrapMethod == .none || width < settings.wrapColumns * max(1, document.charWidth) {
+                to = EditorPosition(line: from.line + 1, column: 0)
+            }
+        }
+        setSelection(from: from, to: to)
+        if hasSelection {
+            convertSelectedArea(code: code)
+        }
+        if hasSelection { clearSelection() }
+        needsDisplay = true
+    }
+
+    /// 原版 CEditView::ConvSelectedArea：選択範囲の文字を変換（第 57 步の大小写・全半角等もこれを使う）。
+    /// 普通の選択は変換後の文字を選択、矩形選択は選択を解除してカーソルを矩形の左上へ
+    func convertSelectedArea(code: Int) {
+        if let box = boxRange {
+            edit { document.convertBox(box, code: code) }
+            return
+        }
+        guard let selected = selection else { return }
+        var end = selected.to
+        edit {
+            end = document.convert(selected, code: code)
+            return end
+        }
+        setSelection(from: selected.from, to: end)
+    }
+
+    // MARK: - ソート・マージ
+
+    /// 選択行の昇順ソート（F_SORT_ASC）
+    @objc func sortAsc(_ sender: Any?) { sortLines(ascending: true) }
+    /// 選択行の降順ソート（F_SORT_DESC）
+    @objc func sortDesc(_ sender: Any?) { sortLines(ascending: false) }
+
+    /// 原版 Command_SORT：選択がなければ何もしない。矩形選択はその範囲をキーにして行をソートし、矩形選択を元に戻す。
+    /// 普通の選択は対象の行全体（行頭から行頭）を選択する
+    private func sortLines(ascending: Bool) {
+        guard !hasMarkedText(), hasSelection else { return }
+        let caretRow = caretRowAndIndex.row
+        var block = EditorLineBlock()
+        if let box = boxRange {
+            let anchor = boxAnchor, end = boxEnd
+            guard document.sortBoxLines(box, ascending: ascending, block: &block) else { return }
+            // 矩形選択の復元。カーソルは選択の始点（上の点）へ
+            let from = anchor.row < end.row || (anchor.row == end.row && anchor.x <= end.x) ? anchor : end
+            textChanged()
+            setCaret(logicPosition(row: from.row, x: Int(from.x)))
+            isBoxSelection = true
+            boxAnchor = anchor
+            boxEnd = end
+            needsDisplay = true
+            return
+        }
+        guard let selected = selection,
+              document.sortLines(selected, ascending: ascending, block: &block) else { return }
+        restoreLineSelection(block, caretRow: caretRow)
+    }
+
+    /// 選択行のマージ（F_MERGE。原版 Command_MERGE）：連続する同じ行を 1 行にまとめて、何行減ったかを知らせる。
+    /// 矩形選択中・選択なしは何もしない
+    @objc func merge(_ sender: Any?) {
+        guard !hasMarkedText(), let selected = selection else { return }
+        let caretRow = caretRowAndIndex.row
+        var block = EditorLineBlock()
+        guard document.mergeLines(selected, block: &block) else { return }
+        restoreLineSelection(block, caretRow: caretRow)
+        if block.removed != 0 {
+            Self.showMessage(String(format: L10n.tr("%d行をマージしました。", comment: "STR_ERR_DLGEDITVWCMDNW7"), block.removed))
+        } else {
+            Self.showMessage(L10n.tr("マージ可能な行がみつかりませんでした。", comment: "STR_ERR_DLGEDITVWCMDNW8"))
+        }
+    }
+
+    /// ソート・マージの後の選択：対象の行の行頭から行頭。カーソルは、もとのカーソルが始点の排版行にあれば始点、ほかは終点
+    private func restoreLineSelection(_ block: EditorLineBlock, caretRow: Int) {
+        let from = EditorPosition(line: block.fromLine, column: 0)
+        let to = block.toLine < document.lineCount ? EditorPosition(line: block.toLine, column: 0) : document.endPosition
+        textChanged()
+        if caretRow == document.layoutPosition(of: from).line {
+            setSelection(from: to, to: from)
+        } else {
+            setSelection(from: from, to: to)
+        }
+    }
+
+    // MARK: - メニュー
+
+    /// 第 56 步の命令のメニュー項目（原版 IsFuncEnable：変更できない文書以外はいつも有効）。ほかは nil
+    func validateLineEditMenuItem(_ menuItem: NSMenuItem) -> Bool? {
+        guard let action = menuItem.action, Self.lineEditSelectors.contains(action) else { return nil }
+        return !hasMarkedText()
+    }
+
+    static let lineEditSelectors: Set<Selector> = [
+        #selector(wordDeleteToStart(_:)), #selector(wordDeleteToEnd(_:)), #selector(wordCut(_:)), #selector(wordDelete(_:)),
+        #selector(lineCutToStart(_:)), #selector(lineCutToEnd(_:)), #selector(lineDeleteToStart(_:)), #selector(lineDeleteToEnd(_:)),
+        #selector(cutLine(_:)), #selector(deleteLine(_:)), #selector(duplicateLine(_:)),
+        #selector(indentSpace(_:)), #selector(unindentSpace(_:)),
+        #selector(lTrim(_:)), #selector(rTrim(_:)), #selector(sortAsc(_:)), #selector(sortDesc(_:)), #selector(merge(_:)),
+    ]
+}

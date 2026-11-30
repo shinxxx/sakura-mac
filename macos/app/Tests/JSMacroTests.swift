@@ -237,6 +237,32 @@ final class JSMacroTests: XCTestCase {
         }
     }
 
+    /// 第 56 步：単語・行単位の編集（18 个命令）を Windows 版と比べる。Merge のメッセージは Windows 側
+    /// （windows-macro.ps1）と同じく「dialog=<文字>」の行で最後に足す（ビープは足さない）
+    func testWindowsCompare56() throws {
+        var dialogs: [String] = []
+        let savedHandler = EditorTextView.messageHandler
+        EditorTextView.messageHandler = { if let text = $0 { dialogs.append(text) } }
+        defer { EditorTextView.messageHandler = savedHandler }
+        try runSample("WindowsCompare56")
+        XCTAssertTrue(popups.isEmpty, "\(popups)")
+        var lines = text.components(separatedBy: "\n")
+        if lines.last == "" { lines.removeLast() }
+        lines += dialogs.map { "dialog=" + $0.replacingOccurrences(of: "\n", with: "<LF>") }
+        let actual = lines.joined(separator: "\n")
+        guard let expectedPath = Bundle(for: Self.self).path(forResource: "WindowsCompare56", ofType: "txt", inDirectory: "MacroSamples") else {
+            XCTFail("期待値（Windows 版の結果）がない。Mac 版の結果：\n\(actual)")
+            return
+        }
+        let expectedLines = try String(contentsOfFile: expectedPath, encoding: .utf8).components(separatedBy: "\n")
+        let actualLines = actual.components(separatedBy: "\n")
+        for i in 0..<max(expectedLines.count, actualLines.count) {
+            let e = i < expectedLines.count ? expectedLines[i] : "<なし>"
+            let a = i < actualLines.count ? actualLines[i] : "<なし>"
+            XCTAssertEqual(e, a, "行 \(i + 1)")
+        }
+    }
+
     func testCopyDirPath() throws {
         let url = tempDir.appendingPathComponent("b.txt")
         try "x".write(to: url, atomically: true, encoding: .utf8)

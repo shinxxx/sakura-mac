@@ -435,10 +435,11 @@ jobs:
           "Sakura Editor $($rel.tagName) ($($asset.name))"
 
       # 第 55 步：WindowsCompare55.js（宏用的小命令）も。マクロごとに macro-result/<名前>/ に書く
+      # 第 56 步：WindowsCompare56.js（単語・行単位の編集）も。Merge のメッセージボックスは windows-macro.ps1 が閉じる
       - name: Run macro
         run: |
           $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
-          foreach ($name in 'WindowsCompare', 'WindowsCompare55') {
+          foreach ($name in 'WindowsCompare', 'WindowsCompare55', 'WindowsCompare56') {
             ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro "macos/app/Tests/MacroSamples/$name.js" -OutDir "macro-result/$name"
           }
 
@@ -455,7 +456,7 @@ jobs:
       - name: Compare with expected
         run: |
           $ng = 0
-          foreach ($name in 'WindowsCompare', 'WindowsCompare55') {
+          foreach ($name in 'WindowsCompare', 'WindowsCompare55', 'WindowsCompare56') {
             $expected = "macos/app/Tests/MacroSamples/$name.txt"
             $actual = "macro-result/$name/$name.txt"
             if (-not (Test-Path $expected)) { Get-Content $actual; Write-Host "::error::no expected file: $name"; $ng = 1; continue }

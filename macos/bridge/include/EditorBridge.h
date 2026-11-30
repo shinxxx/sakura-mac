@@ -214,6 +214,13 @@ typedef struct ECEditSettings {
 	bool boxSelectLock;				//!< 矩形選択移動で選択をロックする（第 34 步）
 } NS_SWIFT_NAME(EditorEditSettings) ECEditSettings;
 
+//! ソート・マージした逻辑行（第 56 步。sakura::core::Document::LineBlock）
+typedef struct ECLineBlock {
+	NSInteger fromLine;		//!< 开始的逻辑行
+	NSInteger toLine;		//!< 结束的逻辑行（不包括）
+	NSInteger removed;		//!< マージで減った行数
+} NS_SWIFT_NAME(EditorLineBlock) ECLineBlock;
+
 // ----- 查找、替换、跳转（第 32 步） -----
 
 //! 查找的结果（sakura::core::SearchStatus）
@@ -1727,6 +1734,21 @@ NS_SWIFT_NAME(EditorDocument)
 - (NSString *)convertEolToNewLine:(NSString *)text NS_SWIFT_NAME(convertEolToNewLine(_:));
 //! 删除一个排版行。返回之后的光标
 - (ECPosition)deleteLayoutLine:(NSInteger)line x:(NSInteger)x NS_SWIFT_NAME(deleteLayoutLine(_:x:));
+
+// ----- 单词・行单位的编辑、ソート、トリム（第 56 步） -----
+
+//! 行の二重化（Command_DUPLICATELINE）。排版行不存在时 NO
+- (BOOL)duplicateLayoutLine:(ECLayoutPosition)caret caret:(nullable ECPosition *)newCaret NS_SWIFT_NAME(duplicateLayoutLine(_:caret:));
+//! 選択エリアのテキストを変換（ConvSelectedArea 的普通选择）。code 是功能编号（F_LTRIM 等）。返回替换后的终点
+- (ECPosition)convertRange:(ECRange)range code:(NSInteger)code NS_SWIFT_NAME(convert(_:code:));
+//! ConvSelectedArea 的矩形选择。返回之后的光标（矩形的左上）
+- (ECPosition)convertBox:(ECBoxRange)box code:(NSInteger)code NS_SWIFT_NAME(convertBox(_:code:));
+//! 選択行のソート（Command_SORT 的普通选择）。只有一行时 NO
+- (BOOL)sortLines:(ECRange)selection ascending:(BOOL)ascending block:(nullable ECLineBlock *)block NS_SWIFT_NAME(sortLines(_:ascending:block:));
+//! Command_SORT 的矩形选择（矩形的范围是键）
+- (BOOL)sortBoxLines:(ECBoxRange)box ascending:(BOOL)ascending block:(nullable ECLineBlock *)block NS_SWIFT_NAME(sortBoxLines(_:ascending:block:));
+//! 選択行のマージ（Command_MERGE）。只有一行时 NO
+- (BOOL)mergeLines:(ECRange)selection block:(nullable ECLineBlock *)block NS_SWIFT_NAME(mergeLines(_:block:));
 
 // ----- アウトライン解析（第 42 步） -----
 

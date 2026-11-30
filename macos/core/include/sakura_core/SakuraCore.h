@@ -2480,6 +2480,51 @@ public:
 	*/
 	Position DeleteLayoutLine(std::int32_t layoutLine, std::int32_t x);
 
+	// ----- 单词・行单位的编辑、ソート、トリム（第 56 步） -----
+
+	/*!
+		行の二重化（原版 Command_DUPLICATELINE）：把 caret 所在排版行的内容（带排版行的换行符）插在这一行的开头。
+		这一行没有换行符并且是最后一行时，加上输入用的换行符。
+		@param[out] pCaret 之后的光标（下一排版行、原来的横向位置）
+		@return 排版行不存在（[EOF] 的行）时 false，什么也不改
+	*/
+	bool DuplicateLayoutLine(const LayoutPosition& caret, Position* pCaret = nullptr);
+
+	/*!
+		選択エリアのテキストを指定方法で変換（原版 CEditView::ConvSelectedArea 的普通选择）：
+		range 的文字用原版 CConversionFacade 按功能编号 code（F_LTRIM・F_RTRIM、第 57 步的大小写・全半角・TAB 等）转换后替换。
+		@return 替换后的终点（原版的光标，选择范围是 range.from～这里）
+	*/
+	Position ConvertRange(const Range& range, FunctionCode code);
+
+	/*!
+		ConvSelectedArea 的矩形选择：每个排版行的矩形部分（到换行符为止）转换后替换（从下面的行开始）。
+		@return 之后的光标（矩形的左上）
+	*/
+	Position ConvertBox(const BoxRange& box, FunctionCode code);
+
+	//! ソート・マージした逻辑行
+	struct LineBlock {
+		std::int32_t fromLine = 0;	//!< 开始的逻辑行
+		std::int32_t toLine = 0;	//!< 结束的逻辑行（不包括）。マージ后的行
+		std::int32_t removed = 0;	//!< マージで減った行数
+	};
+	/*!
+		選択行の昇順・降順ソート（原版 Command_SORT 的普通选择）：selection 所在的逻辑行（终点在行首以外且有换行符时包括终点的行）
+		按整行（带换行符）比较，稳定排序。只有一行时 nullopt，什么也不改
+	*/
+	std::optional<LineBlock> SortLines(const Range& selection, bool ascending);
+	/*!
+		Command_SORT 的矩形选择：矩形所在的逻辑行按矩形的横向范围的文字比较。宽度 0 时右端是折り返し桁。
+		最后一行没有换行符时，排序时加上，排序后去掉最后一行的换行符
+	*/
+	std::optional<LineBlock> SortBoxLines(const BoxRange& box, bool ascending);
+	/*!
+		選択行のマージ（原版 Command_MERGE）：连续的相同的逻辑行（带换行符比较）只留一行。
+		范围与 SortLines 相同。只有一行时 nullopt。removed 是减少的行数（0 时原版「マージ可能な行がみつかりませんでした。」）
+	*/
+	std::optional<LineBlock> MergeLines(const Range& selection);
+
 	// ----- アウトライン解析（第 42 步） -----
 
 	/*!
@@ -2710,6 +2755,9 @@ private:
 	Document();
 	//! AddToRecent 的本体。marks 是登记的ブックマーク（原版 EditInfo::m_szMarkLines）
 	void AddToRecentWithMarks(const Position& caret, std::int32_t viewTopLine, const Text& marks);
+	//! SortLines・SortBoxLines 的本体（原版 Command_SORT）。columns 是矩形的横向范围（排版单位）
+	std::optional<LineBlock> SortLogicLines(std::int32_t fromLine, std::int32_t toLine, bool ascending,
+		std::optional<std::pair<std::int32_t, std::int32_t>> columns);
 	struct Impl;
 	std::unique_ptr<Impl> m_impl;
 };

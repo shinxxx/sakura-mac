@@ -188,6 +188,8 @@ targets:
       # 第 55 步：オートスクロール、宏用的小命令
       - path: Sources/AutoScroll.swift
       - path: Sources/MacroFileCommands.swift
+      # 第 56 步：单词・行单位的编辑
+      - path: Sources/LineEditCommands.swift
       - path: Resources/AutoScroll	# 原版的光标・开始位置的图标（src/main/resources/images へのリンク）
         buildPhase: resources
       # 第 46 步：ファイルの安全機能（バックアップ・自動保存・更新の監視）

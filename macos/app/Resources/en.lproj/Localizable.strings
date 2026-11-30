@@ -34,6 +34,8 @@
 "%d/%d頁" = "%d/%dpg";
 /* STR_DLGREPLC_REPLACE */
 "%d箇所を置換しました。" = "Changed %d occurrences";
+/* STR_ERR_DLGEDITVWCMDNW7 */
+"%d行をマージしました。" = "%d line was successfully merged.";
 /* STR_SAVEAGENT_OTHER_APP */
 "'%@'\nファイルを保存できません。\nパスが存在しないか、他のアプリケーションで使用されている可能性があります。" = "'%@'\nCould not save the file.\nPath may not be correct, or the file is in use by another application.";
 /* STR_PROPCOMBK_DUSTBOX */
@@ -140,6 +142,8 @@
 "▽見つかりませんでした" = "▽Not Found";
 /* STR_AUTORELOAD_NOFITY */
 "★ファイル更新 %02d:%02d:%02d" = "★File Updated at %02d:%02d:%02d";
+/* STR_ERR_UNINDENT1 */
+"★逆インデントは選択時のみ" = "★Reverse indent only works on selected text";
 /* タグジャンプのフォルダーの許可 */
 "「%@」の tags ファイルを読むには、このフォルダー（またはその上のフォルダー）へのアクセスを許可してください。" = "To read the tags file of \"%@\", please allow access to this folder (or a folder above it).";
 /* STR_PROPCOMKEYWORD_SETDEL */
@@ -356,6 +360,8 @@
 "マクロ実行中・・・" = "Executing Macro . . .";
 /* STR_ERR_DLGMACRO06 */
 "マーク行のパターンが指定されていません．" = "Bookmarking pattern has not been defined.";
+/* STR_ERR_DLGEDITVWCMDNW8 */
+"マージ可能な行がみつかりませんでした。" = "There were no lines of text that could be merged in your selection.";
 /* STR_PROPCOMMAINMENU_CLEAR */
 "メニューの設定をクリアします。\nよろしいですか？" = "Are you sure you want to erase menu settings?";
 /* STR_PROPCOMMAINMENU_INIT */
