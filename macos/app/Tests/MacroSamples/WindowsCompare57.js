@@ -102,11 +102,17 @@ function stateWith(name, value, label) {
 	if (at >= 0 && at < x - 1) x -= value.length;
 	put(name, d + " @" + y + ":" + x + "(-" + label + ") " + s + " same=" + (docText().indexOf(esc(value)) >= 0));
 }
-var date = Editor.ExpandParameter("$d");
-var time = Editor.ExpandParameter("$t");
-setup(["[]", "ab"]); Editor.MoveCursor(1, 2, 0); Editor.InsertDate(); stateWith("insdate", date, "<DATE>");
-setup(["[]", "ab"]); select(1, 1, 1, 3); Editor.InsertTime(); stateWith("instime.selected", time, "<TIME>");
-setup(["ab", "cd", "ef"]); box(1, 2, 3, 2); Editor.InsertDate(); stateWith("insdate.box", date, "<DATE>");
+//! 挿入の前と後の $d・$t（秒が変わる境目でも、どちらかと同じなら同じ文字）
+function now(param) {
+	var before = Editor.ExpandParameter(param);
+	return function () {
+		var after = Editor.ExpandParameter(param);
+		return docText().indexOf(esc(before)) >= 0 ? before : after;
+	};
+}
+var d = now("$d"); setup(["[]", "ab"]); Editor.MoveCursor(1, 2, 0); Editor.InsertDate(); stateWith("insdate", d(), "<DATE>");
+var t = now("$t"); setup(["[]", "ab"]); select(1, 1, 1, 3); Editor.InsertTime(); stateWith("instime.selected", t(), "<TIME>");
+d = now("$d"); setup(["ab", "cd", "ef"]); box(1, 2, 3, 2); Editor.InsertDate(); stateWith("insdate.box", d(), "<DATE>");
 
 // ----- コントロールコード（F_CTRL_CODE：CR・LF も改行にしない） -----
 setup(["ab"]); Editor.MoveCursor(1, 2, 0); Editor.CtrlCode(13); Editor.CtrlCode(10); Editor.CtrlCode(1); Editor.CtrlCode(127); state("ctrlcode");
