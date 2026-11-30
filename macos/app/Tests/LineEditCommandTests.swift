@@ -354,10 +354,12 @@ final class LineEditCommandTests: XCTestCase {
         run(Code.rTrim)
         XCTAssertEqual(text, "  a  \n  b\n")
         XCTAssertNil(view.selection, "選択は解除")
-        assertCaret(1, 3)
+        // 選択の終わりは排版行の最大幅（原版 GetMaxLineLayout）。行がそれより短いので改行まで含み、カーソルは次の行の先頭
+        assertCaret(2, 0)
+        view.setCaret(pos(1, 2))
         run(Code.lTrim)
         XCTAssertEqual(text, "  a  \nb\n")
-        assertCaret(1, 1)
+        assertCaret(2, 0)
         assertUndo("  a  \n  b\n")
     }
 
@@ -418,8 +420,8 @@ final class LineEditCommandTests: XCTestCase {
         assertUndo("a\na\nb\nb\nb\nc\n")
 
         messages = []
-        view.setSelection(from: pos(0, 0), to: pos(1, 0))
-        run(Code.merge)	// 1 行だけ：何もしない
+        view.setSelection(from: pos(0, 0), to: pos(0, 1))
+        run(Code.merge)	// 1 行の中（原版 IsLineOne）：何もしない
         XCTAssertTrue(messages.isEmpty)
         view.setSelection(from: pos(1, 0), to: pos(3, 0))
         run(Code.merge)

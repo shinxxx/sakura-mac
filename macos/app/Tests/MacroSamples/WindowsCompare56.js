@@ -130,9 +130,10 @@ setup(TRIM); box(1, 1, 3, 4); Editor.LTrim(); state("ltrim.box");
 setup(TRIM); box(1, 3, 3, 7); Editor.RTrim(); state("rtrim.box");
 
 // ----- ソート -----
+// 全体の選択は、カーソルを先頭にして選択する（原版の SelectAll はカーソルを動かさないが、Mac 版はカーソルが選択の端なので）
 var SORT = ["b", "a1", "C", "あ", "a", "ｱ", "z"];
-setup(SORT); Editor.SelectAll(); Editor.SortAsc(); state("sortasc.all");
-setup(SORT); Editor.SelectAll(); Editor.SortDesc(); state("sortdesc.all");
+setup(SORT); select(7, 2, 1, 1); Editor.SortAsc(); state("sortasc.all");
+setup(SORT); select(7, 2, 1, 1); Editor.SortDesc(); state("sortdesc.all");
 setup(SORT); select(2, 1, 5, 1); Editor.SortAsc(); state("sortasc.part");
 setup(SORT); select(2, 2, 5, 1); Editor.SortDesc(); state("sortdesc.part");
 setup(SORT); Editor.MoveCursor(2, 1, 0); Editor.SortAsc(); state("sortasc.none");
@@ -143,9 +144,9 @@ setup(BOXSORT); box(1, 4, 4, 6); Editor.SortAsc(); state("sortasc.box2");
 
 // ----- マージ -----
 var MERGE = ["a", "a", "b", "b", "b", "a", "c"];
-setup(MERGE); Editor.SelectAll(); Editor.Merge(); state("merge.all");
+setup(MERGE); select(7, 2, 1, 1); Editor.Merge(); state("merge.all");
 setup(MERGE); select(3, 1, 5, 1); Editor.Merge(); state("merge.part");
-setup(["x", "y"]); Editor.SelectAll(); Editor.Merge(); state("merge.none");
+setup(["x", "y"]); select(2, 2, 1, 1); Editor.Merge(); state("merge.none");
 setup(MERGE); Editor.MoveCursor(2, 1, 0); Editor.Merge(); state("merge.noselection");
 
 // ----- 結果を文書に書く -----

@@ -232,7 +232,16 @@ extension EditorTextView {
         let r = caretRowAndIndex.row
         let current = row(r)
         let from = current.start
-        let to = current.isLayoutLine ? EditorPosition(line: from.line, column: from.column + current.text.length) : from
+        var to = current.isLayoutLine ? EditorPosition(line: from.line, column: from.column + current.text.length) : from
+        // 原版は選択の終わりを排版行の最大幅（GetMaxLineLayout）にする。行の幅がそれより短く改行のある行は、改行まで含む
+        // （カーソルは次の行の先頭へ）。折り返さない設定では最大幅はいつも行より長い
+        if current.isLayoutLine && current.eol != .none {
+            let settings = document.viewSettings
+            let width = Int(current.xs.last ?? 0)
+            if settings.wrapMethod == .none || width < settings.wrapColumns * max(1, document.charWidth) {
+                to = EditorPosition(line: from.line + 1, column: 0)
+            }
+        }
         setSelection(from: from, to: to)
         if hasSelection {
             convertSelectedArea(code: code)
