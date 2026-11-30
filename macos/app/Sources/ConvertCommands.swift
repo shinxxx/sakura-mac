@@ -273,6 +273,12 @@ final class CtrlCodeDialog: NSObject, NSWindowDelegate {
             page.view.frame.size.width += extra
             window.setContentSize(page.view.frame.size)
         }
+        // 原版はボタンの右端が一覧の右端に揃う。Mac のボタンは枠の内側に余白（約 4 点）があるので、枠の右端を一覧の右端 + 4 にする
+        let buttons = page.view.subviews.compactMap { $0 as? NSButton }
+        if let right = buttons.map(\.frame.maxX).max() {
+            let shift = min(scroll.frame.maxX + 4, page.view.frame.width) - right
+            for button in buttons { button.frame.origin.x += shift }
+        }
         return widths
     }
 
