@@ -403,7 +403,8 @@ final class LineEditCommandTests: XCTestCase {
         view.setBoxSelection(box)
         run(Code.sortAsc)
         XCTAssertEqual(text, "y1\nz2\nx3\n")
-        XCTAssertEqual(view.boxRange, box, "矩形選択はそのまま")
+        let after = view.boxRange
+        XCTAssertEqual([after?.top, after?.bottom, after?.left, after?.right], [box.top, box.bottom, box.left, box.right], "矩形選択はそのまま")
         assertCaret(0, 1)
     }
 
