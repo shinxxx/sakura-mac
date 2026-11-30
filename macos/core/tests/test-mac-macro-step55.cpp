@@ -159,6 +159,22 @@ TEST_F(MacMacroStep55Test, LineAttributes)
 	EXPECT_FALSE(m_doc->GetLineAttributes(-1));
 }
 
+//! 保存すると全部の行の変更の印が消える（原版 CModifyManager::OnAfterSave の ResetAllModifyFlag）。そのあと変えた行だけが変更行
+TEST_F(MacMacroStep55Test, SaveResetsLineModified)
+{
+	Load(u"a\nb\nc");
+	ASSERT_EQ(Result::Ok, m_doc->Insert(Position{ 0, 1 }, u"x"));
+	EXPECT_TRUE(m_doc->GetLineAttributes(0)->modified);
+	ASSERT_EQ(Result::Ok, m_doc->SaveAs(PathOf("reset.txt")));
+	EXPECT_FALSE(m_doc->GetLineAttributes(0)->modified);
+	EXPECT_FALSE(m_doc->IsLineModified(0));
+	ASSERT_EQ(Result::Ok, m_doc->Insert(Position{ 2, 1 }, u"y"));
+	EXPECT_FALSE(m_doc->GetLineAttributes(0)->modified);
+	EXPECT_FALSE(m_doc->IsLineModified(0));
+	EXPECT_TRUE(m_doc->GetLineAttributes(2)->modified);
+	EXPECT_TRUE(m_doc->IsLineModified(2));
+}
+
 TEST_F(MacMacroStep55Test, InsertSpace)
 {
 	const bool original = m_doc->InsertSpace();

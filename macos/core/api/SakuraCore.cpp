@@ -2340,6 +2340,8 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 		}
 	}
 	d.modified = false;
+	// CModifyManager::OnAfterSave：全部の行の変更の印を今の位置に（保存した後は変更行でない）
+	CModifyVisitor().ResetAllModifyFlag(&d.lines, d.opeBuf.GetCurrentPointer());
 	d.opeBuf.SetNoModified();
 	return FromConvertResult(nRetVal);
 }
