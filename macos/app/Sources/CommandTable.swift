@@ -72,6 +72,25 @@ enum CommandTable {
         30282: #selector(EditorTextView.sortAsc(_:)),				// F_SORT_ASC 選択行の昇順ソート
         30283: #selector(EditorTextView.sortDesc(_:)),				// F_SORT_DESC 選択行の降順ソート
         30284: #selector(EditorTextView.merge(_:)),					// F_MERGE 選択行のマージ
+        // 第 57 步：大文字・小文字、全角・半角、TAB・空白の変換、挿入、再変換（ConvertCommands.swift）
+        30800: #selector(EditorTextView.convertSelection(_:)),		// F_TOLOWER 小文字
+        30801: #selector(EditorTextView.convertSelection(_:)),		// F_TOUPPER 大文字
+        30810: #selector(EditorTextView.convertSelection(_:)),		// F_TOHANKAKU 全角→半角
+        30811: #selector(EditorTextView.convertSelection(_:)),		// F_TOZENKAKUKATA 半角＋全ひら→全角・カタカナ
+        30812: #selector(EditorTextView.convertSelection(_:)),		// F_TOZENKAKUHIRA 半角＋全カタ→全角・ひらがな
+        30813: #selector(EditorTextView.convertSelection(_:)),		// F_HANKATATOZENKATA 半角カタカナ→全角カタカナ
+        30814: #selector(EditorTextView.convertSelection(_:)),		// F_HANKATATOZENHIRA 半角カタカナ→全角ひらがな
+        30815: #selector(EditorTextView.convertSelection(_:)),		// F_TOZENEI 半角英数→全角英数
+        30816: #selector(EditorTextView.convertSelection(_:)),		// F_TOHANEI 全角英数→半角英数
+        30817: #selector(EditorTextView.convertSelection(_:)),		// F_TOHANKATA 全角カタカナ→半角カタカナ
+        30830: #selector(EditorTextView.convertSelection(_:)),		// F_TABTOSPACE TAB→空白
+        30831: #selector(EditorTextView.convertSelection(_:)),		// F_SPACETOTAB 空白→TAB
+        30790: #selector(EditorTextView.insertDate(_:)),			// F_INS_DATE 日付挿入
+        30791: #selector(EditorTextView.insertTime(_:)),			// F_INS_TIME 時刻挿入
+        30792: #selector(EditorTextView.ctrlCodeDialog(_:)),		// F_CTRL_CODE_DIALOG コントロールコードの入力(ダイアログ)
+        30794: #selector(EditorTextView.insertRecentFiles(_:)),		// F_INS_FILE_USED_RECENTLY 最近使ったファイル挿入
+        30795: #selector(EditorTextView.insertRecentFolders(_:)),	// F_INS_FOLDER_USED_RECENTLY 最近使ったフォルダー挿入
+        30285: #selector(EditorTextView.reconvert(_:)),				// F_RECONVERT 再変換
 
         // 移動・選択・矩形選択（第 34 步：CursorCommands.swift。普通、(範囲選択)、(矩形選択) 都经过 cursorCommandAction）
         30360: #selector(EditorTextView.curLineCenter(_:)),			// F_CURLINECENTER

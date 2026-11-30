@@ -74,5 +74,6 @@ list(APPEND SAKURA_CORE_TEST_SOURCES
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-help.cpp"            # 第 49 步：ヘルプ（機能の話題番号、原版のヘルプにページがある）
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-macro-step55.cpp"    # 第 55 步：宏用的小命令（PutFile・InsFile、行属性、文字列幅、拡張子のタイプ、選択文字数、中ボタン）
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-line-edit-step56.cpp" # 第 56 步：単語・行単位の編集、行の二重化、TRIM、ソート、マージ
+  "${CMAKE_CURRENT_LIST_DIR}/test-mac-convert-step57.cpp"   # 第 57 步：大文字・小文字、全角・半角、TAB・空白の変換
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-statusbar.cpp"       # 第 38 步：ステータスバー（行・桁、カーソル位置の文字コード、ShowCodeBox）
 )

@@ -1870,7 +1870,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 原版 Command_INSTEXT：矩形选择时每行插入第一行，普通选择时替换。
     /// ラインモード貼り付け时贴在光标所在排版行的行首，光标回到原来的位置
-    private func insertClipboardText(_ text: String, linePaste: Bool) {
+    func insertClipboardText(_ text: String, linePaste: Bool) {
         if let box = boxRange {
             indentBox(box, text: Self.firstLine(text), kind: .none)
             return
@@ -2188,7 +2188,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return validateSearchMenuItem(menuItem) ?? validateCursorMenuItem(menuItem) ?? validateModeMenuItem(menuItem)
                 ?? validateISearchMenuItem(menuItem) ?? validateDiffMenuItem(menuItem) ?? validateKeywordHelpMenuItem(menuItem)
                 ?? validateTagJumpMenuItem(menuItem) ?? validateKeyMacroMenuItem(menuItem)
-                ?? validateWindowBarMenuItem(menuItem) ?? validateStep55MenuItem(menuItem) ?? validateLineEditMenuItem(menuItem) ?? true
+                ?? validateWindowBarMenuItem(menuItem) ?? validateStep55MenuItem(menuItem) ?? validateLineEditMenuItem(menuItem)
+                ?? validateConvertMenuItem(menuItem) ?? true
         }
     }
 
