@@ -71,7 +71,16 @@ public static class SakuraDialogs {
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder s, int n);
 	[DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
 	[DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
-	// sakura のプロセスのメッセージボックス（#32770）の文字（ID 0xFFFF の STATIC）を読んで、OK で閉じる。閉じるまで待つ
+	[DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr hwnd, EnumProc proc, IntPtr lParam);
+	[DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr hwnd);
+	static string ClassOf(IntPtr h) {
+		var c = new StringBuilder(64);
+		GetClassName(h, c, 64);
+		return c.ToString();
+	}
+	// sakura のプロセスのメッセージボックス（#32770 でアイコン〔ID 20〕のあるもの。「マクロ実行中」の窓は除く）の文字
+	// （ID 0xFFFF の STATIC）を読んで、ボタンを押したこと（WM_COMMAND BN_CLICKED）にして閉じる。閉じなければ WM_CLOSE。閉じるまで待つ
+	static HashSet<IntPtr> seen = new HashSet<IntPtr>();
 	public static List<string> Dismiss() {
 		var pids = new HashSet<uint>();
 		foreach (var p in Process.GetProcessesByName("sakura")) pids.Add((uint)p.Id);
@@ -80,19 +89,26 @@ public static class SakuraDialogs {
 			uint pid;
 			GetWindowThreadProcessId(h, out pid);
 			if (!pids.Contains(pid) || !IsWindowVisible(h)) return true;
-			var c = new StringBuilder(64);
-			GetClassName(h, c, 64);
-			if (c.ToString() == "#32770") found.Add(h);
+			if (ClassOf(h) == "#32770" && GetDlgItem(h, 20) != IntPtr.Zero && !seen.Contains(h)) found.Add(h);
 			return true;
 		}, IntPtr.Zero);
 		var texts = new List<string>();
 		foreach (var h in found) {
+			seen.Add(h);
 			var s = GetDlgItem(h, 0xFFFF);
 			var b = new StringBuilder(1024);
 			if (s != IntPtr.Zero) GetWindowText(s, b, 1024);
 			texts.Add(b.ToString());
-			PostMessage(h, 0x0111, (IntPtr)1, IntPtr.Zero);	// WM_COMMAND IDOK
-			for (int i = 0; i < 50 && IsWindow(h); i++) System.Threading.Thread.Sleep(100);
+			var button = IntPtr.Zero;
+			EnumChildWindows(h, (c, l) => {
+				if (button == IntPtr.Zero && ClassOf(c) == "Button") button = c;
+				return true;
+			}, IntPtr.Zero);
+			if (button != IntPtr.Zero) PostMessage(h, 0x0111, (IntPtr)GetDlgCtrlID(button), button);	// WM_COMMAND BN_CLICKED
+			for (int i = 0; i < 20 && IsWindow(h); i++) System.Threading.Thread.Sleep(100);
+			if (IsWindow(h)) PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);	// WM_CLOSE
+			for (int i = 0; i < 30 && IsWindow(h); i++) System.Threading.Thread.Sleep(100);
+			if (IsWindow(h)) Console.WriteLine("::warning::dialog not closed");
 		}
 		return texts;
 	}
