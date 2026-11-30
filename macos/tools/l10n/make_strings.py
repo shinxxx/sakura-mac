@@ -130,7 +130,7 @@ def has_japanese(s, lang):
 
 
 def strings_escape(s):
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t")
+    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t")
 
 
 def translate(keys):

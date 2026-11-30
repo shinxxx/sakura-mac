@@ -115,7 +115,7 @@
 /* 設定のインポート（Mac 版） */
 "Windows 版の設定をインポートしますか?" = "要导入 Windows 版的设置吗？";
 /* STR_GREP_ERR_FILEOPEN */
-"file open error [%@]\n" = "文件打开错误 [%@]\n";
+"file open error [%@]\r\n" = "文件打开错误 [%@]\r\n";
 /* STR_FILETREE_MENU_SAKURA */
 "sakura(S)" = "Sakura(S)";
 /* STR_FILETREE_MENU_SAKURADATA */

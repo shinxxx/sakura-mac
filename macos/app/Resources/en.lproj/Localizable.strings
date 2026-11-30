@@ -115,7 +115,7 @@
 /* 設定のインポート（Mac 版） */
 "Windows 版の設定をインポートしますか?" = "Import the Windows settings?";
 /* STR_GREP_ERR_FILEOPEN */
-"file open error [%@]\n" = "file open error [%@]\n";
+"file open error [%@]\r\n" = "file open error [%@]\r\n";
 /* STR_FILETREE_MENU_SAKURA */
 "sakura(S)" = "Sakura";
 /* STR_FILETREE_MENU_SAKURADATA */
