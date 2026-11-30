@@ -115,6 +115,7 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
 - CI 的 `macro-windows` 在 Windows 上用官方版 sakura.exe 执行 `Tests/MacroSamples/WindowsCompare.js`，与 `WindowsCompare.txt` 比较；Mac 版由 `JSMacroTests.testWindowsCompare` 执行同一个宏、比较同一个文件。详见 [phase3-macro.md](phase3-macro.md)。
   第 55 步的宏用小命令是 `WindowsCompare55.js`・`WindowsCompare55.txt`（`JSMacroTests.testWindowsCompare55`）。
   第 56 步的单词・行单位的编辑是 `WindowsCompare56.js`・`WindowsCompare56.txt`（`JSMacroTests.testWindowsCompare56`）。合并的消息框由 `windows-macro.ps1` 关闭，文字以「dialog=」行加在结果最后。
+  第 57 步的大小写・全半角・TAB 转换和插入是 `WindowsCompare57.js`・`WindowsCompare57.txt`（`JSMacroTests.testWindowsCompare57`）。
 
 - 核心库 `test-mac-macro.cpp`：関数表、キーマクロ（.mac）の読み書き（原版の書式、エスケープ、読み込みエラーのメッセージ）、ExpandParameter、Cookie、JScript の前処理。
 - App 的 `KeyMacroTests`：記録（入力・矢印キー等の選択子・キー割り当て・ダイアログ）→ RecKey.mac → 実行（一つの取り消し単位）、保存・読み込み、
@@ -191,3 +192,7 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
 ## 单词・行单位的编辑（第 56 步）
 
 - 核心库 `test-mac-line-edit-step56.cpp`、App 的 `LineEditCommandTests`、与 Windows 版比较 `WindowsCompare56.js`（CI 的 `macro-windows`）。详见 [phase5-step56.md](phase5-step56.md)。
+
+## 大小写・全半角・TAB 转换和插入（第 57 步）
+
+- 核心库 `test-mac-convert-step57.cpp`、App 的 `ConvertCommandTests`、与 Windows 版比较 `WindowsCompare57.js`（CI 的 `macro-windows`）。详见 [phase5-step57.md](phase5-step57.md)。
