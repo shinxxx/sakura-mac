@@ -51,7 +51,7 @@ MessageBox・ErrorMsg・WarnMsg・InfoMsg・OkCancelBox・YesNoBox、StatusMsg�
 
 **命令：没有处理的（什么也不做，宏继续）**
 
-InsBoxText、SetFontSize，以及还没有移植的功能（印刷、外部命令 ExecCommand、TraceOut、PutFile・InsFile、FileOpen2・FileSaveAs、Grep・GrepReplace、Diff、
+InsBoxText，以及还没有移植的功能（印刷、外部命令 ExecCommand、TraceOut、Grep・GrepReplace、Diff、
 TopMost 等）、ChgTabWidth・ChgWrapColumn（作为命令）、
 COMMITUNDOBUFFER・ADDREFUNDOBUFFER・SETUNDOBUFFER・APPENDUNDOBUFFERCURSOR（Mac 版的撤销按编辑的组管理，整个宏是一个撤销单位）、
 （PR B 补上了：TextWrapMethod、SetMsgQuoteStr、ChangeType、ExecExternalMacro、CopyPath・CopyFilename・CopyDirPath。）
@@ -65,8 +65,10 @@ GetCookie・GetCookieDefault・SetCookie・DeleteCookie・GetCookieNames、SetDr
 IsTextSelectingLock、GetViewLines、GetViewColumns、GetViewTop、MacroSleep；PR B：ChangeWrapColumn、FileOpenDialog・FileSaveDialog（过滤器不用）・FolderDialog。
 桁（列）与原版相同是半角单位（Mac 版的排版位置是点，除以半角一字的宽度）。
 
-**函数：还没有的（失败）**：ChangeTabWidth（核心库还没有临时改 TAB 幅的接口）、IsCurTypeExt・IsSameTypeExt（还没有按扩展名找类型的接口）、
-GetStrWidth・GetStrLayoutLength・GetDefaultCharLength、GetLineAttribute、CreateMenu（宏里的弹出菜单）、ChangeInsSpace：以后。
+**第 55 步补上了**：命令 FileSaveAs、PutFile、InsFile、FileOpen、SetFontSize、SelectCountMode、ReDraw；函数 IsCurTypeExt・IsSameTypeExt、
+GetStrWidth・GetStrLayoutLength・GetDefaultCharLength、GetLineAttribute、ChangeInsertSpace（见 [phase5-step55.md](phase5-step55.md)）。
+
+**函数：还没有的（失败）**：ChangeTabWidth（核心库还没有临时改 TAB 幅的接口）、CreateMenu（宏里的弹出菜单）：以后。
 IsIncludeClipboardFormat・GetClipboardByFormat・SetClipboardByFormat：不支持（Windows 剪贴板格式的名字）。
 
 ## JScript 宏（PR B）

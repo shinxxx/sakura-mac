@@ -150,6 +150,9 @@ struct TypeSettingInfo {
 //! タイプ別設定 的一览（顺序与 sakura.ini 的 Types(0)、Types(1)… 相同）
 std::vector<TypeSettingInfo> TypeSettings();
 
+//! 拡張子 → タイプ別設定的编号（第 55 步。原版 CDocTypeManager::GetDocumentTypeOfExt：宏 IsCurTypeExt・IsSameTypeExt）。没有时 0（基本）
+std::int32_t TypeIndexOfExtension(const Text& extension);
+
 //! タイプ別設定「カラー」页的一行（原版 ColorInfo 的名字和 g_ColorAttributeArr 的属性。第 40 步）
 struct ColorItemInfo {
 	std::int32_t index = 0;		//!< 颜色的编号（ColorIndex 的数值）
@@ -981,6 +984,12 @@ std::vector<KeyBinding> KeyBindings();
 
 //! 这个键（keyCode + modifiers）分配的功能（原版 CKeyBind::GetFuncCode）。没有分配时是 0
 FunctionCode FunctionForKey(std::uint16_t keyCode, std::uint8_t modifiers);
+
+/*!
+	鼠标按钮分配的功能（第 55 步。原版 m_pKeyNameArr 的 VKEX_DBL_CLICK 以后，CEditView::OnMBUTTONDOWN 等）。
+	button 是原版的 MOUSEFUNCTION_*（0 ダブルクリック、1 右クリック、2 中クリック、3 左サイド、4 右サイド…）。没有分配时是 0
+*/
+FunctionCode FunctionForMouse(std::int32_t button, std::uint8_t modifiers);
 
 //! 一个功能（共通設定的「機能」列表的一行）
 struct FunctionInfo {
@@ -2642,6 +2651,49 @@ public:
 	std::int32_t DeleteCookie(const Text& scope, const Text& name);
 	//! 名前を「,」でつないで
 	Text GetCookieNames(const Text& scope) const;
+
+	// ----- 宏用的小命令（第 55 步） -----
+	/*!
+		作業中ファイルの一時出力（原版 Command_PUTFILE）：文书的内容用 encoding 写到 path。文书的文件名、修改标记不变。
+		encoding 是 AutoDetect 时用文书的编码。BOM：这个编码能加 BOM 时按文书现在的 BOM。
+		selection 有值时只写这些文字（原版 0x01：选择范围），转换后是 0 字节时不建文件（原版相同）
+	*/
+	Result PutFile(const Text& path, Encoding encoding, const std::optional<Text>& selection = std::nullopt) const;
+	/*!
+		キャレット位置にファイル挿入（原版 Command_INSFILE）的读入：文件的文字（换行符原样）。
+		encoding 是 AutoDetect 时用历史里的编码，不在历史里时用文书的编码（原版相同，不自动识别）。打不开时 nullopt
+	*/
+	std::optional<Text> ReadFileForInsert(const Text& path, Encoding encoding, Result* pResult = nullptr) const;
+	//! 行属性（原版 GetLineAttribute）
+	struct LineAttributes {
+		bool modified = false;			//!< 0：変更行（原版 CModifyVisitor::IsLineModified）
+		std::int32_t modifiedSeq = 0;	//!< 1：変更した操作の番号（m_cModified.GetSeq）
+		bool bookmarked = false;		//!< 2：ブックマーク
+		DiffMark diff = DiffMark::None;	//!< 3：差分の印
+		bool funcListMark = false;		//!< 4：関数リストマーク
+	};
+	//! 逻辑行的属性。行号超出范围时 nullopt
+	std::optional<LineAttributes> GetLineAttributes(std::int32_t line) const;
+	/*!
+		SPACEの挿入（原版 ChangeInsertSpace：CDocType::GetDocumentAttributeWrite().m_bInsSpace）。
+		只改这个文书的类型别设置的复制，不写进タイプ別設定
+	*/
+	bool InsertSpace() const;
+	void SetInsertSpace(bool on);
+	/*!
+		文字列幅取得（原版 GetStrWidth）：半角单位的宽度。startColumn 是开始的桁（1 起，TAB 的位置按它算）。
+		最后的 CRLF 算一个字
+	*/
+	std::int32_t StrWidth(const Text& text, std::int32_t startColumn) const;
+	//! 文字列のレイアウト幅取得（原版 GetStrLayoutLength）：排版的宽度（点。原版是像素）。startColumn 同上（排版单位，1 起）
+	std::int32_t StrLayoutLength(const Text& text, std::int32_t startColumn) const;
+	/*!
+		選択範囲情報メッセージ（原版 CViewSelect::PrintSelectionInfoMsg）：ステータスバーのメッセージ欄の文字。
+		from・to 是选择范围的排版位置（选择中没有范围时 hasSelection=false：box・lock 时「box selecting」「selecting」，其它是空）。
+		byByte 时按文书的编码的字节数，否则按文字数（改行は CRLF なら 2）
+	*/
+	Text SelectionInfoMessage(bool hasSelection, const LayoutPosition& from, const LayoutPosition& to,
+		bool box, bool selectingLock, bool byByte) const;
 
 	// ----- 印刷（第 47 步） -----
 	//! この文書の印刷ページ設定の番号（タイプ別設定の m_nCurrentPrintSetting）

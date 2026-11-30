@@ -207,6 +207,36 @@ final class JSMacroTests: XCTestCase {
         }
     }
 
+    /// 第 55 步：宏用的小命令（PutFile・InsFile・FileSaveAs 等）を Windows 版と比べる。
+    /// マクロはファイルをマクロと同じフォルダーに書くので、一時フォルダーにコピーして実行する
+    func testWindowsCompare55() throws {
+        let source = try samplePath("WindowsCompare55")
+        let macro = tempDir.appendingPathComponent("WindowsCompare55.js")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: source), to: macro)
+        var warnings: [String] = []
+        let savedWarning = MacroHost.showWarning
+        MacroHost.showWarning = { warnings.append($0) }
+        defer { MacroHost.showWarning = savedWarning }
+        view.execExternalMacro(path: macro.path, type: nil)
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+        XCTAssertTrue(warnings.isEmpty, "\(warnings)")
+        XCTAssertTrue(popups.isEmpty, "\(popups)")
+        var lines = text.components(separatedBy: "\n")
+        if lines.last == "" { lines.removeLast() }
+        let actual = lines.joined(separator: "\n")
+        guard let expectedPath = Bundle(for: Self.self).path(forResource: "WindowsCompare55", ofType: "txt", inDirectory: "MacroSamples") else {
+            XCTFail("期待値（Windows 版の結果）がない。Mac 版の結果：\n\(actual)")
+            return
+        }
+        let expectedLines = try String(contentsOfFile: expectedPath, encoding: .utf8).components(separatedBy: "\n")
+        let actualLines = actual.components(separatedBy: "\n")
+        for i in 0..<max(expectedLines.count, actualLines.count) {
+            let e = i < expectedLines.count ? expectedLines[i] : "<なし>"
+            let a = i < actualLines.count ? actualLines[i] : "<なし>"
+            XCTAssertEqual(e, a, "行 \(i + 1)")
+        }
+    }
+
     func testCopyDirPath() throws {
         let url = tempDir.appendingPathComponent("b.txt")
         try "x".write(to: url, atomically: true, encoding: .utf8)

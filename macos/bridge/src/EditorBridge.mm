@@ -800,6 +800,12 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 	return core::EncodingCanHaveBom(static_cast<core::Encoding>(encoding)) ? YES : NO;
 }
 
++ (BOOL)isValidEncoding:(ECEncoding)encoding
+{
+	if (!FitsInt32(encoding)) return NO;
+	return core::IsValidEncoding(static_cast<core::Encoding>(encoding)) ? YES : NO;
+}
+
 + (BOOL)encodingBOMDefault:(ECEncoding)encoding
 {
 	if (!FitsInt32(encoding)) return NO;
@@ -837,6 +843,17 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 {
 	if (keyCode < 0 || keyCode > 0xFFFF) return 0;
 	return core::FunctionForKey(static_cast<std::uint16_t>(keyCode), static_cast<std::uint8_t>(modifiers & 7));
+}
+
++ (ECCommand)commandForMouseButton:(NSInteger)button modifiers:(ECKeyModifiers)modifiers
+{
+	if (!FitsInt32(button)) return 0;
+	return core::FunctionForMouse(static_cast<std::int32_t>(button), static_cast<std::uint8_t>(modifiers & 7));
+}
+
++ (NSInteger)typeIndexOfExtension:(NSString *)extension
+{
+	return core::TypeIndexOfExtension(ToText(extension));
 }
 
 + (NSArray<ECRecentFolder *> *)recentFolders
@@ -2715,6 +2732,60 @@ static ECSearchResult *InvalidViewResult()
 }
 - (NSInteger)deleteCookie:(NSString *)scope name:(NSString *)name { return _doc->DeleteCookie(ToText(scope), ToText(name)); }
 - (NSString *)cookieNames:(NSString *)scope { return ToNSString(_doc->GetCookieNames(ToText(scope))); }
+
+// ----- 宏用的小命令（第 55 步） -----
+
+- (ECResult)putFileToPath:(NSString *)path encoding:(ECEncoding)encoding selection:(nullable NSString *)selection
+{
+	if (!FitsInt32(encoding)) return ECResultInvalidArgument;
+	std::optional<core::Text> sel;
+	if (selection) sel = ToText(selection);
+	return FromCore(_doc->PutFile(ToText(path), static_cast<core::Encoding>(encoding), sel));
+}
+
+- (nullable NSString *)readFileForInsertAtPath:(NSString *)path encoding:(ECEncoding)encoding
+{
+	if (!FitsInt32(encoding)) return nil;
+	const auto text = _doc->ReadFileForInsert(ToText(path), static_cast<core::Encoding>(encoding));
+	return text ? ToNSString(*text) : nil;
+}
+
+- (BOOL)lineAttribute:(NSInteger)line type:(NSInteger)type value:(NSInteger *)value
+{
+	if (!FitsInt32(line)) return NO;
+	const auto a = _doc->GetLineAttributes(static_cast<std::int32_t>(line));
+	if (!a) return NO;
+	NSInteger v = 0;
+	switch (type) {
+	case 0: v = a->modified ? 1 : 0; break;
+	case 1: v = a->modifiedSeq; break;
+	case 2: v = a->bookmarked ? 1 : 0; break;
+	case 3: v = static_cast<NSInteger>(a->diff); break;
+	case 4: v = a->funcListMark ? 1 : 0; break;
+	default: return NO;
+	}
+	if (value) *value = v;
+	return YES;
+}
+
+- (BOOL)insertSpace { return _doc->InsertSpace() ? YES : NO; }
+- (void)setInsertSpace:(BOOL)insertSpace { _doc->SetInsertSpace(insertSpace == YES); }
+
+- (NSInteger)strWidth:(NSString *)text startColumn:(NSInteger)startColumn
+{
+	return _doc->StrWidth(ToText(text), ClampInt32(startColumn));
+}
+
+- (NSInteger)strLayoutLength:(NSString *)text startColumn:(NSInteger)startColumn
+{
+	return _doc->StrLayoutLength(ToText(text), ClampInt32(startColumn));
+}
+
+- (NSString *)selectionInfoMessage:(BOOL)hasSelection from:(ECLayoutPosition)from to:(ECLayoutPosition)to box:(BOOL)box
+	selectingLock:(BOOL)selectingLock byByte:(BOOL)byByte
+{
+	return ToNSString(_doc->SelectionInfoMessage(hasSelection == YES, ToCore(from), ToCore(to), box == YES, selectingLock == YES, byByte == YES));
+}
 
 @end
 

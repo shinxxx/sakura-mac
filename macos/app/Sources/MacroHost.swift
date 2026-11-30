@@ -48,6 +48,9 @@ enum MacroHost {
         static let statusMsg = 32809, msgBeep = 32810
         static let commitUndoBuffer = 32813, addRefUndoBuffer = 32814, setUndoBuffer = 32815, appendUndoBufferCursor = 32816
         static let clipboardEmpty = 32817, setViewTop = 32818, setViewLeft = 32819
+        // 第 55 步
+        static let fileSaveAs = 30106, putFile = 32803, insFile = 32804, fileOpen2 = 32812
+        static let selectCountMode = 31144, redraw = 31360
         // 値を返す関数
         static let getFilename = 40001, getSelected = 40002, expandParameter = 40003, getLineStr = 40004, getLineCount = 40005
         static let chgTabWidth = 40006, isTextSelected = 40007
@@ -62,6 +65,8 @@ enum MacroHost {
         static let getCookie = 40040, getCookieDefault = 40041, setCookie = 40042, deleteCookie = 40043, getCookieNames = 40044
         static let setDrawSwitch = 40045, getDrawSwitch = 40046, isShownStatus = 40047
         static let isTextSelectingLock = 40055, getViewLines = 40056, getViewColumns = 40057, getViewTop = 40059
+        static let getStrWidth = 40048, getStrLayoutLength = 40049, getDefaultCharLength = 40050
+        static let getLineAttribute = 40054, chgInsSpace = 40060
     }
 
     /// handleCommand が自分で引数を扱う命令（ここにない命令は CommandTable に渡す）。
@@ -75,6 +80,7 @@ enum MacroHost {
         Code.commitUndoBuffer, Code.addRefUndoBuffer, Code.setUndoBuffer, Code.appendUndoBufferCursor,
         Code.setQuoteString, Code.textWrapMethod, Code.changeType, 30210, 30211,
         Code.execExtMacro, Code.recKeyMacro, Code.saveKeyMacro, Code.loadKeyMacro, Code.execKeyMacro,
+        Code.fileSaveAs, Code.putFile, Code.insFile, Code.fileOpen2, Code.setFontSize, Code.selectCountMode, Code.chgInsSpace,
     ]
     /// handleFunction が値を返す関数（ここにない関数は nil）
     static let functionsHandledHere: Set<Int> = [
@@ -86,6 +92,8 @@ enum MacroHost {
         Code.lineIndexToColumn, Code.getCookie, Code.getCookieDefault, Code.setCookie, Code.deleteCookie, Code.getCookieNames,
         Code.setDrawSwitch, Code.getDrawSwitch, Code.chgWrapColumn, Code.fileOpenDialog, Code.fileSaveDialog, Code.folderDialog,
         Code.isShownStatus, Code.isTextSelectingLock, Code.getViewLines, Code.getViewColumns, Code.getViewTop, Code.macroSleep,
+        Code.isCurTypeExt, Code.isSameTypeExt, Code.getStrWidth, Code.getStrLayoutLength, Code.getDefaultCharLength,
+        Code.getLineAttribute, Code.chgInsSpace,
     ]
 
     /// 原版 STR_ERR_DLGMACRO02
@@ -310,6 +318,35 @@ enum MacroHost {
             if let path = arg(0) { view.execExternalMacro(path: path, type: arg(1)) } else { _ = CommandTable.perform(code, from: view) }
         case Code.recKeyMacro, Code.saveKeyMacro, Code.loadKeyMacro, Code.execKeyMacro:
             _ = CommandTable.perform(code, from: view)
+        // ----- 第 55 步（MacroFileCommands.swift） -----
+        case Code.fileSaveAs:
+            guard let path = arg(0), !path.isEmpty else {
+                return error(L10n.tr("保存ファイル名が指定されていません．", comment: "STR_ERR_DLGMACRO15"))
+            }
+            // 改行コード：0 変換しない、1 CRLF、2 LF、3 CR（原版 HandleCommand の F_FILESAVEAS）
+            let eols: [Int: EditorEol] = [1: .crlf, 2: .lf, 3: .cr]
+            view.macroFileSaveAs(path, charset: arg(1).map(wtoi) ?? -1, eol: eols[int(2)] ?? EditorEol.none)
+        case Code.putFile, Code.insFile:
+            guard let path = arg(0) else {
+                return error(L10n.tr("ファイル名が指定されていません．", comment: "STR_ERR_DLGMACRO08"))
+            }
+            if code == Code.putFile {
+                view.macroPutFile(path, charset: int(1), option: int(2))
+            } else {
+                view.macroInsertFile(path, charset: int(1))
+            }
+        case Code.fileOpen2:
+            guard let path = arg(0) else {
+                return error(L10n.tr("読み込みファイル名が指定されていません．", comment: "STR_ERR_DLGMACRO14"))
+            }
+            // 文字コード（省略時 CODE_AUTODETECT）。ビューモード（3 つ目）・既定のファイル名（4 つ目）は Mac 版ではまだ使わない
+            openFile(path, int(1, Int(ECEncodingAutoDetect)))
+        case Code.setFontSize:
+            view.macroSetFontSize(int(0), shift: int(1), mode: int(2))
+        case Code.selectCountMode:
+            view.setSelectCountMode(int(0))
+        case Code.chgInsSpace:
+            return handleFunction(code, [.int(int(0))], view: view) != nil
         default:
             // 引数が一つ目だけの命令・引数なしの命令（原版：HandleCommand( Index, true, 0 or Argument[0] )）
             _ = CommandTable.perform(code, from: view)
@@ -548,6 +585,32 @@ enum MacroHost {
             return .int(max(1, Int(floor((view.visibleRect.width - view.textOriginX) / view.charWidth))))
         case Code.getViewTop:
             return .int(view.topVisibleRow + 1)
+        // ----- 第 55 步 -----
+        case Code.isCurTypeExt:
+            guard args.count == 1, let ext = str(0) else { return nil }
+            return .int(document.typeIndex == EditorCore.typeIndex(ofExtension: ext) ? 1 : 0)
+        case Code.isSameTypeExt:
+            guard args.count == 2, let ext1 = str(0), let ext2 = str(1) else { return nil }
+            return .int(EditorCore.typeIndex(ofExtension: ext1) == EditorCore.typeIndex(ofExtension: ext2) ? 1 : 0)
+        case Code.getStrWidth, Code.getStrLayoutLength:
+            guard args.count >= 1, let text = str(0) else { return nil }
+            var start = 1
+            if args.count >= 2 { guard let n = int(1) else { return nil }; start = n }
+            return .int(code == Code.getStrWidth ? document.strWidth(text, startColumn: start)
+                                                 : document.strLayoutLength(text, startColumn: start))
+        case Code.getDefaultCharLength:
+            return .int(view.layoutUnit)	// 原版 GetLayoutXDefault：半角一文字の排版の幅
+        case Code.getLineAttribute:
+            guard args.count >= 2, let n = int(0), let type = int(1), n >= 0 else { return nil }
+            var value = 0
+            guard document.lineAttribute(n == 0 ? view.caret.line : n - 1, type: type, value: &value) else { return nil }
+            return .int(value)
+        case Code.chgInsSpace:
+            // SPACEの挿入を取得、設定する（0 しない、1 する、ほかは取得だけ）
+            guard args.count == 1, let n = int(0) else { return nil }
+            let old = document.insertSpace
+            if n == 0 { document.insertSpace = false } else if n == 1 { document.insertSpace = true }
+            return .int(old ? 1 : 0)
         case Code.macroSleep:
             guard args.count == 1, let ms = int(0), ms >= 0 else { return nil }
             Thread.sleep(forTimeInterval: Double(ms) / 1000)
@@ -641,7 +704,8 @@ enum MacroHost {
 // MARK: - 編集画面の側（マクロ用の操作）
 
 extension EditorTextView {
-    /// 文字入力（原版 Command_WCHAR、Command_IME_CHAR）：CR・LF は改行、TAB は TAB 入力、ほかは一文字入力
+    /// 文字入力（原版 Command_WCHAR、Command_IME_CHAR）：CR・LF は改行、ほかは一文字入力。
+    /// TAB もその文字（第 55 步：原版の Command_WCHAR は「SPACEの挿入」を見ない。SPACE にするのは TAB インデント F_INDENT_TAB）
     func macroInsertCharacter(_ value: Int, code: Int) {
         var value = value, code = code
         // CharIme の上位バイトが 0 なら Char と同じ（原版 Command_IME_CHAR）
@@ -651,10 +715,6 @@ extension EditorTextView {
         }
         if code == MacroHost.Code.wchar && (value == 0x0D || value == 0x0A) {
             insertNewline(nil)
-            return
-        }
-        if value == 0x09 && code == MacroHost.Code.wchar {
-            insertTab(nil)
             return
         }
         guard let scalar = Unicode.Scalar(UInt32(truncatingIfNeeded: value & 0xFFFF)) ?? Unicode.Scalar(0xFFFD) else { return }

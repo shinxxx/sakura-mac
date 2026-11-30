@@ -185,6 +185,11 @@ targets:
       - path: Sources/KeyMacro.swift
       - path: Sources/JSMacro.swift
       - path: Sources/MacroCommands.swift
+      # 第 55 步：オートスクロール、宏用的小命令
+      - path: Sources/AutoScroll.swift
+      - path: Sources/MacroFileCommands.swift
+      - path: Resources/AutoScroll	# 原版的光标・开始位置的图标（src/main/resources/images へのリンク）
+        buildPhase: resources
       # 第 46 步：ファイルの安全機能（バックアップ・自動保存・更新の監視）
       - path: Sources/FileSafety.swift
       - path: Sources/FileUpdateQueryDialog.swift

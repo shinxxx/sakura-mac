@@ -193,7 +193,7 @@ final class LocalizationTests: XCTestCase {
             for literal in literals where literal.before.hasSuffix("L10n.tr(") {
                 // ソースの \n 等を実際の文字にする（Localizable.strings の键と比べる）
                 let value = literal.value
-                    .replacingOccurrences(of: "\\n", with: "\n").replacingOccurrences(of: "\\t", with: "\t")
+                    .replacingOccurrences(of: "\\n", with: "\n").replacingOccurrences(of: "\\r", with: "\r").replacingOccurrences(of: "\\t", with: "\t")
                     .replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(of: "\\\\", with: "\\")
                 keys.insert(value)
             }

@@ -2128,6 +2128,79 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertEqual(bar.frame.maxY, toolbar.frame.minY, accuracy: 1)
     }
 
+    // MARK: - 第 55 步：オートスクロール（中ボタン）
+
+    /// 中ボタンの操作。XCUITest は中ボタンを押せないので、操作を測試専用の剪贴板に書いて App に事件を作ってもらう（UITesting.swift）。
+    /// 戻りは App の状態（mode：0 なし・1 押した・2 オートスクロール中、drag、ticks：スクロールの回数、top：表示の先頭行（0 から）、cursor、marker）
+    private func middleButton(_ command: String) -> [String: String] {
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.mouse"))
+        board.clearContents()
+        board.setString(command, forType: .string)
+        XCTAssertTrue(waitFor { board.string(forType: .string)?.hasPrefix("DONE") == true }, "App が中ボタンの「\(command)」をした")
+        let result = board.string(forType: .string) ?? ""
+        print("中ボタン「\(command)」：\(result)")
+        var values: [String: String] = [:]
+        for part in result.split(separator: " ").dropFirst() {
+            let kv = part.split(separator: "=", maxSplits: 1).map(String.init)
+            if kv.count == 2 { values[kv[0]] = kv[1] }
+        }
+        return values
+    }
+
+    /// 中ボタンでドラッグ：下へ 80 点動かすと 0.2 秒ごとに 9 行（原版 AutoScrollOnTimer：80 / 8 - 1）下へ、放すと終わる。
+    /// クリック：押して放すと始まり、上へ動かすと上へ、もう一度クリックで終わる。キーを押しても終わる
+    func testAutoScrollMiddleButton() {
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting"))
+        board.clearContents()
+        board.setString((1...200).map { "line \($0)" }.joined(separator: "\n"), forType: .string)
+        key("v", .command)
+        XCTAssertTrue(waitFor { self.normalizedText.hasPrefix("line 1\n") && self.normalizedText.hasSuffix("line 200") }, "200 行")
+        key(XCUIKeyboardKey.upArrow.rawValue, .command)	// ファイルの先頭
+        let window = app.windows.firstMatch
+
+        // ドラッグ
+        let start = middleButton("down 0 80")
+        XCTAssertEqual(start["mode"], "2", "動かしたらオートスクロール")
+        XCTAssertEqual(start["drag"], "1")
+        XCTAssertEqual(start["marker"], "1", "開始位置の印")
+        XCTAssertEqual(start["cursor"], "down", "下向きの光标")
+        XCTAssertEqual(start["top"], "0")
+        Thread.sleep(forTimeInterval: 1.0)
+        keepScreenshot(window, "autoscroll-1-drag-down")
+        let during = middleButton("move 0 80")
+        let ticks = Int(during["ticks"] ?? "") ?? 0
+        let top = Int(during["top"] ?? "") ?? -1
+        XCTAssertGreaterThanOrEqual(ticks, 2, "0.2 秒ごと")
+        XCTAssertLessThanOrEqual(ticks, 7, "0.2 秒ごと（1 秒ちょっと）")
+        XCTAssertEqual(top, ticks * 9, "1 回 9 行")
+        let released = middleButton("up")
+        XCTAssertEqual(released["mode"], "0", "ドラッグは放すと終わる")
+        XCTAssertEqual(released["marker"], "0")
+        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertEqual(middleButton("move 0 80")["top"], released["top"], "終わったら動かない")
+
+        // クリック
+        let click = middleButton("click")
+        XCTAssertEqual(click["mode"], "2", "クリックで始まる")
+        XCTAssertEqual(click["drag"], "0")
+        let topBefore = Int(click["top"] ?? "") ?? -1
+        _ = middleButton("move 0 -40")	// 40 / 8 - 1 = 4 行ずつ上へ
+        Thread.sleep(forTimeInterval: 0.5)
+        keepScreenshot(window, "autoscroll-2-click-up")
+        let moved = middleButton("move 0 -40")
+        let topAfter = Int(moved["top"] ?? "") ?? -1
+        XCTAssertEqual(moved["cursor"], "up", "上向きの光标")
+        XCTAssertLessThan(topAfter, topBefore, "上へ")
+        XCTAssertEqual((topBefore - topAfter) % 4, 0, "1 回 4 行：\(topBefore) → \(topAfter)")
+        let clickedAgain = middleButton("click")
+        XCTAssertEqual(clickedAgain["mode"], "0", "もう一度クリックで終わる")
+
+        // キーで終わる
+        XCTAssertEqual(middleButton("click")["mode"], "2")
+        key(XCUIKeyboardKey.rightArrow.rawValue)
+        XCTAssertEqual(middleButton("move 0 0")["mode"], "0", "キーを押すと終わる")
+    }
+
     // MARK: - 第 50 步：真的日文・中文输入法（只在用户的 Mac 上）
 
     private static let japaneseInputSource = "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"

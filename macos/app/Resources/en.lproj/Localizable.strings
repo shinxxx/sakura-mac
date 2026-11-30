@@ -34,6 +34,8 @@
 "%d/%d頁" = "%d/%dpg";
 /* STR_DLGREPLC_REPLACE */
 "%d箇所を置換しました。" = "Changed %d occurrences";
+/* STR_SAVEAGENT_OTHER_APP */
+"'%@'\nファイルを保存できません。\nパスが存在しないか、他のアプリケーションで使用されている可能性があります。" = "'%@'\nCould not save the file.\nPath may not be correct, or the file is in use by another application.";
 /* STR_PROPCOMBK_DUSTBOX */
 "(ゴミ箱)" = "(Recycle Folder)";
 /* STR_DLGTAGJMP2 */
@@ -112,6 +114,8 @@
 "Windows 版の設定をインポート…" = "Import Windows Settings…";
 /* 設定のインポート（Mac 版） */
 "Windows 版の設定をインポートしますか?" = "Import the Windows settings?";
+/* STR_GREP_ERR_FILEOPEN */
+"file open error [%@]\r\n" = "file open error [%@]\r\n";
 /* STR_FILETREE_MENU_SAKURA */
 "sakura(S)" = "Sakura";
 /* STR_FILETREE_MENU_SAKURADATA */
@@ -314,6 +318,8 @@
 "ファイル全体" = "Whole Document";
 /* STR_PROPCOMMACR_LIST3 */
 "ファイル名" = "File Name";
+/* STR_ERR_DLGMACRO08 */
+"ファイル名が指定されていません．" = "File name is not defined.";
 /* STR_PROPEDIT_SELECT_DIR */
 "フォルダーを選んでください" = "Please select a folder.";
 /* STR_DLGFNCLST_MENU_FLOATING */
@@ -396,6 +402,8 @@
 "中央左" = "Center left";
 /* MB_ABORTRETRYIGNORE */
 "中止" = "Abort";
+/* STR_ERR_DLGMACRO15 */
+"保存ファイル名が指定されていません．" = "Filename for saving not set.";
 /* STR_CODECHECKER_CONFORM_LOSESOME */
 "保存処理を続行しますか？" = "Do you want to continue saving?";
 /* STR_DLGTAGJMP_LIST6 */
@@ -726,6 +734,8 @@
 "詳細：" = "Details: ";
 /* STR_EXCLU_DENY_READWRITE */
 "読み書きを禁止する" = "Deny Read-Write Access Mode";
+/* STR_ERR_DLGMACRO14 */
+"読み込みファイル名が指定されていません．" = "Input file name is unset.";
 /* STR_WRAP_INDENT_BOL */
 "論理行先頭" = "prev. line start";
 /* STR_PROPTYPKEYHELP_INFO */

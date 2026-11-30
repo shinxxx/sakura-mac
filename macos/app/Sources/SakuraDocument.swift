@@ -62,6 +62,8 @@ final class SakuraDocument: NSDocument {
     private var saveAccessory: FileDialogAccessory?
     /// 下一次写出用的设置（保存前的检查之后决定）。没有时沿用现在的编码和 BOM，不转换换行符
     var nextSaveSettings: SaveSettings?
+    /// 第 55 步：宏 FileSaveAs で保存するときの設定（保存のダイアログを出さない。MacroFileCommands.swift）
+    var macroSaveSettings: SaveSettings?
 
     override func read(from url: URL, ofType typeName: String) throws {
         guard let editor = EditorDocument() else {
@@ -150,6 +152,7 @@ final class SakuraDocument: NSDocument {
 
     /// 保存对话框里选的设置。上書き保存（对话框没有出来）时是现在的设置
     private func saveSettings(for saveOperation: NSDocument.SaveOperationType) -> SaveSettings {
+        if let macroSaveSettings { return macroSaveSettings }
         if let accessory = saveAccessory, saveOperation != .saveOperation || fileURL == nil {
             return SaveSettings(encoding: accessory.encoding, bom: accessory.bom, eol: accessory.eol)
         }

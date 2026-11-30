@@ -268,6 +268,6 @@ final class CursorCommandTests: XCTestCase {
         XCTAssertTrue(view.validateMenuItem(item))
         view.perform(item.action, with: item)
         assertCaret(0, 4)
-        XCTAssertNil(CommandTable.selector(for: 30384), "オートスクロール还没有移植")
+        XCTAssertNotNil(CommandTable.selector(for: 30384), "オートスクロールは第 55 步で移植した")
     }
 }
