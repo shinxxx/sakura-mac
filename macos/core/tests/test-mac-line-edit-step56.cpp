@@ -59,10 +59,16 @@ protected:
 	{
 		ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, text));
 	}
-	//! 撤销一次就回到 expected
+	//! 撤销一次就回到 expected。重做一次回到操作后的文字，再撤销一次又回到 expected（撤销・重做都是一步）
 	void UndoOnce(const Text& expected)
 	{
+		const Text after = m_doc->GetText();
 		ASSERT_TRUE(m_doc->CanUndo());
+		ASSERT_EQ(Result::Ok, m_doc->Undo());
+		EXPECT_EQ(expected, m_doc->GetText());
+		ASSERT_TRUE(m_doc->CanRedo());
+		ASSERT_EQ(Result::Ok, m_doc->Redo());
+		EXPECT_EQ(after, m_doc->GetText());
 		ASSERT_EQ(Result::Ok, m_doc->Undo());
 		EXPECT_EQ(expected, m_doc->GetText());
 	}
