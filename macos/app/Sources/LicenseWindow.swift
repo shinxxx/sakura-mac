@@ -184,9 +184,11 @@ final class LicenseWindowController: NSObject, NSWindowDelegate, NSTableViewData
     static let rowHeight: CGFloat = 38
     static var textFont: NSFont { NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular) }
     static let textInset: CGFloat = 6
-    /// 右の文字の欄の幅：原文の一番長い行（と区切りの線）が折り返さずに入る幅
+    /// 折り返さない行の長さの上限。これより長い行（更紗黒体の著作権表示の 1 行、118 字）は折り返す：窓が画面からはみ出さないように
+    static let maxColumns = 80
+    /// 右の文字の欄の幅：原文の一番長い行（と区切りの線）が折り返さずに入る幅（maxColumns まで）
     static var textWidth: CGFloat {
-        let columns = CGFloat(max(LicenseComponent.longestLine, 72) + 2)
+        let columns = CGFloat(min(max(LicenseComponent.longestLine, 72), maxColumns) + 2)
         let advance = ("0" as NSString).size(withAttributes: [.font: textFont]).width
         return ceil(columns * advance + textInset * 2 + 10 + NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy))
     }

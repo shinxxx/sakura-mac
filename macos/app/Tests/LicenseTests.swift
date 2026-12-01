@@ -191,7 +191,9 @@ final class LicenseTests: XCTestCase {
                 layout.enumerateLineFragments(forGlyphRange: glyphs) { _, _, _, _, _ in fragments += 1 }
                 let line = source.substring(with: range).trimmingCharacters(in: .newlines)
                 // 説明の段落（原文の前）は折り返してよい
-                if fragments > 1 && !text.string.hasPrefix(line) && !controller.components[index].note.contains(line) { wrapped.append(line) }
+                // maxColumns より長い行も折り返してよい
+                if fragments > 1 && !text.string.hasPrefix(line) && !controller.components[index].note.contains(line)
+                    && line.count <= LicenseWindowController.maxColumns { wrapped.append(line) }
                 lineStart = NSMaxRange(range)
             }
             XCTAssertEqual(wrapped, [], "\(controller.components[index].id) の折り返した行")
@@ -289,5 +291,12 @@ final class LicenseTests: XCTestCase {
         let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: rep)
         try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: url)
+    }
+
+    /// 窓の幅が狭い画面（幅 1024 点。CI の Mac など）に収まる：長い行があっても広がり過ぎない
+    func testWindowFitsSmallScreen() {
+        let width = 16 + LicenseWindowController.listWidth + 12 + LicenseWindowController.textWidth + 16
+        XCTAssertGreaterThan(LicenseComponent.longestLine, LicenseWindowController.maxColumns, "更紗黒体の 118 字の行")
+        XCTAssertLessThanOrEqual(width, 960, "窓の幅 \(width)")
     }
 }
