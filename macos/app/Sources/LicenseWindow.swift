@@ -31,6 +31,8 @@ struct LicenseComponent {
             return L10n.tr("正規表現エンジン。", comment: "ライセンス情報")
         case "bregonig":
             return L10n.tr("正規表現ライブラリ（BREGEXP 互換）。GNU General Public License と Artistic License のどちらかを選べるライセンスで、このアプリは Artistic License を選んでいます。ソースコードは変更せずに使っています（入手先は上の URL）。", comment: "ライセンス情報")
+        case "bizudgothic":
+            return L10n.tr("エディタの既定のフォント（BIZ UDゴシック、モリサワ）。フォントのファイルは変更せずに同梱しています。", comment: "ライセンス情報")
         case "cmigemo":
             return L10n.tr("Migemo 検索のエンジン。Migemo の辞書（SKK 辞書、GPL）は同梱していません。辞書は共通設定で指定したフォルダから読み込みます。", comment: "ライセンス情報")
         default:
@@ -52,6 +54,9 @@ struct LicenseComponent {
         LicenseComponent(id: "cmigemo", name: "C/Migemo", version: "1.3e", license: "MIT License",
                          url: URL(string: "https://github.com/koron/cmigemo")!,
                          files: ["cmigemo-LICENSE_MIT.txt"], upstream: ["externals/cmigemo/doc/LICENSE_MIT.txt"], libraries: ["cmigemo"]),
+        LicenseComponent(id: "bizudgothic", name: "BIZ UDGothic", version: "1.05", license: "SIL Open Font License 1.1",
+                         url: URL(string: "https://github.com/googlefonts/morisawa-biz-ud-gothic")!,
+                         files: ["BIZUDGothic-OFL.txt"], upstream: ["macos/app/Resources/Fonts/OFL.txt"], libraries: []),
     ]
 
     /// 一覧に出す名前

@@ -82,7 +82,7 @@ final class LicenseTests: XCTestCase {
     /// 每一项的文字：名字、许可证、URL、说明、原文
     func testComponentTexts() throws {
         let ids = LicenseComponent.all.map(\.id)
-        XCTAssertEqual(ids, ["sakura", "onigmo", "bregonig", "cmigemo"])
+        XCTAssertEqual(ids, ["sakura", "onigmo", "bregonig", "cmigemo", "bizudgothic"])
         let byID = Dictionary(uniqueKeysWithValues: LicenseComponent.all.map { ($0.id, $0) })
         let sakura = try XCTUnwrap(byID["sakura"]).text
         XCTAssertTrue(sakura.hasPrefix("Sakura Editor\nzlib License\nhttps://github.com/sakura-editor/sakura\n"))
@@ -99,12 +99,17 @@ final class LicenseTests: XCTestCase {
         let cmigemo = try XCTUnwrap(byID["cmigemo"]).text
         XCTAssertTrue(cmigemo.contains("Copyright (c) 2003-2007 MURAOKA Taro (KoRoN)"))
         XCTAssertTrue(cmigemo.contains("辞書（SKK 辞書、GPL）は同梱していません"))
+        let font = try XCTUnwrap(byID["bizudgothic"]).text
+        XCTAssertTrue(font.hasPrefix("BIZ UDGothic 1.05\nSIL Open Font License 1.1\nhttps://github.com/googlefonts/morisawa-biz-ud-gothic\n"))
+        XCTAssertTrue(font.contains("Copyright 2022 The BIZ UDGothic Project Authors"))
+        XCTAssertTrue(font.contains("SIL OPEN FONT LICENSE Version 1.1"))
         for component in LicenseComponent.all {
             XCTAssertFalse(component.text.contains("が見つかりません"), component.id)
         }
         // 英語・中国語
         try LocalizationTests.inLanguage("en") {
             XCTAssertTrue(try XCTUnwrap(byID["bregonig"]).text.contains("this app uses it under the Artistic License"))
+            XCTAssertTrue(try XCTUnwrap(byID["bizudgothic"]).text.contains("The editor's default font"))
         }
         try LocalizationTests.inLanguage("zh-Hans") {
             XCTAssertTrue(try XCTUnwrap(byID["cmigemo"]).text.contains("不附带 Migemo 词典"))

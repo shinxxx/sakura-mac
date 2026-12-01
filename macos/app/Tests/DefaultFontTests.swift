@@ -25,6 +25,7 @@ final class DefaultFontTests: XCTestCase {
 
     /// 默认字体没下载时请系统下载（App 启动时也一样）。GitHub 的 Mac 上也真的下载
     private func ensureDefaultFont() throws -> NSFont {
+        BundledFonts.register()	// App に同梱（2026-12-01）。下载只是保险
         if !DefaultFontDownloader.isDefaultFontAvailable {
             let done = expectation(description: "download")
             var result = false

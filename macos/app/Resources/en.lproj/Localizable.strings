@@ -94,6 +94,7 @@
 "Migemo の辞書「%@」を読むには、このフォルダーへのアクセスを許可してください。" = "To read the Migemo dictionary \"%@\", please allow access to this folder.";
 /* ライセンス情報 */
 "Migemo 検索のエンジン。Migemo の辞書（SKK 辞書、GPL）は同梱していません。辞書は共通設定で指定したフォルダから読み込みます。" = "Engine for Migemo search. The Migemo dictionary (SKK dictionary, GPL) is not included; the dictionary is loaded from the folder specified in Common Settings.";
+"エディタの既定のフォント（BIZ UDゴシック、モリサワ）。フォントのファイルは変更せずに同梱しています。" = "The editor's default font (BIZ UDGothic, Morisawa). The font files are included without modification.";
 /* IDD_ABOUT */
 "OK" = "OK";
 /* IDD_JUMP */

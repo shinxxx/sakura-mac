@@ -698,7 +698,7 @@ final class SakuraMacUITests: XCTestCase {
         let text = window.textViews["licenseText"]
         XCTAssertTrue((text.value as? String ?? "").hasPrefix("Sakura Editor\nzlib License"), "最初はサクラエディタ")
         let list = window.tables["licenseList"]
-        for (title, head) in [("Onigmo 6.2.0", "Onigmo 6.2.0\nBSD 2-Clause License"), ("bregonig 4.20", "bregonig 4.20\nArtistic License"), ("C/Migemo 1.3e", "C/Migemo 1.3e\nMIT License")] {
+        for (title, head) in [("Onigmo 6.2.0", "Onigmo 6.2.0\nBSD 2-Clause License"), ("bregonig 4.20", "bregonig 4.20\nArtistic License"), ("BIZ UDGothic 1.05", "BIZ UDGothic 1.05\nSIL Open Font License 1.1"), ("C/Migemo 1.3e", "C/Migemo 1.3e\nMIT License")] {
             let row = list.staticTexts[title]
             XCTAssertTrue(row.waitForExistence(timeout: 2), "一覧の \(title)")
             row.click()

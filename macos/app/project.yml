@@ -27,6 +27,11 @@ targets:
         buildPhase: resources
         excludes:
           - "Licenses/**"
+          - "Fonts/**"
+      # 2026-12-01：同梱フォント BIZ UDゴシック（BundledFonts.swift）。文件夹原样放进 App（Contents/Resources/Fonts/）
+      - path: Resources/Fonts
+        type: folder
+        buildPhase: resources
       # 第 51 步：许可证的原文（LicenseWindow.swift）。文件夹原样放进 App（Contents/Resources/Licenses/）
       - path: Resources/Licenses
         type: folder
@@ -134,6 +139,10 @@ targets:
       - path: Sources/TouchBarDisabler.swift
       # 默认字体的下载（2026-12-01）
       - path: Sources/DefaultFontDownloader.swift
+      - path: Sources/BundledFonts.swift
+      - path: Resources/Fonts
+        type: folder
+        buildPhase: resources
       - path: Sources/SettingsImport.swift
       # 第 48 步：界面本地化（Localization.swift）。对话框的布局（*Dialogs.json）和翻译（Localizable.strings）按语言放在 .lproj 里，
       # 测试里照原样复制（文件夹引用），L10n 按语言的文件夹找
