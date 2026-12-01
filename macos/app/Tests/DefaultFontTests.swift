@@ -217,6 +217,31 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertEqual(missingWide, [])
     }
 
+    /// 字体面板（設定 > フォント設定）の「既定のフォントに戻す」：别的字体・大小から更紗黒体 14 点に戻る（2026-12-01）
+    func testRestoreDefaultFontButton() throws {
+        let menlo = try XCTUnwrap(NSFont(name: "Menlo", size: 18))
+        let (view, _) = try makeView("a漢\n", font: menlo)
+        XCTAssertEqual(view.font.fontName, menlo.fontName)
+        XCTAssertTrue(EditorTextView.hasUserFont)
+        view.showFontPanel(nil)
+        let panel = try XCTUnwrap(NSFontManager.shared.fontPanel(false))
+        defer { panel.orderOut(nil) }
+        let accessory = try XCTUnwrap(panel.accessoryView)
+        let button = try XCTUnwrap(accessory.subviews.compactMap { $0 as? NSButton }
+            .first { $0.accessibilityIdentifier() == "restoreDefaultFont" })
+        XCTAssertEqual(button.title, L10n.tr("既定のフォントに戻す", comment: "フォント設定"))
+        XCTAssertGreaterThanOrEqual(button.frame.width, button.intrinsicContentSize.width, "文字が切れない")
+        XCTAssertTrue(accessory.bounds.contains(button.frame))
+        button.performClick(nil)
+        XCTAssertFalse(EditorTextView.hasUserFont)
+        XCTAssertEqual(EditorTextView.fontName, EditorTextView.defaultFontName)
+        XCTAssertEqual(EditorTextView.fontSize, EditorTextView.defaultFontSize)
+        XCTAssertEqual(view.font.fontName, EditorTextView.defaultFontName, "開いている窓も戻る")
+        XCTAssertEqual(view.font.pointSize, 14)
+        XCTAssertEqual(view.charWidth, 7)
+        XCTAssertEqual(NSFontManager.shared.selectedFont?.fontName, EditorTextView.defaultFontName, "字体面板の選択も")
+    }
+
     /// 两格的规则只用于同梱的更紗黒体（原版ＭＳ ゴシックの代わり）。用户选的别的字体照实际的宽度（原版换字体时相同）：
     /// 想要半角框线的人换字体就行
     func testOtherFontsUseMeasuredWidths() throws {

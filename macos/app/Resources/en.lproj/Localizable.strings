@@ -558,6 +558,8 @@
 "文字色統一" = "foreground color unity";
 /* STR_PROPTYPKEYHELP_ERR_REG2 */
 "既に登録済みの辞書です。" = "You have already registered this dictionary.";
+/* フォント設定 */
+"既定のフォントに戻す" = "Restore Default Font";
 /* 共通設定 > ウィンドウ > 言語 */
 "日本語" = "English";
 /* STR_DLGWINSZ_NORMAL */

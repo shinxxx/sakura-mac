@@ -198,6 +198,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return first.hasPrefix("ko") ? "ko" : "ja"
     }
 
+    /// 字体面板の「既定のフォントに戻す」（2026-12-01。原版にはない）：保存した字体・大小を消して、
+    /// 同梱の更紗黒体 14 点に戻す。所有窗口重新排版
+    static func restoreDefaultFont() {
+        UserDefaults.standard.removeObject(forKey: fontNameKey)
+        UserDefaults.standard.removeObject(forKey: fontSizeKey)
+        fontZoom = 1.0
+        zoomedFontSize = nil
+        EditorCore.setLayoutFont(name: fontName, size: fontSize)
+        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+    }
+
     /// 测试用：回到默认的字体
     static func resetFont() {
         UserDefaults.standard.removeObject(forKey: fontNameKey)
@@ -2240,11 +2251,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     // MARK: - 字体（第 28 步：設定 > フォント設定。原版 F_FONT）
 
-    /// 打开字体面板
+    /// 打开字体面板。下面放「既定のフォントに戻す」按钮（换了字体、显示变差时一下回到更紗黒体。2026-12-01）
     @objc func showFontPanel(_ sender: Any?) {
         let manager = NSFontManager.shared
         manager.target = self
         manager.setSelectedFont(font, isMultiple: false)
+        manager.fontPanel(true)?.accessoryView = FontPanelAccessory.shared.view
         manager.orderFrontFontPanel(sender)
     }
 
@@ -2561,5 +2573,30 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     func windowLevel() -> Int {
         window?.level.rawValue ?? NSWindow.Level.normal.rawValue
+    }
+}
+
+/// 字体面板（設定 > フォント設定）の下の「既定のフォントに戻す」按钮（2026-12-01）
+@MainActor
+final class FontPanelAccessory: NSObject {
+    static let shared = FontPanelAccessory()
+    let view = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 40))
+    let button: NSButton
+
+    override init() {
+        button = NSButton(title: L10n.tr("既定のフォントに戻す", comment: "フォント設定"), target: nil, action: nil)
+        super.init()
+        button.target = self
+        button.action = #selector(restoreDefault(_:))
+        button.setAccessibilityIdentifier("restoreDefaultFont")
+        button.sizeToFit()
+        button.frame.origin = NSPoint(x: max(8, (view.frame.width - button.frame.width) / 2), y: 6)
+        button.autoresizingMask = [.minXMargin, .maxXMargin]
+        view.addSubview(button)
+    }
+
+    @objc func restoreDefault(_ sender: Any?) {
+        EditorTextView.restoreDefaultFont()
+        NSFontManager.shared.setSelectedFont(EditorTextView.currentFont, isMultiple: false)
     }
 }

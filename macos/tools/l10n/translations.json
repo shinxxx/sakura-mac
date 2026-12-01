@@ -355,6 +355,10 @@
     "en": "Engine for Migemo search. The Migemo dictionary (SKK dictionary, GPL) is not included; the dictionary is loaded from the folder specified in Common Settings.",
     "zh": "Migemo 搜索的引擎。不附带 Migemo 词典（SKK 词典，GPL）；词典从共通设置中指定的文件夹读取。"
   },
+  "既定のフォントに戻す": {
+    "en": "Restore Default Font",
+    "zh": "恢复默认字体"
+  },
   "エディタの既定のフォント（更紗黒体 Mono SC）。フォントのファイルは変更せずに同梱しています。": {
     "en": "The editor's default font (Sarasa Mono SC). The font files are included without modification.",
     "zh": "编辑器的默认字体（更纱黑体 Mono SC）。字体文件未经修改，随附于本应用。"

@@ -5,10 +5,9 @@
 # Windows 版の既定のフォント「ＭＳ ゴシック」で字の幅を測る（2026-12-01。CI の charwidth-windows）。
 # 原版 CCharWidthCache::QueryPixelWidth と同じ：GetTextExtentPoint32W で測り、等幅フォントで半角（'a'）より
 # 少しでも広ければ全角（2 桁）。ＭＳ ゴシックにない字は「-」（原版も他のフォントで描く。Mac 版の規則は DefaultFontTests）
-#   入力: chars.txt（16 進のコードポイント、1 行 1 字。make_samples.py が作る）
-#   出力: <OutDir>\msgothic.txt（コードポイント TAB 桁数 or -）
+#   BMP の字（U+0020–U+FFFF、サロゲート・私用領域を除く）のうちＭＳ ゴシックにある字をすべて測る
+#   出力: <OutDir>\msgothic.txt（16 進のコードポイント TAB 桁数）。ＭＳ ゴシックにない字は出さない
 param(
-    [Parameter(Mandatory = $true)][string]$Chars,
     [Parameter(Mandatory = $true)][string]$OutDir
 )
 $ErrorActionPreference = 'Stop'
@@ -50,13 +49,13 @@ $half = [CharWidthWin32]::Width('a')
 "half width: $half px"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $lines = New-Object System.Collections.Generic.List[string]
-foreach ($hex in Get-Content -Encoding UTF8 $Chars) {
-    if (-not $hex) { continue }
-    $s = [char]::ConvertFromUtf32([Convert]::ToInt32($hex, 16))
-    if (-not [CharWidthWin32]::Has($s)) { $lines.Add("$hex`t-"); continue }
+for ($cp = 0x20; $cp -le 0xFFFF; $cp++) {
+    if (($cp -ge 0xD800 -and $cp -le 0xF8FF) -or ($cp -ge 0x7F -and $cp -lt 0xA0)) { continue }
+    $s = [string][char]$cp
+    if (-not [CharWidthWin32]::Has($s)) { continue }
     $w = [CharWidthWin32]::Width($s)
     $cells = if ($w -gt $half) { 2 } else { 1 }
-    $lines.Add("$hex`t$cells")
+    $lines.Add(('{0:X4}' -f $cp) + "`t$cells")
 }
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'msgothic.txt'), ($lines -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
 "$($lines.Count) chars"

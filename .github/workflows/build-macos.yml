@@ -318,13 +318,9 @@ jobs:
           Get-WindowsCapability -Online -Name 'Language.Fonts.Jpan*' | Add-WindowsCapability -Online
           if (-not (Test-Path "$env:WINDIR\Fonts\msgothic.ttc")) { throw "MS Gothic could not be installed" }
 
-      - name: Check sample list
-        shell: pwsh
-        run: python macos/tools/charwidth/make_samples.py --check
-
       - name: Measure with MS Gothic
         shell: pwsh
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File macos\tools\charwidth\windows-charwidth.ps1 -Chars macos\app\Tests\CharWidthSamples\chars.txt -OutDir charwidth-result
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File macos\tools\charwidth\windows-charwidth.ps1 -OutDir charwidth-result
 
       - name: Upload result
         if: always()
