@@ -47,6 +47,29 @@ extension EditorTextView {
         alert.runModal()
     }
 
+    /// 核心库的消息框（第 58 步。原版 ErrorMessage・WarningMessage・InfoMessage 等。例：コード変換の失敗
+    /// 「変換でエラーが発生しました」）。type は原版 ::MessageBox の uType。
+    /// 「はい／いいえ」等の問いは核心库の既定の答え（IDYES／IDOK）を返し、表示しない（今のところ核心库の操作では出ない）
+    static func showCoreMessage(_ text: String, caption: String, type: UInt) -> Int {
+        let buttons = type & 0x0F
+        guard buttons == 0 else { return defaultCoreMessageAnswer(type) }	// MB_OK だけ表示する
+        let style: NSAlert.Style = switch type & 0xF0 {
+        case 0x10: .critical	// MB_ICONSTOP（ErrorMessage）
+        case 0x30: .warning		// MB_ICONEXCLAMATION（WarningMessage）
+        default: .informational
+        }
+        showMessage(text, style: style)
+        return 1	// IDOK
+    }
+
+    /// 表示しないときの答え（平台层の既定と同じ：はい／いいえの問いは IDYES、ほかは IDOK）
+    static func defaultCoreMessageAnswer(_ type: UInt) -> Int {
+        switch type & 0x0F {
+        case 0x04, 0x03: return 6	// MB_YESNO・MB_YESNOCANCEL → IDYES
+        default: return 1
+        }
+    }
+
     /// 蜂鸣（原版 ErrorBeep / DefaultBeep）
     static func beep() {
         if let handler = messageHandler {

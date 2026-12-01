@@ -161,6 +161,19 @@ final class DialogScreenshotTests: XCTestCase {
         dialog.window.orderOut(nil)
     }
 
+    /// 第 58 步：ファイルのプロパティ（実際のファイルの文字）
+    func testFilePropertyDialog() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("shot-property-\(UUID().uuidString).txt")
+        try "abc\r\ndef\r\n".write(to: url, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let document = try XCTUnwrap(EditorDocument())
+        XCTAssertEqual(document.open(path: url.path), .success)
+        let dialog = try XCTUnwrap(FilePropertyDialog(text: EditorTextView.filePropertyText(of: document)))
+        dialog.window.orderFront(nil)
+        try shot(try XCTUnwrap(dialog.window.contentView), "IDD_PROPERTY_FILE")
+        dialog.window.orderOut(nil)
+    }
+
     /// タグジャンプ一覧（キーワード指定・ダイレクト）
     func testTagJumpListDialog() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shot-tags-\(UUID().uuidString)")

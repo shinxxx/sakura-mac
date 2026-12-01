@@ -152,7 +152,7 @@ final class HelpTests: XCTestCase {
                 XCTAssertTrue(exists(path), path)
             }
         }
-        XCTAssertEqual(dialogsWithButton.count, 14)	// 第 57 步：IDD_CTRLCODE
+        XCTAssertEqual(dialogsWithButton.count, 15)	// 第 57 步：IDD_CTRLCODE、第 58 步：IDD_PROPERTY_FILE
         // 原版と同じページ
         XCTAssertEqual(HelpTopics.path(forDialog: "IDD_GREP"), "sakura/res/HLP000067.html")
         XCTAssertEqual(HelpTopics.path(forDialog: "IDD_WINPOSSIZE"), "sakura/res/HLP000286.html")

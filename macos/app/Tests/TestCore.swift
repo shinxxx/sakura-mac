@@ -23,6 +23,17 @@ enum TestCore {
         precondition(EditorCore.startup(), "核心库启动失败")
         // 与 App 相同：文字宽度用 Core Text 测（第 27 步）
         EditorCore.useCoreTextMeasurement()
+        // 核心库のメッセージ（第 58 步）：テストが messageHandler を置いているときだけ App と同じく渡す。
+        // 置いていないときは runModal でテストが止まらないよう、標準エラー出力に書いて既定の答えを返す
+        EditorCore.setMessageBoxHandler { text, caption, type in
+            MainActor.assumeIsolated {
+                if EditorTextView.messageHandler != nil {
+                    return EditorTextView.showCoreMessage(text, caption: caption, type: type)
+                }
+                FileHandle.standardError.write(Data("[\(caption)] \(text)\n".utf8))
+                return EditorTextView.defaultCoreMessageAnswer(type)
+            }
+        }
         EditorTextView.resetFont()	// 默认字体（第 28 步起字体可以改，测试用默认的）
         // 编码与上次不同时不出对话框（第 31 步。runModal 会让测试停住）：用这次的编码
         SakuraDocument.askUsePreviousEncoding = { _, _, _ in false }

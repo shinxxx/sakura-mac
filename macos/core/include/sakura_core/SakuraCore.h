@@ -78,6 +78,17 @@ UILanguage GetUILanguage();
 //! 按资源编号读界面字符串（原版的 LS()，当前的语言）。编号不存在时是空
 Text ResourceString(std::uint32_t id);
 
+//! Base64 解码（第 58 步。原版 Command_BASE64DECODE 的 CDecode_Base64Decode::DoDecode）。失败时 nullopt
+std::optional<std::string> Base64Decode(const Text& text);
+
+//! uudecode 的结果（第 58 步）：数据和 begin 行的文件名
+struct UuDecodeResult {
+	std::string data;
+	Text fileName;
+};
+//! uudecode（原版 Command_UUDECODE 的 CDecode_UuDecode::DoDecode・CopyFilename）。失败时 nullopt
+std::optional<UuDecodeResult> UuDecode(const Text& text);
+
 // ---------------------------------------------------------------------------
 // 导入设置（第 35 步）
 // ---------------------------------------------------------------------------
@@ -705,6 +716,14 @@ struct SyntaxColorRun {
 */
 using TextMeasureFunction = std::int32_t (*)(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length);
 void SetTextMeasureFunction(TextMeasureFunction func);
+
+/*!
+	显示消息框的函数（第 58 步。界面层用 NSAlert 实现）：文字、标题、种类（MB_OK・MB_ICONxxx 等，原版 ::MessageBox 的 uType），
+	返回 IDOK（1）・IDYES（6）等。核心库里原版的 ErrorMessage・WarningMessage 等（例如コード変換の失敗
+	「変換でエラーが発生しました」）用这个函数显示。没有登记时写到标准错误输出（单元测试用）。
+*/
+using MessageBoxFunction = std::int32_t (*)(const char16_t* text, const char16_t* caption, std::uint32_t type);
+void SetMessageBoxFunction(MessageBoxFunction func);
 
 /*!
 	排版用的字体（原版的共通设置「フォント」）。字体名和大小（点）。

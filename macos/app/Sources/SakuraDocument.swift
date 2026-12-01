@@ -75,6 +75,7 @@ final class SakuraDocument: NSDocument {
         let result = editor.open(path: path, encoding: encoding) { current, previous in
             Self.askUsePreviousEncoding(path, current, previous)
         }
+        editor.viewMode = self.editor.viewMode	// 第 58 步：開き直してもビューモードのまま（原版 CAppMode はプロセスごと）
         switch result {
         case .success:
             self.editor = editor
@@ -162,6 +163,14 @@ final class SakuraDocument: NSDocument {
     /// 保存（对话框关闭后、或者上書き保存时）。先做原版的保存前检查（CCodeChecker::OnCheckSave），用户同意后再写出
     override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
                        completionHandler: @escaping (Error?) -> Void) {
+        // 第 58 步：ビューモードでは同じファイルに保存しない（原版 CSaveAgent::OnCheckSave → STR_SAVEAGENT_VIEW_FILE）
+        if editor.viewMode, let fileURL, Self.encodingKey(fileURL) == Self.encodingKey(url) {
+            NSSound.beep()
+            let message = EditorCore.resourceString(EditorTextView.ViewModeString.saveViewFile)
+            if let hook = Self.viewModeSaveMessage { hook(message) } else { showMessage(message) }
+            completionHandler(CocoaError(.userCancelled))
+            return
+        }
         let settings = saveSettings(for: saveOperation)
         saveAccessory = nil
         confirmSave(settings) { [self] confirmed in
@@ -260,6 +269,8 @@ final class SakuraDocument: NSDocument {
     override func prepareSavePanel(_ savePanel: NSSavePanel) -> Bool {
         savePanel.allowsOtherFileTypes = true
         savePanel.isExtensionHidden = false
+        // 第 58 步：ビューモードではファイル名を入れない（原版 FileSaveAs：※読み込み専用モードのときはファイル名を指定しない）
+        if editor.viewMode { savePanel.nameFieldStringValue = "" }
         let accessory = FileDialogAccessory(mode: .save, encoding: editor.encoding, bom: editor.hasBOM)
         savePanel.accessoryView = accessory.view
         saveAccessory = accessory
@@ -408,7 +419,64 @@ final class SakuraDocument: NSDocument {
             Self.reply(delegate, shouldCloseSelector, false, contextInfo)
             return
         }
+        // 第 58 步：ビューモードで変更があるとき（原版 CEditDoc::OnFileClose の STR_ERR_DLGEDITDOC30）：
+        // はい＝名前を付けて保存して閉じる、いいえ＝保存しないで閉じる、キャンセル＝閉じない
+        if editor.viewMode && isDocumentEdited {
+            windowControllers.first?.window?.makeKeyAndOrderFront(nil)
+            askViewModeClose { [self] response in
+                switch response {
+                case .alertFirstButtonReturn:
+                    let callback = SaveCallback { [self] saved in
+                        pendingSaveCallback = nil
+                        Self.reply(delegate, shouldCloseSelector, saved, contextInfo)
+                    }
+                    pendingSaveCallback = callback
+                    runModalSavePanel(for: .saveAsOperation, delegate: callback,
+                                      didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
+                case .alertSecondButtonReturn:
+                    Self.reply(delegate, shouldCloseSelector, true, contextInfo)
+                default:
+                    Self.reply(delegate, shouldCloseSelector, false, contextInfo)
+                }
+            }
+            return
+        }
         super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
+    }
+
+    /// 第 58 步：ビューモードでは上書き保存は何もしない（原版 HandleCommand → IsFuncEnable の F_FILESAVE）
+    override func save(_ sender: Any?) {
+        if editor.viewMode { return }
+        super.save(sender)
+    }
+
+    /// 第 58 步：ビューモードで同じファイルに保存しようとしたときのメッセージ。単体テストで差し替える
+    static var viewModeSaveMessage: ((String) -> Void)?
+
+    /// 第 58 步：ビューモードで閉じるときの問い合わせ。単体テストで差し替える（文書、メッセージ、答え）
+    static var viewModeCloseQuestion: ((SakuraDocument, String, @escaping (NSApplication.ModalResponse) -> Void) -> Void)?
+    /// 名前を付けて保存が終わるまで持っておく
+    private var pendingSaveCallback: SaveCallback?
+
+    /// STR_ERR_DLGEDITDOC30（「%s\nは変更されています。 閉じる前に保存しますか？…」）
+    var viewModeCloseMessage: String {
+        String(format: EditorTextView.printfToCocoa(EditorCore.resourceString(EditorTextView.ViewModeString.closeViewModified)),
+               displayName ?? "").trimmingCharacters(in: .newlines)
+    }
+
+    private func askViewModeClose(_ completion: @escaping (NSApplication.ModalResponse) -> Void) {
+        let message = viewModeCloseMessage
+        if let hook = Self.viewModeCloseQuestion {
+            hook(self, message, completion)
+            return
+        }
+        let alert = NSAlert()
+        alert.alertStyle = .informational	// 原版 MB_ICONQUESTION
+        alert.messageText = message
+        alert.addButton(withTitle: L10n.tr("はい", comment: "メッセージボックス"))
+        alert.addButton(withTitle: L10n.tr("いいえ", comment: "メッセージボックス"))
+        alert.addButton(withTitle: L10n.tr("キャンセル", comment: "メッセージボックス")).keyEquivalent = "\u{1b}"
+        present(alert, completion: completion)
     }
 
     /// canClose の返事（document:shouldClose:contextInfo:）
@@ -524,5 +592,18 @@ final class SakuraDocument: NSDocument {
             controller.synchronizeWindowTitleWithDocumentName()
             controller.window?.isDocumentEdited = isDocumentEdited
         }
+    }
+}
+
+/// 名前を付けて保存の結果（document:didSave:contextInfo:）を閉包で受ける（第 58 步）
+private final class SaveCallback: NSObject {
+    let done: (Bool) -> Void
+
+    init(_ done: @escaping (Bool) -> Void) {
+        self.done = done
+    }
+
+    @objc func document(_ document: NSDocument, didSave: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        done(didSave)
     }
 }

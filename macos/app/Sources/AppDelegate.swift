@@ -18,6 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // 排版的文字宽度用 Core Text 测，字体与绘制相同（第 27 步）
         EditorCore.useCoreTextMeasurement()
+        // 核心库のエラーメッセージ（コード変換の失敗など）を NSAlert で（第 58 步）
+        EditorCore.setMessageBoxHandler { text, caption, type in
+            MainActor.assumeIsolated { EditorTextView.showCoreMessage(text, caption: caption, type: type) }
+        }
         EditorCore.setLayoutFont(name: EditorTextView.fontName, size: EditorTextView.fontSize)
         NSApp.mainMenu = MainMenuBuilder.build()
         // 共通設定 > メインメニュー を OK したら菜单栏を作り直す（第 41 步）
