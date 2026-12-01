@@ -297,6 +297,48 @@ jobs:
           git diff --no-index --exit-code -- macos/app/Tests/StatusBarSamples/expected/statusbar.txt statusbar-result/statusbar.txt
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::differs from Windows: statusbar.txt"; exit 1 }
 
+  # 2026-12-01：字的宽度（全角两格・半角一格）与原版的默认字体ＭＳ ゴシック相同。
+  # Windows 上用 GDI 测（原版 CCharWidthCache 相同的规则），与 macos/app/Tests/CharWidthSamples/expected/msgothic.txt 比较。
+  # Mac 版用同一个文件比较（DefaultFontTests.testCellWidthsSameAsMSGothic）
+  charwidth-windows:
+    needs: check-encoding
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Japanese fonts if missing
+        shell: pwsh
+        run: |
+          if (Test-Path "$env:WINDIR\Fonts\msgothic.ttc") { "MS Gothic is installed"; exit 0 }
+          Get-WindowsCapability -Online -Name 'Language.Fonts.Jpan*' | Format-Table Name, State
+          Get-WindowsCapability -Online -Name 'Language.Fonts.Jpan*' | Add-WindowsCapability -Online
+          if (-not (Test-Path "$env:WINDIR\Fonts\msgothic.ttc")) { throw "MS Gothic could not be installed" }
+
+      - name: Check sample list
+        shell: pwsh
+        run: python macos/tools/charwidth/make_samples.py --check
+
+      - name: Measure with MS Gothic
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File macos\tools\charwidth\windows-charwidth.ps1 -Chars macos\app\Tests\CharWidthSamples\chars.txt -OutDir charwidth-result
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: charwidth-windows
+          path: charwidth-result/*.txt
+
+      - name: Compare with expected
+        shell: pwsh
+        run: |
+          git diff --no-index --exit-code -- macos/app/Tests/CharWidthSamples/expected/msgothic.txt charwidth-result/msgothic.txt
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::differs from Windows: msgothic.txt"; exit 1 }
+
   # 第 43 步：Grep 的结果与 Windows 官方版 sakura.exe 相同（-GREPMODE 的标准输出与 macos/core/tests/data/grep/expected 比较）
   grep-windows:
     needs: check-encoding

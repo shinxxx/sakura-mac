@@ -14,7 +14,6 @@
 #include "sakura_platform_hooks.h"
 
 #include <cstring>
-#include <string_view>
 
 namespace {
 
@@ -29,7 +28,6 @@ int FakeMeasure(const LOGFONT& font, const WCHAR* text, size_t length)
 		else if (c == u'あ' && font.lfHeight == 10) w += 11;
 		else if (c == u'ｱ') w += 5;		// 半角カタカナ：代わりのフォントで半角より狭い
 		else if (c == u'\u0300') w += 0;	// 結合文字：幅 0
-		else if (std::u16string_view(u"─×α“é©\uE0A0").find(c) != std::u16string_view::npos) w += 6;	// 半角の字形（更紗黒体など）
 		else w += 12;
 	}
 	return w;
@@ -100,34 +98,6 @@ TEST_F(MacCharWidthCache, CalcPxWidthByFont3)
 	EXPECT_TRUE(cache.CalcHankakuByFont(u'ｱ'));
 	// 宽度 0 的结合字符不变（最小 1）
 	EXPECT_EQ(cache.CalcPxWidthByFont(u'\u0300'), 1);
-}
-
-TEST_F(MacCharWidthCache, ShiftJisDoubleByteIsFullWidth)
-{
-	// 等宽字体：Shift_JIS 的 2 字节字符（原版ＭＳ ゴシック是全角）字形是半角也算全角两格（2026-12-01）
-	SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
-	InitCharWidthCache(lf3);
-	CCharWidthCache& cache = GetCharWidthCache();
-	for (const WCHAR c : std::u16string_view(u"─×α“")) {
-		EXPECT_EQ(cache.CalcPxWidthByFont(c), 12) << static_cast<int>(c);
-		EXPECT_FALSE(cache.CalcHankakuByFont(c)) << static_cast<int>(c);
-	}
-	// Shift_JIS にない字（é、©）、半角カタカナ、ASCII は半角のまま
-	EXPECT_EQ(cache.CalcPxWidthByFont(u'é'), 6);
-	EXPECT_EQ(cache.CalcPxWidthByFont(u'©'), 6);
-	EXPECT_EQ(cache.CalcPxWidthByFont(u'ｱ'), 6);
-	EXPECT_EQ(cache.CalcPxWidthByFont(u'a'), 6);
-	// 私用領域（Shift_JIS では外字の 2 バイト）は測った幅のまま
-	EXPECT_EQ(cache.CalcPxWidthByFont(u'\uE0A0'), 6);
-}
-
-TEST_F(MacCharWidthCache, ShiftJisDoubleByteProportional)
-{
-	// 非等宽字体：照测量的宽度
-	SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
-	InitCharWidthCache(lf1);
-	CCharWidthCache& cache = GetCharWidthCache();
-	EXPECT_EQ(cache.CalcPxWidthByFont(u'─'), 6);
 }
 
 TEST_F(MacCharWidthCache, CalcPxWidthByFontProportional)

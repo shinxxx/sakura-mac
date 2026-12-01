@@ -142,10 +142,14 @@ final class DefaultFontTests: XCTestCase {
     }
 
     /// 默认字体的编辑视图（窗口里）
-    private func makeView(_ text: String, document given: EditorDocument? = nil) throws -> (EditorTextView, NSFont) {
-        let font = try ensureDefaultFont()
+    private func makeView(_ text: String, document given: EditorDocument? = nil, font other: NSFont? = nil) throws -> (EditorTextView, NSFont) {
+        var font = try ensureDefaultFont()
         let document = try given ?? XCTUnwrap(EditorDocument())
         EditorTextView.resetFont()
+        if let other {
+            EditorTextView.setFont(other)
+            font = other
+        }
         let view = EditorTextView(document: document, font: font)
         let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 600, height: 300),
                               styleMask: [.titled], backing: .buffered, defer: false)
@@ -181,6 +185,47 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertEqual(cells(3), [2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2])
         // Shift_JIS にない字、私用領域（Powerline 記号）、半角カタカナは半角
         XCTAssertEqual(cells(4), [1, 1, 1, 1])
+    }
+
+    /// 每个字排几格与原版的默认字体ＭＳ ゴシック相同（Windows 上用 GDI 测的结果：CI の charwidth-windows、
+    /// CharWidthSamples/expected/msgothic.txt）。日文 Windows 字符集的全角字、带符号的拉丁字母、GBK・Big5 的记号、
+    /// 韩文、emoji 共 8000 多字。ＭＳ ゴシック没有的字（「-」）按字形的实际宽度：韩文・emoji 两格
+    func testCellWidthsSameAsMSGothic() throws {
+        let dir = LicenseTests.root.appendingPathComponent("macos/app/Tests/CharWidthSamples")
+        let lines = try String(contentsOf: dir.appendingPathComponent("expected/msgothic.txt"), encoding: .utf8)
+            .split(separator: "\n").map { $0.split(separator: "\t").map(String.init) }
+        let chars = try String(contentsOf: dir.appendingPathComponent("chars.txt"), encoding: .utf8).split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines.map(\.[0]), chars, "expected/msgothic.txt は chars.txt と同じ字（make_samples.py の後 CI で測り直す）")
+        let scalars = try chars.map { try XCTUnwrap(UInt32($0, radix: 16).flatMap(Unicode.Scalar.init)) }
+        let (view, _) = try makeView(scalars.map { String(Character($0)) }.joined(separator: "\n") + "\n")
+        let w = view.charWidth
+        var differences: [String] = []
+        var missingWide: [String] = []
+        for (i, line) in lines.enumerated() where line.count == 2 {
+            let row = view.row(i)
+            XCTAssertEqual(row.start.line, i)
+            let cells = Int(((row.xs.last ?? 0) - (row.xs.first ?? 0)) / w)
+            if line[1] == "-" {
+                // ＭＳ ゴシックにない字：韩文・emoji は 2 格
+                let v = scalars[i].value
+                if ((0xAC00...0xD7A3).contains(v) || v >= 0x1F300) && cells != 2 { missingWide.append(line[0]) }
+            } else if String(cells) != line[1] {
+                differences.append("\(line[0]) \(String(Character(scalars[i]))) Mac \(cells) Windows \(line[1])")
+            }
+        }
+        XCTAssertEqual(differences, [], "ＭＳ ゴシックと桁が違う字 \(differences.count) 個")
+        XCTAssertEqual(missingWide, [])
+    }
+
+    /// 两格的规则只用于同梱的更紗黒体（原版ＭＳ ゴシックの代わり）。用户选的别的字体照实际的宽度（原版换字体时相同）：
+    /// 想要半角框线的人换字体就行
+    func testOtherFontsUseMeasuredWidths() throws {
+        let menlo = try XCTUnwrap(NSFont(name: "Menlo", size: 14))
+        let (view, _) = try makeView("─×α“a漢\n", font: menlo)
+        XCTAssertEqual(EditorTextView.fontName, menlo.fontName)
+        let row = view.row(0)
+        let w = view.charWidth
+        XCTAssertEqual((0..<row.text.length).map { (row.xs[$0 + 1] - row.xs[$0]) / w }, [1, 1, 1, 1, 1, 2])
     }
 
     /// 两格的规则看字本身（这个字是不是日文 Windows 字符集里的全角字），与文件的编码无关：

@@ -21,6 +21,7 @@
 #include <memory>
 #include <mutex>
 #include <tuple>
+#include <string_view>
 #include <type_traits>
 
 namespace core = sakura::core;
@@ -241,6 +242,33 @@ std::int32_t ShowMessageWithHandler(const char16_t* text, const char16_t* captio
 }
 
 /*!
+	Shift_JIS（CP932）的 2 字节字符吗（原版的默认字体ＭＳ ゴシック里是全角的字）。
+	私用領域（外字。更紗黒体の Powerline 記号など）、サロゲートは除く
+*/
+bool IsShiftJisDoubleByte(char16_t c)
+{
+	if (c < 0x80 || (0xD800 <= c && c <= 0xDFFF) || (0xE000 <= c && c <= 0xF8FF)) return false;
+	const UniChar u = c;
+	CFStringRef string = CFStringCreateWithCharactersNoCopy(nullptr, &u, 1, kCFAllocatorNull);
+	UInt8 bytes[4] = {};
+	CFIndex used = 0;
+	const CFIndex converted = CFStringGetBytes(string, CFRangeMake(0, 1), kCFStringEncodingDOSJapanese, 0, false, bytes, sizeof(bytes), &used);
+	CFRelease(string);
+	return converted == 1 && used == 2;
+}
+
+/*!
+	原版のＭＳ ゴシックの代わりの字体（App 同梱の更紗黒体）か。
+	这个字体里 Shift_JIS 的 2 字节字符（罫線、×°±、ギリシャ・キリル文字、“”‘’、∀∈≠ など 230 字）的字形是半角，
+	ＭＳ ゴシック里是全角：测宽度时按全角算，Windows 上做的文件的表和桁对齐（2026-12-01，shin 决定）。
+	别的字体（用户选的 Menlo 等）照实际的宽度，与原版换字体时相同
+*/
+bool EmulatesMSGothic(const char16_t* faceName)
+{
+	return faceName && std::u16string_view(faceName).starts_with(u"Sarasa-Mono-");
+}
+
+/*!
 	文字宽度（点）。与 GetTextExtentPoint32 相同，返回整数（四舍五入）。
 	这个字体里没有的字符（例如 Menlo 的汉字）由 Core Text 换成其他字体（Hiragino 等）来测，
 	与绘制时相同。
@@ -265,6 +293,10 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	CFRelease(attributes);
 	CFRelease(string);
 	CFRelease(font);
+	// 更紗黒体：Shift_JIS 的全角字是半角的字形时按全角（ＭＳ ゴシック相同）
+	if (length == 1 && width > 0 && width < size * 0.75 && EmulatesMSGothic(faceName) && IsShiftJisDoubleByte(text[0])) {
+		return static_cast<std::int32_t>(std::lround(width * 2));
+	}
 	return static_cast<std::int32_t>(std::lround(width));
 }
 
