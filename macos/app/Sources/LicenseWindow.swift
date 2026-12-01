@@ -32,7 +32,7 @@ struct LicenseComponent {
         case "bregonig":
             return L10n.tr("正規表現ライブラリ（BREGEXP 互換）。GNU General Public License と Artistic License のどちらかを選べるライセンスで、このアプリは Artistic License を選んでいます。ソースコードは変更せずに使っています（入手先は上の URL）。", comment: "ライセンス情報")
         case "sarasa":
-            return L10n.tr("エディタの既定のフォント（更紗黒体 Mono SC）。フォントのファイルは変更せずに同梱しています。", comment: "ライセンス情報")
+            return L10n.tr("エディタの既定のフォント（更紗黒体 Mono の SC・J・TC。漢字の字形が大陸・日本・台湾向け）。フォントのファイルは変更せずに同梱しています。", comment: "ライセンス情報")
         case "cmigemo":
             return L10n.tr("Migemo 検索のエンジン。Migemo の辞書（SKK 辞書、GPL）は同梱していません。辞書は共通設定で指定したフォルダから読み込みます。", comment: "ライセンス情報")
         default:

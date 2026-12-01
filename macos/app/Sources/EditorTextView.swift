@@ -181,6 +181,26 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return .normal
     }
 
+    /// 汉字的写法（地区）对应的字体：更紗黒体は地区ごとに別のフォント（SC＝大陆、J＝日本、TC＝台湾。字的宽度全部相同）。
+    /// 同一个字体里的 locl 只换很少的字（2026-12-01 CI で確認：骨 直 令 海 刃 は変わらない）、所以按地区换字体。
+    /// 更紗黒体 SC 以外の字体（用户选的字体）はそのまま
+    static func regionalFont(_ font: NSFont, language: String) -> NSFont {
+        let name = font.fontName
+        guard name.hasPrefix("Sarasa-Mono-SC-") else { return font }
+        let region: String
+        switch language {
+        case "zh-Hans": return font
+        case "zh-Hant": region = "TC"
+        default: region = "J"	// 日文・韩文・其他
+        }
+        let regional = name.replacingOccurrences(of: "-SC-", with: "-\(region)-")
+        guard isFontInstalled(regional) else { return font }
+        guard let base = NSFont(name: regional, size: font.pointSize) else { return font }
+        // 連字を切った設定などの OpenType 特性はそのまま
+        guard let settings = font.fontDescriptor.object(forKey: .featureSettings) else { return base }
+        return NSFont(descriptor: base.fontDescriptor.addingAttributes([.featureSettings: settings]), size: font.pointSize) ?? base
+    }
+
     /// 编辑器的粗体（语法高亮的「太字」），同样关掉连字
     static func boldFont(of font: NSFont) -> NSFont {
         withoutLigatures(NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask))
@@ -249,7 +269,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private var markedText = NSAttributedString() {
         didSet {
             markedLine = CTLineCreateWithAttributedString(NSAttributedString(string: markedText.string,
-                                                                                         attributes: Self.textAttributes(font, text: markedText.string)))
+                                                                                         attributes: Self.textAttributes(fontSet(language: Self.textLanguage(markedText.string)).regular, text: markedText.string)))
             markedWidth = markedText.length > 0 ? CGFloat(CTLineGetTypographicBounds(markedLine, nil, nil, nil)) : 0
         }
     }
@@ -271,6 +291,25 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private var wideBoldFont: NSFont
     private var narrowFont: NSFont
     private var narrowBoldFont: NSFont
+    /// 地区ごとの字体（普通・太字・全角字形・半角字形）。字体が変わったら作り直す
+    struct FontSet {
+        let regular, bold, wide, wideBold, narrow, narrowBold: NSFont
+        init(_ font: NSFont, bold: NSFont) {
+            regular = font
+            self.bold = bold
+            wide = EditorTextView.wideForm(font)
+            wideBold = EditorTextView.wideForm(bold)
+            narrow = EditorTextView.narrowForm(font)
+            narrowBold = EditorTextView.narrowForm(bold)
+        }
+    }
+    private var fontSets: [String: FontSet] = [:]
+    func fontSet(language: String) -> FontSet {
+        if let set = fontSets[language] { return set }
+        let set = FontSet(Self.regionalFont(font, language: language), bold: Self.regionalFont(boldFont, language: language))
+        fontSets[language] = set
+        return set
+    }
     private var glyphForms: [Int: GlyphForm] = [:]
     /// 显示设置（类型别设置）。内容变化时重新取得（折り返し方法可能变了）
     private(set) var settings: EditorViewSettings
@@ -473,6 +512,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         narrowFont = Self.narrowForm(font)
         narrowBoldFont = Self.narrowForm(boldFont)
         glyphForms.removeAll()
+        fontSets.removeAll()
         document.relayout()
         settings = document.viewSettings
         updateFontMetrics()
@@ -1058,7 +1098,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)	// 视图是上下翻转的，Core Text 的文字要再翻回来
             let line = CTLineCreateWithAttributedString(NSAttributedString(
                 string: markedText.string,
-                attributes: Self.textAttributes(font, text: markedText.string).merging([.foregroundColor: Self.nsColor(color(.text).text)]) { $1 }))
+                attributes: Self.textAttributes(fontSet(language: Self.textLanguage(markedText.string)).regular, text: markedText.string).merging([.foregroundColor: Self.nsColor(color(.text).text)]) { $1 }))
             context.textPosition = CGPoint(x: x, y: baseline)
             CTLineDraw(line, context)
             context.restoreGState()
@@ -1211,10 +1251,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let part = current.text.substring(with: NSRange(location: base, length: visible.count))
         // 太字（第 33 步：色分けの「太字」。原版 SetCurrentColor：选择范围的文字色和背景色相同时用下面的颜色的设置）
         // 字形的地区按画的这段判断（里面有假名时汉字也用日本写法。很长的排版行只看画的部分）
-        let attributed = NSMutableAttributedString(string: part, attributes: Self.textAttributes(text.bold ? boldFont : font, text: part))
+        let fonts = fontSet(language: Self.textLanguage(part))
+        let attributed = NSMutableAttributedString(string: part, attributes: Self.textAttributes(text.bold ? fonts.bold : fonts.regular, text: part))
         for i in visible where i < marks.count {
             if let info = marks[i], info.bold != text.bold {
-                attributed.addAttribute(.font, value: info.bold ? boldFont : font, range: NSRange(location: i - base, length: 1))
+                attributed.addAttribute(.font, value: info.bold ? fonts.bold : fonts.regular, range: NSRange(location: i - base, length: 1))
             }
         }
         // 字形の幅が桁と違う字（更紗黒体で、原版ＭＳ ゴシックの桁数と違う字）：全角・半角の字形に換える
@@ -1231,7 +1272,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }()
             guard form != .normal else { continue }
             let bold = (i < marks.count ? marks[i]?.bold : nil) ?? text.bold
-            let replacement = form == .wide ? (bold ? wideBoldFont : wideFont) : (bold ? narrowBoldFont : narrowFont)
+            let replacement = form == .wide ? (bold ? fonts.wideBold : fonts.wide) : (bold ? fonts.narrowBold : fonts.narrow)
             attributed.addAttribute(.font, value: replacement, range: NSRange(location: i - base, length: 1))
         }
         let line = CTLineCreateWithAttributedString(attributed)
@@ -1303,6 +1344,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private func isEditorFont(_ runFont: CTFont) -> Bool {
         let name = CTFontCopyPostScriptName(runFont) as String
         return name == font.fontName || name == boldFont.fontName
+            || fontSets.values.contains { name == $0.regular.fontName || name == $0.bold.fontName }
     }
 
     /// 排版上一个字占的宽度（不含文字間隔）。next 是下一个字的下标

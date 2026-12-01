@@ -244,7 +244,7 @@ std::int32_t ShowMessageWithHandler(const char16_t* text, const char16_t* captio
 }
 
 /*!
-	原版の既定のフォント「ＭＳ ゴシック」の字の桁数（1 か 2）。ＭＳ ゴシックにない字は 0。
+	原版の既定のフォント「ＭＳ ゴシック」の字の桁数（0〜2。幅 0 の書式文字は 0）。ＭＳ ゴシックにない字は -1。
 	表は Windows で測った結果から作る（macos/tools/charwidth/make_table.py。CI の charwidth-windows で確認）
 */
 struct MSGothicWidthRange { char16_t first; char16_t last; std::uint8_t cells; };
@@ -256,9 +256,9 @@ int MSGothicCells(char16_t c)
 {
 	const auto it = std::upper_bound(std::begin(kMSGothicWidths), std::end(kMSGothicWidths), c,
 		[](char16_t value, const MSGothicWidthRange& range) { return value < range.first; });
-	if (it == std::begin(kMSGothicWidths)) return 0;
+	if (it == std::begin(kMSGothicWidths)) return -1;
 	const auto& range = *std::prev(it);
-	return c <= range.last ? range.cells : 0;
+	return c <= range.last ? range.cells : -1;
 }
 
 /*!
@@ -301,7 +301,7 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	// ＭＳ ゴシックにない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
 	if (EmulatesMSGothic(faceName)) {
 		if (length == 1) {
-			if (const int cells = MSGothicCells(text[0]); cells > 0) {
+			if (const int cells = MSGothicCells(text[0]); cells >= 0) {
 				return static_cast<std::int32_t>(std::lround(size * 0.5 * cells));
 			}
 		} else if (length == 2 && 0xD800 <= text[0] && text[0] <= 0xDBFF && width > size * 0.75) {

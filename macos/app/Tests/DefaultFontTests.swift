@@ -107,24 +107,41 @@ final class DefaultFontTests: XCTestCase {
                        glyphs("-", [.font: plain]) + glyphs(">", [.font: plain]))
     }
 
-    /// 同一个汉字按地区用不同的字形（日本・大陆・台湾）：有假名的行是日本写法
+    /// 同一个汉字按地区用不同的字形（日本・大陆・台湾）：更紗黒体の J・SC・TC を使い分ける。有假名的行是日本写法
     func testRegionalGlyphs() throws {
-        let font = EditorTextView.withoutLigatures(try ensureDefaultFont())
-        func glyph(_ s: String, _ language: String) -> CGGlyph {
-            glyphs(s, [.font: font, NSAttributedString.Key(kCTLanguageAttributeName as String): language]).first ?? 0
-        }
-        let plain = try ensureDefaultFont()
-        func plainGlyph(_ s: String, _ language: String) -> CGGlyph {
-            glyphs(s, [.font: plain, NSAttributedString.Key(kCTLanguageAttributeName as String): language]).first ?? 0
+        BundledFonts.register()
+        let sc = EditorTextView.withoutLigatures(try ensureDefaultFont())
+        let j = EditorTextView.regionalFont(sc, language: "ja")
+        let tc = EditorTextView.regionalFont(sc, language: "zh-Hant")
+        XCTAssertEqual(j.fontName, "Sarasa-Mono-J-Regular")
+        XCTAssertEqual(tc.fontName, "Sarasa-Mono-TC-Regular")
+        XCTAssertEqual(EditorTextView.regionalFont(sc, language: "zh-Hans").fontName, "Sarasa-Mono-SC-Regular")
+        XCTAssertEqual(EditorTextView.regionalFont(sc, language: "ko").fontName, "Sarasa-Mono-J-Regular")
+        XCTAssertNotNil(j.fontDescriptor.object(forKey: .featureSettings), "連字を切った設定もそのまま")
+        let bold = EditorTextView.regionalFont(EditorTextView.boldFont(of: sc), language: "ja")
+        XCTAssertEqual(bold.fontName, "Sarasa-Mono-J-Bold")
+        // 他の字体は変えない
+        let menlo = try XCTUnwrap(NSFont(name: "Menlo", size: 14))
+        XCTAssertEqual(EditorTextView.regionalFont(menlo, language: "ja").fontName, menlo.fontName)
+        // 字形（輪郭）が違う
+        func outline(_ s: String, _ f: NSFont) -> CGPath? {
+            var c = Array(s.utf16), g = [CGGlyph](repeating: 0, count: c.count)
+            guard CTFontGetGlyphsForCharacters(f as CTFont, &c, &g, c.count) else { return nil }
+            return CTFontCreatePathForGlyph(f as CTFont, g[0], nil)
         }
         for kanji in ["骨", "直", "令", "海", "刃"] {
-            XCTAssertNotEqual(glyph(kanji, "ja"), glyph(kanji, "zh-Hans"),
-                              "\(kanji) 特性設定あり ja/zh-Hans/zh-Hant \(glyph(kanji, "ja"))/\(glyph(kanji, "zh-Hans"))/\(glyph(kanji, "zh-Hant")) 特性設定なし \(plainGlyph(kanji, "ja"))/\(plainGlyph(kanji, "zh-Hans"))/\(plainGlyph(kanji, "zh-Hant"))")
+            XCTAssertNotEqual(outline(kanji, j), outline(kanji, sc), "\(kanji) 日本と大陆")
         }
-        XCTAssertNotEqual(glyph("骨", "zh-Hant"), glyph("骨", "zh-Hans"))
-        // 编辑器画的属性：有假名时日本写法
-        let ja = EditorTextView.textAttributes(font, text: "骨ほね")
-        XCTAssertEqual(glyphs("骨ほね", ja).first, glyph("骨", "ja"))
+        XCTAssertNotEqual(outline("骨", tc), outline("骨", sc), "台湾と大陆")
+        // 字的宽度全部相同（排版は SC で測る）
+        func advance(_ s: String, _ f: NSFont) -> CGFloat { NSAttributedString(string: s, attributes: [.font: f]).size().width }
+        for s in ["a", "骨", "あ", "─", "×", "“"] {
+            XCTAssertEqual(advance(s, j), advance(s, sc), accuracy: 0.01, s)
+            XCTAssertEqual(advance(s, tc), advance(s, sc), accuracy: 0.01, s)
+        }
+        // 编辑视图：有假名的部分は J
+        let (view, _) = try makeView("骨ほね\n骨\n")
+        XCTAssertEqual(view.fontSet(language: EditorTextView.textLanguage("骨ほね")).regular.fontName, "Sarasa-Mono-J-Regular")
     }
 
     /// 字形的地区：有假名就是日文，否则跟系统的首选语言

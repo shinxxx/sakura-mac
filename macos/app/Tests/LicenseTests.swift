@@ -110,7 +110,7 @@ final class LicenseTests: XCTestCase {
         // 英語・中国語
         try LocalizationTests.inLanguage("en") {
             XCTAssertTrue(try XCTUnwrap(byID["bregonig"]).text.contains("this app uses it under the Artistic License"))
-            XCTAssertTrue(try XCTUnwrap(byID["sarasa"]).text.contains("The editor's default font (Sarasa Mono SC)"))
+            XCTAssertTrue(try XCTUnwrap(byID["sarasa"]).text.contains("The editor's default font (Sarasa Mono SC, J and TC"))
         }
         try LocalizationTests.inLanguage("zh-Hans") {
             XCTAssertTrue(try XCTUnwrap(byID["cmigemo"]).text.contains("不附带 Migemo 词典"))

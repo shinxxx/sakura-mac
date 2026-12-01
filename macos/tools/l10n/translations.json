@@ -359,9 +359,9 @@
     "en": "Restore Default Font",
     "zh": "恢复默认字体"
   },
-  "エディタの既定のフォント（更紗黒体 Mono SC）。フォントのファイルは変更せずに同梱しています。": {
-    "en": "The editor's default font (Sarasa Mono SC). The font files are included without modification.",
-    "zh": "编辑器的默认字体（更纱黑体 Mono SC）。字体文件未经修改，随附于本应用。"
+  "エディタの既定のフォント（更紗黒体 Mono の SC・J・TC。漢字の字形が大陸・日本・台湾向け）。フォントのファイルは変更せずに同梱しています。": {
+    "en": "The editor's default font (Sarasa Mono SC, J and TC, with kanji forms for the mainland, Japan and Taiwan). The font files are included without modification.",
+    "zh": "编辑器的默认字体（更纱黑体 Mono 的 SC・J・TC，汉字字形分别对应大陆、日本、台湾）。字体文件未经修改，随附于本应用。"
   },
   "（%@ が見つかりません）": {
     "en": "(%@ not found)",

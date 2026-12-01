@@ -26,18 +26,16 @@ def ranges(codes):
 
 
 def generate():
-    full, half = set(), set()
+    full, half, zero = set(), set(), set()
     for line in SRC.read_text(encoding='utf-8').splitlines():
         if not line:
             continue
         code, cells = line.split('\t')[:2]
-        if cells == '0':
-            continue	# 幅 0（結合文字・書式文字）は実際の幅のまま
-        (full if cells == '2' else half).add(int(code, 16))
+        {'2': full, '1': half, '0': zero}[cells].add(int(code, 16))
     out = ['// 自動生成（macos/tools/charwidth/make_table.py）。編集しないこと',
-           '// ＭＳ ゴシック（原版の既定のフォント）の字：{ 最初, 最後, 桁数 }。表にない字はＭＳ ゴシックにない',
-           f'// 全角 {len(full)} 字、半角 {len(half)} 字']
-    rows = [(a, b, 2) for a, b in ranges(full)] + [(a, b, 1) for a, b in ranges(half)]
+           '// ＭＳ ゴシック（原版の既定のフォント）の字：{ 最初, 最後, 桁数（幅 0 は 0） }。表にない字はＭＳ ゴシックにない',
+           f'// 全角 {len(full)} 字、半角 {len(half)} 字、幅 0 {len(zero)} 字']
+    rows = [(a, b, 2) for a, b in ranges(full)] + [(a, b, 1) for a, b in ranges(half)] + [(a, b, 0) for a, b in ranges(zero)]
     for a, b, n in sorted(rows):
         out.append(f'{{ 0x{a:04X}, 0x{b:04X}, {n} }},')
     return '\n'.join(out) + '\n'
