@@ -54,3 +54,4 @@
 - 与 Windows 版比较：`Tests/MacroSamples/WindowsCompare57.js`（英数・全角・カナ・濁点・ギリシャ・キリル・ラテン 1 的样本，
   普通・反向・多行・折行・矩形选择、无选择；TAB・空白；日付・時刻（与 `$d`・`$t` 相同，文字换成名字）；CtrlCode）。
   CI 的 `macro-windows` 用官方版 sakura.exe 执行，App 单元测试 `JSMacroTests.testWindowsCompare57` 在 Mac 上执行，都和 `WindowsCompare57.txt` 比较。
+- 界面测试（只在启用了日语输入法的 Mac 上，GitHub 上跳过）：`SakuraMacUITests.testReconvertCommandWithJapaneseInput`（真的日语输入法下输入・确定，选中后从「編集」>「再変換」执行：文字不被删掉、不出未确定文字）。输入法开始再変換（⌃⇧R）不能由测试按，由单元测试按实机的调用顺序确认。

@@ -44,7 +44,8 @@
   原版的 `test-cdecode.cpp` 本身也在核心库测试里运行。
 - App 单元测试：`ViewModeCommandTests`（15 个命令、编码转换的选择・撤销・重做、菜单的有效・无效、Base64・uudecode 的保存（字节、文件名、文件夹）、错误消息、
   ビューモード（64 个功能全部不执行・菜单无效、输入・输入法・宏、CtrlCode 与原版相同仍能输入、标题、打勾、保存的限制、关闭时的消息、开き直す）、
-  ファイルのプロパティ（文字的每一行与原版的字符串、未保存的文档、对话框、三种语言））。
+  ファイルのプロパティ（文字的每一行与原版的字符串、未保存的文档、对话框、三种语言）；11 种编码转换全部确认撤销・重做各一步；
+  转换失败（自動判別で SJIS のまま）时与原版相同出「変換でエラーが発生しました」）。核心库的消息框（原版 ErrorMessage 等）由 App 用对话框显示。
 - 与 Windows 版比较：`Tests/MacroSamples/WindowsCompare58.js`（11 种转换 × 7 种文字（SJIS・JIS・EUC・UTF-7・ASCII・半角カナ・機種依存文字・SJIS 没有的文字）、
   往复、普通・反向・多行・矩形・无选择・折行；ビューモード中的输入・删除・转换・插入・置換・撤销等全部不变，移动可以）。
   CI 的 `macro-windows` 用官方版 sakura.exe 执行，`JSMacroTests.testWindowsCompare58` 在 Mac 上执行，都和 `WindowsCompare58.txt` 比较。
