@@ -2265,6 +2265,7 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 - (void)endEdit { _doc->EndEdit(); }
 - (BOOL)canUndo { return _doc->CanUndo() ? YES : NO; }
 - (BOOL)canRedo { return _doc->CanRedo() ? YES : NO; }
+- (BOOL)hasOpenEdit { return _doc->HasOpenEdit() ? YES : NO; }
 - (ECResult)undo { return FromCore(_doc->Undo()); }
 - (ECResult)redo { return FromCore(_doc->Redo()); }
 

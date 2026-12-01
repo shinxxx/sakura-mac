@@ -55,6 +55,11 @@ function setup(lines) {
 	Editor.InsText(lines.join("\r\n"));
 	Editor.MoveCursor(1, 1, 0);
 }
+//! 全体を選択（原版の SelectAll はカーソルを動かさないが Mac 版は末尾へ動かすので、カーソルの位置が同じになる選び方にする）
+function selAll() {
+	Editor.GoFileTop();
+	Editor.GoFileEnd_Sel();
+}
 function box(y1, x1, y2, x2) {
 	Editor.MoveCursor(y1, x1, 0);
 	Editor.MoveCursor(y2, x2, 2);
@@ -71,7 +76,7 @@ Editor.ChangeWrapColumn(10);
 var WRAP = ["abcdefghijklmnopqrstuvw", "xyz", "end"];
 var COPIES = ["Copy", "CopyAddCRLF", "CopyCRLF"];
 for (var k = 0; k < COPIES.length; k++) {
-	setup(WRAP); Editor.SelectAll(); Editor[COPIES[k]](); clip(COPIES[k] + ".all");
+	setup(WRAP); selAll(); Editor[COPIES[k]](); clip(COPIES[k] + ".all");
 	setup(WRAP); select(1, 3, 2, 2); Editor[COPIES[k]](); clip(COPIES[k] + ".part");
 	setup(WRAP); select(1, 5, 1, 15); Editor[COPIES[k]](); clip(COPIES[k] + ".wrapped");
 	setup(WRAP); box(1, 2, 2, 4); Editor[COPIES[k]](); clip(COPIES[k] + ".box");
@@ -80,8 +85,8 @@ for (var k = 0; k < COPIES.length; k++) {
 }
 // 改行コードの混ざった文書（LF・CR）
 setup(["a"]); Editor.GoFileEnd(); Editor.InsText("\nb\rc\r\nd");
-Editor.SelectAll(); Editor.CopyCRLF(); clip("CopyCRLF.mixed");
-Editor.SelectAll(); Editor.CopyAddCRLF(); clip("CopyAddCRLF.mixed");
+selAll(); Editor.CopyCRLF(); clip("CopyCRLF.mixed");
+selAll(); Editor.CopyAddCRLF(); clip("CopyAddCRLF.mixed");
 
 // ----- 選択範囲内全行コピー・引用符付き・行番号付き -----
 var LINES = ["abcdefghijklmnopqrstuvw", "xyz", "12345", "end"];
@@ -101,15 +106,15 @@ setup(["x1", "x2"]); Editor.MoveCursor(1, 1, 0); Editor.CopyLinesAsPassage(); cl
 // ----- 色付きHTMLコピー・行番号色付きHTMLコピー -----
 Editor.ChangeWrapColumn(40);
 var HTML = ["a<b> & \"c\"", "  tab\there", "end"];
-setup(HTML); Editor.SelectAll(); Editor.CopyColorHtml(); clip("CopyColorHtml.text.all");
+setup(HTML); selAll(); Editor.CopyColorHtml(); clip("CopyColorHtml.text.all");
 setup(HTML); select(1, 2, 2, 4); Editor.CopyColorHtml(); clip("CopyColorHtml.text.part");
 setup(HTML); box(1, 2, 3, 4); Editor.CopyColorHtml(); clip("CopyColorHtml.text.box");
-setup(HTML); Editor.SelectAll(); Editor.CopyColorHtmlWithLineNumber(); clip("CopyColorHtmlWithLineNumber.text.all");
+setup(HTML); selAll(); Editor.CopyColorHtmlWithLineNumber(); clip("CopyColorHtmlWithLineNumber.text.all");
 setup(HTML); select(2, 1, 3, 1); Editor.CopyColorHtmlWithLineNumber(); clip("CopyColorHtmlWithLineNumber.text.tolinehead");
 // C/C++（タイプ別設定 3 番目）：キーワード・コメント・文字列・数値・括弧の色
 Editor.ChangeType(3);
 var CPP = ["#include <stdio.h>", "int main(void) { // entry", "\treturn printf(\"%d\\n\", 42); /* x", "y */ }"];
-setup(CPP); Editor.SelectAll(); Editor.CopyColorHtml(); clip("CopyColorHtml.cpp.all");
+setup(CPP); selAll(); Editor.CopyColorHtml(); clip("CopyColorHtml.cpp.all");
 setup(CPP); select(2, 5, 3, 10); Editor.CopyColorHtml(); clip("CopyColorHtml.cpp.part");
 setup(CPP); select(3, 25, 4, 3); Editor.CopyColorHtmlWithLineNumber(); clip("CopyColorHtmlWithLineNumber.cpp.comment");
 setup(CPP); box(2, 1, 3, 8); Editor.CopyColorHtmlWithLineNumber(); clip("CopyColorHtmlWithLineNumber.cpp.box");
@@ -117,7 +122,7 @@ Editor.ChangeWrapColumn(10);
 setup(CPP); select(2, 1, 3, 1); Editor.CopyColorHtmlWithLineNumber(); clip("CopyColorHtmlWithLineNumber.cpp.wrap");
 Editor.ChangeWrapColumn(40);
 // 「HTML Format」（CF_HTML。UTF-8 を 1 バイト 1 文字で）
-setup(["x<y>", "あ"]); Editor.SelectAll(); Editor.CopyColorHtml();
+setup(["x<y>", "あ"]); selAll(); Editor.CopyColorHtml();
 put("html.include", Editor.IsIncludeClipboardFormat("HTML Format") + "," + Editor.IsIncludeClipboardFormat("CF_UNICODETEXT"));
 put("html.cfhtml", esc(Editor.GetClipboardByFormat("HTML Format", -1, 1)));
 put("html.utf8", esc(Editor.GetClipboardByFormat("HTML Format", 4, -1)));
@@ -218,8 +223,12 @@ put("set.html", Editor.SetClipboardByFormat(
 put("get.html", esc(Editor.GetClipboardByFormat("HTML Format", 4, -1)) + " " + esc(Editor.GetClipboard(0)));
 
 // ----- 文書は変わらない（コピーは撤销の履歴を作らない） -----
-setup(["keep"]);
-Editor.SelectAll();
+// Mac 版はマクロ全体を一つの取り消し単位にする（原版は命令ごと）ので、ここで区切って同じ単位にする（clear の削除は Undo・Redo で区切りの前へ）
+clear();
+Editor.Undo(); Editor.Redo();
+Editor.InsText("keep");
+Editor.MoveCursor(1, 1, 0);
+selAll();
 var u0 = Editor.IsPossibleUndo();
 Editor.CopyAddCRLF(); Editor.CopyCRLF(); Editor.CopyLines(); Editor.CopyLinesAsPassage(); Editor.CopyLinesWithLineNumber();
 Editor.CopyColorHtml(); Editor.CopyColorHtmlWithLineNumber(); Editor.CopyKeyBindList(); Editor.CopyTag();

@@ -171,6 +171,21 @@ final class JSMacroTests: XCTestCase {
         XCTAssertEqual([view.document.insertMode ? "挿入モードです" : "上書モードです"], popups.map(\.text))
     }
 
+    /// 第 59 步：マクロの中の編集の直後も IsPossibleUndo は 1、IsPossibleRedo は 0（原版は命令ごとに取り消し単位になる）
+    func testIsPossibleUndoInsideMacro() throws {
+        XCTAssertFalse(view.document.canUndo)
+        XCTAssertTrue(runJS("""
+            var a = Editor.IsPossibleUndo() + "," + Editor.IsPossibleRedo();
+            Editor.InsText("x");
+            var b = Editor.IsPossibleUndo() + "," + Editor.IsPossibleRedo();
+            Editor.Undo();
+            var c = Editor.IsPossibleUndo() + "," + Editor.IsPossibleRedo();
+            Editor.InsText(a + " " + b + " " + c);
+            """))
+        XCTAssertEqual("0,0 1,0 0,1", text)
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+    }
+
     func testSampleIsPossibleUndo() throws {
         view.insertText("abc", replacementRange: NSRange(location: NSNotFound, length: 0))
         view.insertText("def", replacementRange: NSRange(location: NSNotFound, length: 0))

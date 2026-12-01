@@ -493,9 +493,11 @@ enum MacroHost {
             let map: [EditorEol: Int] = [.crlf: 0, .cr: 1, .lf: 2, .nel: 3, .lineSeparator: 4, .paragraphSeparator: 5]
             return .int(map[document.newLineEol] ?? 0)
         case Code.isPossibleUndo:
-            return .int(document.canUndo ? 1 : 0)
+            // マクロの中の編集は開いているまとまりにある（Undo はまとまりを閉じてから取り消す）。原版は命令ごとに取り消せる
+            return .int(document.canUndo || document.hasOpenEdit ? 1 : 0)
         case Code.isPossibleRedo:
-            return .int(document.canRedo ? 1 : 0)
+            // まとまりに編集があれば、閉じたときにやり直しの履歴は消える（原版は編集した時点で消える）
+            return .int(document.canRedo && !document.hasOpenEdit ? 1 : 0)
         case Code.compareVersion:
             guard args.count == 2, let a = str(0), let b = str(1) else { return nil }
             return .int(MacroCore.compareVersion(a, b))

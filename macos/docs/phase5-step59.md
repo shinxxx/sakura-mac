@@ -63,6 +63,10 @@
 - 剪贴板格式：Windows は CF_UNICODETEXT と SAKURAClipW を別々に持てるが、Mac の文字は一つ。片方だけを SetClipboardByFormat すると、
   Windows ではもう片方が前の文字のまま残る（Mac 版は両方とも新しい文字）。CF_BITMAP 等 Mac に対応のない標準形式は「ない」（取得は空、設定は失敗）。
   原版の SetClipboardByFormat は引数 3 つでも 4 つ目を読む（不具合）。Mac 版は終端 mode の既定 -1。
+- マクロの取り消し単位（以前からの違い）：Mac 版はマクロ全体を一つの取り消し単位にする（原版は命令ごと）。第 59 步で、マクロの中で編集した直後の
+  IsPossibleUndo が 0 になっていたのを直した（開いているまとまりに編集があれば 1、IsPossibleRedo は 0。核心库 `HasOpenEdit`）。
+- 全選択（以前からの違い）：原版の SelectAll はカーソルを動かさないが、Mac 版は末尾へ動かす。Windows との比較のマクロは
+  GoFileTop・GoFileEnd_Sel で選ぶ。
 - HTML：`public.html` には文書全体（文字コードの指定つき）を入れる。原版の CF_HTML のヘッダーの数値は実際の位置と合わない（原版のまま）ので、
   読むときは目印を先に探す。
 

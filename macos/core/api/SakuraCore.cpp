@@ -2909,6 +2909,7 @@ void Document::EndEdit()
 
 bool Document::CanUndo() const { return m_impl->opeBuf.IsEnableUndo(); }
 bool Document::CanRedo() const { return m_impl->opeBuf.IsEnableRedo(); }
+bool Document::HasOpenEdit() const { return m_impl->pOpeBlk && 0 < m_impl->pOpeBlk->GetNum(); }
 
 Result Document::Undo(Position* pCaret)
 {

@@ -1612,6 +1612,8 @@ NS_SWIFT_NAME(EditorDocument)
 
 @property (readonly) BOOL canUndo;
 @property (readonly) BOOL canRedo;
+/// 開いている編集のまとまりに操作がある（マクロの IsPossibleUndo）
+@property (readonly) BOOL hasOpenEdit;
 - (ECResult)undo;
 - (ECResult)redo;
 

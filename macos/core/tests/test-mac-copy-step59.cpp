@@ -172,6 +172,26 @@ TEST_F(MacCopyStep59Test, CopyDoesNotChangeDocumentOrUndo)
 	EXPECT_EQ(before, m_doc->GetText());
 }
 
+//! 編集のまとまりの中の操作（マクロの IsPossibleUndo・IsPossibleRedo）
+TEST_F(MacCopyStep59Test, HasOpenEdit)
+{
+	SetText(u"abc");
+	EXPECT_FALSE(m_doc->HasOpenEdit());
+	m_doc->BeginEdit();
+	EXPECT_FALSE(m_doc->HasOpenEdit());	// まだ操作がない
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{ 0, 3 }, Position{ 0, 3 } }, u"d"));
+	EXPECT_TRUE(m_doc->HasOpenEdit());
+	EXPECT_EQ(Result::InvalidArgument, m_doc->Undo());	// まとまりを閉じるまで取り消せない
+	(void)m_doc->GetCopyText(All(), true, Eol::LF, false, u"", false);
+	EXPECT_TRUE(m_doc->HasOpenEdit());
+	m_doc->EndEdit();
+	EXPECT_FALSE(m_doc->HasOpenEdit());
+	EXPECT_TRUE(m_doc->CanUndo());
+	ASSERT_EQ(Result::Ok, m_doc->Undo());
+	EXPECT_EQ(u"abc", m_doc->GetText());
+	EXPECT_TRUE(m_doc->CanRedo());
+}
+
 // ---------------------------------------------------------------------------
 // 色付きHTMLコピー
 // ---------------------------------------------------------------------------

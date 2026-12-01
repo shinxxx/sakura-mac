@@ -2191,6 +2191,8 @@ public:
 
 	bool CanUndo() const;
 	bool CanRedo() const;
+	//! BeginEdit 中的操作块里已经有操作（第 59 步：宏的 IsPossibleUndo。Mac 版把宏全体作为一个撤销单位，宏的 Undo 先结束这个块）
+	bool HasOpenEdit() const;
 	//! 撤销。@param[out] pCaret 撤销后的光标位置（原版 Command_UNDO 的移动位置）
 	Result Undo(Position* pCaret = nullptr);
 	Result Redo(Position* pCaret = nullptr);
