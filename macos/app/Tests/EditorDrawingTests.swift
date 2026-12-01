@@ -224,35 +224,89 @@ final class EditorDrawingTests: XCTestCase {
 
     // MARK: - 汉字的宽度（代わりのフォント）
 
-    /// 放大率的计算：排版宽度比字形宽时放大（最多 1.3 倍），剩下的左右平分；不比字形宽时原样
+    /// 放大率的计算：全角的字按字体的倍数（但不超出排版的宽度），剩下的左右平分；半角的字原样
     func testCellFitScale() {
-        let fit = EditorTextView.cellFit(advance: 13, cell: 16)
-        XCTAssertEqual(fit.scale, 1.23, accuracy: 0.001)
-        XCTAssertEqual(fit.offset, (16 - 13 * 1.23) / 2, accuracy: 0.001)
-        XCTAssertEqual(EditorTextView.cellFit(advance: 10, cell: 20).scale, EditorTextView.maxCellFitScale)
-        XCTAssertEqual(EditorTextView.cellFit(advance: 10, cell: 20).offset, (20 - 13) / 2, accuracy: 0.001)
-        XCTAssertEqual(EditorTextView.cellFit(advance: 8, cell: 8).scale, 1)
-        XCTAssertEqual(EditorTextView.cellFit(advance: 16, cell: 13).scale, 1)
-        XCTAssertEqual(EditorTextView.cellFit(advance: 0, cell: 16).scale, 1)
+        let fit = EditorTextView.cellFit(advance: 13, cell: 16, fontScale: 1.05)
+        XCTAssertEqual(fit.scale, 1.05, accuracy: 0.001)
+        XCTAssertEqual(fit.offset, (16 - 13 * 1.05) / 2, accuracy: 0.001)
+        // 不超出排版的宽度
+        XCTAssertEqual(EditorTextView.cellFit(advance: 13, cell: 16, fontScale: 1.3).scale, 1.23, accuracy: 0.001)
+        // 字体比原版的比例大时缩小
+        XCTAssertEqual(EditorTextView.cellFit(advance: 13, cell: 16, fontScale: 0.9).scale, 0.9, accuracy: 0.001)
+        XCTAssertEqual(EditorTextView.cellFit(advance: 13, cell: 16, fontScale: 0.9).offset, (16 - 13 * 0.9) / 2, accuracy: 0.001)
+        XCTAssertEqual(EditorTextView.cellFit(advance: 8, cell: 8, fontScale: 1.1).scale, 1)
+        XCTAssertEqual(EditorTextView.cellFit(advance: 16, cell: 13, fontScale: 1.1).scale, 1)
+        XCTAssertEqual(EditorTextView.cellFit(advance: 0, cell: 16, fontScale: 1.1).scale, 1)
     }
 
-    /// 汉字之间不空出空隙（shin 2026-11-29 指出「申哲」之间像有空格）：
-    /// Menlo 没有汉字，换成的字体的汉字比排版的宽度（半角的 2 倍）窄。放大到填满，与原版ＭＳ ゴシック相同。
-    /// 「一」的横线几乎占满一个字的宽：两个「一」之间的空白应该和字形自己的左右余白差不多（3 点以内）
-    func testFullWidthGlyphsFillTheirCells() {
-        load("一一\nab\n")
+    /// 汉字的目标大小：用原版自己的数字（英文大写 9 px、全角一格 14 px）算回来正好是原版的汉字 11 px
+    func testTargetKanjiInkMatchesOriginal() {
+        XCTAssertEqual(EditorTextView.targetKanjiInk(capHeight: 9, fullWidthCell: 14), 11, accuracy: 0.001)
+        // 没有汉字的字体（例如 emoji）不放大
+        let emoji = CTFontCreateWithName("AppleColorEmoji" as CFString, 13, nil)
+        XCTAssertEqual(EditorTextView.substituteScale(font: emoji, capHeight: 9.5, fullWidthCell: 16), 1)
+        // 苹方、ヒラギノ：Menlo 13 点时倍数在 0.9～1.15 之间（第一版填满一格时约 1.23）
+        for name in ["PingFangSC-Regular", "HiraginoSans-W3"] {
+            let cjk = CTFontCreateWithName(name as CFString, 13, nil)
+            guard (CTFontCopyPostScriptName(cjk) as String) == name else { continue }	// 没有这个字体的 Mac
+            let scale = EditorTextView.substituteScale(font: cjk, capHeight: view.font.capHeight, fullWidthCell: 2 * view.charWidth)
+            XCTAssertGreaterThan(scale, 0.9, name)
+            XCTAssertLessThan(scale, 1.15, name)
+        }
+    }
+
+    /// 汉字・假名的大小和原版的比例相近（shin 2026-12-01 指出汉字・假名显得大）：
+    /// 原版ＭＳ ゴシック的汉字比英文大写高 1.22 倍、占全角一格的 79%。
+    /// Menlo 的半角比ＭＳ ゴシック宽，两个比例取折中：高 1.15～1.38 倍、宽 68～86%。
+    /// 汉字之间留一点空隙（原版也有），但不像夹着空格（2026-11-29「申哲」的问题）：一格的 35% 以内
+    func testFullWidthGlyphsProportionLikeOriginal() {
+        load("国国  H\nab\n")
         view.setCaret(EditorPosition(line: 1, column: 0))	// 第 1 行没有光标和アンダーライン
-        let w = CGFloat(document.charWidth)
-        let top = view.lineTop(0)
-        let ink = inkColumns(y0: Int(top), y1: Int(top + view.lineHeight), x0: Int(view.textOriginX) + 1, x1: Int(view.textOriginX + 4 * w))
-        XCTAssertEqual(ink.count, 2, "两个「一」：\(ink)")
-        guard ink.count == 2 else { return }
-        let gap = ink[1].lowerBound - ink[0].upperBound
-        XCTAssertLessThanOrEqual(gap, 3, "汉字之间的空白（点）：\(ink)")
-        // 字形宽度：至少两格的 80%
-        XCTAssertGreaterThanOrEqual(CGFloat(ink[0].count), 2 * w * 0.8, "「一」的宽度：\(ink)")
-        // 第 2 个字从第 3 格开始（排版不变：全角＝半角 2 格）
-        XCTAssertEqual(Double(ink[1].lowerBound), Double(view.textOriginX + 2 * w), accuracy: 3)
+        let w = view.charWidth
+        let top = Int(view.lineTop(0))
+        let bottom = Int(view.lineTop(0) + view.lineHeight)
+        let origin = view.textOriginX
+        let ink = inkColumns(y0: top, y1: bottom, x0: Int(origin) + 1, x1: Int(origin + 7 * w))
+        XCTAssertEqual(ink.count, 3, "「国」「国」「H」：\(ink)")
+        guard ink.count == 3,
+              let kanjiRows = inkRows(y0: top, y1: bottom, x0: ink[0].lowerBound, x1: ink[0].upperBound),
+              let capRows = inkRows(y0: top, y1: bottom, x0: ink[2].lowerBound, x1: ink[2].upperBound) else {
+            return XCTFail("墨迹找不到：\(ink)")
+        }
+        let heightRatio = CGFloat(kanjiRows.count) / CGFloat(capRows.count)
+        XCTAssertGreaterThanOrEqual(heightRatio, 1.15, "汉字 \(kanjiRows) 大写 \(capRows)")
+        XCTAssertLessThanOrEqual(heightRatio, 1.38, "汉字 \(kanjiRows) 大写 \(capRows)")
+        let widthRatio = CGFloat(ink[0].count) / (2 * w)
+        XCTAssertGreaterThanOrEqual(widthRatio, 0.68, "\(ink)")
+        XCTAssertLessThanOrEqual(widthRatio, 0.86, "\(ink)")
+        let gap = CGFloat(ink[1].lowerBound - ink[0].upperBound)
+        XCTAssertGreaterThan(gap, 0, "\(ink)")
+        XCTAssertLessThanOrEqual(gap, 2 * w * 0.35, "汉字之间的空白（点）：\(ink)")
+        // 每个汉字在自己的两格的正中（排版不变：全角＝半角 2 格）
+        for (i, range) in ink[0..<2].enumerated() {
+            let center = CGFloat(range.lowerBound + range.upperBound) / 2
+            XCTAssertEqual(Double(center), Double(origin + CGFloat(2 * i + 1) * w), accuracy: 1.5, "第 \(i) 个「国」：\(ink)")
+        }
+        // 字形不超出行（行高不变）
+        XCTAssertGreaterThanOrEqual(kanjiRows.lowerBound, top)
+        XCTAssertLessThan(kanjiRows.upperBound, bottom)
+    }
+
+    /// 假名和汉字用相同的倍数：假名不比汉字大
+    func testKanaNotLargerThanKanji() {
+        load("国ア\nab\n")
+        view.setCaret(EditorPosition(line: 1, column: 0))
+        let w = view.charWidth
+        let top = Int(view.lineTop(0))
+        let bottom = Int(view.lineTop(0) + view.lineHeight)
+        let origin = view.textOriginX
+        let ink = inkColumns(y0: top, y1: bottom, x0: Int(origin) + 1, x1: Int(origin + 4 * w))
+        XCTAssertEqual(ink.count, 2, "\(ink)")
+        guard ink.count == 2,
+              let kanji = inkRows(y0: top, y1: bottom, x0: ink[0].lowerBound, x1: ink[0].upperBound),
+              let kana = inkRows(y0: top, y1: bottom, x0: ink[1].lowerBound, x1: ink[1].upperBound) else { return }
+        XCTAssertLessThanOrEqual(kana.count, kanji.count, "汉字 \(kanji) 假名 \(kana)")
+        XCTAssertLessThanOrEqual(ink[1].count, ink[0].count + 1, "\(ink)")
     }
 
     /// 半角片假名：每个字在自己的一格里（不跑到下一格，也不和下一个字重叠），与上一行的 ASCII 对齐
@@ -327,6 +381,17 @@ final class EditorDrawingTests: XCTestCase {
                 return
             }
         }
+    }
+
+    /// 指定范围里有墨迹的行（最上面到最下面）。没有时 nil
+    private func inkRows(y0: Int, y1: Int, x0: Int, x1: Int) -> Range<Int>? {
+        var first: Int?, last: Int?
+        for y in y0..<y1 where !inkColumns(y0: y, y1: y + 1, x0: x0, x1: x1).isEmpty {
+            if first == nil { first = y }
+            last = y
+        }
+        guard let first, let last else { return nil }
+        return first..<(last + 1)
     }
 
     /// 指定范围里有墨迹（比背景暗很多）的列，连起来的列为一段

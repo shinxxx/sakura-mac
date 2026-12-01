@@ -129,6 +129,8 @@ targets:
       - path: Sources/ModeCommands.swift
       - path: Sources/FileCommands.swift
       - path: Sources/AboutPanel.swift
+      # Touch Bar を使わない（2026-12-01）
+      - path: Sources/TouchBarDisabler.swift
       - path: Sources/SettingsImport.swift
       # 第 48 步：界面本地化（Localization.swift）。对话框的布局（*Dialogs.json）和翻译（Localizable.strings）按语言放在 .lproj 里，
       # 测试里照原样复制（文件夹引用），L10n 按语言的文件夹找
