@@ -37,9 +37,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 默认字体没有时：Osaka−等幅（同样英文是汉字的一半宽，也是可下载字体），最后是系统自带的 Menlo
     static let fallbackFontNames = ["Osaka-Mono", "Menlo"]
 
-    /// 这台 Mac 上能用的默认字体（defaultFontName、fallbackFontNames 里第一个有的）
+    /// 这台 Mac 上能用的默认字体（defaultFontName、fallbackFontNames 里第一个已经装好的）
     static var availableDefaultFontName: String {
-        ([defaultFontName] + fallbackFontNames).first { NSFont(name: $0, size: CGFloat(defaultFontSize)) != nil } ?? "Menlo"
+        ([defaultFontName] + fallbackFontNames).first { isFontInstalled($0) } ?? "Menlo"
+    }
+
+    /// 这个字体现在已经能用吗（只看已经启用的字体，不会引起下载）。
+    /// 可下载字体还没下载时不能用 `NSFont(name:)` 试：系统（FontRegistryUIAgent）会弹出“要下载字体吗”的对话框，
+    /// 挡住 App 的画面（CI 2026-12-01，界面测试 6 个因此失败）。下载由 DefaultFontDownloader 在后台做
+    static func isFontInstalled(_ name: String) -> Bool {
+        let names = CTFontManagerCopyAvailablePostScriptNames() as? [String] ?? []
+        return names.contains(name)
     }
 
     /// 用户自己选过字体吗（没选过时用默认字体，默认字体下载好时跟着换）

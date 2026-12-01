@@ -20,7 +20,7 @@ enum DefaultFontDownloader {
 
     /// 默认字体现在能用吗
     static var isDefaultFontAvailable: Bool {
-        NSFont(name: EditorTextView.defaultFontName, size: CGFloat(EditorTextView.defaultFontSize)) != nil
+        EditorTextView.isFontInstalled(EditorTextView.defaultFontName)
     }
 
     /// 需要时开始下载。已经有了时不下载，返回 false。

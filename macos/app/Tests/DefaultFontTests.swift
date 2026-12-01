@@ -42,8 +42,17 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertEqual(EditorTextView.defaultFontName, "BIZUDGothic-Regular")
         XCTAssertEqual(EditorTextView.fallbackFontNames, ["Osaka-Mono", "Menlo"])
         // 能用的默认字体是候补里第一个有的
-        let first = ([EditorTextView.defaultFontName] + EditorTextView.fallbackFontNames).first { NSFont(name: $0, size: 13) != nil }
+        let first = ([EditorTextView.defaultFontName] + EditorTextView.fallbackFontNames).first { EditorTextView.isFontInstalled($0) }
         XCTAssertEqual(EditorTextView.availableDefaultFontName, first)
+        XCTAssertTrue(EditorTextView.isFontInstalled("Menlo-Regular"))
+        XCTAssertFalse(EditorTextView.isFontInstalled("NoSuchFont-Regular"))
+    }
+
+    /// 下载好的字体算“装好了”（下载后 App 换成默认字体）
+    func testDownloadedFontIsInstalled() throws {
+        _ = try ensureDefaultFont()
+        XCTAssertTrue(EditorTextView.isFontInstalled(EditorTextView.defaultFontName))
+        XCTAssertTrue(DefaultFontDownloader.isDefaultFontAvailable)
     }
 
     /// 字体的宽度：英文一个字正好是汉字・假名的一半，所有英文字一样宽
