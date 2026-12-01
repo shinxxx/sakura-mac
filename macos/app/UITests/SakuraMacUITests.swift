@@ -2512,12 +2512,11 @@ final class SakuraMacUITests: XCTestCase {
         // 終了して起動し直させる。窓口があればユーザーの文書なので触らない
         for running in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit") {
             let windows = (CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
-            // 文書がなくても高さ 30 の透明な窓口がいくつかある（メニューバー等）。文書の窓口は大きさで見分ける（最小化しても大きさは残る）
+            // 文書がなくても画面の外に名前のない窓口がある（高さ 30 の透明な窓口、開く・保存パネル用の 500×500 等）。
+            // 文書の窓口は画面にあるか、名前（タイトル）がある（最小化してもタイトルは残る）
             let hasWindow = windows.contains {
-                guard ($0[kCGWindowOwnerPID as String] as? Int32) == running.processIdentifier, ($0[kCGWindowLayer as String] as? Int) == 0,
-                      let bounds = $0[kCGWindowBounds as String] as? [String: Any],
-                      let width = bounds["Width"] as? Double, let height = bounds["Height"] as? Double else { return false }
-                return width > 100 && height > 100
+                guard ($0[kCGWindowOwnerPID as String] as? Int32) == running.processIdentifier, ($0[kCGWindowLayer as String] as? Int) == 0 else { return false }
+                return ($0[kCGWindowIsOnscreen as String] as? Bool) == true || !(($0[kCGWindowName as String] as? String) ?? "").isEmpty
             }
             if hasWindow { continue }
             running.terminate()
