@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { EditorTextView.showCoreMessage(text, caption: caption, type: type) }
         }
         EditorCore.setLayoutFont(name: EditorTextView.fontName, size: EditorTextView.fontSize)
+        DefaultFontDownloader.layoutUsesFallback = !EditorTextView.hasUserFont && EditorTextView.fontName != EditorTextView.defaultFontName
         NSApp.mainMenu = MainMenuBuilder.build()
         // 共通設定 > メインメニュー を OK したら菜单栏を作り直す（第 41 步）
         NotificationCenter.default.addObserver(forName: MainMenuBuilder.mainMenuDidChangeNotification, object: nil, queue: .main) { _ in

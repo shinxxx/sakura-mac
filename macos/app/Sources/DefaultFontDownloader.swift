@@ -15,15 +15,26 @@ enum DefaultFontDownloader {
     /// 下载好、换了字体时发出（测试用）
     static let didFinishNotification = Notification.Name("SakuraDefaultFontDidDownload")
 
+    /// 启动时排版用了代わりの字体吗（AppDelegate 记下）
+    static var layoutUsesFallback = false
+
     /// 默认字体现在能用吗
     static var isDefaultFontAvailable: Bool {
         NSFont(name: EditorTextView.defaultFontName, size: CGFloat(EditorTextView.defaultFontSize)) != nil
     }
 
-    /// 需要时开始下载。已经有了时什么都不做，返回 false
+    /// 需要时开始下载。已经有了时不下载，返回 false。
+    /// 已经有了时也换一次字体：App 刚启动时（applicationWillFinishLaunching）可下载字体有时还取不到，
+    /// 窗口先用了代わりの字体（2026-12-01 在 shin 的 Mac 上确认）
     @discardableResult
     static func startIfNeeded(completion: ((Bool) -> Void)? = nil) -> Bool {
-        guard !isDefaultFontAvailable else { return false }
+        if isDefaultFontAvailable {
+            if layoutUsesFallback, !EditorTextView.hasUserFont {
+                layoutUsesFallback = false
+                EditorTextView.applyDefaultFont()
+            }
+            return false
+        }
         download(name: EditorTextView.defaultFontName) { ok in
             DispatchQueue.main.async {
                 if ok, isDefaultFontAvailable, !EditorTextView.hasUserFont {
