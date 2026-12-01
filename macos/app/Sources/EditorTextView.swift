@@ -23,15 +23,32 @@ import EditorBridge
 /// NSTextInputClient 用的位置是“虚拟文字”里的 UTF-16 下标：文档全文在光标的位置插入未确定文字。
 /// 没有未确定文字时就是文档全文的下标。
 final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSFontChanging {
-    /// 默认的字体（第 27 步）。原版的默认是「ＭＳ ゴシック」10 点（13 像素），
-    /// Mac 版用系统自带的等宽字体 Menlo 13 点（日文由系统换成其他字体显示，宽度按全角 2 桁排）
-    static let defaultFontName = "Menlo"
+    /// 默认的字体（第 27 步，2026-12-01 改）。原版的默认是「ＭＳ ゴシック」10 点（13 像素）。
+    ///
+    /// Mac 版最初用 Menlo 13 点，日文・中文由系统换成苹方、ヒラギノ显示。但 Menlo 的英文一个字约 0.6 个字号宽，
+    /// 汉字 1 个字号宽，比 2 个英文字窄：照原样画汉字之间像夹着空格，放大填满又显得大（shin 2026-12-01）。
+    /// 现在默认用 Apple 提供的日文等宽字体「BIZ UDゴシック」：英文正好是汉字的一半宽，汉字・假名・英文都不用放大，
+    /// 也没有空隙（Windows 10 以后也有这个字体）。它是 macOS 的“可下载字体”，没下载时启动后自动请系统下载
+    /// （DefaultFontDownloader），下载好之前和下载不了时按 fallbackFontNames 的顺序用别的字体
+    static let defaultFontName = "BIZUDGothic-Regular"
     static let defaultFontSize = 13
+    /// 默认字体没有时：Osaka−等幅（同样英文是汉字的一半宽，也是可下载字体），最后是系统自带的 Menlo
+    static let fallbackFontNames = ["Osaka-Mono", "Menlo"]
+
+    /// 这台 Mac 上能用的默认字体（defaultFontName、fallbackFontNames 里第一个有的）
+    static var availableDefaultFontName: String {
+        ([defaultFontName] + fallbackFontNames).first { NSFont(name: $0, size: CGFloat(defaultFontSize)) != nil } ?? "Menlo"
+    }
+
+    /// 用户自己选过字体吗（没选过时用默认字体，默认字体下载好时跟着换）
+    static var hasUserFont: Bool {
+        UserDefaults.standard.string(forKey: fontNameKey) != nil
+    }
 
     /// 现在的字体（第 28 步：設定 > フォント設定）。排版（核心库）和绘制必须用同一个字体。
     /// 共通设置窗口（第 39 步）之前，暂时存在 UserDefaults 里
     static var fontName: String {
-        UserDefaults.standard.string(forKey: fontNameKey) ?? defaultFontName
+        UserDefaults.standard.string(forKey: fontNameKey) ?? availableDefaultFontName
     }
     static var fontSize: Int {
         let size = UserDefaults.standard.integer(forKey: fontSizeKey)
@@ -74,7 +91,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 现在的字体
     static var currentFont: NSFont {
         NSFont(name: fontName, size: CGFloat(displayFontSize))
-            ?? NSFont(name: defaultFontName, size: CGFloat(defaultFontSize))
+            ?? NSFont(name: availableDefaultFontName, size: CGFloat(defaultFontSize))
             ?? NSFont.monospacedSystemFont(ofSize: CGFloat(defaultFontSize), weight: .regular)
     }
 
@@ -98,13 +115,22 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         UserDefaults.standard.register(defaults: ["ApplePressAndHoldEnabled": false])
     }
 
+    /// 默认字体下载好了（DefaultFontDownloader）：用户没选过字体时，所有窗口换成默认字体（不保存设置）
+    static func applyDefaultFont() {
+        guard !hasUserFont else { return }
+        fontZoom = 1.0
+        zoomedFontSize = nil
+        EditorCore.setLayoutFont(name: fontName, size: fontSize)
+        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+    }
+
     /// 测试用：回到默认的字体
     static func resetFont() {
         UserDefaults.standard.removeObject(forKey: fontNameKey)
         UserDefaults.standard.removeObject(forKey: fontSizeKey)
         fontZoom = 1.0
         zoomedFontSize = nil
-        EditorCore.setLayoutFont(name: defaultFontName, size: defaultFontSize)
+        EditorCore.setLayoutFont(name: availableDefaultFontName, size: defaultFontSize)
     }
 
     let document: EditorDocument
@@ -262,10 +288,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     private func updateFontMetrics() {
-        ascent = ceil(font.ascender)
-        charHeight = ceil(font.ascender - font.descender)
+        // 字体自己的上下（ascender − descender）比字号的 1.2 倍窄时（BIZ UDゴシック 13 点只有 13 点），
+        // 上下平分加宽到 1.2 倍，免得行和行贴在一起（Menlo 本来就超过 1.2 倍，不变）
+        let natural = font.ascender - font.descender
+        let height = max(natural, font.pointSize * Self.minLineHeightRatio)
+        ascent = ceil(font.ascender + (height - natural) / 2)
+        charHeight = ceil(height)
         lineHeight = charHeight + CGFloat(max(0, settings.lineSpacing))
     }
+
+    /// 文字的高度至少是字号的多少倍
+    static let minLineHeightRatio: CGFloat = 1.2
 
     /// 共通設定窗口按了 OK 时发出（第 39 步）
     static let commonSettingsDidChangeNotification = Notification.Name("SakuraCommonSettingsDidChange")

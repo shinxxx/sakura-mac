@@ -38,6 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 第 49 步：ヘルプメニューの検索欄でヘルプのキーワードも探す
         NSApp.registerUserInterfaceItemSearchHandler(HelpMenuSearch.shared)
         UITesting.openTestFileIfRequested()
+        // 默认字体 BIZ UDゴシック 还没下载时请系统下载（2026-12-01）
+        // （界面测试中不下载：测试途中换字体会让结果不稳定）
+        if !UITesting.isEnabled { DefaultFontDownloader.startIfNeeded() }
     }
 
     // 界面测试打开测试用的文件时不另外开无题窗口（键盘输入要进那个文件的窗口）
