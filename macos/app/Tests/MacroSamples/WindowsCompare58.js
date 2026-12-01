@@ -16,7 +16,11 @@ function put(name, value) {
 }
 function esc(s) {
 	return s.replace(/\r\n/g, "<CRLF>").replace(/\r/g, "<CR>").replace(/\n/g, "<LF>").replace(/\t/g, "<TAB>")
-		.replace(/[\x00-\x1f\x7f]/g, function (c) { return "<" + c.charCodeAt(0) + ">"; });
+		.replace(/[\x00-\x1f\x7f]/g, function (c) { return "<" + c.charCodeAt(0) + ">"; })
+		// 対になっていないサロゲート（変換できないバイト。原版は U+DC00＋バイトで持つ）は UTF-8 で書けないので <U+DCxx> で
+		.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, function (c) {
+			return c.length == 2 ? c : "<U+" + c.charCodeAt(0).toString(16).toUpperCase() + ">";
+		});
 }
 function clear() {
 	Editor.SelectAll();
