@@ -126,7 +126,7 @@ extension EditorTextView {
     /// 原版的「HTML Format」（CF_HTML）在 Mac 是 public.html：放整个 HTML 文档（UTF-8，带 StartFragment・EndFragment 的注释），
     /// 文字格式与原版相同是 HTML 的源码
     func copyColorHtml(lineNumber: Bool) {
-        guard !hasMarkedText(), let ends = selectionLayoutEnds, ends.from != ends.to else { return }
+        guard !hasMarkedText(), let ends = selectionLayoutEnds, (ends.from.line != ends.to.line || ends.from.x != ends.to.x) else { return }
         let marking = searchState.markOn && !searchState.key.isEmpty	// 画面に検索文字列のマークを出しているとき
         let html = document.colorHtml(from: ends.from, to: ends.to, box: ends.box, lineNumber: lineNumber,
                                       searchKey: marking ? searchState.key : nil, searchOptions: searchState.options)
