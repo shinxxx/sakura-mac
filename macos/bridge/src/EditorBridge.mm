@@ -250,9 +250,13 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	if (length == 0) return 0;
 	CTFontRef font = CopyFont(faceName, size);
 	CFStringRef string = CFStringCreateWithCharactersNoCopy(nullptr, reinterpret_cast<const UniChar *>(text), static_cast<CFIndex>(length), kCFAllocatorNull);
-	const void* keys[] = { kCTFontAttributeName };
-	const void* values[] = { font };
-	CFDictionaryRef attributes = CFDictionaryCreate(nullptr, keys, values, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+	// 连字不用（绘制时也关掉。更纱黑体的 == -> 等。2026-12-01）
+	int zero = 0;
+	CFNumberRef noLigature = CFNumberCreate(nullptr, kCFNumberIntType, &zero);
+	const void* keys[] = { kCTFontAttributeName, kCTLigatureAttributeName };
+	const void* values[] = { font, noLigature };
+	CFDictionaryRef attributes = CFDictionaryCreate(nullptr, keys, values, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+	CFRelease(noLigature);
 	CFAttributedStringRef attributed = CFAttributedStringCreate(nullptr, string, attributes);
 	CTLineRef line = CTLineCreateWithAttributedString(attributed);
 	const double width = CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr);

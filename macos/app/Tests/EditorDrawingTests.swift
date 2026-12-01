@@ -303,7 +303,7 @@ final class EditorDrawingTests: XCTestCase {
 
     /// 半角的 ASCII（编辑字体自己的字形）不放大
     func testAsciiGlyphsUnchanged() {
-        load("!!\nab\n")	// BIZ UDゴシック 的「=」占满一格，两个连在一起，所以用「!」
+        load("!!\nab\n")	// 「=」在有的字体里占满一格、两个连在一起，所以用「!」
         view.setCaret(EditorPosition(line: 1, column: 0))
         let w = CGFloat(document.charWidth)
         let top = view.lineTop(0)

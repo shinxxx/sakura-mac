@@ -25,10 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { EditorTextView.showCoreMessage(text, caption: caption, type: type) }
         }
         // 以前的默认字体 Menlo 13 点被保存着时换回默认（2026-12-01）
-        BundledFonts.register()	// 同梱の BIZ UDゴシック（ATSApplicationFontsPath で登録済みなら何もしない）
+        BundledFonts.register()	// 同梱の更紗黒体（ATSApplicationFontsPath で登録済みなら何もしない）
         EditorTextView.migrateOldDefaultFont()
         EditorCore.setLayoutFont(name: EditorTextView.fontName, size: EditorTextView.fontSize)
-        DefaultFontDownloader.layoutUsesFallback = !EditorTextView.hasUserFont && EditorTextView.fontName != EditorTextView.defaultFontName
         NSApp.mainMenu = MainMenuBuilder.build()
         // 共通設定 > メインメニュー を OK したら菜单栏を作り直す（第 41 步）
         NotificationCenter.default.addObserver(forName: MainMenuBuilder.mainMenuDidChangeNotification, object: nil, queue: .main) { _ in
@@ -42,9 +41,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 第 49 步：ヘルプメニューの検索欄でヘルプのキーワードも探す
         NSApp.registerUserInterfaceItemSearchHandler(HelpMenuSearch.shared)
         UITesting.openTestFileIfRequested()
-        // 默认字体 BIZ UDゴシック 还没下载时请系统下载（2026-12-01）
-        // （界面测试中不下载：测试途中换字体会让结果不稳定）
-        if !UITesting.isEnabled { DefaultFontDownloader.startIfNeeded() }
     }
 
     // 界面测试打开测试用的文件时不另外开无题窗口（键盘输入要进那个文件的窗口）

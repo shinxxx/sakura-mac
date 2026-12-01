@@ -213,7 +213,7 @@
 /* STR_IMPEXP_VER */
 "エクスポートした %@(%@/%d) とバージョンが異なります。\n\nインポートしてもよろしいですか？" = "The version differs from the exported %@(%@/%d).\n\nAre you sure you want to import?";
 /* ライセンス情報 */
-"エディタの既定のフォント（BIZ UDゴシック、モリサワ）。フォントのファイルは変更せずに同梱しています。" = "The editor's default font (BIZ UDGothic, Morisawa). The font files are included without modification.";
+"エディタの既定のフォント（更紗黒体 Mono SC）。フォントのファイルは変更せずに同梱しています。" = "The editor's default font (Sarasa Mono SC). The font files are included without modification.";
 /* E_FAIL（JScript のメッセージ） */
 "エラーを特定できません" = "Unspecified error";
 /* JScript 800A01AD */

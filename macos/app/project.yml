@@ -28,7 +28,7 @@ targets:
         excludes:
           - "Licenses/**"
           - "Fonts/**"
-      # 2026-12-01：同梱フォント BIZ UDゴシック（BundledFonts.swift）。文件夹原样放进 App（Contents/Resources/Fonts/）
+      # 2026-12-01：同梱フォント 更紗黒体 Mono SC（BundledFonts.swift）。文件夹原样放进 App（Contents/Resources/Fonts/）
       - path: Resources/Fonts
         type: folder
         buildPhase: resources
@@ -137,8 +137,7 @@ targets:
       - path: Sources/AboutPanel.swift
       # Touch Bar を使わない（2026-12-01）
       - path: Sources/TouchBarDisabler.swift
-      # 默认字体的下载（2026-12-01）
-      - path: Sources/DefaultFontDownloader.swift
+      # 同梱フォント（2026-12-01）
       - path: Sources/BundledFonts.swift
       - path: Resources/Fonts
         type: folder

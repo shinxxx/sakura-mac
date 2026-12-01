@@ -82,7 +82,7 @@ final class LicenseTests: XCTestCase {
     /// 每一项的文字：名字、许可证、URL、说明、原文
     func testComponentTexts() throws {
         let ids = LicenseComponent.all.map(\.id)
-        XCTAssertEqual(ids, ["sakura", "onigmo", "bregonig", "cmigemo", "bizudgothic"])
+        XCTAssertEqual(ids, ["sakura", "onigmo", "bregonig", "cmigemo", "sarasa"])
         let byID = Dictionary(uniqueKeysWithValues: LicenseComponent.all.map { ($0.id, $0) })
         let sakura = try XCTUnwrap(byID["sakura"]).text
         XCTAssertTrue(sakura.hasPrefix("Sakura Editor\nzlib License\nhttps://github.com/sakura-editor/sakura\n"))
@@ -99,9 +99,10 @@ final class LicenseTests: XCTestCase {
         let cmigemo = try XCTUnwrap(byID["cmigemo"]).text
         XCTAssertTrue(cmigemo.contains("Copyright (c) 2003-2007 MURAOKA Taro (KoRoN)"))
         XCTAssertTrue(cmigemo.contains("辞書（SKK 辞書、GPL）は同梱していません"))
-        let font = try XCTUnwrap(byID["bizudgothic"]).text
-        XCTAssertTrue(font.hasPrefix("BIZ UDGothic 1.05\nSIL Open Font License 1.1\nhttps://github.com/googlefonts/morisawa-biz-ud-gothic\n"))
-        XCTAssertTrue(font.contains("Copyright 2022 The BIZ UDGothic Project Authors"))
+        let font = try XCTUnwrap(byID["sarasa"]).text
+        XCTAssertTrue(font.hasPrefix("Sarasa Gothic 1.0.44\nSIL Open Font License 1.1\nhttps://github.com/be5invis/Sarasa-Gothic\n"))
+        XCTAssertTrue(font.contains("更紗黒体 Mono SC"))
+        XCTAssertTrue(font.contains("Copyright (c) 2015-2025, Renzhi Li"))
         XCTAssertTrue(font.contains("SIL OPEN FONT LICENSE Version 1.1"))
         for component in LicenseComponent.all {
             XCTAssertFalse(component.text.contains("が見つかりません"), component.id)
@@ -109,10 +110,11 @@ final class LicenseTests: XCTestCase {
         // 英語・中国語
         try LocalizationTests.inLanguage("en") {
             XCTAssertTrue(try XCTUnwrap(byID["bregonig"]).text.contains("this app uses it under the Artistic License"))
-            XCTAssertTrue(try XCTUnwrap(byID["bizudgothic"]).text.contains("The editor's default font"))
+            XCTAssertTrue(try XCTUnwrap(byID["sarasa"]).text.contains("The editor's default font (Sarasa Mono SC)"))
         }
         try LocalizationTests.inLanguage("zh-Hans") {
             XCTAssertTrue(try XCTUnwrap(byID["cmigemo"]).text.contains("不附带 Migemo 词典"))
+            XCTAssertTrue(try XCTUnwrap(byID["sarasa"]).text.contains("更纱黑体"))
         }
     }
 
@@ -154,7 +156,7 @@ final class LicenseTests: XCTestCase {
         XCTAssertEqual(window.title, "ライセンス情報")
         XCTAssertTrue(window.isVisible)
         let table = try XCTUnwrap(controller.table)
-        XCTAssertEqual(table.numberOfRows, 4)
+        XCTAssertEqual(table.numberOfRows, LicenseComponent.all.count)
         XCTAssertEqual(controller.selectedIndex, 0)
         let text = try XCTUnwrap(controller.textView)
         XCTAssertTrue(text.string.hasPrefix("Sakura Editor\nzlib License"))

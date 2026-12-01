@@ -27,14 +27,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     ///
     /// Mac 版最初用 Menlo 13 点，日文・中文由系统换成苹方、ヒラギノ显示。但 Menlo 的英文一个字约 0.6 个字号宽，
     /// 汉字 1 个字号宽，比 2 个英文字窄：照原样画汉字之间像夹着空格，放大填满又显得大（shin 2026-12-01）。
-    /// 现在默认用 Apple 提供的日文等宽字体「BIZ UDゴシック」：英文正好是汉字的一半宽，汉字・假名・英文都不用放大，
-    /// 也没有空隙（Windows 10 以后也有这个字体）。它是 macOS 的“可下载字体”，没下载时启动后自动请系统下载
-    /// （DefaultFontDownloader），下载好之前和下载不了时按 fallbackFontNames 的顺序用别的字体
+    /// 现在默认用 App 同梱的「更纱黑体 Mono SC」（Sarasa Mono SC，BundledFonts.swift）：英文正好是汉字的一半宽，
+    /// 汉字・假名・英文都不用放大，也没有空隙；0 带点、1 l I 好区分，适合写代码。
+    /// 同一个字体里有大陆・台湾・日本的字形，按行切换（textLanguage(_:)）；编程用的连字（== -> 等）关掉（textAttributes）。
     /// 大小是 14 点：核心库的排版按整数点算宽度，13 点时英文 6.5 点会算成 7 点，汉字之间多出 1 点（CI 2026-12-01）。
     /// 14 点时英文正好 7 点、汉字正好 14 点
-    static let defaultFontName = "BIZUDGothic-Regular"
+    static let defaultFontName = "Sarasa-Mono-SC-Regular"
     static let defaultFontSize = 14
-    /// 默认字体没有时：Osaka−等幅（同样英文是汉字的一半宽，也是可下载字体），最后是系统自带的 Menlo
+    /// 默认字体没有时（App 的 Fonts/ 被删掉等）：Osaka−等幅（已经下载好时），最后是系统自带的 Menlo
     static let fallbackFontNames = ["Osaka-Mono", "Menlo"]
 
     /// 这台 Mac 上能用的默认字体（defaultFontName、fallbackFontNames 里第一个已经装好的）
@@ -44,13 +44,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 这个字体现在已经能用吗（只看已经启用的字体，不会引起下载）。
     /// 可下载字体还没下载时不能用 `NSFont(name:)` 试：系统（FontRegistryUIAgent）会弹出“要下载字体吗”的对话框，
-    /// 挡住 App 的画面（CI 2026-12-01，界面测试 6 个因此失败）。下载由 DefaultFontDownloader 在后台做
+    /// 挡住 App 的画面（CI 2026-12-01，界面测试 6 个因此失败）
     static func isFontInstalled(_ name: String) -> Bool {
         let names = CTFontManagerCopyAvailablePostScriptNames() as? [String] ?? []
         return names.contains(name)
     }
 
-    /// 用户自己选过字体吗（没选过时用默认字体，默认字体下载好时跟着换）
+    /// 用户自己选过字体吗（没选过时用默认字体）
     static var hasUserFont: Bool {
         UserDefaults.standard.string(forKey: fontNameKey) != nil
     }
@@ -138,13 +138,47 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         defaults.removeObject(forKey: fontSizeKey)
     }
 
-    /// 默认字体下载好了（DefaultFontDownloader）：用户没选过字体时，所有窗口换成默认字体（不保存设置）
-    static func applyDefaultFont() {
-        guard !hasUserFont else { return }
-        fontZoom = 1.0
-        zoomedFontSize = nil
-        EditorCore.setLayoutFont(name: fontName, size: fontSize)
-        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+    /// 编辑器的字体：关掉连字（更纱黑体把 == != -> => 等画成一个字形，字的位置就和核心库的排版对不上了）。
+    /// 只设 kCTLigatureAttribute 关不掉更纱的 calt，要用字体的 OpenType 特性关（2026-12-01 在 Mac 上确认）
+    static func withoutLigatures(_ font: NSFont) -> NSFont {
+        let tag = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureTag as String)
+        let value = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureValue as String)
+        let settings: [[NSFontDescriptor.FeatureKey: Any]] = ["calt", "liga", "dlig", "clig"].map { [tag: $0, value: 0] }
+        let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: settings])
+        return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
+    }
+
+    /// 编辑器的粗体（语法高亮的「太字」），同样关掉连字
+    static func boldFont(of font: NSFont) -> NSFont {
+        withoutLigatures(NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask))
+    }
+
+    /// 画文字用的属性：字体、不用连字、字形的地区（同一个汉字大陆・台湾・日本写法不同，更纱黑体按这个切换）
+    static func textAttributes(_ font: NSFont, text: String) -> [NSAttributedString.Key: Any] {
+        [.font: font,
+         NSAttributedString.Key(kCTLigatureAttributeName as String): 0,
+         NSAttributedString.Key(kCTLanguageAttributeName as String): textLanguage(text)]
+    }
+
+    /// 这段文字用哪个地区的字形：有假名（平假名・片假名，不算「・」「ー」）就是日文，否则跟系统的语言
+    static func textLanguage(_ text: String) -> String {
+        let kana = text.unicodeScalars.contains { u in
+            let v = u.value
+            return ((0x3041...0x309F).contains(v) || (0x30A0...0x30FF).contains(v) || (0x31F0...0x31FF).contains(v)
+                    || (0xFF66...0xFF9D).contains(v)) && v != 0x30FB && v != 0x30FC && v != 0xFF70
+        }
+        return kana ? "ja" : defaultTextLanguage
+    }
+
+    /// 没有假名的文字用的地区：系统的首选语言是中文时用那个地区的写法，韩文用韩文，其他（日文・英文等）用日文写法
+    /// （原版是日本的编辑器）
+    static var defaultTextLanguage: String { textLanguage(preferredLanguages: Locale.preferredLanguages) }
+    static func textLanguage(preferredLanguages: [String]) -> String {
+        guard let first = preferredLanguages.first?.lowercased() else { return "ja" }
+        if first.hasPrefix("zh") {
+            return ["hant", "-tw", "-hk", "-mo"].contains { first.contains($0) } ? "zh-Hant" : "zh-Hans"
+        }
+        return first.hasPrefix("ko") ? "ko" : "ja"
     }
 
     /// 测试用：回到默认的字体
@@ -170,7 +204,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     private var markedText = NSAttributedString() {
         didSet {
-            markedLine = CTLineCreateWithAttributedString(NSAttributedString(string: markedText.string, attributes: [.font: font]))
+            markedLine = CTLineCreateWithAttributedString(NSAttributedString(string: markedText.string,
+                                                                                         attributes: Self.textAttributes(font, text: markedText.string)))
             markedWidth = markedText.length > 0 ? CGFloat(CTLineGetTypographicBounds(markedLine, nil, nil, nil)) : 0
         }
     }
@@ -260,8 +295,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     init(document: EditorDocument, font: NSFont? = nil) {
         self.document = document
-        self.font = font ?? Self.currentFont
-        boldFont = NSFontManager.shared.convert(self.font, toHaveTrait: .boldFontMask)
+        self.font = Self.withoutLigatures(font ?? Self.currentFont)
+        boldFont = Self.boldFont(of: self.font)
         settings = document.viewSettings
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         updateFontMetrics()
@@ -311,7 +346,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     private func updateFontMetrics() {
-        // 字体自己的上下（ascender − descender）比字号的 1.2 倍窄时（BIZ UDゴシック 14 点只有 14 点），
+        // 字体自己的上下（ascender − descender）比字号的 1.2 倍窄时，
         // 上下平分加宽到 1.2 倍，免得行和行贴在一起（Menlo 本来就超过 1.2 倍，不变）
         let natural = font.ascender - font.descender
         let height = max(natural, font.pointSize * Self.minLineHeightRatio)
@@ -377,8 +412,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 字体变了（設定 > フォント設定）：重新排版，重新计算行高
     @objc private func fontDidChange(_ notification: Notification) {
-        font = Self.currentFont
-        boldFont = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
+        font = Self.withoutLigatures(Self.currentFont)
+        boldFont = Self.boldFont(of: font)
         document.relayout()
         settings = document.viewSettings
         updateFontMetrics()
@@ -964,7 +999,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)	// 视图是上下翻转的，Core Text 的文字要再翻回来
             let line = CTLineCreateWithAttributedString(NSAttributedString(
                 string: markedText.string,
-                attributes: [.font: font, .foregroundColor: Self.nsColor(color(.text).text)]))
+                attributes: Self.textAttributes(font, text: markedText.string).merging([.foregroundColor: Self.nsColor(color(.text).text)]) { $1 }))
             context.textPosition = CGPoint(x: x, y: baseline)
             CTLineDraw(line, context)
             context.restoreGState()
@@ -1116,7 +1151,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let base = visible.lowerBound
         let part = current.text.substring(with: NSRange(location: base, length: visible.count))
         // 太字（第 33 步：色分けの「太字」。原版 SetCurrentColor：选择范围的文字色和背景色相同时用下面的颜色的设置）
-        let attributed = NSMutableAttributedString(string: part, attributes: [.font: text.bold ? boldFont : font])
+        // 字形的地区按画的这段判断（里面有假名时汉字也用日本写法。很长的排版行只看画的部分）
+        let attributed = NSMutableAttributedString(string: part, attributes: Self.textAttributes(text.bold ? boldFont : font, text: part))
         for i in visible where i < marks.count {
             if let info = marks[i], info.bold != text.bold {
                 attributed.addAttribute(.font, value: info.bold ? boldFont : font, range: NSRange(location: i - base, length: 1))

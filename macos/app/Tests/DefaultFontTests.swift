@@ -6,7 +6,8 @@ import AppKit
 import EditorBridge
 import XCTest
 
-/// 默认字体 BIZ UDゴシック（2026-12-01）：英文正好是汉字的一半宽，汉字之间没有空隙，也不用放大
+/// 默认字体 更紗黒体 Mono SC（2026-12-01）：英文正好是汉字的一半宽，汉字之间没有空隙，也不用放大；
+/// 连字关掉；汉字按行用日本・大陆・台湾的写法
 final class DefaultFontTests: XCTestCase {
     private var window: NSWindow?
 
@@ -23,24 +24,26 @@ final class DefaultFontTests: XCTestCase {
         super.tearDown()
     }
 
-    /// 默认字体没下载时请系统下载（App 启动时也一样）。GitHub 的 Mac 上也真的下载
+    /// 默认字体（App に同梱。测试不启动 App，所以登记到这个进程）
     private func ensureDefaultFont() throws -> NSFont {
-        BundledFonts.register()	// App に同梱（2026-12-01）。下载只是保险
-        if !DefaultFontDownloader.isDefaultFontAvailable {
-            let done = expectation(description: "download")
-            var result = false
-            DefaultFontDownloader.download(name: EditorTextView.defaultFontName) { ok in
-                result = ok
-                done.fulfill()
-            }
-            wait(for: [done], timeout: 300)
-            XCTAssertTrue(result, "BIZ UDゴシック 下载失败")
+        BundledFonts.register()
+        return try XCTUnwrap(NSFont(name: EditorTextView.defaultFontName, size: CGFloat(EditorTextView.defaultFontSize)), "更紗黒体 不能用")
+    }
+
+    /// 字符串用这些属性排出来的字形
+    private func glyphs(_ string: String, _ attributes: [NSAttributedString.Key: Any]) -> [CGGlyph] {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: attributes))
+        var result: [CGGlyph] = []
+        for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+            var g = [CGGlyph](repeating: 0, count: CTRunGetGlyphCount(run))
+            CTRunGetGlyphs(run, CFRange(location: 0, length: 0), &g)
+            result += g
         }
-        return try XCTUnwrap(NSFont(name: EditorTextView.defaultFontName, size: CGFloat(EditorTextView.defaultFontSize)), "BIZ UDゴシック 不能用")
+        return result
     }
 
     func testDefaultFontNames() {
-        XCTAssertEqual(EditorTextView.defaultFontName, "BIZUDGothic-Regular")
+        XCTAssertEqual(EditorTextView.defaultFontName, "Sarasa-Mono-SC-Regular")
         XCTAssertEqual(EditorTextView.fallbackFontNames, ["Osaka-Mono", "Menlo"])
         // 能用的默认字体是候补里第一个有的
         let first = ([EditorTextView.defaultFontName] + EditorTextView.fallbackFontNames).first { EditorTextView.isFontInstalled($0) }
@@ -49,40 +52,93 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertFalse(EditorTextView.isFontInstalled("NoSuchFont-Regular"))
     }
 
-    /// 下载好的字体算“装好了”（下载后 App 换成默认字体）
-    func testDownloadedFontIsInstalled() throws {
-        _ = try ensureDefaultFont()
-        XCTAssertTrue(EditorTextView.isFontInstalled(EditorTextView.defaultFontName))
-        XCTAssertTrue(DefaultFontDownloader.isDefaultFontAvailable)
-    }
-
-    /// 字体的宽度：英文一个字正好是汉字・假名的一半，所有英文字一样宽
+    /// 字体的宽度：英文等半角字正好是汉字・假名的一半，所有半角字一样宽；全角的字是 2 格
     func testDefaultFontHalfWidthIsHalfOfKanji() throws {
         let font = try ensureDefaultFont()
         func advance(_ s: String) -> CGFloat {
             NSAttributedString(string: s, attributes: [.font: font]).size().width
         }
         let m = advance("M")
-        XCTAssertEqual(advance("i"), m, accuracy: 0.01)
-        XCTAssertEqual(advance("国"), 2 * m, accuracy: 0.05)
-        XCTAssertEqual(advance("あ"), 2 * m, accuracy: 0.05)
-        XCTAssertEqual(advance("ア"), 2 * m, accuracy: 0.05)
+        XCTAssertEqual(m, 7, accuracy: 0.01, "14 点的半角是 7 点")
+        for half in ["i", "0", "=", "~", "é", "α", "Ж", "─", "│", "ｱ", "\u{201C}"] {
+            XCTAssertEqual(advance(half), m, accuracy: 0.01, half)
+        }
+        for full in ["国", "骨", "あ", "ア", "Ａ", "、", "。", "（", "　"] {
+            XCTAssertEqual(advance(full), 2 * m, accuracy: 0.05, full)
+        }
         XCTAssertEqual(advance("申哲"), 4 * m, accuracy: 0.1)
     }
 
-    /// 下载好时，没选过字体的话所有窗口换成默认字体
+    /// 没选过字体时用默认字体；选过时用选的字体
     func testDefaultFontUsedWhenAvailable() throws {
         _ = try ensureDefaultFont()
         EditorTextView.resetFont()
         XCTAssertFalse(EditorTextView.hasUserFont)
         XCTAssertEqual(EditorTextView.fontName, EditorTextView.defaultFontName)
         XCTAssertEqual(EditorTextView.currentFont.fontName, EditorTextView.defaultFontName)
-        // 选过字体时不换
         let menlo = try XCTUnwrap(NSFont(name: "Menlo", size: 13))
         EditorTextView.setFont(menlo)
         XCTAssertTrue(EditorTextView.hasUserFont)
-        EditorTextView.applyDefaultFont()
         XCTAssertEqual(EditorTextView.fontName, menlo.fontName)
+    }
+
+    /// 连字关掉：「==」「!=」「->」「=>」「<=」「www」画成一个一个的字（与单独的字形相同）。
+    /// 不关时更纱黑体会换成连字（确认这个测试真的有意义）
+    func testLigaturesAreOff() throws {
+        let plain = try ensureDefaultFont()
+        let font = EditorTextView.withoutLigatures(plain)
+        XCTAssertEqual(font.fontName, plain.fontName)
+        XCTAssertEqual(font.pointSize, plain.pointSize)
+        let attributes = EditorTextView.textAttributes(font, text: "==")
+        for pair in ["==", "!=", "->", "=>", "<=", "===", "www", "fi"] {
+            let single = pair.map { glyphs(String($0), [.font: plain]).first ?? 0 }
+            XCTAssertEqual(glyphs(pair, attributes), single, pair)
+        }
+        XCTAssertNotEqual(glyphs("==", [.font: plain]), glyphs("=", [.font: plain]) + glyphs("=", [.font: plain]),
+                          "更纱黑体本来把 == 换成连字")
+        // 粗体也关掉
+        let bold = EditorTextView.boldFont(of: font)
+        XCTAssertEqual(glyphs("==", EditorTextView.textAttributes(bold, text: "==")),
+                       glyphs("=", [.font: bold]) + glyphs("=", [.font: bold]))
+        // 编辑视图的字体
+        let view = EditorTextView(document: try XCTUnwrap(EditorDocument()), font: plain)
+        XCTAssertNotNil(view.font.fontDescriptor.object(forKey: .featureSettings))
+        XCTAssertEqual(glyphs("->", EditorTextView.textAttributes(view.font, text: "->")),
+                       glyphs("-", [.font: plain]) + glyphs(">", [.font: plain]))
+    }
+
+    /// 同一个汉字按地区用不同的字形（日本・大陆・台湾）：有假名的行是日本写法
+    func testRegionalGlyphs() throws {
+        let font = EditorTextView.withoutLigatures(try ensureDefaultFont())
+        func glyph(_ s: String, _ language: String) -> CGGlyph {
+            glyphs(s, [.font: font, NSAttributedString.Key(kCTLanguageAttributeName as String): language]).first ?? 0
+        }
+        for kanji in ["骨", "直", "令", "海", "刃"] {
+            XCTAssertNotEqual(glyph(kanji, "ja"), glyph(kanji, "zh-Hans"), kanji)
+        }
+        XCTAssertNotEqual(glyph("骨", "zh-Hant"), glyph("骨", "zh-Hans"))
+        // 编辑器画的属性：有假名时日本写法
+        let ja = EditorTextView.textAttributes(font, text: "骨ほね")
+        XCTAssertEqual(glyphs("骨ほね", ja).first, glyph("骨", "ja"))
+    }
+
+    /// 字形的地区：有假名就是日文，否则跟系统的首选语言
+    func testTextLanguage() {
+        XCTAssertEqual(EditorTextView.textLanguage("ひらがな"), "ja")
+        XCTAssertEqual(EditorTextView.textLanguage("カタカナ"), "ja")
+        XCTAssertEqual(EditorTextView.textLanguage("ｶﾀｶﾅ"), "ja")
+        XCTAssertEqual(EditorTextView.textLanguage("漢字だけ"), "ja")
+        XCTAssertEqual(EditorTextView.textLanguage("汉字"), EditorTextView.defaultTextLanguage)
+        XCTAssertEqual(EditorTextView.textLanguage("・ー"), EditorTextView.defaultTextLanguage, "中点・长音不算假名")
+        XCTAssertEqual(EditorTextView.textLanguage(""), EditorTextView.defaultTextLanguage)
+        let cases: [([String], String)] = [
+            (["zh-Hans-CN"], "zh-Hans"), (["zh-Hans"], "zh-Hans"), (["zh-CN"], "zh-Hans"), (["zh-Hans-JP", "ja-JP"], "zh-Hans"),
+            (["zh-Hant-TW"], "zh-Hant"), (["zh-Hant"], "zh-Hant"), (["zh-HK"], "zh-Hant"), (["zh-TW"], "zh-Hant"),
+            (["ja-JP"], "ja"), (["en-US", "zh-Hans"], "ja"), (["ko-KR"], "ko"), ([], "ja"),
+        ]
+        for (languages, expected) in cases {
+            XCTAssertEqual(EditorTextView.textLanguage(preferredLanguages: languages), expected, "\(languages)")
+        }
     }
 
     /// 以前的默认字体 Menlo 13 点保存着时换回默认（只做一次）；别的字体不动
@@ -127,6 +183,7 @@ final class DefaultFontTests: XCTestCase {
         view.setCaret(EditorPosition(line: 1, column: 0))
         view.contentDidChange()
 
+        XCTAssertEqual(view.font.fontName, EditorTextView.defaultFontName)
         XCTAssertGreaterThanOrEqual(view.lineHeight, ceil(font.pointSize * EditorTextView.minLineHeightRatio))
         let w = view.charWidth
         XCTAssertEqual(EditorTextView.defaultFontSize, 14)

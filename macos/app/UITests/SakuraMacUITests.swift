@@ -61,7 +61,7 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(window.exists)
         XCTAssertTrue(window.title.contains("(無題)"), "无题窗口的标题：\(window.title)")
         XCTAssertEqual(text, "")
-        // 启动时不弹出系统的“要下载字体吗”对话框（默认字体 BIZ UDゴシック 是可下载字体。2026-12-01 CI 上弹出过，挡住了画面）
+        // 启动时不弹出系统的“要下载字体吗”对话框（以前的默认字体是可下载字体，2026-12-01 CI 上弹出过、挡住了画面。现在同梱字体，也保留这个检查）
         // FontRegistryUIAgent 没在 LaunchServices 里登记，XCUIApplication(bundleIdentifier:) 会抛异常：用窗口一览查
         let deadline = Date().addingTimeInterval(3)
         repeat {
@@ -698,7 +698,7 @@ final class SakuraMacUITests: XCTestCase {
         let text = window.textViews["licenseText"]
         XCTAssertTrue((text.value as? String ?? "").hasPrefix("Sakura Editor\nzlib License"), "最初はサクラエディタ")
         let list = window.tables["licenseList"]
-        for (title, head) in [("Onigmo 6.2.0", "Onigmo 6.2.0\nBSD 2-Clause License"), ("bregonig 4.20", "bregonig 4.20\nArtistic License"), ("BIZ UDGothic 1.05", "BIZ UDGothic 1.05\nSIL Open Font License 1.1"), ("C/Migemo 1.3e", "C/Migemo 1.3e\nMIT License")] {
+        for (title, head) in [("Onigmo 6.2.0", "Onigmo 6.2.0\nBSD 2-Clause License"), ("bregonig 4.20", "bregonig 4.20\nArtistic License"), ("Sarasa Gothic 1.0.44", "Sarasa Gothic 1.0.44\nSIL Open Font License 1.1"), ("C/Migemo 1.3e", "C/Migemo 1.3e\nMIT License")] {
             let row = list.staticTexts[title]
             XCTAssertTrue(row.waitForExistence(timeout: 2), "一覧の \(title)")
             row.click()

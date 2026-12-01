@@ -279,7 +279,7 @@ final class FileModeCommandTests: XCTestCase {
 
     func testFontSizeUpDown() throws {
         let view = try view(untitled())
-        // 默认 14 点（2026-12-01 起 BIZ UDゴシック 14 点）
+        // 默认 14 点（2026-12-01 起更紗黒体 Mono SC 14 点）
         XCTAssertEqual(EditorTextView.displayFontSize, 14)
         XCTAssertTrue(CommandTable.perform(31122, from: view))		// 14 × 1.1 = 15.4 → 15
         XCTAssertEqual(EditorTextView.displayFontSize, 15)
