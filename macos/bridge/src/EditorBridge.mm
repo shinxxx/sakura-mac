@@ -299,7 +299,7 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	CFRelease(font);
 	// 更紗黒体（半角＝字号的一半）：ＭＳ ゴシックにある字はその桁数ちょうど（字形の幅・代わりのフォントの幅によらない）。
 	// ＭＳ ゴシックにない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
-	if (EmulatesMSGothic(faceName) && width > 0) {
+	if (EmulatesMSGothic(faceName)) {
 		if (length == 1) {
 			if (const int cells = MSGothicCells(text[0]); cells > 0) {
 				return static_cast<std::int32_t>(std::lround(size * 0.5 * cells));
