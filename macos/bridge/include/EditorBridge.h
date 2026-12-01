@@ -596,6 +596,14 @@ NS_SWIFT_NAME(EditorCore)
 + (nullable NSData *)base64Decode:(NSString *)text NS_SWIFT_NAME(base64Decode(_:));
 //! uudecode（第 58 步。原版 CDecode_UuDecode）。失败时 nil。fileName 是 begin 行的文件名
 + (nullable NSData *)uudecode:(NSString *)text fileName:(NSString * _Nullable * _Nullable)fileName NS_SWIFT_NAME(uudecode(_:fileName:));
+//! キー割り当て一覧をコピー 的文字（第 59 步。原版 CKeyBind::CreateKeyBindList）
+@property (class, readonly, copy) NSString *keyBindListText;
+//! 原版写进 Windows 剪贴板「HTML Format」的数据（第 59 步。CClipboard::SetHtmlText 的头 + UTF-8 + NUL）
++ (NSData *)cfHtmlFromFragment:(NSString *)html NS_SWIFT_NAME(cfHtml(fromFragment:));
+//! CF_HTML 的数据里的 HTML（第 59 步）。没有头时整个数据
++ (NSString *)fragmentFromCfHtml:(NSData *)data NS_SWIFT_NAME(fragment(fromCfHtml:));
+//! 宏 SetClipboardByFormat 的数据（第 59 步。原版 CClipboard::SetClipboardByFormat 的 mode -1 以上）。失败时 nil
++ (nullable NSData *)clipboardEncode:(NSString *)text mode:(NSInteger)mode endMode:(NSInteger)endMode NS_SWIFT_NAME(clipboardEncode(_:mode:endMode:));
 //! sakura.ini 的路径（沙盒里在 App 的容器中）
 @property (class, readonly, copy) NSString *settingsFilePath;
 //! path 是不是サクラエディタ的设置文件（sakura.ini）（第 35 步）
@@ -1604,6 +1612,8 @@ NS_SWIFT_NAME(EditorDocument)
 
 @property (readonly) BOOL canUndo;
 @property (readonly) BOOL canRedo;
+/// 開いている編集のまとまりに操作がある（マクロの IsPossibleUndo）
+@property (readonly) BOOL hasOpenEdit;
 - (ECResult)undo;
 - (ECResult)redo;
 
@@ -1729,6 +1739,16 @@ NS_SWIFT_NAME(EditorDocument)
 - (NSString *)boxText:(ECBoxRange)box NS_SWIFT_NAME(boxText(_:));
 //! 没有选择时复制的排版行（CopyCurLine）
 - (NSString *)copyTextOfLayoutLine:(NSInteger)line NS_SWIFT_NAME(copyText(ofLayoutLine:));
+//! 第 59 步：GetSelectedData 的全部参数（折り返し位置に改行・改行コード・引用符・行番号）。quote 是 nil 时不加引用符
+- (NSString *)copyTextInRange:(ECRange)range addEolAtWrap:(BOOL)addEolAtWrap newEol:(ECEol)newEol quote:(nullable NSString *)quote lineNumber:(BOOL)lineNumber NS_SWIFT_NAME(copyText(in:addEolAtWrap:newEol:quote:lineNumber:));
+//! 第 59 步：CopyCurLine 的 bAddCRLFWhenCopy・neweol
+- (NSString *)copyTextOfLayoutLine:(NSInteger)line addEolAtWrap:(BOOL)addEolAtWrap newEol:(ECEol)newEol NS_SWIFT_NAME(copyText(ofLayoutLine:addEolAtWrap:newEol:));
+//! 第 59 步：選択範囲内全行コピー 的选择（CopySelectedAllLines）。from・to 是排版位置，结果是普通选择的两端
+- (void)allLinesSelectionFrom:(ECLayoutPosition)from to:(ECLayoutPosition)to box:(BOOL)box newFrom:(ECLayoutPosition *)newFrom newTo:(ECLayoutPosition *)newTo NS_SWIFT_NAME(allLinesSelection(from:to:box:newFrom:newTo:));
+//! 第 59 步：選択範囲内色付きHTMLコピー 的 HTML（Command_COPY_COLOR_HTML）。searchKey 是 nil 时不用查找文字的颜色
+- (NSString *)colorHtmlFrom:(ECLayoutPosition)from to:(ECLayoutPosition)to box:(BOOL)box lineNumber:(BOOL)lineNumber searchKey:(nullable NSString *)searchKey searchOptions:(ECSearchOptions)searchOptions NS_SWIFT_NAME(colorHtml(from:to:box:lineNumber:searchKey:searchOptions:));
+//! 第 59 步：宏 GetClipboardByFormat 的文字（原版 CClipboard::GetClipboardByFormat 的 mode -1 以上）。失败时 nil
+- (nullable NSString *)clipboardDecode:(NSData *)data mode:(NSInteger)mode endMode:(NSInteger)endMode NS_SWIFT_NAME(clipboardDecode(_:mode:endMode:));
 //! 在排版位置插入（行末之后先填空白）。返回插入的文字之后的排版位置
 - (ECLayoutPosition)insertText:(NSString *)text atLayout:(ECLayoutPosition)position NS_SWIFT_NAME(insert(_:atLayout:));
 //! 删除矩形范围的文字。返回之后的光标

@@ -171,6 +171,21 @@ final class JSMacroTests: XCTestCase {
         XCTAssertEqual([view.document.insertMode ? "挿入モードです" : "上書モードです"], popups.map(\.text))
     }
 
+    /// 第 59 步：マクロの中の編集の直後も IsPossibleUndo は 1、IsPossibleRedo は 0（原版は命令ごとに取り消し単位になる）
+    func testIsPossibleUndoInsideMacro() throws {
+        XCTAssertFalse(view.document.canUndo)
+        XCTAssertTrue(runJS("""
+            var a = Editor.IsPossibleUndo() + "," + Editor.IsPossibleRedo();
+            Editor.InsText("x");
+            var b = Editor.IsPossibleUndo() + "," + Editor.IsPossibleRedo();
+            Editor.Undo();
+            var c = Editor.IsPossibleUndo() + "," + Editor.IsPossibleRedo();
+            Editor.InsText(a + " " + b + " " + c);
+            """))
+        XCTAssertEqual("0,0 1,0 0,1", text)
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+    }
+
     func testSampleIsPossibleUndo() throws {
         view.insertText("abc", replacementRange: NSRange(location: NSNotFound, length: 0))
         view.insertText("def", replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -299,6 +314,30 @@ final class JSMacroTests: XCTestCase {
         lines += dialogs.map { "dialog=" + $0.replacingOccurrences(of: "\n", with: "<LF>") }
         let actual = lines.joined(separator: "\n")
         guard let expectedPath = Bundle(for: Self.self).path(forResource: "WindowsCompare58", ofType: "txt", inDirectory: "MacroSamples") else {
+            XCTFail("期待値（Windows 版の結果）がない。Mac 版の結果：\n\(actual)")
+            return
+        }
+        let expectedLines = try String(contentsOfFile: expectedPath, encoding: .utf8).components(separatedBy: "\n")
+        let actualLines = actual.components(separatedBy: "\n")
+        for i in 0..<max(expectedLines.count, actualLines.count) {
+            let e = i < expectedLines.count ? expectedLines[i] : "<なし>"
+            let a = i < actualLines.count ? actualLines[i] : "<なし>"
+            XCTAssertEqual(e, a, "行 \(i + 1)")
+        }
+    }
+
+    func testWindowsCompare59() throws {
+        // コピーの各種とクリップボード形式。パス名とカーソル位置のコピーは名前を付けて保存するので、マクロを一時フォルダーに写す
+        let source = try samplePath("WindowsCompare59")
+        let macro = tempDir.appendingPathComponent("WindowsCompare59.js")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: source), to: macro)
+        view.execExternalMacro(path: macro.path, type: nil)
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+        XCTAssertTrue(popups.isEmpty, "\(popups)")
+        var lines = text.components(separatedBy: "\n")
+        if lines.last == "" { lines.removeLast() }
+        let actual = lines.joined(separator: "\n")
+        guard let expectedPath = Bundle(for: Self.self).path(forResource: "WindowsCompare59", ofType: "txt", inDirectory: "MacroSamples") else {
             XCTFail("期待値（Windows 版の結果）がない。Mac 版の結果：\n\(actual)")
             return
         }

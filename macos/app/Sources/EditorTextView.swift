@@ -2198,7 +2198,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 ?? validateISearchMenuItem(menuItem) ?? validateDiffMenuItem(menuItem) ?? validateKeywordHelpMenuItem(menuItem)
                 ?? validateTagJumpMenuItem(menuItem) ?? validateKeyMacroMenuItem(menuItem)
                 ?? validateWindowBarMenuItem(menuItem) ?? validateStep55MenuItem(menuItem) ?? validateLineEditMenuItem(menuItem)
-                ?? validateConvertMenuItem(menuItem) ?? validateViewModeMenuItem(menuItem) ?? true
+                ?? validateConvertMenuItem(menuItem) ?? validateViewModeMenuItem(menuItem)
+                ?? validateCopyMenuItem(menuItem) ?? validateFileOperationMenuItem(menuItem) ?? true
         }
     }
 

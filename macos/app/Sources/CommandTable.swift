@@ -242,6 +242,22 @@ enum CommandTable {
         30622: #selector(EditorTextView.copyPathCommand(_:)),		// F_COPYFNAME このファイル名をコピー
         30631: #selector(EditorTextView.copyPathCommand(_:)),		// F_COPYDIRPATH このファイルのフォルダー名をコピー
 
+        // 第 59 步：复制的各种方式（CopyCommands.swift）
+        30608: #selector(EditorTextView.copyAddCRLF(_:)),			// F_COPY_ADDCRLF 折り返し位置に改行をつけてコピー
+        30603: #selector(EditorTextView.copyCRLF(_:)),				// F_COPY_CRLF CRLF改行でコピー
+        30610: #selector(EditorTextView.copyLines(_:)),				// F_COPYLINES 選択範囲内全行コピー
+        30611: #selector(EditorTextView.copyLinesAsPassage(_:)),	// F_COPYLINESASPASSAGE 選択範囲内全行引用符付きコピー
+        30612: #selector(EditorTextView.copyLinesWithLineNumber(_:)),	// F_COPYLINESWITHLINENUMBER 選択範囲内全行行番号付きコピー
+        30613: #selector(EditorTextView.copyColorHtml(_:)),			// F_COPY_COLOR_HTML 選択範囲内色付きHTMLコピー
+        30614: #selector(EditorTextView.copyColorHtmlLineNumber(_:)),	// F_COPY_COLOR_HTML_LINENUMBER 選択範囲内行番号色付きHTMLコピー
+        30621: #selector(EditorTextView.copyTag(_:)),				// F_COPYTAG このファイルのパス名とカーソル位置をコピー
+        30630: #selector(EditorTextView.createKeyBindList(_:)),		// F_CREATEKEYBINDLIST キー割り当て一覧をコピー
+        // 第 59 步：文件操作（FileOperationCommands.swift）
+        30162: #selector(EditorTextView.openHfromtoC(_:)),			// F_OPEN_HfromtoC 同名のC/C++ヘッダー(ソース)を開く
+        30180: #selector(EditorTextView.browse(_:)),				// F_BROWSE ブラウズ
+        30196: #selector(EditorTextView.openFolderInFinder(_:)),	// F_OPEN_FOLDER_IN_EXPLORER ファイルの場所を開く（访达で表示）
+        30194: #selector(EditorTextView.exitAllEditors(_:)),		// F_EXITALLEDITORS 編集の全終了
+
         // ヘルプ（第 34 步：AboutPanel.swift，原版的内容）
         31455: #selector(NSApplication.showSakuraAbout(_:)),		// F_ABOUT バージョン情報
         // 第 49 步：ヘルプ（Help.swift、HelpWindow.swift）。外部ヘルプ１・外部HTMLヘルプ は Windows のヘルプ（偏离项 9）

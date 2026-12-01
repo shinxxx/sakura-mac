@@ -62,6 +62,10 @@ enum UITesting {
         EditorTextView.romanInputOnly = editorInputSource == nil
         if editorInputSource != nil { watchKeysPasteboard() }
         watchMousePasteboard()	// 第 55 步：中ボタンのオートスクロール
+        // 第 59 步：ブラウズで開くアプリ（ユーザーのブラウザーのタブに触らない）
+        if let id = browserBundleID {
+            EditorTextView.browserURL = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) }
+        }
         // 对话框的输入栏（窗口的 field editor）也只用英文输入：中文输入法是默认时，测试输入的小写字母会变成拼音的未确定文字
         // 输入栏每次成为输入对象时都切换（第二个输入栏会拿到新的 input context，只在窗口变成 key 时切换一次不够）
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
@@ -106,6 +110,13 @@ enum UITesting {
     static var editorInputSource: String? {
         guard isEnabled else { return nil }
         return UserDefaults.standard.string(forKey: "SakuraUITestingInputSource")
+    }
+
+    /// 第 59 步：`-SakuraUITestingBrowser BundleID`：ブラウズ（F_BROWSE）で開くアプリ。
+    /// 界面测试が使っているブラウザー（ユーザーのタブ）に触らないように、テキストエディット等で代わりに確かめる
+    static var browserBundleID: String? {
+        guard isEnabled else { return nil }
+        return UserDefaults.standard.string(forKey: "SakuraUITestingBrowser")
     }
 
     /// 第 50 步：真的输入法的测试的按键。
