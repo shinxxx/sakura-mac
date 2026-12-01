@@ -153,6 +153,14 @@ final class DialogScreenshotTests: XCTestCase {
         compare.window.orderOut(nil)
     }
 
+    /// 第 57 步：コントロールコードの入力
+    func testCtrlCodeDialog() throws {
+        let dialog = try XCTUnwrap(CtrlCodeDialog())
+        dialog.window.orderFront(nil)
+        try shot(try XCTUnwrap(dialog.window.contentView), "IDD_CTRLCODE")
+        dialog.window.orderOut(nil)
+    }
+
     /// タグジャンプ一覧（キーワード指定・ダイレクト）
     func testTagJumpListDialog() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shot-tags-\(UUID().uuidString)")

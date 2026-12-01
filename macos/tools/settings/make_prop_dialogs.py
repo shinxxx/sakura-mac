@@ -74,6 +74,7 @@ EDIT_SUPPORT_DIALOGS = [
     "IDD_DIFF",
     "IDD_COMPARE",
     "IDD_TAGJUMPLIST",
+    "IDD_CTRLCODE",		# 第 57 步：コントロールコードの入力（原版 CDlgCtrlCode）
 ]
 
 # ファイルの安全機能（第 46 步。原版 CDlgFileUpdateQuery）

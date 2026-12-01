@@ -46,5 +46,11 @@
   {"id": "IDCANCEL", "kind": "button", "frame": [349, 170, 50, 14], "text": "Cancel(X)"},
   {"id": "IDC_CHECK_ICASE", "kind": "check", "frame": [144, 163, 93, 10], "text": "Case Insensitive(F)"},
   {"id": "IDC_CHECK_ANYWHERE", "kind": "check", "frame": [144, 175, 93, 10], "text": "Match inside string"}
+ ]},
+ {"name": "Control Code", "dialog": "IDD_CTRLCODE", "size": [179, 185], "controls": [
+  {"id": "IDC_LIST_CTRLCODE", "kind": "listview", "frame": [2, 2, 175, 162], "text": "List1"},
+  {"id": "IDOK", "kind": "button", "frame": [19, 168, 50, 14], "text": "OK"},
+  {"id": "IDCANCEL", "kind": "button", "frame": [73, 168, 50, 14], "text": "Cancel(X)"},
+  {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [127, 168, 50, 14], "text": "Help"}
  ]}
 ]}

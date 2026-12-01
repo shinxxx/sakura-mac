@@ -190,6 +190,8 @@ targets:
       - path: Sources/MacroFileCommands.swift
       # 第 56 步：单词・行单位的编辑
       - path: Sources/LineEditCommands.swift
+      # 第 57 步：大小写・全半角・TAB 的转换、插入、再変換
+      - path: Sources/ConvertCommands.swift
       - path: Resources/AutoScroll	# 原版的光标・开始位置的图标（src/main/resources/images へのリンク）
         buildPhase: resources
       # 第 46 步：ファイルの安全機能（バックアップ・自動保存・更新の監視）

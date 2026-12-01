@@ -575,6 +575,9 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
             left = min(left, max(0, frame.minX - (group.minX + Self.groupMargin)))
             right = min(right, max(0, group.maxX - Self.groupMargin - frame.maxX))
         }
+        // ページの右端・左端の外には出さない（第 57 步：IDD_CTRLCODE のヘルプは右端から 2 単位）
+        left = min(left, max(0, frame.minX))
+        right = min(right, max(0, view.frame.width - frame.maxX))
         for other in definition.controls where other.id != id && other.kind != "group" {
             let r = Self.rect(other.frame)
             guard r.maxY > frame.minY, r.minY < frame.maxY else { continue }
@@ -1127,6 +1130,17 @@ final class PropOutlineView: NSOutlineView {
 /// 右键也通知的表（原版的 WM_RBUTTONDOWN）
 final class PropTableView: NSTableView {
     var onRightClick: ((_ row: Int, _ column: Int) -> Void)?
+    /// 文字キー（第 57 步：コントロールコードの入力の表記のキー。原版 LVN_KEYDOWN）。処理したら true
+    var onCharacter: ((String) -> Bool)?
+
+    override func keyDown(with event: NSEvent) {
+        let flags = event.modifierFlags.intersection([.command, .control, .option])
+        if flags.isEmpty, let onCharacter, let chars = event.charactersIgnoringModifiers, let scalar = chars.unicodeScalars.first,
+           scalar.value > 0x20 && scalar.value < 0x7F, onCharacter(String(scalar).uppercased()) {
+            return
+        }
+        super.keyDown(with: event)
+    }
 
     override func rightMouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
