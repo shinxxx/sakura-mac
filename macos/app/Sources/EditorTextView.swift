@@ -262,7 +262,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     private func updateFontMetrics() {
-        substituteScales.removeAll()
         ascent = ceil(font.ascender)
         charHeight = ceil(font.ascender - font.descender)
         lineHeight = charHeight + CGFloat(max(0, settings.lineSpacing))
@@ -1084,53 +1083,37 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 这一段的字体（这个字体里没有的字，Core Text 换成了其他字体）
             let attributes = CTRunGetAttributes(run) as NSDictionary
             let runFont: CTFont = attributes[kCTFontAttributeName as String].map { $0 as! CTFont } ?? (font as CTFont)
-            // 代わりのフォント（Menlo の汉字等）：字形的大小照原版的比例调整，放在排版的宽度（全角＝半角的 2 倍）的正中（见 cellFit）
+            // 代わりのフォント（Menlo の汉字等）：Mac 的字体照原来的大小，放在排版的宽度（全角＝半角的 2 倍）的正中（见 cellOffset）
             let substituted = !isEditorFont(runFont)
-            let fontScale = substituted ? substituteScale(runFont) : 1
             var advances = [CGSize](repeating: .zero, count: substituted ? count : 0)
             if substituted { CTRunGetAdvances(run, CFRange(location: 0, length: 0), &advances) }
             // 文字色・字体ごとにまとめて描く（第 32 步：検索文字列の色）
-            var groups: [GlyphGroupKey: ([CGGlyph], [CGPoint])] = [:]
-            var fonts: [CGFloat: CTFont] = [1: runFont]
+            var groups: [UInt32: ([CGGlyph], [CGPoint])] = [:]
             for k in 0..<count {
                 let index = base + indicesInRun[k]
                 let c = current.text.character(at: index)
                 // TAB、全角空白（显示记号时）不画字形
                 if c == 0x09 || (c == 0x3000 && settings.showFullWidthSpace) { continue }
                 var point = CGPoint(x: displayX(row: r, index: index), y: 0)
-                var scale: CGFloat = 1
                 if substituted {
                     // 下一个字的下标（补充平面的字是 2 个 UTF-16）
                     let next = index + (UTF16.isLeadSurrogate(c) ? 2 : 1)
-                    let cell = cellWidth(row: r, index: index, next: next)
-                    let fit = Self.cellFit(advance: advances[k].width, cell: cell, fontScale: fontScale)
-                    scale = fit.scale
-                    point.x += fit.offset
-                    if fonts[scale] == nil {
-                        fonts[scale] = CTFontCreateCopyWithAttributes(runFont, CTFontGetSize(runFont) * scale, nil, nil)
-                    }
+                    point.x += Self.cellOffset(advance: advances[k].width, cell: cellWidth(row: r, index: index, next: next))
                 }
                 var rgb = index < marks.count ? marks[index]?.text ?? text.text : text.text
                 if select.display && isSelected(row: r, index: index, indices: indices) {
                     rgb = overlayTextColor(select, on: rgb)
                 }
-                let key = GlyphGroupKey(rgb: rgb, scale: scale)
-                groups[key, default: ([], [])].0.append(glyphs[k])
-                groups[key, default: ([], [])].1.append(point)
+                groups[rgb, default: ([], [])].0.append(glyphs[k])
+                groups[rgb, default: ([], [])].1.append(point)
             }
-            for (key, group) in groups.sorted(by: { ($0.key.rgb, $0.key.scale) < ($1.key.rgb, $1.key.scale) }) {
-                context.setFillColor(Self.nsColor(key.rgb).cgColor)
-                CTFontDrawGlyphs(fonts[key.scale] ?? runFont, group.0, group.1, group.0.count, context)
+            for (rgb, group) in groups.sorted(by: { $0.key < $1.key }) {
+                context.setFillColor(Self.nsColor(rgb).cgColor)
+                CTFontDrawGlyphs(runFont, group.0, group.1, group.0.count, context)
             }
         }
         context.restoreGState()
         drawUnderlines(current, row: r, visible: visible, baseline: baseline, indices: indices, marks: marks)
-    }
-
-    /// 字形的分组：文字色和放大率
-    private struct GlyphGroupKey: Hashable {
-        let rgb: UInt32
-        let scale: CGFloat
     }
 
     /// 编辑用的字体（普通・太字）本身的字形？不是时是 Core Text 换的代わりのフォント
@@ -1146,66 +1129,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return xs[next] - xs[index] - CGFloat(max(0, settings.columnSpacing))
     }
 
-    /// 代わりのフォントの字形的大小（2026-11-29 第一版、2026-12-01 修正）。
+    /// 代わりのフォントの字形放在排版的宽度里的位置（左边的余白）。
     ///
-    /// 原版的默认字体ＭＳ ゴシック 10 点（13 px）里实测（help/sakura/res/images/IncrementalSearch.png）：
-    /// 半角一格 7 px，全角一格 14 px，英文大写的墨迹 9 px 高，汉字的墨迹约 11 px 见方。
-    /// 也就是「汉字 ÷ 英文大写的高」＝ 11/9，「汉字 ÷ 全角一格的宽」＝ 11/14（汉字之间有 3 px 左右的空隙）。
-    ///
-    /// Mac 的 Menlo 没有汉字，Core Text 换成的字体（苹方、ヒラギノ等）13 点的汉字比 Menlo 半角的 2 倍窄。
-    /// Menlo 的半角比ＭＳ ゴシック宽（0.6 em 对 0.5 em），两个比例不能同时和原版一样：
-    /// 第一版把字形放大到填满全角一格（约 1.23 倍），汉字・假名比英文显得大（shin 2026-12-01 指出）。
-    /// 现在取两个比例的折中（几何平均）：汉字的墨迹 ＝ √(英文大写高 × 11/9 × 全角一格 × 11/14)。
-    /// Menlo 13 点时汉字比英文大写约高 1.27 倍（原版 1.22），占全角一格约 76%（原版 79%），剩下的空隙左右平分
-    static let originalKanjiToCapHeight: CGFloat = 11.0 / 9.0
-    static let originalKanjiToCell: CGFloat = 11.0 / 14.0
-    /// 放大率的范围（极端的字体也不至于太大或太小）
-    static let minSubstituteScale: CGFloat = 0.8
-    static let maxSubstituteScale: CGFloat = 1.3
-    /// 量汉字大小用的字
-    static let referenceKanji: UniChar = 0x56FD	// 国
-
-    /// 汉字墨迹的目标大小（点）
-    static func targetKanjiInk(capHeight: CGFloat, fullWidthCell: CGFloat) -> CGFloat {
-        ((capHeight * originalKanjiToCapHeight) * (fullWidthCell * originalKanjiToCell)).squareRoot()
-    }
-
-    /// 字体里「国」的墨迹的高（点）。没有这个字时 nil
-    static func referenceInkHeight(_ font: CTFont) -> CGFloat? {
-        var c = referenceKanji
-        var glyph: CGGlyph = 0
-        guard CTFontGetGlyphsForCharacters(font, &c, &glyph, 1), glyph != 0 else { return nil }
-        let rect = CTFontGetBoundingRectsForGlyphs(font, .horizontal, &glyph, nil, 1)
-        return rect.height > 0 ? rect.height : nil
-    }
-
-    /// 代わりのフォント整体的放大率（同一个字体的汉字・假名用相同的倍数，大小一致）。
-    /// 没有汉字的字体（emoji、ハングル等）不放大
-    static func substituteScale(font: CTFont, capHeight: CGFloat, fullWidthCell: CGFloat) -> CGFloat {
-        guard let ink = referenceInkHeight(font), capHeight > 0, fullWidthCell > 0 else { return 1 }
-        let scale = targetKanjiInk(capHeight: capHeight, fullWidthCell: fullWidthCell) / ink
-        return min(maxSubstituteScale, max(minSubstituteScale, scale))
-    }
-
-    /// 放大率的缓存（字体名 → 倍数）。编辑字体变了就清掉
-    private var substituteScales: [String: CGFloat] = [:]
-
-    private func substituteScale(_ runFont: CTFont) -> CGFloat {
-        let key = (CTFontCopyPostScriptName(runFont) as String) + "@\(CTFontGetSize(runFont))"
-        if let scale = substituteScales[key] { return scale }
-        let scale = Self.substituteScale(font: runFont, capHeight: font.capHeight, fullWidthCell: 2 * charWidth)
-        substituteScales[key] = scale
-        return scale
-    }
-
-    /// 一个字的放大率和左边的余白。排版的宽度比字形宽时（全角的字），按字体的倍数放大（但不超出排版的宽度），
-    /// 剩下的空隙左右平分；不比字形宽时（半角的字）原样
-    static func cellFit(advance: CGFloat, cell: CGFloat, fontScale: CGFloat) -> (scale: CGFloat, offset: CGFloat) {
-        guard advance > 0, cell > advance + 0.5 else { return (1, 0) }
-        let scale = min(fontScale, cell / advance)
-        // 字体大小的种类不要太多（同じ大きさはまとめて描く）
-        let rounded = (scale * 100).rounded(.down) / 100
-        return (rounded, max(0, (cell - advance * rounded) / 2))
+    /// 原版的排版：等宽字体里比半角宽的字算半角的 2 倍（CCharWidthCache::QueryPixelWidth）。
+    /// Mac 的 Menlo 没有汉字，Core Text 换成的字体（苹方、ヒラギノ等）13 点的汉字比 Menlo 半角的 2 倍窄（13 点对 16 点）。
+    /// - 最早照原样靠左画，每个汉字右边空出 3 点，「申哲」看起来像夹着空格（shin 2026-11-29）
+    /// - 2026-11-29 改成放大到填满一格（约 1.23 倍），汉字・假名又比英文显得大（shin 2026-12-01）
+    /// - 现在：Mac 的字体照原来的大小（shin 2026-12-01：用 Mac 的字体就好，不必和 Windows 一模一样），
+    ///   放在两格的正中，空隙左右平分。半角的字（排版宽度不比字形宽）原样
+    static func cellOffset(advance: CGFloat, cell: CGFloat) -> CGFloat {
+        guard advance > 0, cell > advance + 0.5 else { return 0 }
+        return (cell - advance) / 2
     }
 
     /// 下線（第 33 步：色分けの「下線」，URL 的默认值）。文字色的线，画在基线下面

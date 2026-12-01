@@ -224,42 +224,18 @@ final class EditorDrawingTests: XCTestCase {
 
     // MARK: - 汉字的宽度（代わりのフォント）
 
-    /// 放大率的计算：全角的字按字体的倍数（但不超出排版的宽度），剩下的左右平分；半角的字原样
-    func testCellFitScale() {
-        let fit = EditorTextView.cellFit(advance: 13, cell: 16, fontScale: 1.05)
-        XCTAssertEqual(fit.scale, 1.05, accuracy: 0.001)
-        XCTAssertEqual(fit.offset, (16 - 13 * 1.05) / 2, accuracy: 0.001)
-        // 不超出排版的宽度
-        XCTAssertEqual(EditorTextView.cellFit(advance: 13, cell: 16, fontScale: 1.3).scale, 1.23, accuracy: 0.001)
-        // 字体比原版的比例大时缩小
-        XCTAssertEqual(EditorTextView.cellFit(advance: 13, cell: 16, fontScale: 0.9).scale, 0.9, accuracy: 0.001)
-        XCTAssertEqual(EditorTextView.cellFit(advance: 13, cell: 16, fontScale: 0.9).offset, (16 - 13 * 0.9) / 2, accuracy: 0.001)
-        XCTAssertEqual(EditorTextView.cellFit(advance: 8, cell: 8, fontScale: 1.1).scale, 1)
-        XCTAssertEqual(EditorTextView.cellFit(advance: 16, cell: 13, fontScale: 1.1).scale, 1)
-        XCTAssertEqual(EditorTextView.cellFit(advance: 0, cell: 16, fontScale: 1.1).scale, 1)
+    /// 代わりのフォントの位置：全角的字放在两格的正中，半角的字原样
+    func testCellOffset() {
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 13, cell: 16), 1.5, accuracy: 0.001)
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 8, cell: 8), 0)
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 16, cell: 13), 0)
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 0, cell: 16), 0)
     }
 
-    /// 汉字的目标大小：用原版自己的数字（英文大写 9 px、全角一格 14 px）算回来正好是原版的汉字 11 px
-    func testTargetKanjiInkMatchesOriginal() {
-        XCTAssertEqual(EditorTextView.targetKanjiInk(capHeight: 9, fullWidthCell: 14), 11, accuracy: 0.001)
-        // 没有汉字的字体（例如 emoji）不放大
-        let emoji = CTFontCreateWithName("AppleColorEmoji" as CFString, 13, nil)
-        XCTAssertEqual(EditorTextView.substituteScale(font: emoji, capHeight: 9.5, fullWidthCell: 16), 1)
-        // 苹方、ヒラギノ：Menlo 13 点时倍数在 0.9～1.15 之间（第一版填满一格时约 1.23）
-        for name in ["PingFangSC-Regular", "HiraginoSans-W3"] {
-            let cjk = CTFontCreateWithName(name as CFString, 13, nil)
-            guard (CTFontCopyPostScriptName(cjk) as String) == name else { continue }	// 没有这个字体的 Mac
-            let scale = EditorTextView.substituteScale(font: cjk, capHeight: view.font.capHeight, fullWidthCell: 2 * view.charWidth)
-            XCTAssertGreaterThan(scale, 0.9, name)
-            XCTAssertLessThan(scale, 1.15, name)
-        }
-    }
-
-    /// 汉字・假名的大小和原版的比例相近（shin 2026-12-01 指出汉字・假名显得大）：
-    /// 原版ＭＳ ゴシック的汉字比英文大写高 1.22 倍、占全角一格的 79%。
-    /// Menlo 的半角比ＭＳ ゴシック宽，两个比例取折中：高 1.15～1.38 倍、宽 68～86%。
-    /// 汉字之间留一点空隙（原版也有），但不像夹着空格（2026-11-29「申哲」的问题）：一格的 35% 以内
-    func testFullWidthGlyphsProportionLikeOriginal() {
+    /// 汉字・假名用 Mac 的字体照原来的大小画（shin 2026-12-01：用 Mac 的字体就好；放大到填满一格时显得大）：
+    /// 「国」的墨迹不超过字号（Menlo 13 点时 13 点以内。放大版约 14 点），比英文大写高不到 1.35 倍（放大版约 1.45 倍）。
+    /// 放在两格的正中，汉字之间的空白在一格的 35% 以内（2026-11-29「申哲」像夹着空格时，空白全在右边）
+    func testFullWidthGlyphsNaturalSizeCentered() {
         load("国国  H\nab\n")
         view.setCaret(EditorPosition(line: 1, column: 0))	// 第 1 行没有光标和アンダーライン
         let w = view.charWidth
@@ -274,11 +250,10 @@ final class EditorDrawingTests: XCTestCase {
             return XCTFail("墨迹找不到：\(ink)")
         }
         let heightRatio = CGFloat(kanjiRows.count) / CGFloat(capRows.count)
-        XCTAssertGreaterThanOrEqual(heightRatio, 1.15, "汉字 \(kanjiRows) 大写 \(capRows)")
-        XCTAssertLessThanOrEqual(heightRatio, 1.38, "汉字 \(kanjiRows) 大写 \(capRows)")
-        let widthRatio = CGFloat(ink[0].count) / (2 * w)
-        XCTAssertGreaterThanOrEqual(widthRatio, 0.68, "\(ink)")
-        XCTAssertLessThanOrEqual(widthRatio, 0.86, "\(ink)")
+        XCTAssertGreaterThanOrEqual(heightRatio, 1.0, "汉字 \(kanjiRows) 大写 \(capRows)")
+        XCTAssertLessThan(heightRatio, 1.35, "汉字 \(kanjiRows) 大写 \(capRows)")
+        XCTAssertLessThanOrEqual(CGFloat(kanjiRows.count), view.font.pointSize + 1, "汉字的墨迹 \(kanjiRows)")
+        XCTAssertLessThanOrEqual(CGFloat(ink[0].count), view.font.pointSize + 1, "汉字的墨迹 \(ink)")
         let gap = CGFloat(ink[1].lowerBound - ink[0].upperBound)
         XCTAssertGreaterThan(gap, 0, "\(ink)")
         XCTAssertLessThanOrEqual(gap, 2 * w * 0.35, "汉字之间的空白（点）：\(ink)")
@@ -292,7 +267,7 @@ final class EditorDrawingTests: XCTestCase {
         XCTAssertLessThan(kanjiRows.upperBound, bottom)
     }
 
-    /// 假名和汉字用相同的倍数：假名不比汉字大
+    /// 假名也照原来的大小：不比汉字大
     func testKanaNotLargerThanKanji() {
         load("国ア\nab\n")
         view.setCaret(EditorPosition(line: 1, column: 0))
