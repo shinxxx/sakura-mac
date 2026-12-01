@@ -2410,4 +2410,183 @@ final class SakuraMacUITests: XCTestCase {
 
         try saveAndReopen(window, home: home, file: file, expected: expected)
     }
+
+    // MARK: - 第 59 步：コピーの各種・文件操作
+
+    private var testPasteboard: NSPasteboard { NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting")) }
+
+    /// メニュー（トップ → 必要ならサブメニュー → 項目）をクリック
+    private func clickMenu(_ app: XCUIApplication, _ path: [String], file: StaticString = #filePath, line: UInt = #line) {
+        let top = app.menuBars.menuBarItems[path[0]]
+        top.click()
+        var current: XCUIElement = top
+        for (i, title) in path.dropFirst().enumerated() {
+            let item = current.menuItems[title]
+            XCTAssertTrue(item.waitForExistence(timeout: 3), "メニュー \(path[0...(i + 1)])", file: file, line: line)
+            if i + 2 < path.count {
+                item.hover()
+            } else {
+                XCTAssertTrue(item.isEnabled, "メニュー \(path) が使える", file: file, line: line)
+                item.click()
+            }
+            current = item
+        }
+    }
+
+    private func menuEnabled(_ app: XCUIApplication, _ path: [String]) -> Bool {
+        let top = app.menuBars.menuBarItems[path[0]]
+        top.click()
+        var current: XCUIElement = top
+        for title in path.dropFirst().dropLast() {
+            current = current.menuItems[title]
+            current.hover()
+        }
+        let item = current.menuItems[path.last!]
+        _ = item.waitForExistence(timeout: 3)
+        let enabled = item.isEnabled
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        if path.count > 2 { app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: []) }
+        return enabled
+    }
+
+    private func clipboardText() -> String {
+        (testPasteboard.string(forType: .string) ?? "").replacingOccurrences(of: "\r\n", with: "\n")
+    }
+
+    /// 編集 > CRLF改行でコピー・高度な操作 > 選択範囲内全行行番号付きコピー・色付きHTMLコピー、ヘルプ > キー割り当て一覧をコピー。
+    /// 文書は変わらない。無題ではパス名のコピー・ブラウズ・同名のヘッダーを開くは使えない
+    func testCopyCommandsFromMenu() {
+        editor.typeText("abc\ndef\nghi")
+        let typed = text
+        key("a", .command)
+        testPasteboard.clearContents()
+        clickMenu(app, ["編集", "CRLF改行でコピー"])
+        XCTAssertTrue(waitFor { self.testPasteboard.string(forType: .string) == "abc\r\ndef\r\nghi" }, "CRLF：\(clipboardText())")
+        clickMenu(app, ["編集", "折り返し位置に改行をつけてコピー"])
+        XCTAssertTrue(waitFor { self.clipboardText() == "abc\ndef\nghi\n" }, "折り返し・最後の行に改行：\(clipboardText())")
+        clickMenu(app, ["編集", "高度な操作", "選択範囲内全行行番号付きコピー"])
+        XCTAssertTrue(waitFor { self.clipboardText() == "  1:abc\n  2:def\n  3:ghi\n" }, "行番号付き：\(clipboardText())")
+        clickMenu(app, ["編集", "高度な操作", "選択範囲内全行引用符付きコピー"])
+        XCTAssertTrue(waitFor { self.clipboardText() == "> abc\n> def\n> ghi\n" }, "引用符付き：\(clipboardText())")
+        clickMenu(app, ["編集", "高度な操作", "選択範囲内色付きHTMLコピー"])
+        XCTAssertTrue(waitFor { self.clipboardText().hasPrefix("<pre style=\"background-color:#") }, "HTML の源码：\(clipboardText())")
+        let html = testPasteboard.data(forType: .html).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        XCTAssertTrue(html.contains("<!--StartFragment -->") && html.contains("abc"), "public.html：\(html)")
+        clickMenu(app, ["ヘルプ", "キー割り当て一覧をコピー"])
+        XCTAssertTrue(waitFor { self.clipboardText().contains("\n") && self.clipboardText().contains("Ctrl+") }, "キー割り当て一覧")
+        XCTAssertEqual(text, typed, "コピーで文書は変わらない")
+        XCTAssertFalse(menuEnabled(app, ["編集", "高度な操作", "このファイルのパス名とカーソル位置をコピー"]), "無題")
+        XCTAssertFalse(menuEnabled(app, ["ファイル", "ブラウズ"]), "無題")
+        XCTAssertFalse(menuEnabled(app, ["検索", "同名のC/C++ヘッダー(ソース)を開く"]), "無題")
+        XCTAssertTrue(menuEnabled(app, ["ファイル", "編集の全終了"]))
+    }
+
+    /// 第 59 步：沙盒の App で、沙盒の外のフォルダーのファイル（開くパネルで開いた C++ のソース）について
+    /// 同名のC/C++ヘッダー(ソース)を開く（フォルダーの許可を求める → 許可 → ヘッダーが開く → タグジャンプバック）、
+    /// このファイルのパス名とカーソル位置をコピー、ブラウズ（テキストエディットで開く）、ファイルの場所を開く（访达）、
+    /// 編集の全終了（窓口は全部閉じて App は残る）
+    func testSandboxedFileOperations() throws {
+        guard let appPath = ProcessInfo.processInfo.environment["SAKURA_SANDBOX_APP"] else {
+            throw XCTSkip("只在 macos/tools/run-tests.sh 里运行")
+        }
+        app.terminate()
+        let appURL = URL(fileURLWithPath: appPath)
+        let dir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("SakuraMacUITest-\(UUID().uuidString.prefix(6))")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = dir.appendingPathComponent("shape.cpp")
+        try "#include \"shape.h\"\nint area();\n".write(to: source, atomically: true, encoding: .utf8)
+        try "struct Shape;\n".write(to: dir.appendingPathComponent("shape.h"), atomically: true, encoding: .utf8)
+
+        // テキストエディット（ブラウズの代わり）は、最初から動いていなければ最後に終わらせる
+        let textEdit = XCUIApplication(bundleIdentifier: "com.apple.TextEdit")
+        let textEditWasRunning = textEdit.state == .runningForeground || textEdit.state == .runningBackground
+        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+
+        app = XCUIApplication(url: appURL)
+        app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)",
+                               "-SakuraUITestingHome", "fileops-\(UUID().uuidString)", "-SakuraUITestingBrowser", "com.apple.TextEdit"]
+        app.launch()
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "无题窗口")
+        // 開くパネルでソースを開く（ファイルだけの許可。フォルダーは読めない）
+        app.typeKey("o", modifierFlags: .command)
+        let panel = openPanel(of: app)
+        let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
+        if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() {
+            TISSelectInputSource(ascii)
+        }
+        panel.typeKey("g", modifierFlags: [.command, .shift])
+        sleep(1)
+        panel.typeText(source.path + "\n")
+        sleep(1)
+        let openButton = app.buttons.matching(NSPredicate(format: "title IN %@ OR label IN %@", ["開く", "Open"], ["開く", "Open"])).firstMatch
+        if openButton.waitForExistence(timeout: 5) {
+            openButton.click()
+        } else {
+            panel.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        }
+        if let savedInputSource { TISSelectInputSource(savedInputSource) }
+        let sourceWindow = documentWindow(app, "shape.cpp")
+        XCTAssertTrue(sourceWindow.waitForExistence(timeout: 10), "ソースを開いた")
+        let sourceEditor = sourceWindow.textViews["editor"]
+        sourceEditor.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        sourceEditor.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+        sourceEditor.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
+
+        // このファイルのパス名とカーソル位置をコピー
+        clickMenu(app, ["編集", "高度な操作", "このファイルのパス名とカーソル位置をコピー"])
+        XCTAssertTrue(waitFor { self.testPasteboard.string(forType: .string) == source.path + " (2,3): " }, "パス名とカーソル位置：\(clipboardText())")
+
+        // 同名のC/C++ヘッダー(ソース)を開く：フォルダーの許可を求められる → 許可 → ヘッダー
+        clickMenu(app, ["検索", "同名のC/C++ヘッダー(ソース)を開く"])
+        let allow = app.buttons.matching(NSPredicate(format: "title IN %@ OR label IN %@", ["許可"], ["許可"])).firstMatch
+        XCTAssertTrue(allow.waitForExistence(timeout: 10), "フォルダーの許可を求める対話框")
+        keepScreenshot(app.windows.firstMatch, "open-h-from-c-1-permission")
+        allow.click()
+        let headerWindow = documentWindow(app, "shape.h")
+        XCTAssertTrue(headerWindow.waitForExistence(timeout: 10), "ヘッダーを開いた")
+        XCTAssertEqual(headerWindow.textViews["editor"].value as? String, "struct Shape;\n")
+        keepScreenshot(headerWindow, "open-h-from-c-2-header")
+        // ヘッダーからは開いているソースへ（開き直さない）、タグジャンプバックでヘッダーに戻る
+        clickMenu(app, ["検索", "同名のC/C++ヘッダー(ソース)を開く"])
+        XCTAssertTrue(waitFor { self.app.windows.firstMatch.title.hasPrefix("shape.cpp") }, "ソースの窓口へ：\(app.windows.firstMatch.title)")
+        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "shape.cpp")).count, 1, "開き直さない")
+        clickMenu(app, ["検索", "タグジャンプバック"])
+        XCTAssertTrue(waitFor { self.app.windows.firstMatch.title.hasPrefix("shape.h") }, "タグジャンプバックでヘッダーへ：\(app.windows.firstMatch.title)")
+
+        // ブラウズ：テキストエディットでヘッダーが開く。その窓口を閉じる
+        clickMenu(app, ["ファイル", "ブラウズ"])
+        let browsed = textEdit.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "shape.h")).firstMatch
+        XCTAssertTrue(browsed.waitForExistence(timeout: 15), "テキストエディットで開いた")
+        if browsed.exists { keepScreenshot(browsed, "browse-1-textedit") }
+        if textEditWasRunning {
+            if browsed.exists { browsed.typeKey("w", modifierFlags: .command) }
+        } else {
+            textEdit.terminate()
+        }
+
+        // ファイルの場所を開く（メインメニューにはない：ヘルプ > コマンド一覧 から）：访达にフォルダーの窓口
+        app.activate()
+        clickMenu(app, ["ヘルプ", "コマンド一覧"])
+        let reveal = app.menuItems["ファイルの場所を開く"]
+        if !reveal.waitForExistence(timeout: 2) {
+            let category = app.menuItems["ファイル操作系"]
+            XCTAssertTrue(category.waitForExistence(timeout: 3), "コマンド一覧の分類")
+            category.hover()
+        }
+        XCTAssertTrue(reveal.waitForExistence(timeout: 3), "コマンド一覧のファイルの場所を開く")
+        reveal.click()
+        let folderWindow = finder.windows.matching(NSPredicate(format: "title == %@", dir.lastPathComponent)).firstMatch
+        XCTAssertTrue(folderWindow.waitForExistence(timeout: 15), "访达にフォルダーの窓口")
+        if folderWindow.exists {
+            keepScreenshot(folderWindow, "reveal-1-finder")
+            folderWindow.typeKey("w", modifierFlags: .command)
+        }
+
+        // 編集の全終了：窓口は全部閉じる（確認は「すべて閉じる」の確認の設定が既定でオフ）、App は残る
+        app.activate()
+        clickMenu(app, ["ファイル", "編集の全終了"])
+        XCTAssertTrue(waitFor(timeout: 10) { self.app.windows.count == 0 }, "窓口を全部閉じた：\(app.windows.count)")
+        XCTAssertEqual(app.state, .runningForeground, "App は動いている")
+    }
 }

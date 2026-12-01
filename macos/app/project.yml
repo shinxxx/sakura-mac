@@ -194,6 +194,10 @@ targets:
       - path: Sources/ConvertCommands.swift
       # 第 58 步：Base64・uudecode して保存、ビューモード、ファイルのプロパティ
       - path: Sources/ViewModeCommands.swift
+      # 第 59 步：复制的各种方式、文件操作
+      - path: Sources/CopyCommands.swift
+      - path: Sources/FileOperationCommands.swift
+      - path: Sources/ClipboardFormats.swift
       - path: Resources/AutoScroll	# 原版的光标・开始位置的图标（src/main/resources/images へのリンク）
         buildPhase: resources
       # 第 46 步：ファイルの安全機能（バックアップ・自動保存・更新の監視）

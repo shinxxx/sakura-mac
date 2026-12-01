@@ -117,6 +117,7 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
   第 56 步的单词・行单位的编辑是 `WindowsCompare56.js`・`WindowsCompare56.txt`（`JSMacroTests.testWindowsCompare56`）。合并的消息框由 `windows-macro.ps1` 关闭，文字以「dialog=」行加在结果最后。
   第 57 步的大小写・全半角・TAB 转换和插入是 `WindowsCompare57.js`・`WindowsCompare57.txt`（`JSMacroTests.testWindowsCompare57`）。
   第 58 步的编码转换和ビューモード是 `WindowsCompare58.js`・`WindowsCompare58.txt`（`JSMacroTests.testWindowsCompare58`）。
+  第 59 步的复制的各种方式和剪贴板格式的宏函数是 `WindowsCompare59.js`・`WindowsCompare59.txt`（`JSMacroTests.testWindowsCompare59`）。
 
 - 核心库 `test-mac-macro.cpp`：関数表、キーマクロ（.mac）の読み書き（原版の書式、エスケープ、読み込みエラーのメッセージ）、ExpandParameter、Cookie、JScript の前処理。
 - App 的 `KeyMacroTests`：記録（入力・矢印キー等の選択子・キー割り当て・ダイアログ）→ RecKey.mac → 実行（一つの取り消し単位）、保存・読み込み、
@@ -201,3 +202,8 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
 ## 编码转换・解码保存・ビューモード・ファイルのプロパティ（第 58 步）
 
 - 核心库 `test-mac-codecnv-step58.cpp`、App 的 `ViewModeCommandTests`、与 Windows 版比较 `WindowsCompare58.js`（CI 的 `macro-windows`）。详见 [phase5-step58.md](phase5-step58.md)。
+
+## 复制的各种方式・剪贴板格式・文件操作（第 59 步）
+
+- 核心库 `test-mac-copy-step59.cpp`、App 的 `CopyCommandTests`、与 Windows 版比较 `WindowsCompare59.js`（CI 的 `macro-windows`）。
+- 界面测试 `testCopyCommandsFromMenu`（CI・Mac），沙盒界面测试 `testSandboxedFileOperations`（只在 `run-tests.sh`：文件夹的许可、テキストエディット、访达）。详见 [phase5-step59.md](phase5-step59.md)。

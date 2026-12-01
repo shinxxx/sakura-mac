@@ -311,6 +311,30 @@ final class JSMacroTests: XCTestCase {
         }
     }
 
+    func testWindowsCompare59() throws {
+        // コピーの各種とクリップボード形式。パス名とカーソル位置のコピーは名前を付けて保存するので、マクロを一時フォルダーに写す
+        let source = try samplePath("WindowsCompare59")
+        let macro = tempDir.appendingPathComponent("WindowsCompare59.js")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: source), to: macro)
+        view.execExternalMacro(path: macro.path, type: nil)
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+        XCTAssertTrue(popups.isEmpty, "\(popups)")
+        var lines = text.components(separatedBy: "\n")
+        if lines.last == "" { lines.removeLast() }
+        let actual = lines.joined(separator: "\n")
+        guard let expectedPath = Bundle(for: Self.self).path(forResource: "WindowsCompare59", ofType: "txt", inDirectory: "MacroSamples") else {
+            XCTFail("期待値（Windows 版の結果）がない。Mac 版の結果：\n\(actual)")
+            return
+        }
+        let expectedLines = try String(contentsOfFile: expectedPath, encoding: .utf8).components(separatedBy: "\n")
+        let actualLines = actual.components(separatedBy: "\n")
+        for i in 0..<max(expectedLines.count, actualLines.count) {
+            let e = i < expectedLines.count ? expectedLines[i] : "<なし>"
+            let a = i < actualLines.count ? actualLines[i] : "<なし>"
+            XCTAssertEqual(e, a, "行 \(i + 1)")
+        }
+    }
+
     func testCopyDirPath() throws {
         let url = tempDir.appendingPathComponent("b.txt")
         try "x".write(to: url, atomically: true, encoding: .utf8)

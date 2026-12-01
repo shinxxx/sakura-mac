@@ -67,6 +67,7 @@ enum MacroHost {
         static let isTextSelectingLock = 40055, getViewLines = 40056, getViewColumns = 40057, getViewTop = 40059
         static let getStrWidth = 40048, getStrLayoutLength = 40049, getDefaultCharLength = 40050
         static let getLineAttribute = 40054, chgInsSpace = 40060
+        static let isIncludeClipboardFormat = 40051, getClipboardByFormat = 40052, setClipboardByFormat = 40053
     }
 
     /// handleCommand が自分で引数を扱う命令（ここにない命令は CommandTable に渡す）。
@@ -94,6 +95,7 @@ enum MacroHost {
         Code.isShownStatus, Code.isTextSelectingLock, Code.getViewLines, Code.getViewColumns, Code.getViewTop, Code.macroSleep,
         Code.isCurTypeExt, Code.isSameTypeExt, Code.getStrWidth, Code.getStrLayoutLength, Code.getDefaultCharLength,
         Code.getLineAttribute, Code.chgInsSpace,
+        Code.isIncludeClipboardFormat, Code.getClipboardByFormat, Code.setClipboardByFormat,
     ]
 
     /// 原版 STR_ERR_DLGMACRO02
@@ -524,6 +526,22 @@ enum MacroHost {
             if args.count >= 1 { guard let n = int(0) else { return nil }; option = n }
             let value = args.count >= 2 ? (str(1) ?? "") : ""
             return .int(view.macroSetClipboard(value, column: option & 0x01 != 0, line: option & 0x02 != 0) ? 1 : 0)
+        case Code.isIncludeClipboardFormat:
+            guard let name = str(0) else { return nil }
+            return .int(view.macroIsIncludeClipboardFormat(name) ? 1 : 0)
+        case Code.getClipboardByFormat:
+            // 原版：引数 2 つ以上（形式、モード、終端モード。終端モードの既定は -1）
+            guard args.count >= 2, let name = str(0), let mode = int(1) else { return nil }
+            var endMode = -1
+            if args.count >= 3 { guard let n = int(2) else { return nil }; endMode = n }
+            return .string(view.macroGetClipboardByFormat(name, mode: mode, endMode: endMode))
+        case Code.setClipboardByFormat:
+            // 原版：引数 3 つ以上（文字列、形式、モード、終端モード）。原版は引数 3 つでも 4 つ目を読む（不具合）ので、
+            // Mac 版は終端モードの既定 -1 にする
+            guard args.count >= 3, let text = str(0), let name = str(1), let mode = int(2) else { return nil }
+            var endMode = -1
+            if args.count >= 4 { guard let n = int(3) else { return nil }; endMode = n }
+            return .int(view.macroSetClipboardByFormat(text, name: name, mode: mode, endMode: endMode) ? 1 : 0)
         case Code.layoutToLogicLineNum:
             guard let n = int(0) else { return nil }
             let line = n - 1

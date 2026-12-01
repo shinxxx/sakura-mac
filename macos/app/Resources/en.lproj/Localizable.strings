@@ -150,6 +150,8 @@
 "「%@」のセットを削除します。\nよろしいですか？\n削除しようとするセットは、以下のファイルタイプに割り当てられています。\n削除したセットは無効になります。\n\n%@" = "Delete the set [%@]\nOK?\nThe set to be deleted is assigned to the file types below.\nThe deleted set will become invalid.\n\n%@";
 /* DIFF のフォルダーの許可 */
 "「%@」のファイルと比べるには、このフォルダーへのアクセスを許可してください。" = "To compare with \"%@\", please allow access to this folder.";
+/* 同名のC/C++ヘッダー(ソース)を開くのフォルダーの許可 */
+"「%@」の同名のヘッダー・ソースを開くには、このフォルダーへのアクセスを許可してください。" = "To open the header or source file with the same name as \"%@\", please allow access to this folder.";
 /* ファイルツリーのフォルダーの許可 */
 "「%@」をファイルツリーに表示するには、このフォルダーへのアクセスを許可してください。" = "To show \"%@\" in the file tree, please allow access to this folder.";
 /* Grep のフォルダーの許可 */
@@ -160,7 +162,7 @@
 "『共通設定』が有りません。\n" = "Not include [Common Settings]\n";
 /* STR_CAPTION_ACTIVE_KEYMACRO */
 "【キーマクロの記録中】" = "[REC Key macro]";
-/* メッセージボックス */
+/* MB_YESNO */
 "いいえ" = "No";
 /* バージョン情報（Mac 版） */
 "このアプリはサクラエディタを macOS 用に移植・改変したものです。サクラエディタの公式版ではありません。\n" = "This app is a modified port of Sakura Editor for macOS. It is not an official release of Sakura Editor.\n";
@@ -190,7 +192,7 @@
 "そのまま" = "Don't Set";
 /* STR_PROPCOMTAB_DISP_NO */
 "なし" = "None";
-/* メッセージボックス */
+/* MB_YESNO */
 "はい" = "Yes";
 /* App 菜单（macOS） */
 "ほかを隠す" = "Hide Others";

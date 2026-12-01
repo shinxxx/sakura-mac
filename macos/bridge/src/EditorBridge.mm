@@ -648,6 +648,30 @@ static_assert(static_cast<NSInteger>(core::ImportResult::WriteFailed) == ECImpor
 	return [NSData dataWithBytes:result->data.data() length:result->data.size()];
 }
 
++ (NSString *)keyBindListText
+{
+	return ToNSString(core::KeyBindListText());
+}
+
++ (NSData *)cfHtmlFromFragment:(NSString *)html
+{
+	const auto data = core::CfHtmlFromFragment(ToText(html));
+	return [NSData dataWithBytes:data.data() length:data.size()];
+}
+
++ (NSString *)fragmentFromCfHtml:(NSData *)data
+{
+	return ToNSString(core::FragmentFromCfHtml(std::string(static_cast<const char*>(data.bytes), data.length)));
+}
+
++ (nullable NSData *)clipboardEncode:(NSString *)text mode:(NSInteger)mode endMode:(NSInteger)endMode
+{
+	const auto clamp = [](NSInteger v) { return static_cast<std::int32_t>(std::clamp<NSInteger>(v, INT32_MIN, INT32_MAX)); };
+	const auto data = core::ClipboardEncode(ToText(text), clamp(mode), clamp(endMode));
+	if (!data) return nil;
+	return [NSData dataWithBytes:data->data() length:data->size()];
+}
+
 + (NSString *)settingsFilePath
 {
 	return ToNSString(core::SettingsFilePath());
@@ -2533,6 +2557,33 @@ static ECSearchResult *InvalidViewResult()
 - (NSString *)copyTextInRange:(ECRange)range { return ToNSString(_doc->GetCopyText(ToCore(range))); }
 - (NSString *)boxText:(ECBoxRange)box { return ToNSString(_doc->GetBoxText(ToCore(box))); }
 - (NSString *)copyTextOfLayoutLine:(NSInteger)line { return ToNSString(_doc->GetLayoutLineCopyText(ClampInt32(line))); }
+- (NSString *)copyTextInRange:(ECRange)range addEolAtWrap:(BOOL)addEolAtWrap newEol:(ECEol)newEol quote:(nullable NSString *)quote lineNumber:(BOOL)lineNumber
+{
+	return ToNSString(_doc->GetCopyText(ToCore(range), addEolAtWrap, static_cast<core::Eol>(newEol), quote != nil,
+										quote ? ToText(quote) : core::Text(), lineNumber));
+}
+- (NSString *)copyTextOfLayoutLine:(NSInteger)line addEolAtWrap:(BOOL)addEolAtWrap newEol:(ECEol)newEol
+{
+	return ToNSString(_doc->GetLayoutLineCopyText(ClampInt32(line), addEolAtWrap, static_cast<core::Eol>(newEol)));
+}
+- (void)allLinesSelectionFrom:(ECLayoutPosition)from to:(ECLayoutPosition)to box:(BOOL)box newFrom:(ECLayoutPosition *)newFrom newTo:(ECLayoutPosition *)newTo
+{
+	core::LayoutPosition f, t;
+	_doc->GetAllLinesSelection(ToCore(from), ToCore(to), box, f, t);
+	if (newFrom) *newFrom = ECLayoutPosition{ f.line, f.x };
+	if (newTo) *newTo = ECLayoutPosition{ t.line, t.x };
+}
+- (NSString *)colorHtmlFrom:(ECLayoutPosition)from to:(ECLayoutPosition)to box:(BOOL)box lineNumber:(BOOL)lineNumber searchKey:(nullable NSString *)searchKey searchOptions:(ECSearchOptions)searchOptions
+{
+	return ToNSString(_doc->GetColorHtml(ToCore(from), ToCore(to), box, lineNumber, searchKey ? ToText(searchKey) : core::Text(),
+										 ToCore(searchOptions)));
+}
+- (nullable NSString *)clipboardDecode:(NSData *)data mode:(NSInteger)mode endMode:(NSInteger)endMode
+{
+	const auto text = _doc->ClipboardDecode(std::string(static_cast<const char*>(data.bytes), data.length), ClampInt32(mode), ClampInt32(endMode));
+	if (!text) return nil;
+	return ToNSString(*text);
+}
 
 - (ECLayoutPosition)insertText:(NSString *)text atLayout:(ECLayoutPosition)position
 {

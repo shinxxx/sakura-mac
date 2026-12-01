@@ -89,6 +89,30 @@ struct UuDecodeResult {
 //! uudecode（原版 Command_UUDECODE 的 CDecode_UuDecode::DoDecode・CopyFilename）。失败时 nullopt
 std::optional<UuDecodeResult> UuDecode(const Text& text);
 
+// ----- 第 59 步：剪贴板 -----
+
+/*!
+	キー割り当て一覧をコピー 的文字（原版 CKeyBind::CreateKeyBindList：Shift・Ctrl・Alt 的 8 种组合 × 按键，
+	「キー	機能名	関数名	機能番号	キーマクロ記録可/不可」，换行是 CRLF）。
+*/
+Text KeyBindListText();
+
+/*!
+	原版 CClipboard::SetHtmlText 写进 Windows 剪贴板「HTML Format」的数据（CF_HTML：Version・StartHTML 等的头 + UTF-8 的 HTML + 结尾的 NUL）。
+	Mac 的剪贴板（public.html）里放不带头的 HTML，宏的 GetClipboardByFormat("HTML Format") 用这个做成与原版相同的字节。
+*/
+std::string CfHtmlFromFragment(const Text& html);
+
+//! 原版 CF_HTML 的数据里 StartFragment・EndFragment 之间的 HTML（UTF-8 解码）。没有头时整个数据
+Text FragmentFromCfHtml(const std::string& data);
+
+/*!
+	宏 SetClipboardByFormat 的数据（原版 CClipboard::SetClipboardByFormat）：mode -1 是二进制（U+00～U+FF → 1 字节，
+	超出时失败），其他是文字编码（ECodeType）。endMode 是结尾加的 NUL 的字节数（-1 按编码：GetEndModeByMode）。失败时 nullopt
+*/
+std::optional<std::string> ClipboardEncode(const Text& text, std::int32_t mode, std::int32_t endMode);
+
+
 // ---------------------------------------------------------------------------
 // 导入设置（第 35 步）
 // ---------------------------------------------------------------------------
@@ -2433,6 +2457,44 @@ public:
 		折り返した行在「折り返し行に改行を付けてコピー」时加 CRLF。
 	*/
 	Text GetLayoutLineCopyText(std::int32_t layoutLine) const;
+
+	// ----- 第 59 步：复制的各种方式（原版 CViewCommander_Clipboard.cpp） -----
+
+	/*!
+		复制普通选择范围的文字，带原版 CEditView::GetSelectedData 的全部参数：
+		addCRLFWhenCopy（折り返し位置に改行をつけてコピー）、newEol（CRLF改行でコピー：换行符换成这个，None 是原样）、
+		quote（引用符付きコピー：每行开头加的引用符，hasQuote 为 false 时不加）、withLineNumber（行番号付きコピー：排版行号）。
+	*/
+	Text GetCopyText(const Range& range, bool addCRLFWhenCopy, Eol newEol, bool hasQuote, const Text& quote,
+					 bool withLineNumber) const;
+
+	//! 没有选择时复制的一行（原版 CEditView::CopyCurLine 的 bAddCRLFWhenCopy・neweol）
+	Text GetLayoutLineCopyText(std::int32_t layoutLine, bool addCRLFWhenCopy, Eol newEol) const;
+
+	/*!
+		選択範囲内全行コピー的选择范围（原版 CEditView::CopySelectedAllLines）：从开始行的行头（折り返しインデント）
+		到结束行的下一行的行头。结束位置在行头（矩形选择时除外）时不扩大。EOF 之后改成 EOF 的位置（CCaret::GetAdjustCursorPos）。
+		from・to 是排版位置（矩形选择是角的两点）。结果是普通选择的 [from, to)。
+	*/
+	void GetAllLinesSelection(const LayoutPosition& from, const LayoutPosition& to, bool box,
+							  LayoutPosition& newFrom, LayoutPosition& newTo) const;
+
+	/*!
+		選択範囲内色付きHTMLコピー（原版 Command_COPY_COLOR_HTML）的 HTML：
+		<pre style="background-color:#rrggbb">…</pre>，颜色、太字、下線按类型别设置。
+		from・to 是选择的排版位置（矩形选择是角的两点；原版用 TwoPointToRect 把两点变成矩形）。
+		searchKey 不是空时，查找文字用「検索文字列」的颜色（原版 CColor_Found：画面上显示查找文字的标记时）。
+		选择是空时返回空。
+	*/
+	Text GetColorHtml(const LayoutPosition& from, const LayoutPosition& to, bool box, bool withLineNumber,
+					  const Text& searchKey, const SearchOptions& searchOptions);
+
+	/*!
+		宏 GetClipboardByFormat 的文字（原版 CClipboard::GetClipboardByFormat 的 mode -1 以上）：按 endMode 决定长度
+		（0 全部、1 strlen、2 wcslen、4 UTF-32 的 NUL 之前，-1 按编码），mode -1 是二进制（1 字节 → U+00～U+FF），
+		其他是编码（无效的编码时按这个文档的类型别设置自动判别）。转换失败时 nullopt（原版返回空）。
+	*/
+	std::optional<Text> ClipboardDecode(const std::string& data, std::int32_t mode, std::int32_t endMode) const;
 
 	/*!
 		在排版位置插入（原版 CEditView::InsertData_CEditView）：位置在行末的右边时，先用半角空白填到那里。

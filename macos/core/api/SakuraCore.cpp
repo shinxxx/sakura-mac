@@ -31,6 +31,8 @@
 #include "charset/CCodeMediator.h"
 #include "charset/CCodePage.h"
 #include "charset/CUnicode.h"
+#include "charset/CUtf8.h"
+#include "mem/CNativeA.h"
 #include "cmd/COpe.h"
 #include "cmd/COpeBlk.h"
 #include "cmd/COpeBuf.h"
@@ -94,6 +96,8 @@
 #include "sakura_platform_hooks.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstring>
 #include <array>
 #include <atomic>
 #include <limits>
@@ -288,6 +292,159 @@ std::optional<UuDecodeResult> UuDecode(const Text& text)
 	WCHAR szPath[_MAX_PATH] = LTEXT("");
 	decoder.CopyFilename(szPath);
 	return UuDecodeResult{ RawBytes(dst), Text(szPath) };
+}
+
+// ---------------------------------------------------------------------------
+// 第 59 步：剪贴板（原版 CKeyBind::CreateKeyBindList、CClipboard::SetHtmlText・SetClipboardByFormat・GetClipboardByFormat）
+// ---------------------------------------------------------------------------
+
+Text KeyBindListText()
+{
+	auto& keyBind = GetDllShareData().m_Common.m_sKeyBind;
+	CFuncLookup lookup;	// 原版 CEditDoc::m_cFuncLookup
+	lookup.Init(GetDllShareData().m_Common.m_sMacro.m_MacroTable, &GetDllShareData().m_Common);
+	CNativeW list;
+	CKeyBind::CreateKeyBindList(nullptr, keyBind.m_nKeyNameArrNum, keyBind.m_pKeyNameArr, list, &lookup, FALSE);
+	return Text(list.GetStringPtr(), list.GetStringLength());
+}
+
+std::string CfHtmlFromFragment(const Text& html)
+{
+	// CClipboard::SetHtmlText（ヘッダーの数値は原版の計算のまま）
+	CNativeW src(html.data(), html.size());
+	CNativeA utf8;
+	CUtf8().UnicodeToCode(src, utf8._GetMemory());
+	const size_t size = static_cast<size_t>(utf8.GetStringLength()) + 134;
+	char buf[64];
+	std::string data;
+	data += "Version:0.9\r\n";
+	data += "StartHTML:00000097\r\n";
+	std::snprintf(buf, sizeof(buf), "EndHTML:%08zu\r\n", size + 36);
+	data += buf;
+	data += "StartFragment:00000134\r\n";
+	std::snprintf(buf, sizeof(buf), "EndFragment:%08zu\r\n", size);
+	data += buf;
+	data += "<html><body>\r\n<!--StartFragment -->\r\n";
+	data.append(utf8.GetStringPtr(), static_cast<size_t>(utf8.GetStringLength()));
+	data += "\r\n<!--EndFragment-->\r\n</body></html>\r\n";
+	data += '\0';	// 終端ヌル（GlobalAlloc の nLen + 1）
+	return data;
+}
+
+Text FragmentFromCfHtml(const std::string& data)
+{
+	std::string html = data;
+	// 目印のコメント（原版 SetHtmlText・Mac 版の public.html）があれば、その間。
+	// 原版のヘッダーの StartFragment・EndFragment の数値は実際の位置と合わないので、目印を先に探す
+	const std::string begin = "<!--StartFragment -->\r\n", end = "\r\n<!--EndFragment-->";
+	const size_t b = data.find(begin);
+	const size_t e = data.rfind(end);
+	auto number = [&](const char* name) -> long long {
+		const size_t p = data.find(name);
+		if (p == std::string::npos) return -1;
+		return std::strtoll(data.c_str() + p + std::strlen(name), nullptr, 10);
+	};
+	const size_t gb = data.find("<!--StartFragment");
+	const size_t ge = data.rfind("<!--EndFragment");
+	const size_t gbEnd = gb == std::string::npos ? gb : data.find("-->", gb);
+	if (b != std::string::npos && e != std::string::npos && b + begin.size() <= e) {
+		html = data.substr(b + begin.size(), e - b - begin.size());
+	} else if (gbEnd != std::string::npos && ge != std::string::npos && gbEnd + 3 <= ge) {
+		// ほかのアプリの目印（<!--StartFragment--> 等）
+		html = data.substr(gbEnd + 3, ge - gbEnd - 3);
+	} else if (data.rfind("Version:", 0) == 0) {
+		// ほかのアプリの CF_HTML：ヘッダーの位置
+		const long long from = number("StartFragment:"), to = number("EndFragment:");
+		if (0 <= from && from <= to && static_cast<size_t>(to) <= data.size()) {
+			html = data.substr(static_cast<size_t>(from), static_cast<size_t>(to - from));
+		}
+	}
+	if (const size_t nul = html.find('\0'); nul != std::string::npos) html.resize(nul);
+	CMemory mem(html.data(), static_cast<int>(html.size()));
+	CNativeW dst;
+	CUtf8().CodeToUnicode(mem, &dst);
+	return Text(dst.GetStringPtr(), dst.GetStringLength());
+}
+
+namespace {
+//! CClipboard.cpp の GetEndModeByMode
+int GetEndModeByMode(int nMode, int nEndMode)
+{
+	if (nEndMode == -1) {
+		switch (nMode) {
+		case -1: nEndMode = 0; break;
+		case CODE_AUTODETECT: nEndMode = 0; break;
+		case CODE_SJIS: nEndMode = 1; break;
+		case CODE_EUC: nEndMode = 1; break;
+		case CODE_LATIN1: nEndMode = 1; break;
+		case CODE_UNICODE: nEndMode = 2; break;
+		case CODE_UNICODEBE: nEndMode = 2; break;
+		case CODE_UTF8: nEndMode = 1; break;
+		case CODE_CESU8: nEndMode = 1; break;
+		case CODE_UTF7: nEndMode = 1; break;
+		default: nEndMode = 0; break;
+		}
+	}
+	return nEndMode;
+}
+
+//! CClipboard.cpp の GetLengthByMode（nMemLength は GlobalSize）
+size_t GetLengthByMode(const std::string& data, int nMode, int nEndMode)
+{
+	const size_t nMemLength = data.size();
+	const BYTE* pData = reinterpret_cast<const BYTE*>(data.data());
+	nEndMode = GetEndModeByMode(nMode, nEndMode);
+	size_t nLength;
+	if (nEndMode == 1) {
+		nLength = strnlen(reinterpret_cast<const char*>(pData), nMemLength);
+	} else if (nEndMode == 2) {
+		const size_t len = nMemLength / 2;
+		nLength = 0;
+		while (nLength < len && (pData[nLength * 2] != 0 || pData[nLength * 2 + 1] != 0)) nLength++;
+		nLength *= 2;
+	} else if (nEndMode == 4) {
+		const size_t len = nMemLength / 4;
+		nLength = 0;
+		while (nLength < len && (pData[nLength * 4] | pData[nLength * 4 + 1] | pData[nLength * 4 + 2] | pData[nLength * 4 + 3]) != 0) {
+			nLength++;
+		}
+		nLength *= 4;
+	} else {
+		nLength = nMemLength;
+	}
+	return nLength;
+}
+} // namespace
+
+std::optional<std::string> ClipboardEncode(const Text& text, std::int32_t nMode, std::int32_t nEndMode)
+{
+	// CClipboard::SetClipboardByFormat（nMode -2 の「通常のサクラの処理」は App がテキストとして置く）
+	std::string buf;
+	if (nMode == -1) {
+		// バイナリモード U+00 - U+ffを0x00 - 0xffにマッピング
+		for (const auto ch : text) {
+			if (0xff < ch) return std::nullopt;
+			buf += static_cast<char>(static_cast<unsigned char>(ch));
+		}
+	} else {
+		const auto eMode = static_cast<ECodeType>(nMode);
+		if (!IsValidCodeType(eMode)) return std::nullopt;
+		if (eMode == CODE_UNICODE) {
+			buf.assign(reinterpret_cast<const char*>(text.data()), text.size() * sizeof(WCHAR));
+		} else {
+			std::unique_ptr<CCodeBase> pCode(CCodeFactory::CreateCodeBase(eMode, GetDllShareData().m_Common.m_sFile.GetAutoMIMEdecode()));
+			CMemory mem;
+			if (RESULT_FAILURE == pCode->UnicodeToCode(CNativeW(text.data(), text.size()), &mem)) return std::nullopt;
+			buf = RawBytes(mem);
+		}
+	}
+	switch (GetEndModeByMode(nMode, nEndMode)) {
+	case 1: buf.append(1, '\0'); break;
+	case 2: buf.append(2, '\0'); break;
+	case 4: buf.append(4, '\0'); break;
+	default: break;
+	}
+	return buf;
 }
 
 bool Startup()
@@ -3590,6 +3747,528 @@ Text Document::GetLayoutLineCopyText(std::int32_t layoutLine) const
 		buffer.append(WCODE::CRLF, 2);
 	}
 	return buffer;
+}
+
+// ----- 第 59 步：复制的各种方式（原版 CEditView::GetSelectedData・CopyCurLine・CopySelectedAllLines、Command_COPY_COLOR_HTML） -----
+
+namespace {
+//! CTextArea::DetectWidthOfLineNumberArea_calculate（bLayout = true：排版行数。USE_LOG10 なし）
+int LineNumberAreaWidth(const CLayoutMgr& layout, const STypeConfig& type)
+{
+	const int nAllLines = static_cast<int>(layout.GetLineCount());
+	if (0 < nAllLines) {
+		int nWork = 100;	// power<10, LINENUMWIDTH_MIN>::value
+		int i;
+		for (i = LINENUMWIDTH_MIN; i < type.m_nLineNumWidth; ++i) {
+			nWork *= 10;
+		}
+		for (; i < LINENUMWIDTH_MAX; ++i) {
+			if (nWork > nAllLines) break;
+			nWork *= 10;
+		}
+		return i + 1;
+	}
+	return type.m_nLineNumWidth + 1;
+}
+} // namespace
+
+Text Document::GetCopyText(const Range& range, bool bAddCRLFWhenCopy, Eol neweol, bool hasQuote, const Text& quote,
+						   bool bWithLineNumber) const
+{
+	// CEditView::GetSelectedData の通常選択
+	const auto& d = *m_impl;
+	if (!d.IsValidPosition(range.from) || !d.IsValidPosition(range.to) || !(range.from < range.to)) return {};
+	const LayoutPosition from = LogicToLayout(range.from);
+	const LayoutPosition to = LogicToLayout(range.to);
+	const CEol appendEol(static_cast<EEolType>(neweol));
+	int nLineNumCols = 0;
+	const Text spaces(20, u' ');	// pszSpaces
+	if (bWithLineNumber) {
+		nLineNumCols = LineNumberAreaWidth(d.layout, d.typeConfig) + 1;
+	}
+	Text buffer;
+	for (std::int32_t nLineNum = from.line; nLineNum <= to.line; ++nLineNum) {
+		CLogicInt nLineLen;
+		const CLayout* pcLayout = nullptr;
+		const WCHAR* pLine = d.layout.GetLineStr(CLayoutInt(nLineNum), &nLineLen, &pcLayout);
+		if (!pLine) break;
+		const CLogicInt nIdxFrom = (nLineNum == from.line) ? LineColumnToIndex(d.layout, pcLayout, CLayoutInt(from.x)) : CLogicInt(0);
+		const CLogicInt nIdxTo = (nLineNum == to.line) ? LineColumnToIndex(d.layout, pcLayout, CLayoutInt(to.x)) : nLineLen;
+		if (nIdxTo - nIdxFrom == 0) continue;
+		if (hasQuote && !quote.empty()) {	// 先頭に付ける引用符
+			buffer += quote;
+		}
+		if (bWithLineNumber) {	// 行番号を付与する
+			const std::string num = " " + std::to_string(nLineNum + 1) + ":";
+			const int lineNumLen = static_cast<int>(num.size());
+			if (nLineNumCols - lineNumLen > 0) buffer.append(spaces, 0, std::min<size_t>(20, nLineNumCols - lineNumLen));
+			for (char c : num) buffer += static_cast<WCHAR>(c);
+		}
+		if (pcLayout->GetLayoutEol().IsValid()) {
+			if (nIdxTo >= nLineLen) {
+				buffer.append(&pLine[nIdxFrom], nLineLen - 1 - nIdxFrom);
+				const CEol& eol = (neweol == Eol::None) ? pcLayout->GetLayoutEol() : appendEol;
+				buffer.append(eol.GetValue2(), eol.GetLen());
+			} else {
+				buffer.append(&pLine[nIdxFrom], nIdxTo - nIdxFrom);
+			}
+		} else {
+			buffer.append(&pLine[nIdxFrom], nIdxTo - nIdxFrom);
+			if (nIdxTo >= nLineLen) {
+				if (bAddCRLFWhenCopy || hasQuote || bWithLineNumber) {	// 折り返し行に改行を付けてコピー・引用符・行番号
+					const CEol& eol = (neweol == Eol::None) ? d.newLineEol : appendEol;
+					buffer.append(eol.GetValue2(), eol.GetLen());
+				}
+			}
+		}
+	}
+	return buffer;
+}
+
+Text Document::GetLayoutLineCopyText(std::int32_t layoutLine, bool bAddCRLFWhenCopy, Eol neweol) const
+{
+	// CEditView::CopyCurLine
+	const auto& d = *m_impl;
+	const CLayout* pcLayout = layoutLine < 0 ? nullptr : d.layout.SearchLineByLayoutY(CLayoutInt(layoutLine));
+	if (!pcLayout) return {};
+	Text buffer(pcLayout->GetPtr(), pcLayout->GetLengthWithoutEOL());
+	if (pcLayout->GetLayoutEol().GetLen() != 0) {
+		const CEol eol = (neweol == Eol::None) ? pcLayout->GetLayoutEol() : CEol(static_cast<EEolType>(neweol));
+		buffer.append(eol.GetValue2(), eol.GetLen());
+	} else if (bAddCRLFWhenCopy) {
+		if (neweol == Eol::None) {
+			buffer.append(WCODE::CRLF, 2);
+		} else {
+			const CEol eol(static_cast<EEolType>(neweol));
+			buffer.append(eol.GetValue2(), eol.GetLen());
+		}
+	}
+	return buffer;
+}
+
+void Document::GetAllLinesSelection(const LayoutPosition& from, const LayoutPosition& to, bool box,
+									LayoutPosition& newFrom, LayoutPosition& newTo) const
+{
+	// CEditView::CopySelectedAllLines の「選択範囲内の全行を選択状態にする」
+	const auto& d = *m_impl;
+	newFrom = from;
+	newTo = to;
+	const CLayout* pcLayout = d.layout.SearchLineByLayoutY(CLayoutInt(from.line));
+	if (!pcLayout) return;
+	newFrom.x = static_cast<std::int32_t>(pcLayout->GetIndent());
+	pcLayout = d.layout.SearchLineByLayoutY(CLayoutInt(to.line));
+	if (pcLayout && (box || to.x > pcLayout->GetIndent())) {
+		// 選択範囲を次行頭まで拡大する
+		newTo.line = to.line + 1;
+		pcLayout = pcLayout->GetNextLayout();
+	}
+	newTo.x = pcLayout ? static_cast<std::int32_t>(pcLayout->GetIndent()) : 0;
+	// CCaret::GetAdjustCursorPos：EOF行を超えていたら座標修正
+	const std::int32_t nLayoutLineCount = static_cast<std::int32_t>(d.layout.GetLineCount());
+	if (newTo.line >= nLayoutLineCount) {
+		if (0 < nLayoutLineCount) {
+			newTo.line = nLayoutLineCount - 1;
+			const CLayout* pcLast = d.layout.SearchLineByLayoutY(CLayoutInt(newTo.line));
+			if (pcLast->GetLayoutEol().IsNone()) {
+				newTo.x = static_cast<std::int32_t>(LineIndexToColumn(d.layout, pcLast, CLogicInt(pcLast->GetLengthWithEOL())));
+			} else {
+				newTo.line++;	// EOFだけの行
+				newTo.x = 0;
+			}
+		} else {
+			newTo = LayoutPosition{};	// 空のファイル
+		}
+	}
+}
+
+namespace {
+//! (GetRValue(c) << 16) + (GetGValue(c) << 8) + GetBValue(c)：COLORREF（0x00BBGGRR）→ 0xRRGGBB
+unsigned HtmlRgb(COLORREF c)
+{
+	const unsigned v = static_cast<unsigned>(c);
+	return ((v & 0xFF) << 16) + (((v >> 8) & 0xFF) << 8) + ((v >> 16) & 0xFF);
+}
+
+//! Command_COPY_COLOR_HTML の AppendHTMLColor
+bool AppendHTMLColor(const SColorAttr& sColorAttrLast, SColorAttr& sColorAttrLast2,
+					 const SFontAttr& sFontAttrLast, SFontAttr& sFontAttrLast2,
+					 const WCHAR* pAppendStr, int nLen, Text& cmemClip)
+{
+	if (sFontAttrLast.m_bBoldFont != sFontAttrLast2.m_bBoldFont || sFontAttrLast.m_bUnderLine != sFontAttrLast2.m_bUnderLine
+		|| sColorAttrLast.m_cTEXT != sColorAttrLast2.m_cTEXT || sColorAttrLast.m_cBACK != sColorAttrLast2.m_cBACK) {
+		if (sFontAttrLast2.m_bBoldFont) {
+			cmemClip += u"</b>";
+		}
+		if (sFontAttrLast2.m_bUnderLine) {
+			if (sColorAttrLast.m_cTEXT != sColorAttrLast2.m_cTEXT || sColorAttrLast.m_cBACK != sColorAttrLast2.m_cBACK || sFontAttrLast.m_bUnderLine != sFontAttrLast2.m_bUnderLine) {
+				cmemClip += u"</u>";
+			}
+		}
+		if (sColorAttrLast.m_cTEXT != sColorAttrLast2.m_cTEXT || sColorAttrLast.m_cBACK != sColorAttrLast2.m_cBACK) {
+			if (sColorAttrLast2.m_cTEXT != (COLORREF)-1) {
+				cmemClip += u"</span>";
+			}
+			if (sColorAttrLast.m_cTEXT != (COLORREF)-1) {
+				char szColor[80];
+				const unsigned dwTEXTColor = HtmlRgb(sColorAttrLast.m_cTEXT);
+				const unsigned dwBACKColor = HtmlRgb(sColorAttrLast.m_cBACK);
+				std::snprintf(szColor, sizeof(szColor), "<span style=\"color:#%06x;background-color:#%06x\">", dwTEXTColor, dwBACKColor);
+				for (const char* p = szColor; *p; ++p) cmemClip += static_cast<WCHAR>(*p);
+			}
+		}
+		if (sFontAttrLast.m_bUnderLine) {
+			if (sColorAttrLast.m_cTEXT != sColorAttrLast2.m_cTEXT || sColorAttrLast.m_cBACK != sColorAttrLast2.m_cBACK || sFontAttrLast.m_bUnderLine != sFontAttrLast2.m_bUnderLine) {
+				cmemClip += u"<u>";
+			}
+		}
+		if (sFontAttrLast.m_bBoldFont) {
+			cmemClip += u"<b>";
+		}
+		sColorAttrLast2 = sColorAttrLast;
+		sFontAttrLast2 = sFontAttrLast;
+	}
+	for (int i = 0; i < nLen; ++i) {
+		switch (pAppendStr[i]) {
+		case u'&': cmemClip += u"&amp;"; break;
+		case u'<': cmemClip += u"&lt;"; break;
+		case u'>': cmemClip += u"&gt;"; break;
+		default: cmemClip += pAppendStr[i]; break;
+		}
+	}
+	if (0 < nLen) {
+		return WCODE::IsLineDelimiter(pAppendStr[nLen - 1], GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol);
+	}
+	return false;
+}
+
+/*!
+	CColor_Found の代わり（Mac 版の核心库には編集画面がない）：Document::SearchMarks の位置で開始・終了する。
+	原版の BeginColor は nPos から始まる一致、EndColor は一致の終わり以降で真。
+*/
+struct FoundMarks {
+	std::vector<SearchMark> marks;
+	bool active = false;
+	int end = 0;
+	std::uint8_t color = 0;
+
+	bool End(int nPos)
+	{
+		if (active && end <= nPos) { active = false; return true; }
+		return false;
+	}
+	bool Begin(int nPos)
+	{
+		if (active) return false;
+		for (const auto& m : marks) {
+			if (m.from == nPos) { active = true; end = m.to; color = m.color; return true; }
+		}
+		return false;
+	}
+};
+} // namespace
+
+Text Document::GetColorHtml(const LayoutPosition& selFrom, const LayoutPosition& selTo, bool bBoxSelecting, bool bLineNumber,
+							const Text& searchKey, const SearchOptions& searchOptions)
+{
+	// Command_COPY_COLOR_HTML
+	auto& d = *m_impl;
+	if (selFrom == selTo) return {};
+	const STypeConfig& type = d.typeConfig;
+	const bool bLineNumLayout = GetDllShareData().m_Common.m_sEdit.m_bAddCRLFWhenCopy || bBoxSelecting;
+	CLayoutRect rcSel;
+	TwoPointToRect(&rcSel, CLayoutPoint(CLayoutInt(selFrom.x), CLayoutInt(selFrom.line)),
+				   CLayoutPoint(CLayoutInt(selTo.x), CLayoutInt(selTo.line)));
+	auto lineColumnToIndex = [&](const CLayout* pcLayout, CLayoutInt x) { return LineColumnToIndex(d.layout, pcLayout, x); };
+
+	CLogicRange sSelectLogic;
+	sSelectLogic.Clear(-1);
+	const CLayout* pcLayoutTop = nullptr;
+	{
+		const CLayout* pcLayout;
+		{
+			CLogicInt nLineLenTmp;
+			d.layout.GetLineStr(rcSel.top, &nLineLenTmp, &pcLayout);
+		}
+		pcLayoutTop = pcLayout;
+		CLayoutInt i = rcSel.top;
+		for (; pcLayout != nullptr && i <= rcSel.bottom; i++, pcLayout = pcLayout->GetNextLayout()) {
+			CLogicInt nIdxFrom;
+			CLogicInt nIdxTo;
+			if (bBoxSelecting) {
+				nIdxFrom = lineColumnToIndex(pcLayout, rcSel.left);
+				nIdxTo = lineColumnToIndex(pcLayout, rcSel.right);
+				if (nIdxTo - nIdxFrom > 0) {
+					const WCHAR* pLine = pcLayout->GetPtr();
+					if (pLine[nIdxTo - 1] == LCHAR('\n') || pLine[nIdxTo - 1] == LCHAR('\r')) {
+						--nIdxTo;
+					}
+				}
+				if (i == rcSel.top) {
+					sSelectLogic.SetFromY(pcLayout->GetLogicLineNo());
+					sSelectLogic.SetFromX(nIdxFrom);
+				}
+				if (i == rcSel.bottom) {
+					sSelectLogic.SetToY(pcLayout->GetLogicLineNo());
+					sSelectLogic.SetToX(nIdxTo);
+				}
+			} else {
+				if (i == rcSel.top) {
+					nIdxFrom = lineColumnToIndex(pcLayout, rcSel.left);
+					sSelectLogic.SetFromY(pcLayout->GetLogicLineNo());
+					sSelectLogic.SetFromX(nIdxFrom);
+				}
+				if (i == rcSel.bottom) {
+					nIdxTo = lineColumnToIndex(pcLayout, rcSel.right);
+					sSelectLogic.SetToY(pcLayout->GetLogicLineNo());
+					sSelectLogic.SetToX(nIdxTo);
+				}
+			}
+		}
+		if (sSelectLogic.GetTo().x == -1) {
+			sSelectLogic.SetToY(d.lines.GetLineCount());
+			sSelectLogic.SetToX(CLogicInt(0));
+		}
+	}
+	if (!pcLayoutTop) return {};
+	// 行番号の幅を計算
+	Text szLineFormatPad;	// "%{i}d:" の桁
+	int nLineNumberDigits = 0;
+	Text cmemNullLine;
+	if (bLineNumber) {
+		int nLineNumberMax;
+		if (type.m_bLineNumIsCRLF) {
+			nLineNumberMax = sSelectLogic.GetTo().GetY();
+		} else {
+			nLineNumberMax = static_cast<int>(rcSel.bottom);
+		}
+		int nWork = 10;
+		int i;
+		cmemNullLine += u' ';
+		for (i = 1; i < 12; ++i) {
+			if (nWork > nLineNumberMax) break;
+			nWork *= 10;
+			cmemNullLine += u' ';
+		}
+		cmemNullLine += u':';
+		nLineNumberDigits = i;
+	}
+	auto appendLineNumber = [&](Text& clip, int n) {
+		std::string s = std::to_string(n);
+		while (static_cast<int>(s.size()) < nLineNumberDigits) s.insert(s.begin(), ' ');
+		for (char c : s) clip += static_cast<WCHAR>(c);
+		clip += u':';
+	};
+	Text cmemClip;
+	{
+		const COLORREF cBACK = type.m_ColorInfoArr[COLORIDX_TEXT].m_sColorAttr.m_cBACK;
+		const unsigned dwBACKColor = HtmlRgb(cBACK);
+		char szBuf[64];
+		std::snprintf(szBuf, sizeof(szBuf), "<pre style=\"background-color:#%06x\">", dwBACKColor);
+		for (const char* p = szBuf; *p; ++p) cmemClip += static_cast<WCHAR>(*p);
+	}
+	CLayoutInt nLayoutLineNum = rcSel.top;
+	const CLogicInt nLineNumLast = sSelectLogic.GetTo().y;
+	const CDocLine* pcDocLine = pcLayoutTop->GetDocLineRef();
+	const CLayout* pcLayout = pcLayoutTop;
+	while (pcLayout && pcLayout->GetLogicOffset()) {
+		pcLayout = pcLayout->GetPrevLayout();
+	}
+	SColorAttr sColorAttr = { (COLORREF)-1, (COLORREF)-1 };
+	SColorAttr sColorAttrNext = { (COLORREF)-1, (COLORREF)-1 };
+	SColorAttr sColorAttrLast = { (COLORREF)-1, (COLORREF)-1 };
+	SColorAttr sColorAttrLast2 = { (COLORREF)-1, (COLORREF)-1 };
+	SFontAttr sFontAttr = { false, false };
+	SFontAttr sFontAttrNext = { false, false };
+	SFontAttr sFontAttrLast = { false, false };
+	SFontAttr sFontAttrLast2 = { false, false };
+	d.ActivateColors();
+	CColorStrategyPool* pool = CColorStrategyPool::getInstance();
+	for (CLogicInt nLineNum = sSelectLogic.GetFrom().y; nLineNum <= nLineNumLast; nLineNum++, pcDocLine = pcDocLine->GetNextLine()) {
+		if (pcDocLine == nullptr || pcLayout == nullptr) break;
+		pool->NotifyOnStartScanLogic();
+		FoundMarks found;
+		if (!searchKey.empty()) found.marks = SearchMarks(nLineNum, searchKey, searchOptions);
+		CColorStrategy* pStrategyNormal = nullptr;
+		CColorStrategy* pStrategy = nullptr;
+		const CStringRef cStringLine(pcDocLine->GetPtr(), pcDocLine->GetLengthWithEOL());
+		{
+			pStrategy = pStrategyNormal = pool->GetStrategyByColor(pcLayout->GetColorTypePrev());
+			if (pStrategy) {
+				pStrategy->InitStrategyStatus();
+				pStrategy->SetStrategyColorInfo(pcLayout->GetColorInfo());
+			}
+			const int nColorIdx = ToColorInfoArrIndex(pcLayout->GetColorTypePrev());
+			if (-1 != nColorIdx) {
+				const ColorInfo& info = type.m_ColorInfoArr[nColorIdx];
+				sFontAttr = info.m_sFontAttr;
+				sColorAttr = info.m_sColorAttr;
+			}
+		}
+		const WCHAR* pLine = pcDocLine->GetPtr();
+		for (; pcLayout && pcLayout->GetLogicLineNo() == nLineNum; nLayoutLineNum++, pcLayout = pcLayout->GetNextLayout()) {
+			CLogicInt nIdxFrom;
+			CLogicInt nIdxTo;
+			const int nLineLen = pcLayout->GetLengthWithoutEOL() + pcLayout->GetLayoutEol().GetLen();
+			if (nLayoutLineNum < rcSel.top) {
+				nIdxTo = nIdxFrom = CLogicInt(-1);
+			} else {
+				if (bBoxSelecting) {
+					nIdxFrom = lineColumnToIndex(pcLayout, rcSel.left);
+					nIdxTo = lineColumnToIndex(pcLayout, rcSel.right);
+					if (nIdxTo - nIdxFrom > 0) {
+						const WCHAR* pLine2 = pcLayout->GetPtr();
+						if (pLine2[nIdxTo - 1] == LCHAR('\n') || pLine2[nIdxTo - 1] == LCHAR('\r')) {
+							--nIdxTo;
+						}
+					}
+				} else {
+					nIdxFrom = (nLayoutLineNum == rcSel.top) ? sSelectLogic.GetFrom().x : CLogicInt(0);
+					nIdxTo = (nLayoutLineNum == rcSel.bottom) ? sSelectLogic.GetTo().x : CLogicInt(nLineLen);
+				}
+			}
+			// 最後の改行の次の行番号を表示しないように
+			if (nIdxTo == 0 && nLayoutLineNum == rcSel.bottom) {
+				break;
+			}
+			if (bLineNumber) {
+				if (type.m_bLineNumIsCRLF) {
+					if (pcLayout->GetLogicOffset() != 0) {
+						if (bLineNumLayout) {
+							cmemClip += cmemNullLine;
+						}
+					} else {
+						appendLineNumber(cmemClip, nLineNum + 1);
+					}
+				} else {
+					if (bLineNumLayout || pcLayout->GetLogicOffset() == 0) {
+						appendLineNumber(cmemClip, static_cast<int>(nLayoutLineNum) + 1);
+					}
+				}
+			}
+			const int nLineStart = pcLayout->GetLogicOffset();
+			int nBgnLogic = nIdxFrom + nLineStart;
+			int iLogic = nLineStart;
+			bool bAddCRLF = false;
+			for (; iLogic < nLineStart + nLineLen; ++iLogic) {
+				// GetColorStrategyHTML
+				bool bChange = false;
+				if (found.End(iLogic)) bChange = true;
+				if (found.Begin(iLogic)) bChange = true;
+				if (pStrategyNormal && pStrategyNormal->EndColor(cStringLine, iLogic)) {
+					pStrategyNormal = nullptr;
+					bChange = true;
+				}
+				if (!pStrategyNormal) {
+					const int size = pool->GetStrategyCount();
+					for (int i = 0; i < size; i++) {
+						if (pool->GetStrategy(i)->BeginColor(cStringLine, iLogic)) {
+							pStrategyNormal = pool->GetStrategy(i);
+							bChange = true;
+							break;
+						}
+					}
+				}
+				if (bChange) {
+					const EColorIndexType color = found.active ? static_cast<EColorIndexType>(found.color)
+															   : (pStrategyNormal ? pStrategyNormal->GetStrategyColor() : COLORIDX_TEXT);
+					const int nColorIdx = ToColorInfoArrIndex(color);
+					if (-1 != nColorIdx) {
+						const ColorInfo& info = type.m_ColorInfoArr[nColorIdx];
+						sColorAttrNext = info.m_sColorAttr;
+						sFontAttrNext = info.m_sFontAttr;
+					}
+				}
+				if (nIdxFrom != -1 && nIdxFrom + nLineStart <= iLogic && iLogic <= nIdxTo + nLineStart) {
+					if (nIdxFrom + nLineStart == iLogic) {
+						sColorAttrLast = sColorAttrNext;
+						sFontAttrLast = sFontAttrNext;
+					} else if (nIdxFrom + nLineStart < iLogic
+							   && (sFontAttr.m_bBoldFont != sFontAttrNext.m_bBoldFont || sFontAttr.m_bUnderLine != sFontAttrNext.m_bUnderLine
+								   || sColorAttr.m_cTEXT != sColorAttrNext.m_cTEXT || sColorAttr.m_cBACK != sColorAttrNext.m_cBACK)) {
+						bAddCRLF = AppendHTMLColor(sColorAttrLast, sColorAttrLast2, sFontAttrLast, sFontAttrLast2,
+												   pLine + nBgnLogic, iLogic - nBgnLogic, cmemClip);
+						sColorAttrLast = sColorAttrNext;
+						sFontAttrLast = sFontAttrNext;
+						nBgnLogic = iLogic;
+					} else if (nIdxTo + nLineStart == iLogic) {
+						bAddCRLF = AppendHTMLColor(sColorAttrLast, sColorAttrLast2, sFontAttrLast, sFontAttrLast2,
+												   pLine + nBgnLogic, iLogic - nBgnLogic, cmemClip);
+						nBgnLogic = iLogic;
+					}
+				}
+				sColorAttr = sColorAttrNext;
+				sFontAttr = sFontAttrNext;
+			}
+			if (nIdxFrom != -1 && nIdxTo + nLineStart == iLogic) {
+				bAddCRLF = AppendHTMLColor(sColorAttrLast, sColorAttrLast2, sFontAttrLast, sFontAttrLast2,
+										   pLine + nBgnLogic, iLogic - nBgnLogic, cmemClip);
+			}
+			if (bLineNumber) {
+				bool bAddLineNum = true;
+				const CLayout* pcLayoutNext = pcLayout->GetNextLayout();
+				if (pcLayoutNext) {
+					bAddLineNum = type.m_bLineNumIsCRLF || bLineNumLayout || pcLayoutNext->GetLogicOffset() == 0;
+				}
+				if (bAddLineNum) {
+					if (sFontAttrLast2.m_bBoldFont) cmemClip += u"</b>";
+					if (sFontAttrLast2.m_bUnderLine) cmemClip += u"</u>";
+					if (sColorAttrLast2.m_cTEXT != (COLORREF)-1) cmemClip += u"</span>";
+					sFontAttrLast.m_bBoldFont = sFontAttrLast2.m_bBoldFont = false;
+					sFontAttrLast.m_bUnderLine = sFontAttrLast2.m_bUnderLine = false;
+					sColorAttrLast.m_cTEXT = sColorAttrLast2.m_cTEXT = (COLORREF)-1;
+					sColorAttrLast.m_cBACK = sColorAttrLast2.m_cBACK = (COLORREF)-1;
+				}
+			}
+			if (bLineNumLayout && !bAddCRLF) {
+				cmemClip.append(WCODE::CRLF, 2);
+			}
+		}
+		if (pcLayout && pcLayout->GetLogicLineNo() == nLineNum) break;	// 原版：最後の改行の次の行番号の break で while を抜ける
+	}
+	if (sFontAttrLast2.m_bBoldFont) cmemClip += u"</b>";
+	if (sFontAttrLast2.m_bUnderLine) cmemClip += u"</u>";
+	if (sColorAttrLast2.m_cTEXT != (COLORREF)-1) cmemClip += u"</span>";
+	cmemClip += u"</pre>";
+	return cmemClip;
+}
+
+std::optional<Text> Document::ClipboardDecode(const std::string& data, std::int32_t nMode, std::int32_t nEndMode) const
+{
+	// CClipboard::GetClipboardByFormat（nMode -1 以上）
+	size_t nLength = GetLengthByMode(data, nMode, nEndMode);
+	const BYTE* pData = reinterpret_cast<const BYTE*>(data.data());
+	if (nMode == -1) {
+		// バイナリモード。1byteをU+00-U+ffにマッピング
+		Text text;
+		for (size_t i = 0; i < nLength; i++) text += static_cast<WCHAR>(pData[i]);
+		return text;
+	}
+	auto eMode = static_cast<ECodeType>(nMode);
+	if (!IsValidCodeType(eMode)) {
+		CCodeMediator mediator(m_impl->typeConfig.m_encoding);
+		eMode = mediator.CheckKanjiCode(data.data(), nLength);
+		if (!IsValidCodeType(eMode)) {
+			eMode = CODE_DEFAULT;
+		}
+		if (-1 == nEndMode) {
+			nLength = GetLengthByMode(data, eMode, nEndMode);
+		}
+	}
+	if (eMode == CODE_UNICODE) {
+		Text text(nLength / sizeof(WCHAR), u'\0');
+		std::memcpy(text.data(), pData, text.size() * sizeof(WCHAR));
+		return text;
+	}
+	CMemory cmem;
+	cmem.SetRawData(pData, nLength);
+	CNativeW mem;
+	if (nullptr != cmem.GetRawPtr()) {
+		std::unique_ptr<CCodeBase> pCode(CCodeFactory::CreateCodeBase(eMode, GetDllShareData().m_Common.m_sFile.GetAutoMIMEdecode()));
+		if (RESULT_FAILURE == pCode->CodeToUnicode(cmem, &mem)) {
+			return std::nullopt;
+		}
+	}
+	return Text(mem.GetStringPtr(), mem.GetStringLength());
 }
 
 LayoutPosition Document::InsertAtLayout(const LayoutPosition& at, const Text& text)

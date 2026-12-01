@@ -76,5 +76,6 @@ list(APPEND SAKURA_CORE_TEST_SOURCES
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-line-edit-step56.cpp" # 第 56 步：単語・行単位の編集、行の二重化、TRIM、ソート、マージ
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-convert-step57.cpp"   # 第 57 步：大文字・小文字、全角・半角、TAB・空白の変換
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-codecnv-step58.cpp"   # 第 58 步：コード変換、Base64・uudecode
+  "${CMAKE_CURRENT_LIST_DIR}/test-mac-copy-step59.cpp"      # 第 59 步：複写の各種（折り返し・改行・引用符・行番号・色付きHTML）、クリップボード形式、キー割り当て一覧
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-statusbar.cpp"       # 第 38 步：ステータスバー（行・桁、カーソル位置の文字コード、ShowCodeBox）
 )
