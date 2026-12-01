@@ -142,9 +142,9 @@ final class DefaultFontTests: XCTestCase {
     }
 
     /// 默认字体的编辑视图（窗口里）
-    private func makeView(_ text: String) throws -> (EditorTextView, NSFont) {
+    private func makeView(_ text: String, document given: EditorDocument? = nil) throws -> (EditorTextView, NSFont) {
         let font = try ensureDefaultFont()
-        let document = try XCTUnwrap(EditorDocument())
+        let document = try given ?? XCTUnwrap(EditorDocument())
         EditorTextView.resetFont()
         let view = EditorTextView(document: document, font: font)
         let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 600, height: 300),
@@ -154,7 +154,9 @@ final class DefaultFontTests: XCTestCase {
         let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 300))
         scrollView.documentView = view
         window.contentView = scrollView
-        XCTAssertEqual(document.insert(text, at: EditorPosition(line: 0, column: 0)), .success)
+        if given == nil {
+            XCTAssertEqual(document.insert(text, at: EditorPosition(line: 0, column: 0)), .success)
+        }
         view.setCaret(EditorPosition(line: 0, column: 0))
         view.contentDidChange()
         return (view, font)
@@ -179,6 +181,39 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertEqual(cells(3), [2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2])
         // Shift_JIS にない字、私用領域（Powerline 記号）、半角カタカナは半角
         XCTAssertEqual(cells(4), [1, 1, 1, 1])
+    }
+
+    /// 两格的规则看字本身（这个字是不是日文 Windows 字符集里的全角字），与文件的编码无关：
+    /// 同じ文字を UTF-8・Shift_JIS・EUC-JP・UTF-16LE で保存して開くと、桁がすべて同じ
+    func testCellWidthsDoNotDependOnFileEncoding() throws {
+        let text = "┌─┬─┐ × ° α Ж “引” ok\r\n│漢│a │ ±≠∈℃\r\n└─┴─┘ ｱ\r\n"
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DefaultFontTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let files: [(String, String.Encoding, EditorEncoding)] = [
+            ("utf8.txt", .utf8, ECEncodingUTF8), ("sjis.txt", .shiftJIS, ECEncodingSJIS),
+            ("euc.txt", .japaneseEUC, ECEncodingEUC), ("utf16.txt", .utf16LittleEndian, ECEncodingUTF16LE),
+        ]
+        var results: [String: [[CGFloat]]] = [:]
+        for (name, encoding, code) in files {
+            let url = dir.appendingPathComponent(name)
+            try XCTUnwrap(text.data(using: encoding), name).write(to: url)
+            SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = code
+            defer { SakuraDocument.requestedEncodings.removeAll() }
+            let document = try SakuraDocument(contentsOf: url, ofType: "public.plain-text")
+            XCTAssertEqual(document.editor.encoding, code, name)
+            let (view, _) = try makeView("", document: document.editor)
+            results[name] = (0..<3).map { view.row($0).xs }
+            window?.close()
+        }
+        let utf8 = try XCTUnwrap(results["utf8.txt"])
+        // 罫線の表は 3 行とも同じ幅（10 桁 = 70 点）
+        XCTAssertEqual(utf8[0][5] - utf8[0][0], 70)
+        XCTAssertEqual(utf8[1][6] - utf8[1][0], 70)
+        XCTAssertEqual(utf8[2][5] - utf8[2][0], 70)
+        for (name, _, _) in files {
+            XCTAssertEqual(results[name], utf8, name)
+        }
     }
 
     /// 全角の罫線は更纱黑体の全角字形（WWID）で 2 格いっぱい：横の線がつながる
