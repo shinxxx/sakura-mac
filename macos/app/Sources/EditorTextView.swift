@@ -2215,6 +2215,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             contentDidChange(keepCaches: true)
             return
         }
+        // 没有未确定文字时的空确定（例：日文输入法把「かな」键当作确定空文字）不删除选择范围（也不算命令）
+        if text.isEmpty && !hasMarkedText() && replacementRange.location == NSNotFound && reconvertDeletion == nil { return }
         document.commandExecCount += 1	// 原版 F_WCHAR・F_IME_CHAR も HandleCommand で ++m_nCommandExecNum
         recordKeyMacro(typed: text, fromInputMethod: hasMarkedText())	// 第 45 步：キーマクロの記録（Char・CharIme）
         // 第 44 步：インクリメンタルサーチ中の文字入力は検索文字列に（原版 F_WCHAR、F_IME_CHAR → F_ISEARCH_ADD_CHAR）
@@ -2223,8 +2225,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             isearchAdd(text)
             return
         }
-        // 没有未确定文字时的空确定（例：日文输入法把「かな」键当作确定空文字）不删除选择范围
-        if text.isEmpty && !hasMarkedText() && replacementRange.location == NSNotFound && reconvertDeletion == nil { return }
         if replacementRange.location == NSNotFound, commitReconversion(text) { return }
         defer { hokanPostprocess() }	// 第 44 步：補完ウィンドウが出ていれば候補を出し直す（原版 PostprocessCommand_hokan）
         // 矩形选择中的输入：每行的选择范围之前插入（原版 Command_WCHAR → Command_INDENT、Command_INSTEXT）
