@@ -341,11 +341,11 @@ final class DefaultFontTests: XCTestCase {
 
     /// ＭＳ ゴシックで半角、更紗黒体で全角の字形（↔ ▶ ☺ —）：半角 1 格に収まり、隣の字に重ならない
     func testWideGlyphsInOneCellDoNotOverlap() throws {
-        let (view, _) = try makeView("↔↔▶▶☺☺——    \n")	// 後ろの空白：改行記号を離す
+        let (view, _) = try makeView("\n↔↔▶▶☺☺——    \n")	// 1 行目はカーソル行の下線を避ける、後ろの空白は改行記号を離す
         let w = view.charWidth
-        let row = view.row(0)
+        let row = view.row(1)
         XCTAssertEqual((0..<8).map { (row.xs[$0 + 1] - row.xs[$0]) / w }, [1, 1, 1, 1, 1, 1, 1, 1])
-        let top = Int(view.lineTop(0)), bottom = Int(view.lineTop(0) + view.lineHeight)
+        let top = Int(view.lineTop(1)), bottom = Int(view.lineTop(1) + view.lineHeight)
         let origin = view.textOriginX
         let ink = InkScanner(view: view).columns(y0: top, y1: bottom, x0: Int(origin), x1: Int(origin + 12 * w) - 1)  // 左は行番号の区切り線、右は改行記号の手前まで
         XCTAssertFalse(ink.isEmpty)

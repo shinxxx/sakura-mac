@@ -101,9 +101,9 @@ final class LicenseTests: XCTestCase {
         XCTAssertTrue(cmigemo.contains("辞書（SKK 辞書、GPL）は同梱していません"))
         let font = try XCTUnwrap(byID["sarasa"]).text
         XCTAssertTrue(font.hasPrefix("Sarasa Gothic 1.0.44\nSIL Open Font License 1.1\nhttps://github.com/be5invis/Sarasa-Gothic\n"))
-        XCTAssertTrue(font.contains("更紗黒体 Mono SC"))
+        XCTAssertTrue(font.contains("更紗黒体 Mono の SC・J・TC"))
         XCTAssertTrue(font.contains("Copyright (c) 2015-2025, Renzhi Li"))
-        XCTAssertTrue(font.contains("SIL OPEN FONT LICENSE Version 1.1"))
+        XCTAssertTrue(font.contains("SIL Open Font License, Version 1.1"))
         for component in LicenseComponent.all {
             XCTAssertFalse(component.text.contains("が見つかりません"), component.id)
         }
