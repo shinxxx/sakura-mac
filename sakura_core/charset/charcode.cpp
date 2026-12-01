@@ -245,6 +245,19 @@ int CCharWidthCache::QueryPixelWidth(WCHAR c) const
 }
 
 #else
+/*!
+	Shift_JIS（CP932）の 2 バイト文字か（Mac 版。原版のＭＳ ゴシックで全角幅になる文字）。
+	近い文字への置き換え（best fit）はしない。私用領域（外字。更紗黒体の Powerline 記号など）は除く
+*/
+static bool IsShiftJisDoubleByte(WCHAR c)
+{
+	if (c < 0x80 || (0xE000 <= c && c <= 0xF8FF)) return false;
+	char buf[4] = {};
+	BOOL usedDefault = FALSE;
+	const int n = ::WideCharToMultiByte(932, WC_NO_BEST_FIT_CHARS, &c, 1, buf, sizeof(buf), nullptr, &usedDefault);
+	return n == 2 && !usedDefault;
+}
+
 int CCharWidthCache::QueryPixelWidth(WCHAR c) const
 {
 	std::lock_guard lock(m_mtx);
@@ -268,6 +281,12 @@ int CCharWidthCache::QueryPixelWidth(WCHAR c) const
 	// 半角の半分以上の幅なら半角幅に揃える（結合文字のような幅 0 の文字はそのまま）
 	else if ((WORD(m_lf.lfPitchAndFamily) & FIXED_PITCH) && cx < m_han_size.cx && 2 * cx >= m_han_size.cx) {
 		cx = m_han_size.cx;
+	}
+	// Mac 版：原版の既定のＭＳ ゴシックでは Shift_JIS の 2 バイト文字（罫線 ─│┌、×÷°±、ギリシャ文字、
+	// キリル文字、“”‘’、∀∈≠ など）はすべて全角幅。これらを半角の字形で持つ等幅フォント（更紗黒体など）でも
+	// 全角幅に揃え、Windows で作ったファイルの表や桁がずれないようにする（2026-12-01）
+	if ((WORD(m_lf.lfPitchAndFamily) & FIXED_PITCH) && cx <= m_han_size.cx && IsShiftJisDoubleByte(c)) {
+		cx = 2 * m_han_size.cx;
 	}
 
 	return std::max<int>(1, cx);

@@ -141,6 +141,80 @@ final class DefaultFontTests: XCTestCase {
         }
     }
 
+    /// 默认字体的编辑视图（窗口里）
+    private func makeView(_ text: String) throws -> (EditorTextView, NSFont) {
+        let font = try ensureDefaultFont()
+        let document = try XCTUnwrap(EditorDocument())
+        EditorTextView.resetFont()
+        let view = EditorTextView(document: document, font: font)
+        let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 600, height: 300),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        self.window = window
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 300))
+        scrollView.documentView = view
+        window.contentView = scrollView
+        XCTAssertEqual(document.insert(text, at: EditorPosition(line: 0, column: 0)), .success)
+        view.setCaret(EditorPosition(line: 0, column: 0))
+        view.contentDidChange()
+        return (view, font)
+    }
+
+    /// 原版のＭＳ ゴシックで全角の字（Shift_JIS の 2 字节字符）：更纱黑体里字形是半角也排两格（2026-12-01，shin 决定）。
+    /// Windows 上用罫線画的表在 Mac 版里也对齐
+    func testShiftJisFullWidthCharactersTakeTwoCells() throws {
+        let (view, _) = try makeView("┌─┬─┐\n│漢│a │\n└─┴─┘\n×°±α Ж“引”‘x’Ⅰ℃№♪\né©\u{E0A0}ｱ\n")
+        let w = view.charWidth
+        XCTAssertEqual(w, 7)
+        func cells(_ r: Int) -> [CGFloat] {
+            let row = view.row(r)
+            return (0..<row.text.length).map { (row.xs[$0 + 1] - row.xs[$0]) / w }
+        }
+        XCTAssertEqual(cells(0), [2, 2, 2, 2, 2])
+        XCTAssertEqual(cells(1), [2, 2, 2, 1, 1, 2])
+        XCTAssertEqual(cells(2), [2, 2, 2, 2, 2])
+        // 三行的框线竖着对齐
+        XCTAssertEqual(view.row(0).xs.last, view.row(1).xs.last)
+        XCTAssertEqual(view.row(0).xs.last, view.row(2).xs.last)
+        XCTAssertEqual(cells(3), [2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2])
+        // Shift_JIS にない字、私用領域（Powerline 記号）、半角カタカナは半角
+        XCTAssertEqual(cells(4), [1, 1, 1, 1])
+    }
+
+    /// 全角の罫線は更纱黑体の全角字形（WWID）で 2 格いっぱい：横の線がつながる
+    func testBoxDrawingLinesConnect() throws {
+        let plain = try ensureDefaultFont()
+        func advance(_ s: String, _ f: NSFont) -> CGFloat { NSAttributedString(string: s, attributes: [.font: f]).size().width }
+        let wide = EditorTextView.wideForm(EditorTextView.withoutLigatures(plain))
+        for c in ["─", "│", "┼", "━", "Ⅰ", "℃", "№"] {
+            XCTAssertEqual(advance(c, plain), 7, accuracy: 0.01, c)
+            XCTAssertEqual(advance(c, wide), 14, accuracy: 0.01, "\(c) の全角字形")
+        }
+        XCTAssertEqual(advance("×", wide), 7, accuracy: 0.01, "WWID は罫線など以外を変えない")
+        XCTAssertTrue(EditorTextView.hasWideForm(0x2500))
+        XCTAssertFalse(EditorTextView.hasWideForm(0x00D7))
+        // 画出来：「────」一段の墨迹がすき間なくつながる
+        let (view, _) = try makeView("────────\n")
+        let top = Int(view.lineTop(0)), bottom = Int(view.lineTop(0) + view.lineHeight)
+        let origin = view.textOriginX
+        let ink = InkScanner(view: view).columns(y0: top, y1: bottom, x0: Int(origin), x1: Int(origin + 16 * view.charWidth) + 2)
+        XCTAssertEqual(ink.count, 1, "\(ink)")
+        if let first = ink.first {
+            XCTAssertGreaterThanOrEqual(CGFloat(first.count), 16 * view.charWidth - 2, "\(ink)")
+        }
+    }
+
+    /// 半角字形の全角字の置き場所：× などは 2 格の正中、開き引用符 “‘ は右寄せ、閉じ ”’ は左寄せ（ＭＳ ゴシックと同じ）
+    func testNarrowGlyphPlacementInTwoCells() {
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 7, cell: 14, character: 0x00D7), 3.5)
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 7, cell: 14, character: 0x201C), 7)
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 7, cell: 14, character: 0x2018), 7)
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 7, cell: 14, character: 0x201D), 0)
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 7, cell: 14, character: 0x2019), 0)
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 14, cell: 14, character: 0x201C), 0)
+        XCTAssertEqual(EditorTextView.cellOffset(advance: 7, cell: 7, character: 0x0041), 0)
+    }
+
     /// 以前的默认字体 Menlo 13 点保存着时换回默认（只做一次）；别的字体不动
     func testMigrateOldDefaultFont() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "DefaultFontTests.migrate"))

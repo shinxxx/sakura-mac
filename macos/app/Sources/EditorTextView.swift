@@ -148,6 +148,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
     }
 
+    /// 原版のＭＳ ゴシックで全角の罫線・ローマ数字・℃・№・℡：更纱黑体里是半角的字形，用字体的 WWID 特性换成全角的字形
+    /// （罫線が 2 格いっぱいでつながる）。核心库把 Shift_JIS 的 2 字节字符排成两格（CCharWidthCache::QueryPixelWidth）。
+    /// 没有 WWID 的字体（Menlo 等）不变（放在两格的正中，见 cellOffset）
+    static func wideForm(_ font: NSFont) -> NSFont {
+        let tag = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureTag as String)
+        let value = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureValue as String)
+        var settings = font.fontDescriptor.object(forKey: .featureSettings) as? [[NSFontDescriptor.FeatureKey: Any]] ?? []
+        settings.append([tag: "WWID", value: 1])
+        let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: settings])
+        return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
+    }
+
+    /// wideForm を使う字（罫線、ローマ数字、℃ № ℡）
+    static func hasWideForm(_ c: unichar) -> Bool {
+        (0x2500...0x257F).contains(c) || (0x2160...0x217F).contains(c) || c == 0x2103 || c == 0x2116 || c == 0x2121
+    }
+
     /// 编辑器的粗体（语法高亮的「太字」），同样关掉连字
     static func boldFont(of font: NSFont) -> NSFont {
         withoutLigatures(NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask))
@@ -222,6 +239,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     private(set) var font: NSFont
     private var boldFont: NSFont
+    /// 全角の罫線など用（更紗黒体の WWID。核心库把它们排成两格）
+    private var wideFont: NSFont
+    private var wideBoldFont: NSFont
     /// 显示设置（类型别设置）。内容变化时重新取得（折り返し方法可能变了）
     private(set) var settings: EditorViewSettings
     let topMargin: CGFloat = 2
@@ -297,6 +317,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         self.document = document
         self.font = Self.withoutLigatures(font ?? Self.currentFont)
         boldFont = Self.boldFont(of: self.font)
+        wideFont = Self.wideForm(self.font)
+        wideBoldFont = Self.wideForm(boldFont)
         settings = document.viewSettings
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         updateFontMetrics()
@@ -414,6 +436,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     @objc private func fontDidChange(_ notification: Notification) {
         font = Self.withoutLigatures(Self.currentFont)
         boldFont = Self.boldFont(of: font)
+        wideFont = Self.wideForm(font)
+        wideBoldFont = Self.wideForm(boldFont)
         document.relayout()
         settings = document.viewSettings
         updateFontMetrics()
@@ -1158,6 +1182,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 attributed.addAttribute(.font, value: info.bold ? boldFont : font, range: NSRange(location: i - base, length: 1))
             }
         }
+        // 原版で全角の罫線など（核心库排成两格时）：全角的字形
+        for i in visible where Self.hasWideForm(current.text.character(at: i))
+            && cellWidth(row: r, index: i, next: i + 1) >= 2 * charWidth - 0.5 {
+            let bold = (i < marks.count ? marks[i]?.bold : nil) ?? text.bold
+            attributed.addAttribute(.font, value: bold ? wideBoldFont : wideFont, range: NSRange(location: i - base, length: 1))
+        }
         let line = CTLineCreateWithAttributedString(attributed)
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
         context.saveGState()
@@ -1175,10 +1205,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 这一段的字体（这个字体里没有的字，Core Text 换成了其他字体）
             let attributes = CTRunGetAttributes(run) as NSDictionary
             let runFont: CTFont = attributes[kCTFontAttributeName as String].map { $0 as! CTFont } ?? (font as CTFont)
-            // 代わりのフォント（Menlo の汉字等）：Mac 的字体照原来的大小，放在排版的宽度（全角＝半角的 2 倍）的正中（见 cellOffset）
-            let substituted = !isEditorFont(runFont)
-            var advances = [CGSize](repeating: .zero, count: substituted ? count : 0)
-            if substituted { CTRunGetAdvances(run, CFRange(location: 0, length: 0), &advances) }
+            // 字形比排版的宽度窄时（代わりのフォント的汉字、更纱黑体里半角字形的 × α “ 等）：照原来的大小，
+            // 放在排版的宽度（全角＝半角的 2 倍）里（见 cellOffset）
+            var advances = [CGSize](repeating: .zero, count: count)
+            CTRunGetAdvances(run, CFRange(location: 0, length: 0), &advances)
             // 文字色・字体ごとにまとめて描く（第 32 步：検索文字列の色）
             var groups: [UInt32: ([CGGlyph], [CGPoint])] = [:]
             for k in 0..<count {
@@ -1187,11 +1217,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 // TAB、全角空白（显示记号时）不画字形
                 if c == 0x09 || (c == 0x3000 && settings.showFullWidthSpace) { continue }
                 var point = CGPoint(x: displayX(row: r, index: index), y: 0)
-                if substituted {
-                    // 下一个字的下标（补充平面的字是 2 个 UTF-16）
-                    let next = index + (UTF16.isLeadSurrogate(c) ? 2 : 1)
-                    point.x += Self.cellOffset(advance: advances[k].width, cell: cellWidth(row: r, index: index, next: next))
-                }
+                // 下一个字的下标（补充平面的字是 2 个 UTF-16）
+                let next = index + (UTF16.isLeadSurrogate(c) ? 2 : 1)
+                point.x += Self.cellOffset(advance: advances[k].width, cell: cellWidth(row: r, index: index, next: next), character: c)
                 var rgb = index < marks.count ? marks[index]?.text ?? text.text : text.text
                 if select.display && isSelected(row: r, index: index, indices: indices) {
                     rgb = overlayTextColor(select, on: rgb)
@@ -1229,9 +1257,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// - 2026-11-29 改成放大到填满一格（约 1.23 倍），汉字・假名又比英文显得大（shin 2026-12-01）
     /// - 现在：Mac 的字体照原来的大小（shin 2026-12-01：用 Mac 的字体就好，不必和 Windows 一模一样），
     ///   放在两格的正中，空隙左右平分。半角的字（排版宽度不比字形宽）原样
-    static func cellOffset(advance: CGFloat, cell: CGFloat) -> CGFloat {
+    /// - 2026-12-01：编辑器字体自己的字也一样（更纱黑体里半角字形的 × ° α 等，原版是全角）。
+    ///   开引号 “ ‘ 靠右、闭引号 ” ’ 靠左（与ＭＳ ゴシック相同，引号贴着里面的字）
+    static func cellOffset(advance: CGFloat, cell: CGFloat, character: unichar = 0) -> CGFloat {
         guard advance > 0, cell > advance + 0.5 else { return 0 }
-        return (cell - advance) / 2
+        switch character {
+        case 0x2018, 0x201C: return cell - advance
+        case 0x2019, 0x201D: return 0
+        default: return (cell - advance) / 2
+        }
     }
 
     /// 下線（第 33 步：色分けの「下線」，URL 的默认值）。文字色的线，画在基线下面
