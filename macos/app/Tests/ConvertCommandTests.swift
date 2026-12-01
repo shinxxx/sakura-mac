@@ -432,6 +432,54 @@ final class ConvertCommandTests: XCTestCase {
         XCTAssertTrue(view.hasMarkedText())
         view.insertText("漢字", replacementRange: NSRange(location: NSNotFound, length: 0))
         XCTAssertEqual(text, "x漢字y")
+        assertUndo("xかんじy")
+    }
+
+    /// ことえり（macOS 26）の再変換の実際の呼び出し（実機の记录）：選択範囲を replacementRange で未確定の空白に換え、
+    /// 空の未確定文字を経て候補を出し、確定する。撤销一次就回到再変換之前（原版：再変換的结果是一次操作）
+    func testKotoeriReconversionSequenceIsOneUndo() {
+        let none = NSRange(location: NSNotFound, length: 0)
+        load("xかんじy")
+        view.setSelection(from: pos(0, 1), to: pos(0, 4))
+        view.setMarkedText(" ", selectedRange: NSRange(location: 0, length: 1), replacementRange: NSRange(location: 1, length: 3))
+        XCTAssertEqual(text, "xy")
+        view.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: none)
+        view.setMarkedText("かんじ", selectedRange: NSRange(location: 0, length: 3), replacementRange: none)
+        view.setMarkedText("漢字", selectedRange: NSRange(location: 0, length: 2), replacementRange: none)
+        view.insertText("漢字", replacementRange: none)
+        XCTAssertFalse(view.hasMarkedText())
+        XCTAssertEqual(text, "x漢字y")
+        assertCaret(0, 3)
+        assertUndo("xかんじy")
+        // 确定是 unmarkText（例：别的窗口抢走焦点）时也一样
+        load("xかんじy")
+        view.setMarkedText("かんじ", selectedRange: NSRange(location: 0, length: 3), replacementRange: NSRange(location: 1, length: 3))
+        view.unmarkText()
+        XCTAssertEqual(text, "xかんじy")
+        XCTAssertFalse(view.document.canRedo)
+        XCTAssertEqual(view.document.undo(), .success)
+        XCTAssertEqual(text, "xかんじy", "撤销的是再変換（换成同样的文字），不是删除")
+    }
+
+    func testReconversionCancelledDoesNotMergeLaterInput() {
+        // 再変換被取消（未确定文字清空）后，在别的地方输入：不把以前的删除撤销
+        let none = NSRange(location: NSNotFound, length: 0)
+        load("xかんじy")
+        view.setMarkedText(" ", selectedRange: NSRange(location: 0, length: 1), replacementRange: NSRange(location: 1, length: 3))
+        view.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: none)
+        XCTAssertEqual(text, "xy")
+        view.setCaret(pos(0, 2))
+        view.insertText("z", replacementRange: none)
+        XCTAssertEqual(text, "xyz")
+    }
+
+    func testEmptyCommitKeepsSelection() {
+        // 输入法确定空文字（实机：日文输入法收到「かな」键时）：没有未确定文字时不删除选择范围
+        load("日本語")
+        view.setSelection(from: pos(0, 0), to: pos(0, 3))
+        view.insertText("", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertEqual(text, "日本語")
+        assertSelection(pos(0, 0), pos(0, 3))
     }
 
     private func rangeText(_ range: EditorRange?) -> String {

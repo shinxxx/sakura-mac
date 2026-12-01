@@ -25,10 +25,15 @@
 - コントロールコードの入力：对话框 `CtrlCodeDialog`（布局是原版 IDD_CTRLCODE，`EditSupportDialogs.json`）。列表的 4 列（コード・表記・名前・説明）、
   说明文字用原版的字符串表（STR_ERR_DLGCTL5～37，`EditorCore.resourceString`，三种语言）。双击、或者按表記的文字键（A → ^A）也决定。
   决定后与原版相同用 F_CTRL_CODE 输入（CR・LF 也不换成换行），键盘宏记录 `CtrlCode(コード)`。
-- 再変換：原版给 IME 发 SCS_SETRECONVERTSTRING。macOS 的输入法没有让 App 开始重新转换的 API，所以在当前输入法是日语输入模式时，
-  把「かな」键按 2 次的事件交给这个窗口的输入上下文（`NSTextInputContext.handleEvent`，只在 App 内部，不发送系统事件，不需要辅助功能权限）。
-  日语输入法读取选择范围（`NSTextInputClient` 的 `attributedSubstring`），用 `setMarkedText` 的 replacementRange 把它换成未确定文字。
-  多行选择时与原版 `SetReconvertStruct` 相同，只取光标所在行的部分。矩形选择中、不是日语输入法时什么也不做（原版：不支持的 IME）。
+- 再変換：原版给 IME 发 SCS_SETRECONVERTSTRING。macOS 没有让 App 叫输入法开始重新转换的 API。
+  实机（macOS 26、日语输入法）确认过：App 内部做的按键事件（「かな」2 次、⌃⇧R）输入法都不当作再変換
+  （「かな」只确定空文字，⌃⇧R 变成 noop:）；用系统事件发送按键需要辅助功能权限，不用。
+  所以这个命令在日语输入模式时只做到与原版 `SetReconvertStruct` 相同的范围选择（多行选择时只取光标所在行的部分），
+  接着按日语输入法自己的再変換键 ⌃⇧R 就开始重新转换：输入法读取选择范围（`NSTextInputClient` 的 `attributedSubstring`），
+  用 `setMarkedText` 的 replacementRange 换成未确定文字，选候补、确定（实机确认）。
+  确定后撤销一次就回到再変換之前（输入法先删原文、确定时再插入，两步合成撤销的一步：原版的再変換结果也是一次操作）。
+  矩形选择中、不是日语输入法时什么也不做（原版：不支持的 IME）。
+- 输入法确定空文字时（没有未确定文字），不删除选择范围（实机发现：日语输入法收到「かな」键时会确定空文字，以前会把选择删掉）。
 
 ### 与原版相同的细节
 
@@ -38,14 +43,14 @@
 
 ### 和原版不同的地方
 
-- 再変換：用「かな」键 2 次代替 IME 的 API（上面）。英文・中文输入法等日语以外的输入法什么也不做。
+- 再変換：命令只选择范围，重新转换用日语输入法的 ⌃⇧R 开始（上面）。英文・中文输入法等日语以外的输入法什么也不做。
 - 最近使ったフォルダー 的路径末尾带「/」（Mac 版的历史的写法，第 31 步）。
 
 ## 测试
 
 - 核心库：`test-mac-convert-step57.cpp`（12 种转换（期待值与原版 tests1 的 ConvTest 相同）、浊音的半角カナ、多行、长度变化、TAB 的列、矩形、折行）。
 - App 单元测试：`ConvertCommandTests`（18 个命令、菜单的有效・无效、选择和光标、撤销・重做、日付・時刻的书式、矩形选择的插入、
-  最近使ったファイル・フォルダー、コントロールコード对话框（列表、按键、取消、三种语言、文字不被截断）、再変換的范围和输入法的替换）。
+  最近使ったファイル・フォルダー、コントロールコード对话框（列表、按键、取消、三种语言、文字不被截断）、再変換的范围、输入法的替换（按实机记录的日语输入法的调用顺序）和撤销一步、空文字的确定不删选择）。
 - 与 Windows 版比较：`Tests/MacroSamples/WindowsCompare57.js`（英数・全角・カナ・濁点・ギリシャ・キリル・ラテン 1 的样本，
   普通・反向・多行・折行・矩形选择、无选择；TAB・空白；日付・時刻（与 `$d`・`$t` 相同，文字换成名字）；CtrlCode）。
   CI 的 `macro-windows` 用官方版 sakura.exe 执行，App 单元测试 `JSMacroTests.testWindowsCompare57` 在 Mac 上执行，都和 `WindowsCompare57.txt` 比较。

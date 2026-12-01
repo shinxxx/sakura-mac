@@ -109,12 +109,15 @@ extension EditorTextView {
 
     // MARK: - 再変換
 
-    /// 再変換（F_RECONVERT。原版 Command_Reconvert）：選択範囲（なければカーソルの位置）を入力メソッドで変換し直す。
+    /// 再変換（F_RECONVERT。原版 Command_Reconvert）：選択範囲（なければカーソルの位置）を入力メソッドで変換し直す範囲にする。
     ///
-    /// 原版は IME に SCS_SETRECONVERTSTRING を渡す。Mac の入力メソッドには再変換を始める API がないので、
-    /// 日本語入力（ことえり等）の再変換の操作「かなキーを 2 回」を入力メソッドに送る（このウィンドウの中だけ。
-    /// システムのイベントは作らない）。入力メソッドは NSTextInputClient（attributedSubstring・setMarkedText の
-    /// replacementRange）で選択範囲を読み、未確定文字にする。
+    /// 原版は IME に SCS_SETRECONVERTSTRING を渡す。Mac には入力メソッドに再変換を始めさせる API がない。
+    /// 実機（macOS 26・ことえり）で確かめたこと：アプリの中で作ったキー（かな 2 回、⌃⇧R）は入力メソッドに
+    /// 再変換として扱われない（かなは空文字の確定、⌃⇧R は noop:）。本物の ⌃⇧R（ことえりの再変換のキー）は
+    /// 効き、入力メソッドが NSTextInputClient（attributedSubstring・setMarkedText の replacementRange）で
+    /// 選択範囲を読んで未確定文字にする。システムにキーを送るにはアクセシビリティの許可が要るので使わない。
+    /// そこでこの命令は原版 SetReconvertStruct と同じ範囲を選択するところまでを行い、続きは ⌃⇧R で行う
+    /// （sendReconvertKeys：テストで差し替える。許可なしで始める方法が見つかればここに入れる）。
     /// 矩形選択中・再変換できる入力メソッドでないときは何もしない（原版：対応 IME なし）。
     /// 複数行の選択は、原版 SetReconvertStruct と同じくカーソルの行の部分だけにする。
     @objc func reconvert(_ sender: Any?) {
@@ -158,18 +161,8 @@ extension EditorTextView {
         return languages.first == "ja"
     }
 
-    /// 入力メソッドに「かな」キーを 2 回送る。単体テストで差し替える
-    static var sendReconvertKeys: (EditorTextView) -> Void = { view in
-        guard let context = view.inputContext, let window = view.window else { return }
-        for _ in 0..<2 {
-            for type in [NSEvent.EventType.keyDown, .keyUp] {
-                guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                   windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
-                                                   isARepeat: false, keyCode: UInt16(kVK_JIS_Kana)) else { continue }
-                _ = context.handleEvent(event)
-            }
-        }
-    }
+    /// 入力メソッドに再変換を始めさせる。許可なしで使える方法がないので、いまは何もしない（上の説明）。単体テストで差し替える
+    static var sendReconvertKeys: (EditorTextView) -> Void = { _ in }
 
     // MARK: - メニュー
 

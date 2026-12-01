@@ -130,6 +130,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private var markedWidth: CGFloat = 0
     /// 未确定文字里输入法选中的部分（正在转换的文节），相对于未确定文字的开头
     private var markedSelection = NSRange(location: 0, length: 0)
+    /// 再変換（第 57 步）：输入法用 replacementRange 删掉的文档文字（位置、原来的文字、删后的 changeCount）。
+    /// 确定时把「删除」撤销，再把原来的文字换成确定的文字，撤销一次就回到再変換之前（原版：再変換的结果是一次操作）
+    private var reconvertDeletion: (from: EditorPosition, text: String, changeCount: UInt)?
 
     private(set) var font: NSFont
     private var boldFont: NSFont
@@ -2209,6 +2212,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             isearchAdd(text)
             return
         }
+        // 没有未确定文字时的空确定（例：日文输入法把「かな」键当作确定空文字）不删除选择范围
+        if text.isEmpty && !hasMarkedText() && replacementRange.location == NSNotFound && reconvertDeletion == nil { return }
+        if replacementRange.location == NSNotFound, commitReconversion(text) { return }
         defer { hokanPostprocess() }	// 第 44 步：補完ウィンドウが出ていれば候補を出し直す（原版 PostprocessCommand_hokan）
         // 矩形选择中的输入：每行的选择范围之前插入（原版 Command_WCHAR → Command_INDENT、Command_INSTEXT）
         if let box = boxRange, replacementRange.location == NSNotFound {
@@ -2246,7 +2252,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let to = position(ofOffset: documentOffset(fromVirtual: NSMaxRange(replacementRange)))
             if replacementRange.length > 0 {
                 clearMarkedText()
-                replace(EditorRange(from: from, to: to), with: "")
+                let range = EditorRange(from: from, to: to)
+                let removed = document.text(in: range)
+                let pending = reconvertDeletion
+                let before = document.changeCount
+                replace(range, with: "")
+                // 一次再変換只删一段时才合并（输入法又删别的地方时，照原样分成几步撤销）
+                reconvertDeletion = pending == nil && document.changeCount != before && !removed.isEmpty
+                    ? (from, removed, document.changeCount) : nil
             }
             caret = from
         }
@@ -2269,6 +2282,26 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         contentDidChange(keepCaches: true)
     }
 
+    /// 再変換的确定（第 57 步）：撤销输入法删掉原来文字的那一步，再把原来的文字换成 text（撤销一次回到原来）。
+    /// 不能合并时返回 false（照普通的确定处理）
+    private func commitReconversion(_ text: String) -> Bool {
+        guard let pending = reconvertDeletion else { return false }
+        reconvertDeletion = nil
+        // 删除之后文档变过、光标离开了删除的位置（未确定文字不在那里）时不合并
+        guard document.changeCount == pending.changeCount, Self.same(caret, pending.from),
+              document.canUndo, document.undo() == .success else { return false }
+        let start = offset(of: pending.from)
+        let end = position(ofOffset: start + (pending.text as NSString).length)
+        let range = EditorRange(from: pending.from, to: end)
+        guard document.text(in: range) == pending.text else {
+            _ = document.redo()	// 撤销的不是那次删除：恢复，照普通的确定处理
+            return false
+        }
+        clearMarkedText()
+        replace(range, with: text)
+        return true
+    }
+
     private func clearMarkedText() {
         markedText = NSAttributedString()
         markedSelection = NSRange(location: 0, length: 0)
@@ -2278,6 +2311,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     func unmarkText() {
         guard hasMarkedText() else { return }
         let text = markedText.string
+        if commitReconversion(text) { return }
         clearMarkedText()
         replace(EditorRange(from: caret, to: caret), with: text)
     }
