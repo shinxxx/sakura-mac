@@ -70,6 +70,7 @@ targets:
         headerVisibility: public
     dependencies:
       - sdk: CoreText.framework   # 第 27 步：用 Core Text 测文字宽度
+      - sdk: AppKit.framework     # 2026-12-01：不使用 Touch Bar（TouchBarSupport.mm）
     preBuildScripts:
       - name: Build sakura core (CMake)
         script: '"${SRCROOT}/Scripts/build-core.sh"'

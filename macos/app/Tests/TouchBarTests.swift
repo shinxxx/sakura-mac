@@ -16,7 +16,7 @@ final class TouchBarTests: XCTestCase {
 
     /// AppKit 自己覆盖了 touchBar・makeTouchBar 的类（NSTextView 等）也在换的范围里
     func testResponderClassesIncludeAppKitTextClasses() {
-        let classes = TouchBarDisabler.responderClasses().map { NSStringFromClass($0) }
+        let classes = TouchBarDisabler.responderClassNames()
         for name in ["NSResponder", "NSView", "NSTextView", "NSTextField", "NSWindow", "NSApplication"] {
             XCTAssertTrue(classes.contains(name), name)
         }
