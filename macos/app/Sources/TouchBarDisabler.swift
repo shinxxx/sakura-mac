@@ -31,18 +31,26 @@ enum TouchBarDisabler {
     }
 
     /// NSResponder 和它的全部子类（含 AppKit 内部的类，例如字段编辑器）。
-    /// 只看类的继承关系，不给类发消息（不触发 +initialize）
+    ///
+    /// 只用 Objective-C 运行时的 C 函数看继承关系，不给类发消息。类的一览先当作裸指针读：
+    /// 直接用 Swift 的 AnyClass 读 objc_copyClassList 的结果时，Swift 会检查每个类，
+    /// 遇到不正常的类（系统里的私有类）就停下（2026-12-01 第一版在 App 启动时崩溃：EXC_BREAKPOINT）
     static func responderClasses() -> [AnyClass] {
-        let root: AnyClass = NSResponder.self
+        let root = unsafeBitCast(NSResponder.self as AnyClass, to: UnsafeRawPointer.self)
         var count: UInt32 = 0
-        guard let list = objc_copyClassList(&count) else { return [root] }
-        defer { free(UnsafeMutableRawPointer(list)) }
+        guard let list = objc_copyClassList(&count) else { return [NSResponder.self] }
+        let raw = UnsafeMutableRawPointer(list)
+        defer { free(raw) }
+        let pointers = UnsafeBufferPointer(start: raw.assumingMemoryBound(to: UnsafeRawPointer.self), count: Int(count))
         var result: [AnyClass] = []
-        for i in 0..<Int(count) {
-            var cls: AnyClass? = list[i]
-            while let current = cls {
-                if current == root { result.append(list[i]); break }
-                cls = class_getSuperclass(current)
+        for pointer in pointers {
+            var current: UnsafeRawPointer? = pointer
+            while let p = current {
+                if p == root {
+                    result.append(unsafeBitCast(pointer, to: AnyClass.self))
+                    break
+                }
+                current = class_getSuperclass(unsafeBitCast(p, to: AnyClass.self)).map { unsafeBitCast($0, to: UnsafeRawPointer.self) }
             }
         }
         return result
