@@ -144,8 +144,9 @@ extension EditorTextView {
     }
 
     /// ファイル > 編集の全終了（F_EXITALLEDITORS）：全部の窓口を閉じる。
-    /// 原版は全部の編集ウィンドウを閉じ、タスクトレイ（コントロールプロセス）は残る。Mac 版は窓口を全部閉じて App は残る
-    /// （App の終了は サクラエディタの全終了 F_EXITALL）
+    /// 原版は全部の編集ウィンドウを閉じる（タスクトレイに常駐しなければコントロールプロセスも終わる）。Mac 版は常駐しないので、
+    /// 最後の窓口を閉じたときと同じく App も終わる（AppDelegate.applicationShouldTerminateAfterLastWindowClosed）。
+    /// 変更のある文書の保存でキャンセルすれば、そこで止まって App は残る
     @objc func exitAllEditors(_ sender: Any?) {
         // [すべて閉じる]で他に編集用のウィンドウがあれば確認する（共通設定『全般』の「すべて閉じる」確認）
         let count = Self.openDocuments().count

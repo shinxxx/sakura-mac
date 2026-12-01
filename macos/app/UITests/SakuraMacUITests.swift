@@ -28,7 +28,8 @@ final class SakuraMacUITests: XCTestCase {
     }
 
     override func tearDown() {
-        if let run = testRun, !run.hasSucceeded {
+        // tearDown の時点では testRun は終わっていない（hasSucceeded は常に false）ので失敗の数で調べる
+        if let run = testRun, run.totalFailureCount > 0 || run.unexpectedExceptionCount > 0 {
             // 只截 App 的窗口（全屏截图会拍到用户桌面上的文件名）
             let front = app.windows.firstMatch
             guard front.exists else { app.terminate(); app = nil; return }
@@ -2484,16 +2485,21 @@ final class SakuraMacUITests: XCTestCase {
     /// 第 59 步：沙盒の App で、沙盒の外のフォルダーのファイル（開くパネルで開いた C++ のソース）について
     /// 同名のC/C++ヘッダー(ソース)を開く（フォルダーの許可を求める → 許可 → ヘッダーが開く → タグジャンプバック）、
     /// このファイルのパス名とカーソル位置をコピー、ブラウズ（テキストエディットで開く）、ファイルの場所を開く（访达）、
-    /// 編集の全終了（窓口は全部閉じて App は残る）
+    /// 編集の全終了（窓口は全部閉じて App も終わる）
     func testSandboxedFileOperations() throws {
         guard let appPath = ProcessInfo.processInfo.environment["SAKURA_SANDBOX_APP"] else {
             throw XCTSkip("只在 macos/tools/run-tests.sh 里运行")
         }
         app.terminate()
         let appURL = URL(fileURLWithPath: appPath)
-        let dir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("SakuraMacUITest-\(UUID().uuidString.prefix(6))")
+        // 前の失敗（XCUITest の例外で defer が動かない）で残ったフォルダーも消す
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        for old in (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? [] where old.hasPrefix("SakuraMacUITest-") {
+            try? FileManager.default.removeItem(at: home.appendingPathComponent(old))
+        }
+        let dir = home.appendingPathComponent("SakuraMacUITest-\(UUID().uuidString.prefix(6))")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         let source = dir.appendingPathComponent("shape.cpp")
         try "#include \"shape.h\"\nint area();\n".write(to: source, atomically: true, encoding: .utf8)
         try "struct Shape;\n".write(to: dir.appendingPathComponent("shape.h"), atomically: true, encoding: .utf8)
@@ -2514,7 +2520,8 @@ final class SakuraMacUITests: XCTestCase {
             if !waitFor(timeout: 10, { running.isTerminated }) { running.forceTerminate() }
             _ = waitFor(timeout: 5) { running.isTerminated }
         }
-        let textEditWasRunning = textEdit.state == .runningForeground || textEdit.state == .runningBackground
+        // XCUIApplication.state は終了直後に古いことがあるのでプロセスで調べる
+        let textEditWasRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").isEmpty
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
 
         app = XCUIApplication(url: appURL)
@@ -2611,10 +2618,10 @@ final class SakuraMacUITests: XCTestCase {
             folderWindow.typeKey("w", modifierFlags: .command)
         }
 
-        // 編集の全終了：窓口は全部閉じる（確認は「すべて閉じる」の確認の設定が既定でオフ）、App は残る
+        // 編集の全終了：窓口は全部閉じる（確認は「すべて閉じる」の確認の設定が既定でオフ）。最後の窓口を閉じたときと同じく App も終わる
+        // （終わった App の窓口は XCUITest で数えられないので、App の状態で確かめる）
         app.activate()
         clickMenu(app, ["ファイル", "編集の全終了"])
-        XCTAssertTrue(waitFor(timeout: 10) { self.app.windows.count == 0 }, "窓口を全部閉じた：\(app.windows.count)")
-        XCTAssertEqual(app.state, .runningForeground, "App は動いている")
+        XCTAssertTrue(waitFor(timeout: 15) { self.app.state == .notRunning }, "全部の窓口を閉じて App も終わった：\(app.state.rawValue)")
     }
 }
