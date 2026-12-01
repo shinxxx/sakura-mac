@@ -720,6 +720,9 @@ extension EditorTextView {
             return
         }
         guard let scalar = Unicode.Scalar(UInt32(truncatingIfNeeded: value & 0xFFFF)) ?? Unicode.Scalar(0xFFFD) else { return }
+        // CtrlCode（F_CTRL_CODE）はビューモードでも入る（原版 EIsModificationForbidden にない）
+        viewModeInputAllowed = code == MacroHost.Code.ctrlCode
+        defer { viewModeInputAllowed = false }
         insertText(String(Character(scalar)), replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 

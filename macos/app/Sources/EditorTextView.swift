@@ -133,6 +133,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 再変換（第 57 步）：输入法用 replacementRange 删掉的文档文字（位置、原来的文字、删后的 changeCount）。
     /// 确定时把「删除」撤销，再把原来的文字换成确定的文字，撤销一次就回到再変換之前（原版：再変換的结果是一次操作）
     private var reconvertDeletion: (from: EditorPosition, text: String, changeCount: UInt)?
+    /// 第 58 步：ビューモードでも入力する文字（原版 F_CTRL_CODE は EIsModificationForbidden にないので、マクロの CtrlCode は入る）
+    var viewModeInputAllowed = false
 
     private(set) var font: NSFont
     private var boldFont: NSFont
@@ -2210,7 +2212,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     func insertText(_ string: Any, replacementRange: NSRange) {
         let text = Self.plainString(string)
         // 第 58 步：ビューモードでは入力しない（原版 F_WCHAR・F_IME_CHAR は IsModificationForbidden）。入力法の未確定文字も捨てる
-        if document.viewMode && !isearch.isActive {
+        if document.viewMode && !isearch.isActive && !viewModeInputAllowed {
             clearMarkedText()
             contentDidChange(keepCaches: true)
             return
