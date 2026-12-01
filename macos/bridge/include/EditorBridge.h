@@ -1921,7 +1921,8 @@ NS_SWIFT_NAME(EditorDocument)
 /*!	不使用 Touch Bar：NSResponder 和它全部子类自己的 touchBar・makeTouchBar 换成返回 nil。
 	类的一览用 Objective-C 运行时的 C 函数（objc_copyClassList、class_getSuperclass）只比较指针，
 	不给类发消息。Swift 里把类的一览转成 AnyClass 时会检查每个类，遇到 CloudKit 的代理类等会崩溃
-	（2026-12-01 第一版：EXC_BREAKPOINT），所以放在这里用 Objective-C 写。
+	（2026-12-01 第一版：EXC_BREAKPOINT），所以放在这里用 Objective-C 写。类也不放进 NSArray：
+	retain 会让类的 +initialize 运行，UIKit 的类在这里会断言失败。
 */
 NS_SWIFT_NAME(EditorTouchBar)
 @interface ECTouchBar : NSObject
