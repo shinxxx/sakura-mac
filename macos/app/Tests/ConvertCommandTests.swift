@@ -345,6 +345,7 @@ final class ConvertCommandTests: XCTestCase {
         run(Code.ctrlCodeDialog)
         KeyMacroRecorder.shared.stop()
         XCTAssertEqual(text, "a\rb", "CR はそのまま（改行にしない。原版 F_CTRL_CODE）")
+        assertUndo("ab")
         // キーマクロには F_CTRL_CODE(13) を記録
         XCTAssertEqual(KeyMacroRecorder.shared.calls.map(\.code), [MacroHost.Code.ctrlCode])
         XCTAssertEqual(KeyMacroRecorder.shared.calls.first?.args.first?.text, "13")

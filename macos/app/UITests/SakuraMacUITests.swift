@@ -2339,6 +2339,36 @@ final class SakuraMacUITests: XCTestCase {
         try saveAndReopen(window, home: home, file: file, expected: value(editor))
     }
 
+    /// 第 57 步：日文输入法下的「編集」>「再変換」。命令只选中再変換的范围，不删文字、不出未确定文字
+    /// （以前命令发出的「かな」键被输入法当作空确定，把选中的文字删掉了）。
+    /// 输入法开始再変換要用户按 ⌃⇧R：测试发的按键输入法不当作再変換（macOS 26），这一部分由单元测试
+    /// ConvertCommandTests.testKotoeriReconversionSequenceIsOneUndo 按实机的顺序确认
+    func testReconvertCommandWithJapaneseInput() throws {
+        let home = "ime-reconv-\(UUID().uuidString.prefix(8))", file = "ime-reconv.txt"
+        let (window, editor) = try launchWithInputSource(Self.japaneseInputSource, home: home, file: file)
+        pressKeys("kanji")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字（\(lastKeysResult)）")
+        pressKeys(" ")
+        XCTAssertTrue(waitFor { let m = self.marked(editor); return m.hasPrefix("漢字") || m.hasPrefix("感じ") || m == "かんじ" }, "转换：\(marked(editor))")
+        let converted = marked(editor)
+        commitJapanese()
+        let expected = Self.testFileContent + converted
+        XCTAssertTrue(waitFor { self.value(editor) == expected }, "确定：\(value(editor))")
+        // 确定的文字用 Shift+← 选中
+        for _ in 0..<(converted as NSString).length {
+            app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: .shift)
+        }
+        let menu = app.menuBars.menuBarItems["編集"]
+        menu.click()
+        XCTAssertTrue(menu.menuItems["再変換"].exists, "「編集」>「再変換」")
+        menu.menuItems["再変換"].click()
+        // 命令之后文字不变、没有未确定文字
+        XCTAssertFalse(waitFor(timeout: 2) { self.value(editor) != expected || !self.marked(editor).isEmpty },
+                       "再変換の命令で文字が消えない：\(value(editor))／未确定：\(marked(editor))")
+        keepScreenshot(window, "ime-ja-reconvert-selected")
+        XCTAssertEqual(value(editor), expected)
+    }
+
     /// 中文（简体拼音）：zhongwen → 拼音（未确定，文档不变）→ 空格选第一个候选「中文」。
     /// Esc 取消、数字键选候选、贴付中日文、保存后重新打开
     func testChineseInputMethod() throws {

@@ -141,6 +141,62 @@ final class ViewModeCommandTests: XCTestCase {
         }
     }
 
+    /// 残りの 4 つ（Unicode・UnicodeBE→SJIS、UTF-8 との往復）も撤销・重做は一歩。
+    /// 結果は Windows 版の結果（WindowsCompare58.txt の CodeCnvUNICODEtoSJIS.4・CodeCnvUNICODEBEtoSJIS.4・round.SJIStoUTF8.UTF8toSJIS）と同じ
+    func testOtherCodeConversionsAreOneUndoEach() throws {
+        let view = try editor("")
+        func check(_ code: Int, _ source: String, _ expected: String) {
+            load(view, "[" + source + "]")
+            view.setSelection(from: EditorPosition(line: 0, column: 1),
+                              to: EditorPosition(line: 0, column: 1 + (source as NSString).length))
+            run(view, code)
+            XCTAssertEqual(view.document.text, "[" + expected + "]", "\(code)")
+            XCTAssertEqual(view.selection?.to.column, 1 + (expected as NSString).length, "\(code) 変換後の文字を選択")
+            XCTAssertEqual(view.document.undo(), .success)
+            XCTAssertEqual(view.document.text, "[" + source + "]", "\(code) 撤销一次")
+            XCTAssertEqual(view.document.redo(), .success)
+            XCTAssertEqual(view.document.text, "[" + expected + "]", "\(code) 重做一次")
+            XCTAssertFalse(view.document.canRedo)
+        }
+        check(30853, "ABCD", "䉁䑃")	// Unicode→SJIS（2 バイトずつ UTF-16LE として読む）
+        check(30856, "ABCD", "䅂䍄")	// UnicodeBE→SJIS
+        // SJIS→UTF-8 → UTF-8→SJIS で元に戻る（それぞれ一歩）
+        let original = "化けラッタ!! ｶﾅ ABC"
+        load(view, original)
+        run(view, 30862)
+        let utf8 = view.document.text
+        XCTAssertNotEqual(utf8, original)
+        view.setSelection(from: EditorPosition(), to: view.document.endPosition)
+        run(view, 30854)
+        XCTAssertEqual(view.document.text, original)
+        XCTAssertEqual(view.document.undo(), .success)
+        XCTAssertEqual(view.document.text, utf8, "UTF-8→SJIS を撤销")
+        XCTAssertEqual(view.document.undo(), .success)
+        XCTAssertEqual(view.document.text, original, "SJIS→UTF-8 を撤销")
+        XCTAssertEqual(view.document.redo(), .success)
+        XCTAssertEqual(view.document.redo(), .success)
+        XCTAssertEqual(view.document.text, original)
+    }
+
+    /// 変換の失敗（原版 CConversionFacade::ConvMemory：自動判別で対応していない文字コード＝SJIS のまま）は
+    /// 「変換でエラーが発生しました」を出し、文字はそのまま（原版 ConvSelectedArea も置き換える）
+    func testAutoDetectFailureShowsTheOriginalMessage() throws {
+        var messages: [String?] = []
+        let saved = EditorTextView.messageHandler
+        EditorTextView.messageHandler = { messages.append($0) }
+        defer { EditorTextView.messageHandler = saved }
+        let view = try editor("化けラッタ!!")
+        run(view, 30850)
+        XCTAssertEqual(messages, [EditorCore.resourceString(EditorTextView.ViewModeString.convertError)])
+        XCTAssertEqual(view.document.text, "化けラッタ!!")
+        // 変換できたときはメッセージなし
+        messages = []
+        load(view, "ｲｽ､ｱ･鬣ﾃ･ｿ!!")
+        run(view, 30850)
+        XCTAssertEqual(view.document.text, "化けラッタ!!")
+        XCTAssertTrue(messages.isEmpty, "\(messages)")
+    }
+
     func testCodeConversionMenusNeedSelection() throws {
         let view = try editor("abc")
         view.clearSelection()
