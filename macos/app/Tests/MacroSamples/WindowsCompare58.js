@@ -67,7 +67,7 @@ var SAMPLES = [
 	"+UxYwUTDpMMMwvwAhACE-",				// UTF-7 の「化けラッタ!!」
 	"ABCD",									// Unicode・UnicodeBE（2 バイトずつ）
 	"ｱｲｳ ｶﾞﾊﾟ 漢字 ①Ⅱ㈱",					// 半角カナ・機種依存文字
-	"Ωé한😀",								// SJIS にない文字（変換で失われる）
+	"Ωé한😀"								// SJIS にない文字（変換で失われる）。末尾に「,」を付けない（WSH の JScript は空の要素を 1 つ足す）
 ];
 var CNV = ["AutoToSJIS", "JIStoSJIS", "EUCtoSJIS", "CodeCnvUNICODEtoSJIS", "CodeCnvUNICODEBEtoSJIS", "UTF8toSJIS", "UTF7toSJIS",
 	"SJIStoJIS", "SJIStoEUC", "SJIStoUTF8", "SJIStoUTF7"];
