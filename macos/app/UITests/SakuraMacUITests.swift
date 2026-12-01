@@ -2500,6 +2500,12 @@ final class SakuraMacUITests: XCTestCase {
 
         // テキストエディット（ブラウズの代わり）は、最初から動いていなければ最後に終わらせる
         let textEdit = XCUIApplication(bundleIdentifier: "com.apple.TextEdit")
+        // 窓口のないまま長く動いているテキストエディットは開く処理が詰まることがある（「a session already exists」）。
+        // 窓口がない（開いている文書がない）ときだけ終了して起動し直させる。窓口があればユーザーの文書なので触らない
+        if textEdit.state == .runningForeground || textEdit.state == .runningBackground, textEdit.windows.count == 0 {
+            textEdit.terminate()
+            _ = waitFor(timeout: 10) { textEdit.state == .notRunning }
+        }
         let textEditWasRunning = textEdit.state == .runningForeground || textEdit.state == .runningBackground
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
 
@@ -2556,11 +2562,17 @@ final class SakuraMacUITests: XCTestCase {
 
         // ブラウズ：テキストエディットでヘッダーが開く。その窓口を閉じる
         clickMenu(app, ["ファイル", "ブラウズ"])
-        let browsed = textEdit.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "shape.h")).firstMatch
-        XCTAssertTrue(browsed.waitForExistence(timeout: 15), "テキストエディットで開いた")
+        let browsed = textEdit.windows.matching(NSPredicate(format: "title CONTAINS %@", "shape.h")).firstMatch
+        XCTAssertTrue(browsed.waitForExistence(timeout: 30), "テキストエディットで開いた：\(textEdit.windows.allElementsBoundByIndex.map(\.title))")
         if browsed.exists { keepScreenshot(browsed, "browse-1-textedit") }
+        // 失敗しても窓口を残さない（臨時ファイルは後で消える）
         if textEditWasRunning {
-            if browsed.exists { browsed.typeKey("w", modifierFlags: .command) }
+            for _ in 0..<3 where browsed.exists {
+                browsed.typeKey("w", modifierFlags: .command)
+                let dontSave = textEdit.buttons["保存しない"]
+                if dontSave.waitForExistence(timeout: 1) { dontSave.click() }
+                _ = waitFor(timeout: 3) { !browsed.exists }
+            }
         } else {
             textEdit.terminate()
         }
