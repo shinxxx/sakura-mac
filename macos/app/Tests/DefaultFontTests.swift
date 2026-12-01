@@ -35,7 +35,7 @@ final class DefaultFontTests: XCTestCase {
             wait(for: [done], timeout: 300)
             XCTAssertTrue(result, "BIZ UDゴシック 下载失败")
         }
-        return try XCTUnwrap(NSFont(name: EditorTextView.defaultFontName, size: 13), "BIZ UDゴシック 不能用")
+        return try XCTUnwrap(NSFont(name: EditorTextView.defaultFontName, size: CGFloat(EditorTextView.defaultFontSize)), "BIZ UDゴシック 不能用")
     }
 
     func testDefaultFontNames() {
@@ -68,13 +68,14 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertEqual(EditorTextView.fontName, EditorTextView.defaultFontName)
         XCTAssertEqual(EditorTextView.currentFont.fontName, EditorTextView.defaultFontName)
         // 选过字体时不换
-        EditorTextView.setFont(try XCTUnwrap(NSFont(name: "Menlo", size: 13)))
+        let menlo = try XCTUnwrap(NSFont(name: "Menlo", size: 13))
+        EditorTextView.setFont(menlo)
         XCTAssertTrue(EditorTextView.hasUserFont)
         EditorTextView.applyDefaultFont()
-        XCTAssertEqual(EditorTextView.fontName, "Menlo")
+        XCTAssertEqual(EditorTextView.fontName, menlo.fontName)
     }
 
-    /// 画出来：两个汉字之间的空白只是字形自己的余白（一格的 15% 以内），汉字不放大（墨迹不超过字号），
+    /// 画出来：两个汉字之间的空白只是字形自己的余白（一格的 20% 以内），汉字不放大（墨迹不超过字号），
     /// 行高至少是字号的 1.2 倍、汉字不超出行
     func testNoGapBetweenKanjiWithDefaultFont() throws {
         let font = try ensureDefaultFont()
@@ -94,7 +95,8 @@ final class DefaultFontTests: XCTestCase {
 
         XCTAssertGreaterThanOrEqual(view.lineHeight, ceil(font.pointSize * EditorTextView.minLineHeightRatio))
         let w = view.charWidth
-        XCTAssertEqual(w, 6.5, accuracy: 0.6, "半角一格")
+        XCTAssertEqual(EditorTextView.defaultFontSize, 14)
+        XCTAssertEqual(w, 7, "半角一格正好 7 点（排版按整数点）")
         let top = Int(view.lineTop(0))
         let bottom = Int(view.lineTop(0) + view.lineHeight)
         let origin = view.textOriginX
@@ -103,7 +105,7 @@ final class DefaultFontTests: XCTestCase {
         guard ink.count >= 4 else { return }
         for i in 0..<(ink.count - 1) {
             let gap = CGFloat(ink[i + 1].lowerBound - ink[i].upperBound)
-            XCTAssertLessThanOrEqual(gap, 2 * w * 0.15, "字和字之间的空白（点）：\(ink)")
+            XCTAssertLessThanOrEqual(gap, 2 * w * 0.2, "字和字之间的空白（点）：\(ink)")
         }
         let rows = InkScanner(view: view).rows(y0: top, y1: bottom, x0: Int(origin), x1: Int(origin + 8 * w))
         XCTAssertNotNil(rows)

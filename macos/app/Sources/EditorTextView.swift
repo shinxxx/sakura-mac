@@ -30,8 +30,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 现在默认用 Apple 提供的日文等宽字体「BIZ UDゴシック」：英文正好是汉字的一半宽，汉字・假名・英文都不用放大，
     /// 也没有空隙（Windows 10 以后也有这个字体）。它是 macOS 的“可下载字体”，没下载时启动后自动请系统下载
     /// （DefaultFontDownloader），下载好之前和下载不了时按 fallbackFontNames 的顺序用别的字体
+    /// 大小是 14 点：核心库的排版按整数点算宽度，13 点时英文 6.5 点会算成 7 点，汉字之间多出 1 点（CI 2026-12-01）。
+    /// 14 点时英文正好 7 点、汉字正好 14 点
     static let defaultFontName = "BIZUDGothic-Regular"
-    static let defaultFontSize = 13
+    static let defaultFontSize = 14
     /// 默认字体没有时：Osaka−等幅（同样英文是汉字的一半宽，也是可下载字体），最后是系统自带的 Menlo
     static let fallbackFontNames = ["Osaka-Mono", "Menlo"]
 
@@ -288,7 +290,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     private func updateFontMetrics() {
-        // 字体自己的上下（ascender − descender）比字号的 1.2 倍窄时（BIZ UDゴシック 13 点只有 13 点），
+        // 字体自己的上下（ascender − descender）比字号的 1.2 倍窄时（BIZ UDゴシック 14 点只有 14 点），
         // 上下平分加宽到 1.2 倍，免得行和行贴在一起（Menlo 本来就超过 1.2 倍，不变）
         let natural = font.ascender - font.descender
         let height = max(natural, font.pointSize * Self.minLineHeightRatio)
