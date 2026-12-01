@@ -2512,12 +2512,24 @@ final class SakuraMacUITests: XCTestCase {
         // 終了して起動し直させる。窓口があればユーザーの文書なので触らない
         for running in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit") {
             let windows = (CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
-            // 文書がなくても画面の外に名前のない窓口がある（高さ 30 の透明な窓口、開く・保存パネル用の 500×500 等）。
-            // 文書の窓口は画面にあるか、名前（タイトル）がある（最小化してもタイトルは残る）
-            let hasWindow = windows.contains {
-                guard ($0[kCGWindowOwnerPID as String] as? Int32) == running.processIdentifier, ($0[kCGWindowLayer as String] as? Int) == 0 else { return false }
-                return ($0[kCGWindowIsOnscreen as String] as? Bool) == true || !(($0[kCGWindowName as String] as? String) ?? "").isEmpty
+            // ユーザーの文書を閉じないように、どちらかで窓口が見つかれば（または分からなければ）終了しない：
+            // (1) CGWindowList：layer 0 で文書の大きさの窓口（隠した・最小化した・別のデスクトップの窓口も大きさは残る）。
+            //     文書がなくても画面の外に、高さ 30 の透明な窓口と開く・保存パネル用の (0,550) 500×500 の窓口がある。
+            //     タイトルは画面収録の権限がないと読めないので使わない
+            let cgHasWindow = windows.contains {
+                guard ($0[kCGWindowOwnerPID as String] as? Int32) == running.processIdentifier, ($0[kCGWindowLayer as String] as? Int) == 0,
+                      let bounds = $0[kCGWindowBounds as String] as? [String: Any],
+                      let x = bounds["X"] as? Double, let y = bounds["Y"] as? Double,
+                      let width = bounds["Width"] as? Double, let height = bounds["Height"] as? Double else { return false }
+                if x == 0 && y == 550 && width == 500 && height == 500 { return false }
+                return width > 100 && height > 100
             }
+            // (2) アクセシビリティ：窓口の数（隠したアプリでも読める）。読めなければ CGWindowList だけで判断する
+            //     （状態のおかしいテキストエディットは読めないことがある）
+            var value: CFTypeRef?
+            let axResult = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(running.processIdentifier), kAXWindowsAttribute as CFString, &value)
+            let axHasWindow = axResult == .success && ((value as? [AXUIElement])?.isEmpty == false)
+            let hasWindow = cgHasWindow || axHasWindow
             if hasWindow { continue }
             running.terminate()
             if !waitFor(timeout: 10, { running.isTerminated }) { running.forceTerminate() }
