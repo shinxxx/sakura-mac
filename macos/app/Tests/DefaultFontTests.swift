@@ -75,6 +75,30 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertEqual(EditorTextView.fontName, menlo.fontName)
     }
 
+    /// 以前的默认字体 Menlo 13 点保存着时换回默认（只做一次）；别的字体不动
+    func testMigrateOldDefaultFont() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "DefaultFontTests.migrate"))
+        defaults.removePersistentDomain(forName: "DefaultFontTests.migrate")
+        defaults.set("Menlo-Regular", forKey: "EditorFontName")
+        defaults.set(13, forKey: "EditorFontSize")
+        EditorTextView.migrateOldDefaultFont(defaults)
+        XCTAssertNil(defaults.string(forKey: "EditorFontName"))
+        XCTAssertEqual(defaults.integer(forKey: "EditorFontSize"), 0)
+        // 第二次以后不动（之后特意选了 Menlo 13 点的人）
+        defaults.set("Menlo", forKey: "EditorFontName")
+        defaults.set(13, forKey: "EditorFontSize")
+        EditorTextView.migrateOldDefaultFont(defaults)
+        XCTAssertEqual(defaults.string(forKey: "EditorFontName"), "Menlo")
+        // 别的字体・大小不动
+        defaults.removePersistentDomain(forName: "DefaultFontTests.migrate")
+        defaults.set("Menlo", forKey: "EditorFontName")
+        defaults.set(15, forKey: "EditorFontSize")
+        EditorTextView.migrateOldDefaultFont(defaults)
+        XCTAssertEqual(defaults.string(forKey: "EditorFontName"), "Menlo")
+        XCTAssertEqual(defaults.integer(forKey: "EditorFontSize"), 15)
+        defaults.removePersistentDomain(forName: "DefaultFontTests.migrate")
+    }
+
     /// 画出来：两个汉字之间的空白只是字形自己的余白（一格的 20% 以内），汉字不放大（墨迹不超过字号），
     /// 行高至少是字号的 1.2 倍、汉字不超出行
     func testNoGapBetweenKanjiWithDefaultFont() throws {

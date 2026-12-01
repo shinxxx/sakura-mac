@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         EditorCore.setMessageBoxHandler { text, caption, type in
             MainActor.assumeIsolated { EditorTextView.showCoreMessage(text, caption: caption, type: type) }
         }
+        // 以前的默认字体 Menlo 13 点被保存着时换回默认（2026-12-01）
+        EditorTextView.migrateOldDefaultFont()
         EditorCore.setLayoutFont(name: EditorTextView.fontName, size: EditorTextView.fontSize)
         DefaultFontDownloader.layoutUsesFallback = !EditorTextView.hasUserFont && EditorTextView.fontName != EditorTextView.defaultFontName
         NSApp.mainMenu = MainMenuBuilder.build()

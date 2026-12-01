@@ -117,6 +117,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         UserDefaults.standard.register(defaults: ["ApplePressAndHoldEnabled": false])
     }
 
+    /// 以前的默认字体（Menlo 13 点）被保存成了“用户选的字体”时，换回默认（2026-12-01，只做一次）。
+    /// 以前的版本在字体设置等处会把当时的字体原样保存，这样默认字体改了也换不过去（shin 的 Mac 上确认）。
+    /// 真的特意选了 Menlo 13 点的人要再选一次
+    static let oldDefaultMigrationKey = "EditorFontMigratedFromMenlo13"
+    static func migrateOldDefaultFont(_ defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: oldDefaultMigrationKey) else { return }
+        defaults.set(true, forKey: oldDefaultMigrationKey)
+        guard let name = defaults.string(forKey: fontNameKey), ["Menlo", "Menlo-Regular"].contains(name),
+              defaults.integer(forKey: fontSizeKey) == 13 else { return }
+        defaults.removeObject(forKey: fontNameKey)
+        defaults.removeObject(forKey: fontSizeKey)
+    }
+
     /// 默认字体下载好了（DefaultFontDownloader）：用户没选过字体时，所有窗口换成默认字体（不保存设置）
     static func applyDefaultFont() {
         guard !hasUserFont else { return }
