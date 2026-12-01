@@ -148,21 +148,37 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
     }
 
-    /// 原版のＭＳ ゴシックで全角の罫線・ローマ数字・℃・№・℡：更纱黑体里是半角的字形，用字体的 WWID 特性换成全角的字形
-    /// （罫線が 2 格いっぱいでつながる）。核心库把 Shift_JIS 的 2 字节字符排成两格（CCharWidthCache::QueryPixelWidth）。
-    /// 没有 WWID 的字体（Menlo 等）不变（放在两格的正中，见 cellOffset）
-    static func wideForm(_ font: NSFont) -> NSFont {
+    /// 字形の幅を排版の桁に合わせる字体（2026-12-01）。核心库按原版ＭＳ ゴシックの桁数で排（EditorBridge.mm）、
+    /// 更纱黑体的字形与之不同时：WWID（罫線・ローマ数字・℃ № 等を全角の字形に。罫線がつながる）、
+    /// NWID（矢印・図形・☺ 等を半角の字形に）。没有这些特性的字体（Menlo 等）不变
+    static func wideForm(_ font: NSFont) -> NSFont { withFeature(font, "WWID") }
+    static func narrowForm(_ font: NSFont) -> NSFont { withFeature(font, "NWID") }
+    private static func withFeature(_ font: NSFont, _ feature: String) -> NSFont {
         let tag = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureTag as String)
         let value = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureValue as String)
         var settings = font.fontDescriptor.object(forKey: .featureSettings) as? [[NSFontDescriptor.FeatureKey: Any]] ?? []
-        settings.append([tag: "WWID", value: 1])
+        settings.append([tag: feature, value: 1])
         let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: settings])
         return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
     }
 
-    /// wideForm を使う字（罫線、ローマ数字、℃ № ℡）
-    static func hasWideForm(_ c: unichar) -> Bool {
-        (0x2500...0x257F).contains(c) || (0x2160...0x217F).contains(c) || c == 0x2103 || c == 0x2116 || c == 0x2121
+    /// 一个字用这个字体排出来的宽度（含 OpenType 特性的替换）。字体里没有这个字时 nil
+    static func shapedAdvance(_ c: unichar, _ font: NSFont) -> CGFloat? {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: String(utf16CodeUnits: [c], count: 1),
+                                                                       attributes: [.font: font]))
+        guard let run = (CTLineGetGlyphRuns(line) as? [CTRun])?.first,
+              let runFont = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName as String].map({ $0 as! CTFont }),
+              CTFontCopyPostScriptName(runFont) as String == font.fontName else { return nil }
+        return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+    }
+
+    /// 字形与排版的宽度（cell）不同时用哪个字形
+    enum GlyphForm { case normal, wide, narrow }
+    static func glyphForm(_ c: unichar, cell: CGFloat, font: NSFont, wide: NSFont, narrow: NSFont) -> GlyphForm {
+        guard let advance = shapedAdvance(c, font) else { return .normal }
+        if advance < cell - 0.5, let w = shapedAdvance(c, wide), abs(w - cell) < 0.5 { return .wide }
+        if advance > cell + 0.5, let n = shapedAdvance(c, narrow), n <= cell + 0.5 { return .narrow }
+        return .normal
     }
 
     /// 编辑器的粗体（语法高亮的「太字」），同样关掉连字
@@ -250,9 +266,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     private(set) var font: NSFont
     private var boldFont: NSFont
-    /// 全角の罫線など用（更紗黒体の WWID。核心库把它们排成两格）
+    /// 字形の幅を桁に合わせる字体（更紗黒体の WWID・NWID）と、字ごとの選択のキャッシュ（字体が変わったら消す）
     private var wideFont: NSFont
     private var wideBoldFont: NSFont
+    private var narrowFont: NSFont
+    private var narrowBoldFont: NSFont
+    private var glyphForms: [Int: GlyphForm] = [:]
     /// 显示设置（类型别设置）。内容变化时重新取得（折り返し方法可能变了）
     private(set) var settings: EditorViewSettings
     let topMargin: CGFloat = 2
@@ -330,6 +349,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         boldFont = Self.boldFont(of: self.font)
         wideFont = Self.wideForm(self.font)
         wideBoldFont = Self.wideForm(boldFont)
+        narrowFont = Self.narrowForm(self.font)
+        narrowBoldFont = Self.narrowForm(boldFont)
         settings = document.viewSettings
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         updateFontMetrics()
@@ -449,6 +470,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         boldFont = Self.boldFont(of: font)
         wideFont = Self.wideForm(font)
         wideBoldFont = Self.wideForm(boldFont)
+        narrowFont = Self.narrowForm(font)
+        narrowBoldFont = Self.narrowForm(boldFont)
+        glyphForms.removeAll()
         document.relayout()
         settings = document.viewSettings
         updateFontMetrics()
@@ -1193,11 +1217,22 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 attributed.addAttribute(.font, value: info.bold ? boldFont : font, range: NSRange(location: i - base, length: 1))
             }
         }
-        // 原版で全角の罫線など（核心库排成两格时）：全角的字形
-        for i in visible where Self.hasWideForm(current.text.character(at: i))
-            && cellWidth(row: r, index: i, next: i + 1) >= 2 * charWidth - 0.5 {
+        // 字形の幅が桁と違う字（更紗黒体で、原版ＭＳ ゴシックの桁数と違う字）：全角・半角の字形に換える
+        for i in visible {
+            let c = current.text.character(at: i)
+            guard c >= 0x80, !UTF16.isLeadSurrogate(c), !UTF16.isTrailSurrogate(c) else { continue }
+            let cell = cellWidth(row: r, index: i, next: i + 1)
+            guard cell > 0 else { continue }
+            let key = Int(c) << 16 | Int((cell * 4).rounded())
+            let form = glyphForms[key] ?? {
+                let f = Self.glyphForm(c, cell: cell, font: font, wide: wideFont, narrow: narrowFont)
+                glyphForms[key] = f
+                return f
+            }()
+            guard form != .normal else { continue }
             let bold = (i < marks.count ? marks[i]?.bold : nil) ?? text.bold
-            attributed.addAttribute(.font, value: bold ? wideBoldFont : wideFont, range: NSRange(location: i - base, length: 1))
+            let replacement = form == .wide ? (bold ? wideBoldFont : wideFont) : (bold ? narrowBoldFont : narrowFont)
+            attributed.addAttribute(.font, value: replacement, range: NSRange(location: i - base, length: 1))
         }
         let line = CTLineCreateWithAttributedString(attributed)
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
@@ -1222,6 +1257,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             CTRunGetAdvances(run, CFRange(location: 0, length: 0), &advances)
             // 文字色・字体ごとにまとめて描く（第 32 步：検索文字列の色）
             var groups: [UInt32: ([CGGlyph], [CGPoint])] = [:]
+            // 字形比排版的宽度宽、也没有窄的字形的字（更纱黑体的「—」等，原版ＭＳ ゴシックでは半角）：横に縮めて桁に収める
+            var squeezed: [(glyph: CGGlyph, x: CGFloat, scale: CGFloat, rgb: UInt32)] = []
             for k in 0..<count {
                 let index = base + indicesInRun[k]
                 let c = current.text.character(at: index)
@@ -1230,10 +1267,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 var point = CGPoint(x: displayX(row: r, index: index), y: 0)
                 // 下一个字的下标（补充平面的字是 2 个 UTF-16）
                 let next = index + (UTF16.isLeadSurrogate(c) ? 2 : 1)
-                point.x += Self.cellOffset(advance: advances[k].width, cell: cellWidth(row: r, index: index, next: next), character: c)
+                let cell = cellWidth(row: r, index: index, next: next)
+                point.x += Self.cellOffset(advance: advances[k].width, cell: cell, character: c)
                 var rgb = index < marks.count ? marks[index]?.text ?? text.text : text.text
                 if select.display && isSelected(row: r, index: index, indices: indices) {
                     rgb = overlayTextColor(select, on: rgb)
+                }
+                if cell > 0, advances[k].width > cell + 1 {
+                    squeezed.append((glyphs[k], point.x, cell / advances[k].width, rgb))
+                    continue
                 }
                 groups[rgb, default: ([], [])].0.append(glyphs[k])
                 groups[rgb, default: ([], [])].1.append(point)
@@ -1241,6 +1283,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             for (rgb, group) in groups.sorted(by: { $0.key < $1.key }) {
                 context.setFillColor(Self.nsColor(rgb).cgColor)
                 CTFontDrawGlyphs(runFont, group.0, group.1, group.0.count, context)
+            }
+            for item in squeezed {
+                context.saveGState()
+                context.setFillColor(Self.nsColor(item.rgb).cgColor)
+                context.translateBy(x: item.x, y: 0)
+                context.scaleBy(x: item.scale, y: 1)
+                var glyph = item.glyph
+                var origin = CGPoint.zero
+                CTFontDrawGlyphs(runFont, &glyph, &origin, 1, context)
+                context.restoreGState()
             }
         }
         context.restoreGState()

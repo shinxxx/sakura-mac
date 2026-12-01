@@ -187,34 +187,31 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertEqual(cells(4), [1, 1, 1, 1])
     }
 
-    /// 每个字排几格与原版的默认字体ＭＳ ゴシック相同（Windows 上用 GDI 测的结果：CI の charwidth-windows、
-    /// CharWidthSamples/expected/msgothic.txt）。日文 Windows 字符集的全角字、带符号的拉丁字母、GBK・Big5 的记号、
-    /// 韩文、emoji 共 8000 多字。ＭＳ ゴシック没有的字（「-」）按字形的实际宽度：韩文・emoji 两格
+    /// 每个字排几格与原版的默认字体ＭＳ ゴシック相同：ＭＳ ゴシックにある BMP の字すべて（Windows 上用 GDI 测的结果：
+    /// CI の charwidth-windows、CharWidthSamples/expected/msgothic.txt）。
+    /// ＭＳ ゴシックにない字（韩文・emoji 等）は字形の実際の幅：韩文・emoji は 2 格、é 等は 1 格
     func testCellWidthsSameAsMSGothic() throws {
-        let dir = LicenseTests.root.appendingPathComponent("macos/app/Tests/CharWidthSamples")
-        let lines = try String(contentsOf: dir.appendingPathComponent("expected/msgothic.txt"), encoding: .utf8)
-            .split(separator: "\n").map { $0.split(separator: "\t").map(String.init) }
-        let chars = try String(contentsOf: dir.appendingPathComponent("chars.txt"), encoding: .utf8).split(separator: "\n").map(String.init)
-        XCTAssertEqual(lines.map(\.[0]), chars, "expected/msgothic.txt は chars.txt と同じ字（make_samples.py の後 CI で測り直す）")
-        let scalars = try chars.map { try XCTUnwrap(UInt32($0, radix: 16).flatMap(Unicode.Scalar.init)) }
-        let (view, _) = try makeView(scalars.map { String(Character($0)) }.joined(separator: "\n") + "\n")
+        let file = LicenseTests.root.appendingPathComponent("macos/app/Tests/CharWidthSamples/expected/msgothic.txt")
+        let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map { $0.split(separator: "\t").map(String.init) }
+        XCTAssertGreaterThan(lines.count, 7000)
+        let codes = try lines.map { try XCTUnwrap(UInt32($0[0], radix: 16).flatMap(Unicode.Scalar.init), $0[0]) }
+        let extra: [(Unicode.Scalar, Int)] = [("\u{AC00}", 2), ("\u{D55C}", 2), ("\u{1F600}", 2), ("\u{1F338}", 2), ("\u{E0A0}", 1)]
+        let all = codes + extra.map(\.0)
+        let (view, _) = try makeView(all.map { String(Character($0)) }.joined(separator: "\n") + "\n")
         let w = view.charWidth
-        var differences: [String] = []
-        var missingWide: [String] = []
-        for (i, line) in lines.enumerated() where line.count == 2 {
+        func cells(_ i: Int) -> Int {
             let row = view.row(i)
             XCTAssertEqual(row.start.line, i)
-            let cells = Int(((row.xs.last ?? 0) - (row.xs.first ?? 0)) / w)
-            if line[1] == "-" {
-                // ＭＳ ゴシックにない字：韩文・emoji は 2 格
-                let v = scalars[i].value
-                if ((0xAC00...0xD7A3).contains(v) || v >= 0x1F300) && cells != 2 { missingWide.append(line[0]) }
-            } else if String(cells) != line[1] {
-                differences.append("\(line[0]) \(String(Character(scalars[i]))) Mac \(cells) Windows \(line[1])")
-            }
+            return Int((((row.xs.last ?? 0) - (row.xs.first ?? 0)) / w).rounded())
+        }
+        var differences: [String] = []
+        for (i, line) in lines.enumerated() where String(cells(i)) != line[1] {
+            differences.append("\(line[0]) \(String(Character(codes[i]))) Mac \(cells(i)) Windows \(line[1])")
         }
         XCTAssertEqual(differences, [], "ＭＳ ゴシックと桁が違う字 \(differences.count) 個")
-        XCTAssertEqual(missingWide, [])
+        for (k, (scalar, expected)) in extra.enumerated() {
+            XCTAssertEqual(cells(lines.count + k), expected, String(scalar.value, radix: 16))
+        }
     }
 
     /// 字体面板（設定 > フォント設定）の「既定のフォントに戻す」：别的字体・大小から更紗黒体 14 点に戻る（2026-12-01）
@@ -296,8 +293,18 @@ final class DefaultFontTests: XCTestCase {
             XCTAssertEqual(advance(c, wide), 14, accuracy: 0.01, "\(c) の全角字形")
         }
         XCTAssertEqual(advance("×", wide), 7, accuracy: 0.01, "WWID は罫線など以外を変えない")
-        XCTAssertTrue(EditorTextView.hasWideForm(0x2500))
-        XCTAssertFalse(EditorTextView.hasWideForm(0x00D7))
+        let narrow = EditorTextView.narrowForm(EditorTextView.withoutLigatures(plain))
+        for c in ["↔", "▶", "☺", "⇒"] {
+            XCTAssertEqual(advance(c, plain), 14, accuracy: 0.01, c)
+        }
+        for c in ["↔", "▶", "☺"] {
+            XCTAssertEqual(advance(c, narrow), 7, accuracy: 0.01, "\(c) の半角字形（ＭＳ ゴシックで半角）")
+        }
+        let f = EditorTextView.withoutLigatures(plain)
+        XCTAssertEqual(EditorTextView.glyphForm(0x2500, cell: 14, font: f, wide: wide, narrow: narrow), .wide)
+        XCTAssertEqual(EditorTextView.glyphForm(0x2194, cell: 7, font: f, wide: wide, narrow: narrow), .narrow)
+        XCTAssertEqual(EditorTextView.glyphForm(0x00D7, cell: 14, font: f, wide: wide, narrow: narrow), .normal, "× は正中に置く")
+        XCTAssertEqual(EditorTextView.glyphForm(0x6F22, cell: 14, font: f, wide: wide, narrow: narrow), .normal)
         // 画出来：「────」一段の墨迹がすき間なくつながる
         let (view, _) = try makeView("────────\n")
         let top = Int(view.lineTop(0)), bottom = Int(view.lineTop(0) + view.lineHeight)
@@ -307,6 +314,20 @@ final class DefaultFontTests: XCTestCase {
         if let first = ink.first {
             XCTAssertGreaterThanOrEqual(CGFloat(first.count), 16 * view.charWidth - 2, "\(ink)")
         }
+    }
+
+    /// ＭＳ ゴシックで半角、更紗黒体で全角の字形（↔ ▶ ☺ —）：半角 1 格に収まり、隣の字に重ならない
+    func testWideGlyphsInOneCellDoNotOverlap() throws {
+        let (view, _) = try makeView("↔↔▶▶☺☺——\n")
+        let w = view.charWidth
+        let row = view.row(0)
+        XCTAssertEqual((0..<row.text.length).map { (row.xs[$0 + 1] - row.xs[$0]) / w }, [1, 1, 1, 1, 1, 1, 1, 1])
+        let top = Int(view.lineTop(0)), bottom = Int(view.lineTop(0) + view.lineHeight)
+        let origin = view.textOriginX
+        let ink = InkScanner(view: view).columns(y0: top, y1: bottom, x0: Int(origin) - 4, x1: Int(origin + 12 * w))
+        XCTAssertFalse(ink.isEmpty)
+        XCTAssertGreaterThanOrEqual(ink.first?.lowerBound ?? 0, Int(origin) - 1, "左にはみ出さない：\(ink)")
+        XCTAssertLessThanOrEqual(ink.last?.upperBound ?? 0, Int(origin + 8 * w) + 1, "右にはみ出さない：\(ink)")
     }
 
     /// 半角字形の全角字の置き場所：× などは 2 格の正中、開き引用符 “‘ は右寄せ、閉じ ”’ は左寄せ（ＭＳ ゴシックと同じ）

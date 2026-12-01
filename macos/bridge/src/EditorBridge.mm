@@ -18,6 +18,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <tuple>
@@ -242,25 +244,27 @@ std::int32_t ShowMessageWithHandler(const char16_t* text, const char16_t* captio
 }
 
 /*!
-	Shift_JIS（CP932）的 2 字节字符吗（原版的默认字体ＭＳ ゴシック里是全角的字）。
-	私用領域（外字。更紗黒体の Powerline 記号など）、サロゲートは除く
+	原版の既定のフォント「ＭＳ ゴシック」の字の桁数（1 か 2）。ＭＳ ゴシックにない字は 0。
+	表は Windows で測った結果から作る（macos/tools/charwidth/make_table.py。CI の charwidth-windows で確認）
 */
-bool IsShiftJisDoubleByte(char16_t c)
+struct MSGothicWidthRange { char16_t first; char16_t last; std::uint8_t cells; };
+constexpr MSGothicWidthRange kMSGothicWidths[] = {
+#include "MSGothicFullWidth.inc"
+};
+
+int MSGothicCells(char16_t c)
 {
-	if (c < 0x80 || (0xD800 <= c && c <= 0xDFFF) || (0xE000 <= c && c <= 0xF8FF)) return false;
-	const UniChar u = c;
-	CFStringRef string = CFStringCreateWithCharactersNoCopy(nullptr, &u, 1, kCFAllocatorNull);
-	UInt8 bytes[4] = {};
-	CFIndex used = 0;
-	const CFIndex converted = CFStringGetBytes(string, CFRangeMake(0, 1), kCFStringEncodingDOSJapanese, 0, false, bytes, sizeof(bytes), &used);
-	CFRelease(string);
-	return converted == 1 && used == 2;
+	const auto it = std::upper_bound(std::begin(kMSGothicWidths), std::end(kMSGothicWidths), c,
+		[](char16_t value, const MSGothicWidthRange& range) { return value < range.first; });
+	if (it == std::begin(kMSGothicWidths)) return 0;
+	const auto& range = *std::prev(it);
+	return c <= range.last ? range.cells : 0;
 }
 
 /*!
 	原版のＭＳ ゴシックの代わりの字体（App 同梱の更紗黒体）か。
-	这个字体里 Shift_JIS 的 2 字节字符（罫線、×°±、ギリシャ・キリル文字、“”‘’、∀∈≠ など 230 字）的字形是半角，
-	ＭＳ ゴシック里是全角：测宽度时按全角算，Windows 上做的文件的表和桁对齐（2026-12-01，shin 决定）。
+	这个字体里有的字（罫線、×°±、ギリシャ・キリル文字、“”‘’、∀∈≠ など）的字形是半角，ＭＳ ゴシック里是全角：
+	测宽度时按ＭＳ ゴシック的桁数算，Windows 上做的文件的表和桁对齐（2026-12-01，shin 决定）。
 	别的字体（用户选的 Menlo 等）照实际的宽度，与原版换字体时相同
 */
 bool EmulatesMSGothic(const char16_t* faceName)
@@ -293,9 +297,11 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	CFRelease(attributes);
 	CFRelease(string);
 	CFRelease(font);
-	// 更紗黒体：Shift_JIS 的全角字是半角的字形时按全角（ＭＳ ゴシック相同）
-	if (length == 1 && width > 0 && width < size * 0.75 && EmulatesMSGothic(faceName) && IsShiftJisDoubleByte(text[0])) {
-		return static_cast<std::int32_t>(std::lround(width * 2));
+	// 更紗黒体：ＭＳ ゴシックの桁数に合わせる（半角の字形で全角の字は 2 倍、全角の字形で半角の字は半分）
+	if (length == 1 && width > 0 && EmulatesMSGothic(faceName)) {
+		const int cells = MSGothicCells(text[0]);
+		if (cells == 2 && width < size * 0.75) return static_cast<std::int32_t>(std::lround(width * 2));
+		if (cells == 1 && width > size * 0.75) return static_cast<std::int32_t>(std::lround(width / 2));
 	}
 	return static_cast<std::int32_t>(std::lround(width));
 }
