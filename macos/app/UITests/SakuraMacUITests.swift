@@ -2500,11 +2500,19 @@ final class SakuraMacUITests: XCTestCase {
 
         // テキストエディット（ブラウズの代わり）は、最初から動いていなければ最後に終わらせる
         let textEdit = XCUIApplication(bundleIdentifier: "com.apple.TextEdit")
-        // 窓口のないまま長く動いているテキストエディットは開く処理が詰まることがある（「a session already exists」）。
-        // 窓口がない（開いている文書がない）ときだけ終了して起動し直させる。窓口があればユーザーの文書なので触らない
-        if textEdit.state == .runningForeground || textEdit.state == .runningBackground, textEdit.windows.count == 0 {
-            textEdit.terminate()
-            _ = waitFor(timeout: 10) { textEdit.state == .notRunning }
+        // 窓口のないまま長く動いているテキストエディットは開く処理が詰まり、XCUITest からも見えなくなることがある
+        // （「a session already exists」「Application com.apple.TextEdit is not running」）。XCUITest の windows は読めないので、
+        // プロセスと画面の窓口（CGWindowList。最小化した窓口も数える）で調べ、窓口がない（開いている文書がない）ときだけ
+        // 終了して起動し直させる。窓口があればユーザーの文書なので触らない
+        for running in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit") {
+            let windows = (CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
+            let hasWindow = windows.contains {
+                ($0[kCGWindowOwnerPID as String] as? Int32) == running.processIdentifier && ($0[kCGWindowLayer as String] as? Int) == 0
+            }
+            if hasWindow { continue }
+            running.terminate()
+            if !waitFor(timeout: 10, { running.isTerminated }) { running.forceTerminate() }
+            _ = waitFor(timeout: 5) { running.isTerminated }
         }
         let textEditWasRunning = textEdit.state == .runningForeground || textEdit.state == .runningBackground
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
@@ -2547,7 +2555,15 @@ final class SakuraMacUITests: XCTestCase {
         clickMenu(app, ["検索", "同名のC/C++ヘッダー(ソース)を開く"])
         let allow = app.buttons.matching(NSPredicate(format: "title IN %@ OR label IN %@", ["許可"], ["許可"])).firstMatch
         XCTAssertTrue(allow.waitForExistence(timeout: 10), "フォルダーの許可を求める対話框")
-        keepScreenshot(app.windows.firstMatch, "open-h-from-c-1-permission")
+        // 対話框（パネル）を撮る。最初に見せるのはソースのフォルダー（パネルの場所のポップアップ等にフォルダー名）
+        let allowPredicate = NSPredicate(format: "title == %@ OR label == %@", "許可", "許可")
+        let permissionPanel = ([app.sheets.firstMatch, app.dialogs.firstMatch] + app.windows.allElementsBoundByIndex.filter { !$0.title.hasPrefix("shape.") })
+            .first(where: { $0.exists && $0.buttons.matching(allowPredicate).count > 0 }) ?? app.windows.firstMatch
+        let folderName = dir.lastPathComponent
+        XCTAssertTrue(waitFor(timeout: 5) {
+            permissionPanel.descendants(matching: .any).matching(NSPredicate(format: "value == %@ OR title == %@ OR label == %@", folderName, folderName, folderName)).count > 0
+        }, "許可のパネルはソースのフォルダー（\(folderName)）を見せる")
+        keepScreenshot(permissionPanel, "open-h-from-c-1-permission")
         allow.click()
         let headerWindow = documentWindow(app, "shape.h")
         XCTAssertTrue(headerWindow.waitForExistence(timeout: 10), "ヘッダーを開いた")
