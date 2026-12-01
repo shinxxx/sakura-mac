@@ -2512,8 +2512,12 @@ final class SakuraMacUITests: XCTestCase {
         // 終了して起動し直させる。窓口があればユーザーの文書なので触らない
         for running in NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit") {
             let windows = (CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
+            // 文書がなくても高さ 30 の透明な窓口がいくつかある（メニューバー等）。文書の窓口は大きさで見分ける（最小化しても大きさは残る）
             let hasWindow = windows.contains {
-                ($0[kCGWindowOwnerPID as String] as? Int32) == running.processIdentifier && ($0[kCGWindowLayer as String] as? Int) == 0
+                guard ($0[kCGWindowOwnerPID as String] as? Int32) == running.processIdentifier, ($0[kCGWindowLayer as String] as? Int) == 0,
+                      let bounds = $0[kCGWindowBounds as String] as? [String: Any],
+                      let width = bounds["Width"] as? Double, let height = bounds["Height"] as? Double else { return false }
+                return width > 100 && height > 100
             }
             if hasWindow { continue }
             running.terminate()
@@ -2622,6 +2626,10 @@ final class SakuraMacUITests: XCTestCase {
         // （終わった App の窓口は XCUITest で数えられないので、App の状態で確かめる）
         app.activate()
         clickMenu(app, ["ファイル", "編集の全終了"])
-        XCTAssertTrue(waitFor(timeout: 15) { self.app.state == .notRunning }, "全部の窓口を閉じて App も終わった：\(app.state.rawValue)")
+        // XCUIApplication.state は終わった後も更新されないことがあるのでプロセスで調べる
+        let sandboxID = Bundle(url: appURL)?.bundleIdentifier ?? ""
+        XCTAssertFalse(sandboxID.isEmpty)
+        XCTAssertTrue(waitFor(timeout: 15) { NSRunningApplication.runningApplications(withBundleIdentifier: sandboxID).isEmpty },
+                      "全部の窓口を閉じて App も終わった")
     }
 }
