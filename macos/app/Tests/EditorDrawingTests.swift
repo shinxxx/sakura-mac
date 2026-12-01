@@ -303,13 +303,13 @@ final class EditorDrawingTests: XCTestCase {
 
     /// 半角的 ASCII（编辑字体自己的字形）不放大
     func testAsciiGlyphsUnchanged() {
-        load("==\nab\n")
+        load("!!\nab\n")	// BIZ UDゴシック 的「=」占满一格，两个连在一起，所以用「!」
         view.setCaret(EditorPosition(line: 1, column: 0))
         let w = CGFloat(document.charWidth)
         let top = view.lineTop(0)
         let ink = inkColumns(y0: Int(top), y1: Int(top + view.lineHeight), x0: Int(view.textOriginX) + 1, x1: Int(view.textOriginX + 2 * w))
-        XCTAssertEqual(ink.count, 2, "两个「=」：\(ink)")
-        for range in ink { XCTAssertLessThan(CGFloat(range.count), w, "「=」在一格之内：\(ink)") }
+        XCTAssertEqual(ink.count, 2, "两个「!」：\(ink)")
+        for range in ink { XCTAssertLessThan(CGFloat(range.count), w, "「!」在一格之内：\(ink)") }
     }
 
     // MARK: - 字体
