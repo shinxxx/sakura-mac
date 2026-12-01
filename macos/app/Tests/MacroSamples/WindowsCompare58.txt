@@ -104,3 +104,6 @@ view.ctrlcode=<1> def<CRLF>ghi @1:2 0[] R=view
 view.move=<1> def<CRLF>ghi @2:1 0[] R=view
 view.off=<1> def<CRLF>ghi @2:1 0[] R=
 view.off.char=A<1> def<CRLF>ghi @1:2 0[] R=
+dialog=変換でエラーが発生しました
+dialog=変換でエラーが発生しました
+dialog=変換でエラーが発生しました

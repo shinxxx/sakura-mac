@@ -319,6 +319,12 @@ void SetTextMeasureFunction(TextMeasureFunction func)
 	if (IsStarted()) ApplyLayoutFont();	// 测量方法变了，宽度的缓存重新开始
 }
 
+void SetMessageBoxFunction(MessageBoxFunction func)
+{
+	static_assert(std::is_same_v<MessageBoxFunction, sakura::platform::MessageBoxFunction>);	// 平台层的接口と同じ型
+	sakura::platform::SetMessageBoxFunction(func);
+}
+
 void SetLayoutFont(const Text& faceName, std::int32_t size)
 {
 	LOGFONT lf{};

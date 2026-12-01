@@ -695,6 +695,13 @@ NS_SWIFT_NAME(EditorCore)
 */
 + (void)useCoreTextMeasurement NS_SWIFT_NAME(useCoreTextMeasurement());
 /*!
+	核心库的消息框（第 58 步。原版 ErrorMessage・WarningMessage 等，例如コード変換の失敗）を表示する block。
+	引数は文字・タイトル・種類（MB_OK・MB_ICONxxx 等），戻り値は IDOK（1）・IDYES（6）等。
+	nil（既定）のときは標準エラー出力に書く。
+*/
++ (void)setMessageBoxHandler:(nullable NSInteger (^)(NSString *text, NSString *caption, NSUInteger type))handler
+	NS_SWIFT_NAME(setMessageBoxHandler(_:));
+/*!
 	排版用的字体：字体名和大小（点）。已经打开的文档要调用 -relayout。
 	字体名是 Core Text 能找到的名字（例如 "Menlo"）。
 */

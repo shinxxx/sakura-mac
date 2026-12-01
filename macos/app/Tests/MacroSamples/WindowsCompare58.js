@@ -9,6 +9,7 @@
 // Windows：CI の macro-windows が macos/tools/macro/windows-macro.ps1 で sakura.exe -M= で実行し、文書を同じファイルと比べる。
 // Base64デコード・uudecode は保存ダイアログ、ファイルのプロパティはダイアログなので、ここでは比べない
 // （デコードは核心库のテストが原版 tests1 の test-cdecode.cpp と同じ例で確かめる）。
+// コード変換の失敗（原版 ConvMemory の「変換でエラーが発生しました」）のダイアログは、Mac・Windows とも最後に「dialog=<文字>」で足す。
 var R = [];
 
 function put(name, value) {

@@ -227,6 +227,19 @@ CTFontRef CopyFont(const char16_t* faceName, std::int32_t size)
 	return static_cast<CTFontRef>(CFRetain(g_font));
 }
 
+//! 核心库的消息框（第 58 步）：App 登记的 block（+setMessageBoxHandler:）
+static NSInteger (^g_messageBoxHandler)(NSString *, NSString *, NSUInteger) = nil;
+
+std::int32_t ShowMessageWithHandler(const char16_t* text, const char16_t* caption, std::uint32_t type)
+{
+	NSInteger (^handler)(NSString *, NSString *, NSUInteger) = g_messageBoxHandler;
+	if (!handler) return 1;	// IDOK（登记被取消的瞬间）
+	auto str = [](const char16_t* p) {
+		return p ? ToNSString(core::Text(p)) : @"";
+	};
+	return static_cast<std::int32_t>(handler(str(text), str(caption), type));
+}
+
 /*!
 	文字宽度（点）。与 GetTextExtentPoint32 相同，返回整数（四舍五入）。
 	这个字体里没有的字符（例如 Menlo 的汉字）由 Core Text 换成其他字体（Hiragino 等）来测，
@@ -904,6 +917,12 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 + (void)useCoreTextMeasurement
 {
 	core::SetTextMeasureFunction(&MeasureWithCoreText);
+}
+
++ (void)setMessageBoxHandler:(nullable NSInteger (^)(NSString *, NSString *, NSUInteger))handler
+{
+	g_messageBoxHandler = [handler copy];
+	core::SetMessageBoxFunction(handler ? &ShowMessageWithHandler : nullptr);
 }
 
 + (void)setLayoutFontName:(NSString *)name size:(NSInteger)size

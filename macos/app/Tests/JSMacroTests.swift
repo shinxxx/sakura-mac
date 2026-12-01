@@ -286,11 +286,17 @@ final class JSMacroTests: XCTestCase {
 
     /// 第 58 步：コード変換 11 個とビューモード（書き換えの機能が何もしない）を Windows 版と比べる
     func testWindowsCompare58() throws {
+        // コード変換の失敗（原版 CConversionFacade::ConvMemory の ErrorMessage）は Windows 側と同じく「dialog=<文字>」で最後に足す
+        var dialogs: [String] = []
+        let savedHandler = EditorTextView.messageHandler
+        EditorTextView.messageHandler = { if let text = $0 { dialogs.append(text) } }
+        defer { EditorTextView.messageHandler = savedHandler }
         try runSample("WindowsCompare58")
         XCTAssertTrue(popups.isEmpty, "\(popups)")
         XCTAssertTrue(errors.isEmpty, "\(errors)")
         var lines = text.components(separatedBy: "\n")
         if lines.last == "" { lines.removeLast() }
+        lines += dialogs.map { "dialog=" + $0.replacingOccurrences(of: "\n", with: "<LF>") }
         let actual = lines.joined(separator: "\n")
         guard let expectedPath = Bundle(for: Self.self).path(forResource: "WindowsCompare58", ofType: "txt", inDirectory: "MacroSamples") else {
             XCTFail("期待値（Windows 版の結果）がない。Mac 版の結果：\n\(actual)")

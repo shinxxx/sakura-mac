@@ -718,6 +718,14 @@ using TextMeasureFunction = std::int32_t (*)(const char16_t* faceName, std::int3
 void SetTextMeasureFunction(TextMeasureFunction func);
 
 /*!
+	显示消息框的函数（第 58 步。界面层用 NSAlert 实现）：文字、标题、种类（MB_OK・MB_ICONxxx 等，原版 ::MessageBox 的 uType），
+	返回 IDOK（1）・IDYES（6）等。核心库里原版的 ErrorMessage・WarningMessage 等（例如コード変換の失敗
+	「変換でエラーが発生しました」）用这个函数显示。没有登记时写到标准错误输出（单元测试用）。
+*/
+using MessageBoxFunction = std::int32_t (*)(const char16_t* text, const char16_t* caption, std::uint32_t type);
+void SetMessageBoxFunction(MessageBoxFunction func);
+
+/*!
 	排版用的字体（原版的共通设置「フォント」）。字体名和大小（点）。
 	字符宽度用界面层登记的测量函数（Core Text）来测，与原版相同：
 	等宽字体里比半角宽的字符一律算半角的 2 倍。
