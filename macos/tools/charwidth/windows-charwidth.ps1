@@ -6,7 +6,7 @@
 # 原版 CCharWidthCache::QueryPixelWidth と同じ：GetTextExtentPoint32W で測り、等幅フォントで半角（'a'）より
 # 少しでも広ければ全角（2 桁）。ＭＳ ゴシックにない字は「-」（原版も他のフォントで描く。Mac 版の規則は DefaultFontTests）
 #   BMP の字（U+0020–U+FFFF、サロゲート・私用領域を除く）のうちＭＳ ゴシックにある字をすべて測る
-#   出力: <OutDir>\msgothic.txt（16 進のコードポイント TAB 桁数）。ＭＳ ゴシックにない字は出さない
+#   出力: <OutDir>\msgothic.txt（16 進のコードポイント TAB 桁数（幅 0 は 0） TAB 幅 px）。ＭＳ ゴシックにない字は出さない
 param(
     [Parameter(Mandatory = $true)][string]$OutDir
 )
@@ -54,8 +54,8 @@ for ($cp = 0x20; $cp -le 0xFFFF; $cp++) {
     $s = [string][char]$cp
     if (-not [CharWidthWin32]::Has($s)) { continue }
     $w = [CharWidthWin32]::Width($s)
-    $cells = if ($w -gt $half) { 2 } else { 1 }
-    $lines.Add(('{0:X4}' -f $cp) + "`t$cells")
+    $cells = if ($w -eq 0) { 0 } elseif ($w -gt $half) { 2 } else { 1 }
+    $lines.Add(('{0:X4}' -f $cp) + "`t$cells`t$w")
 }
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'msgothic.txt'), ($lines -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
 "$($lines.Count) chars"

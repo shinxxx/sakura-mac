@@ -22,7 +22,7 @@ final class BundledFontTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: url), try Data(contentsOf: original), file)
         }
         let license = try XCTUnwrap(L10n.bundle.resourceURL?.appendingPathComponent("Fonts/\(BundledFonts.licenseFile)"))
-        XCTAssertTrue(try String(contentsOf: license, encoding: .utf8).contains("SIL OPEN FONT LICENSE Version 1.1"), "OFL は字体と一緒に配布する")
+        XCTAssertTrue(try String(contentsOf: license, encoding: .utf8).contains("SIL Open Font License, Version 1.1"), "OFL は字体と一緒に配布する")
         // 「ライセンス情報」の原文も同じ
         XCTAssertEqual(try Data(contentsOf: license),
                        try Data(contentsOf: Self.root.appendingPathComponent("macos/app/Resources/Licenses/SarasaGothic-LICENSE.txt")))

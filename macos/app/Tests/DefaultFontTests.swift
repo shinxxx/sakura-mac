@@ -113,8 +113,13 @@ final class DefaultFontTests: XCTestCase {
         func glyph(_ s: String, _ language: String) -> CGGlyph {
             glyphs(s, [.font: font, NSAttributedString.Key(kCTLanguageAttributeName as String): language]).first ?? 0
         }
+        let plain = try ensureDefaultFont()
+        func plainGlyph(_ s: String, _ language: String) -> CGGlyph {
+            glyphs(s, [.font: plain, NSAttributedString.Key(kCTLanguageAttributeName as String): language]).first ?? 0
+        }
         for kanji in ["骨", "直", "令", "海", "刃"] {
-            XCTAssertNotEqual(glyph(kanji, "ja"), glyph(kanji, "zh-Hans"), kanji)
+            XCTAssertNotEqual(glyph(kanji, "ja"), glyph(kanji, "zh-Hans"),
+                              "\(kanji) 特性設定あり ja/zh-Hans/zh-Hant \(glyph(kanji, "ja"))/\(glyph(kanji, "zh-Hans"))/\(glyph(kanji, "zh-Hant")) 特性設定なし \(plainGlyph(kanji, "ja"))/\(plainGlyph(kanji, "zh-Hans"))/\(plainGlyph(kanji, "zh-Hant"))")
         }
         XCTAssertNotEqual(glyph("骨", "zh-Hant"), glyph("骨", "zh-Hans"))
         // 编辑器画的属性：有假名时日本写法
@@ -144,12 +149,13 @@ final class DefaultFontTests: XCTestCase {
     /// 默认字体的编辑视图（窗口里）
     private func makeView(_ text: String, document given: EditorDocument? = nil, font other: NSFont? = nil) throws -> (EditorTextView, NSFont) {
         var font = try ensureDefaultFont()
-        let document = try given ?? XCTUnwrap(EditorDocument())
+        // 字体を先に決めてから文書を作る（文書の半角幅は作った時の字体）
         EditorTextView.resetFont()
         if let other {
             EditorTextView.setFont(other)
             font = other
         }
+        let document = try given ?? XCTUnwrap(EditorDocument())
         let view = EditorTextView(document: document, font: font)
         let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 600, height: 300),
                               styleMask: [.titled], backing: .buffered, defer: false)
@@ -324,10 +330,14 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertEqual((0..<row.text.length).map { (row.xs[$0 + 1] - row.xs[$0]) / w }, [1, 1, 1, 1, 1, 1, 1, 1])
         let top = Int(view.lineTop(0)), bottom = Int(view.lineTop(0) + view.lineHeight)
         let origin = view.textOriginX
-        let ink = InkScanner(view: view).columns(y0: top, y1: bottom, x0: Int(origin) - 4, x1: Int(origin + 12 * w))
+        let ink = InkScanner(view: view).columns(y0: top, y1: bottom, x0: Int(origin), x1: Int(origin + 12 * w))  // 左は行番号の区切り線
         XCTAssertFalse(ink.isEmpty)
-        XCTAssertGreaterThanOrEqual(ink.first?.lowerBound ?? 0, Int(origin) - 1, "左にはみ出さない：\(ink)")
-        XCTAssertLessThanOrEqual(ink.last?.upperBound ?? 0, Int(origin + 8 * w) + 1, "右にはみ出さない：\(ink)")
+        XCTAssertGreaterThanOrEqual(ink.first?.lowerBound ?? 0, Int(origin), "左の桁から始まる：\(ink)")
+        let f = view.font
+        let diag = "↔▶☺—".utf16.map { c in
+            "\(String(utf16CodeUnits: [c], count: 1)) adv \(EditorTextView.shapedAdvance(c, f) ?? -1) narrow \(EditorTextView.shapedAdvance(c, EditorTextView.narrowForm(f)) ?? -1) form \(EditorTextView.glyphForm(c, cell: w, font: f, wide: EditorTextView.wideForm(f), narrow: EditorTextView.narrowForm(f)))"
+        }.joined(separator: ", ")
+        XCTAssertLessThanOrEqual(ink.last?.upperBound ?? 0, Int(origin + 8 * w) + 1, "右にはみ出さない：\(ink) origin \(origin) w \(w) xs \(row.xs) \(diag)")
     }
 
     /// 半角字形の全角字の置き場所：× などは 2 格の正中、開き引用符 “‘ は右寄せ、閉じ ”’ は左寄せ（ＭＳ ゴシックと同じ）

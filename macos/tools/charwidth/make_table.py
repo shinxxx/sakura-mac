@@ -30,7 +30,9 @@ def generate():
     for line in SRC.read_text(encoding='utf-8').splitlines():
         if not line:
             continue
-        code, cells = line.split('\t')
+        code, cells = line.split('\t')[:2]
+        if cells == '0':
+            continue	# 幅 0（結合文字・書式文字）は実際の幅のまま
         (full if cells == '2' else half).add(int(code, 16))
     out = ['// 自動生成（macos/tools/charwidth/make_table.py）。編集しないこと',
            '// ＭＳ ゴシック（原版の既定のフォント）の字：{ 最初, 最後, 桁数 }。表にない字はＭＳ ゴシックにない',

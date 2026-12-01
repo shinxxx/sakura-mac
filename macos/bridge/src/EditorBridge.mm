@@ -297,11 +297,16 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	CFRelease(attributes);
 	CFRelease(string);
 	CFRelease(font);
-	// 更紗黒体：ＭＳ ゴシックの桁数に合わせる（半角の字形で全角の字は 2 倍、全角の字形で半角の字は半分）
-	if (length == 1 && width > 0 && EmulatesMSGothic(faceName)) {
-		const int cells = MSGothicCells(text[0]);
-		if (cells == 2 && width < size * 0.75) return static_cast<std::int32_t>(std::lround(width * 2));
-		if (cells == 1 && width > size * 0.75) return static_cast<std::int32_t>(std::lround(width / 2));
+	// 更紗黒体（半角＝字号的一半）：ＭＳ ゴシックにある字はその桁数ちょうど（字形の幅・代わりのフォントの幅によらない）。
+	// ＭＳ ゴシックにない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
+	if (EmulatesMSGothic(faceName) && width > 0) {
+		if (length == 1) {
+			if (const int cells = MSGothicCells(text[0]); cells > 0) {
+				return static_cast<std::int32_t>(std::lround(size * 0.5 * cells));
+			}
+		} else if (length == 2 && 0xD800 <= text[0] && text[0] <= 0xDBFF && width > size * 0.75) {
+			return size;
+		}
 	}
 	return static_cast<std::int32_t>(std::lround(width));
 }
