@@ -146,7 +146,7 @@ TEST(MacDecodeTest, UuDecode)
 	r = UuDecode(u"  begin 644 a b.txt\r\n!<P  \r\n \r\nend\r\n");
 	ASSERT_TRUE(r.has_value());
 	EXPECT_EQ("s", r->data);
-	EXPECT_EQ(u"a b.txt", r->fileName);
+	EXPECT_EQ(u"a", r->fileName);	// 原版 CheckUUHeader：ファイル名は空白で区切られる（空白を含む名前は最初の語だけ）
 	EXPECT_EQ(std::nullopt, UuDecode(u""));
 	EXPECT_EQ(std::nullopt, UuDecode(u"begin 666 test\n!<P  \n \nend\n"));	// 改行が CRLF でない
 	EXPECT_EQ(std::nullopt, UuDecode(u"begin 666 test\r\n!<P  \r\n \r\nen"));	// end がない
