@@ -413,7 +413,8 @@ final class CopyCommandTests: XCTestCase {
         typealias C = MacroHost.Code
         pasteboard.clearContents()
         // mode -2：CF_UNICODETEXT・SAKURAClipW だけ
-        XCTAssertEqual(function(C.setClipboardByFormat, [.string("xy"), .string("CF_UNICODETEXT"), .int(-2), .int(-1)]), .int(1))
+        // 原版と同じく、文字は設定されるが戻り値は失敗（SetText が片方の形式しか作らない）
+        XCTAssertEqual(function(C.setClipboardByFormat, [.string("xy"), .string("CF_UNICODETEXT"), .int(-2), .int(-1)]), .int(0))
         XCTAssertEqual(clipboard, "xy")
         XCTAssertEqual(function(C.setClipboardByFormat, [.string("xy"), .string("CF_TEXT"), .int(-2), .int(-1)]), .int(0))
         // バイナリで CF_UNICODETEXT（UTF-16LE のバイト列）

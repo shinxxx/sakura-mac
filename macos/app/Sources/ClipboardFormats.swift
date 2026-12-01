@@ -152,7 +152,9 @@ extension EditorTextView {
             // CF_UNICODETEXT・SAKURAClipW だけ
             guard format == .unicodeText || format == .sakura else { return false }
             pasteboard.addTypes([.string], owner: nil)
-            return pasteboard.setString(text, forType: .string)
+            pasteboard.setString(text, forType: .string)
+            // 原版 SetText は形式を一つに限ると、もう片方（CF_UNICODETEXT・SAKURAClipW）を作らないので失敗を返す（設定はされる）
+            return false
         }
         guard let data = EditorCore.clipboardEncode(text, mode: mode, endMode: endMode) else { return false }
         switch format {

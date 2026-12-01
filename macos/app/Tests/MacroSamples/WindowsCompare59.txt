@@ -1,0 +1,117 @@
+Copy.all=abcdefghijklmnopqrstuvw<CRLF>xyz<CRLF>end @1:1 1[abcdefghijklmnopqrstuvw<CRLF>xyz<CRLF>end]
+Copy.part=cdefghijklmnopqrstuvw<CRLF>x @2:2 1[cdefghijklmnopqrstuvw<CRLF>x]
+Copy.wrapped=efghijklmn @1:15 1[efghijklmn]
+Copy.box=bc<CRLF>lm<CRLF>vw<CRLF>yz<CRLF> @2:4 2[bc<CRLF>lm<CRLF>vw<CRLF>yz<CRLF>]
+Copy.none.wrapline=abcdefghij @1:3 0[]
+Copy.none.lastline=end @3:2 0[]
+CopyAddCRLF.all=abcdefghij<CRLF>klmnopqrst<CRLF>uvw<CRLF>xyz<CRLF>end<CRLF> @1:1 1[abcdefghijklmnopqrstuvw<CRLF>xyz<CRLF>end]
+CopyAddCRLF.part=cdefghij<CRLF>klmnopqrst<CRLF>uvw<CRLF>x @2:2 1[cdefghijklmnopqrstuvw<CRLF>x]
+CopyAddCRLF.wrapped=efghij<CRLF>klmn @1:15 1[efghijklmn]
+CopyAddCRLF.box=bc<CRLF>lm<CRLF>vw<CRLF>yz<CRLF> @2:4 2[bc<CRLF>lm<CRLF>vw<CRLF>yz<CRLF>]
+CopyAddCRLF.none.wrapline=abcdefghij<CRLF> @1:3 0[]
+CopyAddCRLF.none.lastline=end<CRLF> @3:2 0[]
+CopyCRLF.all=abcdefghijklmnopqrstuvw<CRLF>xyz<CRLF>end @1:1 1[abcdefghijklmnopqrstuvw<CRLF>xyz<CRLF>end]
+CopyCRLF.part=cdefghijklmnopqrstuvw<CRLF>x @2:2 1[cdefghijklmnopqrstuvw<CRLF>x]
+CopyCRLF.wrapped=efghijklmn @1:15 1[efghijklmn]
+CopyCRLF.box=bc<CRLF>lm<CRLF>vw<CRLF>yz<CRLF> @2:4 2[bc<CRLF>lm<CRLF>vw<CRLF>yz<CRLF>]
+CopyCRLF.none.wrapline=abcdefghij @1:3 0[]
+CopyCRLF.none.lastline=end @3:2 0[]
+CopyCRLF.mixed=a<CRLF>b<CRLF>c<CRLF>d @4:2 1[a<LF>b<CR>c<CRLF>d]
+CopyAddCRLF.mixed=a<LF>b<CR>c<CRLF>d<CRLF> @4:2 1[a<LF>b<CR>c<CRLF>d]
+CopyLines.part=abcdefghijklmnopqrstuvw<CRLF>xyz<CRLF> @3:1 1[abcdefghijklmnopqrstuvw<CRLF>xyz<CRLF>]
+CopyLines.tolinehead=xyz<CRLF> @3:1 1[xyz<CRLF>]
+CopyLines.backward=xyz<CRLF>12345<CRLF> @4:1 1[xyz<CRLF>12345<CRLF>]
+CopyLines.wrapline=klmnopqrst @1:21 1[klmnopqrst]
+CopyLines.lastline=end @4:4 1[end]
+CopyLines.box=xyz<CRLF>12345<CRLF> @4:1 1[xyz<CRLF>12345<CRLF>]
+CopyLines.none=xyz<CRLF>12345<CRLF> @2:2 0[]
+CopyLinesAsPassage.part=> abcdefghij<CRLF>> klmnopqrst<CRLF>> uvw<CRLF>> xyz<CRLF> @3:1 1[abcdefghijklmnopqrstuvw<CRLF>xyz<CRLF>]
+CopyLinesAsPassage.tolinehead=> xyz<CRLF> @3:1 1[xyz<CRLF>]
+CopyLinesAsPassage.backward=> xyz<CRLF>> 12345<CRLF> @4:1 1[xyz<CRLF>12345<CRLF>]
+CopyLinesAsPassage.wrapline=> klmnopqrst<CRLF> @1:21 1[klmnopqrst]
+CopyLinesAsPassage.lastline=> end<CRLF> @4:4 1[end]
+CopyLinesAsPassage.box=> xyz<CRLF>> 12345<CRLF> @4:1 1[xyz<CRLF>12345<CRLF>]
+CopyLinesAsPassage.none=> xyz<CRLF>> 12345<CRLF> @2:2 0[]
+CopyLinesWithLineNumber.part=  1:abcdefghij<CRLF>  2:klmnopqrst<CRLF>  3:uvw<CRLF>  4:xyz<CRLF> @3:1 1[abcdefghijklmnopqrstuvw<CRLF>xyz<CRLF>]
+CopyLinesWithLineNumber.tolinehead=  4:xyz<CRLF> @3:1 1[xyz<CRLF>]
+CopyLinesWithLineNumber.backward=  4:xyz<CRLF>  5:12345<CRLF> @4:1 1[xyz<CRLF>12345<CRLF>]
+CopyLinesWithLineNumber.wrapline=  2:klmnopqrst<CRLF> @1:21 1[klmnopqrst]
+CopyLinesWithLineNumber.lastline=  6:end<CRLF> @4:4 1[end]
+CopyLinesWithLineNumber.box=  4:xyz<CRLF>  5:12345<CRLF> @4:1 1[xyz<CRLF>12345<CRLF>]
+CopyLinesWithLineNumber.none=  4:xyz<CRLF>  5:12345<CRLF> @2:2 0[]
+CopyLinesAsPassage.noselection= @1:1 0[]
+CopyColorHtml.text.all=<pre style="background-color:#fffbf0">a&lt;b&gt; &amp; "c"<CRLF>  tab<TAB>here<CRLF>end</pre> @1:1 1[a<b> & "c"<CRLF>  tab<TAB>here<CRLF>end]
+CopyColorHtml.text.part=<pre style="background-color:#fffbf0">&lt;b&gt; &amp; "c"<CRLF>  t</pre> @2:4 1[<b> & "c"<CRLF>  t]
+CopyColorHtml.text.box=<pre style="background-color:#fffbf0">&lt;b<CRLF> t<CRLF>nd<CRLF></pre> @3:4 2[<b<CRLF> t<CRLF>nd<CRLF>]
+CopyColorHtmlWithLineNumber.text.all=<pre style="background-color:#fffbf0">1:a&lt;b&gt; &amp; "c"<CRLF>2:  tab<TAB>here<CRLF>3:end</pre> @1:1 1[a<b> & "c"<CRLF>  tab<TAB>here<CRLF>end]
+CopyColorHtmlWithLineNumber.text.tolinehead=<pre style="background-color:#fffbf0">2:  tab<TAB>here<CRLF></pre> @3:1 1[  tab<TAB>here<CRLF>]
+CopyColorHtml.cpp.all=<pre style="background-color:#fffbf0"><span style="color:#0000ff;background-color:#fffbf0">#include</span><span style="color:#000000;background-color:#fffbf0"> &lt;stdio.h&gt;<CRLF></span><span style="color:#0000ff;background-color:#fffbf0">int</span><span style="color:#000000;background-color:#fffbf0"> main(</span><span style="color:#0000ff;background-color:#fffbf0">void</span><span style="color:#000000;background-color:#fffbf0">) { </span><span style="color:#008000;background-color:#fffbf0">// entry</span><span style="color:#000000;background-color:#fffbf0"><CRLF><TAB></span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> printf(</span><span style="color:#800040;background-color:#fffbf0">"%d\n"</span><span style="color:#000000;background-color:#fffbf0">, </span><span style="color:#eb0000;background-color:#fffbf0">42</span><span style="color:#000000;background-color:#fffbf0">); </span><span style="color:#008000;background-color:#fffbf0">/* x<CRLF>y */</span><span style="color:#000000;background-color:#fffbf0"> }</span></pre> @1:1 1[#include <stdio.h><CRLF>int main(void) { // entry<CRLF><TAB>return printf("%d\n", 42); /* x<CRLF>y */ }]
+CopyColorHtml.cpp.part=<pre style="background-color:#fffbf0"><span style="color:#000000;background-color:#fffbf0">main(</span><span style="color:#0000ff;background-color:#fffbf0">void</span><span style="color:#000000;background-color:#fffbf0">) { </span><span style="color:#008000;background-color:#fffbf0">// entry</span><span style="color:#000000;background-color:#fffbf0"><CRLF><TAB></span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> p</span></pre> @3:10 1[main(void) { // entry<CRLF><TAB>return p]
+CopyColorHtmlWithLineNumber.cpp.comment=<pre style="background-color:#fffbf0">3:<TAB><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> printf(</span><span style="color:#800040;background-color:#fffbf0">"%d\n"</span><span style="color:#000000;background-color:#fffbf0">, </span><span style="color:#eb0000;background-color:#fffbf0">42</span><span style="color:#000000;background-color:#fffbf0">); </span><span style="color:#008000;background-color:#fffbf0">/* x<CRLF></span>4:<span style="color:#008000;background-color:#fffbf0">y */</span><span style="color:#000000;background-color:#fffbf0"> }</span></pre> @4:3 1[2); /* x<CRLF>y ]
+CopyColorHtmlWithLineNumber.cpp.box=<pre style="background-color:#fffbf0">2:<span style="color:#0000ff;background-color:#fffbf0">int</span><span style="color:#000000;background-color:#fffbf0"> main(</span><span style="color:#0000ff;background-color:#fffbf0">v</span><CRLF>3:<span style="color:#000000;background-color:#fffbf0"><TAB></span><span style="color:#0000ff;background-color:#fffbf0">return</span><CRLF></pre> @3:8 2[int main(v<CRLF><TAB>return<CRLF>]
+CopyColorHtmlWithLineNumber.cpp.wrap=<pre style="background-color:#fffbf0">2:<span style="color:#0000ff;background-color:#fffbf0">int</span><span style="color:#000000;background-color:#fffbf0"> main(</span><span style="color:#0000ff;background-color:#fffbf0">v</span><span style="color:#0000ff;background-color:#fffbf0">oid</span><span style="color:#000000;background-color:#fffbf0">) { </span><span style="color:#008000;background-color:#fffbf0">// </span><span style="color:#008000;background-color:#fffbf0">entry</span><span style="color:#000000;background-color:#fffbf0"><CRLF></span></pre> @3:1 1[int main(void) { // entry<CRLF>]
+html.include=1,1
+html.cfhtml=Version:0.9<CRLF>StartHTML:00000097<CRLF>EndHTML:00000229<CRLF>StartFragment:00000134<CRLF>EndFragment:00000193<CRLF><html><body><CRLF><!--StartFragment --><CRLF><pre style="background-color:#fffbf0">x&lt;y&gt;<CRLF>ã</pre><CRLF><!--EndFragment--><CRLF></body></html><CRLF>
+html.utf8=Version:0.9<CRLF>StartHTML:00000097<CRLF>EndHTML:00000229<CRLF>StartFragment:00000134<CRLF>EndFragment:00000193<CRLF><html><body><CRLF><!--StartFragment --><CRLF><pre style="background-color:#fffbf0">x&lt;y&gt;<CRLF>あ</pre><CRLF><!--EndFragment--><CRLF></body></html><CRLF>
+keybind.count=304 len=12091 hash=959479098
+keybind.0=キー<TAB>機能名<TAB>関数名<TAB>機能番号<TAB>キーマクロ記録可/不可
+keybind.1=-----<TAB>-----<TAB>-----<TAB>-----<TAB>-----
+keybind.2=ダブルクリック<TAB>現在位置の単語選択<TAB>SelectWord<TAB>30400<TAB>○
+CopyTag.untitled=before
+CopyTag.saved=<PATH> (2,6): 
+CopyTag.selection=<PATH> (2,2):  1[bc<CRLF>d]
+include.text=1,1,1,1,1,1,0,0,0,0,0,0,0
+get.unicode.-2=abc
+get.sakura.-2=abc
+get.oem.-2=abc
+get.text.-2=
+get.unicode.-1=61 00 62 00 63 00 00 00
+get.unicode.-1.wcs=61 00 62 00 63 00
+get.sakura.-1=03 00 00 00 61 00 62 00 63 00 00 00
+get.text.-1.str=61 62 63
+get.unicode.3=abc
+get.text.0=abc
+get.text.4=abc
+get.text.99=abc
+get.bitmap=[]
+get.none=[]
+get.unicode.-2.ja=日本語
+get.unicode.-1.ja=E5 65 2C 67 9E 8A 00 00
+include.column=1,1,1,1,1,1,0,0,0,1,0,0,0
+include.line=1,1,1,1,1,1,0,0,0,0,1,0,0
+set.custom=1
+include.custom=1,1,1,1,1,1,0,0,0,0,0,1,0
+get.custom.-1=71 E9 FF base
+set.custom.utf8=1
+get.custom.utf8=E3 81 82 E3 81 84 00 あい
+set.custom.utf8.end4=1
+get.custom.utf8.end4=E3 81 84 00 00 00 00
+set.custom.sjis=1
+get.custom.sjis=82 A0 82 A2 00 あい あい
+set.custom.utf16=1
+get.custom.utf16=42 30 44 30 00 00 あい
+set.custom.utf16be=1
+get.custom.utf16be=30 42 30 44 あい
+set.custom.euc=1
+get.custom.euc=A4 A2 A4 A4 00 あい
+set.custom.jis=1
+get.custom.jis=1B 24 42 24 22 24 24 1B 28 42 あい
+set.custom.utf7=1
+get.custom.utf7=2B 4D 45 49 77 52 41 2D 00 あい
+set.custom.binary.fail=0
+set.custom.code.fail=0
+set.empty.fail=0
+set.custom.-2.fail=0
+set.text.-2.fail=0
+after.fail=2B 4D 45 49 77 52 41 2D 00 base
+set.unicode.-2=0
+get.after.unicode.-2=uni
+set.unicode.3=1
+get.after.unicode.3=w16
+set.sakura.-2=0
+get.after.sakura.-2=skr 03 00 00 00 73 00 6B 00 72 00 00 00
+set.html=1
+get.html=Version:0.9<CRLF>StartHTML:00000097<CRLF>EndHTML:00000178<CRLF>StartFragment:00000134<CRLF>EndFragment:00000142<CRLF><html><body><CRLF><!--StartFragment --><CRLF><i>h</i><CRLF><!--EndFragment--><CRLF></body></html><CRLF> plain
+undo.after=keep 1,1,0
+undo.undo= 1,1
+undo.redo=keep 1,0
