@@ -31,6 +31,8 @@ struct LicenseComponent {
             return L10n.tr("正規表現エンジン。", comment: "ライセンス情報")
         case "bregonig":
             return L10n.tr("正規表現ライブラリ（BREGEXP 互換）。GNU General Public License と Artistic License のどちらかを選べるライセンスで、このアプリは Artistic License を選んでいます。ソースコードは変更せずに使っています（入手先は上の URL）。", comment: "ライセンス情報")
+        case "sarasa":
+            return L10n.tr("エディタの既定のフォント（更紗黒体 Mono の SC・J・TC。漢字の字形が大陸・日本・台湾向け）。フォントのファイルは変更せずに同梱しています。", comment: "ライセンス情報")
         case "cmigemo":
             return L10n.tr("Migemo 検索のエンジン。Migemo の辞書（SKK 辞書、GPL）は同梱していません。辞書は共通設定で指定したフォルダから読み込みます。", comment: "ライセンス情報")
         default:
@@ -52,6 +54,9 @@ struct LicenseComponent {
         LicenseComponent(id: "cmigemo", name: "C/Migemo", version: "1.3e", license: "MIT License",
                          url: URL(string: "https://github.com/koron/cmigemo")!,
                          files: ["cmigemo-LICENSE_MIT.txt"], upstream: ["externals/cmigemo/doc/LICENSE_MIT.txt"], libraries: ["cmigemo"]),
+        LicenseComponent(id: "sarasa", name: "Sarasa Gothic", version: "1.0.44", license: "SIL Open Font License 1.1",
+                         url: URL(string: "https://github.com/be5invis/Sarasa-Gothic")!,
+                         files: ["SarasaGothic-LICENSE.txt"], upstream: ["macos/app/Resources/Fonts/LICENSE.txt"], libraries: []),
     ]
 
     /// 一覧に出す名前
@@ -179,9 +184,11 @@ final class LicenseWindowController: NSObject, NSWindowDelegate, NSTableViewData
     static let rowHeight: CGFloat = 38
     static var textFont: NSFont { NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular) }
     static let textInset: CGFloat = 6
-    /// 右の文字の欄の幅：原文の一番長い行（と区切りの線）が折り返さずに入る幅
+    /// 折り返さない行の長さの上限。これより長い行（更紗黒体の著作権表示の 1 行、118 字）は折り返す：窓が画面からはみ出さないように
+    static let maxColumns = 80
+    /// 右の文字の欄の幅：原文の一番長い行（と区切りの線）が折り返さずに入る幅（maxColumns まで）
     static var textWidth: CGFloat {
-        let columns = CGFloat(max(LicenseComponent.longestLine, 72) + 2)
+        let columns = CGFloat(min(max(LicenseComponent.longestLine, 72), maxColumns) + 2)
         let advance = ("0" as NSString).size(withAttributes: [.font: textFont]).width
         return ceil(columns * advance + textInset * 2 + 10 + NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy))
     }

@@ -23,15 +23,42 @@ import EditorBridge
 /// NSTextInputClient 用的位置是“虚拟文字”里的 UTF-16 下标：文档全文在光标的位置插入未确定文字。
 /// 没有未确定文字时就是文档全文的下标。
 final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSFontChanging {
-    /// 默认的字体（第 27 步）。原版的默认是「ＭＳ ゴシック」10 点（13 像素），
-    /// Mac 版用系统自带的等宽字体 Menlo 13 点（日文由系统换成其他字体显示，宽度按全角 2 桁排）
-    static let defaultFontName = "Menlo"
-    static let defaultFontSize = 13
+    /// 默认的字体（第 27 步，2026-12-01 改）。原版的默认是「ＭＳ ゴシック」10 点（13 像素）。
+    ///
+    /// Mac 版最初用 Menlo 13 点，日文・中文由系统换成苹方、ヒラギノ显示。但 Menlo 的英文一个字约 0.6 个字号宽，
+    /// 汉字 1 个字号宽，比 2 个英文字窄：照原样画汉字之间像夹着空格，放大填满又显得大（shin 2026-12-01）。
+    /// 现在默认用 App 同梱的「更纱黑体 Mono SC」（Sarasa Mono SC，BundledFonts.swift）：英文正好是汉字的一半宽，
+    /// 汉字・假名・英文都不用放大，也没有空隙；0 带点、1 l I 好区分，适合写代码。
+    /// 同一个字体里有大陆・台湾・日本的字形，按行切换（textLanguage(_:)）；编程用的连字（== -> 等）关掉（textAttributes）。
+    /// 大小是 14 点：核心库的排版按整数点算宽度，13 点时英文 6.5 点会算成 7 点，汉字之间多出 1 点（CI 2026-12-01）。
+    /// 14 点时英文正好 7 点、汉字正好 14 点
+    static let defaultFontName = "Sarasa-Mono-SC-Regular"
+    static let defaultFontSize = 14
+    /// 默认字体没有时（App 的 Fonts/ 被删掉等）：Osaka−等幅（已经下载好时），最后是系统自带的 Menlo
+    static let fallbackFontNames = ["Osaka-Mono", "Menlo"]
+
+    /// 这台 Mac 上能用的默认字体（defaultFontName、fallbackFontNames 里第一个已经装好的）
+    static var availableDefaultFontName: String {
+        ([defaultFontName] + fallbackFontNames).first { isFontInstalled($0) } ?? "Menlo"
+    }
+
+    /// 这个字体现在已经能用吗（只看已经启用的字体，不会引起下载）。
+    /// 可下载字体还没下载时不能用 `NSFont(name:)` 试：系统（FontRegistryUIAgent）会弹出“要下载字体吗”的对话框，
+    /// 挡住 App 的画面（CI 2026-12-01，界面测试 6 个因此失败）
+    static func isFontInstalled(_ name: String) -> Bool {
+        let names = CTFontManagerCopyAvailablePostScriptNames() as? [String] ?? []
+        return names.contains(name)
+    }
+
+    /// 用户自己选过字体吗（没选过时用默认字体）
+    static var hasUserFont: Bool {
+        UserDefaults.standard.string(forKey: fontNameKey) != nil
+    }
 
     /// 现在的字体（第 28 步：設定 > フォント設定）。排版（核心库）和绘制必须用同一个字体。
     /// 共通设置窗口（第 39 步）之前，暂时存在 UserDefaults 里
     static var fontName: String {
-        UserDefaults.standard.string(forKey: fontNameKey) ?? defaultFontName
+        UserDefaults.standard.string(forKey: fontNameKey) ?? availableDefaultFontName
     }
     static var fontSize: Int {
         let size = UserDefaults.standard.integer(forKey: fontSizeKey)
@@ -74,7 +101,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 现在的字体
     static var currentFont: NSFont {
         NSFont(name: fontName, size: CGFloat(displayFontSize))
-            ?? NSFont(name: defaultFontName, size: CGFloat(defaultFontSize))
+            ?? NSFont(name: availableDefaultFontName, size: CGFloat(defaultFontSize))
             ?? NSFont.monospacedSystemFont(ofSize: CGFloat(defaultFontSize), weight: .regular)
     }
 
@@ -98,13 +125,133 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         UserDefaults.standard.register(defaults: ["ApplePressAndHoldEnabled": false])
     }
 
+    /// 以前的默认字体（Menlo 13 点）被保存成了“用户选的字体”时，换回默认（2026-12-01，只做一次）。
+    /// 以前的版本在字体设置等处会把当时的字体原样保存，这样默认字体改了也换不过去（shin 的 Mac 上确认）。
+    /// 真的特意选了 Menlo 13 点的人要再选一次
+    static let oldDefaultMigrationKey = "EditorFontMigratedFromMenlo13"
+    static func migrateOldDefaultFont(_ defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: oldDefaultMigrationKey) else { return }
+        defaults.set(true, forKey: oldDefaultMigrationKey)
+        guard let name = defaults.string(forKey: fontNameKey), ["Menlo", "Menlo-Regular"].contains(name),
+              defaults.integer(forKey: fontSizeKey) == 13 else { return }
+        defaults.removeObject(forKey: fontNameKey)
+        defaults.removeObject(forKey: fontSizeKey)
+    }
+
+    /// 编辑器的字体：关掉连字（更纱黑体把 == != -> => 等画成一个字形，字的位置就和核心库的排版对不上了）。
+    /// 只设 kCTLigatureAttribute 关不掉更纱的 calt，要用字体的 OpenType 特性关（2026-12-01 在 Mac 上确认）
+    static func withoutLigatures(_ font: NSFont) -> NSFont {
+        let tag = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureTag as String)
+        let value = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureValue as String)
+        let settings: [[NSFontDescriptor.FeatureKey: Any]] = ["calt", "liga", "dlig", "clig"].map { [tag: $0, value: 0] }
+        let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: settings])
+        return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
+    }
+
+    /// 字形の幅を排版の桁に合わせる字体（2026-12-01）。核心库按原版ＭＳ ゴシックの桁数で排（EditorBridge.mm）、
+    /// 更纱黑体的字形与之不同时：WWID（罫線・ローマ数字・℃ № 等を全角の字形に。罫線がつながる）、
+    /// NWID（矢印・図形・☺ 等を半角の字形に）。没有这些特性的字体（Menlo 等）不变
+    static func wideForm(_ font: NSFont) -> NSFont { withFeature(font, "WWID") }
+    static func narrowForm(_ font: NSFont) -> NSFont { withFeature(font, "NWID") }
+    private static func withFeature(_ font: NSFont, _ feature: String) -> NSFont {
+        let tag = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureTag as String)
+        let value = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureValue as String)
+        var settings = font.fontDescriptor.object(forKey: .featureSettings) as? [[NSFontDescriptor.FeatureKey: Any]] ?? []
+        settings.append([tag: feature, value: 1])
+        let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: settings])
+        return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
+    }
+
+    /// 一个字用这个字体排出来的宽度（含 OpenType 特性的替换）。字体里没有这个字时 nil
+    static func shapedAdvance(_ c: unichar, _ font: NSFont) -> CGFloat? {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: String(utf16CodeUnits: [c], count: 1),
+                                                                       attributes: [.font: font]))
+        guard let run = (CTLineGetGlyphRuns(line) as? [CTRun])?.first,
+              let runFont = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName as String].map({ $0 as! CTFont }),
+              CTFontCopyPostScriptName(runFont) as String == font.fontName else { return nil }
+        return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+    }
+
+    /// 字形与排版的宽度（cell）不同时用哪个字形
+    enum GlyphForm { case normal, wide, narrow }
+    static func glyphForm(_ c: unichar, cell: CGFloat, font: NSFont, wide: NSFont, narrow: NSFont) -> GlyphForm {
+        guard let advance = shapedAdvance(c, font) else { return .normal }
+        if advance < cell - 0.5, let w = shapedAdvance(c, wide), abs(w - cell) < 0.5 { return .wide }
+        if advance > cell + 0.5, let n = shapedAdvance(c, narrow), n <= cell + 0.5 { return .narrow }
+        return .normal
+    }
+
+    /// 汉字的写法（地区）对应的字体：更紗黒体は地区ごとに別のフォント（SC＝大陆、J＝日本、TC＝台湾。字的宽度全部相同）。
+    /// 同一个字体里的 locl 只换很少的字（2026-12-01 CI で確認：骨 直 令 海 刃 は変わらない）、所以按地区换字体。
+    /// 更紗黒体 SC 以外の字体（用户选的字体）はそのまま
+    static func regionalFont(_ font: NSFont, language: String) -> NSFont {
+        let name = font.fontName
+        guard name.hasPrefix("Sarasa-Mono-SC-") else { return font }
+        let region: String
+        switch language {
+        case "zh-Hans": return font
+        case "zh-Hant": region = "TC"
+        default: region = "J"	// 日文・韩文・其他
+        }
+        let regional = name.replacingOccurrences(of: "-SC-", with: "-\(region)-")
+        guard isFontInstalled(regional) else { return font }
+        guard let base = NSFont(name: regional, size: font.pointSize) else { return font }
+        // 連字を切った設定などの OpenType 特性はそのまま
+        guard let settings = font.fontDescriptor.object(forKey: .featureSettings) else { return base }
+        return NSFont(descriptor: base.fontDescriptor.addingAttributes([.featureSettings: settings]), size: font.pointSize) ?? base
+    }
+
+    /// 编辑器的粗体（语法高亮的「太字」），同样关掉连字
+    static func boldFont(of font: NSFont) -> NSFont {
+        withoutLigatures(NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask))
+    }
+
+    /// 画文字用的属性：字体、不用连字、字形的地区（同一个汉字大陆・台湾・日本写法不同，更纱黑体按这个切换）
+    static func textAttributes(_ font: NSFont, text: String) -> [NSAttributedString.Key: Any] {
+        [.font: font,
+         NSAttributedString.Key(kCTLigatureAttributeName as String): 0,
+         NSAttributedString.Key(kCTLanguageAttributeName as String): textLanguage(text)]
+    }
+
+    /// 这段文字用哪个地区的字形：有假名（平假名・片假名，不算「・」「ー」）就是日文，否则跟系统的语言
+    static func textLanguage(_ text: String) -> String {
+        let kana = text.unicodeScalars.contains { u in
+            let v = u.value
+            return ((0x3041...0x309F).contains(v) || (0x30A0...0x30FF).contains(v) || (0x31F0...0x31FF).contains(v)
+                    || (0xFF66...0xFF9D).contains(v)) && v != 0x30FB && v != 0x30FC && v != 0xFF70
+        }
+        return kana ? "ja" : defaultTextLanguage
+    }
+
+    /// 没有假名的文字用的地区：系统的首选语言是中文时用那个地区的写法，韩文用韩文，其他（日文・英文等）用日文写法
+    /// （原版是日本的编辑器）
+    static var defaultTextLanguage: String { textLanguage(preferredLanguages: Locale.preferredLanguages) }
+    static func textLanguage(preferredLanguages: [String]) -> String {
+        guard let first = preferredLanguages.first?.lowercased() else { return "ja" }
+        if first.hasPrefix("zh") {
+            return ["hant", "-tw", "-hk", "-mo"].contains { first.contains($0) } ? "zh-Hant" : "zh-Hans"
+        }
+        return first.hasPrefix("ko") ? "ko" : "ja"
+    }
+
+    /// 字体面板の「既定のフォントに戻す」（2026-12-01。原版にはない）：保存した字体・大小を消して、
+    /// 同梱の更紗黒体 14 点に戻す。所有窗口重新排版
+    static func restoreDefaultFont() {
+        UserDefaults.standard.removeObject(forKey: fontNameKey)
+        UserDefaults.standard.removeObject(forKey: fontSizeKey)
+        fontZoom = 1.0
+        zoomedFontSize = nil
+        EditorCore.setLayoutFont(name: fontName, size: fontSize)
+        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+    }
+
     /// 测试用：回到默认的字体
     static func resetFont() {
         UserDefaults.standard.removeObject(forKey: fontNameKey)
         UserDefaults.standard.removeObject(forKey: fontSizeKey)
         fontZoom = 1.0
         zoomedFontSize = nil
-        EditorCore.setLayoutFont(name: defaultFontName, size: defaultFontSize)
+        EditorCore.setLayoutFont(name: availableDefaultFontName, size: defaultFontSize)
     }
 
     let document: EditorDocument
@@ -121,7 +268,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     private var markedText = NSAttributedString() {
         didSet {
-            markedLine = CTLineCreateWithAttributedString(NSAttributedString(string: markedText.string, attributes: [.font: font]))
+            markedLine = CTLineCreateWithAttributedString(NSAttributedString(string: markedText.string,
+                                                                                         attributes: Self.textAttributes(fontSet(language: Self.textLanguage(markedText.string)).regular, text: markedText.string)))
             markedWidth = markedText.length > 0 ? CGFloat(CTLineGetTypographicBounds(markedLine, nil, nil, nil)) : 0
         }
     }
@@ -138,6 +286,31 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     private(set) var font: NSFont
     private var boldFont: NSFont
+    /// 字形の幅を桁に合わせる字体（更紗黒体の WWID・NWID）と、字ごとの選択のキャッシュ（字体が変わったら消す）
+    private var wideFont: NSFont
+    private var wideBoldFont: NSFont
+    private var narrowFont: NSFont
+    private var narrowBoldFont: NSFont
+    /// 地区ごとの字体（普通・太字・全角字形・半角字形）。字体が変わったら作り直す
+    struct FontSet {
+        let regular, bold, wide, wideBold, narrow, narrowBold: NSFont
+        init(_ font: NSFont, bold: NSFont) {
+            regular = font
+            self.bold = bold
+            wide = EditorTextView.wideForm(font)
+            wideBold = EditorTextView.wideForm(bold)
+            narrow = EditorTextView.narrowForm(font)
+            narrowBold = EditorTextView.narrowForm(bold)
+        }
+    }
+    private var fontSets: [String: FontSet] = [:]
+    func fontSet(language: String) -> FontSet {
+        if let set = fontSets[language] { return set }
+        let set = FontSet(Self.regionalFont(font, language: language), bold: Self.regionalFont(boldFont, language: language))
+        fontSets[language] = set
+        return set
+    }
+    private var glyphForms: [Int: GlyphForm] = [:]
     /// 显示设置（类型别设置）。内容变化时重新取得（折り返し方法可能变了）
     private(set) var settings: EditorViewSettings
     let topMargin: CGFloat = 2
@@ -211,8 +384,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     init(document: EditorDocument, font: NSFont? = nil) {
         self.document = document
-        self.font = font ?? Self.currentFont
-        boldFont = NSFontManager.shared.convert(self.font, toHaveTrait: .boldFontMask)
+        self.font = Self.withoutLigatures(font ?? Self.currentFont)
+        boldFont = Self.boldFont(of: self.font)
+        wideFont = Self.wideForm(self.font)
+        wideBoldFont = Self.wideForm(boldFont)
+        narrowFont = Self.narrowForm(self.font)
+        narrowBoldFont = Self.narrowForm(boldFont)
         settings = document.viewSettings
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         updateFontMetrics()
@@ -262,10 +439,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     private func updateFontMetrics() {
-        ascent = ceil(font.ascender)
-        charHeight = ceil(font.ascender - font.descender)
+        // 字体自己的上下（ascender − descender）比字号的 1.2 倍窄时，
+        // 上下平分加宽到 1.2 倍，免得行和行贴在一起（Menlo 本来就超过 1.2 倍，不变）
+        let natural = font.ascender - font.descender
+        let height = max(natural, font.pointSize * Self.minLineHeightRatio)
+        ascent = ceil(font.ascender + (height - natural) / 2)
+        charHeight = ceil(height)
         lineHeight = charHeight + CGFloat(max(0, settings.lineSpacing))
     }
+
+    /// 文字的高度至少是字号的多少倍
+    static let minLineHeightRatio: CGFloat = 1.2
 
     /// 共通設定窗口按了 OK 时发出（第 39 步）
     static let commonSettingsDidChangeNotification = Notification.Name("SakuraCommonSettingsDidChange")
@@ -321,8 +505,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 字体变了（設定 > フォント設定）：重新排版，重新计算行高
     @objc private func fontDidChange(_ notification: Notification) {
-        font = Self.currentFont
-        boldFont = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
+        font = Self.withoutLigatures(Self.currentFont)
+        boldFont = Self.boldFont(of: font)
+        wideFont = Self.wideForm(font)
+        wideBoldFont = Self.wideForm(boldFont)
+        narrowFont = Self.narrowForm(font)
+        narrowBoldFont = Self.narrowForm(boldFont)
+        glyphForms.removeAll()
+        fontSets.removeAll()
         document.relayout()
         settings = document.viewSettings
         updateFontMetrics()
@@ -908,7 +1098,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)	// 视图是上下翻转的，Core Text 的文字要再翻回来
             let line = CTLineCreateWithAttributedString(NSAttributedString(
                 string: markedText.string,
-                attributes: [.font: font, .foregroundColor: Self.nsColor(color(.text).text)]))
+                attributes: Self.textAttributes(fontSet(language: Self.textLanguage(markedText.string)).regular, text: markedText.string).merging([.foregroundColor: Self.nsColor(color(.text).text)]) { $1 }))
             context.textPosition = CGPoint(x: x, y: baseline)
             CTLineDraw(line, context)
             context.restoreGState()
@@ -1060,11 +1250,30 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let base = visible.lowerBound
         let part = current.text.substring(with: NSRange(location: base, length: visible.count))
         // 太字（第 33 步：色分けの「太字」。原版 SetCurrentColor：选择范围的文字色和背景色相同时用下面的颜色的设置）
-        let attributed = NSMutableAttributedString(string: part, attributes: [.font: text.bold ? boldFont : font])
+        // 字形的地区按画的这段判断（里面有假名时汉字也用日本写法。很长的排版行只看画的部分）
+        let fonts = fontSet(language: Self.textLanguage(part))
+        let attributed = NSMutableAttributedString(string: part, attributes: Self.textAttributes(text.bold ? fonts.bold : fonts.regular, text: part))
         for i in visible where i < marks.count {
             if let info = marks[i], info.bold != text.bold {
-                attributed.addAttribute(.font, value: info.bold ? boldFont : font, range: NSRange(location: i - base, length: 1))
+                attributed.addAttribute(.font, value: info.bold ? fonts.bold : fonts.regular, range: NSRange(location: i - base, length: 1))
             }
+        }
+        // 字形の幅が桁と違う字（更紗黒体で、原版ＭＳ ゴシックの桁数と違う字）：全角・半角の字形に換える
+        for i in visible {
+            let c = current.text.character(at: i)
+            guard c >= 0x80, !UTF16.isLeadSurrogate(c), !UTF16.isTrailSurrogate(c) else { continue }
+            let cell = cellWidth(row: r, index: i, next: i + 1)
+            guard cell > 0 else { continue }
+            let key = Int(c) << 16 | Int((cell * 4).rounded())
+            let form = glyphForms[key] ?? {
+                let f = Self.glyphForm(c, cell: cell, font: font, wide: wideFont, narrow: narrowFont)
+                glyphForms[key] = f
+                return f
+            }()
+            guard form != .normal else { continue }
+            let bold = (i < marks.count ? marks[i]?.bold : nil) ?? text.bold
+            let replacement = form == .wide ? (bold ? fonts.wideBold : fonts.wide) : (bold ? fonts.narrowBold : fonts.narrow)
+            attributed.addAttribute(.font, value: replacement, range: NSRange(location: i - base, length: 1))
         }
         let line = CTLineCreateWithAttributedString(attributed)
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
@@ -1083,58 +1292,59 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 这一段的字体（这个字体里没有的字，Core Text 换成了其他字体）
             let attributes = CTRunGetAttributes(run) as NSDictionary
             let runFont: CTFont = attributes[kCTFontAttributeName as String].map { $0 as! CTFont } ?? (font as CTFont)
-            // 代わりのフォント（Menlo の汉字等）：排版的宽度（全角＝半角的 2 倍）比字形宽时，放大字形填满（见 cellFit）
-            let substituted = !isEditorFont(runFont)
-            var advances = [CGSize](repeating: .zero, count: substituted ? count : 0)
-            if substituted { CTRunGetAdvances(run, CFRange(location: 0, length: 0), &advances) }
+            // 字形比排版的宽度窄时（代わりのフォント的汉字、更纱黑体里半角字形的 × α “ 等）：照原来的大小，
+            // 放在排版的宽度（全角＝半角的 2 倍）里（见 cellOffset）
+            var advances = [CGSize](repeating: .zero, count: count)
+            CTRunGetAdvances(run, CFRange(location: 0, length: 0), &advances)
             // 文字色・字体ごとにまとめて描く（第 32 步：検索文字列の色）
-            var groups: [GlyphGroupKey: ([CGGlyph], [CGPoint])] = [:]
-            var fonts: [CGFloat: CTFont] = [1: runFont]
+            var groups: [UInt32: ([CGGlyph], [CGPoint])] = [:]
+            // 字形比排版的宽度宽、也没有窄的字形的字（更纱黑体的「—」等，原版ＭＳ ゴシックでは半角）：横に縮めて桁に収める
+            var squeezed: [(glyph: CGGlyph, x: CGFloat, scale: CGFloat, rgb: UInt32)] = []
             for k in 0..<count {
                 let index = base + indicesInRun[k]
                 let c = current.text.character(at: index)
                 // TAB、全角空白（显示记号时）不画字形
                 if c == 0x09 || (c == 0x3000 && settings.showFullWidthSpace) { continue }
                 var point = CGPoint(x: displayX(row: r, index: index), y: 0)
-                var scale: CGFloat = 1
-                if substituted {
-                    // 下一个字的下标（补充平面的字是 2 个 UTF-16）
-                    let next = index + (UTF16.isLeadSurrogate(c) ? 2 : 1)
-                    let cell = cellWidth(row: r, index: index, next: next)
-                    let fit = Self.cellFit(advance: advances[k].width, cell: cell)
-                    scale = fit.scale
-                    point.x += fit.offset
-                    if fonts[scale] == nil {
-                        fonts[scale] = CTFontCreateCopyWithAttributes(runFont, CTFontGetSize(runFont) * scale, nil, nil)
-                    }
-                }
+                // 下一个字的下标（补充平面的字是 2 个 UTF-16）
+                let next = index + (UTF16.isLeadSurrogate(c) ? 2 : 1)
+                let cell = cellWidth(row: r, index: index, next: next)
+                point.x += Self.cellOffset(advance: advances[k].width, cell: cell, character: c)
                 var rgb = index < marks.count ? marks[index]?.text ?? text.text : text.text
                 if select.display && isSelected(row: r, index: index, indices: indices) {
                     rgb = overlayTextColor(select, on: rgb)
                 }
-                let key = GlyphGroupKey(rgb: rgb, scale: scale)
-                groups[key, default: ([], [])].0.append(glyphs[k])
-                groups[key, default: ([], [])].1.append(point)
+                if cell > 0, advances[k].width > cell + 1 {
+                    squeezed.append((glyphs[k], point.x, cell / advances[k].width, rgb))
+                    continue
+                }
+                groups[rgb, default: ([], [])].0.append(glyphs[k])
+                groups[rgb, default: ([], [])].1.append(point)
             }
-            for (key, group) in groups.sorted(by: { ($0.key.rgb, $0.key.scale) < ($1.key.rgb, $1.key.scale) }) {
-                context.setFillColor(Self.nsColor(key.rgb).cgColor)
-                CTFontDrawGlyphs(fonts[key.scale] ?? runFont, group.0, group.1, group.0.count, context)
+            for (rgb, group) in groups.sorted(by: { $0.key < $1.key }) {
+                context.setFillColor(Self.nsColor(rgb).cgColor)
+                CTFontDrawGlyphs(runFont, group.0, group.1, group.0.count, context)
+            }
+            for item in squeezed {
+                context.saveGState()
+                context.setFillColor(Self.nsColor(item.rgb).cgColor)
+                context.translateBy(x: item.x, y: 0)
+                context.scaleBy(x: item.scale, y: 1)
+                var glyph = item.glyph
+                var origin = CGPoint.zero
+                CTFontDrawGlyphs(runFont, &glyph, &origin, 1, context)
+                context.restoreGState()
             }
         }
         context.restoreGState()
         drawUnderlines(current, row: r, visible: visible, baseline: baseline, indices: indices, marks: marks)
     }
 
-    /// 字形的分组：文字色和放大率
-    private struct GlyphGroupKey: Hashable {
-        let rgb: UInt32
-        let scale: CGFloat
-    }
-
     /// 编辑用的字体（普通・太字）本身的字形？不是时是 Core Text 换的代わりのフォント
     private func isEditorFont(_ runFont: CTFont) -> Bool {
         let name = CTFontCopyPostScriptName(runFont) as String
         return name == font.fontName || name == boldFont.fontName
+            || fontSets.values.contains { name == $0.regular.fontName || name == $0.bold.fontName }
     }
 
     /// 排版上一个字占的宽度（不含文字間隔）。next 是下一个字的下标
@@ -1144,21 +1354,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return xs[next] - xs[index] - CGFloat(max(0, settings.columnSpacing))
     }
 
-    /// 代わりのフォントの字形放大到多少才填满排版的宽度。
+    /// 代わりのフォントの字形放在排版的宽度里的位置（左边的余白）。
     ///
     /// 原版的排版：等宽字体里比半角宽的字算半角的 2 倍（CCharWidthCache::QueryPixelWidth）。
-    /// Windows 的默认字体ＭＳ ゴシック的汉字正好是半角的 2 倍，所以汉字之间没有空隙。
-    /// Mac 的 Menlo 没有汉字，Core Text 换成的字体（苹方、ヒラギノ等）的汉字比 Menlo 半角的 2 倍窄
-    /// （13 点时 13 点对 16 点），照原样画，每个汉字的右边空出 3 点，看起来像夹着空格。
-    /// 这里把字形放大到排版的宽度（最多 maxCellFitScale 倍，免得太大超出行高），剩下的空隙左右平分
-    static let maxCellFitScale: CGFloat = 1.3
-
-    static func cellFit(advance: CGFloat, cell: CGFloat) -> (scale: CGFloat, offset: CGFloat) {
-        guard advance > 0, cell > advance + 0.5 else { return (1, 0) }
-        let scale = min(maxCellFitScale, cell / advance)
-        // 字体大小的种类不要太多（同じ大きさはまとめて描く）
-        let rounded = (scale * 100).rounded(.down) / 100
-        return (rounded, max(0, (cell - advance * rounded) / 2))
+    /// Mac 的 Menlo 没有汉字，Core Text 换成的字体（苹方、ヒラギノ等）13 点的汉字比 Menlo 半角的 2 倍窄（13 点对 16 点）。
+    /// - 最早照原样靠左画，每个汉字右边空出 3 点，「申哲」看起来像夹着空格（shin 2026-11-29）
+    /// - 2026-11-29 改成放大到填满一格（约 1.23 倍），汉字・假名又比英文显得大（shin 2026-12-01）
+    /// - 现在：Mac 的字体照原来的大小（shin 2026-12-01：用 Mac 的字体就好，不必和 Windows 一模一样），
+    ///   放在两格的正中，空隙左右平分。半角的字（排版宽度不比字形宽）原样
+    /// - 2026-12-01：编辑器字体自己的字也一样（更纱黑体里半角字形的 × ° α 等，原版是全角）。
+    ///   开引号 “ ‘ 靠右、闭引号 ” ’ 靠左（与ＭＳ ゴシック相同，引号贴着里面的字）
+    static func cellOffset(advance: CGFloat, cell: CGFloat, character: unichar = 0) -> CGFloat {
+        guard advance > 0, cell > advance + 0.5 else { return 0 }
+        switch character {
+        case 0x2018, 0x201C: return cell - advance
+        case 0x2019, 0x201D: return 0
+        default: return (cell - advance) / 2
+        }
     }
 
     /// 下線（第 33 步：色分けの「下線」，URL 的默认值）。文字色的线，画在基线下面
@@ -2133,11 +2345,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     // MARK: - 字体（第 28 步：設定 > フォント設定。原版 F_FONT）
 
-    /// 打开字体面板
+    /// 打开字体面板。下面放「既定のフォントに戻す」按钮（换了字体、显示变差时一下回到更紗黒体。2026-12-01）
     @objc func showFontPanel(_ sender: Any?) {
         let manager = NSFontManager.shared
         manager.target = self
         manager.setSelectedFont(font, isMultiple: false)
+        manager.fontPanel(true)?.accessoryView = FontPanelAccessory.shared.view
         manager.orderFrontFontPanel(sender)
     }
 
@@ -2454,5 +2667,30 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     func windowLevel() -> Int {
         window?.level.rawValue ?? NSWindow.Level.normal.rawValue
+    }
+}
+
+/// 字体面板（設定 > フォント設定）の下の「既定のフォントに戻す」按钮（2026-12-01）
+@MainActor
+final class FontPanelAccessory: NSObject {
+    static let shared = FontPanelAccessory()
+    let view = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 40))
+    let button: NSButton
+
+    override init() {
+        button = NSButton(title: L10n.tr("既定のフォントに戻す", comment: "フォント設定"), target: nil, action: nil)
+        super.init()
+        button.target = self
+        button.action = #selector(restoreDefault(_:))
+        button.setAccessibilityIdentifier("restoreDefaultFont")
+        button.sizeToFit()
+        button.frame.origin = NSPoint(x: max(8, (view.frame.width - button.frame.width) / 2), y: 6)
+        button.autoresizingMask = [.minXMargin, .maxXMargin]
+        view.addSubview(button)
+    }
+
+    @objc func restoreDefault(_ sender: Any?) {
+        EditorTextView.restoreDefaultFont()
+        NSFontManager.shared.setSelectedFont(EditorTextView.currentFont, isMultiple: false)
     }
 }

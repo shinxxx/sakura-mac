@@ -27,6 +27,11 @@ targets:
         buildPhase: resources
         excludes:
           - "Licenses/**"
+          - "Fonts/**"
+      # 2026-12-01：同梱フォント 更紗黒体 Mono SC（BundledFonts.swift）。文件夹原样放进 App（Contents/Resources/Fonts/）
+      - path: Resources/Fonts
+        type: folder
+        buildPhase: resources
       # 第 51 步：许可证的原文（LicenseWindow.swift）。文件夹原样放进 App（Contents/Resources/Licenses/）
       - path: Resources/Licenses
         type: folder
@@ -70,6 +75,7 @@ targets:
         headerVisibility: public
     dependencies:
       - sdk: CoreText.framework   # 第 27 步：用 Core Text 测文字宽度
+      - sdk: AppKit.framework     # 2026-12-01：不使用 Touch Bar（TouchBarSupport.mm）
     preBuildScripts:
       - name: Build sakura core (CMake)
         script: '"${SRCROOT}/Scripts/build-core.sh"'
@@ -129,6 +135,13 @@ targets:
       - path: Sources/ModeCommands.swift
       - path: Sources/FileCommands.swift
       - path: Sources/AboutPanel.swift
+      # Touch Bar を使わない（2026-12-01）
+      - path: Sources/TouchBarDisabler.swift
+      # 同梱フォント（2026-12-01）
+      - path: Sources/BundledFonts.swift
+      - path: Resources/Fonts
+        type: folder
+        buildPhase: resources
       - path: Sources/SettingsImport.swift
       # 第 48 步：界面本地化（Localization.swift）。对话框的布局（*Dialogs.json）和翻译（Localizable.strings）按语言放在 .lproj 里，
       # 测试里照原样复制（文件夹引用），L10n 按语言的文件夹找

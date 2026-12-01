@@ -18,9 +18,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <tuple>
+#include <string_view>
 #include <type_traits>
 
 namespace core = sakura::core;
@@ -241,6 +244,35 @@ std::int32_t ShowMessageWithHandler(const char16_t* text, const char16_t* captio
 }
 
 /*!
+	原版の既定のフォント「ＭＳ ゴシック」の字の桁数（0〜2。幅 0 の書式文字は 0）。ＭＳ ゴシックにない字は -1。
+	表は Windows で測った結果から作る（macos/tools/charwidth/make_table.py。CI の charwidth-windows で確認）
+*/
+struct MSGothicWidthRange { char16_t first; char16_t last; std::uint8_t cells; };
+constexpr MSGothicWidthRange kMSGothicWidths[] = {
+#include "MSGothicFullWidth.inc"
+};
+
+int MSGothicCells(char16_t c)
+{
+	const auto it = std::upper_bound(std::begin(kMSGothicWidths), std::end(kMSGothicWidths), c,
+		[](char16_t value, const MSGothicWidthRange& range) { return value < range.first; });
+	if (it == std::begin(kMSGothicWidths)) return -1;
+	const auto& range = *std::prev(it);
+	return c <= range.last ? range.cells : -1;
+}
+
+/*!
+	原版のＭＳ ゴシックの代わりの字体（App 同梱の更紗黒体）か。
+	这个字体里有的字（罫線、×°±、ギリシャ・キリル文字、“”‘’、∀∈≠ など）的字形是半角，ＭＳ ゴシック里是全角：
+	测宽度时按ＭＳ ゴシック的桁数算，Windows 上做的文件的表和桁对齐（2026-12-01，shin 决定）。
+	别的字体（用户选的 Menlo 等）照实际的宽度，与原版换字体时相同
+*/
+bool EmulatesMSGothic(const char16_t* faceName)
+{
+	return faceName && std::u16string_view(faceName).starts_with(u"Sarasa-Mono-");
+}
+
+/*!
 	文字宽度（点）。与 GetTextExtentPoint32 相同，返回整数（四舍五入）。
 	这个字体里没有的字符（例如 Menlo 的汉字）由 Core Text 换成其他字体（Hiragino 等）来测，
 	与绘制时相同。
@@ -250,9 +282,13 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	if (length == 0) return 0;
 	CTFontRef font = CopyFont(faceName, size);
 	CFStringRef string = CFStringCreateWithCharactersNoCopy(nullptr, reinterpret_cast<const UniChar *>(text), static_cast<CFIndex>(length), kCFAllocatorNull);
-	const void* keys[] = { kCTFontAttributeName };
-	const void* values[] = { font };
-	CFDictionaryRef attributes = CFDictionaryCreate(nullptr, keys, values, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+	// 连字不用（绘制时也关掉。更纱黑体的 == -> 等。2026-12-01）
+	int zero = 0;
+	CFNumberRef noLigature = CFNumberCreate(nullptr, kCFNumberIntType, &zero);
+	const void* keys[] = { kCTFontAttributeName, kCTLigatureAttributeName };
+	const void* values[] = { font, noLigature };
+	CFDictionaryRef attributes = CFDictionaryCreate(nullptr, keys, values, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+	CFRelease(noLigature);
 	CFAttributedStringRef attributed = CFAttributedStringCreate(nullptr, string, attributes);
 	CTLineRef line = CTLineCreateWithAttributedString(attributed);
 	const double width = CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr);
@@ -261,6 +297,17 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	CFRelease(attributes);
 	CFRelease(string);
 	CFRelease(font);
+	// 更紗黒体（半角＝字号的一半）：ＭＳ ゴシックにある字はその桁数ちょうど（字形の幅・代わりのフォントの幅によらない）。
+	// ＭＳ ゴシックにない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
+	if (EmulatesMSGothic(faceName)) {
+		if (length == 1) {
+			if (const int cells = MSGothicCells(text[0]); cells >= 0) {
+				return static_cast<std::int32_t>(std::lround(size * 0.5 * cells));
+			}
+		} else if (length == 2 && 0xD800 <= text[0] && text[0] <= 0xDBFF && width > size * 0.75) {
+			return size;
+		}
+	}
 	return static_cast<std::int32_t>(std::lround(width));
 }
 

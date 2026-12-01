@@ -82,7 +82,7 @@ final class LicenseTests: XCTestCase {
     /// 每一项的文字：名字、许可证、URL、说明、原文
     func testComponentTexts() throws {
         let ids = LicenseComponent.all.map(\.id)
-        XCTAssertEqual(ids, ["sakura", "onigmo", "bregonig", "cmigemo"])
+        XCTAssertEqual(ids, ["sakura", "onigmo", "bregonig", "cmigemo", "sarasa"])
         let byID = Dictionary(uniqueKeysWithValues: LicenseComponent.all.map { ($0.id, $0) })
         let sakura = try XCTUnwrap(byID["sakura"]).text
         XCTAssertTrue(sakura.hasPrefix("Sakura Editor\nzlib License\nhttps://github.com/sakura-editor/sakura\n"))
@@ -99,15 +99,22 @@ final class LicenseTests: XCTestCase {
         let cmigemo = try XCTUnwrap(byID["cmigemo"]).text
         XCTAssertTrue(cmigemo.contains("Copyright (c) 2003-2007 MURAOKA Taro (KoRoN)"))
         XCTAssertTrue(cmigemo.contains("辞書（SKK 辞書、GPL）は同梱していません"))
+        let font = try XCTUnwrap(byID["sarasa"]).text
+        XCTAssertTrue(font.hasPrefix("Sarasa Gothic 1.0.44\nSIL Open Font License 1.1\nhttps://github.com/be5invis/Sarasa-Gothic\n"))
+        XCTAssertTrue(font.contains("更紗黒体 Mono の SC・J・TC"))
+        XCTAssertTrue(font.contains("Copyright (c) 2015-2025, Renzhi Li"))
+        XCTAssertTrue(font.contains("SIL Open Font License, Version 1.1"))
         for component in LicenseComponent.all {
             XCTAssertFalse(component.text.contains("が見つかりません"), component.id)
         }
         // 英語・中国語
         try LocalizationTests.inLanguage("en") {
             XCTAssertTrue(try XCTUnwrap(byID["bregonig"]).text.contains("this app uses it under the Artistic License"))
+            XCTAssertTrue(try XCTUnwrap(byID["sarasa"]).text.contains("The editor's default font (Sarasa Mono SC, J and TC"))
         }
         try LocalizationTests.inLanguage("zh-Hans") {
             XCTAssertTrue(try XCTUnwrap(byID["cmigemo"]).text.contains("不附带 Migemo 词典"))
+            XCTAssertTrue(try XCTUnwrap(byID["sarasa"]).text.contains("更纱黑体"))
         }
     }
 
@@ -149,7 +156,7 @@ final class LicenseTests: XCTestCase {
         XCTAssertEqual(window.title, "ライセンス情報")
         XCTAssertTrue(window.isVisible)
         let table = try XCTUnwrap(controller.table)
-        XCTAssertEqual(table.numberOfRows, 4)
+        XCTAssertEqual(table.numberOfRows, LicenseComponent.all.count)
         XCTAssertEqual(controller.selectedIndex, 0)
         let text = try XCTUnwrap(controller.textView)
         XCTAssertTrue(text.string.hasPrefix("Sakura Editor\nzlib License"))
@@ -184,7 +191,9 @@ final class LicenseTests: XCTestCase {
                 layout.enumerateLineFragments(forGlyphRange: glyphs) { _, _, _, _, _ in fragments += 1 }
                 let line = source.substring(with: range).trimmingCharacters(in: .newlines)
                 // 説明の段落（原文の前）は折り返してよい
-                if fragments > 1 && !text.string.hasPrefix(line) && !controller.components[index].note.contains(line) { wrapped.append(line) }
+                // maxColumns より長い行も折り返してよい
+                if fragments > 1 && !text.string.hasPrefix(line) && !controller.components[index].note.contains(line)
+                    && line.count <= LicenseWindowController.maxColumns { wrapped.append(line) }
                 lineStart = NSMaxRange(range)
             }
             XCTAssertEqual(wrapped, [], "\(controller.components[index].id) の折り返した行")
@@ -282,5 +291,12 @@ final class LicenseTests: XCTestCase {
         let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: rep)
         try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: url)
+    }
+
+    /// 窓の幅が狭い画面（幅 1024 点。CI の Mac など）に収まる：長い行があっても広がり過ぎない
+    func testWindowFitsSmallScreen() {
+        let width = 16 + LicenseWindowController.listWidth + 12 + LicenseWindowController.textWidth + 16
+        XCTAssertGreaterThan(LicenseComponent.longestLine, LicenseWindowController.maxColumns, "更紗黒体の 118 字の行")
+        XCTAssertLessThanOrEqual(width, 960, "窓の幅 \(width)")
     }
 }

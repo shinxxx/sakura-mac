@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // 自动界面测试时用临时的设置和剪贴板（UITesting.swift）
         UITesting.prepare()
+        // Touch Bar を使わない（2026-12-01。原版にない機能）
+        TouchBarDisabler.install()
         // 界面的语言：系统的语言设置里日文、英文、简体中文中最合适的（第 48 步）。核心库的字符串表也用这个语言
         EditorCore.uiLanguage = L10n.coreLanguage
         // 核心库：建立共通设置，读入 sakura.ini（第 24 步）
@@ -22,6 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         EditorCore.setMessageBoxHandler { text, caption, type in
             MainActor.assumeIsolated { EditorTextView.showCoreMessage(text, caption: caption, type: type) }
         }
+        // 以前的默认字体 Menlo 13 点被保存着时换回默认（2026-12-01）
+        BundledFonts.register()	// 同梱の更紗黒体（ATSApplicationFontsPath で登録済みなら何もしない）
+        EditorTextView.migrateOldDefaultFont()
         EditorCore.setLayoutFont(name: EditorTextView.fontName, size: EditorTextView.fontSize)
         NSApp.mainMenu = MainMenuBuilder.build()
         // 共通設定 > メインメニュー を OK したら菜单栏を作り直す（第 41 步）

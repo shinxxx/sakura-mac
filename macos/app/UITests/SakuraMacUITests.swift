@@ -61,6 +61,24 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(window.exists)
         XCTAssertTrue(window.title.contains("(無題)"), "无题窗口的标题：\(window.title)")
         XCTAssertEqual(text, "")
+        // 启动时不弹出系统的“要下载字体吗”对话框（以前的默认字体是可下载字体，2026-12-01 CI 上弹出过、挡住了画面。现在同梱字体，也保留这个检查）
+        // FontRegistryUIAgent 没在 LaunchServices 里登记，XCUIApplication(bundleIdentifier:) 会抛异常：用窗口一览查
+        let deadline = Date().addingTimeInterval(3)
+        repeat {
+            XCTAssertEqual(fontAgentWindowCount(), 0, "字体下载的对话框")
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+    }
+
+    /// 屏幕上 FontRegistryUIAgent（“要下载字体吗”的对话框）的窗口数
+    private func fontAgentWindowCount() -> Int {
+        let pids = Set(NSWorkspace.shared.runningApplications
+            .filter { $0.bundleIdentifier == "com.apple.FontRegistryUIAgent" }
+            .map { $0.processIdentifier })
+        guard !pids.isEmpty,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return 0 }
+        return windows.filter { ($0[kCGWindowOwnerPID as String] as? Int32).map(pids.contains) ?? false }.count
     }
 
     // MARK: - 第 25、29 步：输入、改行、撤销
@@ -680,7 +698,7 @@ final class SakuraMacUITests: XCTestCase {
         let text = window.textViews["licenseText"]
         XCTAssertTrue((text.value as? String ?? "").hasPrefix("Sakura Editor\nzlib License"), "最初はサクラエディタ")
         let list = window.tables["licenseList"]
-        for (title, head) in [("Onigmo 6.2.0", "Onigmo 6.2.0\nBSD 2-Clause License"), ("bregonig 4.20", "bregonig 4.20\nArtistic License"), ("C/Migemo 1.3e", "C/Migemo 1.3e\nMIT License")] {
+        for (title, head) in [("Onigmo 6.2.0", "Onigmo 6.2.0\nBSD 2-Clause License"), ("bregonig 4.20", "bregonig 4.20\nArtistic License"), ("Sarasa Gothic 1.0.44", "Sarasa Gothic 1.0.44\nSIL Open Font License 1.1"), ("C/Migemo 1.3e", "C/Migemo 1.3e\nMIT License")] {
             let row = list.staticTexts[title]
             XCTAssertTrue(row.waitForExistence(timeout: 2), "一覧の \(title)")
             row.click()

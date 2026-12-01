@@ -279,18 +279,19 @@ final class FileModeCommandTests: XCTestCase {
 
     func testFontSizeUpDown() throws {
         let view = try view(untitled())
-        XCTAssertEqual(EditorTextView.displayFontSize, 13)
-        XCTAssertTrue(CommandTable.perform(31122, from: view))		// 13 × 1.1 = 14.3 → 14
+        // 默认 14 点（2026-12-01 起更紗黒体 Mono SC 14 点）
         XCTAssertEqual(EditorTextView.displayFontSize, 14)
-        XCTAssertEqual(view.font.pointSize, 14, "窗口的字体也变")
-        XCTAssertEqual(EditorTextView.fontSize, 13, "设置不变（不保存）")
-        XCTAssertTrue(CommandTable.perform(31122, from: view))		// 13 × 1.25 = 16.25 → 16
-        XCTAssertEqual(EditorTextView.displayFontSize, 16)
+        XCTAssertTrue(CommandTable.perform(31122, from: view))		// 14 × 1.1 = 15.4 → 15
+        XCTAssertEqual(EditorTextView.displayFontSize, 15)
+        XCTAssertEqual(view.font.pointSize, 15, "窗口的字体也变")
+        XCTAssertEqual(EditorTextView.fontSize, 14, "设置不变（不保存）")
+        XCTAssertTrue(CommandTable.perform(31122, from: view))		// 14 × 1.25 = 17.5 → 17
+        XCTAssertEqual(EditorTextView.displayFontSize, 17)
         XCTAssertTrue(CommandTable.perform(31123, from: view))
         XCTAssertTrue(CommandTable.perform(31123, from: view))
-        XCTAssertEqual(EditorTextView.displayFontSize, 13)
-        XCTAssertTrue(CommandTable.perform(31123, from: view))		// 13 × 0.9 = 11.7 → 11
-        XCTAssertEqual(EditorTextView.displayFontSize, 11)
+        XCTAssertEqual(EditorTextView.displayFontSize, 14)
+        XCTAssertTrue(CommandTable.perform(31123, from: view))		// 14 × 0.9 = 12.6 → 12
+        XCTAssertEqual(EditorTextView.displayFontSize, 12)
         // 字体设置改变时倍率回到 1
         EditorTextView.setFont(NSFont(name: "Menlo", size: 15)!)
         XCTAssertEqual(EditorTextView.displayFontSize, 15)

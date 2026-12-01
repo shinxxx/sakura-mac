@@ -74,6 +74,10 @@ Xcode 打开后按 Cmd+R 运行，然后试：
 
 以前的 18 个测试（桥接层、输入法）照旧通过。
 
+## Touch Bar（2026-12-01 去掉）
+
+原版 Windows 没有 Touch Bar，2023 年以后的新 Mac 也都没有。Mac 版自己没有写 Touch Bar 的代码，但 AppKit 会自动给输入框（`NSTextView`、对话框输入框的字段编辑器）在 Touch Bar 上放候选词、表情符号、文字格式的按钮。shin 决定不用 Touch Bar：`macos/app/Sources/TouchBarDisabler.swift` 在 App 启动时调用桥接层的 `macos/bridge/src/TouchBarSupport.mm`，把 `NSResponder` 和它全部子类的 `touchBar`・`makeTouchBar()` 换成返回 nil（遍历全部的类要用 Objective-C 写：Swift 里把类的一览转成 AnyClass 时，遇到 CloudKit 的代理类会崩溃），菜单里也不出现「Touch Bar 的自定义」。测试是 `macos/app/Tests/TouchBarTests.swift`（`NSTextView`、字段编辑器、搜索框、编辑画面、窗口、App 都没有 Touch Bar；菜单里没有自定义项）。
+
 ## 文件
 
 新建：
