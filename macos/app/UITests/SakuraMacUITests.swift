@@ -62,8 +62,23 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(window.title.contains("(無題)"), "无题窗口的标题：\(window.title)")
         XCTAssertEqual(text, "")
         // 启动时不弹出系统的“要下载字体吗”对话框（默认字体 BIZ UDゴシック 是可下载字体。2026-12-01 CI 上弹出过，挡住了画面）
-        let fontAgent = XCUIApplication(bundleIdentifier: "com.apple.FontRegistryUIAgent")
-        XCTAssertFalse(fontAgent.dialogs.firstMatch.waitForExistence(timeout: 3), "字体下载的对话框")
+        // FontRegistryUIAgent 没在 LaunchServices 里登记，XCUIApplication(bundleIdentifier:) 会抛异常：用窗口一览查
+        let deadline = Date().addingTimeInterval(3)
+        repeat {
+            XCTAssertEqual(fontAgentWindowCount(), 0, "字体下载的对话框")
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+    }
+
+    /// 屏幕上 FontRegistryUIAgent（“要下载字体吗”的对话框）的窗口数
+    private func fontAgentWindowCount() -> Int {
+        let pids = Set(NSWorkspace.shared.runningApplications
+            .filter { $0.bundleIdentifier == "com.apple.FontRegistryUIAgent" }
+            .map { $0.processIdentifier })
+        guard !pids.isEmpty,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return 0 }
+        return windows.filter { ($0[kCGWindowOwnerPID as String] as? Int32).map(pids.contains) ?? false }.count
     }
 
     // MARK: - 第 25、29 步：输入、改行、撤销
