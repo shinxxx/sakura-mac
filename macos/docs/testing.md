@@ -33,6 +33,7 @@ macos/tools/run-tests.sh --no-ui    # 不跑界面测试
 输入法（第 37 步加，2026-11-28 项目负责人同意）：开始时记下当前的输入法，结束或中途被打断（Ctrl+C 等）时自动切回；
 开始时已经停在「Unicode 十六进制输入」（XCUITest 打字时临时切换、中断时留下来的）时先切回 ABC。不动别的输入法的设置。
 切换用 `macos/tools/inputsource.swift`（第一次运行时编译到 `build/inputsource`），结果里的「输入法：…」一行就是确认。
+测完删掉测试用的 App（`macos/app/build/Build/Products/Debug/` 的 App 和 `macos/app/build/sandbox-test/`，每次重新生成），免得启动台・App 搜索里多出几个「Sakura Editor for Mac」。
 App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/tools/check-arch.sh`，Mac 版只支持 Apple 芯片；结果里的「架构：只含 arm64」）。
 
 每步的 PR 合并之后（2026-12-02 shin 同意）：在 Mac 上把 `macos` 分支的 Release 版装到 `/Applications`，双击打开的总是最新版。

@@ -148,6 +148,12 @@ prepare_sandbox_app() {
     fi
 }
 
+# 测完删掉测试用的 App（Debug 版、沙盒测试用的复制品。每次运行都重新生成）：留着的话 Spotlight 收录，
+# 启动台・App 搜索里会多出几个「Sakura Editor for Mac」（2026-12-02 shin 的 Mac）。正式版用 install-app.sh 装到 /Applications
+remove_test_apps() {
+    rm -rf "$ROOT/macos/app/build/Build/Products/Debug/Sakura Editor for Mac.app" "$ROOT/macos/app/build/sandbox-test"
+}
+
 ONLY=(-only-testing:SakuraMacTests)
 TITLE="App 单元测试"
 if [ "$RUN_UI" = 1 ]; then
@@ -232,6 +238,7 @@ else
 fi
 
 restore_input
+remove_test_apps
 say ""
 if [ "$FAILED" = 0 ]; then
     say "全部通过"
