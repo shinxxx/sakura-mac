@@ -43,7 +43,7 @@ macos/tools/install-app.sh            # 构建 Release → 检查（只含 arm64
 macos/tools/install-app.sh --dry-run  # 只构建和检查
 ```
 
-App 正在运行时不装（请先退出）。设置（`~/Library/Containers/com.hanagumo.texteditor`）不动。日志在 `macos/app/build/install/<时间>/`。
+App 正在运行时不装（请先退出）。构建号是「年月日.时分」。旧版是 root 等别的用户的时候不装（移动它要密码），请先自己把它拖到废纸篓，只需一次。设置（`~/Library/Containers/com.hanagumo.texteditor`）不动。日志在 `macos/app/build/install/<时间>/`。
 
 `testSandboxedFileReopensFromRecentFilesAfterRestart`（第 31 步）只在 run-tests.sh 里运行（CI 上跳过）：
 为界面测试编译的 App 被 Xcode 加了「整个磁盘可以读」的沙盒例外（`temporary-exception.files.absolute-path.read-only = /`），

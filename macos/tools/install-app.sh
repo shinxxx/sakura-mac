@@ -6,6 +6,8 @@
 #
 # App 正在运行时不装（免得丢掉没保存的内容），请先退出再运行。
 # 旧版不直接删除，移到废纸篓。设置（~/Library/Containers/com.hanagumo.texteditor）不动。
+# 不要密码：旧版是别的用户（root 等）的、移不动时不装，告诉你先自己把它拖到废纸篓（只需一次，以后装的是你自己的）。
+# 构建号是「年月日.时分」（与 release.sh 相同，比以前装的大），可用环境变量 BUILD_NUMBER 指定。
 set -u -o pipefail
 
 DRY_RUN=0
@@ -29,6 +31,7 @@ if [ -z "${DEVELOPER_DIR:-}" ] && ! xcodebuild -version > /dev/null 2>&1; then
 fi
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
+BUILD_NUMBER="${BUILD_NUMBER:-$(date +%Y%m%d.%H%M)}"
 LOG_DIR="$ROOT/macos/app/build/install/$STAMP"
 mkdir -p "$LOG_DIR"
 
@@ -38,6 +41,7 @@ xcodegen generate --quiet || exit 1
 echo "构建 Release 版…（日志：$LOG_DIR/build.log）"
 if ! xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Release -derivedDataPath build \
     ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
     build > "$LOG_DIR/build.log" 2>&1; then
     echo "构建失败：$LOG_DIR/build.log" >&2
     tail -20 "$LOG_DIR/build.log" >&2
@@ -72,6 +76,12 @@ if pgrep -f "/$APP_NAME/Contents/MacOS/" > /dev/null; then
     exit 1
 fi
 if [ -e "$DEST" ]; then
+    # 别的用户（root 等）的旧版：移到废纸篓要管理员密码。不弹密码框，请用户自己处理一次
+    if [ ! -O "$DEST" ] || [ -n "$(find "$DEST" ! -user "$(id -un)" -print -quit 2>/dev/null)" ]; then
+        echo "$DEST 是别的用户（$(stat -f %Su "$DEST")）的，移动它需要管理员密码，所以没有装。" >&2
+        echo "请在 Finder 里把它拖到废纸篓（需要时自己输入一次密码），然后再运行这个脚本。" >&2
+        exit 1
+    fi
     # 旧版移到废纸篓（可以从废纸篓拿回来）
     if ! osascript -e "tell application \"Finder\" to delete (POSIX file \"$DEST\" as alias)" > "$LOG_DIR/trash.log" 2>&1; then
         echo "没能把旧版移到废纸篓：$LOG_DIR/trash.log" >&2
