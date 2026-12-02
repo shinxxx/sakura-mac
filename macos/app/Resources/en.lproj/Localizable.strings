@@ -386,6 +386,10 @@
 "上" = "Top";
 /* STR_DLGFNCLST_MENU_TOPDOC */
 "上ドッキング(T)" = "Top docking";
+/* F_SPLIT_V_ON */
+"上下に分割" = "Split document Vertically";
+/* F_SPLIT_V_OFF */
+"上下分割の解除" = "Stop Split document Vertically";
 /* STR_INS_MODE_OVR */
 "上書" = "OVR";
 /* STR_EXCLU_DENY_WRITE */
@@ -490,12 +494,20 @@
 "左上" = "Left top";
 /* STR_IMAGE_POS3 */
 "左下" = "Left bottom";
+/* F_SPLIT_H_ON */
+"左右に分割" = "Split document Horizontally";
+/* F_SPLIT_H_OFF */
+"左右分割の解除" = "Stop Split document Horizontally";
 /* STR_ERR_DLGEDITVWDIFF1 */
 "差分コマンド実行は失敗しました。\n\n比較するファイルが見つかりません。" = "DIFF command failed.\n\nFile to be used for comparison wasn't found.";
 /* STR_IME_SWITCH_OFF */
 "常にOFF" = "Turn Off";
 /* STR_IME_SWITCH_ON */
 "常にON" = "Turn On";
+/* F_TOPMOST_SET */
+"常に手前に表示" = "Set Always on top";
+/* F_TOPMOST_REL */
+"常に手前を解除" = "Release Always on top";
 /* STR_PROPCOMTAB_DISP_ALLWAYS */
 "常に表示" = "Always";
 /* STR_ERR_DLGMACRO04 */
@@ -678,6 +690,10 @@
 "編集してください" = "Please edit";
 /* STR_ERR_DLGPRNPRVW2 */
 "縦" = "Portrait";
+/* F_SPLIT_VH_ON */
+"縦横に分割" = "Split four ways";
+/* F_SPLIT_VH_OFF */
+"縦横分割の解除" = "Stop Split four ways";
 /* IDD_REPLACE */
 "置換" = "Replace";
 /* IDD_REPLACE */

@@ -38,6 +38,7 @@ enum WindowBarSettings {
         case 31100: return toolbarKey
         case 31102: return statusBarKey
         case 31103: return tabBarKey
+        case 31104: return MiniMapSettings.key	// 第 60 步：F_SHOWMINIMAP ミニマップの表示（MiniMap.swift）
         default: return nil
         }
     }
@@ -172,6 +173,7 @@ extension EditorWindowController {
             container.statusBar = nil
             if !message.isEmpty { textView.sendStatusMessage(message) }
         }
+        applyMiniMapSetting()	// 第 60 步：ミニマップ（MiniMap.swift）
         container.arrange()
         if !initial { TabGroup.settingsChanged() }
         updateWindowBars()
