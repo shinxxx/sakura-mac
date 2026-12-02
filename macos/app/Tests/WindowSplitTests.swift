@@ -325,6 +325,19 @@ final class WindowSplitTests: XCTestCase {
 
     /// 常に手前に表示（WindowTopMost：0 切り替え・1 する・2 解除）、マクロは引数がないと何もしない。メニューの名前が変わる。
     /// 最大化・元に戻す
+    /// 窓口を広げると編集区（ペインの中身）も見えている幅まで広がる（キャレット行の下線が途中で切れない）
+    func testPaneWidensWithWindow() throws {
+        let controller = try makeController(lines: 20)
+        let view = controller.textView
+        let narrow = try XCTUnwrap(view.enclosingScrollView?.contentSize.width)
+        XCTAssertEqual(view.frame.width, narrow, accuracy: 1)
+        controller.window?.setFrame(NSRect(x: 100, y: 100, width: 1400, height: 600), display: false)
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        let wide = try XCTUnwrap(view.enclosingScrollView?.contentSize.width)
+        XCTAssertGreaterThan(wide, narrow + 500)
+        XCTAssertEqual(view.frame.width, wide, accuracy: 1, "広げた幅まで")
+    }
+
     func testTopMostAndMaximize() throws {
         let controller = try makeController(lines: 3)
         let window = try XCTUnwrap(controller.window)

@@ -1610,14 +1610,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         caret = clamped(caret)
         if let anchor = selectionAnchor { selectionAnchor = clamped(anchor) }
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
+        fitFrameToContent()
+        bracketHighlightDirty = true
+        needsDisplay = true
+    }
+
+    /// 文書の大きさと見えている大きさから frame を決める（見えている方が大きければ見えている大きさまで広げる）
+    func fitFrameToContent() {
         let visible = enclosingScrollView?.contentSize ?? frame.size
         let textWidth = CGFloat(document.layoutWidth) + charWidth * 6 + markedWidth
         let width = settings.wrapMethod == .windowWidth ? visible.width : max(visible.width, textOriginX + textWidth)
         let size = NSSize(width: width,
                           height: max(visible.height, topMargin * 2 + CGFloat(displayLineCount + 1) * lineHeight))
         if frame.size != size { setFrameSize(size) }
-        bracketHighlightDirty = true
-        needsDisplay = true
     }
 
     /// 文書の範囲に収めた位置（setCaret と同じ決まり）
@@ -1746,6 +1751,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             if isBoxSelection { clearSelection() }
             contentDidChange()
         } else {
+            // 窓口が広がったときも右端まで描く（キャレット行の下線など。frame が前の幅のままだと途中で切れる）
+            if !isMiniMapRenderer { fitFrameToContent() }
             needsDisplay = true
         }
     }

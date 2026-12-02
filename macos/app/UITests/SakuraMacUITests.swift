@@ -2696,8 +2696,8 @@ final class SakuraMacUITests: XCTestCase {
         let topHeight = panes[0].frame.height
         let bar = window.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: panes[0].frame.midX - window.frame.minX, dy: panes[0].frame.maxY + 1.5 - window.frame.minY))
-        app.activate()
-        bar.press(forDuration: 0.5, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: -80)))
+        // macOS の XCUICoordinate.press(forDuration:thenDragTo:) は App にマウスの事件を送らないので click(forDuration:thenDragTo:) を使う
+        bar.click(forDuration: 0.5, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: -80)))
         let paneArea = app.descendants(matching: .any)["EditorPaneArea"].firstMatch
         XCTAssertTrue(waitFor { (self.editorPanes.sorted { $0.frame.minY < $1.frame.minY }.first?.frame.height ?? 0) < topHeight - 60 },
                       "分割バーのドラッグ：\(topHeight) → \(editorPanes.map(\.frame)) 操作：\(paneArea.exists ? (paneArea.value as? String ?? "") : "?")")
