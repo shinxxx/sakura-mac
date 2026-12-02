@@ -485,9 +485,13 @@ extension EditorWindowController {
         for (index, pane) in panes.enumerated() where oldState.isVisible(index) && state.isVisible(index) {
             if pane.visibleRect.origin != origins[index] { pane.scroll(origins[index]) }
         }
+        // 写す間は同期スクロールを止める（隠れたペインのスクロールが見えているペインを動かさないように）
+        let wasSyncing = isSyncingScroll
+        isSyncingScroll = true
         for copy in plan.copies where copy.from < panes.count && copy.to < panes.count {
             panes[copy.from].copyViewStatus(to: panes[copy.to], origin: origins[copy.from])
         }
+        isSyncingScroll = wasSyncing
         var active = plan.activePane
         if plan.bottomBelowTop, panes.count > 2 {
             // 原版 YAZAKI：下のペインの先頭は上のペインの表示の下
@@ -540,7 +544,8 @@ extension EditorWindowController {
     /// ペインがスクロールした：同期スクロール（原版 SyncScrollV・SyncScrollH）とミニマップの表示範囲
     func paneDidScroll(_ view: EditorTextView) {
         guard let index = panes.firstIndex(where: { $0 === view }) else { return }
-        if !isSyncingScroll {
+        // 隠れたペインのスクロールは同期しない（原版では隠れたペインはスクロールしない）
+        if !isSyncingScroll && splitState.isVisible(index) {
             isSyncingScroll = true
             defer { isSyncingScroll = false }
             let origin = view.visibleRect.origin
