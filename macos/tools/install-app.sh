@@ -1,7 +1,7 @@
 #!/bin/bash
 # 每步合并之后：构建 Release 版，装到 /Applications（2026-12-02 shin 同意）。只编 arm64，本机签名（ad-hoc），不需要开发者账号和密码。
 #
-#   macos/tools/install-app.sh            构建 → 检查（只含 arm64、同梱字体、签名）→ 旧版移到废纸篓 → 装新版
+#   macos/tools/install-app.sh            构建 → 检查（只含 arm64、同梱字体、签名、能启动）→ 旧版移到废纸篓 → 装新版
 #   macos/tools/install-app.sh --dry-run  只构建和检查，不装
 #
 # App 正在运行时不装（免得丢掉没保存的内容），请先退出再运行。
@@ -40,7 +40,7 @@ command -v xcodegen > /dev/null || { echo "没有 xcodegen，请先运行：brew
 xcodegen generate --quiet || exit 1
 echo "构建 Release 版…（日志：$LOG_DIR/build.log）"
 if ! xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Release -derivedDataPath build \
-    ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO \
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
     build > "$LOG_DIR/build.log" 2>&1; then
     echo "构建失败：$LOG_DIR/build.log" >&2
@@ -64,10 +64,26 @@ if codesign --verify --deep --strict "$APP" > "$LOG_DIR/codesign.log" 2>&1; then
 else
     echo "NG  签名：$LOG_DIR/codesign.log"; NG=1
 fi
+# 本机签名（ad-hoc）没有 Team ID：开着 Hardened Runtime 时系统不让主程序加载 EditorBridge.framework，一启动就崩溃（2026-12-02 shin 的 Mac）
+if codesign -dv "$APP" 2>&1 | grep -q "flags=.*runtime"; then
+    echo "NG  开着 Hardened Runtime（本机签名时框架加载不了，启动就崩溃）"; NG=1
+else
+    echo "OK  没有 Hardened Runtime（本机签名）"
+fi
+# 真的能启动：直接运行主程序 5 秒，没有退出就算能启动（dyld 加载不了框架时马上退出）
+"$APP/Contents/MacOS/Sakura Editor for Mac" > "$LOG_DIR/launch.log" 2>&1 &
+PID=$!
+sleep 5
+if kill -0 "$PID" 2>/dev/null; then
+    kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null
+    echo "OK  能启动"
+else
+    echo "NG  启动就退出了：$LOG_DIR/launch.log"; NG=1
+fi
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" 2>/dev/null)
 BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist" 2>/dev/null)
 COMMIT=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)
-echo "    版本 $VERSION ($BUILD)，提交 $COMMIT，大小 $(du -sh "$APP" | cut -f1)"
+echo "    版本 ${VERSION} (${BUILD})，提交 ${COMMIT}，大小 $(du -sh "$APP" | cut -f1)"
 [ "$NG" = 0 ] || exit 1
 [ "$DRY_RUN" = 0 ] || { echo "（--dry-run：不装）"; exit 0; }
 
@@ -90,6 +106,8 @@ if [ -e "$DEST" ]; then
     echo "旧版已移到废纸篓"
 fi
 ditto "$APP" "$DEST" || exit 1
+# 构建的那一份删掉：构建号相同，按 bundle ID 打开时 LaunchServices 有时选它（2026-12-02）
+rm -rf "$APP"
 # LaunchServices 记住新的位置（同一个 bundle ID 有好几个构建时，按 bundle ID 打开的是这个）
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" > /dev/null 2>&1
-echo "已装到 $DEST（版本 $VERSION ($BUILD)，提交 $COMMIT）"
+echo "已装到 ${DEST}（版本 ${VERSION} (${BUILD})，提交 ${COMMIT}）"
