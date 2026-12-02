@@ -2698,7 +2698,7 @@ final class SakuraMacUITests: XCTestCase {
             .withOffset(CGVector(dx: panes[0].frame.midX - window.frame.minX, dy: panes[0].frame.maxY + 1.5 - window.frame.minY))
         app.activate()
         bar.press(forDuration: 0.5, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: -80)))
-        let paneArea = app.otherElements["EditorPaneArea"].firstMatch
+        let paneArea = app.descendants(matching: .any)["EditorPaneArea"].firstMatch
         XCTAssertTrue(waitFor { (self.editorPanes.sorted { $0.frame.minY < $1.frame.minY }.first?.frame.height ?? 0) < topHeight - 60 },
                       "分割バーのドラッグ：\(topHeight) → \(editorPanes.map(\.frame)) 操作：\(paneArea.exists ? (paneArea.value as? String ?? "") : "?")")
         keepScreenshot(window, "split-2-dragged")

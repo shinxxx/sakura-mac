@@ -263,6 +263,7 @@ final class EditorPaneArea: NSView {
     override var mouseDownCanMoveWindow: Bool { false }
 
     /// 界面测试の診断用：最後の分割バーの操作（失敗したときの手がかり）
+    private var draggedCount = 0
     private(set) var lastMouseNote = "" {
         didSet { setAccessibilityValue(lastMouseNote) }
     }
@@ -330,6 +331,7 @@ final class EditorPaneArea: NSView {
         guard let controller else { return }
         let point = convert(event.locationInWindow, from: nil)
         let hit = controller.splitState.hitTest(point)
+        draggedCount = 0
         lastMouseNote = "down point=\(Int(point.x)),\(Int(point.y)) hit=\(hit) vPos=\(Int(controller.splitState.vPos))"
         controller.window?.makeFirstResponder(controller.textView)	// 原版 SetFocus( GetParentHwnd() )
         guard hit != 0 else { return }
@@ -349,13 +351,14 @@ final class EditorPaneArea: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         guard dragging != 0 else { return }
+        draggedCount += 1
         moveTracker(to: convert(event.locationInWindow, from: nil))
     }
 
     override func mouseUp(with event: NSEvent) {
         guard dragging != 0, let controller else { lastMouseNote += " up(no drag)"; return }
         let hit = dragging
-        lastMouseNote += " up y=\(Int(dragPoint.y))"
+        lastMouseNote += " dragged=\(draggedCount) up y=\(Int(dragPoint.y))"
         endDrag()
         let state = controller.splitState
         // 原版 OnLButtonUp
