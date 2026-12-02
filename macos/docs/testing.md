@@ -39,7 +39,7 @@ App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/to
 
 ```sh
 git checkout macos && git pull --ff-only
-macos/tools/install-app.sh            # 构建 Release → 检查（只含 arm64、同梱字体 6 个、签名）→ 旧版移到废纸篓 → 装新版
+macos/tools/install-app.sh            # 构建 Release → 检查（只含 arm64、同梱字体 6 个、签名、没有 Hardened Runtime、能启动）→ 旧版移到废纸篓 → 装新版
 macos/tools/install-app.sh --dry-run  # 只构建和检查
 ```
 
