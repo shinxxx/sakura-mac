@@ -247,6 +247,8 @@ final class EditorPaneArea: NSView {
         tracker.layer?.backgroundColor = NSColor.gray.withAlphaComponent(0.5).cgColor
         tracker.isHidden = true
         setAccessibilityIdentifier("EditorPaneArea")
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
     }
 
     @available(*, unavailable)
@@ -255,6 +257,15 @@ final class EditorPaneArea: NSView {
     }
 
     override var isFlipped: Bool { true }
+
+    /// 分割バーは窓口が作業中でなくても一度でつかめる（原版の分割バーも最初のクリックで動く）
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    /// 界面测试の診断用：最後の分割バーの操作（失敗したときの手がかり）
+    private(set) var lastMouseNote = "" {
+        didSet { setAccessibilityValue(lastMouseNote) }
+    }
 
     func addPane(_ scrollView: NSScrollView) {
         scrollViews.append(scrollView)
@@ -319,6 +330,7 @@ final class EditorPaneArea: NSView {
         guard let controller else { return }
         let point = convert(event.locationInWindow, from: nil)
         let hit = controller.splitState.hitTest(point)
+        lastMouseNote = "down point=\(Int(point.x)),\(Int(point.y)) hit=\(hit) vPos=\(Int(controller.splitState.vPos))"
         controller.window?.makeFirstResponder(controller.textView)	// 原版 SetFocus( GetParentHwnd() )
         guard hit != 0 else { return }
         if event.clickCount == 2 {
@@ -341,8 +353,9 @@ final class EditorPaneArea: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard dragging != 0, let controller else { return }
+        guard dragging != 0, let controller else { lastMouseNote += " up(no drag)"; return }
         let hit = dragging
+        lastMouseNote += " up y=\(Int(dragPoint.y))"
         endDrag()
         let state = controller.splitState
         // 原版 OnLButtonUp
