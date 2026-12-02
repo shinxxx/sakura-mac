@@ -316,18 +316,16 @@ final class DefaultFontTests: XCTestCase {
             XCTAssertEqual(advance(c, wide), 14, accuracy: 0.01, "\(c) の全角字形")
         }
         XCTAssertEqual(advance("×", wide), 7, accuracy: 0.01, "WWID は罫線など以外を変えない")
-        let narrow = EditorTextView.narrowForm(EditorTextView.withoutLigatures(plain))
         for c in ["↔", "▶", "☺", "⇒"] {
             XCTAssertEqual(advance(c, plain), 14, accuracy: 0.01, c)
         }
-        for c in ["↔", "▶", "☺"] {
-            XCTAssertEqual(advance(c, narrow), 7, accuracy: 0.01, "\(c) の半角字形（ＭＳ ゴシックで半角）")
-        }
         let f = EditorTextView.withoutLigatures(plain)
-        XCTAssertEqual(EditorTextView.glyphForm(0x2500, cell: 14, font: f, wide: wide, narrow: narrow), .wide)
-        XCTAssertEqual(EditorTextView.glyphForm(0x2194, cell: 7, font: f, wide: wide, narrow: narrow), .narrow)
-        XCTAssertEqual(EditorTextView.glyphForm(0x00D7, cell: 14, font: f, wide: wide, narrow: narrow), .normal, "× は正中に置く")
-        XCTAssertEqual(EditorTextView.glyphForm(0x6F22, cell: 14, font: f, wide: wide, narrow: narrow), .normal)
+        XCTAssertEqual(EditorTextView.glyphForm(0x2500, cell: 14, font: f, wide: wide), .wide)
+        for c: unichar in [0x2194, 0x25B6, 0x263A, 0x2014] {
+            XCTAssertEqual(EditorTextView.glyphForm(c, cell: 7, font: f, wide: wide), .normal, "U+\(String(c, radix: 16)) は半角の字形（NWID）に換えず、横に縮める")
+        }
+        XCTAssertEqual(EditorTextView.glyphForm(0x00D7, cell: 14, font: f, wide: wide), .normal, "× は正中に置く")
+        XCTAssertEqual(EditorTextView.glyphForm(0x6F22, cell: 14, font: f, wide: wide), .normal)
         // 画出来：「────」一段の墨迹がすき間なくつながる
         let (view, _) = try makeView("────────\n")
         let top = Int(view.lineTop(0)), bottom = Int(view.lineTop(0) + view.lineHeight)
@@ -352,7 +350,7 @@ final class DefaultFontTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ink.first?.lowerBound ?? 0, Int(origin), "左の桁から始まる：\(ink)")
         let f = view.font
         let diag = "↔▶☺—".utf16.map { c in
-            "\(String(utf16CodeUnits: [c], count: 1)) adv \(EditorTextView.shapedAdvance(c, f) ?? -1) narrow \(EditorTextView.shapedAdvance(c, EditorTextView.narrowForm(f)) ?? -1) form \(EditorTextView.glyphForm(c, cell: w, font: f, wide: EditorTextView.wideForm(f), narrow: EditorTextView.narrowForm(f)))"
+            "\(String(utf16CodeUnits: [c], count: 1)) adv \(EditorTextView.shapedAdvance(c, f) ?? -1) form \(EditorTextView.glyphForm(c, cell: w, font: f, wide: EditorTextView.wideForm(f)))"
         }.joined(separator: ", ")
         XCTAssertLessThanOrEqual(ink.last?.upperBound ?? 0, Int(origin + 8 * w) + 1, "右にはみ出さない：\(ink) origin \(origin) w \(w) xs \(row.xs) \(diag)")
     }
