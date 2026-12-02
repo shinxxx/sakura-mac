@@ -35,6 +35,16 @@ macos/tools/run-tests.sh --no-ui    # 不跑界面测试
 切换用 `macos/tools/inputsource.swift`（第一次运行时编译到 `build/inputsource`），结果里的「输入法：…」一行就是确认。
 App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/tools/check-arch.sh`，Mac 版只支持 Apple 芯片；结果里的「架构：只含 arm64」）。
 
+每步的 PR 合并之后（2026-12-02 shin 同意）：在 Mac 上把 `macos` 分支的 Release 版装到 `/Applications`，双击打开的总是最新版。
+
+```sh
+git checkout macos && git pull --ff-only
+macos/tools/install-app.sh            # 构建 Release → 检查（只含 arm64、同梱字体 6 个、签名）→ 旧版移到废纸篓 → 装新版
+macos/tools/install-app.sh --dry-run  # 只构建和检查
+```
+
+App 正在运行时不装（请先退出）。构建号是「年月日.时分」。旧版是 root 等别的用户的时候不装（移动它要密码），请先自己把它拖到废纸篓，只需一次。设置（`~/Library/Containers/com.hanagumo.texteditor`）不动。日志在 `macos/app/build/install/<时间>/`。
+
 `testSandboxedFileReopensFromRecentFilesAfterRestart`（第 31 步）只在 run-tests.sh 里运行（CI 上跳过）：
 为界面测试编译的 App 被 Xcode 加了「整个磁盘可以读」的沙盒例外（`temporary-exception.files.absolute-path.read-only = /`），
 所以 run-tests.sh 复制一份 App 到 `macos/app/build/sandbox-test/`，去掉这个例外、换一个 bundle ID 重新签名，测试用这一份。

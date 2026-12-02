@@ -149,10 +149,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 字形の幅を排版の桁に合わせる字体（2026-12-01）。核心库按原版ＭＳ ゴシックの桁数で排（EditorBridge.mm）、
-    /// 更纱黑体的字形与之不同时：WWID（罫線・ローマ数字・℃ № 等を全角の字形に。罫線がつながる）、
-    /// NWID（矢印・図形・☺ 等を半角の字形に）。没有这些特性的字体（Menlo 等）不变
+    /// 更纱黑体的字形比桁窄时：WWID（罫線・ローマ数字・℃ № 等を全角の字形に。罫線がつながる）。没有这个特性的字体（Menlo 等）不变。
+    /// 反过来字形比桁宽的字（↔ ▶ ☺ — 等，原版で半角）は NWID の半角字形を使わない：☺ が θ のように見えるなど形が変わるので、
+    /// 普通の字形を横に縮めて 1 桁に収める（2026-12-02、shin さんの確認）
     static func wideForm(_ font: NSFont) -> NSFont { withFeature(font, "WWID") }
-    static func narrowForm(_ font: NSFont) -> NSFont { withFeature(font, "NWID") }
     private static func withFeature(_ font: NSFont, _ feature: String) -> NSFont {
         let tag = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureTag as String)
         let value = NSFontDescriptor.FeatureKey(rawValue: kCTFontOpenTypeFeatureValue as String)
@@ -173,11 +173,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 字形与排版的宽度（cell）不同时用哪个字形
-    enum GlyphForm { case normal, wide, narrow }
-    static func glyphForm(_ c: unichar, cell: CGFloat, font: NSFont, wide: NSFont, narrow: NSFont) -> GlyphForm {
+    enum GlyphForm { case normal, wide }
+    static func glyphForm(_ c: unichar, cell: CGFloat, font: NSFont, wide: NSFont) -> GlyphForm {
         guard let advance = shapedAdvance(c, font) else { return .normal }
         if advance < cell - 0.5, let w = shapedAdvance(c, wide), abs(w - cell) < 0.5 { return .wide }
-        if advance > cell + 0.5, let n = shapedAdvance(c, narrow), n <= cell + 0.5 { return .narrow }
         return .normal
     }
 
@@ -286,21 +285,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     private(set) var font: NSFont
     private var boldFont: NSFont
-    /// 字形の幅を桁に合わせる字体（更紗黒体の WWID・NWID）と、字ごとの選択のキャッシュ（字体が変わったら消す）
+    /// 字形の幅を桁に合わせる字体（更紗黒体の WWID）と、字ごとの選択のキャッシュ（字体が変わったら消す）
     private var wideFont: NSFont
     private var wideBoldFont: NSFont
-    private var narrowFont: NSFont
-    private var narrowBoldFont: NSFont
-    /// 地区ごとの字体（普通・太字・全角字形・半角字形）。字体が変わったら作り直す
+    /// 地区ごとの字体（普通・太字・全角字形）。字体が変わったら作り直す
     struct FontSet {
-        let regular, bold, wide, wideBold, narrow, narrowBold: NSFont
+        let regular, bold, wide, wideBold: NSFont
         init(_ font: NSFont, bold: NSFont) {
             regular = font
             self.bold = bold
             wide = EditorTextView.wideForm(font)
             wideBold = EditorTextView.wideForm(bold)
-            narrow = EditorTextView.narrowForm(font)
-            narrowBold = EditorTextView.narrowForm(bold)
         }
     }
     private var fontSets: [String: FontSet] = [:]
@@ -388,8 +383,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         boldFont = Self.boldFont(of: self.font)
         wideFont = Self.wideForm(self.font)
         wideBoldFont = Self.wideForm(boldFont)
-        narrowFont = Self.narrowForm(self.font)
-        narrowBoldFont = Self.narrowForm(boldFont)
         settings = document.viewSettings
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         updateFontMetrics()
@@ -509,8 +502,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         boldFont = Self.boldFont(of: font)
         wideFont = Self.wideForm(font)
         wideBoldFont = Self.wideForm(boldFont)
-        narrowFont = Self.narrowForm(font)
-        narrowBoldFont = Self.narrowForm(boldFont)
         glyphForms.removeAll()
         fontSets.removeAll()
         document.relayout()
@@ -1258,7 +1249,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 attributed.addAttribute(.font, value: info.bold ? fonts.bold : fonts.regular, range: NSRange(location: i - base, length: 1))
             }
         }
-        // 字形の幅が桁と違う字（更紗黒体で、原版ＭＳ ゴシックの桁数と違う字）：全角・半角の字形に換える
+        // 字形が桁より窄い字（更紗黒体で半角、原版ＭＳ ゴシックで全角の罫線など）：全角の字形に換える
         for i in visible {
             let c = current.text.character(at: i)
             guard c >= 0x80, !UTF16.isLeadSurrogate(c), !UTF16.isTrailSurrogate(c) else { continue }
@@ -1266,13 +1257,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             guard cell > 0 else { continue }
             let key = Int(c) << 16 | Int((cell * 4).rounded())
             let form = glyphForms[key] ?? {
-                let f = Self.glyphForm(c, cell: cell, font: font, wide: wideFont, narrow: narrowFont)
+                let f = Self.glyphForm(c, cell: cell, font: font, wide: wideFont)
                 glyphForms[key] = f
                 return f
             }()
             guard form != .normal else { continue }
             let bold = (i < marks.count ? marks[i]?.bold : nil) ?? text.bold
-            let replacement = form == .wide ? (bold ? fonts.wideBold : fonts.wide) : (bold ? fonts.narrowBold : fonts.narrow)
+            let replacement = bold ? fonts.wideBold : fonts.wide
             attributed.addAttribute(.font, value: replacement, range: NSRange(location: i - base, length: 1))
         }
         let line = CTLineCreateWithAttributedString(attributed)
@@ -1298,7 +1289,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             CTRunGetAdvances(run, CFRange(location: 0, length: 0), &advances)
             // 文字色・字体ごとにまとめて描く（第 32 步：検索文字列の色）
             var groups: [UInt32: ([CGGlyph], [CGPoint])] = [:]
-            // 字形比排版的宽度宽、也没有窄的字形的字（更纱黑体的「—」等，原版ＭＳ ゴシックでは半角）：横に縮めて桁に収める
+            // 字形比排版的宽度宽的字（更纱黑体的 ↔ ▶ ☺ — 等，原版ＭＳ ゴシックでは半角）：横に縮めて桁に収める
             var squeezed: [(glyph: CGGlyph, x: CGFloat, scale: CGFloat, rgb: UInt32)] = []
             for k in 0..<count {
                 let index = base + indicesInRun[k]
