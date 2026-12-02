@@ -15,7 +15,21 @@ final class EditorWindowController: NSWindowController {
     static let tabbingIdentifier = "SakuraEditorWindow"
 
     let editorDocument: EditorDocument
-    let textView: EditorTextView
+    /// 第 60 步：分割の窓格（ペイン。原版 CEditWnd の m_pcEditViewArr：0 左上、1 右上、2 左下、3 右下）。
+    /// 最初は 0 だけ。初めて分割するときに 4 つまで作る（原版 CreateEditViewBySplit）。SplitPanes.swift
+    var panes: [EditorTextView]
+    /// 作業中のペイン（原版 m_nActivePaneIndex）
+    var activePaneIndex = 0
+    /// 作業中のペインの編集画面（原版 GetActiveView）。メニュー・ツールバー・ステータスバーはこれを相手にする
+    var textView: EditorTextView { panes[min(max(0, activePaneIndex), panes.count - 1)] }
+    /// 分割の状態（原版 CSplitterWnd）
+    var splitState = SplitState()
+    /// ペインとミニマップの入れ物（原版 CSplitterWnd とミニマップの場所）
+    let paneArea: EditorPaneArea
+    /// ペインのスクロールの監視（同期スクロール・ミニマップの表示範囲）
+    var paneScrollObservers: [NSObjectProtocol] = []
+    /// 第 60 步：最大化する前の大きさ（WindowArrange.swift。原版は Windows の SW_MAXIMIZE・SW_RESTORE）
+    var frameBeforeMaximize: NSRect?
     /// 编辑画面、ドッキングしたアウトライン、第 38 步的ツールバー・タブバー・ステータスバー的容器
     let container: EditorContainerView
     /// 第 38 步：ツールバー・タブバー・ステータスバー（WindowBars.swift。不显示时 nil）
@@ -38,27 +52,25 @@ final class EditorWindowController: NSWindowController {
         // 原版对应的设置（共通設定 > タブバー）在第 39 步接上
         window.tabbingIdentifier = Self.tabbingIdentifier
         window.tabbingMode = .automatic
-        let scrollView = NSScrollView()
-        scrollView.hasVerticalScroller = true
-        scrollView.hasHorizontalScroller = true
-        textView = EditorTextView(document: document)
-        scrollView.documentView = textView
-        // 第 42 步：ドッキングしたアウトラインと並べる（OutlineDock.swift）
-        container = EditorContainerView(editor: scrollView)
+        let first = EditorTextView(document: document)
+        panes = [first]
+        paneArea = EditorPaneArea(first: Self.makePaneScrollView(first))
+        // 第 42 步：ドッキングしたアウトラインと並べる（OutlineDock.swift）。第 60 步：編集画面は分割の入れ物
+        container = EditorContainerView(editor: paneArea)
         window.contentView = container
-        window.initialFirstResponder = textView
+        window.initialFirstResponder = first
         super.init(window: window)
+        paneArea.controller = self
         // 新窗口错开一点，不完全重叠（原版也是层叠显示）
         shouldCascadeWindows = true
-        textView.onChange = { [weak self] in
-            (self?.document as? SakuraDocument)?.contentDidChange()
-        }
-        textView.contentDidChange()
+        setUpPane(first)
+        first.contentDidChange()
         setUpWindowBars()	// 第 38 步
     }
 
     deinit {
         barObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        paneScrollObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     @available(*, unavailable)
@@ -84,7 +96,7 @@ final class EditorWindowController: NSWindowController {
 
     func printPreviewDidClose(_ preview: PrintPreviewController) {
         if printPreview === preview { printPreview = nil }
-        textView.needsDisplay = true
+        panes.forEach { $0.needsDisplay = true }
     }
 
     /// 印刷ページ設定（原版 CEditWnd::OnPrintPageSetting）。プレビュー中は行番号の桁数を排版から、そうでないときは 3

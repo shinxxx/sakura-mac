@@ -51,6 +51,8 @@ enum MacroHost {
         // 第 55 步
         static let fileSaveAs = 30106, putFile = 32803, insFile = 32804, fileOpen2 = 32812
         static let selectCountMode = 31144, redraw = 31360
+        // 第 60 步
+        static let topMost = 31334
         // 値を返す関数
         static let getFilename = 40001, getSelected = 40002, expandParameter = 40003, getLineStr = 40004, getLineCount = 40005
         static let chgTabWidth = 40006, isTextSelected = 40007
@@ -82,6 +84,7 @@ enum MacroHost {
         Code.setQuoteString, Code.textWrapMethod, Code.changeType, 30210, 30211,
         Code.execExtMacro, Code.recKeyMacro, Code.saveKeyMacro, Code.loadKeyMacro, Code.execKeyMacro,
         Code.fileSaveAs, Code.putFile, Code.insFile, Code.fileOpen2, Code.setFontSize, Code.selectCountMode, Code.chgInsSpace,
+        Code.topMost,
     ]
     /// handleFunction が値を返す関数（ここにない関数は nil）
     static let functionsHandledHere: Set<Int> = [
@@ -349,6 +352,9 @@ enum MacroHost {
             view.macroSetFontSize(int(0), shift: int(1), mode: int(2))
         case Code.selectCountMode:
             view.setSelectCountMode(int(0))
+        case Code.topMost:
+            // 常に手前に表示（WindowTopMost(n)：0 切り替え、1 する、2 解除。原版：引数がないときは何もしない）
+            if arg(0) != nil { (view.window?.windowController as? EditorWindowController)?.setTopMost(int(0)) }
         case Code.chgInsSpace:
             return handleFunction(code, [.int(int(0))], view: view) != nil
         default:

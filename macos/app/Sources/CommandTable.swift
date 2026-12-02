@@ -224,6 +224,7 @@ enum CommandTable {
         31100: #selector(EditorTextView.toggleWindowBar(_:)),		// F_SHOWTOOLBAR ツールバーの表示
         31102: #selector(EditorTextView.toggleWindowBar(_:)),		// F_SHOWSTATUSBAR ステータスバーの表示
         31103: #selector(EditorTextView.toggleWindowBar(_:)),		// F_SHOWTAB タブバーの表示
+        31104: #selector(EditorTextView.toggleWindowBar(_:)),		// F_SHOWMINIMAP ミニマップの表示（第 60 步。MiniMap.swift）
         30108: #selector(NSDocumentController.openDocument(_:)),	// F_FILEOPEN_DROPDOWN 開く(ドロップダウン)（ツールバーの▼は EditorToolbar.swift）
 
         // ウィンドウ（第 26 步）
@@ -231,6 +232,20 @@ enum CommandTable {
         31360: #selector(EditorTextView.redrawCommand(_:)),			// F_REDRAW 再描画（第 55 步）
         31340: Selector(("activateNextWindow:")),					// F_NEXTWINDOW（AppDelegate）
         31341: Selector(("activatePreviousWindow:")),				// F_PREVWINDOW（AppDelegate）
+        // 第 60 步：分割（SplitPanes.swift）、窓口の並べ方（WindowArrange.swift）
+        31310: #selector(EditorTextView.splitWindowCommand(_:)),	// F_SPLIT_V 上下に分割
+        31311: #selector(EditorTextView.splitWindowCommand(_:)),	// F_SPLIT_H 左右に分割
+        31312: #selector(EditorTextView.splitWindowCommand(_:)),	// F_SPLIT_VH 縦横に分割
+        31330: #selector(EditorTextView.cascadeWindows(_:)),		// F_CASCADE 重ねて表示
+        31331: #selector(EditorTextView.tileWindows(_:)),			// F_TILE_V 上下に並べて表示
+        31332: #selector(EditorTextView.tileWindows(_:)),			// F_TILE_H 左右に並べて表示
+        31334: #selector(EditorTextView.toggleTopMost(_:)),			// F_TOPMOST 常に手前に表示
+        31350: #selector(EditorTextView.maximizeDirection(_:)),		// F_MAXIMIZE_V 縦方向に最大化
+        31351: #selector(EditorTextView.minimizeAllWindows(_:)),	// F_MINIMIZE_ALL すべて最小化
+        31352: #selector(EditorTextView.maximizeDirection(_:)),		// F_MAXIMIZE_H 横方向に最大化
+        32820: #selector(EditorTextView.windowSizeCommand(_:)),		// F_WINMAXIMIZE 最大化
+        32821: #selector(EditorTextView.windowSizeCommand(_:)),		// F_WINMINIMIZE 最小化
+        32822: #selector(EditorTextView.windowSizeCommand(_:)),		// F_WINRESTORE 元に戻す
 
         // 第 45 步：キーマクロ（KeyMacro.swift）
         31250: #selector(EditorTextView.recKeyMacro(_:)),			// F_RECKEYMACRO キーマクロの記録開始／終了

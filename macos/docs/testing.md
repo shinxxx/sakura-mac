@@ -218,3 +218,8 @@ App 正在运行时不装（请先退出）。构建号是「年月日.时分」
 
 - 核心库 `test-mac-copy-step59.cpp`、App 的 `CopyCommandTests`、与 Windows 版比较 `WindowsCompare59.js`（CI 的 `macro-windows`）。
 - 界面测试 `testCopyCommandsFromMenu`（CI・Mac），沙盒界面测试 `testSandboxedFileOperations`（只在 `run-tests.sh`：文件夹的许可、テキストエディット、访达）。详见 [phase5-step59.md](phase5-step59.md)。
+
+## 窗口分割・缩略图・窗口排列（第 60 步）
+
+- App 的 `WindowSplitTests`、界面测试 `testWindowSplitMiniMapAndArrange`（CI・Mac）。详见 [phase5-step60.md](phase5-step60.md)。
+

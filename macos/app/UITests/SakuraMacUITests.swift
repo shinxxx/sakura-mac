@@ -2155,7 +2155,8 @@ final class SakuraMacUITests: XCTestCase {
         let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.mouse"))
         board.clearContents()
         board.setString(command, forType: .string)
-        XCTAssertTrue(waitFor { board.string(forType: .string)?.hasPrefix("DONE") == true }, "App が中ボタンの「\(command)」をした")
+        // 第 60 步：App は入力先が編集区になるまで 0.1 秒ごとにやり直し、5 秒でできなければ理由を返す（UITesting.swift）
+        XCTAssertTrue(waitFor(timeout: 8) { board.string(forType: .string)?.hasPrefix("DONE") == true }, "App が中ボタンの「\(command)」をした")
         let result = board.string(forType: .string) ?? ""
         print("中ボタン「\(command)」：\(result)")
         var values: [String: String] = [:]
@@ -2163,6 +2164,7 @@ final class SakuraMacUITests: XCTestCase {
             let kv = part.split(separator: "=", maxSplits: 1).map(String.init)
             if kv.count == 2 { values[kv[0]] = kv[1] }
         }
+        XCTAssertNil(values["error"], "中ボタンの「\(command)」ができなかった：\(result)")
         return values
     }
 
@@ -2613,8 +2615,19 @@ final class SakuraMacUITests: XCTestCase {
         clickMenu(app, ["検索", "同名のC/C++ヘッダー(ソース)を開く"])
         XCTAssertTrue(waitFor { self.app.windows.firstMatch.title.hasPrefix("shape.cpp") }, "ソースの窓口へ：\(app.windows.firstMatch.title)")
         XCTAssertEqual(app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "shape.cpp")).count, 1, "開き直さない")
-        clickMenu(app, ["検索", "タグジャンプバック"])
-        XCTAssertTrue(waitFor { self.app.windows.firstMatch.title.hasPrefix("shape.h") }, "タグジャンプバックでヘッダーへ：\(app.windows.firstMatch.title)")
+        // 前に出たソースの窓口がまだキー窓口になっていないと（実機で時々ある）メニューが効かない。
+        // そのときはタイトルバーを押してキー窓口にしてからもう一度（最大 3 回）
+        var jumpedBack = false
+        for attempt in 0..<3 where !jumpedBack {
+            if attempt > 0 {
+                app.activate()
+                app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "shape.cpp")).firstMatch
+                    .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).click()
+            }
+            clickMenu(app, ["検索", "タグジャンプバック"])
+            jumpedBack = waitFor(timeout: 3) { self.app.windows.firstMatch.title.hasPrefix("shape.h") }
+        }
+        XCTAssertTrue(jumpedBack, "タグジャンプバックでヘッダーへ：\(app.windows.firstMatch.title)")
 
         // ブラウズ：テキストエディットでヘッダーが開く。その窓口を閉じる
         clickMenu(app, ["ファイル", "ブラウズ"])
@@ -2660,5 +2673,106 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertFalse(sandboxID.isEmpty)
         XCTAssertTrue(waitFor(timeout: 15) { NSRunningApplication.runningApplications(withBundleIdentifier: sandboxID).isEmpty },
                       "全部の窓口を閉じて App も終わった")
+    }
+
+    // MARK: - 第 60 步：窓口の分割・ミニマップ・窓口の並べ方
+
+    /// 見えているペイン（スクロールビュー。中のテキストビューの frame は文書全体の大きさなので位置の比較には使えない）
+    private var editorPanes: [XCUIElement] {
+        app.scrollViews.matching(identifier: "editorPane").allElementsBoundByIndex.filter { $0.exists && !$0.frame.isEmpty }
+    }
+
+    /// ウィンドウ > 上下に分割 → 左右に分割（4 つ）→ 左右分割の解除 → 上下分割の解除。分割バーのドラッグで位置が変わる。
+    /// 一つのペインで入力すると全部のペインに出る。設定 > ミニマップの表示 で右にミニマップ、押すとその行へ。
+    /// 2 つの窓口を上下に並べて表示・重ねて表示、常に手前に表示（メニューの名前が変わる）
+    func testWindowSplitMiniMapAndArrange() {
+        testPasteboard.clearContents()
+        testPasteboard.setString((1...200).map { "line \($0)" }.joined(separator: "\n"), forType: .string)
+        key("v", .command)
+        XCTAssertTrue(waitFor { self.normalizedText.hasSuffix("line 200") }, "200 行")
+        key(XCUIKeyboardKey.upArrow.rawValue, .command)	// ファイルの先頭
+        let window = app.windows.firstMatch
+
+        // 上下に分割
+        clickMenu(app, ["ウィンドウ", "上下に分割"])
+        XCTAssertTrue(waitFor { self.editorPanes.count == 2 }, "上下に 2 つ：\(editorPanes.count)")
+        var panes = editorPanes.sorted { $0.frame.minY < $1.frame.minY }
+        XCTAssertEqual(panes[0].frame.minX, panes[1].frame.minX, accuracy: 1, "左端が同じ")
+        XCTAssertEqual(panes[0].frame.width, panes[1].frame.width, accuracy: 1, "幅が同じ")
+        XCTAssertLessThanOrEqual(panes[0].frame.maxY, panes[1].frame.minY + 1, "上下に重ならない")
+        XCTAssertEqual(panes[1].frame.minY - panes[0].frame.maxY, 3, accuracy: 1.5, "分割バーは 3 点")
+        keepScreenshot(window, "split-1-vertical")
+
+        // 分割バーを上へドラッグ：上のペインが低くなる
+        let topHeight = panes[0].frame.height
+        let bar = window.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: panes[0].frame.midX - window.frame.minX, dy: panes[0].frame.maxY + 1.5 - window.frame.minY))
+        // macOS の XCUICoordinate.press(forDuration:thenDragTo:) は App にマウスの事件を送らないので click(forDuration:thenDragTo:) を使う
+        bar.click(forDuration: 0.5, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: -80)))
+        let paneArea = app.descendants(matching: .any)["EditorPaneArea"].firstMatch
+        XCTAssertTrue(waitFor { (self.editorPanes.sorted { $0.frame.minY < $1.frame.minY }.first?.frame.height ?? 0) < topHeight - 60 },
+                      "分割バーのドラッグ：\(topHeight) → \(editorPanes.map(\.frame)) 操作：\(paneArea.exists ? (paneArea.value as? String ?? "") : "?")")
+        keepScreenshot(window, "split-2-dragged")
+
+        // 左右にも分割：4 つ
+        clickMenu(app, ["ウィンドウ", "左右に分割"])
+        XCTAssertTrue(waitFor { self.editorPanes.count == 4 }, "縦横に 4 つ：\(editorPanes.count)")
+        keepScreenshot(window, "split-3-four")
+        // メニューの名前が「解除」に
+        clickMenu(app, ["ウィンドウ", "左右分割の解除"])
+        XCTAssertTrue(waitFor { self.editorPanes.count == 2 }, "左右分割の解除で 2 つ")
+
+        // 入力は全部のペインに出る
+        app.typeText("ZZZ")	// 作業中のペインへ（ペインが 2 つあるので editor では探せない）
+        panes = editorPanes.map { $0.textViews["editor"] }
+        XCTAssertEqual(panes.count, 2)
+        XCTAssertTrue(waitFor { panes.allSatisfy { ($0.value as? String ?? "").contains("ZZZ") } }, "全部のペインに入力が出る")
+        clickMenu(app, ["ウィンドウ", "上下分割の解除"])
+        XCTAssertTrue(waitFor { self.editorPanes.count == 1 }, "上下分割の解除で 1 つ")
+        app.typeKey("z", modifierFlags: .command)
+
+        // ミニマップ
+        let settings = app.menuBars.menuBarItems["設定"]
+        let miniItem = settings.menuItems.matching(NSPredicate(format: "title CONTAINS 'ミニマップ'")).firstMatch
+        settings.click()
+        XCTAssertTrue(miniItem.waitForExistence(timeout: 3), "設定 > ミニマップの表示")
+        miniItem.click()
+        let miniMap = app.scrollViews["miniMap"]
+        XCTAssertTrue(miniMap.waitForExistence(timeout: 5), "ミニマップ")
+        XCTAssertEqual(miniMap.frame.width, 150, accuracy: 1, "幅 150（原版の既定）")
+        XCTAssertEqual(miniMap.frame.maxX, window.frame.maxX, accuracy: 1, "右端")
+        XCTAssertLessThanOrEqual(editorPanes.first?.frame.maxX ?? .infinity, miniMap.frame.minX + 1, "編集区の右")
+        keepScreenshot(window, "minimap-1-shown")
+        let rowCol = app.staticTexts["statusBar.rowCol"]
+        miniMap.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click()
+        XCTAssertTrue(waitFor { (rowCol.value as? String ?? "").hasSuffix("1 桁") && rowCol.value as? String != "    1 行    1 桁" },
+                      "ミニマップを押すとその行の先頭へ：\(rowCol.value as? String ?? "")")
+        keepScreenshot(window, "minimap-2-jumped")
+        settings.click()
+        miniItem.click()
+        XCTAssertTrue(waitFor { !miniMap.exists }, "ミニマップを隠す")
+
+        // 窓口の並べ方
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.app.windows.count >= 2 }, "2 つ目の窓口")
+        clickMenu(app, ["ウィンドウ", "上下に並べて表示"])
+        let windows = app.windows.allElementsBoundByIndex.filter { $0.textViews["editor"].exists }
+        XCTAssertEqual(windows.count, 2)
+        XCTAssertTrue(waitFor { abs(windows[0].frame.height - windows[1].frame.height) <= 2 && abs(windows[0].frame.minX - windows[1].frame.minX) <= 1 },
+                      "上下に並べて表示：\(windows.map(\.frame))")
+        let sorted = windows.sorted { $0.frame.minY < $1.frame.minY }
+        XCTAssertLessThanOrEqual(sorted[0].frame.maxY, sorted[1].frame.minY + 1, "重ならない：\(windows.map(\.frame))")
+        keepScreenshot(sorted[0], "arrange-1-tile-top")
+        clickMenu(app, ["ウィンドウ", "重ねて表示"])
+        XCTAssertTrue(waitFor { abs(windows[0].frame.width - windows[1].frame.width) <= 1 && abs(windows[0].frame.minX - windows[1].frame.minX) > 10 },
+                      "重ねて表示：\(windows.map(\.frame))")
+        let dx = abs(windows[0].frame.minX - windows[1].frame.minX), dy = abs(windows[0].frame.minY - windows[1].frame.minY)
+        XCTAssertEqual(dx, dy, accuracy: 1, "右下へ同じだけずらす")
+        clickMenu(app, ["ウィンドウ", "常に手前に表示"])
+        let window2 = app.menuBars.menuBarItems["ウィンドウ"]
+        window2.click()
+        XCTAssertTrue(window2.menuItems["常に手前を解除"].waitForExistence(timeout: 3), "常に手前の名前が変わる")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        clickMenu(app, ["ウィンドウ", "常に手前を解除"])
     }
 }

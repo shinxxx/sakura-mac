@@ -215,16 +215,39 @@ enum UITesting {
         board.clearContents()
         mouseChangeCount = board.changeCount
         EditorTextView.autoScrollMouseLocation = { mouseLocation }
+        // 第 60 步：入力先がまだ編集区でないとき（窓口が手前に来る途中など）は命令を捨てずに 0.1 秒ごとにやり直す。
+        // 5 秒たってもできなければ、できなかった理由（手前の窓口・入力先）を返す（以前は黙って捨て、測試が時間切れで偶に失敗した）
+        var pending: (command: String, since: Date)?
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-            guard board.changeCount != mouseChangeCount else { return }
-            mouseChangeCount = board.changeCount
-            guard let command = board.string(forType: .string), !command.hasPrefix("DONE"),
-                  let view = NSApp.keyWindow?.firstResponder as? EditorTextView else { return }
-            let result = performMouse(command.split(separator: " ").map(String.init), view: view)
+            if board.changeCount != mouseChangeCount {
+                mouseChangeCount = board.changeCount
+                if let command = board.string(forType: .string), !command.hasPrefix("DONE") {
+                    pending = (command, Date())
+                }
+            }
+            guard let current = pending else { return }
+            let result: String
+            if let view = NSApp.keyWindow?.firstResponder as? EditorTextView {
+                result = performMouse(current.command.split(separator: " ").map(String.init), view: view)
+            } else if Date().timeIntervalSince(current.since) >= 5 {
+                result = mouseFocusError()
+            } else {
+                return	// 0.1 秒後にもう一度
+            }
+            pending = nil
             board.clearContents()
             board.setString("DONE " + result, forType: .string)
             mouseChangeCount = board.changeCount
         }
+    }
+
+    /// 中ボタンの命令ができなかった理由（空白を含まない値で：error=nofocus keyWindow=… firstResponder=…）
+    static func mouseFocusError() -> String {
+        func word(_ s: String) -> String { s.isEmpty ? "-" : s.replacingOccurrences(of: " ", with: "_") }
+        let key = NSApp.keyWindow
+        let keyName = key.map { word(String(describing: type(of: $0)) + ":" + $0.title) } ?? "none"
+        let responder = key?.firstResponder.map { word(String(describing: type(of: $0))) } ?? "none"
+        return "error=nofocus keyWindow=\(keyName) firstResponder=\(responder) active=\(NSApp.isActive ? 1 : 0)"
     }
 
     private static func middleEvent(_ type: CGEventType) -> NSEvent? {

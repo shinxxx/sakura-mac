@@ -360,18 +360,41 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     let autoScroll = AutoScrollState()
     /// 第 55 步：選択範囲情報メッセージ（原版 PrintSelectionInfoMsg）を出しているときの文字。選択がなくなったら消す
     var selectionInfoShown: String?
+    /// 窓口に一つのもの（原版 CEditWnd が持つもの）。第 60 步：分割した窓格（ペイン）は全部同じものを使う（SplitPanes.swift）
+    var windowShared = EditorWindowShared()
     /// 第 55 步：文字カウント方法（原版 CEditWnd::m_nSelectCountMode。0 共通設定のまま、1 文字数、2 バイト数）。設定には保存しない
-    var selectCountMode = 0
+    var selectCountMode: Int {
+        get { windowShared.selectCountMode }
+        set { windowShared.selectCountMode = newValue }
+    }
     /// 查找、置换对话框（第 32 步。原版的 CEditWnd::m_cDlgFind、m_cDlgReplace，一个窗口一个）
-    var findPanel: FindPanelController?
+    var findPanel: FindPanelController? {
+        get { windowShared.findPanel }
+        set { windowShared.findPanel = newValue }
+    }
     /// アウトライン解析（第 42 步。原版 CEditWnd::m_cDlgFuncList）
-    var outlinePanel: OutlineWindowController?
+    var outlinePanel: OutlineWindowController? {
+        get { windowShared.outlinePanel }
+        set { windowShared.outlinePanel = newValue }
+    }
     /// アウトラインの配置を変えている途中（原版 m_bInChangeLayout：開く・閉じるで表示の設定を変えない）
-    var outlineChangingLayout = false
-    var replacePanel: ReplacePanelController?
+    var outlineChangingLayout: Bool {
+        get { windowShared.outlineChangingLayout }
+        set { windowShared.outlineChangingLayout = newValue }
+    }
+    var replacePanel: ReplacePanelController? {
+        get { windowShared.replacePanel }
+        set { windowShared.replacePanel = newValue }
+    }
     /// Grep・Grep置換 対話框の記憶（第 43 步。原版 CEditWnd::m_cDlgGrep、m_cDlgGrepReplace）
-    let grepDialogState = GrepDialogState()
-    let grepReplaceDialogState = GrepDialogState()
+    var grepDialogState: GrepDialogState { windowShared.grepDialogState }
+    var grepReplaceDialogState: GrepDialogState { windowShared.grepReplaceDialogState }
+    /// 第 60 步：ミニマップの描画用（MiniMap.swift）。nil でないときこのビューはミニマップの絵を描くだけ：
+    /// 返すのは作業中のペインの表示範囲（ミニマップの「表示範囲」の色の行）
+    var miniMapPageRows: (() -> Range<Int>)?
+    var isMiniMapRenderer: Bool { miniMapPageRows != nil }
+    /// ミニマップの左の余白（原版 4 ドット）を描画の座標で
+    var miniMapGutter: CGFloat = 4
 
     /// 光标的闪烁
     private var caretBlinkTimer: Timer?
@@ -490,7 +513,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         updateFontMetrics()
         reloadColors()
         clearSelection()
-        if settings.wrapMethod == .windowWidth {
+        if settings.wrapMethod == .windowWidth && !isMiniMapRenderer {
             _ = document.setWrap(.windowWidth, columns: windowWrapColumns)
         }
         contentDidChange()
@@ -508,7 +531,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         settings = document.viewSettings
         updateFontMetrics()
         clearSelection()
-        if settings.wrapMethod == .windowWidth {
+        if settings.wrapMethod == .windowWidth && !isMiniMapRenderer {
             _ = document.setWrap(.windowWidth, columns: windowWrapColumns)
         }
         let markedString = markedText
@@ -696,7 +719,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 行号区域的宽度：位数 + 前面的空白 1 字 + 右边的间隔 1 字（原版的 m_nViewAlignLeftCols）。
     /// 不显示行号时 8 点（与原版相同）
     var gutterWidth: CGFloat {
-        settings.showLineNumbers ? charWidth * CGFloat(lineNumberDigits + 2) : 8
+        if isMiniMapRenderer { return miniMapGutter }	// 第 60 步：ミニマップは行番号なし 4 ドット（原版 CTextArea::UpdateAreaMetrics）
+        return settings.showLineNumbers ? charWidth * CGFloat(lineNumberDigits + 2) : 8
     }
 
     var textOriginX: CGFloat { gutterWidth }
@@ -817,6 +841,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 行的背景色（原版：カーソル行背景色 > 奇数行の背景色 > テキスト）
     func rowBackColor(_ r: Int) -> UInt32 {
+        if let pageRows = miniMapPageRows {
+            // 第 60 步：ミニマップはカーソル行・奇数行の色なし、作業中のペインの表示範囲の行は「ミニマップの表示範囲」の色
+            // （原版 CColorStrategyPool::OnChangeColor... COLORIDX_PAGEVIEW、CEditView::DispLineNew）
+            let page = color(.pageView)
+            return page.display && pageRows().contains(r) ? page.back : textBack
+        }
         let caretLine = color(.caretLineBackground)
         if caretLine.display && r == caretRowAndIndex.row { return caretLine.back }
         let even = color(.evenLineBackground)
@@ -926,6 +956,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let color = Self.nsColor(caretColor)
             (overwriteCaretWidth == nil ? color : color.withAlphaComponent(0.5)).setFill()
             caretRect.fill()
+        }
+    }
+
+    /// 第 60 步：ミニマップの絵（MiniMap.swift が縮小した座標系で呼ぶ）。rect はこのビューの座標。
+    /// 普通の描画と同じ行の描き方で、キャレット・行番号・対括弧・カーソル位置縦線は描かない（原版 m_bMiniMap の CEditView）
+    func drawMiniMap(_ rect: NSRect, context: CGContext) {
+        Self.nsColor(textBack).setFill()
+        rect.fill()
+        let number = color(.lineNumber)
+        Self.nsColor(backColor(number, rowBack: textBack)).setFill()
+        NSRect(x: 0, y: rect.minY, width: gutterWidth, height: rect.height).fill()
+        guard lineHeight > 0 else { return }
+        let first = rowIndex(atY: rect.minY)
+        let last = min(displayLineCount, Int((rect.maxY - topMargin) / lineHeight) + 1)
+        guard first < last else { return }
+        for r in first..<last {
+            drawRow(r, context: context, minX: rect.minX, maxX: rect.maxX)
         }
     }
 
@@ -1075,7 +1122,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
         // カーソル行アンダーライン（原版 CCaretUnderLine）：选择中不画
         let underline = color(.caretLineUnderline)
-        if underline.display && r == caretRowAndIndex.row && !hasSelection {
+        if underline.display && r == caretRowAndIndex.row && !hasSelection && !isMiniMapRenderer {
             Self.nsColor(underline.text).setFill()
             NSRect(x: textOriginX, y: top + lineHeight - 1, width: textArea.width, height: 1).fill()
         }
@@ -1189,11 +1236,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 「ブックマーク」を表示しないときのブックマークの縦線（原版：幅 2 のペンで x = 1）
             if markBar {
                 fg.setFill()
-                NSRect(x: 0, y: top, width: 2, height: lineHeight).fill()
+                NSRect(x: 0, y: top, width: isMiniMapRenderer ? miniMapGutter / 2 : 2, height: lineHeight).fill()
             }
-            drawDiffMark(line: current.start.line, top: top, color: fg)	// DIFFマーク描画（第 44 步）
+            if !isMiniMapRenderer { drawDiffMark(line: current.start.line, top: top, color: fg) }	// DIFFマーク描画（第 44 步。ミニマップにはない）
         }
-        guard settings.showLineNumbers else { return }
+        guard settings.showLineNumbers && !isMiniMapRenderer else { return }
         let number: String
         if settings.lineNumberPerLogicalLine {
             number = current.start.column == 0 ? String(current.start.line + 1) : ""
@@ -1515,12 +1562,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// keepCaches：只是光标、未确定文字变了时，文档没有变（changeCount 相同）就留着缓存
     /// （第 36 步：超长行里每次移动光标都重新计算整行的颜色会很慢）
     func contentDidChange(keepCaches: Bool = false) {
-        if !keepCaches || cachedChangeCount != document.changeCount {
+        let cachesCleared = !keepCaches || cachedChangeCount != document.changeCount
+        if cachesCleared {
             rowCache.removeAll()
             searchState.markCache.removeAll()
             syntaxCache.removeAll()
             caretRowCache = nil
             cachedChangeCount = document.changeCount
+        }
+        defer {
+            // 第 60 步：分割したほかのペイン・ミニマップも新しい文書で描き直す（原版 CEditWnd::RedrawAllViews）
+            if cachesCleared { paneController?.paneContentDidChange(self) }
         }
         settings = document.viewSettings
         reloadColors()
@@ -1543,6 +1595,59 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let p = document.layoutPosition(of: caret)
             outlinePanel.notifyCaretMovement(line: p.line + 1, column: p.x + 1)
         }
+    }
+
+    /// 第 60 步：ほかのペインで文書・排版が変わった（原版 RedrawAllViews：作業中でないペインは Redraw と AdjustScrollBars）。
+    /// キャッシュを捨て、大きさを直し、描き直す。スクロールはしない。キャレット・選択の起点は文書の範囲に収める
+    func otherPaneDidChangeContent() {
+        rowCache.removeAll()
+        searchState.markCache.removeAll()
+        syntaxCache.removeAll()
+        caretRowCache = nil
+        cachedChangeCount = document.changeCount
+        settings = document.viewSettings
+        reloadColors()
+        caret = clamped(caret)
+        if let anchor = selectionAnchor { selectionAnchor = clamped(anchor) }
+        enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
+        fitFrameToContent()
+        bracketHighlightDirty = true
+        needsDisplay = true
+    }
+
+    /// 文書の大きさと見えている大きさから frame を決める（見えている方が大きければ見えている大きさまで広げる）
+    func fitFrameToContent() {
+        let visible = enclosingScrollView?.contentSize ?? frame.size
+        let textWidth = CGFloat(document.layoutWidth) + charWidth * 6 + markedWidth
+        let width = settings.wrapMethod == .windowWidth ? visible.width : max(visible.width, textOriginX + textWidth)
+        let size = NSSize(width: width,
+                          height: max(visible.height, topMargin * 2 + CGFloat(displayLineCount + 1) * lineHeight))
+        if frame.size != size { setFrameSize(size) }
+    }
+
+    /// 文書の範囲に収めた位置（setCaret と同じ決まり）
+    func clamped(_ position: EditorPosition) -> EditorPosition {
+        let end = document.endPosition
+        let line = min(max(0, position.line), end.line)
+        if line == end.line && line >= lineCount { return EditorPosition(line: line, column: 0) }
+        return EditorPosition(line: line, column: min(max(0, position.column), lineLength(line)))
+    }
+
+    /// 第 60 步：ペインの表示状態を写す（原版 CEditView::CopyViewStatus：キャレット、選択、表示位置）
+    /// origin：写す表示位置（省略時は今の表示位置。分割を並べ直した後はこのペインが隠れていることがあるので、並べ直す前の位置を渡す）
+    func copyViewStatus(to other: EditorTextView, origin: NSPoint? = nil) {
+        guard other !== self else { return }
+        other.caret = other.clamped(caret)
+        other.caretAtLineEnd = caretAtLineEnd
+        other.preferredX = preferredX
+        other.selectionAnchor = selectionAnchor
+        other.isBoxSelection = isBoxSelection
+        other.boxAnchor = boxAnchor
+        other.boxEnd = boxEnd
+        other.selectingLock = selectingLock
+        other.contentDidChange(keepCaches: true)
+        other.scroll(origin ?? visibleRect.origin)
+        other.needsDisplay = true
     }
 
     func textChanged() {
@@ -1642,10 +1747,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 窗口的大小变了：「右端で折り返す」时让折り返し桁数跟着变（原版 CEditWnd::WrapWindowWidth）
     @objc private func visibleSizeDidChange(_ notification: Notification) {
-        if settings.wrapMethod == .windowWidth && document.setWrap(.windowWidth, columns: windowWrapColumns) {
+        if settings.wrapMethod == .windowWidth && !isMiniMapRenderer && document.setWrap(.windowWidth, columns: windowWrapColumns) {
             if isBoxSelection { clearSelection() }
             contentDidChange()
         } else {
+            // 窓口が広がったときも右端まで描く（キャレット行の下線など。frame が前の幅のままだと途中で切れる）
+            if !isMiniMapRenderer { fitFrameToContent() }
             needsDisplay = true
         }
     }
@@ -1719,6 +1826,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func becomeFirstResponder() -> Bool {
         needsDisplay = true
         DispatchQueue.main.async { [weak self] in self?.restartCaretBlink() }
+        paneController?.paneBecameFirstResponder(self)	// 第 60 步：分割したペインのうち作業中のもの（原版 OnSetFocus → SetActivePane）
         return true
     }
 
@@ -2403,7 +2511,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 ?? validateTagJumpMenuItem(menuItem) ?? validateKeyMacroMenuItem(menuItem)
                 ?? validateWindowBarMenuItem(menuItem) ?? validateStep55MenuItem(menuItem) ?? validateLineEditMenuItem(menuItem)
                 ?? validateConvertMenuItem(menuItem) ?? validateViewModeMenuItem(menuItem)
-                ?? validateCopyMenuItem(menuItem) ?? validateFileOperationMenuItem(menuItem) ?? true
+                ?? validateCopyMenuItem(menuItem) ?? validateFileOperationMenuItem(menuItem)
+                ?? validateSplitMenuItem(menuItem) ?? validateWindowArrangeMenuItem(menuItem) ?? true
         }
     }
 

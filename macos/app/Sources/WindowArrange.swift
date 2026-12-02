@@ -1,0 +1,268 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+
+/// 窓口の並べ方（计划第 60 步。原版 CViewCommander_Window.cpp の Command_CASCADE・TILE_V・TILE_H・MAXIMIZE_V・MAXIMIZE_H、
+/// Command_WINMAXIMIZE・WINMINIMIZE・WINRESTORE・MINIMIZE_ALL、CEditWnd::WindowTopMost）。
+///
+/// 位置の計算は窓口なしで単体テストできるように、ここでは Windows と同じ「左上が原点、下が正」の座標
+/// （作業領域の左上が (0, 0)）で行う。画面の座標（左下が原点）へは screenFrame(_:in:) で直す
+enum WindowArrange {
+    /// 重ねて表示（原版 Command_CASCADE）：大きさは作業領域の 4/5。delta ずつずらし、右下からはみ出たら左上に戻る
+    /// （2 周目からは delta × 周回数だけ右から始める）。並びの最後が今の窓口（いちばん手前）
+    static func cascadeFrames(count: Int, desktop: NSSize, wDelta: Int, hDelta: Int) -> [NSRect] {
+        let desktopWidth = Int(desktop.width), desktopHeight = Int(desktop.height)
+        let width = desktopWidth * 4 / 5
+        let height = desktopHeight * 4 / 5
+        var wOffset = 0, hOffset = 0
+        var roundtrip = 0
+        let swOffset = wDelta
+        var frames: [NSRect] = []
+        for _ in 0..<max(0, count) {
+            if wOffset + width > desktopWidth || hOffset + height > desktopHeight {
+                roundtrip += 1
+                if desktopWidth - swOffset * roundtrip < width {
+                    roundtrip = 0	// これ以上右にずらせないときは左上に戻る
+                }
+                wOffset = swOffset * roundtrip
+                hOffset = 0
+            }
+            frames.append(NSRect(x: wOffset, y: hOffset, width: width, height: height))
+            wOffset += wDelta
+            hOffset += hDelta
+        }
+        return frames
+    }
+
+    /// 上下に並べて表示（原版 Command_TILE_V）：幅は作業領域いっぱい、高さは等分
+    static func tileVerticalFrames(count: Int, desktop: NSSize) -> [NSRect] {
+        guard count > 0 else { return [] }
+        let height = Int(desktop.height) / count
+        return (0..<count).map { NSRect(x: 0, y: height * $0, width: Int(desktop.width), height: height) }
+    }
+
+    /// 左右に並べて表示（原版 Command_TILE_H）：高さは作業領域いっぱい、幅は等分
+    static func tileHorizontalFrames(count: Int, desktop: NSSize) -> [NSRect] {
+        guard count > 0 else { return [] }
+        let width = Int(desktop.width) / count
+        return (0..<count).map { NSRect(x: width * $0, y: 0, width: width, height: Int(desktop.height)) }
+    }
+
+    /// 並べる順（原版 TILE_V・TILE_H：今の窓口を先頭に。先頭だったものは今の窓口の場所へ）
+    static func tileOrder<T>(_ items: [T], isCurrent: (T) -> Bool) -> [T] {
+        var result: [T] = []
+        for item in items {
+            if isCurrent(item) {
+                if result.isEmpty {
+                    result.append(item)
+                } else {
+                    result.append(result[0])
+                    result[0] = item
+                }
+            } else {
+                result.append(item)
+            }
+        }
+        return result
+    }
+
+    /// 重ねる順（原版 CASCADE：今の窓口を最後に）
+    static func cascadeOrder<T>(_ items: [T], isCurrent: (T) -> Bool) -> [T] {
+        items.filter { !isCurrent($0) } + items.filter(isCurrent)
+    }
+
+    /// 縦方向に最大化（原版 Command_MAXIMIZE_V）：左右はそのまま、上下は作業領域いっぱい（画面の座標）
+    static func maximizeVertically(_ frame: NSRect, visible: NSRect) -> NSRect {
+        NSRect(x: frame.minX, y: visible.minY, width: frame.width, height: visible.height)
+    }
+
+    /// 横方向に最大化（原版 Command_MAXIMIZE_H）：上下はそのまま、左右は作業領域いっぱい（画面の座標）
+    static func maximizeHorizontally(_ frame: NSRect, visible: NSRect) -> NSRect {
+        NSRect(x: visible.minX, y: frame.minY, width: visible.width, height: frame.height)
+    }
+
+    /// 左上原点の座標 → 画面の座標
+    static func screenFrame(_ rect: NSRect, in visible: NSRect) -> NSRect {
+        NSRect(x: visible.minX + rect.minX, y: visible.maxY - rect.minY - rect.height, width: rect.width, height: rect.height)
+    }
+
+    /// 並べる窓口（原版 GetOpenedWindowArr：開いた順。最小化・非表示の窓口は除く）
+    static func arrangeableControllers() -> [EditorWindowController] {
+        EditorWindowController.allControllers.filter { controller in
+            guard let window = controller.window else { return false }
+            return window.isVisible && !window.isMiniaturized
+        }
+    }
+
+    /// 作業領域（原版 GetMonitorWorkRect：今の窓口のある画面の、Dock・メニューバーを除いた範囲）
+    static func workArea(for window: NSWindow?) -> NSRect {
+        (window?.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+    }
+}
+
+extension EditorWindowController {
+    /// 最大化している（Mac 版：作業領域いっぱいの大きさ）
+    var isMaximized: Bool {
+        guard let window, frameBeforeMaximize != nil else { return false }
+        return window.frame == WindowArrange.workArea(for: window)
+    }
+
+    /// 最大化（原版 Command_WINMAXIMIZE：SW_MAXIMIZE）。Mac 版は作業領域いっぱいにして、元の大きさを覚える
+    func maximizeWindow() {
+        guard let window else { return }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        let area = WindowArrange.workArea(for: window)
+        if window.frame != area {
+            frameBeforeMaximize = window.frame
+            window.setFrame(area, display: true)
+        }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// 最小化（原版 Command_WINMINIMIZE：SW_MINIMIZE）
+    func minimizeWindow() {
+        window?.miniaturize(nil)
+    }
+
+    /// 元に戻す（原版 Command_WINRESTORE：SW_RESTORE）：最小化していれば戻す、最大化していれば元の大きさ
+    func restoreWindow() {
+        guard let window else { return }
+        if window.isMiniaturized {
+            window.deminiaturize(nil)
+            return
+        }
+        if isMaximized, let frame = frameBeforeMaximize {
+            window.setFrame(frame, display: true)
+        }
+        frameBeforeMaximize = nil
+    }
+
+    /// 並べる前に最大化を元に戻す（原版 SW_RESTORE）
+    func restoreFromMaximized() {
+        if isMaximized { restoreWindow() }
+        frameBeforeMaximize = nil
+    }
+
+    // MARK: - 常に手前に表示（原版 CEditWnd::WindowTopMost）
+
+    var isTopMost: Bool { window?.level == .floating }
+
+    /// top：0 切り替え、1 手前に表示、2 解除、ほかは何もしない
+    func setTopMost(_ top: Int) {
+        guard let window else { return }
+        var mode = top
+        if mode == 0 { mode = isTopMost ? 2 : 1 }
+        let level: NSWindow.Level
+        switch mode {
+        case 1: level = .floating
+        case 2: level = .normal
+        default: return
+        }
+        window.level = level
+        // タブまとめ時は全ウィンドウで同期する（原版 2007.05.18 ryoji）。macOS の窓口のタブも同じ
+        var others: [NSWindow] = window.tabbedWindows ?? []
+        if TabGroup.isGrouping {
+            others += EditorWindowController.allControllers.compactMap(\.window)
+        }
+        for other in others where other !== window {
+            other.level = level
+        }
+    }
+}
+
+extension EditorTextView {
+    /// 窓口の機能（Funccode_x.hsrc）
+    static let winMaximizeCode = 32820, winMinimizeCode = 32821, winRestoreCode = 32822
+    static let cascadeCode = 31330, tileVCode = 31331, tileHCode = 31332, topMostCode = 31334
+    static let maximizeVCode = 31350, minimizeAllCode = 31351, maximizeHCode = 31352
+
+    private var arrangeController: EditorWindowController? {
+        window?.windowController as? EditorWindowController
+    }
+
+    /// 最大化（F_WINMAXIMIZE）・最小化（F_WINMINIMIZE）・元に戻す（F_WINRESTORE）
+    @objc func windowSizeCommand(_ sender: Any?) {
+        guard let code = Self.commandCode(of: sender), let controller = arrangeController else { return }
+        switch code {
+        case Self.winMaximizeCode: controller.maximizeWindow()
+        case Self.winMinimizeCode: controller.minimizeWindow()
+        case Self.winRestoreCode: controller.restoreWindow()
+        default: break
+        }
+    }
+
+    /// 常に手前に表示（F_TOPMOST。メニュー・キーからは切り替え）
+    @objc func toggleTopMost(_ sender: Any?) {
+        arrangeController?.setTopMost(0)
+    }
+
+    /// 重ねて表示（F_CASCADE）
+    @objc func cascadeWindows(_ sender: Any?) {
+        let current = arrangeController
+        let controllers = WindowArrange.cascadeOrder(WindowArrange.arrangeableControllers()) { $0 === current }
+        guard !controllers.isEmpty else { return }
+        let area = WindowArrange.workArea(for: window)
+        // ずらす幅：原版はタイトルバーのボタンの大きさ + 枠。Mac 版はタイトルバーの高さ
+        let titleBar = window.map { $0.frame.height - $0.contentLayoutRect.height } ?? 28
+        let delta = Int(max(1, titleBar.rounded()))
+        let frames = WindowArrange.cascadeFrames(count: controllers.count, desktop: area.size, wDelta: delta, hDelta: delta)
+        for controller in controllers { controller.restoreFromMaximized() }
+        // 奥から順に手前へ。最後（今の窓口）がいちばん手前
+        for (controller, frame) in zip(controllers, frames) {
+            controller.window?.setFrame(WindowArrange.screenFrame(frame, in: area), display: true)
+            controller.window?.orderFront(nil)
+        }
+        controllers.last?.window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// 上下に並べて表示（F_TILE_V）・左右に並べて表示（F_TILE_H）
+    @objc func tileWindows(_ sender: Any?) {
+        guard let code = Self.commandCode(of: sender) else { return }
+        let current = arrangeController
+        let controllers = WindowArrange.tileOrder(WindowArrange.arrangeableControllers()) { $0 === current }
+        guard !controllers.isEmpty else { return }
+        let area = WindowArrange.workArea(for: window)
+        let frames = code == Self.tileVCode
+            ? WindowArrange.tileVerticalFrames(count: controllers.count, desktop: area.size)
+            : WindowArrange.tileHorizontalFrames(count: controllers.count, desktop: area.size)
+        for (controller, frame) in zip(controllers, frames) {
+            controller.restoreFromMaximized()
+            controller.window?.setFrame(WindowArrange.screenFrame(frame, in: area), display: true)
+        }
+        controllers.first?.window?.makeKeyAndOrderFront(nil)	// 原版 SetFocus( phwndArr[0] )
+    }
+
+    /// 縦方向に最大化（F_MAXIMIZE_V）・横方向に最大化（F_MAXIMIZE_H）
+    @objc func maximizeDirection(_ sender: Any?) {
+        guard let code = Self.commandCode(of: sender), let window else { return }
+        let area = WindowArrange.workArea(for: window)
+        let frame = code == Self.maximizeVCode
+            ? WindowArrange.maximizeVertically(window.frame, visible: area)
+            : WindowArrange.maximizeHorizontally(window.frame, visible: area)
+        window.setFrame(frame, display: true)
+    }
+
+    /// すべて最小化（F_MINIMIZE_ALL）：見えている編集窓口を全部
+    @objc func minimizeAllWindows(_ sender: Any?) {
+        for controller in EditorWindowController.allControllers where controller.window?.isVisible == true {
+            controller.window?.miniaturize(nil)
+        }
+    }
+
+    /// 常に手前に表示のメニュー：状態で名前が変わる（原版 SetMenuFuncSel：F_TOPMOST_SET・F_TOPMOST_REL）、手前のときは打勾（IsFuncChecked）
+    func validateWindowArrangeMenuItem(_ item: NSMenuItem) -> Bool? {
+        if item.action == #selector(toggleTopMost(_:)) {
+            let on = arrangeController?.isTopMost ?? false
+            let title = on ? L10n.tr("常に手前を解除", comment: "F_TOPMOST_REL") : L10n.tr("常に手前に表示", comment: "F_TOPMOST_SET")
+            if item.title != title { item.title = title }
+            item.state = on ? .on : .off
+            return arrangeController != nil
+        }
+        let actions: [Selector] = [#selector(windowSizeCommand(_:)), #selector(cascadeWindows(_:)), #selector(tileWindows(_:)),
+                                   #selector(maximizeDirection(_:)), #selector(minimizeAllWindows(_:))]
+        guard let action = item.action, actions.contains(action) else { return nil }
+        return window != nil
+    }
+}

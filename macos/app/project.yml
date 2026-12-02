@@ -246,6 +246,10 @@ targets:
       - path: Sources/WindowBars.swift
       # 窗口里的菜单栏（2026-11-29）
       - path: Sources/WindowMenuBar.swift
+      # 第 60 步：窓口の分割・ミニマップ・窓口の並べ方
+      - path: Sources/SplitPanes.swift
+      - path: Sources/MiniMap.swift
+      - path: Sources/WindowArrange.swift
       # 第 30 步：第 18 步的编码样本（在 App 里打开再保存，字节不变）
       - path: ../core/tests/data/roundtrip
         type: folder
