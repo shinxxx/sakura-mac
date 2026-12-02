@@ -67,7 +67,7 @@ fi
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" 2>/dev/null)
 BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist" 2>/dev/null)
 COMMIT=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)
-echo "    版本 $VERSION ($BUILD)，提交 $COMMIT，大小 $(du -sh "$APP" | cut -f1)"
+echo "    版本 ${VERSION} (${BUILD})，提交 ${COMMIT}，大小 $(du -sh "$APP" | cut -f1)"
 [ "$NG" = 0 ] || exit 1
 [ "$DRY_RUN" = 0 ] || { echo "（--dry-run：不装）"; exit 0; }
 
@@ -92,4 +92,4 @@ fi
 ditto "$APP" "$DEST" || exit 1
 # LaunchServices 记住新的位置（同一个 bundle ID 有好几个构建时，按 bundle ID 打开的是这个）
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" > /dev/null 2>&1
-echo "已装到 $DEST（版本 $VERSION ($BUILD)，提交 $COMMIT）"
+echo "已装到 ${DEST}（版本 ${VERSION} (${BUILD})，提交 ${COMMIT}）"
