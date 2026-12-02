@@ -37,11 +37,11 @@ enum MiniMapSettings {
     static func tipText(lines: [String]) -> String {
         lines.map { line -> String in
             var out = ""
-            var columns = 0
+            var used = 0
             var inSpace = false
             for ch in line {
-                let width = ch == "\t" || ch == " " ? 1 : columns(of: ch)
-                if columns + width > 80 { break }
+                let width = ch == "\t" || ch == " " ? 1 : Self.columns(of: ch)
+                if used + width > 80 { break }
                 if ch == "\t" || ch == " " {
                     if !inSpace { out.append(" ") }
                     inSpace = true
@@ -49,7 +49,7 @@ enum MiniMapSettings {
                     out.append(ch)
                     inSpace = false
                 }
-                columns += width
+                used += width
             }
             return out
         }.joined(separator: "\n")
