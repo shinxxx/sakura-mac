@@ -413,6 +413,7 @@ extension EditorWindowController {
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.documentView = view
+        scrollView.setAccessibilityIdentifier("editorPane")	// 界面测试：ペインの見えている範囲（テキストビューの frame は文書全体の大きさ）
         return scrollView
     }
 

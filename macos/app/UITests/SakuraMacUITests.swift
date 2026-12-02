@@ -2666,8 +2666,9 @@ final class SakuraMacUITests: XCTestCase {
 
     // MARK: - 第 60 步：窓口の分割・ミニマップ・窓口の並べ方
 
+    /// 見えているペイン（スクロールビュー。中のテキストビューの frame は文書全体の大きさなので位置の比較には使えない）
     private var editorPanes: [XCUIElement] {
-        app.textViews.matching(identifier: "editor").allElementsBoundByIndex.filter { $0.exists && !$0.frame.isEmpty }
+        app.scrollViews.matching(identifier: "editorPane").allElementsBoundByIndex.filter { $0.exists && !$0.frame.isEmpty }
     }
 
     /// ウィンドウ > 上下に分割 → 左右に分割（4 つ）→ 左右分割の解除 → 上下分割の解除。分割バーのドラッグで位置が変わる。
@@ -2710,7 +2711,8 @@ final class SakuraMacUITests: XCTestCase {
 
         // 入力は全部のペインに出る
         app.typeText("ZZZ")	// 作業中のペインへ（ペインが 2 つあるので editor では探せない）
-        panes = editorPanes
+        panes = editorPanes.map { $0.textViews["editor"] }
+        XCTAssertEqual(panes.count, 2)
         XCTAssertTrue(waitFor { panes.allSatisfy { ($0.value as? String ?? "").contains("ZZZ") } }, "全部のペインに入力が出る")
         clickMenu(app, ["ウィンドウ", "上下分割の解除"])
         XCTAssertTrue(waitFor { self.editorPanes.count == 1 }, "上下分割の解除で 1 つ")
