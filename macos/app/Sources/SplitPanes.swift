@@ -476,11 +476,17 @@ extension EditorWindowController {
     }
 
     private func apply(_ state: SplitState, _ plan: SplitState.Plan) {
+        // 並べ直す前の表示位置（隠れたペインの visibleRect は空になり、大きさが変わったペインは位置が動くことがあるので先に覚える）
+        let oldState = splitState
+        let origins = panes.map { $0.visibleRect.origin }
         splitState = state
         paneArea.arrange()
         paneArea.layoutSubtreeIfNeeded()
+        for (index, pane) in panes.enumerated() where oldState.isVisible(index) && state.isVisible(index) {
+            if pane.visibleRect.origin != origins[index] { pane.scroll(origins[index]) }
+        }
         for copy in plan.copies where copy.from < panes.count && copy.to < panes.count {
-            panes[copy.from].copyViewStatus(to: panes[copy.to])
+            panes[copy.from].copyViewStatus(to: panes[copy.to], origin: origins[copy.from])
         }
         var active = plan.activePane
         if plan.bottomBelowTop, panes.count > 2 {

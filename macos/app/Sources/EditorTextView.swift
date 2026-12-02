@@ -1629,7 +1629,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 第 60 步：ペインの表示状態を写す（原版 CEditView::CopyViewStatus：キャレット、選択、表示位置）
-    func copyViewStatus(to other: EditorTextView) {
+    /// origin：写す表示位置（省略時は今の表示位置。分割を並べ直した後はこのペインが隠れていることがあるので、並べ直す前の位置を渡す）
+    func copyViewStatus(to other: EditorTextView, origin: NSPoint? = nil) {
         guard other !== self else { return }
         other.caret = other.clamped(caret)
         other.caretAtLineEnd = caretAtLineEnd
@@ -1640,7 +1641,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         other.boxEnd = boxEnd
         other.selectingLock = selectingLock
         other.contentDidChange(keepCaches: true)
-        other.scroll(visibleRect.origin)
+        other.scroll(origin ?? visibleRect.origin)
         other.needsDisplay = true
     }
 

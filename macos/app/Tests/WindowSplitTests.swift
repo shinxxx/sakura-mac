@@ -139,6 +139,7 @@ final class WindowSplitTests: XCTestCase {
         let controller = try makeController()
         let view = controller.textView
         view.scrollRow(toTop: 10)
+        XCTAssertEqual(view.topVisibleRow, 10, "分割する前")
         XCTAssertTrue(CommandTable.perform(EditorTextView.splitVCode, from: view))
         XCTAssertEqual(controller.panes.count, 4, "分割するときに 4 つ作る（原版 CreateEditViewBySplit）")
         XCTAssertEqual([controller.splitState.rows, controller.splitState.cols], [2, 1])
