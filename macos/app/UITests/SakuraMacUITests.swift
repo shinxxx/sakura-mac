@@ -2615,8 +2615,19 @@ final class SakuraMacUITests: XCTestCase {
         clickMenu(app, ["検索", "同名のC/C++ヘッダー(ソース)を開く"])
         XCTAssertTrue(waitFor { self.app.windows.firstMatch.title.hasPrefix("shape.cpp") }, "ソースの窓口へ：\(app.windows.firstMatch.title)")
         XCTAssertEqual(app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "shape.cpp")).count, 1, "開き直さない")
-        clickMenu(app, ["検索", "タグジャンプバック"])
-        XCTAssertTrue(waitFor { self.app.windows.firstMatch.title.hasPrefix("shape.h") }, "タグジャンプバックでヘッダーへ：\(app.windows.firstMatch.title)")
+        // 前に出たソースの窓口がまだキー窓口になっていないと（実機で時々ある）メニューが効かない。
+        // そのときはタイトルバーを押してキー窓口にしてからもう一度（最大 3 回）
+        var jumpedBack = false
+        for attempt in 0..<3 where !jumpedBack {
+            if attempt > 0 {
+                app.activate()
+                app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "shape.cpp")).firstMatch
+                    .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).click()
+            }
+            clickMenu(app, ["検索", "タグジャンプバック"])
+            jumpedBack = waitFor(timeout: 3) { self.app.windows.firstMatch.title.hasPrefix("shape.h") }
+        }
+        XCTAssertTrue(jumpedBack, "タグジャンプバックでヘッダーへ：\(app.windows.firstMatch.title)")
 
         // ブラウズ：テキストエディットでヘッダーが開く。その窓口を閉じる
         clickMenu(app, ["ファイル", "ブラウズ"])
