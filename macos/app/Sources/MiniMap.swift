@@ -258,6 +258,13 @@ final class MiniMapView: NSView {
             view.clearSelection()
             view.setCaret(position)
         }
+        // 原版は行単位でスクロールする：キャレットを見せるために半端な位置で止まったら、切れた先頭の行を送る
+        let lineHeight = view.lineHeight, top = view.visibleRect.minY
+        let rest = lineHeight > 0 ? top.truncatingRemainder(dividingBy: lineHeight) : 0
+        if rest > 0.5 && lineHeight - rest > 0.5 {
+            let maxY = max(0, view.bounds.height - view.visibleRect.height)
+            view.scroll(NSPoint(x: view.visibleRect.minX, y: min(top - rest + lineHeight, maxY)))
+        }
         controller.window?.makeFirstResponder(view)
         needsDisplay = true
     }

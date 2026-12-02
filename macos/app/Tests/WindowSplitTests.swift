@@ -259,6 +259,9 @@ final class WindowSplitTests: XCTestCase {
         map.jump(to: point(row: 100), shift: false)
         XCTAssertEqual([view.caret.line, view.caret.column], [100, 0])
         XCTAssertNil(view.selectionAnchor)
+        XCTAssertEqual(view.visibleRect.minY.truncatingRemainder(dividingBy: view.lineHeight), 0, accuracy: 0.5,
+                       "行単位で止まる（先頭の行が半分切れない）")
+        XCTAssertLessThan(view.caretRowAndIndex.row, view.topVisibleRow + view.viewRowCount + 1, "キャレットは見えている")
         map.jump(to: point(row: 110), shift: true)
         XCTAssertEqual([view.caret.line, view.caret.column], [110, 0])
         XCTAssertEqual(view.selectionAnchor.map { [$0.line, $0.column] }, [100, 0], "Shift で選択")
