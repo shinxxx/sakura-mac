@@ -327,6 +327,37 @@ final class EditorPaneArea: NSView {
         }
     }
 
+    /// 分割バーの上の左ボタンは窓口が振り分ける前にここで受ける。
+    /// 実機の界面测试で mouseDown が入れ物に届かず mouseUp だけ届くことがあったため（原版の分割バーは自分の窓で直接受ける）
+    private var barMonitor: Any?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let barMonitor { NSEvent.removeMonitor(barMonitor) }
+        barMonitor = nil
+        guard window != nil else { return }
+        barMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
+            guard let self, event.window === self.window, !self.isHiddenOrHasHiddenAncestor else { return event }
+            switch event.type {
+            case .leftMouseDown:
+                let point = self.convert(event.locationInWindow, from: nil)
+                guard self.bounds.contains(point), let state = self.controller?.splitState, state.hitTest(point) != 0 else { return event }
+                let target = self.window?.contentView?.hitTest(self.window?.contentView?.convert(event.locationInWindow, from: nil) ?? .zero)
+                self.mouseDown(with: event)
+                self.lastMouseNote += " via=\(target.map { String(describing: type(of: $0)) } ?? "nil")"
+                return nil
+            case .leftMouseDragged:
+                guard self.dragging != 0 else { return event }
+                self.mouseDragged(with: event)
+                return nil
+            default:
+                guard self.dragging != 0 else { return event }
+                self.mouseUp(with: event)
+                return nil
+            }
+        }
+    }
+
     override func mouseDown(with event: NSEvent) {
         guard let controller else { return }
         let point = convert(event.locationInWindow, from: nil)
