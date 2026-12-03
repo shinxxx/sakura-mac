@@ -227,6 +227,18 @@ final class TabGroupTests: XCTestCase {
         XCTAssertEqual(TabGroup.tabs(for: a).count, 3)
     }
 
+    /// 見えている窓口を閉じると、同じグループの次の窓口はすぐ見える（見えている窓口が一つもない間に AppKit が App を終えないように）
+    func testClosingShownWindowShowsNextAtOnce() throws {
+        let a = try untitled(), b = try untitled()
+        TabGroup.sync()
+        XCTAssertTrue(TabGroup.isGrouping)
+        b.window?.makeKeyAndOrderFront(nil)
+        TabGroup.windowBecameKey(b)
+        XCTAssertFalse(a.window?.isVisible == true)
+        b.close()
+        XCTAssertTrue(a.window?.isVisible == true)	// 非同期の activate を待たずに
+    }
+
     /// 左・右・ほかを閉じる：同じグループの並び。2 つ以上なら確認（bCloseAllConfirm）、キャンセルなら閉じない
     func testCloseLeftRightOthers() throws {
         let a = try untitled(), b = try untitled(), c = try untitled(), d = try untitled()

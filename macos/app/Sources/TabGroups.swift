@@ -270,6 +270,14 @@ enum TabGroup {
         let wasShown = controller.window?.isVisible == true || controller.window?.isKeyWindow == true
         model.remove(id)
         if isGrouping, wasShown, let next {
+            // 次の窓口はすぐ見せる（見えている窓口が一つもなくなると、AppKit が最後の窓口を閉じたとみなして App を終えることがある）。
+            // 手前に出す（キー）のは閉じ終わってから
+            if let nextController = TabGroup.controller(next), let window = nextController.window, !window.isVisible {
+                if let group = TabGroup.group(of: nextController), let frame = frames[group] ?? controller.window?.frame {
+                    window.setFrame(frame, display: false)
+                }
+                window.orderFront(nil)
+            }
             DispatchQueue.main.async { activate(next) }
         }
         DispatchQueue.main.async { refreshAll() }
