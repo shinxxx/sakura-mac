@@ -338,6 +338,11 @@ enum CommandTable {
         if let view = responder as? EditorTextView { KeyMacroRecorder.shared.record(code, view: view) }
         let sender = CommandSender(code)
         if let responder, responder.tryToPerform(selector, with: sender) { return true }
+        // 書類の命令（保存など）：マクロの取消の窓口（モーダル）が開いているときは sendAction が書類に届かない（第 63 步）
+        if let document = (responder as? NSView)?.window?.windowController?.document as? NSDocument, document.responds(to: selector) {
+            document.perform(selector, with: sender)
+            return true
+        }
         return NSApp.sendAction(selector, to: nil, from: sender)
     }
 }

@@ -3090,6 +3090,11 @@ final class SakuraMacUITests: XCTestCase {
                                                              XCUIElement.ElementType.dialog.rawValue)).firstMatch
     }
 
+    /// -M の JScript のコード。XCUITest は起動の引数の引用符を消して空白の前に「\」を入れるので、コードを % で符号化して渡す
+    private func jsMacroArg(_ code: String) -> String {
+        "-M=eval(decodeURIComponent(/" + code.addingPercentEncoding(withAllowedCharacters: .alphanumerics)! + "/.source))"
+    }
+
     /// 引数を付けて起動し直す（設定を書くように ⌘Q で終える）
     private func relaunch(_ arguments: [String]) {
         quitApp()
@@ -3106,7 +3111,7 @@ final class SakuraMacUITests: XCTestCase {
 
     /// -M・-MTYPE（マクロのコード）と TraceOut：アウトプットウィンドウ（タイトル「アウトプット」）に出る。保存を確認しない
     func testStep63OutputWindowFromMacroArgument() {
-        relaunch(base("output-\(UUID().uuidString.prefix(8))") + ["-MTYPE=js", "-M=Editor.InsText('main');Editor.TraceOut('hello output');Editor.TraceOut('[$x]', 3)"])
+        relaunch(base("output-\(UUID().uuidString.prefix(8))") + ["-MTYPE=js", jsMacroArg("Editor.InsText('main');Editor.TraceOut('hello output');Editor.TraceOut('[$x]', 3)")])
         let output = app.windows.matching(NSPredicate(format: "title BEGINSWITH 'アウトプット'")).firstMatch
         XCTAssertTrue(output.waitForExistence(timeout: 10), "アウトプットウィンドウ")
         let text = output.textViews["editor"]
@@ -3189,7 +3194,7 @@ final class SakuraMacUITests: XCTestCase {
     /// テスト用のファイル（App の一時フォルダー）を作り、マクロで 200 行にして保存する。パスを返す
     private func makeLongFile(home: String, _ name: String) throws -> URL {
         relaunch(base(home) + ["-SakuraUITestingOpenFile", name, "-MTYPE=js",
-                               "-M=Editor.GoFileEnd();for(var i=5;i<=200;i++)Editor.InsText('line'+i+'\\n');Editor.FileSave();"])
+                               jsMacroArg("var s='';for(var i=5;i<=200;i++)s+='line'+i+'\\n';Editor.GoFileEnd();Editor.InsText(s);Editor.FileSave();")])
         let window = documentWindow(app, name)
         XCTAssertTrue(window.waitForExistence(timeout: 10), "テスト用のファイル")
         XCTAssertTrue(waitFor(timeout: 10) { (window.textViews["editor"].value as? String)?.contains("line200") == true && !window.title.contains("(更新)") },
@@ -3227,7 +3232,7 @@ final class SakuraMacUITests: XCTestCase {
         let file = try makeLongFile(home: home, "target.txt")
         // 応答ファイル：App で書いて保存する
         relaunch(base(home) + ["-SakuraUITestingOpenFile", "resp.txt", "-MTYPE=js",
-                               "-M=Editor.SelectAll();Editor.InsText('-Y=20 -R');Editor.FileSave();"])
+                               jsMacroArg("Editor.SelectAll();Editor.InsText('-Y=20 -R');Editor.FileSave();")])
         let respWindow = documentWindow(app, "resp.txt")
         XCTAssertTrue(respWindow.waitForExistence(timeout: 10))
         XCTAssertTrue(waitFor(timeout: 10) { (respWindow.textViews["editor"].value as? String) == "-Y=20 -R" && !respWindow.title.contains("(更新)") })

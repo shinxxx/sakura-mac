@@ -303,6 +303,34 @@ final class Step63Tests: XCTestCase {
         XCTAssertLessThanOrEqual(favorite.tabs.frame.maxX, favorite.page.view.frame.width)
     }
 
+    // MARK: - マクロの取消の窓口が開いているときの命令
+
+    /// キャンセル確認待ち時間を過ぎて取消の窓口（モーダル）が出ていても、マクロの FileSave で保存する
+    /// （界面测试 makeLongFile で見つけた。sendAction はモーダルの窓口から書類に届かない）
+    func testFileSaveWhileMacroCancelPanelIsShown() throws {
+        let url = directory.appendingPathComponent("cancel-save.txt")
+        try "line1\n".write(to: url, atomically: true, encoding: .utf8)
+        let document = try SakuraDocument(contentsOf: url, ofType: "public.plain-text")
+        document.makeWindowControllers()
+        documents.append(document)
+        let view = try view(document)
+        let saved = EditorCore.commonSetting(section: "Macro", key: "nMacroCancelTimer") ?? "10"
+        EditorCore.setCommonSetting("1", section: "Macro", key: "nMacroCancelTimer")
+        defer {
+            EditorCore.setCommonSetting(saved, section: "Macro", key: "nMacroCancelTimer")
+            JSMacroRunner.cancelPanelDidShow = nil
+        }
+        var shown = false
+        JSMacroRunner.cancelPanelDidShow = { _ in shown = true }
+        XCTAssertTrue(JSMacroRunner(view: view, source: "var t = new Date().getTime(); while (new Date().getTime() - t < 1500) { GetLineCount(0); }\n"
+                                    + "GoFileEnd(); InsText('line2'); FileSave();", path: "").run())
+        XCTAssertTrue(shown, "取消の窓口が出た")
+        let deadline = Date().addingTimeInterval(5)
+        while document.isDocumentEdited && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
+        XCTAssertFalse(document.isDocumentEdited, "保存した")
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "line1\nline2")
+    }
+
     // MARK: - プロファイルマネージャ（F_PROFILEMGR）
 
     private func withProfileSettings(_ body: () throws -> Void) rethrows {
