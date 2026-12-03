@@ -2854,15 +2854,15 @@ final class SakuraMacUITests: XCTestCase {
         // ウィンドウ一覧表示（ダイアログ）
         windowMenu.click()
         windowMenu.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'ウィンドウ一覧表示'")).firstMatch.click()
-        // NSPanel は windows・dialogs のどちらにも出ることがあるので、一覧の表を含む窓口を探す
-        let listTable = app.tables["WindowList"]
-        XCTAssertTrue(listTable.waitForExistence(timeout: 5), "ウィンドウ一覧ダイアログ")
-        let dialog = [app.windows, app.dialogs].map { $0.containing(.table, identifier: "WindowList").firstMatch }.first { $0.exists } ?? app.windows.firstMatch
-        let rows = listTable.checkBoxes
+        // NSPanel は Dialog として出る（app.windows では見つからない）
+        let dialog = app.dialogs["WindowListDialog"]
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5), "ウィンドウ一覧ダイアログ")
+        XCTAssertEqual(dialog.title, "ウィンドウ一覧")
+        let rows = dialog.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'WindowList.check.'"))
         XCTAssertTrue(waitFor { rows.count == 3 }, "一覧に 3 つ：\(rows.count)")
         keepScreenshot(dialog, "tabgroup-3-winlist-dialog")
         button(in: dialog, ["OK"], or: 0).click()
-        XCTAssertTrue(waitFor { !listTable.exists }, "OK で閉じる")
+        XCTAssertTrue(waitFor { !dialog.exists }, "OK で閉じる")
 
         // 左をすべて閉じる：最初の窓口（変更あり）で保存の確認 → 保存しない
         let editors = { self.app.windows.firstMatch.textViews["editor"] }
