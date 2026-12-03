@@ -993,7 +993,7 @@ final class SakuraMacUITests: XCTestCase {
         let menuCombo = window.popUpButtons["IDC_COMBO_MENU"]
         XCTAssertTrue(menuCombo.waitForExistence(timeout: 2), "カスタムメニュー のページ")
         menuCombo.click()
-        app.menuItems["メニュー1"].click()
+        menuCombo.menuItems["メニュー1"].click()	// 第 62 步：ツール > カスタムメニューにも同じ名前があるので、コンボの中で探す
         let name = window.textFields["IDC_EDIT_MENUNAME"]
         // 日文・中文输入法打开时文字会变成未确定文字：输入的这段时间换成英文键盘
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()

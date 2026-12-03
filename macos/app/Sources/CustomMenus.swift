@@ -278,8 +278,18 @@ enum CustomMenus {
     // MARK: - 出す
 
     /// メニューを出す（単体テストで差し替える）。point は画面座標。項目を選んだら、その動作が終わってから戻る
+    /// 窓口があれば右クリックのメニュー（popUpContextMenu）として出す（アクセシビリティでも窓口のメニューとして見える。界面测试で読める）
     static var present: (_ menu: NSMenu, _ screenPoint: NSPoint) -> Void = { menu, point in
-        menu.popUp(positioning: nil, at: point, in: nil)
+        menu.allowsContextMenuPlugIns = false	// サービス等の項目を足さない
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow, let view = window.contentView,
+           let event = NSEvent.mouseEvent(with: .rightMouseDown, location: window.convertPoint(fromScreen: point),
+                                          modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                          clickCount: 1, pressure: 1) {
+            NSMenu.popUpContextMenu(menu, with: event, for: view)
+        } else {
+            menu.popUp(positioning: nil, at: point, in: nil)
+        }
     }
 
     /// 原版の位置：マウスの位置（GetCursorPos）から 4 ドット上
