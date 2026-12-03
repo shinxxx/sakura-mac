@@ -413,7 +413,7 @@ final class SakuraDocument: NSDocument {
     /// Grep 中は閉じられない（原版 CGrepAgent::OnBeforeClose「Grepの処理中です。」）
     override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
         // 確認・メッセージは窓口の上に出る：別のデスクトップにあっても見えるように、先に今のデスクトップへ（WindowToUser.swift）
-        if grepRunner != nil || needsCloseConfirmation {
+        if grepRunner != nil || isDocumentEdited {
             windowControllers.first?.window?.bringToUser()
         }
         if grepRunner != nil {
