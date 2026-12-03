@@ -2917,7 +2917,8 @@ final class SakuraMacUITests: XCTestCase {
             XCTAssertTrue(app.menuItems[title].exists, "項目 \(title)")
         }
         XCTAssertFalse(app.menuItems["コマンドプロンプトを開く(W)"].isEnabled, "Windows 専用（不移植）は灰色")
-        keepScreenshot(XCUIScreen.main, "contextmenu-1-rbutton")
+        // 画面全体ではなくメニューだけ（デスクトップのファイル名等が写らないように）
+        keepScreenshot(app.menus.containing(.menuItem, identifier: "切り取り(T)").firstMatch, "contextmenu-1-rbutton")
         app.menuItems["コピー(C)"].click()
         XCTAssertTrue(waitFor { (self.testPasteboard.string(forType: .string) ?? "").contains("gamma") }, "選択範囲のまま（すべて）コピー")
 
@@ -2938,7 +2939,7 @@ final class SakuraMacUITests: XCTestCase {
                       "タブを右に移動(0)", "新規グループ(E)"] {
             XCTAssertTrue(app.menuItems[title].exists, "タブメニューの項目 \(title)")
         }
-        keepScreenshot(XCUIScreen.main, "contextmenu-2-tab")
+        keepScreenshot(app.menus.containing(.menuItem, identifier: "閉じる(C)").firstMatch, "contextmenu-2-tab")
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         XCTAssertTrue(waitFor { !self.app.menuItems["閉じる(C)"].exists }, "閉じた")
     }
