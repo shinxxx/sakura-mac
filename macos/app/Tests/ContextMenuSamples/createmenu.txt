@@ -1,0 +1,7 @@
+# 第 62 步：マクロ関数 CreateMenu（メニュー作成）。名前|メニューの文字列|操作（esc＝閉じる、click:項目の文字（サブメニューは / で区切る））
+basic|A,B,-,[C]Checked,[D]Disabled,[R]Radio,&Mnemonic|click:B
+submenu|One,[S]Sub,Two,[E]Three,Four|click:Sub/Three
+nested|a,[S]s1,b,[S]s2,c,[EE]d,e|click:s1/s2/c
+quoted|"x,y",z,,w|click:w
+flags|P,[B]Q,[CD]R,[S]-,[E]T|click:P
+cancel|X,Y|esc

@@ -303,6 +303,52 @@ jobs:
           git diff --no-index --exit-code -- macos/app/Tests/StatusBarSamples/expected/selection.txt statusbar-result/selection.txt
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::differs from Windows: selection.txt"; exit 1 }
 
+  # 第 62 步：右クリックメニュー・タブメニュー・カスタムメニュー・CreateMenu を Windows 官方版 sakura.exe で出して項目を読み、
+  # macos/app/Tests/ContextMenuSamples/expected/contextmenu.txt と比べる（Mac 版 ContextMenuTests.testSameAsWindows も同じファイルと比べる）
+  contextmenu-windows:
+    needs: check-encoding
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          "Sakura Editor $($rel.tagName) ($($asset.name))"
+
+      - name: Read menus
+        shell: cmd
+        run: |
+          for /f "delims=" %%i in ('dir /s /b sakura\sakura.exe') do set EXE=%%i
+          %SystemRoot%\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File macos\tools\contextmenu\windows-contextmenu.ps1 -SakuraExe "%EXE%" -DataDir macos\app\Tests\ContextMenuSamples -OutDir contextmenu-result
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contextmenu-windows
+          path: |
+            contextmenu-result/*.txt
+            contextmenu-result/*.png
+
+      - name: Compare with expected
+        shell: pwsh
+        run: |
+          git diff --no-index --exit-code -- macos/app/Tests/ContextMenuSamples/expected/contextmenu.txt contextmenu-result/contextmenu.txt
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::differs from Windows: contextmenu.txt"; exit 1 }
+
   # 2026-12-01：字的宽度（全角两格・半角一格）与原版的默认字体ＭＳ ゴシック相同。
   # Windows 上用 GDI 测（原版 CCharWidthCache 相同的规则），与 macos/app/Tests/CharWidthSamples/expected/msgothic.txt 比较。
   # Mac 版用同一个文件比较（DefaultFontTests.testCellWidthsSameAsMSGothic）
