@@ -3162,6 +3162,11 @@ final class SakuraMacUITests: XCTestCase {
     func testStep63FavoriteDialog() {
         // 検索の履歴を作る（⌘F の検索ダイアログ）
         editor.typeText("alpha beta")
+        key(XCUIKeyboardKey.upArrow.rawValue, .command)	// 文书の先頭：カーソル位置の単語「alpha」が検索文字列
+        key("f", .command)
+        XCTAssertTrue(app.comboBoxes["findText"].waitForExistence(timeout: 5), "検索ダイアログ")
+        app.buttons["findNext"].click()
+        closePanel("検索", cancel: "findCancel")
         let settings = app.menuBars.menuBarItems["設定"]
         settings.click()
         let item = settings.menuItems.matching(NSPredicate(format: "title CONTAINS '履歴の管理'")).firstMatch
@@ -3174,6 +3179,7 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertEqual(tabs.radioButtons.count, 9, "9 つのタブ")
         keepScreenshot(dialog, "step63-favorite-file")
         tabs.radioButtons.element(boundBy: 3).click()	// 検索
+        XCTAssertTrue(waitFor { dialog.staticTexts["alpha"].exists || dialog.cells.staticTexts["alpha"].exists }, "検索の履歴")
         keepScreenshot(dialog, "step63-favorite-search")
         tabs.radioButtons.element(boundBy: 7).click()	// コマンド：追加できる
         XCTAssertTrue(dialog.buttons["IDC_BUTTON_ADD_FAVORITE"].isEnabled)
