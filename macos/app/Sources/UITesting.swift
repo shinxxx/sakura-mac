@@ -62,6 +62,9 @@ enum UITesting {
         EditorTextView.romanInputOnly = editorInputSource == nil
         if editorInputSource != nil { watchKeysPasteboard() }
         watchMousePasteboard()	// 第 55 步：中ボタンのオートスクロール
+#if DEBUG
+        watchSpacePasteboard()	// 2026-12-03：別のデスクトップにある窓口の保存の確認
+#endif
         // 第 59 步：ブラウズで開くアプリ（ユーザーのブラウザーのタブに触らない）
         if let id = browserBundleID {
             EditorTextView.browserURL = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) }
@@ -194,6 +197,89 @@ enum UITesting {
             press(0)
         }
     }
+
+    // MARK: - 2026-12-03：別のデスクトップ（Space）にある窓口の保存の確認
+
+#if DEBUG
+    /// 界面测试は実際のデスクトップを切り替えられない（ユーザーのデスクトップを動かしてしまう）。
+    /// 代わりに App が自分の窓口を「別のデスクトップ」（CGS の非公開 API で作る、どこにも表示されない Space）へ移す。
+    /// 窓口は今のデスクトップから消え（isOnActiveSpace = false）、別のデスクトップにあるのと同じになる（2026-12-03 に実機で確認）。
+    /// 非公開 API はテスト用の Debug ビルドだけ（Release・App Store 版には入らない）。dlsym で探すのでリンクもしない。
+    /// 測試那边は `jp.sakura-editor.uitesting.space` 剪贴板に命令を書く：
+    /// - `away`：全部の編集窓口を別のデスクトップへ移す
+    /// - `terminate`：App を終了する（Dock の「終了」と同じ。キーを送ると App が手前に来て条件が変わる）
+    /// - `close`：手前の編集窓口を閉じる（赤いボタンと同じ performClose）
+    /// - `status`：今の様子を返すだけ
+    /// 返事は「DONE active=1 windows=… alert=…」。windows は窓口ごとに「題名|今のデスクトップか|表示中か|シート（なし -、今のデスクトップ 1、ほか 0）」を `;` で区切る。
+    /// alert は App 全体のモーダル（複数の書類の「変更を確認」の問い合わせ）が今のデスクトップにあるか（なし -）。
+    /// 確認のシート・問い合わせが出ている間も返事ができるように、タイマーは common モード（モーダルの間も動く）
+    static let spacePasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting.space")
+    private static var spaceChangeCount = 0
+    private static var otherSpace: UInt64?
+
+    private typealias MainConnection = @convention(c) () -> Int32
+    private typealias SpaceCreate = @convention(c) (Int32, Int32, CFDictionary?) -> UInt64
+    private typealias SpaceDestroy = @convention(c) (Int32, UInt64) -> Void
+    private typealias WindowsSpaces = @convention(c) (Int32, CFArray, CFArray) -> Void
+    private typealias ActiveSpace = @convention(c) (Int32) -> UInt64
+
+    private static func cgs<T>(_ name: String, _ type: T.Type) -> T? {
+        guard let handle = dlopen(nil, RTLD_NOW), let symbol = dlsym(handle, name) else { return nil }
+        return unsafeBitCast(symbol, to: type)
+    }
+
+    private static func watchSpacePasteboard() {
+        let board = NSPasteboard(name: spacePasteboardName)
+        board.clearContents()
+        spaceChangeCount = board.changeCount
+        let timer = Timer(timeInterval: 0.1, repeats: true) { _ in
+            guard board.changeCount != spaceChangeCount else { return }
+            spaceChangeCount = board.changeCount
+            guard let command = board.string(forType: .string), !command.hasPrefix("DONE") else { return }
+            var result = ""
+            switch command {
+            case "away": result = moveWindowsAway()
+            case "terminate": DispatchQueue.main.async { NSApp.terminate(nil) }
+            case "close": DispatchQueue.main.async { (AppDelegate.editorWindows().first { $0.isKeyWindow || $0.isMainWindow } ?? AppDelegate.editorWindows().first)?.performClose(nil) }
+            case "status": break
+            default: result = "error=unknown "
+            }
+            board.clearContents()
+            board.setString("DONE " + result + spaceStatus(), forType: .string)
+            spaceChangeCount = board.changeCount
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+            if let space = otherSpace, let connection = cgs("CGSMainConnectionID", MainConnection.self),
+               let destroy = cgs("CGSSpaceDestroy", SpaceDestroy.self) {
+                destroy(connection(), space)
+            }
+        }
+    }
+
+    private static func moveWindowsAway() -> String {
+        guard let main = cgs("CGSMainConnectionID", MainConnection.self), let create = cgs("CGSSpaceCreate", SpaceCreate.self),
+              let add = cgs("CGSAddWindowsToSpaces", WindowsSpaces.self), let remove = cgs("CGSRemoveWindowsFromSpaces", WindowsSpaces.self),
+              let active = cgs("CGSGetActiveSpace", ActiveSpace.self) else { return "error=nocgs " }
+        let connection = main()
+        let space = otherSpace ?? create(connection, 1, nil)
+        otherSpace = space
+        let numbers = AppDelegate.editorWindows().filter(\.isVisible).map(\.windowNumber)
+        add(connection, numbers as CFArray, [space] as CFArray)
+        remove(connection, numbers as CFArray, [active(connection)] as CFArray)
+        return "away=\(numbers.count) "
+    }
+
+    private static func spaceStatus() -> String {
+        func flag(_ b: Bool) -> String { b ? "1" : "0" }
+        let windows = AppDelegate.editorWindows().map { window in
+            let sheet = window.attachedSheet.map { flag($0.isOnActiveSpace && $0.isVisible) } ?? "-"
+            return [window.title.replacingOccurrences(of: " ", with: "_"), flag(window.isOnActiveSpace), flag(window.isVisible), sheet].joined(separator: "|")
+        }
+        let modal = NSApp.modalWindow.map { flag($0.isOnActiveSpace && $0.isVisible) } ?? "-"
+        return "brought=\(NSWindow.bringToUserCount) pid=\(ProcessInfo.processInfo.processIdentifier) active=\(flag(NSApp.isActive)) windows=\(windows.joined(separator: ";")) alert=\(modal)"
+    }
+#endif
 
     // MARK: - 第 55 步：中ボタン（オートスクロール）
 

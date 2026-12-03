@@ -223,3 +223,10 @@ App 正在运行时不装（请先退出）。构建号是「年月日.时分」
 
 - App 的 `WindowSplitTests`、界面测试 `testWindowSplitMiniMapAndArrange`（CI・Mac）。详见 [phase5-step60.md](phase5-step60.md)。
 
+
+## 别的桌面上的窗口的保存确认（2026-12-03）
+
+- 窗口在别的桌面（Space）上时，退出・关闭的「要保存吗」显示在那个桌面上、看不到，App 像是退不出。现在确认之前先把窗口移到当前桌面并把 App 调到前面（`Sources/WindowToUser.swift`）。
+- 界面测试 `testQuitAsksToSaveOnCurrentDesktop`（两个未保存的文档：整体的「変更内容を確認」和每个文档的确认都在当前桌面）、`testCloseAsksToSaveOnCurrentDesktop`（关闭窗口、取消后窗口留在当前桌面）。
+  测试不能切换用户真正的桌面，所以 App（只在 Debug 版）用非公开的 CGS API 把自己的窗口放到一个看不见的桌面上，效果与在别的桌面上相同（2026-12-03 在实机上确认）。Release・App Store 版不含这部分。
+  CI 的虚拟机上移不走窗口时跳过（XCTSkip）；用户 Mac 上的 run-tests.sh 里移不走就算失败。

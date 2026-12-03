@@ -412,8 +412,11 @@ final class SakuraDocument: NSDocument {
 
     /// Grep 中は閉じられない（原版 CGrepAgent::OnBeforeClose「Grepの処理中です。」）
     override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        // 確認・メッセージは窓口の上に出る：別のデスクトップにあっても見えるように、先に今のデスクトップへ（WindowToUser.swift）
+        if grepRunner != nil || isDocumentEdited {
+            windowControllers.first?.window?.bringToUser()
+        }
         if grepRunner != nil {
-            windowControllers.first?.window?.makeKeyAndOrderFront(nil)
             GrepDialogController.showMessage(L10n.tr("Grepの処理中です。\n", comment: "STR_GREP_RUNNINNG")
                 .trimmingCharacters(in: .newlines), windowControllers.first?.window)
             Self.reply(delegate, shouldCloseSelector, false, contextInfo)
@@ -422,7 +425,6 @@ final class SakuraDocument: NSDocument {
         // 第 58 步：ビューモードで変更があるとき（原版 CEditDoc::OnFileClose の STR_ERR_DLGEDITDOC30）：
         // はい＝名前を付けて保存して閉じる、いいえ＝保存しないで閉じる、キャンセル＝閉じない
         if editor.viewMode && isDocumentEdited {
-            windowControllers.first?.window?.makeKeyAndOrderFront(nil)
             askViewModeClose { [self] response in
                 switch response {
                 case .alertFirstButtonReturn:
