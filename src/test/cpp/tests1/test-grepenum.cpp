@@ -27,13 +27,13 @@ using TestPath = std::filesystem::path;	// Mac 版は tests/pch.h(c_str() など
 /*!
 	@brief テスト用の一時フォルダー
 
-	%TEMP%\sakura_test_grepenum\<テスト名> に作り、デストラクターで消す。
+	%TEMP%\sakura_test_grepenum\<スイート名>\<テスト名> に作り（同じテスト名が別のスイートにあり、ctest -j で同時に走るため）、デストラクターで消す。
 	読み取り専用などの属性を付けたファイルも消せるよう、削除の前に属性を戻す。
 */
 class TempFolder {
 public:
 	TempFolder()
-		: m_path(std::filesystem::temp_directory_path() / LTEXT("sakura_test_grepenum") / ::testing::UnitTest::GetInstance()->current_test_info()->name())
+		: m_path(std::filesystem::temp_directory_path() / LTEXT("sakura_test_grepenum") / ::testing::UnitTest::GetInstance()->current_test_info()->test_suite_name() / ::testing::UnitTest::GetInstance()->current_test_info()->name())
 	{
 		Remove();
 		std::filesystem::create_directories(m_path);
