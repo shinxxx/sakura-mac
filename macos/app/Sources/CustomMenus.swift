@@ -226,7 +226,10 @@ enum CustomMenus {
                 let probe = NSMenuItem(title: name, action: selector, keyEquivalent: "")
                 probe.tag = info.code
                 if let target = target(for: selector, from: view) {
-                    if let v = target as? NSMenuItemValidation {
+                    if target is NSDocumentController,
+                       [#selector(NSDocumentController.newDocument(_:)), #selector(NSDocumentController.openDocument(_:))].contains(selector) {
+                        enabled = true	// 新規作成・開くはいつでも使える（原版も。App の書類の種類に頼らない）
+                    } else if let v = target as? NSMenuItemValidation {
                         enabled = v.validateMenuItem(probe)
                     } else if let v = target as? NSUserInterfaceValidations {
                         enabled = v.validateUserInterfaceItem(probe)
