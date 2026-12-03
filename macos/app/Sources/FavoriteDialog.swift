@@ -26,8 +26,8 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
         let alert = NSAlert()
         alert.alertStyle = .informational
         alert.messageText = message
-        alert.addButton(withTitle: L10n.tr("はい", comment: "メッセージボックス"))
-        alert.addButton(withTitle: L10n.tr("いいえ", comment: "メッセージボックス"))
+        alert.addButton(withTitle: L10n.tr("はい", comment: "MB_YESNO"))
+        alert.addButton(withTitle: L10n.tr("いいえ", comment: "MB_YESNO"))
         return alert.runModal() == .alertFirstButtonReturn
     }
     /// 警告（原版 WarningMessage）。単体テストで差し替える
