@@ -49,6 +49,7 @@ final class TabGroupTests: XCTestCase {
 
     private func untitled(_ text: String = "") throws -> EditorWindowController {
         let document = SakuraDocument()
+        NSDocumentController.shared.addDocument(document)	// 開いている窓口（EditorWindowController.allControllers）に入る
         document.makeWindowControllers()
         documents.append(document)
         let controller = try XCTUnwrap(document.editorWindowController)
