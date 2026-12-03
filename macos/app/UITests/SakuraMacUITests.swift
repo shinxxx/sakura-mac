@@ -3169,13 +3169,13 @@ final class SakuraMacUITests: XCTestCase {
         item.click()
         let dialog = panel("FavoriteDialog")
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), "履歴とお気に入りの管理")
-        let tabs = dialog.segmentedControls["FavoriteDialog.tabs"]
+        let tabs = dialog.radioGroups["FavoriteDialog.tabs"]	// NSSegmentedControl（選択は 1 つ）はアクセシビリティでは RadioGroup
         XCTAssertTrue(tabs.exists)
-        XCTAssertEqual(tabs.buttons.count, 9, "9 つのタブ")
+        XCTAssertEqual(tabs.radioButtons.count, 9, "9 つのタブ")
         keepScreenshot(dialog, "step63-favorite-file")
-        tabs.buttons.element(boundBy: 3).click()	// 検索
+        tabs.radioButtons.element(boundBy: 3).click()	// 検索
         keepScreenshot(dialog, "step63-favorite-search")
-        tabs.buttons.element(boundBy: 7).click()	// コマンド：追加できる
+        tabs.radioButtons.element(boundBy: 7).click()	// コマンド：追加できる
         XCTAssertTrue(dialog.buttons["IDC_BUTTON_ADD_FAVORITE"].isEnabled)
         dialog.buttons["IDC_BUTTON_ADD_FAVORITE"].click()
         let input = panel("InputDialog")
@@ -3208,6 +3208,10 @@ final class SakuraMacUITests: XCTestCase {
         let file = try makeLongFile(home: home, "cli.txt")
         relaunch(base(home) + [file.path, "-Y=150", "-X=3", "-VX=1", "-VY=130", "-R", "-CODE=1", "-TYPE=c",
                                "-WX=60", "-WY=100", "-SX=801", "-SY=601"])
+        // 前回（makeLongFile）は UTF-8 で開いた：-CODE=1 と違うので原版と同じく前回の文字コードを使うか聞く。いいえ＝-CODE=1
+        let no = app.dialogs.buttons["いいえ"]
+        XCTAssertTrue(no.waitForExistence(timeout: 10), "文字コード情報（前回と違う文字コード）")
+        no.click()
         let window = documentWindow(app, "cli.txt")
         XCTAssertTrue(window.waitForExistence(timeout: 10), "引数のファイルを開いた")
         XCTAssertEqual(app.windows.matching(NSPredicate(format: "title CONTAINS '(無題)'")).count, 0, "無題の窓口は開かない")
@@ -3252,7 +3256,7 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(second.waitForExistence(timeout: 10))
         let alert = app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.sheets.firstMatch
         XCTAssertTrue(waitFor { app.dialogs.firstMatch.exists || app.sheets.firstMatch.exists }, "「-R」というファイルは開けない")
-        keepScreenshot(app.windows.firstMatch, "step63-end-of-options")
+        keepScreenshot(alert.exists ? alert : app.dialogs.firstMatch, "step63-end-of-options")
         (alert.exists ? alert : app.dialogs.firstMatch).buttons.firstMatch.click()
         let text2 = second.textViews["editor"]
         text2.click()
@@ -3289,7 +3293,11 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(key.waitForExistence(timeout: 10), "Grep ダイアログ")
         XCTAssertEqual(key.value as? String, "line42")
         XCTAssertEqual(app.comboBoxes["IDC_COMBO_FOLDER"].value as? String, folder)
-        keepScreenshot(app.windows.firstMatch, "step63-grepdlg")
+        let grepDialog = app.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d OR elementType == %d",
+                                                                             XCUIElement.ElementType.window.rawValue,
+                                                                             XCUIElement.ElementType.dialog.rawValue))
+            .containing(.comboBox, identifier: "IDC_COMBO_TEXT").firstMatch
+        keepScreenshot(grepDialog, "step63-grepdlg")
         app.buttons["IDCANCEL"].firstMatch.click()
         // -GREPR：置換（ファイルが変わる）
         relaunch(base(home) + ["-GREPMODE", "-GKEY=line77", "-GREPR=LINE-77", "-GFILE=g.txt", "-GFOLDER=\(folder)"])

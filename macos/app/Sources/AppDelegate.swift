@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // 界面测试打开测试用的文件时不另外开无题窗口（键盘输入要进那个文件的窗口）
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
-        !UITesting.opensTestFile && LaunchOptions.opensUntitledWindow && LaunchOptions.opensUntitledByAppKit
+        LaunchOptions.shouldAppKitOpenUntitled(opens: !UITesting.opensTestFile && LaunchOptions.opensUntitledWindow && LaunchOptions.opensUntitledByAppKit)
     }
 
     // 原版在最后一个编辑窗口关闭时退出（不常驻任务托盘），这里保持一致。

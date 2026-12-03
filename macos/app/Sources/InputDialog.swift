@@ -73,6 +73,7 @@ final class InputDialog: NSObject, NSWindowDelegate {
         if let edit = dialog.page.control("IDC_EDIT_INPUT1") { dialog.window.makeFirstResponder(edit) }
         NSApp.runModal(for: dialog.window)
         dialog.window.orderOut(nil)
+        parent?.makeKeyAndOrderFront(nil)	// 親（履歴の管理などのパネル）が編集の窓口の後ろに回らないように
         return dialog.accepted ? dialog.text : nil
     }
 }

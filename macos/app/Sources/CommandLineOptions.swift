@@ -368,9 +368,25 @@ enum LaunchOptions {
         return !(o.noWindow || o.grepMode || o.debugMode || !o.allFiles.isEmpty)
     }
 
+    /// AppKit が開くはずだった無題の窓口を起動の終わりに開く
+    static var untitledDeferred = false
+
+    /// applicationShouldOpenUntitledFile：起動時のプロファイルマネージャ（核心库の起動前のモーダル）が閉じるときに AppKit が無題を開こうとする。
+    /// まだ書類を作れない（核心库が起動していない）ので、起動の終わり（finishLaunching）で開く
+    static func shouldAppKitOpenUntitled(opens: Bool, coreStarted: Bool = EditorCore.isStarted) -> Bool {
+        if opens && !coreStarted {
+            untitledDeferred = true
+            return false
+        }
+        return opens
+    }
+
     /// 起動の終わり（applicationDidFinishLaunching）：ファイルを開き、モードを実行する
     static func finishLaunching() {
-        defer { isLaunching = false }
+        defer {
+            isLaunching = false
+            untitledDeferred = false
+        }
         let o = current
         if o.noWindow { return }
         if o.debugMode {
@@ -385,7 +401,7 @@ enum LaunchOptions {
         let files = o.allFiles
         if files.isEmpty {
             // 起動時に Finder・open から開いたファイルがないとき（AppKit は無題を開かない：applicationShouldOpenUntitledFile）
-            if NSDocumentController.shared.documents.isEmpty && openingCount == 0 && !opensUntitledByAppKit && !opensTestFile {
+            if NSDocumentController.shared.documents.isEmpty && openingCount == 0 && (!opensUntitledByAppKit || untitledDeferred) && !opensTestFile {
                 if let document = try? NSDocumentController.shared.openUntitledDocumentAndDisplay(true) as? SakuraDocument,
                    let view = document.editorWindowController?.textView {
                     apply(to: view, isNew: true)

@@ -303,6 +303,18 @@ final class Step63Tests: XCTestCase {
         XCTAssertLessThanOrEqual(favorite.tabs.frame.maxX, favorite.page.view.frame.width)
     }
 
+    /// 起動時のプロファイルマネージャを閉じたとき（核心库の起動前）に AppKit が無題を開こうとしても書類を作らない（作ると落ちる）。起動の終わりで開く
+    func testUntitledIsDeferredUntilCoreStarts() {
+        defer { LaunchOptions.untitledDeferred = false }
+        LaunchOptions.untitledDeferred = false
+        XCTAssertFalse(LaunchOptions.shouldAppKitOpenUntitled(opens: true, coreStarted: false))
+        XCTAssertTrue(LaunchOptions.untitledDeferred, "起動の終わりで開く")
+        LaunchOptions.untitledDeferred = false
+        XCTAssertTrue(LaunchOptions.shouldAppKitOpenUntitled(opens: true, coreStarted: true))
+        XCTAssertFalse(LaunchOptions.shouldAppKitOpenUntitled(opens: false, coreStarted: false))
+        XCTAssertFalse(LaunchOptions.untitledDeferred)
+    }
+
     // MARK: - マクロの取消の窓口が開いているときの命令
 
     /// キャンセル確認待ち時間を過ぎて取消の窓口（モーダル）が出ていても、マクロの FileSave で保存する
