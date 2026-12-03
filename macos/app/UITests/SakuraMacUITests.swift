@@ -2896,9 +2896,9 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(editors().exists)
         tabMenu("グループ化")
 
-        // すべて閉じる：最後の窓口も閉じて、無題の窓口がなくなる
+        // すべて閉じる：最後の窓口も閉じる。最後の窓口を閉じると App も終わる（applicationShouldTerminateAfterLastWindowClosed）
         clickMenu(app, ["ウィンドウ", "すべて閉じる"])
-        XCTAssertTrue(waitFor { self.visibleEditors == 0 }, "すべて閉じる：\(visibleEditors)")
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "すべて閉じる：窓口が全部閉じて App が終わる")
     }
 
     /// 2026-12-03：すべて選択でファイルの末尾へ移っても、表示の先頭の行は欠けない（原版は行単位でスクロール）
