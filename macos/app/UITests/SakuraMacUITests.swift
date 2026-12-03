@@ -2775,4 +2775,119 @@ final class SakuraMacUITests: XCTestCase {
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         clickMenu(app, ["ウィンドウ", "常に手前を解除"])
     }
+
+    // MARK: - 2026-12-03：別のデスクトップにある窓口の保存の確認
+
+    /// App に別のデスクトップの命令を送る（UITesting.swift の `jp.sakura-editor.uitesting.space`）。返事の値
+    private func spaceCommand(_ command: String, file: StaticString = #filePath, line: UInt = #line) -> [String: String] {
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.space"))
+        board.clearContents()
+        board.setString(command, forType: .string)
+        XCTAssertTrue(waitFor(timeout: 5) { board.string(forType: .string)?.hasPrefix("DONE") == true }, "App が「\(command)」をした", file: file, line: line)
+        let result = board.string(forType: .string) ?? ""
+        print("デスクトップ「\(command)」：\(result)")
+        var values: [String: String] = [:]
+        for part in result.split(separator: " ").dropFirst() {
+            let kv = part.split(separator: "=", maxSplits: 1).map(String.init)
+            if kv.count == 2 { values[kv[0]] = kv[1] }
+        }
+        XCTAssertNil(values["error"], "「\(command)」ができなかった：\(result)", file: file, line: line)
+        return values
+    }
+
+    /// 題名でボタンを探す（macOS の版でボタンの名前が変わるときのため、なければ順番）
+    private func button(in element: XCUIElement, _ titles: [String], or index: Int) -> XCUIElement {
+        let named = element.buttons.matching(NSPredicate(format: "title IN %@ OR label IN %@", titles, titles)).firstMatch
+        return named.exists ? named : element.buttons.element(boundBy: index)
+    }
+
+    /// 窓口を別のデスクトップへ移す。移せないとき（CI の仮想マシンで非公開 API が使えない等）は、
+    /// run-tests.sh（ユーザーの Mac。SAKURA_SANDBOX_APP がある）では失敗、ほかでは飛ばす
+    private func moveWindowsAway(_ count: Int) throws {
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.space"))
+        board.clearContents()
+        board.setString("away", forType: .string)
+        _ = waitFor(timeout: 5) { board.string(forType: .string)?.hasPrefix("DONE") == true }
+        let result = board.string(forType: .string) ?? ""
+        print("デスクトップ「away」：\(result)")
+        let moved = result.contains("away=\(count) ") && waitFor { self.spaceWindows(self.spaceCommand("status")).allSatisfy { !$0.onActive } }
+        if !moved && ProcessInfo.processInfo.environment["SAKURA_SANDBOX_APP"] == nil {
+            throw XCTSkip("この環境では窓口を別のデスクトップへ移せない（\(result)）。ユーザーの Mac の run-tests.sh で確かめる")
+        }
+        XCTAssertTrue(moved, "\(count) つの窓口を別のデスクトップへ：\(result)")
+        XCTAssertTrue(waitFor { self.appWindowsOnScreen() == 0 }, "画面に App の窓口がない：\(appWindowsOnScreen())")
+    }
+
+    /// 窓口ごとの様子（題名、今のデスクトップか、表示中か、シート）
+    private func spaceWindows(_ values: [String: String]) -> [(title: String, onActive: Bool, visible: Bool, sheet: String)] {
+        (values["windows"] ?? "").split(separator: ";").compactMap { item in
+            let f = item.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            return f.count == 4 ? (f[0], f[1] == "1", f[2] == "1", f[3]) : nil
+        }
+    }
+
+    /// 今のデスクトップに App の窓口が画面に出ているか（測試那边から見る。CGWindowList は他のデスクトップの窓口を含まない）
+    private func appWindowsOnScreen() -> Int {
+        let pid = app.processIdentifier
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return 0 }
+        return list.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }.count
+    }
+
+    /// 保存していない窓口が別のデスクトップにあっても、終了すると「変更を保存しますか？」が今のデスクトップに出る。
+    /// 2 つの書類：まず App 全体の「変更内容を確認」の問い合わせ、続いて書類ごとのシート。どれも今のデスクトップに出て、
+    /// 窓口も今のデスクトップへ移ってくる（以前はシートが別のデスクトップに出て見えず、終了できないように見えた）
+    func testQuitAsksToSaveOnCurrentDesktop() throws {
+        editor.typeText("first")
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.app.windows.matching(NSPredicate(format: "title CONTAINS %@", "(無題)")).count >= 2 || self.app.tabs.count >= 2 }, "2 つ目の窓口")
+        app.typeText("second")
+        try moveWindowsAway(2)
+
+        _ = spaceCommand("terminate")	// Dock の「終了」と同じ（⌘Q は App が手前にあるときの操作。どちらも NSApp.terminate）
+        // App 全体の問い合わせ（変更を保存していない書類が 2 個あります…）：今のデスクトップに
+        let alert = app.dialogs.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "変更内容を確認する問い合わせ")
+        let status = spaceCommand("status")
+        XCTAssertEqual(status["alert"], "1", "問い合わせは今のデスクトップに：\(status)")
+        XCTAssertGreaterThan(appWindowsOnScreen(), 0, "画面に出ている")
+        keepScreenshot(alert, "desktop-1-review-alert")
+        button(in: alert, ["変更内容を確認…", "変更内容を確認..."], or: 0).click()
+
+        // 書類ごとのシート：2 回とも、シートとその窓口が今のデスクトップにある。保存しない
+        for round in 1...2 {
+            let sheet = app.sheets.firstMatch
+            XCTAssertTrue(sheet.waitForExistence(timeout: 5), "\(round) 回目のシート")
+            XCTAssertTrue(waitFor {
+                let windows = self.spaceWindows(self.spaceCommand("status"))
+                return windows.contains { $0.sheet == "1" && $0.onActive && $0.visible }
+            }, "\(round) 回目：シートと窓口が今のデスクトップに：\(spaceCommand("status"))")
+            XCTAssertFalse(spaceWindows(spaceCommand("status")).contains { $0.sheet == "0" }, "別のデスクトップのシートはない")
+            XCTAssertGreaterThan(appWindowsOnScreen(), 0, "画面に出ている")
+            if let window = app.windows.allElementsBoundByIndex.first(where: { $0.sheets.count > 0 }) {
+                keepScreenshot(window, "desktop-\(round + 1)-save-sheet")
+            }
+            button(in: sheet, ["保存しない", "削除"], or: 1).click()
+        }
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "2 つとも保存しないで終了した")
+    }
+
+    /// 窓口を閉じるとき（赤いボタン・⌘W）も同じ：別のデスクトップにあれば今のデスクトップへ移ってからシート。キャンセルするとそのまま残る
+    func testCloseAsksToSaveOnCurrentDesktop() throws {
+        editor.typeText("edited")
+        try moveWindowsAway(1)
+        _ = spaceCommand("close")
+        let sheet = app.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "保存の確認のシート")
+        XCTAssertTrue(waitFor {
+            let windows = self.spaceWindows(self.spaceCommand("status"))
+            return windows.count == 1 && windows[0].onActive && windows[0].sheet == "1"
+        }, "シートと窓口が今のデスクトップに：\(spaceCommand("status"))")
+        XCTAssertGreaterThan(appWindowsOnScreen(), 0, "画面に出ている")
+        keepScreenshot(app.windows.firstMatch, "desktop-4-close-sheet")
+        button(in: sheet, ["キャンセル"], or: 2).click()
+        XCTAssertTrue(waitFor { !sheet.exists }, "キャンセル")
+        XCTAssertEqual(text, "edited", "閉じないで残る")
+        XCTAssertTrue(spaceWindows(spaceCommand("status")).first?.onActive == true, "今のデスクトップに残る")
+        key("z", .command)	// 撤销，tearDown で終了するときに問わない
+    }
 }
