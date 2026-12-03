@@ -2822,13 +2822,14 @@ final class SakuraMacUITests: XCTestCase {
     private func spaceWindows(_ values: [String: String]) -> [(title: String, onActive: Bool, visible: Bool, sheet: String)] {
         (values["windows"] ?? "").split(separator: ";").compactMap { item in
             let f = item.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-            return f.count == 4 ? (f[0], f[1] == "1", f[2] == "1", f[3]) : nil
+            return f.count == 4 ? (title: f[0], onActive: f[1] == "1", visible: f[2] == "1", sheet: f[3]) : nil
         }
     }
 
     /// 今のデスクトップに App の窓口が画面に出ているか（測試那边から見る。CGWindowList は他のデスクトップの窓口を含まない）
     private func appWindowsOnScreen() -> Int {
-        let pid = app.processIdentifier
+        // XCUIApplication は pid を公開していない：App の返事から
+        guard let pid = pid_t(spaceCommand("status")["pid"] ?? "") else { return -1 }
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return 0 }
         return list.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }.count
     }
