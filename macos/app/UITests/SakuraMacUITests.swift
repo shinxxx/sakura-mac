@@ -3076,4 +3076,268 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(spaceWindows(spaceCommand("status")).first?.onActive == true, "今のデスクトップに残る")
         key("z", .command)	// 撤销，tearDown で終了するときに問わない
     }
+
+    // MARK: - 第 63 步：アウトプットウィンドウ、ファンクションキー、履歴の管理、プロファイル、コマンドライン引数
+
+    private func base(_ home: String) -> [String] {
+        ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", home]
+    }
+
+    /// 引数を付けて起動し直す（設定を書くように ⌘Q で終える）
+    private func relaunch(_ arguments: [String]) {
+        quitApp()
+        app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+    }
+
+    private func quitApp() {
+        guard let app, app.state != .notRunning else { return }
+        app.typeKey("q", modifierFlags: .command)
+        if !app.wait(for: .notRunning, timeout: 10) { app.terminate() }
+    }
+
+    /// -M・-MTYPE（マクロのコード）と TraceOut：アウトプットウィンドウ（タイトル「アウトプット」）に出る。保存を確認しない
+    func testStep63OutputWindowFromMacroArgument() {
+        relaunch(base("output-\(UUID().uuidString.prefix(8))") + ["-MTYPE=js", "-M=Editor.InsText('main');Editor.TraceOut('hello output');Editor.TraceOut('[$x]', 3)"])
+        let output = app.windows.matching(NSPredicate(format: "title BEGINSWITH 'アウトプット'")).firstMatch
+        XCTAssertTrue(output.waitForExistence(timeout: 10), "アウトプットウィンドウ")
+        let text = output.textViews["editor"]
+        XCTAssertTrue(waitFor { (text.value as? String)?.contains("hello output") == true }, "\(text.value ?? "")")
+        XCTAssertTrue(((text.value as? String) ?? "").replacingOccurrences(of: "\r\n", with: "\n").hasSuffix("hello output\n[5]"),
+                      "\(text.value ?? "")")
+        keepScreenshot(output, "step63-output-window")
+        // 閉じるときに保存を確認しない
+        output.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(waitFor { !output.exists }, "そのまま閉じる")
+        XCTAssertFalse(app.sheets.firstMatch.exists)
+    }
+
+    /// -DEBUGMODE：アウトプットウィンドウとして起動
+    func testStep63DebugModeArgument() {
+        relaunch(base("debug-\(UUID().uuidString.prefix(8))") + ["-DEBUGMODE"])
+        let output = app.windows.matching(NSPredicate(format: "title BEGINSWITH 'アウトプット'")).firstMatch
+        XCTAssertTrue(output.waitForExistence(timeout: 10), "アウトプットウィンドウ")
+        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title CONTAINS '(無題)'")).count, 0, "無題の窓口は開かない")
+    }
+
+    /// 設定 > ファンクションキーの表示：F1〜F12 のボタン（Shift で文字が変わる）。もう一度で消える
+    func testStep63FunctionKeyBar() {
+        let settings = app.menuBars.menuBarItems["設定"]
+        let item = settings.menuItems.matching(NSPredicate(format: "title CONTAINS 'ファンクションキー'")).firstMatch
+        settings.click()
+        XCTAssertTrue(item.waitForExistence(timeout: 3), "設定 > ファンクションキーの表示")
+        item.click()
+        let bar = app.descendants(matching: .any)["functionKeyBar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "ファンクションキー")
+        for i in 1...12 { XCTAssertTrue(app.buttons["functionKey.F\(i)"].exists, "F\(i)") }
+        let window = app.windows.firstMatch
+        // 原版の既定：ステータスバーの上（下）
+        XCTAssertGreaterThan(bar.frame.minY, editor.frame.midY, "下に表示")
+        keepScreenshot(window, "step63-function-keys")
+        let f3 = app.buttons["functionKey.F3"]
+        let plain = f3.title
+        XCUIElement.perform(withKeyModifiers: .shift) {
+            XCTAssertTrue(self.waitFor { f3.title != plain }, "Shift で Shift+F3 の機能：\(f3.title)")
+            self.keepScreenshot(window, "step63-function-keys-shift")
+        }
+        settings.click()
+        item.click()
+        XCTAssertTrue(waitFor { !bar.exists }, "もう一度で消える")
+    }
+
+    /// 設定 > 履歴の管理：9 つのタブ、検索の履歴、閉じる
+    func testStep63FavoriteDialog() {
+        // 検索の履歴を作る（⌘F の検索ダイアログ）
+        editor.typeText("alpha beta")
+        let settings = app.menuBars.menuBarItems["設定"]
+        settings.click()
+        let item = settings.menuItems.matching(NSPredicate(format: "title CONTAINS '履歴の管理'")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 3), "設定 > 履歴の管理")
+        item.click()
+        let dialog = app.windows["FavoriteDialog"]
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5), "履歴とお気に入りの管理")
+        let tabs = dialog.segmentedControls["FavoriteDialog.tabs"]
+        XCTAssertTrue(tabs.exists)
+        XCTAssertEqual(tabs.buttons.count, 9, "9 つのタブ")
+        keepScreenshot(dialog, "step63-favorite-file")
+        tabs.buttons.element(boundBy: 3).click()	// 検索
+        keepScreenshot(dialog, "step63-favorite-search")
+        tabs.buttons.element(boundBy: 7).click()	// コマンド：追加できる
+        XCTAssertTrue(dialog.buttons["IDC_BUTTON_ADD_FAVORITE"].isEnabled)
+        dialog.buttons["IDC_BUTTON_ADD_FAVORITE"].click()
+        let input = app.windows["InputDialog"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5), "汎用入力ダイアログ")
+        keepScreenshot(input, "step63-input-dialog")
+        let field = input.textFields["IDC_EDIT_INPUT1"]
+        field.click()
+        field.typeText("echo step63")
+        input.buttons["IDOK"].click()
+        XCTAssertTrue(waitFor { dialog.staticTexts["echo step63"].exists || dialog.cells.staticTexts["echo step63"].exists }, "追加した")
+        keepScreenshot(dialog, "step63-favorite-command")
+        dialog.buttons["IDOK"].click()
+        XCTAssertTrue(waitFor { !dialog.exists }, "閉じる")
+    }
+
+    /// テスト用のファイル（App の一時フォルダー）を作り、マクロで 200 行にして保存する。パスを返す
+    private func makeLongFile(home: String, _ name: String) throws -> URL {
+        relaunch(base(home) + ["-SakuraUITestingOpenFile", name, "-MTYPE=js",
+                               "-M=Editor.GoFileEnd();for(var i=5;i<=200;i++)Editor.InsText('line'+i+'\\n');Editor.FileSave();"])
+        let window = documentWindow(app, name)
+        XCTAssertTrue(window.waitForExistence(timeout: 10), "テスト用のファイル")
+        XCTAssertTrue(waitFor(timeout: 10) { (window.textViews["editor"].value as? String)?.contains("line200") == true && !window.title.contains("(更新)") },
+                      "200 行にして保存した")
+        return try XCTUnwrap(appTestFile(home: home, name), "App の一時フォルダーのファイル")
+    }
+
+    /// ファイル名と -X・-Y・-VX・-VY・-R・-CODE・-TYPE・-WX・-WY・-SX・-SY
+    func testStep63FileArguments() throws {
+        let home = "cli-\(UUID().uuidString.prefix(8))"
+        let file = try makeLongFile(home: home, "cli.txt")
+        relaunch(base(home) + [file.path, "-Y=150", "-X=3", "-VX=1", "-VY=130", "-R", "-CODE=1", "-TYPE=c",
+                               "-WX=60", "-WY=100", "-SX=801", "-SY=601"])
+        let window = documentWindow(app, "cli.txt")
+        XCTAssertTrue(window.waitForExistence(timeout: 10), "引数のファイルを開いた")
+        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title CONTAINS '(無題)'")).count, 0, "無題の窓口は開かない")
+        let rowCol = window.staticTexts["statusBar.rowCol"]
+        XCTAssertTrue(waitFor { rowCol.value as? String == "  150 行    3 桁" }, "-Y=150 -X=3：\(rowCol.value ?? "")")
+        XCTAssertTrue((window.staticTexts["statusBar.encoding"].value as? String ?? "").contains("JIS"), "-CODE=1（JIS）")
+        XCTAssertEqual(window.frame.width, 800, accuracy: 1, "-SX=801（原版と同じく 1 引く）")
+        XCTAssertEqual(window.frame.height, 600, accuracy: 1)
+        XCTAssertEqual(window.frame.minX, 60, accuracy: 1, "-WX=60")
+        XCTAssertEqual(window.frame.minY, 100, accuracy: 1, "-WY=100")
+        keepScreenshot(window, "step63-file-arguments")
+        // -R：ビューモード（入力しても変わらない）
+        let text = window.textViews["editor"]
+        let before = text.value as? String
+        text.typeText("X")
+        XCTAssertEqual(text.value as? String, before, "-R ビューモード")
+    }
+
+    /// -@（応答ファイル）と --（後ろはファイル名）
+    func testStep63ResponseFileAndEndOfOptions() throws {
+        let home = "resp-\(UUID().uuidString.prefix(8))"
+        let file = try makeLongFile(home: home, "target.txt")
+        // 応答ファイル：App で書いて保存する
+        relaunch(base(home) + ["-SakuraUITestingOpenFile", "resp.txt", "-MTYPE=js",
+                               "-M=Editor.SelectAll();Editor.InsText('-Y=20 -R');Editor.FileSave();"])
+        let respWindow = documentWindow(app, "resp.txt")
+        XCTAssertTrue(respWindow.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitFor(timeout: 10) { (respWindow.textViews["editor"].value as? String) == "-Y=20 -R" && !respWindow.title.contains("(更新)") })
+        let resp = try XCTUnwrap(appTestFile(home: home, "resp.txt"))
+        relaunch(base(home) + ["-@=\(resp.path)", file.path])
+        let window = documentWindow(app, "target.txt")
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitFor { window.staticTexts["statusBar.rowCol"].value as? String == "   20 行    1 桁" },
+                      "応答ファイルの -Y=20：\(window.staticTexts["statusBar.rowCol"].value ?? "")")
+        let text = window.textViews["editor"]
+        let before = text.value as? String
+        text.typeText("X")
+        XCTAssertEqual(text.value as? String, before, "応答ファイルの -R")
+        // -- の後ろの -R はファイル名（開けないメッセージ）。ファイルはビューモードでない
+        relaunch(base(home) + [file.path, "--", "-R"])
+        let second = documentWindow(app, "target.txt")
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        let alert = app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.sheets.firstMatch
+        XCTAssertTrue(waitFor { app.dialogs.firstMatch.exists || app.sheets.firstMatch.exists }, "「-R」というファイルは開けない")
+        keepScreenshot(app.windows.firstMatch, "step63-end-of-options")
+        (alert.exists ? alert : app.dialogs.firstMatch).buttons.firstMatch.click()
+        let text2 = second.textViews["editor"]
+        text2.click()
+        text2.typeText("Y")
+        XCTAssertTrue((text2.value as? String)?.contains("Y") == true, "ビューモードでない")
+        text2.typeKey("z", modifierFlags: .command)
+    }
+
+    /// -NOWIN：窓口なしで起動（原版はタスクトレイだけ）
+    func testStep63NoWindowArgument() {
+        relaunch(base("nowin-\(UUID().uuidString.prefix(8))") + ["-NOWIN"])
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10) || app.state == .runningBackground)
+        sleep(2)
+        XCTAssertEqual(app.windows.count, 0, "窓口を開かない")
+        XCTAssertTrue(app.menuBars.menuBarItems["ファイル"].exists, "メニューは使える")
+    }
+
+    /// -GREPMODE・-GKEY・-GFILE・-GFOLDER・-GOPT・-GCODE：Grep の窓口として起動。-GREPR：Grep置換。
+    /// -GREPDLG：Grep ダイアログに引数が入る
+    func testStep63GrepArguments() throws {
+        let home = "grep-arg-\(UUID().uuidString.prefix(8))"
+        let file = try makeLongFile(home: home, "g.txt")
+        let folder = file.deletingLastPathComponent().path
+        relaunch(base(home) + ["-GREPMODE", "-GKEY=line1[0-9]0$", "-GFILE=*.txt", "-GFOLDER=\(folder)", "-GOPT=SRP", "-GCODE=99"])
+        let result = app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "line1[0-9]0$")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 10), "Grep の窓口（タイトルは条件）")
+        let text = result.textViews["editor"]
+        XCTAssertTrue(waitFor(timeout: 10) { (text.value as? String)?.contains("line190") == true }, "正規表現で該当行：\(text.value ?? "")")
+        XCTAssertFalse((text.value as? String)?.contains("line191") == true)
+        keepScreenshot(result, "step63-grepmode")
+        // -GREPDLG
+        relaunch(base(home) + ["-GREPMODE", "-GREPDLG", "-GKEY=line42", "-GFILE=*.txt", "-GFOLDER=\(folder)"])
+        let key = app.comboBoxes["IDC_COMBO_TEXT"]
+        XCTAssertTrue(key.waitForExistence(timeout: 10), "Grep ダイアログ")
+        XCTAssertEqual(key.value as? String, "line42")
+        XCTAssertEqual(app.comboBoxes["IDC_COMBO_FOLDER"].value as? String, folder)
+        keepScreenshot(app.windows.firstMatch, "step63-grepdlg")
+        app.buttons["IDCANCEL"].firstMatch.click()
+        // -GREPR：置換（ファイルが変わる）
+        relaunch(base(home) + ["-GREPMODE", "-GKEY=line77", "-GREPR=LINE-77", "-GFILE=g.txt", "-GFOLDER=\(folder)"])
+        let replaced = app.windows.matching(NSPredicate(format: "title BEGINSWITH 'line77'")).firstMatch
+        XCTAssertTrue(replaced.waitForExistence(timeout: 10))
+        XCTAssertTrue(waitFor(timeout: 10) { (replaced.textViews["editor"].value as? String)?.contains("LINE-77") == true },
+                      "\(replaced.textViews["editor"].value ?? "")")
+        keepScreenshot(replaced, "step63-grep-replace")
+        let content = contentInApp(file) ?? ""
+        XCTAssertTrue(content.contains("LINE-77") && !content.contains("line77"), "ファイルを置換した")
+    }
+
+    /// -PROF：プロファイルごとに設定を分けて保存する。-PROFMGR：プロファイルマネージャを出す（新規作成、デフォルトにして起動）
+    func testStep63Profiles() throws {
+        let home = "prof-\(UUID().uuidString.prefix(8))"
+        // Work でファンクションキーを表示して終える
+        relaunch(base(home) + ["-PROF=Work"])
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        let bar = app.descendants(matching: .any)["functionKeyBar"]
+        XCTAssertFalse(bar.exists)
+        let settings = app.menuBars.menuBarItems["設定"]
+        settings.click()
+        settings.menuItems.matching(NSPredicate(format: "title CONTAINS 'ファンクションキー'")).firstMatch.click()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        quitApp()
+        XCTAssertNotNil(appTestFile(home: home, "Library/Application Support/sakura/Work/sakura.ini"), "Work の設定は Work/sakura.ini")
+        // もう一度 Work：表示している
+        relaunch(base(home) + ["-PROF=Work"])
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["functionKeyBar"].waitForExistence(timeout: 5), "Work の設定")
+        // (default)：表示していない
+        relaunch(base(home))
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        sleep(1)
+        XCTAssertFalse(app.descendants(matching: .any)["functionKeyBar"].exists, "(default) の設定は別")
+        // -PROFMGR：新規作成して「デフォルト設定にして起動」
+        relaunch(base(home) + ["-PROFMGR"])
+        let manager = app.windows["ProfileManagerDialog"]
+        XCTAssertTrue(manager.waitForExistence(timeout: 10), "プロファイルマネージャ")
+        keepScreenshot(manager, "step63-profile-manager")
+        manager.buttons["IDC_BUTTON_PROF_CREATE"].click()
+        let input = app.windows["InputDialog"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        let field = input.textFields["IDC_EDIT_INPUT1"]
+        field.click()
+        field.typeText("Team")
+        input.buttons["IDOK"].click()
+        let row = manager.staticTexts["Team"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "一覧に Team")
+        row.click()
+        manager.checkBoxes["IDC_CHECK_PROF_DEFSTART"].click()
+        keepScreenshot(manager, "step63-profile-manager-team")
+        manager.buttons["IDOK"].click()
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "Team で起動")
+        quitApp()
+        XCTAssertNotNil(appTestFile(home: home, "Library/Application Support/sakura/sakura_prof.ini"), "sakura_prof.ini")
+        XCTAssertNotNil(appTestFile(home: home, "Library/Application Support/sakura/Team/sakura.ini"), "Team の設定")
+        // 次からは聞かずに Team（デフォルト）
+        relaunch(base(home))
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.windows["ProfileManagerDialog"].exists)
+    }
 }

@@ -26,6 +26,8 @@ final class GrepDialogState {
     var fileOnly = false
     var baseFolder = false
     var separateFolder = false
+    /// 第 63 步：最後に OK した条件（F_GREP・F_GREP_REPLACE はこれで実行する。原版 Command_GREP はダイアログのメンバーの値）
+    var lastOptions: GrepOptions?
 }
 
 final class GrepDialogController: NSObject, NSWindowDelegate {

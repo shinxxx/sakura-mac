@@ -985,6 +985,65 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 	core::ClearRecentFolders();
 }
 
+// ----- 第 63 步：プロファイル -----
+
++ (NSString *)profileName { return ToNSString(core::ProfileName()); }
++ (void)setProfileName:(NSString *)name { core::SetProfileName(ToText(name)); }
++ (NSString *)profileSettingsFilePath { return ToNSString(core::ProfileSettingsFilePath()); }
+
++ (nullable ECProfileSettings *)readProfileSettings
+{
+	const auto s = core::ReadProfileSettings();
+	if (!s) return nil;
+	ECProfileSettings *r = [[ECProfileSettings alloc] init];
+	NSMutableArray<NSString *> *names = [NSMutableArray array];
+	for (const auto& n : s->profiles) [names addObject:ToNSString(n)];
+	r.profiles = names;
+	r.defaultIndex = s->defaultIndex;
+	r.dllLanguage = ToNSString(s->dllLanguage);
+	r.defaultSelect = s->defaultSelect ? YES : NO;
+	return r;
+}
+
++ (BOOL)writeProfileSettings:(ECProfileSettings *)settings
+{
+	core::ProfileSettings s;
+	for (NSString *n in settings.profiles) s.profiles.push_back(ToText(n));
+	s.defaultIndex = FitsInt32(settings.defaultIndex) ? static_cast<std::int32_t>(settings.defaultIndex) : -1;
+	s.dllLanguage = ToText(settings.dllLanguage ?: @"");
+	s.defaultSelect = settings.defaultSelect == YES;
+	return core::WriteProfileSettings(s) ? YES : NO;
+}
+
++ (NSString *)profileDirectory:(NSString *)name { return ToNSString(core::ProfileDirectory(ToText(name))); }
+
++ (nullable NSString *)selectStartupProfileShowingManager:(BOOL)showManager profileArgument:(nullable NSString *)profileArgument
+{
+	std::optional<core::Text> arg;
+	if (profileArgument) arg = ToText(profileArgument);
+	const auto r = core::SelectStartupProfile(showManager == YES, arg);
+	return r ? ToNSString(*r) : nil;
+}
+
+static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
+{
+	std::vector<core::Text> v;
+	for (NSString *n in names) v.push_back(ToText(n));
+	return v;
+}
+
++ (ECProfileNameResult)checkProfileName:(NSString *)name names:(NSArray<NSString *> *)names skipIndex:(NSInteger)skipIndex
+{
+	const auto skip = FitsInt32(skipIndex) ? static_cast<std::int32_t>(skipIndex) : -1;
+	return static_cast<ECProfileNameResult>(core::CheckProfileName(ToText(name), ToTexts(names), skip));
+}
+
++ (ECProfileNameResult)renameProfile:(NSString *)oldName to:(NSString *)newName names:(NSArray<NSString *> *)names index:(NSInteger)index
+{
+	const auto i = FitsInt32(index) ? static_cast<std::int32_t>(index) : -1;
+	return static_cast<ECProfileNameResult>(core::RenameProfile(ToText(oldName), ToText(newName), ToTexts(names), i));
+}
+
 + (void)useCoreTextMeasurement
 {
 	core::SetTextMeasureFunction(&MeasureWithCoreText);
@@ -3539,5 +3598,64 @@ core::PrintSettingField ToCoreField(ECPrintSettingField f)
 		}
 	}
 	return font;
+}
+@end
+
+// ----- 第 63 步：プロファイルの設定・履歴 -----
+
+static_assert(ECProfileNameResultRenameFailed == static_cast<NSInteger>(core::ProfileNameResult::RenameFailed));
+static_assert(ECHistoryKindCurrentDir == static_cast<NSInteger>(core::HistoryKind::CurrentDir));
+
+@implementation ECProfileSettings
+- (instancetype)init
+{
+	if ((self = [super init])) {
+		_profiles = @[];
+		_defaultIndex = 0;
+		_dllLanguage = @"";
+	}
+	return self;
+}
+@end
+
+@implementation ECHistoryList {
+	std::unique_ptr<core::HistoryList> _list;
+	core::HistoryKindInfo _info;
+}
+- (instancetype)initWithKind:(ECHistoryKind)kind
+{
+	if ((self = [super init])) {
+		const auto k = (0 <= kind && kind < core::HistoryKindCount) ? static_cast<core::HistoryKind>(kind) : core::HistoryKind::File;
+		_list = std::make_unique<core::HistoryList>(k);
+		_info = core::GetHistoryKindInfo(k);
+	}
+	return self;
+}
++ (NSInteger)kindCount { return core::HistoryKindCount; }
+- (ECHistoryKind)kind { return static_cast<ECHistoryKind>(_list->Kind()); }
+- (NSString *)caption { return ToNSString(_info.caption); }
+- (BOOL)haveFavorite { return _info.haveFavorite ? YES : NO; }
+- (BOOL)filePath { return _info.filePath ? YES : NO; }
+- (BOOL)haveView { return _info.haveView ? YES : NO; }
+- (BOOL)editable { return _info.editable ? YES : NO; }
+- (BOOL)addExcept { return _info.addExcept ? YES : NO; }
+- (NSInteger)itemCount { return _list->ItemCount(); }
+- (NSInteger)viewCount { return _list->ViewCount(); }
+- (NSInteger)arrayCount { return _list->ArrayCount(); }
+- (NSInteger)textMaxLength { return _list->TextMaxLength(); }
+- (NSString *)itemTextAtIndex:(NSInteger)index { return FitsInt32(index) ? ToNSString(_list->ItemText(static_cast<std::int32_t>(index))) : @""; }
+- (BOOL)isFavoriteAtIndex:(NSInteger)index { return FitsInt32(index) && _list->IsFavorite(static_cast<std::int32_t>(index)) ? YES : NO; }
+- (BOOL)setFavorite:(BOOL)favorite atIndex:(NSInteger)index { return FitsInt32(index) && _list->SetFavorite(static_cast<std::int32_t>(index), favorite == YES) ? YES : NO; }
+- (BOOL)deleteItemAtIndex:(NSInteger)index { return FitsInt32(index) && _list->DeleteItem(static_cast<std::int32_t>(index)) ? YES : NO; }
+- (void)deleteAllItems { _list->DeleteAllItems(); }
+- (BOOL)deleteItemsNoFavorite { return _list->DeleteItemsNoFavorite() ? YES : NO; }
+- (NSInteger)deleteNotFoundItems { return _list->DeleteNotFoundItems(); }
+- (BOOL)updateView { return _list->UpdateView() ? YES : NO; }
+- (BOOL)appendItem:(NSString *)text { return _list->AppendItem(ToText(text)) ? YES : NO; }
+- (BOOL)editItemAtIndex:(NSInteger)index text:(NSString *)text { return FitsInt32(index) && _list->EditItem(static_cast<std::int32_t>(index), ToText(text)) ? YES : NO; }
+- (NSInteger)findItem:(NSString *)text { return _list->FindItem(ToText(text)); }
++ (NSString *)columnLabelAtIndex:(NSInteger)index view:(BOOL)view
+{
+	return ToNSString(core::HistoryList::ColumnLabel(FitsInt32(index) && 0 <= index ? static_cast<std::int32_t>(index) : 0, view == YES));
 }
 @end

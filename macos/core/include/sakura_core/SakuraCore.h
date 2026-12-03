@@ -535,6 +535,127 @@ struct CharCodes {
 };
 
 // ---------------------------------------------------------------------------
+// プロファイル（第 63 步。原版 CDlgProfileMgr のデータの部分、CControlProcess::GetIniFileName）
+// ---------------------------------------------------------------------------
+
+/*!
+	起動するプロファイルの名前（原版のコマンドライン -PROF="名前"）。空は (default)。
+	Startup の前に呼ぶ。設定ファイルは ~/Library/Application Support/sakura/<名前>/sakura.ini になる（原版と同じく設定フォルダーの下のフォルダー）
+*/
+void SetProfileName(const Text& name);
+//! 今のプロファイルの名前（空は (default)。原版 GetProfileName。$<profile> の展開も同じ）
+Text ProfileName();
+
+//! プロファイルマネージャの設定（原版 SProfileSettings。sakura_prof.ini の [Profile]）
+struct ProfileSettings {
+	std::vector<Text> profiles;			//!< (default) 以外のプロファイル（P[1]〜）
+	std::int32_t defaultIndex = 0;		//!< デフォルトのプロファイル：0 が (default)、1〜 が profiles[n-1]、-1 はなし
+	Text dllLanguage;					//!< szDllLanguage（原版の言語 DLL。Mac 版は読み書きするだけ）
+	bool defaultSelect = false;			//!< 「デフォルト設定にして起動」
+};
+//! sakura_prof.ini のパス（原版 GetProfileMgrFileName：プロファイルで起動していても (default) の設定フォルダー）
+Text ProfileSettingsFilePath();
+//! 読む（原版 CDlgProfileMgr::ReadProfSettings）。ファイルがないとき nullopt
+std::optional<ProfileSettings> ReadProfileSettings();
+//! 書く（原版 WriteProfSettings）。失敗したとき false
+bool WriteProfileSettings(const ProfileSettings& settings);
+//! プロファイルの設定フォルダー（原版 GetProfileDirectory。末尾に "/"）
+Text ProfileDirectory(const Text& name);
+
+/*!
+	起動するプロファイルを決める（原版 CDlgProfileMgr::TrySelectProfile）。
+	showManager：-PROFMGR。profileArgument：-PROF の値（指定なしは nullopt、-PROF= は空）。
+	決まったときその名前（空は (default)）、プロファイルマネージャを表示するとき nullopt。
+	Mac 版の違い：原版はデフォルトが (default)（nDefaultIndex=0）のときもマネージャを表示するが、Mac 版は (default) で起動する
+*/
+std::optional<Text> SelectStartupProfile(bool showManager, const std::optional<Text>& profileArgument);
+
+//! プロファイル名の確認・作成・名前変更の結果（原版 CDlgProfileMgr の ErrorMessage）
+enum class ProfileNameResult : std::int32_t {
+	Ok = 0,
+	Unchanged,		//!< 空、または名前が同じ（原版は何もしない）
+	InvalidChar,	//!< STR_DLGPROFILE_ERR_INVALID_CHAR（/\*?<>&|:"' タブ、".."）
+	Already,		//!< STR_DLGPROFILE_ERR_ALREADY（大文字小文字を区別しない。"(default)" も）
+	FileExists,		//!< STR_DLGPROFILE_ERR_FILE（その名前のファイルがある）
+	RenameFailed,	//!< STR_DLGPROFILE_ERR_RENAME（フォルダーの名前を変えられない）
+};
+/*!
+	新しいプロファイル名の確認（原版 CreateProf）。names は一覧の全部（先頭が "(default)"）、skipIndex は名前変更のときの元の行（新規は -1）
+*/
+ProfileNameResult CheckProfileName(const Text& name, const std::vector<Text>& names, std::int32_t skipIndex);
+/*!
+	プロファイルの名前変更（原版 RenameProf）。確認（CheckProfileName）のあと、設定フォルダーがあればその名前も変える
+*/
+ProfileNameResult RenameProfile(const Text& oldName, const Text& newName, const std::vector<Text>& names, std::int32_t index);
+
+// ---------------------------------------------------------------------------
+// 履歴とお気に入りの管理（第 63 步。原版 CDlgFavorite のデータの部分：CRecent の各クラス）
+// ---------------------------------------------------------------------------
+
+//! 履歴の種類（原版 CDlgFavorite のタブの順）
+enum class HistoryKind : std::int32_t {
+	File = 0,		//!< ファイル（CRecentFile）
+	Folder,			//!< フォルダー（CRecentFolder）
+	ExceptMRU,		//!< ファイル・フォルダー除外（CRecentExceptMRU）
+	SearchKey,		//!< 検索（CRecentSearch）
+	ReplaceKey,		//!< 置換（CRecentReplace）
+	GrepFile,		//!< GREPファイル（CRecentGrepFile）
+	GrepFolder,		//!< GREPフォルダー（CRecentGrepFolder）
+	Command,		//!< コマンド（CRecentCmd）
+	CurrentDir,		//!< カレントディレクトリ（CRecentCurDir）
+};
+inline constexpr std::int32_t HistoryKindCount = 9;
+
+//! 種類ごとの扱い（原版 CDlgFavorite の m_aFavoriteInfo）
+struct HistoryKindInfo {
+	Text caption;				//!< タブ・列の見出し（STR_DLGFAV_FILE 等）
+	bool haveFavorite = false;	//!< お気に入りのチェックがある
+	bool filePath = false;		//!< パス（「存在しない項目」を削除できる）
+	bool haveView = false;		//!< メニューに表示する数がある
+	bool editable = false;		//!< 追加・編集できる
+	bool addExcept = false;		//!< 「除外リストに追加」がある
+};
+HistoryKindInfo GetHistoryKindInfo(HistoryKind kind);
+
+/*!
+	ある種類の履歴（原版 CRecent）。DLLSHAREDATA の履歴を直接読み書きする（原版と同じ）。
+	変更は Shutdown・SaveSettings で sakura.ini に書かれる
+*/
+class HistoryList {
+public:
+	explicit HistoryList(HistoryKind kind);
+	~HistoryList();
+	HistoryList(const HistoryList&) = delete;
+	HistoryList& operator=(const HistoryList&) = delete;
+
+	HistoryKind Kind() const;
+	std::int32_t ItemCount() const;
+	std::int32_t ViewCount() const;		//!< メニューに表示する数（お気に入りは数に入らない）
+	std::int32_t ArrayCount() const;	//!< 入る最大の数
+	std::int32_t TextMaxLength() const;	//!< 1 項目の最大の長さ（終端を含む）
+	Text ItemText(std::int32_t index) const;
+	bool IsFavorite(std::int32_t index) const;
+	bool SetFavorite(std::int32_t index, bool favorite);
+	bool DeleteItem(std::int32_t index);
+	void DeleteAllItems();
+	bool DeleteItemsNoFavorite();
+	//! 存在しないパスの項目を削除（原版 IDC_BUTTON_DELETE_NOTFOUND）。削除した数
+	std::int32_t DeleteNotFoundItems();
+	bool UpdateView();
+	bool AppendItem(const Text& text);
+	bool EditItem(std::int32_t index, const Text& text);
+	//! 同じ文字の項目（なしは -1）
+	std::int32_t FindItem(const Text& text) const;
+
+	//! 1 列目の文字（原版 FormatFavoriteColumn：「0 」〜「Z 」と、表示しない項目は「(非表示)」）
+	static Text ColumnLabel(std::int32_t index, bool view);
+
+private:
+	struct Impl;
+	std::unique_ptr<Impl> m_impl;
+};
+
+// ---------------------------------------------------------------------------
 // 最近使ったファイル、最近使ったフォルダー（原版 CMRUFile、CMRUFolder，第 31 步）
 // ---------------------------------------------------------------------------
 

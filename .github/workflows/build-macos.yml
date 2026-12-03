@@ -529,12 +529,14 @@ jobs:
       # 第 57 步：WindowsCompare57.js（大文字・小文字、全角・半角、TAB・空白の変換、日付・時刻の挿入）も
       # 第 58 步：WindowsCompare58.js（コード変換、ビューモード）も
       # 第 59 步：WindowsCompare59.js（コピーの各種、クリップボード形式の関数）も。CopyTag の保存先はマクロのフォルダー
+      # 第 63 步：WindowsCompare63.js（TraceOut）も。アウトプットウィンドウの文字を output= の行に書く（-OutputWindow）
       - name: Run macro
         run: |
           $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
           foreach ($name in 'WindowsCompare', 'WindowsCompare55', 'WindowsCompare56', 'WindowsCompare57', 'WindowsCompare58', 'WindowsCompare59') {
             ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro "macos/app/Tests/MacroSamples/$name.js" -OutDir "macro-result/$name"
           }
+          ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro "macos/app/Tests/MacroSamples/WindowsCompare63.js" -OutDir "macro-result/WindowsCompare63" -OutputWindow
 
       - name: Upload result
         if: always()
@@ -549,7 +551,7 @@ jobs:
       - name: Compare with expected
         run: |
           $ng = 0
-          foreach ($name in 'WindowsCompare', 'WindowsCompare55', 'WindowsCompare56', 'WindowsCompare57', 'WindowsCompare58', 'WindowsCompare59') {
+          foreach ($name in 'WindowsCompare', 'WindowsCompare55', 'WindowsCompare56', 'WindowsCompare57', 'WindowsCompare58', 'WindowsCompare59', 'WindowsCompare63') {
             $expected = "macos/app/Tests/MacroSamples/$name.txt"
             $actual = "macro-result/$name/$name.txt"
             if (-not (Test-Path $expected)) { Get-Content $actual; Write-Host "::error::no expected file: $name"; $ng = 1; continue }

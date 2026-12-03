@@ -64,5 +64,43 @@
   {"id": "IDC_BUTTON_SAVE", "kind": "button", "frame": [112, 229, 50, 14], "text": "Save"},
   {"id": "IDOK", "kind": "button", "frame": [229, 229, 50, 14], "text": "OK"},
   {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [286, 229, 50, 14], "text": "Help"}
+ ]},
+ {"name": "History Management", "dialog": "IDD_FAVORITE", "size": [380, 274], "controls": [
+  {"id": "IDC_LIST_FAVORITE_FILE", "kind": "listview", "frame": [3, 17, 373, 213], "text": "List1"},
+  {"id": "IDC_LIST_FAVORITE_FOLDER", "kind": "listview", "frame": [25, 39, 243, 79], "text": "List1"},
+  {"id": "IDC_LIST_FAVORITE_EXCEPTMRU", "kind": "listview", "frame": [27, 42, 243, 79], "text": "List1"},
+  {"id": "IDC_LIST_FAVORITE_SEARCH", "kind": "listview", "frame": [18, 54, 243, 79], "text": "List1"},
+  {"id": "IDC_LIST_FAVORITE_REPLACE", "kind": "listview", "frame": [11, 73, 243, 79], "text": "List1"},
+  {"id": "IDC_LIST_FAVORITE_GREP_FILE", "kind": "listview", "frame": [14, 93, 243, 79], "text": "List1"},
+  {"id": "IDC_LIST_FAVORITE_GREP_FOLDER", "kind": "listview", "frame": [18, 115, 243, 79], "text": "List1"},
+  {"id": "IDC_LIST_FAVORITE_CMD", "kind": "listview", "frame": [25, 127, 243, 79], "text": "List1"},
+  {"id": "IDC_LIST_FAVORITE_CUR_DIR", "kind": "listview", "frame": [25, 127, 243, 79], "text": "List1"},
+  {"id": "IDC_BUTTON_ADD_FAVORITE", "kind": "button", "frame": [5, 237, 50, 14], "text": "Add(I)"},
+  {"id": "IDC_STATIC_BUTTONS", "kind": "label", "frame": [65, 237, 45, 14], "text": " Clear History:", "flags": ["center"]},
+  {"id": "IDC_BUTTON_CLEAR", "kind": "button", "frame": [111, 237, 50, 14], "text": "All..."},
+  {"id": "IDC_BUTTON_DELETE_NOFAVORATE", "kind": "button", "frame": [163, 237, 75, 14], "text": "Except Favorite..."},
+  {"id": "IDC_BUTTON_DELETE_NOTFOUND", "kind": "button", "frame": [241, 237, 72, 14], "text": "Missing(N)..."},
+  {"id": "IDC_BUTTON_DELETE_SELECTED", "kind": "button", "frame": [315, 237, 58, 14], "text": "Selected"},
+  {"id": "IDOK", "kind": "button", "frame": [260, 255, 50, 14], "text": "Close"},
+  {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [320, 255, 50, 14], "text": "Help"},
+  {"id": "IDC_STATIC_FAVORITE_MSG", "kind": "label", "frame": [4, 254, 250, 19], "text": "Message"}
+ ]},
+ {"name": "Profile Manager", "dialog": "IDD_PROFILEMGR", "size": [191, 184], "controls": [
+  {"id": "IDC_LIST_PROFILE", "kind": "list", "frame": [9, 9, 109, 128]},
+  {"id": "IDC_CHECK_PROF_DEFSTART", "kind": "check", "frame": [10, 143, 150, 10], "text": "Start Default Setting(E)"},
+  {"id": "IDOK", "kind": "button", "frame": [8, 161, 56, 14], "text": "Start"},
+  {"id": "IDCANCEL", "kind": "button", "frame": [68, 161, 56, 14], "text": "Close(X)"},
+  {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [128, 161, 56, 14], "text": "Help"},
+  {"id": "IDC_BUTTON_PROF_CREATE", "kind": "button", "frame": [125, 8, 61, 14], "text": "New"},
+  {"id": "IDC_BUTTON_PROF_RENAME", "kind": "button", "frame": [125, 25, 61, 14], "text": "Rename"},
+  {"id": "IDC_BUTTON_PROF_DELETE", "kind": "button", "frame": [125, 42, 61, 14], "text": "Delete"},
+  {"id": "IDC_BUTTON_PROF_DEFSET", "kind": "button", "frame": [125, 62, 61, 14], "text": "Set Default"},
+  {"id": "IDC_BUTTON_PROF_DEFCLEAR", "kind": "button", "frame": [125, 79, 61, 14], "text": "Clear Default"}
+ ]},
+ {"name": "General Input", "dialog": "IDD_INPUT1", "size": [185, 55], "controls": [
+  {"id": "IDC_EDIT_INPUT1", "kind": "edit", "frame": [5, 15, 175, 12]},
+  {"id": "IDOK", "kind": "button", "frame": [37, 36, 50, 14], "text": "OK"},
+  {"id": "IDCANCEL", "kind": "button", "frame": [98, 35, 50, 14], "text": "Cancel(X)"},
+  {"id": "IDC_STATIC_MSG", "kind": "label", "frame": [6, 5, 175, 8], "text": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"}
  ]}
 ]}

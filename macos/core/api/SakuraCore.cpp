@@ -25,6 +25,7 @@
 #include "PrintSource.h"
 
 #include "Funccode_enum.h"
+#include "_main/global.h"
 #include "agent/CSearchAgent.h"
 #include "basis/CEol.h"
 #include "charset/CCodeFactory.h"
@@ -7092,11 +7093,14 @@ Text Document::ExpandParameter(const Text& source, const ExpandParameterView& vi
 		case LCHAR('}'):	// 条件分岐の末尾
 			++p;
 			break;
-		case LCHAR('<'):	// $<LongName>：profile（Mac 版はプロファイルがない。空）
+		case LCHAR('<'):	// $<LongName>：profile（第 63 步：起動したプロファイルの名前。原版 ExParam_LongName）
 			{
-				++p;
+				const WCHAR* pBegin = ++p;
 				while (*p != LCHAR('>') && *p != LCHAR('\0')) ++p;
 				if (*p == LCHAR('\0')) break;
+				if (p - pBegin == 7 && 0 == wmemicmp(LTEXT("profile"), pBegin, 7)) {
+					q += ::GetProfileName();
+				}
 				++p; // skip '>'
 			}
 			break;

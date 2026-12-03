@@ -432,3 +432,14 @@ extension CommandTable {
         return (enabled, item.state == .on)
     }
 }
+
+extension EditorTextView {
+    /// 検索(ボックス)（F_SEARCH_BOX。第 63 步。原版 Command_SEARCH_BOX → CMainToolBar::SetFocusSearchBox）：
+    /// ツールバーの検索ボックスにフォーカスを移す。ツールバー・検索ボックスがないときは何もしない（原版と同じ）
+    @objc func focusSearchBox(_ sender: Any?) {
+        guard let controller = window?.windowController as? EditorWindowController,
+              let box = controller.toolbarView?.searchBox, let window = box.window else { return }
+        window.makeFirstResponder(box)
+        box.currentEditor()?.selectAll(nil)
+    }
+}

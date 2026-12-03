@@ -38,6 +38,8 @@ final class EditorWindowController: NSWindowController {
     var menuBarView: WindowMenuBarView?
     var tabBarView: TabBarView?
     var statusBar: StatusBarView?
+    /// 第 63 步：ファンクションキー（FunctionKeyBar.swift。不显示时 nil）
+    var functionKeyBarView: FunctionKeyBarView?
     var barObservers: [NSObjectProtocol] = []
 
     init(document: EditorDocument) {

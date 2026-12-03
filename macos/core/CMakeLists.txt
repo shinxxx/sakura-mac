@@ -302,6 +302,7 @@ add_library(sakura_core_api STATIC
   "${CMAKE_CURRENT_SOURCE_DIR}/api/TagJumpList.cpp"    # 第 44 步：タグジャンプ一覧（原版 CDlgTagJumpList の検索の部分）
   "${CMAKE_CURRENT_SOURCE_DIR}/api/Backup.cpp"         # 第 46 步：バックアップ（原版 CBackupAgent の FormatBackUpPath・MakeBackUp）
   "${CMAKE_CURRENT_SOURCE_DIR}/api/Print.cpp"          # 第 47 步：印刷（原版 CPrint の用紙・桁と行、CPrintPreview の印刷用の排版とページの描画）
+  "${CMAKE_CURRENT_SOURCE_DIR}/api/History.cpp"        # 第 63 步：履歴とお気に入りの管理（原版 CDlgFavorite）・プロファイル（CDlgProfileMgr）のデータの部分
   "${CMAKE_CURRENT_SOURCE_DIR}/api/Macro.cpp")         # 第 45 步：マクロの関数表、キーマクロの読み書き、JScript の前処理
 target_include_directories(sakura_core_api PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(sakura_core_api PRIVATE sakura_core "-framework CoreFoundation")   # 第 42 步：アウトライン的アルファベット順（lstrcmpi 的代替）

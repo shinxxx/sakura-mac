@@ -266,7 +266,7 @@ extension EditorTextView {
     func tagJumpBaseFile() -> String? {
         var base = document.path
         if base.isEmpty {
-            if sakuraDocument?.isGrepMode == true { return nil }
+            if sakuraDocument?.isGrepMode == true || isOutputMode { return nil }	// Grep、アウトプット（原版 Sub_PreProcTagJumpByTagsFile）
             let ext = EditorCore.typeSettings.first { $0.index == document.typeIndex }?.extensions
                 .split(whereSeparator: { ",; ".contains($0) }).first.map(String.init) ?? ""
             base = (GrepDialogController.homeFolder as NSString).appendingPathComponent(ext.isEmpty ? "dmy" : "dmy.\(ext)")

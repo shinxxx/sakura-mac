@@ -185,6 +185,14 @@ final class EditorContainerView: NSView {
     var statusBar: NSView? {
         didSet { replaceBar(oldValue, statusBar) }
     }
+    /// 第 63 步：ファンクションキー（nil は非表示）。atBottom は「表示位置：下」（原版 m_nFUNCKEYWND_Place）。
+    /// 上はツールバーの下・タブバー（上）の上、下はステータスバーの上・タブバー（下）の下（原版 CEditWnd::OnSize）
+    var functionKeyBar: NSView? {
+        didSet { replaceBar(oldValue, functionKeyBar) }
+    }
+    var functionKeyBarAtBottom = true {
+        didSet { if oldValue != functionKeyBarAtBottom { arrange() } }
+    }
 
     private func replaceBar(_ old: NSView?, _ new: NSView?) {
         if old !== new { old?.removeFromSuperview() }
@@ -202,8 +210,11 @@ final class EditorContainerView: NSView {
     /// 編集画面とアウトラインの範囲（バーを除く）
     var editorArea: NSRect {
         var area = bounds
+        let funcKey = barHeight(functionKeyBar, width: area.width)
         let top = barHeight(menuBar, width: area.width) + barHeight(toolbar, width: area.width) + (tabBarAtBottom ? 0 : barHeight(tabBar, width: area.width))
+            + (functionKeyBarAtBottom ? 0 : funcKey)
         let bottom = barHeight(statusBar, width: area.width) + (tabBarAtBottom ? barHeight(tabBar, width: area.width) : 0)
+            + (functionKeyBarAtBottom ? funcKey : 0)
         area.origin.y += top
         area.size.height = max(0, area.height - top - bottom)
         return area
@@ -222,6 +233,11 @@ final class EditorContainerView: NSView {
             toolbar.frame = NSRect(x: 0, y: y, width: width, height: h)
             y += h
         }
+        if let functionKeyBar, !functionKeyBarAtBottom {
+            let h = barHeight(functionKeyBar, width: width)
+            functionKeyBar.frame = NSRect(x: 0, y: y, width: width, height: h)
+            y += h
+        }
         if let tabBar, !tabBarAtBottom {
             tabBar.frame = NSRect(x: 0, y: y, width: width, height: barHeight(tabBar, width: width))
         }
@@ -230,6 +246,11 @@ final class EditorContainerView: NSView {
             let h = barHeight(statusBar, width: width)
             bottom -= h
             statusBar.frame = NSRect(x: 0, y: bottom, width: width, height: h)
+        }
+        if let functionKeyBar, functionKeyBarAtBottom {
+            let h = barHeight(functionKeyBar, width: width)
+            bottom -= h
+            functionKeyBar.frame = NSRect(x: 0, y: bottom, width: width, height: h)
         }
         if let tabBar, tabBarAtBottom {
             let h = barHeight(tabBar, width: width)

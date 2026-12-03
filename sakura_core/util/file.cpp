@@ -15,6 +15,7 @@
 #include "_main/CProcessFactory.h"
 #else
 #include "mem/CNativeW.h"
+#include "_main/global.h"	// GetProfileName（第 63 步）
 #include <cstdlib>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -707,7 +708,12 @@ std::filesystem::path GetIniFileName()
 	} else {
 		home = std::filesystem::temp_directory_path();
 	}
-	return home / "Library" / "Application Support" / "sakura" / "sakura.ini";
+	auto iniPath = home / "Library" / "Application Support" / "sakura";
+	// 第 63 步：プロファイル（原版 CControlProcess::GetIniFileName と同じく、設定フォルダーの下のプロファイル名のフォルダー）
+	if (const auto pszProfileName = GetProfileName(); *pszProfileName) {
+		iniPath.append(pszProfileName);
+	}
+	return iniPath / "sakura.ini";
 #endif
 }
 

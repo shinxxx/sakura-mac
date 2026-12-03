@@ -350,6 +350,44 @@ final class JSMacroTests: XCTestCase {
         }
     }
 
+    /// 第 63 步：TraceOut（マクロ用アウトプットウインドウに出力）の文字を Windows 版と比べる（output= の行はアウトプットウィンドウの全文）
+    func testWindowsCompare63() throws {
+        var outputs: [SakuraDocument] = []
+        let savedMake = OutputWindow.makeDocument
+        OutputWindow.makeDocument = {
+            let document = SakuraDocument()
+            document.makeWindowControllers()
+            outputs.append(document)
+            return document
+        }
+        defer {
+            OutputWindow.makeDocument = savedMake
+            for document in outputs { document.close() }
+        }
+        view.execExternalMacro(path: try samplePath("WindowsCompare63"), type: nil)
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+        XCTAssertEqual(outputs.count, 1, "アウトプットウィンドウは 1 つ")
+        let output = try XCTUnwrap(OutputWindow.textView)
+        XCTAssertTrue(output.isOutputMode)
+        XCTAssertFalse(try XCTUnwrap(outputs.first).isDocumentEdited, "保存を確認しない")
+        func esc(_ s: String) -> String {
+            var t = s.replacingOccurrences(of: "\r\n", with: "<CRLF>").replacingOccurrences(of: "\r", with: "<CR>")
+                .replacingOccurrences(of: "\n", with: "<LF>").replacingOccurrences(of: "\t", with: "<TAB>")
+            t = t.unicodeScalars.map { $0.value < 0x20 || $0.value == 0x7f ? "<\($0.value)>" : String($0) }.joined()
+            return t
+        }
+        var lines = text.components(separatedBy: "\n")
+        if lines.last == "" { lines.removeLast() }
+        lines.append("output=" + esc(output.document.text))
+        let expectedPath = try XCTUnwrap(Bundle(for: Self.self).path(forResource: "WindowsCompare63", ofType: "txt", inDirectory: "MacroSamples"))
+        let expectedLines = try String(contentsOfFile: expectedPath, encoding: .utf8).components(separatedBy: "\n")
+        for i in 0..<max(expectedLines.count, lines.count) {
+            let e = i < expectedLines.count ? expectedLines[i] : "<なし>"
+            let a = i < lines.count ? lines[i] : "<なし>"
+            XCTAssertEqual(e, a, "行 \(i + 1)")
+        }
+    }
+
     func testCopyDirPath() throws {
         let url = tempDir.appendingPathComponent("b.txt")
         try "x".write(to: url, atomically: true, encoding: .utf8)

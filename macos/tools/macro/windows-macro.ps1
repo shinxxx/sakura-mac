@@ -10,7 +10,9 @@
 param(
 	[Parameter(Mandatory = $true)][string]$SakuraExe,
 	[Parameter(Mandatory = $true)][string]$Macro,
-	[Parameter(Mandatory = $true)][string]$OutDir
+	[Parameter(Mandatory = $true)][string]$OutDir,
+	# 第 63 步：アウトプットウィンドウ（TraceOut）の文字も読んで、結果の最後に output= の行で書く
+	[switch]$OutputWindow
 )
 $ErrorActionPreference = 'Stop'
 
@@ -151,6 +153,55 @@ if (-not (Test-Path $done)) {
 	$g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
 	$bmp.Save((Join-Path $OutDir 'timeout.png'))
 }
+$outputText = $null
+if ($OutputWindow -and (Test-Path $done)) {
+	# タイトルが「アウトプット」で始まる sakura の窓口に F_SELECTALL（30401）・F_COPY（30602）を送ってクリップボードを読む
+	Add-Type @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class SakuraOutput {
+	delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+	[DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr lParam);
+	[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+	[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder s, int n);
+	[DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+	public static string Title = "";
+	public static IntPtr Find() {
+		var pids = new HashSet<uint>();
+		foreach (var p in Process.GetProcessesByName("sakura")) pids.Add((uint)p.Id);
+		var found = IntPtr.Zero;
+		EnumWindows((h, l) => {
+			uint pid;
+			GetWindowThreadProcessId(h, out pid);
+			if (!pids.Contains(pid) || !IsWindowVisible(h)) return true;
+			var b = new StringBuilder(512);
+			GetWindowText(h, b, 512);
+			if (b.ToString().StartsWith("\u30A2\u30A6\u30C8\u30D7\u30C3\u30C8")) { found = h; Title = b.ToString(); return false; }
+			return true;
+		}, IntPtr.Zero);
+		return found;
+	}
+	public static void Command(IntPtr hwnd, int code) {
+		IntPtr r;
+		SendMessageTimeout(hwnd, 0x0111, (IntPtr)code, IntPtr.Zero, 0x0002, 10000, out r);	// WM_COMMAND, SMTO_ABORTIFHUNG
+	}
+}
+'@
+	$hwnd = [IntPtr]::Zero
+	for ($i = 0; $i -lt 50 -and $hwnd -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 200; $hwnd = [SakuraOutput]::Find() }
+	if ($hwnd -eq [IntPtr]::Zero) { throw 'output window not found' }
+	Write-Host "output window: $([SakuraOutput]::Title)"
+	Set-Clipboard -Value 'empty'
+	[SakuraOutput]::Command($hwnd, 30401)
+	[SakuraOutput]::Command($hwnd, 30602)
+	Start-Sleep -Milliseconds 500
+	$outputText = Get-Clipboard -Raw
+	if ($null -eq $outputText) { $outputText = '' }
+}
 Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
 if (Test-Path (Join-Path $OutDir 'error.txt')) { Write-Host "::error::macro error: $(Get-Content (Join-Path $OutDir 'error.txt'))" }
 if (-not (Test-Path $done)) { throw 'macro did not finish' }
@@ -158,5 +209,13 @@ if ($dialogs.Count -gt 0) {
 	$result = Join-Path $OutDir "$name.txt"
 	$text = [System.IO.File]::ReadAllText($result, [System.Text.Encoding]::UTF8)
 	foreach ($t in $dialogs) { $text += "`ndialog=$($t -replace '\r?\n', '<LF>')" }
+	[System.IO.File]::WriteAllText($result, $text, (New-Object System.Text.UTF8Encoding $false))
+}
+if ($null -ne $outputText) {
+	$result = Join-Path $OutDir "$name.txt"
+	$text = [System.IO.File]::ReadAllText($result, [System.Text.Encoding]::UTF8)
+	$escaped = $outputText -replace "`r`n", '<CRLF>' -replace "`r", '<CR>' -replace "`n", '<LF>' -replace "`t", '<TAB>'
+	$escaped = [regex]::Replace($escaped, '[\x00-\x1f\x7f]', { param($m) '<' + [int][char]$m.Value + '>' })
+	$text += "`noutput=$escaped"
 	[System.IO.File]::WriteAllText($result, $text, (New-Object System.Text.UTF8Encoding $false))
 }
