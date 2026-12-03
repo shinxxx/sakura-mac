@@ -54,6 +54,8 @@ final class FunctionKeyBarView: NSView, WindowBarSizing {
     override init(frame frameRect: NSRect) {
         groupNum = Self.groupNum
         super.init(frame: NSRect(x: frameRect.minX, y: frameRect.minY, width: frameRect.width, height: Self.height))
+        setAccessibilityElement(true)	// ふつうの NSView はアクセシビリティの要素にならない（界面测试で見つけるため）
+        setAccessibilityRole(.group)
         setAccessibilityIdentifier("functionKeyBar")
         for i in 0..<Self.buttonCount {
             let button = NSButton(title: "", target: self, action: #selector(buttonPressed(_:)))

@@ -3083,6 +3083,13 @@ final class SakuraMacUITests: XCTestCase {
         ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", home]
     }
 
+    /// NSPanel の対話框（アクセシビリティでは window か dialog）
+    private func panel(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND (elementType == %d OR elementType == %d)", identifier,
+                                                             XCUIElement.ElementType.window.rawValue,
+                                                             XCUIElement.ElementType.dialog.rawValue)).firstMatch
+    }
+
     /// 引数を付けて起動し直す（設定を書くように ⌘Q で終える）
     private func relaunch(_ arguments: [String]) {
         quitApp()
@@ -3155,7 +3162,7 @@ final class SakuraMacUITests: XCTestCase {
         let item = settings.menuItems.matching(NSPredicate(format: "title CONTAINS '履歴の管理'")).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 3), "設定 > 履歴の管理")
         item.click()
-        let dialog = app.windows["FavoriteDialog"]
+        let dialog = panel("FavoriteDialog")
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), "履歴とお気に入りの管理")
         let tabs = dialog.segmentedControls["FavoriteDialog.tabs"]
         XCTAssertTrue(tabs.exists)
@@ -3166,7 +3173,7 @@ final class SakuraMacUITests: XCTestCase {
         tabs.buttons.element(boundBy: 7).click()	// コマンド：追加できる
         XCTAssertTrue(dialog.buttons["IDC_BUTTON_ADD_FAVORITE"].isEnabled)
         dialog.buttons["IDC_BUTTON_ADD_FAVORITE"].click()
-        let input = app.windows["InputDialog"]
+        let input = panel("InputDialog")
         XCTAssertTrue(input.waitForExistence(timeout: 5), "汎用入力ダイアログ")
         keepScreenshot(input, "step63-input-dialog")
         let field = input.textFields["IDC_EDIT_INPUT1"]
@@ -3315,11 +3322,11 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["functionKeyBar"].exists, "(default) の設定は別")
         // -PROFMGR：新規作成して「デフォルト設定にして起動」
         relaunch(base(home) + ["-PROFMGR"])
-        let manager = app.windows["ProfileManagerDialog"]
+        let manager = panel("ProfileManagerDialog")
         XCTAssertTrue(manager.waitForExistence(timeout: 10), "プロファイルマネージャ")
         keepScreenshot(manager, "step63-profile-manager")
         manager.buttons["IDC_BUTTON_PROF_CREATE"].click()
-        let input = app.windows["InputDialog"]
+        let input = panel("InputDialog")
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         let field = input.textFields["IDC_EDIT_INPUT1"]
         field.click()
@@ -3338,6 +3345,6 @@ final class SakuraMacUITests: XCTestCase {
         // 次からは聞かずに Team（デフォルト）
         relaunch(base(home))
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.windows["ProfileManagerDialog"].exists)
+        XCTAssertFalse(panel("ProfileManagerDialog").exists)
     }
 }
