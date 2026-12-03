@@ -59,7 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // 原版在最后一个编辑窗口关闭时退出（不常驻任务托盘），这里保持一致。
     // 设置的导入途中（关闭所有窗口以后导入、重新启动）不结束（第 35 步）
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !SettingsImporter.shared.isImporting
+        // 第 63 步：引数のファイルを開いている途中（文字コードの確認の窓口を閉じたときなど、まだ編集の窓口がない）も終わらない
+        !SettingsImporter.shared.isImporting && LaunchOptions.openingCount == 0
     }
 
     // 原版在控制进程结束时写出 sakura.ini（导入了设置、重新启动之前不写出：核心库判断）
