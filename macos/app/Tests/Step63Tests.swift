@@ -490,7 +490,8 @@ final class Step63Tests: XCTestCase {
     }
 
     func testCommandLineResponseFile() throws {
-        try "-X=5 -Y=6\n\"sp ace.txt\" -@=other.txt".write(to: directory.appendingPathComponent("resp.txt"), atomically: true, encoding: .utf8)
+        // 原版 CTextInputStream::ReadLineW は改行を取って区切りなしでつなぐので行末に空白
+        try "-X=5 -Y=6 \n\"sp ace.txt\" -@=other.txt".write(to: directory.appendingPathComponent("resp.txt"), atomically: true, encoding: .utf8)
         try "-R".write(to: directory.appendingPathComponent("other.txt"), atomically: true, encoding: .utf8)
         let o = parse(["-@=resp.txt", "first.txt"])
         XCTAssertEqual(o.cursorX, 4)

@@ -104,6 +104,7 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
         super.init()
         window.delegate = self
         setUpControls()
+        window.setContentSize(page.view.frame.size)	// タブのために広げた大きさ（contentView を入れると窓口の大きさに合わせられる）
         window.contentView = page.view
         // 原版 OnMinMaxInfo：最初の大きさより小さくしない、2 倍まで
         window.contentMinSize = page.view.frame.size
