@@ -1401,6 +1401,12 @@ core::LayoutPosition ToCore(ECLayoutPosition p)
 	return result;
 }
 
+- (NSString *)menuLabelForFunction:(NSInteger)code name:(NSString *)name accessKey:(NSString *)accessKey withKeyString:(BOOL)withKeyString
+{
+	const core::Text key = ToText(accessKey);
+	return ToNSString(_editor->MenuLabel(ClampInt32(code), ToText(name), key.empty() ? u'\0' : key[0], withKeyString == YES));
+}
+
 - (void)setCustomMenu:(NSInteger)menu codes:(NSArray<NSNumber *> *)codes accessKeys:(NSArray<NSString *> *)keys
 {
 	std::vector<core::CommandSettingsEditor::CustomMenuItem> items;
@@ -2860,6 +2866,7 @@ static void StoreLineBlock(const std::optional<core::Document::LineBlock>& b, EC
 }
 
 - (BOOL)usesKeywordHelp { return _doc->UsesKeywordHelp() ? YES : NO; }
+- (NSInteger)keyHelpRMenuType { return _doc->KeyHelpRMenuType(); }
 
 - (nullable ECKeywordHelp *)lookupKeywordHelp:(NSString *)key
 {

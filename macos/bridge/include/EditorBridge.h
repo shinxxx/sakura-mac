@@ -856,6 +856,8 @@ NS_SWIFT_NAME(EditorCommandSettingsEditor)
 - (NSArray<NSNumber *> *)codesOfCustomMenu:(NSInteger)menu NS_SWIFT_NAME(codes(ofCustomMenu:));
 - (NSArray<NSString *> *)accessKeysOfCustomMenu:(NSInteger)menu NS_SWIFT_NAME(accessKeys(ofCustomMenu:));
 - (void)setCustomMenu:(NSInteger)menu codes:(NSArray<NSNumber *> *)codes accessKeys:(NSArray<NSString *> *)keys NS_SWIFT_NAME(setCustomMenu(_:codes:accessKeys:));
+//! 菜单上的文字（第 62 步。原版 GetMenuLabel）：name（空时是功能的名字）加アクセスキー，withKeyString 时加「\t」和分配的键
+- (NSString *)menuLabelForFunction:(NSInteger)code name:(NSString *)name accessKey:(NSString *)accessKey withKeyString:(BOOL)withKeyString NS_SWIFT_NAME(menuLabel(function:name:accessKey:withKeyString:));
 - (BOOL)importCustomMenuFromPath:(NSString *)path message:(NSString *_Nullable *_Nullable)message NS_SWIFT_NAME(importCustomMenu(path:message:));
 - (BOOL)exportCustomMenuToPath:(NSString *)path message:(NSString *_Nullable *_Nullable)message NS_SWIFT_NAME(exportCustomMenu(path:message:));
 // ----- ツールバー -----
@@ -1869,6 +1871,8 @@ NS_SWIFT_NAME(EditorDocument)
 @property (readonly, copy) NSArray<NSString *> *supportFilePaths;
 //! タイプ別設定「キーワードヘルプ機能を使用する」
 @property (readonly) BOOL usesKeywordHelp;
+//! タイプ別設定「右クリックメニュー」のキーワードヘルプ（第 62 步。0 表示しない、1 先頭、2 末尾）
+@property (readonly) NSInteger keyHelpRMenuType;
 //! キーワード辞書の検索（原版 KeySearchCore）。ヒットしないときは nil
 - (nullable ECKeywordHelp *)lookupKeywordHelp:(NSString *)key NS_SWIFT_NAME(lookupKeywordHelp(_:));
 //! 差分の印を付けているか

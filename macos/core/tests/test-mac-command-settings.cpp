@@ -31,6 +31,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
+constexpr FunctionCode kCut = 30601;			// F_CUT
 constexpr FunctionCode kCopy = 30602;			// F_COPY
 constexpr FunctionCode kFileNew = 30101;		// F_FILENEW
 constexpr FunctionCode kSelectAll = 30401;		// F_SELECTALL
@@ -394,6 +395,23 @@ TEST_F(MacCommandSettingsTest, CustomMenu)
 	EXPECT_EQ(u"", it->second);
 	ASSERT_TRUE(SetCommonSettings(u"CustMenu", values));
 	EXPECT_EQ(1u, CommandSettingsEditor::Create()->CustomMenuItems(1).size());
+}
+
+//! 第 62 步：メニューの文字（原版 CKeyBind::GetMenuLabel）。アクセスキーの付け方と割り当てたキーの名前
+TEST_F(MacCommandSettingsTest, MenuLabel)
+{
+	auto editor = CommandSettingsEditor::Create();
+	ASSERT_TRUE(editor);
+	// 「名前(&K)」と「\t」キー（初期設定で最初に見つかる F7。Windows 版 v2.4.3 の右クリックメニューと同じ）
+	EXPECT_EQ(u"切り取り(&T)\tF7", editor->MenuLabel(kCut, u"", u'T', true));
+	EXPECT_EQ(u"切り取り(&T)", editor->MenuLabel(kCut, u"", u'T', false));
+	// アクセスキーなし：名前だけ（キーの名前は付く）
+	EXPECT_EQ(u"切り取り\tF7", editor->MenuLabel(kCut, u"", 0, true));
+	// 末尾が「...」：「名前(&K)...」
+	EXPECT_EQ(u"開く(&O)...\tCtrl+O", editor->MenuLabel(30102, u"", u'O', true));
+	// 名前を指定（カスタムメニューのサブメニュー等）。機能 0 はキーなし
+	EXPECT_EQ(u"マイメニュー(&S)", editor->MenuLabel(0, u"マイメニュー", u'S', true));
+	EXPECT_EQ(u"Sub3", editor->MenuLabel(0, u"Sub3", 0, true));
 }
 
 //! カスタムメニューのインポート・エクスポート（*.mnu）

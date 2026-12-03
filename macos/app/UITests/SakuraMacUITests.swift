@@ -2901,6 +2901,48 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "すべて閉じる：窓口が全部閉じて App が終わる")
     }
 
+    // MARK: - 第 62 步：右クリックメニュー・カスタムメニュー・タブメニュー
+
+    /// 右クリックメニュー：原版と同じ項目（「(T)」等のアクセスキーの印）、選んだ機能の実行、右クリックで選択範囲は変わらない。
+    /// ツール > カスタムメニュー の一覧から出す。タブの右クリックでタブメニュー
+    func testContextMenus() {
+        editor.typeText("alpha beta\ngamma\n")
+        key("a", .command)
+        testPasteboard.clearContents()
+        editor.rightClick()
+        let cut = app.menuItems["切り取り(T)"]
+        XCTAssertTrue(cut.waitForExistence(timeout: 5), "右クリックメニュー")
+        for title in ["元に戻す(U)", "コピー(C)", "貼り付け(P)", "削除(D)", "CRLF改行でコピー(L)", "すべて選択(A)", "タグジャンプ(G)",
+                      "選択範囲内全行コピー(@)", "このファイル名をコピー(F)", "ファイルのプロパティ(F)"] {
+            XCTAssertTrue(app.menuItems[title].exists, "項目 \(title)")
+        }
+        XCTAssertFalse(app.menuItems["コマンドプロンプトを開く(W)"].isEnabled, "Windows 専用（不移植）は灰色")
+        keepScreenshot(XCUIScreen.main, "contextmenu-1-rbutton")
+        app.menuItems["コピー(C)"].click()
+        XCTAssertTrue(waitFor { (self.testPasteboard.string(forType: .string) ?? "").contains("gamma") }, "選択範囲のまま（すべて）コピー")
+
+        // ツール > カスタムメニュー > 右クリックメニュー
+        clickMenu(app, ["ツール", "カスタムメニュー", "右クリックメニュー"])
+        XCTAssertTrue(app.menuItems["切り取り(T)"].waitForExistence(timeout: 5), "主菜单から右クリックメニュー")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+
+        // タブの右クリック：タブメニュー（カスタムメニュー24）
+        let settings = app.menuBars.menuBarItems["設定"]
+        settings.click()
+        settings.menuItems.matching(NSPredicate(format: "title CONTAINS 'タブ' AND (title CONTAINS '表示' OR title CONTAINS '隠す')")).firstMatch.click()
+        let tabBar = app.descendants(matching: .any)["tabBar"]
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 5), "タブバー")
+        tabBar.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 40, dy: 0)).rightClick()
+        XCTAssertTrue(app.menuItems["閉じる(C)"].waitForExistence(timeout: 5), "タブメニュー")
+        for title in ["名前を付けて保存(A)...", "閉じて(無題)(R)", "開き直す(W)", "このファイルのパス名をコピー", "このタブ以外を閉じる(O)",
+                      "タブを右に移動(0)", "新規グループ(E)"] {
+            XCTAssertTrue(app.menuItems[title].exists, "タブメニューの項目 \(title)")
+        }
+        keepScreenshot(XCUIScreen.main, "contextmenu-2-tab")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(waitFor { !self.app.menuItems["閉じる(C)"].exists }, "閉じた")
+    }
+
     /// 2026-12-03：すべて選択でファイルの末尾へ移っても、表示の先頭の行は欠けない（原版は行単位でスクロール）
     func testSelectAllScrollsByWholeLines() {
         testPasteboard.clearContents()

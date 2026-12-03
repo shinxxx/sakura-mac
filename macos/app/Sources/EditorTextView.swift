@@ -333,6 +333,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
     /// 選択状態のロック（第 34 步：原版 m_bSelectingLock。範囲選択開始（F6）后光标移动扩展选择）
     var selectingLock = false
+    /// 第 62 步：右ボタンで選択を始めた（原版 IsMouseSelecting）、⌃クリックを右クリックとして扱っている
+    var controlClickAsRight = false
     /// 移動履歴（第 34 步：原版 CEditView::m_cHistory，CursorCommands.swift）
     var jumpHistory = JumpHistory()
 
@@ -1911,14 +1913,45 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         interpretKeyEvents([event])
     }
 
-    /// 第 55 步：右ボタンでオートスクロールを終わる（原版 OnRBUTTONDOWN）
+    /// 第 62 步：右ボタン。メニューは離したときに出す（原版 OnRBUTTONUP → 共通設定『キー割り当て』の右クリックの機能。CustomMenus.swift）
     override func rightMouseDown(with event: NSEvent) {
-        if autoScroll.mode != 0 { autoScrollExit() }
-        super.rightMouseDown(with: event)
+        rightButtonDown()
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        rightButtonUp(flags: event.modifierFlags)
+    }
+
+    /// AppKit のメニューは出さない（右ボタンを離したときに原版と同じメニューを出す）
+    override func menu(for event: NSEvent) -> NSMenu? { nil }
+
+    override func mouseUp(with event: NSEvent) {
+        // ⌃クリックは右クリック（macOS の決まり）
+        if controlClickAsRight {
+            controlClickAsRight = false
+            rightButtonUp(flags: event.modifierFlags.subtracting(.control))
+            return
+        }
+        super.mouseUp(with: event)
     }
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) {
+            controlClickAsRight = true
+            rightButtonDown()
+            return
+        }
         if inputContext?.handleEvent(event) == true { return }
+        beginMouseSelection(at: convert(event.locationInWindow, from: nil), flags: event.modifierFlags)
+        // 第 43 步：Grep の窓口でダブルクリックしたらタグジャンプ（共通設定「ダブルクリックでタグジャンプ」。原版 OnLBUTTONDBLCLK）
+        if event.clickCount == 2 && isGrepMode && GrepDialogController.commonBool("bGTJW_LDBLCLK") {
+            selectionAnchor = nil
+            tagJump(close: false)
+        }
+    }
+
+    /// マウスのボタンを押した位置からの選択（原版 OnLBUTTONDOWN）
+    func beginMouseSelection(at point: NSPoint, flags: NSEvent.ModifierFlags) {
         isearchExit()	// 第 44 步：クリックでインクリメンタルサーチを抜ける（原版 OnLBUTTONDOWN）
         if autoScroll.mode != 0 { autoScrollExit() }	// 第 55 步（原版 OnLBUTTONDOWN）
         if hokanActive { hokanHide() }
@@ -1927,8 +1960,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             unmarkText()
             inputContext?.discardMarkedText()
         }
-        let point = convert(event.locationInWindow, from: nil)
-        let flags = event.modifierFlags
         if flags.contains(.option) {
             // 矩形选择（原版 Alt+拖动）
             clearSelection()
@@ -1944,14 +1975,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             selectionAnchor = caret		// 拖动时从这里开始选择
         }
         needsDisplay = true
-        // 第 43 步：Grep の窓口でダブルクリックしたらタグジャンプ（共通設定「ダブルクリックでタグジャンプ」。原版 OnLBUTTONDBLCLK）
-        if event.clickCount == 2 && isGrepMode && GrepDialogController.commonBool("bGTJW_LDBLCLK") {
-            selectionAnchor = nil
-            tagJump(close: false)
-        }
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if controlClickAsRight { return }	// 第 62 步：⌃クリック（右クリック）
         if inputContext?.handleEvent(event) == true { return }
         autoscroll(with: event)
         let point = convert(event.locationInWindow, from: nil)
@@ -2552,7 +2579,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 ?? validateConvertMenuItem(menuItem) ?? validateViewModeMenuItem(menuItem)
                 ?? validateCopyMenuItem(menuItem) ?? validateFileOperationMenuItem(menuItem)
                 ?? validateSplitMenuItem(menuItem) ?? validateWindowArrangeMenuItem(menuItem)
-                ?? validateTabGroupMenuItem(menuItem) ?? true
+                ?? validateTabGroupMenuItem(menuItem) ?? validateCustomMenuItem(menuItem) ?? true
         }
     }
 

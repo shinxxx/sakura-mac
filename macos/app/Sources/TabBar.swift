@@ -83,6 +83,8 @@ final class TabBarView: NSView, WindowBarSizing {
     var onSelect: ((ObjectIdentifier) -> Void)?
     /// タブの閉じるボタン（このタブの窓口を閉じる）
     var onClose: ((ObjectIdentifier) -> Void)?
+    /// 第 62 步：タブを右クリックした（原版 OnTabRButtonUp → ExecTabCommand：その窓口を手前にしてタブメニュー）
+    var onContextMenu: ((ObjectIdentifier) -> Void)?
     private let listButton = NSButton()
     private let closeButton = NSButton()
 
@@ -281,6 +283,11 @@ final class TabBarView: NSView, WindowBarSizing {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        // ⌃クリックは右クリック（macOS の決まり）
+        if event.modifierFlags.contains(.control) {
+            if let index = tabIndex(at: point), index < tabs.count { onContextMenu?(tabs[index].id) }
+            return
+        }
         guard let index = tabIndex(at: point), index < tabs.count else {
             super.mouseDown(with: event)
             return
@@ -320,12 +327,24 @@ final class TabBarView: NSView, WindowBarSizing {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        if listButton.frame.contains(convert(event.locationInWindow, from: nil)) {
+        let point = convert(event.locationInWindow, from: nil)
+        if listButton.frame.contains(point) {
             showListMenu(paths: true)
             return
         }
+        if tabIndex(at: point) != nil { return }	// メニューは離したときに（原版 OnTabRButtonUp）
         super.rightMouseDown(with: event)
     }
+
+    override func rightMouseUp(with event: NSEvent) {
+        if let index = tabIndex(at: convert(event.locationInWindow, from: nil)), index < tabs.count {
+            onContextMenu?(tabs[index].id)
+            return
+        }
+        super.rightMouseUp(with: event)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? { nil }
 
     /// ほかのグループのタブ（第 61 步。窓口が設定する。原版 TabListMenu の他グループのウィンドウ）
     var otherGroupTabs: () -> [Tab] = { [] }

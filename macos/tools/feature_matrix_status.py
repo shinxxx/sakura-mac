@@ -88,6 +88,7 @@ def implemented():
     i = s3.index('static let isearchCommands')
     menu |= {int(x) for x in re.findall(r'\b(\d{5}):', s3[i:s3.index('\n    ]', i)])}
     menu |= set(range(30385, 30393))		# ホイール（CommandTable.selector(for:)）
+    menu |= set(range(31501, 31525)) | {31580}	# 右クリックメニュー・カスタムメニュー（CommandTable.selector(for:)。第 62 步）
     host = os.path.join(SRC, 'MacroHost.swift')
     h = open(host, encoding='utf-8').read()
     codes = {n: int(v) for n, v in re.findall(r'(\w+) = (\d{5})', h[h.index('enum Code'):h.index('commandsHandledHere')])}

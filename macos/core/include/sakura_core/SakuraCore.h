@@ -1119,6 +1119,9 @@ public:
 	std::vector<CustomMenuItem> CustomMenuItems(std::int32_t menu) const;
 	//! 换掉这个菜单的项目（多于上限的不要）
 	void SetCustomMenuItems(std::int32_t menu, const std::vector<CustomMenuItem>& items);
+	//! 菜单上的文字（第 62 步。原版 CKeyBind::GetMenuLabel）：name（空时是功能的名字 Funccode2Name）加上アクセスキー
+	//! （原版 MakeMenuLabel：「名前(&K)」、末尾が「...」なら「名前(&K)...」等），withKeyString 时这个功能有分配的键就加「\t」和键的名字
+	Text MenuLabel(FunctionCode code, const Text& name, char16_t accessKey, bool withKeyString) const;
 	//! カスタムメニュー的インポート・エクスポート（*.mnu，原版 CImpExpCustMenu）
 	bool ImportCustomMenu(const Text& path, Text& message);
 	bool ExportCustomMenu(const Text& path, Text& message);
@@ -2735,6 +2738,8 @@ public:
 	std::vector<Text> SupportFilePaths() const;
 	//! タイプ別設定「キーワードヘルプ機能を使用する」
 	bool UsesKeywordHelp() const;
+	//! タイプ別設定「右クリックメニュー」（第 62 步。原版 m_eKeyHelpRMenuShowType：0 表示しない、1 先頭、2 末尾）
+	std::int32_t KeyHelpRMenuType() const;
 	/*!
 		キーワード辞書の検索（原版 CEditView::KeySearchCore）：タイプ別設定のキーワードヘルプの辞書を順に。
 		「1行目にキーワードも表示する」「前方一致」「ヒットした次の辞書も検索」の設定も原版と同じ

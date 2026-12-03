@@ -250,12 +250,16 @@
 "キーワードが選択されていません。" = "未选择关键字";
 /* STR_PROPCOMKEYWORD_SETNAME1 */
 "キーワードのセット追加" = "已添加关键字组";
+/* STR_MENU_KEYWORDINFO */
+"キーワードの説明をクリップボードにコピー" = "复制关键字描述到剪贴板";
 /* STR_PROPCOMKEYWORD_KEYADD2 */
 "キーワードを入力してください。" = "请输入关键字";
 /* STR_PROPCOMKEYWORD_KEYEDIT2 */
 "キーワードを編集してください。" = "请修改关键字内容";
 /* STR_PROPCOMKEYWORD_KEYEDIT1 */
 "キーワード編集" = "编辑关键字";
+/* STR_MENU_OPENKEYWORDDIC */
+"キーワード辞書を開く" = "打开关键字词典";
 /* STR_PROPTYPKEYHELP_DICPATH */
 "キーワード辞書ファイル パス" = "关键字字典文件路径";
 /* STR_PROPCOMKEYWORD_KEYADD1 */

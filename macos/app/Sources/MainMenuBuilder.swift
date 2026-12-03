@@ -49,8 +49,12 @@ enum MainMenuBuilder {
                 parent.addItem(.separator())
             case .special:
                 // 29001 ウィンドウリスト 由 macOS 列出；29005 登録済みマクロリスト は開くときに作る（第 45 步）；
-                // 29004 カスタムメニュー、29006 プラグイン は以后
+                // 29004 カスタムメニューリスト も開くときに作る（第 62 步）；29006 プラグイン は Mac 版にない
                 if entry.command == 29005 { parent.delegate = UserMacroMenu.shared }
+                if entry.command == CustomMenus.Special.customMenuList {
+                    parent.addItem(CustomMenuListUpdater.placeholder())
+                    parent.delegate = CustomMenuListUpdater.shared
+                }
             @unknown default:
                 break
             }

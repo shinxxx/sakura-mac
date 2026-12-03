@@ -235,6 +235,13 @@ enum TabGroup {
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// 第 62 步：タブの右クリック：その窓口を手前にして、その窓口でタブメニュー（カスタムメニュー24）を出す（原版 ExecTabCommand）
+    static func showTabMenu(_ id: ObjectIdentifier) {
+        guard let controller = controller(id) else { return }
+        activate(id)
+        CommandTable.perform(CustomMenus.code(ofIndex: CustomMenus.tabMenuIndex), from: controller.textView)
+    }
+
     /// タブの閉じるボタン：その窓口を閉じる（保存の確認は普通に閉じるときと同じ）
     static func close(_ id: ObjectIdentifier) {
         controller(id)?.window?.performClose(nil)
