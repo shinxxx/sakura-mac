@@ -15,22 +15,39 @@ import AppKit
 /// - フルスクリーンの窓口は自分のデスクトップから動かせない：そこへ切り替える（macOS の普通の動き）
 /// - タブをまとめているとき（TabGroup）は隠してある窓口をまとめた位置で見せる
 extension NSWindow {
+    /// 呼ばれた回数（界面测试の様子の報告用）
+    static var bringToUserCount = 0
+
     func bringToUser() {
+        Self.bringToUserCount += 1
         if NSApp.isHidden { NSApp.unhide(nil) }
         if isMiniaturized { deminiaturize(nil) }
         if let controller = windowController as? EditorWindowController, !isVisible, TabGroup.isGrouping {
             TabGroup.activate(ObjectIdentifier(controller))
         }
         if !styleMask.contains(.fullScreen) && !isOnActiveSpace {
-            // moveToActiveSpace：手前に出すと今のデスクトップへ移る。移したら元に戻す（窓口はそのデスクトップに残る）
+            // moveToActiveSpace：手前に出すと今のデスクトップへ移る。移るのは少し後（ウィンドウサーバー）なので、
+            // 移ったのを見てから元に戻す（窓口はそのデスクトップに残る）。2 秒たっても移らなければそのまま戻す
             let old = collectionBehavior
             collectionBehavior.remove(.canJoinAllSpaces)
             collectionBehavior.insert(.moveToActiveSpace)
             makeKeyAndOrderFront(nil)
-            collectionBehavior = old
+            NSApp.activate(ignoringOtherApps: true)
+            restoreCollectionBehavior(old, deadline: Date().addingTimeInterval(2))
         } else {
             makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
         }
-        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func restoreCollectionBehavior(_ old: NSWindow.CollectionBehavior, deadline: Date) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self else { return }
+            if self.isOnActiveSpace || Date() >= deadline {
+                self.collectionBehavior = old
+            } else {
+                self.restoreCollectionBehavior(old, deadline: deadline)
+            }
+        }
     }
 }

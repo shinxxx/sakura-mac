@@ -2826,12 +2826,12 @@ final class SakuraMacUITests: XCTestCase {
         }
     }
 
-    /// 今のデスクトップに App の窓口が画面に出ているか（測試那边から見る。CGWindowList は他のデスクトップの窓口を含まない）
+    /// 今のデスクトップに App の窓口が画面に出ているか（普通の窓口 0・モーダルの問い合わせ 8 等。メニューバー 24 以上は数えない）（測試那边から見る。CGWindowList は他のデスクトップの窓口を含まない）
     private func appWindowsOnScreen() -> Int {
         // XCUIApplication は pid を公開していない：App の返事から
         guard let pid = pid_t(spaceCommand("status")["pid"] ?? "") else { return -1 }
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return 0 }
-        return list.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }.count
+        return list.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int ?? 99) < 20 }.count
     }
 
     /// 保存していない窓口が別のデスクトップにあっても、終了すると「変更を保存しますか？」が今のデスクトップに出る。

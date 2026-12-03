@@ -277,7 +277,7 @@ enum UITesting {
             return [window.title.replacingOccurrences(of: " ", with: "_"), flag(window.isOnActiveSpace), flag(window.isVisible), sheet].joined(separator: "|")
         }
         let modal = NSApp.modalWindow.map { flag($0.isOnActiveSpace && $0.isVisible) } ?? "-"
-        return "pid=\(ProcessInfo.processInfo.processIdentifier) active=\(flag(NSApp.isActive)) windows=\(windows.joined(separator: ";")) alert=\(modal)"
+        return "brought=\(NSWindow.bringToUserCount) pid=\(ProcessInfo.processInfo.processIdentifier) active=\(flag(NSApp.isActive)) windows=\(windows.joined(separator: ";")) alert=\(modal)"
     }
 #endif
 
