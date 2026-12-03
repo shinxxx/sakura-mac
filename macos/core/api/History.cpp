@@ -1,4 +1,4 @@
-/*! @file
+﻿/*! @file
 	@brief 履歴とお気に入りの管理・プロファイル（计划第 63 步）
 
 	- HistoryList：原版 dlg/CDlgFavorite.cpp のデータの部分（CRecent の各クラスの読み書き、「存在しない項目」の削除、

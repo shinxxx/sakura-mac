@@ -1,4 +1,4 @@
-/*! @file
+﻿/*! @file
 	@brief 第 63 步：履歴とお気に入りの管理（原版 CDlgFavorite のデータ）・プロファイル（原版 CDlgProfileMgr、GetIniFileName）的测试
 
 	- HistoryList：9 種類の履歴の読み書き、お気に入り、存在しない項目の削除、1 列目の文字
