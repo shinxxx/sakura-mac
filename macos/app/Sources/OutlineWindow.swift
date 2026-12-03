@@ -1099,7 +1099,7 @@ extension EditorTextView {
         let position = EditorPosition(line: line, column: column)
         moveCursorSelecting(position)
         let margin = CGFloat(max(1, viewRowCount / (20 / 3))) * lineHeight
-        scrollToVisible(caretRect.insetBy(dx: -8, dy: -margin))
+        scrollCaretToVisible(verticalMargin: margin)
     }
 
     /// 次の関数リストマークへ（F_FUNCLIST_NEXT）

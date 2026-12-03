@@ -1579,14 +1579,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 滚动到头时露出的部分也是文字的背景色
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
         restartCaretBlink()
-        let visible = enclosingScrollView?.contentSize ?? frame.size
-        // 文字部分的宽度 + 行末的记号（改行記号 1 桁 + 4 点，[EOF] 5 桁）
-        let textWidth = CGFloat(document.layoutWidth) + charWidth * 6 + markedWidth
-        let width = settings.wrapMethod == .windowWidth ? visible.width : max(visible.width, textOriginX + textWidth)
-        let size = NSSize(width: width,
-                          height: max(visible.height, topMargin * 2 + CGFloat(displayLineCount + 1) * lineHeight))
-        if frame.size != size { setFrameSize(size) }
-        scrollToVisible(caretRect.insetBy(dx: -8, dy: 0))
+        fitFrameToContent()
+        scrollCaretToVisible()
         bracketHighlightDirty = true
         needsDisplay = true
         inputContext?.invalidateCharacterCoordinates()
@@ -1618,11 +1612,56 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 文書の大きさと見えている大きさから frame を決める（見えている方が大きければ見えている大きさまで広げる）
     func fitFrameToContent() {
         let visible = enclosingScrollView?.contentSize ?? frame.size
+        // 文字部分的宽度 + 行末的记号（改行記号 1 桁 + 4 点，[EOF] 5 桁）
         let textWidth = CGFloat(document.layoutWidth) + charWidth * 6 + markedWidth
         let width = settings.wrapMethod == .windowWidth ? visible.width : max(visible.width, textOriginX + textWidth)
-        let size = NSSize(width: width,
-                          height: max(visible.height, topMargin * 2 + CGFloat(displayLineCount + 1) * lineHeight))
+        let size = NSSize(width: width, height: Self.documentHeight(content: topMargin * 2 + CGFloat(displayLineCount + 1) * lineHeight,
+                                                                    visible: visible.height, lineHeight: lineHeight))
         if frame.size != size { setFrameSize(size) }
+    }
+
+    /// 縦の大きさ。スクロールできる量（大きさ − 見えている高さ）を行の高さの倍数にする：いちばん下までスクロールしても
+    /// 表示の先頭が行の先頭になる（2026-12-03。原版は行単位でスクロールし、最後の行を表示したときも先頭の行が切れない）
+    static func documentHeight(content: CGFloat, visible: CGFloat, lineHeight: CGFloat) -> CGFloat {
+        guard content > visible, lineHeight > 0 else { return max(visible, content) }
+        return visible + ceil((content - visible) / lineHeight - 0.001) * lineHeight
+    }
+
+    /// キャレットが見えるようにスクロールする（原版 CEditView::ScrollAtV・ScrollAtH）。verticalMargin：上下の余白（点）
+    func scrollCaretToVisible(verticalMargin: CGFloat = 0) {
+        scrollToVisibleByLines(caretRect.insetBy(dx: -8, dy: -verticalMargin))
+    }
+
+    /// rect が見えるようにスクロールする。縦は行単位：表示の先頭が行の先頭に揃う（2026-12-03。原版は表示の先頭が m_nViewTopLine の行。
+    /// 以前は scrollToVisible で半端な位置に止まり、すべて選択でファイルの末尾へ移ったとき先頭の行が半分だけ見えていた）。
+    /// もう見えていれば動かさない
+    func scrollToVisibleByLines(_ rect: NSRect) {
+        let visible = visibleRect
+        guard lineHeight > 0, visible.height > 0 else {
+            scrollToVisible(rect)
+            return
+        }
+        let target = Self.lineAlignedOrigin(for: rect, visible: visible, bounds: bounds.size, lineHeight: lineHeight)
+        if target != visible.origin { scroll(target) }
+    }
+
+    /// rect が見える表示の左上（単体テスト用に分けた）。縦は rect の上が見えていなければ rect の上の行が先頭、
+    /// 下が見えていなければ rect の下が入るいちばん上の行が先頭。行 k の先頭の位置は k × 行の高さ
+    static func lineAlignedOrigin(for rect: NSRect, visible: NSRect, bounds: NSSize, lineHeight: CGFloat) -> NSPoint {
+        var x = visible.minX, y = visible.minY
+        if rect.width > visible.width || rect.minX < visible.minX {
+            x = rect.minX
+        } else if rect.maxX > visible.maxX {
+            x = rect.maxX - visible.width
+        }
+        if rect.minY < visible.minY || rect.height > visible.height {
+            y = floor(rect.minY / lineHeight + 0.001) * lineHeight
+        } else if rect.maxY > visible.maxY {
+            y = ceil((rect.maxY - visible.height) / lineHeight - 0.001) * lineHeight
+        }
+        x = min(max(0, x), max(0, bounds.width - visible.width))
+        y = min(max(0, y), max(0, bounds.height - visible.height))
+        return NSPoint(x: x, y: y)
     }
 
     /// 文書の範囲に収めた位置（setCaret と同じ決まり）
@@ -1790,7 +1829,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         setCaret(position)
         let top = min(max(0, topRow), displayLineCount - 1)
         scroll(NSPoint(x: visibleRect.minX, y: lineTop(top) - topMargin))
-        scrollToVisible(caretRect.insetBy(dx: -8, dy: 0))
+        scrollCaretToVisible()
     }
 
     // MARK: - 文件的拖放（第 31 步）
@@ -2512,7 +2551,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 ?? validateWindowBarMenuItem(menuItem) ?? validateStep55MenuItem(menuItem) ?? validateLineEditMenuItem(menuItem)
                 ?? validateConvertMenuItem(menuItem) ?? validateViewModeMenuItem(menuItem)
                 ?? validateCopyMenuItem(menuItem) ?? validateFileOperationMenuItem(menuItem)
-                ?? validateSplitMenuItem(menuItem) ?? validateWindowArrangeMenuItem(menuItem) ?? true
+                ?? validateSplitMenuItem(menuItem) ?? validateWindowArrangeMenuItem(menuItem)
+                ?? validateTabGroupMenuItem(menuItem) ?? true
         }
     }
 

@@ -188,6 +188,34 @@ foreach ($case in $cases) {
 }
 [IO.File]::WriteAllText((Join-Path $OutDir 'statusbar.txt'), (($lines -join "`n") + "`n"), $utf8)
 
+# ---- 2b. すべて選択したときの選択範囲情報（2026-12-03：ステータスバーのメッセージ欄。原版 PrintSelectionInfoMsg） ----
+# 「206 chars (11 lines) selected.」のような文字が日本語の画面でも原版のままか確かめる（Mac 版 StatusBarTests.testSelectionInfoSameAsWindows）
+$selLines = New-Object System.Collections.Generic.List[string]
+foreach ($name in @('sjis-crlf.txt', 'utf8-lf.txt', 'utf8bom-cr.txt', 'utf16le-crlf.txt')) {
+    $file = Join-Path $DataDir $name
+    Stop-Sakura
+    $ran = Join-Path $work 'ran.txt'
+    Remove-Item $ran -ErrorAction SilentlyContinue
+    $js = 'Editor.FileOpen("' + $file.Replace('\', '\\') + '"); Editor.SelectAll(0);' +
+        ' var fso = new ActiveXObject("Scripting.FileSystemObject"); var t = fso.CreateTextFile("' + $ran.Replace('\', '\\') + '", true); t.WriteLine(Editor.GetFilename()); t.Close();'
+    $macro = Write-Macro 'select.js' $js
+    Start-Process $SakuraExe -ArgumentList "-M=`"$macro`"" | Out-Null
+    for ($i = 0; $i -lt 150 -and -not (Test-Path $ran); $i++) { Start-Sleep -Milliseconds 200 }
+    $found = Find-Editor 20
+    if (-not (Test-Path $ran) -or -not $found) {
+        Write-Host "::error::macro did not finish: select $name"
+        $failed++
+        continue
+    }
+    Start-Sleep -Milliseconds 800
+    $parts = [StatusWin32]::Parts($found[1])
+    Write-Host "select $name -> $($parts -join ' | ')"
+    # 0 メッセージ
+    $selLines.Add("$name SelectAll|$($parts[0])")
+    if ($name -eq 'sjis-crlf.txt') { Save-Window $found[0] 'window-selectall' }
+}
+[IO.File]::WriteAllText((Join-Path $OutDir 'selection.txt'), (($selLines -join "`n") + "`n"), $utf8)
+
 # ---- 3. タブバーも表示した画面（2 つのファイル） ----
 Stop-Sakura
 Set-Ini 'bDispTabWnd' '1'
@@ -202,4 +230,6 @@ Stop-Sakura
 
 Write-Host '---- statusbar.txt ----'
 Get-Content (Join-Path $OutDir 'statusbar.txt') -Encoding UTF8 | ForEach-Object { Write-Host $_ }
+Write-Host '---- selection.txt ----'
+Get-Content (Join-Path $OutDir 'selection.txt') -Encoding UTF8 | ForEach-Object { Write-Host $_ }
 if ($failed -gt 0) { exit 1 }

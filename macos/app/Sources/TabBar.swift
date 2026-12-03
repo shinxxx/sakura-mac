@@ -327,29 +327,96 @@ final class TabBarView: NSView, WindowBarSizing {
         super.rightMouseDown(with: event)
     }
 
-    func listMenu(paths: Bool) -> NSMenu {
+    /// ほかのグループのタブ（第 61 步。窓口が設定する。原版 TabListMenu の他グループのウィンドウ）
+    var otherGroupTabs: () -> [Tab] = { [] }
+
+    /// タブ一覧のメニューで選んだもの
+    enum ListChoice: Equatable {
+        case toggleFull		// 表示切替（原版 100）
+        case toggleOthers	// すべて表示（原版 101）
+        case tab(ObjectIdentifier)
+    }
+    private var listChoice: ListChoice?
+
+    /// タブ一覧のメニュー（原版 CTabWnd::TabListMenu）。
+    /// - paths：パス名で（原版 bFull）。switchable：先頭に「パス名一覧に切替える／タブ名一覧に切替える」（原版 bSel。ウィンドウ一覧の命令）
+    /// - showOthers：他グループのタブも並べる（原版 bOtherGroup）。並べないときは「すべて表示」
+    /// - 自グループ・他グループそれぞれ、共通設定「タブ一覧をソートする」なら表示の文字の順
+    func listMenu(paths: Bool, switchable: Bool = false, showOthers: Bool = false) -> NSMenu {
         let menu = NSMenu()
-        var entries = tabs
-        if EditorCore.commonSetting(section: "Common", key: "bSortTabList") == "1" {
-            entries.sort { ($0.title as NSString).localizedStandardCompare($1.title) == .orderedAscending }
+        menu.autoenablesItems = false
+        let sorted = EditorCore.commonSetting(section: "Common", key: "bSortTabList") == "1"
+        func title(_ tab: Tab) -> String { paths && !tab.path.isEmpty ? tab.path : tab.title }
+        func ordered(_ list: [Tab]) -> [Tab] {
+            sorted ? list.sorted { (title($0) as NSString).localizedStandardCompare(title($1)) == .orderedAscending } : list
         }
-        for tab in entries {
-            let title = paths && !tab.path.isEmpty ? tab.path : tab.title
-            let item = NSMenuItem(title: title, action: #selector(listItemChosen(_:)), keyEquivalent: "")
+        func add(_ tab: Tab) {
+            let item = NSMenuItem(title: title(tab), action: #selector(listItemChosen(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = tab.id
             item.state = tab.id == selectedID ? .on : .off
             menu.addItem(item)
         }
+        if switchable {
+            let id = paths ? 34739 : 34740	// STR_TABWND_SHOWTABNAME・STR_TABWND_SHOWPATHNAME
+            let item = NSMenuItem(title: RecentMenu.labelWithoutMnemonic(EditorCore.resourceString(id)),
+                                  action: #selector(listSwitchChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = 100
+            menu.addItem(item)
+            menu.addItem(.separator())
+        }
+        ordered(tabs).forEach(add)
+        let others = otherGroupTabs()
+        if !others.isEmpty {
+            menu.addItem(.separator())
+            if showOthers {
+                ordered(others).forEach(add)
+            } else {
+                let item = NSMenuItem(title: RecentMenu.labelWithoutMnemonic(EditorCore.resourceString(34738)),	// STR_TABWND_SHOWALL
+                                      action: #selector(listSwitchChosen(_:)), keyEquivalent: "")
+                item.target = self
+                item.tag = 101
+                menu.addItem(item)
+            }
+        }
         return menu
     }
 
+    /// メニューを出して、選んだものを返す（表示切替・すべて表示なら出し直す。原版 TabListMenu の bRepeat）。
+    /// switchable のときは最後の表示（タブ名・パス名）を共通設定 bTab_ListFull に覚える
+    func runListMenu(paths: Bool, switchable: Bool, showOthers: Bool, at point: NSPoint, in view: NSView) {
+        var full = paths, others = showOthers
+        var chosen: ObjectIdentifier?
+        while true {
+            listChoice = nil
+            listMenu(paths: full, switchable: switchable, showOthers: others).popUp(positioning: nil, at: point, in: view)
+            if listChoice == .toggleFull {
+                full.toggle()
+                continue
+            }
+            if listChoice == .toggleOthers {
+                others.toggle()
+                continue
+            }
+            if case .tab(let id)? = listChoice { chosen = id }
+            break
+        }
+        if switchable { _ = EditorCore.setCommonSetting(full ? "1" : "0", section: "Common", key: "bTab_ListFull") }
+        if let chosen { onSelect?(chosen) }
+    }
+
     private func showListMenu(paths: Bool) {
-        listMenu(paths: paths).popUp(positioning: nil, at: NSPoint(x: listButton.frame.minX, y: listButton.frame.maxY), in: self)
+        runListMenu(paths: paths, switchable: false, showOthers: false,
+                    at: NSPoint(x: listButton.frame.minX, y: listButton.frame.maxY), in: self)
     }
 
     @objc private func listItemChosen(_ sender: NSMenuItem) {
-        if let id = sender.representedObject as? ObjectIdentifier { onSelect?(id) }
+        if let id = sender.representedObject as? ObjectIdentifier { listChoice = .tab(id) }
+    }
+
+    @objc private func listSwitchChosen(_ sender: NSMenuItem) {
+        listChoice = sender.tag == 100 ? .toggleFull : .toggleOthers
     }
 
     @objc private func closeCurrent(_ sender: Any?) {

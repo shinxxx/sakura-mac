@@ -166,8 +166,12 @@
 "いいえ" = "No";
 /* バージョン情報（Mac 版） */
 "このアプリはサクラエディタを macOS 用に移植・改変したものです。サクラエディタの公式版ではありません。\n" = "This app is a modified port of Sakura Editor for macOS. It is not an official release of Sakura Editor.\n";
+/* F_TAB_CLOSEOTHER_WINDOW */
+"このウィンドウ以外を閉じる" = "Close all Other windows";
 /* IDS_ABOUT_DESCRIPTION */
 "このソフトウェアは「テキストエディタ(共同開発版)」を改称したものです。\n商用・非商用を問わず無償で利用できますが、ソースコードの著作権は各箇所を記述した人が留保しています。\nこのソフトウェアは無保証です。\n" = "This software is the renamed [Text Editor(Joint Development Version)].\nIt is free for use irrespective of use commercially or not but, Source Code Copyright reserved by the person as described in each section.\nThis software is distributed without guarantee.\n";
+/* F_TAB_CLOSEOTHER_TAB */
+"このタブ以外を閉じる" = "Close all Other tabs";
 /* 共通設定：以后的版本移植的页 */
 "このページは今後のバージョンで対応します。現在の設定を表示しています。" = "This page will be supported in a future version. The current settings are shown.";
 /* マクロの種類（Mac 版） */
@@ -260,6 +264,10 @@
 "クリップボードから貼り付ける" = "Paste from Clipboard";
 /* STR_DLGREPLC_CLIPBOARD */
 "クリップボードに有効なデータがありません！" = "There is no valid data in the clipboard!";
+/* F_TAB_GROUPIZE */
+"グループ化" = "Create Tab group";
+/* F_TAB_GROUPDEL */
+"グループ化を解除" = "Tab group delete";
 /* STR_DLGFNCLST_MENU_COPY */
 "コピー(C)" = "Copy";
 /* STR_DLGABOUT_APPNAME */
