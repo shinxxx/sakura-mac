@@ -29,6 +29,7 @@ enum WindowBarSettings {
     /// 表示を切り替える（原版 Command_SHOWTOOLBAR 等）
     static func toggle(_ key: String) {
         EditorCore.setCommonSetting(isOn(key) ? "0" : "1", section: "Common", key: key)
+        if key == tabBarKey { TabGroup.resetGroups() }	// 第 61 步：原版 Command_SHOWTAB の ResetGroupId
         NotificationCenter.default.post(name: didChangeNotification, object: nil)
     }
 
@@ -93,8 +94,8 @@ extension EditorWindowController {
         })
         for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
             barObservers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                guard let self, let window = self.window, window.isVisible, TabGroup.isGrouping else { return }
-                TabGroup.frame = window.frame
+                guard let self else { return }
+                TabGroup.windowMoved(self)	// 第 61 步：グループごとの位置（TabGroups.swift）
             })
         }
         applyWindowBarSettings(initial: true)
@@ -140,6 +141,7 @@ extension EditorWindowController {
                 let tabBar = TabBarView(settings: settings)
                 tabBar.onSelect = { id in TabGroup.activate(id) }
                 tabBar.onClose = { id in TabGroup.close(id) }
+                tabBar.otherGroupTabs = { [weak self] in self.map { TabGroup.otherGroupTabs(for: $0) } ?? [] }
                 tabBarView = tabBar
                 container.tabBar = tabBar
             }
@@ -192,7 +194,7 @@ extension EditorWindowController {
             toolbarView.updateSearchHistory()
         }
         if let tabBarView {
-            tabBarView.setTabs(TabGroup.tabs(), selected: ObjectIdentifier(self))
+            tabBarView.setTabs(TabGroup.tabs(for: self), selected: ObjectIdentifier(self))
         }
     }
 
@@ -202,93 +204,18 @@ extension EditorWindowController {
     // MARK: - タブのまとめ表示（原版 CTabWnd：まとめるときは 1 つだけ見せる）
 
     fileprivate func windowBecameKey() {
+        TabGroup.windowBecameKey(self)	// 第 61 步：タブバーがなくても最近手前に来た順を覚える（原版 AddEditWndList）
         guard tabBarView != nil else { return }
-        TabGroup.windowBecameKey(self)
         // ほかの窓口のタブバーの「選んでいるタブ」は変わらないが、並びの更新のため
         for controller in Self.allControllers where controller !== self { controller.updateWindowBars() }
     }
 
     fileprivate func windowWillCloseForTabs() {
-        guard tabBarView != nil else { return }
         TabGroup.windowWillClose(self)
     }
 
     /// タブの文字（原版のタブの名前：窓口のタイトルと同じ「ファイル名(更新)」等）
     var tabTitle: String {
         window?.title ?? ""
-    }
-}
-
-/// タブのまとめ表示（まとめる窓口は同じ位置・大きさにして、選んでいる 1 つだけ見せる）
-enum TabGroup {
-    /// まとめた窓口の位置・大きさ
-    static var frame: NSRect?
-
-    static var isGrouping: Bool {
-        WindowBarSettings.showsTabBar && TabBarView.Settings.current.group
-    }
-
-    static func tabs() -> [TabBarView.Tab] {
-        EditorWindowController.allControllers.map { controller in
-            let path = controller.editorDocument.path
-            return TabBarView.Tab(id: ObjectIdentifier(controller), title: controller.tabTitle,
-                                  toolTip: path.isEmpty ? controller.tabTitle : path, path: path)
-        }
-    }
-
-    static func controller(_ id: ObjectIdentifier) -> EditorWindowController? {
-        EditorWindowController.allControllers.first { ObjectIdentifier($0) == id }
-    }
-
-    /// タブを押した：その窓口へ
-    static func activate(_ id: ObjectIdentifier) {
-        guard let controller = controller(id), let window = controller.window else { return }
-        if isGrouping, let frame = frame ?? NSApp.keyWindow?.frame {
-            window.setFrame(frame, display: false)
-        }
-        window.makeKeyAndOrderFront(nil)
-    }
-
-    /// タブの閉じるボタン：その窓口を閉じる（保存の確認は普通に閉じるときと同じ）
-    static func close(_ id: ObjectIdentifier) {
-        controller(id)?.window?.performClose(nil)
-    }
-
-    /// 窓口が手前に来た：まとめるときはほかを隠す（原版 ShowHideWindow）
-    static func windowBecameKey(_ controller: EditorWindowController) {
-        guard isGrouping, let window = controller.window else { return }
-        if let frame, window.frame != frame {
-            window.setFrame(frame, display: true)
-        } else {
-            frame = window.frame
-        }
-        for other in EditorWindowController.allControllers where other !== controller {
-            if other.window?.isVisible == true { other.window?.orderOut(nil) }
-        }
-    }
-
-    /// 窓口を閉じる：まとめているときは隣のタブの窓口を見せる（原版：閉じたタブの次、最後なら前）
-    static func windowWillClose(_ controller: EditorWindowController) {
-        guard isGrouping, controller.window?.isVisible == true || controller.window?.isKeyWindow == true else { return }
-        let all = EditorWindowController.allControllers
-        guard let index = all.firstIndex(where: { $0 === controller }) else { return }
-        let rest = all.filter { $0 !== controller }
-        guard !rest.isEmpty else { return }
-        let next = rest[min(index, rest.count - 1)]
-        DispatchQueue.main.async { activate(ObjectIdentifier(next)) }
-    }
-
-    /// 設定が変わった：まとめるようになったら今の窓口だけ見せる、まとめなくなったら全部見せる
-    static func settingsChanged() {
-        let all = EditorWindowController.allControllers
-        if isGrouping {
-            let current = all.first { $0.window?.isKeyWindow == true } ?? all.first { $0.window?.isVisible == true }
-            if let current { windowBecameKey(current) }
-        } else if WindowBarSettings.showsTabBar || frame != nil {
-            frame = nil
-            for controller in all where controller.window?.isVisible == false && controller.window?.isMiniaturized == false {
-                controller.window?.orderFront(nil)
-            }
-        }
     }
 }

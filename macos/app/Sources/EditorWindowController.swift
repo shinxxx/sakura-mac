@@ -52,6 +52,8 @@ final class EditorWindowController: NSWindowController {
         // 原版对应的设置（共通設定 > タブバー）在第 39 步接上
         window.tabbingIdentifier = Self.tabbingIdentifier
         window.tabbingMode = .automatic
+        // 第 61 步：ウィンドウ > ウィンドウリスト は原版と同じ一覧（まとめて隠れているタブも）を自分で並べる（TabGroups.swift）
+        window.isExcludedFromWindowsMenu = true
         let first = EditorTextView(document: document)
         panes = [first]
         paneArea = EditorPaneArea(first: Self.makePaneScrollView(first))

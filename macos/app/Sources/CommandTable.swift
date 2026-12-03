@@ -243,6 +243,22 @@ enum CommandTable {
         31350: #selector(EditorTextView.maximizeDirection(_:)),		// F_MAXIMIZE_V 縦方向に最大化
         31351: #selector(EditorTextView.minimizeAllWindows(_:)),	// F_MINIMIZE_ALL すべて最小化
         31352: #selector(EditorTextView.maximizeDirection(_:)),		// F_MAXIMIZE_H 横方向に最大化
+        // 第 61 步：タブ・グループ・ウィンドウ一覧（TabGroups.swift、WindowListDialog.swift）
+        31321: #selector(EditorTextView.winCloseAllCommand(_:)),		// F_WIN_CLOSEALL すべて閉じる
+        31333: #selector(EditorTextView.bindWindowCommand(_:)),		// F_BIND_WINDOW グループ化
+        31336: #selector(EditorTextView.winListCommand(_:)),			// F_WINLIST ウィンドウ一覧
+        31337: #selector(EditorTextView.dlgWinListCommand(_:)),		// F_DLGWINLIST ウィンドウ一覧表示
+        31380: #selector(EditorTextView.groupCloseCommand(_:)),		// F_GROUPCLOSE グループを閉じる
+        31381: #selector(EditorTextView.neighborGroupCommand(_:)),	// F_NEXTGROUP 次のグループ
+        31382: #selector(EditorTextView.neighborGroupCommand(_:)),	// F_PREVGROUP 前のグループ
+        31383: #selector(EditorTextView.tabMoveCommand(_:)),			// F_TAB_MOVERIGHT タブを右に移動
+        31384: #selector(EditorTextView.tabMoveCommand(_:)),			// F_TAB_MOVELEFT タブを左に移動
+        31385: #selector(EditorTextView.tabSeparateCommand(_:)),		// F_TAB_SEPARATE 新規グループ
+        31386: #selector(EditorTextView.tabJoinCommand(_:)),			// F_TAB_JOINTNEXT 次のグループに移動
+        31387: #selector(EditorTextView.tabJoinCommand(_:)),			// F_TAB_JOINTPREV 前のグループに移動
+        31388: #selector(EditorTextView.tabCloseCommand(_:)),			// F_TAB_CLOSEOTHER このタブ以外を閉じる
+        31389: #selector(EditorTextView.tabCloseCommand(_:)),			// F_TAB_CLOSELEFT 左をすべて閉じる
+        31390: #selector(EditorTextView.tabCloseCommand(_:)),			// F_TAB_CLOSERIGHT 右をすべて閉じる
         32820: #selector(EditorTextView.windowSizeCommand(_:)),		// F_WINMAXIMIZE 最大化
         32821: #selector(EditorTextView.windowSizeCommand(_:)),		// F_WINMINIMIZE 最小化
         32822: #selector(EditorTextView.windowSizeCommand(_:)),		// F_WINRESTORE 元に戻す

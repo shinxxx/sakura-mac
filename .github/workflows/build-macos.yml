@@ -299,6 +299,9 @@ jobs:
         run: |
           git diff --no-index --exit-code -- macos/app/Tests/StatusBarSamples/expected/statusbar.txt statusbar-result/statusbar.txt
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::differs from Windows: statusbar.txt"; exit 1 }
+          # 2026-12-03：すべて選択したときのメッセージ（原版 PrintSelectionInfoMsg。リリース版は英語）
+          git diff --no-index --exit-code -- macos/app/Tests/StatusBarSamples/expected/selection.txt statusbar-result/selection.txt
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::differs from Windows: selection.txt"; exit 1 }
 
   # 2026-12-01：字的宽度（全角两格・半角一格）与原版的默认字体ＭＳ ゴシック相同。
   # Windows 上用 GDI 测（原版 CCharWidthCache 相同的规则），与 macos/app/Tests/CharWidthSamples/expected/msgothic.txt 比较。

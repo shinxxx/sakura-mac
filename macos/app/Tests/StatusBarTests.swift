@@ -89,6 +89,22 @@ final class StatusBarTests: XCTestCase {
         XCTAssertEqual(actual, expected)
     }
 
+    /// 2026-12-03：すべて選択したときのメッセージ欄（原版 PrintSelectionInfoMsg）が Windows 版と同じ。
+    /// 原版はリリース版でも英語（「22 chars (4 lines) selected.」）なので Mac 版も英語のまま（expected/selection.txt は Windows CI で読んだもの）
+    func testSelectionInfoSameAsWindows() throws {
+        var lines: [String] = []
+        for name in ["sjis-crlf.txt", "utf8-lf.txt", "utf8bom-cr.txt", "utf16le-crlf.txt"] {
+            let controller = try open(Self.samples.appendingPathComponent(name))
+            controller.textView.selectAll(nil)
+            controller.updateWindowBars()
+            let bar = try XCTUnwrap(controller.statusBar)
+            lines.append("\(name) SelectAll|\(bar.text(.message))")
+            documents.removeLast().close()
+        }
+        let expected = try String(contentsOf: Self.samples.appendingPathComponent("expected/selection.txt"), encoding: .utf8)
+        XCTAssertEqual(lines.joined(separator: "\n") + "\n", expected)
+    }
+
     // MARK: - ステータスバー
 
     func testShownByDefaultWithParts() throws {

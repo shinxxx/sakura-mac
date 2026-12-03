@@ -1,0 +1,400 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import EditorBridge
+import XCTest
+
+/// タブのグループ・ウィンドウ一覧（计划第 61 步）的测试。
+///
+/// - グループの持ち方（原版 CAppNodeManager：MRU の並び、グループ番号、タブの並び）
+/// - タブの移動、新規グループ・次（前）のグループに移動、次（前）のグループ、閉じた後に見せるタブ、左・右・ほかを閉じる
+/// - 新規グループの位置（原版 CTabWnd::Separate）
+/// - メニューの名前・使える／使えない（原版 IsFuncEnable・IsFuncChecked）
+/// - まとめて閉じるときの確認（原版 RequestCloseEditor：STR_ERR_CSHAREDATA19）
+/// - ウィンドウ一覧のメニュー・ダイアログ（原版 WinListMenu・CDlgWindowList）
+/// - 行単位のスクロール（2026-12-03：すべて選択で末尾へ行ったとき先頭の行が半分にならない）
+final class TabGroupTests: XCTestCase {
+    private var documents: [SakuraDocument] = []
+    private var saved: [String: String] = [:]
+    private static let keys = ["bDispTabWnd", "bDispTabWndMultiWin", "bCloseAllConfirm", "bTab_ListFull", "bSortTabList"]
+    private var savedConfirm: ((String) -> Bool)!
+    private var savedClose: (([EditorWindowController], @escaping (Bool) -> Void) -> Void)!
+    private var savedSave: ((EditorWindowController) -> Void)!
+
+    override func setUpWithError() throws {
+        _ = TestCore.home
+        _ = NSApplication.shared
+        for key in Self.keys { saved[key] = EditorCore.commonSetting(section: "Common", key: key) ?? "" }
+        _ = EditorCore.setCommonSettings(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0", "bCloseAllConfirm": "0",
+                                          "bTab_ListFull": "0", "bSortTabList": "0"], section: "Common")
+        savedConfirm = EditorTextView.confirmCloseAll
+        savedClose = TabGroup.closeControllers
+        savedSave = WindowListDialog.save
+        TabGroup.resetGroups()
+    }
+
+    override func tearDown() {
+        EditorTextView.confirmCloseAll = savedConfirm
+        TabGroup.closeControllers = savedClose
+        WindowListDialog.save = savedSave
+        WindowListDialog.current?.close()
+        for document in documents { document.close() }
+        documents = []
+        _ = EditorCore.setCommonSettings(saved, section: "Common")
+        NotificationCenter.default.post(name: WindowBarSettings.didChangeNotification, object: nil)
+        TabGroup.sync()
+    }
+
+    private func untitled(_ text: String = "") throws -> EditorWindowController {
+        let document = SakuraDocument()
+        NSDocumentController.shared.addDocument(document)	// 開いている窓口（EditorWindowController.allControllers）に入る
+        document.makeWindowControllers()
+        documents.append(document)
+        let controller = try XCTUnwrap(document.editorWindowController)
+        if !text.isEmpty {
+            controller.textView.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        return controller
+    }
+
+    // MARK: - グループの持ち方（窓口なし）
+
+    private let objects = (0..<6).map { _ in NSObject() }
+    private func id(_ i: Int) -> ObjectIdentifier { ObjectIdentifier(objects[i]) }
+
+    /// 新しい窓口は最近手前に来た窓口のグループに入る。MRU とタブの並び
+    func testModelAddAndOrder() {
+        var model = TabGroupModel()
+        model.add(id(0)); model.add(id(1)); model.add(id(2))
+        XCTAssertEqual(model.groupsByRecent.count, 1)
+        XCTAssertEqual(model.tabs(inGroupOf: id(0)), [id(0), id(1), id(2)])	// タブは開いた順
+        XCTAssertEqual(model.recent(inGroup: model.group(of: id(0))!), [id(2), id(1), id(0)])	// MRU
+        model.activate(id(0))
+        XCTAssertEqual(model.top(ofGroup: model.group(of: id(0))!), id(0))
+        XCTAssertEqual(model.tabs(inGroupOf: id(0)), [id(0), id(1), id(2)])	// 手前に来てもタブの並びは同じ
+        model.retain([id(0), id(2)])
+        XCTAssertEqual(model.allByTabOrder, [id(0), id(2)])
+    }
+
+    /// タブを右へ・左へ（端なら何もしない）
+    func testModelMoveTab() {
+        var model = TabGroupModel()
+        for i in 0..<3 { model.add(id(i)) }
+        XCTAssertFalse(model.moveTab(id(0), by: -1))
+        XCTAssertTrue(model.moveTab(id(0), by: 1))
+        XCTAssertEqual(model.tabs(inGroupOf: id(0)), [id(1), id(0), id(2)])
+        XCTAssertTrue(model.moveTab(id(0), by: 1))
+        XCTAssertFalse(model.moveTab(id(0), by: 1))
+        XCTAssertEqual(model.tabs(inGroupOf: id(0)), [id(1), id(2), id(0)])
+        XCTAssertTrue(model.moveTab(id(2), by: -1))
+        XCTAssertEqual(model.tabs(inGroupOf: id(0)), [id(2), id(1), id(0)])
+    }
+
+    /// 新規グループ・次（前）のグループに移動・次（前）のグループ（端まで行ったら反対の端から）
+    func testModelSeparateJoinNeighbor() {
+        var model = TabGroupModel()
+        for i in 0..<4 { model.add(id(i)) }
+        let g1 = model.group(of: id(0))!
+        let g2 = model.separate(id(1))!
+        let g3 = model.separate(id(2))!
+        XCTAssertNotEqual(g1, g2); XCTAssertNotEqual(g2, g3)
+        XCTAssertEqual(model.tabs(inGroup: g1), [id(0), id(3)])
+        XCTAssertEqual(model.tabs(inGroup: g2), [id(1)])
+        // 次のグループ：番号の順（g1 → g2 → g3 → g1）で、そのグループのいちばん最近のもの
+        XCTAssertEqual(model.neighborGroupTop(of: id(3), forward: true), id(1))
+        XCTAssertEqual(model.neighborGroupTop(of: id(1), forward: true), id(2))
+        XCTAssertEqual(model.neighborGroupTop(of: id(2), forward: true), id(3))	// g1 のいちばん最近は 3
+        XCTAssertEqual(model.neighborGroupTop(of: id(3), forward: false), id(2))
+        // 次のグループに移動：g2 のタブの最後に
+        model.join(id(0), toGroupOf: id(1))
+        XCTAssertEqual(model.tabs(inGroup: g2), [id(1), id(0)])
+        XCTAssertEqual(model.tabs(inGroup: g1), [id(3)])
+        // グループが一つなら次のグループはない
+        model.resetGroups()
+        XCTAssertEqual(model.groupsByRecent.count, 1)
+        XCTAssertNil(model.neighborGroupTop(of: id(0), forward: true))
+    }
+
+    /// 閉じた後は同じグループの一つ前に見ていたタブ（原版 GetNextTab）
+    func testModelNextAfterClosing() {
+        var model = TabGroupModel()
+        for i in 0..<3 { model.add(id(i)) }		// MRU：2, 1, 0
+        XCTAssertEqual(model.nextAfterClosing(id(2)), id(1))
+        XCTAssertEqual(model.nextAfterClosing(id(0)), id(2))	// 最後なら最初
+        model.separate(id(1))
+        XCTAssertNil(model.nextAfterClosing(id(1)))				// 一つだけのグループ
+    }
+
+    /// このタブ以外・左・右（同じグループのタブの並び）
+    func testModelTabsToClose() {
+        var model = TabGroupModel()
+        for i in 0..<5 { model.add(id(i)) }
+        model.separate(id(4))
+        XCTAssertEqual(model.tabsToClose(.others, from: id(2)), [id(0), id(1), id(3)])
+        XCTAssertEqual(model.tabsToClose(.left, from: id(2)), [id(0), id(1)])
+        XCTAssertEqual(model.tabsToClose(.right, from: id(2)), [id(3)])
+        XCTAssertEqual(model.tabsToClose(.right, from: id(3)), [])
+        XCTAssertEqual(model.tabsToClose(.others, from: id(4)), [])
+    }
+
+    /// 全部の窓口の順：グループ MRU 順、中はタブの並び（一覧）・MRU（閉じる）
+    func testModelAllOrders() {
+        var model = TabGroupModel()
+        for i in 0..<4 { model.add(id(i)) }
+        model.separate(id(1))
+        model.activate(id(1))				// g2 がいちばん最近
+        XCTAssertEqual(model.allByTabOrder, [id(1), id(0), id(2), id(3)])
+        XCTAssertEqual(model.allByRecent, [id(1), id(3), id(2), id(0)])
+    }
+
+    /// 新規グループの位置：タイトルバーの高さだけ右下へ、作業領域からはみ出たら戻す、最大化はそのまま
+    func testSeparatedFrame() {
+        let work = NSRect(x: 0, y: 0, width: 1000, height: 800)
+        XCTAssertEqual(TabGroup.separatedFrame(NSRect(x: 100, y: 300, width: 400, height: 300), titleBar: 28, work: work, maximized: false),
+                       NSRect(x: 128, y: 272, width: 400, height: 300))
+        XCTAssertEqual(TabGroup.separatedFrame(NSRect(x: 590, y: 10, width: 400, height: 300), titleBar: 28, work: work, maximized: false),
+                       NSRect(x: 600, y: 0, width: 400, height: 300))
+        XCTAssertEqual(TabGroup.separatedFrame(work, titleBar: 28, work: work, maximized: true), work)
+    }
+
+    // MARK: - 行単位のスクロール
+
+    /// 表示の先頭はいつも行の先頭（行の高さの倍数）。下へ行くときは対象の下が入るいちばん上の行
+    func testLineAlignedOrigin() {
+        let lh: CGFloat = 17
+        let bounds = NSSize(width: 500, height: 17 * 100 + 300)
+        let visible = NSRect(x: 0, y: 0, width: 500, height: 300)
+        // 下へ：caret が 50 行目
+        let caret = NSRect(x: 10, y: 2 + 17 * 50, width: 2, height: 17)
+        let down = EditorTextView.lineAlignedOrigin(for: caret, visible: visible, bounds: bounds, lineHeight: lh)
+        XCTAssertEqual(down.y.truncatingRemainder(dividingBy: lh), 0)
+        XCTAssertGreaterThanOrEqual(down.y + visible.height, caret.maxY)
+        XCTAssertLessThan(down.y + visible.height - lh, caret.maxY)
+        // 上へ
+        let up = EditorTextView.lineAlignedOrigin(for: NSRect(x: 10, y: 2 + 17 * 10, width: 2, height: 17),
+                                                  visible: NSRect(x: 0, y: 17 * 40, width: 500, height: 300), bounds: bounds, lineHeight: lh)
+        XCTAssertEqual(up.y, 17 * 10)
+        // 見えていれば動かさない
+        let same = EditorTextView.lineAlignedOrigin(for: NSRect(x: 10, y: 2 + 17 * 3, width: 2, height: 17), visible: visible, bounds: bounds, lineHeight: lh)
+        XCTAssertEqual(same, visible.origin)
+    }
+
+    /// 文書の高さ：スクロールできる量が行の高さの倍数（いちばん下でも先頭の行が欠けない）
+    func testDocumentHeight() {
+        XCTAssertEqual(EditorTextView.documentHeight(content: 100, visible: 300, lineHeight: 17), 300)
+        let h = EditorTextView.documentHeight(content: 1000, visible: 300, lineHeight: 17)
+        XCTAssertGreaterThanOrEqual(h, 1000)
+        XCTAssertEqual((h - 300).truncatingRemainder(dividingBy: 17), 0, accuracy: 0.0001)
+    }
+
+    /// すべて選択して末尾へ行っても表示の先頭は行の先頭
+    func testSelectAllScrollsByWholeLines() throws {
+        let text = (1...300).map { "line \($0)" }.joined(separator: "\n")
+        let controller = try untitled(text)
+        controller.window?.setContentSize(NSSize(width: 500, height: 333))
+        controller.window?.layoutIfNeeded()
+        let view = controller.textView
+        view.moveToBeginningOfDocument(nil)
+        view.selectAll(nil)
+        let origin = view.visibleRect.origin.y
+        XCTAssertGreaterThan(origin, 0)
+        XCTAssertEqual(origin.truncatingRemainder(dividingBy: view.lineHeight), 0, accuracy: 0.5)
+    }
+
+    // MARK: - 窓口
+
+    /// タブバーのタブは同じグループだけ。新規グループ・次のグループに移動でタブが変わる
+    func testWindowsSeparateAndJoin() throws {
+        let a = try untitled(), b = try untitled(), c = try untitled()
+        TabGroup.sync()
+        XCTAssertTrue(TabGroup.isGrouping)
+        XCTAssertEqual(TabGroup.tabs(for: a).map(\.id).count, 3)
+        TabGroup.separate(c)
+        XCTAssertEqual(TabGroup.tabs(for: c).map(\.id), [ObjectIdentifier(c)])
+        XCTAssertEqual(Set(TabGroup.tabs(for: a).map(\.id)), [ObjectIdentifier(a), ObjectIdentifier(b)])
+        XCTAssertEqual(TabGroup.otherGroupTabs(for: a).map(\.id), [ObjectIdentifier(c)])
+        TabGroup.join(b, forward: true)
+        XCTAssertEqual(TabGroup.tabs(for: c).map(\.id), [ObjectIdentifier(c), ObjectIdentifier(b)])
+        XCTAssertEqual(TabGroup.tabs(for: a).map(\.id), [ObjectIdentifier(a)])
+        // 移動した窓口だけ見え、同じグループのほか（c）は隠れる（移動する窓口がもう手前でも）
+        XCTAssertTrue(b.window?.isVisible == true)
+        XCTAssertFalse(c.window?.isVisible == true)
+        // グループ化を解除すると一つに
+        c.textView.bindWindowCommand(nil)
+        XCTAssertFalse(TabGroup.isGrouping)
+        XCTAssertEqual(TabGroup.tabs(for: a).count, 3)
+    }
+
+    /// 見えている窓口を閉じると、同じグループの次の窓口はすぐ見える（見えている窓口が一つもない間に AppKit が App を終えないように）
+    func testClosingShownWindowShowsNextAtOnce() throws {
+        let a = try untitled(), b = try untitled()
+        TabGroup.sync()
+        XCTAssertTrue(TabGroup.isGrouping)
+        b.window?.makeKeyAndOrderFront(nil)
+        TabGroup.windowBecameKey(b)
+        XCTAssertFalse(a.window?.isVisible == true)
+        b.close()
+        XCTAssertTrue(a.window?.isVisible == true)	// 非同期の activate を待たずに
+    }
+
+    /// 左・右・ほかを閉じる：同じグループの並び。2 つ以上なら確認（bCloseAllConfirm）、キャンセルなら閉じない
+    func testCloseLeftRightOthers() throws {
+        let a = try untitled(), b = try untitled(), c = try untitled(), d = try untitled()
+        TabGroup.sync()
+        var closing: [EditorWindowController] = []
+        TabGroup.closeControllers = { controllers, completion in closing = controllers; completion(true) }
+        b.textView.tabCloseCommand(CommandSender(EditorTextView.TabCommandCode.tabCloseLeft))
+        XCTAssertEqual(closing.map(ObjectIdentifier.init), [ObjectIdentifier(a)])
+        b.textView.tabCloseCommand(CommandSender(EditorTextView.TabCommandCode.tabCloseRight))
+        XCTAssertEqual(closing.map(ObjectIdentifier.init), [ObjectIdentifier(c), ObjectIdentifier(d)])
+        // 確認
+        _ = EditorCore.setCommonSetting("1", section: "Common", key: "bCloseAllConfirm")
+        var asked: String?
+        EditorTextView.confirmCloseAll = { message in asked = message; return false }
+        closing = []
+        b.textView.tabCloseCommand(CommandSender(EditorTextView.TabCommandCode.tabCloseOther))
+        XCTAssertEqual(asked, EditorCore.resourceString(34656))
+        XCTAssertTrue(closing.isEmpty)
+        EditorTextView.confirmCloseAll = { _ in true }
+        b.textView.tabCloseCommand(CommandSender(EditorTextView.TabCommandCode.tabCloseOther))
+        XCTAssertEqual(Set(closing.map(ObjectIdentifier.init)), [ObjectIdentifier(a), ObjectIdentifier(c), ObjectIdentifier(d)])
+        // 1 つだけなら確認しない
+        asked = nil
+        a.textView.tabCloseCommand(CommandSender(EditorTextView.TabCommandCode.tabCloseLeft))
+        XCTAssertNil(asked)
+    }
+
+    /// すべて閉じる・グループを閉じる：自分のグループだけ
+    func testCloseAllOwnGroup() throws {
+        let a = try untitled(), b = try untitled(), c = try untitled()
+        TabGroup.sync()
+        TabGroup.separate(c)
+        var closing: [EditorWindowController] = []
+        TabGroup.closeControllers = { controllers, completion in closing = controllers; completion(true) }
+        a.textView.winCloseAllCommand(nil)
+        XCTAssertEqual(Set(closing.map(ObjectIdentifier.init)), [ObjectIdentifier(a), ObjectIdentifier(b)])
+        c.textView.groupCloseCommand(nil)
+        XCTAssertEqual(closing.map(ObjectIdentifier.init), [ObjectIdentifier(c)])
+    }
+
+    /// 本当に閉じる：変更のない窓口は順に閉じる
+    func testSequentialCloserClosesUnmodified() throws {
+        let a = try untitled(), b = try untitled()
+        let done = expectation(description: "closed")
+        TabGroup.requestClose([ObjectIdentifier(a), ObjectIdentifier(b)], checkConfirm: false) { ok in
+            XCTAssertTrue(ok)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
+        XCTAssertFalse(EditorWindowController.allControllers.contains { $0 === a || $0 === b })
+    }
+
+    /// タブを右へ・左へ（命令）
+    func testMoveTabCommand() throws {
+        let a = try untitled(), b = try untitled()
+        TabGroup.sync()
+        a.textView.tabMoveCommand(CommandSender(EditorTextView.TabCommandCode.tabMoveRight))
+        XCTAssertEqual(TabGroup.tabs(for: a).map(\.id), [ObjectIdentifier(b), ObjectIdentifier(a)])
+        a.textView.tabMoveCommand(CommandSender(EditorTextView.TabCommandCode.tabMoveLeft))
+        XCTAssertEqual(TabGroup.tabs(for: a).map(\.id), [ObjectIdentifier(a), ObjectIdentifier(b)])
+    }
+
+    /// メニューの名前・打勾・使える／使えない（原版 IsFuncEnable・IsFuncChecked・SetMenuFuncSel）
+    func testValidateMenuItems() throws {
+        let a = try untitled()
+        func item(_ selector: Selector, _ tag: Int) -> NSMenuItem {
+            let item = NSMenuItem(title: "x", action: selector, keyEquivalent: "")
+            item.tag = tag
+            return item
+        }
+        let view = a.textView
+        typealias C = EditorTextView.TabCommandCode
+        let bind = item(#selector(EditorTextView.bindWindowCommand(_:)), C.bindWindow)
+        let other = item(#selector(EditorTextView.tabCloseCommand(_:)), C.tabCloseOther)
+        let left = item(#selector(EditorTextView.tabCloseCommand(_:)), C.tabCloseLeft)
+        let next = item(#selector(EditorTextView.neighborGroupCommand(_:)), C.nextGroup)
+        let move = item(#selector(EditorTextView.tabMoveCommand(_:)), C.tabMoveRight)
+        // まとめている
+        XCTAssertEqual(view.validateTabGroupMenuItem(bind), true)
+        XCTAssertEqual(bind.title, L10n.tr("グループ化を解除", comment: "F_TAB_GROUPDEL"))
+        XCTAssertEqual(bind.state, .on)
+        XCTAssertEqual(view.validateTabGroupMenuItem(next), true)
+        XCTAssertEqual(view.validateTabGroupMenuItem(other), true)
+        XCTAssertEqual(other.title, L10n.tr("このタブ以外を閉じる", comment: "F_TAB_CLOSEOTHER_TAB"))
+        // まとめない（タブバーはある）
+        _ = EditorCore.setCommonSetting("1", section: "Common", key: "bDispTabWndMultiWin")
+        XCTAssertEqual(view.validateTabGroupMenuItem(bind), true)
+        XCTAssertEqual(bind.title, L10n.tr("グループ化", comment: "F_TAB_GROUPIZE"))
+        XCTAssertEqual(bind.state, .off)
+        XCTAssertEqual(view.validateTabGroupMenuItem(next), false)
+        XCTAssertEqual(view.validateTabGroupMenuItem(move), true)
+        // タブバーなし
+        _ = EditorCore.setCommonSetting("0", section: "Common", key: "bDispTabWnd")
+        XCTAssertEqual(view.validateTabGroupMenuItem(bind), false)
+        XCTAssertEqual(view.validateTabGroupMenuItem(left), false)
+        XCTAssertEqual(view.validateTabGroupMenuItem(move), false)
+        XCTAssertEqual(view.validateTabGroupMenuItem(other), true)
+        XCTAssertEqual(other.title, L10n.tr("このウィンドウ以外を閉じる", comment: "F_TAB_CLOSEOTHER_WINDOW"))
+        XCTAssertEqual(view.validateTabGroupMenuItem(item(#selector(EditorTextView.dlgWinListCommand(_:)), C.dlgWinList)), true)
+    }
+
+    /// 命令の表：15 の功能编号が命令につながっている
+    func testCommandTable() {
+        for code in [31321, 31333, 31336, 31337] + Array(31380...31390) {
+            XCTAssertNotNil(CommandTable.selector(for: code), "\(code)")
+        }
+    }
+
+    // MARK: - ウィンドウ一覧
+
+    /// ウィンドウ一覧のメニュー：全部の窓口（隠れているタブも）、今の窓口に打勾、「1 パス」の形
+    func testWindowListMenu() throws {
+        let a = try untitled(), b = try untitled()
+        TabGroup.sync()
+        let items = WindowListMenu.items(current: b)
+        XCTAssertGreaterThanOrEqual(items.count, 2)
+        let mine = items.filter { ($0.representedObject as? ObjectIdentifier).map { [ObjectIdentifier(a), ObjectIdentifier(b)].contains($0) } ?? false }
+        XCTAssertEqual(mine.count, 2)
+        XCTAssertEqual(mine.first { $0.representedObject as? ObjectIdentifier == ObjectIdentifier(b) }?.state, .on)
+        XCTAssertTrue(items[0].title.contains("1"), items[0].title)
+        // タブバーのタブ一覧：表示切替・ほかのグループは「すべて表示」か並べる
+        TabGroup.separate(b)
+        a.updateWindowBars()
+        let tabBar = try XCTUnwrap(a.tabBarView)
+        let menu = tabBar.listMenu(paths: false, switchable: true, showOthers: false)
+        XCTAssertNotNil(menu.item(withTag: 100))
+        XCTAssertEqual(menu.item(withTag: 101)?.title, RecentMenu.labelWithoutMnemonic(EditorCore.resourceString(34738)))
+        XCTAssertNil(menu.items.first { $0.representedObject as? ObjectIdentifier == ObjectIdentifier(b) })
+        let all = tabBar.listMenu(paths: false, switchable: true, showOthers: true)
+        XCTAssertNil(all.item(withTag: 101))
+        XCTAssertNotNil(all.items.first { $0.representedObject as? ObjectIdentifier == ObjectIdentifier(b) })
+    }
+
+    /// ウィンドウ一覧ダイアログ：一覧、チェック、閉じる・上書き保存はチェックした窓口だけ
+    func testWindowListDialog() throws {
+        let a = try untitled(), b = try untitled()
+        let dialog = try XCTUnwrap(WindowListDialog.show(parent: a.window))
+        XCTAssertEqual(dialog.window.identifier?.rawValue, "WindowListDialog")
+        XCTAssertTrue(dialog.window.styleMask.contains(.resizable))
+        let ids = dialog.entries.map(\.id)
+        XCTAssertTrue(ids.contains(ObjectIdentifier(a)) && ids.contains(ObjectIdentifier(b)))
+        let rowB = try XCTUnwrap(ids.firstIndex(of: ObjectIdentifier(b)))
+        dialog.setChecked(rowB, true)
+        XCTAssertEqual(dialog.checkedControllers.map(ObjectIdentifier.init), [ObjectIdentifier(b)])
+        var savedList: [EditorWindowController] = []
+        WindowListDialog.save = { savedList.append($0) }
+        dialog.buttonClicked("IDC_BUTTON_SAVE")
+        XCTAssertEqual(savedList.map(ObjectIdentifier.init), [ObjectIdentifier(b)])
+        var closing: [EditorWindowController] = []
+        TabGroup.closeControllers = { controllers, completion in closing = controllers; completion(true) }
+        dialog.buttonClicked("IDC_BUTTON_CLOSE")
+        XCTAssertEqual(closing.map(ObjectIdentifier.init), [ObjectIdentifier(b)])
+        // 2 度目は同じダイアログ
+        XCTAssertTrue(WindowListDialog.show(parent: nil) === dialog)
+        dialog.buttonClicked("IDOK")
+        XCTAssertNil(WindowListDialog.current)
+        XCTAssertFalse(dialog.window.isVisible)
+    }
+}

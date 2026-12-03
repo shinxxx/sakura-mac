@@ -277,7 +277,13 @@ enum UITesting {
             return [window.title.replacingOccurrences(of: " ", with: "_"), flag(window.isOnActiveSpace), flag(window.isVisible), sheet].joined(separator: "|")
         }
         let modal = NSApp.modalWindow.map { flag($0.isOnActiveSpace && $0.isVisible) } ?? "-"
-        return "brought=\(NSWindow.bringToUserCount) pid=\(ProcessInfo.processInfo.processIdentifier) active=\(flag(NSApp.isActive)) windows=\(windows.joined(separator: ";")) alert=\(modal)"
+        // 第 61 步：手前の編集窓口のタブバー（タブの数・選んでいるタブ。なし -1）と見えている編集窓口の数
+        let front = (AppDelegate.editorWindows().first { $0.isKeyWindow } ?? AppDelegate.editorWindows().first { $0.isMainWindow })?
+            .windowController as? EditorWindowController
+        let tabBar = front?.tabBarView
+        let selected = tabBar.flatMap { bar in bar.tabs.firstIndex { $0.id == bar.selectedID } } ?? -1
+        let tabs = "tabs=\(tabBar?.tabs.count ?? -1) selected=\(selected) visible=\(AppDelegate.editorWindows().filter(\.isVisible).count) "
+        return tabs + "brought=\(NSWindow.bringToUserCount) pid=\(ProcessInfo.processInfo.processIdentifier) active=\(flag(NSApp.isActive)) windows=\(windows.joined(separator: ";")) alert=\(modal)"
     }
 #endif
 

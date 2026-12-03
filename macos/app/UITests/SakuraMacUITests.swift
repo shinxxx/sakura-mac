@@ -2776,6 +2776,148 @@ final class SakuraMacUITests: XCTestCase {
         clickMenu(app, ["ウィンドウ", "常に手前を解除"])
     }
 
+    // MARK: - 第 61 步：タブとウィンドウのグループ
+
+    /// App が返す手前の窓口のタブ（UITesting.swift の status：tabs・selected・visible）。
+    /// タブバーのタブはアクセシビリティの子として出ないことがあるので App に聞く
+    private func tabState() -> (tabs: Int, selected: Int, visible: Int) {
+        let v = spaceCommand("status")
+        return (Int(v["tabs"] ?? "") ?? -1, Int(v["selected"] ?? "") ?? -1, Int(v["visible"] ?? "") ?? -1)
+    }
+
+    private var frontTabCount: Int { tabState().tabs }
+    private var selectedTab: Int { tabState().selected }
+    private var visibleEditors: Int { tabState().visible }
+
+    /// ウィンドウ > タブの操作 の項目
+    private func tabMenu(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        clickMenu(app, ["ウィンドウ", "タブの操作", title], file: file, line: line)
+    }
+
+    /// タブバーを出し、窓口を 3 つにしてグループ化・タブの移動・新規グループ・次（前）のグループ・グループに移動・
+    /// ウィンドウ一覧（メニュー・ポップアップ・ダイアログ）・左（右・ほか）を閉じる（保存の確認）・すべて閉じる
+    func testTabGroups() {
+        let settings = app.menuBars.menuBarItems["設定"]
+        let tabItem = settings.menuItems.matching(NSPredicate(format: "title CONTAINS 'タブ' AND (title CONTAINS '表示' OR title CONTAINS '隠す')")).firstMatch
+        settings.click()
+        tabItem.click()
+        XCTAssertTrue(app.descendants(matching: .any)["tabBar"].waitForExistence(timeout: 5), "タブバー")
+        editor.typeText("first")
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.frontTabCount == 2 }, "2 つ目のタブ：\(frontTabCount)")
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.frontTabCount == 3 }, "3 つ目のタブ：\(frontTabCount)")
+        XCTAssertTrue(waitFor { self.visibleEditors == 1 }, "グループ化：見える窓口は 1 つ：\(visibleEditors)")
+        XCTAssertEqual(selectedTab, 2, "新しいタブは右端")
+        let window = app.windows.firstMatch
+        keepScreenshot(window, "tabgroup-1-three-tabs")
+
+        // メニューの名前：グループ化しているので「グループ化を解除」（打勾）
+        let windowMenu = app.menuBars.menuBarItems["ウィンドウ"]
+        windowMenu.click()
+        windowMenu.menuItems["タブの操作"].hover()
+        XCTAssertTrue(windowMenu.menuItems["グループ化を解除"].waitForExistence(timeout: 3), "グループ化を解除")
+        XCTAssertTrue(windowMenu.menuItems["このタブ以外を閉じる"].exists, "このタブ以外を閉じる（タブバーあり）")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+
+        // タブを左に・右に移動
+        tabMenu("タブを左に移動")
+        XCTAssertTrue(waitFor { self.selectedTab == 1 }, "左に移動：\(selectedTab)")
+        tabMenu("タブを右に移動")
+        XCTAssertTrue(waitFor { self.selectedTab == 2 }, "右に移動：\(selectedTab)")
+
+        // 新規グループ：窓口が 2 つ見える、手前はタブ 1 つ
+        tabMenu("新規グループ")
+        XCTAssertTrue(waitFor { self.visibleEditors == 2 }, "新規グループ：見える窓口 2 つ：\(visibleEditors)")
+        XCTAssertTrue(waitFor { self.frontTabCount == 1 }, "新しいグループのタブは 1 つ：\(frontTabCount)")
+        keepScreenshot(app.windows.firstMatch, "tabgroup-2-separated")
+        // 次のグループ：元のグループ（タブ 2 つ）が手前
+        tabMenu("次のグループ")
+        XCTAssertTrue(waitFor { self.frontTabCount == 2 }, "次のグループ：\(frontTabCount)")
+        tabMenu("前のグループ")
+        XCTAssertTrue(waitFor { self.frontTabCount == 1 }, "前のグループ：\(frontTabCount)")
+        // 次のグループに移動：一つのグループに戻る（右端）
+        tabMenu("次のグループに移動")
+        XCTAssertTrue(waitFor { self.frontTabCount == 3 && self.visibleEditors == 1 },
+                      "次のグループに移動：タブ \(frontTabCount)、窓口 \(visibleEditors)")
+        XCTAssertEqual(selectedTab, 2, "移動したタブは右端")
+
+        // ウィンドウ > ウィンドウ一覧：隠れているタブも含めて 3 つ、今の窓口に打勾
+        windowMenu.click()
+        windowMenu.menuItems["ウィンドウ一覧"].hover()
+        let listItems = windowMenu.menuItems.matching(NSPredicate(format: "title MATCHES '^[1-9] .*'"))
+        XCTAssertTrue(waitFor { listItems.count == 3 }, "ウィンドウ一覧に 3 つ：\(listItems.count)")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+
+        // ウィンドウ一覧表示（ダイアログ）
+        windowMenu.click()
+        windowMenu.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'ウィンドウ一覧表示'")).firstMatch.click()
+        // NSPanel は Dialog として出る（app.windows では見つからない）
+        let dialog = app.dialogs["WindowListDialog"]
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5), "ウィンドウ一覧ダイアログ")
+        XCTAssertEqual(dialog.title, "ウィンドウ一覧")
+        let rows = dialog.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'WindowList.check.'"))
+        XCTAssertTrue(waitFor { rows.count == 3 }, "一覧に 3 つ：\(rows.count)")
+        keepScreenshot(dialog, "tabgroup-3-winlist-dialog")
+        button(in: dialog, ["OK"], or: 0).click()
+        XCTAssertTrue(waitFor { !dialog.exists }, "OK で閉じる")
+
+        // 左をすべて閉じる：最初の窓口（変更あり）で保存の確認 → 保存しない
+        let editors = { self.app.windows.firstMatch.textViews["editor"] }
+        XCTAssertTrue(waitFor { self.selectedTab == 2 })
+        tabMenu("タブを左に移動")	// 今のタブ（右端）を 2 番目へ。左は最初の窓口（変更あり）だけ
+        XCTAssertTrue(waitFor { self.selectedTab == 1 }, "2 番目のタブ：\(selectedTab)")
+        tabMenu("左をすべて閉じる")
+        let sheet = app.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "変更のあるタブは保存の確認")
+        keepScreenshot(app.windows.allElementsBoundByIndex.first { $0.sheets.count > 0 } ?? app.windows.firstMatch, "tabgroup-4-save-sheet")
+        button(in: sheet, ["保存しない", "削除"], or: 1).click()
+        XCTAssertTrue(waitFor { self.frontTabCount == 2 }, "左を閉じた：\(frontTabCount)")
+        XCTAssertEqual(selectedTab, 0)
+        // 右をすべて閉じる
+        tabMenu("右をすべて閉じる")
+        XCTAssertTrue(waitFor { self.frontTabCount == 1 }, "右を閉じた：\(frontTabCount)")
+
+        // グループ化を解除 → タブは残る（まとめない）。このタブ以外を閉じる
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.frontTabCount == 2 })
+        tabMenu("グループ化を解除")
+        XCTAssertTrue(waitFor { self.visibleEditors == 2 }, "グループ化を解除：窓口が全部見える：\(visibleEditors)")
+        windowMenu.click()
+        windowMenu.menuItems["タブの操作"].hover()
+        XCTAssertTrue(windowMenu.menuItems["グループ化"].waitForExistence(timeout: 3), "グループ化（解除した後）")
+        XCTAssertFalse(windowMenu.menuItems["次のグループ"].isEnabled, "まとめないときは次のグループは使えない")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        clickMenu(app, ["ウィンドウ", "このタブ以外を閉じる"])
+        XCTAssertTrue(waitFor { self.visibleEditors == 1 }, "このタブ以外を閉じる：\(visibleEditors)")
+        XCTAssertTrue(editors().exists)
+        tabMenu("グループ化")
+
+        // すべて閉じる：最後の窓口も閉じる。最後の窓口を閉じると App も終わる（applicationShouldTerminateAfterLastWindowClosed）
+        clickMenu(app, ["ウィンドウ", "すべて閉じる"])
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "すべて閉じる：窓口が全部閉じて App が終わる")
+    }
+
+    /// 2026-12-03：すべて選択でファイルの末尾へ移っても、表示の先頭の行は欠けない（原版は行単位でスクロール）
+    func testSelectAllScrollsByWholeLines() {
+        testPasteboard.clearContents()
+        testPasteboard.setString((1...200).map { "line \($0)" }.joined(separator: "\n"), forType: .string)
+        key("v", .command)
+        XCTAssertTrue(waitFor { self.normalizedText.hasSuffix("line 200") }, "200 行")
+        key(XCUIKeyboardKey.upArrow.rawValue, .command)
+        key("a", .command)
+        let message = app.staticTexts["statusBar.message"]
+        XCTAssertTrue(waitFor { (message.value as? String ?? "").hasSuffix("selected.") }, "選択範囲の情報：\(message.value as? String ?? "")")
+        keepScreenshot(app.windows.firstMatch, "selectall-bottom")
+        // 上下に分割しても同じ
+        clickMenu(app, ["ウィンドウ", "上下に分割"])
+        keepScreenshot(app.windows.firstMatch, "selectall-split")
+        clickMenu(app, ["ウィンドウ", "上下分割の解除"])
+    }
+
     // MARK: - 2026-12-03：別のデスクトップにある窓口の保存の確認
 
     /// App に別のデスクトップの命令を送る（UITesting.swift の `jp.sakura-editor.uitesting.space`）。返事の値

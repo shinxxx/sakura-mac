@@ -1,0 +1,671 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import EditorBridge
+
+/// タブのグループ（计划第 61 步。原版 CAppNodeManager・CAppNodeGroupHandle の EditNode の m_nGroup・m_nIndex と MRU の並び）。
+///
+/// 窓口なしで単体テストできるように、ここでは窓口の識別子（ObjectIdentifier）だけを扱う。
+/// - entries は原版 m_pEditArr と同じく最近手前に来た順（先頭がいちばん最近。CRecentEditNode::AppendItem で先頭へ）。
+/// - group：グループの番号（原版 m_nGroupSequences から振る）。order：タブの並びの番号（原版 m_nIndex。m_nSequences から振る）。
+/// - 新しい窓口は最近手前に来た窓口のグループに入る（原版 AddEditWndList）。最初の窓口は新しいグループ。
+struct TabGroupModel {
+    struct Entry: Equatable {
+        let id: ObjectIdentifier
+        var group: Int
+        var order: Int
+    }
+
+    /// 最近手前に来た順
+    private(set) var entries: [Entry] = []
+    private(set) var groupSequence = 0
+    private(set) var orderSequence = 0
+
+    func contains(_ id: ObjectIdentifier) -> Bool { entries.contains { $0.id == id } }
+
+    func group(of id: ObjectIdentifier) -> Int? { entries.first { $0.id == id }?.group }
+
+    /// 窓口を登録する（原版 AddEditWndList）。登録済みならいちばん手前にする（TWNT_ORDER）。
+    /// atFront：false のときは最後に足す（App が作った順に後から見つけた窓口）
+    mutating func add(_ id: ObjectIdentifier, atFront: Bool = true) {
+        if let index = entries.firstIndex(where: { $0.id == id }) {
+            if atFront { entries.insert(entries.remove(at: index), at: 0) }
+            return
+        }
+        let group: Int
+        if let recent = entries.first?.group {
+            group = recent	// 最近アクティブのグループ
+        } else {
+            groupSequence += 1
+            group = groupSequence	// 新規グループ
+        }
+        orderSequence += 1
+        let entry = Entry(id: id, group: group, order: orderSequence)
+        if atFront { entries.insert(entry, at: 0) } else { entries.append(entry) }
+    }
+
+    /// 手前に来た（原版 AddEditWndList の TWNT_ORDER）
+    mutating func activate(_ id: ObjectIdentifier) { add(id) }
+
+    mutating func remove(_ id: ObjectIdentifier) { entries.removeAll { $0.id == id } }
+
+    /// ないものを除く
+    mutating func retain(_ live: Set<ObjectIdentifier>) { entries.removeAll { !live.contains($0.id) } }
+
+    /// 同じグループのタブ（タブの並び。原版 GetOpenedWindowArr(bSort=TRUE) の自グループ）
+    func tabs(inGroupOf id: ObjectIdentifier) -> [ObjectIdentifier] {
+        guard let group = group(of: id) else { return [] }
+        return tabs(inGroup: group)
+    }
+
+    func tabs(inGroup group: Int) -> [ObjectIdentifier] {
+        entries.filter { $0.group == group }.sorted { $0.order < $1.order }.map(\.id)
+    }
+
+    /// 同じグループの窓口（最近手前に来た順）
+    func recent(inGroup group: Int) -> [ObjectIdentifier] {
+        entries.filter { $0.group == group }.map(\.id)
+    }
+
+    /// グループの先頭（見えている）窓口（原版 GetTopEditNode：グループの中でいちばん最近手前に来たもの）
+    func top(ofGroup group: Int) -> ObjectIdentifier? { entries.first { $0.group == group }?.id }
+
+    /// グループ（最近手前に来た順。原版 GetOpenedWindowArr のグループ MRU 順）
+    var groupsByRecent: [Int] {
+        var result: [Int] = []
+        for entry in entries where !result.contains(entry.group) { result.append(entry.group) }
+        return result
+    }
+
+    /// 全部の窓口：グループ MRU 順、グループの中はタブの並び（原版 GetOpenedWindowArr(bSort=TRUE)）。
+    /// ウィンドウ一覧・タブ一覧のメニュー、ウィンドウ一覧ダイアログの順
+    var allByTabOrder: [ObjectIdentifier] { groupsByRecent.flatMap { tabs(inGroup: $0) } }
+
+    /// 全部の窓口：グループ MRU 順、グループの中は最近手前に来た順（原版 GetOpenedWindowArr(bSort=FALSE)）。
+    /// すべて閉じる・グループを閉じるの順
+    var allByRecent: [ObjectIdentifier] { groupsByRecent.flatMap { recent(inGroup: $0) } }
+
+    /// 次・前のグループの先頭の窓口（原版 CTabWnd::GetNextGroupWnd・GetPrevGroupWnd：グループ番号の順に並べて、
+    /// 自分の後ろ（前）で別のグループのもの。端まで行ったら反対の端から）
+    func neighborGroupTop(of id: ObjectIdentifier, forward: Bool) -> ObjectIdentifier? {
+        // グループ番号順、グループの中は最近手前に来た順（GetOpenedWindowArr(bSort=FALSE, bGSort=TRUE)）
+        let list = entries.enumerated().sorted { a, b in
+            a.element.group != b.element.group ? a.element.group < b.element.group : a.offset < b.offset
+        }.map(\.element)
+        guard let i = list.firstIndex(where: { $0.id == id }) else { return nil }
+        let mine = list[i].group
+        let order: [Int] = forward ? Array(i + 1 ..< list.count) + Array(0 ..< i)
+                                   : Array((0 ..< i).reversed()) + Array((i + 1 ..< list.count).reversed())
+        guard let j = order.first(where: { list[$0].group != mine }) else { return nil }
+        return top(ofGroup: list[j].group)
+    }
+
+    /// タブを右（delta = 1）・左（-1）へ（原版 CTabWnd::MoveRight・MoveLeft → CAppNodeManager::ReorderTab：隣と並びの番号を入れ替える）。
+    /// 端なら何もしないで false
+    @discardableResult
+    mutating func moveTab(_ id: ObjectIdentifier, by delta: Int) -> Bool {
+        let tabs = tabs(inGroupOf: id)
+        guard let index = tabs.firstIndex(of: id), tabs.indices.contains(index + delta),
+              let a = entries.firstIndex(where: { $0.id == id }),
+              let b = entries.firstIndex(where: { $0.id == tabs[index + delta] }) else { return false }
+        let order = entries[a].order
+        entries[a].order = entries[b].order
+        entries[b].order = order
+        return true
+    }
+
+    /// 新規グループ（原版 CAppNodeManager::SeparateGroup の hwndDst = NULL）：新しいグループの番号を返す。タブは並びの最後
+    @discardableResult
+    mutating func separate(_ id: ObjectIdentifier) -> Int? {
+        guard let a = entries.firstIndex(where: { $0.id == id }) else { return nil }
+        groupSequence += 1
+        orderSequence += 1
+        entries[a].group = groupSequence
+        entries[a].order = orderSequence
+        return groupSequence
+    }
+
+    /// 別のグループへ（原版 SeparateGroup の hwndDst あり）：target のグループのタブの最後に
+    mutating func join(_ id: ObjectIdentifier, toGroupOf target: ObjectIdentifier) {
+        guard let a = entries.firstIndex(where: { $0.id == id }), let group = group(of: target) else { return }
+        orderSequence += 1
+        entries[a].group = group
+        entries[a].order = orderSequence
+    }
+
+    /// 全部を一つのグループに（原版 CAppNodeManager::ResetGroupId）
+    mutating func resetGroups() {
+        groupSequence += 1
+        for i in entries.indices { entries[i].group = groupSequence }
+    }
+
+    /// 閉じた後に見せる窓口（原版 CAppNodeManager::GetNextTab：同じグループで、最近手前に来た順に自分の次。
+    /// 自分が最後なら最初のもの。つまり普通は一つ前に見ていたタブ）
+    func nextAfterClosing(_ id: ObjectIdentifier) -> ObjectIdentifier? {
+        guard let group = group(of: id) else { return nil }
+        let list = recent(inGroup: group)
+        guard let i = list.firstIndex(of: id) else { return nil }
+        if i + 1 < list.count { return list[i + 1] }
+        return list.first { $0 != id }
+    }
+
+    enum CloseRange { case others, left, right }
+
+    /// このタブ以外・左・右（原版 Command_TAB_CLOSEOTHER・CLOSELEFT・CLOSERIGHT：同じグループのタブの並び）
+    func tabsToClose(_ range: CloseRange, from id: ObjectIdentifier) -> [ObjectIdentifier] {
+        let tabs = tabs(inGroupOf: id)
+        guard let i = tabs.firstIndex(of: id) else { return [] }
+        switch range {
+        case .others: return tabs.filter { $0 != id }
+        case .left: return Array(tabs[..<i])
+        case .right: return Array(tabs[(i + 1)...])
+        }
+    }
+}
+
+/// タブのまとめ表示（原版 CTabWnd：まとめるときは各グループで 1 つだけ見せる。ShowHideWindow）。
+/// まとめるグループごとに位置・大きさを覚え、そのグループの窓口は同じ位置・大きさにする
+enum TabGroup {
+    static var model = TabGroupModel()
+    /// グループの位置・大きさ
+    static var frames: [Int: NSRect] = [:]
+    private static var lastGrouping: Bool?
+
+    /// まとめて表示する（原版 m_bDispTabWnd && !m_bDispTabWndMultiWin）
+    static var isGrouping: Bool {
+        WindowBarSettings.showsTabBar && TabBarView.Settings.current.group
+    }
+
+    /// 開いている窓口と合わせる（閉じたものを除き、まだないものを最後に足す）
+    static func sync() {
+        let all = EditorWindowController.allControllers
+        model.retain(Set(all.map { ObjectIdentifier($0) }))
+        for controller in all where !model.contains(ObjectIdentifier(controller)) {
+            model.add(ObjectIdentifier(controller), atFront: false)
+        }
+    }
+
+    static func controller(_ id: ObjectIdentifier) -> EditorWindowController? {
+        EditorWindowController.allControllers.first { ObjectIdentifier($0) == id }
+    }
+
+    static func controllers(_ ids: [ObjectIdentifier]) -> [EditorWindowController] {
+        let all = EditorWindowController.allControllers
+        return ids.compactMap { id in all.first { ObjectIdentifier($0) == id } }
+    }
+
+    static func group(of controller: EditorWindowController) -> Int? {
+        sync()
+        return model.group(of: ObjectIdentifier(controller))
+    }
+
+    static func tab(_ controller: EditorWindowController) -> TabBarView.Tab {
+        let path = controller.editorDocument.path
+        return TabBarView.Tab(id: ObjectIdentifier(controller), title: controller.tabTitle,
+                              toolTip: path.isEmpty ? controller.tabTitle : path, path: path)
+    }
+
+    /// この窓口のタブバーのタブ（原版 CTabWnd::Refresh：自グループのウィンドウ、タブの並び）
+    static func tabs(for controller: EditorWindowController) -> [TabBarView.Tab] {
+        sync()
+        let ids = model.tabs(inGroupOf: ObjectIdentifier(controller))
+        return controllers(ids.isEmpty ? [ObjectIdentifier(controller)] : ids).map(tab)
+    }
+
+    /// 他のグループのタブ（タブ一覧のメニューの下の段。原版 TabListMenu の bOtherGroup）
+    static func otherGroupTabs(for controller: EditorWindowController) -> [TabBarView.Tab] {
+        sync()
+        guard let mine = model.group(of: ObjectIdentifier(controller)) else { return [] }
+        return controllers(model.allByTabOrder.filter { model.group(of: $0) != mine }).map(tab)
+    }
+
+    /// 全部のタブを並べ直す
+    static func refreshAll() {
+        for controller in EditorWindowController.allControllers { controller.updateWindowBars() }
+    }
+
+    /// タブを押した：その窓口へ（まとめるときはそのグループの位置で見せる）
+    static func activate(_ id: ObjectIdentifier) {
+        guard let controller = controller(id), let window = controller.window else { return }
+        if isGrouping, let group = group(of: controller), let frame = frames[group] ?? NSApp.keyWindow?.frame {
+            window.setFrame(frame, display: false)
+        }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// タブの閉じるボタン：その窓口を閉じる（保存の確認は普通に閉じるときと同じ）
+    static func close(_ id: ObjectIdentifier) {
+        controller(id)?.window?.performClose(nil)
+    }
+
+    /// 窓口が手前に来た：いちばん手前に。まとめるときは同じグループのほかを隠す（原版 ShowHideWindow）
+    static func windowBecameKey(_ controller: EditorWindowController) {
+        sync()
+        model.activate(ObjectIdentifier(controller))
+        guard isGrouping, let window = controller.window, let group = model.group(of: ObjectIdentifier(controller)) else { return }
+        if let frame = frames[group], window.frame != frame {
+            window.setFrame(frame, display: true)
+        } else {
+            frames[group] = window.frame
+        }
+        for other in controllers(model.recent(inGroup: group)) where other !== controller {
+            if other.window?.isVisible == true { other.window?.orderOut(nil) }
+        }
+    }
+
+    /// 見えている窓口が動いた・大きさが変わった：そのグループの位置
+    static func windowMoved(_ controller: EditorWindowController) {
+        guard isGrouping, let window = controller.window, window.isVisible,
+              let group = model.group(of: ObjectIdentifier(controller)) else { return }
+        frames[group] = window.frame
+    }
+
+    /// 窓口を閉じる：まとめているときは同じグループの一つ前に見ていたタブの窓口を見せる（原版 GetNextTab）
+    static func windowWillClose(_ controller: EditorWindowController) {
+        sync()
+        let id = ObjectIdentifier(controller)
+        let next = model.nextAfterClosing(id)
+        let wasShown = controller.window?.isVisible == true || controller.window?.isKeyWindow == true
+        model.remove(id)
+        if isGrouping, wasShown, let next {
+            // 次の窓口はすぐ見せる（見えている窓口が一つもなくなると、AppKit が最後の窓口を閉じたとみなして App を終えることがある）。
+            // 手前に出す（キー）のは閉じ終わってから
+            if let nextController = TabGroup.controller(next), let window = nextController.window, !window.isVisible {
+                if let group = TabGroup.group(of: nextController), let frame = frames[group] ?? controller.window?.frame {
+                    window.setFrame(frame, display: false)
+                }
+                window.orderFront(nil)
+            }
+            DispatchQueue.main.async { activate(next) }
+        }
+        DispatchQueue.main.async { refreshAll() }
+    }
+
+    /// 設定が変わった：まとめるようになったらグループごとに一つだけ見せる、まとめなくなったら全部見せる
+    static func settingsChanged() {
+        sync()
+        // まとめる・まとめないが変わったらグループは一つに（原版 CPropertyManager：bGroup が変わったら ResetGroupId）
+        if lastGrouping != isGrouping {
+            if lastGrouping != nil { resetGroups() }
+            lastGrouping = isGrouping
+        }
+        let all = EditorWindowController.allControllers
+        if isGrouping {
+            let key = all.first { $0.window?.isKeyWindow == true }
+            for group in model.groupsByRecent {
+                let members = controllers(model.recent(inGroup: group))
+                let shown = members.first { $0 === key } ?? members.first { $0.window?.isVisible == true } ?? members.first
+                if let shown { showOnly(shown, in: group) }
+            }
+            key?.window?.makeKeyAndOrderFront(nil)
+        } else {
+            frames = [:]
+            for controller in all where controller.window?.isVisible == false && controller.window?.isMiniaturized == false {
+                controller.window?.orderFront(nil)
+            }
+        }
+    }
+
+    /// グループで一つだけ見せる（手前には出さない）
+    private static func showOnly(_ controller: EditorWindowController, in group: Int) {
+        guard let window = controller.window else { return }
+        if let frame = frames[group], window.frame != frame { window.setFrame(frame, display: false) }
+        frames[group] = window.frame
+        if !window.isVisible && !window.isMiniaturized { window.orderFront(nil) }
+        for other in controllers(model.recent(inGroup: group)) where other !== controller {
+            if other.window?.isVisible == true { other.window?.orderOut(nil) }
+        }
+    }
+
+    /// グループ化を切り替えた・タブバーの表示を変えた（原版 ResetGroupId）：全部を一つのグループに
+    static func resetGroups() {
+        sync()
+        model.resetGroups()
+        frames = [:]
+    }
+
+    // MARK: - 新規グループ・次のグループに移動・前のグループに移動（原版 CTabWnd::Separate・JoinNext・JoinPrev → SeparateGroup）
+
+    /// 新規グループの位置（原版 CTabWnd::Separate：タイトルバーの高さだけ右下へずらし、作業領域からはみ出たら戻す。
+    /// 最大化しているときは同じ位置）。座標は画面（左下が原点）
+    static func separatedFrame(_ frame: NSRect, titleBar: CGFloat, work: NSRect, maximized: Bool) -> NSRect {
+        if maximized { return frame }
+        var r = frame.offsetBy(dx: titleBar, dy: -titleBar)
+        if r.minY < work.minY { r.origin.y = min(work.minY, work.maxY - r.height) }		// 下へはみ出た（原版 rc.bottom > rcWork.bottom）
+        if r.maxX > work.maxX { r.origin.x = max(work.minX, work.maxX - r.width) }
+        if r.maxY > work.maxY { r.origin.y = work.maxY - r.height }						// 上（原版 rc.top < rcWork.top）
+        if r.minX < work.minX { r.origin.x = work.minX }
+        return r
+    }
+
+    /// 新規グループ：この窓口だけ新しいグループにして、少しずらした位置に出す。元のグループは一つ前に見ていたタブを後ろに見せる
+    static func separate(_ controller: EditorWindowController) {
+        guard isGrouping, let window = controller.window else { return }
+        sync()
+        let id = ObjectIdentifier(controller)
+        guard let oldGroup = model.group(of: id) else { return }
+        let rest = model.recent(inGroup: oldGroup).filter { $0 != id }
+        let oldFrame = frames[oldGroup] ?? window.frame
+        let titleBar = window.frame.height - window.contentLayoutRect.height
+        let newFrame = separatedFrame(oldFrame, titleBar: titleBar > 0 ? titleBar : 28,
+                                      work: WindowArrange.workArea(for: window), maximized: controller.isMaximized)
+        guard let newGroup = model.separate(id) else { return }
+        frames[newGroup] = newFrame
+        showBehind(rest.first, in: oldGroup, frame: oldFrame, below: controller)
+        window.setFrame(newFrame, display: true)
+        window.makeKeyAndOrderFront(nil)
+        refreshAll()
+    }
+
+    /// 次のグループに移動（forward）・前のグループに移動：そのグループのタブの最後に入り、そのグループの位置で見せる
+    static func join(_ controller: EditorWindowController, forward: Bool) {
+        guard isGrouping, let window = controller.window else { return }
+        sync()
+        let id = ObjectIdentifier(controller)
+        guard let oldGroup = model.group(of: id), let target = model.neighborGroupTop(of: id, forward: forward),
+              let newGroup = model.group(of: target) else { return }
+        let rest = model.recent(inGroup: oldGroup).filter { $0 != id }
+        let oldFrame = frames[oldGroup] ?? window.frame
+        model.join(id, toGroupOf: target)
+        if rest.isEmpty { frames[oldGroup] = nil }
+        showBehind(rest.first, in: oldGroup, frame: oldFrame, below: controller)
+        if let frame = frames[newGroup] ?? controllerFrame(target) { window.setFrame(frame, display: true) }
+        window.makeKeyAndOrderFront(nil)
+        windowBecameKey(controller)	// そのグループのほかを隠す（もう手前の窓口なら didBecomeKey は来ない）
+        refreshAll()
+    }
+
+    private static func controllerFrame(_ id: ObjectIdentifier) -> NSRect? { controller(id)?.window?.frame }
+
+    /// 元のグループの次の窓口を見せる（手前には出さない。原版 TWNT_WNDPL_ADJUST・SW_SHOWNA）
+    private static func showBehind(_ id: ObjectIdentifier?, in group: Int, frame: NSRect, below front: EditorWindowController) {
+        guard let id, let next = controller(id), let nextWindow = next.window, let window = front.window else { return }
+        model.activate(id)
+        model.activate(ObjectIdentifier(front))	// 今の窓口がいちばん手前のまま
+        frames[group] = frame
+        nextWindow.setFrame(frame, display: false)
+        nextWindow.order(.below, relativeTo: window.windowNumber)
+    }
+
+    /// 次のグループ・前のグループ（原版 CTabWnd::NextGroup・PrevGroup）
+    static func activateNeighborGroup(of controller: EditorWindowController, forward: Bool) {
+        guard isGrouping else { return }
+        sync()
+        if let target = model.neighborGroupTop(of: ObjectIdentifier(controller), forward: forward) { activate(target) }
+    }
+
+    /// タブを右へ・左へ
+    static func moveTab(_ controller: EditorWindowController, by delta: Int) {
+        guard WindowBarSettings.showsTabBar else { return }
+        sync()
+        if model.moveTab(ObjectIdentifier(controller), by: delta) { refreshAll() }
+    }
+
+    // MARK: - まとめて閉じる（原版 CAppNodeGroupHandle::RequestCloseEditor）
+
+    /// 確認（単体テストで差し替える）。STR_ERR_CSHAREDATA19 の問い合わせは EditorTextView.confirmCloseAll
+    /// 窓口を順に閉じる。変更のある文書は保存を問い合わせ、キャンセルしたらそこで止まる（原版：MYWM_CLOSE が FALSE を返したら止める）。
+    /// 単体テストで差し替える
+    static var closeControllers: (_ controllers: [EditorWindowController], _ completion: @escaping (Bool) -> Void) -> Void = { controllers, completion in
+        SequentialCloser.start(controllers, completion: completion)
+    }
+
+    /// 窓口をまとめて閉じる。checkConfirm：2 つ以上閉じるときは「すべて閉じる」の確認（共通設定『全般』bCloseAllConfirm）
+    static func requestClose(_ ids: [ObjectIdentifier], checkConfirm: Bool, completion: ((Bool) -> Void)? = nil) {
+        let targets = controllers(ids)
+        guard !targets.isEmpty else { completion?(true); return }
+        if checkConfirm, targets.count > 1, EditorCore.commonSetting(section: "Common", key: "bCloseAllConfirm") == "1" {
+            guard EditorTextView.confirmCloseAll(EditorCore.resourceString(34656)) else { completion?(false); return }	// STR_ERR_CSHAREDATA19
+        }
+        closeControllers(targets) { done in
+            refreshAll()
+            completion?(done)
+        }
+    }
+}
+
+/// 窓口を一つずつ閉じる。保存の確認は窓口を見せてから（まとめて隠れている窓口も。WindowToUser.swift の bringToUser）
+final class SequentialCloser: NSObject {
+    private var queue: [EditorWindowController]
+    private let completion: (Bool) -> Void
+    private static var running: [SequentialCloser] = []
+
+    private init(_ controllers: [EditorWindowController], completion: @escaping (Bool) -> Void) {
+        queue = controllers
+        self.completion = completion
+    }
+
+    static func start(_ controllers: [EditorWindowController], completion: @escaping (Bool) -> Void) {
+        let closer = SequentialCloser(controllers, completion: completion)
+        running.append(closer)
+        closer.next()
+    }
+
+    private func finish(_ done: Bool) {
+        Self.running.removeAll { $0 === self }
+        completion(done)
+    }
+
+    private func next() {
+        guard !queue.isEmpty else { finish(true); return }
+        let controller = queue.removeFirst()
+        guard let document = controller.document as? NSDocument else { controller.close(); next(); return }
+        if document.isDocumentEdited { controller.window?.bringToUser() }
+        document.canClose(withDelegate: self, shouldClose: #selector(document(_:shouldClose:contextInfo:)), contextInfo: nil)
+    }
+
+    @objc private func document(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        guard shouldClose else { finish(false); return }
+        document.close()
+        DispatchQueue.main.async { self.next() }
+    }
+}
+
+// MARK: - 命令（原版 CViewCommander_Window.cpp）
+
+extension EditorTextView {
+    /// 功能编号（Funccode_x.hsrc）
+    enum TabCommandCode {
+        static let winCloseAll = 31321, bindWindow = 31333, winList = 31336, dlgWinList = 31337
+        static let groupClose = 31380, nextGroup = 31381, prevGroup = 31382, tabMoveRight = 31383, tabMoveLeft = 31384
+        static let tabSeparate = 31385, tabJointNext = 31386, tabJointPrev = 31387
+        static let tabCloseOther = 31388, tabCloseLeft = 31389, tabCloseRight = 31390
+    }
+
+    private var tabController: EditorWindowController? {
+        window?.windowController as? EditorWindowController
+    }
+
+    /// グループ化（F_BIND_WINDOW。原版 Command_BIND_WINDOW）：タブバーを表示しているときだけ、「ウィンドウをまとめてグループ化する」を切り替える。
+    /// グループは一つに戻る（ResetGroupId）。まとめるときは常に手前を全部の窓口で同じに
+    @objc func bindWindowCommand(_ sender: Any?) {
+        guard WindowBarSettings.showsTabBar else { return }
+        let multi = TabBarView.Settings.current.group	// 今まとめている → まとめない
+        _ = EditorCore.setCommonSetting(multi ? "1" : "0", section: "Common", key: "bDispTabWndMultiWin")
+        TabGroup.resetGroups()
+        if !multi, let controller = tabController { controller.setTopMost(controller.isTopMost ? 1 : 2) }
+        NotificationCenter.default.post(name: WindowBarSettings.didChangeNotification, object: nil)
+    }
+
+    /// すべて閉じる（F_WIN_CLOSEALL。原版 Command_FILECLOSEALL：自分のグループの窓口を全部。確認あり）
+    @objc func winCloseAllCommand(_ sender: Any?) {
+        guard let controller = tabController, let group = TabGroup.group(of: controller) else { return }
+        let ids = TabGroup.model.allByRecent.filter { TabGroup.model.group(of: $0) == group }
+        TabGroup.requestClose(ids, checkConfirm: true)
+    }
+
+    /// グループを閉じる（F_GROUPCLOSE。原版 Command_GROUPCLOSE：まとめているときだけ）
+    @objc func groupCloseCommand(_ sender: Any?) {
+        guard TabGroup.isGrouping else { return }
+        winCloseAllCommand(sender)
+    }
+
+    /// このタブ以外を閉じる（F_TAB_CLOSEOTHER）・左をすべて閉じる（F_TAB_CLOSELEFT）・右をすべて閉じる（F_TAB_CLOSERIGHT）
+    @objc func tabCloseCommand(_ sender: Any?) {
+        guard let code = Self.commandCode(of: sender), let controller = tabController else { return }
+        let range: TabGroupModel.CloseRange
+        switch code {
+        case TabCommandCode.tabCloseLeft: range = .left
+        case TabCommandCode.tabCloseRight: range = .right
+        default: range = .others
+        }
+        // 左・右はタブバーを表示しているときだけ（原版：m_bDispTabWnd）
+        if range != .others && !WindowBarSettings.showsTabBar { return }
+        TabGroup.sync()
+        TabGroup.requestClose(TabGroup.model.tabsToClose(range, from: ObjectIdentifier(controller)), checkConfirm: true)
+    }
+
+    /// 次のグループ（F_NEXTGROUP）・前のグループ（F_PREVGROUP）
+    @objc func neighborGroupCommand(_ sender: Any?) {
+        guard let code = Self.commandCode(of: sender), let controller = tabController else { return }
+        TabGroup.activateNeighborGroup(of: controller, forward: code == TabCommandCode.nextGroup)
+    }
+
+    /// タブを右に移動（F_TAB_MOVERIGHT）・左に移動（F_TAB_MOVELEFT）
+    @objc func tabMoveCommand(_ sender: Any?) {
+        guard let code = Self.commandCode(of: sender), let controller = tabController else { return }
+        TabGroup.moveTab(controller, by: code == TabCommandCode.tabMoveRight ? 1 : -1)
+    }
+
+    /// 新規グループ（F_TAB_SEPARATE）
+    @objc func tabSeparateCommand(_ sender: Any?) {
+        guard let controller = tabController else { return }
+        TabGroup.separate(controller)
+    }
+
+    /// 次のグループに移動（F_TAB_JOINTNEXT）・前のグループに移動（F_TAB_JOINTPREV）
+    @objc func tabJoinCommand(_ sender: Any?) {
+        guard let code = Self.commandCode(of: sender), let controller = tabController else { return }
+        TabGroup.join(controller, forward: code == TabCommandCode.tabJointNext)
+    }
+
+    /// ウィンドウ一覧（F_WINLIST。原版 CEditWnd::PopupWinList）：タブバーがあればタブ一覧（表示切替つき・他グループも）、
+    /// なければ開いている窓口の一覧。キーからは編集画面の右上（右端から 150 点）、メニューからはマウスの位置
+    @objc func winListCommand(_ sender: Any?) {
+        guard let controller = tabController, let window else { return }
+        let point: NSPoint
+        if sender is NSMenuItem {
+            point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        } else {
+            let visible = visibleRect
+            point = NSPoint(x: max(visible.minX, visible.maxX - 150), y: visible.minY)
+        }
+        if let tabBar = controller.tabBarView {
+            tabBar.runListMenu(paths: WindowListMenu.listFull, switchable: true, showOthers: true, at: point, in: self)
+        } else {
+            WindowListMenu.popupMenu(for: controller).popUp(positioning: nil, at: point, in: self)
+        }
+    }
+
+    /// ウィンドウ一覧表示（F_DLGWINLIST。原版 CDlgWindowList）
+    @objc func dlgWinListCommand(_ sender: Any?) {
+        WindowListDialog.show(parent: window)
+    }
+
+    /// メニュー（原版 IsFuncEnable・IsFuncChecked・SetMenuFuncSel）
+    func validateTabGroupMenuItem(_ item: NSMenuItem) -> Bool? {
+        let tabBar = WindowBarSettings.showsTabBar
+        let grouping = TabGroup.isGrouping
+        switch item.action {
+        case #selector(bindWindowCommand(_:)):
+            // 名前：まとめているときは「グループ化を解除」。まとめているときは打勾
+            let title = grouping ? L10n.tr("グループ化を解除", comment: "F_TAB_GROUPDEL") : L10n.tr("グループ化", comment: "F_TAB_GROUPIZE")
+            if item.title != title { item.title = title }
+            item.state = grouping ? .on : .off
+            return tabBar
+        case #selector(tabCloseCommand(_:)):
+            if item.tag == TabCommandCode.tabCloseOther {
+                let title = tabBar ? L10n.tr("このタブ以外を閉じる", comment: "F_TAB_CLOSEOTHER_TAB")
+                                   : L10n.tr("このウィンドウ以外を閉じる", comment: "F_TAB_CLOSEOTHER_WINDOW")
+                if item.title != title { item.title = title }
+                return tabController != nil
+            }
+            return tabBar
+        case #selector(tabMoveCommand(_:)):
+            return tabBar
+        case #selector(groupCloseCommand(_:)), #selector(neighborGroupCommand(_:)),
+             #selector(tabSeparateCommand(_:)), #selector(tabJoinCommand(_:)):
+            return grouping
+        case #selector(winCloseAllCommand(_:)), #selector(winListCommand(_:)), #selector(dlgWinListCommand(_:)):
+            return tabController != nil
+        default:
+            return nil
+        }
+    }
+}
+
+/// ウィンドウ一覧のメニュー（原版 CEditWnd::WinListMenu・CTabWnd::TabListMenu）
+enum WindowListMenu {
+    /// 一覧の文字（原版 GetMenuFullLabel_WinList：「1 パス *  [文字コード]」）
+    static func label(_ controller: EditorWindowController, index: Int) -> String {
+        let view = controller.textView
+        let document = controller.editorDocument
+        let grep = view.sakuraDocument?.isGrepMode == true
+        return EditorCore.windowListLabel(path: document.path, untitledId: -1, modified: document.isModified, encoding: document.encoding,
+                                          grepKey: grep ? view.sakuraDocument?.grepKey : nil, index: index)
+    }
+
+    /// 開いている窓口（原版 GetOpenedWindowArr(bSort=TRUE)：グループ MRU 順、グループの中はタブの並び）
+    static func orderedControllers() -> [EditorWindowController] {
+        TabGroup.sync()
+        return TabGroup.controllers(TabGroup.model.allByTabOrder)
+    }
+
+    /// ウィンドウ > ウィンドウリスト・ウィンドウ一覧（タブバーなし）：「1 パス」、今の窓口に打勾。選ぶとその窓口へ
+    static func items(current: EditorWindowController?) -> [NSMenuItem] {
+        orderedControllers().enumerated().map { index, controller in
+            let item = NSMenuItem(title: label(controller, index: index), action: #selector(WindowListTarget.choose(_:)), keyEquivalent: "")
+            item.target = WindowListTarget.shared
+            item.representedObject = ObjectIdentifier(controller)
+            item.state = controller === current ? .on : .off
+            return item
+        }
+    }
+
+    /// ウィンドウ一覧のタブ一覧をパス名で出す（共通設定 bTab_ListFull。原版 TabListMenu の bSel）
+    static var listFull: Bool { EditorCore.commonSetting(section: "Common", key: "bTab_ListFull") == "1" }
+
+    /// ウィンドウ一覧（F_WINLIST）のメニュー。タブバーがあればタブ一覧（表示切替つき・他グループも）
+    static func popupMenu(for controller: EditorWindowController) -> NSMenu {
+        if let tabBar = controller.tabBarView {
+            return tabBar.listMenu(paths: listFull, switchable: true, showOthers: true)
+        }
+        let menu = NSMenu()
+        for item in items(current: controller) { menu.addItem(item) }
+        return menu
+    }
+}
+
+/// ウィンドウ一覧のメニューの項目を選んだ
+final class WindowListTarget: NSObject {
+    static let shared = WindowListTarget()
+
+    @objc func choose(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? ObjectIdentifier { TabGroup.activate(id) }
+    }
+}
+
+/// ウィンドウ > ウィンドウリスト（原版 F_WINDOW_LIST：WinListMenu）。開くたびに作り直す。
+/// 編集窓口は macOS の自動の一覧から外し（isExcludedFromWindowsMenu）、まとめて隠れているタブも含めてここに並べる
+final class WindowListMenuUpdater: NSObject, NSMenuDelegate {
+    static let shared = WindowListMenuUpdater()
+    /// ここで足した項目の印
+    static let marker = "SakuraWindowList"
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        for item in menu.items where (item.representedObject as? String) == Self.marker || item.target === WindowListTarget.shared {
+            menu.removeItem(item)
+        }
+        let current = (NSApp.mainWindow?.windowController as? EditorWindowController)
+            ?? (NSApp.keyWindow?.windowController as? EditorWindowController)
+        let items = WindowListMenu.items(current: current)
+        for (i, item) in items.enumerated() { menu.insertItem(item, at: i) }
+        if !items.isEmpty && menu.items.count > items.count && !menu.items[items.count].isSeparatorItem {
+            let separator = NSMenuItem.separator()
+            separator.representedObject = Self.marker
+            menu.insertItem(separator, at: items.count)
+        }
+    }
+}

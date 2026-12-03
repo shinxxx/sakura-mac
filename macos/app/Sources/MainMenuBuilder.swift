@@ -95,6 +95,8 @@ enum MainMenuBuilder {
             // 窗口（标签也算一个窗口）的一览由 macOS 自动加在 windowsMenu 里
             let menu = NSMenu(title: title)
             if installing { NSApp.windowsMenu = menu }
+            // 第 61 步：編集窓口は原版 WinListMenu と同じ「1 パス」で並べる（まとめて隠れているタブも。TabGroups.swift）
+            menu.delegate = WindowListMenuUpdater.shared
             item = submenuItem(menu)
         default:
             let menu = NSMenu(title: title)

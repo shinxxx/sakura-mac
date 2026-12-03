@@ -57,5 +57,12 @@
   {"id": "IDOK", "kind": "button", "frame": [155, 208, 50, 14], "text": "Close"},
   {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [215, 208, 50, 14], "text": "Help"},
   {"id": "IDC_EDIT_PROPERTY", "kind": "edit", "frame": [5, 5, 260, 200], "flags": ["multiline", "readonly"]}
+ ]},
+ {"name": "Window List", "dialog": "IDD_WINLIST", "size": [350, 250], "controls": [
+  {"id": "IDC_LIST_WINDOW", "kind": "listview", "frame": [7, 7, 336, 215]},
+  {"id": "IDC_BUTTON_CLOSE", "kind": "button", "frame": [7, 229, 90, 14], "text": "Close Window"},
+  {"id": "IDC_BUTTON_SAVE", "kind": "button", "frame": [112, 229, 50, 14], "text": "Save"},
+  {"id": "IDOK", "kind": "button", "frame": [229, 229, 50, 14], "text": "OK"},
+  {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [286, 229, 50, 14], "text": "Help"}
  ]}
 ]}
