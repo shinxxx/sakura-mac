@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.registerUserInterfaceItemSearchHandler(HelpMenuSearch.shared)
         UITesting.openTestFileIfRequested()
         // 第 63 步：引数のファイルを開く・-GREPMODE・-DEBUGMODE・-M など（原版 CNormalProcess::InitializeProcess）
+        LaunchOptions.opensTestFile = UITesting.opensTestFile
         LaunchOptions.finishLaunching()
     }
 

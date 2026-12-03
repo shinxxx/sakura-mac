@@ -340,6 +340,8 @@ enum LaunchOptions {
     static var current = CommandLineOptions()
     /// 起動中（起動時に開いたファイルにも引数の指定を使う）
     static var isLaunching = false
+    /// 界面测试がテスト用のファイルを開くとき（AppDelegate が UITesting.opensTestFile を入れる。单元测试の対象に UITesting.swift はない）
+    static var opensTestFile = false
     /// 起動中に開き始めたファイルの数（開き終わるまでに無題の窓口を作らない）
     static var openingCount = 0
     /// 引数のファイルを開いているところ（SakuraDocumentController が二重に指定を使わないように）
@@ -383,7 +385,7 @@ enum LaunchOptions {
         let files = o.allFiles
         if files.isEmpty {
             // 起動時に Finder・open から開いたファイルがないとき（AppKit は無題を開かない：applicationShouldOpenUntitledFile）
-            if NSDocumentController.shared.documents.isEmpty && openingCount == 0 && !opensUntitledByAppKit && !UITesting.opensTestFile {
+            if NSDocumentController.shared.documents.isEmpty && openingCount == 0 && !opensUntitledByAppKit && !opensTestFile {
                 if let document = try? NSDocumentController.shared.openUntitledDocumentAndDisplay(true) as? SakuraDocument,
                    let view = document.editorWindowController?.textView {
                     apply(to: view, isNew: true)
