@@ -364,7 +364,8 @@ enum TabGroup {
         if rest.isEmpty { frames[oldGroup] = nil }
         showBehind(rest.first, in: oldGroup, frame: oldFrame, below: controller)
         if let frame = frames[newGroup] ?? controllerFrame(target) { window.setFrame(frame, display: true) }
-        window.makeKeyAndOrderFront(nil)	// windowBecameKey でそのグループのほかを隠す
+        window.makeKeyAndOrderFront(nil)
+        windowBecameKey(controller)	// そのグループのほかを隠す（もう手前の窓口なら didBecomeKey は来ない）
         refreshAll()
     }
 

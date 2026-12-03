@@ -218,6 +218,9 @@ final class TabGroupTests: XCTestCase {
         TabGroup.join(b, forward: true)
         XCTAssertEqual(TabGroup.tabs(for: c).map(\.id), [ObjectIdentifier(c), ObjectIdentifier(b)])
         XCTAssertEqual(TabGroup.tabs(for: a).map(\.id), [ObjectIdentifier(a)])
+        // 移動した窓口だけ見え、同じグループのほか（c）は隠れる（移動する窓口がもう手前でも）
+        XCTAssertTrue(b.window?.isVisible == true)
+        XCTAssertFalse(c.window?.isVisible == true)
         // グループ化を解除すると一つに
         c.textView.bindWindowCommand(nil)
         XCTAssertFalse(TabGroup.isGrouping)
