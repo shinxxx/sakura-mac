@@ -108,6 +108,11 @@ targets:
         excludes:
           - "MacroSamples/**"
           - "StatusBarSamples/**"
+          - "ContextMenuSamples/**"
+      # 第 62 步：右クリックメニュー・タブメニュー・カスタムメニュー・CreateMenu を Windows 版と比べる（样本、設定、Windows 版の結果）
+      - path: Tests/ContextMenuSamples
+        type: folder
+        buildPhase: resources
       # 第 38 步：ステータスバーの文字を Windows 版と比べる（样本、操作、Windows 版の結果）
       - path: Tests/StatusBarSamples
         type: folder
@@ -254,6 +259,8 @@ targets:
       # 第 61 步：タブのグループ・ウィンドウ一覧
       - path: Sources/TabGroups.swift
       - path: Sources/WindowListDialog.swift
+      # 第 62 步：右クリックメニュー・カスタムメニュー・CreateMenu
+      - path: Sources/CustomMenus.swift
       # 第 30 步：第 18 步的编码样本（在 App 里打开再保存，字节不变）
       - path: ../core/tests/data/roundtrip
         type: folder

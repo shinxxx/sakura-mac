@@ -69,6 +69,7 @@ enum MacroHost {
         static let isTextSelectingLock = 40055, getViewLines = 40056, getViewColumns = 40057, getViewTop = 40059
         static let getStrWidth = 40048, getStrLayoutLength = 40049, getDefaultCharLength = 40050
         static let getLineAttribute = 40054, chgInsSpace = 40060
+        static let createMenu = 40058
         static let isIncludeClipboardFormat = 40051, getClipboardByFormat = 40052, setClipboardByFormat = 40053
     }
 
@@ -97,7 +98,7 @@ enum MacroHost {
         Code.setDrawSwitch, Code.getDrawSwitch, Code.chgWrapColumn, Code.fileOpenDialog, Code.fileSaveDialog, Code.folderDialog,
         Code.isShownStatus, Code.isTextSelectingLock, Code.getViewLines, Code.getViewColumns, Code.getViewTop, Code.macroSleep,
         Code.isCurTypeExt, Code.isSameTypeExt, Code.getStrWidth, Code.getStrLayoutLength, Code.getDefaultCharLength,
-        Code.getLineAttribute, Code.chgInsSpace,
+        Code.getLineAttribute, Code.chgInsSpace, Code.createMenu,
         Code.isIncludeClipboardFormat, Code.getClipboardByFormat, Code.setClipboardByFormat,
     ]
 
@@ -520,6 +521,10 @@ enum MacroHost {
             default: type = 0x04 | 0x20
             }
             return .int(messageBox(message, type))
+        case Code.createMenu:
+            // 第 62 步：メニュー作成（CustomMenus.swift の MacroMenu）
+            guard args.count >= 2, let type = int(0), let text = str(1) else { return nil }
+            return .int(MacroMenu.run(text, pointType: type, view: view))
         case Code.inputBox:
             guard let message = str(0) else { return nil }
             let defaultValue = args.count >= 2 ? (str(1) ?? "") : ""

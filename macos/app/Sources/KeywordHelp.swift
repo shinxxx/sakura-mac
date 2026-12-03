@@ -139,7 +139,7 @@ extension EditorTextView {
     }
 
     /// 辞書 Tip のダブルクリック：辞書のその行を開く（原版 CTipWnd → タグジャンプ）
-    private func openKeywordDictionary(_ help: KeywordHelp) {
+    func openKeywordDictionary(_ help: KeywordHelp) {
         hideKeywordTip()
         let path = document.supportFilePaths.first { ($0 as NSString).lastPathComponent == (help.dictionaryPath as NSString).lastPathComponent }
             ?? help.dictionaryPath

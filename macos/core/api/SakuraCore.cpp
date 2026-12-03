@@ -1640,6 +1640,23 @@ std::vector<CommandSettingsEditor::CustomMenuItem> CommandSettingsEditor::Custom
 	return result;
 }
 
+Text CommandSettingsEditor::MenuLabel(FunctionCode code, const Text& name, char16_t accessKey, bool withKeyString) const
+{
+	// 原版 CEditView::CreatePopUpMenuSub → CEditWnd::InitMenu_Function → CMenuDrawer::MyAppendMenu → CKeyBind::GetMenuLabel
+	WCHAR label[_MAX_PATH * 2 + 30] = {};
+	if (name.empty()) {
+		m_impl->lookup.Funccode2Name(code, label, 256);
+	} else {
+		::wcsncpy_s(label, std::size(label), name.c_str(), _TRUNCATE);
+	}
+	const WCHAR key[2] = { static_cast<WCHAR>(accessKey), u'\0' };
+	const auto& bind = m_impl->KeyBind();
+	// 機能 0（サブメニューの見出し等。原版は HMENU を渡すのでキーは見つからない）はキーの名前を付けない
+	CKeyBind::GetMenuLabel(nullptr, bind.m_nKeyNameArrNum, const_cast<KEYDATA*>(bind.m_pKeyNameArr), code, label, key,
+		withKeyString && code != 0 ? TRUE : FALSE, static_cast<int>(std::size(label)));
+	return Text(label);
+}
+
 void CommandSettingsEditor::SetCustomMenuItems(std::int32_t menu, const std::vector<CustomMenuItem>& items)
 {
 	if (!m_impl->ValidCustMenu(menu)) return;
@@ -6758,6 +6775,7 @@ std::vector<Text> Document::SupportFilePaths() const
 }
 
 bool Document::UsesKeywordHelp() const { return m_impl->typeConfig.m_bUseKeyWordHelp; }
+std::int32_t Document::KeyHelpRMenuType() const { return static_cast<std::int32_t>(m_impl->typeConfig.m_eKeyHelpRMenuShowType); }
 
 Document::KeywordHelp Document::LookupKeywordHelp(const Text& key) const
 {

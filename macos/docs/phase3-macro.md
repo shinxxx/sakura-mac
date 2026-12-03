@@ -68,7 +68,7 @@ IsTextSelectingLock、GetViewLines、GetViewColumns、GetViewTop、MacroSleep；
 **第 55 步补上了**：命令 FileSaveAs、PutFile、InsFile、FileOpen、SetFontSize、SelectCountMode、ReDraw；函数 IsCurTypeExt・IsSameTypeExt、
 GetStrWidth・GetStrLayoutLength・GetDefaultCharLength、GetLineAttribute、ChangeInsertSpace（见 [phase5-step55.md](phase5-step55.md)）。
 
-**函数：还没有的（失败）**：ChangeTabWidth（核心库还没有临时改 TAB 幅的接口）、CreateMenu（宏里的弹出菜单）：以后。
+**函数：还没有的（失败）**：ChangeTabWidth（核心库还没有临时改 TAB 幅的接口）：以后。CreateMenu（宏里的弹出菜单）第 62 步已移植。
 IsIncludeClipboardFormat・GetClipboardByFormat・SetClipboardByFormat：不支持（Windows 剪贴板格式的名字）。
 
 ## JScript 宏（PR B）

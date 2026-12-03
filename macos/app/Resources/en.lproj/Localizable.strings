@@ -250,12 +250,16 @@
 "キーワードが選択されていません。" = "No selected Keyword.";
 /* STR_PROPCOMKEYWORD_SETNAME1 */
 "キーワードのセット追加" = "Added Keyword Set";
+/* STR_MENU_KEYWORDINFO */
+"キーワードの説明をクリップボードにコピー" = "Copy Keyword description to clipboard";
 /* STR_PROPCOMKEYWORD_KEYADD2 */
 "キーワードを入力してください。" = "Please input the Keyword";
 /* STR_PROPCOMKEYWORD_KEYEDIT2 */
 "キーワードを編集してください。" = "Please edit the keyword";
 /* STR_PROPCOMKEYWORD_KEYEDIT1 */
 "キーワード編集" = "Keyword Editing";
+/* STR_MENU_OPENKEYWORDDIC */
+"キーワード辞書を開く" = "Open keyword dictionary";
 /* STR_PROPTYPKEYHELP_DICPATH */
 "キーワード辞書ファイル パス" = "Keyword dict file path";
 /* STR_PROPCOMKEYWORD_KEYADD1 */

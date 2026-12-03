@@ -302,6 +302,8 @@ enum CommandTable {
         if let selector = selectors[code] { return selector }
         if EditorTextView.cursorCommands[code] != nil { return #selector(EditorTextView.cursorCommandAction(_:)) }
         if (30385...30392).contains(code) { return #selector(EditorTextView.wheelCommandAction(_:)) }
+        // 第 62 步：F_MENU_RBUTTON 右クリックメニュー、F_CUSTMENU_1〜24 カスタムメニュー（CustomMenus.swift）
+        if CustomMenus.index(ofCode: code) != nil { return #selector(EditorTextView.customMenuCommand(_:)) }
         if (MacroCommands.userMacroCode..<MacroCommands.userMacroCode + MacroCommands.maxCount).contains(code) {
             return #selector(EditorTextView.userMacro(_:))	// F_USERMACRO_0 + n 登録済みマクロ（第 45 步）
         }	// F_WHEELUP～F_WHEELPAGERIGHT

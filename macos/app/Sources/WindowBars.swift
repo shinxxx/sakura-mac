@@ -141,6 +141,7 @@ extension EditorWindowController {
                 let tabBar = TabBarView(settings: settings)
                 tabBar.onSelect = { id in TabGroup.activate(id) }
                 tabBar.onClose = { id in TabGroup.close(id) }
+                tabBar.onContextMenu = { id in TabGroup.showTabMenu(id) }
                 tabBar.otherGroupTabs = { [weak self] in self.map { TabGroup.otherGroupTabs(for: $0) } ?? [] }
                 tabBarView = tabBar
                 container.tabBar = tabBar
