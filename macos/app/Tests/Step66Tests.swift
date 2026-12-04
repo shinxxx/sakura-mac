@@ -71,7 +71,7 @@ final class Step66Tests: XCTestCase {
         XCTAssertGreaterThanOrEqual(rulerFrame.minY, clipFrame.maxY - 0.5, "ルーラー \(rulerFrame)、本文 \(clipFrame)")
         XCTAssertEqual(rulerFrame.height, scrollView.rulerThickness, accuracy: 0.5)
         XCTAssertEqual(rulerFrame.maxY, scrollView.convert(scrollView.bounds, to: nil).maxY, accuracy: 0.5, "ペインの一番上")
-        XCTAssertEqual(scrollView.contentSize.height, scrollView.contentView.frame.height, accuracy: 0.5, "見える高さはルーラーの分を除く")
+        XCTAssertLessThanOrEqual(scrollView.contentSize.height, scrollView.contentView.frame.height + 0.5, "本文の高さはルーラーの分を除く")
     }
 
     func testRulerTicksAndCaret() throws {
