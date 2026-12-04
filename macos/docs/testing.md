@@ -235,3 +235,9 @@ App 正在运行时不装（请先退出）。构建号是「年月日.时分」
 - 界面测试 `testQuitAsksToSaveOnCurrentDesktop`（两个未保存的文档：整体的「変更内容を確認」和每个文档的确认都在当前桌面）、`testCloseAsksToSaveOnCurrentDesktop`（关闭窗口、取消后窗口留在当前桌面）。
   测试不能切换用户真正的桌面，所以 App（只在 Debug 版）用非公开的 CGS API 把自己的窗口放到一个看不见的桌面上，效果与在别的桌面上相同（2026-12-03 在实机上确认）。Release・App Store 版不含这部分。
   CI 的虚拟机上移不走窗口时跳过（XCTSkip）；用户 Mac 上的 run-tests.sh 里移不走就算失败。
+
+## 打字・宏撤销・文件的修正（第 65 步）
+
+- App 的 `Step65Tests`（第 64 步差异表 14〜22 项各有测试）、与 Windows 版比较 `WindowsCompare65.js`（14 撤销单位、15 ChgmodEOL、16 InsBoxText、17 缩进后的选择范围）。
+- CI 的 `compare64-check`：拿第 64 步对照（`compare64-windows`・`compare64-mac`）的结果，用 `tools/compare64/check_fixed.py` 确认 14〜21 项的差异已经没有。
+- 界面测试 `testStep65MacroFileOpenUndoAndBoxText`、`testStep65LossySaveAsksOnce`、`testStep65JapaneseInputKeepsSelection`（日文输入法，只在启用了日文输入法的 Mac 上跑）。

@@ -197,9 +197,9 @@ extension EditorTextView {
     func runKeyMacro(_ calls: [MacroCall], path: String = "") {
         let previousPath = MacroHost.currentMacroPath
         MacroHost.currentMacroPath = path
-        MacroHost.beginMacroEdit(document)
+        let depth = MacroHost.beginMacroEdit(document)
         for call in calls where !MacroHost.execute(call, view: self) { break }
-        MacroHost.endMacroEdit(document)
+        MacroHost.endMacroEdit(document, before: depth)
         MacroHost.currentMacroPath = previousPath
         contentDidChange(keepCaches: true)	// 各命令が画面を直している。選択は残す
     }

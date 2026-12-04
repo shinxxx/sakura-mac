@@ -109,6 +109,20 @@ extension SakuraDocument {
         }
     }
 
+    /// 第 65 步：同じ窓口にファイルを読めるか（原版 CEditDoc::IsAcceptLoad：未変更・無題・Grep でもアウトプットでもない）
+    var isAcceptLoad: Bool {
+        !editor.isModified && !editor.isEncodingChanged && fileURL == nil && !isGrepMode && !isOutputMode
+    }
+
+    /// 第 65 步：宏 FileOpen で同じ窓口に読む（原版 CDocFileOperation::FileLoad → DoLoadFlow）。
+    /// 前回と違う文字コードなら問い合わせる（原版 CMruListener::OnBeforeLoad。replace(with:) の中）
+    func macroLoad(_ url: URL, charset: Int) {
+        if charset != Int(ECEncodingAutoDetect) && EditorCore.isValidEncoding(charset) {
+            Self.requestedEncodings[Self.encodingKey(url)] = charset
+        }
+        replace(with: url)
+    }
+
     /// 保存的确认（原版 CEditDoc::OnFileClose）之后执行 then。取消时什么也不做
     func confirmClose(then: @escaping () -> Void) {
         CloseConfirmation(then: then).ask(self)
@@ -120,6 +134,7 @@ extension SakuraDocument {
         editor.closeToUntitled()
         isOutputMode = false	// 第 63 步：アウトプットウィンドウで「閉じて(無題)」すると普通の窓口（原版 CEditDoc::InitDoc）
         fileURL = nil
+        loadedInPlaceURL = nil
         fileModificationDate = nil
         fileSafety.watchUpdate = .query	// 第 46 步（原版 CEditDoc::InitDoc）
         fileSafety.storeFileTime(nil)
@@ -133,8 +148,19 @@ extension SakuraDocument {
         contentDidChange()
     }
 
+    /// シンボリックリンクを全部解決した実体のパス（realpath(3)）。URL.resolvingSymlinksInPath は「/private」を外すので
+    /// /private/var/… が /var/… に戻ってしまい使えない
+    static func realFileURL(_ url: URL) -> URL {
+        let url = url.standardizedFileURL
+        guard let resolved = url.withUnsafeFileSystemRepresentation({ $0.flatMap { realpath($0, nil) } }) else { return url }
+        defer { free(resolved) }
+        return URL(fileURLWithPath: String(cString: resolved))
+    }
+
     /// 这个窗口换成 url 的文件（閉じて開く）。已经在别的窗口打开时显示那个窗口，这个窗口留下无题（原版相同）
     func replace(with url: URL) {
+        // シンボリックリンク（/var → /private/var 等）を解決した実体のパスにする（NSDocumentController が開くときと同じ）
+        let url = Self.realFileURL(url)
         resetToUntitled()
         if let other = NSDocumentController.shared.document(for: url) {
             other.showWindows()
@@ -152,6 +178,7 @@ extension SakuraDocument {
             return
         }
         fileURL = url
+        loadedInPlaceURL = url
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
         fileSafety.storeFileTime(url)	// 第 46 步：更新の監視
         BookmarkStore.shared.remember(url)

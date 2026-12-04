@@ -172,27 +172,36 @@ enum MacroHost {
     /// 実行中のマクロのファイル（ExpandParameter の $M）
     static var currentMacroPath = ""
 
-    /// マクロの実行中に開いている編集のまとまり（文書ごと）。マクロ全体を一つの取り消し単位にする
-    private static var editDepth: [ObjectIdentifier: Int] = [:]
-
-    static func beginMacroEdit(_ document: EditorDocument) {
-        editDepth[ObjectIdentifier(document), default: 0] += 1
-        document.beginEdit()
+    /// マクロの実行の前後（原版 CMacroBeforeAfter::ExecKeyMacroBefore・After）。
+    /// 第 65 步：原版と同じくマクロの中の命令はそれぞれ一つの取り消し単位（マクロ全体をまとめない）。
+    /// AddRefUndoBuffer 等で開いたまとまりは、マクロの前に開いていなければ最後に閉じる。戻り値は前の深さ
+    static func beginMacroEdit(_ document: EditorDocument) -> Int {
+        document.editDepth
     }
 
-    static func endMacroEdit(_ document: EditorDocument) {
-        document.endEdit()
-        let key = ObjectIdentifier(document)
-        editDepth[key, default: 1] -= 1
-        if editDepth[key] == 0 { editDepth[key] = nil }
+    static func endMacroEdit(_ document: EditorDocument, before depth: Int) {
+        var now = document.editDepth
+        if 0 < depth {
+            // 前から開いていた：深さを前と同じにする（原版 SetRefCount( m_nOpeBlkCount )）
+            while now < depth { document.beginEdit(); now += 1 }
+            while now > depth { document.endEdit(); now -= 1 }
+        } else {
+            // 開いたまま：強制的に閉じる（原版 SetRefCount(1) → SetUndoBuffer）
+            while now > 0 { document.endEdit(); now -= 1 }
+        }
     }
 
-    /// 元に戻す・やり直しはまとまりを閉じてから（原版はマクロの中でも直前までの編集を取り消せる。ヘルプのサンプル SampleIsPossibleUndo）
+    /// 開いているまとまりを閉じて、同じ深さで開き直す（原版 F_COMMITUNDOBUFFER、Command_UNDO の前の処理）
+    private static func commitOpenEdit(_ document: EditorDocument, then body: () -> Void = {}) {
+        let depth = document.editDepth
+        for _ in 0..<depth { document.endEdit() }
+        body()
+        for _ in 0..<depth { document.beginEdit() }
+    }
+
+    /// 元に戻す・やり直しはまとまりを閉じてから（原版 Command_UNDO・Command_REDO。ヘルプのサンプル SampleIsPossibleUndo）
     private static func undoRedo(_ code: Int, view: EditorTextView) {
-        let depth = editDepth[ObjectIdentifier(view.document)] ?? 0
-        for _ in 0..<depth { view.document.endEdit() }
-        _ = CommandTable.perform(code, from: view)
-        for _ in 0..<depth { view.document.beginEdit() }
+        commitOpenEdit(view.document) { _ = CommandTable.perform(code, from: view) }
     }
 
     // MARK: - 命令（原版 CMacro::HandleCommand）
@@ -226,8 +235,9 @@ enum MacroHost {
                 return error(L10n.tr("入力改行コードが指定されていません．", comment: "STR_ERR_DLGMACRO03_1"))
             }
             // マクロ引数値 → EOL（原版：1 CRLF、3 LF、4 CR、5 NEL、6 LS、7 PS。それ以外は何もしない）
+            // 第 65 步：原版はマクロの F_CHGMOD_EOL を直接 Command_CHGMOD_EOL に渡す（NEL・LS・PS も「改行コードNEL,LS,PSを有効にする」に関係なく設定できる）
             let eolCommands = [1: 31081, 3: 31082, 4: 31083, 5: 31084, 6: 31086, 7: 31085]
-            if let eolCode = eolCommands[wtoi(a)], view.document.isEnabled(eolCode) { _ = view.document.execute(eolCode) }
+            if let eolCode = eolCommands[wtoi(a)] { _ = view.document.execute(eolCode) }
         case Code.insText, Code.addTail, Code.insBoxText:
             guard let text = arg(0) else {
                 return error(L10n.tr("引数(文字列)が指定されていません．", comment: "STR_ERR_DLGMACRO04"))
@@ -235,7 +245,7 @@ enum MacroHost {
             switch code {
             case Code.insText: view.macroInsertText(text)
             case Code.addTail: view.macroAddTail(text)
-            default: _ = CommandTable.perform(code, from: view)	// 矩形テキスト挿入は Mac 版にまだない
+            default: view.insertBoxText(text)	// 第 65 步：矩形テキスト挿入（原版 Command_INSBOXTEXT）
             }
         case Code.traceOut:
             // 第 63 步：マクロ用アウトプットウインドウに出力（原版 F_TRACEOUT：引数がないと STR_ERR_DLGMACRO07）
@@ -323,8 +333,17 @@ enum MacroHost {
             guard let a = arg(0), let first = a.unicodeScalars.first, ("0"..."9").contains(first) else { return false }
             let x = CGFloat(max(0, wtoi(a) - 1)) * view.charWidth
             view.scroll(NSPoint(x: x, y: view.visibleRect.minY))
-        case Code.commitUndoBuffer, Code.addRefUndoBuffer, Code.setUndoBuffer, Code.appendUndoBufferCursor:
-            break	// Mac 版の取り消しは編集のまとまりで管理する（マクロ全体が一つの取り消し単位）
+        // 第 65 步：取り消しのまとまり（原版 COpeBlk の参照カウント = Mac 版の beginEdit の深さ）
+        case Code.addRefUndoBuffer:
+            view.document.beginEdit()
+        case Code.setUndoBuffer:
+            if 0 < view.document.editDepth { view.document.endEdit() }
+        case Code.commitUndoBuffer:
+            commitOpenEdit(view.document)
+        case Code.appendUndoBufferCursor:
+            view.document.beginEdit()
+            view.document.appendMoveCaret(view.caret)
+            view.document.endEdit()
         case Code.setQuoteString:
             // 共通設定: 引用符の設定（原版 Command_SET_QUOTESTRING）
             guard let quote = arg(0) else {
@@ -372,8 +391,15 @@ enum MacroHost {
             guard let path = arg(0) else {
                 return error(L10n.tr("読み込みファイル名が指定されていません．", comment: "STR_ERR_DLGMACRO14"))
             }
-            // 文字コード（省略時 CODE_AUTODETECT）。ビューモード（3 つ目）・既定のファイル名（4 つ目）は Mac 版ではまだ使わない
-            openFile(path, int(1, Int(ECEncodingAutoDetect)))
+            // 文字コード（省略時 CODE_AUTODETECT）。ビューモード（3 つ目）・既定のファイル名（4 つ目）は Mac 版ではまだ使わない。
+            // 第 65 步：今の窓口が無題で未変更なら同じ窓口に読み、マクロはその文書で続く（原版 CDocFileOperation::FileLoad の IsAcceptLoad）
+            let charset = int(1, Int(ECEncodingAutoDetect))
+            if let document = view.sakuraDocument, document.isAcceptLoad,
+               !path.isEmpty, FileManager.default.isReadableFile(atPath: path) {
+                document.macroLoad(URL(fileURLWithPath: path), charset: charset)
+            } else {
+                openFile(path, charset)
+            }
         case Code.setFontSize:
             view.macroSetFontSize(int(0), shift: int(1), mode: int(2))
         case Code.selectCountMode:
@@ -854,7 +880,9 @@ extension EditorTextView {
             return (keta(EditorLayoutPosition(line: box.top, x: box.left)), keta(EditorLayoutPosition(line: box.bottom, x: box.right)))
         }
         if let selection {
-            return (keta(document.layoutPosition(of: selection.from)), keta(document.layoutPosition(of: selection.to)))
+            // 第 65 步：TAB インデント等の後の選択の終わりは文書の外のことがある（原版 1:1〜5:1）
+            let to = macroSelectionEndBeyondText ?? document.layoutPosition(of: selection.to)
+            return (keta(document.layoutPosition(of: selection.from)), keta(to))
         }
         let p = keta(document.layoutPosition(of: caret))
         return (p, p)

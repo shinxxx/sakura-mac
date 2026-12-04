@@ -333,11 +333,11 @@ final class Step64DumpTests: XCTestCase {
         }
         var dialogs: [String] = []
         let saved = (MacroHost.showError, MacroHost.messageBox, MacroHost.inputBox, MacroHost.showWarning, JSMacroRunner.popup, EditorTextView.messageHandler,
-                     MacroHost.openFile)
+                     SakuraDocument.askUsePreviousEncoding)
         defer {
             MacroHost.showError = saved.0; MacroHost.messageBox = saved.1; MacroHost.inputBox = saved.2
             MacroHost.showWarning = saved.3; JSMacroRunner.popup = saved.4; EditorTextView.messageHandler = saved.5
-            MacroHost.openFile = saved.6
+            SakuraDocument.askUsePreviousEncoding = saved.6
         }
         func line(_ s: String) -> String { s.replacingOccurrences(of: "\r\n", with: "<LF>").replacingOccurrences(of: "\n", with: "<LF>") }
         MacroHost.showError = { title, message in dialogs.append("dialog=" + line(message)); _ = title }
@@ -352,15 +352,14 @@ final class Step64DumpTests: XCTestCase {
             let utf16 = Array(def.utf16.prefix(max))
             return String(utf16CodeUnits: utf16, count: utf16.count)
         }
-        // 宏 FileOpen：原版は今の窓口が無題で未変更なら同じ窓口に読む（CDocFileOperation::FileLoad の IsAcceptLoad）。
-        // Mac 版は新しい窓口に非同期で開くので（差異表に記録）、文字コード・改行・BOM のバイトを比べるためにここでは同じ窓口に読む
-        var macroDocument: SakuraDocument?
-        MacroHost.openFile = { path, charset in
-            let url = URL(fileURLWithPath: path)
-            if charset != Int(ECEncodingAutoDetect) && EditorCore.isValidEncoding(charset) {
-                SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = charset
-            }
-            macroDocument?.replace(with: url)
+        // 第 65 步：宏 FileOpen は本物の処理（無題・未変更の窓口に読む）。前回と違う文字コードの問い合わせ（原版 STR_ERR_DLGEDITDOC6）は
+        // Windows の CI と同じく文字を記録して「はい」（前回の文字コード）
+        SakuraDocument.askUsePreviousEncoding = { path, current, previous in
+            let currentName = EditorCore.name(ofEncoding: current), previousName = EditorCore.name(ofEncoding: previous)
+            dialogs.append("dialog=" + line(String(
+                format: "%@\n\nこのファイルを文字コード %@ で開こうとしていますが、前回は別の文字コード %@ で開かれています。\n前回と同じ文字コードを使いますか？\n\n・[はい(Y)]  ＝%@\n・[いいえ(N)]＝%@\n",
+                path, currentName, previousName, previousName, currentName)))
+            return true
         }
         MacroHost.showWarning = { message in dialogs.append("dialog=" + line(message)) }
         JSMacroRunner.popup = { text, _, title, _ in dialogs.append("dialog=" + line(text)); _ = title; return 1 }
@@ -378,7 +377,6 @@ final class Step64DumpTests: XCTestCase {
             NSDocumentController.shared.addDocument(document)
             document.makeWindowControllers()
             documents.append(document)
-            macroDocument = document
             document.showWindows()
             let view = try XCTUnwrap(document.editorWindowController?.textView)
             view.window?.makeFirstResponder(view)

@@ -227,8 +227,12 @@ extension SakuraDocument {
             finished = true
         }
         let deadline = Date().addingTimeInterval(60)
+        // 第 65 步：保存前の確認（文字が失われる・改行コードの混在）のシートを押せるように、イベントも配る
+        // （RunLoop.run だけではクリック・キーが窓口に届かず、確認が閉じられないまま待ち続けた）
         while !finished && Date() < deadline {
-            RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.05))
+            if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
+                NSApp.sendEvent(event)
+            }
         }
         macroSaveSettings = nil
         return saveError

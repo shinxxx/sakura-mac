@@ -156,11 +156,12 @@ final class EditorDrawingTests: XCTestCase {
         view.doCommand(by: #selector(NSResponder.deleteBackward(_:)))
         XCTAssertEqual(document.line(at: 0), "")
 
-        // 输入法开始输入时也先删掉选择范围
+        // 第 65 步：输入法开始输入时不删掉选择范围（原版），确定时替换
         view.insertText("hello", replacementRange: notFound)
         view.doCommand(by: #selector(NSResponder.moveToBeginningOfLineAndModifySelection(_:)))
         view.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0), replacementRange: notFound)
-        XCTAssertEqual(document.line(at: 0), "")
+        XCTAssertEqual(document.line(at: 0), "hello")
+        XCTAssertNotNil(view.selection, "输入中选择范围留着")
         view.unmarkText()
         XCTAssertEqual(document.line(at: 0), "か")
     }

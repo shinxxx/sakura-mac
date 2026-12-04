@@ -390,8 +390,6 @@
 "ライセンス情報" = "Licenses";
 /* バージョン情報（Mac 版） */
 "ライセンス情報…" = "Licenses…";
-/* STR_CODECHECKER_LOSESOME_SAVE */
-"一部の文字情報が、セーブ時の変換により失われました" = "lose some char info by saving encoding conversion.";
 /* STR_CODECHECKER_LOSESOME_ROAD */
 "一部の文字情報が、ロード時の変換により失われました" = "lose some char info by loading encoding conversion.";
 /* STR_PROPCOMTAB_TAB_POS_TOP */

@@ -2301,6 +2301,10 @@ public:
 	*/
 	void BeginEdit();
 	void EndEdit();
+	//! 第 65 步：BeginEdit の入れ子の深さ（原版 COpeBlk の参照カウント。マクロの AddRefUndoBuffer・SetUndoBuffer・CommitUndoBuffer）
+	int EditDepth() const;
+	//! 第 65 步：開いている編集のまとまりにカーソル位置の操作を足す（原版 F_APPENDUNDOBUFFERCURSOR の CMoveCaretOpe）。まとまりがなければ何もしない
+	void AppendMoveCaret(const Position& caret);
 
 	/*!
 		加到文档的最后，不记入撤销（第 43 步：Grep 的结果。原版 Command_ADDTAIL，Grep 中 m_bDoing_UndoRedo）。
@@ -2315,7 +2319,7 @@ public:
 
 	bool CanUndo() const;
 	bool CanRedo() const;
-	//! BeginEdit 中的操作块里已经有操作（第 59 步：宏的 IsPossibleUndo。Mac 版把宏全体作为一个撤销单位，宏的 Undo 先结束这个块）
+	//! BeginEdit 中的操作块里已经有操作（第 59 步：宏的 IsPossibleUndo。宏的 Undo 先结束这个块）
 	bool HasOpenEdit() const;
 	//! 撤销。@param[out] pCaret 撤销后的光标位置（原版 Command_UNDO 的移动位置）
 	Result Undo(Position* pCaret = nullptr);

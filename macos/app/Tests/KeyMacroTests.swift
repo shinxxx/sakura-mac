@@ -6,7 +6,7 @@ import AppKit
 import EditorBridge
 import XCTest
 
-/// キーマクロ（第 45 步）：記録（入力・キー・キー割り当て・ダイアログ）→ RecKey.mac → 実行（一つの取り消し単位）、
+/// キーマクロ（第 45 步）：記録（入力・キー・キー割り当て・ダイアログ）→ RecKey.mac → 実行（第 65 步から命令ごとの取り消し単位）、
 /// 保存・読み込み（ファイルの選択は差し替え）、読み込みエラーのメッセージ、記録する引数（原版 AddLParam）、
 /// MacroHost の命令・関数（原版 HandleCommand・HandleFunction）。
 /// キーマクロの文法と保存の形式は核心库的测试（test-mac-macro.cpp）で確かめる
@@ -115,11 +115,13 @@ final class KeyMacroTests: XCTestCase {
         XCTAssertTrue(saved.contains("Left(0);\t// "), saved)
         XCTAssertTrue(errors.isEmpty)
 
-        // 実行すると同じ編集になり、一回の「元に戻す」で全部戻る
+        // 実行すると同じ編集になる。第 65 步：原版と同じく命令ごとに一つの取り消し単位（Char 5 回と Delete で 6 回）
         let before = view.document.text
         view.execKeyMacro(nil)
         XCTAssertEqual("abXabXcc", view.document.text)	// カーソル（X の後）から同じ操作
         view.undo(nil)
+        XCTAssertEqual("abXabX\r\ncc", view.document.text, "最後の Delete（改行の削除）だけ戻る")
+        for _ in 0..<5 { view.undo(nil) }
         XCTAssertEqual(before, view.document.text)
         XCTAssertTrue(errors.isEmpty, "\(errors)")
     }
@@ -301,10 +303,14 @@ final class KeyMacroTests: XCTestCase {
         XCTAssertEqual(.int(2), MacroHost.handleFunction(MacroHost.Code.getLineCode, [], view: view))
         XCTAssertTrue(run("ChgmodEOL(2);"))	// 2 は何もしない（原版）
         XCTAssertEqual(.lf, view.document.newLineEol)
-        // 一つの取り消し単位
+        // 第 65 步：命令ごとに一つの取り消し単位（原版 CViewCommander::HandleCommand ごとの COpeBlk）
         let before = view.document.text
         XCTAssertTrue(run("GoFileEnd(0);\r\nInsText('A');\r\nInsText('B');\r\nChar(13);"))
-        XCTAssertNotEqual(before, view.document.text)
+        XCTAssertEqual(before + "AB\n", view.document.text)
+        view.undo(nil)
+        XCTAssertEqual(before + "AB", view.document.text)
+        view.undo(nil)
+        XCTAssertEqual(before + "A", view.document.text)
         view.undo(nil)
         XCTAssertEqual(before, view.document.text)
     }

@@ -322,6 +322,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 选择的起点（逻辑位置）。nil 时没有选择。普通选择是起点到光标之间（原版 CViewSelect）
     var selectionAnchor: EditorPosition?
+    /// 第 65 步：選択の終わりが文書の外（最後の行の次の行の先頭）になったとき（selectRows）
+    var selectionEndBeyondText: (anchor: EditorPosition, caret: EditorPosition, to: EditorLayoutPosition)?
     /// 矩形选择（原版 Alt+拖动，Mac 版 Option+拖动）
     var isBoxSelection = false
     /// 矩形选择的起点和终点：画面上的行和横向位置（文字区域里的点，按桁对齐）
@@ -2230,6 +2232,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         pasteBoxText(text)
     }
 
+    /// 第 65 步：矩形テキスト挿入（マクロ InsBoxText。原版 Command_INSBOXTEXT → Command_PASTEBOX）
+    func insertBoxText(_ text: String) {
+        guard !hasMarkedText() else { return }
+        pasteBoxText(text)
+    }
+
     /// 原版 Command_PASTEBOX：先删除选择范围，从光标的位置矩形贴付，光标留在开始的位置
     private func pasteBoxText(_ text: String) {
         var at = caretLayoutPosition
@@ -2310,7 +2318,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         caret = logicPosition(row: bottom, x: 0)
         textChanged()
         selectionAnchor = anchor
+        // 第 65 步：選択の終わりが最後の行の次の行の先頭（文書の外）のとき、原版は選択範囲をそのまま持ち、カーソルだけ文書の終わりに収める
+        // （Command_INDENT・Command_UNINDENT の GetSelect() = sSelectOld）。マクロの GetSelectLineTo・GetSelectColmTo はその位置を返す
+        if bottom >= document.layoutLineCount && !Self.same(anchor, caret) {
+            selectionEndBeyondText = (anchor: anchor, caret: caret, to: EditorLayoutPosition(line: bottom, x: 0))
+        }
         needsDisplay = true
+    }
+
+    /// 第 65 步：文書の外の選択の終わり（selectRows）。カーソル・選択の起点が変わったら使わない
+    var macroSelectionEndBeyondText: EditorLayoutPosition? {
+        guard let beyond = selectionEndBeyondText, let anchor = selectionAnchor, !isBoxSelection,
+              Self.same(anchor, beyond.anchor), Self.same(caret, beyond.caret) else { return nil }
+        return beyond.to
     }
 
     /// Enter（原版 Command_WCHAR の改行）：选择范围删除后，插入输入用的换行符和オートインデント
@@ -2527,21 +2547,25 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     // 編集 > 元に戻す / やり直し（F_UNDO / F_REDO）
     @objc func undo(_ sender: Any?) {
         guard !hasMarkedText(), document.canUndo else { return }
-        if document.undo() == .success { afterUndoRedo() }
+        var moved = EditorPosition()
+        if document.undo(caret: &moved) == .success { afterUndoRedo(moved) }
     }
 
     @objc func redo(_ sender: Any?) {
         guard !hasMarkedText(), document.canRedo else { return }
-        if document.redo() == .success { afterUndoRedo() }
+        var moved = EditorPosition()
+        if document.redo(caret: &moved) == .success { afterUndoRedo(moved) }
     }
 
-    private func afterUndoRedo() {
-        // 第 30 步移植原版的撤销后光标位置之前，先把光标放到范围内
+    /// 第 65 步：原版 Command_UNDO・Command_REDO と同じく、選択を解除して（Command_CANCEL_MODE）カーソルを
+    /// 取り消した最初の操作の前（やり直しは最後の操作の後）へ移す。範囲の外なら範囲の中に収める
+    private func afterUndoRedo(_ moved: EditorPosition) {
+        clearSelection()
         let end = document.endPosition
-        if caret.line > end.line || (caret.line == end.line && caret.column > end.column) {
+        if moved.line > end.line || (moved.line == end.line && moved.column > end.column) {
             caret = end
         } else {
-            caret = EditorPosition(line: caret.line, column: min(caret.column, lineLength(caret.line)))
+            caret = EditorPosition(line: max(0, moved.line), column: min(max(0, moved.column), lineLength(max(0, moved.line))))
         }
         textChanged()
     }
@@ -2600,6 +2624,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         // 没有未确定文字时的空确定（例：日文输入法把「かな」键当作确定空文字）不删除选择范围（也不算命令）
         if text.isEmpty && !hasMarkedText() && replacementRange.location == NSNotFound && reconvertDeletion == nil { return }
+        // 第 65 步：選択範囲があるときの変換を空で確定（取り消し）：選択範囲はそのまま（原版は確定まで選択範囲を残す）
+        if text.isEmpty && hasMarkedText() && selection != nil && replacementRange.location == NSNotFound && reconvertDeletion == nil {
+            clearMarkedText()
+            contentDidChange(keepCaches: true)
+            return
+        }
         document.commandExecCount += 1	// 原版 F_WCHAR・F_IME_CHAR も HandleCommand で ++m_nCommandExecNum
         recordKeyMacro(typed: text, fromInputMethod: hasMarkedText())	// 第 45 步：キーマクロの記録（Char・CharIme）
         // 第 44 步：インクリメンタルサーチ中の文字入力は検索文字列に（原版 F_WCHAR、F_IME_CHAR → F_ISEARCH_ADD_CHAR）
@@ -2622,7 +2652,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             overwrite(text)
             return
         }
-        var range = hasMarkedText() ? EditorRange(from: caret, to: caret) : insertionRange
+        // 第 65 步：変換の確定も選択範囲を置き換える（変換を始めたときには消さない。原版 WM_IME_COMPOSITION の確定 → Command_IME_CHAR）
+        var range = insertionRange
         if replacementRange.location != NSNotFound {
             let from = position(ofOffset: documentOffset(fromVirtual: replacementRange.location))
             let to = position(ofOffset: documentOffset(fromVirtual: NSMaxRange(replacementRange)))
@@ -2638,12 +2669,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             inputContext?.discardMarkedText()
             return
         }
-        // 开始输入时有选择范围：先删掉（与直接输入文字时相同）
-        if !hasMarkedText() && replacementRange.location == NSNotFound {
-            // 矩形选择时保留选择，确定后每行插入（insertText）
-            if let selection {
-                replace(selection, with: "")
-            }
+        // 第 65 步：开始输入时有选择范围：不删掉，确定时再用确定的文字替换（撤销一次就恢复）。Esc 取消转换时选择范围不变（原版相同）。
+        // 未确定文字显示在选择范围的后面（光标放到选择范围的末尾）。矩形选择也保留，确定后每行插入（insertText）
+        if !hasMarkedText() && replacementRange.location == NSNotFound, let selection, !Self.same(caret, selection.to) {
+            selectionAnchor = selection.from
+            caret = selection.to
         }
         // 重新转换等：输入法要求把文档里的一段换成未确定文字
         if replacementRange.location != NSNotFound {
@@ -2712,7 +2742,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let text = markedText.string
         if commitReconversion(text) { return }
         clearMarkedText()
-        replace(EditorRange(from: caret, to: caret), with: text)
+        replace(insertionRange, with: text)	// 第 65 步：選択範囲があれば置き換える
     }
 
     func selectedRange() -> NSRange {

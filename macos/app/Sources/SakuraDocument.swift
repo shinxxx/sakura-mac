@@ -58,6 +58,8 @@ final class SakuraDocument: NSDocument {
 
     /// 打开时有的字符不能用这个编码表示（窗口显示后告诉用户，原版 CCodeChecker::OnFinalLoad）
     private(set) var lostSomeOnLoad = false
+    /// 第 65 步：同じ窓口に読んだ（replace(with:)）ファイル。上書き保存で NSDocument の「移動されました」の確認を通らない
+    var loadedInPlaceURL: URL?
     /// 保存对话框追加的部分（prepareSavePanel 里建立）
     private var saveAccessory: FileDialogAccessory?
     /// 下一次写出用的设置（保存前的检查之后决定）。没有时沿用现在的编码和 BOM，不转换换行符
@@ -227,6 +229,14 @@ final class SakuraDocument: NSDocument {
     /// （NSDocument の「ほかのアプリケーションで変更されました」の確認を出さない。原版は保存のときに確かめない）
     override func save(withDelegate delegate: Any?, didSave didSaveSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
         syncFileModificationDate()
+        // 第 65 步：同じ窓口に読んだファイル（閉じて開く・宏 FileOpen）の上書き保存。NSDocument の上書き保存は保存の前に
+        // 「書類“…”は移動されました」を確かめるが、NSDocument の読み込みを通らずに fileURL を設定した文書では、移動していなくても出る。
+        // 原版は確かめないので、そのファイルがあれば NSDocument の確認を通らずに保存する
+        if let url = fileURL, url == loadedInPlaceURL, FileManager.default.fileExists(atPath: url.path) {
+            save(to: url, ofType: fileType ?? NSDocumentController.shared.defaultType ?? "public.plain-text", for: .saveOperation,
+                 delegate: delegate, didSave: didSaveSelector, contextInfo: contextInfo)
+            return
+        }
         super.save(withDelegate: delegate, didSave: didSaveSelector, contextInfo: contextInfo)
     }
 
@@ -250,10 +260,9 @@ final class SakuraDocument: NSDocument {
         case .success:
             return
         case .lostSome:
-            // 原版 CCodeChecker::OnFinalSave
-            DispatchQueue.main.async { [self] in
-                showMessage(L10n.tr("一部の文字情報が、セーブ時の変換により失われました", comment: "STR_CODECHECKER_LOSESOME_SAVE"))
-            }
+            // 第 65 步：保存の後には知らせない。保存の前に「…一部の文字情報が失われます。保存処理を続行しますか？」で一度だけ確かめている
+            // （原版 CDocFileOperation::DoSaveFlow は結果をいつも SAVED_OK にするので、CCodeChecker::OnFinalSave の
+            // STR_CODECHECKER_LOSESOME_SAVE は出ない）
             return
         default:
             throw CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: url])
