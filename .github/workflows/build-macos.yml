@@ -1004,16 +1004,13 @@ jobs:
           name: store-screenshots
           path: macos/app/build/store-screenshots
 
-      # 第 66 步：その步で確かめる截图（ルーラー・バージョン情報など）を産物にする（Claude が CI から取り出して見る）
+      # 第 66 步：界面测试の截图（ルーラー・バージョン情報など。名前は manifest.json）を産物にする（Claude が CI から取り出して見る）
       - name: Upload step screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: step-screenshots
-          path: |
-            macos/app/build/ui-shots/*ruler*
-            macos/app/build/ui-shots/*license*
-            macos/app/build/ui-shots/manifest.json
-          if-no-files-found: warn
+          path: macos/app/build/ui-shots
+          retention-days: 7
 
       - name: Upload UI test results
         if: failure()
