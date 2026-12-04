@@ -609,7 +609,23 @@ jobs:
             $js = [IO.File]::ReadAllText($f.FullName).Replace('%DATA%', $data.Replace('\', '\\')).Replace('%OUT%', $out.Replace('\', '\\'))
             $tmp = Join-Path $env:RUNNER_TEMP $f.Name
             [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
-            try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out } catch { Write-Host "::warning::$($f.Name): $_" }
+            # 第 65 步：v2.4.3 の sakura.exe はときどき utf7-crlf.txt を開くところで止まる（3 回に 1〜2 回）。止まったらやり直す
+            # （設定ファイルを最初の試みの前の状態に戻し、出力を消してから。止まった回の途中経過も残す）
+            $iniDir = Split-Path $exe
+            $iniBackup = (New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\ini-backup-$($f.BaseName)").FullName
+            Get-ChildItem $iniDir -Filter '*.ini' | Copy-Item -Destination $iniBackup -Force
+            for ($try = 1; $try -le 3; $try++) {
+              if ($try -gt 1) {
+                Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
+                Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
+                Get-ChildItem $iniBackup -Filter '*.ini' | Copy-Item -Destination $iniDir -Force
+                $progress = Join-Path $out 'progress.log'
+                if (Test-Path $progress) { Write-Host "--- $($f.Name) try $($try - 1) progress (last 5)"; Get-Content $progress -Encoding Unicode | Select-Object -Last 5 | ForEach-Object { Write-Host $_ } }
+                Get-ChildItem $out | Remove-Item -Recurse -Force
+              }
+              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
+            }
             # 途中経過（止まったときにどこまで進んだか）
             $progress = Join-Path $out 'progress.log'
             if (Test-Path $progress) { Write-Host "--- $($f.Name) progress (last 15)"; Get-Content $progress -Encoding Unicode | Select-Object -Last 15 | ForEach-Object { Write-Host $_ } }
