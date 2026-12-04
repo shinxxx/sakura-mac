@@ -327,13 +327,8 @@ function Close-Dialog([IntPtr]$h) {
     return -not ([W]::IsWindow($h) -and [W]::IsWindowVisible($h))
 }
 
-# 対話框単位（MapDialogRect の 4×8 → 画素）
-function Dlu-Base([IntPtr]$dlg) {
-    $r = New-Object W+RECT
-    $r.Right = 400; $r.Bottom = 800
-    if (-not [W]::MapDialogRect($dlg, [ref]$r) -or $r.Right -eq 0) { return @(0, 0) }
-    return @(($r.Right / 400.0), ($r.Bottom / 800.0))
-}
+# 対話框単位は compare.py が原版のテンプレートの大きさとページの画素から求める（MapDialogRect は別のプロセスの対話框に使えない）
+function Dlu-Base([IntPtr]$dlg) { return @(0, 0) }
 function Rect-In([IntPtr]$h, [IntPtr]$dlg, $base) {
     $r = New-Object W+RECT
     [W]::GetWindowRect($h, [ref]$r) | Out-Null
