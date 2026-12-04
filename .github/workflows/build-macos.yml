@@ -1012,6 +1012,29 @@ jobs:
           path: macos/app/build/ui-shots
           retention-days: 7
 
+      # 第 66 步：その步で確かめる截图をログにも出す（产物のダウンロード先に届かない環境の Claude が取り出して見る。
+      # macos/tools/compare64/fetch.sh <run> build <dir> と同じ形：==BEGIN compare64== 〜 ==END compare64== の tar.gz の base64）
+      - name: Print step screenshots
+        working-directory: macos/app/build/ui-shots
+        run: |
+          python3 - <<'PY'
+          import json, os, tarfile
+          keys = ('ruler-', 'license-01')
+          names = []
+          for test in json.load(open('manifest.json')):
+              for a in test.get('attachments', []):
+                  human = a.get('suggestedHumanReadableName', '')
+                  if any(k in human for k in keys) and os.path.exists(a.get('exportedFileName', '')):
+                      names.append((a['exportedFileName'], human))
+          with tarfile.open('/tmp/step-shots.tar.gz', 'w:gz') as tar:
+              for f, human in names:
+                  tar.add(f, arcname=human.replace('/', '_'))
+          print('step screenshots:', [h for _, h in names])
+          PY
+          echo "==BEGIN compare64=="
+          base64 -i /tmp/step-shots.tar.gz | fold -w 76
+          echo "==END compare64=="
+
       - name: Upload UI test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
