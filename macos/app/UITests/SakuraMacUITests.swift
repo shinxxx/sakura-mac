@@ -3403,9 +3403,11 @@ final class SakuraMacUITests: XCTestCase {
         } else {
             XCTFail("App の一時フォルダーのファイル")
         }
-        // 命令ごとに一つの取り消し単位：IndentTab → InsBoxText → B → A
+        // 命令ごとに一つの取り消し単位：IndentTab → InsBoxText → B → A。
+        // アウトプットウィンドウ（保存を確認しない）を閉じて、文書の窓口を前にする
+        output.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(waitFor { !output.exists }, "アウトプットウィンドウを閉じた")
         window.click()
-        editor.click()
         editor.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(waitFor { (editor.value as? String) == saved }, "IndentTab を戻す：\(editor.value ?? "")")
         editor.typeKey("z", modifierFlags: .command)
@@ -3428,12 +3430,14 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(sheet.staticTexts.matching(NSPredicate(format: "value CONTAINS '一部の文字情報が失われます'")).firstMatch.exists, "文字が失われる確認")
         keepScreenshot(app.windows.firstMatch, "step65-lossy-confirm")
         sheet.buttons["はい"].click()
-        let window = documentWindow(app, "s65l-sjis.txt")
-        XCTAssertTrue(window.waitForExistence(timeout: 10), "名前を付けて保存した")
+        XCTAssertTrue(waitFor(timeout: 10) { self.appTestFile(home: home, "s65l-sjis.txt") != nil }, "名前を付けて保存した")
         // 保存の後のメッセージは出ない
         XCTAssertFalse(waitFor(timeout: 3) { self.app.sheets.firstMatch.exists || self.app.dialogs.firstMatch.exists },
                        "保存の後に確認・メッセージを出さない")
-        XCTAssertNotNil(appTestFile(home: home, "s65l-sjis.txt"))
+        let window = app.windows.matching(NSPredicate(format: "title CONTAINS 's65l-sjis.txt'")).firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 5),
+                      "窓口は保存したファイル：\(app.windows.allElementsBoundByIndex.map(\.title))")
+        keepScreenshot(app.windows.firstMatch, "step65-lossy-saved")
     }
 
     /// 日文输入法：有选择范围时开始转换，选择范围的文字不消失；Esc 取消后选择范围还在；确定时替换，一次撤销恢复
