@@ -593,6 +593,14 @@ jobs:
           ./macos/tools/compare64/windows-dump.ps1 -SakuraExe $exe -OutDir compare64-windows
           Copy-Item sakura-version.txt compare64-windows/
 
+      # 成果物（artifact）を取れない環境でも読めるように、ログに tar.gz の base64 を書く（==BEGIN compare64== 〜 ==END compare64==）
+      - name: Print result
+        if: always()
+        shell: bash
+        run: |
+          tar czf compare64-windows.tgz --exclude=work compare64-windows
+          echo "==BEGIN compare64=="; base64 -w 120 compare64-windows.tgz; echo "==END compare64=="
+
       - name: Upload result
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -637,6 +645,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             -only-testing:SakuraMacTests/Step64DumpTests \
             test
+
+      - name: Print result
+        if: always()
+        run: |
+          tar czf compare64-mac.tgz compare64-mac
+          echo "==BEGIN compare64=="; base64 -b 120 -i compare64-mac.tgz; echo "==END compare64=="
 
       - name: Upload result
         if: always()
