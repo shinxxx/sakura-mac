@@ -293,10 +293,13 @@ final class Step64DumpTests: XCTestCase {
         guard let view = window.contentView else { return }
         view.layoutSubtreeIfNeeded()
         view.display()
-        // cacheDisplay は属性表・シートのページが黒くなるので、PDF に描かせてから白地の画像に（第 64 步）
-        let pdf = view.dataWithPDF(inside: view.bounds)
-        guard let image = NSImage(data: pdf),
-              let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width) * 2, pixelsHigh: Int(view.bounds.height) * 2,
+        // cacheDisplay だけでは窓口の地が透明（黒く見える）、PDF ではボタン・チェックボックスが描かれないので、
+        // cacheDisplay の画像を窓口の地の色の上に重ねる（第 64 步）
+        guard let cached = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: cached)
+        let image = NSImage(size: view.bounds.size)
+        image.addRepresentation(cached)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cached.pixelsWide, pixelsHigh: cached.pixelsHigh,
                                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                          colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
         rep.size = view.bounds.size
@@ -304,9 +307,23 @@ final class Step64DumpTests: XCTestCase {
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
         NSColor.windowBackgroundColor.setFill()
         NSRect(origin: .zero, size: view.bounds.size).fill()
-        image.draw(in: NSRect(origin: .zero, size: view.bounds.size))
+        image.draw(in: NSRect(origin: .zero, size: view.bounds.size), from: .zero, operation: .sourceOver, fraction: 1)
         NSGraphicsContext.restoreGraphicsState()
         try rep.representation(using: .png, properties: [:])?.write(to: url)
+        // 比べるために CALayer の描画でも撮る（<名前>-layer.png。どちらがボタンまで描けるか CI で確かめる）
+        if let layer = view.layer,
+           let layerRep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cached.pixelsWide, pixelsHigh: cached.pixelsHigh,
+                                           bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                           colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+           let context = NSGraphicsContext(bitmapImageRep: layerRep) {
+            let cg = context.cgContext
+            cg.setFillColor(NSColor.windowBackgroundColor.usingColorSpace(.deviceRGB)?.cgColor ?? .white)
+            cg.fill(CGRect(x: 0, y: 0, width: layerRep.pixelsWide, height: layerRep.pixelsHigh))
+            cg.scaleBy(x: CGFloat(layerRep.pixelsWide) / view.bounds.width, y: CGFloat(layerRep.pixelsHigh) / view.bounds.height)
+            layer.render(in: cg)
+            try layerRep.representation(using: .png, properties: [:])?
+                .write(to: url.deletingPathExtension().appendingPathExtension("layer.png"))
+        }
     }
 
     // MARK: - マクロ（WindowsCompare64*.js）
