@@ -180,13 +180,13 @@ final class Step66Tests: XCTestCase {
         let view = try makeView("abc\nあいう\n")
         let unit = Int(view.charWidth)
         view.setCaretLayout(EditorLayoutPosition(line: 0, x: unit * 10))
-        XCTAssertEqual(view.caret, EditorPosition(line: 0, column: 3), "論理位置は行末")
+        XCTAssertEqual([view.caret.line, view.caret.column], [0, 3], "論理位置は行末")
         XCTAssertEqual(view.caretLayout.x, unit * 10)
         XCTAssertEqual(view.caretRect.minX, view.textOriginX + CGFloat(unit * 10), accuracy: 0.01)
         // 全角の途中（1 桁目）
         view.setCaretLayout(EditorLayoutPosition(line: 1, x: unit))
         XCTAssertEqual(view.caretLayout.x, unit)
-        XCTAssertEqual(view.caret, EditorPosition(line: 1, column: 0))
+        XCTAssertEqual([view.caret.line, view.caret.column], [1, 0])
         // 普通に動かすと元に戻る
         view.setCaret(EditorPosition(line: 0, column: 1))
         XCTAssertNil(view.caretLayoutOverride)
