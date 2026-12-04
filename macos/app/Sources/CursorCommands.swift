@@ -160,10 +160,12 @@ extension EditorTextView {
         case .left: if box || caretLayoutOverride != nil { layoutLeft(box: box) } else { moveCaretLeft() }
         case .right: if box { layoutRightInBox() } else { moveCaretRight() }
         case .wordLeft, .wordRight:
-            // 第 66 步：行末より右のキャレット（原版のロジック位置が改行の後ろ）からの単語移動は行末へ
+            // 第 66 步：行末より右のキャレット（原版のロジック位置が改行の後ろ）からの単語移動：
+            // 左は行末へ、右は行末から右へ（次の行の頭。空白で始まる行なら最初の単語）
             let raw = caretLogicRaw
             if caretLayoutOverride != nil, raw.line < document.lineCount, raw.column > lineLength(raw.line) {
                 setCaret(EditorPosition(line: raw.line, column: lineLength(raw.line)))
+                if move == .wordRight { moveWord(left: false) }
             } else {
                 moveWord(left: move == .wordLeft)
             }
