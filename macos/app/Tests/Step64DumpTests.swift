@@ -177,6 +177,64 @@ final class Step64DumpTests: XCTestCase {
         }
     }
 
+    /// windows-dump.ps1 の $subDialogs と同じ：属性表のページのボタンで開く対話框（名前、機能番号、ページ、ボタンの ID）
+    static let subDialogs: [(String, Int, Int, String)] = [
+        ("IDD_WINPOSSIZE", 31112, 1, "IDC_BUTTON_WINSIZE"),
+        ("IDD_SAMECOLOR", 31111, 1, "IDC_BUTTON_SAMETEXTCOLOR"),
+        ("IDD_DIALOG_KEYWORD_SELECT", 31111, 1, "IDC_BUTTON_KEYWORD_SELECT"),
+        ("IDD_PLUGIN_OPTION", 31112, 17, "IDC_PLUGIN_OPTION"),
+    ]
+
+    func testSubDialogs() throws {
+        for (name, code, pageIndex, buttonID) in Self.subDialogs {
+            let view = try openSample()
+            let before = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
+            _ = CommandTable.perform(code, from: view)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            let sheetWindow = NSApp.windows.first { $0.isVisible && !before.contains(ObjectIdentifier($0)) && $0.windowController is PropSheetWindowController }
+            var lines = ["dialog \(name)", "none"]
+            if let window = sheetWindow, let sheet = window.windowController as? PropSheetWindowController, pageIndex < sheet.pageCount {
+                sheet.showPage(pageIndex)
+                let page = sheet.page(pageIndex)
+                if let button = Self.findIdentifier(page.view, buttonID) as? NSButton, button.isEnabled {
+                    var captured: [String]?
+                    var capturedWindow: NSWindow?
+                    let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
+                        MainActor.assumeIsolated {
+                            guard captured == nil, let modal = NSApp.modalWindow, modal !== window else { return }
+                            captured = self?.dumpWindow(name, modal)
+                            capturedWindow = modal
+                            NSApp.stopModal()
+                        }
+                    }
+                    RunLoop.main.add(timer, forMode: .common)
+                    button.performClick(nil)
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+                    timer.invalidate()
+                    capturedWindow?.orderOut(nil)
+                    if captured == nil, let attached = window.attachedSheet {
+                        captured = dumpWindow(name, attached)
+                        window.endSheet(attached)
+                    }
+                    lines = captured ?? ["dialog \(name)", "none"]
+                } else {
+                    lines = ["dialog \(name)", "none (button \(buttonID) not found or disabled)"]
+                }
+                sheet.cancel(nil)
+                window.orderOut(nil)
+            }
+            try write(lines, "\(name).txt", in: dialogDir)
+            for document in documents { document.close() }
+            documents = []
+        }
+    }
+
+    private static func findIdentifier(_ root: NSView, _ id: String) -> NSView? {
+        if root.identifier?.rawValue == id || root.accessibilityIdentifier() == id { return root }
+        for sub in root.subviews { if let v = findIdentifier(sub, id) { return v } }
+        return nil
+    }
+
     /// 命令を実行して、出てきた窓口（モーダルならモーダルの中で）を書く
     private func dumpCommand(_ name: String, _ code: Int, view: EditorTextView) throws {
         let before = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
@@ -290,8 +348,29 @@ final class Step64DumpTests: XCTestCase {
             let view = try XCTUnwrap(document.editorWindowController?.textView)
             view.window?.makeFirstResponder(view)
             dialogs = []
+            // マクロの中で出る確認（保存時の文字コード・改行コードの確認、文字コードの指定の確認など）：
+            // Windows の CI と同じく文字を記録して最初のボタン（はい・OK）で閉じる。モーダル（runModal）もシートも
+            let timer = Timer(timeInterval: 0.3, repeats: true) { _ in
+                MainActor.assumeIsolated {
+                    if let modal = NSApp.modalWindow {
+                        dialogs.append("dialog=" + line(Self.alertText(modal)))
+                        NSApp.stopModal(withCode: .alertFirstButtonReturn)
+                        modal.orderOut(nil)
+                    }
+                    for window in NSApp.windows {
+                        if let sheet = window.attachedSheet {
+                            dialogs.append("dialog=" + line(Self.alertText(sheet)))
+                            window.endSheet(sheet, returnCode: .alertFirstButtonReturn)
+                        }
+                    }
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            RunLoop.main.add(timer, forMode: .modalPanel)
+            defer { timer.invalidate() }
             view.execExternalMacro(path: macro.path, type: nil)
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            timer.invalidate()
             var lines = view.document.text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
             if lines.last == "" { lines.removeLast() }
             lines += dialogs
@@ -305,6 +384,17 @@ final class Step64DumpTests: XCTestCase {
             for document in documents { document.close() }
             documents = []
         }
+    }
+
+    /// メッセージボックス（NSAlert）の文字：押しボタン以外の文字を上から順に改行でつなぐ
+    static func alertText(_ window: NSWindow) -> String {
+        var texts: [String] = []
+        func walk(_ v: NSView) {
+            if let field = v as? NSTextField, !field.isEditable, !field.stringValue.isEmpty, !field.isHidden { texts.append(field.stringValue) }
+            for sub in v.subviews { walk(sub) }
+        }
+        if let content = window.contentView { walk(content) }
+        return texts.joined(separator: "\n")
     }
 
     // MARK: - 控件を行に
@@ -363,7 +453,8 @@ final class Step64DumpTests: XCTestCase {
             case let button as NSButton:
                 let type = buttonKind(button)
                 kind = type
-                extra = (type == "check" || type == "radio" ? " check=\(button.state == .on ? 1 : (button.state == .mixed ? 2 : 0))" : "") + " text=" + esc(button.title)
+                // チェック・ラジオか見分けられないことがあるので、状態はいつも書く（Windows も押しボタンは check=0）
+                extra = " check=\(button.state == .on ? 1 : (button.state == .mixed ? 2 : 0)) text=" + esc(button.title)
             case let stepper as NSStepper:
                 kind = "stepper"; extra = " pos=\(stepper.integerValue) min=\(Int(stepper.minValue)) max=\(Int(stepper.maxValue))"
             case let slider as NSSlider:
@@ -380,6 +471,7 @@ final class Step64DumpTests: XCTestCase {
                 extra = " text=" + esc(field.stringValue)
             case let scroll as NSScrollView:
                 if let outline = scroll.documentView as? NSOutlineView {
+                    outline.expandItem(nil, expandChildren: true)	// Windows の TreeView は畳んだ枝も読むので、全部開いてから
                     kind = "tree"
                     extra = " count=\(outline.numberOfRows)"
                     s = "ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=1 " + frameText(frame, scale) + extra
