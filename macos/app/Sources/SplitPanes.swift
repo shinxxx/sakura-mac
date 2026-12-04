@@ -425,14 +425,12 @@ final class EditorPaneArea: NSView {
 extension EditorWindowController {
     /// ペインのスクロールビュー（作り方は最初のペインと同じ）
     static func makePaneScrollView(_ view: EditorTextView) -> NSScrollView {
-        let scrollView = NSScrollView()
+        let scrollView = EditorPaneScrollView()	// 第 66 步：上端にルーラー
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.documentView = view
         // 第 66 步：ルーラー（原版 CRuler。本文の上。表示はカラー「ルーラー」の表示で決まる）
-        scrollView.hasHorizontalRuler = true
-        scrollView.horizontalRulerView = EditorRulerView(scrollView: scrollView, textView: view)
-        scrollView.rulersVisible = view.rulerShouldBeVisible
+        scrollView.installRuler(for: view)
         scrollView.setAccessibilityIdentifier("editorPane")	// 界面测试：ペインの見えている範囲（テキストビューの frame は文書全体の大きさ）
         return scrollView
     }

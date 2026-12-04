@@ -163,7 +163,8 @@ final class JSMacroTests: XCTestCase {
         load("say hello now")
         view.setCaret(EditorPosition(line: 0, column: 5))
         try runSample("SampleGetSelectxxx")
-        XCTAssertEqual(["5byte"], popups.map(\.text))
+        // 第 66 步：GetSelectColmFrom/To は原版と同じくレイアウトの内部単位（半角 1 桁 = 文字の幅）。「hello」5 桁
+        XCTAssertEqual(["\(5 * Int(view.charWidth))byte"], popups.map(\.text))
     }
 
     func testSampleIsInsMode() throws {

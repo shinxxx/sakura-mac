@@ -55,17 +55,23 @@ final class Step66Tests: XCTestCase {
 
     func testRulerIsAbovePaneText() throws {
         let view = try makeView("0123456789012345678901234567890\nabc")
-        let scrollView = try XCTUnwrap(view.enclosingScrollView)
-        let ruler = try XCTUnwrap(scrollView.horizontalRulerView as? EditorRulerView)
+        let scrollView = try XCTUnwrap(view.enclosingScrollView as? EditorPaneScrollView)
+        let ruler = try XCTUnwrap(scrollView.rulerView)
         XCTAssertTrue(view.color(.ruler).display, "既定ではカラー「ルーラー」を表示する")
-        XCTAssertTrue(scrollView.rulersVisible)
-        XCTAssertEqual(ruler.ruleThickness, EditorRulerView.rulerHeight + EditorRulerView.bottomSpace)
+        XCTAssertTrue(scrollView.isRulerVisible)
+        XCTAssertFalse(ruler.isHidden)
+        XCTAssertEqual(scrollView.rulerThickness, EditorRulerView.rulerHeight + EditorRulerView.bottomSpace)
         XCTAssertEqual(EditorRulerView.rulerHeight, 13, "原版の既定の高さ")
         // 本文はルーラーの下
+        scrollView.tile()
         scrollView.layoutSubtreeIfNeeded()
-        let rulerFrame = ruler.convert(ruler.bounds, to: scrollView)
-        let clipFrame = scrollView.contentView.convert(scrollView.contentView.bounds, to: scrollView)
-        XCTAssertLessThanOrEqual(rulerFrame.maxY, clipFrame.minY + 0.5, "ルーラー \(rulerFrame)、本文 \(clipFrame)")
+        // 窓の座標（下から上）：ルーラーの下端が本文の上端より上
+        let rulerFrame = ruler.convert(ruler.bounds, to: nil)
+        let clipFrame = scrollView.contentView.convert(scrollView.contentView.bounds, to: nil)
+        XCTAssertGreaterThanOrEqual(rulerFrame.minY, clipFrame.maxY - 0.5, "ルーラー \(rulerFrame)、本文 \(clipFrame)")
+        XCTAssertEqual(rulerFrame.height, scrollView.rulerThickness, accuracy: 0.5)
+        XCTAssertEqual(rulerFrame.maxY, scrollView.convert(scrollView.bounds, to: nil).maxY, accuracy: 0.5, "ペインの一番上")
+        XCTAssertEqual(scrollView.contentSize.height, scrollView.contentView.frame.height, accuracy: 0.5, "見える高さはルーラーの分を除く")
     }
 
     func testRulerTicksAndCaret() throws {
@@ -146,16 +152,17 @@ final class Step66Tests: XCTestCase {
     /// カラー「ルーラー」を表示しないとルーラーもない。ミニマップにはない
     func testRulerFollowsColorSetting() throws {
         let view = try makeView("abc")
-        let scrollView = try XCTUnwrap(view.enclosingScrollView)
-        XCTAssertTrue(scrollView.rulersVisible)
+        let scrollView = try XCTUnwrap(view.enclosingScrollView as? EditorPaneScrollView)
+        XCTAssertTrue(scrollView.isRulerVisible)
         var hidden = view.color(.ruler)
         hidden.display = false
         view.colors[EditorColorIndex.ruler.rawValue] = hidden
         view.updateRuler()
-        XCTAssertFalse(scrollView.rulersVisible)
+        XCTAssertFalse(scrollView.isRulerVisible)
+        XCTAssertTrue(scrollView.rulerView?.isHidden ?? false)
         view.reloadColors()
         view.updateRuler()
-        XCTAssertTrue(scrollView.rulersVisible)
+        XCTAssertTrue(scrollView.isRulerVisible)
     }
 
     // MARK: - 5〜13 スクロール（原版 CCaret::MoveCursor）

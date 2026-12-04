@@ -11,21 +11,21 @@ import EditorBridge
 /// 色はタイプ別設定のカラー「ルーラー」（表示しないときはルーラーもない）、高さは共通設定 > ウィンドウ「ルーラー高さ」、
 /// 本文との隙間は「ルーラーとテキストの隙間」（sakura.ini の nRulerHeight・nRulerBottomSpace）。
 /// 目盛り：1 桁ごとに小（3）、5 桁ごとに中（6）、10 桁ごとに大（上まで）と桁数 ÷ 10 の数字、折り返し桁にも大。
-/// Mac 版はペインのスクロールビューの横のルーラー（NSRulerView）として、本文と一緒に横にスクロールする。
-final class EditorRulerView: NSRulerView {
+/// Mac 版はペインのスクロールビュー（EditorPaneScrollView）の上端に置き、本文と一緒に横にスクロールする（描き直すときに本文の位置から桁を求める）。
+/// NSScrollView 自身のルーラー（horizontalRulerView）は本文の上に重なって浮かぶ（クリップビューが下に潜る）ので使わない。
+final class EditorRulerView: NSView {
     weak var textView: EditorTextView?
 
-    init(scrollView: NSScrollView, textView: EditorTextView) {
+    init(textView: EditorTextView) {
         self.textView = textView
-        super.init(scrollView: scrollView, orientation: .horizontalRuler)
-        reservedThicknessForMarkers = 0
-        reservedThicknessForAccessoryView = 0
-        ruleThickness = Self.thickness
+        super.init(frame: .zero)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.ruler)
         setAccessibilityIdentifier("ruler")
     }
 
     @available(*, unavailable)
-    required init(coder: NSCoder) {
+    required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
@@ -43,8 +43,6 @@ final class EditorRulerView: NSRulerView {
 
     /// ルーラーの部分の高さ（原版 GetAreaTop）
     static var thickness: CGFloat { rulerHeight + bottomSpace }
-
-    override var requiredThickness: CGFloat { ruleThickness }
 
     /// 数字の字体（原版：Arial、高さ = 1 − ルーラー高さ の LOGFONT）
     static func numberFont(height: CGFloat) -> NSFont {
@@ -139,6 +137,54 @@ final class EditorRulerView: NSRulerView {
     }
 }
 
+/// ペインのスクロールビュー（第 66 步）：上端にルーラー、その下にクリップビュー・縦のスクロールバー（原版 CEditView の GetAreaTop）
+final class EditorPaneScrollView: NSScrollView {
+    private(set) var rulerView: EditorRulerView?
+
+    /// ルーラーを付ける（makePaneScrollView）
+    func installRuler(for textView: EditorTextView) {
+        let ruler = EditorRulerView(textView: textView)
+        addSubview(ruler)
+        rulerView = ruler
+        rulerThickness = textView.rulerShouldBeVisible ? EditorRulerView.thickness : 0
+    }
+
+    /// ルーラーの部分の高さ（表示しないとき 0）
+    var rulerThickness: CGFloat = 0 {
+        didSet { if oldValue != rulerThickness { tile() } }
+    }
+
+    var isRulerVisible: Bool { rulerThickness > 0 }
+
+    /// 本文の見える大きさ（ルーラーの分を除く。fitFrameToContent など）
+    override var contentSize: NSSize {
+        let size = super.contentSize
+        return NSSize(width: size.width, height: max(0, size.height - rulerThickness))
+    }
+
+    override func tile() {
+        super.tile()
+        guard let ruler = rulerView else { return }
+        let t = rulerThickness
+        ruler.isHidden = t <= 0
+        guard t > 0 else { return }
+        // クリップビューと縦のスクロールバーを ルーラーの高さ だけ下げる
+        func pushDown(_ view: NSView) {
+            var f = view.frame
+            let cut = min(t, f.height)
+            f.size.height -= cut
+            if isFlipped { f.origin.y += cut }
+            view.frame = f
+        }
+        let clip = contentView.frame
+        pushDown(contentView)
+        if let scroller = verticalScroller, !scroller.isHidden, scroller.superview === self { pushDown(scroller) }
+        let top = isFlipped ? clip.minY : clip.maxY - t
+        ruler.frame = NSRect(x: clip.minX, y: top, width: max(0, bounds.width - clip.minX), height: t)
+        ruler.needsDisplay = true
+    }
+}
+
 extension EditorTextView {
     /// ルーラーを表示するか（タイプ別設定のカラー「ルーラー」の表示。ミニマップには出さない。原版 CEditView::Create）
     var rulerShouldBeVisible: Bool {
@@ -147,16 +193,13 @@ extension EditorTextView {
 
     /// ペインのルーラー（第 66 步）
     var rulerView: EditorRulerView? {
-        enclosingScrollView?.horizontalRulerView as? EditorRulerView
+        (enclosingScrollView as? EditorPaneScrollView)?.rulerView
     }
 
     /// ルーラーの表示・高さを設定に合わせ、描き直す
     func updateRuler() {
-        guard let scrollView = enclosingScrollView, let ruler = rulerView else { return }
-        let visible = rulerShouldBeVisible
-        let thickness = EditorRulerView.thickness
-        if ruler.ruleThickness != thickness { ruler.ruleThickness = thickness }
-        if scrollView.rulersVisible != visible { scrollView.rulersVisible = visible }
-        if visible { ruler.needsDisplay = true }
+        guard let scrollView = enclosingScrollView as? EditorPaneScrollView, let ruler = scrollView.rulerView else { return }
+        scrollView.rulerThickness = rulerShouldBeVisible ? EditorRulerView.thickness : 0
+        if scrollView.isRulerVisible { ruler.needsDisplay = true }
     }
 }
