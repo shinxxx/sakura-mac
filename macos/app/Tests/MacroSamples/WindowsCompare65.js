@@ -16,7 +16,7 @@ function put(name, value) {
 }
 function esc(s) {
 	return String(s).replace(/\r\n/g, "<CRLF>").replace(/\r/g, "<CR>").replace(/\n/g, "<LF>").replace(/\t/g, "<TAB>")
-		.replace(/\u0085/g, "<NEL>").replace(/ /g, "<LS>").replace(/ /g, "<PS>")
+		.replace(/\u0085/g, "<NEL>").replace(/\u2028/g, "<LS>").replace(/\u2029/g, "<PS>")
 		.replace(/[\x00-\x1f\x7f]/g, function (c) { return "<" + c.charCodeAt(0) + ">"; });
 }
 function clear() {
