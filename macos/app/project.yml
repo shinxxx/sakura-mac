@@ -261,6 +261,13 @@ targets:
       - path: Sources/WindowListDialog.swift
       # 第 62 步：右クリックメニュー・カスタムメニュー・CreateMenu
       - path: Sources/CustomMenus.swift
+      # 第 63 步：アウトプットウィンドウ・ファンクションキー・履歴の管理・プロファイル・コマンドライン引数
+      - path: Sources/OutputWindow.swift
+      - path: Sources/FunctionKeyBar.swift
+      - path: Sources/InputDialog.swift
+      - path: Sources/FavoriteDialog.swift
+      - path: Sources/ProfileManager.swift
+      - path: Sources/CommandLineOptions.swift
       # 第 30 步：第 18 步的编码样本（在 App 里打开再保存，字节不变）
       - path: ../core/tests/data/roundtrip
         type: folder

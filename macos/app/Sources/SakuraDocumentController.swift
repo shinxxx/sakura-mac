@@ -36,8 +36,16 @@ final class SakuraDocumentController: NSDocumentController {
     override func openDocument(withContentsOf url: URL, display displayDocument: Bool,
                                completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {
         let key = SakuraDocument.encodingKey(url)
+        // 第 63 步：起動のときに Finder・open から開いたファイルにもコマンドライン引数の指定を使う（引数のファイルは LaunchOptions が使う）
+        let launchFile = LaunchOptions.isLaunching && !LaunchOptions.openingOwnFile && LaunchOptions.current.hasFileOptions
+        if launchFile && LaunchOptions.current.charCode != 99 && SakuraDocument.requestedEncodings[key] == nil {
+            SakuraDocument.requestedEncodings[key] = EditorEncoding(LaunchOptions.current.charCode)
+        }
         super.openDocument(withContentsOf: url, display: displayDocument) { document, alreadyOpen, error in
             SakuraDocument.requestedEncodings.removeValue(forKey: key)
+            if launchFile, let view = (document as? SakuraDocument)?.editorWindowController?.textView {
+                LaunchOptions.apply(to: view, isNew: !alreadyOpen)
+            }
             completionHandler(document, alreadyOpen, error)
         }
     }

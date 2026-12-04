@@ -208,6 +208,11 @@ final class SakuraDocument: NSDocument {
                         grepKey = ""
                         contentDidChange()
                     }
+                    // 第 63 步：保存するとアウトプットウィンドウではなくなる（原版 CAppMode::OnAfterSave）
+                    if isOutputMode {
+                        isOutputMode = false
+                        contentDidChange()
+                    }
                     // 原版 CMruListener::OnAfterSave。另存为的新文件也记下访问权限（第 31 步）
                     addToRecent()
                     BookmarkStore.shared.remember(url)
@@ -397,6 +402,7 @@ final class SakuraDocument: NSDocument {
     /// 文字コードセット指定改了编码时，关闭时也要确认保存（原版 CEditDoc::OnFileClose 的 IsChgCodeSet，第 34 步）。
     /// 第 43 步：Grep の窓口は、共通設定「Grepモードで保存確認する」なら閉じるときいつも確認、でなければ確認しない（原版 OnFileClose）
     override var isDocumentEdited: Bool {
+        if isOutputMode { return false }	// 第 63 步：アウトプットウィンドウは保存を確認しない（原版 OnFileClose）
         if isGrepMode { return GrepDialogController.commonBool("bGrepExitConfirm") }
         return editor.isModified || editor.isEncodingChanged
     }
@@ -407,6 +413,8 @@ final class SakuraDocument: NSDocument {
     var isGrepMode = false
     /// Grep の条件（原版 CAppMode::m_szGrepKey。窓口のタイトル）
     var grepKey = ""
+    /// アウトプットウィンドウ（第 63 步。原版 CAppMode::IsDebugMode。OutputWindow.swift）
+    var isOutputMode = false
     /// 実行中の Grep（原版 m_bGrepRunning）
     var grepRunner: GrepRunner?
 
@@ -496,6 +504,8 @@ final class SakuraDocument: NSDocument {
                 let key = grepKey as NSString
                 return key.length > 32 ? key.substring(to: 32) + "..." : grepKey
             }
+            // 第 63 步：アウトプットウィンドウ（原版のタイトル ${w?…$:アウトプット$:…$}）
+            if isOutputMode && fileURL == nil { return EditorCore.resourceString(34876) }	// STR_CAPTION_ACTIVE_OUTPUT
             return fileURL == nil ? L10n.tr("(無題)", comment: "無題の文書の名前（原版 STR_NO_TITLE1）") : super.displayName
         }
         set { super.displayName = newValue }

@@ -1944,7 +1944,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if inputContext?.handleEvent(event) == true { return }
         beginMouseSelection(at: convert(event.locationInWindow, from: nil), flags: event.modifierFlags)
         // 第 43 步：Grep の窓口でダブルクリックしたらタグジャンプ（共通設定「ダブルクリックでタグジャンプ」。原版 OnLBUTTONDBLCLK）
-        if event.clickCount == 2 && isGrepMode && GrepDialogController.commonBool("bGTJW_LDBLCLK") {
+        if event.clickCount == 2 && (isGrepMode || isOutputMode) && GrepDialogController.commonBool("bGTJW_LDBLCLK") {	// 第 63 步：アウトプットも（原版 OnLBUTTONDBLCLK）
             selectionAnchor = nil
             tagJump(close: false)
         }

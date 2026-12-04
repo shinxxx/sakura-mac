@@ -374,6 +374,19 @@ extension EditorTextView {
         viewDiff(otherText, flags: dialog.flags)
     }
 
+    /// DIFF差分表示（F_DIFF。第 63 步。原版 Command_Diff(ファイル, オプション)）。
+    /// メニュー・キーからはファイルがないので「比較するファイルが見つかりません」（原版は引数なしで呼ぶと異常終了する）
+    @objc func diffCommand(_ sender: Any?) {
+        guard !hasMarkedText() else { return }
+        _ = readDiffFile("")
+    }
+
+    /// マクロの Diff(ファイル, オプション)（第 63 步。原版 CMacro の F_DIFF → Command_Diff）
+    func macroDiff(file: String, flags: Int) {
+        guard let text = readDiffFile(file) else { return }
+        viewDiff(text, flags: flags)
+    }
+
     /// 相手のファイルを読む（原版 Command_Diff の IsFileExists、MakeDiffTmpFile2）。沙盒：読めないときはフォルダーの許可を求める
     func readDiffFile(_ path: String) -> String? {
         let folder = (path as NSString).deletingLastPathComponent

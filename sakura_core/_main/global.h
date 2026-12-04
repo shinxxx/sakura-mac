@@ -168,5 +168,9 @@ struct SSearchOption{
 HINSTANCE G_AppInstance();
 
 LPCWSTR		GetProfileName() noexcept;
+#if !defined(_WIN32)
+//! Mac 版：プロファイル名を決める（第 63 步。原版の CCommandLine::SetProfileName の代わり。sakura.ini の場所が変わる）
+void		SetProfileName(LPCWSTR pszProfileName);
+#endif
 
 #endif /* SAKURA_GLOBAL_BD124BE7_A850_41F3_9F5D_8A4F0E45A4C9_H_ */

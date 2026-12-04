@@ -963,6 +963,14 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     func tableViewSelectionDidChange(_ notification: Notification) {
         if notifying { onSelect?() }
     }
+
+    /// 見出しを押した（第 63 步：履歴とお気に入りの管理の並べ替え。原版 LVN_COLUMNCLICK）
+    var onHeaderClick: ((_ column: Int) -> Void)?
+
+    func tableView(_ tableView: NSTableView, didClick tableColumn: NSTableColumn) {
+        guard let onHeaderClick, let column = Int(tableColumn.identifier.rawValue) else { return }
+        onHeaderClick(column)
+    }
 }
 
 /// ツリーの一項目（原版 TreeView の HTREEITEM）
@@ -1132,8 +1140,12 @@ final class PropTableView: NSTableView {
     var onRightClick: ((_ row: Int, _ column: Int) -> Void)?
     /// 文字キー（第 57 步：コントロールコードの入力の表記のキー。原版 LVN_KEYDOWN）。処理したら true
     var onCharacter: ((String) -> Bool)?
+    /// Delete キー（第 63 步：履歴とお気に入りの管理の「選択項目削除」。原版 LVN_KEYDOWN の VK_DELETE）。処理したら true
+    var onDeleteKey: (() -> Bool)?
 
     override func keyDown(with event: NSEvent) {
+        // ⌫（51）・⌦（117）
+        if event.keyCode == 51 || event.keyCode == 117, let onDeleteKey, onDeleteKey() { return }
         let flags = event.modifierFlags.intersection([.command, .control, .option])
         if flags.isEmpty, let onCharacter, let chars = event.charactersIgnoringModifiers, let scalar = chars.unicodeScalars.first,
            scalar.value > 0x20 && scalar.value < 0x7F, onCharacter(String(scalar).uppercased()) {

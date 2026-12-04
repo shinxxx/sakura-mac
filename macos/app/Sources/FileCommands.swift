@@ -118,6 +118,7 @@ extension SakuraDocument {
     func resetToUntitled() {
         addToRecent()		// ファイルを閉じるときのMRU登録
         editor.closeToUntitled()
+        isOutputMode = false	// 第 63 步：アウトプットウィンドウで「閉じて(無題)」すると普通の窓口（原版 CEditDoc::InitDoc）
         fileURL = nil
         fileModificationDate = nil
         fileSafety.watchUpdate = .query	// 第 46 步（原版 CEditDoc::InitDoc）

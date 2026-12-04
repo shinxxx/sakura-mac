@@ -224,6 +224,11 @@ App 正在运行时不装（请先退出）。构建号是「年月日.时分」
 - App 的 `WindowSplitTests`、界面测试 `testWindowSplitMiniMapAndArrange`（CI・Mac）。详见 [phase5-step60.md](phase5-step60.md)。
 
 
+## 输出窗口・Grep/DIFF 的命令・功能键・历史管理・配置文件・命令行参数（第 63 步）
+
+- 核心库 `test-mac-history-step63.cpp`、App 的 `Step63Tests`、与 Windows 版比较 `WindowsCompare63.js`（CI 的 `macro-windows`：读 sakura.exe 的アウトプットウィンドウ）。
+- 界面测试 `testStep63*`（CI・Mac）：真的带命令行参数启动 App，每个参数都有界面测试（-GROUP・-GOPT=U 不能做的理由见 [phase5-step63.md](phase5-step63.md)）。
+
 ## 别的桌面上的窗口的保存确认（2026-12-03）
 
 - 窗口在别的桌面（Space）上时，退出・关闭的「要保存吗」显示在那个桌面上、看不到，App 像是退不出。现在确认之前先把窗口移到当前桌面并把 App 调到前面（`Sources/WindowToUser.swift`）。

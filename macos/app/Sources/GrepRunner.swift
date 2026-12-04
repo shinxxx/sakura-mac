@@ -224,7 +224,72 @@ extension EditorTextView {
         guard let dialog = GrepDialogController(replace: false, state: state, currentFilePath: sakuraDocument?.fileURL?.path ?? "",
                                                 sourceToken: GrepCore.sourceToken(grepSourceID)),
               dialog.run(parent: window), let options = dialog.options else { return }
+        state.lastOptions = options
         grep(options, sources: state.fromThisText ? [grepSourceText()] : [])
+    }
+
+    /// Grep（F_GREP。第 63 步。原版 Command_GREP：ダイアログで決めた条件で実行する）。
+    /// Mac 版は Grep ダイアログを一度も OK していない窓口ではダイアログを出す（原版は空の条件で実行する）
+    @objc func grepCommand(_ sender: Any?) {
+        let state = grepDialogState
+        guard let options = state.lastOptions else {
+            showGrepDialog(sender)
+            return
+        }
+        grep(options, sources: state.fromThisText ? [grepSourceText()] : [])
+    }
+
+    /// Grep置換（F_GREP_REPLACE。第 63 步。原版 Command_GREP_REPLACE）。条件がないときはダイアログ
+    @objc func grepReplaceCommand(_ sender: Any?) {
+        guard let options = grepReplaceDialogState.lastOptions else {
+            showGrepReplaceDialog(sender)
+            return
+        }
+        if options.paste { options.pasteText = grepPasteText() }
+        grep(options, sources: [])
+    }
+
+    /// マクロの Grep・GrepReplace（第 63 步。原版 CMacro::HandleCommand の F_GREP・F_GREP_REPLACE と MakeGrepInfo）：
+    /// いつも新しい窓口に出す（原版は -GREPMODE で新しいエディタを起動）。flag は原版のマクロの値（省略時 5）、
+    /// charSet は 5 番目の引数（省略時 nil：flag の 0x10・0xff00 から）
+    func macroGrep(key: String, replacement: String?, file: String, folder: String, flag: Int, charSet: Int?) {
+        // 文字コードセット（原版：既定は SJIS、0x10 は自動判別、(flag >> 8) & 0xff が SJIS 以外の有効な値か自動判別ならそれ）
+        var code = 0	// CODE_SJIS
+        if flag & 0x10 != 0 { code = 99 }	// CODE_AUTODETECT
+        let n = (flag >> 8) & 0xff
+        if (1...8).contains(n) || n == 99 { code = n }
+        if let charSet { code = charSet }
+
+        let options = GrepOptions()
+        options.key = key
+        options.subFolder = flag & 0x01 != 0
+        options.matchCase = flag & 0x04 != 0
+        options.regularExpression = flag & 0x08 != 0
+        options.outputLineType = flag & 0x400020 == 0x20 ? 1 : flag & 0x400020 == 0x400000 ? 2 : 0
+        options.outputStyle = flag & 0xC0 == 0x40 ? 2 : flag & 0xC0 == 0x80 ? 3 : 1
+        options.wholeWord = flag & 0x10000 != 0
+        options.fileOnly = flag & 0x20000 != 0
+        options.baseFolder = flag & 0x40000 != 0
+        options.separateFolder = flag & 0x80000 != 0
+        options.exceptFileRegexp = flag & 0x800000 != 0
+        options.charSet = EditorEncoding(code)
+        if let replacement {
+            options.replace = true
+            options.replacement = replacement
+            options.paste = flag & 0x100000 != 0
+            options.backup = flag & 0x200000 != 0
+            if options.paste { options.pasteText = grepPasteText() }
+        }
+        // フォルダー（相対パスはこの文書のフォルダーから。原版は起動したエディタのカレントディレクトリ）
+        let base = document.path.isEmpty ? GrepDialogController.homeFolder : (document.path as NSString).deletingLastPathComponent
+        let folders = GrepCore.splitFolders(folder, base: base)
+        options.folders = GrepCore.joinFolders(folders)
+        options.files = file
+        if !folders.isEmpty && !FolderAccess.shared.ensureAccess(paths: folders, parent: window) { return }
+        // いつも新しい窓口（タイプは grepout）
+        guard let newDoc = Self.makeGrepDocument(), let newView = newDoc.editorWindowController?.textView else { return }
+        if newView.document.changeTypeTemporarily(GrepCore.outputTypeIndex) { newView.typeSettingsReloaded() }
+        GrepRunner(view: newView, options: options, sources: []).start()
     }
 
     /// 検索 > Grep置換（F_GREP_REPLACE_DLG。原版 Command_GREP_REPLACE_DLG）
@@ -241,6 +306,7 @@ extension EditorTextView {
         guard let dialog = GrepDialogController(replace: true, state: state, currentFilePath: sakuraDocument?.fileURL?.path ?? "",
                                                 sourceToken: GrepCore.sourceToken(grepSourceID)),
               dialog.run(parent: window), let options = dialog.options else { return }
+        state.lastOptions = options
         if options.paste {
             options.pasteText = grepPasteText()
         }
@@ -266,7 +332,7 @@ extension EditorTextView {
     func grep(_ options: GrepOptions, sources: [GrepSourceText]) {
         let doc = sakuraDocument
         let useThis = (isGrepMode && doc?.grepRunner == nil)
-            || (!document.isModified && doc?.fileURL == nil)
+            || (!document.isModified && doc?.fileURL == nil && !isOutputMode)	// 第 63 步：アウトプットでない（原版 Command_GREP）
         if useThis {
             if !document.isModified && document.lineCount == 0 && !isGrepMode {
                 // Grep タイプ別適用（拡張子 grepout のタイプ）

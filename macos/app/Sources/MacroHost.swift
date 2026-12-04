@@ -53,6 +53,8 @@ enum MacroHost {
         static let selectCountMode = 31144, redraw = 31360
         // 第 60 步
         static let topMost = 31334
+        // 第 63 步
+        static let traceOut = 32802, grep = 30911, grepReplace = 30913, diff = 30977
         // 値を返す関数
         static let getFilename = 40001, getSelected = 40002, expandParameter = 40003, getLineStr = 40004, getLineCount = 40005
         static let chgTabWidth = 40006, isTextSelected = 40007
@@ -85,7 +87,7 @@ enum MacroHost {
         Code.setQuoteString, Code.textWrapMethod, Code.changeType, 30210, 30211,
         Code.execExtMacro, Code.recKeyMacro, Code.saveKeyMacro, Code.loadKeyMacro, Code.execKeyMacro,
         Code.fileSaveAs, Code.putFile, Code.insFile, Code.fileOpen2, Code.setFontSize, Code.selectCountMode, Code.chgInsSpace,
-        Code.topMost,
+        Code.topMost, Code.traceOut, Code.grep, Code.grepReplace, Code.diff,
     ]
     /// handleFunction が値を返す関数（ここにない関数は nil）
     static let functionsHandledHere: Set<Int> = [
@@ -235,6 +237,29 @@ enum MacroHost {
             case Code.addTail: view.macroAddTail(text)
             default: _ = CommandTable.perform(code, from: view)	// 矩形テキスト挿入は Mac 版にまだない
             }
+        case Code.traceOut:
+            // 第 63 步：マクロ用アウトプットウインドウに出力（原版 F_TRACEOUT：引数がないと STR_ERR_DLGMACRO07）
+            guard let text = arg(0) else { return error(EditorCore.resourceString(34487)) }
+            view.traceOut(text, flags: int(1))
+        case Code.diff:
+            // 第 63 步：DIFF差分表示（原版 F_DIFF：引数がないと STR_ERR_DLGMACRO07）
+            guard let file = arg(0) else { return error(EditorCore.resourceString(34487)) }
+            view.macroDiff(file: file, flags: int(1))
+        case Code.grep, Code.grepReplace:
+            // 第 63 步：Grep・GrepReplace（原版 CMacro::HandleCommand の F_GREP・F_GREP_REPLACE）
+            guard let key = arg(0) else { return error(EditorCore.resourceString(34491)) }	// STR_ERR_DLGMACRO11
+            var index = 0
+            if code == Code.grepReplace {
+                if key.isEmpty { return error(EditorCore.resourceString(34491)) }
+                index = 1
+                if arg(1) == nil { return error(EditorCore.resourceString(34997)) }	// STR_ERR_DLGMACRO17
+            }
+            guard let file = arg(index + 1) else { return error(EditorCore.resourceString(34492)) }	// STR_ERR_DLGMACRO12
+            guard let folder = arg(index + 2) else { return error(EditorCore.resourceString(34493)) }	// STR_ERR_DLGMACRO13
+            let flag = arg(index + 3).map(wtoi) ?? 5
+            let charSet = args.count >= index + 5 ? wtoi(args[index + 4]) : nil
+            view.macroGrep(key: key, replacement: code == Code.grepReplace ? arg(1) : nil, file: file, folder: folder,
+                           flag: flag, charSet: charSet)
         case Code.chgCharset:
             // 文字コードセット指定：引数がないか CODE_NONE（-1）ならダイアログ
             let charset = arg(0).flatMap { $0.isEmpty ? nil : wtoi($0) } ?? -1
@@ -860,6 +885,7 @@ extension EditorTextView {
         v.selectedText = hasSelection ? macroSelectedText : currentTextForSearch()
         v.caret = caret
         v.grepMode = sakuraDocument?.isGrepMode ?? false
+        v.outputMode = sakuraDocument?.isOutputMode ?? false	// 第 63 步：$w アウトプットウィンドウ
         v.grepKey = sakuraDocument?.grepKey ?? ""
         v.macroPath = MacroHost.currentMacroPath
         v.recordingKeyMacro = KeyMacroRecorder.shared.isRecording(in: window)

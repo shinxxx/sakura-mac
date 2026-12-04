@@ -77,6 +77,9 @@ EDIT_SUPPORT_DIALOGS = [
     "IDD_CTRLCODE",		# 第 57 步：コントロールコードの入力（原版 CDlgCtrlCode）
     "IDD_PROPERTY_FILE",	# 第 58 步：ファイルのプロパティ（原版 CDlgProperty）
     "IDD_WINLIST",		# 第 61 步：ウィンドウ一覧（原版 CDlgWindowList）
+    "IDD_FAVORITE",		# 第 63 步：履歴とお気に入りの管理（原版 CDlgFavorite）
+    "IDD_PROFILEMGR",	# 第 63 步：プロファイルマネージャ（原版 CDlgProfileMgr）
+    "IDD_INPUT1",		# 第 63 步：文字の入力（原版 CDlgInput1：履歴の追加・編集、プロファイル名）
 ]
 
 # ファイルの安全機能（第 46 步。原版 CDlgFileUpdateQuery）

@@ -40,6 +40,7 @@ enum WindowBarSettings {
         case 31102: return statusBarKey
         case 31103: return tabBarKey
         case 31104: return MiniMapSettings.key	// 第 60 步：F_SHOWMINIMAP ミニマップの表示（MiniMap.swift）
+        case 31101: return FunctionKeyBarView.settingKey	// 第 63 步：F_SHOWFUNCKEY ファンクションキーの表示（FunctionKeyBar.swift）
         default: return nil
         }
     }
@@ -175,6 +176,20 @@ extension EditorWindowController {
             statusBar = nil
             container.statusBar = nil
             if !message.isEmpty { textView.sendStatusMessage(message) }
+        }
+        // 第 63 步：ファンクションキー（グループの数が変わったら作り直す）
+        if WindowBarSettings.isOn(FunctionKeyBarView.settingKey) {
+            if functionKeyBarView == nil || functionKeyBarView?.groupNum != FunctionKeyBarView.groupNum {
+                let bar = FunctionKeyBarView(frame: .zero)
+                bar.textView = textView
+                functionKeyBarView = bar
+                container.functionKeyBar = bar
+            }
+            container.functionKeyBarAtBottom = FunctionKeyBarView.atBottom
+            functionKeyBarView?.update(force: true)	// キー割り当てが変わったとき
+        } else if functionKeyBarView != nil {
+            functionKeyBarView = nil
+            container.functionKeyBar = nil
         }
         applyMiniMapSetting()	// 第 60 步：ミニマップ（MiniMap.swift）
         container.arrange()

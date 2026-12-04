@@ -76,6 +76,21 @@ HINSTANCE G_AppInstance()
 {
 	return nullptr;
 }
+
+namespace {
+//! Mac 版：起動時に指定されたプロファイル名（第 63 步。原版はコマンドラインの -PROF。App が核心库の Startup の前に決める）
+sakura::wstring g_profileName;
+} // namespace
+
+LPCWSTR GetProfileName() noexcept
+{
+	return g_profileName.c_str();
+}
+
+void SetProfileName(LPCWSTR pszProfileName)
+{
+	g_profileName = pszProfileName ? pszProfileName : LTEXT("");
+}
 #endif // defined(_WIN32)
 
 /*!

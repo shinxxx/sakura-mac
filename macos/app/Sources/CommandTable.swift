@@ -227,6 +227,16 @@ enum CommandTable {
         31104: #selector(EditorTextView.toggleWindowBar(_:)),		// F_SHOWMINIMAP ミニマップの表示（第 60 步。MiniMap.swift）
         30108: #selector(NSDocumentController.openDocument(_:)),	// F_FILEOPEN_DROPDOWN 開く(ドロップダウン)（ツールバーの▼は EditorToolbar.swift）
 
+        // 第 63 步：アウトプットウィンドウ・検索ボックス・Grep・DIFF・ファンクションキー・履歴の管理・プロファイルマネージャ
+        31370: #selector(EditorTextView.showOutputWindow(_:)),		// F_WIN_OUTPUT アウトプットウィンドウ表示（OutputWindow.swift）
+        30908: #selector(EditorTextView.focusSearchBox(_:)),		// F_SEARCH_BOX 検索(ボックス)（EditorToolbar.swift）
+        30911: #selector(EditorTextView.grepCommand(_:)),			// F_GREP Grep（GrepRunner.swift）
+        30913: #selector(EditorTextView.grepReplaceCommand(_:)),	// F_GREP_REPLACE Grep置換
+        30977: #selector(EditorTextView.diffCommand(_:)),			// F_DIFF DIFF差分表示（DiffCommands.swift）
+        31101: #selector(EditorTextView.toggleWindowBar(_:)),		// F_SHOWFUNCKEY ファンクションキーの表示（FunctionKeyBar.swift）
+        31113: #selector(EditorTextView.showFavoriteDialog(_:)),	// F_FAVORITE 履歴の管理（FavoriteDialog.swift）
+        30191: #selector(NSApplication.showProfileManager(_:)),	// F_PROFILEMGR プロファイルマネージャ（ProfileManager.swift）
+
         // ウィンドウ（第 26 步）
         31320: #selector(NSWindow.performClose(_:)),				// F_WINCLOSE 閉じる
         31360: #selector(EditorTextView.redrawCommand(_:)),			// F_REDRAW 再描画（第 55 步）
@@ -328,6 +338,11 @@ enum CommandTable {
         if let view = responder as? EditorTextView { KeyMacroRecorder.shared.record(code, view: view) }
         let sender = CommandSender(code)
         if let responder, responder.tryToPerform(selector, with: sender) { return true }
+        // 書類の命令（保存など）：マクロの取消の窓口（モーダル）が開いているときは sendAction が書類に届かない（第 63 步）
+        if let document = (responder as? NSView)?.window?.windowController?.document as? NSDocument, document.responds(to: selector) {
+            document.perform(selector, with: sender)
+            return true
+        }
         return NSApp.sendAction(selector, to: nil, from: sender)
     }
 }

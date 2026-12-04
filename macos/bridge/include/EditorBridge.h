@@ -579,6 +579,72 @@ typedef NS_ENUM(NSInteger, ECUILanguage) {
 	ECUILanguageChinese NS_SWIFT_NAME(chinese) = 2,
 } NS_SWIFT_NAME(EditorUILanguage);
 
+//! プロファイル名の確認の結果（第 63 步。sakura::core::ProfileNameResult）
+typedef NS_ENUM(NSInteger, ECProfileNameResult) {
+	ECProfileNameResultOk = 0,
+	ECProfileNameResultUnchanged,
+	ECProfileNameResultInvalidChar,
+	ECProfileNameResultAlready,
+	ECProfileNameResultFileExists,
+	ECProfileNameResultRenameFailed,
+} NS_SWIFT_NAME(ProfileNameResult);
+
+//! プロファイルマネージャの設定（第 63 步。sakura::core::ProfileSettings：sakura_prof.ini）
+NS_SWIFT_NAME(ProfileSettings)
+@interface ECProfileSettings : NSObject
+@property (copy) NSArray<NSString *> *profiles;	//!< (default) 以外
+@property NSInteger defaultIndex;				//!< 0 が (default)、1〜 が profiles[n-1]、-1 はなし
+@property (copy) NSString *dllLanguage;
+@property BOOL defaultSelect;					//!< 「デフォルト設定にして起動」
+@end
+
+//! 履歴の種類（第 63 步。sakura::core::HistoryKind：原版 CDlgFavorite のタブの順）
+typedef NS_ENUM(NSInteger, ECHistoryKind) {
+	ECHistoryKindFile = 0,
+	ECHistoryKindFolder,
+	ECHistoryKindExceptMRU,
+	ECHistoryKindSearchKey,
+	ECHistoryKindReplaceKey,
+	ECHistoryKindGrepFile,
+	ECHistoryKindGrepFolder,
+	ECHistoryKindCommand,
+	ECHistoryKindCurrentDir,
+} NS_SWIFT_NAME(HistoryKind);
+
+//! ある種類の履歴（第 63 步。sakura::core::HistoryList：原版 CRecent）
+NS_SWIFT_NAME(HistoryList)
+@interface ECHistoryList : NSObject
+- (instancetype)initWithKind:(ECHistoryKind)kind NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property (class, readonly) NSInteger kindCount;
+@property (readonly) ECHistoryKind kind;
+//! 見出し（STR_DLGFAV_FILE 等）と扱い（原版 m_aFavoriteInfo）
+@property (readonly, copy) NSString *caption;
+@property (readonly) BOOL haveFavorite;
+@property (readonly) BOOL filePath;
+@property (readonly) BOOL haveView;
+@property (readonly) BOOL editable;
+@property (readonly) BOOL addExcept;
+@property (readonly) NSInteger itemCount;
+@property (readonly) NSInteger viewCount;
+@property (readonly) NSInteger arrayCount;
+@property (readonly) NSInteger textMaxLength;
+- (NSString *)itemTextAtIndex:(NSInteger)index NS_SWIFT_NAME(itemText(_:));
+- (BOOL)isFavoriteAtIndex:(NSInteger)index NS_SWIFT_NAME(isFavorite(_:));
+- (BOOL)setFavorite:(BOOL)favorite atIndex:(NSInteger)index NS_SWIFT_NAME(setFavorite(_:at:));
+- (BOOL)deleteItemAtIndex:(NSInteger)index NS_SWIFT_NAME(deleteItem(_:));
+- (void)deleteAllItems;
+- (BOOL)deleteItemsNoFavorite;
+//! 存在しないパスの項目を削除。削除した数
+- (NSInteger)deleteNotFoundItems;
+- (BOOL)updateView;
+- (BOOL)appendItem:(NSString *)text NS_SWIFT_NAME(appendItem(_:));
+- (BOOL)editItemAtIndex:(NSInteger)index text:(NSString *)text NS_SWIFT_NAME(editItem(_:text:));
+- (NSInteger)findItem:(NSString *)text NS_SWIFT_NAME(findItem(_:));
+//! 1 列目の文字（原版 FormatFavoriteColumn）
++ (NSString *)columnLabelAtIndex:(NSInteger)index view:(BOOL)view NS_SWIFT_NAME(columnLabel(_:view:));
+@end
+
 NS_SWIFT_NAME(EditorCore)
 @interface ECCore : NSObject
 
@@ -696,6 +762,24 @@ NS_SWIFT_NAME(EditorCore)
 + (void)clearRecentFiles;
 //! 删除全部「最近使ったフォルダー」（第 39 步）
 + (void)clearRecentFolders;
+
+// ----- 第 63 步：プロファイル（sakura::core::SetProfileName 等。原版 CDlgProfileMgr のデータの部分） -----
+//! 起動するプロファイル（空は (default)）。+startup の前に設定する。設定フォルダーが <名前>/ の下になる
+@property (class, copy) NSString *profileName;
+//! sakura_prof.ini のパス
+@property (class, readonly, copy) NSString *profileSettingsFilePath;
+//! sakura_prof.ini を読む。ファイルがないとき nil
++ (nullable ECProfileSettings *)readProfileSettings;
+//! sakura_prof.ini を書く。失敗したとき NO
++ (BOOL)writeProfileSettings:(ECProfileSettings *)settings NS_SWIFT_NAME(writeProfileSettings(_:));
+//! プロファイルの設定フォルダー（末尾に "/"）
++ (NSString *)profileDirectory:(NSString *)name NS_SWIFT_NAME(profileDirectory(_:));
+//! 起動するプロファイル（原版 TrySelectProfile）。profileArgument は -PROF の値（なしは nil）。プロファイルマネージャを表示するとき nil
++ (nullable NSString *)selectStartupProfileShowingManager:(BOOL)showManager profileArgument:(nullable NSString *)profileArgument NS_SWIFT_NAME(selectStartupProfile(showManager:profileArgument:));
+//! 新しい名前の確認。names は一覧の全部（先頭が "(default)"）、skipIndex は名前変更の元の行（新規は -1）
++ (ECProfileNameResult)checkProfileName:(NSString *)name names:(NSArray<NSString *> *)names skipIndex:(NSInteger)skipIndex NS_SWIFT_NAME(checkProfileName(_:names:skipIndex:));
+//! 名前変更（設定フォルダーの名前も変える）
++ (ECProfileNameResult)renameProfile:(NSString *)oldName to:(NSString *)newName names:(NSArray<NSString *> *)names index:(NSInteger)index NS_SWIFT_NAME(renameProfile(_:to:names:index:));
 
 /*!
 	文字宽度用 Core Text 测量（第 27 步，原版用 GDI）。App 启动时调用一次。
