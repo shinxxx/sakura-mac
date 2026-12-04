@@ -134,6 +134,7 @@ extension SakuraDocument {
         editor.closeToUntitled()
         isOutputMode = false	// 第 63 步：アウトプットウィンドウで「閉じて(無題)」すると普通の窓口（原版 CEditDoc::InitDoc）
         fileURL = nil
+        loadedInPlaceURL = nil
         fileModificationDate = nil
         fileSafety.watchUpdate = .query	// 第 46 步（原版 CEditDoc::InitDoc）
         fileSafety.storeFileTime(nil)
@@ -158,8 +159,7 @@ extension SakuraDocument {
 
     /// 这个窗口换成 url 的文件（閉じて開く）。已经在别的窗口打开时显示那个窗口，这个窗口留下无题（原版相同）
     func replace(with url: URL) {
-        // 第 65 步：シンボリックリンク（/var → /private/var 等）を解決した URL にする。NSDocument は保存の前に
-        // ファイルの実体の場所と fileURL を比べ、違うと「書類“…”は移動されました」の確認を出す（閉じて開く・宏 FileOpen の後の上書き保存）
+        // シンボリックリンク（/var → /private/var 等）を解決した実体のパスにする（NSDocumentController が開くときと同じ）
         let url = Self.realFileURL(url)
         resetToUntitled()
         if let other = NSDocumentController.shared.document(for: url) {
@@ -178,6 +178,7 @@ extension SakuraDocument {
             return
         }
         fileURL = url
+        loadedInPlaceURL = url
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
         fileSafety.storeFileTime(url)	// 第 46 步：更新の監視
         BookmarkStore.shared.remember(url)

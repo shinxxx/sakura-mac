@@ -12,6 +12,6 @@
 | 18 | 宏 FileClose 后 FileOpen | 窗口无标题且未修改时在同一个窗口读入（原版 IsAcceptLoad），宏接着对这个文件操作 | `testMacroFileOpenLoadsIntoUntitledWindow`、界面测试 |
 | 19 | 指定编码打开时问「前回と同じ文字コードを使いますか？」 | App 本来就问；第 64 步的对照测试把打开换成了测试用的替身，所以没问。替身改成照原版回答「はい」，对照结果和 Windows 相同 | `testMacroFileOpenAsksPreviousEncoding`、`compare64-check` |
 | 20 | 会丢字的保存 | 保存前问一次，保存后不再提示「一部の文字情報が、セーブ時の変換により失われました」 | `testLossySaveAsksOnlyOnce`、界面测试 `testStep65LossySaveAsksOnce` |
-| 21 | 同一窗口读入后上書き保存出现「已被移动」 | 读入时把路径的符号链接解开（`/var` → `/private/var` 等），NSDocument 不再以为文件被移动了 | `testOverwriteAfterLoadingInSameWindowDoesNotSayMoved`、`compare64-check` |
+| 21 | 同一窗口读入后上書き保存出现「已被移动」 | NSDocument 的上書き保存在保存前确认「文件被移动了吗」，不经过 NSDocument 的读入而设定 fileURL 的文档即使没移动也会出这个确认。原版不确认：同一窗口读入的文件，文件还在时不经过这个确认直接保存（`loadedInPlaceURL`）。路径也用 realpath 解开符号链接 | `testOverwriteAfterLoadingInSameWindowDoesNotSayMoved`、`compare64-check` |
 
 CI 新加 `compare64-check`：拿第 64 步对照的两边的结果，用 `tools/compare64/check_fixed.py` 确认 14〜21 项的差异已经没有了。
