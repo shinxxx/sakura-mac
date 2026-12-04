@@ -34,6 +34,9 @@ enum TestCore {
                 return EditorTextView.defaultCoreMessageAnswer(type)
             }
         }
+        // 第 66 步：App と同じく同梱の更紗黒体を登録する（AppDelegate）。登録しないと既定の字体が Osaka-Mono・Menlo になり、
+        // 一つのクラスだけ走らせたとき（CI の Step64DumpTests）に半角の幅が 8 になって Windows 版の 7 と違った
+        _ = BundledFonts.register()
         EditorTextView.resetFont()	// 默认字体（第 28 步起字体可以改，测试用默认的）
         // 编码与上次不同时不出对话框（第 31 步。runModal 会让测试停住）：用这次的编码
         SakuraDocument.askUsePreviousEncoding = { _, _, _ in false }
