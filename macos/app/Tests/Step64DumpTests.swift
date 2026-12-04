@@ -293,8 +293,19 @@ final class Step64DumpTests: XCTestCase {
         guard let view = window.contentView else { return }
         view.layoutSubtreeIfNeeded()
         view.display()
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
-        view.cacheDisplay(in: view.bounds, to: rep)
+        // cacheDisplay は属性表・シートのページが黒くなるので、PDF に描かせてから白地の画像に（第 64 步）
+        let pdf = view.dataWithPDF(inside: view.bounds)
+        guard let image = NSImage(data: pdf),
+              let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width) * 2, pixelsHigh: Int(view.bounds.height) * 2,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = view.bounds.size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSColor.windowBackgroundColor.setFill()
+        NSRect(origin: .zero, size: view.bounds.size).fill()
+        image.draw(in: NSRect(origin: .zero, size: view.bounds.size))
+        NSGraphicsContext.restoreGraphicsState()
         try rep.representation(using: .png, properties: [:])?.write(to: url)
     }
 
@@ -361,13 +372,14 @@ final class Step64DumpTests: XCTestCase {
             // Windows の CI と同じく文字を記録して最初のボタン（はい・OK）で閉じる。モーダル（runModal）もシートも
             let timer = Timer(timeInterval: 0.3, repeats: true) { _ in
                 MainActor.assumeIsolated {
-                    if let modal = NSApp.modalWindow {
+                    // 「マクロ実行中・・・」（原版 IDD_MACRORUNNING。Windows の CI も閉じない）は除く
+                    if let modal = NSApp.modalWindow, !Self.alertText(modal).hasPrefix("マクロ実行中") {
                         dialogs.append("dialog=" + line(Self.alertText(modal)))
                         NSApp.stopModal(withCode: .alertFirstButtonReturn)
                         modal.orderOut(nil)
                     }
                     for window in NSApp.windows {
-                        if let sheet = window.attachedSheet {
+                        if let sheet = window.attachedSheet, !Self.alertText(sheet).hasPrefix("マクロ実行中") {
                             dialogs.append("dialog=" + line(Self.alertText(sheet)))
                             window.endSheet(sheet, returnCode: .alertFirstButtonReturn)
                         }
