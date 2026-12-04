@@ -590,7 +590,9 @@ jobs:
         shell: powershell
         run: |
           $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
-          ./macos/tools/compare64/windows-dump.ps1 -SakuraExe $exe -OutDir compare64-windows
+          # v2.4.3 の公式版は Win32 だけなので、32 位の PowerShell で走らせる（別のプロセスの構造体・LRESULT のビット数を合わせる）
+          & "$env:WINDIR\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File ./macos/tools/compare64/windows-dump.ps1 -SakuraExe $exe -OutDir compare64-windows
+          if ($LASTEXITCODE -ne 0) { throw "windows-dump.ps1 failed: $LASTEXITCODE" }
           Copy-Item sakura-version.txt compare64-windows/
 
       # マクロ（MacroSamples/WindowsCompare64*.js）。%DATA% はデータのフォルダー、%OUT% はマクロが書くフォルダー（Mac 版の Step64DumpTests.testMacros と同じ）
@@ -607,10 +609,13 @@ jobs:
             $tmp = Join-Path $env:RUNNER_TEMP $f.Name
             [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
             try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out } catch { Write-Host "::warning::$($f.Name): $_" }
+            # 途中経過（止まったときにどこまで進んだか）
+            $progress = Join-Path $out 'progress.log'
+            if (Test-Path $progress) { Write-Host "--- $($f.Name) progress (last 15)"; Get-Content $progress -Encoding Unicode | Select-Object -Last 15 | ForEach-Object { Write-Host $_ } }
             # マクロが書いたファイルのバイト（Mac 版と同じ形：名前順（序数）、512 バイトまで 16 進）
             $result = Join-Path $out "$($f.BaseName).txt"
             $extra = @()
-            foreach ($w in (Get-ChildItem $out -File | Where-Object { $_.Name -notin @("$($f.BaseName).txt", 'macro.js', 'done.txt', 'error.txt') -and $_.Extension -ne '.png' } | Sort-Object { $_.Name } -Culture '')) {
+            foreach ($w in (Get-ChildItem $out -File | Where-Object { $_.Name -notin @("$($f.BaseName).txt", 'macro.js', 'done.txt', 'error.txt', 'progress.log') -and $_.Extension -ne '.png' } | Sort-Object { $_.Name } -Culture '')) {
               $b = [IO.File]::ReadAllBytes($w.FullName)
               $hex = -join ($b | Select-Object -First 512 | ForEach-Object { $_.ToString('x2') })
               $extra += "file=$($w.Name) size=$($b.Length) hex=$hex"

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Zlib
 #
 # 第 64 步（和 Windows 版全面对照）：Windows 官方版 sakura.exe の画面と設定を書き出す。
-# CI の compare64-windows で 64 位の PowerShell から走らせる（sakura.exe も x64）。
+# CI の compare64-windows で sakura.exe と同じビット数の PowerShell から走らせる（v2.4.3 の公式版は Win32 なので 32 位の PowerShell）。
 #   ini      : 何もない所から起動して終えたときの sakura.ini（既定の設定・キー割り当て・メニュー）→ default.ini
 #   menu     : メインメニュー（各サブメニューに WM_INITMENUPOPUP を送って作らせてから読む）→ menu-main.txt
 #   toolbar  : ツールバーのボタン（機能番号・状態）→ toolbar.txt
@@ -57,13 +57,15 @@ public static class W {
         public IntPtr hbmpItem;
     }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMenuItemInfoW(IntPtr hMenu, uint item, bool byPosition, ref MENUITEMINFO info);
-    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
-    [DllImport("kernel32.dll")] static extern IntPtr VirtualAllocEx(IntPtr proc, IntPtr addr, int size, uint type, uint protect);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr VirtualAllocEx(IntPtr proc, IntPtr addr, int size, uint type, uint protect);
     [DllImport("kernel32.dll")] static extern bool VirtualFreeEx(IntPtr proc, IntPtr addr, int size, uint type);
     [DllImport("kernel32.dll")] static extern bool WriteProcessMemory(IntPtr proc, IntPtr addr, byte[] buf, int size, out int written);
     [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr proc, IntPtr addr, byte[] buf, int size, out int read);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
 
+    // LRESULT を int に（64 位から 32 位のプロセスに送ると -1 が 0xFFFFFFFF で返る）
+    public static int SM(IntPtr h, uint m, IntPtr w, IntPtr l) { return unchecked((int)(long)SendMessage(h, m, w, l)); }
     public static string ClassOf(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
     // WM_GETTEXT（別のプロセスの Edit の中身も読める）
     public static string TextOf(IntPtr h) {
@@ -140,8 +142,9 @@ public static class W {
         public Remote(IntPtr hwnd) {
             uint pid; GetWindowThreadProcessId(hwnd, out pid);
             proc = OpenProcess(0x0008 | 0x0010 | 0x0020 | 0x0400, false, pid);
+            if (proc == IntPtr.Zero) throw new Exception("OpenProcess failed: hwnd=" + hwnd + " pid=" + pid + " error=" + Marshal.GetLastWin32Error());
             Mem = VirtualAllocEx(proc, IntPtr.Zero, Size, 0x1000, 0x04);
-            if (Mem == IntPtr.Zero) throw new Exception("VirtualAllocEx failed");
+            if (Mem == IntPtr.Zero) throw new Exception("VirtualAllocEx failed: pid=" + pid + " error=" + Marshal.GetLastWin32Error());
         }
         public void Write(int offset, byte[] data) { int w; WriteProcessMemory(proc, Mem + offset, data, data.Length, out w); }
         public byte[] Read(int offset, int n) { var b = new byte[n]; int r; ReadProcessMemory(proc, Mem + offset, b, n, out r); return b; }
@@ -154,23 +157,26 @@ public static class W {
     static byte[] Zero(int n) { return new byte[n]; }
     static void Put64(byte[] b, int o, long v) { Array.Copy(BitConverter.GetBytes(v), 0, b, o, 8); }
     static void Put32(byte[] b, int o, int v) { Array.Copy(BitConverter.GetBytes(v), 0, b, o, 4); }
+    // ポインター（sakura.exe と同じビット数の PowerShell で走らせる：v2.4.3 の公式版は Win32 だけ）
+    static readonly bool X64 = IntPtr.Size == 8;
+    static void PutPtr(byte[] b, int o, IntPtr v) { if (X64) Put64(b, o, (long)v); else Put32(b, o, (int)v); }
 
-    // タブの文字（TCM_GETITEMW。TCITEMW x64：mask 0、pszText 16、cchTextMax 24）
+    // タブの文字（TCM_GETITEMW。TCITEMW：mask 0、pszText 16/12、cchTextMax 24/16（x64/x86））
     public static string TabText(IntPtr tab, int i) {
         using (var r = new Remote(tab)) {
-            var item = Zero(64); Put32(item, 0, 0x0001); Put64(item, 16, (long)(r.Mem + 1024)); Put32(item, 24, 1000);
+            var item = Zero(64); Put32(item, 0, 0x0001); PutPtr(item, X64 ? 16 : 12, r.Mem + 1024); Put32(item, X64 ? 24 : 16, 1000);
             r.Write(0, item); r.Write(1024, Zero(2048));
             SendMessage(tab, 0x133C, (IntPtr)i, r.Mem);
             return r.ReadString(1024);
         }
     }
-    // ListView の見出し（HDM_GETITEMW。HDITEMW x64：mask 0、cxy 4、pszText 8、cchTextMax 24）
+    // ListView の見出し（HDM_GETITEMW。HDITEMW：mask 0、cxy 4、pszText 8、cchTextMax 24/16）
     public static List<string> HeaderItems(IntPtr header) {
         var list = new List<string>();
-        int n = (int)SendMessage(header, 0x1200, IntPtr.Zero, IntPtr.Zero);
+        int n = SM(header, 0x1200, IntPtr.Zero, IntPtr.Zero);
         using (var r = new Remote(header)) {
             for (int i = 0; i < n; i++) {
-                var item = Zero(72); Put32(item, 0, 0x0003); Put64(item, 8, (long)(r.Mem + 1024)); Put32(item, 24, 1000);
+                var item = Zero(72); Put32(item, 0, 0x0003); PutPtr(item, 8, r.Mem + 1024); Put32(item, X64 ? 24 : 16, 1000);
                 r.Write(0, item); r.Write(1024, Zero(2048));
                 SendMessage(header, 0x120B, (IntPtr)i, r.Mem);
                 int cxy = BitConverter.ToInt32(r.Read(4, 4), 0);
@@ -179,33 +185,33 @@ public static class W {
         }
         return list;
     }
-    // ListView の項目（LVM_GETITEMTEXTW。LVITEMW x64：iSubItem 8、pszText 24、cchTextMax 32）。チェックボックスは LVM_GETITEMSTATE
+    // ListView の項目（LVM_GETITEMTEXTW。LVITEMW：iSubItem 8、pszText 24/20、cchTextMax 32/24）。チェックボックスは LVM_GETITEMSTATE
     public static List<string> ListViewItems(IntPtr lv, int columns, int max) {
         var list = new List<string>();
-        int n = (int)SendMessage(lv, 0x1004, IntPtr.Zero, IntPtr.Zero);
-        uint ex = (uint)SendMessage(lv, 0x1037, IntPtr.Zero, IntPtr.Zero);	// LVM_GETEXTENDEDLISTVIEWSTYLE
+        int n = SM(lv, 0x1004, IntPtr.Zero, IntPtr.Zero);
+        uint ex = (uint)SM(lv, 0x1037, IntPtr.Zero, IntPtr.Zero);	// LVM_GETEXTENDEDLISTVIEWSTYLE
         using (var r = new Remote(lv)) {
             for (int i = 0; i < n && i < max; i++) {
                 var cols = new List<string>();
                 for (int c = 0; c < Math.Max(1, columns); c++) {
-                    var item = Zero(88); Put32(item, 8, c); Put64(item, 24, (long)(r.Mem + 1024)); Put32(item, 32, 1000);
+                    var item = Zero(88); Put32(item, 8, c); PutPtr(item, X64 ? 24 : 20, r.Mem + 1024); Put32(item, X64 ? 32 : 24, 1000);
                     r.Write(0, item); r.Write(1024, Zero(2048));
                     SendMessage(lv, 0x1073, (IntPtr)i, r.Mem);
                     cols.Add(Esc(r.ReadString(1024)));
                 }
                 string s = string.Join("\t", cols);
                 if ((ex & 0x4) != 0) {	// LVS_EX_CHECKBOXES
-                    int st = (int)SendMessage(lv, 0x102C, (IntPtr)i, (IntPtr)0xF000);
+                    int st = SM(lv, 0x102C, (IntPtr)i, (IntPtr)0xF000);
                     s = "[" + ((st >> 12) - 1) + "]" + s;
                 }
-                int sel = (int)SendMessage(lv, 0x102C, (IntPtr)i, (IntPtr)0x0002);	// LVIS_SELECTED
+                int sel = SM(lv, 0x102C, (IntPtr)i, (IntPtr)0x0002);	// LVIS_SELECTED
                 if (sel != 0) s = "*" + s;
                 list.Add(s);
             }
         }
         return list;
     }
-    // TreeView（TVM_GETNEXTITEM・TVM_GETITEMW。TVITEMW x64：mask 0、hItem 8、state 16、stateMask 20、pszText 24、cchTextMax 32）
+    // TreeView（TVM_GETNEXTITEM・TVM_GETITEMW。TVITEMW：mask 0、hItem 8/4、stateMask 20/12、pszText 24/16、cchTextMax 32/20）
     public static void TreeItems(IntPtr tv, List<string> lines, int max) {
         using (var r = new Remote(tv)) {
             IntPtr root = SendMessage(tv, 0x110A, IntPtr.Zero, IntPtr.Zero);	// TVGN_ROOT
@@ -214,7 +220,7 @@ public static class W {
     }
     static void TreeWalk(IntPtr tv, Remote r, IntPtr item, string indent, List<string> lines, int max) {
         for (; item != IntPtr.Zero && lines.Count < max; item = SendMessage(tv, 0x110A, (IntPtr)1, item)) {	// TVGN_NEXT
-            var b = Zero(64); Put32(b, 0, 0x0001 | 0x0008); Put64(b, 8, (long)item); Put32(b, 20, 0xFFFF); Put64(b, 24, (long)(r.Mem + 1024)); Put32(b, 32, 1000);
+            var b = Zero(64); Put32(b, 0, 0x0001 | 0x0008); PutPtr(b, X64 ? 8 : 4, item); Put32(b, X64 ? 20 : 12, 0xFFFF); PutPtr(b, X64 ? 24 : 16, r.Mem + 1024); Put32(b, X64 ? 32 : 20, 1000);
             r.Write(0, b); r.Write(1024, Zero(2048));
             SendMessage(tv, 0x113E, IntPtr.Zero, r.Mem);
             lines.Add(indent + Esc(r.ReadString(1024)));
@@ -225,7 +231,7 @@ public static class W {
     // ツールバーのボタン（TB_GETBUTTON。TBBUTTON x64：iBitmap 0、idCommand 4、fsState 8、fsStyle 9、dwData 16、iString 24）
     public static List<string> ToolbarButtons(IntPtr tb) {
         var list = new List<string>();
-        int n = (int)SendMessage(tb, 0x0418, IntPtr.Zero, IntPtr.Zero);	// TB_BUTTONCOUNT
+        int n = SM(tb, 0x0418, IntPtr.Zero, IntPtr.Zero);	// TB_BUTTONCOUNT
         using (var r = new Remote(tb)) {
             for (int i = 0; i < n; i++) {
                 r.Write(0, Zero(32));
@@ -276,7 +282,7 @@ function Stop-Sakura {
     Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
     for ($i = 0; $i -lt 50 -and (Get-Process sakura -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 200 }
 }
-function SakuraPids { return [uint32[]]@(Get-Process sakura -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) }
+function SakuraPids { return ,([uint32[]]@(Get-Process sakura -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })) }
 function Write-Lines([string]$path, $lines) { [IO.File]::WriteAllText($path, (($lines -join "`n") + "`n"), $utf8) }
 function Write-Macro([string]$name, [string]$body) {
     $path = Join-Path $work $name
@@ -361,14 +367,14 @@ function Dump-Controls([IntPtr]$dlg, $lines) {
         $s = "ctrl id=$id class=$cls style=0x$('{0:X8}' -f $style) visible=$([int][W]::IsWindowVisible($c)) enabled=$([int][W]::IsWindowEnabled($c)) $(Rect-In $c $dlg $base) text=$text"
         switch -Regex ($cls) {
             '^Button$' {
-                $s += " check=$([int][W]::SendMessage($c, 0x00F0, [IntPtr]::Zero, [IntPtr]::Zero))"	# BM_GETCHECK
+                $s += " check=$([W]::SM($c, 0x00F0, [IntPtr]::Zero, [IntPtr]::Zero))"	# BM_GETCHECK
             }
             '^ComboBox' {
-                $n = [int][W]::SendMessage($c, 0x0146, [IntPtr]::Zero, [IntPtr]::Zero)	# CB_GETCOUNT
-                $sel = [int][W]::SendMessage($c, 0x0147, [IntPtr]::Zero, [IntPtr]::Zero)	# CB_GETCURSEL
+                $n = [W]::SM($c, 0x0146, [IntPtr]::Zero, [IntPtr]::Zero)	# CB_GETCOUNT
+                $sel = [W]::SM($c, 0x0147, [IntPtr]::Zero, [IntPtr]::Zero)	# CB_GETCURSEL
                 $items = @()
                 for ($i = 0; $i -lt $n -and $i -lt 400; $i++) {
-                    $len = [int][W]::SendMessage($c, 0x0149, [IntPtr]$i, [IntPtr]::Zero)	# CB_GETLBTEXTLEN
+                    $len = [W]::SM($c, 0x0149, [IntPtr]$i, [IntPtr]::Zero)	# CB_GETLBTEXTLEN
                     $sb = New-Object System.Text.StringBuilder ([Math]::Max(2, $len + 2))
                     [W]::SendMessageSB($c, 0x0148, [IntPtr]$i, $sb) | Out-Null	# CB_GETLBTEXT
                     $items += [W]::Esc($sb.ToString())
@@ -376,11 +382,11 @@ function Dump-Controls([IntPtr]$dlg, $lines) {
                 $s += " count=$n sel=$sel items=$($items -join '|')"
             }
             '^ListBox$' {
-                $n = [int][W]::SendMessage($c, 0x018B, [IntPtr]::Zero, [IntPtr]::Zero)	# LB_GETCOUNT
-                $sel = [int][W]::SendMessage($c, 0x0188, [IntPtr]::Zero, [IntPtr]::Zero)	# LB_GETCURSEL
+                $n = [W]::SM($c, 0x018B, [IntPtr]::Zero, [IntPtr]::Zero)	# LB_GETCOUNT
+                $sel = [W]::SM($c, 0x0188, [IntPtr]::Zero, [IntPtr]::Zero)	# LB_GETCURSEL
                 $items = @()
                 for ($i = 0; $i -lt $n -and $i -lt 400; $i++) {
-                    $len = [int][W]::SendMessage($c, 0x018A, [IntPtr]$i, [IntPtr]::Zero)	# LB_GETTEXTLEN
+                    $len = [W]::SM($c, 0x018A, [IntPtr]$i, [IntPtr]::Zero)	# LB_GETTEXTLEN
                     $sb = New-Object System.Text.StringBuilder ([Math]::Max(2, $len + 2))
                     [W]::SendMessageSB($c, 0x0189, [IntPtr]$i, $sb) | Out-Null	# LB_GETTEXT
                     $items += [W]::Esc($sb.ToString())
@@ -392,7 +398,7 @@ function Dump-Controls([IntPtr]$dlg, $lines) {
                 $cols = @()
                 if ($header -ne [IntPtr]::Zero) { $cols = [W]::HeaderItems($header) }
                 $rows = [W]::ListViewItems($c, $cols.Count, 300)
-                $s += " columns=$(($cols | ForEach-Object { [W]::Esc($_) }) -join '|') count=$([int][W]::SendMessage($c, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero))"
+                $s += " columns=$(($cols | ForEach-Object { [W]::Esc($_) }) -join '|') count=$([W]::SM($c, 0x1004, [IntPtr]::Zero, [IntPtr]::Zero))"
                 $lines.Add($s)
                 foreach ($row in $rows) { $lines.Add("  row $row") }
                 $done = $true
@@ -400,22 +406,22 @@ function Dump-Controls([IntPtr]$dlg, $lines) {
             '^SysTreeView32$' {
                 $items = New-Object System.Collections.Generic.List[string]
                 [W]::TreeItems($c, $items, 2000)
-                $s += " count=$([int][W]::SendMessage($c, 0x1105, [IntPtr]::Zero, [IntPtr]::Zero))"	# TVM_GETCOUNT
+                $s += " count=$([W]::SM($c, 0x1105, [IntPtr]::Zero, [IntPtr]::Zero))"	# TVM_GETCOUNT
                 $lines.Add($s)
                 foreach ($t in $items) { $lines.Add("  node $t") }
                 $done = $true
             }
             '^msctls_trackbar32$' {
-                $s += " pos=$([int][W]::SendMessage($c, 0x0400, [IntPtr]::Zero, [IntPtr]::Zero))"	# TBM_GETPOS
+                $s += " pos=$([W]::SM($c, 0x0400, [IntPtr]::Zero, [IntPtr]::Zero))"	# TBM_GETPOS
             }
             '^msctls_updown32$' {
-                $s += " pos=$([int][W]::SendMessage($c, 0x0472, [IntPtr]::Zero, [IntPtr]::Zero))"	# UDM_GETPOS32
+                $s += " pos=$([W]::SM($c, 0x0472, [IntPtr]::Zero, [IntPtr]::Zero))"	# UDM_GETPOS32
             }
             '^SysTabControl32$' {
-                $n = [int][W]::SendMessage($c, 0x1304, [IntPtr]::Zero, [IntPtr]::Zero)	# TCM_GETITEMCOUNT
+                $n = [W]::SM($c, 0x1304, [IntPtr]::Zero, [IntPtr]::Zero)	# TCM_GETITEMCOUNT
                 $tabs = @()
                 for ($i = 0; $i -lt $n; $i++) { $tabs += [W]::Esc([W]::TabText($c, $i)) }
-                $s += " count=$n sel=$([int][W]::SendMessage($c, 0x130B, [IntPtr]::Zero, [IntPtr]::Zero)) items=$($tabs -join '|')"
+                $s += " count=$n sel=$([W]::SM($c, 0x130B, [IntPtr]::Zero, [IntPtr]::Zero)) items=$($tabs -join '|')"
             }
         }
         if (-not $done) { $lines.Add($s) }
@@ -442,7 +448,7 @@ function Dump-Dialog([string]$name, [IntPtr]$dlg) {
     $pages = @([W]::Children($dlg) | Where-Object { [W]::ClassOf($_) -eq '#32770' })
     if ($tab -ne [IntPtr]::Zero -and $pages.Count -gt 0) {
         # 属性表（PropertySheet）：PSM_SETCURSEL で各ページを出して読む
-        $n = [int][W]::SendMessage($tab, 0x1304, [IntPtr]::Zero, [IntPtr]::Zero)
+        $n = [W]::SM($tab, 0x1304, [IntPtr]::Zero, [IntPtr]::Zero)
         $lines.Add("sheet pages=$n")
         Dump-Controls $dlg $lines
         for ($i = 0; $i -lt $n; $i++) {

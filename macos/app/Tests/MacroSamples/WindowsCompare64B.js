@@ -6,11 +6,32 @@
 // ブックマーク・対括弧・検索開始位置・DIFF・挿入／上書き・入力改行コード・引用符・折り返し方法・矩形テキスト挿入・
 // 取り消しのまとまり（OpeBlK）・クリップボード・タブ幅・折り返し桁・再描画スイッチ・メッセージボックス（文字はテストの側が「dialog=」で足す）。
 var R = [];
+// 各部分は section() で実行する（失敗しても次の部分を続け、「error.<部分>=」を書く）
+function section(name, f) {
+	progress("section " + name);
+	try {
+		f();
+	} catch (e) {
+		put("error." + name, e.message);
+	}
+}
+var DOC, BR, EOLS;
 var DATA = "%DATA%", OUT = "%OUT%";
 var SEP = DATA.indexOf("\\") >= 0 ? "\\" : "/";
 
 function put(name, value) {
 	R.push(name + "=" + value);
+	progress(name + "=" + value);
+}
+//! Windows だけ：途中経過を %OUT%/progress.log に足す（止まったときにどこまで進んだか分かるように。CI がログに出す）
+function progress(s) {
+	if (typeof ActiveXObject == "undefined") return;
+	try {
+		var f = new ActiveXObject("Scripting.FileSystemObject").OpenTextFile(OUT + SEP + "progress.log", 8, true, -1);
+		f.WriteLine(s);
+		f.Close();
+	} catch (e) {
+	}
 }
 function esc(s) {
 	return String(s).replace(/\r\n/g, "<CRLF>").replace(/\r/g, "<CR>").replace(/\n/g, "<LF>").replace(/\t/g, "<TAB>");
@@ -58,7 +79,8 @@ function setup(lines) {
 }
 
 // ----- ブックマーク -----
-var DOC = ["int main(void)", "{", "\tif (a[1] == (b + 2)) {", "\t\treturn 0; // TODO", "\t}", "\tfoo(\"(\", ')');", "}", "", "TODO end"];
+section("ブックマーク", function () {
+DOC = ["int main(void)", "{", "\tif (a[1] == (b + 2)) {", "\t\treturn 0; // TODO", "\t}", "\tfoo(\"(\", ')');", "}", "", "TODO end"];
 setup(DOC);
 Editor.MoveCursor(2, 1, 0); Editor.BookmarkSet();
 Editor.MoveCursor(5, 1, 0); Editor.BookmarkSet();
@@ -86,16 +108,20 @@ put("bookmark.afterInsert", attrs(2));
 Editor.MoveCursor(1, 1, 0); Editor.DeleteLine();
 put("bookmark.afterDelete", attrs(2));
 Editor.BookmarkReset();
+});
 
 // ----- 対括弧 -----
-var BR = [[3, 5], [3, 8], [3, 11], [3, 21], [3, 23], [1, 9], [1, 14], [6, 6], [6, 11], [2, 1], [7, 1], [4, 3]];
+section("対括弧", function () {
+BR = [[3, 5], [3, 8], [3, 11], [3, 21], [3, 23], [1, 9], [1, 14], [6, 6], [6, 11], [2, 1], [7, 1], [4, 3]];
 for (var b = 0; b < BR.length; b++) {
 	setup(DOC);
 	Editor.MoveCursor(BR[b][0], BR[b][1], 0);
 	call("BracketPair", function () { Editor.BracketPair(); state("BracketPair@" + BR[b][0] + ":" + BR[b][1]); });
 }
+});
 
 // ----- 検索開始位置へ戻る・検索マーク -----
+section("検索開始位置へ戻る・検索マーク", function () {
 setup(DOC);
 Editor.MoveCursor(2, 1, 0);
 Editor.SearchNext("TODO", 0);
@@ -104,8 +130,10 @@ Editor.SearchNext("TODO", 0);
 state("SearchNext.TODO2");
 call("SearchStartPos", function () { Editor.SearchStartPos(); state("SearchStartPos"); });
 call("SearchClearMark", function () { Editor.SearchClearMark(); state("SearchClearMark"); });
+});
 
 // ----- DIFF -----
+section("DIFF", function () {
 setup(["line 1", "line 2", "line 3", "line 4", "line 5"]);
 call("Diff", function () {
 	Editor.Diff(DATA + SEP + "diff-b.txt", 0);
@@ -117,8 +145,10 @@ call("Diff", function () {
 	Editor.DiffPrev(); state("DiffPrev1");
 	Editor.DiffReset(); put("DiffReset", attrs(3));
 });
+});
 
 // ----- 挿入／上書き -----
+section("挿入／上書き", function () {
 setup(["abcdef", "あいうえ"]);
 put("IsInsMode.default", Editor.IsInsMode());
 Editor.ChgmodINS();
@@ -129,24 +159,30 @@ Editor.MoveCursor(2, 2, 0); Editor.Char(0x41); state("overwrite.zenkaku");
 Editor.MoveCursor(1, 6, 0); Editor.Char(0x51); Editor.Char(0x52); state("overwrite.lineend");
 Editor.ChgmodINS();
 put("IsInsMode.back", Editor.IsInsMode());
+});
 
 // ----- 入力改行コード -----
-var EOLS = [1, 2, 3, 4, 5, 6, 7, 0, 9];
+section("入力改行コード", function () {
+EOLS = [1, 2, 3, 4, 5, 6, 7, 0, 9];
 for (var e = 0; e < EOLS.length; e++) {
 	setup(["a", "b"]);
 	call("ChgmodEOL", function () { Editor.ChgmodEOL(EOLS[e]); Editor.MoveCursor(1, 2, 0); Editor.Char(13); put("ChgmodEOL(" + EOLS[e] + ")", docText() + " code=" + Editor.GetLineCode()); });
 }
 Editor.ChgmodEOL(1);
+});
 
 // ----- 引用符（SetMsgQuoteStr）と引用符付きコピー -----
+section("引用符（SetMsgQuoteStr）と引用符付きコピー", function () {
 setup(["one", "two"]);
 call("SetMsgQuoteStr", function () {
 	Editor.SetMsgQuoteStr("# ");
 	Editor.SelectAll(); Editor.CopyLinesAsPassage(); put("CopyLinesAsPassage(#)", esc(Editor.GetClipboard(0)));
 	Editor.SetMsgQuoteStr("> ");
 });
+});
 
 // ----- 折り返し方法（TextWrapMethod）・折り返し桁・タブ幅・現在のウィンドウ幅で折り返し -----
+section("折り返し方法（TextWrapMethod）・折り返し桁・タブ幅・現在のウィンドウ幅で折り返し", function () {
 setup(["0123456789012345678901234567890123456789012345678901234567890123456789", "\tx"]);
 put("ChangeWrapColm(get)", Editor.ChangeWrapColm(0));
 put("ChangeWrapColm(30)", Editor.ChangeWrapColm(30) + " layout=" + Editor.GetLineCount(1));
@@ -170,21 +206,27 @@ put("ChangeTabWidth(8)", Editor.ChangeTabWidth(8) + " now=" + Editor.ChangeTabWi
 Editor.MoveCursor(2, 2, 0); put("tab8.caret", caret());
 put("ChangeTabWidth(0x41)", Editor.ChangeTabWidth(65) + " now=" + Editor.ChangeTabWidth(0));
 Editor.ChangeTabWidth(4);
+});
 
 // ----- 矩形テキスト挿入（InsBoxText） -----
+section("矩形テキスト挿入（InsBoxText）", function () {
 setup(["abcdef", "ghijkl", "mn", "opqrstu"]);
 Editor.MoveCursor(1, 3, 0);
 call("InsBoxText", function () { Editor.InsBoxText("XX\r\nYY\r\nZZZ\r\n"); state("InsBoxText"); });
 Editor.MoveCursor(3, 4, 0);
 call("InsBoxText.short", function () { Editor.InsBoxText("1\r\n2\r\n3\r\n"); state("InsBoxText.beyond"); });
+});
 
 // ----- 逆TABインデント -----
+section("逆TABインデント", function () {
 setup(["\t\tab", "    cd", "  \tef", "gh"]);
 Editor.SelectAll(); Editor.UnindentTab(); state("UnindentTab");
 Editor.UnindentTab(); state("UnindentTab2");
 Editor.MoveCursor(1, 1, 0); Editor.UnindentTab(); state("UnindentTab.nosel");
+});
 
 // ----- 取り消しのまとまり（OpeBlK） -----
+section("取り消しのまとまり（OpeBlK）", function () {
 setup(["base"]);
 Editor.MoveCursor(1, 5, 0);
 call("UndoBuffer", function () {
@@ -202,8 +244,10 @@ call("UndoBuffer", function () {
 	Editor.Redo(); state("redo1");
 	put("IsPossibleUndo", Editor.IsPossibleUndo() + " redo=" + Editor.IsPossibleRedo());
 });
+});
 
 // ----- クリップボード -----
+section("クリップボード", function () {
 Editor.SetClipboard(0, "clip text");
 put("GetClipboard", esc(Editor.GetClipboard(0)));
 call("ClipboardEmpty", function () { Editor.ClipboardEmpty(); put("ClipboardEmpty", "[" + esc(Editor.GetClipboard(0)) + "]"); });
@@ -214,8 +258,10 @@ setup(["12345", "67890"]); Editor.MoveCursor(1, 2, 0); Editor.MoveCursor(2, 4, 1
 setup(["12345", "67890"]); Editor.MoveCursor(1, 2, 0); Editor.MoveCursor(2, 4, 2); Editor.Copy(); put("Copy.box", esc(Editor.GetClipboard(0)));
 setup(["12345", "67890"]); Editor.MoveCursor(1, 2, 0); Editor.Copy(); put("Copy.nosel", esc(Editor.GetClipboard(0)));
 setup(["12345", "67890"]); Editor.MoveCursor(1, 2, 0); Editor.Cut(); state("Cut.nosel"); put("Cut.nosel.clip", esc(Editor.GetClipboard(0)));
+});
 
 // ----- 再描画スイッチ・ステータス・Cookie・その他の関数 -----
+section("再描画スイッチ・ステータス・Cookie・その他の関数", function () {
 put("GetDrawSwitch", Editor.GetDrawSwitch());
 put("SetDrawSwitch(0)", Editor.SetDrawSwitch(0) + " now=" + Editor.GetDrawSwitch());
 Editor.SetDrawSwitch(1);
@@ -229,8 +275,10 @@ put("ExpandParameter($A)", Editor.ExpandParameter("$A"));
 put("ExpandParameter($B)", Editor.ExpandParameter("$B"));
 put("ExpandParameter($R$w$M$U$I)", Editor.ExpandParameter("[$R][$w][$M][$U][$I]"));
 put("Sleep", Editor.Sleep(10));
+});
 
 // ----- メッセージボックス（Windows は CI が最初のボタンで閉じる。Mac はテストが同じ答えを返す） -----
+section("メッセージボックス（Windows は CI が最初のボタンで閉じる。Mac はテストが同じ答えを返す）", function () {
 put("MessageBox", Editor.MessageBox("MessageBox text", 0));
 put("MessageBox(OKCANCEL|ICONQUESTION)", Editor.MessageBox("question", 0x21));
 put("MessageBox(YESNOCANCEL)", Editor.MessageBox("yes no cancel", 3));
@@ -241,6 +289,7 @@ put("OkCancelBox", Editor.OkCancelBox("ok cancel"));
 put("YesNoBox", Editor.YesNoBox("yes no"));
 put("InputBox", Editor.InputBox("input message", "default", 5));
 put("InputBox.long", Editor.InputBox("input long", "0123456789", 4));
+});
 
 clear();
 Editor.InsText(R.join("\r\n"));

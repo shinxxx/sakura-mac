@@ -145,6 +145,8 @@ while ((Get-Date) -lt $deadline -and -not (Test-Path $done)) {
 	[SakuraDialogs]::Log.Clear()
 }
 if (-not (Test-Path $done)) {
+	# 止まったときの sakura の窓口（第 64 步：見えない対話框・別の種類の窓口で止まったときに分かるように）
+	foreach ($sp in Get-Process sakura -ErrorAction SilentlyContinue) { Write-Host "sakura pid=$($sp.Id) responding=$($sp.Responding) title='$($sp.MainWindowTitle)'" }
 	# 止まったときの画面（メッセージボックス等）
 	Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 	$bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

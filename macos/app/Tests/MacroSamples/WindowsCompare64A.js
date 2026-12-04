@@ -9,6 +9,15 @@
 // Windows：CI の compare64-windows が windows-macro.ps1 で実行して compare64-windows/macros/ に書く。比べるのは compare.py。
 // JScript（ES3）で書く。命令がないときは「error=」を書いて続ける。
 var R = [];
+// 各部分は section() で実行する（失敗しても次の部分を続け、「error.<部分>=」を書く）
+function section(name, f) {
+	try {
+		f();
+	} catch (e) {
+		put("error." + name, e.message);
+	}
+}
+var lines, MOVES, STARTS, TOPARGS, SCROLLS, SELS, BOXES, MODS;
 
 function put(name, value) {
 	R.push(name + "=" + value);
@@ -71,10 +80,11 @@ function moveTo(y, x) {
 }
 
 // ----- 文書：300 行。単語・全角・TAB・空行（段落）・折り返す長い行 -----
-Editor.ChangeTabWidth(4);
-Editor.ChangeWrapColm(40);
+section("文書：300 行。単語・全角・TAB・空行（段落）・折り返す長い行", function () {
+call("ChangeTabWidth", [4]);
+call("ChangeWrapColm", [40]);
 clear();
-var lines = [];
+lines = [];
 for (var i = 1; i <= 300; i++) {
 	if (i % 7 == 0) lines.push("");
 	else if (i % 11 == 0) lines.push("long line " + i + " abcdefghij klmnopqrst uvwxyz0123 456789ABCD EFGHIJKLMN OPQRSTUVWX");
@@ -84,13 +94,15 @@ for (var i = 1; i <= 300; i++) {
 Editor.InsText(lines.join("\r\n"));
 put("viewlines", L() > 20 ? "L>20" : "L=" + L());
 put("linecount", Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1));
+});
 
 // ----- カーソル移動（範囲選択なし） -----
-var MOVES = ["Up", "Down", "Left", "Right", "Up2", "Down2", "WordLeft", "WordRight", "GoLineTop", "GoLineEnd",
+section("カーソル移動（範囲選択なし）", function () {
+MOVES = ["Up", "Down", "Left", "Right", "Up2", "Down2", "WordLeft", "WordRight", "GoLineTop", "GoLineEnd",
 	"HalfPageUp", "HalfPageDown", "PageUp", "PageDown", "GoFileTop", "GoFileEnd",
 	"GoNextParagraph", "GoPrevParagraph"];
 // 始める位置：行頭・単語の中・全角の中・TAB の後・折り返した行の 2 行目・行末・文書の先頭・最後
-var STARTS = [[150, 1], [151, 9], [155, 15], [155, 2], [154, 50], [152, 100], [1, 1], [300, 1]];
+STARTS = [[150, 1], [151, 9], [155, 15], [155, 2], [154, 50], [152, 100], [1, 1], [300, 1]];
 for (var m = 0; m < MOVES.length; m++) {
 	for (var s = 0; s < STARTS.length; s++) {
 		moveTo(STARTS[s][0], STARTS[s][1]);
@@ -105,15 +117,17 @@ call("Up"); call("Up"); call("Down"); call("Down"); state("updown.keepcolumn");
 moveTo(155, 15); mark();
 call("Down"); call("Down"); call("Up"); state("down.zenkaku");
 // GoLineTop の引数（原版：0 空白を飛ばす・1 改行単位・4 選択・8 先頭へ戻らない 等）
-var TOPARGS = [0, 1, 2, 4, 8, 9];
+TOPARGS = [0, 1, 2, 4, 8, 9];
 for (var a = 0; a < TOPARGS.length; a++) {
 	moveTo(155, 12); mark(); call("GoLineTop", [TOPARGS[a]]); state("GoLineTop(" + TOPARGS[a] + ")");
 	moveTo(155, 12); mark(); call("GoLineTop", [TOPARGS[a]]); call("GoLineTop", [TOPARGS[a]]); state("GoLineTop(" + TOPARGS[a] + ")x2");
 	moveTo(154, 45); mark(); call("GoLineEnd", [TOPARGS[a]]); state("GoLineEnd(" + TOPARGS[a] + ")");
 }
+});
 
 // ----- 画面のスクロール -----
-var SCROLLS = ["CurLineCenter", "CurLineTop", "CurLineBottom", "F_WndScrollDown", "F_WndScrollUp",
+section("画面のスクロール", function () {
+SCROLLS = ["CurLineCenter", "CurLineTop", "CurLineBottom", "F_WndScrollDown", "F_WndScrollUp",
 	"WheelUp", "WheelDown", "WheelPageUp", "WheelPageDown", "WheelLeft", "WheelRight", "WheelPageLeft", "WheelPageRight"];
 for (var k = 0; k < SCROLLS.length; k++) {
 	moveTo(150, 3);
@@ -126,8 +140,10 @@ put("GetViewTop", Editor.GetViewTop());
 Editor.SetViewLeft(5); put("SetViewLeft(5)", Editor.ExpandParameter("$x"));
 Editor.SetViewLeft(0);
 put("GetViewColumns", Editor.GetViewColumns() > 30 ? "C>30" : "C=" + Editor.GetViewColumns());
+});
 
 // ----- 移動履歴 -----
+section("移動履歴", function () {
 moveTo(10, 1); call("MoveHistSet");
 moveTo(200, 3); call("MoveHistSet");
 moveTo(250, 5);
@@ -139,9 +155,11 @@ mark(); call("MoveHistNext"); state("MoveHistNext2");
 moveTo(20, 1); call("GoFileEnd"); call("GoFileTop");
 mark(); call("MoveHistPrev"); state("MoveHistAuto1");
 mark(); call("MoveHistPrev"); state("MoveHistAuto2");
+});
 
 // ----- 範囲選択（_Sel） -----
-var SELS = ["Up_Sel", "Down_Sel", "Left_Sel", "Right_Sel", "Up2_Sel", "Down2_Sel", "WordLeft_Sel", "WordRight_Sel",
+section("範囲選択（_Sel）", function () {
+SELS = ["Up_Sel", "Down_Sel", "Left_Sel", "Right_Sel", "Up2_Sel", "Down2_Sel", "WordLeft_Sel", "WordRight_Sel",
 	"GoLineTop_Sel", "GoLineEnd_Sel", "HalfPageUp_Sel", "HalfPageDown_Sel", "PageUp_Sel", "PageDown_Sel",
 	"GoFileTop_Sel", "GoFileEnd_Sel", "GoNextParagraph_Sel", "GoPrevParagraph_Sel"];
 for (var q = 0; q < SELS.length; q++) {
@@ -164,9 +182,11 @@ moveTo(151, 9); call("Right_Sel"); call("Right_Sel"); call("Down_Sel"); call("Ri
 moveTo(151, 9); call("Right_Sel"); call("Right_Sel"); call("Down_Sel"); call("Up"); state("sel.Up");
 moveTo(151, 9); call("Right_Sel"); call("Right_Sel"); call("Down_Sel"); call("Down"); state("sel.Down");
 moveTo(151, 9); call("Down_Sel"); call("Up_Sel"); state("sel.back");
+});
 
 // ----- 矩形選択（_BoxSel） -----
-var BOXES = ["Up_BoxSel", "Down_BoxSel", "Left_BoxSel", "Right_BoxSel", "Up2_BoxSel", "Down2_BoxSel",
+section("矩形選択（_BoxSel）", function () {
+BOXES = ["Up_BoxSel", "Down_BoxSel", "Left_BoxSel", "Right_BoxSel", "Up2_BoxSel", "Down2_BoxSel",
 	"WordLeft_BoxSel", "WordRight_BoxSel", "GoLogicalLineTop_BoxSel", "GoLineTop_BoxSel", "GoLineEnd_BoxSel",
 	"HalfPageUp_BoxSel", "HalfPageDown_BoxSel", "PageUp_BoxSel", "PageDown_BoxSel", "GoFileTop_BoxSel", "GoFileEnd_BoxSel"];
 for (var b = 0; b < BOXES.length; b++) {
@@ -187,20 +207,24 @@ Editor.CancelMode();
 moveTo(154, 1); call("Down_BoxSel"); call("Right_BoxSel"); call("Right_BoxSel"); state("box.tab");
 put("box.tab.text", esc(Editor.GetSelectedString(0)));
 Editor.CancelMode();
+});
 
 // ----- 変更行へ（GoModifyLineNext／Prev） -----
+section("変更行へ（GoModifyLineNext／Prev）", function () {
 moveTo(30, 1); Editor.InsText("X");
 moveTo(60, 1); Editor.InsText("Y");
 moveTo(90, 1); Editor.InsText("Z");
 moveTo(1, 1);
-var MODS = ["GoModifyLineNext", "GoModifyLineNext", "GoModifyLineNext", "GoModifyLineNext", "GoModifyLinePrev", "GoModifyLinePrev"];
+MODS = ["GoModifyLineNext", "GoModifyLineNext", "GoModifyLineNext", "GoModifyLineNext", "GoModifyLinePrev", "GoModifyLinePrev"];
 for (var n = 0; n < MODS.length; n++) { mark(); call(MODS[n]); state(MODS[n] + n); }
 moveTo(1, 1); mark(); call("GoModifyLineNext_Sel"); state("GoModifyLineNext_Sel");
 call("GoModifyLineNext_Sel"); state("GoModifyLineNext_Selx2");
 moveTo(100, 1); mark(); call("GoModifyLinePrev_Sel"); state("GoModifyLinePrev_Sel");
 Editor.CancelMode();
+});
 
 // ----- MoveCursorLayout（レイアウト単位：折り返した行の 2 行目） -----
+section("MoveCursorLayout（レイアウト単位：折り返した行の 2 行目）", function () {
 moveTo(1, 1); Editor.MoveCursorLayout(11, 3, 0); state("MoveCursorLayout(11,3)");
 Editor.MoveCursorLayout(13, 2, 1); state("MoveCursorLayout(13,2,sel)");
 Editor.CancelMode();
@@ -209,6 +233,7 @@ put("LogicToLayoutLineNum(11,45)", Editor.LogicToLayoutLineNum(11, 45));
 put("LineColumnToIndex(11,45)", Editor.LineColumnToIndex(11, 45));
 put("LineIndexToColumn(11,45)", Editor.LineIndexToColumn(11, 45));
 put("LineIndexToColumn(5,3)", Editor.LineIndexToColumn(5, 3));
+});
 
 // 結果で文書を置き換える
 clear();
