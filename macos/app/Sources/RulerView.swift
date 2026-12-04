@@ -156,11 +156,7 @@ final class EditorPaneScrollView: NSScrollView {
 
     var isRulerVisible: Bool { rulerThickness > 0 }
 
-    /// 本文の見える大きさ（ルーラーの分を除く。fitFrameToContent など）
-    override var contentSize: NSSize {
-        let size = super.contentSize
-        return NSSize(width: size.width, height: max(0, size.height - rulerThickness))
-    }
+    // contentSize（fitFrameToContent など）はクリップビューの大きさなので、tile でルーラーの分が除かれる
 
     override func tile() {
         super.tile()
