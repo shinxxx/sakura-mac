@@ -50,6 +50,8 @@ final class Step64DumpTests: XCTestCase {
 
     private func openSample() throws -> EditorTextView {
         let document = try SakuraDocument(contentsOf: sample, ofType: "public.plain-text")
+        // ウィンドウ一覧・DIFF の「他の編集中のファイル」に出るように App の書類に入れる（ふつうに開いたときと同じ）
+        NSDocumentController.shared.addDocument(document)
         document.makeWindowControllers()
         documents.append(document)
         document.showWindows()
@@ -310,20 +312,6 @@ final class Step64DumpTests: XCTestCase {
         image.draw(in: NSRect(origin: .zero, size: view.bounds.size), from: .zero, operation: .sourceOver, fraction: 1)
         NSGraphicsContext.restoreGraphicsState()
         try rep.representation(using: .png, properties: [:])?.write(to: url)
-        // 比べるために CALayer の描画でも撮る（<名前>-layer.png。どちらがボタンまで描けるか CI で確かめる）
-        if let layer = view.layer,
-           let layerRep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: cached.pixelsWide, pixelsHigh: cached.pixelsHigh,
-                                           bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                           colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-           let context = NSGraphicsContext(bitmapImageRep: layerRep) {
-            let cg = context.cgContext
-            cg.setFillColor(NSColor.windowBackgroundColor.usingColorSpace(.deviceRGB)?.cgColor ?? .white)
-            cg.fill(CGRect(x: 0, y: 0, width: layerRep.pixelsWide, height: layerRep.pixelsHigh))
-            cg.scaleBy(x: CGFloat(layerRep.pixelsWide) / view.bounds.width, y: CGFloat(layerRep.pixelsHigh) / view.bounds.height)
-            layer.render(in: cg)
-            try layerRep.representation(using: .png, properties: [:])?
-                .write(to: url.deletingPathExtension().appendingPathExtension("layer.png"))
-        }
     }
 
     // MARK: - マクロ（WindowsCompare64*.js）
@@ -387,6 +375,7 @@ final class Step64DumpTests: XCTestCase {
             let macro = TestCore.home.appendingPathComponent("step64/" + name)
             try source.write(to: macro, atomically: true, encoding: .utf8)
             let document = SakuraDocument()
+            NSDocumentController.shared.addDocument(document)
             document.makeWindowControllers()
             documents.append(document)
             macroDocument = document
