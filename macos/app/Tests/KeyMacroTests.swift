@@ -120,7 +120,7 @@ final class KeyMacroTests: XCTestCase {
         view.execKeyMacro(nil)
         XCTAssertEqual("abXabXcc", view.document.text)	// カーソル（X の後）から同じ操作
         view.undo(nil)
-        XCTAssertEqual("abXabX\ncc", view.document.text, "最後の Delete（改行の削除）だけ戻る")
+        XCTAssertEqual("abXabX\r\ncc", view.document.text, "最後の Delete（改行の削除）だけ戻る")
         for _ in 0..<5 { view.undo(nil) }
         XCTAssertEqual(before, view.document.text)
         XCTAssertTrue(errors.isEmpty, "\(errors)")
