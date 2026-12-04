@@ -1,0 +1,4 @@
+a CRLF
+b LF
+c CRd CRLF
+e NELf LS g PS h end

@@ -607,6 +607,15 @@ jobs:
             $tmp = Join-Path $env:RUNNER_TEMP $f.Name
             [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
             try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out } catch { Write-Host "::warning::$($f.Name): $_" }
+            # マクロが書いたファイルのバイト（Mac 版と同じ形：名前順（序数）、512 バイトまで 16 進）
+            $result = Join-Path $out "$($f.BaseName).txt"
+            $extra = @()
+            foreach ($w in (Get-ChildItem $out -File | Where-Object { $_.Name -notin @("$($f.BaseName).txt", 'macro.js', 'done.txt', 'error.txt') -and $_.Extension -ne '.png' } | Sort-Object { $_.Name } -Culture '')) {
+              $b = [IO.File]::ReadAllBytes($w.FullName)
+              $hex = -join ($b | Select-Object -First 512 | ForEach-Object { $_.ToString('x2') })
+              $extra += "file=$($w.Name) size=$($b.Length) hex=$hex"
+            }
+            if ($extra.Count -gt 0 -and (Test-Path $result)) { [IO.File]::AppendAllText($result, "`n" + ($extra -join "`n"), (New-Object System.Text.UTF8Encoding $false)) }
           }
 
       # 成果物（artifact）を取れない環境でも読めるように、ログに tar.gz の base64 を書く（==BEGIN compare64== 〜 ==END compare64==）

@@ -267,11 +267,8 @@ final class Step64DumpTests: XCTestCase {
         MacroHost.showError = { title, message in dialogs.append("dialog=" + line(message)); _ = title }
         MacroHost.messageBox = { message, type in
             dialogs.append("dialog=" + line(message))
-            switch type & 0x0F {
-            case 1: return 1
-            case 4: return 6
-            default: return 1
-            }
+            // Windows 版の CI と同じ「最初のボタン」の答え（MB_OK・OKCANCEL → IDOK、ABORTRETRYIGNORE → IDABORT、YESNO(CANCEL) → IDYES、RETRYCANCEL → IDRETRY）
+            return [0: 1, 1: 1, 2: 3, 3: 6, 4: 6, 5: 4][type & 0x0F] ?? 1
         }
         MacroHost.inputBox = { message, def, max in dialogs.append("dialog=" + line(message)); _ = max; return def }
         MacroHost.showWarning = { message in dialogs.append("dialog=" + line(message)) }
@@ -298,6 +295,12 @@ final class Step64DumpTests: XCTestCase {
             var lines = view.document.text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
             if lines.last == "" { lines.removeLast() }
             lines += dialogs
+            // マクロが %OUT% に書いたファイルのバイト（compare64-windows と同じ形：名前順、512 バイトまで 16 進）
+            let written = try FileManager.default.contentsOfDirectory(atPath: out.path).filter { $0 != base + ".txt" }.sorted()
+            for file in written {
+                let bytes = try Data(contentsOf: out.appendingPathComponent(file))
+                lines.append("file=\(file) size=\(bytes.count) hex=" + bytes.prefix(512).map { String(format: "%02x", $0) }.joined())
+            }
             try write(lines, base + ".txt", in: out)
             for document in documents { document.close() }
             documents = []
