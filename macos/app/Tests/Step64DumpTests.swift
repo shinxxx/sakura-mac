@@ -347,6 +347,15 @@ final class Step64DumpTests: XCTestCase {
             document.showWindows()
             let view = try XCTUnwrap(document.editorWindowController?.textView)
             view.window?.makeFirstResponder(view)
+            // 画面の行数を Windows の CI（既定の大きさの窓口）と同じ 27 行にする（ページ・半ページの移動量を同じにする）
+            if let window = view.window {
+                for _ in 0..<3 where view.viewRowCount != 27 {
+                    var frame = window.frame
+                    frame.size.height += CGFloat(27 - view.viewRowCount) * view.lineHeight
+                    window.setFrame(frame, display: true)
+                    view.superview?.layoutSubtreeIfNeeded()
+                }
+            }
             dialogs = []
             // マクロの中で出る確認（保存時の文字コード・改行コードの確認、文字コードの指定の確認など）：
             // Windows の CI と同じく文字を記録して最初のボタン（はい・OK）で閉じる。モーダル（runModal）もシートも
