@@ -1,0 +1,403 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import EditorBridge
+import XCTest
+
+/// 第 64 步（和 Windows 版全面对照）：Mac 版の画面と設定を Windows 版（macos/tools/compare64/windows-dump.ps1）と同じ形で書き出す。
+///
+/// 比べるのは macos/tools/compare64/compare.py。ここは書き出すだけで、差があっても失敗にしない（差別表に書く）。
+/// 環境変数 SAKURA_STEP64_DUMP があるときだけ動く（xcodebuild では TEST_RUNNER_SAKURA_STEP64_DUMP=1）。
+/// 出力先は SAKURA_STEP64_OUT（ないときは $TMPDIR/sakura-step64-mac）。
+///   default.ini      : 何もない所から起動した核心库が保存する sakura.ini
+///   menu-main.txt    : メインメニュー（項目・区切線・灰色・機能番号）
+///   toolbar.txt      : ツールバーのボタン
+///   dialogs/<名前>.txt・.png : 機能番号で開く対話框・共通設定・タイプ別設定の全ページ
+final class Step64DumpTests: XCTestCase {
+    private static var outDir: URL {
+        if let path = ProcessInfo.processInfo.environment["SAKURA_STEP64_OUT"] { return URL(fileURLWithPath: path) }
+        return FileManager.default.temporaryDirectory.appendingPathComponent("sakura-step64-mac")
+    }
+    private var dialogDir: URL { Self.outDir.appendingPathComponent("dialogs") }
+    private var documents: [SakuraDocument] = []
+    private var sample: URL!
+
+    override func setUpWithError() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SAKURA_STEP64_DUMP"] != nil, "第 64 步の書き出し（SAKURA_STEP64_DUMP）")
+        _ = TestCore.home
+        _ = NSApplication.shared
+        OutlineWindowController.hidesOnDeactivate = false
+        try FileManager.default.createDirectory(at: dialogDir, withIntermediateDirectories: true)
+        print("第 64 步の書き出し：\(Self.outDir.path)")
+        // Windows 版と同じ文書（windows-dump.ps1 の sample.cpp）
+        sample = TestCore.home.appendingPathComponent("step64/sample.cpp")
+        try FileManager.default.createDirectory(at: sample.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "// sample\r\n#include <stdio.h>\r\nint main(void)\r\n{\r\n\tprintf(\"hello\\n\");\r\n\treturn 0;\r\n}\r\n"
+            .write(to: sample, atomically: true, encoding: .utf8)
+    }
+
+    override func tearDown() {
+        for document in documents { document.close() }
+        documents = []
+        for window in NSApp.windows where window.isVisible { window.orderOut(nil) }
+    }
+
+    private func write(_ lines: [String], _ name: String, in dir: URL? = nil) throws {
+        try (lines.joined(separator: "\n") + "\n").write(to: (dir ?? Self.outDir).appendingPathComponent(name), atomically: true, encoding: .utf8)
+    }
+
+    private func openSample() throws -> EditorTextView {
+        let document = try SakuraDocument(contentsOf: sample, ofType: "public.plain-text")
+        document.makeWindowControllers()
+        documents.append(document)
+        document.showWindows()
+        let view = try XCTUnwrap(document.editorWindowController?.textView)
+        view.window?.makeFirstResponder(view)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        return view
+    }
+
+    // MARK: - 既定の sakura.ini（最初に。ほかのテストが設定を変える前）
+
+    func test0DefaultIni() throws {
+        XCTAssertTrue(EditorCore.saveSettings())
+        let path = EditorCore.settingsFilePath
+        let target = Self.outDir.appendingPathComponent("default.ini")
+        try? FileManager.default.removeItem(at: target)
+        try FileManager.default.copyItem(atPath: path, toPath: target.path)
+    }
+
+    // MARK: - メインメニュー
+
+    func testMainMenu() throws {
+        let view = try openSample()
+        let menu = MainMenuBuilder.build(installingAppMenus: false)
+        var lines = ["== sample.cpp"]
+        dumpMenu(menu, indent: "", view: view, into: &lines)
+        try write(lines, "menu-main.txt")
+    }
+
+    private func dumpMenu(_ menu: NSMenu, indent: String, view: EditorTextView, into lines: inout [String]) {
+        menu.delegate?.menuNeedsUpdate?(menu)
+        for item in menu.items {
+            if item.isSeparatorItem { lines.append(indent + "----"); continue }
+            var s = indent + Self.esc(item.title)
+            if !item.keyEquivalent.isEmpty { s += "\\t" + Self.keyText(item) }
+            if let submenu = item.submenu {
+                lines.append(s + " >")
+                dumpMenu(submenu, indent: indent + "  ", view: view, into: &lines)
+                continue
+            }
+            if !isEnabled(item, view: view) { s += " [grayed]" }
+            if item.state == .on { s += " [checked]" }
+            lines.append(s + " #\(item.tag)")
+        }
+    }
+
+    /// 応答チェーン（編集画面 → 窓口 → 書類 → 書類コントローラ → App）で動作を持つものの validateMenuItem
+    private func isEnabled(_ item: NSMenuItem, view: EditorTextView) -> Bool {
+        guard let action = item.action else { return false }
+        var chain: [AnyObject] = []
+        if let target = item.target { chain.append(target as AnyObject) }
+        var responder: NSResponder? = view
+        while let r = responder { chain.append(r); responder = r.nextResponder }
+        if let window = view.window {
+            if let controller = window.windowController { chain.append(controller) }
+            if let document = window.windowController?.document { chain.append(document as AnyObject) }
+        }
+        chain.append(NSDocumentController.shared)
+        chain.append(NSApp)
+        if let delegate = NSApp.delegate { chain.append(delegate) }
+        for object in chain where object.responds(to: action) {
+            if let validator = object as? NSMenuItemValidation { return validator.validateMenuItem(item) }
+            if let validator = object as? NSUserInterfaceValidations { return validator.validateUserInterfaceItem(item) }
+            return true
+        }
+        return false
+    }
+
+    private static func keyText(_ item: NSMenuItem) -> String {
+        var s = ""
+        let m = item.keyEquivalentModifierMask
+        if m.contains(.control) { s += "⌃" }
+        if m.contains(.option) { s += "⌥" }
+        if m.contains(.shift) { s += "⇧" }
+        if m.contains(.command) { s += "⌘" }
+        return s + item.keyEquivalent.uppercased()
+    }
+
+    // MARK: - ツールバー・窓口
+
+    func testToolbar() throws {
+        let view = try openSample()
+        let window = try XCTUnwrap(view.window)
+        var lines: [String] = []
+        if let toolbar = Self.find(window.contentView, EditorToolbarView.self) {
+            lines = Self.dumpView(toolbar, scale: nil)
+        } else {
+            lines = ["none"]
+        }
+        try write(lines, "toolbar.txt")
+        try shot(window, Self.outDir.appendingPathComponent("editor-window.png"))
+        var children: [String] = []
+        for sub in window.contentView?.subviews ?? [] {
+            children.append("child class=\(type(of: sub)) visible=\(sub.isHidden ? 0 : 1) size=\(Int(sub.frame.width)),\(Int(sub.frame.height)) id=\(sub.accessibilityIdentifier())")
+        }
+        try write(children, "editor-children.txt")
+    }
+
+    private static func find<T: NSView>(_ root: NSView?, _ type: T.Type) -> T? {
+        guard let root else { return nil }
+        if let v = root as? T { return v }
+        for sub in root.subviews { if let v = find(sub, type) { return v } }
+        return nil
+    }
+
+    // MARK: - 対話框
+
+    /// windows-dump.ps1 の $dialogCommands と同じ
+    static let dialogCommands: [(String, Int)] = [
+        ("F_OPTION", 31112), ("F_OPTION_TYPE", 31111), ("F_TYPE_LIST", 31110),
+        ("F_SEARCH_DIALOG", 30901), ("F_REPLACE_DIALOG", 30904), ("F_GREP_DIALOG", 30910), ("F_GREP_REPLACE_DLG", 30912),
+        ("F_JUMP_DIALOG", 30920), ("F_OUTLINE", 30930), ("F_FILETREE", 30990), ("F_COMPARE", 30950), ("F_DIFF_DIALOG", 30976),
+        ("F_PRINT_PAGESETUP", 30152), ("F_FAVORITE", 31113), ("F_CTRL_CODE_DIALOG", 30792), ("F_CHG_CHARSET", 31010),
+        ("F_PROPERTY_FILE", 30190), ("F_ABOUT", 31455), ("F_TAGJUMP_KEYWORD", 30946), ("F_DLGWINLIST", 31337),
+        ("F_PROFILEMGR", 30191), ("F_BOOKMARK_VIEW", 30974), ("F_EXECMD_DIALOG", 31270), ("F_TAGS_MAKE", 30943),
+        ("F_DIFF", 30977), ("F_TAGJUMP", 30940), ("F_EXECKEYMACRO", 31253), ("F_PRINT_PREVIEW", 30151),
+    ]
+
+    func testDialogs() throws {
+        for (name, code) in Self.dialogCommands {
+            let view = try openSample()
+            try dumpCommand(name, code, view: view)
+            for document in documents { document.close() }
+            documents = []
+        }
+    }
+
+    /// 命令を実行して、出てきた窓口（モーダルならモーダルの中で）を書く
+    private func dumpCommand(_ name: String, _ code: Int, view: EditorTextView) throws {
+        let before = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
+        var captured: [String]?
+        var capturedWindow: NSWindow?
+        let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard captured == nil, let modal = NSApp.modalWindow else { return }
+                captured = self?.dumpWindow(name, modal)
+                capturedWindow = modal
+                NSApp.stopModal()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        let performed = CommandTable.perform(code, from: view)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+        timer.invalidate()
+        capturedWindow?.orderOut(nil)
+        if captured == nil, let sheet = view.window?.attachedSheet {
+            captured = dumpWindow(name, sheet)
+            view.window?.endSheet(sheet)
+        }
+        if captured == nil {
+            let new = NSApp.windows.filter { $0.isVisible && !before.contains(ObjectIdentifier($0)) && $0 !== view.window }
+            if let window = new.first {
+                captured = dumpWindow(name, window)
+                if let sheet = window.windowController as? PropSheetWindowController { sheet.cancel(nil) }
+                for w in new { w.orderOut(nil); w.close() }
+            }
+        }
+        try write(captured ?? ["dialog \(name)", performed ? "none" : "none (no command)"], "\(name).txt", in: dialogDir)
+    }
+
+    /// 窓口を書く（属性表ならページごと）
+    private func dumpWindow(_ name: String, _ window: NSWindow) -> [String] {
+        var lines = ["dialog \(name)", "title \(Self.esc(window.title))", "class \(type(of: window.windowController ?? NSObject()))"]
+        if let sheet = window.windowController as? PropSheetWindowController {
+            lines.append("sheet pages=\(sheet.pageCount)")
+            for i in 0..<sheet.pageCount {
+                sheet.showPage(i)
+                let page = sheet.page(i)
+                lines.append("page \(i) \(Self.esc(sheet.dialogs.pages[i].title ?? sheet.pageName(i)))")
+                lines += Self.dumpView(page.view, scale: (PropPage.scaleX, PropPage.scale))
+                try? shot(window, dialogDir.appendingPathComponent(String(format: "%@-p%02d.png", name, i)))
+            }
+        } else if let content = window.contentView {
+            // PropPage の対話框（原版のテンプレート）なら対話框単位も
+            let isProp = Self.find(content, PropFlippedView.self) != nil
+            lines += Self.dumpView(content, scale: isProp ? (PropPage.scaleX, PropPage.scale) : nil)
+            try? shot(window, dialogDir.appendingPathComponent("\(name).png"))
+        }
+        return lines
+    }
+
+    private func shot(_ window: NSWindow, _ url: URL) throws {
+        guard let view = window.contentView else { return }
+        view.layoutSubtreeIfNeeded()
+        view.display()
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+
+    // MARK: - 控件を行に
+
+    /// root の中の控件（windows-dump.ps1 の Dump-Controls と同じ形）。scale は対話框単位 → 点（横、縦）
+    static func dumpView(_ root: NSView, scale: (CGFloat, CGFloat)?) -> [String] {
+        var lines = ["size pt=\(Int(root.bounds.width)),\(Int(root.bounds.height))" + (scale.map { String(format: " dlu=%.1f,%.1f", root.bounds.width / $0.0, root.bounds.height / $0.1) } ?? "")]
+        var keyViews: [NSView] = []
+        walk(root, root: root, scale: scale, lines: &lines, keyViews: &keyViews)
+        // Tab キーの順（nextValidKeyView）
+        var order: [String] = []
+        if let first = keyViews.first {
+            var v: NSView? = first
+            var seen = Set<ObjectIdentifier>()
+            while let view = v, !seen.contains(ObjectIdentifier(view)), view.isDescendant(of: root) {
+                seen.insert(ObjectIdentifier(view))
+                order.append(idOf(view))
+                v = view.nextValidKeyView
+            }
+        }
+        lines.append("taborder \(order.joined(separator: ","))")
+        return lines
+    }
+
+    private static func idOf(_ view: NSView) -> String {
+        var v: NSView? = view
+        while let x = v {
+            if let id = x.identifier?.rawValue, !id.isEmpty, !id.hasPrefix("_NS") { return id }
+            let a = x.accessibilityIdentifier()
+            if !a.isEmpty { return a }
+            v = x.superview
+            if x is NSScrollView { break }
+        }
+        return "-"
+    }
+
+    private static func walk(_ view: NSView, root: NSView, scale: (CGFloat, CGFloat)?, lines: inout [String], keyViews: inout [NSView]) {
+        for sub in view.subviews {
+            var leaf = true
+            var s = ""
+            let frame = rootFrame(sub, root: root)
+            let id = idOf(sub)
+            var extra = ""
+            var kind = ""
+            switch sub {
+            case let box as NSBox:
+                kind = "group"; extra = " text=" + esc(box.title)
+                leaf = false
+            case let popup as NSPopUpButton:
+                kind = "popup"
+                extra = " count=\(popup.numberOfItems) sel=\(popup.indexOfSelectedItem) items=" + popup.itemTitles.map(esc).joined(separator: "|") + " text=" + esc(popup.titleOfSelectedItem ?? "")
+            case let combo as NSComboBox:
+                kind = "combo"
+                let items = (0..<combo.numberOfItems).map { esc("\(combo.itemObjectValue(at: $0))") }
+                extra = " count=\(combo.numberOfItems) sel=\(combo.indexOfSelectedItem) items=" + items.joined(separator: "|") + " text=" + esc(combo.stringValue)
+            case let button as NSButton:
+                let type = buttonKind(button)
+                kind = type
+                extra = (type == "check" || type == "radio" ? " check=\(button.state == .on ? 1 : (button.state == .mixed ? 2 : 0))" : "") + " text=" + esc(button.title)
+            case let stepper as NSStepper:
+                kind = "stepper"; extra = " pos=\(stepper.integerValue) min=\(Int(stepper.minValue)) max=\(Int(stepper.maxValue))"
+            case let slider as NSSlider:
+                kind = "slider"; extra = " pos=\(slider.integerValue)"
+            case let seg as NSSegmentedControl:
+                kind = "tabs"
+                extra = " count=\(seg.segmentCount) sel=\(seg.selectedSegment) items=" + (0..<seg.segmentCount).map { esc(seg.label(forSegment: $0) ?? "") }.joined(separator: "|")
+            case let tab as NSTabView:
+                kind = "tabs"
+                extra = " count=\(tab.numberOfTabViewItems) items=" + tab.tabViewItems.map { esc($0.label) }.joined(separator: "|")
+                leaf = false
+            case let field as NSTextField:
+                kind = field.isEditable ? "edit" : "label"
+                extra = " text=" + esc(field.stringValue)
+            case let scroll as NSScrollView:
+                if let outline = scroll.documentView as? NSOutlineView {
+                    kind = "tree"
+                    extra = " count=\(outline.numberOfRows)"
+                    s = "ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=1 " + frameText(frame, scale) + extra
+                    lines.append(s)
+                    for row in 0..<min(outline.numberOfRows, 2000) {
+                        let item = outline.item(atRow: row)
+                        let text = cellText(outline, row: row, column: 0) ?? "\(item.map { "\($0)" } ?? "")"
+                        lines.append("  node " + String(repeating: "  ", count: outline.level(forRow: row)) + esc(text))
+                    }
+                    if !keyViews.contains(outline), outline.canBecomeKeyView { keyViews.append(outline) }
+                    continue
+                } else if let table = scroll.documentView as? NSTableView {
+                    kind = "list"
+                    let columns = table.tableColumns.map { esc($0.title) + "@\(Int($0.width))" }
+                    extra = " columns=\(columns.joined(separator: "|")) count=\(table.numberOfRows)"
+                    s = "ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=1 " + frameText(frame, scale) + extra
+                    lines.append(s)
+                    for row in 0..<min(table.numberOfRows, 300) {
+                        let cols = (0..<max(1, table.numberOfColumns)).map { esc(cellText(table, row: row, column: $0) ?? "") }
+                        lines.append("  row " + (table.selectedRowIndexes.contains(row) ? "*" : "") + cols.joined(separator: "\t"))
+                    }
+                    if !keyViews.contains(table), table.canBecomeKeyView { keyViews.append(table) }
+                    continue
+                } else if let text = scroll.documentView as? NSTextView {
+                    kind = "edit"; extra = " text=" + esc(text.string)
+                } else {
+                    kind = "scroll"; leaf = false
+                }
+            case is NSImageView:
+                kind = "image"
+            default:
+                kind = ""
+                leaf = false
+            }
+            if !kind.isEmpty {
+                let enabled = (sub as? NSControl)?.isEnabled ?? true
+                lines.append("ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=\(enabled ? 1 : 0) " + frameText(frame, scale) + extra)
+                if sub.canBecomeKeyView && !sub.isHidden { keyViews.append(sub) }
+            }
+            if !leaf || kind == "group" {
+                if let box = sub as? NSBox, let content = box.contentView { walk(content, root: root, scale: scale, lines: &lines, keyViews: &keyViews) } else { walk(sub, root: root, scale: scale, lines: &lines, keyViews: &keyViews) }
+            }
+        }
+    }
+
+    private static func isShown(_ view: NSView) -> Int { view.isHiddenOrHasHiddenAncestor ? 0 : 1 }
+
+    private static func cellText(_ table: NSTableView, row: Int, column: Int) -> String? {
+        guard column < table.numberOfColumns else { return nil }
+        if let cell = table.view(atColumn: column, row: row, makeIfNecessary: true) {
+            if let tv = cell as? NSTableCellView, let field = tv.textField { return field.stringValue }
+            if let field = cell as? NSTextField { return field.stringValue }
+            if let button = cell as? NSButton { return "[\(button.state == .on ? 1 : 0)]" + button.title }
+            if let f = find(cell, NSTextField.self) { return f.stringValue }
+        }
+        if let source = table.dataSource, let value = source.tableView?(table, objectValueFor: table.tableColumns[column], row: row) { return "\(value)" }
+        return nil
+    }
+
+    private static func buttonKind(_ button: NSButton) -> String {
+        // NSButton の種類（アクセシビリティの役割：チェック・ラジオ・押しボタン）
+        switch button.accessibilityRole() {
+        case .some(.checkBox): return "check"
+        case .some(.radioButton): return "radio"
+        default:
+            if button.bezelStyle == .helpButton { return "help" }
+            return button.isBordered ? "button" : "button-borderless"
+        }
+    }
+
+    private static func rootFrame(_ view: NSView, root: NSView) -> NSRect {
+        guard let superview = view.superview else { return view.frame }
+        var r = superview.convert(view.frame, to: root)
+        if !root.isFlipped { r.origin.y = root.bounds.height - r.maxY }
+        return r
+    }
+
+    private static func frameText(_ r: NSRect, _ scale: (CGFloat, CGFloat)?) -> String {
+        var s = String(format: "pt=%d,%d,%d,%d", Int(r.minX.rounded()), Int(r.minY.rounded()), Int(r.width.rounded()), Int(r.height.rounded()))
+        if let scale { s = String(format: "dlu=%.1f,%.1f,%.1f,%.1f ", r.minX / scale.0, r.minY / scale.1, r.width / scale.0, r.height / scale.1) + s }
+        return s
+    }
+
+    static func esc(_ s: String) -> String {
+        s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\r", with: "\\r").replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\t", with: "\\t").replacingOccurrences(of: "|", with: "\\|")
+    }
+}

@@ -604,6 +604,47 @@ jobs:
             compare64-windows/*.png
             compare64-windows/dialogs/
 
+  # 第 64 步：Mac 版の同じ形の出力（App 単元テスト Step64DumpTests。差は失敗にしない）
+  compare64-mac:
+    needs: check-encoding
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: macos/app
+        run: xcodegen generate
+
+      - name: Dump
+        working-directory: macos/app
+        run: |
+          set -o pipefail
+          TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare64-mac" xcodebuild \
+            -project SakuraMac.xcodeproj \
+            -scheme SakuraMac \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:SakuraMacTests/Step64DumpTests \
+            test
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare64-mac
+          path: compare64-mac/
+
   # 第 46 步：バックアップファイル名を官方发布的 sakura.exe で作り、Mac 版の核心库测试（MacBackupTest.BackupWindowsComparison）と同じ期待値と比べる
   backup-windows:
     needs: check-encoding
