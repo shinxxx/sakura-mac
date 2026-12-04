@@ -378,5 +378,13 @@
   "「%@」の同名のヘッダー・ソースを開くには、このフォルダーへのアクセスを許可してください。": {
     "en": "To open the header or source file with the same name as \"%@\", please allow access to this folder.",
     "zh": "要打开与“%@”同名的头文件或源文件，请允许访问此文件夹。"
+  },
+  "ビルド": {
+    "en": "Build",
+    "zh": "构建"
+  },
+  "コミット": {
+    "en": "Commit",
+    "zh": "提交"
   }
 }

@@ -1,0 +1,162 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import EditorBridge
+
+/// ルーラー（第 66 步。原版 view/CRuler.cpp の CRuler::DispRuler・DrawRulerBg・_DrawRulerCaret）。
+///
+/// 本文の上に桁の目盛りを描き、キャレットのある桁を反転して示す。
+/// 色はタイプ別設定のカラー「ルーラー」（表示しないときはルーラーもない）、高さは共通設定 > ウィンドウ「ルーラー高さ」、
+/// 本文との隙間は「ルーラーとテキストの隙間」（sakura.ini の nRulerHeight・nRulerBottomSpace）。
+/// 目盛り：1 桁ごとに小（3）、5 桁ごとに中（6）、10 桁ごとに大（上まで）と桁数 ÷ 10 の数字、折り返し桁にも大。
+/// Mac 版はペインのスクロールビューの横のルーラー（NSRulerView）として、本文と一緒に横にスクロールする。
+final class EditorRulerView: NSRulerView {
+    weak var textView: EditorTextView?
+
+    init(scrollView: NSScrollView, textView: EditorTextView) {
+        self.textView = textView
+        super.init(scrollView: scrollView, orientation: .horizontalRuler)
+        reservedThicknessForMarkers = 0
+        reservedThicknessForAccessoryView = 0
+        ruleThickness = Self.thickness
+        setAccessibilityIdentifier("ruler")
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override var isFlipped: Bool { true }
+
+    /// ルーラーの高さ（共通設定「ルーラー高さ」。原版の既定 13、範囲 2〜32）
+    static var rulerHeight: CGFloat {
+        CGFloat(min(32, max(2, Int(EditorCore.commonSetting(section: "Common", key: "nRulerHeight") ?? "") ?? 13)))
+    }
+
+    /// ルーラーと本文の隙間（共通設定「ルーラーとテキストの隙間」。既定 0）
+    static var bottomSpace: CGFloat {
+        CGFloat(max(0, Int(EditorCore.commonSetting(section: "Common", key: "nRulerBottomSpace") ?? "") ?? 0))
+    }
+
+    /// ルーラーの部分の高さ（原版 GetAreaTop）
+    static var thickness: CGFloat { rulerHeight + bottomSpace }
+
+    override var requiredThickness: CGFloat { ruleThickness }
+
+    /// 数字の字体（原版：Arial、高さ = 1 − ルーラー高さ の LOGFONT）
+    static func numberFont(height: CGFloat) -> NSFont {
+        let size = max(1, height - 1)
+        return NSFont(name: "ArialMT", size: size) ?? NSFont.systemFont(ofSize: size)
+    }
+
+    /// 描く内容（単体テストで目盛りの位置を確かめる）。x はこのビューの座標
+    struct Layout {
+        var background: NSRect					//!< ルーラーの背景
+        var gapRect: NSRect?					//!< 本文との隙間（本文の背景色）
+        var baseline: (from: CGFloat, to: CGFloat, y: CGFloat)	//!< ルーラーと本文の境界の線
+        var ticks: [(x: CGFloat, top: CGFloat, column: Int)]	//!< 目盛り（下端は baseline.y − 1）
+        var numbers: [(x: CGFloat, text: String)]	//!< 10 桁ごとの数字
+        var caret: NSRect?						//!< キャレットの桁（反転する範囲）
+    }
+
+    func makeLayout() -> Layout? {
+        guard let view = textView else { return nil }
+        let height = Self.rulerHeight
+        let unit = view.charWidth
+        let toRuler = { (x: CGFloat) in self.convert(NSPoint(x: x, y: 0), from: view).x }
+        // 本文の左端（行番号の右）。Mac 版は行番号も一緒に横へスクロールする
+        let areaLeft = toRuler(view.textOriginX)
+        let visibleLeft = max(areaLeft, bounds.minX)
+        let right = bounds.maxX
+        let settings = view.document.viewSettings
+        let maxKetas = settings.wrapMethod == .none ? 10240 : max(1, settings.wrapColumns)
+        let y = height - 2	// 原版 nY = GetRulerHeight() − 2
+        var ticks: [(x: CGFloat, top: CGFloat, column: Int)] = []
+        var numbers: [(x: CGFloat, text: String)] = []
+        // 見えている最初の桁（先頭が欠けている場合は次の桁から。原版 pxOffset）
+        var keta = max(0, Int(ceil((visibleLeft - areaLeft) / unit - 0.001)))
+        while keta <= maxKetas {
+            let x = areaLeft + CGFloat(keta) * unit
+            if x > right + unit { break }
+            let top: CGFloat
+            if keta == maxKetas || keta % 10 == 0 {
+                top = 0	// 折り返し桁・10 桁ごと（大）
+                if keta != maxKetas || keta % 10 == 0 { numbers.append((x + 2, String(keta / 10))) }
+            } else if keta % 5 == 0 {
+                top = y - 6	// 5 桁ごと（中）
+            } else {
+                top = y - 3	// 1 桁ごと（小）
+            }
+            ticks.append((x, top, keta))
+            keta += 1
+        }
+        let toX = min(areaLeft + CGFloat(maxKetas) * unit + 1, right)
+        var caret: NSRect?
+        let caretX = toRuler(view.caretRect.minX)
+        if caretX >= areaLeft && caretX <= right {
+            // 原版 _DrawRulerCaret：キャレットの左 + 1 から 半角 1 桁 − 1 の幅、上から ルーラー高さ − 1
+            caret = NSRect(x: caretX + 1, y: 0, width: max(1, unit - 1), height: max(1, height - 1))
+        }
+        let gap = Self.bottomSpace > 0 ? NSRect(x: bounds.minX, y: height, width: bounds.width, height: Self.bottomSpace) : nil
+        return Layout(background: NSRect(x: bounds.minX, y: 0, width: bounds.width, height: height), gapRect: gap,
+                      baseline: (areaLeft, toX, y + 1), ticks: ticks, numbers: numbers, caret: caret)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let view = textView, let layout = makeLayout(), let context = NSGraphicsContext.current?.cgContext else { return }
+        let ruler = view.color(.ruler)
+        EditorTextView.nsColor(ruler.back).setFill()
+        layout.background.fill()
+        if let gap = layout.gapRect {
+            EditorTextView.nsColor(view.color(.text).back).setFill()
+            gap.fill()
+        }
+        let fore = EditorTextView.nsColor(ruler.text)
+        fore.setFill()
+        // ルーラーと本文の境界の線
+        NSRect(x: layout.baseline.from, y: layout.baseline.y, width: max(0, layout.baseline.to - layout.baseline.from), height: 1).fill()
+        // 目盛り（原版 PolyPolyline：(nX, nY) から上端の点の手前まで）
+        let bottom = layout.baseline.y - 1
+        for tick in layout.ticks {
+            let top = tick.top + 1
+            NSRect(x: tick.x, y: top, width: 1, height: max(0, bottom - top + 1)).fill()
+        }
+        let attributes: [NSAttributedString.Key: Any] = [.font: Self.numberFont(height: Self.rulerHeight), .foregroundColor: fore]
+        for number in layout.numbers {
+            (number.text as NSString).draw(at: NSPoint(x: number.x, y: -1), withAttributes: attributes)
+        }
+        // キャレットの桁を反転（原版 R2_NOTXORPEN）
+        if let caret = layout.caret {
+            context.saveGState()
+            context.setBlendMode(.difference)
+            context.setFillColor(NSColor.white.cgColor)
+            context.fill(caret)
+            context.restoreGState()
+        }
+    }
+}
+
+extension EditorTextView {
+    /// ルーラーを表示するか（タイプ別設定のカラー「ルーラー」の表示。ミニマップには出さない。原版 CEditView::Create）
+    var rulerShouldBeVisible: Bool {
+        !isMiniMapRenderer && color(.ruler).display
+    }
+
+    /// ペインのルーラー（第 66 步）
+    var rulerView: EditorRulerView? {
+        enclosingScrollView?.horizontalRulerView as? EditorRulerView
+    }
+
+    /// ルーラーの表示・高さを設定に合わせ、描き直す
+    func updateRuler() {
+        guard let scrollView = enclosingScrollView, let ruler = rulerView else { return }
+        let visible = rulerShouldBeVisible
+        let thickness = EditorRulerView.thickness
+        if ruler.ruleThickness != thickness { ruler.ruleThickness = thickness }
+        if scrollView.rulersVisible != visible { scrollView.rulersVisible = visible }
+        if visible { ruler.needsDisplay = true }
+    }
+}

@@ -429,6 +429,10 @@ extension EditorWindowController {
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.documentView = view
+        // 第 66 步：ルーラー（原版 CRuler。本文の上。表示はカラー「ルーラー」の表示で決まる）
+        scrollView.hasHorizontalRuler = true
+        scrollView.horizontalRulerView = EditorRulerView(scrollView: scrollView, textView: view)
+        scrollView.rulersVisible = view.rulerShouldBeVisible
         scrollView.setAccessibilityIdentifier("editorPane")	// 界面测试：ペインの見えている範囲（テキストビューの frame は文書全体の大きさ）
         return scrollView
     }
@@ -560,6 +564,7 @@ extension EditorWindowController {
 
     /// ペインがスクロールした：同期スクロール（原版 SyncScrollV・SyncScrollH）とミニマップの表示範囲
     func paneDidScroll(_ view: EditorTextView) {
+        view.rulerView?.needsDisplay = true	// 第 66 步：ルーラーは本文と一緒に横へスクロールする
         guard let index = panes.firstIndex(where: { $0 === view }) else { return }
         // 隠れたペインのスクロールは同期しない（原版では隠れたペインはスクロールしない）
         if !isSyncingScroll && splitState.isVisible(index) {

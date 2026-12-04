@@ -1098,8 +1098,7 @@ extension EditorTextView {
         addCurrentLineToHistory()
         let position = EditorPosition(line: line, column: column)
         moveCursorSelecting(position)
-        let margin = CGFloat(max(1, viewRowCount / (20 / 3))) * lineHeight
-        scrollCaretToVisible(verticalMargin: margin)
+        scrollCaretToVisible(caretMarginRate: 20 / 3)
     }
 
     /// 次の関数リストマークへ（F_FUNCLIST_NEXT）

@@ -48,6 +48,7 @@ enum MacroHost {
         static let statusMsg = 32809, msgBeep = 32810
         static let commitUndoBuffer = 32813, addRefUndoBuffer = 32814, setUndoBuffer = 32815, appendUndoBufferCursor = 32816
         static let clipboardEmpty = 32817, setViewTop = 32818, setViewLeft = 32819
+        static let goLineTop = 30332, goLineEnd = 30333, goLineTopSel = 30432, goLineEndSel = 30433	// 第 66 步：引数あり
         // 第 55 步
         static let fileSaveAs = 30106, putFile = 32803, insFile = 32804, fileOpen2 = 32812
         static let selectCountMode = 31144, redraw = 31360
@@ -88,6 +89,7 @@ enum MacroHost {
         Code.execExtMacro, Code.recKeyMacro, Code.saveKeyMacro, Code.loadKeyMacro, Code.execKeyMacro,
         Code.fileSaveAs, Code.putFile, Code.insFile, Code.fileOpen2, Code.setFontSize, Code.selectCountMode, Code.chgInsSpace,
         Code.topMost, Code.traceOut, Code.grep, Code.grepReplace, Code.diff,
+        Code.goLineTop, Code.goLineEnd, Code.goLineTopSel, Code.goLineEndSel,
     ]
     /// handleFunction が値を返す関数（ここにない関数は nil）
     static let functionsHandledHere: Set<Int> = [
@@ -100,7 +102,7 @@ enum MacroHost {
         Code.setDrawSwitch, Code.getDrawSwitch, Code.chgWrapColumn, Code.fileOpenDialog, Code.fileSaveDialog, Code.folderDialog,
         Code.isShownStatus, Code.isTextSelectingLock, Code.getViewLines, Code.getViewColumns, Code.getViewTop, Code.macroSleep,
         Code.isCurTypeExt, Code.isSameTypeExt, Code.getStrWidth, Code.getStrLayoutLength, Code.getDefaultCharLength,
-        Code.getLineAttribute, Code.chgInsSpace, Code.createMenu,
+        Code.getLineAttribute, Code.chgInsSpace, Code.createMenu, Code.chgTabWidth,
         Code.isIncludeClipboardFormat, Code.getClipboardByFormat, Code.setClipboardByFormat,
     ]
 
@@ -315,7 +317,8 @@ enum MacroHost {
         case Code.macroSleep, Code.setDrawSwitch:
             return handleFunction(code, [.int(int(0))], view: view) != nil
         case Code.chgTabWidth, Code.chgWrapColumn:
-            break	// Mac 版にまだない（タブ幅・折り返し桁の一時変更）。キーマクロは止めない
+            // 原版：一つ目の引数を数値にして HandleFunction（第 66 步：ChangeTabWidth も）
+            _ = handleFunction(code, [.int(int(0))], view: view)
         case Code.statusMsg:
             guard let message = arg(0) else {
                 return error(L10n.tr("引数(文字列)が指定されていません．", comment: "STR_ERR_DLGMACRO07"))
@@ -409,6 +412,11 @@ enum MacroHost {
             if arg(0) != nil { (view.window?.windowController as? EditorWindowController)?.setTopMost(int(0)) }
         case Code.chgInsSpace:
             return handleFunction(code, [.int(int(0))], view: view) != nil
+        case Code.goLineTop, Code.goLineTopSel:
+            // 第 66 步：引数（原版 Command_GOLINETOP の lparam：1 行頭だけ、4 選択して、8 改行単位）
+            view.macroGoLineTop(lparam: int(0), select: code == Code.goLineTopSel)
+        case Code.goLineEnd, Code.goLineEndSel:
+            view.macroGoLineEnd(lparam: int(0), select: code == Code.goLineEndSel)
         default:
             // 引数が一つ目だけの命令・引数なしの命令（原版：HandleCommand( Index, true, 0 or Argument[0] )）
             _ = CommandTable.perform(code, from: view)
@@ -533,7 +541,7 @@ enum MacroHost {
             guard args.count == 1, int(0) == 0 else { return nil }
             return .int(document.lineCount)
         case Code.isTextSelected:
-            return .int(view.boxRange != nil || (view.isBoxSelection && view.hasSelection) ? 2 : (view.hasSelection ? 1 : 0))
+            return .int(view.macroIsTextSelected)
         case Code.getSelLineFrom, Code.getSelColumnFrom, Code.getSelLineTo, Code.getSelColumnTo:
             let sel = view.macroLayoutSelection
             switch code {
@@ -613,12 +621,13 @@ enum MacroHost {
             guard line >= 0, line < document.layoutLineCount else { return nil }
             return .int(document.logicPosition(of: EditorLayoutPosition(line: line, x: 0)).line + 1)
         case Code.lineColumnToIndex:
+            // 第 66 步：桁は原版と同じくレイアウトの内部単位（原版 LayoutToLogic の X + 1）
             guard args.count >= 2, let l = int(0), let c = int(1), l - 1 >= 0 else { return nil }
-            return .int(document.logicPosition(of: EditorLayoutPosition(line: l - 1, x: (c - 1) * view.layoutUnit)).column + 1)
+            return .int(document.logicPosition(of: EditorLayoutPosition(line: l - 1, x: c - 1)).column + 1)
         case Code.logicToLayoutLineNum, Code.lineIndexToColumn:
             guard args.count >= 2, let l = int(0), let c = int(1), l - 1 >= 0 else { return nil }
             let p = document.layoutPosition(of: EditorPosition(line: l - 1, column: c - 1))
-            return .int((code == Code.logicToLayoutLineNum ? p.line : p.x / view.layoutUnit) + 1)
+            return .int((code == Code.logicToLayoutLineNum ? p.line : p.x) + 1)
         case Code.getCookie:
             guard args.count >= 2 else { return nil }
             return .string(document.cookie(scope: args[0].text, name: args[1].text))
@@ -641,6 +650,12 @@ enum MacroHost {
             return .int(old ? 1 : 0)
         case Code.getDrawSwitch:
             return .int(view.macroDrawSwitch ? 1 : 0)
+        case Code.chgTabWidth:
+            // 第 66 步：タブサイズを取得、設定する（原版 F_CHGTABWIDTH：今の TAB 幅を返し、0 より大きく違えば一時的に変える）
+            guard args.count == 1, let n = int(0) else { return nil }
+            let old = document.changeTabWidth(n)
+            if old != n && n > 0 { view.contentDidChange() }
+            return .int(old)
         case Code.chgWrapColumn:
             // 折り返し桁を取得、設定する（原版：MINLINEKETAS 10 ～ MAXLINEKETAS 10240 なら指定桁で折り返す）
             guard args.count == 1, let n = int(0) else { return nil }
@@ -836,30 +851,59 @@ extension EditorTextView {
         textChanged()
     }
 
-    /// カーソル移動（原版 Command_MOVECURSOR・MOVECURSORLAYOUT）。option：0x01 選択、0x02 矩形選択
+    /// カーソル移動（原版 Command_MOVECURSOR・MOVECURSORLAYOUT）。option：0x01 選択、0x02 矩形選択。
+    /// 第 66 步：MoveCursorLayout の桁は原版と同じくレイアウトの内部単位（半角 1 桁 = layoutUnit）。
+    /// 原版はロジック位置をレイアウト位置にして（行末より右は行の幅 + 1）、そのレイアウト位置にキャレットを置く
     func macroMoveCursor(line: Int, column: Int, option: Int, layout: Bool) {
-        var target: EditorPosition
-        if layout {
-            target = document.logicPosition(of: EditorLayoutPosition(line: max(0, line), x: max(0, column) * layoutUnit))
-        } else {
-            target = EditorPosition(line: max(0, line), column: max(0, column))
+        guard line >= 0, column >= 0 else {
+            NSSound.beep()	// 原版 ErrorBeep
+            return
         }
-        let end = document.endPosition
-        if target.line > end.line { target = end }
-        target = EditorPosition(line: target.line, column: min(target.column, lineLength(target.line)))
+        let target: EditorLayoutPosition
+        if layout {
+            target = EditorLayoutPosition(line: line, x: column)
+        } else if line >= document.lineCount {
+            target = EditorLayoutPosition(line: displayLineCount, x: 0)	// 文書より後ろは最後（GetAdjustCursorPos）
+        } else {
+            target = document.layoutPosition(of: EditorPosition(line: line, column: column))
+        }
+        let move = { self.setCaretLayout(target) }
         if option & 0x02 != 0 {
             // 矩形選択（通常選択からも矩形選択に変える）
             if !isBoxSelection { beginBoxSelection(lock: false) }
             extendingSelection = true
-            setCaret(target)
+            move()
             extendingSelection = false
             boxEnd = caretBoxPoint
             needsDisplay = true
         } else if option & 0x01 != 0 {
-            modifySelection { setCaret(target) }
+            modifySelection(move)
         } else {
-            if hasSelection { clearSelection() }
-            setCaret(target)
+            if hasSelection || isBoxSelection { clearSelection() }
+            move()
+        }
+        preferredX = nil	// 原版 m_nCaretPosX_Prev = キャレットの X
+    }
+
+    /// 行頭に移動（マクロの GoLineTop(lparam)。原版 Command_GOLINETOP：1 行頭だけ、4 選択して、8 改行単位）
+    func macroGoLineTop(lparam: Int, select: Bool) {
+        let move = { self.goLineTop(lineTopOnly: lparam & 1 != 0, logical: lparam & 8 != 0) }
+        if select || lparam & 4 != 0 || selectingLock {
+            modifySelection(move)
+        } else {
+            if hasSelection || isBoxSelection { clearSelection() }
+            move()
+        }
+    }
+
+    /// 行末に移動（マクロの GoLineEnd(lparam)。原版 Command_GOLINEEND：4 選択して、8 改行単位）
+    func macroGoLineEnd(lparam: Int, select: Bool) {
+        let move = { self.goLineEnd(logical: lparam & 8 != 0) }
+        if select || lparam & 4 != 0 || selectingLock {
+            modifySelection(move)
+        } else {
+            if hasSelection || isBoxSelection { clearSelection() }
+            move()
         }
     }
 
@@ -870,22 +914,35 @@ extension EditorTextView {
         return ""
     }
 
-    /// 排版の横位置（点）の半角一桁の幅。マクロの桁は原版と同じく半角単位
+    /// 排版の横位置（点）の半角一桁の幅（原版 GetLayoutXDefault）
     var layoutUnit: Int { max(1, document.charWidth) }
 
-    /// 選択範囲の排版位置（原版 m_sSelect。桁は半角単位。選択がないときはカーソル位置）
+    /// 選択範囲の排版位置（原版 m_sSelect。第 66 步：桁は原版と同じくレイアウトの内部単位（半角 1 桁 = layoutUnit）。
+    /// 選択の端はキャレットのレイアウト位置（行末より右・折り返しの行末のこともある）。選択がないときはカーソル位置）
     var macroLayoutSelection: (from: EditorLayoutPosition, to: EditorLayoutPosition) {
-        func keta(_ p: EditorLayoutPosition) -> EditorLayoutPosition { EditorLayoutPosition(line: p.line, x: p.x / layoutUnit) }
         if let box = boxRange {
-            return (keta(EditorLayoutPosition(line: box.top, x: box.left)), keta(EditorLayoutPosition(line: box.bottom, x: box.right)))
+            return (EditorLayoutPosition(line: box.top, x: box.left), EditorLayoutPosition(line: box.bottom, x: box.right))
         }
-        if let selection {
+        if selectionAnchor != nil, !isBoxSelection, let anchor = selectionAnchorLayoutPosition {
             // 第 65 步：TAB インデント等の後の選択の終わりは文書の外のことがある（原版 1:1〜5:1）
-            let to = macroSelectionEndBeyondText ?? document.layoutPosition(of: selection.to)
-            return (keta(document.layoutPosition(of: selection.from)), keta(to))
+            if let selection, let to = macroSelectionEndBeyondText {
+                return (document.layoutPosition(of: selection.from), to)
+            }
+            let c = caretLayout
+            let anchorFirst = anchor.line < c.line || (anchor.line == c.line && anchor.x <= c.x)
+            return anchorFirst ? (anchor, c) : (c, anchor)
         }
-        let p = keta(document.layoutPosition(of: caret))
+        let p = caretLayout
         return (p, p)
+    }
+
+    /// マクロの IsTextSelected（原版 m_sSelect.IsValid：選択を始めたら範囲が空でも選択中）
+    var macroIsTextSelected: Int {
+        if isBoxSelection { return 2 }
+        guard selectionAnchor != nil else { return 0 }
+        if hasSelection || selectingLock { return 1 }
+        if let anchor = selectionAnchorLayoutPosition, anchor.line != caretLayout.line || anchor.x != caretLayout.x { return 1 }
+        return 0
     }
 
     /// クリップボードに設定（原版 MySetClipboardData）
@@ -911,7 +968,7 @@ extension EditorTextView {
     var expandParameterView: ExpandParameterView {
         let v = ExpandParameterView()
         v.selectedText = hasSelection ? macroSelectedText : currentTextForSearch()
-        v.caret = caret
+        v.caret = caretLogicRaw	// 第 66 步：$x・$y は原版 GetCaretLogicPos（行末より右のこともある）
         v.grepMode = sakuraDocument?.isGrepMode ?? false
         v.outputMode = sakuraDocument?.isOutputMode ?? false	// 第 63 步：$w アウトプットウィンドウ
         v.grepKey = sakuraDocument?.grepKey ?? ""

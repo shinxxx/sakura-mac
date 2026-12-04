@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""第 65 步〜：第 64 步の対照（compare64-windows・compare64-mac のマクロの結果）で、直した差異がなくなったかを確かめる。
+"""第 65 步〜（第 66 步でマクロ A を追加）：第 64 步の対照（compare64-windows・compare64-mac のマクロの結果）で、直した差異がなくなったかを確かめる。
 使い方: check_fixed.py <compare64-windows のフォルダー> <compare64-mac のフォルダー>
 直した項目（差異表の番号）ごとに、Windows 版と Mac 版の値が同じであることを確かめる。違えば終了コード 1。
 直していない差異（第 66 步以降）は失敗にしないが、参考に数だけ書く。"""
@@ -41,6 +41,12 @@ def normalize(text):
 def main():
     win, mac = sys.argv[1], sys.argv[2]
     ng = []
+    # 第 66 步：マクロ A（カーソル移動・スクロール・選択・ルーラーの桁。差異表の 2〜13）は全部の値が同じ
+    wa, ma = split(load(macro_file(win, 'WindowsCompare64A')))[0], split(load(macro_file(mac, 'WindowsCompare64A')))[0]
+    for name in list(wa) + [k for k in ma if k not in wa]:
+        if wa.get(name) != ma.get(name):
+            ng.append('66: A %s windows=%r mac=%r' % (name, wa.get(name), ma.get(name)))
+    print('macro A: %d values, %d different' % (len(wa), sum(1 for k in set(wa) | set(ma) if wa.get(k) != ma.get(k))))
     wb, mb = load(macro_file(win, 'WindowsCompare64B')), load(macro_file(mac, 'WindowsCompare64B'))
     for no, names in FIXED_B.items():
         for name in names:

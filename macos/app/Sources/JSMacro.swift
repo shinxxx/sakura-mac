@@ -217,8 +217,7 @@ final class JSMacroRunner {
         context.exceptionHandler = { [weak self] _, exception in
             guard firstError == nil, let exception else { return }
             let line = self?.macroLine(of: exception) ?? Int(exception.objectForKeyedSubscript("line")?.toInt32() ?? 0)
-            var message = exception.objectForKeyedSubscript("message")?.toString() ?? exception.toString() ?? ""
-            if message.isEmpty || message == "undefined" { message = exception.toString() ?? "" }
+            let message = Self.uncaughtMessage(exception)
             let isSyntax = exception.objectForKeyedSubscript("name")?.toString() == "SyntaxError"
             let title = isSyntax ? L10n.tr("JScript コンパイル エラー", comment: "WSH のエラーの種類（Mac 版）")
                 : L10n.tr("JScript 実行時エラー", comment: "WSH のエラーの種類（Mac 版）")
@@ -312,7 +311,8 @@ final class JSMacroRunner {
                 return nil
             }
             guard let result = done else {
-                Self.throwError(L10n.tr("エラーを特定できません", comment: "E_FAIL（JScript のメッセージ）"))
+                // 第 66 步：原版（WSH）の E_FAIL は try/catch の e.message が空。捕まえなかったときのメッセージは「エラーを特定できません」
+                Self.throwFailure()
                 return nil
             }
             switch result {
@@ -330,6 +330,26 @@ final class JSMacroRunner {
     private static func throwError(_ message: String) {
         guard let context = JSContext.current() else { return }
         context.exception = JSValue(newErrorFromMessage: message, in: context)
+    }
+
+    /// E_FAIL（0x80004005）の例外：message は空、number は E_FAIL（原版 JScript の Error オブジェクトと同じ）
+    static let failureNumber = -2147467259
+
+    private static func throwFailure() {
+        guard let context = JSContext.current(), let error = JSValue(newErrorFromMessage: "", in: context) else { return }
+        error.setValue(failureNumber, forProperty: "number")
+        error.setValue("", forProperty: "description")
+        context.exception = error
+    }
+
+    /// 捕まえなかった例外のメッセージ（E_FAIL は「エラーを特定できません」）
+    static func uncaughtMessage(_ exception: JSValue) -> String {
+        var message = exception.objectForKeyedSubscript("message")?.toString() ?? exception.toString() ?? ""
+        if message.isEmpty, exception.objectForKeyedSubscript("number")?.toInt32() == Int32(failureNumber) {
+            return L10n.tr("エラーを特定できません", comment: "E_FAIL（JScript のメッセージ）")
+        }
+        if message.isEmpty || message == "undefined" { message = exception.toString() ?? "" }
+        return message
     }
 
     /// 命令の引数：文字列にする（原版 VariantChangeType VT_BSTR。変換できないものは空）

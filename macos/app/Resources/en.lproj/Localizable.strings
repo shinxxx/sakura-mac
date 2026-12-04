@@ -274,6 +274,8 @@
 "グループ化を解除" = "Tab group delete";
 /* STR_DLGFNCLST_MENU_COPY */
 "コピー(C)" = "Copy";
+/* バージョン情報（Mac 版） */
+"コミット" = "Commit";
 /* STR_DLGABOUT_APPNAME */
 "サクラエディタ" = "Sakura Editor";
 /* ヘルプ窗口的标题（sakura.hhp の Title） */
@@ -328,6 +330,8 @@
 "パス" = "Path";
 /* STR_TAGJUMP_1 */
 "ヒットしたら次のファイルを検索しない" = "If hit, don't search next file";
+/* バージョン情報（Mac 版） */
+"ビルド" = "Build";
 /* F_FILE_TOPMENU */
 "ファイル" = "File";
 /* STR_IMPEXP_OK_EXPORT */
