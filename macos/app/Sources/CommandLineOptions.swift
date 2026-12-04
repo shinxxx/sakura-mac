@@ -502,15 +502,8 @@ enum LaunchOptions {
         window.setFrame(frame, display: true)
     }
 
-    /// -M（原版：F_EXECEXTMACRO。-MTYPE が空か file 以外ならマクロのコード）。
-    /// 第 65 步：GCD のメインキューのブロック（asyncAfter・開き終わりの completion）の中で直接実行しない。マクロの実行中は
-    /// メインキューが止まり、マクロの中の保存（確認のシートの後の NSDocument の保存）が終わらない。実行ループの perform で実行する
+    /// -M（原版：F_EXECEXTMACRO。-MTYPE が空か file 以外ならマクロのコード）
     static func runMacro(in view: EditorTextView) {
-        guard !current.macro.isEmpty else { return }
-        RunLoop.main.perform(inModes: [.default]) { MainActor.assumeIsolated { runMacroNow(in: view) } }
-    }
-
-    private static func runMacroNow(in view: EditorTextView) {
         let o = current
         guard !o.macro.isEmpty else { return }
         let type: String? = o.macroType.isEmpty || o.macroType.caseInsensitiveCompare("file") == .orderedSame ? nil : o.macroType

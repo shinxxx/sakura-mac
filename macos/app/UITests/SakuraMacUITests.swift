@@ -3374,7 +3374,7 @@ final class SakuraMacUITests: XCTestCase {
 
     /// 宏 FileOpen（同じ窓口に読む・マクロはその文書で続く）、InsBoxText、命令ごとの取り消し単位、ChgmodEOL(5)・IndentTab の後の選択範囲、
     /// 同じ窓口に読んだファイルの上書き保存（確認を出さない）
-    func testStep65MacroFileOpenUndoAndBoxText() {
+    func testStep65MacroFileOpenUndoAndBoxText() throws {
         let home = "s65-\(UUID().uuidString.prefix(8))", file = "s65.txt"
         relaunch(base(home) + ["-SakuraUITestingOpenFile", file, "-MTYPE=js", jsMacroArg("""
             var p=Editor.GetFilename();Editor.FileClose();Editor.FileOpen(p);
@@ -3398,11 +3398,6 @@ final class SakuraMacUITests: XCTestCase {
         let saved = "Xline1\nYline2\nline3\nline4\nAB"
         XCTAssertEqual((editor.value as? String)?.replacingOccurrences(of: "\t", with: ""), saved, "矩形テキスト挿入")
         keepScreenshot(window, "step65-macro-fileopen")
-        if let url = appTestFile(home: home, file) {
-            XCTAssertEqual(try? String(contentsOf: url, encoding: .utf8), saved, "保存した")
-        } else {
-            XCTFail("App の一時フォルダーのファイル")
-        }
         // 命令ごとに一つの取り消し単位：IndentTab → InsBoxText → B → A。
         // アウトプットウィンドウ（保存を確認しない）を閉じて、文書の窓口を前にする
         output.buttons[XCUIIdentifierCloseWindow].click()
@@ -3416,10 +3411,13 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(waitFor { (editor.value as? String) == "line1\nline2\nline3\nline4\nA" }, "B を戻す：\(editor.value ?? "")")
         editor.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(waitFor { (editor.value as? String) == "line1\nline2\nline3\nline4\n" }, "A を戻す：\(editor.value ?? "")")
+        // 保存したファイル（App で開き直して確かめる。テストからは App の入れ物の中を読めない Mac がある）
+        let url = try XCTUnwrap(appTestFile(home: home, file), "App の一時フォルダーのファイル")
+        XCTAssertEqual(contentInApp(url), saved, "保存した")
     }
 
     /// 文字が失われる保存：保存の前に一度だけ確かめる（保存の後に「セーブ時の変換により失われました」を出さない）
-    func testStep65LossySaveAsksOnce() {
+    func testStep65LossySaveAsksOnce() throws {
         let home = "s65l-\(UUID().uuidString.prefix(8))", file = "s65l.txt"
         relaunch(base(home) + ["-SakuraUITestingOpenFile", file, "-MTYPE=js", jsMacroArg("""
             var p=Editor.GetFilename();var d=p.substring(0,p.lastIndexOf('/')+1);
@@ -3430,14 +3428,15 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(sheet.staticTexts.matching(NSPredicate(format: "value CONTAINS '一部の文字情報が失われます'")).firstMatch.exists, "文字が失われる確認")
         keepScreenshot(app.windows.firstMatch, "step65-lossy-confirm")
         sheet.buttons["はい"].click()
-        XCTAssertTrue(waitFor(timeout: 10) { self.appTestFile(home: home, "s65l-sjis.txt") != nil }, "名前を付けて保存した")
+        let window = app.windows.matching(NSPredicate(format: "title CONTAINS 's65l-sjis.txt'")).firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 10),
+                      "名前を付けて保存した：\(app.windows.allElementsBoundByIndex.map(\.title))")
         // 保存の後のメッセージは出ない
         XCTAssertFalse(waitFor(timeout: 3) { self.app.sheets.firstMatch.exists || self.app.dialogs.firstMatch.exists },
                        "保存の後に確認・メッセージを出さない")
-        let window = app.windows.matching(NSPredicate(format: "title CONTAINS 's65l-sjis.txt'")).firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 5),
-                      "窓口は保存したファイル：\(app.windows.allElementsBoundByIndex.map(\.title))")
-        keepScreenshot(app.windows.firstMatch, "step65-lossy-saved")
+        keepScreenshot(window, "step65-lossy-saved")
+        let url = try XCTUnwrap(appTestFile(home: home, "s65l-sjis.txt"), "App の一時フォルダーのファイル")
+        XCTAssertEqual(contentInApp(url)?.hasPrefix("line1\nline2\nline3\nline4\n"), true, "SJIS で保存したファイル")
     }
 
     /// 日文输入法：有选择范围时开始转换，选择范围的文字不消失；Esc 取消后选择范围还在；确定时替换，一次撤销恢复
