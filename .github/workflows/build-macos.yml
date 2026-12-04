@@ -593,6 +593,22 @@ jobs:
           ./macos/tools/compare64/windows-dump.ps1 -SakuraExe $exe -OutDir compare64-windows
           Copy-Item sakura-version.txt compare64-windows/
 
+      # マクロ（MacroSamples/WindowsCompare64*.js）。%DATA% はデータのフォルダー、%OUT% はマクロが書くフォルダー（Mac 版の Step64DumpTests.testMacros と同じ）
+      - name: Macros
+        if: always()
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          $data = (New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\compare64-data").FullName
+          if (Test-Path macos/app/Tests/MacroSamples/compare64-data) { Copy-Item -Recurse -Force macos/app/Tests/MacroSamples/compare64-data/* $data }
+          foreach ($f in Get-ChildItem macos/app/Tests/MacroSamples -Filter 'WindowsCompare64*.js' | Sort-Object Name) {
+            $out = (New-Item -ItemType Directory -Force -Path "compare64-windows/macros/$($f.BaseName)").FullName
+            $js = [IO.File]::ReadAllText($f.FullName).Replace('%DATA%', $data.Replace('\', '\\')).Replace('%OUT%', $out.Replace('\', '\\'))
+            $tmp = Join-Path $env:RUNNER_TEMP $f.Name
+            [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
+            try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out } catch { Write-Host "::warning::$($f.Name): $_" }
+          }
+
       # 成果物（artifact）を取れない環境でも読めるように、ログに tar.gz の base64 を書く（==BEGIN compare64== 〜 ==END compare64==）
       - name: Print result
         if: always()

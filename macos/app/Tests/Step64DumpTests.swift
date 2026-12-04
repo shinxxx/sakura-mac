@@ -240,6 +240,70 @@ final class Step64DumpTests: XCTestCase {
         try rep.representation(using: .png, properties: [:])?.write(to: url)
     }
 
+    // MARK: - マクロ（WindowsCompare64*.js）
+
+    /// MacroSamples/WindowsCompare64*.js を実行し、結果の文書とメッセージボックスの文字を macros/<名前>.txt に書く。
+    /// %DATA% はマクロ用のデータ（compare64/data を一時フォルダーにコピーしたもの）、%OUT% は書き出すフォルダー（Windows 版も同じ置き換え）
+    func testMacros() throws {
+        let macroDir = Self.outDir.appendingPathComponent("macros")
+        try FileManager.default.createDirectory(at: macroDir, withIntermediateDirectories: true)
+        let samples = try XCTUnwrap(Bundle(for: Self.self).resourceURL?.appendingPathComponent("MacroSamples"))
+        let names = try FileManager.default.contentsOfDirectory(atPath: samples.path)
+            .filter { $0.hasPrefix("WindowsCompare64") && $0.hasSuffix(".js") }.sorted()
+        let data = TestCore.home.appendingPathComponent("step64/data")
+        try? FileManager.default.removeItem(at: data)
+        if FileManager.default.fileExists(atPath: samples.appendingPathComponent("compare64-data").path) {
+            try FileManager.default.copyItem(at: samples.appendingPathComponent("compare64-data"), to: data)
+        } else {
+            try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        }
+        var dialogs: [String] = []
+        let saved = (MacroHost.showError, MacroHost.messageBox, MacroHost.inputBox, MacroHost.showWarning, JSMacroRunner.popup, EditorTextView.messageHandler)
+        defer {
+            MacroHost.showError = saved.0; MacroHost.messageBox = saved.1; MacroHost.inputBox = saved.2
+            MacroHost.showWarning = saved.3; JSMacroRunner.popup = saved.4; EditorTextView.messageHandler = saved.5
+        }
+        func line(_ s: String) -> String { s.replacingOccurrences(of: "\r\n", with: "<LF>").replacingOccurrences(of: "\n", with: "<LF>") }
+        MacroHost.showError = { title, message in dialogs.append("dialog=" + line(message)); _ = title }
+        MacroHost.messageBox = { message, type in
+            dialogs.append("dialog=" + line(message))
+            switch type & 0x0F {
+            case 1: return 1
+            case 4: return 6
+            default: return 1
+            }
+        }
+        MacroHost.inputBox = { message, def, max in dialogs.append("dialog=" + line(message)); _ = max; return def }
+        MacroHost.showWarning = { message in dialogs.append("dialog=" + line(message)) }
+        JSMacroRunner.popup = { text, _, title, _ in dialogs.append("dialog=" + line(text)); _ = title; return 1 }
+        EditorTextView.messageHandler = { if let text = $0 { dialogs.append("dialog=" + line(text)) } }
+        for name in names {
+            let base = (name as NSString).deletingPathExtension
+            let out = macroDir.appendingPathComponent(base)
+            try? FileManager.default.removeItem(at: out)
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            var source = try String(contentsOf: samples.appendingPathComponent(name), encoding: .utf8)
+            source = source.replacingOccurrences(of: "%DATA%", with: data.path).replacingOccurrences(of: "%OUT%", with: out.path)
+            let macro = TestCore.home.appendingPathComponent("step64/" + name)
+            try source.write(to: macro, atomically: true, encoding: .utf8)
+            let document = SakuraDocument()
+            document.makeWindowControllers()
+            documents.append(document)
+            document.showWindows()
+            let view = try XCTUnwrap(document.editorWindowController?.textView)
+            view.window?.makeFirstResponder(view)
+            dialogs = []
+            view.execExternalMacro(path: macro.path, type: nil)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            var lines = view.document.text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+            if lines.last == "" { lines.removeLast() }
+            lines += dialogs
+            try write(lines, base + ".txt", in: out)
+            for document in documents { document.close() }
+            documents = []
+        }
+    }
+
     // MARK: - 控件を行に
 
     /// root の中の控件（windows-dump.ps1 の Dump-Controls と同じ形）。scale は対話框単位 → 点（横、縦）
