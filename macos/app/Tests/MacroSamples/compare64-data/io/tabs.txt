@@ -1,0 +1,3 @@
+	TAB	途中	の	TAB
+    space 4
+	 	 mixed

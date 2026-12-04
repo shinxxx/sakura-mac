@@ -560,6 +560,135 @@ jobs:
           }
           exit $ng
 
+  # 第 64 步（和 Windows 版全面对照）：官方发布的 sakura.exe の既定の sakura.ini・メインメニュー・ツールバー・全部の対話框と設定ページの控件を書き出す。
+  # 比べるのは macos/tools/compare64/compare.py（Mac 版の同じ形の出力は App 単元テスト Step64DumpTests）。差は失敗にしない（差別表に書く）
+  compare64-windows:
+    needs: check-encoding
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          "Sakura Editor $($rel.tagName) ($($asset.name))"
+          "$($rel.tagName) $($asset.name)" | Out-File -Encoding utf8 sakura-version.txt
+
+      - name: Dump
+        shell: powershell
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          # v2.4.3 の公式版は Win32 だけなので、32 位の PowerShell で走らせる（別のプロセスの構造体・LRESULT のビット数を合わせる）
+          & "$env:WINDIR\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File ./macos/tools/compare64/windows-dump.ps1 -SakuraExe $exe -OutDir compare64-windows
+          if ($LASTEXITCODE -ne 0) { throw "windows-dump.ps1 failed: $LASTEXITCODE" }
+          Copy-Item sakura-version.txt compare64-windows/
+
+      # マクロ（MacroSamples/WindowsCompare64*.js）。%DATA% はデータのフォルダー、%OUT% はマクロが書くフォルダー（Mac 版の Step64DumpTests.testMacros と同じ）
+      - name: Macros
+        if: always()
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          $data = (New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\compare64-data").FullName
+          if (Test-Path macos/app/Tests/MacroSamples/compare64-data) { Copy-Item -Recurse -Force macos/app/Tests/MacroSamples/compare64-data/* $data }
+          foreach ($f in Get-ChildItem macos/app/Tests/MacroSamples -Filter 'WindowsCompare64*.js' | Sort-Object Name) {
+            $out = (New-Item -ItemType Directory -Force -Path "compare64-windows/macros/$($f.BaseName)").FullName
+            $js = [IO.File]::ReadAllText($f.FullName).Replace('%DATA%', $data.Replace('\', '\\')).Replace('%OUT%', $out.Replace('\', '\\'))
+            $tmp = Join-Path $env:RUNNER_TEMP $f.Name
+            [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
+            try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out } catch { Write-Host "::warning::$($f.Name): $_" }
+            # 途中経過（止まったときにどこまで進んだか）
+            $progress = Join-Path $out 'progress.log'
+            if (Test-Path $progress) { Write-Host "--- $($f.Name) progress (last 15)"; Get-Content $progress -Encoding Unicode | Select-Object -Last 15 | ForEach-Object { Write-Host $_ } }
+            # マクロが書いたファイルのバイト（Mac 版と同じ形：名前順（序数）、512 バイトまで 16 進）
+            $result = Join-Path $out "$($f.BaseName).txt"
+            $extra = @()
+            foreach ($w in (Get-ChildItem $out -File | Where-Object { $_.Name -notin @("$($f.BaseName).txt", 'macro.js', 'done.txt', 'error.txt', 'progress.log') -and $_.Extension -ne '.png' } | Sort-Object { $_.Name } -Culture '')) {
+              $b = [IO.File]::ReadAllBytes($w.FullName)
+              $hex = -join ($b | Select-Object -First 512 | ForEach-Object { $_.ToString('x2') })
+              $extra += "file=$($w.Name) size=$($b.Length) hex=$hex"
+            }
+            if ($extra.Count -gt 0 -and (Test-Path $result)) { [IO.File]::AppendAllText($result, "`n" + ($extra -join "`n"), (New-Object System.Text.UTF8Encoding $false)) }
+          }
+
+      # 成果物（artifact）を取れない環境でも読めるように、ログに tar.gz の base64 を書く（==BEGIN compare64== 〜 ==END compare64==）
+      - name: Print result
+        if: always()
+        shell: bash
+        run: |
+          tar czf compare64-windows.tgz --exclude=work compare64-windows
+          echo "==BEGIN compare64=="; base64 -w 120 compare64-windows.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare64-windows
+          path: |
+            compare64-windows/*.txt
+            compare64-windows/*.ini
+            compare64-windows/*.png
+            compare64-windows/dialogs/
+
+  # 第 64 步：Mac 版の同じ形の出力（App 単元テスト Step64DumpTests。差は失敗にしない）
+  compare64-mac:
+    needs: check-encoding
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: macos/app
+        run: xcodegen generate
+
+      - name: Dump
+        working-directory: macos/app
+        run: |
+          set -o pipefail
+          TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare64-mac" xcodebuild \
+            -project SakuraMac.xcodeproj \
+            -scheme SakuraMac \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:SakuraMacTests/Step64DumpTests \
+            test
+
+      - name: Print result
+        if: always()
+        run: |
+          tar czf compare64-mac.tgz compare64-mac
+          echo "==BEGIN compare64=="; base64 -b 120 -i compare64-mac.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare64-mac
+          path: compare64-mac/
+
   # 第 46 步：バックアップファイル名を官方发布的 sakura.exe で作り、Mac 版の核心库测试（MacBackupTest.BackupWindowsComparison）と同じ期待値と比べる
   backup-windows:
     needs: check-encoding

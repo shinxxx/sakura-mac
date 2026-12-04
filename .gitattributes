@@ -21,3 +21,6 @@ sakura_rc.h text eol=crlf
 *.yml text eol=crlf
 .github/workflows/*.yml text eol=lf
 *.ttf binary
+
+# 第 64 步：Windows の CI で改行を変えない（compare64 のデータは改行・文字コードそのもののテスト）
+macos/app/Tests/MacroSamples/compare64-data/** -text
