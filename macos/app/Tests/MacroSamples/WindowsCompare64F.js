@@ -122,6 +122,8 @@ section("開き直す", function () {
 REOPEN = ["FileReopenSJIS", "FileReopenJIS", "FileReopenEUC", "FileReopenUNICODE", "FileReopenUNICODEBE",
 	"FileReopenUTF8", "FileReopenCESU8", "FileReopenUTF7", "FileReopenLatin1", "FileReopen"];
 for (var r = 0; r < REOPEN.length; r++) {
+	// v2.4.3 の Windows 版は utf8-crlf.txt を FileReopenUTF7 すると止まる（窓が消えて先に進まない）ので飛ばす
+	if (REOPEN[r] == "FileReopenUTF7" && typeof ActiveXObject != "undefined") { put(REOPEN[r], "skipped(windows hangs)"); continue; }
 	openFile(io("utf8-crlf.txt"));
 	try {
 		Editor[REOPEN[r]](0);

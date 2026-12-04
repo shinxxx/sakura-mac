@@ -327,10 +327,12 @@ final class Step64DumpTests: XCTestCase {
             try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
         }
         var dialogs: [String] = []
-        let saved = (MacroHost.showError, MacroHost.messageBox, MacroHost.inputBox, MacroHost.showWarning, JSMacroRunner.popup, EditorTextView.messageHandler)
+        let saved = (MacroHost.showError, MacroHost.messageBox, MacroHost.inputBox, MacroHost.showWarning, JSMacroRunner.popup, EditorTextView.messageHandler,
+                     MacroHost.openFile)
         defer {
             MacroHost.showError = saved.0; MacroHost.messageBox = saved.1; MacroHost.inputBox = saved.2
             MacroHost.showWarning = saved.3; JSMacroRunner.popup = saved.4; EditorTextView.messageHandler = saved.5
+            MacroHost.openFile = saved.6
         }
         func line(_ s: String) -> String { s.replacingOccurrences(of: "\r\n", with: "<LF>").replacingOccurrences(of: "\n", with: "<LF>") }
         MacroHost.showError = { title, message in dialogs.append("dialog=" + line(message)); _ = title }
@@ -339,7 +341,22 @@ final class Step64DumpTests: XCTestCase {
             // Windows 版の CI と同じ「最初のボタン」の答え（MB_OK・OKCANCEL → IDOK、ABORTRETRYIGNORE → IDABORT、YESNO(CANCEL) → IDYES、RETRYCANCEL → IDRETRY）
             return [0: 1, 1: 1, 2: 3, 3: 6, 4: 6, 5: 4][type & 0x0F] ?? 1
         }
-        MacroHost.inputBox = { message, def, max in dialogs.append("dialog=" + line(message)); _ = max; return def }
+        // 本物の inputBox と同じく最大長（UTF-16 の数）で切る
+        MacroHost.inputBox = { message, def, max in
+            dialogs.append("dialog=" + line(message))
+            let utf16 = Array(def.utf16.prefix(max))
+            return String(utf16CodeUnits: utf16, count: utf16.count)
+        }
+        // 宏 FileOpen：原版は今の窓口が無題で未変更なら同じ窓口に読む（CDocFileOperation::FileLoad の IsAcceptLoad）。
+        // Mac 版は新しい窓口に非同期で開くので（差異表に記録）、文字コード・改行・BOM のバイトを比べるためにここでは同じ窓口に読む
+        var macroDocument: SakuraDocument?
+        MacroHost.openFile = { path, charset in
+            let url = URL(fileURLWithPath: path)
+            if charset != Int(ECEncodingAutoDetect) && EditorCore.isValidEncoding(charset) {
+                SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = charset
+            }
+            macroDocument?.replace(with: url)
+        }
         MacroHost.showWarning = { message in dialogs.append("dialog=" + line(message)) }
         JSMacroRunner.popup = { text, _, title, _ in dialogs.append("dialog=" + line(text)); _ = title; return 1 }
         EditorTextView.messageHandler = { if let text = $0 { dialogs.append("dialog=" + line(text)) } }
@@ -355,6 +372,7 @@ final class Step64DumpTests: XCTestCase {
             let document = SakuraDocument()
             document.makeWindowControllers()
             documents.append(document)
+            macroDocument = document
             document.showWindows()
             let view = try XCTUnwrap(document.editorWindowController?.textView)
             view.window?.makeFirstResponder(view)
