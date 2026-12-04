@@ -302,7 +302,7 @@ final class Step65Tests: XCTestCase {
             """))
         XCTAssertTrue(opened.isEmpty, "新しい窓口には開かない")
         XCTAssertEqual(document.fileURL?.lastPathComponent, "b.txt", "同じ窓口に読み、マクロはその文書で続く")
-        XCTAssertEqual(view.document.text, "other\r\nsecond\r\n|" + a.resolvingSymlinksInPath().path)
+        XCTAssertEqual(view.document.text, "other\r\nsecond\r\n|" + SakuraDocument.realFileURL(a).path)
         XCTAssertTrue(errors.isEmpty, "\(errors)")
         // 変更されている（無題でない）窓口からは新しい窓口（原版 IsAcceptLoad）
         XCTAssertFalse(document.isAcceptLoad)
@@ -368,12 +368,13 @@ final class Step65Tests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: directory.appendingPathComponent("link"), withDestinationURL: real)
         let url = directory.appendingPathComponent("link/noeol.txt")
         try Data("abc".utf8).write(to: url)
-        XCTAssertNotEqual(url.path, url.resolvingSymlinksInPath().path, "シンボリックリンクを通るパスで確かめる")
+        XCTAssertNotEqual(url.path, SakuraDocument.realFileURL(url).path, "シンボリックリンクを通るパスで確かめる")
         let (document, view) = try makeDocument()
         var done = false
         try recordingDialogs {
             XCTAssertTrue(runJS(view, "Editor.FileOpen('\(js(url.path))'); Editor.GoFileEnd(); Editor.InsText('+');"))
-            XCTAssertEqual(document.fileURL?.path, url.resolvingSymlinksInPath().path)
+            XCTAssertEqual(document.fileURL?.path, SakuraDocument.realFileURL(url).path)
+            XCTAssertTrue(document.fileURL?.path.hasPrefix("/private/") == true || !url.path.hasPrefix("/var/"), "/private を外さない")
             document.save(withDelegate: nil, didSave: nil, contextInfo: nil)
             let deadline = Date().addingTimeInterval(5)
             while Date() < deadline && !done {

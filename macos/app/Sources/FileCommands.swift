@@ -147,11 +147,20 @@ extension SakuraDocument {
         contentDidChange()
     }
 
+    /// シンボリックリンクを全部解決した実体のパス（realpath(3)）。URL.resolvingSymlinksInPath は「/private」を外すので
+    /// /private/var/… が /var/… に戻ってしまい使えない
+    static func realFileURL(_ url: URL) -> URL {
+        let url = url.standardizedFileURL
+        guard let resolved = url.withUnsafeFileSystemRepresentation({ $0.flatMap { realpath($0, nil) } }) else { return url }
+        defer { free(resolved) }
+        return URL(fileURLWithPath: String(cString: resolved))
+    }
+
     /// 这个窗口换成 url 的文件（閉じて開く）。已经在别的窗口打开时显示那个窗口，这个窗口留下无题（原版相同）
     func replace(with url: URL) {
         // 第 65 步：シンボリックリンク（/var → /private/var 等）を解決した URL にする。NSDocument は保存の前に
         // ファイルの実体の場所と fileURL を比べ、違うと「書類“…”は移動されました」の確認を出す（閉じて開く・宏 FileOpen の後の上書き保存）
-        let url = url.standardizedFileURL.resolvingSymlinksInPath()
+        let url = Self.realFileURL(url)
         resetToUntitled()
         if let other = NSDocumentController.shared.document(for: url) {
             other.showWindows()
