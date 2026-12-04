@@ -184,11 +184,11 @@ call("SetMsgQuoteStr", function () {
 // ----- 折り返し方法（TextWrapMethod）・折り返し桁・タブ幅・現在のウィンドウ幅で折り返し -----
 section("折り返し方法（TextWrapMethod）・折り返し桁・タブ幅・現在のウィンドウ幅で折り返し", function () {
 setup(["0123456789012345678901234567890123456789012345678901234567890123456789", "\tx"]);
-put("ChangeWrapColm(get)", Editor.ChangeWrapColm(0));
-put("ChangeWrapColm(30)", Editor.ChangeWrapColm(30) + " layout=" + Editor.GetLineCount(1));
-put("ChangeWrapColm(1)", Editor.ChangeWrapColm(1) + " now=" + Editor.ChangeWrapColm(0));
-put("ChangeWrapColm(9999)", Editor.ChangeWrapColm(9999) + " now=" + Editor.ChangeWrapColm(0));
-Editor.ChangeWrapColm(30);
+call("ChangeWrapColm(get)", function () { put("ChangeWrapColm(get)", Editor.ChangeWrapColm(0)); });
+call("ChangeWrapColm(30)", function () { put("ChangeWrapColm(30)", Editor.ChangeWrapColm(30) + " layout=" + Editor.GetLineCount(1)); });
+call("ChangeWrapColm(1)", function () { put("ChangeWrapColm(1)", Editor.ChangeWrapColm(1) + " now=" + Editor.ChangeWrapColm(0)); });
+call("ChangeWrapColm(9999)", function () { put("ChangeWrapColm(9999)", Editor.ChangeWrapColm(9999) + " now=" + Editor.ChangeWrapColm(0)); });
+call("ChangeWrapColm", function () { Editor.ChangeWrapColm(30); });
 call("TextWrapMethod", function () {
 	Editor.TextWrapMethod(0); put("TextWrapMethod(0)", Editor.GetLineCount(1) + " wrap=" + Editor.ChangeWrapColm(0));
 	Editor.TextWrapMethod(1); put("TextWrapMethod(1)", Editor.GetLineCount(1) + " wrap=" + Editor.ChangeWrapColm(0));
@@ -201,11 +201,11 @@ call("WrapWindowWidth", function () {
 	put("WrapWindowWidth", w == Editor.GetViewColumns() ? "C" : w + "/C" + Editor.GetViewColumns());
 	Editor.WrapWindowWidth(); put("WrapWindowWidth.again", Editor.ChangeWrapColm(0) == w ? "same" : "changed:" + Editor.ChangeWrapColm(0));
 });
-put("ChangeTabWidth(get)", Editor.ChangeTabWidth(0));
-put("ChangeTabWidth(8)", Editor.ChangeTabWidth(8) + " now=" + Editor.ChangeTabWidth(0));
-Editor.MoveCursor(2, 2, 0); put("tab8.caret", caret());
-put("ChangeTabWidth(0x41)", Editor.ChangeTabWidth(65) + " now=" + Editor.ChangeTabWidth(0));
-Editor.ChangeTabWidth(4);
+call("ChangeTabWidth(get)", function () { put("ChangeTabWidth(get)", Editor.ChangeTabWidth(0)); });
+call("ChangeTabWidth(8)", function () { put("ChangeTabWidth(8)", Editor.ChangeTabWidth(8) + " now=" + Editor.ChangeTabWidth(0)); });
+call("tab8.caret", function () { Editor.MoveCursor(2, 2, 0); put("tab8.caret", caret()); });
+call("ChangeTabWidth(0x41)", function () { put("ChangeTabWidth(0x41)", Editor.ChangeTabWidth(65) + " now=" + Editor.ChangeTabWidth(0)); });
+call("ChangeTabWidth", function () { Editor.ChangeTabWidth(4); });
 });
 
 // ----- 矩形テキスト挿入（InsBoxText） -----
