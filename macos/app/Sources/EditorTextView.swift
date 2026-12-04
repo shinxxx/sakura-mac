@@ -798,7 +798,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     func rowIndex(atY y: CGFloat) -> Int {
-        min(max(0, Int(floor((y - topMargin) / lineHeight))), displayLineCount - 1)
+        let r = floor((y - topMargin) / lineHeight)
+        // 第 66 步：窓口に入っていないビューの visibleRect は無限大のことがある（Int にできず止まっていた）
+        guard r.isFinite else { return r > 0 ? max(0, displayLineCount - 1) : 0 }
+        return min(max(0, Int(max(-1, min(r, CGFloat(Int32.max))))), displayLineCount - 1)
     }
 
     /// 行内下标的横向位置（视图坐标）。光标所在的行里，光标之后的文字让开未确定文字的宽度
@@ -1710,7 +1713,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// マウスで選択中は以前と同じ（見えるところまで）
     func scrollCaretToVisible(caretMarginRate: Int = 20) {
         let rect = caretRect.insetBy(dx: -8, dy: 0)
-        guard !mouseTracking, lineHeight > 0, visibleRect.height > 0 else {
+        let visible = visibleRect
+        guard !mouseTracking, window != nil, lineHeight > 0, visible.height > 0, visible.minY.isFinite, visible.height.isFinite else {
             scrollToVisibleByLines(rect)
             return
         }
