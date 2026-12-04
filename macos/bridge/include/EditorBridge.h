@@ -1695,6 +1695,10 @@ NS_SWIFT_NAME(EditorDocument)
 //! 把多次编辑合成撤销的一步（成对调用，可以嵌套）
 - (void)beginEdit;
 - (void)endEdit;
+//! 第 65 步：beginEdit の入れ子の深さ（原版 COpeBlk の参照カウント）
+@property (readonly) NSInteger editDepth;
+//! 第 65 步：開いている編集のまとまりにカーソル位置を足す（原版 AppendUndoBufferCursor）
+- (void)appendMoveCaret:(ECPosition)caret NS_SWIFT_NAME(appendMoveCaret(_:));
 
 @property (readonly) BOOL canUndo;
 @property (readonly) BOOL canRedo;
@@ -1702,6 +1706,9 @@ NS_SWIFT_NAME(EditorDocument)
 @property (readonly) BOOL hasOpenEdit;
 - (ECResult)undo;
 - (ECResult)redo;
+//! 第 65 步：取り消し・やり直しの後のカーソル位置も返す（原版 Command_UNDO：最初の操作の前、Command_REDO：最後の操作の後）
+- (ECResult)undoReturningCaret:(ECPosition *)caret NS_SWIFT_NAME(undo(caret:));
+- (ECResult)redoReturningCaret:(ECPosition *)caret NS_SWIFT_NAME(redo(caret:));
 
 @property (nonatomic) ECEol newLineEol;					//!< 输入时用的换行符
 

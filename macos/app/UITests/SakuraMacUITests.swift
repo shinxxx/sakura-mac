@@ -437,8 +437,11 @@ final class SakuraMacUITests: XCTestCase {
         tools.click()
         tools.menuItems["キーマクロの実行"].click()
         XCTAssertEqual(normalizedText, "abX\nabX\n", "同じ操作をもう一度")
+        // 第 65 步：原版と同じく命令ごとに一つの取り消し単位（Char の a・b・改行・X の 4 回）
         key("z", .command)
-        XCTAssertEqual(normalizedText, "abX\n", "一回の元に戻すで全部戻る")
+        XCTAssertEqual(normalizedText, "abX\nab\n", "最後の X だけ戻る")
+        for _ in 0..<3 { key("z", .command) }
+        XCTAssertEqual(normalizedText, "abX\n", "4 回で全部戻る")
     }
 
     /// 画面の記録（第 45 步の確認用）：ウィンドウ・パネルの画面を結果に残す（run-tests.sh の後に取り出す）
@@ -3365,5 +3368,100 @@ final class SakuraMacUITests: XCTestCase {
         relaunch(base(home))
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         XCTAssertFalse(panel("ProfileManagerDialog").exists)
+    }
+
+    // MARK: - 第 65 步：打字・取り消し・ファイル
+
+    /// 宏 FileOpen（同じ窓口に読む・マクロはその文書で続く）、InsBoxText、命令ごとの取り消し単位、ChgmodEOL(5)・IndentTab の後の選択範囲、
+    /// 同じ窓口に読んだファイルの上書き保存（確認を出さない）
+    func testStep65MacroFileOpenUndoAndBoxText() {
+        let home = "s65-\(UUID().uuidString.prefix(8))", file = "s65.txt"
+        relaunch(base(home) + ["-SakuraUITestingOpenFile", file, "-MTYPE=js", jsMacroArg("""
+            var p=Editor.GetFilename();Editor.FileClose();Editor.FileOpen(p);
+            Editor.GoFileEnd();Editor.InsText('A');Editor.InsText('B');
+            Editor.MoveCursor(1,1,0);Editor.InsBoxText('X\\r\\nY');
+            Editor.FileSave();
+            Editor.ChgmodEOL(5);Editor.SelectAll();Editor.IndentTab();
+            Editor.TraceOut('code='+Editor.GetLineCode()+' selTo='+Editor.GetSelectLineTo()+':'+Editor.GetSelectColmTo()+' windows='+Editor.GetFilename());
+            """)])
+        let window = documentWindow(app, file)
+        XCTAssertTrue(window.waitForExistence(timeout: 10), "テスト用のファイル")
+        let output = app.windows.matching(NSPredicate(format: "title BEGINSWITH 'アウトプット'")).firstMatch
+        XCTAssertTrue(output.waitForExistence(timeout: 10), "マクロが最後まで動いた（アウトプットウィンドウ）")
+        let traced = output.textViews["editor"].value as? String ?? ""
+        XCTAssertTrue(traced.contains("code=3 selTo=6:1"), "ChgmodEOL(5) は NEL、IndentTab の後の選択は最後の行の次の行まで：\(traced)")
+        XCTAssertTrue(traced.contains(file), "FileOpen の後もマクロは同じ窓口の文書：\(traced)")
+        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title CONTAINS '(無題)'")).count, 0, "無題の窓口は残らない（同じ窓口に読んだ）")
+        XCTAssertFalse(app.sheets.firstMatch.exists, "上書き保存で確認を出さない")
+        XCTAssertFalse(app.dialogs.firstMatch.exists, "上書き保存で確認を出さない")
+        let editor = window.textViews["editor"]
+        let saved = "Xline1\nYline2\nline3\nline4\nAB"
+        XCTAssertEqual((editor.value as? String)?.replacingOccurrences(of: "\t", with: ""), saved, "矩形テキスト挿入")
+        keepScreenshot(window, "step65-macro-fileopen")
+        if let url = appTestFile(home: home, file) {
+            XCTAssertEqual(try? String(contentsOf: url, encoding: .utf8), saved, "保存した")
+        } else {
+            XCTFail("App の一時フォルダーのファイル")
+        }
+        // 命令ごとに一つの取り消し単位：IndentTab → InsBoxText → B → A
+        window.click()
+        editor.click()
+        editor.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(waitFor { (editor.value as? String) == saved }, "IndentTab を戻す：\(editor.value ?? "")")
+        editor.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(waitFor { (editor.value as? String) == "line1\nline2\nline3\nline4\nAB" }, "矩形テキスト挿入を戻す：\(editor.value ?? "")")
+        editor.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(waitFor { (editor.value as? String) == "line1\nline2\nline3\nline4\nA" }, "B を戻す：\(editor.value ?? "")")
+        editor.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(waitFor { (editor.value as? String) == "line1\nline2\nline3\nline4\n" }, "A を戻す：\(editor.value ?? "")")
+    }
+
+    /// 文字が失われる保存：保存の前に一度だけ確かめる（保存の後に「セーブ時の変換により失われました」を出さない）
+    func testStep65LossySaveAsksOnce() {
+        let home = "s65l-\(UUID().uuidString.prefix(8))", file = "s65l.txt"
+        relaunch(base(home) + ["-SakuraUITestingOpenFile", file, "-MTYPE=js", jsMacroArg("""
+            var p=Editor.GetFilename();var d=p.substring(0,p.lastIndexOf('/')+1);
+            Editor.GoFileEnd();Editor.InsText('\u{1F600}');Editor.FileSaveAs(d+'s65l-sjis.txt',0,0);
+            """)])
+        XCTAssertTrue(waitFor(timeout: 10) { self.app.sheets.firstMatch.exists || self.app.dialogs.firstMatch.exists }, "保存の前の確認")
+        let sheet = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.dialogs.firstMatch
+        XCTAssertTrue(sheet.staticTexts.matching(NSPredicate(format: "value CONTAINS '一部の文字情報が失われます'")).firstMatch.exists, "文字が失われる確認")
+        keepScreenshot(app.windows.firstMatch, "step65-lossy-confirm")
+        sheet.buttons["はい"].click()
+        let window = documentWindow(app, "s65l-sjis.txt")
+        XCTAssertTrue(window.waitForExistence(timeout: 10), "名前を付けて保存した")
+        // 保存の後のメッセージは出ない
+        XCTAssertFalse(waitFor(timeout: 3) { self.app.sheets.firstMatch.exists || self.app.dialogs.firstMatch.exists },
+                       "保存の後に確認・メッセージを出さない")
+        XCTAssertNotNil(appTestFile(home: home, "s65l-sjis.txt"))
+    }
+
+    /// 日文输入法：有选择范围时开始转换，选择范围的文字不消失；Esc 取消后选择范围还在；确定时替换，一次撤销恢复
+    func testStep65JapaneseInputKeepsSelection() throws {
+        let home = "ime-sel-\(UUID().uuidString.prefix(8))", file = "ime-sel.txt"
+        let (window, editor) = try launchWithInputSource(Self.japaneseInputSource, home: home, file: file)
+        let base = Self.testFileContent
+        app.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: .shift)	// 「line4\n」を選ぶ
+        pressKeys("kanji")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty }, "未确定文字（\(lastKeysResult)）")
+        XCTAssertEqual(value(editor), base, "转换中选择范围的文字不消失")
+        keepScreenshot(window, "step65-ime-selection-marked")
+        pressKeys("\u{1B}")
+        if !waitFor(timeout: 2, { self.marked(editor).isEmpty }) { pressKeys("\u{1B}") }
+        XCTAssertTrue(waitFor { self.marked(editor).isEmpty }, "Esc で取消：\(marked(editor))")
+        XCTAssertEqual(value(editor), base, "取消后文档不变")
+        keepScreenshot(window, "step65-ime-selection-cancelled")
+        // 选择范围还在：再输入，确定时替换选择范围
+        pressKeys("kanji")
+        XCTAssertTrue(waitFor { !self.marked(editor).isEmpty })
+        pressKeys(" ")
+        XCTAssertTrue(waitFor { let m = self.marked(editor); return m.hasPrefix("漢字") || m.hasPrefix("感じ") || m == "かんじ" }, "转换：\(marked(editor))")
+        let converted = marked(editor)
+        commitJapanese()
+        let replaced = "line1\nline2\nline3\n" + converted
+        XCTAssertTrue(waitFor { self.value(editor) == replaced }, "确定的文字替换选择范围：\(value(editor))")
+        keepScreenshot(window, "step65-ime-selection-replaced")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.value(editor) == base }, "一次撤销恢复：\(value(editor))")
     }
 }

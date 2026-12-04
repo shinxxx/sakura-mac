@@ -2925,6 +2925,15 @@ void Document::EndEdit()
 	}
 }
 
+int Document::EditDepth() const { return m_impl->editDepth; }
+
+void Document::AppendMoveCaret(const Position& caret)
+{
+	auto& d = *m_impl;
+	if (d.editDepth <= 0 || !d.pOpeBlk) return;
+	d.pOpeBlk->AppendOpe(new CMoveCaretOpe(ToLogic(caret)));
+}
+
 bool Document::CanUndo() const { return m_impl->opeBuf.IsEnableUndo(); }
 bool Document::CanRedo() const { return m_impl->opeBuf.IsEnableRedo(); }
 bool Document::HasOpenEdit() const { return m_impl->pOpeBlk && 0 < m_impl->pOpeBlk->GetNum(); }

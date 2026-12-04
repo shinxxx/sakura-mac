@@ -109,6 +109,20 @@ extension SakuraDocument {
         }
     }
 
+    /// 第 65 步：同じ窓口にファイルを読めるか（原版 CEditDoc::IsAcceptLoad：未変更・無題・Grep でもアウトプットでもない）
+    var isAcceptLoad: Bool {
+        !editor.isModified && !editor.isEncodingChanged && fileURL == nil && !isGrepMode && !isOutputMode
+    }
+
+    /// 第 65 步：宏 FileOpen で同じ窓口に読む（原版 CDocFileOperation::FileLoad → DoLoadFlow）。
+    /// 前回と違う文字コードなら問い合わせる（原版 CMruListener::OnBeforeLoad。replace(with:) の中）
+    func macroLoad(_ url: URL, charset: Int) {
+        if charset != Int(ECEncodingAutoDetect) && EditorCore.isValidEncoding(charset) {
+            Self.requestedEncodings[Self.encodingKey(url)] = charset
+        }
+        replace(with: url)
+    }
+
     /// 保存的确认（原版 CEditDoc::OnFileClose）之后执行 then。取消时什么也不做
     func confirmClose(then: @escaping () -> Void) {
         CloseConfirmation(then: then).ask(self)
@@ -135,6 +149,9 @@ extension SakuraDocument {
 
     /// 这个窗口换成 url 的文件（閉じて開く）。已经在别的窗口打开时显示那个窗口，这个窗口留下无题（原版相同）
     func replace(with url: URL) {
+        // 第 65 步：シンボリックリンク（/var → /private/var 等）を解決した URL にする。NSDocument は保存の前に
+        // ファイルの実体の場所と fileURL を比べ、違うと「書類“…”は移動されました」の確認を出す（閉じて開く・宏 FileOpen の後の上書き保存）
+        let url = url.standardizedFileURL.resolvingSymlinksInPath()
         resetToUntitled()
         if let other = NSDocumentController.shared.document(for: url) {
             other.showWindows()

@@ -350,6 +350,27 @@ final class JSMacroTests: XCTestCase {
         }
     }
 
+    /// 第 65 步：取り消しのまとまり・ChgmodEOL・InsBoxText・TABインデントの後の選択範囲を Windows 版と比べる
+    func testWindowsCompare65() throws {
+        try runSample("WindowsCompare65")
+        XCTAssertTrue(popups.isEmpty, "\(popups)")
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+        var lines = text.components(separatedBy: "\n")
+        if lines.last == "" { lines.removeLast() }
+        let actual = lines.joined(separator: "\n")
+        guard let expectedPath = Bundle(for: Self.self).path(forResource: "WindowsCompare65", ofType: "txt", inDirectory: "MacroSamples") else {
+            XCTFail("期待値（Windows 版の結果）がない。Mac 版の結果：\n\(actual)")
+            return
+        }
+        let expectedLines = try String(contentsOfFile: expectedPath, encoding: .utf8).components(separatedBy: "\n")
+        let actualLines = actual.components(separatedBy: "\n")
+        for i in 0..<max(expectedLines.count, actualLines.count) {
+            let e = i < expectedLines.count ? expectedLines[i] : "<なし>"
+            let a = i < actualLines.count ? actualLines[i] : "<なし>"
+            XCTAssertEqual(e, a, "行 \(i + 1)")
+        }
+    }
+
     /// 第 63 步：TraceOut（マクロ用アウトプットウインドウに出力）の文字を Windows 版と比べる（output= の行はアウトプットウィンドウの全文）
     func testWindowsCompare63() throws {
         var outputs: [SakuraDocument] = []
@@ -430,7 +451,7 @@ final class JSMacroTests: XCTestCase {
         XCTAssertEqual("JScript 実行時エラー", errors.first?.0)
         XCTAssertTrue(errors.first?.1.hasPrefix("[Line 3] ") == true, "\(errors)")
         XCTAssertEqual("a", text, "誤りの前までは実行する")
-        // 一回の元に戻すで全部戻る
+        // 誤りの前の InsText('a') を元に戻す
         view.undo(nil)
         XCTAssertEqual("", text)
     }

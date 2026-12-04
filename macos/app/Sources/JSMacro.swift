@@ -100,10 +100,11 @@ final class JSMacroRunner {
         let previousPath = MacroHost.currentMacroPath
         MacroHost.currentMacroPath = path
         KeyMacroRecorder.shared.suppressed += 1	// マクロの中の命令は記録しない（原版 FA_NONRECORD）
-        MacroHost.beginMacroEdit(view.document)
+        let document = view.document
+        let depth = MacroHost.beginMacroEdit(document)
         thread.start()
         waitForScript()
-        MacroHost.endMacroEdit(view.document)
+        MacroHost.endMacroEdit(document, before: depth)
         KeyMacroRecorder.shared.suppressed -= 1
         MacroHost.currentMacroPath = previousPath
         view.contentDidChange(keepCaches: true)

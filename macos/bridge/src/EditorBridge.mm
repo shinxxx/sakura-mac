@@ -2375,11 +2375,29 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 
 - (void)beginEdit { _doc->BeginEdit(); }
 - (void)endEdit { _doc->EndEdit(); }
+- (NSInteger)editDepth { return _doc->EditDepth(); }
+- (void)appendMoveCaret:(ECPosition)caret { _doc->AppendMoveCaret(ToCore(caret)); }
 - (BOOL)canUndo { return _doc->CanUndo() ? YES : NO; }
 - (BOOL)canRedo { return _doc->CanRedo() ? YES : NO; }
 - (BOOL)hasOpenEdit { return _doc->HasOpenEdit() ? YES : NO; }
 - (ECResult)undo { return FromCore(_doc->Undo()); }
 - (ECResult)redo { return FromCore(_doc->Redo()); }
+
+- (ECResult)undoReturningCaret:(ECPosition *)caret
+{
+	core::Position p{};
+	const auto r = _doc->Undo(&p);
+	if (caret) *caret = FromCore(p);
+	return FromCore(r);
+}
+
+- (ECResult)redoReturningCaret:(ECPosition *)caret
+{
+	core::Position p{};
+	const auto r = _doc->Redo(&p);
+	if (caret) *caret = FromCore(p);
+	return FromCore(r);
+}
 
 - (ECEol)newLineEol { return static_cast<ECEol>(_doc->GetNewLineEol()); }
 

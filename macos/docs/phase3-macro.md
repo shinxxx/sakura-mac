@@ -15,7 +15,7 @@
 | F_RECKEYMACRO | 31250 | キーマクロの記録開始／終了 | 🔶 | 记录中窗口标题加「【キーマクロの記録中】」（原版默认的标题格式 `${M?  【キーマクロの記録中】$}`）。原版状态栏的「REC」：Mac 版没有状态栏，没有。停止时保存到マクロ用フォルダー的 `RecKey.mac`，成为「キーマクロの実行」的文件 |
 | F_SAVEKEYMACRO | 31251 | キーマクロの保存 | 🔶 | NSSavePanel（初始位置是マクロ用フォルダー，类型 .mac）。记录中时停止记录（不写 RecKey.mac），与原版相同 |
 | F_LOADKEYMACRO | 31252 | キーマクロの読み込み | 🔶 | NSOpenPanel。与原版相同只记文件名，执行时再读。选的文件记安全书签（`setting-file-bookmarks.plist`），沙盒里也能读 |
-| F_EXECKEYMACRO | 31253 | キーマクロの実行 | ✅ | 记录中时先停止记录（保存 RecKey.mac）再执行。全体是一个撤销单位（原版 ExecKeyMacroAfter）。文法错误时先显示原版的「Macro読み込みエラー」，再显示「ファイルを開けませんでした。」，一行也不执行 |
+| F_EXECKEYMACRO | 31253 | キーマクロの実行 | ✅ | 记录中时先停止记录（保存 RecKey.mac）再执行。每个命令各是一个撤销单位（原版 HandleCommand 的 AllocUndoBuffer，第 65 步）。文法错误时先显示原版的「Macro読み込みエラー」，再显示「ファイルを開けませんでした。」，一行也不执行 |
 
 - 菜单的名字与原版相同，记录中变成「キーマクロの記録終了」「キーマクロの記録終了&保存」等（原版 SetMenuFuncSel）；记录中只有记录中的窗口可以用（原版 IsFuncEnable）。
 - マクロ用フォルダー：共通設定 `Folders` 的 `szMACROFOLDER`。相对路径从设置文件的文件夹算（原版 GetInidirOrExedir），空的或者是 Windows 的路径（导入的设置）时用设置文件的文件夹。
@@ -51,10 +51,9 @@ MessageBox・ErrorMsg・WarnMsg・InfoMsg・OkCancelBox・YesNoBox、StatusMsg�
 
 **命令：没有处理的（什么也不做，宏继续）**
 
-InsBoxText，以及还没有移植的功能（印刷、外部命令 ExecCommand、TraceOut、Grep・GrepReplace、Diff、
+还没有移植的功能（印刷、外部命令 ExecCommand、TraceOut、Grep・GrepReplace、Diff、
 TopMost 等）、ChgTabWidth・ChgWrapColumn（作为命令）、
-COMMITUNDOBUFFER・ADDREFUNDOBUFFER・SETUNDOBUFFER・APPENDUNDOBUFFERCURSOR（Mac 版的撤销按编辑的组管理，整个宏是一个撤销单位）、
-（PR B 补上了：TextWrapMethod、SetMsgQuoteStr、ChangeType、ExecExternalMacro、CopyPath・CopyFilename・CopyDirPath。）
+（PR B 补上了：TextWrapMethod、SetMsgQuoteStr、ChangeType、ExecExternalMacro、CopyPath・CopyFilename・CopyDirPath。第 65 步补上了 InsBoxText 和撤销单位的命令。）
 
 **函数（返回值）**
 
@@ -85,7 +84,7 @@ IsIncludeClipboardFormat・GetClipboardByFormat・SetClipboardByFormat：不支�
 | 错误 | 🔶 | 原版 MacroError 的消息框「[Line n] 说明」。标题是「JScript 実行時エラー」「JScript コンパイル エラー」（原版是 Microsoft JScript 的）；说明是 JavaScriptCore 的英文（例：Can't find variable: Foo），原版是 JScript 的日文 |
 | ActiveXObject | 🔶 | 只有 `WScript.Shell` 的 `Popup(文字, 秒, 标题, 种类)`（帮助的样例用）：NSAlert，秒数到了返回 -1。其它 ProgID（FileSystemObject 等）是「オートメーション サーバーはオブジェクトを作成できません」 |
 | 取消 | 🔶 | 脚本在别的线程运行，编辑的操作在主线程。超过共通設定「キャンセル確認待ち時間」显示原版 IDD_MACRORUNNING 的「マクロ実行中・・・」窗口，按キャンセル（Esc）以后，下一次调用命令・函数时是「マクロの実行を中断しました。」的例外。JavaScriptCore 没有从外面停止脚本的公开方法，不调用命令・函数的死循环停不了（按キャンセル 2 秒后放弃等待，线程留着） |
-| 撤销 | ✅ | 整个宏是一个撤销单位。宏里的 Undo 先结束这个单位再撤销（帮助的样例 SampleIsPossibleUndo） |
+| 撤销 | ✅ | 与原版相同，每个命令各是一个撤销单位；AddRefUndoBuffer〜SetUndoBuffer 之间合成一个，CommitUndoBuffer 先结束现在的单位，AppendUndoBufferCursor 记下光标位置。宏结束时没关的单位也关掉（第 65 步） |
 | 记录 | ✅ | 键盘宏记录中，宏里的命令不记录（原版 FA_NONRECORD），名前を指定してマクロ実行 本身记录为 `ExecExternalMacro('路径')` |
 
 ### 名前を指定してマクロ実行・登録済みマクロ・自動実行（`MacroCommands.swift`）

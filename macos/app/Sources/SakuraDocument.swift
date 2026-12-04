@@ -250,10 +250,9 @@ final class SakuraDocument: NSDocument {
         case .success:
             return
         case .lostSome:
-            // 原版 CCodeChecker::OnFinalSave
-            DispatchQueue.main.async { [self] in
-                showMessage(L10n.tr("一部の文字情報が、セーブ時の変換により失われました", comment: "STR_CODECHECKER_LOSESOME_SAVE"))
-            }
+            // 第 65 步：保存の後には知らせない。保存の前に「…一部の文字情報が失われます。保存処理を続行しますか？」で一度だけ確かめている
+            // （原版 CDocFileOperation::DoSaveFlow は結果をいつも SAVED_OK にするので、CCodeChecker::OnFinalSave の
+            // STR_CODECHECKER_LOSESOME_SAVE は出ない）
             return
         default:
             throw CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: url])

@@ -530,10 +530,11 @@ jobs:
       # 第 58 步：WindowsCompare58.js（コード変換、ビューモード）も
       # 第 59 步：WindowsCompare59.js（コピーの各種、クリップボード形式の関数）も。CopyTag の保存先はマクロのフォルダー
       # 第 63 步：WindowsCompare63.js（TraceOut）も。アウトプットウィンドウの文字を output= の行に書く（-OutputWindow）
+      # 第 65 步：WindowsCompare65.js（取り消しのまとまり・ChgmodEOL・InsBoxText・インデント後の選択範囲）も
       - name: Run macro
         run: |
           $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
-          foreach ($name in 'WindowsCompare', 'WindowsCompare55', 'WindowsCompare56', 'WindowsCompare57', 'WindowsCompare58', 'WindowsCompare59') {
+          foreach ($name in 'WindowsCompare', 'WindowsCompare55', 'WindowsCompare56', 'WindowsCompare57', 'WindowsCompare58', 'WindowsCompare59', 'WindowsCompare65') {
             ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro "macos/app/Tests/MacroSamples/$name.js" -OutDir "macro-result/$name"
           }
           ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro "macos/app/Tests/MacroSamples/WindowsCompare63.js" -OutDir "macro-result/WindowsCompare63" -OutputWindow
@@ -551,7 +552,7 @@ jobs:
       - name: Compare with expected
         run: |
           $ng = 0
-          foreach ($name in 'WindowsCompare', 'WindowsCompare55', 'WindowsCompare56', 'WindowsCompare57', 'WindowsCompare58', 'WindowsCompare59', 'WindowsCompare63') {
+          foreach ($name in 'WindowsCompare', 'WindowsCompare55', 'WindowsCompare56', 'WindowsCompare57', 'WindowsCompare58', 'WindowsCompare59', 'WindowsCompare63', 'WindowsCompare65') {
             $expected = "macos/app/Tests/MacroSamples/$name.txt"
             $actual = "macro-result/$name/$name.txt"
             if (-not (Test-Path $expected)) { Get-Content $actual; Write-Host "::error::no expected file: $name"; $ng = 1; continue }
@@ -641,6 +642,7 @@ jobs:
             compare64-windows/*.ini
             compare64-windows/*.png
             compare64-windows/dialogs/
+            compare64-windows/macros/
 
   # 第 64 步：Mac 版の同じ形の出力（App 単元テスト Step64DumpTests。差は失敗にしない）
   compare64-mac:
@@ -688,6 +690,34 @@ jobs:
         with:
           name: compare64-mac
           path: compare64-mac/
+
+  # 第 65 步〜：第 64 步の対照で直した差異（差異表の要修的问题）がなくなったかを確かめる（macos/tools/compare64/check_fixed.py）
+  compare64-check:
+    needs: [compare64-windows, compare64-mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Windows result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare64-windows
+          path: compare64-windows
+
+      - name: Download Mac result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare64-mac
+          path: compare64-mac
+
+      - name: Check fixed items
+        run: |
+          ls compare64-windows compare64-mac
+          python3 macos/tools/compare64/check_fixed.py compare64-windows compare64-mac
 
   # 第 46 步：バックアップファイル名を官方发布的 sakura.exe で作り、Mac 版の核心库测试（MacBackupTest.BackupWindowsComparison）と同じ期待値と比べる
   backup-windows:
