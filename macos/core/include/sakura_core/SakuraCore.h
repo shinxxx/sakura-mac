@@ -2490,6 +2490,14 @@ public:
 	*/
 	bool SetWrap(WrapMethod method, std::int32_t columns);
 
+	//! 第 66 步：現在の TAB 幅（桁。マクロ ChangeTabWidth で一時的に変わる）
+	std::int32_t TabWidth() const;
+	/*!
+		第 66 步：TAB 幅を一時的に変える（原版マクロ ChangeTabWidth・F_CHGTABWIDTH）。
+		columns が 0 より大きく今と違えば変えて再レイアウトする。@return 変える前の TAB 幅
+	*/
+	std::int32_t ChangeTabWidth(std::int32_t columns);
+
 	/*!
 		「右端で折り返す」时，宽度 width（点）的文字区域可以放下的折り返し桁数
 		（原版 CEditView::ViewColNumToWrapColNum：减去折り返し記号和ぶら下げ的宽度）。

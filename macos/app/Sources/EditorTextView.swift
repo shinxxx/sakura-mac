@@ -258,7 +258,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var onChange: (() -> Void)?
 
     /// 光标（逻辑位置：行号和行内的 UTF-16 下标）
-    private(set) var caret = EditorPosition(line: 0, column: 0)
+    private(set) var caret = EditorPosition(line: 0, column: 0) {
+        didSet { caretLayoutOverride = nil; rulerView?.needsDisplay = true }
+    }
+    /// 第 66 步：原版のキャレットはレイアウト位置（CCaret::GetCaretLayoutPos）で、行末より右・文字の途中にも置ける
+    /// （マクロの MoveCursor・MoveCursorLayout、矩形選択で行末を越えた上下・左右）。そのときのレイアウト位置。
+    /// caret はその位置を文書の中に収めた位置。caret が変わると消える
+    var caretLayoutOverride: EditorLayoutPosition? {
+        didSet { if caretLayoutOverride != nil || oldValue != nil { rulerView?.needsDisplay = true } }
+    }
+    /// 第 66 步：選択の起点のレイアウト位置（起点が caretLayoutOverride だったとき。原版 m_sSelectBgn）
+    var selectionAnchorLayout: EditorLayoutPosition?
     /// 光标正好在折り返し的位置时，显示在上一排版行的末尾（End 键、点在行末的右边）。
     /// 原版的光标用排版位置记录，所以能区分这两个位置
     var caretAtLineEnd = false
@@ -316,12 +326,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private var ascent: CGFloat = 0
 
     /// 类型别设置的颜色（第 28 步）。下标是 EditorColorIndex 的数值
-    private var colors: [EditorColorSetting] = []
+    var colors: [EditorColorSetting] = []
     /// 逻辑行的语法颜色（第 33 步）。内容、设置变化时清除（编辑会改变后面各行的颜色，比如块注释）
     private var syntaxCache: [Int: [EditorSyntaxColorRun]] = [:]
 
     /// 选择的起点（逻辑位置）。nil 时没有选择。普通选择是起点到光标之间（原版 CViewSelect）
-    var selectionAnchor: EditorPosition?
+    var selectionAnchor: EditorPosition? {
+        didSet { selectionAnchorLayout = nil }
+    }
     /// 第 65 步：選択の終わりが文書の外（最後の行の次の行の先頭）になったとき（selectRows）
     var selectionEndBeyondText: (anchor: EditorPosition, caret: EditorPosition, to: EditorLayoutPosition)?
     /// 矩形选择（原版 Alt+拖动，Mac 版 Option+拖动）
@@ -702,6 +714,58 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
     private var caretRowCache: (caret: EditorPosition, atLineEnd: Bool, changeCount: UInt, value: (row: Int, index: Int))?
 
+    /// 第 66 步：キャレットのレイアウト位置（原版 GetCaretLayoutPos。x は排版単位 = 点）
+    var caretLayout: EditorLayoutPosition {
+        if let o = caretLayoutOverride { return o }
+        let c = caretRowAndIndex
+        let xs = row(c.row).xs
+        return EditorLayoutPosition(line: c.row, x: Int(xs[min(max(0, c.index), xs.count - 1)]))
+    }
+
+    /// 第 66 步：キャレットのロジック位置（原版 GetCaretLogicPos：レイアウト位置から求めるので、行末より右のこともある）
+    var caretLogicRaw: EditorPosition {
+        guard let o = caretLayoutOverride else { return caret }
+        return document.logicPosition(of: o)
+    }
+
+    /// 第 66 步：選択の起点のレイアウト位置
+    var selectionAnchorLayoutPosition: EditorLayoutPosition? {
+        guard let anchor = selectionAnchor, !isBoxSelection else { return nil }
+        if let layout = selectionAnchorLayout { return layout }
+        return document.layoutPosition(of: anchor)
+    }
+
+    /// 第 66 步：レイアウト位置にキャレットを置く（原版 CCaret::MoveCursor：レイアウト位置のまま置き、ロジック位置はそこから求める）。
+    /// 文書の中の普通の位置（文字の境目）なら caretLayoutOverride は使わない
+    func setCaretLayout(_ layout: EditorLayoutPosition, keepPreferredX: Bool = false) {
+        var p = layout
+        // 原版 GetAdjustCursorPos：最後の行より下は最後の位置
+        if p.line >= displayLineCount || (p.line >= document.layoutLineCount && displayLineCount <= document.layoutLineCount) {
+            setCaret(document.endPosition, keepPreferredX: keepPreferredX)
+            return
+        }
+        p.line = max(0, p.line)
+        p.x = max(0, p.x)
+        let current = row(p.line)
+        let xs = current.xs
+        let width = Int(xs[xs.count - 1])
+        if !current.isLayoutLine {
+            setCaret(current.start, keepPreferredX: keepPreferredX)	// [EOF] だけの行は 0 桁目だけ
+            return
+        }
+        let wrapped = isWrapped(p.line)
+        // 文字の境目なら普通の位置
+        if p.x <= width, let i = xs.firstIndex(where: { Int($0) == p.x }) {
+            setCaret(position(row: p.line, index: i), keepPreferredX: keepPreferredX, atLineEnd: wrapped && i == current.text.length)
+            return
+        }
+        let logic = document.logicPosition(of: p)
+        let clamped = EditorPosition(line: logic.line, column: min(logic.column, lineLength(logic.line)))
+        setCaret(clamped, keepPreferredX: keepPreferredX, atLineEnd: wrapped && p.x >= width)
+        caretLayoutOverride = p
+        contentDidChange(keepCaches: true)
+    }
+
     /// 画面上的行和行内下标 → 逻辑位置
     func position(row r: Int, index: Int) -> EditorPosition {
         let current = row(r)
@@ -734,7 +798,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     func rowIndex(atY y: CGFloat) -> Int {
-        min(max(0, Int(floor((y - topMargin) / lineHeight))), displayLineCount - 1)
+        let r = floor((y - topMargin) / lineHeight)
+        // 第 66 步：窓口に入っていないビューの visibleRect は無限大のことがある（Int にできず止まっていた）
+        guard r.isFinite else { return r > 0 ? max(0, displayLineCount - 1) : 0 }
+        return min(max(0, Int(max(-1, min(r, CGFloat(Int32.max))))), displayLineCount - 1)
     }
 
     /// 行内下标的横向位置（视图坐标）。光标所在的行里，光标之后的文字让开未确定文字的宽度
@@ -787,6 +854,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 光标在视图坐标里的矩形（有未确定文字时在输入法选中的位置）
     var caretRect: NSRect {
+        if let o = caretLayoutOverride, !hasMarkedText() {
+            // 第 66 步：行末より右・文字の途中のキャレット（原版 CalcCaretDrawPos）
+            return NSRect(x: textOriginX + CGFloat(o.x), y: lineTop(o.line), width: overwriteCaretWidth ?? 2, height: lineHeight)
+        }
         let c = caretRowAndIndex
         var x = displayX(row: c.row, index: c.index)
         if hasMarkedText() {
@@ -799,7 +870,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     // MARK: - 颜色（第 28 步）
 
     /// 重新取得类型别设置的颜色
-    private func reloadColors() {
+    func reloadColors() {
         // 第 32 步：検索文字列の色（search〜search5），第 33 步：语法颜色（comment〜pageView）也
         colors = (0...EditorColorIndex.pageView.rawValue).map {
             document.color(for: EditorColorIndex(rawValue: $0) ?? .text)
@@ -890,6 +961,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             bracketHighlightDirty = true	// 原版 CViewSelect：選択の終了で SetBracketPairPos(true)
         }
         selectionAnchor = nil
+        selectionAnchorLayout = nil
         isBoxSelection = false
         selectingLock = false	// 原版 DisableSelectArea 也解除选择的锁定
     }
@@ -1582,6 +1654,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         reloadColors()
         // 滚动到头时露出的部分也是文字的背景色
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
+        updateRuler()	// 第 66 步：ルーラー
         restartCaretBlink()
         fitFrameToContent()
         scrollCaretToVisible()
@@ -1608,6 +1681,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         caret = clamped(caret)
         if let anchor = selectionAnchor { selectionAnchor = clamped(anchor) }
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
+        updateRuler()
         fitFrameToContent()
         bracketHighlightDirty = true
         needsDisplay = true
@@ -1619,7 +1693,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 文字部分的宽度 + 行末的记号（改行記号 1 桁 + 4 点，[EOF] 5 桁）
         let textWidth = CGFloat(document.layoutWidth) + charWidth * 6 + markedWidth
         let width = settings.wrapMethod == .windowWidth ? visible.width : max(visible.width, textOriginX + textWidth)
-        let size = NSSize(width: width, height: Self.documentHeight(content: topMargin * 2 + CGFloat(displayLineCount + 1) * lineHeight,
+        // 縦：原版 ScrollAtV と同じく、表示の先頭はレイアウト行数 + 2 − 画面の行数まで（第 66 步）
+        let rows = max(displayLineCount + 1, document.layoutLineCount + 2)
+        let size = NSSize(width: width, height: Self.documentHeight(content: topMargin * 2 + CGFloat(rows) * lineHeight,
                                                                     visible: visible.height, lineHeight: lineHeight))
         if frame.size != size { setFrameSize(size) }
     }
@@ -1631,10 +1707,70 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return visible + ceil((content - visible) / lineHeight - 0.001) * lineHeight
     }
 
-    /// キャレットが見えるようにスクロールする（原版 CEditView::ScrollAtV・ScrollAtH）。verticalMargin：上下の余白（点）
-    func scrollCaretToVisible(verticalMargin: CGFloat = 0) {
-        scrollToVisibleByLines(caretRect.insetBy(dx: -8, dy: -verticalMargin))
+    /// キャレットが見えるようにスクロールする（原版 CCaret::MoveCursor のスクロール）。
+    /// 縦は原版と同じ行単位の決まり（caretMarginRate：画面の行数 ÷ これ が上下の余白。既定 _CARETMARGINRATE 20。
+    /// 第 66 步：以前はキャレットがちょうど見える位置までだったので、下へ動いたときの表示の先頭が原版より 2 行少なかった）。
+    /// マウスで選択中は以前と同じ（見えるところまで）
+    func scrollCaretToVisible(caretMarginRate: Int = 20) {
+        let rect = caretRect.insetBy(dx: -8, dy: 0)
+        let visible = visibleRect
+        guard !mouseTracking, window != nil, lineHeight > 0, visible.height > 0, visible.minY.isFinite, visible.height.isFinite else {
+            scrollToVisibleByLines(rect)
+            return
+        }
+        // 横は今までどおり
+        var target = Self.lineAlignedOrigin(for: rect, visible: visibleRect, bounds: bounds.size, lineHeight: lineHeight)
+        let top = topVisibleRow
+        let newTop = Self.caretScrollTop(caretRow: caretLayout.line, top: top, viewRows: viewRowCount,
+                                         lineCount: document.layoutLineCount, marginRate: caretMarginRate)
+        target.y = newTop == top ? visibleRect.minY : rowOriginY(newTop)
+        if target != visibleRect.origin { scroll(target) }
     }
+
+    /// 行 r が表示の先頭になるときの表示の上端（点）。スクロールできる範囲に収める
+    func rowOriginY(_ r: Int) -> CGFloat {
+        let maxY = max(0, bounds.height - visibleRect.height)
+        return min(max(0, lineTop(max(0, r)) - topMargin), maxY)
+    }
+
+    /// 第 66 步：キャレットが caretRow に移った後の表示の先頭の行（原版 CCaret::MoveCursor の「垂直スクロール量（行数）の算出」）。
+    /// lineCount はレイアウト行数（原版 m_cLayoutMgr.GetLineCount）
+    static func caretScrollTop(caretRow y: Int, top: Int, viewRows: Int, lineCount: Int, marginRate: Int = 20) -> Int {
+        let margin = max(1, viewRows / max(1, marginRate))
+        var scroll = 0	// 原版 nScrollRowNum（正は上へ戻す）
+        if viewRows <= 3 {
+            // 画面が 3 行以下
+            if y - top < margin {
+                if y < margin {
+                    scroll = top
+                } else if viewRows <= 2 {
+                    scroll = top - y
+                } else {
+                    scroll = top - y + 1
+                }
+            } else if y - top >= viewRows - margin - 2 {
+                if lineCount - y < margin + 1 && lineCount - top < viewRows {
+                } else if viewRows <= 2 {
+                    scroll = top - y
+                } else {
+                    scroll = top - y + 1
+                }
+            }
+        } else if y - top < margin {
+            // 移動先は、画面のスクロールラインより上（up キー）
+            scroll = y < margin ? top : -(y - top) + margin
+        } else if y - top >= viewRows - margin - 2 {
+            // 移動先は、画面の最大行数 − 2 より下（down キー）
+            if lineCount - y < margin + 1 && lineCount - top < viewRows {
+            } else {
+                scroll = -(y - top) + (viewRows - margin - 2)
+            }
+        }
+        return max(0, top - scroll)
+    }
+
+    /// マウスのボタンを押している間（原版 IsMouseSelecting）：キャレットのスクロールは見えるところまで
+    var mouseTracking = false
 
     /// rect が見えるようにスクロールする。縦は行単位：表示の先頭が行の先頭に揃う（2026-12-03。原版は表示の先頭が m_nViewTopLine の行。
     /// 以前は scrollToVisible で半端な位置に止まり、すべて選択でファイルの末尾へ移ったとき先頭の行が半分だけ見えていた）。
@@ -1725,12 +1861,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 移动光标并扩展选择范围（原版 Shift+移动：起点不动，光标移动）
     func modifySelection(_ move: () -> Void) {
+        let starting = isBoxSelection || selectionAnchor == nil
         let anchor = (isBoxSelection ? nil : selectionAnchor) ?? caret
+        // 第 66 步：起点はキャレットのレイアウト位置（行末より右のこともある。原版 BeginSelectArea）
+        let anchorLayout = starting ? caretLayoutOverride : selectionAnchorLayout
         isBoxSelection = false
         extendingSelection = true
         move()
         extendingSelection = false
         selectionAnchor = anchor
+        selectionAnchorLayout = anchorLayout
         needsDisplay = true
     }
 
@@ -1944,7 +2084,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         if inputContext?.handleEvent(event) == true { return }
+        mouseTracking = true
         beginMouseSelection(at: convert(event.locationInWindow, from: nil), flags: event.modifierFlags)
+        mouseTracking = false
         // 第 43 步：Grep の窓口でダブルクリックしたらタグジャンプ（共通設定「ダブルクリックでタグジャンプ」。原版 OnLBUTTONDBLCLK）
         if event.clickCount == 2 && (isGrepMode || isOutputMode) && GrepDialogController.commonBool("bGTJW_LDBLCLK") {	// 第 63 步：アウトプットも（原版 OnLBUTTONDBLCLK）
             selectionAnchor = nil
@@ -1982,6 +2124,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func mouseDragged(with event: NSEvent) {
         if controlClickAsRight { return }	// 第 62 步：⌃クリック（右クリック）
         if inputContext?.handleEvent(event) == true { return }
+        mouseTracking = true
+        defer { mouseTracking = false }
         autoscroll(with: event)
         let point = convert(event.locationInWindow, from: nil)
         if isBoxSelection {

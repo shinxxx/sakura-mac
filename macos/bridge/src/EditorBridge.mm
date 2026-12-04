@@ -2604,6 +2604,16 @@ static ECSearchResult *InvalidViewResult()
 	return _doc->SetWrap(static_cast<core::WrapMethod>(method), nColumns) ? YES : NO;
 }
 
+- (NSInteger)tabWidth
+{
+	return _doc->TabWidth();
+}
+
+- (NSInteger)changeTabWidth:(NSInteger)columns
+{
+	return _doc->ChangeTabWidth(static_cast<std::int32_t>(std::clamp<NSInteger>(columns, INT32_MIN, INT32_MAX)));
+}
+
 - (NSInteger)wrapColumnsForWidth:(NSInteger)width
 {
 	return _doc->WrapColumnsForWidth(static_cast<std::int32_t>(std::clamp<NSInteger>(width, 0, INT32_MAX)));

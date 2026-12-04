@@ -70,6 +70,20 @@ final class SakuraMacUITests: XCTestCase {
         } while Date() < deadline
     }
 
+    /// 第 66 步：ルーラー（原版 CRuler）。本文の上に桁の目盛りがあり、キャレットの桁が反転している。截图を残す
+    func testRuler() {
+        editor.typeText("0123456789012345678901234567890\nabc")
+        let window = app.windows.firstMatch
+        let pane = app.scrollViews.matching(identifier: "editorPane").firstMatch
+        XCTAssertTrue(pane.exists)
+        let ruler = pane.descendants(matching: .any).matching(identifier: "ruler").firstMatch
+        XCTAssertTrue(ruler.waitForExistence(timeout: 3), "ルーラー")
+        XCTAssertEqual(ruler.frame.minY, pane.frame.minY, accuracy: 1, "ペインの一番上")
+        XCTAssertLessThanOrEqual(ruler.frame.maxY, editor.frame.minY + 1, "本文より上")
+        XCTAssertGreaterThan(ruler.frame.height, 2)
+        keepScreenshot(window, "ruler-01-ルーラー")
+    }
+
     /// 屏幕上 FontRegistryUIAgent（“要下载字体吗”的对话框）的窗口数
     private func fontAgentWindowCount() -> Int {
         let pids = Set(NSWorkspace.shared.runningApplications
@@ -691,6 +705,18 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 5), "バージョン情報の「ライセンス情報…」")
         let about = app.descendants(matching: .any).matching(identifier: "about").firstMatch
         keepScreenshot(about.exists ? about : app.windows.firstMatch, "license-01-バージョン情報")
+        // 第 66 步：构建の日時（この Mac の時刻、さっき構建したもの）と提交编号（短哈希）が出ている
+        let versionText = app.staticTexts["version"].value as? String ?? ""
+        XCTAssertNotNil(versionText.range(of: #"\nビルド: \d{4}-\d{2}-\d{2} \d{2}:\d{2}\n"#, options: .regularExpression), versionText)
+        XCTAssertNotNil(versionText.range(of: #"\nコミット: [0-9a-f]{7,}\+?\n"#, options: .regularExpression), versionText)
+        if let line = versionText.split(separator: "\n").first(where: { $0.hasPrefix("ビルド: ") }) {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyy-MM-dd HH:mm"
+            let built = formatter.date(from: String(line.dropFirst("ビルド: ".count)))
+            XCTAssertNotNil(built, String(line))
+            if let built { XCTAssertLessThan(abs(built.timeIntervalSinceNow), 24 * 3600, "構建から 1 日以内：\(line)") }
+        }
         // 图标是原版の图标（品红・青の点がある）で、灰色の占位图标ではない
         let icon = app.images["aboutIcon"]
         XCTAssertTrue(icon.exists, "バージョン情報の图标")

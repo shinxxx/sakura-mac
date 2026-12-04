@@ -57,8 +57,15 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         # 第 37 步：App 的图标（Resources/Assets.xcassets。macos/tools/icon/make_app_icon.py 从原版图标生成）
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # 第 66 步：Scripts/stamp-build-info.sh が仓库の git と App の Info.plist を読み書きする
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
     dependencies:
       - target: EditorBridge
+    # 第 66 步：构建的时刻和提交编号を Info.plist に書く（バージョン情報。コード署名の前に毎回）
+    postBuildScripts:
+      - name: Stamp build date and commit
+        script: '"${SRCROOT}/Scripts/stamp-build-info.sh"'
+        basedOnDependencyAnalysis: false
     scheme:
       testTargets:
         - SakuraMacTests
@@ -254,6 +261,7 @@ targets:
       - path: Sources/WindowMenuBar.swift
       # 第 60 步：窓口の分割・ミニマップ・窓口の並べ方
       - path: Sources/SplitPanes.swift
+      - path: Sources/RulerView.swift	# 第 66 步：ルーラー
       - path: Sources/MiniMap.swift
       - path: Sources/WindowArrange.swift
       # 第 61 步：タブのグループ・ウィンドウ一覧

@@ -946,6 +946,35 @@ jobs:
             -only-testing:SakuraMacTests \
             test
 
+      # 第 66 步：単体テストの進程が落ちたとき（Restarting after unexpected exit）、崩溃报告の要点をログに出す
+      - name: Show crash reports
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          for path in sorted(glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*.ips'))):
+              name = os.path.basename(path)
+              if not (name.startswith('xctest') or name.startswith('Sakura')):
+                  continue
+              text = open(path, encoding='utf-8', errors='replace').read()
+              head, _, body = text.partition('\n')
+              try:
+                  report = json.loads(body)
+              except ValueError:
+                  print(text[:4000]); continue
+              print('=====', name)
+              print('exception:', report.get('exception'))
+              print('termination:', report.get('termination'))
+              for line in (report.get('asi') or {}).values():
+                  print('asi:', line)
+              images = report.get('usedImages', [])
+              threads = report.get('threads', [])
+              crashed = next((t for t in threads if t.get('triggered')), threads[0] if threads else {})
+              for i, frame in enumerate(crashed.get('frames', [])[:60]):
+                  image = images[frame.get('imageIndex', 0)].get('name', '?') if images else '?'
+                  print('%2d %-28s %s' % (i, image, frame.get('symbol', hex(frame.get('imageOffset', 0)))))
+          PY
+
       # 自动界面测试（XCUITest）：真的启动 App 用键盘和菜单操作。界面测试的运行器必须签名，用本机签名（ad-hoc）
       - name: UI tests (Debug)
         working-directory: macos/app
@@ -974,6 +1003,37 @@ jobs:
         with:
           name: store-screenshots
           path: macos/app/build/store-screenshots
+
+      # 第 66 步：界面测试の截图（ルーラー・バージョン情報など。名前は manifest.json）を産物にする（Claude が CI から取り出して見る）
+      - name: Upload step screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: step-screenshots
+          path: macos/app/build/ui-shots
+          retention-days: 7
+
+      # 第 66 步：その步で確かめる截图をログにも出す（产物のダウンロード先に届かない環境の Claude が取り出して見る。
+      # macos/tools/compare64/fetch.sh <run> build <dir> と同じ形：==BEGIN compare64== 〜 ==END compare64== の tar.gz の base64）
+      - name: Print step screenshots
+        working-directory: macos/app/build/ui-shots
+        run: |
+          python3 - <<'PY'
+          import json, os, tarfile
+          keys = ('ruler-', 'license-01')
+          names = []
+          for test in json.load(open('manifest.json')):
+              for a in test.get('attachments', []):
+                  human = a.get('suggestedHumanReadableName', '')
+                  if any(k in human for k in keys) and os.path.exists(a.get('exportedFileName', '')):
+                      names.append((a['exportedFileName'], human))
+          with tarfile.open('/tmp/step-shots.tar.gz', 'w:gz') as tar:
+              for f, human in names:
+                  tar.add(f, arcname=human.replace('/', '_'))
+          print('step screenshots:', [h for _, h in names])
+          PY
+          echo "==BEGIN compare64=="
+          base64 -i /tmp/step-shots.tar.gz | fold -w 76
+          echo "==END compare64=="
 
       - name: Upload UI test results
         if: failure()

@@ -1780,6 +1780,10 @@ NS_SWIFT_NAME(EditorDocument)
 	columns 小于 10 时按 10。排版有变化时返回 YES。
 */
 - (BOOL)setWrapMethod:(ECWrapMethod)method columns:(NSInteger)columns NS_SWIFT_NAME(setWrap(_:columns:));
+//! 第 66 步：現在の TAB 幅（桁）
+@property (readonly) NSInteger tabWidth;
+//! 第 66 步：TAB 幅を一時的に変える（マクロ ChangeTabWidth）。変える前の TAB 幅を返す
+- (NSInteger)changeTabWidth:(NSInteger)columns NS_SWIFT_NAME(changeTabWidth(_:));
 //! 「右端で折り返す」时，宽度 width（点）可以放下的折り返し桁数
 - (NSInteger)wrapColumnsForWidth:(NSInteger)width NS_SWIFT_NAME(wrapColumns(forWidth:));
 //! 按现在的字体和设置重新排版

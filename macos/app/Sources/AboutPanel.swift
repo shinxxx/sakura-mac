@@ -21,15 +21,40 @@ final class AboutPanel: NSObject, NSWindowDelegate {
     static let projectURL = URL(string: "https://sakura-editor.github.io/")!
 
     /// 版本的部分（原版 IDC_EDIT_VER。「情報をコピー」复制这一段）
-    static var versionText: String {
-        let info = Bundle.main.infoDictionary ?? [:]
+    static var versionText: String { versionText(info: Bundle.main.infoDictionary ?? [:]) }
+
+    static func versionText(info: [String: Any], timeZone: TimeZone = .current) -> String {
         let version = info["CFBundleShortVersionString"] as? String ?? "0"
         let build = info["CFBundleVersion"] as? String ?? "0"
         var lines = ["\(appName) for Mac Ver. \(version) (\(build))"]
+        // 第 66 步（用户 2026-12-04 要求）：构建的日期时间和提交编号，一眼看出装的是不是最新版
+        // （原版の Last Modified・GitHash の行にあたる。Scripts/stamp-build-info.sh が Info.plist に書く）
+        lines.append(L10n.tr("ビルド", comment: "バージョン情報（Mac 版）") + ": " + buildDateText(info: info, timeZone: timeZone))
+        lines.append(L10n.tr("コミット", comment: "バージョン情報（Mac 版）") + ": " + (info[commitKey] as? String ?? "?"))
         lines.append("")
         lines.append("      \(osVersion)")
         lines.append("      Architecture: arm64")	// 只支持 Apple 芯片（Config/App.xcconfig 的 ARCHS）
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// Info.plist のキー（Scripts/stamp-build-info.sh）
+    static let buildDateKey = "SakuraBuildDate"	//!< 构建的时刻（ISO 8601、UTC）
+    static let commitKey = "SakuraCommit"		//!< 提交编号（短哈希。未提交的改动があれば「+」）
+
+    /// 构建的时刻（ISO 8601）
+    static func buildDate(info: [String: Any]) -> Date? {
+        guard let text = info[buildDateKey] as? String else { return nil }
+        return ISO8601DateFormatter().date(from: text)
+    }
+
+    /// 「2026-12-04 20:47」（这台 Mac 的时区）
+    static func buildDateText(info: [String: Any], timeZone: TimeZone = .current) -> String {
+        guard let date = buildDate(info: info) else { return "?" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter.string(from: date)
     }
 
     /// App の图标（原版 IDI_ICON_STD から作った AppIcon）。NSApp.applicationIconImage は界面测试などで
@@ -127,7 +152,7 @@ final class AboutPanel: NSObject, NSWindowDelegate {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 460),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 500),
                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         panel.title = L10n.tr("バージョン情報", comment: "IDD_ABOUT")
         panel.isReleasedWhenClosed = false

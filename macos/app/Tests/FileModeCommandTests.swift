@@ -305,6 +305,15 @@ final class FileModeCommandTests: XCTestCase {
         XCTAssertEqual(CommandTable.selector(for: 31455), #selector(NSApplication.showSakuraAbout(_:)))
         XCTAssertTrue(AboutPanel.versionText.hasPrefix("サクラエディタ for Mac Ver. "))
         XCTAssertTrue(AboutPanel.versionText.contains("Architecture: arm64"), "只支持 Apple 芯片")
+        // 第 66 步：构建的日期时间和提交编号（Scripts/stamp-build-info.sh が Info.plist に書く）
+        let info: [String: Any] = ["CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1",
+                                   "SakuraBuildDate": "2026-12-04T11:47:30Z", "SakuraCommit": "1a2b3c4"]
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let text = AboutPanel.versionText(info: info, timeZone: tokyo)
+        XCTAssertTrue(text.hasPrefix("サクラエディタ for Mac Ver. 0.1.0 (1)\nビルド: 2026-12-04 20:47\nコミット: 1a2b3c4\n"), text)
+        XCTAssertEqual(AboutPanel.buildDateText(info: info, timeZone: TimeZone(identifier: "UTC")!), "2026-12-04 11:47")
+        XCTAssertEqual(AboutPanel.buildDateText(info: [:]), "?", "書かれていないとき")
+        XCTAssertTrue(AboutPanel.versionText(info: [:]).contains("コミット: ?\n"))
         XCTAssertEqual(AboutPanel.originalAuthor, "原作者: たけ(竹パンダ) さん")
         XCTAssertEqual(AboutPanel.copyright, "Copyright (C) 1998-2022  by Norio Nakatani & Collaborators")
         let description = AboutPanel.descriptionText

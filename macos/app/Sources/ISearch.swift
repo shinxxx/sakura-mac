@@ -184,7 +184,7 @@ extension EditorTextView {
                                          migemo: isearch.mode == .migemo)
         if let match {
             setSelection(from: match.to, to: match.from)	// カーソルは見つかった範囲の先頭
-            scrollCaretToVisible(verticalMargin: CGFloat(max(1, viewRowCount / (20 / 3))) * lineHeight)
+            scrollCaretToVisible(caretMarginRate: 20 / 3)
             isearch.wrap = false
             isearch.history[isearch.historyCount] = match
         } else {

@@ -297,7 +297,8 @@ final class KeyMacroTests: XCTestCase {
         XCTAssertEqual(.int(1), MacroHost.handleFunction(MacroHost.Code.isTextSelected, [], view: view))
         XCTAssertEqual(.string("li"), MacroHost.handleFunction(MacroHost.Code.getSelected, [], view: view))
         XCTAssertEqual(.int(1), MacroHost.handleFunction(MacroHost.Code.getSelLineFrom, [], view: view))
-        XCTAssertEqual(.int(3), MacroHost.handleFunction(MacroHost.Code.getSelColumnTo, [], view: view))
+        // 第 66 步：桁はレイアウトの内部単位（原版：1 + 桁 × 文字の幅）
+        XCTAssertEqual(.int(1 + 2 * Int(view.charWidth)), MacroHost.handleFunction(MacroHost.Code.getSelColumnTo, [], view: view))
         XCTAssertTrue(run("ChgmodEOL(3);"))	// LF
         XCTAssertEqual(.lf, view.document.newLineEol)
         XCTAssertEqual(.int(2), MacroHost.handleFunction(MacroHost.Code.getLineCode, [], view: view))
@@ -392,9 +393,10 @@ final class KeyMacroTests: XCTestCase {
         XCTAssertGreaterThan(call(MacroHost.Code.compareVersion, [.string("2.4.2"), .string("2.4.1")])?.intValue ?? 0, 0)
         XCTAssertEqual(.int(0), call(MacroHost.Code.compareVersion, [.string("2.4.1"), .string("2.4.1")]))
         XCTAssertEqual(.int(2), call(MacroHost.Code.layoutToLogicLineNum, [.int(2)]))
-        XCTAssertEqual(.int(3), call(MacroHost.Code.lineColumnToIndex, [.int(1), .int(3)]))
+        let unit = Int(view.charWidth)	// 第 66 步：桁はレイアウトの内部単位
+        XCTAssertEqual(.int(3), call(MacroHost.Code.lineColumnToIndex, [.int(1), .int(1 + 2 * unit)]))
         XCTAssertEqual(.int(2), call(MacroHost.Code.logicToLayoutLineNum, [.int(2), .int(1)]))
-        XCTAssertEqual(.int(4), call(MacroHost.Code.lineIndexToColumn, [.int(1), .int(4)]))
+        XCTAssertEqual(.int(1 + 3 * unit), call(MacroHost.Code.lineIndexToColumn, [.int(1), .int(4)]))
         // ExpandParameter（$x $y はカーソルの桁・行）
         view.setCaret(pos(1, 2))
         XCTAssertEqual(.string("3:2"), call(MacroHost.Code.expandParameter, [.string("$x:$y")]))

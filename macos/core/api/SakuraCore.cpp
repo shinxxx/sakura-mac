@@ -2070,6 +2070,8 @@ struct Document::Impl {
 	STypeConfig typeConfig{};	//!< 类型别设置的复制（原版 CDocType::m_typeConfig）。layout 指着它
 	int wrapMethodCur = WRAP_SETTING_WIDTH;	//!< 现在的折り返し方法（原版 CEditDoc::m_nTextWrapMethodCur）
 	CKetaXInt wrapColumnsCur{ 80 };			//!< 现在的折り返し桁数
+	CKetaXInt tabSpaceCur{ 4 };				//!< 第 66 步：现在的 TAB 幅（原版 m_cLayoutMgr.GetTabSpaceKetas。マクロ ChangeTabWidth で一時的に変わる）
+	bool tabSpaceCurTemp = false;			//!< 第 66 步：TAB 幅の一時設定中（原版 CEditDoc::m_bTabSpaceCurTemp）
 	COpeBuf opeBuf;
 	COpeBlk* pOpeBlk = nullptr;	//!< BeginEdit 中的操作块（原版 CViewCommander 的 m_pcOpeBlk）
 	int editDepth = 0;
@@ -2207,6 +2209,8 @@ struct Document::Impl {
 	{
 		wrapMethodCur = typeConfig.m_nTextWrapMethod;
 		wrapColumnsCur = typeConfig.m_nMaxLineKetas;
+		tabSpaceCur = typeConfig.m_nTabSpace;
+		tabSpaceCurTemp = false;
 	}
 
 	/*!
@@ -2228,7 +2232,7 @@ struct Document::Impl {
 			layout.m_tsvInfo.CalcTabLength(&lines);
 		}
 		ActivateColors(true);	// 类型别设置可能改了，重新读色分け的设置（第 33 步）
-		layout.SetLayoutInfo(true, false, ref, ref.m_nTabSpace, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+		layout.SetLayoutInfo(true, false, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
 		++changeCount;
 		// 「折り返さない」时计算文字的最大宽度，其他时候清除
 		if (wrapMethodCur == WRAP_NO_TEXT_WRAP) {
@@ -3329,8 +3333,32 @@ bool Document::ApplyTypeSettingChange(std::int32_t typeIndex)
 		// 指定桁で折り返す：类型别设置的桁数。右端で折り返す：暂时用现在的桁数（界面层按窗口宽度再设）
 		if (d.wrapMethodCur == WRAP_SETTING_WIDTH) d.wrapColumnsCur = ref.m_nMaxLineKetas;
 	}
+	// 第 66 步：TAB 幅の一時設定（原版 m_bTabSpaceCurTemp）は同じタイプなら残す
+	if (!(d.tabSpaceCurTemp && old.m_id == ref.m_id)) {
+		d.tabSpaceCur = ref.m_nTabSpace;
+		d.tabSpaceCurTemp = false;
+	}
 	d.DoLayout();
 	return true;
+}
+
+std::int32_t Document::TabWidth() const
+{
+	return static_cast<std::int32_t>(m_impl->tabSpaceCur);
+}
+
+std::int32_t Document::ChangeTabWidth(std::int32_t columns)
+{
+	// 原版 CMacro::HandleFunction の F_CHGTABWIDTH：今の TAB 幅を返し、0 より大きく今と違えば一時的に変える
+	auto& d = *m_impl;
+	const std::int32_t nTab = static_cast<std::int32_t>(d.tabSpaceCur);
+	if (0 < columns && nTab != columns) {
+		d.tabSpaceCurTemp = true;
+		d.tabSpaceCur = CKetaXInt(columns);
+		d.DoLayout();
+		// 「折り返さない」の最大幅は DoLayout で算出済み
+	}
+	return nTab;
 }
 
 std::int32_t Document::LayoutLineCount() const

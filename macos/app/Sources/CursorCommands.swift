@@ -112,29 +112,31 @@ extension EditorTextView {
         if mode == .normal && selectingLock { mode = isBoxSelection ? .box : .select }
         switch mode {
         case .normal:
-            // 原版：有选择时先取消（←→ 只取消、光标到选择的一端）
-            if move != .left && move != .right && hasSelection { clearSelection() }
+            // 原版：有选择时先取消（←→ 只取消、光标到选择的一端）。
+            // 第 66 步：選択を取り消すと上下で保つ横位置は今のキャレットの位置（原版 DisableSelectArea の m_nCaretPosX_Prev）
+            if move != .left && move != .right && hasSelection {
+                clearSelection()
+                preferredX = nil
+            }
+            if isBoxSelection && !hasSelection { clearSelection() }	// 原版：矩形選択の開始だけの状態も解除（SetBoxSelect(false)）
             performMove(move, box: false)
         case .select:
             modifySelection { performMove(move, box: false) }
         case .box:
             if !isBoxSelection { beginBoxSelection(lock: document.editSettings.boxSelectLock) }
-            let previousX = boxEnd.x
             extendingSelection = true
             performMove(move, box: true)
             extendingSelection = false
-            var end = caretBoxPoint
-            if move.isVertical { end.x = previousX }	// 上下移动时矩形的横向不变
-            boxEnd = end
+            // 原版 ChangeSelectAreaByCurrentCursor：矩形の終わりはキャレットのレイアウト位置（行末より右のこともある）
+            boxEnd = caretBoxPoint
             needsDisplay = true
         }
     }
 
-    /// 光标在矩形选择里的位置
+    /// 光标在矩形选择里的位置（第 66 步：原版のキャレットのレイアウト位置）
     var caretBoxPoint: BoxPoint {
-        let c = caretRowAndIndex
-        let xs = row(c.row).xs
-        return BoxPoint(row: c.row, x: xs[min(max(0, c.index), xs.count - 1)])
+        let p = caretLayout
+        return BoxPoint(row: p.line, x: CGFloat(p.x))
     }
 
     /// 画面上能显示的行数（原版 m_nViewRowNum）
@@ -143,51 +145,59 @@ extension EditorTextView {
         return max(1, Int(floor(visibleRect.height / lineHeight)))
     }
 
-    /// 这一行放到画面的最上面（原版 SetViewTopLine / ScrollAtV）
+    /// 这一行放到画面的最上面（原版 SetViewTopLine / ScrollAtV：レイアウト行数 + 2 − 画面の行数まで）
     func scrollRow(toTop r: Int) {
-        let maxY = max(0, bounds.height - visibleRect.height)
-        let y = min(max(0, lineTop(max(0, r)) - topMargin), maxY)
-        scroll(NSPoint(x: visibleRect.minX, y: y))
+        let limit = max(0, document.layoutLineCount + 2 - viewRowCount)
+        scroll(NSPoint(x: visibleRect.minX, y: rowOriginY(min(r, limit))))
     }
 
     private func performMove(_ move: CursorMove, box: Bool) {
         switch move {
-        case .up: moveVertically(-1)
-        case .down: moveVertically(1)
-        case .up2: moveVertically(-2)
-        case .down2: moveVertically(2)
-        case .left: moveCaretLeft()
-        case .right: moveCaretRight()
-        case .wordLeft: moveWord(left: true)
-        case .wordRight: moveWord(left: false)
-        case .lineTop: goLineTop()
-        case .lineEnd:
-            let r = caretRowAndIndex.row
-            setCaret(position(row: r, index: row(r).text.length), atLineEnd: isWrapped(r))
+        case .up: moveVertically(-1, box: box)
+        case .down: moveVertically(1, box: box)
+        case .up2: moveVertically(-2, box: box)
+        case .down2: moveVertically(2, box: box)
+        case .left: if box || caretLayoutOverride != nil { layoutLeft(box: box) } else { moveCaretLeft() }
+        case .right: if box { layoutRightInBox() } else { moveCaretRight() }
+        case .wordLeft, .wordRight:
+            // 第 66 步：行末より右のキャレット（原版のロジック位置が改行の後ろ）からの単語移動：
+            // 左は行末へ、右は行末から右へ（次の行の頭。空白で始まる行なら最初の単語）
+            let raw = caretLogicRaw
+            if caretLayoutOverride != nil, raw.line < document.lineCount, raw.column > lineLength(raw.line) {
+                setCaret(EditorPosition(line: raw.line, column: lineLength(raw.line)))
+                if move == .wordRight { moveWord(left: false) }
+            } else {
+                moveWord(left: move == .wordLeft)
+            }
+        case .lineTop: goLineTop(lineTopOnly: false, logical: false)
+        case .lineEnd: goLineEnd(logical: false)
         case .logicalLineTop: goLogicalLineTop()
         case .logicalLineEnd:
             setCaret(EditorPosition(line: caret.line, column: lineLength(caret.line)))
-        case .halfPageUp: moveVertically(-viewRowCount / 2)
-        case .halfPageDown: moveVertically(viewRowCount / 2)
+        case .halfPageUp: moveVertically(-viewRowCount / 2, box: box)
+        case .halfPageDown: moveVertically(viewRowCount / 2, box: box)
         case .pageUp, .pageDown:
             // 原版 Command_1PageUp / Down：画面上的光标位置不变，翻一页（画面行数 - 1）
             let n = max(1, viewRowCount - 1) * (move == .pageUp ? -1 : 1)
             let top = topVisibleRow
-            moveVertically(n)
+            moveVertically(n, box: box)
             scrollRow(toTop: top + n)
         case .fileTop:
             addCurrentLineToHistory()
-            if box { moveVertically(-displayLineCount) } else { setCaret(EditorPosition(line: 0, column: 0)) }
+            if box { moveVertically(-displayLineCount, box: true) } else { setCaret(EditorPosition(line: 0, column: 0)) }
         case .fileEnd:
             addCurrentLineToHistory()
-            if box { moveVertically(displayLineCount) } else { setCaret(document.endPosition) }
+            if box { moveVertically(displayLineCount, box: true) } else { setCaret(document.endPosition) }
         case .nextParagraph, .prevParagraph:
-            let target = document.paragraphTarget(fromLine: caret.line, next: move == .nextParagraph)
+            // 原版 Command_GONEXTPARAGRAPH：キャレットのロジック位置（行末より右のこともある）の桁のまま目的の行へ
+            // LogicToLayout し、その行との差を Cursor_UPDOWN で上下に動く（横位置は m_nCaretPosX_Prev）
+            let raw = caretLogicRaw
+            let target = document.paragraphTarget(fromLine: raw.line, next: move == .nextParagraph)
             guard target >= 0 else { return }
-            // 原版用 Cursor_UPDOWN 上下移动到那一行（横向位置不变）
+            let from = document.layoutPosition(of: raw).line
             let targetRow = target >= lineCountForLayout ? displayLineCount - 1
-                : rowAndIndex(of: EditorPosition(line: target, column: 0)).row
-            moveVertically(targetRow - caretRowAndIndex.row)
+                : document.layoutPosition(of: EditorPosition(line: target, column: raw.column)).line
+            moveVertically(targetRow - from, box: box)
         case .nextModified, .prevModified:
             moveToModifiedLine(next: move == .nextModified)
         }
@@ -196,15 +206,100 @@ extension EditorTextView {
     private var lineCountForLayout: Int { document.lineCount }
 
     /// 上下移动：按排版行移动（折り返した行里也一行一行地移动）。横向位置尽量保持。
-    /// 超出文档时停在第一行、最后一行（原版 Cursor_UPDOWN）
-    func moveVertically(_ delta: Int) {
-        let current = caretRowAndIndex
-        let target = min(max(0, current.row + delta), max(0, displayLineCount - 1))
-        guard target != current.row else { return }
-        let x = preferredX ?? displayX(row: current.row, index: current.index)
-        preferredX = x
-        let i = index(row: target, x: x)
-        setCaret(position(row: target, index: i), keepPreferredX: true, atLineEnd: isWrapped(target) && i == row(target).text.length)
+    /// 超出文档时停在第一行、最后一行（原版 CCaret::Cursor_UPDOWN）。
+    /// 第 66 步：原版と同じく、保つ横位置（m_nCaretPosX_Prev）を含む文字の先頭へ。行が短いときは行末、
+    /// 矩形選択中は行末より右（保つ横位置のまま）
+    func moveVertically(_ delta: Int, box: Bool = false) {
+        let from = caretLayout
+        var n = delta
+        let layoutCount = document.layoutLineCount
+        if n > 0 {
+            // 移動先が EOF のみの行を含めたレイアウト行数未満になるように
+            let existsEOFOnlyLine = displayLineCount > layoutCount || layoutCount == 0
+            let maxLine = layoutCount + (existsEOFOnlyLine ? 1 : 0) - 1
+            n = min(n, maxLine - from.line)
+            if from.line + n == maxLine && existsEOFOnlyLine && box && from.x != 0 {
+                n = max(0, n - 1)	// 矩形選択中は EOF のみの行には移動しない
+            }
+        } else {
+            n = max(n, -from.line)
+        }
+        let target = from.line + n
+        let prevX = preferredX.map { $0 - textOriginX } ?? CGFloat(from.x)
+        preferredX = textOriginX + prevX
+        let current = row(target)
+        let length = current.text.length
+        let xs = current.xs
+        var index = length
+        var beyond = true
+        if current.isLayoutLine {
+            for i in 0..<length where xs[i + 1] > prevX {
+                index = i
+                beyond = false
+                break
+            }
+        }
+        var x = xs[min(index, xs.count - 1)]
+        if beyond && box && current.isLayoutLine { x = prevX }	// 矩形選択中は改行や EOF の前に制限しない
+        if target == from.line && Int(x) == from.x { return }
+        setCaretLayout(EditorLayoutPosition(line: target, x: Int(x)), keepPreferredX: true)
+    }
+
+    /// 第 66 步：原版 Command_LEFT をレイアウト位置で（矩形選択中、行末より右・文字の途中のキャレット）。
+    /// 文字の途中なら文字の先頭、行末より右なら行末（遠いときは 1 桁ずつ）、行頭なら前の行の末尾（矩形選択中は動かない）
+    private func layoutLeft(box: Bool) {
+        if !box, cancelSelectionBeforeMove(toEnd: false) { return }
+        let p = caretLayout
+        let current = row(p.line)
+        let xs = current.xs
+        let indent = Int(xs.first ?? 0)
+        let unit = Int(charWidth)
+        if p.x <= indent {
+            if p.line > 0 && !box {
+                let prev = row(p.line - 1)
+                setCaret(position(row: p.line - 1, index: prev.text.length), atLineEnd: isWrapped(p.line - 1))
+            }
+            return
+        }
+        let length = current.text.length
+        let width = Int(xs[length])
+        var x: Int
+        if let i = (0..<length).first(where: { p.x <= Int(xs[$0 + 1]) }) {
+            x = Int(xs[i])
+        } else if current.eol != .none {
+            // 改行文字（幅 1）の上か、その右
+            x = p.x <= width + 1 + (unit - 1) ? width : max(p.x - unit, width + unit)
+        } else {
+            x = max(p.x - unit, width)
+        }
+        setCaretLayout(EditorLayoutPosition(line: p.line, x: x))
+    }
+
+    /// 第 66 步：矩形選択中の右（原版 Command_RIGHT の矩形選択：行末で止まらず、折り返し桁（または行の幅）まで 1 桁ずつ）
+    private func layoutRightInBox() {
+        let p = caretLayout
+        let current = row(p.line)
+        guard current.isLayoutLine else { return }
+        let xs = current.xs
+        let length = current.text.length
+        let width = Int(xs[length])
+        let unit = Int(charWidth)
+        let hasEol = current.eol != .none
+        var to: Int
+        let columns = hasEol ? Array(xs[0...length]) : Array(xs[0..<length])
+        if let next = columns.first(where: { p.x < Int($0) }) {
+            to = Int(next)
+        } else if hasEol {
+            // 改行文字（幅 1）の後ろ + 1 桁 − 改行の幅
+            to = p.x < width + 1 + (unit - 1) ? width + unit : p.x + unit
+        } else {
+            to = p.x < width ? width : p.x + unit
+        }
+        let maxLine = document.viewSettings.wrapMethod == .none ? 10240 : document.viewSettings.wrapColumns
+        let xMax = max(width, maxLine * unit)
+        to = min(to, xMax)
+        if to == p.x { return }
+        setCaretLayout(EditorLayoutPosition(line: p.line, x: to))
     }
 
     /// 原版 Command_LEFT：有选择时只取消选择；行头时到上一行的末尾
@@ -249,16 +344,54 @@ extension EditorTextView {
         }
     }
 
-    /// 原版 Command_GOLINETOP：先到行头的空白之后；已经在那里时到行头
-    private func goLineTop() {
-        let c = caretRowAndIndex
-        let r = row(c.row)
-        guard r.isLayoutLine else { return }
-        let start = r.start.column
-        let end = start + r.text.length + (r.eol != .none ? 1 : 0)
-        let indent = document.indentEnd(line: r.start.line, from: start, to: end)
-        let target = EditorPosition(line: r.start.line, column: indent)
-        setCaret(Self.same(target, caret) ? r.start : target)
+    /// 原版 Command_GOLINETOP：先到行头的空白之后；已经在那里时到行头。
+    /// 第 66 步：マクロの引数（lineTopOnly：1 空白を飛ばさず行頭へ、logical：8 改行単位の行頭）も原版と同じ
+    func goLineTop(lineTopOnly: Bool, logical: Bool) {
+        var top: EditorLayoutPosition
+        if logical {
+            top = document.layoutPosition(of: EditorPosition(line: caretLogicRaw.line, column: 0))
+        } else {
+            let r = caretLayout.line
+            top = EditorLayoutPosition(line: r, x: Int(row(r).xs.first ?? 0))
+        }
+        if !lineTopOnly {
+            var y = top.line - 1
+            var index = 0
+            var rowLength = 0
+            repeat {
+                y += 1
+                let r = row(y)
+                guard r.isLayoutLine else { return }	// 原版：行のデータがなければ何もしない
+                rowLength = r.text.length + (r.eol != .none ? 1 : 0)
+                let start = r.start.column
+                index = document.indentEnd(line: r.start.line, from: start, to: start + rowLength) - start
+                // 折り返した行が空白だけ：改行単位なら次の行を見る
+                if index == 0 && r.eol == .none && r.text.length > 0 && Self.isBlankRow(r.text) { index = rowLength }
+            } while logical && index >= rowLength && document.layoutLineCount - 1 > y
+            if index >= rowLength { index = 0 }
+            if index == 0 { y = top.line }
+            let xs = row(y).xs
+            let p = EditorLayoutPosition(line: y, x: Int(xs[min(index, xs.count - 1)]))
+            let c = caretLayout
+            if c.line != p.line || c.x != p.x { top = p }
+        }
+        setCaretLayout(top)
+    }
+
+    /// 空白・TAB・全角空白だけ
+    static func isBlankRow(_ text: NSString) -> Bool {
+        for i in 0..<text.length where ![0x20, 0x09, 0x3000].contains(text.character(at: i)) { return false }
+        return true
+    }
+
+    /// 原版 Command_GOLINEEND：レイアウト行の末尾（logical：8 改行単位の行の末尾）
+    func goLineEnd(logical: Bool) {
+        var r = caretLayout.line
+        if logical {
+            while r + 1 < document.layoutLineCount && row(r + 1).isLayoutLine && row(r + 1).start.column != 0 { r += 1 }
+        }
+        let current = row(r)
+        setCaretLayout(EditorLayoutPosition(line: r, x: current.isLayoutLine ? Int(current.xs[current.text.length]) : 0))
     }
 
     /// 改行単位的行头（原版 Command_GOLINETOP 的 lparam 8）
@@ -297,28 +430,32 @@ extension EditorTextView {
         scrollRow(toTop: caretRowAndIndex.row)
     }
 
-    /// カーソル行をウィンドウ下部へ（F_CURLINEBOTTOM）：光标行是画面的最后一行
+    /// カーソル行をウィンドウ下部へ（F_CURLINEBOTTOM）：原版 Command_CURLINEBOTTOM は表示の先頭を「キャレット行 − 画面の行数」に
+    /// （第 66 步：以前は + 1 していた）
     @objc func curLineBottom(_ sender: Any?) {
-        scrollRow(toTop: caretRowAndIndex.row - viewRowCount + 1)
+        scrollRow(toTop: caretLayout.line - viewRowCount)
     }
 
-    /// テキストを１行下へスクロール（F_WndScrollDown，原版 Ctrl+↑）。光标出了画面时跟着移动（没有选择时）
+    /// テキストを１行下へスクロール（F_WndScrollDown，原版 Ctrl+↑。第 66 步：原版 Command_WndScrollDown の計算）。
+    /// 選択がなく、キャレットが画面の下の余白より下になったら 1 行上へ（文書の最後の近くでは余白の位置へ）
     @objc func wndScrollDown(_ sender: Any?) {
-        let top = topVisibleRow - 1
-        scrollRow(toTop: top)
-        if !hasSelection && caretRowAndIndex.row > topVisibleRow + viewRowCount - 1 {
-            moveVertically(topVisibleRow + viewRowCount - 1 - caretRowAndIndex.row)
-            scrollRow(toTop: top)
+        let margin = max(1, viewRowCount / 20) + 2
+        scrollRow(toTop: max(0, topVisibleRow - 1))
+        guard !hasSelection else { return }
+        let y = caretLayout.line
+        if y > viewRowCount + topVisibleRow - margin {
+            let count = document.layoutLineCount
+            moveVertically(y > count - margin ? (count - margin) - y : -1)
         }
     }
 
-    /// テキストを１行上へスクロール（F_WndScrollUp，原版 Ctrl+↓）
+    /// テキストを１行上へスクロール（F_WndScrollUp，原版 Ctrl+↓。第 66 步：原版 Command_WndScrollUp の計算）
     @objc func wndScrollUp(_ sender: Any?) {
-        let top = topVisibleRow + 1
-        scrollRow(toTop: top)
-        if !hasSelection && caretRowAndIndex.row < topVisibleRow {
-            moveVertically(topVisibleRow - caretRowAndIndex.row)
-            scrollRow(toTop: top)
+        let margin = max(1, viewRowCount / 20)
+        scrollRow(toTop: topVisibleRow + 1)
+        guard !hasSelection else { return }
+        if caretLayout.line < topVisibleRow + margin {
+            moveVertically(topVisibleRow == 1 ? margin + 1 : 1)
         }
     }
 
