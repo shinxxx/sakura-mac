@@ -1,4 +1,4 @@
-// Copyright (C) 2026, Sakura Editor Organization
+﻿// Copyright (C) 2026, Sakura Editor Organization
 //
 // SPDX-License-Identifier: Zlib
 
@@ -104,6 +104,13 @@ final class Step69DumpTests: XCTestCase {
             let f = row.components(separatedBy: " ")
             let name = f[0], code = Int(f[1]) ?? 0
             lines.append("== \(name)")
+            // 途中で止まっても残るように 1 命令ずつ書く
+            try write(lines, outDir.appendingPathComponent("commands.txt"))
+            // 印刷（F_PRINT）は CI の Mac にプリンターがなく、印刷パネルを閉じたあと止まる（第 69 步 CI）
+            if code == 30150 {
+                lines.append("skipped (no printer on CI)")
+                continue
+            }
             closeAll()
             let target: EditorTextView
             if f[2] == "three" {

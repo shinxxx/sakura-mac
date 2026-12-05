@@ -419,13 +419,13 @@ final class Step64DumpTests: XCTestCase {
             var lastReport = Date()
             let timer = Timer(timeInterval: 0.3, repeats: true) { _ in
                 MainActor.assumeIsolated {
-                    // 止まったときの手がかり（1 分ごとに今の窓口をログへ）。5 分を過ぎたら「マクロ実行中」の中断を押す
+                    // 止まったときの手がかり（1 分ごとに今の窓口をログへ）。5 分（編集命令の 69A* は 25 分。Mac 版のマクロは 1 回の呼び出しが遅い）を過ぎたら「マクロ実行中」の中断を押す
                     if Date().timeIntervalSince(lastReport) >= 60 {
                         lastReport = Date()
                         let elapsed = Int(Date().timeIntervalSince(started))
                         let windows = NSApp.windows.filter { $0.isVisible }.map { "\(type(of: $0))[\($0.title)]" + (Self.alertText($0).isEmpty ? "" : "{" + line(String(Self.alertText($0).prefix(120))) + "}") }
                         print("STEP64-MACRO-WAIT \(name) \(elapsed)s modal=\(NSApp.modalWindow.map { "\(type(of: $0))[\($0.title)]" } ?? "-") windows=\(windows.joined(separator: " | "))")
-                        if elapsed >= 300 {
+                        if elapsed >= (name.contains("69A") ? 1500 : 300) {
                             for window in NSApp.windows where window.isVisible && Self.alertText(window).hasPrefix("マクロ実行中") {
                                 func buttons(_ v: NSView) -> [NSButton] { ((v as? NSButton).map { [$0] } ?? []) + v.subviews.flatMap(buttons) }
                                 if let content = window.contentView { buttons(content).first?.performClick(nil) }

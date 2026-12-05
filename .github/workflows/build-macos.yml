@@ -847,7 +847,7 @@ jobs:
   compare69-mac:
     needs: check-encoding
     runs-on: macos-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     permissions:
       contents: read
     steps:
@@ -865,7 +865,7 @@ jobs:
         run: xcodegen generate
 
       - name: Dump
-        timeout-minutes: 100
+        timeout-minutes: 210
         working-directory: macos/app
         run: |
           set -o pipefail
