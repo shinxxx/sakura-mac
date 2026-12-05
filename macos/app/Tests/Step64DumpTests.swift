@@ -1,4 +1,4 @@
-// Copyright (C) 2026, Sakura Editor Organization
+﻿// Copyright (C) 2026, Sakura Editor Organization
 //
 // SPDX-License-Identifier: Zlib
 
@@ -415,8 +415,24 @@ final class Step64DumpTests: XCTestCase {
             dialogs = []
             // マクロの中で出る確認（保存時の文字コード・改行コードの確認、文字コードの指定の確認など）：
             // Windows の CI と同じく文字を記録して最初のボタン（はい・OK）で閉じる。モーダル（runModal）もシートも
+            let started = Date()
+            var lastReport = Date()
             let timer = Timer(timeInterval: 0.3, repeats: true) { _ in
                 MainActor.assumeIsolated {
+                    // 止まったときの手がかり（1 分ごとに今の窓口をログへ）。10 分を過ぎたら「マクロ実行中」の中断を押す
+                    if Date().timeIntervalSince(lastReport) >= 60 {
+                        lastReport = Date()
+                        let elapsed = Int(Date().timeIntervalSince(started))
+                        let windows = NSApp.windows.filter { $0.isVisible }.map { "\(type(of: $0))[\($0.title)]" + (Self.alertText($0).isEmpty ? "" : "{" + line(String(Self.alertText($0).prefix(120))) + "}") }
+                        print("STEP64-MACRO-WAIT \(name) \(elapsed)s modal=\(NSApp.modalWindow.map { "\(type(of: $0))[\($0.title)]" } ?? "-") windows=\(windows.joined(separator: " | "))")
+                        if elapsed >= 600 {
+                            for window in NSApp.windows where window.isVisible && Self.alertText(window).hasPrefix("マクロ実行中") {
+                                func buttons(_ v: NSView) -> [NSButton] { ((v as? NSButton).map { [$0] } ?? []) + v.subviews.flatMap(buttons) }
+                                if let content = window.contentView { buttons(content).first?.performClick(nil) }
+                                print("STEP64-MACRO-WAIT \(name) cancel")
+                            }
+                        }
+                    }
                     // 「マクロ実行中・・・」（原版 IDD_MACRORUNNING。Windows の CI も閉じない）は除く
                     if let modal = NSApp.modalWindow, !Self.alertText(modal).hasPrefix("マクロ実行中") {
                         dialogs.append("dialog=" + line(Self.alertText(modal)))

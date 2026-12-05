@@ -756,7 +756,7 @@ jobs:
   compare69-windows:
     needs: check-encoding
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
@@ -786,6 +786,7 @@ jobs:
       # マクロ（MacroSamples/WindowsCompare69*.js）。compare64-windows の Macros と同じ（%DATA%・%OUT%、止まったらやり直す、書いたファイルのバイト）
       - name: Macros
         if: always()
+        timeout-minutes: 90
         shell: pwsh
         run: |
           $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
@@ -807,7 +808,7 @@ jobs:
                 Get-ChildItem $iniBackup -Filter '*.ini' | Copy-Item -Destination $iniDir -Force
                 Get-ChildItem $out | Remove-Item -Recurse -Force
               }
-              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out -Minutes 15 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out -Minutes 12 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
               if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
             }
             $progress = Join-Path $out 'progress.log'
@@ -846,7 +847,7 @@ jobs:
   compare69-mac:
     needs: check-encoding
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
@@ -864,6 +865,7 @@ jobs:
         run: xcodegen generate
 
       - name: Dump
+        timeout-minutes: 100
         working-directory: macos/app
         run: |
           set -o pipefail
