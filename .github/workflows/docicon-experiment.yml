@@ -6,7 +6,11 @@ on:
     paths: [.github/workflows/docicon-experiment.yml, macos/tools/docicon/**]
 jobs:
   exp:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: experiment
