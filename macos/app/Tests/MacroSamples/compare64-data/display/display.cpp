@@ -1,4 +1,4 @@
-// コメント comment TODO: 日本語
+﻿// コメント comment TODO: 日本語
 #include <stdio.h>
 /* block
    comment */

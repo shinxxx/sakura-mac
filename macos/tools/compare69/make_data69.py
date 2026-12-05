@@ -81,7 +81,7 @@ def display_files():
         "</body>",
         "</html>",
     ]
-    return {name: ("\r\n".join(lines) + "\r\n").encode("utf-8") for name, lines in
+    return {name: ("\r\n".join(lines) + "\r\n").encode("utf-8-sig") for name, lines in
             (("display.cpp", cpp), ("display.txt", txt), ("display.html", html))}
 
 
