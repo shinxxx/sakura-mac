@@ -1,0 +1,21 @@
+dialog F_EXECMD_DIALOG
+title ファイル名を指定して実行
+size px=511,206
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=9,9,46,15 text=名前(&N)
+ctrl id=1312 class=ComboBox style=0x52010242 visible=1 enabled=1 px=60,6,445,23 text= count=0 sel=-1 items=
+ctrl id=1270 class=Button style=0x50030000 visible=1 enabled=1 px=487,30,16,18 text=&... check=0
+ctrl id=1314 class=Button style=0x50010003 visible=1 enabled=1 px=9,48,133,15 text=標準出力を得る(&S) check=1
+ctrl id=1519 class=ComboBox style=0x50010203 visible=1 enabled=1 px=28,65,128,23 text=SJIS count=3 sel=0 items=SJIS|UTF-16|UTF-8
+ctrl id=1528 class=Button style=0x50010003 visible=1 enabled=1 px=9,87,130,15 text=標準入力に送る(&I) check=0
+ctrl id=1520 class=ComboBox style=0x58010203 visible=1 enabled=0 px=28,108,128,23 text=SJIS count=3 sel=0 items=SJIS|UTF-16|UTF-8
+ctrl id=1526 class=Button style=0x50030009 visible=1 enabled=1 px=179,77,163,15 text=アウトプットウィンドウ(&O) check=1
+ctrl id=1527 class=Button style=0x50000009 visible=1 enabled=1 px=343,77,152,15 text=編集中のウィンドウ(&C) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=172,59,333,44 text=標準出力リダイレクト先 check=0
+ctrl id=1646 class=Button style=0x50010003 visible=1 enabled=1 px=9,129,163,15 text=カレントディレクトリ(&R) check=0
+ctrl id=1647 class=ComboBox style=0x5A010242 visible=1 enabled=0 px=28,150,460,23 text= count=0 sel=-1 items=
+ctrl id=1648 class=Button style=0x58030000 visible=1 enabled=0 px=488,150,16,18 text=... check=0
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=205,174,88,21 text=実行(&E) check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=310,174,88,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=415,174,88,21 text=ヘルプ(&H) check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=245,32,235,15 text=[Note] $Fで編集中ファイル名, $$で$
+taborder 1312,1270,1314,1519,1528,1526,1646,1,2,1091

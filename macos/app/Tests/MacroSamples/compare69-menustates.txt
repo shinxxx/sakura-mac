@@ -1,0 +1,12 @@
+# 第 69 步：メインメニューを比べる状態（windows-dump69.ps1 と Step69DumpTests が読む）
+# 状態の名前 開く文書（sample：sample.cpp、untitled：無題、two：sample.cpp と a.txt の 2 つ目） 続けて実行する機能番号（, 区切り。- はなし）
+selection sample 30401
+modified sample 30250
+viewmode sample 30185
+boxselect sample 30510,30312,30314,30314
+bookmark sample 30970
+insmode-off sample 31001
+recording sample 31250
+split sample 31310
+untitled-modified untitled 30790
+two two -

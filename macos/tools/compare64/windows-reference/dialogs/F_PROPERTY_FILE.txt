@@ -1,0 +1,7 @@
+dialog F_PROPERTY_FILE
+title ファイルのプロパティ
+size px=473,338
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=271,312,88,21 text=閉じる(&C) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=376,312,88,21 text=ヘルプ(&H) check=0
+ctrl id=1061 class=Edit style=0x50210804 visible=1 enabled=1 px=9,8,455,300 text=ファイル名  D:\\a\\sakura-mac\\sakura-mac\\compare64-windows\\work\\sample.cpp\r\n設定のタイプ  C/C++\r\n文字コード  UTF-8\r\n行数  7行\r\nレイアウト行数  7行\r\n変更されていません。\r\n\r\nコマンド実行回数    1回\r\n--ファイル情報-----------------\r\nあなたはこのファイルをロックしていません。\r\nファイル属性  /アーカイブ\r\n作成日時  2026年12月5日 10:46:27\r\n更新日時  2026年12月5日 10:46:27\r\nアクセス日時  2026年12月5日 10:46:27\r\nMS-DOSファイル名  \r\nファイルサイズ  86 バイト\r\n
+taborder 1,1091,1061

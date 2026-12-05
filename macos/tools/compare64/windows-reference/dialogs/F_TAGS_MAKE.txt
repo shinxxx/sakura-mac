@@ -1,0 +1,14 @@
+dialog F_TAGS_MAKE
+title タグファイルの作成
+size px=408,128
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,11,114,15 text=タグ作成フォルダー
+ctrl id=1457 class=Edit style=0x50010080 visible=1 enabled=1 px=12,27,352,18 text=D:\\a\\sakura-mac\\sakura-mac\\compare64-windows\\work\\
+ctrl id=1454 class=Button style=0x50010000 visible=1 enabled=1 px=369,26,26,18 text=... check=0
+ctrl id=1659 class=Button style=0x50010000 visible=1 enabled=1 px=326,47,44,21 text=上(&B) check=0
+ctrl id=1456 class=Button style=0x50010003 visible=1 enabled=1 px=12,51,187,15 text=サブフォルダーも対象にする check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,74,151,15 text=コマンドラインオプション
+ctrl id=1309 class=Edit style=0x50010080 visible=1 enabled=1 px=168,71,228,18 text=
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=119,96,88,21 text=作成(&O) check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=214,96,88,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=308,96,88,21 text=ヘルプ(&H) check=0
+taborder 1457,1454,1659,1456,1309,1,2,1091

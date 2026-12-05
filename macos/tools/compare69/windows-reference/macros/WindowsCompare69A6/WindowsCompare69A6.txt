@@ -1,0 +1,325 @@
+doc=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol
+error.文書=
+Up@mid=(unchanged) @2:4 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up@mid.undo= @1:1
+Up@eol=(unchanged) @1:26 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up@eol.undo= @1:1
+Up@eof=(unchanged) @11:32 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up@eof.undo= @1:1
+Up@sel=(unchanged) @6:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up@sel.undo= @1:1
+Up@box=(unchanged) @2:6 sel2(1:15-2:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up@box.undo= @1:1
+Down@mid=(unchanged) @3:27 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down@mid.undo= @1:1
+Down@eol=(unchanged) @3:13 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down@eol.undo= @1:1
+Down@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down@eof.undo= @1:1
+Down@sel=(unchanged) @8:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down@sel.undo= @1:1
+Down@box=(unchanged) @3:29 sel2(1:15-4:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down@box.undo= @1:1
+Left@mid=(unchanged) @3:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left@mid.undo= @1:1
+Left@eol=(unchanged) @2:19 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left@eol.undo= @1:1
+Left@eof=(unchanged) @12:16 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left@eof.undo= @1:1
+Left@sel=(unchanged) @4:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left@sel.undo= @1:1
+Left@box=(unchanged) @3:4 sel2(1:15-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left@box.undo= @1:1
+Right@mid=(unchanged) @3:5 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right@mid.undo= @1:1
+Right@eol=(unchanged) @3:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right@eol.undo= @1:1
+Right@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right@eof.undo= @1:1
+Right@sel=(unchanged) @7:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right@sel.undo= @1:1
+Right@box=(unchanged) @3:6 sel2(1:15-3:71) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right@box.undo= @1:1
+Up2@mid=(unchanged) @1:7 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up2@mid.undo= @1:1
+Up2@eol=(unchanged) @1:26 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up2@eol.undo= @1:1
+Up2@eof=(unchanged) @11:16 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up2@eof.undo= @1:1
+Up2@sel=(unchanged) @5:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up2@sel.undo= @1:1
+Up2@box=(unchanged) @1:9 sel2(1:15-1:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up2@box.undo= @1:1
+Down2@mid=(unchanged) @4:5 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down2@mid.undo= @1:1
+Down2@eol=(unchanged) @3:29 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down2@eol.undo= @1:1
+Down2@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down2@eof.undo= @1:1
+Down2@sel=(unchanged) @9:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down2@sel.undo= @1:1
+Down2@box=(unchanged) @4:6 sel2(1:15-5:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down2@box.undo= @1:1
+WordLeft@mid=(unchanged) @3:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft@mid.undo= @1:1
+WordLeft@eol=(unchanged) @2:16 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft@eol.undo= @1:1
+WordLeft@eof=(unchanged) @12:14 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft@eof.undo= @1:1
+WordLeft@sel=(unchanged) @7:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft@sel.undo= @1:1
+WordLeft@box=(unchanged) @3:4 sel2(1:15-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft@box.undo= @1:1
+WordRight@mid=(unchanged) @3:5 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight@mid.undo= @1:1
+WordRight@eol=(unchanged) @3:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight@eol.undo= @1:1
+WordRight@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight@eof.undo= @1:1
+WordRight@sel=(unchanged) @7:6 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight@sel.undo= @1:1
+WordRight@box=(unchanged) @3:9 sel2(1:15-3:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight@box.undo= @1:1
+GoFileTop@mid=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop@mid.undo= @1:1
+GoFileTop@eol=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop@eol.undo= @1:1
+GoFileTop@eof=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop@eof.undo= @1:1
+GoFileTop@sel=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop@sel.undo= @1:1
+GoFileTop@box=(unchanged) @1:9 sel2(1:15-1:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop@box.undo= @1:1
+GoFileEnd@mid=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd@mid.undo= @1:1
+GoFileEnd@eol=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd@eol.undo= @1:1
+GoFileEnd@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd@eof.undo= @1:1
+GoFileEnd@sel=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd@sel.undo= @1:1
+GoFileEnd@box=(unchanged) @12:9 sel2(1:15-15:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd@box.undo= @1:1
+GoNextParagraph@mid=(unchanged) @9:7 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph@mid.undo= @1:1
+GoNextParagraph@eol=(unchanged) @9:26 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph@eol.undo= @1:1
+GoNextParagraph@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph@eof.undo= @1:1
+GoNextParagraph@sel=(unchanged) @9:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph@sel.undo= @1:1
+GoNextParagraph@box=(unchanged) @9:9 sel2(1:15-10:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph@box.undo= @1:1
+GoPrevParagraph@mid=(unchanged) @1:7 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph@mid.undo= @1:1
+GoPrevParagraph@eol=(unchanged) @1:26 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph@eol.undo= @1:1
+GoPrevParagraph@eof=(unchanged) @9:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph@eof.undo= @1:1
+GoPrevParagraph@sel=(unchanged) @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph@sel.undo= @1:1
+GoPrevParagraph@box=(unchanged) @1:9 sel2(1:15-1:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph@box.undo= @1:1
+Up_Sel@mid=(unchanged) @2:4 sel1(2:43-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up_Sel@mid.undo= @1:1
+Up_Sel@eol=(unchanged) @1:26 sel1(1:176-2:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up_Sel@eol.undo= @1:1
+Up_Sel@eof=(unchanged) @11:32 sel1(14:36-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up_Sel@eof.undo= @1:1
+Up_Sel@sel=(unchanged) @6:3 sel1(5:8-7:15) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up_Sel@sel.undo= @1:1
+Up_Sel@box=(unchanged) @2:6 sel2(1:15-2:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Up_Sel@box.undo= @1:1
+Down_Sel@mid=(unchanged) @3:27 sel1(3:43-4:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down_Sel@mid.undo= @1:1
+Down_Sel@eol=(unchanged) @3:13 sel1(2:176-3:169) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down_Sel@eol.undo= @1:1
+Down_Sel@eof=(unchanged) @12:17 sel1(15:113-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down_Sel@eof.undo= @1:1
+Down_Sel@sel=(unchanged) @8:1 sel1(5:8-9:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down_Sel@sel.undo= @1:1
+Down_Sel@box=(unchanged) @3:29 sel2(1:15-4:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Down_Sel@box.undo= @1:1
+Left_Sel@mid=(unchanged) @3:3 sel1(3:29-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left_Sel@mid.undo= @1:1
+Left_Sel@eol=(unchanged) @2:19 sel1(2:169-2:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left_Sel@eol.undo= @1:1
+Left_Sel@eof=(unchanged) @12:16 sel1(15:106-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left_Sel@eof.undo= @1:1
+Left_Sel@sel=(unchanged) @7:2 sel1(5:8-8:8) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left_Sel@sel.undo= @1:1
+Left_Sel@box=(unchanged) @3:4 sel2(1:15-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Left_Sel@box.undo= @1:1
+Right_Sel@mid=(unchanged) @3:5 sel1(3:43-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right_Sel@mid.undo= @1:1
+Right_Sel@eol=(unchanged) @3:1 sel1(2:176-3:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right_Sel@eol.undo= @1:1
+Right_Sel@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right_Sel@eof.undo= @1:1
+Right_Sel@sel=(unchanged) @7:4 sel1(5:8-8:22) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right_Sel@sel.undo= @1:1
+Right_Sel@box=(unchanged) @3:6 sel2(1:15-3:71) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Right_Sel@box.undo= @1:1
+WordLeft_Sel@mid=(unchanged) @3:1 sel1(3:1-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft_Sel@mid.undo= @1:1
+WordLeft_Sel@eol=(unchanged) @2:16 sel1(2:148-2:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft_Sel@eol.undo= @1:1
+WordLeft_Sel@eof=(unchanged) @12:14 sel1(15:92-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft_Sel@eof.undo= @1:1
+WordLeft_Sel@sel=(unchanged) @7:1 sel1(5:8-8:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft_Sel@sel.undo= @1:1
+WordLeft_Sel@box=(unchanged) @3:4 sel2(1:15-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordLeft_Sel@box.undo= @1:1
+WordRight_Sel@mid=(unchanged) @3:5 sel1(3:43-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight_Sel@mid.undo= @1:1
+WordRight_Sel@eol=(unchanged) @3:1 sel1(2:176-3:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight_Sel@eol.undo= @1:1
+WordRight_Sel@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight_Sel@eof.undo= @1:1
+WordRight_Sel@sel=(unchanged) @7:6 sel1(5:8-8:36) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight_Sel@sel.undo= @1:1
+WordRight_Sel@box=(unchanged) @3:9 sel2(1:15-3:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordRight_Sel@box.undo= @1:1
+GoFileTop_Sel@mid=(unchanged) @1:1 sel1(1:1-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop_Sel@mid.undo= @1:1
+GoFileTop_Sel@eol=(unchanged) @1:1 sel1(1:1-2:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop_Sel@eol.undo= @1:1
+GoFileTop_Sel@eof=(unchanged) @1:1 sel1(1:1-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop_Sel@eof.undo= @1:1
+GoFileTop_Sel@sel=(unchanged) @1:1 sel1(1:1-5:8) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop_Sel@sel.undo= @1:1
+GoFileTop_Sel@box=(unchanged) @1:9 sel2(1:15-1:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileTop_Sel@box.undo= @1:1
+GoFileEnd_Sel@mid=(unchanged) @12:17 sel1(3:43-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd_Sel@mid.undo= @1:1
+GoFileEnd_Sel@eol=(unchanged) @12:17 sel1(2:176-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd_Sel@eol.undo= @1:1
+GoFileEnd_Sel@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd_Sel@eof.undo= @1:1
+GoFileEnd_Sel@sel=(unchanged) @12:17 sel1(5:8-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd_Sel@sel.undo= @1:1
+GoFileEnd_Sel@box=(unchanged) @12:9 sel2(1:15-15:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoFileEnd_Sel@box.undo= @1:1
+GoNextParagraph_Sel@mid=(unchanged) @9:7 sel1(3:43-10:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph_Sel@mid.undo= @1:1
+GoNextParagraph_Sel@eol=(unchanged) @9:26 sel1(2:176-10:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph_Sel@eol.undo= @1:1
+GoNextParagraph_Sel@eof=(unchanged) @12:17 sel1(15:113-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph_Sel@eof.undo= @1:1
+GoNextParagraph_Sel@sel=(unchanged) @9:3 sel1(5:8-10:15) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph_Sel@sel.undo= @1:1
+GoNextParagraph_Sel@box=(unchanged) @9:9 sel2(1:15-10:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoNextParagraph_Sel@box.undo= @1:1
+GoPrevParagraph_Sel@mid=(unchanged) @1:7 sel1(1:43-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph_Sel@mid.undo= @1:1
+GoPrevParagraph_Sel@eol=(unchanged) @1:26 sel1(1:176-2:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph_Sel@eol.undo= @1:1
+GoPrevParagraph_Sel@eof=(unchanged) @9:17 sel1(10:113-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph_Sel@eof.undo= @1:1
+GoPrevParagraph_Sel@sel=(unchanged) @1:3 sel1(1:15-5:8) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph_Sel@sel.undo= @1:1
+GoPrevParagraph_Sel@box=(unchanged) @1:9 sel2(1:15-1:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoPrevParagraph_Sel@box.undo= @1:1
+CancelMode@mid=(unchanged) @3:4 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+CancelMode@mid.undo= @1:1
+CancelMode@eol=(unchanged) @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+CancelMode@eol.undo= @1:1
+CancelMode@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+CancelMode@eof.undo= @1:1
+CancelMode@sel=(unchanged) @7:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+CancelMode@sel.undo= @1:1
+CancelMode@box=(unchanged) @3:5 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+CancelMode@box.undo= @1:1
+BeginSelect@mid=(unchanged) @3:4 sel1(3:43-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginSelect@mid.undo= @1:1
+BeginSelect@eol=(unchanged) @2:20 sel1(2:176-2:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginSelect@eol.undo= @1:1
+BeginSelect@eof=(unchanged) @12:17 sel1(15:113-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginSelect@eof.undo= @1:1
+BeginSelect@sel=(unchanged) @7:3 sel1(5:8-8:15) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginSelect@sel.undo= @1:1
+BeginSelect@box=(unchanged) @3:5 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginSelect@box.undo= @1:1
+BeginBoxSelect@mid=(unchanged) @3:4 sel2(3:43-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginBoxSelect@mid.undo= @1:1
+BeginBoxSelect@eol=(unchanged) @2:20 sel2(2:176-2:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginBoxSelect@eol.undo= @1:1
+BeginBoxSelect@eof=(unchanged) @12:17 sel2(15:113-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginBoxSelect@eof.undo= @1:1
+BeginBoxSelect@sel=(unchanged) @7:3 sel2(8:15-8:15) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginBoxSelect@sel.undo= @1:1
+BeginBoxSelect@box=(unchanged) @3:5 sel2(3:57-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+BeginBoxSelect@box.undo= @1:1
+GoLineTop(0)@mid=(unchanged) @3:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineTop(0)@mid.undo= @1:1
+GoLineTop(0)@eol=(unchanged) @2:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineTop(0)@eol.undo= @1:1
+GoLineTop(0)@sel=(unchanged) @7:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineTop(0)@sel.undo= @1:1
+GoLineEnd(0)@mid=(unchanged) @3:23 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineEnd(0)@mid.undo= @1:1
+GoLineEnd(0)@eol=(unchanged) @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineEnd(0)@eol.undo= @1:1
+GoLineEnd(0)@sel=(unchanged) @7:13 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineEnd(0)@sel.undo= @1:1
+1PageUp(0)@mid=(unchanged) @1:7 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageUp(0)@mid.undo= @1:1
+1PageUp(0)@eol=(unchanged) @1:26 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageUp(0)@eol.undo= @1:1
+1PageUp(0)@sel=(unchanged) @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageUp(0)@sel.undo= @1:1
+1PageDown(0)@mid=(unchanged) @12:7 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageDown(0)@mid.undo= @1:1
+1PageDown(0)@eol=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageDown(0)@eol.undo= @1:1
+1PageDown(0)@sel=(unchanged) @12:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageDown(0)@sel.undo= @1:1
+1PageUp_Sel(0)@mid=(unchanged) @1:7 sel1(1:43-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageUp_Sel(0)@mid.undo= @1:1
+1PageUp_Sel(0)@eol=(unchanged) @1:26 sel1(1:176-2:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageUp_Sel(0)@eol.undo= @1:1
+1PageUp_Sel(0)@sel=(unchanged) @1:3 sel1(1:15-5:8) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageUp_Sel(0)@sel.undo= @1:1
+1PageDown_Sel(0)@mid=(unchanged) @12:7 sel1(3:43-15:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageDown_Sel(0)@mid.undo= @1:1
+1PageDown_Sel(0)@eol=(unchanged) @12:17 sel1(2:176-15:113) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageDown_Sel(0)@eol.undo= @1:1
+1PageDown_Sel(0)@sel=(unchanged) @12:3 sel1(5:8-15:15) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageDown_Sel(0)@sel.undo= @1:1
+GoLineTop_Sel(0)@mid=(unchanged) @3:1 sel1(3:1-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineTop_Sel(0)@mid.undo= @1:1
+GoLineTop_Sel(0)@eol=(unchanged) @2:2 sel1(2:29-2:176) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineTop_Sel(0)@eol.undo= @1:1
+GoLineTop_Sel(0)@sel=(unchanged) @7:1 sel1(5:8-8:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineTop_Sel(0)@sel.undo= @1:1
+GoLineEnd_Sel(0)@mid=(unchanged) @3:23 sel1(3:43-3:274) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineEnd_Sel(0)@mid.undo= @1:1
+GoLineEnd_Sel(0)@eol=(unchanged) @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineEnd_Sel(0)@eol.undo= @1:1
+GoLineEnd_Sel(0)@sel=(unchanged) @7:13 sel1(5:8-8:106) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+GoLineEnd_Sel(0)@sel.undo= @1:1
+HalfPageUp(0)@mid=(unchanged) @1:7 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+HalfPageUp(0)@mid.undo= @1:1
+HalfPageUp(0)@eol=(unchanged) @1:26 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+HalfPageUp(0)@eol.undo= @1:1
+HalfPageUp(0)@sel=(unchanged) @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+HalfPageUp(0)@sel.undo= @1:1
+HalfPageDown(0)@mid=(unchanged) @12:7 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+HalfPageDown(0)@mid.undo= @1:1
+HalfPageDown(0)@eol=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+HalfPageDown(0)@eol.undo= @1:1
+HalfPageDown(0)@sel=(unchanged) @12:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+HalfPageDown(0)@sel.undo= @1:1
+1PageUp_BoxSel@mid=(unchanged) @1:7 sel2(1:43-3:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageUp_BoxSel@mid.undo= @1:1
+1PageUp_BoxSel@box=(unchanged) @1:9 sel2(1:15-1:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageUp_BoxSel@box.undo= @1:1
+1PageDown_BoxSel@mid=(unchanged) @12:7 sel2(3:43-15:43) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageDown_BoxSel@mid.undo= @1:1
+1PageDown_BoxSel@box=(unchanged) @12:9 sel2(1:15-15:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+1PageDown_BoxSel@box.undo= @1:1
+Jump(7,0)=6:1 nosel
+Jump(0,0)=1:1 nosel
+Jump(99,0)=12:1 nosel
+Jump(-1,0)=1:1 nosel
+Jump(3,1)=3:1 nosel

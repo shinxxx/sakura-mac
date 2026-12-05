@@ -1,0 +1,42 @@
+dialog F_GREP_DIALOG
+title Grep
+size px=683,353
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=7,8,91,15 text=条件(&N):
+ctrl id=1013 class=ComboBox style=0x52010242 visible=1 enabled=1 px=105,8,476,20 text=// count=0 sel=-1 items=
+ctrl id=1376 class=Button style=0x50010003 visible=1 enabled=1 px=105,34,140,15 text=単語単位で探す(&W) check=0
+ctrl id=1001 class=Button style=0x50010103 visible=1 enabled=1 px=105,53,210,15 text=英大文字と小文字を区別する(&C) check=0
+ctrl id=1003 class=Button style=0x50010103 visible=1 enabled=1 px=105,71,140,15 text=正規表現(&E) check=0
+ctrl id=1028 class=Static style=0x50020002 visible=1 enabled=1 px=252,71,329,15 text=bregonig.dll Ver.4.20 with Onigmo 6.2.0
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=7,94,91,15 text=検索場所(&L):
+ctrl id=1117 class=ComboBox style=0x52010242 visible=1 enabled=1 px=105,94,445,20 text=D:\\a\\sakura-mac\\sakura-mac\\compare64-windows\\work count=0 sel=-1 items=
+ctrl id=1121 class=Button style=0x50010000 visible=1 enabled=1 px=553,94,28,19 text=&... check=0
+ctrl id=1038 class=Button style=0x50010003 visible=1 enabled=1 px=105,120,210,15 text=編集中のテキストから検索(&M) check=0
+ctrl id=1122 class=Button style=0x50010003 visible=1 enabled=1 px=105,139,210,15 text=サブフォルダーも検索(&S) check=1
+ctrl id=1124 class=Button style=0x50010003 visible=1 enabled=1 px=105,158,210,15 text=カレントフォルダーが初期値(&D) check=0
+ctrl id=1659 class=Button style=0x50010000 visible=1 enabled=1 px=403,120,88,26 text=上階層へ(&U) check=0
+ctrl id=1241 class=Button style=0x50012000 visible=1 enabled=1 px=494,120,88,26 text=現フォルダー(&G) check=0
+ctrl id=-1 class=Static style=0x50000002 visible=1 enabled=1 px=7,180,91,15 text=対象ファイル(&I):
+ctrl id=1115 class=ComboBox style=0x52010242 visible=1 enabled=1 px=105,180,476,20 text=*.* count=0 sel=-1 items=
+ctrl id=-1 class=Static style=0x50000002 visible=1 enabled=1 px=7,206,91,15 text=除外ファイル(&J):
+ctrl id=1735 class=ComboBox style=0x52010242 visible=1 enabled=1 px=105,206,476,20 text=*.msi;*.exe;*.obj;*.pdb;*.ilk;*.res;*.pch;*.iobj;*.ipdb count=0 sel=-1 items=
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=7,233,93,15 text=除外フォルダー(&K):
+ctrl id=1734 class=ComboBox style=0x52010242 visible=1 enabled=1 px=105,233,476,20 text=.git;.svn;.vs count=0 sel=-1 items=
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=105,263,119,83 text=結果出力 check=0
+ctrl id=1129 class=Button style=0x50030009 visible=1 enabled=1 px=119,285,98,15 text=該当行(&1) check=1
+ctrl id=1046 class=Button style=0x50000009 visible=1 enabled=1 px=119,304,98,15 text=該当部分(&2) check=0
+ctrl id=1716 class=Button style=0x50000009 visible=1 enabled=1 px=119,323,98,15 text=否該当行(&3) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=231,263,119,83 text=結果出力形式 check=0
+ctrl id=1153 class=Button style=0x50030009 visible=1 enabled=1 px=245,285,98,15 text=ノーマル(&4) check=1
+ctrl id=1248 class=Button style=0x50000009 visible=1 enabled=1 px=245,304,98,15 text=ファイル毎(&5) check=0
+ctrl id=1655 class=Button style=0x50000009 visible=1 enabled=1 px=245,323,98,15 text=結果のみ(&6) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=357,263,315,83 text=その他 check=0
+ctrl id=1656 class=Button style=0x50010003 visible=1 enabled=1 px=371,285,168,15 text=ファイル毎最初のみ検索(&7) check=0
+ctrl id=1658 class=Button style=0x50010003 visible=1 enabled=1 px=371,304,168,15 text=フォルダー毎に表示(&8) check=0
+ctrl id=1657 class=Button style=0x50010003 visible=1 enabled=1 px=371,323,168,15 text=ベースフォルダー表示(&9) check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=546,278,116,15 text=文字コードセット(&A):
+ctrl id=1194 class=ComboBox style=0x50010203 visible=1 enabled=1 px=546,296,112,23 text=自動選択 count=10 sel=0 items=自動選択|SJIS|JIS|EUC-JP|Latin1|UTF-16|UTF-16BE|UTF-8|CESU-8|UTF-7
+ctrl id=1671 class=Button style=0x50010003 visible=1 enabled=1 px=546,323,53,15 text=C&P check=0
+ctrl id=1 class=Button style=0x50030001 visible=1 enabled=1 px=588,8,88,26 text=検索(&F) check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=588,38,88,26 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=588,68,88,26 text=ヘルプ(&H) check=0
+taborder 1013,1376,1001,1003,1117,1121,1038,1122,1124,1659,1241,1115,1735,1734,1129,1153,1656,1658,1657,1194,1671,1,2,1091

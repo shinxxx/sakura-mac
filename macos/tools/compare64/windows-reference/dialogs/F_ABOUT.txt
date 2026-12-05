@@ -1,0 +1,19 @@
+dialog F_ABOUT
+title バージョン情報
+size px=455,342
+ctrl id=1184 class=Static style=0x50000103 visible=1 enabled=1 px=9,8,32,32 text=
+ctrl id=1126 class=Edit style=0x50000804 visible=1 enabled=1 px=58,8,383,105 text=サクラエディタ32bit Ver. 2.4.3.7173 GHA (fe1a4a28)\r\n(GitHash fe1a4a281c6e6bec2a1a1bc39059fe7424bb5075)\r\n(GitURL https://github.com/sakura-editor/sakura)\r\n\r\n      Compile Info: V1951 WPR WINa00/Ia00/Na00\r\n      Last Modified: 2026/8/8 05:22:58\r\n\r\n
+ctrl id=65535 class=Static style=0x50000000 visible=1 enabled=1 px=58,113,219,15 text=原作者: たけ(竹パンダ) さん
+ctrl id=65535 class=Static style=0x50000080 visible=1 enabled=1 px=58,128,385,17 text=Copyright (C) 1998-2022  by Norio Nakatani & Collaborators
+ctrl id=1354 class=Static style=0x50000000 visible=1 enabled=1 px=58,155,124,15 text=Project URL:
+ctrl id=1355 class=Static style=0x50010100 visible=1 enabled=1 px=159,155,170,19 text=https://sakura-editor.github.io/
+ctrl id=1728 class=Static style=0x50000000 visible=1 enabled=1 px=58,171,124,15 text=Source URL:
+ctrl id=1727 class=Static style=0x50010100 visible=1 enabled=1 px=159,171,220,19 text=https://github.com/sakura-editor/sakura
+ctrl id=1729 class=Static style=0x50000000 visible=1 enabled=1 px=58,188,124,15 text=Build URL:
+ctrl id=1730 class=Static style=0x50010100 visible=1 enabled=1 px=159,188,58,19 text=Build 2916
+ctrl id=1731 class=Static style=0x50000000 visible=1 enabled=1 px=58,204,88,15 text=GitHub URL:
+ctrl id=1732 class=Static style=0x50010100 visible=1 enabled=1 px=159,204,50,19 text=fe1a4a28
+ctrl id=1373 class=Edit style=0x50200804 visible=1 enabled=1 px=9,228,434,80 text=このソフトウェアは「テキストエディタ(共同開発版)」を改称したものです。\r\n商用・非商用を問わず無償で利用できますが、ソースコードの著作権は各箇所を記述した人が留保しています。\r\nこのソフトウェアは無保証です。\r\n
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=196,314,88,21 text=&OK check=0
+ctrl id=1149 class=Button style=0x50010000 visible=1 enabled=1 px=338,314,105,21 text=情報をコピー(&C) check=0
+taborder 1355,1727,1730,1732,1,1149

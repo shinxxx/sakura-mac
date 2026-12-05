@@ -1,0 +1,11 @@
+dialog F_DLGWINLIST
+title ウィンドウ一覧
+size px=613,375
+ctrl id=1724 class=SysListView32 style=0x5001800D visible=1 enabled=1 px=12,11,588,323 text= columns=@561 count=1
+  row [0]1 D:\\a\\sakura-mac\\sakura-mac\\compare64-windows\\work\\sample.cpp  [UTF-8]
+ctrl id=1726 class=Button style=0x50010000 visible=1 enabled=1 px=12,344,158,21 text=ウィンドウを閉じる(&C) check=0
+ctrl id=1725 class=Button style=0x50010000 visible=1 enabled=1 px=196,344,88,21 text=上書き保存(&S) check=0
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=401,344,88,21 text=&OK check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=501,344,88,21 text=ヘルプ(&H) check=0
+ctrl id=0 class=ScrollBar style=0x50000018 visible=1 enabled=1 px=596,358,17,17 text=
+taborder 1724,1726,1725,1,1091

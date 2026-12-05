@@ -1,0 +1,25 @@
+#30101 image=0
+#30108 image=1 [dropdown]
+#30103 image=2 [grayed]
+#30104 image=3
+----
+#30210 image=4 [grayed]
+#30211 image=5 [grayed]
+----
+#30370 image=6 [grayed]
+#30371 image=7 [grayed]
+----
+#30901 image=8
+#30902 image=9
+#30903 image=10
+#30904 image=11
+#30905 image=12
+#30910 image=13
+----
+#30930 image=14
+----
+#31110 image=15
+#31111 image=16
+#31112 image=17
+----
+#31445 image=18

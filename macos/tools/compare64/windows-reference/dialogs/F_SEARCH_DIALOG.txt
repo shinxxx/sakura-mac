@@ -1,0 +1,18 @@
+dialog F_SEARCH_DIALOG
+title 検索
+size px=497,140
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=9,9,46,15 text=条件(&N)
+ctrl id=1013 class=ComboBox style=0x52010242 visible=1 enabled=1 px=60,6,320,20 text=// count=0 sel=-1 items=
+ctrl id=1376 class=Button style=0x50010003 visible=1 enabled=1 px=9,32,228,15 text=単語単位で探す(&W) check=0
+ctrl id=1001 class=Button style=0x50010103 visible=1 enabled=1 px=9,48,228,15 text=英大文字と小文字を区別する(&C) check=0
+ctrl id=1003 class=Button style=0x50010103 visible=1 enabled=1 px=9,65,96,15 text=正規表現(&E) check=0
+ctrl id=1179 class=Button style=0x50010003 visible=1 enabled=1 px=9,81,245,15 text=見つからないときにメッセージを表示(&M) check=1
+ctrl id=1272 class=Button style=0x50010003 visible=1 enabled=1 px=9,98,228,15 text=検索ダイアログを自動的に閉じる(&L) check=1
+ctrl id=1397 class=Button style=0x50010003 visible=1 enabled=1 px=9,114,228,15 text=先頭（末尾）から再検索する(&Z) check=0
+ctrl id=1028 class=Static style=0x50020000 visible=1 enabled=1 px=109,65,270,15 text=bregonig.dll Ver.4.20 with Onigmo 6.2.0
+ctrl id=1132 class=Button style=0x50030000 visible=1 enabled=1 px=387,6,102,21 text=上検索(&U) check=0
+ctrl id=1134 class=Button style=0x50010001 visible=1 enabled=1 px=387,30,102,21 text=下検索(&D) check=0
+ctrl id=1136 class=Button style=0x50010000 visible=1 enabled=1 px=387,57,102,21 text=該当行マーク(&B) check=0
+ctrl id=2 class=Button style=0x50030000 visible=1 enabled=1 px=387,86,102,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=387,110,102,21 text=ヘルプ(&H) check=0
+taborder 1013,1376,1001,1003,1179,1272,1397,1132,1134,1136,2,1091

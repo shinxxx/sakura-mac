@@ -12,7 +12,9 @@ param(
 	[Parameter(Mandatory = $true)][string]$Macro,
 	[Parameter(Mandatory = $true)][string]$OutDir,
 	# 第 63 步：アウトプットウィンドウ（TraceOut）の文字も読んで、結果の最後に output= の行で書く
-	[switch]$OutputWindow
+	[switch]$OutputWindow,
+	# 第 69 步：待つ時間（分）。大きいマクロ（WindowsCompare69A.js）用
+	[int]$Minutes = 5
 )
 $ErrorActionPreference = 'Stop'
 
@@ -137,7 +139,7 @@ public static class SakuraDialogs {
 }
 '@
 $dialogs = @()
-$deadline = (Get-Date).AddMinutes(5)
+$deadline = (Get-Date).AddMinutes($Minutes)
 while ((Get-Date) -lt $deadline -and -not (Test-Path $done)) {
 	Start-Sleep -Milliseconds 500
 	foreach ($t in [SakuraDialogs]::Dismiss()) { $dialogs += $t }
