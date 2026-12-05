@@ -362,11 +362,13 @@ final class Step63Tests: XCTestCase {
             ProfileManagerDialog.showError = { text, _ in errors.append(text) }
             defer { ProfileManagerDialog.showError = savedError }
             let dialog = try XCTUnwrap(ProfileManagerDialog())
-            XCTAssertEqual(dialog.items, ["(default)"])
+            // 第 68 步：sakura_prof.ini が無いときは原版 v2.4.3 と同じく「(default)*」、デフォルト解除が使える
+            XCTAssertEqual(dialog.items, ["(default)*"])
+            XCTAssertTrue(dialog.page.isEnabled("IDC_BUTTON_PROF_DEFCLEAR"))
             XCTAssertFalse(dialog.page.isEnabled("IDC_BUTTON_PROF_DELETE"))
             InputDialog.runHook = { _, _, _ in "Work" }
             dialog.createProfile()
-            XCTAssertEqual(dialog.items, ["(default)", "Work"])
+            XCTAssertEqual(dialog.items, ["(default)*", "Work"])
             XCTAssertEqual(EditorCore.readProfileSettings()?.profiles, ["Work"])
             // 同じ名前（大文字小文字を区別しない）・使えない文字
             InputDialog.runHook = { _, _, _ in "work" }

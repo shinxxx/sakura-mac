@@ -542,7 +542,8 @@ final class TypeSettingsTests: XCTestCase {
         let (controller, page) = try open("カラー")
         XCTAssertFalse(page.isChecked("IDC_CHECK_LCPOS"))
         XCTAssertEqual(page.text("IDC_EDIT_LINECOMMENTPOS"), "1")
-        XCTAssertFalse(page.isEnabled("IDC_EDIT_LINECOMMENTPOS"))
+        // 第 68 步：原版はページを開いたとき桁位置の有効・無効を設定しない（「桁」を押したときだけ）
+        XCTAssertTrue(page.isEnabled("IDC_EDIT_LINECOMMENTPOS"))
         XCTAssertTrue(page.isChecked("IDC_CHECK_LCPOS2"))
         XCTAssertEqual(page.text("IDC_EDIT_LINECOMMENTPOS2"), "1")
         XCTAssertEqual(page.text("IDC_EDIT_BLOCKCOMMENT_FROM"), "/*")

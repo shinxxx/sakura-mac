@@ -201,6 +201,14 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
         if row >= 0 { list?.select(row) }
     }
 
+    /// 第 68 步：あるタブの一覧の文字（原版はタブごとに ListView があり、隠れたタブの一覧も読める。测试・対照用）
+    func rowTexts(tab: Int) -> [String] {
+        guard histories.indices.contains(tab) else { return [] }
+        let h = histories[tab]
+        let viewCount = h.viewCount
+        return (0..<h.itemCount).map { HistoryList.columnLabel($0, view: $0 < viewCount) + "\t" + h.itemText($0) }
+    }
+
     private func reloadList() {
         list?.setRows(rowIndexes.map { [HistoryList.columnLabel($0, view: $0 < viewCounts[currentTab]), history.itemText($0)] })
     }

@@ -52,7 +52,9 @@ final class FileDialogAccessory: NSObject {
         codePageCheck = NSButton(checkboxWithTitle: "CP", target: nil, action: nil)
         bomCheck = NSButton(checkboxWithTitle: "BOM", target: nil, action: nil)
 
-        let codeLabel = NSTextField(labelWithString: L10n.tr("文字コードセット:", comment: "ファイルダイアログ"))
+        // 第 68 步：文字コードの指定（原版 IDD_SETCHARSET）は原版の「文字コードセット(&C):」
+        let codeLabel = NSTextField(labelWithString: mode == .charset ? L10n.tr("文字コードセット(C):", comment: "IDD_SETCHARSET")
+                                                                      : L10n.tr("文字コードセット:", comment: "ファイルダイアログ"))
         let codeRow: [NSView]
         switch mode {
         case .open:

@@ -90,6 +90,22 @@ class DialogBuilder: NSObject {
         return field
     }
 
+    /// 第 68 步：数値欄の上下ボタン（原版 msctls_updown32 の UDS_ALIGNRIGHT | UDS_AUTOBUDDY：数値欄の右端の内側に置き、数値欄はその分縮む）
+    @discardableResult
+    func stepper(for field: NSTextField, id: String, range: ClosedRange<Int>, target: AnyObject?, action: Selector?) -> NSStepper {
+        let stepper = NSStepper()
+        stepper.controlSize = .small
+        stepper.valueWraps = false
+        stepper.minValue = Double(range.lowerBound)
+        stepper.maxValue = Double(range.upperBound)
+        stepper.integerValue = range.lowerBound
+        stepper.target = target
+        stepper.action = action
+        field.frame.size.width -= 16
+        place(stepper, NSRect(x: field.frame.maxX + 1, y: field.frame.minY - 2, width: 15, height: field.frame.height + 4), id: id)
+        return stepper
+    }
+
     @discardableResult
     func check(_ title: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, id: String,
                target: AnyObject? = nil, action: Selector? = nil) -> NSButton {
@@ -257,30 +273,30 @@ final class FindPanelController: SearchPanelBase {
     init(view: EditorTextView) {
         super.init(view: view, title: L10n.tr("検索", comment: "IDD_FIND"), size: DialogBuilder.size(284, 93))
         let b = builder
-        let findLabel = b.label(L10n.tr("条件", comment: "IDD_FIND"), 5, 6, 28)
+        let findLabel = b.label(L10n.tr("条件(N)", comment: "IDD_FIND"), 5, 6, 28)
         combo = b.combo(34, 4, 183, id: "findText")
         b.fit(findLabel, before: combo)
-        wordCheck = b.check(L10n.tr("単語単位で探す", comment: "IDD_FIND"), 5, 21, 180, id: "findWord")
-        caseCheck = b.check(L10n.tr("英大文字と小文字を区別する", comment: "IDD_FIND"), 5, 32, 180, id: "findCase")
-        regexCheck = b.check(L10n.tr("正規表現", comment: "IDD_FIND"), 5, 43, 56, id: "findRegex",
+        wordCheck = b.check(L10n.tr("単語単位で探す(W)", comment: "IDD_FIND"), 5, 21, 180, id: "findWord")
+        caseCheck = b.check(L10n.tr("英大文字と小文字を区別する(C)", comment: "IDD_FIND"), 5, 32, 180, id: "findCase")
+        regexCheck = b.check(L10n.tr("正規表現(E)", comment: "IDD_FIND"), 5, 43, 56, id: "findRegex",
                              target: self, action: #selector(regexChanged(_:)))
         versionLabel = b.label("", 62, 44, 155, id: "findRegexVersion")
-        notifyCheck = b.check(L10n.tr("見つからないときにメッセージを表示", comment: "IDD_FIND"), 5, 54, 210, id: "findNotify")
-        autoCloseCheck = b.check(L10n.tr("検索ダイアログを自動的に閉じる", comment: "IDD_FIND"), 5, 65, 210, id: "findAutoClose")
-        searchAllCheck = b.check(L10n.tr("先頭（末尾）から再検索する", comment: "IDD_FIND"), 5, 76, 210, id: "findSearchAll")
-        b.button(L10n.tr("上検索", comment: "IDD_FIND"), 221, 4, 58, id: "findPrev",
+        notifyCheck = b.check(L10n.tr("見つからないときにメッセージを表示(M)", comment: "IDD_FIND"), 5, 54, 210, id: "findNotify")
+        autoCloseCheck = b.check(L10n.tr("検索ダイアログを自動的に閉じる(L)", comment: "IDD_FIND"), 5, 65, 210, id: "findAutoClose")
+        searchAllCheck = b.check(L10n.tr("先頭（末尾）から再検索する(Z)", comment: "IDD_FIND"), 5, 76, 210, id: "findSearchAll")
+        b.button(L10n.tr("上検索(U)", comment: "IDD_FIND"), 221, 4, 58, id: "findPrev",
                  target: self, action: #selector(searchPrev(_:)))
-        let next = b.button(L10n.tr("下検索", comment: "IDD_FIND"), 221, 20, 58, id: "findNext",
+        let next = b.button(L10n.tr("下検索(D)", comment: "IDD_FIND"), 221, 20, 58, id: "findNext",
                             target: self, action: #selector(searchNext(_:)))
         next.keyEquivalent = "\r"
         // 該当行マーク（第 44 步：ブックマーク）
-        b.button(L10n.tr("該当行マーク", comment: "IDD_FIND"), 221, 38, 58, id: "findMark",
+        b.button(L10n.tr("該当行マーク(B)", comment: "IDD_FIND"), 221, 38, 58, id: "findMark",
                  target: self, action: #selector(markLines(_:)))
-        let cancel = b.button(L10n.tr("キャンセル", comment: "IDD_FIND"), 221, 57, 58, id: "findCancel",
+        let cancel = b.button(L10n.tr("キャンセル(X)", comment: "IDD_FIND"), 221, 57, 58, id: "findCancel",
                               target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         // 第 49 步：ヘルプ（原版 CDlgFind の IDC_BUTTON_HELP）、控件的说明
-        b.button(L10n.tr("ヘルプ", comment: "IDD_FIND"), 221, 73, 58, id: "findHelp", target: self, action: #selector(showHelp(_:)))
+        b.button(L10n.tr("ヘルプ(H)", comment: "IDD_FIND"), 221, 73, 58, id: "findHelp", target: self, action: #selector(showHelp(_:)))
         b.setContextHelp(dialog: "IDD_FIND", controls: [
             "findText": "IDC_COMBO_TEXT", "findWord": "IDC_CHK_WORD", "findCase": "IDC_CHK_LOHICASE",
             "findRegex": "IDC_CHK_REGULAREXP", "findRegexVersion": "IDC_STATIC_JRE32VER", "findNotify": "IDC_CHECK_NOTIFYNOTFOUND",
@@ -415,57 +431,57 @@ final class ReplacePanelController: SearchPanelBase {
     init(view: EditorTextView) {
         super.init(view: view, title: L10n.tr("置換", comment: "IDD_REPLACE"), size: DialogBuilder.size(298, 149))
         let b = builder
-        let beforeLabel = b.label(L10n.tr("置換前", comment: "IDD_REPLACE"), 5, 6, 37)
+        let beforeLabel = b.label(L10n.tr("置換前(N)", comment: "IDD_REPLACE"), 5, 6, 37)
         combo = b.combo(43, 4, 191, id: "replaceText")
-        let afterLabel = b.label(L10n.tr("置換後", comment: "IDD_REPLACE"), 5, 21, 37)
+        let afterLabel = b.label(L10n.tr("置換後(P)", comment: "IDD_REPLACE"), 5, 21, 37)
         combo2 = b.combo(43, 19, 191, id: "replaceText2")
         // 两行的输入框对齐：用宽的那个标签
         let labelWidth = max(ceil(beforeLabel.fittingSize.width), ceil(afterLabel.fittingSize.width))
         b.fit(beforeLabel, before: combo, width: labelWidth)
         afterLabel.frame.size.width = beforeLabel.frame.width
         combo2.frame = NSRect(x: combo.frame.minX, y: combo2.frame.minY, width: combo.frame.width, height: combo2.frame.height)
-        pasteCheck = b.check(L10n.tr("クリップボードから貼り付ける", comment: "IDD_REPLACE"), 5, 41, 148, id: "replacePaste",
+        pasteCheck = b.check(L10n.tr("クリップボードから貼り付ける(T)", comment: "IDD_REPLACE"), 5, 41, 148, id: "replacePaste",
                              target: self, action: #selector(pasteChanged(_:)))
-        wordCheck = b.check(L10n.tr("単語単位で探す", comment: "IDD_REPLACE"), 5, 52, 148, id: "replaceWord")
-        caseCheck = b.check(L10n.tr("英大文字と小文字を区別する", comment: "IDD_REPLACE"), 5, 63, 148, id: "replaceCase")
-        regexCheck = b.check(L10n.tr("正規表現", comment: "IDD_REPLACE"), 5, 74, 148, id: "replaceRegex",
+        wordCheck = b.check(L10n.tr("単語単位で探す(W)", comment: "IDD_REPLACE"), 5, 52, 148, id: "replaceWord")
+        caseCheck = b.check(L10n.tr("英大文字と小文字を区別する(C)", comment: "IDD_REPLACE"), 5, 63, 148, id: "replaceCase")
+        regexCheck = b.check(L10n.tr("正規表現(E)", comment: "IDD_REPLACE"), 5, 74, 148, id: "replaceRegex",
                              target: self, action: #selector(optionChanged(_:)))
         versionLabel = b.label("", 15, 85, 138, id: "replaceRegexVersion")
-        consecutiveCheck = b.check(L10n.tr("「すべて置換」は置換の繰返し", comment: "IDD_REPLACE"), 5, 95, 148, id: "replaceConsecutive")
-        notifyCheck = b.check(L10n.tr("見つからないときにメッセージを表示", comment: "IDD_REPLACE"), 5, 107, 150, id: "replaceNotify")
-        autoCloseCheck = b.check(L10n.tr("置換ダイアログを自動的に閉じる", comment: "IDD_REPLACE"), 5, 118, 150, id: "replaceAutoClose")
-        searchAllCheck = b.check(L10n.tr("先頭（末尾）から再検索する", comment: "IDD_REPLACE"), 5, 129, 150, id: "replaceSearchAll")
+        consecutiveCheck = b.check(L10n.tr("「すべて置換」は置換の繰返し(I)", comment: "IDD_REPLACE"), 5, 95, 148, id: "replaceConsecutive")
+        notifyCheck = b.check(L10n.tr("見つからないときにメッセージを表示(M)", comment: "IDD_REPLACE"), 5, 107, 150, id: "replaceNotify")
+        autoCloseCheck = b.check(L10n.tr("置換ダイアログを自動的に閉じる(L)", comment: "IDD_REPLACE"), 5, 118, 150, id: "replaceAutoClose")
+        searchAllCheck = b.check(L10n.tr("先頭（末尾）から再検索する(Z)", comment: "IDD_REPLACE"), 5, 129, 150, id: "replaceSearchAll")
 
         b.group(L10n.tr("置換対象", comment: "IDD_REPLACE"), 156, 37, 78, 62)
-        let targets = [(L10n.tr("選択文字", comment: "IDD_REPLACE"), "replaceTargetSelection"),
-                       (L10n.tr("選択始点挿入", comment: "IDD_REPLACE"), "replaceTargetInsert"),
-                       (L10n.tr("選択終点追加", comment: "IDD_REPLACE"), "replaceTargetAdd"),
-                       (L10n.tr("行削除", comment: "IDD_REPLACE"), "replaceTargetDeleteLine")]
+        let targets = [(L10n.tr("選択文字(0)", comment: "IDD_REPLACE"), "replaceTargetSelection"),
+                       (L10n.tr("選択始点(1)挿入", comment: "IDD_REPLACE"), "replaceTargetInsert"),
+                       (L10n.tr("選択終点(2)追加", comment: "IDD_REPLACE"), "replaceTargetAdd"),
+                       (L10n.tr("行削除(3)", comment: "IDD_REPLACE"), "replaceTargetDeleteLine")]
         for (i, (title, id)) in targets.enumerated() {
             targetRadios.append(b.radio(title, 162, 49 + CGFloat(i) * 12, 68, id: id, target: self, action: #selector(targetChanged(_:))))
         }
         b.group(L10n.tr("範囲", comment: "IDD_REPLACE"), 156, 103, 78, 37)
-        selectedAreaRadio = b.radio(L10n.tr("選択範囲", comment: "IDD_REPLACE"), 162, 115, 68, id: "replaceSelectedArea",
+        selectedAreaRadio = b.radio(L10n.tr("選択範囲(S)", comment: "IDD_REPLACE"), 162, 115, 68, id: "replaceSelectedArea",
                                     target: self, action: #selector(areaChanged(_:)))
-        allAreaRadio = b.radio(L10n.tr("ファイル全体", comment: "IDD_REPLACE"), 162, 127, 68, id: "replaceAllArea",
+        allAreaRadio = b.radio(L10n.tr("ファイル全体(O)", comment: "IDD_REPLACE"), 162, 127, 68, id: "replaceAllArea",
                                target: self, action: #selector(areaChanged(_:)))
 
-        prevButton = b.button(L10n.tr("上検索", comment: "IDD_REPLACE"), 237, 4, 56, id: "replacePrev",
+        prevButton = b.button(L10n.tr("上検索(U)", comment: "IDD_REPLACE"), 237, 4, 58, id: "replacePrev",
                               target: self, action: #selector(searchPrev(_:)))
-        nextButton = b.button(L10n.tr("下検索", comment: "IDD_REPLACE"), 237, 19, 56, id: "replaceNext",
+        nextButton = b.button(L10n.tr("下検索(D)", comment: "IDD_REPLACE"), 237, 19, 58, id: "replaceNext",
                               target: self, action: #selector(searchNext(_:)))
         nextButton.keyEquivalent = "\r"
-        b.button(L10n.tr("該当行マーク", comment: "IDD_REPLACE"), 237, 38, 56, id: "replaceMark",
+        b.button(L10n.tr("該当行マーク(B)", comment: "IDD_REPLACE"), 237, 38, 58, id: "replaceMark",
                  target: self, action: #selector(markLines(_:)))
-        replaceButton = b.button(L10n.tr("置換", comment: "IDD_REPLACE"), 237, 57, 56, id: "replaceOne",
+        replaceButton = b.button(L10n.tr("置換(R)", comment: "IDD_REPLACE"), 237, 57, 58, id: "replaceOne",
                                  target: self, action: #selector(replace(_:)))
-        b.button(L10n.tr("すべて置換", comment: "IDD_REPLACE"), 237, 73, 56, id: "replaceAll",
+        b.button(L10n.tr("すべて置換(A)", comment: "IDD_REPLACE"), 237, 73, 58, id: "replaceAll",
                  target: self, action: #selector(replaceAll(_:)))
-        let cancel = b.button(L10n.tr("キャンセル", comment: "IDD_REPLACE"), 237, 110, 56, id: "replaceCancel",
+        let cancel = b.button(L10n.tr("キャンセル(X)", comment: "IDD_REPLACE"), 237, 110, 58, id: "replaceCancel",
                               target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         // 第 49 步：ヘルプ（原版 CDlgReplace の IDC_BUTTON_HELP）、控件的说明
-        b.button(L10n.tr("ヘルプ", comment: "IDD_REPLACE"), 237, 127, 56, id: "replaceHelp", target: self, action: #selector(showHelp(_:)))
+        b.button(L10n.tr("ヘルプ(H)", comment: "IDD_REPLACE"), 237, 127, 58, id: "replaceHelp", target: self, action: #selector(showHelp(_:)))
         b.setContextHelp(dialog: "IDD_REPLACE", controls: [
             "replaceText": "IDC_COMBO_TEXT", "replaceText2": "IDC_COMBO_TEXT2", "replacePaste": "IDC_CHK_PASTE",
             "replaceWord": "IDC_CHK_WORD", "replaceCase": "IDC_CHK_LOHICASE", "replaceRegex": "IDC_CHK_REGULAREXP",
@@ -682,40 +698,47 @@ final class JumpDialogController: NSObject {
     private var plsqlField: NSTextField!
     private var plsqlLabels: [NSTextField] = []
     private var plsqlBlocks: NSComboBox!
+    /// 第 68 步：行番号・PL/SQL の行目の上下ボタン（原版 IDC_SPIN_LINENUM・IDC_SPIN_PLSQL_E1。範囲 1〜INT_MAX）
+    private var lineStepper: NSStepper!
+    private var plsqlStepper: NSStepper!
 
     /// 表单を開く（原版 Command_JUMP_DIALOG → DoModal）
     func begin(for view: EditorTextView, in window: NSWindow) {
         guard sheet == nil else { return }
         self.view = view
         let b = DialogBuilder()
-        let size = DialogBuilder.size(252, 121)
+        let size = DialogBuilder.size(258, 121)	// 第 68 步：原版 252。「キャンセル(X)」が幅 50 に入らないのでボタンを 58（検索・置換と同じ）にした分
         b.content.frame = NSRect(origin: .zero, size: size)
-        let lineLabel = b.label(L10n.tr("行番号", comment: "IDD_JUMP"), 5, 6, 34)
+        let lineLabel = b.label(L10n.tr("行番号(N)", comment: "IDD_JUMP"), 5, 6, 34)
         lineField = b.field(40, 4, 50, id: "jumpLine")
         b.fit(lineLabel, before: lineField)
-        layoutRadio = b.radio(L10n.tr("折り返し単位の行番号", comment: "IDD_JUMP"), 94, 5, 100, id: "jumpLayout",
+        lineStepper = b.stepper(for: lineField, id: "jumpLineSpin", range: 1...Int(Int32.max), target: self, action: #selector(stepperClicked(_:)))
+        lineField.delegate = self
+        layoutRadio = b.radio(L10n.tr("折り返し単位の行番号(R)", comment: "IDD_JUMP"), 94, 5, 100, id: "jumpLayout",
                               target: self, action: #selector(unitChanged(_:)))
-        crlfRadio = b.radio(L10n.tr("改行単位の行番号", comment: "IDD_JUMP"), 94, 20, 100, id: "jumpCRLF",
+        crlfRadio = b.radio(L10n.tr("改行単位の行番号(W)", comment: "IDD_JUMP"), 94, 20, 100, id: "jumpCRLF",
                             target: self, action: #selector(unitChanged(_:)))
         b.group(L10n.tr("PL/SQLコンパイルエラー行", comment: "IDD_JUMP"), 5, 35, 184, 80)
         plsqlCheck = b.check(L10n.tr("PL/SQLコンパイルエラー行を処理する", comment: "IDD_JUMP"), 10, 50, 170, id: "jumpPlsql",
                              target: self, action: #selector(plsqlChanged(_:)))
         let textLabel = b.label(L10n.tr("テキストの", comment: "IDD_JUMP"), 15, 66, 32)
         plsqlLabels.append(textLabel)
-        plsqlField = b.field(47, 64, 30, id: "jumpPlsqlLine")
+        plsqlField = b.field(47, 64, 40, id: "jumpPlsqlLine")	// 原版 IDC_EDIT_PLSQL_E1 の幅 40
         b.fit(textLabel, before: plsqlField)
-        plsqlLabels.append(b.label(L10n.tr("行目をブロックの1行目とする", comment: "IDD_JUMP"), 80, 66, 105))
-        plsqlLabels.append(b.label(L10n.tr("検出されたPL/SQLパッケージのブロックから選択", comment: "IDD_JUMP"), 15, 82, 170))
+        plsqlStepper = b.stepper(for: plsqlField, id: "jumpPlsqlLineSpin", range: 1...Int(Int32.max), target: self, action: #selector(stepperClicked(_:)))
+        plsqlField.delegate = self
+        plsqlLabels.append(b.label(L10n.tr("行目をブロックの1行目とする", comment: "IDD_JUMP"), 92, 66, 92))	// 原版 IDC_LABEL_PLSQL2
+        plsqlLabels.append(b.label(L10n.tr("検出されたPL/SQLパッケージのブロックから選択(S)", comment: "IDD_JUMP"), 15, 82, 170))
         // PL/SQL のブロック一覧はアウトライン解析（後のステップ）の移植まで空
         plsqlBlocks = b.combo(15, 94, 170, id: "jumpPlsqlBlocks")
-        let jump = b.button(L10n.tr("ジャンプ", comment: "IDD_JUMP"), 197, 5, 50, id: "jumpOK",
+        let jump = b.button(L10n.tr("ジャンプ(J)", comment: "IDD_JUMP"), 197, 5, 58, id: "jumpOK",
                             target: self, action: #selector(jump(_:)))
         jump.keyEquivalent = "\r"
-        let cancel = b.button(L10n.tr("キャンセル", comment: "IDD_JUMP"), 197, 24, 50, id: "jumpCancel",
+        let cancel = b.button(L10n.tr("キャンセル(X)", comment: "IDD_JUMP"), 197, 24, 58, id: "jumpCancel",
                               target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         // 第 49 步：ヘルプ（原版 CDlgJump の IDC_BUTTON_HELP）、控件的说明
-        b.button(L10n.tr("ヘルプ", comment: "IDD_JUMP"), 197, 101, 50, id: "jumpHelp", target: self, action: #selector(showHelp(_:)))
+        b.button(L10n.tr("ヘルプ(H)", comment: "IDD_JUMP"), 197, 101, 58, id: "jumpHelp", target: self, action: #selector(showHelp(_:)))
         b.setContextHelp(dialog: "IDD_JUMP", controls: [
             "jumpLine": "IDC_EDIT_LINENUM", "jumpLayout": "IDC_RADIO_LINENUM_LAYOUT", "jumpCRLF": "IDC_RADIO_LINENUM_CRLF",
             "jumpPlsql": "IDC_CHECK_PLSQL", "jumpPlsqlLine": "IDC_EDIT_PLSQL_E1", "jumpPlsqlBlocks": "IDC_COMBO_PLSQLBLOCKS",
@@ -726,6 +749,7 @@ final class JumpDialogController: NSObject {
         lineField.stringValue = lineNumber == 0 ? "" : String(lineNumber)
         plsqlField.stringValue = String(plsqlFirstLine)
         plsqlCheck.state = plsql ? .on : .off
+        syncSteppers()
         let crlf = EditorCore.searchSettings.jumpLineNumIsCRLF
         crlfRadio.state = crlf ? .on : .off
         layoutRadio.state = crlf ? .off : .on
@@ -744,8 +768,12 @@ final class JumpDialogController: NSObject {
     private func updateEnabled() {
         // PL/SQL のときは改行単位（原版 IDC_CHECK_PLSQL）
         let on = plsqlCheck.state == .on
-        for label in plsqlLabels { label.textColor = on ? .labelColor : .disabledControlTextColor }
+        for label in plsqlLabels {
+            label.isEnabled = on	// 第 68 步：原版 EnableWindow(IDC_LABEL_PLSQL1〜3)
+            label.textColor = on ? .labelColor : .disabledControlTextColor
+        }
         plsqlField.isEnabled = on
+        plsqlStepper.isEnabled = on
         plsqlBlocks.isEnabled = on
         layoutRadio.isEnabled = !on
         crlfRadio.isEnabled = !on
@@ -761,6 +789,23 @@ final class JumpDialogController: NSObject {
     }
 
     @objc private func plsqlChanged(_ sender: Any?) { updateEnabled() }
+
+    /// 上下ボタン（原版 UDS_SETBUDDYINT：数値欄に値を書く）
+    @objc private func stepperClicked(_ sender: NSStepper) {
+        (sender === lineStepper ? lineField : plsqlField)?.stringValue = String(sender.integerValue)
+    }
+
+    /// 数値欄の値を上下ボタンへ（範囲の外・数字でないときは範囲の端）
+    private func syncSteppers() {
+        for (field, stepper) in [(lineField, lineStepper), (plsqlField, plsqlStepper)] {
+            guard let field, let stepper else { continue }
+            let value = Self.unsigned(field.stringValue) ?? 0
+            stepper.integerValue = Swift.min(Swift.max(value, Int(stepper.minValue)), Int(stepper.maxValue))
+        }
+    }
+
+    /// 表单の内容（测试用）：上下ボタン
+    var steppers: (line: NSStepper?, plsql: NSStepper?) { (lineStepper, plsqlStepper) }
 
     /// 符号なし整数（原版 GetDlgItemInt の bSigned=FALSE）。数字以外は nil
     private static func unsigned(_ text: String) -> Int? {
@@ -810,4 +855,8 @@ final class JumpDialogController: NSObject {
         guard let sheet, let parent = sheet.sheetParent else { return }
         parent.endSheet(sheet)
     }
+}
+
+extension JumpDialogController: NSTextFieldDelegate {
+    func controlTextDidChange(_ notification: Notification) { syncSteppers() }
 }

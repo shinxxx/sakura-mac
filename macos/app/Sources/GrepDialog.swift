@@ -88,15 +88,24 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
         page.setTaggedItems("IDC_COMBO_CHARSET", choices, selectedValue: nil)
         page.onButton = { [weak self] id in self?.buttonClicked(id) }
         page.onChange = { [weak self] id in self?.controlChanged(id) }
-        // 履歴（原版 OnCbnDropDown で入れる）
-        page.setItems("IDC_COMBO_TEXT", EditorCore.searchKeyHistory, selected: -1)
-        page.setItems("IDC_COMBO_FILE", GrepCore.history(.file), selected: -1)
-        page.setItems("IDC_COMBO_FOLDER", GrepCore.history(.folder), selected: -1)
-        page.setItems("IDC_COMBO_EXCLUDE_FILE", GrepCore.history(.excludeFile), selected: -1)
-        page.setItems("IDC_COMBO_EXCLUDE_FOLDER", GrepCore.history(.excludeFolder), selected: -1)
-        if isReplace {
-            page.setItems("IDC_COMBO_TEXT2", EditorCore.replaceKeyHistory, selected: -1)
+        // 履歴（第 68 步：原版と同じく一覧を開くときに入れる。OnCbnDropDown：まだ空のときだけ）
+        page.onDropDown = { [weak self] id in self?.fillHistory(id) }
+    }
+
+    /// 履歴を一覧に入れる（原版 OnCbnDropDown）。もう入っていれば何もしない
+    func fillHistory(_ id: String) {
+        guard let box = page.control(id) as? NSComboBox, box.numberOfItems == 0 else { return }
+        let items: [String]
+        switch id {
+        case "IDC_COMBO_TEXT": items = EditorCore.searchKeyHistory
+        case "IDC_COMBO_TEXT2": items = isReplace ? EditorCore.replaceKeyHistory : []
+        case "IDC_COMBO_FILE": items = GrepCore.history(.file)
+        case "IDC_COMBO_FOLDER": items = GrepCore.history(.folder)
+        case "IDC_COMBO_EXCLUDE_FILE": items = GrepCore.history(.excludeFile)
+        case "IDC_COMBO_EXCLUDE_FOLDER": items = GrepCore.history(.excludeFolder)
+        default: return
         }
+        page.setItems(id, items, selected: -1)
     }
 
     static func common(_ key: String) -> String { EditorCore.commonSetting(section: "Common", key: key) ?? "0" }

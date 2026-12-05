@@ -59,7 +59,8 @@ extension EditorTextView {
         alert.accessoryView = accessory.view
         accessory.view.frame.size = accessory.view.fittingSize
         alert.addButton(withTitle: L10n.tr("OK", comment: "IDD_SETCHARSET"))
-        alert.addButton(withTitle: L10n.tr("キャンセル", comment: "IDD_SETCHARSET"))
+        alert.addButton(withTitle: L10n.tr("キャンセル(X)", comment: "IDD_SETCHARSET"))
+        alert.buttons.last?.keyEquivalent = "\u{1b}"	// 「(X)」付きの名前でも Esc で取り消す
         let handler: (NSApplication.ModalResponse) -> Void = { response in
             completion(response == .alertFirstButtonReturn ? (accessory.encoding, accessory.bom) : nil)
         }

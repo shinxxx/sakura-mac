@@ -184,7 +184,7 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         let ok = NSButton(title: L10n.tr("OK", comment: "IDD_ABOUT"), target: self, action: #selector(closePanel(_:)))
         ok.keyEquivalent = "\r"
         ok.setAccessibilityIdentifier("aboutOK")
-        let copy = NSButton(title: L10n.tr("情報をコピー", comment: "IDD_ABOUT"), target: self, action: #selector(copyInfo(_:)))
+        let copy = NSButton(title: L10n.tr("情報をコピー(C)", comment: "IDD_ABOUT"), target: self, action: #selector(copyInfo(_:)))
         copy.setAccessibilityIdentifier("copyInfo")
         // 第 51 步：第三方库的许可证（LicenseWindow.swift）
         let licenses = NSButton(title: L10n.tr("ライセンス情報…", comment: "バージョン情報（Mac 版）"), target: self, action: #selector(showLicenses(_:)))

@@ -153,7 +153,6 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
         }
         (page.control("IDOK") as? NSButton)?.keyEquivalent = "\r"		// DEFPUSHBUTTON
         (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
-        page.setItems("IDC_COMBO_nSortType", Self.sortTitles, selected: 0)
 
         page.onButton = { [weak self] id in self?.buttonClicked(id) }
         page.onChange = { [weak self] id in self?.controlChanged(id) }
@@ -198,14 +197,23 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
         page.showEnable("IDC_CHECK_bMarkUpBlankLineEnable", show: result.listType == .bookmark && !isDocking, enable: result.listType == .bookmark)
         // 「設定」ボタンはファイルツリーのときだけ（原版 SetData の OUTLINE_FILETREE）
         page.control("IDC_BUTTON_SETTING")?.isHidden = result.listType != .fileTree
-        page.setEnabled("IDC_BUTTON_COPY", true)
+        // 第 68 步：原版はファイルツリー（SetTreeFile）ではコピーを使えるようにしない（テンプレートの WS_DISABLED のまま）
+        page.setEnabled("IDC_BUTTON_COPY", result.listType != .fileTree)
 
         // ツリー表示の時だけソート基準コンボボックスを表示
         let showSort = result.isTree && result.listType != .fileTree
-        page.showEnable("IDC_COMBO_nSortType", show: showSort, enable: showSort)
+        if showSort {
+            // 第 68 步：原版は表示するときだけ項目を入れる（Combo_ResetContent + Combo_AddString）
+            page.setItems("IDC_COMBO_nSortType", Self.sortTitles, selected: 0)
+            page.showEnable("IDC_COMBO_nSortType", show: true, enable: true)
+            page.select("IDC_COMBO_nSortType", result.sort.rawValue)
+        } else if result.listType == .fileTree {
+            page.control("IDC_COMBO_nSortType")?.isHidden = true	// 原版：隠すだけ（有効・無効はそのまま）
+        } else {
+            page.showEnable("IDC_COMBO_nSortType", show: false, enable: false)
+        }
         page.control("IDC_STATIC_nSortType")?.isHidden = !showSort
         page.label(L10n.tr("順序(S)", comment: "IDD_FUNCLIST"))?.isHidden = !showSort
-        if showSort { page.select("IDC_COMBO_nSortType", result.sort.rawValue) }
 
         syncColor()	// 色はツリー・リストを作る前に（作り直すと選択が消える）
         page.control("IDC_TREE_FL")?.isHidden = !result.isTree
@@ -816,6 +824,18 @@ final class OutlineTreeView: NSOutlineView {
         }
         let visible = enclosingScrollView?.contentSize.width ?? 0
         column.width = max(width, visible - 4)
+        // 第 68 步：一覧の幅も列に合わせる（長いパスは横にスクロールして全部見える。原版の TreeView と同じ）
+        let total = column.width + intercellSpacing.width
+        if abs(frame.width - max(total, visible)) > 0.5 { setFrameSize(NSSize(width: max(total, visible), height: frame.height)) }
+    }
+
+    /// 項目の文字が全部見える幅か（测试用：一番長い項目の文字の右端 ≦ 一覧の幅）
+    func textFits(row: Int) -> Bool {
+        guard let column = outlineTableColumn,
+              let label = (item(atRow: row) as? OutlineTreeItem)?.node.label ?? (item(atRow: row) as? FileTreeNode)?.label else { return false }
+        let indent = CGFloat(level(forRow: row) + 1) * indentationPerLevel + 16
+        let needed = indent + ceil((label as NSString).size(withAttributes: [.font: PropPage.font]).width)
+        return needed <= column.width && column.width <= frame.width + 0.5
     }
 
     override func reloadData() {
