@@ -123,9 +123,11 @@ extension EditorTextView {
             if isBoxSelection && !hasSelection { clearSelection() }	// 原版：矩形選択の開始だけの状態も解除（SetBoxSelect(false)）
             performMove(move, box: false)
         case .select:
+            let hadSelection = hasSelection
             modifySelection { performMove(move, box: false) }
-            // 第 70 步（差異表 11）：上下・段落の移動は動けなくても幅 0 の選択を始める（原版 Cursor_UPDOWN の BeginSelectArea）
-            if [.up, .down, .up2, .down2, .nextParagraph, .prevParagraph].contains(move), selectionAnchor != nil, selection == nil {
+            // 第 70 步（差異表 11）：選択がないとき、上下・段落の移動は動けなくても幅 0 の選択を始める（原版 Cursor_UPDOWN の BeginSelectArea）。
+            // 選択があって元の位置に戻ったときは選択なし（対照 A の sel.back）
+            if !hadSelection, [.up, .down, .up2, .down2, .nextParagraph, .prevParagraph].contains(move), selectionAnchor != nil, selection == nil {
                 emptySelectionKept = true
             }
         case .box:
