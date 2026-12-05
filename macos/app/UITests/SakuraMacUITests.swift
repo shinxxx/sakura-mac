@@ -2945,7 +2945,7 @@ final class SakuraMacUITests: XCTestCase {
                       "選択範囲内全行コピー(@)", "このファイル名をコピー(F)", "ファイルのプロパティ(F)"] {
             XCTAssertTrue(app.menuItems[title].exists, "項目 \(title)")
         }
-        XCTAssertFalse(app.menuItems["コマンドプロンプトを開く(W)"].isEnabled, "Windows 専用（不移植）は灰色")
+        XCTAssertFalse(app.menuItems["コマンドプロンプトを開く(W)"].exists, "第 67 步：Mac 版で隠す機能（Windows 専用）は出さない")
         // 画面全体ではなくメニューだけ（デスクトップのファイル名等が写らないように）
         keepScreenshot(app.menus.containing(.menuItem, identifier: "切り取り(T)").firstMatch, "contextmenu-1-rbutton")
         app.menuItems["コピー(C)"].click()
