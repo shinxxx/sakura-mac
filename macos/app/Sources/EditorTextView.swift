@@ -263,6 +263,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             caretLayoutOverride = nil
             rulerView?.needsDisplay = true
             document.setUndoCaret(caret)	// 第 70 步：取り消したあとのカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）
+            selectAllEnd = nil
         }
     }
     /// 第 66 步：原版のキャレットはレイアウト位置（CCaret::GetCaretLayoutPos）で、行末より右・文字の途中にも置ける
@@ -336,8 +337,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 选择的起点（逻辑位置）。nil 时没有选择。普通选择是起点到光标之间（原版 CViewSelect）
     var selectionAnchor: EditorPosition? {
-        didSet { selectionAnchorLayout = nil }
+        didSet { selectionAnchorLayout = nil; emptySelectionKept = false; selectAllEnd = nil }
     }
+    /// 第 70 步（差異表 10）：すべて選択の終わり。原版 Command_SELECTALL は選択を文書全体にして、キャレットは動かさない。
+    /// キャレット・起点が変わると消える（そのあとは起点〜キャレットの普通の選択）
+    var selectAllEnd: EditorPosition?
+    /// 第 70 步：幅 0 の選択が有効（原版 m_sSelect が始点＝終点のまま IsValid。文書の最後での Down_Sel、正規表現の幅 0 の一致）。
+    /// マクロの IsTextSelected・GetSelectLineFrom 等が使う。起点が変わると消える
+    var emptySelectionKept = false
     /// 第 65 步：選択の終わりが文書の外（最後の行の次の行の先頭）になったとき（selectRows）
     var selectionEndBeyondText: (anchor: EditorPosition, caret: EditorPosition, to: EditorLayoutPosition)?
     /// 矩形选择（原版 Alt+拖动，Mac 版 Option+拖动）
@@ -946,6 +953,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 普通的选择范围（从前到后）。没有选择或矩形选择时 nil
     var selection: EditorRange? {
+        if let end = selectAllEnd, let anchor = selectionAnchor, !isBoxSelection {
+            return Self.same(anchor, end) ? nil : EditorRange(from: anchor, to: end)
+        }
         guard let anchor = selectionAnchor, !isBoxSelection, !Self.same(anchor, caret) else { return nil }
         return Self.less(anchor, caret) ? EditorRange(from: anchor, to: caret) : EditorRange(from: caret, to: anchor)
     }
@@ -2164,8 +2174,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func selectAll(_ sender: Any?) {
         guard !hasMarkedText() else { return }
         addCurrentLineToHistory()	// 原版 Command_SELECTALL（第 34 步）
-        setCaret(document.endPosition)
+        // 第 70 步（差異表 10）：キャレットは動かさない（原版 SetSelectArea だけ）
+        clearSelection()
         selectionAnchor = EditorPosition(line: 0, column: 0)
+        selectAllEnd = document.endPosition
         needsDisplay = true
     }
 

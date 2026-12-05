@@ -110,6 +110,8 @@ extension EditorTextView {
     func cursorCommand(_ move: CursorMove, _ mode: MoveMode) {
         var mode = mode
         if mode == .normal && selectingLock { mode = isBoxSelection ? .box : .select }
+        // 第 70 步（差異表 4）：矩形選択中の (範囲選択) の移動は矩形選択を広げる（原版：BeginSelectArea は選択中なら何もせず、矩形のまま）
+        if mode == .select && isBoxSelection && boxSelection != nil { mode = .box }
         switch mode {
         case .normal:
             // 原版：有选择时先取消（←→ 只取消、光标到选择的一端）。
@@ -122,6 +124,10 @@ extension EditorTextView {
             performMove(move, box: false)
         case .select:
             modifySelection { performMove(move, box: false) }
+            // 第 70 步（差異表 11）：上下・段落の移動は動けなくても幅 0 の選択を始める（原版 Cursor_UPDOWN の BeginSelectArea）
+            if [.up, .down, .up2, .down2, .nextParagraph, .prevParagraph].contains(move), selectionAnchor != nil, selection == nil {
+                emptySelectionKept = true
+            }
         case .box:
             if !isBoxSelection { beginBoxSelection(lock: document.editSettings.boxSelectLock) }
             extendingSelection = true

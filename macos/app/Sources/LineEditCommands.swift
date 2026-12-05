@@ -44,6 +44,7 @@ extension EditorTextView {
         guard hasSelection else {
             // 第 70 步：文書の先頭では原版 Command_WORDLEFT が幅 0 の選択を始めるので、何も消さずにカーソル位置だけの 1 歩になる
             if left && start.line == 0 && start.column == 0 {
+                clearSelection()
                 document.recordCaretStep(caret)
                 return
             }

@@ -588,3 +588,17 @@ TEST_F(MacSearchTest, SettingsAndHistorySurviveRestart)
 	Shutdown(true);
 	ASSERT_TRUE(Startup());
 }
+
+// 第 70 步（差異表 6・8）：正規表現の \r\n をすべて置換するとつながった行も置換する（以前は 1 行おき）。
+// 置換できなかった一致（改行のない最終行の $）でもカーソルはその位置（原版 ptLast = 検索後のキャレット）
+TEST_F(MacSearchTest, ReplaceAllJoinsEveryLine)
+{
+	SetText(u"a\r\nb\r\nc\r\nd\r\ne");
+	auto r = m_doc->ReplaceAll(u"\\r\\n", u"|", Rep(kRegex), At(0, 0));
+	EXPECT_TEXT(u"a|b|c|d|e", m_doc->GetText());
+	EXPECT_EQ(4, r.count);
+
+	SetText(u"ab\r\ncd\r\nlast");
+	r = m_doc->ReplaceAll(u"$", u"<", Rep(kRegex), At(0, 0));
+	EXPECT_EQ((Position{ 2, 4 }), r.view.caret) << "最終行の行末";
+}

@@ -5577,7 +5577,6 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		}
 
 		bool bReplaced = true;
-		bool bWholeLine = false;	// 一括置換で行の残りを全部置換した
 		CLogicPoint ptNew = ptCaret;
 		if (bPaste || target == ReplaceTarget::DeleteLine || !bRegularExp) {
 			const Text& text = (target == ReplaceTarget::DeleteLine) ? Text() : repKey;
@@ -5604,7 +5603,6 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 				if (!bConsecutiveAll) {
 					// 行単位での置換処理：選択範囲を物理行末までのばす
 					cSelectLogic.SetTo(CLogicPoint(nLen, nLogicLineNum));
-					bWholeLine = true;
 				} else {
 					CLogicInt nIdxTo = nIdx + cRegexp.GetMatchLen();	// 検索文字列の末尾
 					if (nIdx == nIdxTo && nIdxTo < nLen) {
@@ -5638,6 +5636,8 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 			// 置換できなかった（原版は同じ位置を探し続ける）：一致の後ろから探す
 			ptNew = found.GetTo();
 			if (found.GetFrom() == found.GetTo()) ptNew.x += 1;
+			// 第 70 步（差異表 8）：原版のカーソルは検索で見つけた位置にあり、それが「最後に置換した位置」になる（ptLast = GetCaret()）
+			ptLastLogic = found.GetTo();
 		}
 
 		/* 置換後の位置を確認 */
@@ -5656,11 +5656,10 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		}
 
 		/* 次を検索 */
+		// 第 70 步（差異表 6）：行の残りを一括置換した後も、原版と同じく置換した文字列の後ろから探す。
+		// 改行を置換して次の行とつながったときは、つながった部分（もとの次の行）も探す（以前は次の行へ飛ばしたので \r\n の置換が 1 行おきになった）。
+		// 文書の最後での長さ０の一致の繰り返しはループの始めで止める
 		CLogicPoint ptNext = ptNew;
-		if (bWholeLine && ptNext.x != 0) {
-			// 行の残りを一括置換した：置換後の文字列が改行で終わらないとき（改行のない最終行）は次の行から
-			ptNext = CLogicPoint(CLogicInt(0), ptNext.y + 1);
-		}
 		ptPrevEnd = ptNew;
 		cur = SearchView{ FromLogic(ptNext), std::nullopt };
 		bFound = d.lines.GetLine(ptNext.GetY2()) != nullptr
