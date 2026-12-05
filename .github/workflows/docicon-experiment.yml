@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: experiment
         run: |
-          set -u
+          set -u; sw_vers
           xcrun swiftc -O -o /tmp/check-doc-icon macos/tools/docicon/check-doc-icon.swift
           W=$RUNNER_TEMP/exp; mkdir -p $W
           cp -R macos/app/Resources/Assets.xcassets/AppIcon.appiconset $W/AppIcon.iconset
@@ -32,13 +32,7 @@ jobs:
           <key>CFBundleExecutable</key><string>x</string>
           <key>CFBundlePackageType</key><string>APPL</string>
           <key>CFBundleIconFile</key><string>AppIcon</string>
-          $3
-          <key>CFBundleDocumentTypes</key><array>$2<dict>
-          <key>CFBundleTypeName</key><string>Text</string>
-          <key>CFBundleTypeRole</key><string>Editor</string>
-          <key>LSHandlerRank</key><string>Alternate</string>
-          <key>LSItemContentTypes</key><array><string>public.plain-text</string><string>public.data</string></array>
-          </dict></array></dict></plist>
+          <key>CFBundleDocumentTypes</key><array>$2$3</array></dict></plist>
           PL
             sed -i '' 's/^          //' $a/Contents/Info.plist
             codesign -s - --force $a >/dev/null 2>&1
@@ -53,12 +47,16 @@ jobs:
           SW
           sed -i '' 's/^          //' /tmp/setdef.swift
           xcrun swiftc -o /tmp/setdef /tmp/setdef.swift
+          U='<dict><key>CFBundleTypeName</key><string>Text</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.plain-text</string><string>public.data</string></array></dict>'
           E='<dict><key>CFBundleTypeName</key><string>TXT</string><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleTypeExtensions</key><array><string>txt</string></array>'
-          make_app sysgen "<dict><key>CFBundleTypeName</key><string>T0</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconSystemGenerated</key><integer>1</integer></dict>" ""
-          make_app utiicon "<dict><key>CFBundleTypeName</key><string>T0</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconFile</key><string>Doc</string></dict>" ""
-          make_app extonly "$E<key>CFBundleTypeIconFile</key><string>Doc</string></dict>" ""
-          make_app extowner "$E<key>CFBundleTypeIconFile</key><string>Doc</string><key>LSHandlerRank</key><string>Owner</string></dict>" ""
-          for n in sysgen utiicon extonly extowner; do
+          make_app sysgen "<dict><key>CFBundleTypeName</key><string>T0</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconSystemGenerated</key><integer>1</integer></dict>" "$U"
+          make_app utiicon "<dict><key>CFBundleTypeName</key><string>T0</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconFile</key><string>Doc</string></dict>" "$U"
+          make_app extonly "$E<key>CFBundleTypeIconFile</key><string>Doc</string></dict>" "$U"
+          make_app extsolo "$E<key>CFBundleTypeIconFile</key><string>Doc</string></dict>" ""
+          make_app utisolo "<dict><key>CFBundleTypeName</key><string>T0</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconFile</key><string>Doc</string></dict>" ""
+          make_app extuti "$E<key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconFile</key><string>Doc</string></dict>" ""
+          sudo rm -rf /Library/Caches/com.apple.iconservices.store 2>/dev/null; sudo killall iconservicesagent iconservicesd 2>/dev/null; sleep 3
+          for n in sysgen utiicon extonly extsolo utisolo extuti; do
             /tmp/setdef com.example.docicon.$n
             # 既定 App で（OpenWith なし）
             f=$W/plain-$n.txt; echo hi > $f
