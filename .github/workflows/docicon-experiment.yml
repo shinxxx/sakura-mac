@@ -1,0 +1,56 @@
+# 一時的な実験（合并前に削除）：どの Info.plist の書き方で Finder が文档图标を出すか
+name: docicon experiment
+on:
+  push:
+    branches: [claude/project-thread-1t9kf6]
+    paths: [.github/workflows/docicon-experiment.yml, macos/tools/docicon/**]
+jobs:
+  exp:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: experiment
+        run: |
+          set -u
+          xcrun swiftc -O -o /tmp/check-doc-icon macos/tools/docicon/check-doc-icon.swift
+          W=$RUNNER_TEMP/exp; mkdir -p $W
+          cp -R macos/app/Resources/Assets.xcassets/AppIcon.appiconset $W/AppIcon.iconset
+          rm $W/AppIcon.iconset/Contents.json
+          iconutil -c icns -o $W/AppIcon.icns $W/AppIcon.iconset
+          LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+          make_app() { # name, extra doc-type keys, extra top keys
+            a=$W/$1.app; mkdir -p $a/Contents/MacOS $a/Contents/Resources
+            cp $W/AppIcon.icns $a/Contents/Resources/AppIcon.icns
+            cp $W/AppIcon.icns $a/Contents/Resources/Doc.icns
+            printf '#!/bin/sh\nexit 0\n' > $a/Contents/MacOS/x; chmod +x $a/Contents/MacOS/x
+            cat > $a/Contents/Info.plist <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleIdentifier</key><string>com.example.docicon.$1</string>
+          <key>CFBundleName</key><string>$1</string>
+          <key>CFBundleExecutable</key><string>x</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleIconFile</key><string>AppIcon</string>
+          $3
+          <key>CFBundleDocumentTypes</key><array><dict>
+          <key>CFBundleTypeName</key><string>Text</string>
+          <key>CFBundleTypeRole</key><string>Editor</string>
+          <key>LSHandlerRank</key><string>Alternate</string>
+          <key>LSItemContentTypes</key><array><string>public.plain-text</string><string>public.data</string></array>
+          $2
+          </dict></array></dict></plist>
+          PL
+            sed -i '' 's/^          //' $a/Contents/Info.plist
+            codesign -s - --force $a >/dev/null 2>&1
+            $LSR -f $a
+            echo "=== $1"; /tmp/check-doc-icon $W/out-$1 $a || true
+          }
+          make_app none "" ""
+          make_app sysgen "<key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>" ""
+          make_app iconfile "<key>CFBundleTypeIconFile</key><string>Doc</string>" ""
+          make_app both "<key>CFBundleTypeIconFile</key><string>Doc</string><key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>" ""
+          make_app ownerrank "<key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>" ""
+          sed -i '' 's/Alternate/Default/' $W/ownerrank.app/Contents/Info.plist; $LSR -f $W/ownerrank.app; echo "=== ownerrank(Default)"; /tmp/check-doc-icon $W/out-ownerrank2 $W/ownerrank.app || true
+          # Finder の Quick Look サムネイルでなくアイコン（qlmanage は使わない）。PNG は base64 で出す
+          for d in $W/out-*; do echo "==BEGIN $(basename $d)=="; base64 -i $d/txt-icon.png; echo "==END=="; done

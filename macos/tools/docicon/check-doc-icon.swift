@@ -14,7 +14,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-let bundleID = "com.hanagumo.texteditor"
+let defaultBundleID = "com.hanagumo.texteditor"
 let outDir = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")
 try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 
@@ -37,8 +37,9 @@ func pixels(_ image: NSImage) -> (NSBitmapImageRep, [UInt8]) {
 }
 
 let ws = NSWorkspace.shared
-guard let app = CommandLine.arguments.count > 2 ? URL(fileURLWithPath: CommandLine.arguments[2])
-        : ws.urlForApplication(withBundleIdentifier: bundleID) else {
+let appArg = CommandLine.arguments.count > 2 ? URL(fileURLWithPath: CommandLine.arguments[2]) : nil
+let bundleID = appArg.flatMap { Bundle(url: $0)?.bundleIdentifier } ?? defaultBundleID
+guard let app = appArg ?? ws.urlForApplication(withBundleIdentifier: bundleID) else {
     print("NG  找不到 Sakura（\(bundleID)）")
     exit(1)
 }
