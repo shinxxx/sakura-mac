@@ -74,6 +74,7 @@ function out(name) {
 	return OUT + SEP + name;
 }
 function v(name, f) {
+	progress("call " + name);
 	try {
 		put(name, norm(f()));
 	} catch (e) {

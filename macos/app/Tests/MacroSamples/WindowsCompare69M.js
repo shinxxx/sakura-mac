@@ -44,6 +44,7 @@ function norm(s) {
 }
 // f を呼んで値（または error=）を書く。値は typeof も（数と文字の違いを見る）
 function v(name, f) {
+	progress("call " + name);
 	try {
 		var r = f();
 		put(name, (typeof r) + ":" + norm(r));

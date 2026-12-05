@@ -74,6 +74,7 @@ function out(name) {
 	return OUT + SEP + name;
 }
 function v(name, f) {
+	progress("call " + name);
 	try {
 		put(name, norm(f()));
 	} catch (e) {
@@ -96,8 +97,11 @@ section("自動判別", function () {
 		openFile(io(names[k]));
 		var t = docText();
 		put(names[k] + ".text", t.length > 300 ? t.substring(0, 300) + "...(" + t.length + ")" : t);
-		put(names[k] + ".info", "lines=" + Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1) + " code=" + Editor.GetCharCode() + " eol=" + Editor.GetLineCode() + " bom=" + Editor.ExpandParameter("$b"));
-		Editor.FileSaveAs(out(names[k] + ".same"), -1, 0);
+		v(names[k] + ".lines", function () { return Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1); });
+		v(names[k] + ".code", function () { return Editor.GetCharCode(); });
+		v(names[k] + ".eol", function () { return Editor.GetLineCode(); });
+		v(names[k] + ".bom", function () { return Editor.ExpandParameter("$b"); });
+		v(names[k] + ".save", function () { Editor.FileSaveAs(out(names[k] + ".same"), -1, 0); return "ok"; });
 	}
 });
 
