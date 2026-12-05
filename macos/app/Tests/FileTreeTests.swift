@@ -178,7 +178,7 @@ final class FileTreeTests: XCTestCase {
     /// 第 68 步の確認で NG（差異表 38）：長いパスの項目は横にスクロールすると最後まで見える（原版の TreeView と同じ）。
     /// 窓口の大きさを変えた後・項目を開いた後も
     func testLongPathScrollsToTheEnd() throws {
-        let deep = (1...5).map { "very_long_folder_name_for_horizontal_scroll_check_\($0)" }.joined(separator: "/")
+        let deep = (1...2).map { "very_long_folder_name_for_horizontal_scroll_check_\($0)" }.joined(separator: "/")
         try write(deep + "/b.txt")
         setCommonItems([item(.grep, path: ".")])
         let view = try openView(deep + "/a.txt")
@@ -189,7 +189,7 @@ final class FileTreeTests: XCTestCase {
         let label = directory.appendingPathComponent(deep).path
         XCTAssertEqual(labels(outline).first, label)
         let textWidth = ceil((label as NSString).size(withAttributes: [.font: PropPage.font]).width)
-        XCTAssertGreaterThan(textWidth, scroll.contentSize.width * 2, "見える幅よりずっと長い")
+        XCTAssertGreaterThan(textWidth, scroll.contentSize.width * 1.5, "見える幅よりずっと長い（パスは MAX_PATH 259 文字まで）")
 
         func assertEndVisible(_ step: String, file: StaticString = #filePath, line: UInt = #line) {
             panel.window?.layoutIfNeeded()

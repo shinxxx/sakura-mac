@@ -3658,7 +3658,7 @@ final class SakuraMacUITests: XCTestCase {
         }
 
         // 9. ファイルツリーの長いパス（第 68 步 差異表 38：横にスクロールして最後まで見える）
-        let deep = (1...5).map { "very_long_folder_name_for_horizontal_scroll_check_\($0)" }.joined(separator: "/")
+        let deep = (1...2).map { "very_long_folder_name_for_horizontal_scroll_check_\($0)" }.joined(separator: "/")
         relaunch(base(home) + ["-SakuraUITestingOpenFile", deep + "/tree.txt"])
         let treeDoc = documentWindow(app, "tree.txt")
         if treeDoc.waitForExistence(timeout: 10) {
