@@ -945,7 +945,7 @@ jobs:
           [[ "$commit" =~ ^[0-9a-f]{7,}\+?$ ]]
 
       # 2026-12-05：默认用 Sakura 打开的文件显示 Sakura 的文档图标。Release 版の Info.plist に残っている、
-      # 打开方式が Sakura の .txt に、Finder が Sakura の文档图标を使う（check-doc-icon。install-app.sh も同じ検査）
+      # 打开方式が Sakura の、系统に图标のないファイルに Finder が Sakura の文档图标を使う（check-doc-icon。install-app.sh も同じ検査）
       - name: Check document icon (Release)
         working-directory: macos/app
         run: |
@@ -959,7 +959,7 @@ jobs:
           /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
           rc=0; ../../build/check-doc-icon "$RUNNER_TEMP/docicon" "$app" || rc=$?
           # 目视核对用（Claude がログから取り出して見る）
-          echo "==BEGIN docicon=="; base64 -i "$RUNNER_TEMP/docicon/txt-icon.png"; echo "==END docicon=="
+          echo "==BEGIN docicon=="; base64 -i "$RUNNER_TEMP/docicon/unknown-ext-icon.png"; echo "==END docicon=="
           exit $rc
 
       # 第 24 步：桥接层的单元测试（Swift 通过桥接层打开文件、读出文字）
