@@ -32,6 +32,8 @@ macos/tools/run-tests.sh --manual-check   # 集中确认用的截图（只跑 te
 自动打开菜单・对话框・设定画面・文件树等，截图和文字记录（notes-*）按名字放进结果文件夹的 `manual-check/`。
 不需要用户在 Mac 上点「允许」（不用 computer use）。Claude 用 device 的文件夹工具把截图取到云端逐张查看，再附在报告里。
 以后的集中确认在 `testManualCheck` 里加项目。
+CI 的界面测试也跑 `testManualCheck`（`TEST_RUNNER_SAKURA_MANUAL_CHECK=1`），截图・记录由「Print step screenshots」写进日志，
+Claude 用 `macos/tools/compare64/fetch.sh <run> build <文件夹>` 取出来查看（不需要用户的 Mac，也不需要推送）。
 
 需要 Xcode、CMake、XcodeGen（`brew install xcodegen cmake`）。不需要开发者账号：测试用本机签名（ad-hoc）。
 `xcode-select` 指向 Command Line Tools 时，脚本自动改用 `/Applications` 里的 Xcode（只在这次运行里，不改系统设置）。
