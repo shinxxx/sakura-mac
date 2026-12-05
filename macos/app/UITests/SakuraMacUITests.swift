@@ -3637,7 +3637,10 @@ final class SakuraMacUITests: XCTestCase {
         editor.click()
         key("j", .command)
         if app.textFields["jumpLine"].waitForExistence(timeout: 5) {
-            keepScreenshot(container("指定行へジャンプ"), "08-jump")
+            // 指定行へジャンプは窓口に付くシート（sheet）
+            let sheet = app.sheets.containing(.textField, identifier: "jumpLine").firstMatch
+            let dialog = app.dialogs.containing(.textField, identifier: "jumpLine").firstMatch
+            keepScreenshot(sheet.exists ? sheet : dialog.exists ? dialog : app.windows.containing(.textField, identifier: "jumpLine").firstMatch, "08-jump")
             escape()
         }
 

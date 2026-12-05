@@ -241,6 +241,9 @@ for test in json.load(open(os.path.join(src, "manifest.json"))):
     for a in test.get("attachments", []):
         name = a.get("suggestedHumanReadableName") or a.get("exportedFileName")
         base = re.sub(r"_\d+_[0-9A-Fa-f-]{36}", "", os.path.splitext(name)[0])
+        # testManualCheck が名前を付けたもの（「01-about」「notes-…」）と失敗時の画面だけ（XCUITest が自動で付ける Screenshot・UI Snapshot は除く）
+        if not (re.match(r"^\d\d[a-z]?-", base) or base.startswith("notes-") or base.startswith("失败")):
+            continue
         ext = os.path.splitext(a["exportedFileName"])[1]
         shutil.copy(os.path.join(src, a["exportedFileName"]), os.path.join(dst, base + ext))
         count += 1
