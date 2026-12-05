@@ -944,6 +944,19 @@ jobs:
           [[ "$built" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]]
           [[ "$commit" =~ ^[0-9a-f]{7,}\+?$ ]]
 
+      # 2026-12-05：默认用 Sakura 打开的文件显示 Sakura 的文档图标。Release 版の Info.plist に残っている、
+      # 和 install-app.sh が使う check-doc-icon が編译でき動く（CI では .txt の默认 App が Sakura でないので SKIP）
+      - name: Check document icon (Release)
+        working-directory: macos/app
+        run: |
+          plist="build/Build/Products/Release/Sakura Editor for Mac.app/Contents/Info.plist"
+          v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDocumentTypes:0:CFBundleTypeIconSystemGenerated" "$plist")
+          echo "CFBundleTypeIconSystemGenerated=$v"
+          [ "$v" = 1 ]
+          mkdir -p ../../build
+          xcrun swiftc -O -o ../../build/check-doc-icon ../tools/docicon/check-doc-icon.swift
+          ../../build/check-doc-icon "$RUNNER_TEMP/docicon"
+
       # 第 24 步：桥接层的单元测试（Swift 通过桥接层打开文件、读出文字）
       - name: Test bridge (Debug)
         working-directory: macos/app

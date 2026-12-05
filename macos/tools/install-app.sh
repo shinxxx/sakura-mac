@@ -119,4 +119,15 @@ ditto "$APP" "$DEST" || exit 1
 rm -rf "$APP"
 # LaunchServices 记住新的位置（同一个 bundle ID 有好几个构建时，按 bundle ID 打开的是这个）
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" > /dev/null 2>&1
+# 2026-12-05：默认用 Sakura 打开的文件在 Finder 里显示 Sakura 的文档图标（Info.plist 的 CFBundleTypeIconSystemGenerated）
+DOCICON_TOOL="$ROOT/build/check-doc-icon"
+if [ ! -x "$DOCICON_TOOL" ] || [ "$ROOT/macos/tools/docicon/check-doc-icon.swift" -nt "$DOCICON_TOOL" ]; then
+    mkdir -p "$ROOT/build"
+    xcrun swiftc -O -o "$DOCICON_TOOL" "$ROOT/macos/tools/docicon/check-doc-icon.swift" > "$LOG_DIR/docicon-build.log" 2>&1
+fi
+if [ -x "$DOCICON_TOOL" ]; then
+    "$DOCICON_TOOL" "$LOG_DIR/docicon" || echo "    （Finder 的图标缓存可能还没更新：可运行 killall Finder 后再看）"
+else
+    echo "NG  check-doc-icon 编译失败：$LOG_DIR/docicon-build.log"
+fi
 echo "已装到 ${DEST}（版本 ${VERSION} (${BUILD})，提交 ${COMMIT}）"

@@ -17,6 +17,10 @@
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
+			<!-- 2026-12-05：把 Sakura 设为默认打开方式的文件，在 Finder 里显示 Sakura 的文档图标（系统用 App 图标生成）。
+			     没有这个时 Finder 只显示系统的普通文本图标（原版 Windows 版：关联的文件显示 sakura.exe 的图标） -->
+			<key>CFBundleTypeIconSystemGenerated</key>
+			<integer>1</integer>
 			<key>CFBundleTypeName</key>
 			<string>Text</string>
 			<key>CFBundleTypeRole</key>
