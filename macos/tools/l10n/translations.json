@@ -187,9 +187,13 @@
     "en": "First point: line %ld, column %ld, character [%@]%@",
     "zh": "首个错误点：第%ld行 第%ld列 字符[%@]%@"
   },
-  "文字エンコード %@ で保存しようとしていますが、文字コード変換により一部の文字情報が失われます。": {
-    "en": "Saving in %@, but some character information will be lost by the encoding conversion.",
-    "zh": "正在保存为%@编码，编码转换会导致部分字符信息丢失。"
+  "文字エンコード %@ で保存しようとしていますが、": {
+    "en": "Saving in %@, but",
+    "zh": "正在保存为%@编码，"
+  },
+  "文字コード変換により一部の文字情報が失われます。": {
+    "en": "some character information will be lost by the encoding conversion.",
+    "zh": "编码转换会导致部分字符信息丢失。"
   },
   "保存処理を続行しますか？": {
     "en": "Do you want to continue saving?",
