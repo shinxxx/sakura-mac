@@ -122,4 +122,25 @@ final class Step70Tests: XCTestCase {
         XCTAssertEqual(original, text)
         assertCaret(0, 6)
     }
+
+    // MARK: - 差異表 9：改行の後で終わる一致の選択の終わりは同じ行（原版 LogicToLayout）
+
+    func testRegexNewlineSelectionEndsOnSameLine() {
+        load("ab\r\ncd\r\n")
+        let path = NSTemporaryDirectory() + "step70-\(UUID().uuidString).js"
+        XCTAssertTrue(JSMacroRunner(view: view, source: "Editor.SearchNext('\\\\n', 4);", path: path).run())
+        XCTAssertNotNil(view.selection)
+        func value(_ code: Int) -> Int {
+            if case .int(let n)? = MacroHost.handleFunction(code, [], view: view) { return n }
+            return -1
+        }
+        XCTAssertEqual(value(MacroHost.Code.isTextSelected), 1)
+        XCTAssertEqual(value(MacroHost.Code.getSelLineFrom), 1)
+        XCTAssertEqual(value(MacroHost.Code.getSelLineTo), 1, "次の行の先頭ではなく同じ行")
+        XCTAssertGreaterThan(value(MacroHost.Code.getSelColumnTo), value(MacroHost.Code.getSelColumnFrom))
+        // カーソルを動かしたら普通の選択の終わり
+        view.setCaret(pos(1, 1))
+        XCTAssertNil(view.macroSelectionEndBeyondText)
+    }
 }
+

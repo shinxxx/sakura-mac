@@ -133,6 +133,14 @@ extension EditorTextView {
             let anchor = Self.same(view.caret, view.selection.from) ? view.selection.to : view.selection.from
             setSelection(from: anchor, to: view.caret)
             searchState.zeroMatch = nil
+            // 第 70 步（差異表 9）：改行の後で終わる一致（正規表現の \n 等）の終わりは、原版では次の行の先頭ではなく
+            // 同じ行の改行の後（LogicToLayout(行, 改行込みの長さ)）。マクロの GetSelectLineTo・GetSelectColumnTo 用
+            let to = view.selection.to
+            if to.column == 0 && to.line > view.selection.from.line, let anchor = selectionAnchor {
+                let line = to.line - 1
+                let end = document.layoutPosition(of: EditorPosition(line: line, column: document.line(at: line, withEol: true).utf16.count))
+                selectionEndBeyondText = (anchor: anchor, caret: caret, to: end)
+            }
         } else {
             setCaret(view.caret)
             searchState.zeroMatch = view.hasSelection ? view.caret : nil
