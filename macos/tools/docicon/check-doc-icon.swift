@@ -67,7 +67,7 @@ func check(_ name: String, generic: NSImage, png: String) -> (String, Double) {
 var ng = false
 // 1. 系统不认识的扩展名
 let ext = "sakuradocicontest"
-let (h1, p1) = check("sample.\(ext)", generic: ws.icon(for: UTType(filenameExtension: ext) ?? .data), png: "unknown-ext-icon.png")
+let (h1, p1) = check("sample.\(ext)", generic: ws.icon(for: .data), png: "unknown-ext-icon.png")
 print("    .\(ext)（打开方式：Sakura）的 App：\(h1)，与普通图标不同的像素 \(String(format: "%.1f", p1))%")
 if h1 != bundleID {
     print("NG  设了打开方式，但系统没有选 Sakura（\(h1)）"); ng = true

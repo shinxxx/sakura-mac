@@ -3,7 +3,7 @@ name: docicon experiment
 on:
   push:
     branches: [claude/project-thread-1t9kf6]
-    paths: [.github/workflows/docicon-experiment.yml]
+    paths: [.github/workflows/docicon-experiment.yml, macos/tools/docicon/**]
 jobs:
   exp:
     runs-on: macos-26
@@ -34,3 +34,4 @@ jobs:
           make_app sysgendef Default "<key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>"
           make_app iconfiledef Default "<key>CFBundleTypeIconFile</key><string>Doc</string>"
           make_app both Alternate "<key>CFBundleTypeIconFile</key><string>Doc</string><key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>"
+          for d in $W/out-sysgen $W/out-iconfile; do echo "==BEGIN $(basename $d)=="; base64 -i $d/unknown-ext-icon.png; echo "==END=="; done
