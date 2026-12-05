@@ -1,0 +1,36 @@
+# 一時的な実験（合并前に削除）：系统に图标のないファイル（public.data）で Finder が文档图标を出す書き方
+name: docicon experiment
+on:
+  push:
+    branches: [claude/project-thread-1t9kf6]
+    paths: [.github/workflows/docicon-experiment.yml]
+jobs:
+  exp:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: experiment
+        run: |
+          set -u; sw_vers
+          xcrun swiftc -O -o /tmp/check-doc-icon macos/tools/docicon/check-doc-icon.swift
+          W=$RUNNER_TEMP/exp; mkdir -p $W
+          cp -R macos/app/Resources/Assets.xcassets/AppIcon.appiconset $W/AppIcon.iconset
+          rm $W/AppIcon.iconset/Contents.json
+          iconutil -c icns -o $W/AppIcon.icns $W/AppIcon.iconset
+          LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+          make_app() { # name, rank, extra keys
+            a=$W/$1.app; mkdir -p $a/Contents/MacOS $a/Contents/Resources
+            cp $W/AppIcon.icns $a/Contents/Resources/AppIcon.icns
+            cp $W/AppIcon.icns $a/Contents/Resources/Doc.icns
+            printf '#!/bin/sh\nexit 0\n' > $a/Contents/MacOS/x; chmod +x $a/Contents/MacOS/x
+            printf '%s' "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>com.example.docicon2.$1</string><key>CFBundleName</key><string>$1</string><key>CFBundleExecutable</key><string>x</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleIconFile</key><string>AppIcon</string><key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Text</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSHandlerRank</key><string>$2</string><key>LSItemContentTypes</key><array><string>public.plain-text</string><string>public.data</string></array>$3</dict></array></dict></plist>" > $a/Contents/Info.plist
+            plutil -lint $a/Contents/Info.plist
+            codesign -s - --force $a >/dev/null 2>&1
+            $LSR -f $a
+            echo "=== $1"; /tmp/check-doc-icon $W/out-$1 $a || true
+          }
+          make_app sysgen Alternate "<key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>"
+          make_app iconfile Alternate "<key>CFBundleTypeIconFile</key><string>Doc</string>"
+          make_app sysgendef Default "<key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>"
+          make_app iconfiledef Default "<key>CFBundleTypeIconFile</key><string>Doc</string>"
+          make_app both Alternate "<key>CFBundleTypeIconFile</key><string>Doc</string><key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>"
