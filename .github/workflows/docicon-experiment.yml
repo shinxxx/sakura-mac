@@ -33,12 +33,11 @@ jobs:
           <key>CFBundlePackageType</key><string>APPL</string>
           <key>CFBundleIconFile</key><string>AppIcon</string>
           $3
-          <key>CFBundleDocumentTypes</key><array><dict>
+          <key>CFBundleDocumentTypes</key><array>$2<dict>
           <key>CFBundleTypeName</key><string>Text</string>
           <key>CFBundleTypeRole</key><string>Editor</string>
           <key>LSHandlerRank</key><string>Alternate</string>
           <key>LSItemContentTypes</key><array><string>public.plain-text</string><string>public.data</string></array>
-          $2
           </dict></array></dict></plist>
           PL
             sed -i '' 's/^          //' $a/Contents/Info.plist
@@ -46,11 +45,31 @@ jobs:
             $LSR -f $a
             echo "=== $1"; /tmp/check-doc-icon $W/out-$1 $a || true
           }
-          make_app none "" ""
-          make_app sysgen "<key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>" ""
-          make_app iconfile "<key>CFBundleTypeIconFile</key><string>Doc</string>" ""
-          make_app both "<key>CFBundleTypeIconFile</key><string>Doc</string><key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>" ""
-          make_app ownerrank "<key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>" ""
-          sed -i '' 's/Alternate/Default/' $W/ownerrank.app/Contents/Info.plist; $LSR -f $W/ownerrank.app; echo "=== ownerrank(Default)"; /tmp/check-doc-icon $W/out-ownerrank2 $W/ownerrank.app || true
+          cat > /tmp/setdef.swift <<'SW'
+          import CoreServices
+          let r = LSSetDefaultRoleHandlerForContentType("public.plain-text" as CFString, .all, CommandLine.arguments[1] as CFString)
+          print("LSSetDefaultRoleHandler", r)
+          SW
+          sed -i '' 's/^          //' /tmp/setdef.swift
+          xcrun swiftc -o /tmp/setdef /tmp/setdef.swift
+          E='<dict><key>CFBundleTypeName</key><string>TXT</string><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleTypeExtensions</key><array><string>txt</string></array>'
+          make_app sysgen "<dict><key>CFBundleTypeName</key><string>T0</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconSystemGenerated</key><integer>1</integer></dict>" ""
+          make_app utiicon "<dict><key>CFBundleTypeName</key><string>T0</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconFile</key><string>Doc</string></dict>" ""
+          make_app extonly "$E<key>CFBundleTypeIconFile</key><string>Doc</string></dict>" ""
+          make_app extowner "$E<key>CFBundleTypeIconFile</key><string>Doc</string><key>LSHandlerRank</key><string>Owner</string></dict>" ""
+          for n in sysgen utiicon extonly extowner; do
+            /tmp/setdef com.example.docicon.$n
+            # 既定 App で（OpenWith なし）
+            f=$W/plain-$n.txt; echo hi > $f
+            cat > /tmp/ic.swift <<'SW'
+          import AppKit
+          let f = CommandLine.arguments[1]
+          let a = NSWorkspace.shared.icon(forFile: f), g = NSWorkspace.shared.icon(for: .plainText)
+          func px(_ i: NSImage) -> Data { let r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 256, bitsPerPixel: 32)!; NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: r); i.draw(in: NSRect(x: 0, y: 0, width: 64, height: 64)); NSGraphicsContext.restoreGraphicsState(); return Data(UnsafeBufferPointer(start: r.bitmapData!, count: 64*64*4)) }
+          print("default-app icon differs from generic:", px(a) != px(g), "handler:", NSWorkspace.shared.urlForApplication(toOpen: URL(fileURLWithPath: f))?.lastPathComponent ?? "-")
+          SW
+            sed -i '' 's/^          //' /tmp/ic.swift
+            echo "--- $n (system default)"; xcrun swift /tmp/ic.swift $f || true
+          done
           # Finder の Quick Look サムネイルでなくアイコン（qlmanage は使わない）。PNG は base64 で出す
           for d in $W/out-*; do echo "==BEGIN $(basename $d)=="; base64 -i $d/txt-icon.png; echo "==END=="; done
