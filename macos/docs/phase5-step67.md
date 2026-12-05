@@ -28,3 +28,7 @@
 核心库 `IsHiddenFunction` 判定，`MainMenu`・`CustomMenuItems`・`Functions`・`SpecialFunctions` 去掉这些功能，前后多出来的区切线也去掉（Windows 版的设定读进来时也一样）。测试：核心库 `HiddenFunctionsAreNotInMainMenu`・`CustomMenusHideWindowsOnlyFunctions`，App `testHiddenFunctionsAreNotInMenus`・`testOriginalMacrosWithHiddenFunctionsRun`（JS 宏和キーマクロ调用隐藏的功能也不出错，后面继续运行）・`CommonSettingsTests.testHiddenWindowsOnlySettings`（隐藏后控件的位置）。
 
 `compare64-check`（`tools/compare64/check_fixed.py`）加上菜单的检查：第 23・25 项的名字、第 24 项的名字格式、第 26〜28 项的灰色、隐藏的功能不在菜单里、没有连续的区切线。
+
+## 构建日期和提交编号的修正（第 66 步的遗留）
+
+第 67 步合并后用 `install-app.sh` 安装时发现：Release 构建的 App 的 Info.plist 里没有 `SakuraBuildDate`・`SakuraCommit`。`stamp-build-info.sh` 运行了，但 Xcode 之后又重新生成了 Info.plist（ProcessInfoPlistFile），写进去的两项被覆盖。修法：`project.yml` 里给这个 Run Script 加上输入文件 `$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)`，Xcode 一定在生成 Info.plist 之后运行它。检查：CI 的 Release 构建后检查 Info.plist 有这两项；`install-app.sh` 安装前也检查（没有就 NG，不安装）。

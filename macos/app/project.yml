@@ -66,6 +66,10 @@ targets:
       - name: Stamp build date and commit
         script: '"${SRCROOT}/Scripts/stamp-build-info.sh"'
         basedOnDependencyAnalysis: false
+        # 第 67 步：Info.plist を作った（ProcessInfoPlistFile）後で必ず実行する。入力に書かないと Xcode は順番を保証せず、
+        # 書いた 2 項目が後から作り直した Info.plist で消える（Release 構築の install-app.sh で起きた）
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
     scheme:
       testTargets:
         - SakuraMacTests
