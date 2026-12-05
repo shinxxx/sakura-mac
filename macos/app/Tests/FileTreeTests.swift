@@ -175,6 +175,55 @@ final class FileTreeTests: XCTestCase {
         panel.copyToPasteboard()
     }
 
+    /// 第 68 步の確認で NG（差異表 38）：長いパスの項目は横にスクロールすると最後まで見える（原版の TreeView と同じ）。
+    /// 窓口の大きさを変えた後・項目を開いた後も
+    func testLongPathScrollsToTheEnd() throws {
+        let deep = (1...2).map { "very_long_folder_name_for_horizontal_scroll_check_\($0)" }.joined(separator: "/")
+        try write(deep + "/b.txt")
+        setCommonItems([item(.grep, path: ".")])
+        let view = try openView(deep + "/a.txt")
+        view.showFileTree(nil)
+        let panel = try XCTUnwrap(view.outlinePanel)
+        let outline = panel.treeView
+        let scroll = try XCTUnwrap(outline.enclosingScrollView)
+        let label = directory.appendingPathComponent(deep).path
+        XCTAssertEqual(labels(outline).first, label)
+        let textWidth = ceil((label as NSString).size(withAttributes: [.font: PropPage.font]).width)
+        XCTAssertGreaterThan(textWidth, scroll.contentSize.width * 1.5, "見える幅よりずっと長い（パスは MAX_PATH 259 文字まで）")
+
+        func assertEndVisible(_ step: String, file: StaticString = #filePath, line: UInt = #line) {
+            panel.window?.layoutIfNeeded()
+            outline.layoutSubtreeIfNeeded()
+            let clip = scroll.contentView
+            clip.scroll(to: NSPoint(x: max(0, outline.frame.width - clip.bounds.width), y: clip.bounds.minY))
+            scroll.reflectScrolledClipView(clip)
+            outline.layoutSubtreeIfNeeded()
+            guard let cell = outline.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NSTableCellView,
+                  let field = cell.textField else { return XCTFail("\(step)：項目がない", file: file, line: line) }
+            cell.layoutSubtreeIfNeeded()
+            let frame = field.convert(field.bounds, to: outline)
+            let visible = outline.visibleRect
+            XCTAssertGreaterThanOrEqual(frame.width + 0.5, textWidth, "\(step)：文字が全部入る幅（\(frame.width) / \(textWidth)）", file: file, line: line)
+            XCTAssertGreaterThanOrEqual(visible.maxX + 0.5, frame.minX + textWidth,
+                                        "\(step)：右端までスクロールすると最後の文字が見える（\(visible) / \(frame)）", file: file, line: line)
+            XCTAssertLessThanOrEqual(visible.maxX, frame.minX + textWidth + 40, "\(step)：余分に広くない", file: file, line: line)
+        }
+        assertEndVisible("開いたとき")
+        // 窓口の大きさを変える（スクロールビューが一覧の幅を縮めても）
+        if let window = panel.window {
+            window.setContentSize(NSSize(width: window.contentRect(forFrameRect: window.frame).width + 120, height: 400))
+        }
+        assertEndVisible("広げた後")
+        if let window = panel.window {
+            window.setContentSize(NSSize(width: window.contentRect(forFrameRect: window.frame).width - 200, height: 400))
+        }
+        assertEndVisible("狭めた後")
+        // 項目を開く（中を読み直す）
+        outline.expandItem(try node(outline, label))
+        XCTAssertTrue(labels(outline).contains("b.txt"))
+        assertEndVisible("開いた後")
+    }
+
     /// ファイルを開く（原版 OnJump の m_sJumpFile → TagJumpTimer）：Grep の中のファイル、ファイルの項目。フォルダーは開かない
     func testJumpToFile() throws {
         try write("b.txt")

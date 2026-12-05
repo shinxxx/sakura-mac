@@ -3,6 +3,10 @@
 #
 #   macos/tools/run-tests.sh            全部：核心库测试 + App 单元测试 + 界面测试
 #   macos/tools/run-tests.sh --no-ui    不跑界面测试（界面测试会真的打开窗口、操作键盘）
+#   macos/tools/run-tests.sh --manual-check
+#                                       集中确认用的截图（第 68 步后，用户 2026-12-05 要求全自动）：只跑界面测试 testManualCheck，
+#                                       App 自动操作菜单・对话框・设定画面，截图按名字放进 manual-check/（Claude 逐张查看）。
+#                                       用测试模式（设置在临时目录），不改用户的设置，不需要用户点「允许」
 #
 # 结果放在 macos/app/build/test-results/<时间>/：
 #   summary.txt     结果摘要
@@ -13,9 +17,11 @@
 set -u -o pipefail
 
 RUN_UI=1
+MANUAL_CHECK=0
 for arg in "$@"; do
     case "$arg" in
         --no-ui) RUN_UI=0 ;;
+        --manual-check) MANUAL_CHECK=1 ;;
         *) echo "未知的参数：$arg" >&2; exit 2 ;;
     esac
 done
@@ -86,8 +92,9 @@ cd "$ROOT"
 git submodule update --init externals/Onigmo externals/bregonig externals/cmigemo > /dev/null
 
 # 1. 核心库（C++）的测试
-say "== 核心库测试 =="
-if cmake -S macos/core -B build/mac-core > "$OUT/core-configure.log" 2>&1 \
+if [ "$MANUAL_CHECK" = 1 ]; then
+    say "== 集中确认的截图（只跑 testManualCheck）=="
+elif say "== 核心库测试 =="; cmake -S macos/core -B build/mac-core > "$OUT/core-configure.log" 2>&1 \
     && cmake --build build/mac-core -j8 > "$OUT/core-build.log" 2>&1; then
     if ctest --test-dir build/mac-core -j8 > "$OUT/core-tests.log" 2>&1; then
         say "$(grep -E 'tests passed' "$OUT/core-tests.log")"
@@ -102,9 +109,9 @@ else
 fi
 
 # 第 53 步：商店资料的检查、上传工具的测试（不连网）
-say ""
-say "== 商店资料・发布工具 =="
-if python3 "$ROOT/macos/tools/store/check_store.py" > "$OUT/store-check.log" 2>&1 \
+if [ "$MANUAL_CHECK" = 1 ]; then
+    :
+elif say ""; say "== 商店资料・发布工具 =="; python3 "$ROOT/macos/tools/store/check_store.py" > "$OUT/store-check.log" 2>&1 \
     && python3 "$ROOT/macos/tools/store/test_check_store.py" > "$OUT/store-check-tests.log" 2>&1 \
     && python3 "$ROOT/macos/tools/release/test_store_upload.py" > "$OUT/store-tools.log" 2>&1 \
     && python3 "$ROOT/macos/tools/release/test_asc.py" >> "$OUT/store-tools.log" 2>&1; then
@@ -159,6 +166,11 @@ TITLE="App 单元测试"
 if [ "$RUN_UI" = 1 ]; then
     ONLY+=(-only-testing:SakuraMacUITests)
     TITLE="App 单元测试 + 界面测试"
+fi
+if [ "$MANUAL_CHECK" = 1 ]; then
+    ONLY=(-only-testing:SakuraMacUITests/SakuraMacUITests/testManualCheck)
+    TITLE="集中确认的截图"
+    export TEST_RUNNER_SAKURA_MANUAL_CHECK=1
 fi
 say ""
 say "== $TITLE =="
@@ -218,6 +230,26 @@ PY
     if [ "$RUN_UI" = 1 ] && xcrun xcresulttool export attachments --path "$RESULT" --output-path "$OUT/screenshots" > /dev/null 2>&1; then
         SHOTS=$(find "$OUT/screenshots" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.heic' \) 2>/dev/null | wc -l | tr -d ' ')
         [ "$SHOTS" != 0 ] && say "界面测试的截图：$OUT/screenshots（$SHOTS 张，manifest.json 里有名字）"
+        # 集中确认：按 manifest.json 的名字（「01-about」等）复制到 manual-check/，文字的附件（notes-*）也一起
+        if [ "$MANUAL_CHECK" = 1 ]; then
+            python3 - "$OUT/screenshots" "$OUT/manual-check" <<'PY' | tee -a "$SUMMARY"
+import json, os, re, shutil, sys
+src, dst = sys.argv[1], sys.argv[2]
+os.makedirs(dst, exist_ok=True)
+count = 0
+for test in json.load(open(os.path.join(src, "manifest.json"))):
+    for a in test.get("attachments", []):
+        name = a.get("suggestedHumanReadableName") or a.get("exportedFileName")
+        base = re.sub(r"_\d+_[0-9A-Fa-f-]{36}", "", os.path.splitext(name)[0])
+        # testManualCheck が名前を付けたもの（「01-about」「notes-…」）と失敗時の画面だけ（XCUITest が自動で付ける Screenshot・UI Snapshot は除く）
+        if not (re.match(r"^\d\d[a-z]?-", base) or base.startswith("notes-") or base.startswith("失败")):
+            continue
+        ext = os.path.splitext(a["exportedFileName"])[1]
+        shutil.copy(os.path.join(src, a["exportedFileName"]), os.path.join(dst, base + ext))
+        count += 1
+print(f"集中确认的截图・记录：{dst}（{count} 个）")
+PY
+        fi
         # 第 53 步：商店用的截图（testStoreScreenshots 的截图加上说明文字，2880×1800），合成时自动检查大小・文字
         if grep -q '"store-' "$OUT/screenshots/manifest.json" 2>/dev/null; then
             COMPOSE="$ROOT/build/compose_screenshots"

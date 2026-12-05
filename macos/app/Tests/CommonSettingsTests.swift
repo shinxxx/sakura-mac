@@ -243,6 +243,10 @@ final class CommonSettingsTests: XCTestCase {
         XCTAssertTrue(group.contains(check))
         let unwritable = try XCTUnwrap(file.frame(of: "IDC_CHECK_bUneditableIfUnwritable"))
         XCTAssertLessThan(unwritable.minY, PropPage.points(46))
+        // 组框の題は中身に合わせ、下に空白を残さない（第 68 步の確認）
+        XCTAssertEqual(file.groupTitle("ファイルの排他制御"), "ファイルの監視")
+        XCTAssertTrue(group.contains(unwritable))
+        XCTAssertLessThan(group.maxY - unwritable.maxY, PropPage.points(12), "组框の下の空白")
         // 組框の外（ファイルの保存・ファイルオープン）は動かない
         XCTAssertEqual(try XCTUnwrap(file.frame(of: "IDC_CHECK_AUTOSAVE")).minY, PropPage.points(31), accuracy: 3)
         XCTAssertEqual(try XCTUnwrap(file.frame(of: "IDC_CHECK_bDropFileAndClose")).minY, PropPage.points(110), accuracy: 3)

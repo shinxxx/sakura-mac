@@ -525,6 +525,8 @@ struct FilePage: CommonSettingsPageLogic {
     /// 第 67 步：排他制御は隠す（差異表「做不到」5）。同じ组框の 更新の監視 等を上へ詰める
     func adjustLayout(_ page: PropPage) {
         page.hideAndCollapse(["排他制御(H)", idc("COMBO_FILESHAREMODE")], within: "ファイルの排他制御")
+        // 排他制御がないので组框の題は中身（更新の監視・上書き禁止の検出）に合わせる
+        page.setGroupTitle("ファイルの排他制御", L10n.tr("ファイルの監視", comment: "共通設定 > ファイル：排他制御を隠した组框の題（Mac 版）"))
     }
 
     func setData(_ page: PropPage, _ values: CommonSettingsValues) {

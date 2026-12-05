@@ -990,6 +990,9 @@ jobs:
       # 自动界面测试（XCUITest）：真的启动 App 用键盘和菜单操作。界面测试的运行器必须签名，用本机签名（ad-hoc）
       - name: UI tests (Debug)
         working-directory: macos/app
+        env:
+          # 集中确认の截图（testManualCheck）も撮る。Print step screenshots でログに出し、Claude が取り出して見る（用户の操作は要らない）
+          TEST_RUNNER_SAKURA_MANUAL_CHECK: "1"
         run: |
           set -o pipefail
           xcodebuild \
@@ -1030,13 +1033,15 @@ jobs:
         working-directory: macos/app/build/ui-shots
         run: |
           python3 - <<'PY'
-          import json, os, tarfile
+          import json, os, re, tarfile
           keys = ('ruler-', 'license-01')
           names = []
           for test in json.load(open('manifest.json')):
               for a in test.get('attachments', []):
                   human = a.get('suggestedHumanReadableName', '')
-                  if any(k in human for k in keys) and os.path.exists(a.get('exportedFileName', '')):
+                  # 集中确认（testManualCheck）の截图・记录（「01-about」「notes-…」）も
+                  manual = 'testManualCheck' in test.get('testIdentifier', '') and re.match(r'^(\d\d[a-z]?-|notes-)', human)
+                  if (any(k in human for k in keys) or manual) and os.path.exists(a.get('exportedFileName', '')):
                       names.append((a['exportedFileName'], human))
           with tarfile.open('/tmp/step-shots.tar.gz', 'w:gz') as tar:
               for f, human in names:

@@ -427,6 +427,8 @@ enum UITesting {
         guard let home, let name = UserDefaults.standard.string(forKey: "SakuraUITestingOpenFile") else { return }
         let url = home.appendingPathComponent(name)
         if !FileManager.default.fileExists(atPath: url.path) {
+            // 「a/b/c.txt」のようにフォルダーも付けられる（集中确认の長いパス・testManualCheck）
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? testFileContent.write(to: url, atomically: true, encoding: .utf8)
         }
         NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }

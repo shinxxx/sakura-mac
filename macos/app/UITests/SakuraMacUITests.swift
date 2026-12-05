@@ -3493,4 +3493,200 @@ final class SakuraMacUITests: XCTestCase {
         app.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(waitFor { self.value(editor) == base }, "一次撤销恢复：\(value(editor))")
     }
+
+    // MARK: - 集中确认（第 68 步后，用户 2026-12-05 要求全自动）
+
+    /// 集中确认用的截图：菜单・对话框・设定画面・文件树等，按名字留截图和文字记录（notes-*），由 Claude 逐张查看。
+    /// `macos/tools/run-tests.sh --manual-check` 运行（平时的测试里跳过）。用测试模式（设置在临时目录），不需要用户点「允许」。
+    /// 以后的集中确认在这里加项目
+    func testManualCheck() throws {
+        guard ProcessInfo.processInfo.environment["SAKURA_MANUAL_CHECK"] != nil else {
+            throw XCTSkip("只在 macos/tools/run-tests.sh --manual-check 里运行")
+        }
+        continueAfterFailure = true	// 一项不行也接着拍后面的
+        let home = "manual-\(UUID().uuidString.prefix(8))"
+        relaunch(base(home))
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        let window = app.windows.firstMatch
+
+        func note(_ name: String, _ text: String) {
+            let attachment = XCTAttachment(string: text)
+            attachment.name = "notes-" + name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        func items(_ menu: XCUIElement) -> String {
+            menu.menuItems.allElementsBoundByIndex.map { item in
+                let title = item.title.isEmpty ? "----" : item.title
+                return (item.isEnabled ? "  " : "灰 ") + title
+            }.joined(separator: "\n")
+        }
+        func escape() { app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: []) }
+        func shotMenu(_ top: String, _ name: String) {
+            let bar = app.menuBars.menuBarItems[top]
+            bar.click()
+            let menu = bar.menus.firstMatch
+            if menu.waitForExistence(timeout: 3) {
+                note(name, items(menu))
+                keepScreenshot(menu, name)
+            }
+            escape()
+        }
+        /// NSPanel は window か dialog
+        func container(_ title: String) -> XCUIElement {
+            app.windows[title].exists ? app.windows[title] : app.dialogs[title]
+        }
+
+        // 1. バージョン情報（第 66 步：構建日期・提交编号）
+        let help = app.menuBars.menuBarItems["ヘルプ"]
+        help.click()
+        help.menuItems["バージョン情報"].click()
+        let aboutOK = app.buttons["aboutOK"]
+        if aboutOK.waitForExistence(timeout: 5) {
+            let about = app.windows.containing(.button, identifier: "aboutOK").firstMatch
+            keepScreenshot(about.exists ? about : app.dialogs.containing(.button, identifier: "aboutOK").firstMatch, "01-about")
+            note("01-about", app.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String }.filter { !$0.isEmpty }.joined(separator: "\n"))
+            aboutOK.click()
+        } else {
+            XCTFail("バージョン情報が開かない")
+        }
+
+        // 2. 標尺（第 66 步）
+        editor.click()
+        editor.typeText("0123456789 abcdefghij\n\tindent\nlast")
+        keepScreenshot(window, "02-ruler")
+
+        // 3. 菜单（第 67 步：名前・灰色・隠す機能）
+        shotMenu("設定", "03a-menu-settings")
+        shotMenu("ツール", "03b-menu-tools")
+        shotMenu("ヘルプ", "03b-menu-help")
+        shotMenu("検索", "03b-menu-search")
+
+        // 4. 右クリックメニュー・タブメニュー
+        editor.rightClick()
+        let cut = app.menuItems["切り取り(T)"]
+        if cut.waitForExistence(timeout: 5) {
+            let menu = app.menus.containing(.menuItem, identifier: "切り取り(T)").firstMatch
+            note("04-editor-contextmenu", items(menu))
+            keepScreenshot(menu, "04-editor-contextmenu")
+        }
+        escape()
+        let settings = app.menuBars.menuBarItems["設定"]
+        settings.click()
+        let tabToggle = settings.menuItems.matching(NSPredicate(format: "title CONTAINS 'タブ' AND (title CONTAINS '表示' OR title CONTAINS '隠す')")).firstMatch
+        if tabToggle.waitForExistence(timeout: 3) { tabToggle.click() } else { escape() }
+        let tabBar = app.descendants(matching: .any)["tabBar"]
+        if tabBar.waitForExistence(timeout: 5) {
+            tabBar.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 40, dy: 0)).rightClick()
+            if app.menuItems["閉じる(C)"].waitForExistence(timeout: 5) {
+                let menu = app.menus.containing(.menuItem, identifier: "閉じる(C)").firstMatch
+                note("04-tab-contextmenu", items(menu))
+                keepScreenshot(menu, "04-tab-contextmenu")
+            }
+            escape()
+        }
+
+        // 5. 共通設定（第 67・68 步：隠した設定、组框、上下ボタン、キーワードの多列）
+        editor.click()
+        key(",", .command)
+        let common = app.windows["CommonSettings"]
+        if common.waitForExistence(timeout: 5) {
+            note("05-common-pages", common.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'CommonSettingsPage_'"))
+                .allElementsBoundByIndex.map(\.identifier).joined(separator: "\n"))
+            for (page, name) in [("ファイル", "05-common-file"), ("支援", "05-common-support"), ("強調キーワード", "05-common-keyword"),
+                                 ("ウィンドウ", "05-common-window"), ("編集", "05-common-edit")] {
+                common.staticTexts["CommonSettingsPage_" + page].click()
+                keepScreenshot(common, name)
+            }
+            common.buttons["CommonSettingsCancel"].click()
+        } else {
+            XCTFail("共通設定が開かない")
+        }
+
+        // 6. タイプ別設定（支援・カラー）
+        editor.click()
+        settings.click()
+        let typeItem = settings.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'タイプ別設定' AND NOT (title CONTAINS '一覧')")).firstMatch
+        if typeItem.waitForExistence(timeout: 3) {
+            typeItem.click()
+            let types = app.windows["TypeSettings"]
+            if types.waitForExistence(timeout: 5) {
+                for (page, name) in [("支援", "06-type-support"), ("カラー", "06-type-color"), ("ウィンドウ", "06-type-window")] {
+                    let label = types.staticTexts["TypeSettingsPage_" + page]
+                    if label.exists { label.click(); keepScreenshot(types, name) }
+                }
+                types.buttons["TypeSettingsCancel"].click()
+            }
+        } else {
+            escape()
+        }
+
+        // 7. 検索・置換・指定行へジャンプ（第 68 步）
+        editor.click()
+        key("f", .command)
+        if app.comboBoxes["findText"].waitForExistence(timeout: 5) {
+            keepScreenshot(container("検索"), "08-find")
+            escape()
+        }
+        editor.click()
+        key("r", .command)
+        if app.buttons["replaceCancel"].waitForExistence(timeout: 5) {
+            keepScreenshot(container("置換"), "08-replace")
+            app.buttons["replaceCancel"].click()
+        }
+        editor.click()
+        key("j", .command)
+        if app.textFields["jumpLine"].waitForExistence(timeout: 5) {
+            // 指定行へジャンプは窓口に付くシート（sheet）
+            let sheet = app.sheets.containing(.textField, identifier: "jumpLine").firstMatch
+            let dialog = app.dialogs.containing(.textField, identifier: "jumpLine").firstMatch
+            keepScreenshot(sheet.exists ? sheet : dialog.exists ? dialog : app.windows.containing(.textField, identifier: "jumpLine").firstMatch, "08-jump")
+            escape()
+        }
+
+        // 8. マクロの MessageBox（第 67 步：はい・いいえ・キャンセル）
+        relaunch(base(home) + ["-SakuraUITestingOpenFile", "messagebox.txt", "-MTYPE=js",
+                               jsMacroArg("Editor.SelectAll();Editor.InsText('result=' + MessageBox('test', 3));")])
+        let cancel = app.buttons["キャンセル"].firstMatch
+        if cancel.waitForExistence(timeout: 10) {
+            let box = app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.sheets.firstMatch
+            keepScreenshot(box.exists ? box : app.windows.firstMatch, "07-messagebox-yesnocancel")
+            note("07-messagebox", box.buttons.allElementsBoundByIndex.map(\.title).joined(separator: " / "))
+            cancel.click()
+            let doc = documentWindow(app, "messagebox.txt")
+            _ = waitFor(timeout: 5) { (doc.textViews["editor"].value as? String)?.contains("result=") == true }
+            note("07-result", doc.textViews["editor"].value as? String ?? "")
+        } else {
+            XCTFail("MessageBox が出ない")
+        }
+
+        // 9. ファイルツリーの長いパス（第 68 步 差異表 38：横にスクロールして最後まで見える）
+        let deep = (1...2).map { "very_long_folder_name_for_horizontal_scroll_check_\($0)" }.joined(separator: "/")
+        relaunch(base(home) + ["-SakuraUITestingOpenFile", deep + "/tree.txt"])
+        let treeDoc = documentWindow(app, "tree.txt")
+        if treeDoc.waitForExistence(timeout: 10) {
+            treeDoc.textViews["editor"].click()
+            let search = app.menuBars.menuBarItems["検索"]
+            search.click()
+            search.menuItems["ファイルツリー"].click()
+            let panel = container("ファイルツリー")
+            if panel.waitForExistence(timeout: 5) {
+                let tree = panel.outlines["IDC_TREE_FL_outline"]
+                _ = tree.waitForExistence(timeout: 5)
+                keepScreenshot(panel, "09-filetree-before-scroll")
+                let scroller = panel.scrollBars.allElementsBoundByIndex.first { $0.frame.width > $0.frame.height }
+                let before = scroller?.value as? CGFloat ?? -1
+                tree.scroll(byDeltaX: -10000, deltaY: 0)
+                var after = scroller?.value as? CGFloat ?? -1
+                if after <= before { tree.scroll(byDeltaX: 10000, deltaY: 0); after = scroller?.value as? CGFloat ?? -1 }
+                keepScreenshot(panel, "09-filetree-after-scroll")
+                let row = tree.staticTexts.allElementsBoundByIndex.first
+                note("09-filetree", "horizontal scroller: \(before) → \(after)\nfirst row: \(row?.value as? String ?? "")\n"
+                     + "row frame: \(row?.frame ?? .zero)\npanel frame: \(panel.frame)")
+                escape()
+            } else {
+                XCTFail("ファイルツリーが開かない")
+            }
+        }
+    }
 }

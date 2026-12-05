@@ -187,6 +187,10 @@ TEST_F(MacSearchTest, SearchOptionsAndInvalidPattern)
 	EXPECT_TRUE(RegexpSyntaxError(u"(abc", false).has_value());
 	EXPECT_FALSE(RegexpSyntaxError(u"a+b", true).has_value());
 	EXPECT_FALSE(RegexpVersion().empty()) << "検索ダイアログに表示する bregonig のバージョン";
+	// Mac 版には DLL がないので「.dll」は出さない（原版は「bregonig.dll Ver.4.20 with Onigmo 6.2.0」）
+	EXPECT_EQ(RegexpVersion().find(u".dll"), Text::npos);
+	EXPECT_EQ(RegexpVersion().rfind(u"bregonig Ver.", 0), 0u);
+	EXPECT_NE(RegexpVersion().find(u"with Onigmo"), Text::npos);
 }
 
 TEST_F(MacSearchTest, WordAtCaret)
