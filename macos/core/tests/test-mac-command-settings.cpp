@@ -86,9 +86,10 @@ TEST_F(MacCommandSettingsTest, FunctionCategories)
 	const auto categories = editor->FunctionCategories();
 	ASSERT_GE(categories.size(), 4u);
 	EXPECT_EQ(u"ファイル操作系", categories.front());
-	EXPECT_EQ(u"外部マクロ", categories[categories.size() - 3]);
-	EXPECT_EQ(u"カスタムメニュー", categories[categories.size() - 2]);
-	EXPECT_EQ(u"プラグイン", categories.back());
+	// 第 67 步：最後の「プラグイン」は Mac 版では出さない
+	EXPECT_EQ(u"外部マクロ", categories[categories.size() - 2]);
+	EXPECT_EQ(u"カスタムメニュー", categories.back());
+	EXPECT_EQ(categories.end(), std::find(categories.begin(), categories.end(), Text(u"プラグイン")));
 
 	// ファイル操作系 的第一个是 新規作成
 	const auto file = editor->Functions(0);
@@ -97,15 +98,19 @@ TEST_F(MacCommandSettingsTest, FunctionCategories)
 	EXPECT_EQ(editor->FunctionName(kFileNew), file.front().name);
 
 	// 外部マクロ：没有登录的宏不在列表里（原版 Pos2FuncCode(…, bGetUnavailable=true) 也返回，SetListItem 不排除）
-	const auto macros = editor->Functions(static_cast<std::int32_t>(categories.size() - 3));
+	const auto macros = editor->Functions(static_cast<std::int32_t>(categories.size() - 2));
 	EXPECT_EQ(50u, macros.size());	// MAX_CUSTMACRO
 	// カスタムメニュー：右クリックメニュー、カスタムメニュー1… 、タブメニュー
-	const auto menus = editor->Functions(static_cast<std::int32_t>(categories.size() - 2));
+	const auto menus = editor->Functions(static_cast<std::int32_t>(categories.size() - 1));
 	ASSERT_FALSE(menus.empty());
 	EXPECT_EQ(kMenuRButton, menus.front().code);
 	EXPECT_EQ(u"右クリックメニュー", menus.front().name);
-	// Mac 版没有 DLL 的プラグイン
-	EXPECT_TRUE(editor->Functions(static_cast<std::int32_t>(categories.size() - 1)).empty());
+	// Mac 版没有 DLL 的プラグイン（隠した分類の番号で聞いても空）
+	EXPECT_TRUE(editor->Functions(static_cast<std::int32_t>(categories.size())).empty());
+	// 第 67 步：隠す機能はどの分類にも出さない
+	for (std::int32_t c = 0; c < static_cast<std::int32_t>(categories.size()); ++c) {
+		for (const auto& f : editor->Functions(c)) EXPECT_FALSE(IsHiddenFunction(f.code)) << c << " " << f.code;
+	}
 	// 没有的分类
 	EXPECT_TRUE(editor->Functions(-1).empty());
 	EXPECT_TRUE(editor->Functions(static_cast<std::int32_t>(categories.size())).empty());
@@ -248,6 +253,40 @@ TEST_F(MacCommandSettingsTest, MainMenuEntries)
 	EXPECT_EQ(u"特別機能", editor->SpecialFunctionCategory());
 	const auto special = editor->SpecialFunctions();
 	EXPECT_NE(special.end(), std::find_if(special.begin(), special.end(), [](const auto& f) { return f.code == kRecentFiles; }));
+	// 第 67 步：プラグインコマンドリスト（29006）、SQL*Plus・外部コマンド・外部ヘルプは出さない。区切線は並ばない
+	EXPECT_EQ(special.end(), std::find_if(special.begin(), special.end(), [](const auto& f) { return f.code == 29006; }));
+	for (size_t i = 0; i < entries.size(); ++i) {
+		EXPECT_FALSE(!entries[i].isNode && IsHiddenFunction(entries[i].code)) << entries[i].code;
+		if (i > 0 && !entries[i].isNode && entries[i].code == kSeparator) {
+			EXPECT_FALSE(!entries[i - 1].isNode && entries[i - 1].code == kSeparator && entries[i - 1].level == entries[i].level) << i;
+		}
+	}
+}
+
+//! 第 67 步：右クリックメニュー・タブメニューの初期値にあるコマンドプロンプト・PowerShell（Windows 専用）は出さない
+TEST_F(MacCommandSettingsTest, CustomMenusHideWindowsOnlyFunctions)
+{
+	auto editor = CommandSettingsEditor::Create();
+	ASSERT_TRUE(editor);
+	for (std::int32_t menu : { 0, editor->CustomMenuCount() - 1 }) {
+		const auto items = editor->CustomMenuItems(menu);
+		ASSERT_FALSE(items.empty()) << menu;
+		for (const auto& item : items) EXPECT_FALSE(IsHiddenFunction(item.code)) << menu << " " << item.code;
+		// ファイルの場所を開く（30196）の次はファイルのプロパティ（30190）
+		auto it = std::find_if(items.begin(), items.end(), [](const auto& item) { return item.code == 30196; });
+		if (menu == 0) {
+			ASSERT_NE(items.end(), it);
+			ASSERT_NE(items.end(), it + 1);
+			EXPECT_EQ(30190, (it + 1)->code);
+		}
+	}
+	// 書き戻しても機能番号は変えない（自分で入れた隠す機能は除かれる）
+	editor->SetCustomMenuItems(1, { { kFileNew, u'N' }, { 0, 0 }, { 31270, u'X' }, { 0, 0 }, { kCopy, u'C' } });
+	const auto items = editor->CustomMenuItems(1);
+	ASSERT_EQ(3u, items.size());
+	EXPECT_EQ(kFileNew, items[0].code);
+	EXPECT_EQ(0, items[1].code);
+	EXPECT_EQ(kCopy, items[2].code);
 }
 
 //! 原版 GetData：種類は機能番号で決まる。「共通設定」が無いと最後に追加。写回后 MainMenu() も変わる

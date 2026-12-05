@@ -216,6 +216,8 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
     let view: PropFlippedView
     private var controls: [String: NSView] = [:]
     private var labels: [String: NSTextField] = [:]
+    /// 组框（日本語の文字 → 组框。第 67 步：隠す項目を探す）
+    private var groups: [String: NSBox] = [:]
     /// 数值框 → 旁边的上下按钮（原版 UDS_AUTOBUDDY 的 Spin）
     private var steppers: [String: NSStepper] = [:]
     private var stepperBuddies: [ObjectIdentifier: String] = [:]
@@ -269,6 +271,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
             box.titlePosition = (control.text ?? "").isEmpty ? .noTitle : .atTop
             view.addSubview(box)
             register(box, control)
+            if let text = control.key ?? control.text, !text.isEmpty { groups[text] = box }
         }
 
         // 单选按钮的组（原版 WS_GROUP：有这个样式的控件开始新的组）。每组放进一个透明的视图，Mac 的单选按钮按视图分组
@@ -828,10 +831,38 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
         return false
     }
 
-    /// 是否显示（测试用）
+    /// 是否显示（测试用）。id は控件の ID、ラベル・组框の日本語の文字
     func isShown(_ id: String) -> Bool {
-        guard let view = controls[id] ?? labels[id] else { return false }
+        guard let view = controls[id] ?? labels[id] ?? groups[id] else { return false }
         return !view.isHidden
+    }
+
+    /// 控件・ラベル・组框の位置（测试用。ページの座標、上が 0）
+    func frame(of id: String) -> NSRect? {
+        (controls[id] ?? labels[id] ?? groups[id])?.frame
+    }
+
+    /// 第 67 步：Mac 版にない機能の設定を隠す（差異表「做不到」：外部ヘルプ・排他制御）。ids は控件の ID、ラベル・组框の日本語の文字。
+    /// 隠した所は詰める：下にある控件（横に重なるもの。within の组框があればその中だけ）を、隠した一番上の位置まで上げる
+    func hideAndCollapse(_ ids: [String], within group: String? = nil) {
+        var hidden: [NSView] = []
+        for id in ids {
+            for case let target? in [controls[id], labels[id], groups[id], steppers[id]] as [NSView?] {
+                target.isHidden = true
+                hidden.append(target)
+            }
+        }
+        guard let top = hidden.map(\.frame.minY).min(), let bottom = hidden.map(\.frame.maxY).max(),
+              let left = hidden.map(\.frame.minX).min(), let right = hidden.map(\.frame.maxX).max() else { return }
+        let box = group.flatMap { groups[$0] }
+        let area = box?.frame ?? view.bounds
+        let below = view.subviews.filter { target in
+            !target.isHidden && target !== box && target.frame.minY >= bottom - 2
+                && target.frame.maxX > left && target.frame.minX < right
+                && area.contains(NSPoint(x: target.frame.midX, y: target.frame.midY))
+        }
+        guard let next = below.map(\.frame.minY).min(), next > top else { return }
+        for target in below { target.frame.origin.y -= next - top }
     }
 
     /// ShowWindow + EnableWindow（原版 CPropBackup 的 ShowEnable）
@@ -1292,6 +1323,7 @@ class PropSheetWindowController: NSWindowController, NSWindowDelegate, NSTableVi
             for (id, range) in logic.ranges { page.setRange(id, range) }
             page.setUnavailable(logic.unavailable, reason: L10n.tr("Mac 版では使用できません。", comment: "共通設定：Mac 版不能用的项目"))
             page.setUnavailable(logic.notYet, reason: L10n.tr("この項目は今後のバージョンで対応します。", comment: "共通設定：以后的版本移植的项目"))
+            logic.adjustLayout(page)	// 第 67 步：Mac 版で隠す項目
             logic.enable(page)
             page.onChange = { [weak self, weak page] id in
                 guard let self, let page else { return }
@@ -1425,11 +1457,18 @@ final class CommonSettingsWindowController: PropSheetWindowController {
         32011: 14,	// F_OPTION_KEYWORD 強調キーワード
         32012: 15,	// F_OPTION_HELPER 支援
         32013: 16,	// F_OPTION_MACRO マクロ
-        32017: 17,	// F_OPTION_PLUGIN プラグイン
+        // 32017 F_OPTION_PLUGIN プラグイン：第 67 步からページがない（Mac 版にはプラグインがない。前回のページを開く）
     ]
 
+    /// 第 67 步：Mac 版にない機能のページ（差異表「做不到」7：プラグイン）は出さない
+    static let hiddenPages: Set<String> = ["IDD_PROP_PLUGIN"]
+
+    static func withoutHiddenPages(_ dialogs: PropDialogs) -> PropDialogs {
+        PropDialogs(pages: dialogs.pages.filter { !hiddenPages.contains($0.dialog) }, dialogs: dialogs.dialogs)
+    }
+
     init?(store: CommonSettingsStore = CoreCommonSettingsStore(), page: Int = 0) {
-        super.init(dialogs: PropDialogs.load(), values: CommonSettingsValues(store: store),
+        super.init(dialogs: PropDialogs.load().map(Self.withoutHiddenPages), values: CommonSettingsValues(store: store),
                    title: L10n.tr("共通設定", comment: "共通設定窗口的标题（原版 STR_PROPCOMMON）"),
                    identifierPrefix: "CommonSettings", logic: CommonSettingsPages.logic(for:), page: page)
     }
@@ -1481,16 +1520,6 @@ final class CommonSettingsWindowController: PropSheetWindowController {
 
     override func didClose() {
         if Self.shared === self { Self.shared = nil }
-    }
-
-    /// 以后的步骤移植的页的说明
-    override func laterNote(for dialog: String) -> String {
-        switch dialog {
-        case "IDD_PROP_PLUGIN":
-            return L10n.tr("Mac 版では DLL のプラグインは使用できません。", comment: "共通設定：プラグイン")
-        default:
-            return super.laterNote(for: dialog)
-        }
     }
 
 }

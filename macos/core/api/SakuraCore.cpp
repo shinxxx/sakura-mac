@@ -1339,7 +1339,8 @@ std::unique_ptr<CommandSettingsEditor> CommandSettingsEditor::Create()
 std::vector<Text> CommandSettingsEditor::FunctionCategories() const
 {
 	std::vector<Text> result;
-	for (int i = 0; i < m_impl->lookup.GetCategoryCount(); ++i) {
+	// 第 67 步：最後の「プラグイン」（CFuncLookup の LUOFFSET_PLUGIN）は Mac 版にないので出さない
+	for (int i = 0; i < m_impl->lookup.GetCategoryCount() - 1; ++i) {
 		const WCHAR* name = m_impl->lookup.Category2Name(i);
 		result.emplace_back(name ? name : LTEXT(""));
 	}
@@ -1354,6 +1355,7 @@ std::vector<FunctionInfo> CommandSettingsEditor::Functions(std::int32_t category
 	for (int i = 0; i < n; ++i) {
 		const EFunctionCode code = m_impl->lookup.Pos2FuncCode(category, i);
 		if (code == F_DISABLE) continue;
+		if (IsHiddenFunction(code)) continue;	// 第 67 步：Mac 版で隠す機能
 		WCHAR label[256];
 		m_impl->lookup.Pos2FuncName(category, i, label, std::size(label));
 		result.push_back({ static_cast<FunctionCode>(code), Text(label) });
@@ -1456,6 +1458,72 @@ sakura::wstring DoubleAmpersand(sakura::wstring label)
 
 } // namespace
 
+bool IsHiddenFunction(FunctionCode code)
+{
+	switch (code) {
+	case F_ACTIVATE_SQLPLUS:
+	case F_PLSQL_COMPILE_ON_SQLPLUS:
+	case F_OPEN_COMMAND_PROMPT:
+	case F_OPEN_COMMAND_PROMPT_AS_ADMIN:
+	case F_OPEN_POWERSHELL:
+	case F_OPEN_POWERSHELL_AS_ADMIN:
+	case F_EXECMD_DIALOG:
+	case F_EXECMD:
+	case F_EXTHELP1:
+	case F_EXTHTMLHELP:
+	case F_OPTION_PLUGIN:
+	case F_PLUGIN_LIST:
+		return true;
+	default:
+		return F_PLUGCOMMAND_FIRST <= code && code < F_PLUGCOMMAND_LAST;
+	}
+}
+
+namespace {
+
+/*!
+	第 67 步：隠す機能（IsHiddenFunction）を除く。除いたために並んだ区切線・メニューの最初や最後に来た区切線も除く
+	（もともと並んでいる区切線はそのまま）。level・isSeparator・isHidden は項目から値を取る
+*/
+template <class T, class Level, class IsSeparator, class IsHidden>
+std::vector<T> RemoveHiddenFunctions(const std::vector<T>& items, Level level, IsSeparator isSeparator, IsHidden isHidden)
+{
+	const int n = static_cast<int>(items.size());
+	std::vector<bool> hidden(n), removed(n);
+	for (int i = 0; i < n; ++i) removed[i] = hidden[i] = isHidden(items[i]);
+	for (int i = 0; i < n; ++i) {
+		if (removed[i] || !isSeparator(items[i])) continue;
+		const int lv = level(items[i]);
+		// 同じメニューの前・後の残る項目と、その間に隠した項目があるか
+		bool gapBefore = false, gapAfter = false;
+		int prev = -1, next = -1;
+		for (int j = i - 1; j >= 0; --j) {
+			if (level(items[j]) < lv) break;
+			if (level(items[j]) > lv) continue;
+			if (removed[j]) { gapBefore = gapBefore || hidden[j]; continue; }
+			prev = j;
+			break;
+		}
+		for (int j = i + 1; j < n; ++j) {
+			if (level(items[j]) < lv) break;
+			if (level(items[j]) > lv) continue;
+			if (removed[j]) { gapAfter = gapAfter || hidden[j]; continue; }
+			next = j;
+			break;
+		}
+		if ((gapBefore && (prev < 0 || isSeparator(items[prev]))) || (gapAfter && (next < 0 || isSeparator(items[next])))) {
+			removed[i] = true;
+		}
+	}
+	std::vector<T> result;
+	for (int i = 0; i < n; ++i) {
+		if (!removed[i]) result.push_back(items[i]);
+	}
+	return result;
+}
+
+} // namespace
+
 std::vector<CommandSettingsEditor::MainMenuEntry> CommandSettingsEditor::MainMenuEntries() const
 {
 	// 原版 CPropMainMenu::SetData
@@ -1488,7 +1556,10 @@ std::vector<CommandSettingsEditor::MainMenuEntry> CommandSettingsEditor::MainMen
 		entry.accessKey = Text(m.m_sKey.c_str());
 		result.push_back(std::move(entry));
 	}
-	return result;
+	// 第 67 步：Mac 版で隠す機能は設定画面にも出さない（OK で書き戻すと除かれる）
+	return RemoveHiddenFunctions(result, [](const MainMenuEntry& e) { return e.level; },
+		[](const MainMenuEntry& e) { return !e.isNode && e.code == F_SEPARATOR; },
+		[](const MainMenuEntry& e) { return !e.isNode && IsHiddenFunction(e.code); });
 }
 
 bool CommandSettingsEditor::MainMenuKeyParentheses() const { return m_impl->common->m_sMainMenu.m_bMainMenuKeyParentheses; }
@@ -1578,6 +1649,7 @@ std::vector<FunctionInfo> CommandSettingsEditor::SpecialFunctions() const
 	std::vector<FunctionInfo> result;
 	for (int i = 0; i < nsFuncCode::nFuncList_Special_Num; ++i) {
 		const auto code = nsFuncCode::pnFuncList_Special[i];
+		if (IsHiddenFunction(code)) continue;	// 第 67 步：プラグインコマンドリスト
 		result.push_back({ static_cast<FunctionCode>(code), Text(LS(code)) });
 	}
 	return result;
@@ -1638,7 +1710,10 @@ std::vector<CommandSettingsEditor::CustomMenuItem> CommandSettingsEditor::Custom
 		result.push_back({ static_cast<FunctionCode>(cm.m_nCustMenuItemFuncArr[menu][i]),
 			static_cast<char16_t>(static_cast<unsigned char>(cm.m_nCustMenuItemKeyArr[menu][i])) });
 	}
-	return result;
+	// 第 67 步：Mac 版で隠す機能（タブメニューのコマンドプロンプト・PowerShell 等）はメニューにも設定画面にも出さない
+	return RemoveHiddenFunctions(result, [](const CustomMenuItem&) { return 0; },
+		[](const CustomMenuItem& item) { return item.code == F_0; },
+		[](const CustomMenuItem& item) { return IsHiddenFunction(item.code); });
 }
 
 Text CommandSettingsEditor::MenuLabel(FunctionCode code, const Text& name, char16_t accessKey, bool withKeyString) const
@@ -2011,7 +2086,10 @@ std::vector<MenuItem> MainMenu()
 		item.accessKey = Text(m.m_sKey.c_str());
 		result.push_back(std::move(item));
 	}
-	return result;
+	// 第 67 步：Mac 版で隠す機能（SQL*Plus・外部コマンド・外部ヘルプ等）は出さない
+	return RemoveHiddenFunctions(result, [](const MenuItem& m) { return m.level; },
+		[](const MenuItem& m) { return m.type == MenuItemType::Separator; },
+		[](const MenuItem& m) { return m.type != MenuItemType::Submenu && IsHiddenFunction(m.code); });
 }
 
 std::vector<KeyBinding> KeyBindings()
@@ -6137,7 +6215,7 @@ Result Document::OverwriteText(const Position& at, const Text& text, Position* p
 	return result;
 }
 
-std::optional<std::int32_t> Document::WrapWindowWidthColumns(std::int32_t width) const
+Document::WrapAction Document::WrapWindowWidthAction(std::int32_t width) const
 {
 	// 原版 CEditView::GetWrapMode。現在の幅に合わせるのを最優先に．
 	//	基本動作： 設定値→ウィンドウ幅
@@ -6149,22 +6227,29 @@ std::optional<std::int32_t> Document::WrapWindowWidthColumns(std::int32_t width)
 	const std::int32_t nType = static_cast<std::int32_t>((Int)d.typeConfig.m_nMaxLineKetas);
 	const std::int32_t nWindow = WrapColumnsForWidth(width);
 	if (nCurrent == nWindow) {
-		return MAXLINEKETAS;	// 1) 現在の折り返し幅==ウィンドウ幅 : 最大値
+		return { WrapAction::Full, MAXLINEKETAS };	// 1) 現在の折り返し幅==ウィンドウ幅 : 最大値
 	}
 	// 2) 現在の折り返し幅!=ウィンドウ幅
 	// 原版は MINLINEKETAS > m_nViewColNum - GetWrapOverhang()（ぶら下げ余白を引いた幅が MINLINEKETAS 桁に足りない）。
 	// WrapColumnsForWidth は MINLINEKETAS で切り上げるので、1 桁広い幅でも MINLINEKETAS なら足りない
 	if (nWindow == MINLINEKETAS && WrapColumnsForWidth(width + CharWidth()) == MINLINEKETAS) {
 		// 3) ウィンドウ幅が極端に狭い場合
-		if (nCurrent != MAXLINEKETAS) return MAXLINEKETAS;	// 4) 折り返し幅!=最大値 : 最大値
-		if (nType == MAXLINEKETAS) return std::nullopt;		// 6) 最大値==設定値 : 変更不能
-		return nType;										// 7) 最大値!=設定値 : 設定値
+		if (nCurrent != MAXLINEKETAS) return { WrapAction::Full, MAXLINEKETAS };	// 4) 折り返し幅!=最大値 : 最大値
+		if (nType == MAXLINEKETAS) return { WrapAction::None, nCurrent };		// 6) 最大値==設定値 : 変更不能
+		return { WrapAction::Setting, nType };				// 7) 最大値!=設定値 : 設定値
 	}
 	// 8) ウィンドウ幅が十分にある
 	if (nCurrent == MAXLINEKETAS && nType != MAXLINEKETAS) {
-		return nType;		// 9) a) 最大値!=設定値 : 設定値
+		return { WrapAction::Setting, nType };	// 9) a) 最大値!=設定値 : 設定値
 	}
-	return nWindow;			// b) c) ウィンドウ幅
+	return { WrapAction::Window, nWindow };	// b) c) ウィンドウ幅
+}
+
+std::optional<std::int32_t> Document::WrapWindowWidthColumns(std::int32_t width) const
+{
+	const auto action = WrapWindowWidthAction(width);
+	if (action.kind == WrapAction::None) return std::nullopt;
+	return action.columns;
 }
 
 // ----- アウトライン解析（第 42 步） -----

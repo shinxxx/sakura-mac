@@ -724,6 +724,8 @@ NS_SWIFT_NAME(EditorCore)
 + (NSString *)nameOfEncoding:(ECEncoding)encoding NS_SWIFT_NAME(name(ofEncoding:));
 //! 功能的名字（与原版菜单相同，日文）。不存在时是空字符串
 + (NSString *)nameOfCommand:(ECCommand)command NS_SWIFT_NAME(name(ofCommand:));
+//! 第 67 步：Mac 版で隠す機能（SQL*Plus・外部コマンド・外部ヘルプ・コマンドプロンプト・PowerShell・プラグイン）。機能番号は残す
++ (BOOL)isHiddenFunction:(ECCommand)command NS_SWIFT_NAME(isHiddenFunction(_:));
 //! 主菜单的构成（原版 MainMenu.ini，按顺序，用 level 表示层次）（第 34 步）
 @property (class, readonly, copy) NSArray<ECMenuItem *> *mainMenu;
 //! 按键分配（原版 m_sKeyBind 里分配了功能的组合）
@@ -1755,6 +1757,8 @@ NS_SWIFT_NAME(EditorDocument)
 - (ECResult)overwriteText:(NSString *)text at:(ECPosition)position newCaret:(nullable ECPosition *)newCaret NS_SWIFT_NAME(overwrite(_:at:newCaret:));
 //! 現在のウィンドウ幅で折り返し 的新的折り返し桁数（width 是文字区域的宽度）。不能改变时 -1
 - (NSInteger)wrapWindowWidthColumnsForWidth:(NSInteger)width NS_SWIFT_NAME(wrapWindowWidthColumns(forWidth:));
+//! 第 67 步：同じ判定の種類（0 変えられない、1 最大値、2 ウィンドウ幅、3 タイプ別設定の桁数）。columns は新しい桁数
+- (NSInteger)wrapWindowWidthActionForWidth:(NSInteger)width columns:(NSInteger *)columns NS_SWIFT_NAME(wrapWindowWidthAction(forWidth:columns:));
 //! 这一逻辑行里用「検索文字列」的颜色显示的部分
 - (NSArray<ECSearchMark *> *)searchMarksInLine:(NSInteger)line key:(NSString *)key options:(ECSearchOptions)options NS_SWIFT_NAME(searchMarks(line:key:options:));
 /*!

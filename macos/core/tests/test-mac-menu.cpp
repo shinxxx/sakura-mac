@@ -106,7 +106,7 @@ TEST_F(MacMenuTest, SpecialLists)
 	auto* recent = Find(menu, 34006);
 	ASSERT_NE(recent, nullptr);
 	EXPECT_EQ(recent->name, T(u"最近使ったファイル"));
-	for (FunctionCode code : { 29001, 29002, 29003, 29004, 29005, 29006 }) {
+	for (FunctionCode code : { 29001, 29002, 29003, 29004, 29005 }) {
 		auto* special = Find(menu, code);
 		ASSERT_NE(special, nullptr) << code;
 		EXPECT_EQ(special->type, MenuItemType::Special) << code;
@@ -137,6 +137,45 @@ TEST_F(MacMenuTest, NamesComeFromCommandNames)
 	auto search = Children(menu, 34055);
 	ASSERT_NE(Find(search, 30904), nullptr);
 	EXPECT_EQ(Find(search, 30904)->name, T(u"置換..."));
+}
+
+// 第 67 步：Mac 版で隠す機能（差異表「做不到」1〜7）はメインメニューに出さない。機能番号はそのまま
+TEST_F(MacMenuTest, HiddenFunctionsAreNotInMainMenu)
+{
+	const FunctionCode hidden[] = { 30170, 30171, 30197, 30198, 31456, 31457, 31270, 31271, 31450, 31451, 32017, 29006, 20000, 21998 };
+	for (FunctionCode code : hidden) {
+		EXPECT_TRUE(IsHiddenFunction(code)) << code;
+		EXPECT_FALSE(CommandName(code).empty() && code < 29000) << code;	// 名前（機能番号）は残る
+	}
+	for (FunctionCode code : { 30101, 30943, 31254, 31430, 31455, 32000, 32016, 29005, 0, 1 }) {
+		EXPECT_FALSE(IsHiddenFunction(code)) << code;
+	}
+	auto menu = MainMenu();
+	for (const auto& m : menu) {
+		EXPECT_FALSE(m.type != MenuItemType::Submenu && IsHiddenFunction(m.code)) << m.code;
+	}
+	// ツール：名前を指定してマクロ実行 → 区切線 → 入力補完（外部コマンド実行・SQL*Plus と前の区切線がなくなる。区切線は並ばない）
+	auto tools = Children(menu, 34056);
+	auto it = std::find_if(tools.begin(), tools.end(), [](const MenuItem& m) { return m.code == 31254; });
+	ASSERT_NE(it, tools.end());
+	ASSERT_LT(it + 2, tools.end());
+	EXPECT_EQ((it + 1)->type, MenuItemType::Separator);
+	EXPECT_EQ((it + 2)->code, 31430);
+	// ヘルプ：キー割り当て一覧をコピー → 区切線 → バージョン情報
+	auto help = Children(menu, 34059);
+	auto copy = std::find_if(help.begin(), help.end(), [](const MenuItem& m) { return m.code == 30630; });
+	ASSERT_NE(copy, help.end());
+	ASSERT_LT(copy + 2, help.end());
+	EXPECT_EQ((copy + 1)->type, MenuItemType::Separator);
+	EXPECT_EQ((copy + 2)->code, 31455);
+	// どのメニューでも区切線が並んだり、最初・最後に来たりしない（原版 MainMenu.ini にはない）
+	for (size_t i = 0; i < menu.size(); ++i) {
+		if (menu[i].type != MenuItemType::Separator) continue;
+		ASSERT_GT(i, 0u);
+		EXPECT_FALSE(menu[i - 1].type == MenuItemType::Separator && menu[i - 1].level == menu[i].level) << i;
+		EXPECT_FALSE(menu[i - 1].level < menu[i].level) << i;	// 最初
+		EXPECT_FALSE(i + 1 == menu.size() || menu[i + 1].level < menu[i].level) << i;	// 最後
+	}
 }
 
 // 层次只会一层一层地变深（Mac 的菜单按 level 组装时不会断开）

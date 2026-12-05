@@ -782,6 +782,11 @@ static_assert(static_cast<NSInteger>(core::ImportResult::WriteFailed) == ECImpor
 	return ToNSString(core::CommandName(static_cast<core::FunctionCode>(command)));
 }
 
++ (BOOL)isHiddenFunction:(ECCommand)command
+{
+	return FitsInt32(command) && core::IsHiddenFunction(static_cast<core::FunctionCode>(command)) ? YES : NO;
+}
+
 + (NSString *)textOfEol:(ECEol)eol
 {
 	if (eol < ECEolNone || ECEolParagraphSeparator < eol) return @"";
@@ -2544,6 +2549,13 @@ static ECSearchResult *InvalidViewResult()
 {
 	const auto columns = _doc->WrapWindowWidthColumns(static_cast<std::int32_t>(std::clamp<NSInteger>(width, 0, INT32_MAX)));
 	return columns ? *columns : -1;
+}
+
+- (NSInteger)wrapWindowWidthActionForWidth:(NSInteger)width columns:(NSInteger *)columns
+{
+	const auto action = _doc->WrapWindowWidthAction(static_cast<std::int32_t>(std::clamp<NSInteger>(width, 0, INT32_MAX)));
+	if (columns) *columns = action.columns;
+	return action.kind;
 }
 
 - (NSArray<ECSearchMark *> *)searchMarksInLine:(NSInteger)line key:(NSString *)key options:(ECSearchOptions)options

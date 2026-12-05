@@ -85,14 +85,17 @@ final class Step64DumpTests: XCTestCase {
         menu.delegate?.menuNeedsUpdate?(menu)
         for item in menu.items {
             if item.isSeparatorItem { lines.append(indent + "----"); continue }
+            // 第 67 步：先に判定する（validateMenuItem で状態の名前に変わる。原版 SetMenuFuncSel）
+            let enabled = item.submenu == nil || (item.action != nil && item.target != nil) ? isEnabled(item, view: view) : true
             var s = indent + Self.esc(item.title)
             if !item.keyEquivalent.isEmpty { s += "\\t" + Self.keyText(item) }
             if let submenu = item.submenu {
-                lines.append(s + " >")
+                // 子菜单の灰色（第 67 步：登録済みマクロ。原版 CheckFreeSubMenu）
+                lines.append(s + (enabled ? "" : " [grayed]") + " >")
                 dumpMenu(submenu, indent: indent + "  ", view: view, into: &lines)
                 continue
             }
-            if !isEnabled(item, view: view) { s += " [grayed]" }
+            if !enabled { s += " [grayed]" }
             if item.state == .on { s += " [checked]" }
             lines.append(s + " #\(item.tag)")
         }

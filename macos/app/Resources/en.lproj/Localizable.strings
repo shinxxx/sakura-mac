@@ -82,8 +82,6 @@
 "MIGEMO.DLLが使用できません。" = "MIGEMO.DLL cant be loaded, or found.";
 /* STR_EDITVWISRCH_MIGEGO2 */
 "MIGEMOは使用できません。" = "MIGEMO is not available";
-/* 共通設定：プラグイン */
-"Mac 版では DLL のプラグインは使用できません。" = "DLL plugins cannot be used in the Mac version.";
 /* 共通設定：Mac 版不能用的项目 */
 "Mac 版では使用できません。" = "Not available in the Mac version.";
 /* STR_PROPCOMMACR_SEL_DIR */
@@ -256,6 +254,10 @@
 "キーワードを入力してください。" = "Please input the Keyword";
 /* STR_PROPCOMKEYWORD_KEYEDIT2 */
 "キーワードを編集してください。" = "Please edit the keyword";
+/* F_TOGGLE_KEY_SEARCH_OFF */
+"キーワードヘルプ自動表示しない" = "Don't show Keyword help";
+/* F_TOGGLE_KEY_SEARCH_ON */
+"キーワードヘルプ自動表示する" = "Automatically show Keyword help";
 /* STR_PROPCOMKEYWORD_KEYEDIT1 */
 "キーワード編集" = "Keyword Editing";
 /* STR_MENU_OPENKEYWORDDIC */
@@ -286,6 +288,8 @@
 "ジャンプ" = "Jump";
 /* STR_ERR_DLGMACRO05 */
 "ジャンプ先行番号が指定されていません．" = "Jump To Line Numer is not defined.";
+/* F_SHOWSTATUSBAR_ON */
+"ステータスバーを表示" = "Show Status bar";
 /* STR_PROPCOMKEYWORD_RENAME1 */
 "セットの名称変更" = "Name for Set has been changed";
 /* STR_PROPCOMKEYWORD_SETMAX */
@@ -300,6 +304,10 @@
 "タグジャンプバックできません" = "Cant Bookmark Tag-Jump";
 /* STR_TABWND_CLOSETAB */
 "タブを閉じる" = "Close Tab";
+/* F_SHOWTAB_ON */
+"タブバーを表示" = "Show Multi-Tabs";
+/* F_SHOWTOOLBAR_ON */
+"ツールバーを表示" = "Show Tool bar";
 /* STR_OUTLINE_TEXT */
 "テキスト" = "Text";
 /* IDD_JUMP */
@@ -338,14 +346,16 @@
 "ファイルをエクスポートしました。\n\n" = "Exported to the file\n\n";
 /* STR_ERR_CEDITVIEW_CMD28 */
 "ファイルを開けませんでした。\n\n%@" = "Could not open the file.\n\n%@";
+/* STR_PROPEDIT_SELECT_DIR（第 67 步：原版と同じ文字） */
+"ファイルダイアログの指定フォルダーの選択" = "Select file dialog path";
 /* IDD_REPLACE */
 "ファイル全体" = "Whole Document";
 /* STR_PROPCOMMACR_LIST3 */
 "ファイル名" = "File Name";
 /* STR_ERR_DLGMACRO08 */
 "ファイル名が指定されていません．" = "File name is not defined.";
-/* STR_PROPEDIT_SELECT_DIR */
-"フォルダーを選んでください" = "Please select a folder.";
+/* F_SHOWFUNCKEY_ON */
+"ファンクションキーを表示" = "Show Function Keys";
 /* STR_DLGFNCLST_MENU_FLOATING */
 "フローティング(F)" = "Floating";
 /* STR_ERR_DLGPRNPRVW5 */
@@ -382,6 +392,8 @@
 "マーク行のパターンが指定されていません．" = "Bookmarking pattern has not been defined.";
 /* STR_ERR_DLGEDITVWCMDNW8 */
 "マージ可能な行がみつかりませんでした。" = "There were no lines of text that could be merged in your selection.";
+/* F_SHOWMINIMAP_ON */
+"ミニマップを表示" = "Show Mini Map";
 /* STR_PROPCOMMAINMENU_CLEAR */
 "メニューの設定をクリアします。\nよろしいですか？" = "Are you sure you want to erase menu settings?";
 /* STR_PROPCOMMAINMENU_INIT */
@@ -456,6 +468,8 @@
 "再ロードしますか?" = "Reload?";
 /* STR_ERR_DLGUPQRY1 */
 "再ロードを行うと変更が失われますがよろしいですか?" = "Reloading will cause changes to be lost, is this OK?";
+/* MB_CANCELTRYCONTINUE：再実行(T) */
+"再実行" = "Try Again";
 /* MB_ABORTRETRYIGNORE */
 "再試行" = "Retry";
 /* STR_BOOKMARK_NEXT_NOT_FOUND */
@@ -546,6 +560,12 @@
 "折り返さない" = "Don't wrap";
 /* IDD_JUMP */
 "折り返し単位の行番号" = "Use Layout";
+/* STR_WRAP_WIDTH_WINDOW */
+"折り返し桁数: %d 桁（右端）" = "Line Wrap Width: %d Col(Window)";
+/* STR_WRAP_WIDTH_FIXED */
+"折り返し桁数: %d 桁（指定）" = "Line Wrap Width: %d Col(Fixed)";
+/* STR_WRAP_WIDTH_FULL */
+"折り返し桁数: %d 桁（最大）" = "Line Wrap Width: %d Col(Max)";
 /* STR_WRAP_METHOD_SPEC_WIDTH */
 "指定桁で折り返す" = "Wrap at set line";
 /* IDD_JUMP */
@@ -700,6 +720,8 @@
 "組み込みの bregonig (Onigmo) を使用します" = "Uses the built-in bregonig (Onigmo)";
 /* STR_DLGFNCLST_MENU_UNIFY */
 "継承情報を統一(U)" = "Unify inheriting info";
+/* MB_CANCELTRYCONTINUE：続行(C) */
+"続行" = "Continue";
 /* STR_PROPCOMMAINMENU_EDIT */
 "編集してください" = "Please edit";
 /* STR_ERR_DLGPRNPRVW2 */
@@ -750,6 +772,16 @@
 "表示しない" = "Hide";
 /* STR_ERR_DLGPRNPRVW4 */
 "表示するページ番号を指定してください。(1 - %d)" = "Please choose the page number to display (1 - %d)";
+/* F_SHOWSTATUSBAR_OFF */
+"表示中のステータスバーを隠す" = "Hide Status bar";
+/* F_SHOWTAB_OFF */
+"表示中のタブバーを隠す" = "Hide Multi-Tabs";
+/* F_SHOWTOOLBAR_OFF */
+"表示中のツールバーを隠す" = "Hide Tool bar";
+/* F_SHOWFUNCKEY_OFF */
+"表示中のファンクションキーを隠す" = "Hide Function Keys";
+/* F_SHOWMINIMAP_OFF */
+"表示中のミニマップを隠す" = "Hide Mini Map";
 /* STR_SUPPORT_NOT_COMPLITE */
 "補完対象がありません" = "There is no completions.";
 /* IDD_FIND */

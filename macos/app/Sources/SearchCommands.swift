@@ -427,9 +427,12 @@ extension EditorTextView {
     func validateSearchMenuItem(_ menuItem: NSMenuItem) -> Bool? {
         switch menuItem.action {
         case #selector(showFindPanel(_:)), #selector(searchNext(_:)), #selector(searchPrevious(_:)),
-             #selector(showReplacePanel(_:)), #selector(toggleSearchMark(_:)), #selector(jumpToSearchStart(_:)),
+             #selector(showReplacePanel(_:)), #selector(toggleSearchMark(_:)),
              #selector(showJumpDialog(_:)):
             return !hasMarkedText()
+        case #selector(jumpToSearchStart(_:)):
+            // 第 67 步：検索開始位置がないときは灰色（原版 IsFuncEnable：m_ptSrchStartPos_PHY.BothNatural()）
+            return !hasMarkedText() && searchState.startPosition != nil
         default:
             return nil
         }

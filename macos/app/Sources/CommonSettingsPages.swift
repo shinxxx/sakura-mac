@@ -32,6 +32,8 @@ protocol CommonSettingsPageLogic {
     func buttonPressed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues, window: NSWindow?)
     /// 又显示了这一页（原版 PSN_SETACTIVE。第一次是 setData）
     func activate(_ page: PropPage, _ values: CommonSettingsValues)
+    /// 第 67 步：Mac 版にない機能の設定を隠して詰める（PropPage.hideAndCollapse）。ページを作ったときに一度
+    func adjustLayout(_ page: PropPage)
 }
 
 extension CommonSettingsPageLogic {
@@ -42,6 +44,7 @@ extension CommonSettingsPageLogic {
     func changed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues) {}
     func buttonPressed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues, window: NSWindow?) {}
     func activate(_ page: PropPage, _ values: CommonSettingsValues) {}
+    func adjustLayout(_ page: PropPage) {}
 }
 
 enum CommonSettingsPages {
@@ -461,7 +464,7 @@ struct EditPage: CommonSettingsPageLogic {
 
     func buttonPressed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues, window: NSWindow?) {
         guard id == idc("BUTTON_FILEOPENDIR") else { return }
-        if let folder = CommonSettingsPages.chooseFolder(L10n.tr("フォルダーを選んでください", comment: "STR_PROPEDIT_SELECT_DIR"),
+        if let folder = CommonSettingsPages.chooseFolder(L10n.tr("ファイルダイアログの指定フォルダーの選択", comment: "STR_PROPEDIT_SELECT_DIR（第 67 步：原版と同じ文字）"),
                                                          page.text(idc("EDIT_FILEOPENDIR"))) {
             page.setText(idc("EDIT_FILEOPENDIR"), folder)
         }
@@ -515,6 +518,11 @@ struct FilePage: CommonSettingsPageLogic {
 
     /// 排他制御（macOS 没有 Windows 的共享模式。偏离项 9）
     var unavailable: Set<String> { [idc("COMBO_FILESHAREMODE"), "排他制御(H)"] }
+
+    /// 第 67 步：排他制御は隠す（差異表「做不到」5）。同じ组框の 更新の監視 等を上へ詰める
+    func adjustLayout(_ page: PropPage) {
+        page.hideAndCollapse(["排他制御(H)", idc("COMBO_FILESHAREMODE")], within: "ファイルの排他制御")
+    }
 
     func setData(_ page: PropPage, _ values: CommonSettingsValues) {
         page.loadCombo(idc("COMBO_FILESHAREMODE"), shareModes, value: values.int("nFileShareMode"))
@@ -939,6 +947,11 @@ struct HelperPage: CommonSettingsPageLogic {
         Set(["EDIT_EXTHELP1", "BUTTON_OPENHELP1", "EDIT_EXTHTMLHELP", "BUTTON_OPENEXTHTMLHELP", "CHECK_HTMLHELPISSINGLE",
              "EDIT_MIGEMO_DLL", "BUTTON_OPENMDLL"].map(idc))
             .union(["DLL(M)"])
+    }
+    /// 第 67 步：外部ヘルプ・外部 HTML ヘルプの設定は隠す（差異表「做不到」4）。キーワードヘルプ・migemo を上へ詰める
+    func adjustLayout(_ page: PropPage) {
+        page.hideAndCollapse(["外部ヘルプの設定(L)", "外部HTMLヘルプの設定(P)"]
+            + ["EDIT_EXTHELP1", "BUTTON_OPENHELP1", "EDIT_EXTHTMLHELP", "BUTTON_OPENEXTHTMLHELP", "CHECK_HTMLHELPISSINGLE"].map(idc))
     }
     /// キーワードヘルプのフォント（sakura.ini の khlf、khps、khlfFaceName）
     static let font = LogFontSetting(lf: "khlf", pointSize: "khps", faceName: "khlfFaceName")

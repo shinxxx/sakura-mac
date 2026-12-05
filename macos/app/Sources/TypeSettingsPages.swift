@@ -631,6 +631,13 @@ struct TypeSupportPage: CommonSettingsPageLogic {
              "BUTTON_TYPEOPENEXTHTMLHELP", "CHECK_TYPEHTMLHELPISSINGLE"].map(idc))
     }
 
+    /// 第 67 步：外部ヘルプ・外部 HTML ヘルプの設定は隠す（差異表「做不到」4）。下の 改行コードの混在・C/C++ インデント を上へ詰める
+    func adjustLayout(_ page: PropPage) {
+        page.hideAndCollapse(["外部ヘルプの設定(L)", "外部HTMLヘルプの設定(P)"]
+            + ["EDIT_TYPEEXTHELP", "BUTTON_TYPEOPENHELP", "EDIT_TYPEEXTHTMLHELP", "BUTTON_TYPEOPENEXTHTMLHELP",
+               "CHECK_TYPEHTMLHELPISSINGLE"].map(idc))
+    }
+
     func setData(_ page: PropPage, _ values: CommonSettingsValues) {
         page.setText(idc("EDIT_HOKANFILE"), values.string("szHokanFile"))
         // 補完種別：プラグインがないので「なし」だけ（値は変えない）

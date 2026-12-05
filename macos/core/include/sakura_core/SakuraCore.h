@@ -1098,6 +1098,14 @@ namespace command {
 */
 Text CommandName(FunctionCode code);
 
+/*!
+	Mac 版で隠す機能（第 67 步。差異表「做不到」の 1〜7）：SQL*Plus、コマンドプロンプト・PowerShell を開く、
+	外部コマンド実行、外部ヘルプ・外部 HTML ヘルプ、プラグイン（共通設定『プラグイン』・プラグインコマンドリスト・プラグインコマンド）。
+	メインメニュー・カスタムメニュー（右クリック・タブメニュー等）・機能の一覧（キー割り当て等の設定画面）に出さない。
+	機能番号はそのまま残す（Windows 版の設定の読み込み・原版のマクロはエラーにならない）。
+*/
+bool IsHiddenFunction(FunctionCode code);
+
 // ---------------------------------------------------------------------------
 // 菜单与按键分配（第 34 步）
 // ---------------------------------------------------------------------------
@@ -2457,6 +2465,16 @@ public:
 		不能改变时 nullopt。界面层用 SetWrap(WrapMethod::SettingWidth, 桁数) 改变。
 	*/
 	std::optional<std::int32_t> WrapWindowWidthColumns(std::int32_t width) const;
+	/*!
+		第 67 步：同じ判定の種類と桁数（原版 GetWrapMode の TOGGLE_WRAP_ACTION。メニューの名前「折り返し桁数: 99 桁（右端）」用）。
+		None は変えられない（メニューは灰色で名前なし）、Full は最大値、Window はウィンドウ幅、Setting はタイプ別設定の桁数
+	*/
+	struct WrapAction {
+		enum Kind : std::int32_t { None = 0, Full = 1, Window = 2, Setting = 3 };
+		Kind kind = None;
+		std::int32_t columns = 0;
+	};
+	WrapAction WrapWindowWidthAction(std::int32_t width) const;
 
 	// ----- 命令 -----
 

@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from compare_macro import load  # noqa: E402
+from compare_menu import parse as parse_menu  # noqa: E402
 
 # 差異表の番号 → マクロ B（WindowsCompare64B）で同じでなければならない名前
 FIXED_B = {
@@ -36,6 +37,62 @@ def normalize(text):
     if 'このファイルを文字コード' in text:
         text = text[text.index('このファイルを文字コード'):]
     return re.sub(r'<LF>', '', text).strip()
+
+
+# 第 67 步：メインメニュー（menu-main.txt の sample.cpp）で同じでなければならない機能番号
+MENU_TITLE_SAME = {
+    23: ['31100', '31101', '31102', '31103', '31104'],	# 表示中のツールバーを隠す／ツールバーを表示 等
+    25: ['31431'],										# キーワードヘルプ自動表示する／しない
+    0: ['31250', '31251', '31252', '31253', '31310', '31311', '31312'],	# キーマクロ・分割（以前から。ダンプの順を直した）
+}
+MENU_GRAYED_SAME = {
+    26: ['30909'],		# 検索開始位置へ戻る
+    27: ['31251'],		# キーマクロの保存
+    28: ['sub:登録済みマクロ'],
+}
+# 差異表「做不到」1〜7：Mac 版のメニューには出さない
+MENU_HIDDEN = ['30170', '30171', '30197', '30198', '31456', '31457', '31270', '31271', '31450', '31451', '32017']
+
+
+def check_menu(win, mac):
+    ng = []
+    w = parse_menu(os.path.join(win, 'menu-main.txt'), 'sample.cpp')
+    m = parse_menu(os.path.join(mac, 'menu-main.txt'), 'sample.cpp')
+
+    def by_key(items):
+        d = {}
+        for path, plain, key, flags, fid in items:
+            k = 'sub:' + plain if fid == 'sub' else fid
+            if k and k not in d:
+                d[k] = (plain, flags)
+        return d
+    wd, md = by_key(w), by_key(m)
+    for no, keys in MENU_TITLE_SAME.items():
+        for k in keys:
+            a, b = wd.get(k, (None,))[0], md.get(k, (None,))[0]
+            if a is None or a != b:
+                ng.append('%d: menu #%s windows=%r mac=%r' % (no, k, a, b))
+    # 24：折り返し桁数（桁数は窓の幅で違う。「折り返し桁数: N 桁（右端）」の形）
+    a, b = wd.get('31140', ('',))[0], md.get('31140', ('',))[0]
+    if re.sub(r'\d+', 'N', a) != re.sub(r'\d+', 'N', b) or 'N' not in re.sub(r'\d+', 'N', b):
+        ng.append('24: menu #31140 windows=%r mac=%r' % (a, b))
+    for no, keys in MENU_GRAYED_SAME.items():
+        for k in keys:
+            if k not in wd or k not in md:
+                ng.append('%d: menu %s missing windows=%s mac=%s' % (no, k, k in wd, k in md))
+            elif ('grayed' in wd[k][1]) != ('grayed' in md[k][1]):
+                ng.append('%d: menu %s grayed windows=%s mac=%s' % (no, k, 'grayed' in wd[k][1], 'grayed' in md[k][1]))
+    for k in MENU_HIDDEN:
+        if k in md:
+            ng.append('hidden: menu #%s %r is shown on Mac' % (k, md[k][0]))
+    # 隠した後に区切線が並んでいない
+    prev = None
+    for path, plain, key, flags, fid in m:
+        if plain == '----' and prev is not None and prev[0] == path and prev[1] == '----':
+            ng.append('hidden: two separators in %s' % path)
+        prev = (path, plain)
+    print('menu: %d checked' % (sum(len(v) for v in MENU_TITLE_SAME.values()) + 1 + sum(len(v) for v in MENU_GRAYED_SAME.values()) + len(MENU_HIDDEN)))
+    return ng
 
 
 def main():
@@ -81,6 +138,7 @@ def main():
             b = nm[i] if i < len(nm) else '(なし)'
             if a != b:
                 print('  dialog %d\n    windows: %s\n    mac:     %s' % (i + 1, a[:150], b[:150]))
+    ng += check_menu(win, mac)
     for line in ng:
         print('NG ' + line)
     print('fixed items: %s' % ('NG' if ng else 'OK'))
