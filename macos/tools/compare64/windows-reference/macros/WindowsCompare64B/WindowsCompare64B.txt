@@ -1,0 +1,121 @@
+bookmarks=2,5,9
+BookmarkNext1=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @2:1 nosel
+BookmarkNext2=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @5:1 nosel
+BookmarkNext3=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @9:1 nosel
+BookmarkNext4.wrap=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @9:1 nosel
+BookmarkPrev1=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @5:1 nosel
+BookmarkPrev2=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @2:1 nosel
+bookmark.toggle=2,9
+BookmarkReset=
+BookmarkPattern(TODO,0)=4,9
+BookmarkPattern(todo,0)=4,9
+BookmarkPattern(todo,2)=
+BookmarkPattern(regex,4)=3,4,6
+bookmark.afterInsert=5
+bookmark.afterDelete=4
+BracketPair@3:5=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @3:21 nosel
+BracketPair@3:8=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @3:9 nosel
+BracketPair@3:11=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @3:11 nosel
+BracketPair@3:21=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @3:5 nosel
+BracketPair@3:23=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @5:2 nosel
+BracketPair@1:9=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @1:14 nosel
+BracketPair@1:14=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @1:9 nosel
+BracketPair@6:6=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @6:14 nosel
+BracketPair@6:11=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @6:11 nosel
+BracketPair@2:1=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @7:1 nosel
+BracketPair@7:1=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @2:1 nosel
+BracketPair@4:3=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @4:3 nosel
+SearchNext.TODO=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @4:16 sel1(4:148-4:176)
+SearchNext.TODO2=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @9:1 sel1(9:1-9:29)
+SearchStartPos=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @9:1 sel1(9:1-9:29)
+SearchClearMark=int main(void)<CRLF>{<CRLF><TAB>if (a[1] == (b + 2)) {<CRLF><TAB><TAB>return 0; // TODO<CRLF><TAB>}<CRLF><TAB>foo("(", ')');<CRLF>}<CRLF><CRLF>TODO end @9:1 sel1(9:1-9:29)
+Diff.marks=
+DiffNext1=line 1<CRLF>line 2<CRLF>line 3<CRLF>line 4<CRLF>line 5 @1:1 nosel
+DiffNext2=line 1<CRLF>line 2<CRLF>line 3<CRLF>line 4<CRLF>line 5 @1:1 nosel
+DiffNext3=line 1<CRLF>line 2<CRLF>line 3<CRLF>line 4<CRLF>line 5 @1:1 nosel
+DiffPrev1=line 1<CRLF>line 2<CRLF>line 3<CRLF>line 4<CRLF>line 5 @1:1 nosel
+DiffReset=
+IsInsMode.default=1
+IsInsMode.after=0
+overwrite.InsText=aXYbcdef<CRLF>あいうえ @1:4 nosel
+overwrite.Char=aZYbcdef<CRLF>あいうえ @1:3 nosel
+overwrite.zenkaku=aZYbcdef<CRLF>あAうえ @2:3 nosel
+overwrite.lineend=aZYbcQRf<CRLF>あAうえ @1:8 nosel
+IsInsMode.back=1
+ChgmodEOL(1)=a<CRLF><CRLF>b code=0
+ChgmodEOL(2)=a<CRLF><CRLF>b code=0
+ChgmodEOL(3)=a<LF><CRLF>b code=2
+ChgmodEOL(4)=a<CR><CRLF>b code=1
+ChgmodEOL(5)=a<CRLF>b code=3
+ChgmodEOL(6)=a <CRLF>b code=4
+ChgmodEOL(7)=a <CRLF>b code=5
+ChgmodEOL(0)=a <CRLF>b code=5
+ChgmodEOL(9)=a <CRLF>b code=5
+CopyLinesAsPassage(#)=# one<CRLF># two<CRLF>
+ChangeWrapColm(get)=10240
+ChangeWrapColm(30)=error=
+ChangeWrapColm(1)=30 now=30
+ChangeWrapColm(9999)=30 now=9999
+TextWrapMethod=error=
+WrapWindowWidth=99/C704
+WrapWindowWidth.again=changed:10240
+ChangeTabWidth(get)=4
+ChangeTabWidth(8)=4 now=8
+tab8.caret=2:2
+ChangeTabWidth(0x41)=8 now=8
+InsBoxText=abXXcdef<CRLF>ghYYijkl<CRLF>mnZZZ<CRLF>opqrstu @1:3 nosel
+InsBoxText.beyond=abXXcdef<CRLF>ghYYijkl<CRLF>mnZ1ZZ<CRLF>opq2rstu<CRLF>   3<CRLF> @3:4 nosel
+UnindentTab=<TAB>ab<CRLF>cd<CRLF><TAB>ef<CRLF>gh @4:3 sel1(1:1-5:1)
+UnindentTab2=ab<CRLF>cd<CRLF>ef<CRLF>gh @4:3 sel1(1:1-5:1)
+UnindentTab.nosel=<TAB>ab<CRLF>cd<CRLF>ef<CRLF>gh @1:2 nosel
+undo.before=base1234 @1:9 nosel
+undo1=base123 @1:8 nosel
+undo2=base12 @1:7 nosel
+undo3=base @1:5 nosel
+redo1=base12 @1:7 nosel
+IsPossibleUndo=1 redo=1
+GetClipboard=clip text
+ClipboardEmpty=[]
+Paste.boxclip=1box2345<CRLF>6text7890<CRLF> @1:2 nosel
+Paste.lineclip=12345<CRLF>line<CRLF>67890 @3:3 nosel
+PasteBox=1a2345<CRLF>6b7890<CRLF>abcde @1:2 nosel
+Cut=190 @1:2 nosel
+Cut.clip=2345<CRLF>678
+Copy.box=23<CRLF>78<CRLF>
+Copy.nosel=12345<CRLF>
+Cut.nosel=67890 @1:2 nosel
+Cut.nosel.clip=12345<CRLF>
+GetDrawSwitch=1
+SetDrawSwitch(0)=1 now=0
+IsShownStatus=1
+StatusMsg=ok
+MsgBeep=ok
+GetSaveFilename=[]
+GetFilename=[]
+ExpandParameter($N)=(無題)
+ExpandParameter($A)=サクラエディタ32bit
+ExpandParameter($B)=
+ExpandParameter($R$w$M$U$I)=[$R][$w][D:\a\sakura-mac\sakura-mac\compare64-windows\macros\WindowsCompare64B\macro.js][$U][D:\a\sakura-mac\sakura-mac\sakura\sakura.ini]
+Sleep=0
+MessageBox=1
+MessageBox(OKCANCEL|ICONQUESTION)=1
+MessageBox(YESNOCANCEL)=6
+ErrorMsg=1
+WarnMsg=1
+InfoMsg=1
+OkCancelBox=1
+YesNoBox=6
+InputBox=defau
+InputBox.long=0123
+dialog=前方(↓) にブックマークが見つかりません。
+dialog=差分コマンド実行は失敗しました。<LF><LF>DIFF.EXE が見つかりません。
+dialog=MessageBox text
+dialog=question
+dialog=yes no cancel
+dialog=error message
+dialog=warning message
+dialog=info message
+dialog=ok cancel
+dialog=yes no
+dialog=
+dialog=

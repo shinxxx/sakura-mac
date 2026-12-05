@@ -1,0 +1,22 @@
+dialog F_FILETREE
+title ファイルツリー
+size px=420,434
+ctrl id=1137 class=SysTreeView32 style=0x50010227 visible=1 enabled=1 px=0,30,410,348 text=Tree1 count=3
+  node D:\\a\\sakura-mac\\sakura-mac\\compare64-windows\\work
+  node   exit.js
+  node   sample.cpp
+ctrl id=1084 class=SysListView32 style=0x4001080D visible=0 enabled=1 px=0,0,410,378 text=List1 columns=行 *@249|桁@10|関数名@46| @80 count=0
+ctrl id=1582 class=Button style=0x50000000 visible=1 enabled=1 px=2,383,18,21 text=▼ check=0
+ctrl id=1475 class=Button style=0x50001003 visible=1 enabled=1 px=21,383,18,21 text=□ check=0
+ctrl id=1149 class=Button style=0x58010000 visible=1 enabled=0 px=42,383,88,21 text=コピー(&C) check=0
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=133,383,88,21 text=ジャンプ(&J) check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=224,383,88,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=315,383,88,21 text=ヘルプ(&H) check=0
+ctrl id=1275 class=Button style=0x50010003 visible=1 enabled=1 px=9,407,131,15 text=自動的に閉じる(&D) check=0
+ctrl id=1278 class=Button style=0x50010003 visible=1 enabled=1 px=144,407,135,15 text=フォーカスを移す(&F) check=0
+ctrl id=1277 class=Button style=0x48010003 visible=0 enabled=0 px=280,407,133,15 text=空行を無視する(&B) check=0
+ctrl id=1416 class=Static style=0x40020000 visible=0 enabled=1 px=5,9,49,15 text=順序(&S)
+ctrl id=1712 class=Button style=0x50010000 visible=1 enabled=1 px=5,5,61,21 text=設定(&S) check=0
+ctrl id=1116 class=ComboBox style=0x40010603 visible=0 enabled=1 px=60,5,165,23 text= count=0 sel=-1 items=
+ctrl id=0 class=ScrollBar style=0x50000018 visible=1 enabled=1 px=403,417,17,17 text=
+taborder 1137,1,2,1091,1275,1278,1712

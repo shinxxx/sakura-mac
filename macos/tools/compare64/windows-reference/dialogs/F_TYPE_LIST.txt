@@ -1,0 +1,20 @@
+dialog F_TYPE_LIST
+title タイプ別設定一覧
+size px=327,420
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=9,8,194,15 text=下からタイプを選択してください(&T):
+ctrl id=1152 class=ListBox style=0x50110101 visible=1 enabled=1 px=9,23,210,387 text= count=17 sel=2 items=基本|テキスト ( txt,log,1st,err,ps )|C/C++ ( c,cpp,cxx,cc,cp,c++,h,hpp,hxx,hh,hp,h++,rc,hm )|HTML ( html,htm,shtml,plg )|PL/SQL ( sql,plsql )|COBOL ( cbl,cpy,pco,cob )|Java ( java,jav )|アセンブラ ( asm )|AWK ( awk )|MS-DOSバッチファイル ( bat )|Pascal ( dpr,pas )|TeX ( tex,ltx,sty,bib,log,blg,aux,bbl,toc,lof,lot,idx,ind,glo )|Perl ( cgi,pl,pm )|Python ( py )|Visual Basic ( bas,frm,cls,ctl,pag,dob,dsr,vb )|リッチテキスト ( rtf )|設定ファイル ( ini,inf,cnf,kwd,col )
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=228,23,88,21 text=設定変更(&S)... check=0
+ctrl id=1359 class=Button style=0x50010000 visible=1 enabled=1 px=228,47,88,21 text=一時適用(&R) check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=228,75,88,21 text=キャンセル(&X) check=0
+ctrl id=1159 class=Button style=0x50010000 visible=1 enabled=1 px=228,119,88,21 text=インポート(&I) check=0
+ctrl id=1160 class=Button style=0x50010000 visible=1 enabled=1 px=228,143,88,21 text=エクスポート(&E) check=0
+ctrl id=1578 class=Button style=0x50010000 visible=1 enabled=1 px=228,167,88,21 text=初期化(&N) check=0
+ctrl id=1666 class=Button style=0x50010000 visible=1 enabled=1 px=228,191,88,21 text=複製(&C) check=0
+ctrl id=1662 class=Button style=0x50010000 visible=1 enabled=1 px=228,215,88,21 text=↑(&U) check=0
+ctrl id=1663 class=Button style=0x50010000 visible=1 enabled=1 px=228,239,88,21 text=↓(&O) check=0
+ctrl id=1664 class=Button style=0x50010000 visible=1 enabled=1 px=228,263,88,21 text=追加(&A) check=0
+ctrl id=1665 class=Button style=0x50010000 visible=1 enabled=1 px=228,287,88,21 text=削除(&D) check=0
+ctrl id=1598 class=Button style=0x50012003 visible=1 enabled=1 px=228,311,88,42 text=右クリックメニューに追加 check=0
+ctrl id=1599 class=Button style=0x58012003 visible=1 enabled=0 px=228,347,88,42 text=ダブルクリックで開く check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=228,393,88,21 text=ヘルプ(&H) check=0
+taborder 1152,1,1359,2,1159,1160,1578,1666,1662,1663,1664,1665,1598,1091

@@ -1,0 +1,20 @@
+dialog F_JUMP_DIALOG
+title 指定行へジャンプ
+size px=441,182
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=9,6,60,15 text=行番号(&N)
+ctrl id=1033 class=Edit style=0x50012082 visible=1 enabled=1 px=70,6,72,18 text=
+ctrl id=1351 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=140,6,18,18 text=Spin1 pos=1
+ctrl id=1191 class=Button style=0x50020009 visible=1 enabled=1 px=165,8,170,15 text=折り返し単位の行番号(&R) check=0
+ctrl id=1192 class=Button style=0x50010009 visible=1 enabled=1 px=165,30,152,15 text=改行単位の行番号(&W) check=1
+ctrl id=1036 class=Button style=0x50010003 visible=1 enabled=1 px=18,75,240,15 text=&PL/SQLコンパイルエラー行を処理する check=0
+ctrl id=1345 class=Static style=0x58000000 visible=1 enabled=0 px=161,99,161,15 text=行目をブロックの&1行目とする
+ctrl id=1064 class=Edit style=0x58012082 visible=1 enabled=0 px=82,96,54,18 text=1
+ctrl id=1171 class=msctls_updown32 style=0x58000036 visible=1 enabled=0 px=134,96,18,18 text=Spin1 pos=1
+ctrl id=1344 class=Static style=0x58000000 visible=1 enabled=0 px=21,99,60,15 text=テキストの
+ctrl id=1346 class=Static style=0x58000000 visible=1 enabled=0 px=21,122,291,15 text=検出されたPL/SQLパッケージのブロックから選択(&S)
+ctrl id=1154 class=ComboBox style=0x58010203 visible=1 enabled=0 px=26,141,294,23 text= count=0 sel=-1 items=
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=9,53,322,120 text=PL/SQLコンパイルエラー行 check=0
+ctrl id=1361 class=Button style=0x50030001 visible=1 enabled=1 px=345,8,88,21 text=ジャンプ(&J) check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=345,36,88,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=345,152,88,21 text=ヘルプ(&H) check=0
+taborder 1033,1192,1036,1361,2,1091

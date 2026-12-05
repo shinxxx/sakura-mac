@@ -1,0 +1,28 @@
+dialog F_DIFF_DIALOG
+title DIFF差分表示
+size px=460,455
+ctrl id=1424 class=Button style=0x50020007 visible=1 enabled=1 px=12,71,436,207 text=比較するファイル check=0
+ctrl id=1305 class=Button style=0x50030009 visible=1 enabled=1 px=23,87,137,17 text=外部ファイルを指定 check=1
+ctrl id=1306 class=Button style=0x58000009 visible=1 enabled=0 px=23,134,257,17 text=他の編集中のファイル check=0
+ctrl id=1409 class=Edit style=0x50010080 visible=1 enabled=1 px=23,108,334,20 text=
+ctrl id=1410 class=Button style=0x50030000 visible=1 enabled=1 px=364,108,74,21 text=参照(&R)... check=0
+ctrl id=1422 class=ListBox style=0x58311183 visible=1 enabled=0 px=23,153,413,116 text= count=0 sel=-1 items=
+ctrl id=1412 class=Button style=0x50010003 visible=1 enabled=1 px=12,287,177,15 text=大文字小文字の同一視(&C) check=0
+ctrl id=1414 class=Button style=0x50010003 visible=1 enabled=1 px=12,305,112,15 text=空白無視(&W) check=0
+ctrl id=1415 class=Button style=0x50010003 visible=1 enabled=1 px=12,324,128,15 text=空白変更無視(&B) check=0
+ctrl id=1418 class=Button style=0x50010003 visible=1 enabled=1 px=12,344,130,15 text=空白行無視(&L) check=0
+ctrl id=1419 class=Button style=0x50010003 visible=1 enabled=1 px=12,363,130,15 text=タブ空白変換(&T) check=0
+ctrl id=1421 class=Button style=0x50020007 visible=1 enabled=1 px=193,285,256,39 text=編集中ファイルが... check=0
+ctrl id=1296 class=Button style=0x50030009 visible=1 enabled=1 px=208,302,103,15 text=新ファイル(&N) check=1
+ctrl id=1297 class=Button style=0x50000009 visible=1 enabled=1 px=320,302,103,15 text=旧ファイル(&D) check=0
+ctrl id=1458 class=Button style=0x50000007 visible=1 enabled=1 px=193,332,256,62 text=次の差分(前の差分)へ移動時 check=0
+ctrl id=1179 class=Button style=0x50010003 visible=1 enabled=1 px=200,348,245,15 text=見つからないときにメッセージを表示(&M) check=1
+ctrl id=1397 class=Button style=0x50010003 visible=1 enabled=1 px=200,368,228,15 text=先頭（末尾）から再検索する(&Z) check=0
+ctrl id=1459 class=Button style=0x50010003 visible=1 enabled=1 px=193,401,243,15 text=DIFF差分がないときにメッセージを表示 check=0
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=163,423,88,21 text=&OK check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=257,423,88,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=354,423,88,21 text=ヘルプ(&H) check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,11,107,15 text=編集中のファイル
+ctrl id=1407 class=Edit style=0x50210844 visible=1 enabled=1 px=12,27,436,35 text=D:\\a\\sakura-mac\\sakura-mac\\compare64-windows\\work\\sample.cpp  [UTF-8]
+ctrl id=0 class=ScrollBar style=0x50000018 visible=1 enabled=1 px=443,438,17,17 text=
+taborder 1305,1409,1410,1412,1414,1415,1418,1419,1296,1179,1397,1459,1,2,1091,1407

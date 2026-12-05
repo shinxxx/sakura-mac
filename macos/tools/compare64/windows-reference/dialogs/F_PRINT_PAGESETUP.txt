@@ -1,0 +1,78 @@
+dialog F_PRINT_PAGESETUP
+title 印刷ページ設定
+size px=529,386
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,14,79,15 text=ページ設定(&1)
+ctrl id=1119 class=ComboBox style=0x50010203 visible=1 enabled=1 px=98,11,285,23 text=印刷設定 1 count=8 sel=0 items=印刷設定 1|印刷設定 2|印刷設定 3|印刷設定 4|印刷設定 5|印刷設定 6|印刷設定 7|印刷設定 8
+ctrl id=1224 class=Button style=0x50010000 visible=1 enabled=1 px=392,11,121,21 text=設定名変更(&2)... check=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=7,33,515,312 text=設定 check=0
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,56,79,15 text=半角フォント(&F)
+ctrl id=1216 class=ComboBox style=0x50010303 visible=1 enabled=1 px=98,53,200,23 text= count=206 sel=-1 items=@Dotum|@DotumChe|@Gulim|@GulimChe|@Malgun Gothic|@Malgun Gothic Semilight|@Microsoft JhengHei|@Microsoft JhengHei Light|@Microsoft JhengHei UI|@Microsoft JhengHei UI Light|@Microsoft YaHei|@Microsoft YaHei Light|@Microsoft YaHei UI|@Microsoft YaHei UI Light|@MingLiU|@MingLiU_HKSCS|@MingLiU_HKSCS-ExtB|@MingLiU_MSCS|@MingLiU_MSCS-ExtB|@MingLiU-ExtB|@MS Gothic|@MS PGothic|@MS UI Gothic|@NSimSun|@PMingLiU|@PMingLiU-ExtB|@SimSun|@SimSun-ExtB|@SimSun-ExtG|@Yu Gothic|@Yu Gothic Light|@Yu Gothic Medium|@Yu Gothic UI|@Yu Gothic UI Light|@Yu Gothic UI Semibold|@Yu Gothic UI Semilight|Arabic Transparent|Arial|Arial Baltic|Arial Black|Arial CE|Arial CYR|Arial Greek|Arial TUR|Bahnschrift|Bahnschrift Condensed|Bahnschrift Light|Bahnschrift Light Condensed|Bahnschrift Light SemiCondensed|Bahnschrift SemiBold|Bahnschrift SemiBold Condensed|Bahnschrift SemiBold SemiConden|Bahnschrift SemiCondensed|Bahnschrift SemiLight|Bahnschrift SemiLight Condensed|Bahnschrift SemiLight SemiConde|Calibri|Calibri Light|Cambria|Cambria Math|Candara|Candara Light|Cascadia Code|Cascadia Code ExtraLight|Cascadia Code Light|Cascadia Code SemiBold|Cascadia Code SemiLight|Cascadia Mono|Cascadia Mono ExtraLight|Cascadia Mono Light|Cascadia Mono SemiBold|Cascadia Mono SemiLight|Comic Sans MS|Consolas|Constantia|Corbel|Corbel Light|Courier|Courier New|Courier New Baltic|Courier New CE|Courier New CYR|Courier New Greek|Courier New TUR|Dotum|DotumChe|Ebrima|Fixedsys|Franklin Gothic Medium|Gabriola|Gadugi|Georgia|Gulim|GulimChe|Impact|Ink Free|Javanese Text|Leelawadee UI|Leelawadee UI Semilight|Lucida Console|Lucida Sans Unicode|Malgun Gothic|Malgun Gothic Semilight|Marlett|Microsoft Himalaya|Microsoft JhengHei|Microsoft JhengHei Light|Microsoft JhengHei UI|Microsoft JhengHei UI Light|Microsoft New Tai Lue|Microsoft PhagsPa|Microsoft Sans Serif|Microsoft Tai Le|Microsoft YaHei|Microsoft YaHei Light|Microsoft YaHei UI|Microsoft YaHei UI Light|Microsoft Yi Baiti|MingLiU|MingLiU_HKSCS|MingLiU_HKSCS-ExtB|MingLiU_MSCS|MingLiU_MSCS-ExtB|MingLiU-ExtB|Modern|Mongolian Baiti|MS Gothic|MS PGothic|MS Sans Serif|MS Serif|MS UI Gothic|MV Boli|Myanmar Text|Nirmala Text|Nirmala Text Semilight|Nirmala UI|Nirmala UI Semilight|NSimSun|Palatino Linotype|PMingLiU|PMingLiU-ExtB|Roman|Sans Serif Collection|Script|Segoe Fluent Icons|Segoe MDL2 Assets|Segoe Print|Segoe Script|Segoe UI|Segoe UI Black|Segoe UI Emoji|Segoe UI Historic|Segoe UI Light|Segoe UI Semibold|Segoe UI Semilight|Segoe UI Symbol|Segoe UI Variable Display|Segoe UI Variable Display Light|Segoe UI Variable Display Semib|Segoe UI Variable Display Semil|Segoe UI Variable Small|Segoe UI Variable Small Light|Segoe UI Variable Small Semibol|Segoe UI Variable Small Semilig|Segoe UI Variable Text|Segoe UI Variable Text Light|Segoe UI Variable Text Semibold|Segoe UI Variable Text Semiligh|SimSun|SimSun-ExtB|SimSun-ExtG|Sitka Banner|Sitka Banner Semibold|Sitka Display|Sitka Display Semibold|Sitka Heading|Sitka Heading Semibold|Sitka Small|Sitka Small Semibold|Sitka Subheading|Sitka Subheading Semibold|Sitka Text|Sitka Text Semibold|Small Fonts|Sylfaen|Symbol|System|Tahoma|Terminal|Times New Roman|Times New Roman Baltic|Times New Roman CE|Times New Roman CYR|Times New Roman Greek|Times New Roman TUR|Trebuchet MS|Verdana|Webdings|Wingdings|Yu Gothic|Yu Gothic Light|Yu Gothic Medium|Yu Gothic UI|Yu Gothic UI Light|Yu Gothic UI Semibold|Yu Gothic UI Semilight
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,78,79,15 text=全角フォント(&K)
+ctrl id=1217 class=ComboBox style=0x50010303 visible=1 enabled=1 px=98,75,200,23 text= count=206 sel=-1 items=@Dotum|@DotumChe|@Gulim|@GulimChe|@Malgun Gothic|@Malgun Gothic Semilight|@Microsoft JhengHei|@Microsoft JhengHei Light|@Microsoft JhengHei UI|@Microsoft JhengHei UI Light|@Microsoft YaHei|@Microsoft YaHei Light|@Microsoft YaHei UI|@Microsoft YaHei UI Light|@MingLiU|@MingLiU_HKSCS|@MingLiU_HKSCS-ExtB|@MingLiU_MSCS|@MingLiU_MSCS-ExtB|@MingLiU-ExtB|@MS Gothic|@MS PGothic|@MS UI Gothic|@NSimSun|@PMingLiU|@PMingLiU-ExtB|@SimSun|@SimSun-ExtB|@SimSun-ExtG|@Yu Gothic|@Yu Gothic Light|@Yu Gothic Medium|@Yu Gothic UI|@Yu Gothic UI Light|@Yu Gothic UI Semibold|@Yu Gothic UI Semilight|Arabic Transparent|Arial|Arial Baltic|Arial Black|Arial CE|Arial CYR|Arial Greek|Arial TUR|Bahnschrift|Bahnschrift Condensed|Bahnschrift Light|Bahnschrift Light Condensed|Bahnschrift Light SemiCondensed|Bahnschrift SemiBold|Bahnschrift SemiBold Condensed|Bahnschrift SemiBold SemiConden|Bahnschrift SemiCondensed|Bahnschrift SemiLight|Bahnschrift SemiLight Condensed|Bahnschrift SemiLight SemiConde|Calibri|Calibri Light|Cambria|Cambria Math|Candara|Candara Light|Cascadia Code|Cascadia Code ExtraLight|Cascadia Code Light|Cascadia Code SemiBold|Cascadia Code SemiLight|Cascadia Mono|Cascadia Mono ExtraLight|Cascadia Mono Light|Cascadia Mono SemiBold|Cascadia Mono SemiLight|Comic Sans MS|Consolas|Constantia|Corbel|Corbel Light|Courier|Courier New|Courier New Baltic|Courier New CE|Courier New CYR|Courier New Greek|Courier New TUR|Dotum|DotumChe|Ebrima|Fixedsys|Franklin Gothic Medium|Gabriola|Gadugi|Georgia|Gulim|GulimChe|Impact|Ink Free|Javanese Text|Leelawadee UI|Leelawadee UI Semilight|Lucida Console|Lucida Sans Unicode|Malgun Gothic|Malgun Gothic Semilight|Marlett|Microsoft Himalaya|Microsoft JhengHei|Microsoft JhengHei Light|Microsoft JhengHei UI|Microsoft JhengHei UI Light|Microsoft New Tai Lue|Microsoft PhagsPa|Microsoft Sans Serif|Microsoft Tai Le|Microsoft YaHei|Microsoft YaHei Light|Microsoft YaHei UI|Microsoft YaHei UI Light|Microsoft Yi Baiti|MingLiU|MingLiU_HKSCS|MingLiU_HKSCS-ExtB|MingLiU_MSCS|MingLiU_MSCS-ExtB|MingLiU-ExtB|Modern|Mongolian Baiti|MS Gothic|MS PGothic|MS Sans Serif|MS Serif|MS UI Gothic|MV Boli|Myanmar Text|Nirmala Text|Nirmala Text Semilight|Nirmala UI|Nirmala UI Semilight|NSimSun|Palatino Linotype|PMingLiU|PMingLiU-ExtB|Roman|Sans Serif Collection|Script|Segoe Fluent Icons|Segoe MDL2 Assets|Segoe Print|Segoe Script|Segoe UI|Segoe UI Black|Segoe UI Emoji|Segoe UI Historic|Segoe UI Light|Segoe UI Semibold|Segoe UI Semilight|Segoe UI Symbol|Segoe UI Variable Display|Segoe UI Variable Display Light|Segoe UI Variable Display Semib|Segoe UI Variable Display Semil|Segoe UI Variable Small|Segoe UI Variable Small Light|Segoe UI Variable Small Semibol|Segoe UI Variable Small Semilig|Segoe UI Variable Text|Segoe UI Variable Text Light|Segoe UI Variable Text Semibold|Segoe UI Variable Text Semiligh|SimSun|SimSun-ExtB|SimSun-ExtG|Sitka Banner|Sitka Banner Semibold|Sitka Display|Sitka Display Semibold|Sitka Heading|Sitka Heading Semibold|Sitka Small|Sitka Small Semibold|Sitka Subheading|Sitka Subheading Semibold|Sitka Text|Sitka Text Semibold|Small Fonts|Sylfaen|Symbol|System|Tahoma|Terminal|Times New Roman|Times New Roman Baltic|Times New Roman CE|Times New Roman CYR|Times New Roman Greek|Times New Roman TUR|Trebuchet MS|Verdana|Webdings|Wingdings|Yu Gothic|Yu Gothic Light|Yu Gothic Medium|Yu Gothic UI|Yu Gothic UI Light|Yu Gothic UI Semibold|Yu Gothic UI Semilight
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,107,79,15 text=フォント高(&P)
+ctrl id=1219 class=Edit style=0x50012082 visible=1 enabled=1 px=98,104,37,18 text=24
+ctrl id=1213 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=133,104,18,18 text=Spin1 pos=24
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=154,107,70,15 text=(1/10mm)
+ctrl id=1638 class=Static style=0x50020002 visible=1 enabled=1 px=224,107,42,15 text=6.8pt
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,128,79,15 text=行送り(&S)
+ctrl id=1020 class=Edit style=0x50012082 visible=1 enabled=1 px=98,125,37,18 text=30
+ctrl id=1021 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=133,125,18,18 text=Spin2 pos=30
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=154,128,35,15 text=(%)
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,149,79,15 text=段数 (&C)
+ctrl id=1220 class=Edit style=0x50012082 visible=1 enabled=1 px=98,146,37,18 text=1
+ctrl id=1214 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=133,146,18,18 text=Spin3 pos=1
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,170,79,15 text=段の隙間(&E)
+ctrl id=1110 class=Edit style=0x50012082 visible=1 enabled=1 px=98,167,37,18 text=7
+ctrl id=1218 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=133,167,18,18 text=Spin4 pos=7
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=154,170,44,15 text=(mm)
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,197,79,15 text=用紙サイズ(&Z)
+ctrl id=1120 class=ComboBox style=0x50010203 visible=1 enabled=1 px=98,194,296,23 text=A4 (210 x 297 mm) count=41 sel=0 items=A4 (210 x 297 mm)|A3 (297 x 420 mm)|A4 small(210 x 297 mm)|A5 (148 x 210 mm)|B4 (250 x 354 mm)|B5 (182 x 257 mm)|Quarto(215 x 275 mm)|DL Envelope(110 x 220 mm)|C5 Envelope(162 x 229 mm)|C3 Envelope(324 x 458 mm)|C4 Envelope(229 x 324 mm)|C6 Envelope(114 x 162 mm)|C65 Envelope(114 x 229 mm)|B4 Envelope(250 x 353 mm)|B5 Envelope(176 x 250 mm)|B6 Envelope(176 x 125 mm)|Italy Envelope(110 x 230 mm)|Letter (8 1/2 x 11 inch)|Legal  (8 1/2 x 14 inch)|C sheet (17 x 22 inch)|D sheet (22 x 34 inch)|E sheet (34 x 44 inch)|Letter Small (8 1/2 x 11 inch)|Tabloid (11 x 17 inch)|Ledger  (17 x 11 inch)|Statement (5 1/2 x 8 1/2 inch)|Executive (7 1/4 x 10 1/2 inch)|Folio (8 1/2 x 13 inch)|10x14 inch sheet|11x17 inch sheet|Note (8 1/2 x 11 inch)|#9 Envelope  (3 7/8 x 8 7/8 inch)|#10 Envelope (4 1/8 x 9 1/2 inch)|#11 Envelope (4 1/2 x 10 3/8 inch)|#12 Envelope (4 3/4 x 11 inch)|#14 Envelope (5 x 11 1/2 inch)|Monarch Envelope (3 7/8 x 7 1/2 inch)|6 3/4 Envelope (3 5/8 x 6 1/2 inch)|US Std Fanfold (14 7/8 x 11 inch)|German Std Fanfold   (8 1/2 x 12 inch)|German Legal Fanfold (8 1/2 x 13 inch)
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,222,79,15 text=用紙の向き
+ctrl id=1293 class=Button style=0x50030009 visible=1 enabled=1 px=102,221,70,15 text=縦(&I) check=1
+ctrl id=1300 class=Button style=0x50000009 visible=1 enabled=1 px=179,221,70,15 text=横(&A) check=0
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,245,79,15 text=余白／上(&T)
+ctrl id=1098 class=Edit style=0x50012082 visible=1 enabled=1 px=98,242,37,18 text=10
+ctrl id=1208 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=133,242,18,18 text=Spin5 pos=10
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=154,245,44,15 text=(mm)
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,266,79,15 text=下(&B)
+ctrl id=1103 class=Edit style=0x50012082 visible=1 enabled=1 px=98,263,37,18 text=20
+ctrl id=1210 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=133,263,18,18 text=Spin6 pos=20
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=154,266,44,15 text=(mm)
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,287,79,15 text=左(&L)
+ctrl id=1106 class=Edit style=0x50012082 visible=1 enabled=1 px=98,284,37,18 text=20
+ctrl id=1211 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=133,284,18,18 text=Spin7 pos=20
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=154,287,44,15 text=(mm)
+ctrl id=-1 class=Static style=0x50020002 visible=1 enabled=1 px=12,308,79,15 text=右(&R)
+ctrl id=1108 class=Edit style=0x50012082 visible=1 enabled=1 px=98,305,37,18 text=10
+ctrl id=1212 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=133,305,18,18 text=Spin8 pos=10
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=154,308,44,15 text=(mm)
+ctrl id=1222 class=Button style=0x50010003 visible=1 enabled=1 px=305,53,123,15 text=行番号を印刷(&N) check=0
+ctrl id=1221 class=Button style=0x50010003 visible=1 enabled=1 px=305,74,137,15 text=英文ワードラップ(&W) check=1
+ctrl id=1227 class=Button style=0x50010003 visible=1 enabled=1 px=305,95,81,15 text=行頭禁則 check=0
+ctrl id=1230 class=Button style=0x50010003 visible=1 enabled=1 px=305,116,81,15 text=行末禁則 check=0
+ctrl id=1232 class=Button style=0x50010003 visible=1 enabled=1 px=397,95,105,15 text=改行ぶら下げ check=0
+ctrl id=1233 class=Button style=0x50010003 visible=1 enabled=1 px=397,116,117,15 text=句読点ぶら下げ check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=305,144,114,15 text=行あたりの文字数：
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=305,165,114,15 text=縦方向の行数：
+ctrl id=1250 class=Static style=0x50020002 visible=1 enabled=1 px=401,144,35,15 text=150
+ctrl id=1251 class=Static style=0x50020002 visible=1 enabled=1 px=401,165,35,15 text=82
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=296,131,196,56 text= check=0
+ctrl id=1639 class=Button style=0x50010003 visible=1 enabled=1 px=280,221,107,15 text=カラー印刷(&V) check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=194,245,67,15 text=ヘッダー(&U)
+ctrl id=1234 class=Edit style=0x50010080 visible=1 enabled=1 px=194,263,88,18 text=$f
+ctrl id=1239 class=Edit style=0x50010080 visible=1 enabled=1 px=284,263,88,18 text=
+ctrl id=1240 class=Edit style=0x50010080 visible=1 enabled=1 px=373,263,88,18 text=
+ctrl id=1640 class=Button style=0x58010003 visible=1 enabled=0 px=462,246,53,15 text=使用 check=0
+ctrl id=1641 class=Button style=0x50010000 visible=1 enabled=1 px=462,261,53,21 text=フォント check=0
+ctrl id=1642 class=Static style=0x50020202 visible=1 enabled=1 px=261,240,193,21 text=
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=194,287,67,15 text=フッター(&D)
+ctrl id=1215 class=Edit style=0x50010080 visible=1 enabled=1 px=194,305,88,18 text=
+ctrl id=1243 class=Edit style=0x50010080 visible=1 enabled=1 px=284,305,88,18 text=- $p -
+ctrl id=1245 class=Edit style=0x50010080 visible=1 enabled=1 px=373,305,88,18 text=
+ctrl id=1643 class=Button style=0x58010003 visible=1 enabled=0 px=462,288,53,15 text=使用 check=0
+ctrl id=1644 class=Button style=0x50010000 visible=1 enabled=1 px=462,303,53,21 text=フォント check=0
+ctrl id=1645 class=Static style=0x50020202 visible=1 enabled=1 px=261,282,193,21 text=
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=224,351,88,21 text=&OK check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=320,351,88,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=417,351,88,21 text=ヘルプ(&H) check=0
+taborder 1119,1224,1216,1217,1219,1020,1220,1110,1120,1293,1098,1103,1106,1108,1222,1221,1227,1230,1232,1233,1639,1234,1239,1240,1641,1215,1243,1245,1644,1,2,1091

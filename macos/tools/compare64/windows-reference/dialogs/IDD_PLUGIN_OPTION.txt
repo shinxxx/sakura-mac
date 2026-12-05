@@ -1,0 +1,2 @@
+dialog IDD_PLUGIN_OPTION
+none

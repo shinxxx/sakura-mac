@@ -1,0 +1,1051 @@
+dialog F_OPTION
+title 共通設定
+sheet pages=18
+size px=535,477
+ctrl id=1 class=Button style=0x50030001 visible=1 enabled=1 px=251,443,88,26 text=OK check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=346,443,88,26 text=キャンセル check=0
+ctrl id=12321 class=Button style=0x48010000 visible=0 enabled=0 px=440,443,88,26 text=適用(&A) check=0
+ctrl id=9 class=Button style=0x50030000 visible=1 enabled=1 px=441,443,88,26 text=ヘルプ check=0
+ctrl id=12320 class=SysTabControl32 style=0x54030240 visible=1 enabled=1 px=7,8,521,428 text= count=18 sel=0 items=全般|ウィンドウ|メインメニュー|ツールバー|タブバー|ステータスバー|編集|ファイル|ファイル名表示|バックアップ|書式|検索|キー割り当て|カスタムメニュー|強調キーワード|支援|マクロ|プラグイン
+taborder 1010,1006,1008,1032,1147,1244,1246,1252,1509,1035,1089,1144,1556,1555,1502,1170,1174,1102,1011,1,2,9,12320
+page 0 全般
+size px=513,360
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=5,5,261,135 text=カーソル check=0
+ctrl id=1010 class=Button style=0x50010003 visible=1 enabled=1 px=14,24,210,15 text=フリーカーソル(&F) check=0
+ctrl id=1006 class=Button style=0x50012403 visible=1 enabled=1 px=14,42,210,30 text=単語単位で移動するときに\n単語の両端に止まる(&B) check=0
+ctrl id=1008 class=Button style=0x50012403 visible=1 enabled=1 px=14,72,210,30 text=段落単位で移動するときに\n段落の両端に止まる(&P) check=0
+ctrl id=1032 class=Button style=0x50012403 visible=1 enabled=1 px=14,102,233,30 text=マウスクリックでのアクティブ化では\nカーソルを移動しない(&O) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,140,261,39 text=カーソル形状 check=0
+ctrl id=1147 class=Button style=0x50030009 visible=1 enabled=1 px=14,156,107,15 text=&Windows風 check=1
+ctrl id=1048 class=Button style=0x50000009 visible=1 enabled=1 px=121,156,107,15 text=MS-&DOS風 check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,183,261,102 text=タスクトレイ check=0
+ctrl id=1244 class=Button style=0x50010003 visible=1 enabled=1 px=14,203,142,15 text=タスクトレイを使う(&T) check=1
+ctrl id=1246 class=Button style=0x50010003 visible=1 enabled=1 px=14,222,182,15 text=タスクトレイに常駐(&R) check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=14,242,229,15 text=左クリックメニューのショートカットキー(&K)
+ctrl id=1252 class=msctls_hotkey32 style=0x50810000 visible=1 enabled=1 px=14,258,166,18 text=
+ctrl id=1509 class=Button style=0x50012403 visible=1 enabled=1 px=14,291,217,30 text=同時に複数の編集用ウィンドウを\n閉じるとき確認(&U) check=0
+ctrl id=1035 class=Button style=0x50012403 visible=1 enabled=1 px=14,321,217,30 text=サクラエディタの全終了で編集用\nウィンドウを閉じるとき確認(&V) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=277,5,228,203 text=スクロール check=0
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=285,29,51,15 text=行数(&N)
+ctrl id=1089 class=Edit style=0x50012082 visible=1 enabled=1 px=343,26,54,18 text=3
+ctrl id=1022 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=395,26,18,18 text=Spin3 pos=3
+ctrl id=1144 class=Button style=0x50010003 visible=1 enabled=1 px=285,50,140,15 text=少し滑らかにする(&S) check=0
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=285,72,193,30 text=組み合わせてホイール操作した時\nページスクロールする(&J)
+ctrl id=1556 class=ComboBox style=0x50010203 visible=1 enabled=1 px=312,108,149,23 text=組み合わせなし count=6 sel=0 items=組み合わせなし|マウス中ボタン|マウスサイドボタン1|マウスサイドボタン2|CONTROLキー|SHIFTキー
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=285,135,194,30 text=組み合わせてホイール操作した時\n横スクロールする(&H)
+ctrl id=1555 class=ComboBox style=0x50010203 visible=1 enabled=1 px=312,171,149,23 text=組み合わせなし count=6 sel=0 items=組み合わせなし|マウス中ボタン|マウスサイドボタン1|マウスサイドボタン2|CONTROLキー|SHIFTキー
+ctrl id=1502 class=Button style=0x50010003 visible=1 enabled=1 px=285,213,168,24 text=画面キャッシュを使う(&G) check=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=277,240,228,111 text=履歴 check=0
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=285,258,130,15 text=ファイルの履歴&MAX
+ctrl id=1170 class=Edit style=0x50012082 visible=1 enabled=1 px=294,276,33,18 text=15
+ctrl id=1166 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=325,276,18,18 text=Spin1 pos=15
+ctrl id=1174 class=Button style=0x50010000 visible=1 enabled=1 px=364,276,107,21 text=履歴をクリア(&C)... check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=285,303,130,15 text=フォルダーの履歴MA&X
+ctrl id=1102 class=Edit style=0x50012082 visible=1 enabled=1 px=294,321,33,18 text=15
+ctrl id=1167 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=325,321,18,18 text=Spin1 pos=15
+ctrl id=1011 class=Button style=0x50010000 visible=1 enabled=1 px=364,321,107,21 text=履歴をクリア(&L)... check=0
+taborder 1010,1006,1008,1032,1147,1244,1246,1252,1509,1035,1089,1144,1556,1555,1502,1170,1174,1102,1011
+page 1 ウィンドウ
+size px=513,360
+ctrl id=1085 class=Button style=0x50010003 visible=1 enabled=1 px=12,26,133,15 text=ツールバー表示(&T) check=1
+ctrl id=1178 class=Button style=0x50010003 visible=1 enabled=1 px=12,45,168,15 text=ファンクションキー表示(&K) check=0
+ctrl id=1247 class=Button style=0x50010003 visible=1 enabled=1 px=12,65,154,15 text=ステータスバー表示(&S) check=1
+ctrl id=1274 class=Button style=0x50010003 visible=1 enabled=1 px=182,26,156,15 text=水平スクロールバー(&R) check=1
+ctrl id=1322 class=Button style=0x50010003 visible=1 enabled=1 px=341,26,152,15 text=アイコン付きメニュー(&I) check=1
+ctrl id=1741 class=Button style=0x50010003 visible=1 enabled=1 px=182,45,156,15 text=ダークモード(&D) check=0
+ctrl id=1475 class=Button style=0x50010000 visible=1 enabled=1 px=341,45,158,21 text=位置と大きさの設定(&W)... check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=182,65,149,30 text=タブバー表示は\n[タブバー]タブにあります
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,5,499,105 text=基本設定 check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,134,102,15 text=ルーラーの高さ(&E)
+ctrl id=1260 class=Edit style=0x50012082 visible=1 enabled=1 px=177,131,33,18 text=13
+ctrl id=1349 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=208,131,18,18 text=Spin1 pos=13
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=233,153,30,15 text=ドット
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,153,159,15 text=ルーラーとテキストの隙間(&P)
+ctrl id=1099 class=Edit style=0x50012082 visible=1 enabled=1 px=177,152,33,18 text=0
+ctrl id=1169 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=208,152,18,18 text=Spin1 pos=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=233,134,30,15 text=ドット
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,176,151,15 text=行番号とテキストの隙間(&L)
+ctrl id=1104 class=Edit style=0x50012082 visible=1 enabled=1 px=177,173,33,18 text=0
+ctrl id=1173 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=208,173,18,18 text=Spin1 pos=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=233,176,30,15 text=ドット
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=5,116,268,81 text=ルーラー / 行番号 check=0
+ctrl id=1374 class=Button style=0x50010003 visible=1 enabled=1 px=14,221,201,15 text=垂直スクロールの同期をとる(&V) check=1
+ctrl id=1043 class=Button style=0x50010003 visible=1 enabled=1 px=14,240,203,15 text=水平スクロールの同期をとる(&H) check=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,203,268,59 text=分割ウィンドウ check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=292,134,28,15 text=位置
+ctrl id=1177 class=Button style=0x58020009 visible=1 enabled=0 px=334,134,60,15 text=上(&O) check=0
+ctrl id=1050 class=Button style=0x58010009 visible=1 enabled=0 px=397,134,60,15 text=下(&B) check=1
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=292,153,117,15 text=グループボタン数(&G)
+ctrl id=1413 class=Edit style=0x58012082 visible=1 enabled=0 px=413,152,33,18 text=4
+ctrl id=1411 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=444,152,18,18 text=Spin1 pos=4
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=284,116,221,60 text=ファンクションキー check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,288,103,15 text=アクティブ時(&1)
+ctrl id=1451 class=Edit style=0x50010080 visible=1 enabled=1 px=117,284,378,21 text=${w?$h$:アウトプット$:${I?$f$n$:$N$n$}$}${U?(更新)$} - $A $V ${R?(ビューモード)$:(上書き禁止)$}${M?  【キーマクロの記録中】$} $<profile>
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,314,102,15 text=非アクティブ時(&2)
+ctrl id=1452 class=Edit style=0x50010080 visible=1 enabled=1 px=117,309,378,21 text=${w?$h$:アウトプット$:$f$n$}${U?(更新)$} - $A $V ${R?(ビューモード)$:(上書き禁止)$}${M?  【キーマクロの記録中】$} $<profile>
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=5,267,499,71 text=タイトルバー check=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=284,182,221,60 text=言語 check=0
+ctrl id=1661 class=ComboBox style=0x50010203 visible=1 enabled=1 px=312,209,184,23 text=Japanese count=1 sel=0 items=Japanese
+taborder 1085,1178,1247,1274,1322,1741,1475,1260,1099,1104,1374,1043,1451,1452,1661
+page 2 メインメニュー
+size px=513,360
+ctrl id=1330 class=Static style=0x50020002 visible=1 enabled=1 px=18,9,79,15 text=種別(&K)
+ctrl id=1109 class=ComboBox style=0x50010603 visible=1 enabled=1 px=100,6,123,23 text=ファイル操作系 count=19 sel=0 items=ファイル操作系|編集系|カーソル移動系|選択系|矩形選択系|クリップボード系|挿入系|変換系|検索系|モード切り替え系|設定系|マクロ系|ウィンドウ系|支援|その他|外部マクロ|カスタムメニュー|プラグイン|特別機能
+ctrl id=1329 class=Static style=0x50020000 visible=1 enabled=1 px=7,26,70,15 text=機能(&F)
+ctrl id=1107 class=ListBox style=0x50210101 visible=1 enabled=1 px=7,42,215,285 text= count=38 sel=-1 items=新規作成|新規ウインドウを開く|開く...|開く(ドロップダウン)...|上書き保存|名前を付けて保存...|すべて上書き保存|閉じて(無題)|閉じて開く...|閉じる|保存して閉じる|開き直す|SJISで開き直す|JISで開き直す|EUCで開き直す|Latin1で開き直す|UTF-16で開き直す|UTF-16BEで開き直す|UTF-8で開き直す|CESU-8で開き直す|UTF-7で開き直す|印刷...|印刷プレビュー|印刷ページ設定...|同名のC/C++ヘッダー(ソース)を開く|SQL*Plusをアクティブ表示|SQL*Plusで実行|ブラウズ|ビューモード|ファイルのプロパティ|ファイルの場所を開く|コマンドプロンプトを開く|管理者としてコマンドプロンプトを開く|PowerShellを開く|管理者としてPowerShellを開く|プロファイルマネージャ|編集の全終了|サクラエディタの全終了
+ctrl id=1594 class=Button style=0x50010003 visible=1 enabled=1 px=308,6,198,15 text=アクセスキーを必ず( )付で表示(&P) check=1
+ctrl id=1331 class=Static style=0x50020000 visible=1 enabled=1 px=291,26,61,15 text=メニュー(&M)
+ctrl id=1589 class=SysTreeView32 style=0x5001022F visible=1 enabled=1 px=291,42,215,285 text=&Menu count=336
+  node ファイル(F)
+  node   新規作成(N)
+  node   新規ウインドウを開く(M)
+  node   開く...(O)
+  node   上書き保存(S)
+  node   名前を付けて保存...(A)
+  node   すべて上書き保存(Z)
+  node   ――――――――――
+  node   保存して閉じる(E)
+  node   閉じる(C)
+  node   閉じて(無題)(R)
+  node   閉じて開く...(L)
+  node   開き直す(W)
+  node     開き直す(W)
+  node     ――――――――――
+  node     SJISで開き直す(S)
+  node     JISで開き直す(J)
+  node     EUCで開き直す(E)
+  node     Latin1で開き直す(L)
+  node     UTF-16で開き直す(U)
+  node     UTF-16BEで開き直す(N)
+  node     UTF-8で開き直す(8)
+  node     CESU-8で開き直す(C)
+  node     UTF-7で開き直す(7)
+  node   ――――――――――
+  node   印刷...(P)
+  node   印刷プレビュー(V)
+  node   印刷ページ設定...(U)
+  node   ――――――――――
+  node   ファイルのプロパティ(T)
+  node   ブラウズ(B)
+  node   ――――――――――
+  node   最近使ったファイル(F)
+  node     最近使ったファイル
+  node   最近使ったフォルダー(D)
+  node     最近使ったフォルダー
+  node   ――――――――――
+  node   グループを閉じる(G)
+  node   編集の全終了(Q)
+  node   サクラエディタの全終了(X)
+  node 編集(E)
+  node   元に戻す(U)
+  node   やり直し(R)
+  node   ――――――――――
+  node   切り取り(T)
+  node   コピー(C)
+  node   貼り付け(P)
+  node   削除(D)
+  node   すべて選択(A)
+  node   ――――――――――
+  node   再変換(R)
+  node   ――――――――――
+  node   CRLF改行でコピー(L)
+  node   折り返し位置に改行をつけてコピー(H)
+  node   矩形貼り付け(X)
+  node   カーソル前を削除(B)
+  node   ――――――――――
+  node   挿入(I)
+  node     日付挿入(D)
+  node     時刻挿入(T)
+  node     コントロールコード入力...(C)
+  node     最近使ったファイル挿入(F)
+  node     最近使ったフォルダー挿入(O)
+  node   高度な操作(V)
+  node     単語の左端まで削除(L)
+  node     単語の右端まで削除(R)
+  node     ――――――――――
+  node     現在位置の単語選択(W)
+  node     単語切り取り(T)
+  node     単語削除(D)
+  node     ――――――――――
+  node     行頭まで切り取り(改行単位)(U)
+  node     行末まで切り取り(改行単位)(K)
+  node     ――――――――――
+  node     行頭まで削除(改行単位)(H)
+  node     行末まで削除(改行単位)(E)
+  node     ――――――――――
+  node     行切り取り(折り返し単位)(X)
+  node     行削除(折り返し単位)(Y)
+  node     ――――――――――
+  node     行の二重化(折り返し単位)(2)
+  node     ――――――――――
+  node     TABインデント(A)
+  node     逆TABインデント(B)
+  node     SPACEインデント(S)
+  node     逆SPACEインデント(P)
+  node     ――――――――――
+  node     選択範囲内全行コピー(@)
+  node     選択範囲内全行引用符付きコピー(.)
+  node     選択範囲内全行行番号付きコピー(:)
+  node     選択範囲内色付きHTMLコピー(C)
+  node     選択範囲内行番号色付きHTMLコピー(F)
+  node     ――――――――――
+  node     このファイル名をコピー(-)
+  node     このファイルのパス名をコピー(\\)
+  node     このファイルのパス名とカーソル位置をコピー(^)
+  node   移動(O)
+  node     カーソル上移動(２行ごと)(Q)
+  node     カーソル下移動(２行ごと)(K)
+  node     単語の左端に移動(L)
+  node     単語の右端に移動(R)
+  node     前の段落へ移動(A)
+  node     次の段落へ移動(Z)
+  node     行頭に移動(折り返し単位)(H)
+  node     行末に移動(折り返し単位)(E)
+  node     ――――――――――
+  node     １ページアップ(U)
+  node     １ページダウン(D)
+  node     ファイルの先頭に移動(T)
+  node     ファイルの最後に移動(B)
+  node     ――――――――――
+  node     カーソル行をウィンドウ中央へ(C)
+  node     ――――――――――
+  node     指定行へジャンプ...(J)
+  node     検索開始位置へ戻る(I)
+  node     ――――――――――
+  node     移動履歴: 前へ(P)
+  node     移動履歴: 次へ(N)
+  node     現在位置を移動履歴に登録(S)
+  node     ――――――――――
+  node     次の関数リストマーク
+  node     前の関数リストマーク
+  node     次の変更行へ
+  node     前の変更行へ
+  node   選択(S)
+  node     現在位置の単語選択(W)
+  node     すべて選択(A)
+  node     範囲選択開始(S)
+  node     ――――――――――
+  node     (選択)カーソル上移動(２行ごと)(Q)
+  node     (選択)カーソル下移動(２行ごと)(K)
+  node     (選択)単語の左端に移動(L)
+  node     (選択)単語の右端に移動(R)
+  node     (選択)前の段落へ移動(2)
+  node     (選択)次の段落へ移動(8)
+  node     (選択)行頭に移動(折り返し単位)(H)
+  node     (選択)行末に移動(折り返し単位)(T)
+  node     ――――――――――
+  node     (選択)１ページアップ(U)
+  node     (選択)１ページダウン(D)
+  node     (選択)ファイルの先頭に移動(1)
+  node     (選択)ファイルの最後に移動(9)
+  node     ――――――――――
+  node     (選択)次の変更行へ
+  node     (選択)前の変更行へ
+  node   矩形選択(F)
+  node     矩形範囲選択開始(S)
+  node     ――――――――――
+  node     (矩形選択)カーソル上移動(２行ごと)(Q)
+  node     (矩形選択)カーソル下移動(２行ごと)(K)
+  node     (矩形選択)単語の左端に移動(L)
+  node     (矩形選択)単語の右端に移動(R)
+  node     (矩形選択)行頭に移動(改行単位)(A)
+  node     (矩形選択)行頭に移動(折り返し単位)(H)
+  node     (矩形選択)行末に移動(折り返し単位)(T)
+  node     ――――――――――
+  node     (矩形選択)１ページアップ(U)
+  node     (矩形選択)１ページダウン(D)
+  node     (矩形選択)ファイルの先頭に移動(1)
+  node     (矩形選択)ファイルの最後に移動(9)
+  node   整形(K)
+  node     左(先頭)の空白を削除(L)
+  node     右(末尾)の空白を削除(R)
+  node     ――――――――――
+  node     選択行の昇順ソート(A)
+  node     選択行の降順ソート(D)
+  node     ――――――――――
+  node     連続した重複行の削除(uniq)(U)
+  node 変換(C)
+  node   小文字(L)
+  node   大文字(U)
+  node   ――――――――――
+  node   全角→半角(F)
+  node   半角＋全ひら→全角・カタカナ(Z)
+  node   半角＋全カタ→全角・ひらがな(N)
+  node   全角英数→半角英数(A)
+  node   半角英数→全角英数(M)
+  node   全角カタカナ→半角カタカナ(J)
+  node   半角カタカナ→全角カタカナ(K)
+  node   半角カタカナ→全角ひらがな(H)
+  node   ――――――――――
+  node   TAB→空白(S)
+  node   空白→TAB(T)
+  node   文字コード変換(C)
+  node     自動判別→SJISコード変換(A)
+  node     E-Mail(JIS→SJIS)コード変換(M)
+  node     EUC→SJISコード変換(W)
+  node     UTF-16→SJISコード変換(U)
+  node     UTF-16BE→SJISコード変換(N)
+  node     UTF-8→SJISコード変換(T)
+  node     UTF-7→SJISコード変換(F)
+  node     ――――――――――
+  node     SJIS→JISコード変換(J)
+  node     SJIS→EUCコード変換(E)
+  node     SJIS→UTF-8コード変換(8)
+  node     SJIS→UTF-7コード変換(7)
+  node     ――――――――――
+  node     Base64デコードして保存(B)
+  node     uudecodeして保存(D)
+  node 検索(S)
+  node   検索...(F)
+  node   次を検索(N)
+  node   前を検索(P)
+  node   置換...(R)
+  node   検索マークの切替え(C)
+  node   検索開始位置へ戻る(I)
+  node   インクリメンタルサーチ(S)
+  node     前方インクリメンタルサーチ(F)
+  node     後方インクリメンタルサーチ(B)
+  node     正規表現前方インクリメンタルサーチ(R)
+  node     正規表現後方インクリメンタルサーチ(X)
+  node     MIGEMO前方インクリメンタルサーチ(M)
+  node     MIGEMO後方インクリメンタルサーチ(N)
+  node   ――――――――――
+  node   ブックマーク(M)
+  node     ブックマーク設定・解除(S)
+  node     次のブックマークへ(A)
+  node     前のブックマークへ(Z)
+  node     ブックマークの全解除(X)
+  node     ブックマークの一覧...(V)
+  node   Grep...(G)
+  node   Grep置換...
+  node   指定行へジャンプ...(J)
+  node   アウトライン解析...(L)
+  node   ファイルツリー(E)
+  node   タグジャンプ(T)
+  node   タグジャンプバック(B)
+  node   タグファイルの作成...
+  node   ダイレクトタグジャンプ
+  node   キーワードを指定してタグジャンプ...
+  node   同名のC/C++ヘッダー(ソース)を開く(C)
+  node   ――――――――――
+  node   ファイル内容比較...(@)
+  node   DIFF差分表示...(D)
+  node   次の差分へ
+  node   前の差分へ
+  node   差分表示の全解除
+  node   ――――――――――
+  node   対括弧の検索([)
+  node ツール(T)
+  node   キーマクロの記録開始／終了(R)
+  node   キーマクロの保存(M)
+  node   キーマクロの読み込み(A)
+  node   キーマクロの実行(D)
+  node   登録済みマクロ(B)
+  node     登録済みマクロリスト
+  node   名前を指定してマクロ実行...(E)
+  node   ――――――――――
+  node   外部コマンド実行...(X)
+  node   SQL*Plusをアクティブ表示(P)
+  node   SQL*Plusで実行(S)
+  node   ――――――――――
+  node   入力補完(/)
+  node   ――――――――――
+  node   プラグインコマンドリスト
+  node   ――――――――――
+  node   カスタムメニュー(U)
+  node     カスタムメニューリスト
+  node 設定(O)
+  node   ツールバーの表示／非表示(T)
+  node   ファンクションキーの表示／非表示(K)
+  node   タブバーの表示／非表示(M)
+  node   ステータスバーの表示／非表示(S)
+  node   ミニマップの表示／非表示(N)
+  node   ――――――――――
+  node   タイプ別設定一覧...(L)
+  node   タイプ別設定...(Y)
+  node   共通設定...(C)
+  node   フォント設定...(F)
+  node   履歴の管理...(O)
+  node   ――――――――――
+  node   折り返し方法(X)
+  node     折り返さない(X)
+  node     指定桁で折り返す(S)
+  node     右端で折り返す(W)
+  node   折り返し桁数(W)
+  node   文字カウント方法(B)
+  node   ――――――――――
+  node   挿入／上書きモード切り替え(I)
+  node   ビューモード(R)
+  node   キーワードヘルプ自動表示(H)
+  node   文字コードセット指定...(A)
+  node   入力改行コード指定(E)
+  node     入力改行コード指定(CRLF)(C)
+  node     入力改行コード指定(LF)(L)
+  node     入力改行コード指定(CR)(R)
+  node ウィンドウ(W)
+  node   上下に分割／分割解除(-)
+  node   左右に分割／分割解除(I)
+  node   縦横に分割／分割解除(S)
+  node   ――――――――――
+  node   閉じる(C)
+  node   すべて閉じる(Q)
+  node   このタブ／ウィンドウ以外を閉じる(O)
+  node   次のウィンドウ(N)
+  node   前のウィンドウ(P)
+  node   ウィンドウ一覧...(W)
+  node   ――――――――――
+  node   重ねて表示(E)
+  node   上下に並べて表示(H)
+  node   左右に並べて表示(T)
+  node   常に手前に表示(F)
+  node   タブの操作(B)
+  node     グループ化(B)
+  node     グループを閉じる(G)
+  node     左をすべて閉じる(H)
+  node     右をすべて閉じる(M)
+  node     次のグループ(N)
+  node     前のグループ(P)
+  node     タブを右に移動(R)
+  node     タブを左に移動(L)
+  node     新規グループ(E)
+  node     次のグループに移動(X)
+  node     前のグループに移動(V)
+  node   ――――――――――
+  node   縦方向に最大化(V)
+  node   横方向に最大化(Y)
+  node   すべて最小化(M)
+  node   ――――――――――
+  node   再描画(R)
+  node   ――――――――――
+  node   アウトプット(U)
+  node   ウィンドウ一覧表示...(D)
+  node   ――――――――――
+  node   ウィンドウ一覧(A)
+  node     ウィンドウリスト
+  node ヘルプ(H)
+  node   ヘルプ目次(O)
+  node   ヘルプキーワード検索(S)
+  node   ――――――――――
+  node   コマンド一覧(M)
+  node   キー割り当て一覧をコピー(Q)
+  node   外部ヘルプ１(E)
+  node   外部HTMLヘルプ(H)
+  node   ――――――――――
+  node   バージョン情報(A)
+ctrl id=1069 class=Button style=0x58030000 visible=1 enabled=0 px=224,42,65,21 text=削除(&D) check=0
+ctrl id=1590 class=Button style=0x50010000 visible=1 enabled=1 px=224,71,65,21 text=＋(&N) check=0
+ctrl id=1076 class=Button style=0x50010000 visible=1 enabled=1 px=224,92,65,21 text=---(&S) check=0
+ctrl id=1139 class=Button style=0x58010000 visible=1 enabled=0 px=224,113,65,21 text=上⇒(&Q) check=0
+ctrl id=1591 class=Button style=0x58010000 visible=1 enabled=0 px=224,134,65,21 text=下⇒(&A) check=0
+ctrl id=1138 class=Button style=0x58010000 visible=1 enabled=0 px=224,155,65,21 text=>>(&B) check=0
+ctrl id=1141 class=Button style=0x58010000 visible=1 enabled=0 px=224,182,65,21 text=↑(&U) check=0
+ctrl id=1142 class=Button style=0x58010000 visible=1 enabled=0 px=224,203,65,21 text=↓(&O) check=0
+ctrl id=1592 class=Button style=0x58010000 visible=1 enabled=0 px=224,224,65,21 text=→(&R) check=0
+ctrl id=1593 class=Button style=0x58010000 visible=1 enabled=0 px=224,245,65,21 text=←(&L) check=0
+ctrl id=1595 class=Button style=0x50010000 visible=1 enabled=1 px=224,285,65,21 text=全開(&H) check=0
+ctrl id=1596 class=Button style=0x50010000 visible=1 enabled=1 px=224,306,65,21 text=全閉(&Z) check=0
+ctrl id=1159 class=Button style=0x50030000 visible=1 enabled=1 px=7,333,102,21 text=インポート(&I)... check=0
+ctrl id=1160 class=Button style=0x50010000 visible=1 enabled=1 px=112,333,102,21 text=エクスポート(&X)... check=0
+ctrl id=1597 class=Button style=0x50010000 visible=1 enabled=1 px=217,333,77,21 text=検査(&T) check=0
+ctrl id=1449 class=Button style=0x50030000 visible=1 enabled=1 px=343,333,77,21 text=クリア(&C) check=0
+ctrl id=1578 class=Button style=0x50010000 visible=1 enabled=1 px=429,333,77,21 text=初期設定(&E) check=0
+taborder 1109,1107,1594,1589,1590,1076,1595,1596,1159,1160,1597,1449,1578
+page 3 ツールバー
+size px=513,360
+ctrl id=1330 class=Static style=0x50020002 visible=1 enabled=1 px=7,6,89,15 text=種別(&K)
+ctrl id=1109 class=ComboBox style=0x50010603 visible=1 enabled=1 px=98,3,123,23 text=ファイル操作系 count=18 sel=0 items=ファイル操作系|編集系|カーソル移動系|選択系|矩形選択系|クリップボード系|挿入系|変換系|検索系|モード切り替え系|設定系|マクロ系|ウィンドウ系|支援|その他|外部マクロ|カスタムメニュー|プラグイン
+ctrl id=1329 class=Static style=0x50020000 visible=1 enabled=1 px=5,23,70,15 text=機能(&F)
+ctrl id=1107 class=ListBox style=0x50210111 visible=1 enabled=1 px=5,38,215,299 text= count=38 sel=-1 items=|||||||||ń|||||\t|@|\n||| ||\r|||||||||A|B|R|C|S|?||
+ctrl id=1039 class=Button style=0x50010003 visible=1 enabled=1 px=354,3,128,15 text=フラットなボタン(&L) check=0
+ctrl id=1334 class=Static style=0x50020000 visible=1 enabled=1 px=287,23,81,15 text=ツールバー(&T)
+ctrl id=1135 class=ListBox style=0x50210111 visible=1 enabled=1 px=287,38,215,299 text= count=25 sel=0 items=|||||!|"||W|X||á|â|ã|ä|å|æ||è||Ĉ|ĉ|Ċ||Ś
+ctrl id=1069 class=Button style=0x50030000 visible=1 enabled=1 px=226,48,58,21 text=削除(&D) check=0
+ctrl id=1076 class=Button style=0x50010000 visible=1 enabled=1 px=226,77,58,21 text=---(&S) check=0
+ctrl id=1139 class=Button style=0x58010000 visible=1 enabled=0 px=226,107,58,21 text=→(&A) check=0
+ctrl id=1138 class=Button style=0x58010000 visible=1 enabled=0 px=226,128,58,21 text=>>(&B) check=0
+ctrl id=1141 class=Button style=0x58010000 visible=1 enabled=0 px=226,158,58,21 text=↑(&U) check=0
+ctrl id=1142 class=Button style=0x50010000 visible=1 enabled=1 px=226,179,58,21 text=↓(&O) check=0
+ctrl id=1080 class=Button style=0x50010000 visible=1 enabled=1 px=226,227,58,21 text=折返(&W) check=0
+taborder 1109,1107,1039,1135,1069,1076,1142,1080
+page 4 タブバー
+size px=513,360
+ctrl id=1249 class=Button style=0x50010003 visible=1 enabled=1 px=12,17,194,15 text=タブバーを表示する(&D) check=0
+ctrl id=1403 class=Button style=0x58010003 visible=1 enabled=0 px=26,60,418,15 text=ウィンドウをまとめてグループ化する(&B) check=1
+ctrl id=1511 class=Button style=0x58010003 visible=1 enabled=0 px=42,80,396,15 text=最後のファイルを閉じたとき(無題)文書を残す(&R) check=1
+ctrl id=1513 class=Button style=0x58010003 visible=1 enabled=0 px=42,99,396,15 text=ウィンドウの閉じるボタンは現在のファイルのみ閉じる(&C) check=0
+ctrl id=1612 class=Button style=0x58010003 visible=1 enabled=0 px=42,119,298,15 text=外部から起動するときは新しいウインドウで開く(&O) check=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=12,41,490,102 text=動作モード check=0
+ctrl id=1053 class=Button style=0x58010003 visible=1 enabled=0 px=26,173,110,15 text=アイコン表示(&I) check=0
+ctrl id=1378 class=Button style=0x58010003 visible=1 enabled=0 px=140,173,68,15 text=等幅(&E) check=0
+ctrl id=1669 class=Static style=0x58020000 visible=1 enabled=0 px=217,174,84,15 text=閉じるボタン(&X)
+ctrl id=1653 class=ComboBox style=0x58010203 visible=1 enabled=0 px=303,170,81,23 text=なし count=3 sel=0 items=なし|常に表示|自動表示
+ctrl id=1613 class=Button style=0x58010000 visible=1 enabled=0 px=406,170,89,21 text=フォント(&F)... check=0
+ctrl id=1636 class=Static style=0x58020002 visible=1 enabled=0 px=179,191,315,18 text=Segoe UI(9pt)
+ctrl id=1529 class=Button style=0x58010003 visible=1 enabled=0 px=26,194,149,15 text=タブ一覧をソートする(&S) check=1
+ctrl id=1682 class=Button style=0x58010003 visible=1 enabled=0 px=26,212,105,15 text=多段(&M) check=0
+ctrl id=1680 class=Static style=0x58020002 visible=1 enabled=0 px=140,215,70,15 text=表示位置(&P)
+ctrl id=1681 class=ComboBox style=0x58010203 visible=1 enabled=0 px=217,210,81,23 text=上 count=2 sel=0 items=上|下
+ctrl id=1670 class=Static style=0x58020000 visible=1 enabled=0 px=26,240,70,15 text=タイトル(&T)
+ctrl id=1455 class=Edit style=0x58010080 visible=1 enabled=0 px=98,236,396,21 text=${w?【Grep】$h$:【アウトプット】$:$f$n$}${U?(更新)$}${R?(ビューモード)$:(上書き禁止)$}${M?【キーマクロの記録中】$}
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=12,153,490,114 text=タブの外観 check=0
+ctrl id=1515 class=Button style=0x58010003 visible=1 enabled=0 px=26,294,222,15 text=マウスホイールでタブ切替(&W) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=12,276,490,42 text=その他 check=0
+taborder 1249
+page 5 ステータスバー
+size px=513,360
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=5,5,499,138 text=表示文字コードの指定 check=0
+ctrl id=1521 class=Button style=0x50010003 visible=1 enabled=1 px=12,24,359,15 text=SJIS, Latin1等で文字コード値をUnicodeで表示する(&S) check=0
+ctrl id=1522 class=Button style=0x50010003 visible=1 enabled=1 px=12,48,359,15 text=JISで文字コード値をUnicodeで表示する(&J) check=0
+ctrl id=1523 class=Button style=0x50010003 visible=1 enabled=1 px=12,72,359,15 text=EUCで文字コード値をUnicodeで表示する(&E) check=0
+ctrl id=1524 class=Button style=0x50010003 visible=1 enabled=1 px=12,96,359,15 text=UTF-8およびCESU-8をコードポイントで表示する(&8) check=1
+ctrl id=1525 class=Button style=0x50010003 visible=1 enabled=1 px=12,120,359,15 text=サロゲートペアをコードポイントで表示する(&P) check=1
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=5,147,499,71 text=表示文字数の指定 check=0
+ctrl id=1559 class=Button style=0x50010003 visible=1 enabled=1 px=12,168,480,15 text=選択文字数を文字単位ではなくバイト単位で表示する(&B)　※高負荷のため非推奨 check=0
+ctrl id=1722 class=Button style=0x50010003 visible=1 enabled=1 px=12,192,480,15 text=現在桁をルーラー単位ではなく文字単位で表示する(&C) check=0
+taborder 1521,1522,1523,1524,1525,1559,1722
+page 6 編集
+size px=513,360
+ctrl id=1114 class=Button style=0x50010003 visible=1 enabled=1 px=14,24,229,15 text=折り返し行に改行を付けてコピー(&C) check=0
+ctrl id=1256 class=Button style=0x50010003 visible=1 enabled=1 px=14,44,229,15 text=コピーしたら選択解除(&R) check=0
+ctrl id=1261 class=Button style=0x50010003 visible=1 enabled=1 px=14,63,229,15 text=選択なしでコピーを可能にする(&E) check=1
+ctrl id=1258 class=Button style=0x50010003 visible=1 enabled=1 px=14,83,229,15 text=ラインモード貼り付けを可能にする(&L) check=1
+ctrl id=1611 class=Button style=0x50010003 visible=1 enabled=1 px=14,102,229,15 text=改行コードを変換して貼り付ける(&P) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,5,240,122 text=コピー check=0
+ctrl id=1254 class=Button style=0x50010003 visible=1 enabled=1 px=14,156,229,15 text=ドラッグ && ドロップ編集する(&D) check=1
+ctrl id=1255 class=Button style=0x50010003 visible=1 enabled=1 px=14,176,229,15 text=ドロップ元にする(&S) check=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,137,240,65 text=ドラッグ && ドロップ check=0
+ctrl id=1267 class=Button style=0x50010003 visible=1 enabled=1 px=14,234,229,15 text=改行コードは上書きしない(&N) check=1
+ctrl id=1632 class=Button style=0x50010003 visible=1 enabled=1 px=14,254,229,15 text=文字幅に合わせてスペースを詰める(&F) check=0
+ctrl id=1683 class=Button style=0x50010003 visible=1 enabled=1 px=14,273,229,15 text=矩形入力で選択範囲を削除する(&G) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,215,240,87 text=上書きモード check=0
+ctrl id=1259 class=Button style=0x50010003 visible=1 enabled=1 px=261,27,210,15 text=クリックで&URLを選択する check=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=252,5,249,53 text=クリッカブルURL check=0
+ctrl id=1627 class=Button style=0x50010009 visible=1 enabled=1 px=261,81,158,15 text=カレントフォルダー(&U) check=1
+ctrl id=1628 class=Button style=0x50000009 visible=1 enabled=1 px=261,104,158,15 text=最近使ったフォルダー(&M) check=0
+ctrl id=1629 class=Button style=0x50000009 visible=1 enabled=1 px=261,126,158,15 text=指定フォルダー(&F) check=0
+ctrl id=1630 class=Edit style=0x58010080 visible=1 enabled=0 px=261,150,194,18 text=%Personal%\\
+ctrl id=1631 class=Button style=0x58010000 visible=1 enabled=0 px=457,150,16,18 text=... check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=252,62,249,119 text=ファイルダイアログの初期位置 check=0
+ctrl id=1737 class=Button style=0x50010003 visible=1 enabled=1 px=261,192,240,15 text=Vistaスタイルのファイルダイアログ(&I) check=1
+ctrl id=1672 class=Button style=0x50010003 visible=1 enabled=1 px=261,237,235,15 text=改行コードNEL, PS, LSを有効にする(&O) check=0
+ctrl id=1717 class=Button style=0x50010003 visible=1 enabled=1 px=261,257,235,15 text=矩形選択移動で選択をロックする(&B) check=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=252,218,249,63 text=その他 check=0
+taborder 1114,1256,1261,1258,1611,1254,1255,1267,1632,1683,1259,1627,1737,1672,1717
+page 7 ファイル
+size px=513,360
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=14,27,84,15 text=排他制御(&H)
+ctrl id=1029 class=ComboBox style=0x50010203 visible=1 enabled=1 px=105,24,147,23 text=しない count=3 sel=0 items=しない|上書きを禁止する|読み書きを禁止する
+ctrl id=1266 class=Button style=0x50010003 visible=1 enabled=1 px=14,50,105,15 text=更新の監視(&W) check=1
+ctrl id=1620 class=Static style=0x50020000 visible=1 enabled=1 px=119,50,109,15 text=自動読込時遅延(&A)
+ctrl id=1621 class=Edit style=0x50012082 visible=1 enabled=1 px=228,50,37,18 text=0
+ctrl id=1622 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=263,50,18,18 text=Spin1 pos=0
+ctrl id=1030 class=Button style=0x50010003 visible=1 enabled=1 px=14,69,270,15 text=上書き禁止検出時は編集禁止にする(&N) check=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,5,285,86 text=ファイルの排他制御 check=0
+ctrl id=1253 class=Button style=0x50010003 visible=1 enabled=1 px=306,24,194,15 text=無変更でも上書きする(&S) check=0
+ctrl id=1082 class=Button style=0x50010003 visible=1 enabled=1 px=306,47,147,15 text=自動的に保存する(&U) check=0
+ctrl id=1325 class=Static style=0x58000000 visible=1 enabled=0 px=326,71,54,15 text=間隔は(&I)
+ctrl id=1086 class=Edit style=0x58012082 visible=1 enabled=0 px=383,68,37,18 text=5
+ctrl id=1348 class=msctls_updown32 style=0x58000036 visible=1 enabled=0 px=418,68,18,18 text=Spin1 pos=5
+ctrl id=1326 class=Static style=0x58000000 visible=1 enabled=0 px=438,71,37,15 text=分ごと
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=298,5,207,86 text=ファイルの保存 check=0
+ctrl id=1507 class=Button style=0x50010003 visible=1 enabled=1 px=14,116,233,15 text=新規から保存時は全ファイル表示(&O) check=1
+ctrl id=1508 class=Button style=0x50010003 visible=1 enabled=1 px=249,116,249,15 text=新規以外から保存時は全ファイル表示(&F) check=1
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=5,98,499,42 text=「名前を付けて保存」でファイルの種類が[ユーザー指定]のときのファイル一覧表示 check=0
+ctrl id=1264 class=Button style=0x50010003 visible=1 enabled=1 px=14,165,261,15 text=ファイルのドロップは「閉じて開く」にする(&L) check=0
+ctrl id=1327 class=Static style=0x50000000 visible=1 enabled=1 px=32,189,177,15 text=ファイルのドロップは一度に&MAX
+ctrl id=1265 class=Edit style=0x50012082 visible=1 enabled=1 px=215,186,28,18 text=8
+ctrl id=1168 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=241,186,18,18 text=Spin1 pos=8
+ctrl id=1328 class=Static style=0x50000000 visible=1 enabled=1 px=264,189,72,15 text=個までとする
+ctrl id=1352 class=Static style=0x50020000 visible=1 enabled=1 px=282,167,203,15 text=←注：ドロップファイルは1つのみ有効
+ctrl id=1353 class=Button style=0x50010003 visible=1 enabled=1 px=14,210,305,15 text=ファイルを開いたときにカーソル位置を復元する(&C) check=1
+ctrl id=1358 class=Button style=0x50010003 visible=1 enabled=1 px=14,233,375,15 text=ファイルを開いたときにブックマークを復元する(&B) check=1
+ctrl id=1356 class=Button style=0x50010003 visible=1 enabled=1 px=14,254,404,15 text=ファイルを開いたときにMIMEエンコードされたヘッダーをデコードする(&D) check=0
+ctrl id=1476 class=Button style=0x50010003 visible=1 enabled=1 px=14,273,390,20 text=前回と異なる文字コードのとき問い合わせを行う(&Q) check=1
+ctrl id=1477 class=Button style=0x50010003 visible=1 enabled=1 px=14,297,390,15 text=開こうとしたファイルが存在しないとき警告する(&E) check=0
+ctrl id=1554 class=Button style=0x50010003 visible=1 enabled=1 px=14,321,292,15 text=開こうとしたファイルが大きい場合に警告する(&T) check=0
+ctrl id=1553 class=Edit style=0x58012082 visible=1 enabled=0 px=317,318,37,18 text=10
+ctrl id=1552 class=msctls_updown32 style=0x58000036 visible=1 enabled=0 px=352,318,18,18 text=Spin1 pos=10
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=375,321,44,15 text=MBから
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,146,499,203 text=ファイルオープン check=0
+taborder 1029,1266,1621,1030,1253,1082,1507,1508,1264,1265,1353,1358,1356,1476,1477,1554
+page 8 ファイル名表示
+size px=513,360
+ctrl id=1684 class=Button style=0x50010003 visible=1 enabled=1 px=11,5,175,15 text=長いパスの省略表示(&L) check=1
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=191,6,79,15 text=文字数(&N)
+ctrl id=1685 class=Edit style=0x50012000 visible=1 enabled=1 px=271,5,53,20 text=100
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=11,30,494,270 text=ファイル名の簡易表示(&I) check=0
+ctrl id=1438 class=SysListView32 style=0x5001810D visible=1 enabled=1 px=21,53,403,176 text=List1 columns=置換前@241|置換後@141 count=7
+  row *%DeskTop%\\	デスクトップ\\
+  row %Personal%\\	マイドキュメント\\
+  row %Cache%\\Content.IE5\\	IEキャッシュ\\
+  row %TEMP%\\	TEMP\\
+  row %Common DeskTop%\\	共有デスクトップ\\
+  row %Common Documents%\\	共有ドキュメント\\
+  row %AppData%\\	アプリデータ\\
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=23,242,65,15 text=置換前(&F)
+ctrl id=1439 class=Edit style=0x50010080 visible=1 enabled=1 px=88,240,334,20 text=%DeskTop%\\
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=23,270,65,15 text=置換後(&R)
+ctrl id=1074 class=Edit style=0x50010080 visible=1 enabled=1 px=88,266,334,20 text=デスクトップ\\
+ctrl id=1434 class=Button style=0x50010000 visible=1 enabled=1 px=429,185,67,23 text=挿入(&S) check=0
+ctrl id=1435 class=Button style=0x50010000 visible=1 enabled=1 px=429,212,67,23 text=追加(&A) check=0
+ctrl id=1436 class=Button style=0x50010000 visible=1 enabled=1 px=429,239,67,23 text=更新(&E) check=0
+ctrl id=1437 class=Button style=0x50010000 visible=1 enabled=1 px=429,266,67,23 text=削除(&D) check=0
+ctrl id=1430 class=Button style=0x50010000 visible=1 enabled=1 px=429,65,67,23 text=先頭(&T) check=0
+ctrl id=1431 class=Button style=0x50010000 visible=1 enabled=1 px=429,92,67,23 text=上へ(&U) check=0
+ctrl id=1432 class=Button style=0x50010000 visible=1 enabled=1 px=429,119,67,23 text=下へ(&G) check=0
+ctrl id=1433 class=Button style=0x50010000 visible=1 enabled=1 px=429,146,67,23 text=最終(&B) check=0
+taborder 1684,1685,1438,1439,1074,1434,1435,1436,1437,1430,1431,1432,1433
+page 9 バックアップ
+size px=513,360
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,5,499,311 text=バックアップの作成 check=0
+ctrl id=1034 class=Button style=0x50010003 visible=1 enabled=1 px=14,24,238,15 text=保存時にバックアップを作成する(&K) check=0
+ctrl id=1498 class=Button style=0x58010003 visible=1 enabled=0 px=21,48,138,15 text=詳細設定する(&A) check=0
+ctrl id=1496 class=Edit style=0x58010080 visible=1 enabled=0 px=42,66,446,20 text=
+ctrl id=1044 class=Button style=0x58030009 visible=1 enabled=0 px=21,99,249,15 text=拡張子を .bakに変更したもの(1世代 &B) check=0
+ctrl id=1045 class=Button style=0x58000009 visible=1 enabled=0 px=21,120,273,15 text=拡張子を連番(.b00～b98)に変更したもの(&G) check=0
+ctrl id=1294 class=Button style=0x58010009 visible=1 enabled=0 px=21,159,357,15 text=ファイル名の後ろに保存時の日付・時刻を付加したもの(&E) check=1
+ctrl id=1301 class=Button style=0x58000009 visible=1 enabled=0 px=21,180,403,15 text=ファイル名の後ろに前回の保存時の日付・時刻を付加したもの(&U) check=0
+ctrl id=1350 class=Button style=0x58010003 visible=1 enabled=0 px=284,99,168,15 text=元の拡張子を保存(&R) check=0
+ctrl id=1323 class=Static style=0x58020000 visible=1 enabled=0 px=39,141,159,15 text=保存する世代数(1-99 &N)
+ctrl id=1307 class=Edit style=0x58012082 visible=1 enabled=0 px=186,138,33,18 text=10
+ctrl id=1347 class=msctls_updown32 style=0x58000036 visible=1 enabled=0 px=217,138,18,18 text=Spin1 pos=10
+ctrl id=1051 class=Button style=0x58010003 visible=1 enabled=0 px=39,198,61,15 text=西暦(&Y) check=1
+ctrl id=1075 class=Button style=0x58010003 visible=1 enabled=0 px=105,198,60,15 text=月(&M) check=1
+ctrl id=1079 class=Button style=0x58010003 visible=1 enabled=0 px=170,198,60,15 text=日(&D) check=1
+ctrl id=1054 class=Button style=0x58010003 visible=1 enabled=0 px=235,198,60,15 text=時(&H) check=0
+ctrl id=1055 class=Button style=0x58010003 visible=1 enabled=0 px=299,198,54,15 text=分(&I) check=0
+ctrl id=1056 class=Button style=0x58010003 visible=1 enabled=0 px=359,198,58,15 text=秒(&S) check=0
+ctrl id=-1 class=Static style=0x40020000 visible=0 enabled=1 px=21,90,474,125 text=
+ctrl id=1499 class=Button style=0x48030009 visible=0 enabled=0 px=21,156,194,15 text=保存時の日付・時刻を使用 check=1
+ctrl id=1500 class=Button style=0x48000009 visible=0 enabled=0 px=21,177,261,15 text=前回のファイル更新時の日付・時刻を使用 check=0
+ctrl id=1501 class=Static style=0x48021000 visible=0 enabled=0 px=289,113,201,75 text=$x : x個上のフォルダー名(0-9)\r* : 拡張子\r\r%Y/%m/%d : 年月日 %y西暦(2桁) \r%H:%M:%S: 時分秒   \r%% : '%'記号\r
+ctrl id=1058 class=Button style=0x58010003 visible=1 enabled=0 px=21,222,187,15 text=指定フォルダーに作成する(&P) check=0
+ctrl id=1497 class=Button style=0x58010003 visible=1 enabled=0 px=210,222,233,15 text=リムーバブルメディアのみ(&L) check=0
+ctrl id=1324 class=Static style=0x58020000 visible=1 enabled=0 px=35,243,91,15 text=フォルダー名(&F)
+ctrl id=1062 class=Edit style=0x58010080 visible=1 enabled=0 px=128,240,341,18 text=\\
+ctrl id=1067 class=Button style=0x58010000 visible=1 enabled=0 px=474,240,16,18 text=&... check=0
+ctrl id=1083 class=Button style=0x58010003 visible=1 enabled=0 px=21,264,263,15 text=バックアップファイルをごみ箱に放り込む(&X) check=0
+ctrl id=1057 class=Button style=0x58010003 visible=1 enabled=0 px=21,294,182,15 text=作成前に確認する(&V) check=1
+taborder 1034
+page 10 書式
+size px=513,360
+ctrl id=1285 class=Button style=0x50030009 visible=1 enabled=1 px=14,27,72,15 text=標準(&S) check=1
+ctrl id=1286 class=Button style=0x50000009 visible=1 enabled=1 px=89,27,91,15 text=カスタム(&C) check=0
+ctrl id=1340 class=Static style=0x58020000 visible=1 enabled=0 px=186,29,14,15 text=&D:
+ctrl id=1291 class=Edit style=0x58010080 visible=1 enabled=0 px=201,26,144,18 text=yyyy'年'M'月'd'日('dddd')'
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,5,348,53 text=日付書式 check=0
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=366,11,47,15 text=表示例
+ctrl id=1287 class=Edit style=0x50000880 visible=1 enabled=1 px=366,26,135,18 text=2026年12月5日
+ctrl id=1288 class=Button style=0x50030009 visible=1 enabled=1 px=14,87,72,15 text=標準(&N) check=1
+ctrl id=1289 class=Button style=0x50000009 visible=1 enabled=1 px=89,87,91,15 text=カスタム(&U) check=0
+ctrl id=1341 class=Static style=0x58020000 visible=1 enabled=0 px=186,89,14,15 text=&T:
+ctrl id=1072 class=Edit style=0x58010080 visible=1 enabled=0 px=201,86,144,18 text=tthh'時'mm'分'ss'秒'
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,65,348,53 text=時刻書式 check=0
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=366,71,47,15 text=表示例
+ctrl id=1290 class=Edit style=0x50000880 visible=1 enabled=1 px=366,86,135,18 text=10:46:42
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,125,495,78 text=見出し記号(&R) check=0
+ctrl id=1180 class=Edit style=0x50230044 visible=1 enabled=1 px=14,143,476,47 text=１２３４５６７８９０（(［[「『【■□▲△▼▽◆◇○◎●§・※☆★第①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ一二三四五六七八九十壱弐参伍
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,210,495,48 text=引用符(&Q) check=0
+ctrl id=1181 class=Edit style=0x50030080 visible=1 enabled=1 px=14,228,473,18 text=> 
+taborder 1285,1288,1180,1181
+page 11 検索
+size px=513,360
+ctrl id=1514 class=Button style=0x50010403 visible=1 enabled=1 px=14,32,357,18 text=カーソル位置の文字列をデフォルトの検索文字列にする(&C) check=1
+ctrl id=1616 class=Button style=0x50010003 visible=1 enabled=1 px=14,50,366,18 text=次・前検索で他のビューでの検索条件変更を引き継ぐ(&I) check=1
+ctrl id=1516 class=Static style=0x50020000 visible=1 enabled=1 px=14,75,163,15 text=正規表現ライブラリ指定(&L)
+ctrl id=1518 class=Static style=0x50020000 visible=1 enabled=1 px=14,93,481,21 text=bregonig.dll Ver.4.20 with Onigmo 6.2.0
+ctrl id=1517 class=Edit style=0x50010080 visible=1 enabled=1 px=193,71,284,20 text=
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,11,499,105 text=検索／置換／Grep check=0
+ctrl id=1262 class=Button style=0x50010003 visible=1 enabled=1 px=14,141,228,15 text=Grepモードで保存確認する(&V) check=0
+ctrl id=1463 class=Button style=0x50010003 visible=1 enabled=1 px=14,159,194,15 text=リアルタイムで表示する(&R) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,120,499,63 text=Grep check=0
+ctrl id=1007 class=Button style=0x50010003 visible=1 enabled=1 px=14,213,191,15 text=エンターキーでタグジャンプ(&E) check=1
+ctrl id=1015 class=Button style=0x50010003 visible=1 enabled=1 px=14,231,201,15 text=ダブルクリックでタグジャンプ(&W) check=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,191,499,69 text=Grep結果からのタグジャンプ check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,267,499,78 text=タグジャンプ check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=14,288,196,15 text=タグファイルの検索(&T):
+ctrl id=1686 class=ComboBox style=0x50010643 visible=1 enabled=1 px=217,285,273,23 text=ヒットしたら次のファイルを検索しない count=3 sel=1 items=次のファイルを検索しない|ヒットしたら次のファイルを検索しない|次のファイルを検索する
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=14,315,196,15 text=キーワード指定のタグファイル検索(&K):
+ctrl id=1687 class=ComboBox style=0x50010643 visible=1 enabled=1 px=217,312,273,23 text=次のファイルを検索する count=4 sel=3 items=次のファイルを検索しない|ヒットしたら次のファイルを検索しない|完全一致でヒットしたら次のファイルを検索しない|次のファイルを検索する
+taborder 1514,1616,1517,1262,1463,1007,1015,1686,1687
+page 12 キー割り当て
+size px=513,360
+ctrl id=1330 class=Static style=0x50020002 visible=1 enabled=1 px=7,6,89,15 text=種別(&K)
+ctrl id=1109 class=ComboBox style=0x50010643 visible=1 enabled=1 px=105,3,119,23 text=ファイル操作系 count=18 sel=0 items=ファイル操作系|編集系|カーソル移動系|選択系|矩形選択系|クリップボード系|挿入系|変換系|検索系|モード切り替え系|設定系|マクロ系|ウィンドウ系|支援|その他|外部マクロ|カスタムメニュー|プラグイン
+ctrl id=1329 class=Static style=0x50020000 visible=1 enabled=1 px=5,27,72,15 text=機能(&F)
+ctrl id=1107 class=ListBox style=0x50210101 visible=1 enabled=1 px=5,42,217,215 text= count=38 sel=-1 items=新規作成|新規ウインドウを開く|開く...|開く(ドロップダウン)...|上書き保存|名前を付けて保存...|すべて上書き保存|閉じて(無題)|閉じて開く...|閉じる|保存して閉じる|開き直す|SJISで開き直す|JISで開き直す|EUCで開き直す|Latin1で開き直す|UTF-16で開き直す|UTF-16BEで開き直す|UTF-8で開き直す|CESU-8で開き直す|UTF-7で開き直す|印刷...|印刷プレビュー|印刷ページ設定...|同名のC/C++ヘッダー(ソース)を開く|SQL*Plusをアクティブ表示|SQL*Plusで実行|ブラウズ|ビューモード|ファイルのプロパティ|ファイルの場所を開く|コマンドプロンプトを開く|管理者としてコマンドプロンプトを開く|PowerShellを開く|管理者としてPowerShellを開く|プロファイルマネージャ|編集の全終了|サクラエディタの全終了
+ctrl id=1337 class=Static style=0x50000000 visible=1 enabled=1 px=11,260,198,15 text=機能に割り当てられているキー(&G)
+ctrl id=1127 class=ListBox style=0x50030103 visible=1 enabled=1 px=5,276,217,50 text= count=0 sel=-1 items=
+ctrl id=1159 class=Button style=0x50030000 visible=1 enabled=1 px=299,3,102,21 text=インポート(&I)... check=0
+ctrl id=1160 class=Button style=0x50010000 visible=1 enabled=1 px=404,3,102,21 text=エクスポート(&X)... check=0
+ctrl id=1336 class=Static style=0x50020000 visible=1 enabled=1 px=287,27,44,15 text=キー(&Y)
+ctrl id=1112 class=ListBox style=0x50211101 visible=1 enabled=1 px=289,42,217,246 text= count=100 sel=0 items=ダブルクリック|右クリック|中クリック|左サイドクリック|右サイドクリック|トリプルクリック|クアドラプルクリック|ホイールアップ|ホイールダウン|ホイール左|ホイール右|F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12|F13|F14|F15|F16|F17|F18|F19|F20|F21|F22|F23|F24|Tab|Enter|Esc|BkSp|Ins|Del|Home|End(Help)|←|↑|→|↓|PgDn(RollUp)|PgUp(RollDn)|Space|0|1|2|3|4|5|6|7|8|9|A|B|C|D|E|F|G|H|I|J|K|L|M|N|O|P|Q|R|S|T|U|V|W|X|Y|Z|-|^(英語')|\\|@(英語`)|[|;|:|]|,|.|/|_|_(PC-98)|アプリキー
+ctrl id=1037 class=Button style=0x50010003 visible=1 enabled=1 px=235,57,44,15 text=&Shift check=0
+ctrl id=1113 class=Button style=0x50010003 visible=1 enabled=1 px=235,80,44,15 text=&Ctrl check=0
+ctrl id=1052 class=Button style=0x50010003 visible=1 enabled=1 px=235,102,44,15 text=A&Lt check=0
+ctrl id=1338 class=Static style=0x50020000 visible=1 enabled=1 px=291,291,210,15 text=キーに割り当てられている機能
+ctrl id=1237 class=Edit style=0x50020880 visible=1 enabled=1 px=287,308,207,18 text=現在位置の単語選択
+ctrl id=1238 class=Button style=0x58030000 visible=1 enabled=0 px=226,285,60,21 text=割当(&B) check=0
+ctrl id=1012 class=Button style=0x50010000 visible=1 enabled=1 px=226,306,60,21 text=解除(&R) check=0
+taborder 1109,1107,1127,1159,1160,1112,1037,1113,1052,1012
+page 13 カスタムメニュー
+size px=513,360
+ctrl id=1330 class=Static style=0x50020002 visible=1 enabled=1 px=7,6,91,15 text=種別(&K)
+ctrl id=1109 class=ComboBox style=0x50010603 visible=1 enabled=1 px=105,3,119,23 text=ファイル操作系 count=19 sel=0 items=ファイル操作系|編集系|カーソル移動系|選択系|矩形選択系|クリップボード系|挿入系|変換系|検索系|モード切り替え系|設定系|マクロ系|ウィンドウ系|支援|その他|外部マクロ|カスタムメニュー|プラグイン|特別機能
+ctrl id=1329 class=Static style=0x50000000 visible=1 enabled=1 px=5,24,70,15 text=機能(&F)
+ctrl id=1107 class=ListBox style=0x50210101 visible=1 enabled=1 px=5,41,217,267 text= count=38 sel=-1 items=新規作成|新規ウインドウを開く|開く...|開く(ドロップダウン)...|上書き保存|名前を付けて保存...|すべて上書き保存|閉じて(無題)|閉じて開く...|閉じる|保存して閉じる|開き直す|SJISで開き直す|JISで開き直す|EUCで開き直す|Latin1で開き直す|UTF-16で開き直す|UTF-16BEで開き直す|UTF-8で開き直す|CESU-8で開き直す|UTF-7で開き直す|印刷...|印刷プレビュー|印刷ページ設定...|同名のC/C++ヘッダー(ソース)を開く|SQL*Plusをアクティブ表示|SQL*Plusで実行|ブラウズ|ビューモード|ファイルのプロパティ|ファイルの場所を開く|コマンドプロンプトを開く|管理者としてコマンドプロンプトを開く|PowerShellを開く|管理者としてPowerShellを開く|プロファイルマネージャ|編集の全終了|サクラエディタの全終了
+ctrl id=1332 class=Static style=0x50020002 visible=1 enabled=1 px=327,6,54,15 text=選択(&C)
+ctrl id=1176 class=ComboBox style=0x50010603 visible=1 enabled=1 px=387,3,119,23 text=右クリックメニュー count=25 sel=0 items=右クリックメニュー|メニュー1|メニュー2|メニュー3|メニュー4|メニュー5|メニュー6|メニュー7|メニュー8|メニュー9|メニュー10|メニュー11|メニュー12|メニュー13|メニュー14|メニュー15|メニュー16|メニュー17|メニュー18|メニュー19|メニュー20|メニュー21|メニュー22|メニュー23|タブメニュー
+ctrl id=1335 class=Static style=0x50000000 visible=1 enabled=1 px=249,24,112,15 text=メニュー名(&N)
+ctrl id=1357 class=Edit style=0x50010080 visible=1 enabled=1 px=256,41,191,21 text=
+ctrl id=1381 class=Button style=0x50010000 visible=1 enabled=1 px=452,41,53,21 text=設定(&R) check=0
+ctrl id=1331 class=Static style=0x50000000 visible=1 enabled=1 px=249,66,65,15 text=メニュー(&M)
+ctrl id=1135 class=ListBox style=0x50210101 visible=1 enabled=1 px=287,81,215,227 text= count=30 sel=0 items=元に戻す(U)|やり直し(R)| ─────────────|切り取り(T)|コピー(C)|貼り付け(P)|削除(D)| ─────────────|CRLF改行でコピー(L)|折り返し位置に改行をつけてコピー(H)|矩形貼り付け(X)| ─────────────|すべて選択(A)| ─────────────|タグジャンプ(G)|タグジャンプバック(B)| ─────────────|選択範囲内全行コピー(@)|選択範囲内全行引用符付きコピー(.)| ─────────────|このファイル名をコピー(F)|このファイルのパス名をコピー(\\)|このファイルのフォルダー名をコピー(O)| ─────────────|ファイルの場所を開く(E)|コマンドプロンプトを開く(W)|管理者としてコマンドプロンプトを開く(w)|PowerShellを開く(P)|管理者としてPowerShellを開く(p)|ファイルのプロパティ(F)
+ctrl id=1069 class=Button style=0x50030000 visible=1 enabled=1 px=228,93,53,21 text=削除(&D) check=0
+ctrl id=1076 class=Button style=0x50012000 visible=1 enabled=1 px=228,122,53,21 text=---(&S) check=0
+ctrl id=1139 class=Button style=0x58010000 visible=1 enabled=0 px=224,152,60,21 text=→(&A) check=0
+ctrl id=1138 class=Button style=0x58012000 visible=1 enabled=0 px=224,173,60,21 text=>>(&B) check=0
+ctrl id=1141 class=Button style=0x58010000 visible=1 enabled=0 px=224,203,60,21 text=↑(&U) check=0
+ctrl id=1142 class=Button style=0x50010000 visible=1 enabled=1 px=224,224,60,21 text=↓(&O) check=0
+ctrl id=1333 class=Static style=0x50020000 visible=1 enabled=1 px=305,312,200,15 text=↑ダブルクリックでアクセスキー設定可
+ctrl id=1660 class=Button style=0x50010003 visible=1 enabled=1 px=287,330,200,15 text=サブメニューとして表示(&S) check=1
+ctrl id=1159 class=Button style=0x50030000 visible=1 enabled=1 px=5,312,102,21 text=インポート(&I)... check=0
+ctrl id=1160 class=Button style=0x50010000 visible=1 enabled=1 px=112,312,102,21 text=エクスポート(&X)... check=0
+taborder 1109,1107,1176,1357,1381,1135,1069,1076,1142,1660,1159,1160
+page 14 強調キーワード
+size px=513,360
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=5,9,65,15 text=セット名(&N)
+ctrl id=1164 class=ComboBox style=0x50010203 visible=1 enabled=1 px=74,8,149,23 text=C/C++ count=17 sel=0 items=C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=1161 class=Button style=0x50030000 visible=1 enabled=1 px=317,8,93,21 text=セット追加(&M)... check=0
+ctrl id=1163 class=Button style=0x50010000 visible=1 enabled=1 px=413,8,91,21 text=セット削除(&R)... check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,33,499,323 text=強調キーワード(&K) check=0
+ctrl id=1165 class=SysListView32 style=0x50114A1F visible=1 enabled=1 px=14,53,480,248 text=List5 columns=@480 count=158
+  row #define
+  row #elif
+  row #elifdef
+  row #elifndef
+  row #else
+  row #embed
+  row #endif
+  row #error
+  row #if
+  row #ifdef
+  row #ifndef
+  row #include
+  row #line
+  row #pragma
+  row #undef
+  row __cplusplus
+  row __DATE__
+  row __declspec
+  row __FILE__
+  row __forceinline
+  row __func__
+  row __FUNCDNAME__
+  row __FUNCSIG__
+  row __FUNCTION__
+  row __has_cpp_attribute
+  row __has_embed
+  row __has_include
+  row __inline
+  row __LINE__
+  row __PRETTY_FUNCTION__
+  row __restrict
+  row __restrict__
+  row __TIME__
+  row __VA_ARGS__
+  row _Alignas
+  row _Alignof
+  row _Atomic
+  row _Bool
+  row _Complex
+  row _Generic
+  row _Imaginary
+  row _Noreturn
+  row _Pragma
+  row _Static_assert
+  row _Thread_local
+  row alignas
+  row alignof
+  row and
+  row and_eq
+  row asm
+  row auto
+  row bitand
+  row bitor
+  row bool
+  row break
+  row case
+  row catch
+  row char
+  row char16_t
+  row char32_t
+  row char8_t
+  row class
+  row co_await
+  row co_return
+  row co_yield
+  row compl
+  row concept
+  row const
+  row const_cast
+  row consteval
+  row constexpr
+  row constinit
+  row continue
+  row contract_assert
+  row decltype
+  row default
+  row define
+  row defined
+  row delete
+  row do
+  row double
+  row dynamic_cast
+  row elif
+  row elifdef
+  row elifndef
+  row else
+  row embed
+  row endif
+  row enum
+  row error
+  row explicit
+  row export
+  row extern
+  row false
+  row final
+  row float
+  row for
+  row friend
+  row goto
+  row if
+  row ifdef
+  row ifndef
+  row import
+  row include
+  row inline
+  row int
+  row line
+  row long
+  row module
+  row mutable
+  row namespace
+  row new
+  row noexcept
+  row not
+  row not_eq
+  row nullptr
+  row operator
+  row or
+  row or_eq
+  row override
+  row pragma
+  row private
+  row protected
+  row public
+  row register
+  row reinterpret_cast
+  row requires
+  row restrict
+  row return
+  row short
+  row signed
+  row sizeof
+  row static
+  row static_assert
+  row static_cast
+  row struct
+  row switch
+  row template
+  row this
+  row thread_local
+  row throw
+  row true
+  row try
+  row typedef
+  row typeid
+  row typename
+  row undef
+  row union
+  row unsigned
+  row using
+  row virtual
+  row void
+  row volatile
+  row warning
+  row wchar_t
+  row while
+  row xor
+  row xor_eq
+ctrl id=1158 class=Button style=0x50030000 visible=1 enabled=1 px=14,305,70,21 text=追加(&A)... check=0
+ctrl id=1162 class=Button style=0x58010000 visible=1 enabled=0 px=88,305,70,21 text=編集(&E)... check=0
+ctrl id=1070 class=Button style=0x58010000 visible=1 enabled=0 px=161,305,70,21 text=削除(&D) check=0
+ctrl id=1156 class=Button style=0x50010003 visible=1 enabled=1 px=14,332,165,15 text=英大文字小文字区別(&C) check=1
+ctrl id=1159 class=Button style=0x50030000 visible=1 enabled=1 px=291,330,102,21 text=インポート(&I)... check=0
+ctrl id=1160 class=Button style=0x50010000 visible=1 enabled=1 px=397,330,102,21 text=エクスポート(&X)... check=0
+ctrl id=1489 class=Static style=0x50020002 visible=1 enabled=1 px=236,308,249,15 text=(最大 63 文字, 登録数 158, 空き 12292 個)
+ctrl id=1490 class=Button style=0x50010000 visible=1 enabled=1 px=228,8,70,21 text=変更(&H) check=0
+ctrl id=1491 class=Button style=0x50010000 visible=1 enabled=1 px=182,330,79,21 text=整理(&O) check=0
+ctrl id=1 class=Button style=0x40010000 visible=0 enabled=1 px=319,365,88,21 text=OK check=0
+ctrl id=2 class=Button style=0x40010000 visible=0 enabled=1 px=415,365,88,21 text=キャンセル(&X) check=0
+taborder 1164,1161,1163,1165,1158,1156,1159,1160,1490,1491
+page 15 支援
+size px=513,360
+ctrl id=1282 class=Button style=0x50010003 visible=1 enabled=1 px=103,23,58,15 text=&Enter check=1
+ctrl id=1283 class=Button style=0x50010003 visible=1 enabled=1 px=163,23,49,15 text=&Tab check=0
+ctrl id=1284 class=Button style=0x50010003 visible=1 enabled=1 px=214,23,93,15 text=→(&R) check=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,5,499,45 text=入力補完機能 check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,26,79,15 text=候補決定キー
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,56,499,48 text=外部ヘルプの設定(&L) check=0
+ctrl id=1063 class=Edit style=0x50030080 visible=1 enabled=1 px=14,75,443,18 text=
+ctrl id=1087 class=Button style=0x50010000 visible=1 enabled=1 px=462,74,33,21 text=(&1)... check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,110,499,68 text=外部HTMLヘルプの設定(&P) check=0
+ctrl id=1071 class=Edit style=0x50030080 visible=1 enabled=1 px=14,134,443,18 text=
+ctrl id=1088 class=Button style=0x50010000 visible=1 enabled=1 px=462,132,33,21 text=(&2)... check=0
+ctrl id=1257 class=Button style=0x50010003 visible=1 enabled=1 px=14,158,189,15 text=ビューアを複数起動しない(&N) check=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,185,499,50 text=キーワードヘルプ check=0
+ctrl id=1637 class=Static style=0x50020002 visible=1 enabled=1 px=14,204,383,26 text=Segoe UI(9pt)
+ctrl id=1090 class=Button style=0x50010000 visible=1 enabled=1 px=406,204,89,21 text=フォント(&F)... check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,261,46,15 text=DLL(&M)
+ctrl id=1078 class=Edit style=0x50030080 visible=1 enabled=1 px=63,258,392,18 text=
+ctrl id=1092 class=Button style=0x50010000 visible=1 enabled=1 px=462,257,33,21 text=(&3)... check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,285,44,15 text=辞書(&I)
+ctrl id=1081 class=Edit style=0x50010080 visible=1 enabled=1 px=63,284,392,18 text=
+ctrl id=1093 class=Button style=0x50010000 visible=1 enabled=1 px=462,284,33,21 text=(&4)... check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,239,502,71 text=migemo設定 check=0
+taborder 1282,1283,1284,1063,1087,1071,1088,1257,1090,1078,1092,1081,1093
+page 16 マクロ
+size px=513,360
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=7,8,88,15 text=マクロフォルダー
+ctrl id=1379 class=Edit style=0x50010080 visible=1 enabled=1 px=105,8,371,21 text=D:\\a\\sakura-mac\\sakura-mac\\sakura\\
+ctrl id=1380 class=Button style=0x50010000 visible=1 enabled=1 px=480,8,25,21 text=... check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=7,33,88,15 text=Pythonフォルダー
+ctrl id=1739 class=Edit style=0x50010080 visible=1 enabled=1 px=105,33,371,21 text=
+ctrl id=1740 class=Button style=0x50010000 visible=1 enabled=1 px=480,33,25,21 text=... check=0
+ctrl id=1371 class=SysListView32 style=0x5021810D visible=1 enabled=1 px=5,60,499,195 text=List1 columns=番号@40|マクロ名@200|ファイル名@150|実行時に読み込み@40|自動実行@40 count=50
+  row 0			off	
+  row 1			off	
+  row 2			off	
+  row 3			off	
+  row 4			off	
+  row 5			off	
+  row 6			off	
+  row 7			off	
+  row 8			off	
+  row 9			off	
+  row 10			off	
+  row 11			off	
+  row 12			off	
+  row 13			off	
+  row 14			off	
+  row 15			off	
+  row 16			off	
+  row 17			off	
+  row 18			off	
+  row 19			off	
+  row 20			off	
+  row 21			off	
+  row 22			off	
+  row 23			off	
+  row 24			off	
+  row 25			off	
+  row 26			off	
+  row 27			off	
+  row 28			off	
+  row 29			off	
+  row 30			off	
+  row 31			off	
+  row 32			off	
+  row 33			off	
+  row 34			off	
+  row 35			off	
+  row 36			off	
+  row 37			off	
+  row 38			off	
+  row 39			off	
+  row 40			off	
+  row 41			off	
+  row 42			off	
+  row 43			off	
+  row 44			off	
+  row 45			off	
+  row 46			off	
+  row 47			off	
+  row 48			off	
+  row 49			off	
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=11,269,56,15 text=名前(&N)
+ctrl id=1372 class=Edit style=0x50010080 visible=1 enabled=1 px=68,264,355,21 text=
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=11,291,21,15 text=&File
+ctrl id=1308 class=ComboBox style=0x52010342 visible=1 enabled=1 px=68,288,355,23 text= count=0 sel=-1 items=
+ctrl id=1040 class=Button style=0x50010003 visible=1 enabled=1 px=11,317,312,15 text=マクロを実行するたびにファイルを読み込みなおす（&L） check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=324,318,131,15 text=キャンセル確認待ち時間
+ctrl id=1614 class=Edit style=0x50010080 visible=1 enabled=1 px=455,314,32,21 text=10
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=490,318,14,15 text=秒
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=11,338,60,15 text=自動実行:
+ctrl id=1562 class=Button style=0x50010003 visible=1 enabled=1 px=77,336,156,15 text=新規／開ファイル後(&O) check=0
+ctrl id=1563 class=Button style=0x50010003 visible=1 enabled=1 px=236,336,126,15 text=タイプ変更後(&T) check=0
+ctrl id=1564 class=Button style=0x50010003 visible=1 enabled=1 px=371,336,121,15 text=ファイル保存前(&S) check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=436,264,14,15 text=Id:
+ctrl id=1368 class=ComboBox style=0x50010203 visible=1 enabled=1 px=455,261,49,23 text=0 count=50 sel=0 items=0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49
+ctrl id=1367 class=Button style=0x50010000 visible=1 enabled=1 px=438,285,67,21 text=設定(&A) check=0
+taborder 1379,1380,1739,1740,1371,1372,1308,1040,1614,1562,1563,1564,1368,1367
+page 17 プラグイン
+size px=513,360
+ctrl id=1566 class=Button style=0x50010003 visible=1 enabled=1 px=11,14,175,15 text=プラグインを有効にする(&E) check=0
+ctrl id=1625 class=Button style=0x58010000 visible=1 enabled=0 px=336,9,168,21 text=ZIPプラグインを導入(&Z) check=0
+ctrl id=1615 class=Button style=0x50010000 visible=1 enabled=1 px=210,30,123,21 text=フォルダーを開く(&F) check=0
+ctrl id=1567 class=Button style=0x58010000 visible=1 enabled=0 px=336,30,168,21 text=新規プラグインを追加(&I) check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=7,42,88,15 text=プラグイン一覧
+ctrl id=1565 class=SysListView32 style=0x5021810D visible=1 enabled=1 px=5,62,499,162 text=List1 columns=番号@40|プラグイン名@200|状態@40|読込@40|フォルダー@150 count=40
+  row 0	-			
+  row 1	-			
+  row 2	-			
+  row 3	-			
+  row 4	-			
+  row 5	-			
+  row 6	-			
+  row 7	-			
+  row 8	-			
+  row 9	-			
+  row 10	-			
+  row 11	-			
+  row 12	-			
+  row 13	-			
+  row 14	-			
+  row 15	-			
+  row 16	-			
+  row 17	-			
+  row 18	-			
+  row 19	-			
+  row 20	-			
+  row 21	-			
+  row 22	-			
+  row 23	-			
+  row 24	-			
+  row 25	-			
+  row 26	-			
+  row 27	-			
+  row 28	-			
+  row 29	-			
+  row 30	-			
+  row 31	-			
+  row 32	-			
+  row 33	-			
+  row 34	-			
+  row 35	-			
+  row 36	-			
+  row 37	-			
+  row 38	-			
+  row 39	-			
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=19,240,88,15 text=説明
+ctrl id=1569 class=Static style=0x50020000 visible=1 enabled=1 px=116,240,350,15 text=
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=19,263,88,15 text=作者
+ctrl id=1570 class=Static style=0x50020000 visible=1 enabled=1 px=116,263,350,15 text=
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=19,285,88,15 text=バージョン
+ctrl id=1571 class=Static style=0x50020000 visible=1 enabled=1 px=116,285,175,15 text=
+ctrl id=1714 class=Button style=0x58010000 visible=1 enabled=0 px=326,281,140,21 text=配布元(&D) check=0
+ctrl id=1568 class=Button style=0x58010000 visible=1 enabled=0 px=11,308,140,21 text=削除(&R) check=0
+ctrl id=1572 class=Button style=0x58010000 visible=1 enabled=0 px=168,308,140,21 text=設定(&P) check=0
+ctrl id=1624 class=Button style=0x58010000 visible=1 enabled=0 px=326,308,140,21 text=ReadMe(&M) check=0
+taborder 1566,1615,1565

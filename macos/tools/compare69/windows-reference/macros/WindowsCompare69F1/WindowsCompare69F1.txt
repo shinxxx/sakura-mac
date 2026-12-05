@@ -1,0 +1,143 @@
+files=20
+ascii.txt.text=plain ascii only<CRLF>second line<CRLF>
+ascii.txt.lines=error=
+ascii.txt.code=4
+ascii.txt.eol=0
+ascii.txt.bom=txt
+ascii.txt.save=ok
+bom-utf8-sjis-like.txt.text=漢字<CRLF>
+bom-utf8-sjis-like.txt.lines=error=
+bom-utf8-sjis-like.txt.code=4
+bom-utf8-sjis-like.txt.eol=0
+bom-utf8-sjis-like.txt.bom=txt
+bom-utf8-sjis-like.txt.save=ok
+coding-euc.py.text=# -*- coding: euc-jp -*-<CRLF>print('日本語のテキスト、カタカナ、漢字')<CRLF>
+coding-euc.py.lines=error=
+coding-euc.py.code=2
+coding-euc.py.eol=0
+coding-euc.py.bom=py
+coding-euc.py.save=ok
+coding-sjis.rb.text=# coding: shift_jis<CRLF>puts '日本語のテキスト、カタカナ、漢字'<CRLF>
+coding-sjis.rb.lines=error=
+coding-sjis.rb.code=0
+coding-sjis.rb.eol=0
+coding-sjis.rb.bom=rb
+coding-sjis.rb.save=ok
+control-chars.txt.text=tab<TAB>here<11>vt<12>ff<27>ESC<127>DEL<CRLF>
+control-chars.txt.lines=error=
+control-chars.txt.code=4
+control-chars.txt.eol=0
+control-chars.txt.bom=txt
+control-chars.txt.save=ok
+cr-only.txt.text=line1<CR>line2 日本<CR>line3<CR>
+cr-only.txt.lines=error=
+cr-only.txt.code=4
+cr-only.txt.eol=1
+cr-only.txt.bom=txt
+cr-only.txt.save=ok
+decl-euc.xml.text=<?xml version="1.0" encoding="EUC-JP"?><CRLF><a>日本語のテキスト、カタカナ、漢字</a><CRLF>
+decl-euc.xml.lines=error=
+decl-euc.xml.code=2
+decl-euc.xml.eol=0
+decl-euc.xml.bom=xml
+decl-euc.xml.save=ok
+decl-utf8-but-sjis.xml.text=<?xml version="1.0" encoding="UTF-8"?><CRLF><a>���{���̃e�L�X�g�A�J�^�J�i�A����</a><CRLF>
+decl-utf8-but-sjis.xml.lines=error=
+decl-utf8-but-sjis.xml.code=4
+decl-utf8-but-sjis.xml.eol=0
+decl-utf8-but-sjis.xml.bom=xml
+decl-utf8-but-sjis.xml.save=ok
+hankana-sjis.txt.text=ｱｲｳｴｵ
+hankana-sjis.txt.lines=error=
+hankana-sjis.txt.code=0
+hankana-sjis.txt.eol=0
+hankana-sjis.txt.bom=txt
+hankana-sjis.txt.save=ok
+latin1-like.txt.text=caf� d�j� vu � �quotes� �<CRLF>
+latin1-like.txt.lines=error=
+latin1-like.txt.code=4
+latin1-like.txt.eol=0
+latin1-like.txt.bom=txt
+latin1-like.txt.save=ok
+long-line.txt.text=0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij...(5017)
+long-line.txt.lines=error=
+long-line.txt.code=4
+long-line.txt.eol=0
+long-line.txt.bom=txt
+long-line.txt.save=ok
+meta-euc.html.text=<html><head><meta http-equiv="Content-Type" content="text/html; charset=EUC-JP"></head><CRLF><body>日本語のテキスト、カタカナ、漢字</body></html><CRLF>
+meta-euc.html.lines=error=
+meta-euc.html.code=2
+meta-euc.html.eol=0
+meta-euc.html.bom=html
+meta-euc.html.save=ok
+meta-sjis.html.text=<html><head><meta charset="Shift_JIS"></head><CRLF><body>日本語のテキスト、カタカナ、漢字</body></html><CRLF>
+meta-sjis.html.lines=error=
+meta-sjis.html.code=0
+meta-sjis.html.eol=0
+meta-sjis.html.bom=html
+meta-sjis.html.save=ok
+nulchar.txt.text=before<0>after<CRLF>line2<0><0>end<CRLF>
+nulchar.txt.lines=error=
+nulchar.txt.code=4
+nulchar.txt.eol=0
+nulchar.txt.bom=txt
+nulchar.txt.save=ok
+short-euc.txt.text=漢字
+short-euc.txt.lines=error=
+short-euc.txt.code=2
+short-euc.txt.eol=0
+short-euc.txt.bom=txt
+short-euc.txt.save=ok
+short-sjis.txt.text=漢字
+short-sjis.txt.lines=error=
+short-sjis.txt.code=0
+short-sjis.txt.eol=0
+short-sjis.txt.bom=txt
+short-sjis.txt.save=ok
+short-utf8.txt.text=漢字
+short-utf8.txt.lines=error=
+short-utf8.txt.code=4
+short-utf8.txt.eol=0
+short-utf8.txt.bom=txt
+short-utf8.txt.save=ok
+utf16le-nobom.txt.text=UTF-16 日本語のテキスト、カタカナ、漢字<CRLF>
+utf16le-nobom.txt.lines=error=
+utf16le-nobom.txt.code=3
+utf16le-nobom.txt.eol=0
+utf16le-nobom.txt.bom=txt
+utf16le-nobom.txt.save=ok
+utf32be-bom.txt.text=<0><BOM><0>U<0>T<0>F<0>-<0>3<0>2<0> <0>日<0>本<0>語<0>の<0>テ<0>キ<0>ス<0>ト<0>、<0>カ<0>タ<0>カ<0>ナ<0>、<0>漢<0>字<0><CR><0><LF>
+utf32be-bom.txt.lines=error=
+utf32be-bom.txt.code=6
+utf32be-bom.txt.eol=1
+utf32be-bom.txt.bom=txt
+utf32be-bom.txt.save=ok
+utf32le-bom.txt.text=<0>U<0>T<0>F<0>-<0>3<0>2<0> <0>日<0>本<0>語<0>の<0>テ<0>キ<0>ス<0>ト<0>、<0>カ<0>タ<0>カ<0>ナ<0>、<0>漢<0>字<0><CR><0><LF><0>
+utf32le-bom.txt.lines=error=
+utf32le-bom.txt.code=3
+utf32le-bom.txt.eol=1
+utf32le-bom.txt.bom=txt
+utf32le-bom.txt.save=ok
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CR に統一しますか？
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CR に統一しますか？
+file=ascii.txt.same size=31 hex=706c61696e206173636969206f6e6c790d0a7365636f6e64206c696e650d0a
+file=bom-utf8-sjis-like.txt.same size=11 hex=efbbbfe6bca2e5ad970d0a
+file=coding-euc.py.same size=69 hex=23202d2a2d20636f64696e673a206575632d6a70202d2a2d0d0a7072696e742827c6fccbdcb8eca4cea5c6a5ada5b9a5c8a1a2a5aba5bfa5aba5caa1a2b4c1bbfa27290d0a
+file=coding-sjis.rb.same size=62 hex=2320636f64696e673a2073686966745f6a69730d0a70757473202793fa967b8cea82cc8365834c835883678141834a835e834a836981418abf8e9a270d0a
+file=control-chars.txt.same size=24 hex=74616209686572650b76740c66661b4553437f44454c0d0a
+file=cr-only.txt.same size=25 hex=6c696e65310d6c696e653220e697a5e69cac0d6c696e65330d
+file=decl-euc.xml.same size=82 hex=3c3f786d6c2076657273696f6e3d22312e302220656e636f64696e673d224555432d4a50223f3e0d0a3c613ec6fccbdcb8eca4cea5c6a5ada5b9a5c8a1a2a5aba5bfa5aba5caa1a2b4c1bbfa3c2f613e0d0a
+file=decl-utf8-but-sjis.xml.same size=81 hex=3c3f786d6c2076657273696f6e3d22312e302220656e636f64696e673d225554462d38223f3e0d0a3c613e93fa967b8cea82cc8365834c835883678141834a835e834a836981418abf8e9a3c2f613e0d0a
+file=hankana-sjis.txt.same size=5 hex=b1b2b3b4b5
+file=latin1-like.txt.same size=27 hex=636166e92064e96ae02076752096209371756f7465739420ff0d0a
+file=long-line.txt.same size=5009 hex=303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162636465666768696a303132333435363738396162
+file=meta-euc.html.same size=143 hex=3c68746d6c3e3c686561643e3c6d65746120687474702d65717569763d22436f6e74656e742d547970652220636f6e74656e743d22746578742f68746d6c3b20636861727365743d4555432d4a50223e3c2f686561643e0d0a3c626f64793ec6fccbdcb8eca4cea5c6a5ada5b9a5c8a1a2a5aba5bfa5aba5caa1a2b4c1bbfa3c2f626f64793e3c2f68746d6c3e0d0a
+file=meta-sjis.html.same size=101 hex=3c68746d6c3e3c686561643e3c6d65746120636861727365743d2253686966745f4a4953223e3c2f686561643e0d0a3c626f64793e93fa967b8cea82cc8365834c835883678141834a835e834a836981418abf8e9a3c2f626f64793e3c2f68746d6c3e0d0a
+file=nulchar.txt.same size=26 hex=6265666f72650061667465720d0a6c696e65320000656e640d0a
+file=short-euc.txt.same size=4 hex=b4c1bbfa
+file=short-sjis.txt.same size=4 hex=8abf8e9a
+file=short-utf8.txt.same size=6 hex=e6bca2e5ad97
+file=utf16le-nobom.txt.same size=50 hex=5500540046002d00310036002000e5652c679e8a6e30c630ad30b930c8300130ab30bf30ab30ca300130226f575b0d000a00
+file=utf32be-bom.txt.same size=104 hex=0000feff0000005500000054000000460000002d000000330000003200000020000065e50000672c00008a9e0000306e000030c6000030ad000030b9000030c800003001000030ab000030bf000030ab000030ca0000300100006f2200005b570000000d0000000d
+file=utf32le-bom.txt.same size=104 hex=fffe00005500000054000000460000002d000000330000003200000020000000e56500002c6700009e8a00006e300000c6300000ad300000b9300000c830000001300000ab300000bf300000ab300000ca30000001300000226f0000575b00000d0000000d000000

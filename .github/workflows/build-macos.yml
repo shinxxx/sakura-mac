@@ -13,6 +13,12 @@ on:
       - 'src/test/**'
       - '.github/workflows/build-macos.yml'
   workflow_dispatch:
+    inputs:
+      refresh_windows:
+        # 第 69 步：Windows 原版の出力は macos/tools/compare64・compare69 の windows-reference に保存してある。比べる項目を変えたときだけ動かして作り直す
+        description: 'Windows 原版（compare64-windows・compare69-windows）も動かして出力を作り直す'
+        type: boolean
+        default: false
 
 jobs:
   # 与 build-sakura.yml 的 check-encoding 相同的规则：Mac 版新增的 .cpp / .h / .mm 必须是带 BOM 的 UTF-8
@@ -581,6 +587,7 @@ jobs:
   # 比べるのは macos/tools/compare64/compare.py（Mac 版の同じ形の出力は App 単元テスト Step64DumpTests）。差は失敗にしない（差別表に書く）
   compare64-windows:
     needs: check-encoding
+    if: github.event_name == 'workflow_dispatch' && inputs.refresh_windows
     runs-on: windows-latest
     timeout-minutes: 40
     permissions:
@@ -726,6 +733,8 @@ jobs:
   # 第 65 步〜：第 64 步の対照で直した差異（差異表の要修的问题）がなくなったかを確かめる（macos/tools/compare64/check_fixed.py）
   compare64-check:
     needs: [compare64-windows, compare64-mac]
+    # Windows 版を動かさないときは保存した出力（macos/tools/compare64/windows-reference）と比べる
+    if: always() && needs.compare64-mac.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -735,10 +744,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download Windows result
+        if: needs.compare64-windows.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: compare64-windows
           path: compare64-windows
+
+      - name: Use saved Windows result
+        if: needs.compare64-windows.result != 'success'
+        run: cp -r macos/tools/compare64/windows-reference compare64-windows
 
       - name: Download Mac result
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -755,6 +769,7 @@ jobs:
   # マクロ（WindowsCompare69*.js：編集命令・マクロ関数の返す値・ファイル）を Windows 版で書き出す。差は失敗にしない（差異表 phase5-step69.md に書く）
   compare69-windows:
     needs: check-encoding
+    if: github.event_name == 'workflow_dispatch' && inputs.refresh_windows
     runs-on: windows-latest
     timeout-minutes: 120
     permissions:
@@ -913,6 +928,8 @@ jobs:
       - name: Compare
         run: |
           ls results
+          # Windows 版を動かさないときは保存した出力（macos/tools/compare69/windows-reference）と比べる
+          [ -d results/compare69-windows ] || cp -r macos/tools/compare69/windows-reference results/compare69-windows
           python3 macos/tools/compare69/compare69.py results/compare69-windows results/compare69-mac results/compare69-mac-ini/roundtrip.ini report69
           tar czf report69.tgz report69
           echo "==BEGIN compare64=="; base64 -w 120 report69.tgz; echo "==END compare64=="

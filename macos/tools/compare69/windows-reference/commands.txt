@@ -1,0 +1,596 @@
+== F_FILENEW
+editors 2
+editor title=(無題)1 - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.08,0.11,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_FILENEW_NEWWINDOW
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.13,0.18,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_FILESAVEAS_DIALOG
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=Save As
+clipboard=CLIPBOARD-BEFORE
+== F_FILECLOSE
+editors 1
+editor title=(無題)1 - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_FILECLOSE_OPEN
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=Open text=File &name:|Files of &type:
+clipboard=CLIPBOARD-BEFORE
+== F_FILESAVECLOSE
+editors 0
+clipboard=CLIPBOARD-BEFORE
+== F_FILESAVEALL
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_FILESAVE_QUIET
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_FILEOPEN
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=Open text=File &name:|Files of &type:
+clipboard=CLIPBOARD-BEFORE
+== F_FILEOPEN_DROPDOWN
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=Open text=File &name:|Files of &type:
+clipboard=CLIPBOARD-BEFORE
+== F_FILE_REOPEN
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_PRINT
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=Button:11,ScrollBar:3,Static:5
+window class=#32770 title=Print tabsel=0
+clipboard=CLIPBOARD-BEFORE
+== F_PRINT_PREVIEW
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=Button:11,ScrollBar:3,Static:5
+clipboard=CLIPBOARD-BEFORE
+== F_OPEN_HfromtoC
+editors 2
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.h - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.13,0.18,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_VIEWMODE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173 (ビューモード)  fg=1 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_AUTOSCROLL
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SEARCH_BOX
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_GREP
+editors 2
+editor title= - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_GREP_REPLACE
+editors 2
+editor title= - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.08,0.11,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OUTLINE_TOGGLE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=C++ メソッドツリー text=順序(&S)
+clipboard=CLIPBOARD-BEFORE
+== F_TAGJUMPBACK
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_DIRECT_TAGJUMP
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TAGJUMP_CLOSE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_ISEARCH_NEXT
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_ISEARCH_PREV
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_ISEARCH_REGEXP_NEXT
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_ISEARCH_REGEXP_PREV
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_ISEARCH_MIGEMO_NEXT
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_ISEARCH_MIGEMO_PREV
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SHOWTOOLBAR
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SHOWFUNCKEY
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=Button:12,CFuncKeyWnd:1,HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SHOWSTATUSBAR
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:3,SplitterWndClass:1,ToolbarWindow32:1,VSplitBoxWnd:1
+clipboard=CLIPBOARD-BEFORE
+== F_SHOWTAB
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=CTabWnd:1,HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,SysTabControl32:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SHOWMINIMAP
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:2,ScrollBar:3,SplitterWndClass:1,Static:2,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_FONT
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=Font
+clipboard=CLIPBOARD-BEFORE
+== F_SETFONTSIZEUP
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SETFONTSIZEDOWN
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TMPWRAPNOWRAP
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TMPWRAPSETTING
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TMPWRAPWINDOW
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_WRAPWINDOWWIDTH
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TYPE_LIST
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=タイプ別設定一覧 text=下からタイプを選択してください(&T):
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_TYPE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=タイプ別設定 tabsel=0
+clipboard=CLIPBOARD-BEFORE
+== F_TYPE_SCREEN
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TYPE_COLOR
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TYPE_WINDOW
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TYPE_HELPER
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TYPE_REGEX_KEYWORD
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TYPE_KEYHELP
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=共通設定 tabsel=0
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_GENERAL
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_WINDOW
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_EDIT
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_FILE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_BACKUP
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_FORMAT
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_GREP
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_KEYBIND
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_CUSTMENU
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_TOOLBAR
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_KEYWORD
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_HELPER
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_MACRO
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_FNAME
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_TAB
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_STATUSBAR
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_PLUGIN
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_OPTION_MAINMENU
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_FAVORITE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=履歴とお気に入りの管理 tabsel=0 text= 履歴の削除：
+clipboard=CLIPBOARD-BEFORE
+== F_RECKEYMACRO
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   【キーマクロの記録中】  fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SAVEKEYMACRO
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_LOADKEYMACRO
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=Open text=File &name:|Files of &type:
+clipboard=CLIPBOARD-BEFORE
+== F_EXECEXTMACRO
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=Open text=File &name:|Files of &type:
+clipboard=CLIPBOARD-BEFORE
+== F_EXECKEYMACRO
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SPLIT_V
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:2,ScrollBar:4,SplitterWndClass:1,Static:2,ToolbarWindow32:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SPLIT_H
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=ReBarWindow32:1,SakuraView182:2,ScrollBar:4,SplitterWndClass:1,Static:2,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SPLIT_VH
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=ReBarWindow32:1,SakuraView182:4,ScrollBar:8,SplitterWndClass:1,Static:4,ToolbarWindow32:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_WINMAXIMIZE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=1 iconic=0 topmost=0 frac=-0.01,-0.01,1.02,1.02 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_WINMINIMIZE
+editors 1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=1 topmost=0 frac=-31.25,-44.44,0.16,0.04 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TOPMOST
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=1 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_MAXIMIZE_V
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.00,0.75,1.00 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_MAXIMIZE_H
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.00,0.14,1.00,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_WIN_OUTPUT
+editors 2
+editor title=アウトプット - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_HOKAN
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.08,0.11,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TOGGLE_KEY_SEARCH
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.13,0.18,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_HELP_CONTENTS
+editors 1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=HH Parent title=HTML Help
+window class=Internet Explorer_Hidden title=
+clipboard=CLIPBOARD-BEFORE
+== F_HELP_SEARCH
+editors 1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=HH Parent title=HTML Help
+window class=Internet Explorer_Hidden title=
+clipboard=CLIPBOARD-BEFORE
+== F_MENU_ALLFUNC
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32768 title=
+clipboard=CLIPBOARD-BEFORE
+== F_ABOUT
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=バージョン情報
+clipboard=CLIPBOARD-BEFORE
+== F_BIND_WINDOW
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_SEARCH_DIALOG
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=検索 text=条件(&N)|bregonig.dll Ver.4.20 with Onigmo 6.2.0
+clipboard=CLIPBOARD-BEFORE
+== F_REPLACE_DIALOG
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=置換 text=置換前(&N)|置換後(&P)|bregonig.dll Ver.4.20 with Onigmo 6.2.0
+clipboard=CLIPBOARD-BEFORE
+== F_JUMP_DIALOG
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=指定行へジャンプ
+clipboard=CLIPBOARD-BEFORE
+== F_OUTLINE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=C++ メソッドツリー text=順序(&S)
+clipboard=CLIPBOARD-BEFORE
+== F_FILETREE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=ファイルツリー
+clipboard=CLIPBOARD-BEFORE
+== F_BOOKMARK_VIEW
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=ブックマーク
+clipboard=CLIPBOARD-BEFORE
+== F_COMPARE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_DIFF_DIALOG
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=DIFF差分表示 text=編集中のファイル
+clipboard=CLIPBOARD-BEFORE
+== F_CTRL_CODE_DIALOG
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=コントロールコード
+clipboard=CLIPBOARD-BEFORE
+== F_CHG_CHARSET
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=文字コードの指定 text=文字コードセット(&C):
+clipboard=CLIPBOARD-BEFORE
+== F_PROPERTY_FILE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=ファイルのプロパティ
+clipboard=CLIPBOARD-BEFORE
+== F_PROFILEMGR
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=プロファイルマネージャ
+clipboard=CLIPBOARD-BEFORE
+== F_DLGWINLIST
+editors 1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=ウィンドウ一覧
+clipboard=CLIPBOARD-BEFORE
+== F_PRINT_PAGESETUP
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32770 title=印刷ページ設定
+clipboard=CLIPBOARD-BEFORE
+== F_INS_FILE_USED_RECENTLY
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp(更新) - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_INS_FOLDER_USED_RECENTLY
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp(更新) - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_BASE64DECODE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_UUDECODE
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_CREATEKEYBINDLIST
+editors 1
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=キー\t機能名\t関数名\t機能番号\tキーマクロ記録可/不可\r\n-----\t-----\t-----\t-----\t-----\r\nダブルクリック\t現在位置の単語選択\tSelectWord\t30400\t○\r\n右クリック\t右クリックメニュー\tRMenu\t31580\t×\r\n中クリック\tオートスクロール\t\t30384\t×\r\nトリプルクリック\t1行選択\tSelectLine\t30403\t○\r\nクアドラプルクリック\tすべて選択\tSelectAll\t30401\t○\r\nホイールアップ\tホイールアップ\tWheelUp\t30385\t×\r\nホイールダウン\tホイールダウン\tWheelDown\t30386\t×\r\nホイール左\tホイール左\tWheelLeft\t30387\t×\r\nホイール右\tホイール右\tWheelRight\t30388\t×\r\nF1\t外部HTMLヘルプ\tExtHtmlHelp\t31451\t×\r\nF2\t次のブックマークへ\tBookmarkNext\t30971\t○\r\nF3\t次を検索\tSearchNext\t30902\t○\r\nF4\t上下に分割／分割解除\tSplitWinV\t31310\t×\r\nF5\t再描画\tReDraw\t31360\t○\r\nF6\t範囲選択開始\tBeginSelect\t30410\t○\r\nF7\t切り取り\tCut\t30601\t○\r\nF8\tコピー\tCopy\t30602\t○\r\nF9\t貼り付け\tPaste\t30604\t○\r\nF10\tSQL*Plusで実行\tExecSQLPLUS\t30171\t×\r\nF11\tアウトライン解析...\tOutline\t30930\t×\r\nF12\tタグジャンプ\tTagJump\t30940\t○\r\nTab\tTABインデント\tIndentTab\t30260\t○\r\nEsc\t各種モードの取り消し\tCancelMode\t31099\t○\r\nBkSp\tカーソル前を削除\tDeleteBack\t30222\t○\r\nIns\t挿入／上書きモード切り替え\tChgmodINS\t31001\t○\r\nDel\t削除\tDelete\t30221\t○\r\nHome\t行頭に移動(折り返し単位)\tGoLineTop\t30332\t○\r\nEnd(Help)\t行末に移動(折り返し単位)\tGoLineEnd\t30333\t○\r\n←\tカーソル左移動\tLeft\t30313\t○\r\n↑\tカーソル上移動\tUp\t30311\t○\r\n→\tカーソル右移動\tRight\t30314\t○\r\n↓\tカーソル下移動\tDown\t30312\t○\r\nPgDn(RollUp)\t１ページダウン\tPageDown\t30343\t○\r\nPgUp(RollDn)\t１ページアップ\tPageUp\t30342\t○\r\nSpace\tSPACEインデント\tIndentSpace\t30262\t○\r\nアプリキー\t右クリックメニュー\tRMenu\t31580\t×\r\nShift+ダブルクリック\t現在位置の単語選択\tSelectWord\t30400\t○\r\nShift+右クリック\t右クリックメニュー\tRMenu\t31580\t×\r\nShift+トリプルクリック\t1行選択\tSelectLine\t30403\t○\r\nShift+クアドラプルクリック\tすべて選択\tSelectAll\t30401\t○\r\nShift+ホイールアップ\tホイールアップ\tWheelUp\t30385\t×\r\nShift+ホイールダウン\tホイールダウン\tWheelDown\t30386\t×\r\nShift+ホイール左\tホイール左\tWheelLeft\t30387\t×\r\nShift+ホイール右\tホイール右\tWheelRight\t30388\t×\r\nShift+F1\tコマンド一覧\tCommandList\t31445\t×\r\nShift+F2\t前のブックマークへ\tBookmarkPrev\t30972\t○\r\nShift+F3\t前を検索\tSearchPrev\t30903\t○\r\nShift+F4\t左右に分割／分割解除\tSplitWinH\t31311\t×\r\nShift+F6\t矩形範囲選択開始\tBeginBoxSelect\t30510\t○\r\nShift+F8\tCRLF改行でコピー\tCopyCRLF\t30603\t○\r\nShift+F9\t矩形貼り付け\tPasteBox\t30605\t○\r\nShift+F10\t行の二重化(折り返し単位)\tDuplicateLine\t30250\t○\r\nShift+F11\tSQL*Plusをアクティブ表示\tActivateSQLPLUS\t30170\t×\r\nShift+F12\tタグジャンプバック\tTagJumpBack\t30941\t○\r\nShift+Tab\t逆TABインデント\tUnindentTab\t30261\t○\r\nShift+Ins\t貼り付け\tPaste\t30604\t○\r\nShift+Del\t切り取り\tCut\t30601\t○\r\nShift+Home\t(選択)行頭に移動(折り返し単位)\tGoLineTop_Sel\t30432\t○\r\nShift+End(Help)\t(選択)行末に移動(折り返し単位)\tGoLineEnd_Sel\t30433\t○\r\nShift+←\t(選択)カーソル左移動\tLeft_Sel\t30413\t○\r\nShift+↑\t(選択)カーソル上移動\tUp_Sel\t30411\t○\r\nShift+→\t(選択)カーソル右移動\tRight_Sel\t30414\t○\r\nShift+↓\t(選択)カーソル下移動\tDown_Sel\t30412\t○\r\nShift+PgDn(RollUp)\t(選択)１ページダウン\tPageDown_Sel\t30443\t○\r\nShift+PgUp(RollDn)\t(選択)１ページアップ\tPageUp_Sel\t30442\t○\r\nShift+Space\t逆SPACEインデント\tUnindentSpace\t30263\t○\r\nShift+アプリキー\t右クリックメニュー\tRMenu\t31580\t×\r\nCtrl+ダブルクリック\t現在位置の単語選択\tSelectWord\t30400\t○\r\nCtrl+右クリック\t右クリックメニュー\tRMenu\t31580\t×\r\nCtrl+トリプルクリック\t1行選択\tSelectLine\t30403\t○\r\nCtrl+クアドラプルクリック\tすべて選択\tSelectAll\t30401\t○\r\nCtrl+ホイールアップ\tフォントサイズ拡大\t\t31122\t×\r\nCtrl+ホイールダウン\tフォントサイズ縮小\t\t31123\t×\r\nCtrl+ホイール左\tホイール左\tWheelLeft\t30387\t×\r\nCtrl+ホイール右\tホイール右\tWheelRight\t30388\t×\r\nCtrl+F1\t外部ヘルプ１\tExtHelp1\t31450\t×\r\nCtrl+F2\tブックマーク設定・解除\tBookmarkSet\t30970\t○\r\nCtrl+F3\t検索マークの切替え\tSearchClearMark\t30905\t○\r\nCtrl+F5\t外部コマンド実行...\tExecCommandDialog\t31270\t×\r\nCtrl+F6\t小文字\tToLower\t30800\t○\r\nCtrl+F7\t大文字\tToUpper\t30801\t○\r\nCtrl+F8\t全角→半角\tToHankaku\t30810\t○\r\nCtrl+F9\t半角＋全ひら→全角・カタカナ\tToZenKata\t30811\t○\r\nCtrl+F10\t半角＋全カタ→全角・ひらがな\tToZenHira\t30812\t○\r\nCtrl+F11\t半角カタカナ→全角カタカナ\tHanKataToZenKata\t30813\t○\r\nCtrl+F12\t半角カタカナ→全角ひらがな\tHanKataToZenHira\t30814\t○\r\nCtrl+Tab\t次のウィンドウ\tNextWindow\t31340\t×\r\nCtrl+Enter\tファイル内容比較...\tCompare\t30950\t×\r\nCtrl+BkSp\t単語の左端まで削除\tWordDeleteToStart\t30230\t○\r\nCtrl+Ins\tコピー\tCopy\t30602\t○\r\nCtrl+Del\t単語の右端まで削除\tWordDeleteToEnd\t30231\t○\r\nCtrl+Home\tファイルの先頭に移動\tGoFileTop\t30350\t○\r\nCtrl+End(Help)\tファイルの最後に移動\tGoFileEnd\t30351\t○\r\nCtrl+←\t単語の左端に移動\tWordLeft\t30320\t○\r\nCtrl+↑\tテキストを１行下へスクロール\tF_WndScrollDown\t30380\t×\r\nCtrl+→\t単語の右端に移動\tWordRight\t30321\t○\r\nCtrl+↓\tテキストを１行上へスクロール\tF_WndScrollUp\t30381\t×\r\nCtrl+PgDn(RollUp)\t半ページダウン\tHalfPageDown\t30341\t○\r\nCtrl+PgUp(RollDn)\t半ページアップ\tHalfPageUp\t30340\t○\r\nCtrl+Space\t入力補完\tComplete\t31430\t×\r\nCtrl+1\tツールバーの表示／非表示\tShowToolbar\t31100\t×\r\nCtrl+2\tファンクションキーの表示／非表示\tShowFunckey\t31101\t×\r\nCtrl+3\tステータスバーの表示／非表示\tShowStatusbar\t31102\t×\r\nCtrl+4\tタイプ別設定一覧...\tTypeList\t31110\t×\r\nCtrl+5\tタイプ別設定...\tOptionType\t31111\t×\r\nCtrl+6\t共通設定...\tOptionCommon\t31112\t×\r\nCtrl+7\tフォント設定...\tSelectFont\t31120\t×\r\nCtrl+A\tすべて選択\tSelectAll\t30401\t○\r\nCtrl+B\tブラウズ\tBrowse\t30180\t×\r\nCtrl+C\tコピー\tCopy\t30602\t○\r\nCtrl+D\t単語切り取り\tWordCut\t30232\t○\r\nCtrl+E\t行切り取り(折り返し単位)\tCutLine\t30244\t○\r\nCtrl+F\t検索...\tSearchDialog\t30901\t×\r\nCtrl+G\tGrep...\t\t30910\t×\r\nCtrl+H\tカーソル行をウィンドウ中央へ\tCurLineCenter\t30360\t○\r\nCtrl+I\t行の二重化(折り返し単位)\tDuplicateLine\t30250\t○\r\nCtrl+J\t指定行へジャンプ...\t\t30920\t×\r\nCtrl+K\t行末まで切り取り(改行単位)\tLineCutToEnd\t30241\t○\r\nCtrl+L\tキーマクロの読み込み\t\t31252\t×\r\nCtrl+M\tキーマクロの保存\t\t31251\t×\r\nCtrl+N\t新規作成\tFileNew\t30101\t×\r\nCtrl+O\t開く...\t\t30102\t×\r\nCtrl+P\t印刷...\tPrint\t30150\t×\r\nCtrl+Q\tキー割り当て一覧をコピー\tCopyKeyBindList\t30630\t○\r\nCtrl+R\t置換...\tReplaceDialog\t30904\t×\r\nCtrl+S\t上書き保存\tFileSave\t30103\t×\r\nCtrl+T\tタグジャンプ\tTagJump\t30940\t○\r\nCtrl+U\t行頭まで切り取り(改行単位)\tLineCutToStart\t30240\t○\r\nCtrl+V\t貼り付け\tPaste\t30604\t○\r\nCtrl+W\t現在位置の単語選択\tSelectWord\t30400\t○\r\nCtrl+X\t切り取り\tCut\t30601\t○\r\nCtrl+Y\tやり直し\tRedo\t30211\t○\r\nCtrl+Z\t元に戻す\tUndo\t30210\t○\r\nCtrl+-\tこのファイル名をコピー\tCopyFilename\t30622\t○\r\nCtrl+^(英語')\tこのファイルのパス名とカーソル位置をコピー\tCopyTag\t30621\t○\r\nCtrl+\\\tこのファイルのパス名をコピー\tCopyPath\t30620\t○\r\nCtrl+@(英語`)\t選択範囲内全行コピー\tCopyLines\t30610\t○\r\nCtrl+[\t対括弧の検索\tBracketPair\t30960\t○\r\nCtrl+:\t選択範囲内全行行番号付きコピー\tCopyLinesWithLineNumber\t30612\t○\r\nCtrl+]\t対括弧の検索\tBracketPair\t30960\t○\r\nCtrl+.\t選択範囲内全行引用符付きコピー\tCopyLinesAsPassage\t30611\t○\r\nCtrl+/\t入力補完\tComplete\t31430\t×\r\nCtrl+_\t元に戻す\tUndo\t30210\t○\r\nCtrl+_(PC-98)\t元に戻す\tUndo\t30210\t○\r\nCtrl+アプリキー\t右クリックメニュー\tRMenu\t31580\t×\r\nShift+Ctrl+ダブルクリック\t現在位置の単語選択\tSelectWord\t30400\t○\r\nShift+Ctrl+右クリック\t右クリックメニュー\tRMenu\t31580\t×\r\nShift+Ctrl+トリプルクリック\t1行選択\tSelectLine\t30403\t○\r\nShift+Ctrl+クアドラプルクリック\tすべて選択\tSelectAll\t30401\t○\r\nShift+Ctrl+ホイールアップ\tホイールアップ\tWheelUp\t30385\t×\r\nShift+Ctrl+ホイールダウン\tホイールダウン\tWheelDown\t30386\t×\r\nShift+Ctrl+ホイール左\tホイール左\tWheelLeft\t30387\t×\r\nShift+Ctrl+ホイール右\tホイール右\tWheelRight\t30388\t×\r\nShift+Ctrl+F1\tバージョン情報\tAbout\t31455\t×\r\nShift+Ctrl+F2\tブックマークの全解除\tBookmarkReset\t30973\t○\r\nShift+Ctrl+F3\t検索開始位置へ戻る\tSearchStartPos\t30909\t○\r\nShift+Ctrl+F4\t閉じて開く...\tFileCloseOpen\t30107\t×\r\nShift+Ctrl+Tab\t前のウィンドウ\tPrevWindow\t31341\t×\r\nShift+Ctrl+Home\t(選択)ファイルの先頭に移動\tGoFileTop_Sel\t30450\t○\r\nShift+Ctrl+End(Help)\t(選択)ファイルの最後に移動\tGoFileEnd_Sel\t30451\t○\r\nShift+Ctrl+←\t(選択)単語の左端に移動\tWordLeft_Sel\t30420\t○\r\nShift+Ctrl+↑\t(選択)カーソル上移動(２行ごと)\tUp2_Sel\t30415\t○\r\nShift+Ctrl+→\t(選択)単語の右端に移動\tWordRight_Sel\t30421\t○\r\nShift+Ctrl+↓\t(選択)カーソル下移動(２行ごと)\tDown2_Sel\t30416\t○\r\nShift+Ctrl+PgDn(RollUp)\t(選択)半ページダウン\tHalfPageDown_Sel\t30441\t○\r\nShift+Ctrl+PgUp(RollDn)\t(選択)半ページアップ\tHalfPageUp_Sel\t30440\t○\r\nShift+Ctrl+1\tメニュー21\tCustMenu21\t31521\t×\r\nShift+Ctrl+2\tメニュー22\tCustMenu22\t31522\t×\r\nShift+Ctrl+3\tメニュー23\tCustMenu23\t31523\t×\r\nShift+Ctrl+4\tタブメニュー\tCustMenu24\t31524\t×\r\nShift+Ctrl+C\t同名のC/C++ヘッダー(ソース)を開く\tOpenHfromtoC\t30162\t×\r\nShift+Ctrl+D\t単語削除\tWordDelete\t30233\t○\r\nShift+Ctrl+E\t行削除(折り返し単位)\tDeleteLine\t30245\t○\r\nShift+Ctrl+H\t同名のC/C++ヘッダー(ソース)を開く\tOpenHfromtoC\t30162\t×\r\nShift+Ctrl+K\t行末まで削除(改行単位)\tLineDeleteToEnd\t30243\t○\r\nShift+Ctrl+L\tキーマクロの実行\t\t31253\t×\r\nShift+Ctrl+M\tキーマクロの記録開始／終了\t\t31250\t×\r\nShift+Ctrl+P\t印刷プレビュー\tPrintPreview\t30151\t×\r\nShift+Ctrl+S\t名前を付けて保存...\tFileSaveAsDialog\t30104\t×\r\nShift+Ctrl+T\tタグジャンプバック\tTagJumpBack\t30941\t○\r\nShift+Ctrl+U\t行頭まで削除(改行単位)\tLineDeleteToStart\t30242\t○\r\nShift+Ctrl+-\t上下に分割／分割解除\tSplitWinV\t31310\t×\r\nShift+Ctrl+\\\t左右に分割／分割解除\tSplitWinH\t31311\t×\r\nShift+Ctrl+;\t縦横に分割／分割解除\tSplitWinVH\t31312\t×\r\nShift+Ctrl+アプリキー\t右クリックメニュー\tRMenu\t31580\t×\r\nAlt+ダブルクリック\t現在位置の単語選択\tSelectWord\t30400\t○\r\nAlt+トリプルクリック\t1行選択\tSelectLine\t30403\t○\r\nAlt+クアドラプルクリック\tすべて選択\tSelectAll\t30401\t○\r\nAlt+ホイールアップ\tホイールアップ\tWheelUp\t30385\t×\r\nAlt+ホイールダウン\tホイールダウン\tWheelDown\t30386\t×\r\nAlt+ホイール左\tホイール左\tWheelLeft\t30387\t×\r\nAlt+ホイール右\tホイール右\tWheelRight\t30388\t×\r\nAlt+F1\tヘルプ目次\tHelpContents\t31440\t×\r\nAlt+F2\tブックマークの一覧...\tBookmarkView\t30974\t×\r\nAlt+F5\tuudecodeして保存\tUudecode\t30880\t×\r\nAlt+F6\tBase64デコードして保存\tBase64Decode\t30870\t×\r\nAlt+F7\tUTF-7→SJISコード変換\tUTF7toSJIS\t30855\t○\r\nAlt+F8\tUTF-8→SJISコード変換\tUTF8toSJIS\t30854\t○\r\nAlt+F9\tUTF-16→SJISコード変換\tCodeCnvUNICODEtoSJIS\t30853\t○\r\nAlt+F10\tEUC→SJISコード変換\tEUCtoSJIS\t30852\t○\r\nAlt+F11\tE-Mail(JIS→SJIS)コード変換\tJIStoSJIS\t30851\t○\r\nAlt+F12\t自動判別→SJISコード変換\tAutoToSJIS\t30850\t○\r\nAlt+Enter\tファイルのプロパティ\tPropertyFile\t30190\t×\r\nAlt+Home\t(矩形選択)行頭に移動(折り返し単位)\tGoLineTop_BoxSel\t30532\t○\r\nAlt+End(Help)\t(矩形選択)行末に移動(折り返し単位)\tGoLineEnd_BoxSel\t30533\t○\r\nAlt+←\t(矩形選択)カーソル左移動\tLeft_BoxSel\t30513\t○\r\nAlt+↑\t(矩形選択)カーソル上移動\tUp_BoxSel\t30511\t○\r\nAlt+→\t(矩形選択)カーソル右移動\tRight_BoxSel\t30514\t○\r\nAlt+↓\t(矩形選択)カーソル下移動\tDown_BoxSel\t30512\t○\r\nAlt+PgDn(RollUp)\t(矩形選択)１ページダウン\tPageDown_BoxSel\t30543\t○\r\nAlt+PgUp(RollDn)\t(矩形選択)１ページアップ\tPageUp_BoxSel\t30542\t○\r\nAlt+0\tメニュー10\tCustMenu10\t31510\t×\r\nAlt+1\tメニュー1\tCustMenu1\t31501\t×\r\nAlt+2\tメニュー2\tCustMenu2\t31502\t×\r\nAlt+3\tメニュー3\tCustMenu3\t31503\t×\r\nAlt+4\tメニュー4\tCustMenu4\t31504\t×\r\nAlt+5\tメニュー5\tCustMenu5\t31505\t×\r\nAlt+6\tメニュー6\tCustMenu6\t31506\t×\r\nAlt+7\tメニュー7\tCustMenu7\t31507\t×\r\nAlt+8\tメニュー8\tCustMenu8\t31508\t×\r\nAlt+9\tメニュー9\tCustMenu9\t31509\t×\r\nAlt+A\t選択行の昇順ソート\tSortAsc\t30282\t○\r\nAlt+D\t選択行の降順ソート\tSortDesc\t30283\t○\r\nAlt+L\t左(先頭)の空白を削除\tLTrim\t30280\t○\r\nAlt+M\t連続した重複行の削除(uniq)\tMerge\t30284\t○\r\nAlt+N\t移動履歴: 次へ\tMoveHistNext\t30371\t○\r\nAlt+P\t移動履歴: 前へ\tMoveHistPrev\t30370\t○\r\nAlt+R\t右(末尾)の空白を削除\tRTrim\t30281\t○\r\nAlt+;\t日付挿入\tInsertDate\t30790\t○\r\nAlt+:\t時刻挿入\tInsertTime\t30791\t○\r\nAlt+アプリキー\t右クリックメニュー\tRMenu\t31580\t×\r\nShift+Alt+ダブルクリック\t現在位置の単語選択\tSelectWord\t30400\t○\r\nShift+Alt+トリプルクリック\t1行選択\tSelectLine\t30403\t○\r\nShift+Alt+クアドラプルクリック\tすべて選択\tSelectAll\t30401\t○\r\nShift+Alt+ホイールアップ\tホイールアップ\tWheelUp\t30385\t×\r\nShift+Alt+ホイールダウン\tホイールダウン\tWheelDown\t30386\t×\r\nShift+Alt+ホイール左\tホイール左\tWheelLeft\t30387\t×\r\nShift+Alt+ホイール右\tホイール右\tWheelRight\t30388\t×\r\nShift+Alt+F1\tヘルプキーワード検索\tHelpSearch\t31441\t×\r\nShift+Alt+F4\t編集の全終了\tExitAllEditors\t30194\t×\r\nShift+Alt+F7\tSJIS→UTF-7コード変換\tSJIStoUTF7\t30863\t○\r\nShift+Alt+F8\tSJIS→UTF-8コード変換\tSJIStoUTF8\t30862\t○\r\nShift+Alt+F10\tSJIS→EUCコード変換\tSJIStoEUC\t30861\t○\r\nShift+Alt+F11\tSJIS→JISコード変換\tSJIStoJIS\t30860\t○\r\nShift+Alt+0\tメニュー20\tCustMenu20\t31520\t×\r\nShift+Alt+1\tメニュー11\tCustMenu11\t31511\t×\r\nShift+Alt+2\tメニュー12\tCustMenu12\t31512\t×\r\nShift+Alt+3\tメニュー13\tCustMenu13\t31513\t×\r\nShift+Alt+4\tメニュー14\tCustMenu14\t31514\t×\r\nShift+Alt+5\tメニュー15\tCustMenu15\t31515\t×\r\nShift+Alt+6\tメニュー16\tCustMenu16\t31516\t×\r\nShift+Alt+7\tメニュー17\tCustMenu17\t31517\t×\r\nShift+Alt+8\tメニュー18\tCustMenu18\t31518\t×\r\nShift+Alt+9\tメニュー19\tCustMenu19\t31519\t×\r\nShift+Alt+アプリキー\t右クリックメニュー\tRMenu\t31580\t×\r\nCtrl+Alt+ダブルクリック\t現在位置の単語選択\tSelectWord\t30400\t○\r\nCtrl+Alt+トリプルクリック\t1行選択\tSelectLine\t30403\t○\r\nCtrl+Alt+クアドラプルクリック\tすべて選択\tSelectAll\t30401\t○\r\nCtrl+Alt+ホイールアップ\tホイールアップ\tWheelUp\t30385\t×\r\nCtrl+Alt+ホイールダウン\tホイールダウン\tWheelDown\t30386\t×\r\nCtrl+Alt+ホイール左\tホイール左\tWheelLeft\t30387\t×\r\nCtrl+Alt+ホイール右\tホイール右\tWheelRight\t30388\t×\r\nCtrl+Alt+F4\tサクラエディタの全終了\tExitAll\t30195\t×\r\nCtrl+Alt+F5\tTAB→空白\tTABToSPACE\t30830\t○\r\nCtrl+Alt+F7\tUTF-7で開き直す\tFileReopenUTF7\t30116\t○\r\nCtrl+Alt+F8\tUTF-8で開き直す\tFileReopenUTF8\t30115\t○\r\nCtrl+Alt+F9\tUTF-16で開き直す\tFileReopenUNICODE\t30114\t○\r\nCtrl+Alt+F10\tEUCで開き直す\tFileReopenEUC\t30113\t○\r\nCtrl+Alt+F11\tJISで開き直す\tFileReopenJIS\t30112\t○\r\nCtrl+Alt+F12\tSJISで開き直す\tFileReopenSJIS\t30111\t○\r\nCtrl+Alt+Home\t(矩形選択)ファイルの先頭に移動\tGoFileTop_BoxSel\t30550\t○\r\nCtrl+Alt+End(Help)\t(矩形選択)ファイルの最後に移動\tGoFileEnd_BoxSel\t30551\t○\r\nCtrl+Alt+←\t(矩形選択)単語の左端に移動\tWordLeft_BoxSel\t30520\t○\r\nCtrl+Alt+↑\t(矩形選択)カーソル上移動(２行ごと)\tUp2_BoxSel\t30515\t○\r\nCtrl+Alt+→\t(矩形選択)単語の右端に移動\tWordRight_BoxSel\t30521\t○\r\nCtrl+Alt+↓\t(矩形選択)カーソル下移動(２行ごと)\tDown2_BoxSel\t30516\t○\r\nCtrl+Alt+PgDn(RollUp)\t(矩形選択)半ページダウン\tHalfPageDown_BoxSel\t30541\t○\r\nCtrl+Alt+PgUp(RollDn)\t(矩形選択)半ページアップ\tHalfPageUp_BoxSel\t30540\t○\r\nCtrl+Alt+E\t重ねて表示\tCascadeWin\t31330\t×\r\nCtrl+Alt+H\t上下に並べて表示\tTileWinV\t31331\t×\r\nCtrl+Alt+L\t小文字\tToLower\t30800\t○\r\nCtrl+Alt+P\t印刷ページ設定...\tPrintPageSetup\t30152\t×\r\nCtrl+Alt+S\t指定桁で折り返す\t\t31142\t×\r\nCtrl+Alt+T\t左右に並べて表示\tTileWinH\t31332\t×\r\nCtrl+Alt+U\t折り返し桁数\tWrapWindowWidth\t31140\t×\r\nCtrl+Alt+W\t右端で折り返す\t\t31143\t×\r\nCtrl+Alt+X\t折り返さない\t\t31141\t×\r\nCtrl+Alt+アプリキー\t右クリックメニュー\tRMenu\t31580\t×\r\nShift+Ctrl+Alt+ダブルクリック\t現在位置の単語選択\tSelectWord\t30400\t○\r\nShift+Ctrl+Alt+トリプルクリック\t1行選択\tSelectLine\t30403\t○\r\nShift+Ctrl+Alt+クアドラプルクリック\tすべて選択\tSelectAll\t30401\t○\r\nShift+Ctrl+Alt+ホイールアップ\tホイールアップ\tWheelUp\t30385\t×\r\nShift+Ctrl+Alt+ホイールダウン\tホイールダウン\tWheelDown\t30386\t×\r\nShift+Ctrl+Alt+ホイール左\tホイール左\tWheelLeft\t30387\t×\r\nShift+Ctrl+Alt+ホイール右\tホイール右\tWheelRight\t30388\t×\r\nShift+Ctrl+Alt+F5\t空白→TAB\tSPACEToTAB\t30831\t○\r\nShift+Ctrl+Alt+↑\t縦方向に最大化\tMaximizeV\t31350\t×\r\nShift+Ctrl+Alt+→\t横方向に最大化\tMaximizeH\t31352\t×\r\nShift+Ctrl+Alt+↓\tすべて最小化\tMinimizeAll\t31351\t×\r\nShift+Ctrl+Alt+L\t大文字\tToUpper\t30801\t○\r\nShift+Ctrl+Alt+アプリキー\t右クリックメニュー\tRMenu\t31580\t×\r\n
+== F_WINCLOSE
+editors 2
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\a.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_WIN_CLOSEALL
+editors 0
+clipboard=CLIPBOARD-BEFORE
+== F_CASCADE
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.08,0.07,0.80,0.80 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.04,0.04,0.80,0.80 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.00,0.00,0.80,0.80 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TILE_V
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.00,0.00,1.00,0.33 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.00,0.33,1.00,0.33 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.00,0.67,1.00,0.33 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TILE_H
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.00,0.00,0.33,1.00 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.33,0.00,0.33,1.00 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.67,0.00,0.33,1.00 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_NEXTWINDOW
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=b.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.08,0.11,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_PREVWINDOW
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\a.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=b.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_WINLIST
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.13,0.18,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+window class=#32768 title=
+clipboard=CLIPBOARD-BEFORE
+== F_MINIMIZE_ALL
+editors 3
+editor title=b.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=1 topmost=0 frac=-31.25,-44.44,0.16,0.04 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=1 topmost=0 frac=-31.25,-44.44,0.16,0.04 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=1 topmost=0 frac=-31.25,-44.44,0.16,0.04 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_WINRESTORE
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_GROUPCLOSE
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.13,0.18,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_NEXTGROUP
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.08,0.11,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_PREVGROUP
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TAB_MOVERIGHT
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.13,0.18,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TAB_MOVELEFT
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.08,0.11,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TAB_SEPARATE
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.03,0.04,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TAB_JOINTNEXT
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.13,0.18,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TAB_JOINTPREV
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.08,0.11,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TAB_CLOSEOTHER
+editors 1
+editor title=b.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TAB_CLOSELEFT
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.15,0.22,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.13,0.18,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_TAB_CLOSERIGHT
+editors 3
+editor title=D:\\a\\sakura-mac\\sakura-mac\\compare69-windows\\work\\b.txt - サクラエディタ32bit 2.4.3.7173   fg=1 zoomed=0 iconic=0 topmost=0 frac=0.10,0.14,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=a.txt - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.08,0.11,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+editor title=sample.cpp - サクラエディタ32bit 2.4.3.7173   fg=0 zoomed=0 iconic=0 topmost=0 frac=0.05,0.07,0.75,0.72 kids=HSplitBoxWnd:1,ReBarWindow32:1,SakuraView182:1,ScrollBar:2,SplitterWndClass:1,Static:1,ToolbarWindow32:1,VSplitBoxWnd:1,msctls_statusbar32:1
+clipboard=CLIPBOARD-BEFORE
+== F_EXITALLEDITORS
+editors 0
+clipboard=CLIPBOARD-BEFORE

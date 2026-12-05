@@ -1,0 +1,249 @@
+dialog F_OPTION_TYPE
+title タイプ別設定
+sheet pages=6
+size px=551,443
+ctrl id=1 class=Button style=0x50030001 visible=1 enabled=1 px=267,409,88,26 text=OK check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=362,409,88,26 text=キャンセル check=0
+ctrl id=12321 class=Button style=0x48010000 visible=0 enabled=0 px=456,409,88,26 text=適用(&A) check=0
+ctrl id=9 class=Button style=0x50030000 visible=1 enabled=1 px=457,409,88,26 text=ヘルプ check=0
+ctrl id=12320 class=SysTabControl32 style=0x54030240 visible=1 enabled=1 px=7,8,537,394 text= count=6 sel=0 items=スクリーン|カラー|ウィンドウ|支援|正規表現キーワード|キーワードヘルプ
+taborder 1066,1097,1530,1016,1017,1020,1025,1440,1023,1395,1718,1002,1005,1269,1101,1004,1009,1298,1268,1634,1221,1228,1231,1560,1223,1406,1225,1408,1,2,9,12320
+page 0 スクリーン
+size px=529,366
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=9,9,86,15 text=設定の名前(&N)
+ctrl id=1066 class=Edit style=0x50010080 visible=1 enabled=1 px=96,6,103,18 text=C/C++
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=217,9,102,15 text=ファイル拡張子(&X)
+ctrl id=1097 class=Edit style=0x50010080 visible=1 enabled=1 px=322,6,198,18 text=c,cpp,cxx,cc,cp,c++,h,hpp,hxx,hh,hp,h++,rc,hm
+ctrl id=-1 class=Static style=0x50000002 visible=1 enabled=1 px=14,51,98,15 text=折り返し方法(&<)
+ctrl id=1530 class=ComboBox style=0x50010203 visible=1 enabled=1 px=123,48,126,23 text=折り返さない count=3 sel=0 items=折り返さない|指定桁で折り返す|右端で折り返す
+ctrl id=-1 class=Static style=0x50000002 visible=1 enabled=1 px=14,74,98,15 text=折り返し桁数(&R)
+ctrl id=1016 class=Edit style=0x50012082 visible=1 enabled=1 px=123,72,54,18 text=10240
+ctrl id=1018 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=175,72,18,18 text=Spin1 pos=10240
+ctrl id=-1 class=Static style=0x50000002 visible=1 enabled=1 px=14,95,98,15 text=文字の間隔(&C)
+ctrl id=1017 class=Edit style=0x50012082 visible=1 enabled=1 px=123,93,54,18 text=0
+ctrl id=1019 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=175,93,18,18 text=Spin1 pos=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=200,95,32,15 text=ドット
+ctrl id=-1 class=Static style=0x50000002 visible=1 enabled=1 px=14,116,98,15 text=行の間隔(&L)
+ctrl id=1020 class=Edit style=0x50012082 visible=1 enabled=1 px=123,114,54,18 text=1
+ctrl id=1021 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=175,114,18,18 text=Spin3 pos=1
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=200,116,32,15 text=ドット
+ctrl id=-1 class=Static style=0x50000002 visible=1 enabled=1 px=14,137,98,15 text=TAB幅(&T)
+ctrl id=1025 class=Edit style=0x50012082 visible=1 enabled=1 px=123,135,54,18 text=4
+ctrl id=1024 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=175,135,18,18 text=Spin3 pos=4
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=28,156,98,15 text=T&AB表示
+ctrl id=1440 class=ComboBox style=0x50010203 visible=1 enabled=1 px=84,156,81,23 text=文字指定 count=3 sel=0 items=文字指定|短い矢印|長い矢印
+ctrl id=1023 class=Edit style=0x50010080 visible=1 enabled=1 px=179,156,70,18 text=^       
+ctrl id=1395 class=Button style=0x50010003 visible=1 enabled=1 px=123,185,100,15 text=S&PACEの挿入 check=0
+ctrl id=1718 class=ComboBox style=0x50010203 visible=1 enabled=1 px=28,182,81,23 text=通常 count=3 sel=0 items=通常|TSV|CSV
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=5,33,254,176 text=レイアウト check=0
+ctrl id=1002 class=Button style=0x50010003 visible=1 enabled=1 px=14,231,126,15 text=自動インデント(&U) check=1
+ctrl id=1005 class=Button style=0x50010003 visible=1 enabled=1 px=145,231,107,15 text=全角空白も(&Z) check=1
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=14,254,119,15 text=スマートインデント(&S)
+ctrl id=1269 class=ComboBox style=0x50010203 visible=1 enabled=1 px=144,251,105,23 text=C/C++ count=2 sel=1 items=なし|C/C++
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=14,275,210,15 text=その他のインデント対象文字(&I)
+ctrl id=1101 class=Edit style=0x50010080 visible=1 enabled=1 px=67,293,180,18 text=
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=14,317,131,15 text=折り返し行インデント(&2)
+ctrl id=1004 class=ComboBox style=0x50010203 visible=1 enabled=1 px=152,314,95,23 text=なし count=3 sel=0 items=なし|tx2x|論理行先頭
+ctrl id=1009 class=Button style=0x50010003 visible=1 enabled=1 px=14,336,198,15 text=改行時に末尾の空白を削除(&E) check=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=5,215,254,146 text=インデント check=0
+ctrl id=1298 class=Button style=0x50030009 visible=1 enabled=1 px=284,50,144,15 text=標準ルール(&B) check=1
+ctrl id=1303 class=Button style=0x50000009 visible=1 enabled=1 px=284,95,121,15 text=ルールファイル(&D) check=0
+ctrl id=1268 class=ComboBox style=0x50010203 visible=1 enabled=1 px=303,69,142,23 text=C/C++ count=16 sel=0 items=C/C++|C|C++|PL/SQL|Java|COBOL|Perl|アセンブラ|Visual Basic|Python|Erlang|WZ階層付テキスト|HTML|XML|TeX|テキスト
+ctrl id=1404 class=Edit style=0x58010080 visible=1 enabled=0 px=303,111,161,21 text=
+ctrl id=1405 class=Button style=0x58010000 visible=1 enabled=0 px=469,111,35,21 text=(&1)... check=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=268,33,254,107 text=アウトライン解析方法 check=0
+ctrl id=1635 class=Button style=0x58010003 visible=1 enabled=0 px=284,162,84,15 text=使用する(&G) check=0
+ctrl id=1668 class=Static style=0x50020200 visible=1 enabled=1 px=368,158,149,24 text=
+ctrl id=1634 class=Button style=0x50010000 visible=1 enabled=1 px=303,182,140,21 text=フォント(&F)... check=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=268,146,254,63 text=タイプ別フォント check=0
+ctrl id=1221 class=Button style=0x50010003 visible=1 enabled=1 px=284,231,137,15 text=英文ワードラップ(&W) check=0
+ctrl id=1228 class=Button style=0x50010003 visible=1 enabled=1 px=284,252,175,15 text=改行ぶら下げ(&^) check=0
+ctrl id=1623 class=Button style=0x58010003 visible=1 enabled=0 px=301,273,175,15 text=ぶら下げを隠す(&-) check=0
+ctrl id=1231 class=Button style=0x50010003 visible=1 enabled=1 px=284,294,166,15 text=句読点ぶら下げ(&\\) check=0
+ctrl id=1560 class=Edit style=0x50010080 visible=1 enabled=1 px=452,293,53,18 text=、。，．､｡,.
+ctrl id=1223 class=Button style=0x50010003 visible=1 enabled=1 px=284,315,95,15 text=行頭禁則(&[) check=0
+ctrl id=1406 class=Edit style=0x50010080 visible=1 enabled=1 px=382,314,123,18 text=
+ctrl id=1225 class=Button style=0x50010003 visible=1 enabled=1 px=284,336,95,15 text=行末禁則(&]) check=0
+ctrl id=1408 class=Edit style=0x50010080 visible=1 enabled=1 px=382,335,123,18 text=
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=268,215,254,146 text=禁則処理 check=0
+taborder 1066,1097,1530,1016,1017,1020,1025,1440,1023,1395,1718,1002,1005,1269,1101,1004,1009,1298,1268,1634,1221,1228,1231,1560,1223,1406,1225,1408
+page 1 カラー
+size px=529,366
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,9,259,306 text=色指定(&L) check=0
+ctrl id=1188 class=ListBox style=0x50230011 visible=1 enabled=1 px=11,27,249,209 text= count=57 sel=0 items=땔ࠩߦ틠甊ࡾ�ߦ꾛|뗤ࠩߦ틠甊갌ࡿ�ߦ꾛|뙴ࠩߦ틠甊掤ࢀ�ߦ꾛|뜄ࠩߦ틠甊ᭀࢁ�ߦ꾛|랔ࠩߦ틠甊틔ࢁ�ߦ꾛|려ࠩߦ틠甊誤ࢂ�ߦ꾛|뢴ࠩߦ틠甊䉸ࢃ�ߦ꾛|륄ࠩߦ틠甊祖ࢃ�ߦ꾛|맔ࠩߦ틠甊눠ࢄ�ߦ꾛|멤ࠩߦ틠甊橌ࢅ�ߦ꾛|뫴ࠩߦ틠甊≼ࢆ�ߦ꾛|뮄ࠩߦ틠甊�ࢆ�ߦ꾛|바ࠩߦ틠甊鋜ࢇ�ߦ꾛|벤ࠩߦ틠甊䬘࢈�ߦ꾛|봴ࠩߦ틠甊͘ࢉ�ߦ꾛|뷄ࠩߦ틠甊뮜ࢉ�ߦ꾛|빔ࠩߦ틠甊珘ࢊ�ߦ꾛|뻤ࠩߦ틠甊Ⲱࢋ�ߦ꾛|뽴ࠩߦ틠甊ࢋ�ߦ꾛|쀄ࠩߦ틠甊ꆼ࠼�ߦ꾛|삔ࠩߦ틠甊怼࠽�ߦ꾛|설ࠩߦ틠甊ᤤ࠾�ߦ꾛|솴ࠩߦ틠甊툄࠾�ߦ꾛|쉄ࠩߦ틠甊諴࠿�ߦ꾛|싔ࠩߦ틠甊䏨ࡀ�ߦ꾛|썤ࠩߦ틠甊ﳠࡀ�ߦ꾛|쏴ࠩߦ틠甊뗜ࡁ�ߦ꾛|쒄ࠩߦ틠甊滐ࡂ�ߦ꾛|씔ࠩߦ틠甊⟔ࡃ�ߦ꾛|얤ࠩߦ틠甊ࡃ�ߦ꾛|옴ࠩߦ틠甊駨ࡄ�ߦ꾛|웄ࠩߦ틠甊勬ࡅ�ߦ꾛|읔ࠩߦ틠甊ఀࡆ�ߦ꾛|쟤ࠩߦ틠甊오ࡆ�ߦ꾛|존ࠩߦ틠甊职ࡇ�ߦ꾛|줄ࠩߦ틠甊㩸ࡈ�ߦ꾛|즔ࠩߦ틠甊ࡈ�ߦ꾛|쨤ࠩߦ틠甊껐ࡉ�ߦ꾛|쪴ࠩߦ틠甊椈ࡊ�ߦ꾛|쭄ࠩߦ틠甊⍄ࡋ�ߦ꾛|쯔ࠩߦ틠甊�ࡋ�ߦ꾛|챤ࠩߦ틠甊韈ࡌ�ߦ꾛|쳴ࠩߦ틠甊刄ࡍ�ߦ꾛|춄ࠩߦ틠甊౐ࡎ�ߦ꾛|츔ࠩߦ틠甊욠ࡎ�ߦ꾛|캤ࠩߦ틠甊胴ࡏ�ߦ꾛|켴ࠩߦ틠甊㭌ࡐ�ߦ꾛|쿄ࠩߦ틠甊ࡐ�ߦ꾛|큔ࠩߦ틠甊꿼ࡑ�ߦ꾛|탤ࠩߦ틠甊橠ࡒ�ߦ꾛|텴ࠩߦ틠甊Ⓢࡓ�ߦ꾛|툄ࠩߦ틠甊�ࡓ�ߦ꾛|튔ࠩߦ틠甊馤ࡔ�ߦ꾛|팤ࠩߦ틠甊同ࡕ�ߦ꾛|펴ࠩߦ틠甊ຄࡖ�ߦ꾛|푄ࠩߦ틠甊준ࡖ�ߦ꾛|퓔ࠩߦ틠甊莀ࡗ�ߦ꾛
+ctrl id=1189 class=Button style=0x58010003 visible=1 enabled=0 px=11,248,114,15 text=色分け/表示(&D) check=1
+ctrl id=1190 class=Button style=0x58010003 visible=1 enabled=0 px=126,248,63,15 text=太字(&B) check=0
+ctrl id=1059 class=Button style=0x58010003 visible=1 enabled=0 px=196,248,63,15 text=下線(&U) check=0
+ctrl id=1633 class=Static style=0x50020000 visible=1 enabled=1 px=28,272,60,15 text=文字色(C)
+ctrl id=1026 class=Button style=0x5001000B visible=1 enabled=1 px=95,267,44,21 text=&C check=0
+ctrl id=1145 class=Button style=0x50010000 visible=1 enabled=1 px=147,267,102,21 text=文字色統一(&<)... check=0
+ctrl id=1193 class=Static style=0x50000000 visible=1 enabled=1 px=28,294,58,15 text=背景色(K)
+ctrl id=1027 class=Button style=0x5001000B visible=1 enabled=1 px=95,290,44,21 text=&K check=0
+ctrl id=1143 class=Button style=0x50010000 visible=1 enabled=1 px=147,290,102,21 text=背景色統一(&>)... check=0
+ctrl id=1159 class=Button style=0x50030000 visible=1 enabled=1 px=44,323,105,21 text=インポート(&I)... check=0
+ctrl id=1160 class=Button style=0x50010000 visible=1 enabled=1 px=154,323,105,21 text=エクスポート(&X)... check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=284,27,95,15 text=強調キーワード&1
+ctrl id=1164 class=ComboBox style=0x50010203 visible=1 enabled=1 px=382,24,131,23 text=C/C++ count=18 sel=1 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=1488 class=Button style=0x50010000 visible=1 enabled=1 px=382,48,131,21 text=&2～10... check=0
+ctrl id=1162 class=Button style=0x50010000 visible=1 enabled=1 px=382,71,131,21 text=共通設定(&C)... check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=273,9,249,90 text=強調キーワード check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=287,120,74,15 text=ブロック型(&F)
+ctrl id=1065 class=Edit style=0x50010080 visible=1 enabled=1 px=369,117,47,18 text=/*
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=429,120,32,15 text=～(&T)
+ctrl id=1095 class=Edit style=0x50010080 visible=1 enabled=1 px=467,117,46,18 text=*/
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=287,141,74,15 text=ブロック型(&A)
+ctrl id=1073 class=Edit style=0x50010080 visible=1 enabled=1 px=369,138,47,18 text=#if 0
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=429,141,32,15 text=～(&Z)
+ctrl id=1096 class=Edit style=0x50010080 visible=1 enabled=1 px=467,138,46,18 text=#endif
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=287,165,47,15 text=行型(&M)
+ctrl id=1100 class=Edit style=0x50010080 visible=1 enabled=1 px=341,162,42,18 text=//
+ctrl id=1362 class=Button style=0x50010003 visible=1 enabled=1 px=390,164,58,15 text=桁(&P) check=0
+ctrl id=1364 class=Static style=0x50020002 visible=1 enabled=1 px=448,165,14,15 text=&@
+ctrl id=1205 class=Edit style=0x50010080 visible=1 enabled=1 px=467,162,30,18 text=1
+ctrl id=1363 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=495,162,18,18 text= pos=1
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=287,186,44,15 text=行型(&E)
+ctrl id=1105 class=Edit style=0x50010080 visible=1 enabled=1 px=341,183,42,18 text=
+ctrl id=1042 class=Button style=0x50010003 visible=1 enabled=1 px=390,185,60,15 text=桁(&O) check=0
+ctrl id=1365 class=Static style=0x50020002 visible=1 enabled=1 px=448,186,14,15 text=&[
+ctrl id=1207 class=Edit style=0x50010080 visible=1 enabled=1 px=467,183,30,18 text=1
+ctrl id=1172 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=495,183,18,18 text= pos=1
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=287,207,46,15 text=行型(&G)
+ctrl id=1111 class=Edit style=0x50010080 visible=1 enabled=1 px=341,204,42,18 text=
+ctrl id=1049 class=Button style=0x50010003 visible=1 enabled=1 px=390,206,58,15 text=桁(&J) check=0
+ctrl id=1366 class=Static style=0x50020002 visible=1 enabled=1 px=448,207,14,15 text=&]
+ctrl id=1209 class=Edit style=0x50010080 visible=1 enabled=1 px=467,204,30,18 text=1
+ctrl id=1175 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=495,204,18,18 text= pos=1
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=273,102,249,128 text=コメントスタイル check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=273,246,249,69 text=文字列エスケープ(&Q) check=0
+ctrl id=1150 class=ComboBox style=0x50010203 visible=1 enabled=1 px=280,267,119,23 text=C/C++言語風 \\" count=5 sel=0 items=C/C++言語風 \\"|PL/SQL風    ""|HTML/XML風  =""|C#風        @""|Python風    """
+ctrl id=1151 class=Button style=0x50010003 visible=1 enabled=1 px=408,267,112,15 text=行内のみ(&\\) check=1
+ctrl id=1652 class=Button style=0x50010003 visible=1 enabled=1 px=280,294,238,15 text=終了文字がない場合行末まで色分け(&N) check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=287,327,81,15 text=縦線桁指定(&3)
+ctrl id=1311 class=Edit style=0x50010080 visible=1 enabled=1 px=368,324,130,18 text=
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=289,345,249,15 text=*桁またはStep(Begin, End)でコンマ区切り
+taborder 1188,1026,1145,1027,1143,1159,1160,1164,1488,1162,1065,1095,1073,1096,1100,1362,1205,1105,1042,1207,1111,1049,1209,1150,1151,1652,1311
+page 2 ウィンドウ
+size px=529,366
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=9,9,70,15 text=入力モード
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=14,51,81,15 text=改行コード(&E)
+ctrl id=1600 class=ComboBox style=0x50010203 visible=1 enabled=1 px=100,48,91,23 text=CR+LF count=6 sel=0 items=CR+LF|LF (UNIX)|CR (Mac)|NEL|LS|PS
+ctrl id=1601 class=Button style=0x50010003 visible=1 enabled=1 px=200,50,53,15 text=&BOM check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=14,74,81,15 text=文字コード(&C)
+ctrl id=1557 class=ComboBox style=0x50010203 visible=1 enabled=1 px=100,72,91,23 text=UTF-8 count=7 sel=5 items=SJIS|EUC-JP|Latin1|UTF-16|UTF-16BE|UTF-8|CESU-8
+ctrl id=1671 class=Button style=0x50010003 visible=1 enabled=1 px=200,74,44,15 text=C&P check=0
+ctrl id=1558 class=Button style=0x50010003 visible=1 enabled=1 px=14,96,236,15 text=自動判別時にCESU-8 を優先する(&U) check=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=5,30,254,93 text=デフォルトの文字コード check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=296,51,96,15 text=ON/OFF状態(&M)
+ctrl id=1273 class=ComboBox style=0x50010203 visible=1 enabled=1 px=406,48,107,23 text=そのまま count=3 sel=0 items=そのまま|常にON|常にOFF
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=313,75,79,15 text=入力モード(&D)
+ctrl id=1271 class=ComboBox style=0x50010203 visible=1 enabled=1 px=406,72,107,23 text=標準設定 count=5 sel=0 items=標準設定|全角|全角ひらがな|全角カタカナ|無変換
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=268,30,254,93 text=起動時のIME (日本語入力変換) check=0
+ctrl id=-1 class=Static style=0x50000012 visible=1 enabled=1 px=9,132,513,2 text=
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=9,144,63,15 text=ウィンドウ
+ctrl id=1041 class=Button style=0x50010003 visible=1 enabled=1 px=14,161,151,15 text=文書アイコンを使う(&O) check=0
+ctrl id=1191 class=Button style=0x50020009 visible=1 enabled=1 px=14,201,112,15 text=折り返し単位(&R) check=0
+ctrl id=1192 class=Button style=0x50010009 visible=1 enabled=1 px=14,224,112,15 text=改行単位(&W) check=1
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=32,248,28,15 text=桁数
+ctrl id=1689 class=Edit style=0x50012082 visible=1 enabled=1 px=72,245,38,18 text=2
+ctrl id=1688 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=108,245,18,18 text=Spin3 pos=2
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=7,183,123,89 text=行番号の表示 check=0
+ctrl id=1197 class=Button style=0x50020009 visible=1 enabled=1 px=145,201,68,15 text=なし(&N) check=0
+ctrl id=1198 class=Button style=0x50010009 visible=1 enabled=1 px=145,224,72,15 text=縦線(&V) check=1
+ctrl id=1195 class=Button style=0x50000009 visible=1 enabled=1 px=145,246,72,15 text=任意(&Y) check=0
+ctrl id=1339 class=Static style=0x58020000 visible=1 enabled=0 px=163,267,46,15 text=半角(&S)
+ctrl id=1196 class=Edit style=0x58010080 visible=1 enabled=0 px=217,266,26,18 text=:
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=137,183,123,120 text=行番号区切り check=0
+ctrl id=1602 class=Edit style=0x50010080 visible=1 enabled=1 px=277,201,214,18 text=
+ctrl id=1603 class=Button style=0x50010000 visible=1 enabled=1 px=494,201,21,18 text=... check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=277,225,70,15 text=表示位置
+ctrl id=1604 class=ComboBox style=0x50010203 visible=1 enabled=1 px=277,245,68,23 text=左上 count=9 sel=0 items=左上|右上|左下|右下|中央|中央上|中央下|中央左|中央右
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=350,248,14,15 text=X
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=350,270,14,15 text=Y
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=368,225,44,15 text=Offset
+ctrl id=1609 class=Edit style=0x50010000 visible=1 enabled=1 px=368,245,35,18 text=0
+ctrl id=1610 class=Edit style=0x50010000 visible=1 enabled=1 px=368,267,35,18 text=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=411,225,46,15 text=Repeat
+ctrl id=1607 class=Button style=0x50010003 visible=1 enabled=1 px=425,246,18,15 text= check=1
+ctrl id=1608 class=Button style=0x50010003 visible=1 enabled=1 px=425,269,18,15 text= check=1
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=473,225,46,15 text=Scroll
+ctrl id=1605 class=Button style=0x50010003 visible=1 enabled=1 px=483,246,18,15 text= check=1
+ctrl id=1606 class=Button style=0x50010003 visible=1 enabled=1 px=483,269,18,15 text= check=1
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=277,291,79,15 text=透明度
+ctrl id=1734 class=msctls_trackbar32 style=0x50011018 visible=1 enabled=1 px=359,290,105,18 text= pos=0
+ctrl id=1735 class=Edit style=0x50010000 visible=1 enabled=1 px=464,290,33,18 text=0
+ctrl id=1736 class=msctls_updown32 style=0x50000036 visible=1 enabled=1 px=495,290,18,18 text=Spin1 pos=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=268,183,254,135 text=背景画像 check=0
+taborder 1600,1601,1557,1671,1558,1273,1271,1041,1192,1689,1198,1602,1603,1604,1609,1610,1607,1608,1605,1606,1734,1735
+page 3 支援
+size px=529,366
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=14,26,93,15 text=単語ファイル(&W)
+ctrl id=1185 class=Edit style=0x50030080 visible=1 enabled=1 px=110,23,263,18 text=
+ctrl id=1186 class=Button style=0x50010000 visible=1 enabled=1 px=376,21,33,21 text=(&1)... check=0
+ctrl id=1187 class=ComboBox style=0x50010203 visible=1 enabled=1 px=413,23,102,23 text=なし count=1 sel=0 items=なし
+ctrl id=1201 class=Button style=0x50010003 visible=1 enabled=1 px=14,47,193,15 text=英大文字小文字を同一視(&I) check=0
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=207,45,39,15 text=候補：
+ctrl id=1453 class=Button style=0x50010003 visible=1 enabled=1 px=249,47,131,15 text=編集中のファイル(&F) check=1
+ctrl id=1626 class=Button style=0x50010003 visible=1 enabled=1 px=380,47,131,15 text=強調キーワード(&K) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,5,516,68 text=入力補完機能 check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,83,516,48 text=外部ヘルプの設定(&L) check=0
+ctrl id=1398 class=Edit style=0x50030080 visible=1 enabled=1 px=14,102,462,18 text=
+ctrl id=1400 class=Button style=0x50010000 visible=1 enabled=1 px=481,101,33,21 text=(&2)... check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,143,516,68 text=外部HTMLヘルプの設定(&P) check=0
+ctrl id=1399 class=Edit style=0x50030080 visible=1 enabled=1 px=14,164,462,18 text=
+ctrl id=1401 class=Button style=0x50010000 visible=1 enabled=1 px=481,161,33,21 text=(&3)... check=0
+ctrl id=1402 class=Button style=0x50010003 visible=1 enabled=1 px=14,188,191,15 text=ビューアを複数起動しない(&N) check=1
+ctrl id=1654 class=Button style=0x50010003 visible=1 enabled=1 px=14,218,256,15 text=保存時に改行コードの混在を警告する(&E) check=1
+ctrl id=1719 class=Button style=0x50010003 visible=1 enabled=1 px=14,257,256,15 text=文字列を無視する(&S) check=1
+ctrl id=1720 class=Button style=0x50010003 visible=1 enabled=1 px=277,257,228,15 text=コメントを無視する(&C) check=1
+ctrl id=1721 class=Button style=0x50010003 visible=1 enabled=1 px=14,275,256,15 text=Undoバッファを分ける(&U) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=5,239,516,60 text=C/C++インデント詳細設定 check=0
+ctrl id=1738 class=Button style=0x50010003 visible=1 enabled=1 px=14,308,420,15 text=ファイル読み込み時にインデントスタイルを検出する(&T) check=1
+taborder 1185,1186,1187,1201,1453,1626,1398,1400,1399,1401,1402,1654,1719,1720,1721,1738
+page 4 正規表現キーワード
+size px=529,366
+ctrl id=1383 class=Button style=0x50014003 visible=1 enabled=1 px=9,8,217,15 text=正規表現キーワードを使用する(&R) check=0
+ctrl id=1394 class=Static style=0x50000002 visible=1 enabled=1 px=156,23,364,17 text=bregonig.dll Ver.4.20 with Onigmo 6.2.0
+ctrl id=1393 class=Button style=0x50000007 visible=1 enabled=1 px=5,36,516,254 text=正規表現キーワード(&K) check=0
+ctrl id=1384 class=SysListView32 style=0x5001888D visible=1 enabled=1 px=14,54,425,173 text=List5 columns=キーワード@229|色指定@161 count=0
+ctrl id=1387 class=Static style=0x50000000 visible=1 enabled=1 px=23,236,72,15 text=正規表現(&N)
+ctrl id=1382 class=Edit style=0x50010080 visible=1 enabled=1 px=103,233,336,21 text=//k
+ctrl id=1386 class=Static style=0x50000000 visible=1 enabled=1 px=35,261,60,15 text=色指定(&C)
+ctrl id=1385 class=ComboBox style=0x50010203 visible=1 enabled=1 px=103,258,224,23 text=正規表現キーワード1 count=49 sel=35 items=テキスト|ルーラー|行番号|行番号(変更行)|TAB記号|半角空白|日本語空白|コントロールコード|改行記号|折り返し記号|指定桁縦線|EOF記号|半角数値|対括弧の強調表示|選択範囲|検索文字列|検索文字列2|検索文字列3|検索文字列4|検索文字列5|コメント|シングルクォーテーション文字列|ダブルクォーテーション文字列|ヒアドキュメント|URL|強調キーワード1|強調キーワード2|強調キーワード3|強調キーワード4|強調キーワード5|強調キーワード6|強調キーワード7|強調キーワード8|強調キーワード9|強調キーワード10|正規表現キーワード1|正規表現キーワード2|正規表現キーワード3|正規表現キーワード4|正規表現キーワード5|正規表現キーワード6|正規表現キーワード7|正規表現キーワード8|正規表現キーワード9|正規表現キーワード10|DIFF差分表示(追加)|DIFF差分表示(変更)|DIFF差分表示(削除)|ブックマーク
+ctrl id=1140 class=Button style=0x50010000 visible=1 enabled=1 px=446,177,67,23 text=挿入(&S) check=0
+ctrl id=1390 class=Button style=0x50010000 visible=1 enabled=1 px=446,204,67,23 text=追加(&A) check=0
+ctrl id=1375 class=Button style=0x50010000 visible=1 enabled=1 px=446,231,67,23 text=更新(&E) check=0
+ctrl id=1377 class=Button style=0x50010000 visible=1 enabled=1 px=446,258,67,23 text=削除(&D) check=0
+ctrl id=1369 class=Button style=0x50010000 visible=1 enabled=1 px=446,54,67,23 text=先頭(&T) check=0
+ctrl id=1388 class=Button style=0x50010000 visible=1 enabled=1 px=446,81,67,23 text=上へ(&U) check=0
+ctrl id=1389 class=Button style=0x50010000 visible=1 enabled=1 px=446,108,67,23 text=下へ(&G) check=0
+ctrl id=1370 class=Button style=0x50010000 visible=1 enabled=1 px=446,135,67,23 text=最終(&B) check=0
+ctrl id=1391 class=Button style=0x50030000 visible=1 enabled=1 px=303,294,105,21 text=インポート(&I)... check=0
+ctrl id=1392 class=Button style=0x50010000 visible=1 enabled=1 px=413,294,105,21 text=エクスポート(&X)... check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=25,293,242,30 text=[色指定]で「URL」を選択するとマッチ文字列がクリッカブルになります
+taborder 1383,1384,1382,1385,1140,1390,1375,1377,1369,1388,1389,1370,1391,1392
+page 5 キーワードヘルプ
+size px=529,366
+ctrl id=1546 class=Button style=0x50014003 visible=1 enabled=1 px=9,9,200,15 text=キーワードヘルプ機能を使う(&K) check=0
+ctrl id=1531 class=Button style=0x58000007 visible=1 enabled=0 px=5,32,516,261 text=辞書ファイル一覧(&L) check=0
+ctrl id=1532 class=SysListView32 style=0x5801888D visible=1 enabled=0 px=14,50,417,177 text=List5 columns=   辞書ファイル@104|辞書の説明@229|パス@75 count=0
+ctrl id=1535 class=Static style=0x58000000 visible=1 enabled=0 px=18,239,88,15 text=<辞書の説明>
+ctrl id=1545 class=Static style=0x58000000 visible=1 enabled=0 px=107,239,324,15 text=辞書ファイルの１行目の文字列
+ctrl id=1533 class=Static style=0x58000000 visible=1 enabled=0 px=23,260,72,15 text=辞書ファイル
+ctrl id=1534 class=Edit style=0x58010080 visible=1 enabled=0 px=107,258,298,18 text=キーワード辞書ファイル パス
+ctrl id=1548 class=Button style=0x58030000 visible=1 enabled=0 px=410,258,21,20 text=... check=0
+ctrl id=1547 class=Static style=0x58000000 visible=1 enabled=0 px=436,50,77,15 text=↑優先度(高)
+ctrl id=1536 class=Button style=0x58010000 visible=1 enabled=0 px=439,204,67,23 text=挿入(&S) check=0
+ctrl id=1537 class=Button style=0x58010000 visible=1 enabled=0 px=439,231,67,23 text=更新(&E) check=0
+ctrl id=1538 class=Button style=0x58010000 visible=1 enabled=0 px=439,258,67,23 text=削除(&D) check=0
+ctrl id=1539 class=Button style=0x58010000 visible=1 enabled=0 px=439,66,67,23 text=先頭(&T) check=0
+ctrl id=1540 class=Button style=0x58010000 visible=1 enabled=0 px=439,93,67,23 text=上へ(&U) check=0
+ctrl id=1541 class=Button style=0x58010000 visible=1 enabled=0 px=439,120,67,23 text=下へ(&G) check=0
+ctrl id=1542 class=Button style=0x58010000 visible=1 enabled=0 px=439,147,67,23 text=最終(&B) check=0
+ctrl id=1543 class=Button style=0x50030000 visible=1 enabled=1 px=303,299,105,21 text=インポート(&I)... check=0
+ctrl id=1544 class=Button style=0x50010000 visible=1 enabled=1 px=413,299,105,21 text=エクスポート(&X)... check=0
+ctrl id=1549 class=Button style=0x58014003 visible=1 enabled=0 px=12,300,184,15 text=ヒットした次の辞書も検索(&A) check=0
+ctrl id=1550 class=Button style=0x58014003 visible=1 enabled=0 px=12,318,166,15 text=キーワードも表示する(&W) check=0
+ctrl id=1551 class=Button style=0x58014003 visible=1 enabled=0 px=12,336,189,15 text=選択範囲で前方一致検索(&P) check=0
+ctrl id=1723 class=Static style=0x58000000 visible=1 enabled=0 px=210,338,123,15 text=右クリックメニュー(&R)
+ctrl id=1176 class=ComboBox style=0x58010203 visible=1 enabled=0 px=336,335,105,23 text=先頭に表示 count=3 sel=1 items=表示しない|先頭に表示|末尾に表示
+taborder 1546,1543,1544

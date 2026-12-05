@@ -1,0 +1,27 @@
+dialog F_FAVORITE
+title 履歴とお気に入りの管理
+size px=665,411
+ctrl id=1442 class=SysListView32 style=0x50010009 visible=1 enabled=1 px=5,26,653,320 text=List1 columns=お気に入り@87|ファイル@541 count=1
+  row *[0]0   	D:\\a\\sakura-mac\\sakura-mac\\compare64-windows\\work\\sample.cpp
+ctrl id=1443 class=SysListView32 style=0x40010009 visible=0 enabled=1 px=5,26,653,320 text=List1 columns=お気に入り@87|フォルダー@541 count=1
+  row *[0]0   	D:\\a\\sakura-mac\\sakura-mac\\compare64-windows\\work\\
+ctrl id=1617 class=SysListView32 style=0x40010009 visible=0 enabled=1 px=5,26,653,320 text=List1 columns=お気に入り@87|ファイル・フォルダー除外@541 count=0
+ctrl id=1447 class=SysListView32 style=0x40010009 visible=0 enabled=1 px=5,26,653,320 text=List1 columns=お気に入り@87|検索@541 count=0
+ctrl id=1446 class=SysListView32 style=0x40010009 visible=0 enabled=1 px=5,26,653,320 text=List1 columns=お気に入り@87|置換@541 count=0
+ctrl id=1444 class=SysListView32 style=0x40010009 visible=0 enabled=1 px=5,26,653,320 text=List1 columns=お気に入り@87|GREPファイル@541 count=1
+  row *0   	*.*
+ctrl id=1445 class=SysListView32 style=0x40010009 visible=0 enabled=1 px=5,26,653,320 text=List1 columns=お気に入り@87|GREPフォルダー@541 count=0
+ctrl id=1448 class=SysListView32 style=0x40010009 visible=0 enabled=1 px=5,26,653,320 text=List1 columns=お気に入り@87|コマンド@541 count=0
+ctrl id=1649 class=SysListView32 style=0x40010009 visible=0 enabled=1 px=5,26,653,320 text=List1 columns=お気に入り@87|カレントディレクトリ@541 count=0
+ctrl id=1618 class=Button style=0x58010000 visible=1 enabled=0 px=9,356,88,21 text=追加(&I) check=0
+ctrl id=1582 class=Static style=0x50020200 visible=1 enabled=1 px=114,356,79,21 text= 履歴の削除：
+ctrl id=1449 class=Button style=0x50010000 visible=1 enabled=1 px=194,356,88,21 text=すべて(&A)... check=0
+ctrl id=1583 class=Button style=0x50010000 visible=1 enabled=1 px=285,356,131,21 text=お気に入り以外(&F)... check=0
+ctrl id=1584 class=Button style=0x50010000 visible=1 enabled=1 px=422,356,126,21 text=存在しない項目(&N)... check=0
+ctrl id=1585 class=Button style=0x50010000 visible=1 enabled=1 px=551,356,102,21 text=選択項目(&D) check=0
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=455,383,88,21 text=閉じる(&C) check=0
+ctrl id=1441 class=SysTabControl32 style=0x54010040 visible=1 enabled=1 px=5,6,655,23 text=Tab1 count=9 sel=0 items=ファイル|フォルダー|ファイル・フォルダー除外|検索|置換|GREPファイル|GREPフォルダー|コマンド|カレントディレクトリ
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=551,383,88,21 text=ヘルプ(&H) check=0
+ctrl id=1460 class=Static style=0x50020000 visible=1 enabled=1 px=7,381,438,29 text=
+ctrl id=0 class=ScrollBar style=0x50000018 visible=1 enabled=1 px=648,394,17,17 text=
+taborder 1442,1449,1583,1584,1585,1,1441,1091

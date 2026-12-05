@@ -1,0 +1,41 @@
+dialog F_CTRL_CODE_DIALOG
+title コントロールコード
+size px=313,278
+ctrl id=1425 class=SysListView32 style=0x50218085 visible=1 enabled=1 px=4,3,306,243 text=List1 columns=コード@45|表記@45|名前@45|説明@140 count=33
+  row *0x00	^@	NUL	空文字
+  row 0x01	^A	SOH	ヘッダー開始
+  row 0x02	^B	STX	テキスト開始
+  row 0x03	^C	ETX	テキスト終了
+  row 0x04	^D	EOT	転送終了
+  row 0x05	^E	ENQ	照会
+  row 0x06	^F	ACK	受信OK
+  row 0x07	^G	BEL	警告(ベル)
+  row 0x08	^H	BS	後退
+  row 0x09	^I	HT	タブ
+  row 0x0A	^J	LF	改行
+  row 0x0B	^K	VT	垂直タブ
+  row 0x0C	^L	FF	改ページ
+  row 0x0D	^M	CR	復帰
+  row 0x0E	^N	SO	シフトアウト
+  row 0x0F	^O	SI	シフトイン
+  row 0x10	^P	DLE	データリンクエスケープ
+  row 0x11	^Q	DC1	装置制御1
+  row 0x12	^R	DC2	装置制御2
+  row 0x13	^S	DC3	装置制御3
+  row 0x14	^T	DC4	装置制御4
+  row 0x15	^U	NAK	受信失敗
+  row 0x16	^V	SYN	同期
+  row 0x17	^W	ETB	転送ブロック終了
+  row 0x18	^X	CAN	キャンセル
+  row 0x19	^Y	EM	メディア終了
+  row 0x1A	^Z	SUB	置換
+  row 0x1B	^[	ESC	エスケープ
+  row 0x1C	^\\	FS	フォーム区切
+  row 0x1D	^]	GS	グループ区切
+  row 0x1E	^^	RS	レコード区切
+  row 0x1F	^_	US	ユニット区切
+  row 0x7F	^?	DEL	削除
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=33,252,88,21 text=&OK check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=128,252,88,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=222,252,88,21 text=ヘルプ(&H) check=0
+taborder 1425,1,2,1091

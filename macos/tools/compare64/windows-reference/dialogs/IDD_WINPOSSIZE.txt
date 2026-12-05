@@ -1,0 +1,27 @@
+dialog IDD_WINPOSSIZE
+title ウィンドウの位置と大きさ
+size px=310,239
+ctrl id=1469 class=Button style=0x50030009 visible=1 enabled=1 px=26,29,107,15 text=指定しない(&D) check=1
+ctrl id=1470 class=Button style=0x50000009 visible=1 enabled=1 px=26,48,91,15 text=継承する(&I) check=0
+ctrl id=1471 class=Button style=0x50000009 visible=1 enabled=1 px=26,68,98,15 text=直接指定(&S) check=0
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=142,44,54,15 text=X座標(&X)
+ctrl id=1310 class=Edit style=0x58012082 visible=1 enabled=0 px=201,38,42,21 text=-0
+ctrl id=1467 class=msctls_updown32 style=0x500000B6 visible=1 enabled=1 px=241,38,18,21 text=Spin1 pos=0
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=142,65,54,15 text=Y座標(&Y)
+ctrl id=1313 class=Edit style=0x58012082 visible=1 enabled=0 px=201,62,42,21 text=0
+ctrl id=1468 class=msctls_updown32 style=0x500000B6 visible=1 enabled=1 px=241,62,18,21 text=Spin1 pos=0
+ctrl id=1464 class=Button style=0x50030009 visible=1 enabled=1 px=26,119,105,15 text=指定しない(&E) check=0
+ctrl id=1465 class=Button style=0x50010009 visible=1 enabled=1 px=26,137,96,15 text=継承する(&N) check=1
+ctrl id=1466 class=Button style=0x50000009 visible=1 enabled=1 px=26,155,98,15 text=直接指定(&T) check=0
+ctrl id=1474 class=ComboBox style=0x58030203 visible=1 enabled=0 px=147,111,112,23 text=普通 count=3 sel=0 items=普通|最大化|(最小化)
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=147,141,35,15 text=幅(&W)
+ctrl id=1315 class=Edit style=0x58012082 visible=1 enabled=0 px=201,137,42,21 text=768
+ctrl id=1472 class=msctls_updown32 style=0x500000B6 visible=1 enabled=1 px=241,137,18,21 text=Spin1 pos=768
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=147,165,44,15 text=高さ(&G)
+ctrl id=1317 class=Edit style=0x58012082 visible=1 enabled=0 px=201,162,42,21 text=519
+ctrl id=1473 class=msctls_updown32 style=0x500000B6 visible=1 enabled=1 px=241,162,18,21 text=Spin1 pos=519
+ctrl id=1 class=Button style=0x50030001 visible=1 enabled=1 px=46,207,88,21 text=閉じる(&C) check=0
+ctrl id=1091 class=Button style=0x50030000 visible=1 enabled=1 px=193,206,95,23 text=ヘルプ(&H) check=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=12,11,285,78 text=起動時の位置 check=0
+ctrl id=-1 class=Button style=0x50000007 visible=1 enabled=1 px=12,99,285,95 text=大きさ check=0
+taborder 1469,1464,1465,1,1091

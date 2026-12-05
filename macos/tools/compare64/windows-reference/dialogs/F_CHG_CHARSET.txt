@@ -1,0 +1,10 @@
+dialog F_CHG_CHARSET
+title 文字コードの指定
+size px=326,68
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=9,14,112,15 text=文字コードセット(&C):
+ctrl id=1194 class=ComboBox style=0x50010203 visible=1 enabled=1 px=124,11,88,23 text=UTF-8 count=9 sel=6 items=SJIS|JIS|EUC-JP|Latin1|UTF-16|UTF-16BE|UTF-8|CESU-8|UTF-7
+ctrl id=1671 class=Button style=0x50010003 visible=1 enabled=1 px=124,39,44,15 text=C&P check=0
+ctrl id=1462 class=Button style=0x50010003 visible=1 enabled=1 px=168,39,53,15 text=&BOM check=0
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=226,11,88,21 text=&OK check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=226,36,88,21 text=キャンセル(&X) check=0
+taborder 1194,1671,1462,1,2

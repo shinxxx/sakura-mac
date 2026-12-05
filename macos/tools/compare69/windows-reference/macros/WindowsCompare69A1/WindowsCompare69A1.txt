@@ -1,0 +1,312 @@
+doc=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol
+error.文書=
+Delete@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:4 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Delete@mid.undo=same @3:4
+Delete@top= Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Delete@top.undo=same @1:1
+Delete@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Delete@eol.undo=same @2:20
+Delete@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Delete@eof.undo= @1:1
+Delete@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Delete@sel.undo=same @7:3
+Delete@box=  World  foo_bar(baz);  <CRLF>line<TAB>with tabs<CRLF>日テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Delete@box.undo=same @3:5
+Delete@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Delete@line.undo=same @10:1
+DeleteBack@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteBack@mid.undo=same @3:4
+DeleteBack@top=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteBack@top.undo= @1:1
+DeleteBack@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tab<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:19 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteBack@eol.undo=same @2:20
+DeleteBack@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eo @12:16 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteBack@eof.undo=same @12:17
+DeleteBack@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteBack@sel.undo=same @7:3
+DeleteBack@box=  World  foo_bar(baz);  <CRLF>line<TAB>with tabs<CRLF>日テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteBack@box.undo=same @3:5
+DeleteBack@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteBack@line.undo=same @10:1
+WordDeleteToStart@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToStart@mid.undo=same @3:4
+WordDeleteToStart@top=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToStart@top.undo=same @1:1
+WordDeleteToStart@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with <CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:16 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToStart@eol.undo=same @2:20
+WordDeleteToStart@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no  @12:14 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToStart@eof.undo=same @12:17
+WordDeleteToStart@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zBeta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToStart@sel.undo=same @7:1
+WordDeleteToStart@box=(unchanged) @3:5 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToStart@box.undo= @1:1
+WordDeleteToStart@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF><CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToStart@line.undo=same @9:33
+WordDeleteToEnd@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:4 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToEnd@mid.undo=same @3:4
+WordDeleteToEnd@top=Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToEnd@top.undo=same @1:1
+WordDeleteToEnd@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToEnd@eol.undo=same @2:20
+WordDeleteToEnd@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToEnd@eof.undo= @1:1
+WordDeleteToEnd@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>z123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToEnd@sel.undo=same @4:2
+WordDeleteToEnd@box=(unchanged) @3:5 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToEnd@box.undo= @1:1
+WordDeleteToEnd@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDeleteToEnd@line.undo=same @9:1
+WordCut@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:4 nosel clip=の undo=1 redo=0
+WordCut@mid.undo=same @3:5
+WordCut@top=Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:1 nosel clip=   undo=1 redo=0
+WordCut@top.undo=same @1:3
+WordCut@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:20 nosel clip=<CRLF> undo=1 redo=0
+WordCut@eol.undo=same @3:1
+WordCut@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF> @12:1 nosel clip=last line no eol undo=1 redo=0
+WordCut@eof.undo=same @12:17
+WordCut@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=eta<CRLF>alpha<CRLF>alpha<CRLF>Be undo=1 redo=0
+WordCut@sel.undo=same @7:3
+WordCut@box=  World  foo_bar(baz);  <CRLF>line<TAB>with tabs<CRLF>日テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=Hello <CRLF><TAB>TAB<TAB><CRLF>本語の<CRLF> undo=1 redo=0
+WordCut@box.undo=same @3:5
+WordCut@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=x = (a + [b * {c}]);  // comment<CRLF> undo=1 redo=0
+WordCut@line.undo=same @10:1
+WordDelete@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:4 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDelete@mid.undo=same @3:5
+WordDelete@top=Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDelete@top.undo=same @1:3
+WordDelete@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDelete@eol.undo=same @2:20
+WordDelete@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDelete@eof.undo= @1:1
+WordDelete@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDelete@sel.undo=same @7:3
+WordDelete@box=  World  foo_bar(baz);  <CRLF>line<TAB>with tabs<CRLF>日テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDelete@box.undo=same @3:5
+WordDelete@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+WordDelete@line.undo=same @10:1
+LineCutToStart@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:1 nosel clip=日本語 undo=1 redo=0
+LineCutToStart@mid.undo=same @3:4
+LineCutToStart@top=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineCutToStart@top.undo= @1:1
+LineCutToStart@eol=  Hello World  foo_bar(baz);  <CRLF><CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:1 nosel clip=<TAB>TAB<TAB>line<TAB>with tabs undo=1 redo=0
+LineCutToStart@eol.undo=same @2:20
+LineCutToStart@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF> @12:1 nosel clip=last line no eol undo=1 redo=0
+LineCutToStart@eof.undo=same @12:17
+LineCutToStart@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=eta<CRLF>alpha<CRLF>alpha<CRLF>Be undo=1 redo=0
+LineCutToStart@sel.undo=same @7:3
+LineCutToStart@box=  World  foo_bar(baz);  <CRLF>line<TAB>with tabs<CRLF>日テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=Hello <CRLF><TAB>TAB<TAB><CRLF>本語の<CRLF> undo=1 redo=0
+LineCutToStart@box.undo=same @3:5
+LineCutToStart@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=x = (a + [b * {c}]);  // comment<CRLF> undo=1 redo=0
+LineCutToStart@line.undo=same @10:1
+LineCutToEnd@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:4 nosel clip=のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc undo=1 redo=0
+LineCutToEnd@mid.undo=same @3:4
+LineCutToEnd@top=<CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:1 nosel clip=  Hello World  foo_bar(baz);   undo=1 redo=0
+LineCutToEnd@top.undo=same @1:1
+LineCutToEnd@eol=(unchanged) @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineCutToEnd@eol.undo= @1:1
+LineCutToEnd@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineCutToEnd@eof.undo= @1:1
+LineCutToEnd@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=eta<CRLF>alpha<CRLF>alpha<CRLF>Be undo=1 redo=0
+LineCutToEnd@sel.undo=same @7:3
+LineCutToEnd@box=  World  foo_bar(baz);  <CRLF>line<TAB>with tabs<CRLF>日テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=Hello <CRLF><TAB>TAB<TAB><CRLF>本語の<CRLF> undo=1 redo=0
+LineCutToEnd@box.undo=same @3:5
+LineCutToEnd@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=x = (a + [b * {c}]);  // comment<CRLF> undo=1 redo=0
+LineCutToEnd@line.undo=same @10:1
+LineDeleteToStart@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToStart@mid.undo=same @3:4
+LineDeleteToStart@top=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToStart@top.undo= @1:1
+LineDeleteToStart@eol=  Hello World  foo_bar(baz);  <CRLF><CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToStart@eol.undo=same @2:20
+LineDeleteToStart@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF> @12:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToStart@eof.undo=same @12:17
+LineDeleteToStart@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToStart@sel.undo=same @7:3
+LineDeleteToStart@box=  World  foo_bar(baz);  <CRLF>line<TAB>with tabs<CRLF>日テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToStart@box.undo=same @3:5
+LineDeleteToStart@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToStart@line.undo=same @10:1
+LineDeleteToEnd@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:4 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToEnd@mid.undo=same @3:4
+LineDeleteToEnd@top=<CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToEnd@top.undo=same @1:1
+LineDeleteToEnd@eol=(unchanged) @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToEnd@eol.undo= @1:1
+LineDeleteToEnd@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToEnd@eof.undo= @1:1
+LineDeleteToEnd@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @4:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToEnd@sel.undo=same @7:3
+LineDeleteToEnd@box=  World  foo_bar(baz);  <CRLF>line<TAB>with tabs<CRLF>日テキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToEnd@box.undo=same @3:5
+LineDeleteToEnd@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @9:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LineDeleteToEnd@line.undo=same @10:1
+CutLine@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>ＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:5 nosel clip=日本語のテキスト　全角スペース　ｶﾀｶﾅ Ａ undo=1 redo=0
+CutLine@mid.undo=same @3:4
+CutLine@top=<TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:1 nosel clip=  Hello World  foo_bar(baz);  <CRLF> undo=1 redo=0
+CutLine@top.undo=same @1:1
+CutLine@eol=  Hello World  foo_bar(baz);  <CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:13 nosel clip=<TAB>TAB<TAB>line<TAB>with tabs<CRLF> undo=1 redo=0
+CutLine@eol.undo=same @2:20
+CutLine@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF> @12:1 nosel clip=last line no eol undo=1 redo=0
+CutLine@eof.undo=same @12:17
+CutLine@sel=(unchanged) @7:3 sel1(5:8-8:15) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+CutLine@sel.undo= @1:1
+CutLine@box=(unchanged) @3:5 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+CutLine@box.undo= @1:1
+CutLine@line=(unchanged) @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+CutLine@line.undo= @1:1
+DeleteLine@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>ＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:5 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteLine@mid.undo=same @3:4
+DeleteLine@top=<TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteLine@top.undo=same @1:1
+DeleteLine@eol=  Hello World  foo_bar(baz);  <CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:13 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteLine@eol.undo=same @2:20
+DeleteLine@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF> @12:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteLine@eof.undo=same @12:17
+DeleteLine@sel=(unchanged) @7:3 sel1(5:8-8:15) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteLine@sel.undo= @1:1
+DeleteLine@box=(unchanged) @3:5 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteLine@box.undo= @1:1
+DeleteLine@line=(unchanged) @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DeleteLine@line.undo= @1:1
+DuplicateLine@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ Ａ日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:26 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DuplicateLine@mid.undo=same @3:4
+DuplicateLine@top=  Hello World  foo_bar(baz);  <CRLF>  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DuplicateLine@top.undo=same @1:1
+DuplicateLine@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DuplicateLine@eol.undo=same @2:20
+DuplicateLine@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol<CRLF>last line no eol @13:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DuplicateLine@eof.undo=same @12:17
+DuplicateLine@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @8:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DuplicateLine@sel.undo=same @7:3
+DuplicateLine@box=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ Ａ日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:27 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DuplicateLine@box.undo=same @3:5
+DuplicateLine@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@examplehttp://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @10:41 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+DuplicateLine@line.undo=same @10:1
+IndentTab@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語<TAB>のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:5 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentTab@mid.undo=same @3:4
+IndentTab@top=<TAB>  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentTab@top.undo=same @1:1
+IndentTab@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<TAB><CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:21 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentTab@eol.undo=same @2:20
+IndentTab@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol<TAB> @12:18 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentTab@eof.undo=same @12:17
+IndentTab@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF><TAB>zeta<CRLF><TAB>alpha<CRLF><TAB>alpha<CRLF><TAB>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @8:1 sel1(5:1-9:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentTab@sel.undo=same @4:1
+IndentTab@box=  <TAB>Hello World  foo_bar(baz);  <CRLF><TAB><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日<TAB>本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:4 sel2(1:29-3:71) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentTab@box.undo=same @1:3
+IndentTab@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF><TAB>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentTab@line.undo=same @9:1
+UnindentTab@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語<TAB>のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:5 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentTab@mid.undo=same @3:4
+UnindentTab@top=<TAB>  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentTab@top.undo=same @1:1
+UnindentTab@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<TAB><CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:21 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentTab@eol.undo=same @2:20
+UnindentTab@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol<TAB> @12:18 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentTab@eof.undo=same @12:17
+UnindentTab@sel=(unchanged) @8:1 sel1(5:1-9:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentTab@sel.undo=same @8:1
+UnindentTab@box=(unchanged) @3:5 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentTab@box.undo= @1:1
+UnindentTab@line=(unchanged) @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentTab@line.undo=same @10:1
+IndentSpace@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語 のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:5 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentSpace@mid.undo=same @3:4
+IndentSpace@top=   Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentSpace@top.undo=same @1:1
+IndentSpace@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs <CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:21 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentSpace@eol.undo=same @2:20
+IndentSpace@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol  @12:18 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentSpace@eof.undo=same @12:17
+IndentSpace@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF> zeta<CRLF> alpha<CRLF> alpha<CRLF> Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @8:1 sel1(5:1-9:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentSpace@sel.undo=same @4:1
+IndentSpace@box=   Hello World  foo_bar(baz);  <CRLF> <TAB>TAB<TAB>line<TAB>with tabs<CRLF>日 本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:4 sel2(1:22-3:64) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentSpace@box.undo=same @1:3
+IndentSpace@line=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF> x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+IndentSpace@line.undo=same @9:1
+UnindentSpace@mid=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語 のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:5 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentSpace@mid.undo=same @3:4
+UnindentSpace@top=   Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:2 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentSpace@top.undo=same @1:1
+UnindentSpace@eol=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs <CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:21 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentSpace@eol.undo=same @2:20
+UnindentSpace@eof=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol  @12:18 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentSpace@eof.undo=same @12:17
+UnindentSpace@sel=(unchanged) @8:1 sel1(5:1-9:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentSpace@sel.undo=same @8:1
+UnindentSpace@box=(unchanged) @3:5 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentSpace@box.undo= @1:1
+UnindentSpace@line=(unchanged) @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+UnindentSpace@line.undo=same @10:1
+LTrim@mid=(unchanged) @3:23 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LTrim@mid.undo=same @3:4
+LTrim@top=Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LTrim@top.undo=same @1:1
+LTrim@eol=  Hello World  foo_bar(baz);  <CRLF>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @3:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LTrim@eol.undo=same @2:20
+LTrim@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LTrim@eof.undo=same @12:17
+LTrim@sel=(unchanged) @7:3 sel1(5:8-8:15) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LTrim@sel.undo=same @7:3
+LTrim@box=  Hello World  foo_bar(baz);  <CRLF>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LTrim@box.undo=same @3:2
+LTrim@line=(unchanged) @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+LTrim@line.undo=same @10:1
+RTrim@mid=(unchanged) @3:23 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+RTrim@mid.undo=same @3:4
+RTrim@top=  Hello World  foo_bar(baz);<CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @2:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+RTrim@top.undo=same @1:1
+RTrim@eol=(unchanged) @3:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+RTrim@eol.undo=same @2:20
+RTrim@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+RTrim@eof.undo=same @12:17
+RTrim@sel=(unchanged) @7:3 sel1(5:8-8:15) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+RTrim@sel.undo=same @7:3
+RTrim@box=  HelloWorld  foo_bar(baz);  <CRLF><TAB>TABline<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:3 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+RTrim@box.undo=same @3:2
+RTrim@line=(unchanged) @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+RTrim@line.undo=same @10:1
+SortAsc@mid=(unchanged) @3:4 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortAsc@mid.undo= @1:1
+SortAsc@top=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortAsc@top.undo= @1:1
+SortAsc@eol=(unchanged) @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortAsc@eol.undo= @1:1
+SortAsc@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortAsc@eof.undo= @1:1
+SortAsc@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>Beta 123 ４５６<CRLF>alpha<CRLF>alpha<CRLF>zeta<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @8:1 sel1(5:1-9:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortAsc@sel.undo=same @7:3
+SortAsc@box=<TAB>TAB<TAB>line<TAB>with tabs<CRLF>  Hello World  foo_bar(baz);  <CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:1 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortAsc@box.undo=same @3:5
+SortAsc@line=(unchanged) @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortAsc@line.undo=same @10:1
+SortDesc@mid=(unchanged) @3:4 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortDesc@mid.undo= @1:1
+SortDesc@top=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortDesc@top.undo= @1:1
+SortDesc@eol=(unchanged) @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortDesc@eol.undo= @1:1
+SortDesc@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortDesc@eof.undo= @1:1
+SortDesc@sel=(unchanged) @8:1 sel1(5:1-9:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortDesc@sel.undo=same @7:3
+SortDesc@box=日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>zeta<CRLF>alpha<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @1:2 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortDesc@box.undo=same @3:5
+SortDesc@line=(unchanged) @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+SortDesc@line.undo=same @10:1
+Merge@mid=(unchanged) @3:4 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Merge@mid.undo= @1:1
+Merge@top=(unchanged) @1:1 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Merge@top.undo= @1:1
+Merge@eol=(unchanged) @2:20 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Merge@eol.undo= @1:1
+Merge@eof=(unchanged) @12:17 nosel clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Merge@eof.undo= @1:1
+Merge@sel=  Hello World  foo_bar(baz);  <CRLF><TAB>TAB<TAB>line<TAB>with tabs<CRLF>日本語のテキスト　全角スペース　ｶﾀｶﾅ ＡＢＣ abc<CRLF>zeta<CRLF>alpha<CRLF>Beta 123 ４５６<CRLF><CRLF>x = (a + [b * {c}]);  // comment<CRLF>http://example.com/path?q=1 mail@example.com<CRLF>ｶﾞｷﾞｸﾞ ﾊﾟﾋﾟﾌﾟ がぎぐ ぱぴぷ ガギグ パピプ ヴ<CRLF>last line no eol @7:1 sel1(5:1-8:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Merge@sel.undo=same @7:3
+Merge@box=(unchanged) @3:5 sel2(1:15-3:57) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Merge@box.undo= @1:1
+Merge@line=(unchanged) @10:1 sel1(10:1-11:1) clip=CLIP1<CRLF>CLIP2 undo=1 redo=0
+Merge@line.undo=same @10:1
+dialog=1行をマージしました。
+dialog=マージ可能な行がみつかりませんでした。
