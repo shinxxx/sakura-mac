@@ -45,7 +45,7 @@ function norm(s) {
 	// Mac の一時フォルダーは /var と /private/var の両方の書き方がある（長い方から置き換える）
 	var forms = [["/private" + d, "%DATA%"], ["/private" + o, "%OUT%"], [d, "%DATA%"], [o, "%OUT%"]];
 	for (var i = 0; i < forms.length; i++) {
-		while (s.indexOf(forms[i][0]) >= 0) s = s.replace(forms[i][0], forms[i][1]);
+		s = s.split(forms[i][0]).join(forms[i][1]);	// JScript の replace(文字列) は使わない（原版で止まった）
 	}
 	return s.replace(/\\/g, "/");
 }

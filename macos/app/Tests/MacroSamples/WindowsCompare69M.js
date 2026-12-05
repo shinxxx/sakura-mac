@@ -38,8 +38,8 @@ function esc(s) {
 function norm(s) {
 	s = esc(s);
 	var d = DATA.replace(/[\/\\]+$/, ""), o = OUT.replace(/[\/\\]+$/, "");
-	while (s.indexOf(d) >= 0) s = s.replace(d, "%DATA%");
-	while (s.indexOf(o) >= 0) s = s.replace(o, "%OUT%");
+	s = s.split(d).join("%DATA%");
+	s = s.split(o).join("%OUT%");
 	return s.replace(/\\/g, "/");
 }
 // f を呼んで値（または error=）を書く。値は typeof も（数と文字の違いを見る）
