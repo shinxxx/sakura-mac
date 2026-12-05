@@ -198,6 +198,9 @@ final class TabGroupTests: XCTestCase {
         let view = controller.textView
         view.moveToBeginningOfDocument(nil)
         view.selectAll(nil)
+        // 第 70 步（差異表 10）：すべて選択はカーソルを動かさない（原版 Command_SELECTALL）のでスクロールしない
+        XCTAssertEqual(view.visibleRect.origin.y, 0)
+        view.moveToEndOfDocument(nil)
         let origin = view.visibleRect.origin.y
         XCTAssertGreaterThan(origin, 0)
         XCTAssertEqual(origin.truncatingRemainder(dividingBy: view.lineHeight), 0, accuracy: 0.5)

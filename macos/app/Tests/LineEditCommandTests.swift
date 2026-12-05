@@ -136,12 +136,14 @@ final class LineEditCommandTests: XCTestCase {
         load("abc\n", caret: pos(0, 0))
         run(Code.wordDeleteToStart)
         XCTAssertEqual(text, "abc\n")
-        XCTAssertEqual(1, beeps, "単語の左端に移動できない")
+        // 第 70 步（差異表 1〜2）：文書の先頭でも Command_WORDLEFT(true) の BeginSelectArea で選択中になるので鳴らさない
+        // （幅 0 の選択を削除するだけ。取り消しの単位になる）
+        XCTAssertEqual(0, beeps, "文書の先頭")
         // 矩形選択中は実行しない
         view.setBoxSelection(EditorBoxRange(top: 0, bottom: 0, left: 0, right: 2 * w))
         run(Code.wordDeleteToEnd)
         XCTAssertEqual(text, "abc\n")
-        XCTAssertEqual(2, beeps)
+        XCTAssertEqual(1, beeps)
     }
 
     func testWordDeleteToEndExtendsTheSelection() {
