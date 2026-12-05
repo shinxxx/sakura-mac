@@ -46,6 +46,7 @@ jobs:
             echo "=== $1"; /tmp/check-doc-icon $W/out-$1 $a || true
           }
           cat > /tmp/setdef.swift <<'SW'
+          import Foundation
           import CoreServices
           let r = LSSetDefaultRoleHandlerForContentType("public.plain-text" as CFString, .all, CommandLine.arguments[1] as CFString)
           print("LSSetDefaultRoleHandler", r)
