@@ -57,6 +57,15 @@ if "$ROOT/macos/tools/check-arch.sh" "$APP/Contents/MacOS/Sakura Editor for Mac"
 else
     echo "NG  架构（应该只含 arm64）：$LOG_DIR/arch.log"; NG=1
 fi
+# 第 67 步：バージョン情報の構建日期・提交编号（stamp-build-info.sh）が Info.plist に入っている
+BUILT=$(/usr/libexec/PlistBuddy -c "Print :SakuraBuildDate" "$APP/Contents/Info.plist" 2>/dev/null)
+COMMIT=$(/usr/libexec/PlistBuddy -c "Print :SakuraCommit" "$APP/Contents/Info.plist" 2>/dev/null)
+if [[ "$BUILT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]] && [[ "$COMMIT" =~ ^[0-9a-f]{7,}\+?$ ]]; then
+    LOCAL=$(date -r "$(TZ=UTC date -jf %Y-%m-%dT%H:%M:%SZ "$BUILT" +%s)" "+%Y-%m-%d %H:%M" 2>/dev/null || echo "$BUILT")
+    echo "OK  构建日期 $LOCAL、提交 $COMMIT"
+else
+    echo "NG  Info.plist に構建日期・提交编号がない（SakuraBuildDate=$BUILT SakuraCommit=$COMMIT）"; NG=1
+fi
 FONTS=$(ls "$APP/Contents/Resources/Fonts/"Sarasa*.ttf 2>/dev/null | wc -l | tr -d ' ')
 if [ "$FONTS" = 6 ]; then echo "OK  同梱字体 6 个"; else echo "NG  同梱字体 ${FONTS} 个（应该是 6 个）"; NG=1; fi
 if codesign --verify --deep --strict "$APP" > "$LOG_DIR/codesign.log" 2>&1; then
