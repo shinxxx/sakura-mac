@@ -540,6 +540,42 @@ final class JSMacroTests: XCTestCase {
         XCTAssertEqual("[Line 2] マクロの実行を中断しました。", errors.first?.1)
     }
 
+    /// 第 70 步（差異表 13）：命令・関数 1 回の時間。原版は 0.02 ms 前後、以前の Mac 版は 60〜420 ms だった。
+    /// スレッドの乗り換えがあるので原版と同じにはならないが、1 回 2 ms を超えたら失敗にする
+    func testMacroCallSpeed() {
+        let source = """
+        var R = [];
+        function time(name, n, f) {
+            var t0 = new Date().getTime();
+            for (var i = 0; i < n; i++) f(i);
+            R.push(name + "=" + ((new Date().getTime() - t0) / n));
+        }
+        InsText("line 1 abc\\r\\nline 2 def\\r\\nline 3 ghi");
+        time("GetLineStr", 300, function (i) { GetLineStr(1 + i % 3); });
+        time("MoveCursor", 300, function (i) { MoveCursor(1 + i % 3, 3, 0); });
+        time("InsText+DeleteBack", 150, function () { InsText("a"); DeleteBack(); });
+        // キャンセルの窓口が出たあとも遅くならない
+        var t1 = new Date().getTime();
+        while (new Date().getTime() - t1 < 1500) GetLineCount(0);
+        time("AfterPanel", 300, function (i) { GetLineStr(1 + i % 3); });
+        SelectAll(); Delete(); InsText(R.join("\\n"));
+        """
+        setSetting("Macro", "nMacroCancelTimer", "1")
+        var shown = false
+        JSMacroRunner.cancelPanelDidShow = { _ in shown = true }
+        defer { JSMacroRunner.cancelPanelDidShow = nil }
+        XCTAssertTrue(runJS(source), "\(errors)")
+        XCTAssertTrue(shown)
+        let lines = text.split(separator: "\n")
+        XCTAssertEqual(4, lines.count, text)
+        for line in lines {
+            let parts = line.split(separator: "=")
+            let ms = Double(parts.last ?? "") ?? .infinity
+            print("macro speed \(line) ms")
+            XCTAssertLessThan(ms, 2, String(line))
+        }
+    }
+
     func testMacroCommandsAreNotRecorded() {
         view.recKeyMacro(nil)
         defer { if KeyMacroRecorder.shared.isRecording { KeyMacroRecorder.shared.stop() } }

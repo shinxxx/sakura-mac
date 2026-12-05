@@ -76,6 +76,10 @@ final class JSMacroRunner {
     private(set) var canceled = false
     private var error: (title: String, message: String)?
     private var cancelPanel: MacroCancelPanel?
+    /// 第 70 步：スクリプトの頼みでメインスレッドの実行ループをすぐ戻らせる入力元（version 0 の source）。
+    /// 以前は CFRunLoopPerformBlock＋CFRunLoopWakeUp で起こしていたが、ブロックは「入力元を処理した」に数えられないので
+    /// RunLoop.run(mode:before:) が締め切り（0.05 秒）まで戻らず、命令・関数 1 回に 60 ms 以上かかっていた（差異表 13）
+    private var wakeSource: CFRunLoopSource?
 
     init(view: EditorTextView, source: String, path: String) {
         self.view = view
@@ -102,8 +106,10 @@ final class JSMacroRunner {
         KeyMacroRecorder.shared.suppressed += 1	// マクロの中の命令は記録しない（原版 FA_NONRECORD）
         let document = view.document
         let depth = MacroHost.beginMacroEdit(document)
+        installWakeSource()
         thread.start()
         waitForScript()
+        removeWakeSource()
         MacroHost.endMacroEdit(document, before: depth)
         KeyMacroRecorder.shared.suppressed -= 1
         MacroHost.currentMacroPath = previousPath
@@ -122,6 +128,7 @@ final class JSMacroRunner {
     /// スクリプトが終わるまで、頼まれた画面の操作を実行する。待ち時間を過ぎたらキャンセルの窓口
     private func waitForScript() {
         let start = Date()
+        var lastModalRun = Date.distantPast
         let timer = max(0, Int(EditorCore.commonSetting(section: "Macro", key: "nMacroCancelTimer") ?? "") ?? 0)
         var session: NSApplication.ModalSession?
         var canceledAt: Date?
@@ -144,7 +151,9 @@ final class JSMacroRunner {
                 session = NSApp.beginModalSession(for: panel.window)
                 Self.cancelPanelDidShow?(self)
             }
-            if let s = session, let panel = cancelPanel {
+            // 窓口の処理は 0.05 秒に一度で足りる（毎回回すと命令・関数ごとに時間がかかる）
+            if let s = session, let panel = cancelPanel, Date().timeIntervalSince(lastModalRun) >= 0.05 {
+                lastModalRun = Date()
                 _ = NSApp.runModalSession(s)
                 if panel.canceled && !canceled { cancel() }
             }
@@ -167,11 +176,32 @@ final class JSMacroRunner {
         cancelPanel = nil
     }
 
+    private func installWakeSource() {
+        var context = CFRunLoopSourceContext()
+        context.perform = { _ in }	// 何もしない：処理したことで RunLoop.run(mode:before:) が戻る
+        guard let source = CFRunLoopSourceCreate(kCFAllocatorDefault, 0, &context) else { return }
+        let main = CFRunLoopGetMain()
+        CFRunLoopAddSource(main, source, CFRunLoopMode(Self.waitMode.rawValue as CFString))
+        CFRunLoopAddSource(main, source, CFRunLoopMode(RunLoop.Mode.modalPanel.rawValue as CFString))
+        lock.lock()
+        wakeSource = source
+        lock.unlock()
+    }
+
+    private func removeWakeSource() {
+        lock.lock()
+        let source = wakeSource
+        wakeSource = nil
+        lock.unlock()
+        if let source { CFRunLoopSourceInvalidate(source) }
+    }
+
     /// メインスレッドの実行ループを起こす（待ちのモード・パネルのモードのどちらでも）
     private func wakeMain() {
         let main = CFRunLoopGetMain()
-        let modes = [Self.waitMode.rawValue, RunLoop.Mode.modalPanel.rawValue] as CFArray
-        CFRunLoopPerformBlock(main, modes) {}
+        lock.lock()
+        if let source = wakeSource { CFRunLoopSourceSignal(source) }
+        lock.unlock()
         CFRunLoopWakeUp(main)
     }
 
