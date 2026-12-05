@@ -232,6 +232,13 @@ final class Step69DumpTests: XCTestCase {
         for row in rows {
             let f = row.components(separatedBy: " ")
             closeAll()
+            // 第 70 步（差異表 33）：Windows 版は状態ごとに起動し直す。前のテスト（testCommands の F_RECKEYMACRO）の
+            // キーマクロのバッファ・ファイル名を持ち越さない（原版も起動直後は キーマクロの保存・実行 が使えない）
+            let recorder = KeyMacroRecorder.shared
+            if recorder.isRecording { recorder.stop() }
+            recorder.calls = []
+            recorder.keyMacroFileName = ""
+            recorder.loadedKeyMacro = false
             let view: EditorTextView
             switch f[1] {
             case "untitled": view = try open([nil])

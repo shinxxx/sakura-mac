@@ -2852,8 +2852,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        // 第 58 步：ビューモードでは書き換えの機能は使えない（原版 IsFuncEnable → IsModificationForbidden）
-        if let code = Self.commandCode(of: menuItem), isModificationForbidden(code) { return false }
+        // 第 58 步：ビューモードでは書き換えの機能は使えない（原版 IsFuncEnable → IsModificationForbidden）。
+        // 第 70 步（差異表 34）：使えなくても印は付ける（原版 IsFuncChecked は別に判定する。読み取り専用の「挿入／上書きモード切り替え」）
+        let forbidden = Self.commandCode(of: menuItem).map { isModificationForbidden($0) } ?? false
+        let enabled = validateMenuItemState(menuItem)
+        return enabled && !forbidden
+    }
+
+    /// メニューの項目が使えるか（印・名前もここで付ける）
+    private func validateMenuItemState(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
         case #selector(selectAll(_:)): return !hasMarkedText()
         // 第 29 步（原版 IsFuncEnable：选择范围、「選択なしでコピーを可能にする」、剪贴板）
@@ -2863,6 +2870,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return !hasMarkedText() && clipboardText != nil
         case #selector(delete(_:)), #selector(deleteBack(_:)), #selector(indentTab(_:)), #selector(unindentTab(_:)):
             return !hasMarkedText()
+        // 第 70 步（差異表 32）：ファイル名がない（無題）ときは使えない（原版 IsFuncEnable F_COPYPATH・F_COPYFNAME・F_COPYDIRPATH：IsValidPath）
+        case #selector(copyPathCommand(_:)): return !document.path.isEmpty
         case #selector(undo(_:)): return !hasMarkedText() && document.canUndo
         case #selector(redo(_:)): return !hasMarkedText() && document.canRedo
         // 折り返し方法：现在的方法打勾（原版 IsFuncChecked）

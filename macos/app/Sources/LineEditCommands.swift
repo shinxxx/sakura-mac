@@ -349,6 +349,10 @@ extension EditorTextView {
     /// 第 56 步の命令のメニュー項目（原版 IsFuncEnable：変更できない文書以外はいつも有効）。ほかは nil
     func validateLineEditMenuItem(_ menuItem: NSMenuItem) -> Bool? {
         guard let action = menuItem.action, Self.lineEditSelectors.contains(action) else { return nil }
+        // 第 70 步（差異表 31）：行切り取り・行削除（折り返し単位）は選択があると使えない（原版 IsFuncEnable F_CUT_LINE・F_DELETE_LINE）
+        if action == #selector(cutLine(_:)) || action == #selector(deleteLine(_:)) {
+            return !hasMarkedText() && macroIsTextSelected == 0
+        }
         return !hasMarkedText()
     }
 

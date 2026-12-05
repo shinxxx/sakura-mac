@@ -279,6 +279,10 @@ extension EditorTextView {
             let title = recorder.isRecording ? name.1 : name.0
             if menuItem.title != title { menuItem.title = title }
         }
+        // 第 70 步（差異表 30）：記録中は「キーマクロの記録終了」に印（原版 IsFuncChecked F_RECKEYMACRO：記録しているウィンドウ）
+        if menuItem.tag == MacroHost.Code.recKeyMacro {
+            menuItem.state = recorder.isRecording(in: window) ? .on : .off
+        }
         // 記録中は記録しているウィンドウだけ（原版 IsFuncEnable）
         if recorder.isRecording { return recorder.isRecording(in: window) && !hasMarkedText() }
         switch menuItem.tag {

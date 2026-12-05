@@ -142,5 +142,55 @@ final class Step70Tests: XCTestCase {
         view.setCaret(pos(1, 1))
         XCTAssertNil(view.macroSelectionEndBeyondText)
     }
-}
 
+    // MARK: - 差異表 30〜34：メニューの状態（原版 IsFuncEnable・IsFuncChecked）
+
+    private func menuItem(_ code: Int) -> NSMenuItem {
+        let item = NSMenuItem(title: "", action: CommandTable.selector(for: code), keyEquivalent: "")
+        item.tag = code
+        return item
+    }
+
+    func testMenuStates() {
+        load("abc\r\ndef\r\n")
+        // 31：行切り取り・行削除（折り返し単位）は選択があると灰色
+        XCTAssertTrue(view.validateMenuItem(menuItem(30244)))
+        XCTAssertTrue(view.validateMenuItem(menuItem(30245)))
+        view.setSelection(from: pos(0, 0), to: pos(0, 2))
+        XCTAssertFalse(view.validateMenuItem(menuItem(30244)), "選択あり")
+        XCTAssertFalse(view.validateMenuItem(menuItem(30245)))
+        view.clearSelection()
+        // 32：無題ではファイル名・パス名をコピーは灰色
+        XCTAssertTrue(view.document.path.isEmpty)
+        for code in [30620, 30622, 30631] { XCTAssertFalse(view.validateMenuItem(menuItem(code)), "\(code)") }
+        // 33：キーマクロがないときは 保存・実行 が灰色
+        let recorder = KeyMacroRecorder.shared
+        let saved = (recorder.calls, recorder.keyMacroFileName, recorder.loadedKeyMacro)
+        defer {
+            if recorder.isRecording { recorder.stop() }
+            recorder.calls = saved.0
+            recorder.keyMacroFileName = saved.1
+            recorder.loadedKeyMacro = saved.2
+        }
+        recorder.calls = []
+        recorder.keyMacroFileName = ""
+        recorder.loadedKeyMacro = false
+        XCTAssertFalse(view.validateMenuItem(menuItem(31251)))
+        XCTAssertFalse(view.validateMenuItem(menuItem(31253)))
+        // 30：記録中は「キーマクロの記録終了」に印
+        let rec = menuItem(31250)
+        XCTAssertTrue(view.validateMenuItem(rec))
+        XCTAssertEqual(rec.state, .off)
+        recorder.start(in: window)
+        XCTAssertTrue(view.validateMenuItem(rec))
+        XCTAssertEqual(rec.state, .on, "記録中")
+        recorder.stop()
+        // 34：ビューモード（読み取り専用）でも 挿入／上書きモード切り替え の印は付く（灰色）
+        view.document.viewMode = true
+        defer { view.document.viewMode = false }
+        let ins = menuItem(31001)
+        XCTAssertFalse(view.validateMenuItem(ins))
+        XCTAssertEqual(ins.state, view.document.insertMode ? .on : .off)
+        XCTAssertEqual(ins.state, .on)
+    }
+}
