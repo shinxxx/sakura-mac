@@ -28,7 +28,7 @@ def files():
     f["short-utf8.txt"] = "漢字".encode("utf-8")
     f["hankana-sjis.txt"] = "ｱｲｳｴｵ".encode("cp932")
     f["ascii.txt"] = b"plain ascii only\r\nsecond line\r\n"
-    f["nul.txt"] = b"before\x00after\r\nline2\x00\x00end\r\n"
+    f["nulchar.txt"] = b"before\x00after\r\nline2\x00\x00end\r\n"
     f["utf32le-bom.txt"] = b"\xff\xfe\x00\x00" + ("UTF-32 " + JA + "\r\n").encode("utf-32-le")
     f["utf32be-bom.txt"] = b"\x00\x00\xfe\xff" + ("UTF-32 " + JA + "\r\n").encode("utf-32-be")
     f["utf16le-nobom.txt"] = ("UTF-16 " + JA + "\r\n").encode("utf-16-le")

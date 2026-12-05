@@ -11,7 +11,7 @@ latin1-like.txt
 long-line.txt
 meta-euc.html
 meta-sjis.html
-nul.txt
+nulchar.txt
 short-euc.txt
 short-sjis.txt
 short-utf8.txt
