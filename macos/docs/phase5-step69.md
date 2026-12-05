@@ -57,7 +57,7 @@ Finder 图标是已知的 macOS 限制，也不列。
 | 10 | 编辑命令 | SelectAll 之后的光标 | 光标不动（3:4） | 移到文件末尾（12:17） | 宏 A3 | 要修 |
 | 11 | 编辑命令 | 文件末尾的 Down_Sel・GoNextParagraph_Sel | 零宽选择（15:113〜15:113） | 没有选择 | 宏 A6 | 要修 |
 | 12 | 编辑命令 | CodeCnvUNICODEBEtoSJIS 后选择末尾的列 | 153・198 | 162・192（转换出的罕用汉字宽度不同，文本相同） | 宏 A4 | 可接受（字体） |
-| 13 | 宏函数 | 宏的执行速度 | 每次调用约 0.02 ms（GetLineStr 0.02、MoveCursor 0.02、InsText+DeleteBack 0.04、SetClipboard 0.22 ms） | 连续运行几个宏之后每次调用约 160 ms（GetLineStr 162.8、MoveCursor 167.7、InsText+DeleteBack 224.8 ms），约慢 8,000 倍。第 69 步的编辑宏原版 21 秒，Mac 超过 30 分钟。刚启动时快很多（F1〜F5 共 58 秒），见下面的说明 | 宏 T、各宏的用时 | 要修 |
+| 13 | 宏函数 | 宏的执行速度 | 每次调用约 0.02 ms（GetLineStr 0.02、MoveCursor 0.02、InsText+DeleteBack 0.04、SetClipboard 0.22 ms） | 每次调用 60〜420 ms（单独运行：GetLineStr 61.8、MoveCursor 133.7、InsText+DeleteBack 297.2、SetClipboard 117.2 ms），慢几千倍。第 69 步的编辑宏原版 21 秒，Mac 超过 30 分钟。见下面的说明 | 宏 T、各宏的用时 | 要修 |
 | 14 | 宏函数 | 没有选择时 GetSelectLineFrom・GetSelectColmTo | 0 | 上一次选择的值（2・22） | 宏 M | 要修 |
 | 15 | 宏函数 | ChangeTabWidth(64 以上・负数) | 不接受，TAB 宽保持 4（返回值也随之） | 接受到 100（64・65・100 都设上了） | 宏 M | 要修 |
 | 16 | 宏函数 | ExpandParameter("$n")（无题的编号） | "1" | 空字符串 | 宏 M・F4 | 要修 |
@@ -100,11 +100,11 @@ Finder 图标是已知的 macOS 限制，也不列。
 ## 宏速度（第 13 项）的说明
 
 - 原版每次调用都在 0.01〜0.04 ms，画面重绘的调用（MoveCursor 加重绘）也只有 0.7 ms。
-- Mac 版在第一次 CI（编辑宏 A1〜A6 之后才跑速度宏）里每次调用都是 160〜400 ms。第二次 CI 只跑文件宏 F1〜F5 时，5 个宏一共只用了 58 秒。
-  所以慢的不只是每次调用的固定开销，**连续运行宏或者宏运行时间变长后会越来越慢**。
+- Mac 版单独跑速度宏（第三次 CI，App 刚启动）：最先测的 GetLineStr 每次 61.8 ms，之后的函数都在 117〜422 ms。
+  跟在编辑宏后面跑时（第一次 CI）是 154〜402 ms，差不多。文件宏 F1〜F5 调用次数少，5 个一共 58 秒。
+- 最先的几秒是 60 ms 左右，之后变成 120 ms 以上，时间点和「マクロ実行中」窗口出现的时间吻合。
 - 原因的推测（修的时候确认）：宏线程每调用一次 Editor 的函数，都要等主线程的等待循环（`JSMacro.waitForScript`）醒来处理。
-  这个循环每次最多等 0.05 秒；宏运行超过「マクロ実行中」窗口出现的时间后，循环里还要跑一次 `NSApp.runModalSession`。
-- 单独跑速度宏的结果（刚启动的状态）：(第三次 CI，见下)
+  这个循环每次最多等 0.05 秒；「マクロ実行中」窗口出现后，循环里每次还要跑一次 `NSApp.runModalSession`。
 
 ## 测试环境的限制（这次没能比较的地方）
 
