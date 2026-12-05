@@ -1034,11 +1034,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
         }
 
-        // カーソル位置縦線（原版 CCaret::DrawCursorVLine。默认不显示）
+        // 第 70 步（差異表 36〜38）：[EOF] より下の行の背景、ノート線・指定桁縦線・折り返し桁縦線（原版は画面の下まで 1 行ずつ描く）
+        fillRowsBelowText(dirtyRect)
+        drawGuideLines(dirtyRect, areaRight: visibleRect.maxX)
+
+        // カーソル位置縦線（原版 CEditView::CaretUnderLineON。默认不显示）：キャレットの左（−1）。
+        // 第 70 步（差異表 39）：行番号との隙間がないので、0 桁目のキャレットでは引かない（原版 IsDrawCursorVLinePos）
         let columnLine = color(.cursorColumnLine)
-        if columnLine.display && !hasMarkedText() {
+        let columnLineX = caretRect.minX - 1
+        if columnLine.display && !hasMarkedText() && Self.drawsCursorColumnLine(x: columnLineX, areaLeft: textOriginX) {
             Self.nsColor(columnLine.text).setFill()
-            NSRect(x: caretRect.minX, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fill()
+            NSRect(x: columnLineX, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fill()
+            if columnLine.bold && Self.drawsCursorColumnLine(x: columnLineX - 1, areaLeft: textOriginX) {
+                NSRect(x: columnLineX - 1, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fill()
+            }
         }
 
         if window?.firstResponder === self && caretBlinkOn {
@@ -1058,11 +1067,123 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         Self.nsColor(backColor(number, rowBack: textBack)).setFill()
         NSRect(x: 0, y: rect.minY, width: gutterWidth, height: rect.height).fill()
         guard lineHeight > 0 else { return }
+        defer { finishMiniMap(rect) }
         let first = rowIndex(atY: rect.minY)
         let last = min(displayLineCount, Int((rect.maxY - topMargin) / lineHeight) + 1)
         guard first < last else { return }
         for r in first..<last {
             drawRow(r, context: context, minX: rect.minX, maxX: rect.maxX)
+        }
+    }
+
+    /// 第 70 步：ミニマップの [EOF] より下（差異表 40：表示範囲の色は画面の高さ分。原版はミニマップも下まで 1 行ずつ描く）と指定桁縦線
+    private func finishMiniMap(_ rect: NSRect) {
+        fillRowsBelowText(rect)
+        drawGuideLines(rect, areaRight: rect.maxX)
+    }
+
+    /// 文書の行がない所（[EOF] の行の次から）の行の背景：奇数行の背景色・ミニマップの表示範囲の色（原版 DispEmptyLine の行背景）
+    private func fillRowsBelowText(_ rect: NSRect) {
+        guard lineHeight > 0, rect.minY.isFinite, rect.maxY.isFinite else { return }
+        let from = max(displayLineCount, rowIndex(atY: rect.minY))
+        let to = Int(ceil((rect.maxY - topMargin) / lineHeight))
+        guard from < to else { return }
+        for r in from..<to {
+            let back = rowBackColor(r)
+            guard back != textBack else { continue }
+            Self.nsColor(back).setFill()
+            // 行番号の所も同じ色（原版 DispLineNumber：行がないときは行の背景色で塗る）。ミニマップは本文だけ
+            let left = isMiniMapRenderer ? textOriginX : rect.minX
+            NSRect(x: left, y: lineTop(r), width: max(0, rect.maxX - left), height: lineHeight).fill()
+        }
+    }
+
+    /// 指定桁縦線を引く桁（1 から数える。原版 CTextDrawer::DispVerticalLines）。
+    /// 負の値は「−開始桁, 終了桁, 間隔」の繰り返し。折り返し桁より右は引かない
+    static func verticalLineColumns(_ values: [Int], wrapColumns: Int, limit: Int = 10240) -> [Int] {
+        var result: [Int] = []
+        var k = 0
+        while k < values.count {
+            var column = values[k], end = values[k], step = 1
+            if column < 0 {
+                column = -column
+                end = k + 1 < values.count ? values[k + 1] : 0
+                step = k + 2 < values.count ? values[k + 2] : 0
+                k += 2
+            }
+            k += 1
+            guard end >= column && step > 0 else { continue }
+            while column <= end && column <= wrapColumns && column <= limit {
+                result.append(column)
+                column += step
+            }
+        }
+        return result
+    }
+
+    /// カーソル位置縦線を引くか（原版 IsDrawCursorVLinePos。Mac 版は行番号の右の隙間 nLineNumRightSpace が 0）
+    static func drawsCursorColumnLine(x: CGFloat, areaLeft: CGFloat) -> Bool {
+        x >= areaLeft - 2 && x > areaLeft
+    }
+
+    /// 折り返し桁（ルーラーと同じ。折り返さないときは最大の桁）
+    var layoutWrapColumns: Int {
+        settings.wrapMethod == .none ? 10240 : max(1, settings.wrapColumns)
+    }
+
+    /// ノート線・指定桁縦線・折り返し桁縦線（原版 CEditView::DrawLogicLine の後半。ミニマップは指定桁縦線だけ）
+    private func drawGuideLines(_ rect: NSRect, areaRight: CGFloat) {
+        guard lineHeight > 0, rect.minY.isFinite, rect.maxY.isFinite, charWidth > 0 else { return }
+        let right = min(rect.maxX, areaRight)
+        // ノート線（原版 DispNoteLine）：各行の上端 + オフセット − 1 に横線。文書の行がない所・行番号の背景が透過のときは左端から
+        let note = color(.noteLine)
+        if note.display && !isMiniMapRenderer {
+            Self.nsColor(note.text).setFill()
+            let h = Int(lineHeight.rounded())
+            let offset = CGFloat(((settings.noteLineOffset - 1) % max(1, h) + max(1, h)) % max(1, h))
+            let numberTrans = !settings.showLineNumbers || color(.lineNumber).back == textBack
+            let first = max(0, rowIndex(atY: rect.minY) - 1)
+            let last = Int(ceil((rect.maxY - topMargin) / lineHeight))
+            if first <= last {
+                for r in first...last {
+                    let y = lineTop(r) + offset
+                    guard y + 1 > rect.minY && y < rect.maxY else { continue }
+                    let left = numberTrans || r >= document.layoutLineCount ? 0 : textOriginX
+                    NSRect(x: max(rect.minX, left), y: y, width: max(0, right - max(rect.minX, left)), height: 1).fill()
+                }
+            }
+        }
+        // 指定桁縦線（原版 DispVerticalLines）：桁の左 + nVertLineOffset。太字は左にもう 1 本、下線は点線
+        let vertical = color(.verticalLine)
+        if vertical.display && !settings.verticalLines.isEmpty {
+            let wrapRight = min(right, textOriginX + CGFloat(layoutWrapColumns) * charWidth)
+            let offset = CGFloat(settings.verticalLineOffset)
+            Self.nsColor(vertical.text).setFill()
+            let lastColumn = Int(ceil((right - textOriginX) / charWidth)) + 1
+            for column in Self.verticalLineColumns(settings.verticalLines.map { $0.intValue }, wrapColumns: layoutWrapColumns, limit: lastColumn) {
+                let x = textOriginX + CGFloat(column - 1) * charWidth + offset
+                for lineX in vertical.bold ? [x, x - 1] : [x] {
+                    guard lineX >= textOriginX && lineX < wrapRight && lineX + 1 > rect.minX else { continue }
+                    if vertical.underline {
+                        var y = floor(rect.minY / 2) * 2
+                        while y < rect.maxY {
+                            NSRect(x: lineX, y: y, width: 1, height: 1).fill()
+                            y += 2
+                        }
+                    } else {
+                        NSRect(x: lineX, y: rect.minY, width: 1, height: rect.height).fill()
+                    }
+                }
+            }
+        }
+        // 折り返し桁縦線（原版 DispWrapLine）：「折り返し記号」の色で折り返し桁に
+        let wrap = color(.wrapMark)
+        if wrap.display && !isMiniMapRenderer {
+            let x = textOriginX + CGFloat(layoutWrapColumns) * charWidth
+            if textOriginX < x && x < areaRight && x + 1 > rect.minX && x < rect.maxX {
+                Self.nsColor(wrap.text).setFill()
+                NSRect(x: x, y: rect.minY, width: 1, height: rect.height).fill()
+            }
         }
     }
 

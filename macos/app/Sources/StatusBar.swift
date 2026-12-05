@@ -240,6 +240,22 @@ enum StatusBarText {
         String(format: L10n.tr("%5d 行 %4d 桁", comment: "STR_STATUS_ROW_COL"), Int32(clamping: line), Int32(clamping: column))
     }
 
+    /// 第 70 步（差異表 41）：ステータスバーを隠したときにメニューバーの右端に出す 30 文字
+    /// （原版 CCaret::ShowCaretPosInfo の hwndStatusBar がないとき：「短い文字コード名(改行)[文字]　行:桁」。BOM 付きは名前の後ろに #）
+    static let menuBarLength = 30
+    static func menuBarText(codeName: String, eol: String, caretChar: String, line: Int, column: Int) -> String {
+        func pad(_ s: String, _ width: Int, left: Bool) -> String {
+            let n = max(0, width - s.utf16.count)
+            return left ? s + String(repeating: " ", count: n) : String(repeating: " ", count: n) + s
+        }
+        let length = codeName.utf16.count + eol.utf16.count + caretChar.utf16.count
+        let open = caretChar.isEmpty ? " " : "[", close = caretChar.isEmpty ? " " : "]"
+        let left = codeName + "(" + eol + ")" + pad(open, length < 15 ? 15 - length : 1, left: false) + caretChar + close
+        let rest = menuBarLength - left.utf16.count
+        guard rest > 0 else { return left }
+        return left + pad("\(line):" + pad(String(column), 4, left: true), rest, left: false)
+    }
+
     /// 文字コードセットの後ろの BOM（STR_CARET_WITHBOM）
     static var bomSuffix: String { L10n.tr(" BOM付", comment: "STR_CARET_WITHBOM") }
 
@@ -292,6 +308,13 @@ extension EditorTextView {
             .insMode: StatusBarText.insertModeName(document.insertMode),
             .zoom: StatusBarText.zoom(Self.fontZoom),
         ]
+    }
+
+    /// 第 70 步（差異表 41）：ステータスバーを隠したときのメニューバーの右端の文字
+    func menuBarCaretText(encoding: EditorEncoding, bom: Bool) -> String {
+        let status = document.caretStatus(at: caretLayoutPositionForStatus)
+        return StatusBarText.menuBarText(codeName: EditorCore.shortName(ofEncoding: encoding) + (bom ? "#" : ""),
+                                         eol: status.eolName, caretChar: status.charCode, line: status.line, column: status.column)
     }
 
     /// 各種コードの表示（原版 ShowCodeBox）。単元テストではダイアログを出さない

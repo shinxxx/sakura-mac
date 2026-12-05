@@ -343,6 +343,9 @@ NS_SWIFT_NAME(EditorViewSettings)
 @property (readonly) BOOL hideHanging;					//!< ぶら下げを隠す
 @property (readonly) BOOL hangEol;						//!< 改行文字をぶら下げる
 @property (readonly) BOOL hangPunctuation;				//!< 句読点ぶら下げ
+@property (readonly, copy) NSArray<NSNumber *> *verticalLines;	//!< 指定桁縦線（第 70 步）
+@property (readonly) NSInteger noteLineOffset;			//!< ノート線のオフセット
+@property (readonly) NSInteger verticalLineOffset;		//!< 縦線の描画位置のオフセット
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -722,6 +725,8 @@ NS_SWIFT_NAME(EditorCore)
 
 //! 编码的显示名（"SJIS"、"UTF-8" 等）。不能用的编码是空字符串
 + (NSString *)nameOfEncoding:(ECEncoding)encoding NS_SWIFT_NAME(name(ofEncoding:));
+//! 编码的短名（原版 GetNameShort。第 70 步：菜单栏右端的光标信息）
++ (NSString *)shortNameOfEncoding:(ECEncoding)encoding NS_SWIFT_NAME(shortName(ofEncoding:));
 //! 功能的名字（与原版菜单相同，日文）。不存在时是空字符串
 + (NSString *)nameOfCommand:(ECCommand)command NS_SWIFT_NAME(name(ofCommand:));
 //! 第 67 步：Mac 版で隠す機能（SQL*Plus・外部コマンド・外部ヘルプ・コマンドプロンプト・PowerShell・プラグイン）。機能番号は残す

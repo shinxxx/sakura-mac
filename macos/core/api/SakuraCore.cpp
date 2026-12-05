@@ -1904,6 +1904,14 @@ Text EncodingName(Encoding code)
 	return Text(name);
 }
 
+Text EncodingShortName(Encoding code)
+{
+	if (!IsValidCodeOrCPType(code)) return {};
+	WCHAR name[100] = {};
+	CCodePage::GetNameShort(name, code);
+	return Text(name);
+}
+
 bool IsValidEncoding(Encoding code)
 {
 	return IsValidCodeOrCPType(code);
@@ -3327,6 +3335,11 @@ ViewSettings Document::GetViewSettings() const
 	v.hideHanging = t.m_bKinsokuHide;
 	v.hangEol = t.m_bKinsokuRet;
 	v.hangPunctuation = t.m_bKinsokuKuto;
+	for (int k = 0; k < MAX_VERTLINES && t.m_nVertLineIdx[k] != 0; ++k) {
+		v.verticalLines.push_back(static_cast<std::int32_t>((Int)t.m_nVertLineIdx[k]));
+	}
+	v.noteLineOffset = t.m_nNoteLineOffset;
+	v.verticalLineOffset = GetDllShareData().m_Common.m_sWindow.m_nVertLineOffset;
 	return v;
 }
 

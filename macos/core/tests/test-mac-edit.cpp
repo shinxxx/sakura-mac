@@ -356,6 +356,29 @@ TEST_F(MacEditTest, RecordCaretStepIsAnUndoStep)
 }
 
 // 第 70 步（差異表 15）：マクロの ChangeTabWidth は 64 以上を受け付けない（原版 v2.4.3：タイプ別設定の TAB 幅に戻る）
+// 第 70 步（差異表 36・41）：指定桁縦線・ノート線のオフセットを画面に渡す、文字コードの短い名前
+TEST_F(MacEditTest, ViewSettingsVerticalLinesAndNoteLine)
+{
+	const std::vector<Text> keys = { u"nVertLineIdx1", u"nVertLineIdx2", u"nVertLineIdx3", u"nVertLineIdx4", u"nNoteLineOffset" };
+	std::vector<std::optional<Text>> saved;
+	for (const auto& key : keys) saved.push_back(GetCommonSetting(u"Types(0)", key));
+	ASSERT_TRUE(SetCommonSettings(u"Types(0)", { { u"nVertLineIdx1", u"-10" }, { u"nVertLineIdx2", u"40" },
+		{ u"nVertLineIdx3", u"10" }, { u"nVertLineIdx4", u"0" }, { u"nNoteLineOffset", u"3" } }));
+	m_doc->ApplyTypeSettingChange(0);
+	const ViewSettings v = m_doc->GetViewSettings();
+	EXPECT_EQ((std::vector<std::int32_t>{ -10, 40, 10 }), v.verticalLines);
+	EXPECT_EQ(3, v.noteLineOffset);
+	EXPECT_EQ(-1, v.verticalLineOffset);	// 共通設定 nVertLineOffset の既定
+	for (size_t i = 0; i < keys.size(); ++i) {
+		if (saved[i]) SetCommonSetting(u"Types(0)", keys[i], *saved[i]);
+	}
+	m_doc->ApplyTypeSettingChange(0);
+	EXPECT_TRUE(m_doc->GetViewSettings().verticalLines.empty());
+
+	EXPECT_EQ(Text(u"UTF-8"), EncodingShortName(encoding::UTF8));
+	EXPECT_EQ(Text(u"SJIS"), EncodingShortName(encoding::SJIS));
+}
+
 TEST_F(MacEditTest, ChangeTabWidthRejectsWideTabs)
 {
 	const std::int32_t base = m_doc->ChangeTabWidth(0);

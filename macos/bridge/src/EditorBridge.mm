@@ -776,6 +776,12 @@ static_assert(static_cast<NSInteger>(core::ImportResult::WriteFailed) == ECImpor
 	return ToNSString(core::EncodingName(static_cast<core::Encoding>(encoding)));
 }
 
++ (NSString *)shortNameOfEncoding:(ECEncoding)encoding
+{
+	if (!FitsInt32(encoding)) return @"";
+	return ToNSString(core::EncodingShortName(static_cast<core::Encoding>(encoding)));
+}
+
 + (NSString *)nameOfCommand:(ECCommand)command
 {
 	if (!FitsInt32(command)) return @"";
@@ -1200,6 +1206,14 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 - (BOOL)hideHanging { return _v.hideHanging ? YES : NO; }
 - (BOOL)hangEol { return _v.hangEol ? YES : NO; }
 - (BOOL)hangPunctuation { return _v.hangPunctuation ? YES : NO; }
+- (NSArray<NSNumber *> *)verticalLines
+{
+	NSMutableArray<NSNumber *> *result = [NSMutableArray arrayWithCapacity:_v.verticalLines.size()];
+	for (std::int32_t value : _v.verticalLines) [result addObject:@(value)];
+	return result;
+}
+- (NSInteger)noteLineOffset { return _v.noteLineOffset; }
+- (NSInteger)verticalLineOffset { return _v.verticalLineOffset; }
 
 @end
 

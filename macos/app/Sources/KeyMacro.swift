@@ -87,7 +87,11 @@ final class KeyMacroRecorder {
     /// 窓口のタイトル（【キーマクロの記録中】）を出し直す
     static func updateTitles() {
         for document in NSDocumentController.shared.documents {
-            for controller in document.windowControllers { controller.synchronizeWindowTitleWithDocumentName() }
+            for controller in document.windowControllers {
+                controller.synchronizeWindowTitleWithDocumentName()
+                // 第 70 步（差異表 42）：ステータスバーの REC もすぐ濃くする（原版 CEditWnd::RedrawAllViews → WM_DRAWITEM）
+                (controller as? EditorWindowController)?.updateWindowBars()
+            }
         }
     }
 
