@@ -126,7 +126,7 @@ if [ ! -x "$DOCICON_TOOL" ] || [ "$ROOT/macos/tools/docicon/check-doc-icon.swift
     xcrun swiftc -O -o "$DOCICON_TOOL" "$ROOT/macos/tools/docicon/check-doc-icon.swift" > "$LOG_DIR/docicon-build.log" 2>&1
 fi
 if [ -x "$DOCICON_TOOL" ]; then
-    "$DOCICON_TOOL" "$LOG_DIR/docicon" || echo "    （Finder 的图标缓存可能还没更新：可运行 killall Finder 后再看）"
+    "$DOCICON_TOOL" "$LOG_DIR/docicon" "$DEST" || echo "    （Finder 的图标缓存可能还没更新：可运行 killall Finder 后再看）"
 else
     echo "NG  check-doc-icon 编译失败：$LOG_DIR/docicon-build.log"
 fi
