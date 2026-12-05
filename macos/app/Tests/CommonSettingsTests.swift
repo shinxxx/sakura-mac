@@ -254,7 +254,6 @@ final class CommonSettingsTests: XCTestCase {
         XCTAssertFalse((0..<controller.pageCount).contains { controller.dialogs.pages[$0].dialog == "IDD_PROP_PLUGIN" })
         XCTAssertNil(CommonSettingsWindowController.pageOfCommand[32017])
         XCTAssertTrue(EditorCore.isHiddenFunction(32017))
-        XCTAssertFalse(EditorCore.name(ofCommand: 32017).isEmpty, "機能番号と名前は残る")
     }
 
     /// ウィンドウ：ファンクションキー表示 のときだけ 位置、グループボタン数

@@ -163,7 +163,7 @@ final class KeyMacroTests: XCTestCase {
                        [rec, save, loadItem, exec].map(\.title))
         view.recKeyMacro(nil)
         XCTAssertTrue(view.validateMenuItem(exec))
-        XCTAssertTrue(view.validateMenuItem(save))
+        XCTAssertFalse(view.validateMenuItem(save), "何も記録しなかった：保存するキーマクロがない（第 67 步：原版 IsSaveOk）")
         XCTAssertEqual("キーマクロの保存", save.title)
         // CommandTable と既定のメニュー（ツール）にある
         for code in 31250...31253 { XCTAssertNotNil(CommandTable.selector(for: code)) }
