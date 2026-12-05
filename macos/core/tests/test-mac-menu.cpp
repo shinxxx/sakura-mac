@@ -145,7 +145,7 @@ TEST_F(MacMenuTest, HiddenFunctionsAreNotInMainMenu)
 	const FunctionCode hidden[] = { 30170, 30171, 30197, 30198, 31456, 31457, 31270, 31271, 31450, 31451, 32017, 29006, 20000, 21998 };
 	for (FunctionCode code : hidden) {
 		EXPECT_TRUE(IsHiddenFunction(code)) << code;
-		EXPECT_FALSE(CommandName(code).empty() && code < 29000) << code;	// 名前（機能番号）は残る
+		if (code >= 30000 && code < 32000) EXPECT_FALSE(CommandName(code).empty()) << code;	// 名前（機能番号）は残る（プラグインの番号は読み込んだプラグインがないと名前がない）
 	}
 	for (FunctionCode code : { 30101, 30943, 31254, 31430, 31455, 32000, 32016, 29005, 0, 1 }) {
 		EXPECT_FALSE(IsHiddenFunction(code)) << code;
