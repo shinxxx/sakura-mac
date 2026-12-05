@@ -1,0 +1,17 @@
+dialog F_TAGJUMP_KEYWORD
+title ダイレクトタグジャンプ一覧
+size px=718,284
+ctrl id=1588 class=Static style=0x50020080 visible=1 enabled=1 px=7,227,483,15 text=D:\\a\\sakura-mac\\sakura-mac\\compare64-windows\\work\\
+ctrl id=1493 class=Static style=0x50020080 visible=1 enabled=1 px=7,243,175,15 text=キーワード
+ctrl id=1492 class=ComboBox style=0x52010202 visible=1 enabled=1 px=5,258,235,23 text= count=0 sel=-1 items=
+ctrl id=1450 class=SysListView32 style=0x5001800D visible=1 enabled=1 px=5,6,705,215 text=List1 columns=キーワード@136|階層@47|行番号@54|種類@61|ファイル名@238|備考@142 count=1
+  row (通知)				(候補は見つかりませんでした)	
+ctrl id=1586 class=Button style=0x58010000 visible=1 enabled=0 px=518,228,88,21 text=前へ(&P) check=0
+ctrl id=1587 class=Button style=0x58010000 visible=1 enabled=0 px=611,228,88,21 text=次へ(&N) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=425,255,88,21 text=ヘルプ(&H) check=0
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=518,255,88,21 text=ジャンプ(&J) check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=611,255,88,21 text=キャンセル(&X) check=0
+ctrl id=1494 class=Button style=0x50010003 visible=1 enabled=1 px=252,245,166,15 text=大文字小文字の同一視(&F) check=0
+ctrl id=1495 class=Button style=0x50010003 visible=1 enabled=1 px=252,263,166,15 text=文字列の途中にマッチ(&A) check=0
+ctrl id=0 class=ScrollBar style=0x50000018 visible=1 enabled=1 px=701,267,17,17 text=
+taborder 1492,1450,1091,1,2,1494,1495

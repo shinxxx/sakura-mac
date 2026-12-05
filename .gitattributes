@@ -24,3 +24,6 @@ sakura_rc.h text eol=crlf
 
 # 第 64 步：Windows の CI で改行を変えない（compare64 のデータは改行・文字コードそのもののテスト）
 macos/app/Tests/MacroSamples/compare64-data/** -text
+# 第 69 步：保存した Windows 原版 v2.4.3 の出力（バイトそのものを比べるので改行・文字コードを変えない）
+macos/tools/compare64/windows-reference/** -text
+macos/tools/compare69/windows-reference/** -text

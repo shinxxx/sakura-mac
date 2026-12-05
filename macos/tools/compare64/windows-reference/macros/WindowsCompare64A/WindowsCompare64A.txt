@@ -1,0 +1,315 @@
+viewlines=L>20
+error.文書：300 行。単語・全角・TAB・空行（段落）・折り返す長い行=
+Up@150:1=149:38 nosel dline=-1 dtop=?113/L27 lock=0
+Up@151:9=150:34 nosel dline=-1 dtop=?114/L27 lock=0
+Up@155:15=154:1 nosel dline=-1 dtop=?117/L27 lock=0
+Up@155:2=154:1 nosel dline=-1 dtop=?117/L27 lock=0
+Up@154:50=153:38 nosel dline=-1 dtop=?117/L27 lock=0
+Up@152:100=152:4 nosel dline=0 dtop=?116/L27 lock=0
+Up@1:1=1:1 nosel dline=0 dtop=0 lock=0
+Up@300:1=299:38 nosel dline=-1 dtop=?242/L27 lock=0
+Down@150:1=150:26 nosel dline=0 dtop=?115/L27 lock=0
+Down@151:9=151:41 nosel dline=0 dtop=?116/L27 lock=0
+Down@155:15=155:41 nosel dline=0 dtop=?119/L27 lock=0
+Down@155:2=155:30 nosel dline=0 dtop=?119/L27 lock=0
+Down@154:50=155:1 nosel dline=1 dtop=?119/L27 lock=0
+Down@152:100=153:4 nosel dline=1 dtop=?118/L27 lock=0
+Down@1:1=1:38 nosel dline=0 dtop=0 lock=0
+Down@300:1=300:26 nosel dline=0 dtop=?244/L27 lock=0
+Left@150:1=149:41 nosel dline=-1 dtop=?113/L27 lock=0
+Left@151:9=151:8 nosel dline=0 dtop=?115/L27 lock=0
+Left@155:15=155:14 nosel dline=0 dtop=?118/L27 lock=0
+Left@155:2=155:1 nosel dline=0 dtop=?118/L27 lock=0
+Left@154:50=154:1 nosel dline=0 dtop=?118/L27 lock=0
+Left@152:100=152:41 nosel dline=0 dtop=?117/L27 lock=0
+Left@1:1=1:1 nosel dline=0 dtop=0 lock=0
+Left@300:1=299:41 nosel dline=-1 dtop=?242/L27 lock=0
+Right@150:1=150:2 nosel dline=0 dtop=?114/L27 lock=0
+Right@151:9=151:10 nosel dline=0 dtop=?115/L27 lock=0
+Right@155:15=155:16 nosel dline=0 dtop=?118/L27 lock=0
+Right@155:2=155:3 nosel dline=0 dtop=?118/L27 lock=0
+Right@154:50=155:1 nosel dline=1 dtop=?119/L27 lock=0
+Right@152:100=153:1 nosel dline=1 dtop=?118/L27 lock=0
+Right@1:1=1:2 nosel dline=0 dtop=0 lock=0
+Right@300:1=300:2 nosel dline=0 dtop=?243/L27 lock=0
+Up2@150:1=149:1 nosel dline=-1 dtop=?112/L27 lock=0
+Up2@151:9=150:6 nosel dline=-1 dtop=?113/L27 lock=0
+Up2@155:15=153:41 nosel dline=-2 dtop=?116/L27 lock=0
+Up2@155:2=153:41 nosel dline=-2 dtop=?116/L27 lock=0
+Up2@154:50=153:1 nosel dline=-1 dtop=?116/L27 lock=0
+Up2@152:100=151:41 nosel dline=-1 dtop=?115/L27 lock=0
+Up2@1:1=1:1 nosel dline=0 dtop=0 lock=0
+Up2@300:1=299:1 nosel dline=-1 dtop=?241/L27 lock=0
+Down2@150:1=151:1 nosel dline=1 dtop=?116/L27 lock=0
+Down2@151:9=152:9 nosel dline=1 dtop=?117/L27 lock=0
+Down2@155:15=156:21 nosel dline=1 dtop=?120/L27 lock=0
+Down2@155:2=156:5 nosel dline=1 dtop=?120/L27 lock=0
+Down2@154:50=155:26 nosel dline=1 dtop=?120/L27 lock=0
+Down2@152:100=153:41 nosel dline=1 dtop=?119/L27 lock=0
+Down2@1:1=2:1 nosel dline=1 dtop=0 lock=0
+Down2@300:1=300:26 nosel dline=0 dtop=?244/L27 lock=0
+WordLeft@150:1=149:41 nosel dline=-1 dtop=?113/L27 lock=0
+WordLeft@151:9=151:6 nosel dline=0 dtop=?115/L27 lock=0
+WordLeft@155:15=155:13 nosel dline=0 dtop=?118/L27 lock=0
+WordLeft@155:2=155:1 nosel dline=0 dtop=?118/L27 lock=0
+WordLeft@154:50=154:1 nosel dline=0 dtop=?118/L27 lock=0
+WordLeft@152:100=152:41 nosel dline=0 dtop=?117/L27 lock=0
+WordLeft@1:1=1:1 nosel dline=0 dtop=0 lock=0
+WordLeft@300:1=299:41 nosel dline=-1 dtop=?242/L27 lock=0
+WordRight@150:1=150:2 nosel dline=0 dtop=?114/L27 lock=0
+WordRight@151:9=151:10 nosel dline=0 dtop=?115/L27 lock=0
+WordRight@155:15=155:17 nosel dline=0 dtop=?118/L27 lock=0
+WordRight@155:2=155:9 nosel dline=0 dtop=?118/L27 lock=0
+WordRight@154:50=155:2 nosel dline=1 dtop=?119/L27 lock=0
+WordRight@152:100=153:1 nosel dline=1 dtop=?118/L27 lock=0
+WordRight@1:1=1:6 nosel dline=0 dtop=0 lock=0
+WordRight@300:1=300:2 nosel dline=0 dtop=?243/L27 lock=0
+GoLineTop@150:1=150:2 nosel dline=0 dtop=?114/L27 lock=0
+GoLineTop@151:9=151:1 nosel dline=0 dtop=?115/L27 lock=0
+GoLineTop@155:15=155:2 nosel dline=0 dtop=?118/L27 lock=0
+GoLineTop@155:2=155:1 nosel dline=0 dtop=?118/L27 lock=0
+GoLineTop@154:50=154:1 nosel dline=0 dtop=?118/L27 lock=0
+GoLineTop@152:100=152:38 nosel dline=0 dtop=?117/L27 lock=0
+GoLineTop@1:1=1:1 nosel dline=0 dtop=0 lock=0
+GoLineTop@300:1=300:2 nosel dline=0 dtop=?243/L27 lock=0
+GoLineEnd@150:1=150:26 nosel dline=0 dtop=?114/L27 lock=0
+GoLineEnd@151:9=151:38 nosel dline=0 dtop=?115/L27 lock=0
+GoLineEnd@155:15=155:26 nosel dline=0 dtop=?118/L27 lock=0
+GoLineEnd@155:2=155:26 nosel dline=0 dtop=?118/L27 lock=0
+GoLineEnd@154:50=154:1 nosel dline=0 dtop=?118/L27 lock=0
+GoLineEnd@152:100=152:41 nosel dline=0 dtop=?117/L27 lock=0
+GoLineEnd@1:1=1:38 nosel dline=0 dtop=0 lock=0
+GoLineEnd@300:1=300:26 nosel dline=0 dtop=?243/L27 lock=0
+HalfPageUp@150:1=143:1 nosel dline=?-7/L27 dtop=?101/L27 lock=0
+HalfPageUp@151:9=144:9 nosel dline=?-7/L27 dtop=?102/L27 lock=0
+HalfPageUp@155:15=148:21 nosel dline=?-7/L27 dtop=?105/L27 lock=0
+HalfPageUp@155:2=148:5 nosel dline=?-7/L27 dtop=?105/L27 lock=0
+HalfPageUp@154:50=147:1 nosel dline=?-7/L27 dtop=?105/L27 lock=0
+HalfPageUp@152:100=145:29 nosel dline=?-7/L27 dtop=?104/L27 lock=0
+HalfPageUp@1:1=1:1 nosel dline=0 dtop=0 lock=0
+HalfPageUp@300:1=293:1 nosel dline=?-7/L27 dtop=?230/L27 lock=0
+HalfPageDown@150:1=157:1 nosel dline=?7/L27 dtop=?127/L27 lock=0
+HalfPageDown@151:9=158:9 nosel dline=?7/L27 dtop=?128/L27 lock=0
+HalfPageDown@155:15=162:21 nosel dline=?7/L27 dtop=?131/L27 lock=0
+HalfPageDown@155:2=162:5 nosel dline=?7/L27 dtop=?131/L27 lock=0
+HalfPageDown@154:50=161:1 nosel dline=?7/L27 dtop=?131/L27 lock=0
+HalfPageDown@152:100=159:41 nosel dline=?7/L27 dtop=?130/L27 lock=0
+HalfPageDown@1:1=8:1 nosel dline=?7/L27 dtop=0 lock=0
+HalfPageDown@300:1=300:26 nosel dline=0 dtop=?244/L27 lock=0
+PageUp@150:1=136:1 nosel dline=-L/2+1 dtop=-L-1 lock=0
+PageUp@151:9=137:9 nosel dline=-L/2+1 dtop=-L-1 lock=0
+PageUp@155:15=141:21 nosel dline=-L/2+1 dtop=-L-1 lock=0
+PageUp@155:2=141:5 nosel dline=-L/2+1 dtop=-L-1 lock=0
+PageUp@154:50=140:1 nosel dline=-L/2+1 dtop=-L-1 lock=0
+PageUp@152:100=138:41 nosel dline=-L/2+1 dtop=-L-1 lock=0
+PageUp@1:1=1:1 nosel dline=0 dtop=0 lock=0
+PageUp@300:1=286:1 nosel dline=-L/2+1 dtop=-L-1 lock=0
+PageDown@150:1=164:1 nosel dline=L/2+1 dtop=L-1 lock=0
+PageDown@151:9=165:9 nosel dline=L/2+1 dtop=L-1 lock=0
+PageDown@155:15=169:21 nosel dline=L/2+1 dtop=L-1 lock=0
+PageDown@155:2=169:5 nosel dline=L/2+1 dtop=L-1 lock=0
+PageDown@154:50=168:1 nosel dline=L/2+1 dtop=L-1 lock=0
+PageDown@152:100=166:41 nosel dline=L/2+1 dtop=L-1 lock=0
+PageDown@1:1=15:1 nosel dline=L/2+1 dtop=L-1 lock=0
+PageDown@300:1=300:26 nosel dline=0 dtop=L-1 lock=0
+GoFileTop@150:1=1:1 nosel dline=?-149/L27 dtop=?-139/L27 lock=0
+GoFileTop@151:9=1:1 nosel dline=?-150/L27 dtop=?-140/L27 lock=0
+GoFileTop@155:15=1:1 nosel dline=?-154/L27 dtop=?-144/L27 lock=0
+GoFileTop@155:2=1:1 nosel dline=?-154/L27 dtop=?-144/L27 lock=0
+GoFileTop@154:50=1:1 nosel dline=?-153/L27 dtop=?-143/L27 lock=0
+GoFileTop@152:100=1:1 nosel dline=?-151/L27 dtop=?-141/L27 lock=0
+GoFileTop@1:1=1:1 nosel dline=0 dtop=0 lock=0
+GoFileTop@300:1=1:1 nosel dline=?-299/L27 dtop=?-289/L27 lock=0
+GoFileEnd@150:1=300:41 nosel dline=?150/L27 dtop=?394/L27 lock=0
+GoFileEnd@151:9=300:41 nosel dline=?149/L27 dtop=?393/L27 lock=0
+GoFileEnd@155:15=300:41 nosel dline=?145/L27 dtop=?389/L27 lock=0
+GoFileEnd@155:2=300:41 nosel dline=?145/L27 dtop=?389/L27 lock=0
+GoFileEnd@154:50=300:41 nosel dline=?146/L27 dtop=?390/L27 lock=0
+GoFileEnd@152:100=300:41 nosel dline=?148/L27 dtop=?392/L27 lock=0
+GoFileEnd@1:1=300:41 nosel dline=?299/L27 dtop=?533/L27 lock=0
+GoFileEnd@300:1=300:41 nosel dline=0 dtop=?244/L27 lock=0
+GoNextParagraph@150:1=155:1 nosel dline=5 dtop=?123/L27 lock=0
+GoNextParagraph@151:9=155:6 nosel dline=4 dtop=?122/L27 lock=0
+GoNextParagraph@155:15=162:21 nosel dline=?7/L27 dtop=?131/L27 lock=0
+GoNextParagraph@155:2=162:5 nosel dline=?7/L27 dtop=?131/L27 lock=0
+GoNextParagraph@154:50=155:1 nosel dline=1 dtop=?119/L27 lock=0
+GoNextParagraph@152:100=155:29 nosel dline=3 dtop=?122/L27 lock=0
+GoNextParagraph@1:1=8:1 nosel dline=?7/L27 dtop=0 lock=0
+GoNextParagraph@300:1=300:26 nosel dline=0 dtop=?244/L27 lock=0
+GoPrevParagraph@150:1=148:1 nosel dline=-2 dtop=?110/L27 lock=0
+GoPrevParagraph@151:9=148:9 nosel dline=-3 dtop=?109/L27 lock=0
+GoPrevParagraph@155:15=148:21 nosel dline=?-7/L27 dtop=?105/L27 lock=0
+GoPrevParagraph@155:2=148:5 nosel dline=?-7/L27 dtop=?105/L27 lock=0
+GoPrevParagraph@154:50=148:1 nosel dline=-6 dtop=?106/L27 lock=0
+GoPrevParagraph@152:100=148:41 nosel dline=-4 dtop=?109/L27 lock=0
+GoPrevParagraph@1:1=1:1 nosel dline=0 dtop=0 lock=0
+GoPrevParagraph@300:1=295:1 nosel dline=-5 dtop=?233/L27 lock=0
+updown.keepcolumn=154:1 nosel dline=0 dtop=-2 lock=0
+down.zenkaku=155:41 nosel dline=0 dtop=0 lock=0
+GoLineTop(0)=155:2 nosel dline=0 dtop=0 lock=0
+GoLineTop(0)x2=155:1 nosel dline=0 dtop=0 lock=0
+GoLineEnd(0)=154:1 nosel dline=0 dtop=0 lock=0
+GoLineTop(1)=155:1 nosel dline=0 dtop=0 lock=0
+GoLineTop(1)x2=155:1 nosel dline=0 dtop=0 lock=0
+GoLineEnd(1)=154:1 nosel dline=0 dtop=0 lock=0
+GoLineTop(2)=155:2 nosel dline=0 dtop=0 lock=0
+GoLineTop(2)x2=155:1 nosel dline=0 dtop=0 lock=0
+GoLineEnd(2)=154:1 nosel dline=0 dtop=0 lock=0
+GoLineTop(4)=155:2 sel1(287:29-287:99) dline=0 dtop=0 lock=0
+GoLineTop(4)x2=155:1 sel1(287:1-287:99) dline=0 dtop=0 lock=0
+GoLineEnd(4)=154:1 sel1(286:1-286:2) dline=0 dtop=0 lock=0
+GoLineTop(8)=155:2 nosel dline=0 dtop=0 lock=0
+GoLineTop(8)x2=155:1 nosel dline=0 dtop=0 lock=0
+GoLineEnd(8)=154:1 nosel dline=0 dtop=0 lock=0
+GoLineTop(9)=155:1 nosel dline=0 dtop=0 lock=0
+GoLineTop(9)x2=155:1 nosel dline=0 dtop=0 lock=0
+GoLineEnd(9)=154:1 nosel dline=0 dtop=0 lock=0
+CurLineCenter=150:3 nosel dline=0 dtop=?125/L27 lock=0
+CurLineTop=150:3 nosel dline=0 dtop=?138/L27 lock=0
+CurLineBottom=150:3 nosel dline=0 dtop=?111/L27 lock=0
+F_WndScrollDown=149:41 nosel dline=-1 dtop=?113/L27 lock=0
+F_WndScrollUp=150:3 nosel dline=0 dtop=1 lock=0
+WheelUp=150:3 nosel dline=0 dtop=-3 lock=0
+WheelDown=150:3 nosel dline=0 dtop=3 lock=0
+WheelPageUp=150:3 nosel dline=0 dtop=-L-1 lock=0
+WheelPageDown=150:3 nosel dline=0 dtop=L-1 lock=0
+WheelLeft=150:3 nosel dline=0 dtop=0 lock=0
+WheelRight=150:3 nosel dline=0 dtop=0 lock=0
+WheelPageLeft=150:3 nosel dline=0 dtop=0 lock=0
+WheelPageRight=150:3 nosel dline=0 dtop=0 lock=0
+SetViewTop(100)=150:3 nosel dline=0 dtop=0 lock=0
+GetViewTop=100
+SetViewLeft(5)=3
+GetViewColumns=C>30
+MoveHistPrev1=200:3 nosel dline=?-50/L27 dtop=?-70/L27 lock=0
+MoveHistPrev2=10:1 nosel dline=?-190/L27 dtop=?-353/L27 lock=0
+MoveHistNext1=200:3 nosel dline=?190/L27 dtop=?330/L27 lock=0
+MoveHistNext2=250:5 nosel dline=?50/L27 dtop=?93/L27 lock=0
+MoveHistAuto1=300:41 nosel dline=?299/L27 dtop=?533/L27 lock=0
+MoveHistAuto2=20:1 nosel dline=?-280/L27 dtop=?-498/L27 lock=0
+Up_Sel=150:34 sel1(279:57-280:57) dline=-1 dtop=?115/L27 lock=0
+Up_Selx2=150:6 sel1(278:57-280:57) dline=-1 dtop=?115/L27 lock=0
+Down_Sel=151:41 sel1(280:57-281:22) dline=0 dtop=?117/L27 lock=0
+Down_Selx2=152:9 sel1(280:57-282:57) dline=1 dtop=?118/L27 lock=0
+Left_Sel=151:8 sel1(280:50-280:57) dline=0 dtop=?116/L27 lock=0
+Left_Selx2=151:7 sel1(280:43-280:57) dline=0 dtop=?116/L27 lock=0
+Right_Sel=151:10 sel1(280:57-280:64) dline=0 dtop=?116/L27 lock=0
+Right_Selx2=151:11 sel1(280:57-280:71) dline=0 dtop=?116/L27 lock=0
+Up2_Sel=150:6 sel1(278:57-280:57) dline=-1 dtop=?114/L27 lock=0
+Up2_Selx2=149:9 sel1(276:57-280:57) dline=-2 dtop=?114/L27 lock=0
+Down2_Sel=152:9 sel1(280:57-282:57) dline=1 dtop=?118/L27 lock=0
+Down2_Selx2=153:9 sel1(280:57-284:57) dline=2 dtop=?120/L27 lock=0
+WordLeft_Sel=151:6 sel1(280:36-280:57) dline=0 dtop=?116/L27 lock=0
+WordLeft_Selx2=151:1 sel1(280:1-280:57) dline=0 dtop=?116/L27 lock=0
+WordRight_Sel=151:10 sel1(280:57-280:64) dline=0 dtop=?116/L27 lock=0
+WordRight_Selx2=151:19 sel1(280:57-280:127) dline=0 dtop=?116/L27 lock=0
+GoLineTop_Sel=151:1 sel1(280:1-280:57) dline=0 dtop=?116/L27 lock=0
+GoLineTop_Selx2=151:1 sel1(280:1-280:57) dline=0 dtop=?116/L27 lock=0
+GoLineEnd_Sel=151:38 sel1(280:57-280:281) dline=0 dtop=?116/L27 lock=0
+GoLineEnd_Selx2=151:38 sel1(280:57-280:281) dline=0 dtop=?116/L27 lock=0
+HalfPageUp_Sel=144:9 sel1(267:57-280:57) dline=?-7/L27 dtop=?103/L27 lock=0
+HalfPageUp_Selx2=137:9 sel1(254:57-280:57) dline=-L/2+1 dtop=?103/L27 lock=0
+HalfPageDown_Sel=158:9 sel1(280:57-293:57) dline=?7/L27 dtop=?129/L27 lock=0
+HalfPageDown_Selx2=165:9 sel1(280:57-306:57) dline=L/2+1 dtop=?142/L27 lock=0
+PageUp_Sel=137:9 sel1(254:57-280:57) dline=-L/2+1 dtop=-L-1 lock=0
+PageUp_Selx2=123:9 sel1(228:57-280:57) dline=-L+1 dtop=?-52/L27 lock=0
+PageDown_Sel=165:9 sel1(280:57-306:57) dline=L/2+1 dtop=L-1 lock=0
+PageDown_Selx2=179:9 sel1(280:57-332:57) dline=L+1 dtop=?52/L27 lock=0
+GoFileTop_Sel=1:1 sel1(1:1-280:57) dline=?-150/L27 dtop=?-139/L27 lock=0
+GoFileTop_Selx2=1:1 sel1(1:1-280:57) dline=?-150/L27 dtop=?-139/L27 lock=0
+GoFileEnd_Sel=300:41 sel1(280:57-558:106) dline=?149/L27 dtop=?394/L27 lock=0
+GoFileEnd_Selx2=300:41 sel1(280:57-558:106) dline=?149/L27 dtop=?394/L27 lock=0
+GoNextParagraph_Sel=155:6 sel1(280:57-287:57) dline=4 dtop=?123/L27 lock=0
+GoNextParagraph_Selx2=162:9 sel1(280:57-300:57) dline=?11/L27 dtop=?136/L27 lock=0
+GoPrevParagraph_Sel=148:9 sel1(274:57-280:57) dline=-3 dtop=?110/L27 lock=0
+GoPrevParagraph_Selx2=141:9 sel1(261:57-280:57) dline=?-10/L27 dtop=?110/L27 lock=0
+BeginSelect=151:9 sel1(280:57-280:57) dline=0 dtop=0 lock=1
+BeginSelect.Down.Right2=152:2 sel1(280:57-282:8) dline=1 dtop=2 lock=1
+BeginSelect.WordRight=152:6 sel1(280:57-282:36) dline=1 dtop=2 lock=1
+BeginSelect.again=152:6 sel1(280:57-282:36) dline=1 dtop=2 lock=0
+BeginSelect.again.Down=152:41 nosel dline=1 dtop=3 lock=0
+CancelMode=152:41 nosel dline=1 dtop=3 lock=0
+sel.Left=151:9 nosel dline=0 dtop=3 lock=0
+sel.Right=151:41 nosel dline=0 dtop=3 lock=0
+sel.Up=151:4 nosel dline=0 dtop=3 lock=0
+sel.Down=152:4 nosel dline=1 dtop=3 lock=0
+sel.back=151:9 nosel dline=0 dtop=3 lock=0
+Up_BoxSel=151:42 sel2(281:57-282:57) dline=-1 dtop=?117/L27 lock=2
+Up_BoxSelx2=151:9 sel2(280:57-282:57) dline=-1 dtop=?117/L27 lock=2
+Up_BoxSel.text=<CRLF><CRLF><CRLF>
+Down_BoxSel=152:42 sel2(282:57-283:57) dline=0 dtop=?119/L27 lock=2
+Down_BoxSelx2=153:9 sel2(282:57-284:57) dline=1 dtop=?120/L27 lock=2
+Down_BoxSel.text=<CRLF><CRLF><CRLF>
+Left_BoxSel=152:8 sel2(282:50-282:57) dline=0 dtop=?118/L27 lock=2
+Left_BoxSelx2=152:7 sel2(282:43-282:57) dline=0 dtop=?118/L27 lock=2
+Left_BoxSel.text=52<CRLF>
+Right_BoxSel=152:10 sel2(282:57-282:64) dline=0 dtop=?118/L27 lock=2
+Right_BoxSelx2=152:11 sel2(282:57-282:71) dline=0 dtop=?118/L27 lock=2
+Right_BoxSel.text= w<CRLF>
+Up2_BoxSel=151:9 sel2(280:57-282:57) dline=-1 dtop=?116/L27 lock=2
+Up2_BoxSelx2=150:6 sel2(278:57-282:57) dline=-2 dtop=?116/L27 lock=2
+Up2_BoxSel.text=<CRLF><CRLF><CRLF><CRLF><CRLF>
+Down2_BoxSel=153:9 sel2(282:57-284:57) dline=1 dtop=?120/L27 lock=2
+Down2_BoxSelx2=154:2 sel2(282:57-286:57) dline=2 dtop=?122/L27 lock=2
+Down2_BoxSel.text=<CRLF><CRLF><CRLF><CRLF><CRLF>
+WordLeft_BoxSel=152:6 sel2(282:36-282:57) dline=0 dtop=?118/L27 lock=2
+WordLeft_BoxSelx2=152:1 sel2(282:1-282:57) dline=0 dtop=?118/L27 lock=2
+WordLeft_BoxSel.text=line 152<CRLF>
+WordRight_BoxSel=152:10 sel2(282:57-282:64) dline=0 dtop=?118/L27 lock=2
+WordRight_BoxSelx2=152:19 sel2(282:57-282:127) dline=0 dtop=?118/L27 lock=2
+WordRight_BoxSel.text= word_one <CRLF>
+GoLogicalLineTop_BoxSel=152:1 sel2(282:1-282:57) dline=0 dtop=?118/L27 lock=2
+GoLogicalLineTop_BoxSelx2=152:1 sel2(282:1-282:57) dline=0 dtop=?118/L27 lock=2
+GoLogicalLineTop_BoxSel.text=line 152<CRLF>
+GoLineTop_BoxSel=152:1 sel2(282:1-282:57) dline=0 dtop=?118/L27 lock=2
+GoLineTop_BoxSelx2=152:1 sel2(282:1-282:57) dline=0 dtop=?118/L27 lock=2
+GoLineTop_BoxSel.text=line 152<CRLF>
+GoLineEnd_BoxSel=152:38 sel2(282:57-282:281) dline=0 dtop=?118/L27 lock=2
+GoLineEnd_BoxSelx2=152:38 sel2(282:57-282:281) dline=0 dtop=?118/L27 lock=2
+GoLineEnd_BoxSel.text= word_one wordTwo  三つ目 four.f<CRLF>
+HalfPageUp_BoxSel=145:6 sel2(269:57-282:57) dline=?-7/L27 dtop=?105/L27 lock=2
+HalfPageUp_BoxSelx2=138:9 sel2(256:57-282:57) dline=-L/2+1 dtop=?105/L27 lock=2
+HalfPageUp_BoxSel.text=<CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><C
+HalfPageDown_BoxSel=159:9 sel2(282:57-295:57) dline=?7/L27 dtop=?131/L27 lock=2
+HalfPageDown_BoxSelx2=166:9 sel2(282:57-308:57) dline=L/2+1 dtop=?144/L27 lock=2
+HalfPageDown_BoxSel.text=<CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><C
+PageUp_BoxSel=138:9 sel2(256:57-282:57) dline=-L/2+1 dtop=-L-1 lock=2
+PageUp_BoxSelx2=124:9 sel2(230:57-282:57) dline=-L+1 dtop=?-52/L27 lock=2
+PageUp_BoxSel.text=<CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><C
+PageDown_BoxSel=166:9 sel2(282:57-308:57) dline=L/2+1 dtop=L-1 lock=2
+PageDown_BoxSelx2=180:6 sel2(282:57-334:57) dline=L+1 dtop=?52/L27 lock=2
+PageDown_BoxSel.text=<CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><C
+GoFileTop_BoxSel=1:9 sel2(1:57-282:57) dline=?-151/L27 dtop=?-139/L27 lock=2
+GoFileTop_BoxSelx2=1:9 sel2(1:57-282:57) dline=?-151/L27 dtop=?-139/L27 lock=2
+GoFileTop_BoxSel.text=<CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><C
+GoFileEnd_BoxSel=300:34 sel2(282:57-558:57) dline=?148/L27 dtop=?394/L27 lock=2
+GoFileEnd_BoxSelx2=300:34 sel2(282:57-558:57) dline=?148/L27 dtop=?394/L27 lock=2
+GoFileEnd_BoxSel.text=<CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><CRLF><C
+BeginBoxSelect=152:9 sel2(282:57-282:57) dline=0 dtop=0 lock=2
+BeginBoxSelect.move=153:12 sel2(282:57-284:78) dline=1 dtop=0 lock=2
+BeginBoxSelect.text= wo<CRLF><CRLF> wo<CRLF>
+box.zenkaku=155:42 sel2(287:155-288:169) dline=3 dtop=0 lock=2
+box.zenkaku.text= <CRLF><CRLF>
+box.tab=155:3 sel2(286:1-287:36) dline=3 dtop=0 lock=2
+box.tab.text=<CRLF><TAB>i<CRLF>
+GoModifyLineNext0=300:41 nosel dline=?299/L27 dtop=?533/L27 lock=0
+GoModifyLineNext1=300:41 nosel dline=0 dtop=0 lock=0
+GoModifyLineNext2=300:41 nosel dline=0 dtop=0 lock=0
+GoModifyLineNext3=300:41 nosel dline=0 dtop=0 lock=0
+GoModifyLinePrev4=1:1 nosel dline=?-299/L27 dtop=?-533/L27 lock=0
+GoModifyLinePrev5=1:1 nosel dline=0 dtop=0 lock=0
+GoModifyLineNext_Sel=300:41 sel1(1:1-558:106) dline=?299/L27 dtop=?533/L27 lock=0
+GoModifyLineNext_Selx2=300:41 sel1(1:1-558:106) dline=?299/L27 dtop=?533/L27 lock=0
+GoModifyLinePrev_Sel=1:1 sel1(1:1-185:1) dline=?-99/L27 dtop=?-183/L27 lock=0
+MoveCursorLayout(11,3)=6:1 nosel dline=?-94/L27 dtop=?-183/L27 lock=0
+MoveCursorLayout(13,2,sel)=7:2 sel1(11:3-13:2) dline=?-93/L27 dtop=?-183/L27 lock=0
+LayoutToLogicLineNum(13)=7
+LogicToLayoutLineNum(11,45)=21
+LineColumnToIndex(11,45)=7
+LineIndexToColumn(11,45)=29
+LineIndexToColumn(5,3)=36
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。

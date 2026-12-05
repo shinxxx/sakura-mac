@@ -1,0 +1,12 @@
+GetLineStr=n=200 total=3ms per=0.02ms
+GetLineCount=n=200 total=0ms per=0ms
+ExpandParameter($y)=n=200 total=4ms per=0.02ms
+IsTextSelected=n=200 total=1ms per=0.01ms
+MoveCursor=n=200 total=3ms per=0.02ms
+InsText+DeleteBack=n=100 total=4ms per=0.04ms
+SelectAll+Delete+InsText=n=20 total=2ms per=0.1ms
+SetClipboard=n=50 total=11ms per=0.22ms
+GetClipboard=n=50 total=2ms per=0.04ms
+Undo+Redo=n=50 total=2ms per=0.04ms
+MoveCursor(draw)=n=100 total=72ms per=0.72ms
+InsText+DeleteBack(draw)=n=50 total=104ms per=2.08ms

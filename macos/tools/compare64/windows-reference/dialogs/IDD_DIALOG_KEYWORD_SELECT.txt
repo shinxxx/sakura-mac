@@ -1,0 +1,26 @@
+dialog IDD_DIALOG_KEYWORD_SELECT
+title 強調キーワードの設定
+size px=310,296
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=54,264,88,21 text=&OK check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=159,264,88,21 text=キャンセル(&X) check=0
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,23,95,20 text=強調キーワード&1
+ctrl id=1478 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,20,182,23 text=C/C++ count=18 sel=1 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,47,95,20 text=強調キーワード&2
+ctrl id=1479 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,44,182,23 text=  count=18 sel=0 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,72,95,20 text=強調キーワード&3
+ctrl id=1480 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,68,182,23 text=  count=18 sel=0 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,95,95,20 text=強調キーワード&4
+ctrl id=1481 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,92,182,23 text=  count=18 sel=0 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,120,95,20 text=強調キーワード&5
+ctrl id=1482 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,116,182,23 text=  count=18 sel=0 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,143,95,20 text=強調キーワード&6
+ctrl id=1483 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,140,182,23 text=  count=18 sel=0 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,167,95,20 text=強調キーワード&7
+ctrl id=1484 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,164,182,23 text=  count=18 sel=0 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,189,95,20 text=強調キーワード&8
+ctrl id=1485 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,188,182,23 text=  count=18 sel=0 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,215,95,20 text=強調キーワード&9
+ctrl id=1486 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,212,182,23 text=  count=18 sel=0 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,239,102,20 text=強調キーワード1&0
+ctrl id=1487 class=ComboBox style=0x50010203 visible=1 enabled=1 px=119,236,182,23 text=  count=18 sel=0 items= |C/C++|HTML|PL/SQL|COBOL|Java|CORBA IDL|AWK|MS-DOS batch|Pascal|TeX|TeX2|Perl|Perl2|Visual Basic|Visual Basic2|Rich Text|Python
+taborder 1,2,1478,1479,1480,1481,1482,1483,1484,1485,1486,1487

@@ -1,0 +1,32 @@
+dialog F_REPLACE_DIALOG
+title 置換
+size px=522,224
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=9,9,61,15 text=置換前(&N)
+ctrl id=1013 class=ComboBox style=0x52010242 visible=1 enabled=1 px=75,6,334,20 text=// count=0 sel=-1 items=
+ctrl id=-1 class=Static style=0x50000000 visible=1 enabled=1 px=9,32,60,15 text=置換後(&P)
+ctrl id=1014 class=ComboBox style=0x52010242 visible=1 enabled=1 px=75,29,334,20 text= count=0 sel=-1 items=
+ctrl id=1396 class=Button style=0x50010003 visible=1 enabled=1 px=9,62,203,15 text=クリップボードから貼り付ける(&T) check=0
+ctrl id=1376 class=Button style=0x50010003 visible=1 enabled=1 px=9,78,137,15 text=単語単位で探す(&W) check=0
+ctrl id=1001 class=Button style=0x50010103 visible=1 enabled=1 px=9,95,208,15 text=英大文字と小文字を区別する(&C) check=0
+ctrl id=1003 class=Button style=0x50010103 visible=1 enabled=1 px=9,111,96,15 text=正規表現(&E) check=0
+ctrl id=1028 class=Static style=0x50020000 visible=1 enabled=1 px=28,128,242,15 text=bregonig.dll Ver.4.20 with Onigmo 6.2.0
+ctrl id=1133 class=Button style=0x58010003 visible=1 enabled=0 px=9,143,207,15 text=「すべて置換」は置換の繰返し(&I) check=0
+ctrl id=1179 class=Button style=0x50010003 visible=1 enabled=1 px=9,161,245,15 text=見つからないときにメッセージを表示(&M) check=1
+ctrl id=1276 class=Button style=0x50010003 visible=1 enabled=1 px=9,177,224,15 text=置換ダイアログを自動的に閉じる(&L) check=1
+ctrl id=1397 class=Button style=0x50010003 visible=1 enabled=1 px=9,194,198,15 text=先頭（末尾）から再検索する(&Z) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=273,56,137,93 text=置換対象 check=0
+ctrl id=1295 class=Button style=0x50030009 visible=1 enabled=1 px=278,75,103,15 text=選択文字(&0) check=1
+ctrl id=1302 class=Button style=0x50000009 visible=1 enabled=1 px=278,92,124,15 text=選択始点(&1)挿入 check=0
+ctrl id=1304 class=Button style=0x50000009 visible=1 enabled=1 px=278,108,124,15 text=選択終点(&2)追加 check=0
+ctrl id=1715 class=Button style=0x50000009 visible=1 enabled=1 px=278,125,124,15 text=行削除(&3) check=0
+ctrl id=-1 class=Button style=0x50020007 visible=1 enabled=1 px=273,155,137,56 text=範囲 check=0
+ctrl id=1130 class=Button style=0x50030009 visible=1 enabled=1 px=278,173,100,15 text=選択範囲(&S) check=0
+ctrl id=1047 class=Button style=0x50010009 visible=1 enabled=1 px=278,189,119,15 text=ファイル全体(&O) check=1
+ctrl id=1132 class=Button style=0x50030000 visible=1 enabled=1 px=415,6,102,21 text=上検索(&U) check=0
+ctrl id=1134 class=Button style=0x50010001 visible=1 enabled=1 px=415,29,102,21 text=下検索(&D) check=0
+ctrl id=1136 class=Button style=0x50010000 visible=1 enabled=1 px=415,57,102,21 text=該当行マーク(&B) check=0
+ctrl id=1068 class=Button style=0x50010000 visible=1 enabled=1 px=415,86,102,21 text=置換(&R) check=0
+ctrl id=1131 class=Button style=0x50010000 visible=1 enabled=1 px=415,110,102,21 text=すべて置換(&A) check=0
+ctrl id=2 class=Button style=0x50030000 visible=1 enabled=1 px=415,165,102,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=415,191,102,21 text=ヘルプ(&H) check=0
+taborder 1013,1014,1396,1376,1001,1003,1179,1276,1397,1295,1130,1047,1132,1134,1136,1068,1131,2,1091

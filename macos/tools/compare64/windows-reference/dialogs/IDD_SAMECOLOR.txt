@@ -1,0 +1,14 @@
+dialog IDD_SAMECOLOR
+title 文字色統一
+size px=320,309
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,20,42,15 text=統一色
+ctrl id=1503 class=Static style=0x50020200 visible=1 enabled=1 px=61,15,151,21 text=Static
+ctrl id=-1 class=Static style=0x50020000 visible=1 enabled=1 px=12,44,291,15 text=変更対象の色(&C)を選んでチェック状態にしてください
+ctrl id=1188 class=ListBox style=0x50210051 visible=1 enabled=1 px=12,62,200,128 text= count=21 sel=0 items=255|16711680|16744576|16761024|8421504|12632256|65535|16744448|16711935|16776960|235|128|12937777|32768|8421440|4194432|33023|13762560|28416|27349|15793151
+ctrl id=1504 class=Button style=0x50010000 visible=1 enabled=1 px=219,105,86,21 text=全チェック(&A) check=0
+ctrl id=1505 class=Button style=0x50010000 visible=1 enabled=1 px=219,134,86,21 text=全解除(&N) check=0
+ctrl id=1506 class=ListBox style=0x50000101 visible=1 enabled=1 px=12,215,200,53 text= count=1 sel=-1 items=カーソル(IME ON)
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=26,278,86,21 text=&OK check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=117,278,86,21 text=キャンセル(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=208,278,86,21 text=ヘルプ(&H) check=0
+taborder 1188,1504,1505,1,2,1091

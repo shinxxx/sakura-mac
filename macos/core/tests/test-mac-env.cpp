@@ -506,4 +506,22 @@ TEST_F(MacEnvTest, InitRegexpUsesCommonSetting)
 	EXPECT_STREQ(LTEXT("bregonig.dll"), regexp2.GetLoadedDllName());
 }
 
+// ---------------------------------------------------------------------------
+// 第 69 步（再一次全面对照）：sakura.ini の全部のキーの読み書き
+// 環境変数 SAKURA_STEP69_INI_IN（全部のキーの値を既定から変えた sakura.ini。macos/tools/compare69/perturbed.ini）があるときだけ動く。
+// 読み込んで、編集器の終了と同じく書き出したもの（Windows 版 compare69-windows の roundtrip.ini と同じ手順）を
+// SAKURA_STEP69_INI_OUT に書く。比べるのは compare64/compare_ini.py（差は失敗にしない）
+// ---------------------------------------------------------------------------
+TEST_F(MacEnvTest, Step69PerturbedIniRoundTrip)
+{
+	const char* in = std::getenv("SAKURA_STEP69_INI_IN");
+	const char* out = std::getenv("SAKURA_STEP69_INI_OUT");
+	if (in == nullptr || out == nullptr) GTEST_SKIP() << "SAKURA_STEP69_INI_IN / SAKURA_STEP69_INI_OUT";
+	WriteAll(GetIniFileName(), ReadAll(in));
+	Restart();
+	StartUpLikeControlProcess();
+	CShareData_IO::SaveShareData();
+	WriteAll(out, ReadAll(GetIniFileName()));
+}
+
 } // namespace

@@ -1,0 +1,14 @@
+dialog F_PROFILEMGR
+title プロファイルマネージャ
+size px=334,276
+ctrl id=1673 class=ListBox style=0x50010101 visible=1 enabled=1 px=16,14,191,192 text= count=1 sel=0 items=(default)*
+ctrl id=1677 class=Button style=0x50010003 visible=1 enabled=1 px=18,215,263,15 text=デフォルト設定にして起動(&E) check=0
+ctrl id=1 class=Button style=0x50010001 visible=1 enabled=1 px=14,242,98,21 text=起動(&S) check=0
+ctrl id=2 class=Button style=0x50010000 visible=1 enabled=1 px=119,242,98,21 text=閉じる(&X) check=0
+ctrl id=1091 class=Button style=0x50010000 visible=1 enabled=1 px=224,242,98,21 text=ヘルプ(&H) check=0
+ctrl id=1674 class=Button style=0x50010000 visible=1 enabled=1 px=219,12,107,21 text=新規作成(&N) check=0
+ctrl id=1675 class=Button style=0x58010000 visible=1 enabled=0 px=219,38,107,21 text=名前変更(&R) check=0
+ctrl id=1676 class=Button style=0x58010000 visible=1 enabled=0 px=219,63,107,21 text=削除(&D) check=0
+ctrl id=1678 class=Button style=0x50010000 visible=1 enabled=1 px=219,93,107,21 text=デフォルト設定(&F) check=0
+ctrl id=1679 class=Button style=0x50010000 visible=1 enabled=1 px=219,119,107,21 text=デフォルト解除(&C) check=0
+taborder 1673,1677,1,2,1091,1674,1678,1679

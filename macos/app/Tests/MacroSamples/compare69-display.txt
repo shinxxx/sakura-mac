@@ -1,0 +1,37 @@
+# 第 69 步：編集画面の見た目を比べる（windows-dump69.ps1 と Step69DumpTests が読む）
+# case <名前> <compare64-data/display/ のファイル> <設定の組（default は既定のまま）>
+# set <設定の組> <sakura.ini の節> <キー> <値>（Mac 版は EditorCore.setCommonSetting、Windows 版は sakura.ini を書き換えてから起動）
+case cpp-default display.cpp default
+case txt-default display.txt default
+case html-default display.html default
+case cpp-allmarks display.cpp allmarks
+case txt-allmarks display.txt allmarks
+case txt-wrap display.txt wrap
+set allmarks Types(2) C[SPC] 1,0,c0c0c0,f0fbff,0
+set allmarks Types(2) C[CVL] 1,0,ff8080,f0fbff,0
+set allmarks Types(2) C[VER] 1,0,c0c0c0,f0fbff,0
+set allmarks Types(2) C[NOT] 1,0,ffc0c0,f0fbff,0
+set allmarks Types(2) C[NUM] 1,0,0000eb,f0fbff,0
+set allmarks Types(2) C[SQT] 1,0,808040,f0fbff,0
+set allmarks Types(2) C[WQT] 1,0,400080,f0fbff,0
+set allmarks Types(2) C[CBK] 1,0,000000,80ffff,0
+set allmarks Types(2) C[EBK] 1,0,000000,f3f3f3,0
+set allmarks Types(2) C[BRC] 1,1,000080,f0fbff,0
+set allmarks Types(2) bTabArrow 1
+set allmarks Types(2) nVertLineIdx1 20
+set allmarks Types(1) C[SPC] 1,0,c0c0c0,f0fbff,0
+set allmarks Types(1) C[CVL] 1,0,ff8080,f0fbff,0
+set allmarks Types(1) C[VER] 1,0,c0c0c0,f0fbff,0
+set allmarks Types(1) C[NOT] 1,0,ffc0c0,f0fbff,0
+set allmarks Types(1) C[NUM] 1,0,0000eb,f0fbff,0
+set allmarks Types(1) C[CBK] 1,0,000000,80ffff,0
+set allmarks Types(1) C[EBK] 1,0,000000,f3f3f3,0
+set allmarks Types(1) bTabArrow 1
+set allmarks Types(1) nVertLineIdx1 20
+set wrap Types(1) bKinsokuHead 1
+set wrap Types(1) bKinsokuTail 1
+set wrap Types(1) bKinsokuKuto 1
+set wrap Types(1) bKinsokuRet 1
+set wrap Types(1) bKinsokuHide 1
+set wrap Types(1) nTextWrapMethod 1
+set wrap Types(1) nInts 1,40,0,4,-1,-1,0,1,1,0,0,0

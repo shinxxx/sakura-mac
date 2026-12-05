@@ -178,3 +178,7 @@ All third-party code lives under `externals/` as git submodules:
 ### CI
 
 GitHub Actions workflows are in `.github/workflows/`. The main build workflow (`build-sakura.yml`) builds all four combinations of {Win32, x64} × {Debug, Release}. To skip CI for documentation-only changes, include `[ci skip]` or `[skip ci]` in the commit message (note: this does not apply on PR merge).
+
+## Mac 版：Windows 原版との対照（第 69 步〜）
+
+Windows 原版 v2.4.3 の出力は `macos/tools/compare64/windows-reference/` と `macos/tools/compare69/windows-reference/` に保存してある。原版は変わらないので、ふだんは Windows 版のジョブ（compare64-windows・compare69-windows）を動かさず、Mac 版だけ動かしてこの保存データと比べる。比べる項目やマクロを変えたときだけ、`macOS Build` を Run workflow で `refresh_windows` にチェックを入れて動かし、保存データを作り直す。

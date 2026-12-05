@@ -1,0 +1,143 @@
+files=18
+bom-only.txt.text=
+bom-only.txt.lines=0
+cesu8-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字😀 𠮷野家 é ß<CRLF>café naïve ÿ €<CRLF>
+cesu8-crlf.txt.lines=7
+empty.txt.text=
+empty.txt.lines=0
+euc-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>ΑΒΓαβγ АБВабв<CRLF>
+euc-crlf.txt.lines=4
+jis-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>ΑΒΓαβγ АБВабв<CRLF>
+jis-crlf.txt.lines=3
+latin1-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>caf� na�ve �<CRLF>
+latin1-crlf.txt.lines=2
+mixed-eol.txt.text=a CRLF<CRLF>b LF<LF>c CR<CR>d CRLF<CRLF>e NEL<NEL>f LS<LS>g PS<PS>h end
+mixed-eol.txt.lines=5
+noeol.txt.text=last line without eol あ
+noeol.txt.lines=1
+sjis-cr.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CR>日本語ひらがなカタカナ漢字<CR>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CR>記号①Ⅱ～－∥￢♪㈱<CR>ΑΒΓαβγ АБВабв<CR>
+sjis-cr.txt.lines=5
+sjis-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>
+sjis-crlf.txt.lines=5
+sjis-lf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<LF>日本語ひらがなカタカナ漢字<LF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<LF>記号①Ⅱ～－∥￢♪㈱<LF>ΑΒΓαβγ АБВабв<LF>
+sjis-lf.txt.lines=5
+tabs.txt.text=<TAB>TAB<TAB>途中<TAB>の<TAB>TAB<CRLF>    space 4<CRLF><TAB> <TAB> mixed<CRLF>
+tabs.txt.lines=3
+utf16be-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字😀 𠮷野家 é ß<CRLF>café naïve ÿ €<CRLF>
+utf16be-crlf.txt.lines=7
+utf16le-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字😀 𠮷野家 é ß<CRLF>café naïve ÿ €<CRLF>
+utf16le-crlf.txt.lines=7
+utf7-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>ΑΒΓαβγ АБВабв<CRLF>
+utf7-crlf.txt.lines=3
+utf8-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字😀 𠮷野家 é ß<CRLF>café naïve ÿ €<CRLF>
+utf8-crlf.txt.lines=7
+utf8-lf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<LF>日本語ひらがなカタカナ漢字<LF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<LF>記号①Ⅱ～－∥￢♪㈱<LF>ΑΒΓαβγ АБВабв<LF>絵文字😀 𠮷野家 é ß<LF>café naïve ÿ €<LF>
+utf8-lf.txt.lines=7
+utf8bom-crlf.txt.text=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字😀 𠮷野家 é ß<CRLF>café naïve ÿ €<CRLF>
+utf8bom-crlf.txt.lines=7
+sjis-crlf.txt.open(4)=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>
+utf8-crlf.txt.open(0)=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字😀 𠮷野家 é ß<CRLF>café naïve ÿ €<CRLF>
+utf8-crlf.txt.open(9)=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字😀 𠮷野家 é ß<CRLF>café naïve ÿ €<CRLF>
+euc-crlf.txt.open(0)=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>ΑΒΓαβγ АБВабв<CRLF>
+utf16le-crlf.txt.open(4)=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字😀 𠮷野家 é ß<CRLF>café naïve ÿ €<CRLF>
+latin1-crlf.txt.open(0)=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>caf� na�ve �<CRLF>
+noeol.FileSave=saved
+FileReopenSJIS=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>譌･譛ｬ隱槭��繧峨′縺ｪ繧ｫ繧ｿ繧ｫ繝頑ｼ｢蟄�<CRLF>蜊願ｧ抵ｽｶ�����ｶ��� ��ｶ��橸ｾ奇ｾ滂ｽｰ��｡��｢��｣<CRLF>險伜捷竭�竇｡��橸ｼ坂挨��｢笙ｪ繹ｱ<CRLF>ﾎ対槻鳶ｱﾎｲﾎｳ ﾐ籍岱漬ｰﾐｱﾐｲ<CRLF>邨ｵ譁��ｭ歴沽� ｮｷ驥主ｮｶ ﾃｩ ﾃ�<CRLF>cafﾃｩ na
+FileReopenJIS=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>???????????????????????????????????????<CRLF>?????????????????? ????????????????????????<CRLF>??????????????????????????????<CRLF>???????????? ????????????<CRLF>?
+FileReopenEUC=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>��ユ�������蚊�������������帥�����羲√��<CRLF>���茹�鐔駈��鐔駈�� 鐔駈��鐓�鐓�鐔逸宗鐔��州<CRLF>荐���撃����￥��鐚���ワ植������<CRLF>������留硫粒 ������舒弍于<CRLF>腟究��絖����� �������絎� 辿 ��<CRLF>c
+FileReopenUNICODE=十䥃⁉扡⁣㈱″屾℠⌢┤✦⤨⬪⴬⼮਍韦겜ꫨ늁苣貁臣ꮂ苣ꮂ菣ꊼ귥඗認꟨뚽뻯뚽뻯₅뷯麾뻯龾뷯ꆽ뷯ꎽ਍꣨랏釢ꆅ뷯趼裢ꊿ駢놈਍野鋎鏎뇎닎돎퀠킐킑킒킰킱඲떵雦鞭鿰肘꺠躇껥₶꧃쌠ඟ挊晡꧃渠썡皯⁥뿃겂਍
+FileReopenUNICODEBE=䅓䍉䤠慢挠ㄲ㌠繜‡∣␥☧⠩⨫Ⱝⸯഊꗦ鲬黣膲解膌ꫣ芫뿣芫諦벢霍૥越鋯붶胯붶蔠뛯뺞諯뺟냯붡ꋯ붣ഊ飥辷ꃢ薡黯벍ꗯ뾢ꫣ袱ഊ캑캒캓캱캲캳⃐郐釐鋐냐뇐눍૧떵蟥궗颀⃰ꂮ럩螎똠쎩⃃鼍੣慦쎩⁮懃꽶攠쎿⃢芬ഊ
+FileReopenUTF8=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字😀 𠮷野家 é ß<CRLF>café naïve ÿ €<CRLF>
+FileReopenCESU8=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>絵文字���� ����野家 é ß<CRLF>café naïve ÿ €<CRLF>
+FileReopenUTF7=skipped(windows hangs)
+FileReopenLatin1=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>æ—¥æœ¬èªžã²ã‚‰ãŒãªã‚«ã‚¿ã‚«ãƒŠæ¼¢å­—<CRLF>åŠè§’ï½¶ï¾€ï½¶ï¾… ï½¶ï¾žï¾Šï¾Ÿï½°ï½¡ï½¢ï½£<CRLF>è¨˜å·â‘ â…¡ï½žï¼âˆ¥ï¿¢â™ªãˆ±<CRLF>Î‘Î’Î“Î±Î²Î³ ÐÐ‘Ð’Ð°Ð±Ð²<CRLF>ç
+FileReopen=ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>æ—¥æœ¬èªžã²ã‚‰ãŒãªã‚«ã‚¿ã‚«ãƒŠæ¼¢å­—<CRLF>åŠè§’ï½¶ï¾€ï½¶ï¾… ï½¶ï¾žï¾Šï¾Ÿï½°ï½¡ï½¢ï½£<CRLF>è¨˜å·â‘ â…¡ï½žï¼âˆ¥ï¿¢â™ªãˆ±<CRLF>Î‘Î’Î“Î±Î²Î³ ÐÐ‘Ð’Ð°Ð±Ð²<CRLF>ç
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=D:\a\_temp\compare64-data\io\sjis-crlf.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
+dialog=D:\a\_temp\compare64-data\io\utf8-crlf.txt<LF><LF>このファイルを文字コード SJIS で開こうとしていますが、前回は別の文字コード UTF-8 で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝UTF-8<LF>・[いいえ(N)]＝SJIS<LF>
+dialog=D:\a\_temp\compare64-data\io\euc-crlf.txt<LF><LF>このファイルを文字コード SJIS で開こうとしていますが、前回は別の文字コード EUC で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝EUC<LF>・[いいえ(N)]＝SJIS<LF>
+dialog=D:\a\_temp\compare64-data\io\utf16le-crlf.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード UTF-16 で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝UTF-16<LF>・[いいえ(N)]＝UTF-8<LF>
+dialog=D:\a\_temp\compare64-data\io\latin1-crlf.txt<LF><LF>このファイルを文字コード SJIS で開こうとしていますが、前回は別の文字コード UTF-8 で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝UTF-8<LF>・[いいえ(N)]＝SJIS<LF>
+dialog=文字エンコード SJIS で保存しようとしていますが、<LF>文字コード変換により一部の文字情報が失われます。<LF>保存処理を続行しますか？<LF>最初の場所 6行 4桁 文字[😀]U+1F600<LF>キャンセル=該当位置に移動
+dialog=文字エンコード JIS で保存しようとしていますが、<LF>文字コード変換により一部の文字情報が失われます。<LF>保存処理を続行しますか？<LF>最初の場所 6行 4桁 文字[😀]U+1F600<LF>キャンセル=該当位置に移動
+dialog=文字エンコード EUC で保存しようとしていますが、<LF>文字コード変換により一部の文字情報が失われます。<LF>保存処理を続行しますか？<LF>最初の場所 6行 4桁 文字[😀]U+1F600<LF>キャンセル=該当位置に移動
+dialog=文字エンコード Latin1 で保存しようとしていますが、<LF>文字コード変換により一部の文字情報が失われます。<LF>保存処理を続行しますか？<LF>最初の場所 2行 1桁 文字[日]U+65E5<LF>キャンセル=該当位置に移動
+dialog=文字エンコード Latin1 で保存しようとしていますが、<LF>文字コード変換により一部の文字情報が失われます。<LF>保存処理を続行しますか？<LF>最初の場所 2行 1桁 文字[日]U+65E5<LF>キャンセル=該当位置に移動
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=文字エンコード SJIS で保存しようとしていますが、<LF>文字コード変換により一部の文字情報が失われます。<LF>保存処理を続行しますか？<LF>最初の場所 5行 6桁 文字[]U+0085<LF>キャンセル=該当位置に移動
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=文字エンコード JIS で保存しようとしていますが、<LF>文字コード変換により一部の文字情報が失われます。<LF>保存処理を続行しますか？<LF>最初の場所 5行 6桁 文字[]U+0085<LF>キャンセル=該当位置に移動
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=文字エンコード EUC で保存しようとしていますが、<LF>文字コード変換により一部の文字情報が失われます。<LF>保存処理を続行しますか？<LF>最初の場所 5行 6桁 文字[]U+0085<LF>キャンセル=該当位置に移動
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
+dialog=文字エンコード Latin1 で保存しようとしていますが、<LF>文字コード変換により一部の文字情報が失われます。<LF>保存処理を続行しますか？<LF>最初の場所 5行 6桁 文字[]U+0085<LF>キャンセル=該当位置に移動
+dialog=D:\a\_temp\compare64-data\io\utf8-crlf.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
+dialog=一部の文字情報が、ロード時の変換により失われました
+dialog=D:\a\_temp\compare64-data\io\utf8-crlf.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード JIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝JIS<LF>・[いいえ(N)]＝UTF-8<LF>
+dialog=一部の文字情報が、ロード時の変換により失われました
+dialog=D:\a\_temp\compare64-data\io\utf8-crlf.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード EUC で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝EUC<LF>・[いいえ(N)]＝UTF-8<LF>
+dialog=D:\a\_temp\compare64-data\io\utf8-crlf.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード UTF-16 で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝UTF-16<LF>・[いいえ(N)]＝UTF-8<LF>
+dialog=D:\a\_temp\compare64-data\io\utf8-crlf.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード U16BE で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝U16BE<LF>・[いいえ(N)]＝UTF-8<LF>
+dialog=D:\a\_temp\compare64-data\io\utf8-crlf.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード CESU-8 で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝CESU-8<LF>・[いいえ(N)]＝UTF-8<LF>
+dialog=D:\a\_temp\compare64-data\io\utf8-crlf.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード Latin1 で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝Latin1<LF>・[いいえ(N)]＝UTF-8<LF>
+dialog=
+file=bom-only.txt.same size=3 hex=efbbbf
+file=cesu8-crlf.txt.same size=236 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0ae7b5b5e69687e5ad97eda0bdedb88020eda182edbeb7e9878ee5aeb620c3a920c39f0d0a636166c3a9206e61c3af766520c3bf20e282ac0d0a
+file=empty.txt.same size=0 hex=
+file=euc-crlf.txt.same size=120 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ac6fccbdcb8eca4d2a4e9a4aca4caa5aba5bfa5aba5cab4c1bbfa0d0ac8beb3d18eb68ec08eb68ec5208eb68ede8eca8edf8eb08ea18ea28ea30d0aa6a1a6a2a6a3a6c1a6c2a6c320a7a1a7a2a7a3a7d1a7d2a7d30d0a
+file=jis-crlf.txt.same size=107 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a1b2442467c4b5c386c24522469242c244a252b253f252b254a34413b7a1b28420d0a1b24422621262226232641264226431b2842201b24422721272227232751275227531b28420d0a
+file=latin1-crlf.txt.same size=48 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a636166e9206e61ef766520ff0d0a
+file=mixed-eol.txt.code0 size=49 hex=612043524c460d0a62204c460d0a632043520d0a642043524c460d0a65204e454c3f66204c533f672050533f6820656e64
+file=mixed-eol.txt.code1 size=49 hex=612043524c460d0a62204c460d0a632043520d0a642043524c460d0a65204e454c3f66204c533f672050533f6820656e64
+file=mixed-eol.txt.code2 size=49 hex=612043524c460d0a62204c460d0a632043520d0a642043524c460d0a65204e454c3f66204c533f672050533f6820656e64
+file=mixed-eol.txt.code3 size=98 hex=61002000430052004c0046000d000a00620020004c0046000d000a0063002000430052000d000a0064002000430052004c0046000d000a00650020004e0045004c008500660020004c0053002820670020005000530029206800200065006e006400
+file=mixed-eol.txt.code4 size=54 hex=612043524c460d0a62204c460d0a632043520d0a642043524c460d0a65204e454cc28566204c53e280a867205053e280a96820656e64
+file=mixed-eol.txt.code5 size=61 hex=612043524c460d0a62204c460d0a632043520d0a642043524c460d0a65204e454c2b4149552d66204c532b4943672d672050532b49436b2d6820656e64
+file=mixed-eol.txt.code6 size=98 hex=0061002000430052004c0046000d000a00620020004c0046000d000a0063002000430052000d000a0064002000430052004c0046000d000a00650020004e0045004c008500660020004c0053202800670020005000532029006800200065006e0064
+file=mixed-eol.txt.code7 size=54 hex=612043524c460d0a62204c460d0a632043520d0a642043524c460d0a65204e454cc28566204c53e280a867205053e280a96820656e64
+file=mixed-eol.txt.code8 size=49 hex=612043524c460d0a62204c460d0a632043520d0a642043524c460d0a65204e454c3f66204c533f672050533f6820656e64
+file=mixed-eol.txt.eol1 size=54 hex=612043524c460d0a62204c460d0a632043520d0a642043524c460d0a65204e454cc28566204c53e280a867205053e280a96820656e64
+file=mixed-eol.txt.eol2 size=50 hex=612043524c460a62204c460a632043520a642043524c460a65204e454cc28566204c53e280a867205053e280a96820656e64
+file=mixed-eol.txt.eol3 size=50 hex=612043524c460d62204c460d632043520d642043524c460d65204e454cc28566204c53e280a867205053e280a96820656e64
+file=mixed-eol.txt.same size=54 hex=612043524c460d0a62204c460d0a632043520d0a642043524c460d0a65204e454cc28566204c53e280a867205053e280a96820656e64
+file=noeol.txt.same size=25 hex=6c617374206c696e6520776974686f757420656f6c20e38182
+file=sjis-cr.txt.same size=125 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0d94bc8a70b6c0b6c520b6decadfb0a1a2a30d8b4c8d86874087558160817c816181ca81f4878a0d839f83a083a183bf83c083c1208440844184428470847184720d
+file=sjis-crlf.txt.code0 size=130 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0d0a94bc8a70b6c0b6c520b6decadfb0a1a2a30d0a8b4c8d86874087558160817c816181ca81f4878a0d0a839f83a083a183bf83c083c1208440844184428470847184720d0a
+file=sjis-crlf.txt.code1 size=169 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a1b2442467c4b5c386c24522469242c244a252b253f252b254a34413b7a1b28420d0a1b2442483e33511b2849364036451b2842201b2849365e4a5f302122231b28420d0a1b2442352d39662d212d362141215d2142224c22762d6a1b28420d0a1b24422621262226232641264226431b2842201b24422721272227232751275227531b28420d0a
+file=sjis-crlf.txt.code2 size=142 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ac6fccbdcb8eca4d2a4e9a4aca4caa5aba5bfa5aba5cab4c1bbfa0d0ac8beb3d18eb68ec08eb68ec5208eb68ede8eca8edf8eb08ea18ea28ea30d0ab5adb9e6ada1adb6a1c1a1dda1c2a2cca2f6adea0d0aa6a1a6a2a6a3a6c1a6c2a6c320a7a1a7a2a7a3a7d1a7d2a7d30d0a
+file=sjis-crlf.txt.code3 size=186 hex=410053004300490049002000610062006300200031003200330020007e005c0020002100220023002400250026002700280029002a002b002c002d002e002f000d000a00e5652c679e8a723089304c306a30ab30bf30ab30ca30226f575b0d000a004a53d28976ff80ff76ff85ff200076ff9eff8aff9fff70ff61ff62ff63ff0d000a00188af753602461215eff0dff2522e2ff6a2631320d000a00910392039303b103b203b30320001004110412043004310432040d000a00
+file=sjis-crlf.txt.code4 size=179 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0a
+file=sjis-crlf.txt.code5 size=212 hex=41534349492061626320313233202b4148344158412d202b414345414967416a414351414a51416d2d2728292b41436f414b772d2c2d2e2f0d0a2b5a65566e4c4971654d4849776954424d4d476f77717a432f4d4b7377796d38695731632d0d0a2b5530714a307639322f34442f64762b462d202b2f33622f6e762b4b2f352f2f635039682f324c2f59772d0d0a2b69686854397952674957482f5876384e4969582f34695a714d6a452d0d0a2b413545446b674f544137454473674f7a2d202b4242414545515153424441454d5151792d0d0a
+file=sjis-crlf.txt.code6 size=186 hex=00410053004300490049002000610062006300200031003200330020007e005c0020002100220023002400250026002700280029002a002b002c002d002e002f000d000a65e5672c8a9e30723089304c306a30ab30bf30ab30ca6f225b57000d000a534a89d2ff76ff80ff76ff850020ff76ff9eff8aff9fff70ff61ff62ff63000d000a8a1853f724602161ff5eff0d2225ffe2266a3231000d000a03910392039303b103b203b30020041004110412043004310432000d000a
+file=sjis-crlf.txt.code7 size=179 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0a
+file=sjis-crlf.txt.code8 size=93 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a3f3f3f3f3f3f3f3f3f3f3f3f3f0d0a3f3f3f3f3f3f203f3f3f3f3f3f3f3f0d0a3f3f3f3f7e2d3f3f3f3f0d0a3f3f4761df3f203f3f3f3f3f3f0d0a
+file=sjis-crlf.txt.eol1 size=130 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0d0a94bc8a70b6c0b6c520b6decadfb0a1a2a30d0a8b4c8d86874087558160817c816181ca81f4878a0d0a839f83a083a183bf83c083c1208440844184428470847184720d0a
+file=sjis-crlf.txt.eol2 size=125 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0a93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0a94bc8a70b6c0b6c520b6decadfb0a1a2a30a8b4c8d86874087558160817c816181ca81f4878a0a839f83a083a183bf83c083c1208440844184428470847184720a
+file=sjis-crlf.txt.eol3 size=125 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0d94bc8a70b6c0b6c520b6decadfb0a1a2a30d8b4c8d86874087558160817c816181ca81f4878a0d839f83a083a183bf83c083c1208440844184428470847184720d
+file=sjis-crlf.txt.same size=130 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0d0a94bc8a70b6c0b6c520b6decadfb0a1a2a30d0a8b4c8d86874087558160817c816181ca81f4878a0d0a839f83a083a183bf83c083c1208440844184428470847184720d0a
+file=sjis-lf.txt.edited size=135 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0a93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0a94bc8a70b6c0b6c520b6decadfb0a1a2a30a8b4c8d86874087558160817c816181ca81f4878a0a839f83a083a183bf83c083c1208440844184428470847184720a61646465640a969694f6
+file=sjis-lf.txt.same size=125 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0a93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0a94bc8a70b6c0b6c520b6decadfb0a1a2a30a8b4c8d86874087558160817c816181ca81f4878a0a839f83a083a183bf83c083c1208440844184428470847184720a
+file=tabs.txt.same size=45 hex=0954414209e98094e4b8ad09e381ae095441420d0a20202020737061636520340d0a092009206d697865640d0a
+file=utf16be-crlf.txt.same size=252 hex=feff00410053004300490049002000610062006300200031003200330020007e005c0020002100220023002400250026002700280029002a002b002c002d002e002f000d000a65e5672c8a9e30723089304c306a30ab30bf30ab30ca6f225b57000d000a534a89d2ff76ff80ff76ff850020ff76ff9eff8aff9fff70ff61ff62ff63000d000a8a1853f724602161ff5eff0d2225ffe2266a3231000d000a03910392039303b103b203b30020041004110412043004310432000d000a7d7565875b57d83dde000020d842dfb791ce5bb6002000e9002000df000d000a00630061006600e90020006e006100ef00760065002000ff002020ac000d000a
+file=utf16le-crlf.txt.same size=252 hex=fffe410053004300490049002000610062006300200031003200330020007e005c0020002100220023002400250026002700280029002a002b002c002d002e002f000d000a00e5652c679e8a723089304c306a30ab30bf30ab30ca30226f575b0d000a004a53d28976ff80ff76ff85ff200076ff9eff8aff9fff70ff61ff62ff63ff0d000a00188af753602461215eff0dff2522e2ff6a2631320d000a00910392039303b103b203b30320001004110412043004310432040d000a00757d8765575b3dd800de200042d8b7dfce91b65b2000e9002000df000d000a00630061006600e90020006e006100ef00760065002000ff002000ac200d000a00
+file=utf7-crlf.txt.same size=136 hex=41534349492061626320313233202b4148344158412d202b414345414967416a414351414a51416d2d2728292b41436f414b772d2c2d2e2f0d0a2b5a65566e4c4971654d4849776954424d4d476f77717a432f4d4b7377796d38695731632d0d0a2b413545446b674f544137454473674f7a2d202b4242414545515153424441454d5151792d0d0a
+file=utf8-crlf.txt.code0 size=165 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0d0a94bc8a70b6c0b6c520b6decadfb0a1a2a30d0a8b4c8d86874087558160817c816181ca81f4878a0d0a839f83a083a183bf83c083c1208440844184428470847184720d0a8a4795b68e9a3f203f96ec89c6203f203f0d0a6361663f206e613f7665203f203f0d0a
+file=utf8-crlf.txt.code1 size=217 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a1b2442467c4b5c386c24522469242c244a252b253f252b254a34413b7a1b28420d0a1b2442483e33511b2849364036451b2842201b2849365e4a5f302122231b28420d0a1b2442352d39662d212d362141215d2142224c22762d6a1b28420d0a1b24422621262226232641264226431b2842201b24422721272227232751275227531b28420d0a1b244233284a383b7a21261b2842203f1b24424c6e32481b2842203f203f0d0a6361663f206e613f7665203f203f0d0a
+file=utf8-crlf.txt.code2 size=177 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ac6fccbdcb8eca4d2a4e9a4aca4caa5aba5bfa5aba5cab4c1bbfa0d0ac8beb3d18eb68ec08eb68ec5208eb68ede8eca8edf8eb08ea18ea28ea30d0ab5adb9e6ada1adb6a1c1a1dda1c2a2cca2f6adea0d0aa6a1a6a2a6a3a6c1a6c2a6c320a7a1a7a2a7a3a7d1a7d2a7d30d0ab3a8cab8bbfa3f203fcceeb2c8203f203f0d0a6361663f206e613f7665203f203f0d0a
+file=utf8-crlf.txt.code3 size=250 hex=410053004300490049002000610062006300200031003200330020007e005c0020002100220023002400250026002700280029002a002b002c002d002e002f000d000a00e5652c679e8a723089304c306a30ab30bf30ab30ca30226f575b0d000a004a53d28976ff80ff76ff85ff200076ff9eff8aff9fff70ff61ff62ff63ff0d000a00188af753602461215eff0dff2522e2ff6a2631320d000a00910392039303b103b203b30320001004110412043004310432040d000a00757d8765575b3dd800de200042d8b7dfce91b65b2000e9002000df000d000a00630061006600e90020006e006100ef00760065002000ff002000ac200d000a00
+file=utf8-crlf.txt.code4 size=232 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0ae7b5b5e69687e5ad97f09f988020f0a0aeb7e9878ee5aeb620c3a920c39f0d0a636166c3a9206e61c3af766520c3bf20e282ac0d0a
+file=utf8-crlf.txt.code5 size=288 hex=41534349492061626320313233202b4148344158412d202b414345414967416a414351414a51416d2d2728292b41436f414b772d2c2d2e2f0d0a2b5a65566e4c4971654d4849776954424d4d476f77717a432f4d4b7377796d38695731632d0d0a2b5530714a307639322f34442f64762b462d202b2f33622f6e762b4b2f352f2f635039682f324c2f59772d0d0a2b69686854397952674957482f5876384e4969582f34695a714d6a452d0d0a2b413545446b674f544137454473674f7a2d202b4242414545515153424441454d5151792d0d0a2b6658566c683174583244336541412d202b32454c667435484f5737592d202b414f6b2d202b414e382d0d0a6361662b414f6b2d206e612b414f382d7665202b4150382d202b494b772d0d0a
+file=utf8-crlf.txt.code6 size=250 hex=00410053004300490049002000610062006300200031003200330020007e005c0020002100220023002400250026002700280029002a002b002c002d002e002f000d000a65e5672c8a9e30723089304c306a30ab30bf30ab30ca6f225b57000d000a534a89d2ff76ff80ff76ff850020ff76ff9eff8aff9fff70ff61ff62ff63000d000a8a1853f724602161ff5eff0d2225ffe2266a3231000d000a03910392039303b103b203b30020041004110412043004310432000d000a7d7565875b57d83dde000020d842dfb791ce5bb6002000e9002000df000d000a00630061006600e90020006e006100ef00760065002000ff002020ac000d000a
+file=utf8-crlf.txt.code7 size=236 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0ae7b5b5e69687e5ad97eda0bdedb88020eda182edbeb7e9878ee5aeb620c3a920c39f0d0a636166c3a9206e61c3af766520c3bf20e282ac0d0a
+file=utf8-crlf.txt.code8 size=123 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a3f3f3f3f3f3f3f3f3f3f3f3f3f0d0a3f3f3f3f3f3f203f3f3f3f3f3f3f3f0d0a3f3f3f3f7e2d3f3f3f3f0d0a3f3f4761df3f203f3f3f3f3f3f0d0a3f3f3f3f203f3f3f20e920df0d0a636166e9206e61ef766520ff20800d0a
+file=utf8-crlf.txt.eol1 size=232 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0ae7b5b5e69687e5ad97f09f988020f0a0aeb7e9878ee5aeb620c3a920c39f0d0a636166c3a9206e61c3af766520c3bf20e282ac0d0a
+file=utf8-crlf.txt.eol2 size=225 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20ae7b5b5e69687e5ad97f09f988020f0a0aeb7e9878ee5aeb620c3a920c39f0a636166c3a9206e61c3af766520c3bf20e282ac0a
+file=utf8-crlf.txt.eol3 size=225 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0de697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970de58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30de8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10dce91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20de7b5b5e69687e5ad97f09f988020f0a0aeb7e9878ee5aeb620c3a920c39f0d636166c3a9206e61c3af766520c3bf20e282ac0d
+file=utf8-crlf.txt.same size=232 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0ae7b5b5e69687e5ad97f09f988020f0a0aeb7e9878ee5aeb620c3a920c39f0d0a636166c3a9206e61c3af766520c3bf20e282ac0d0a
+file=utf8-lf.txt.same size=225 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20ae7b5b5e69687e5ad97f09f988020f0a0aeb7e9878ee5aeb620c3a920c39f0a636166c3a9206e61c3af766520c3bf20e282ac0a
+file=utf8bom-crlf.txt.same size=235 hex=efbbbf41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0ae7b5b5e69687e5ad97f09f988020f0a0aeb7e9878ee5aeb620c3a920c39f0d0a636166c3a9206e61c3af766520c3bf20e282ac0d0a

@@ -1,0 +1,22 @@
+PutFile(4,0)=ok
+PutFile(0,0)=ok
+PutFile(3,0)=ok
+PutFile(6,0)=ok
+PutFile(4,1)=ok
+PutFile(99,0)=ok
+PutFile.sel=ok
+PutFile.nosel=ok
+InsFile(sjis-crlf.txt,0)=head|ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>記号①Ⅱ～－∥￢♪㈱<CRLF>ΑΒΓαβγ АБВабв<CRLF>tail @6:1
+InsFile(sjis-crlf.txt,99)=head|ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>���{���Ђ炪�ȃJ�^�J�i����<CRLF>���p���� ���߰���<CRLF>�L���@�U�`�|�a�ʁ���<CRLF>������������ �@�A�B�p�q�r<CRLF>tail @6:1
+InsFile(utf16le-crlf.txt,99)=head|��A<0>S<0>C<0>I<0>I<0> <0>a<0>b<0>c<0> <0>1<0>2<0>3<0> <0>~<0>\<0> <0>!<0>"<0>#<0>$<0>%<0>&<0>'<0>(<0>)<0>*<0>+<0>,<0>-<0>.<0>/<0><CR><0><LF><0>�e,g��r0�0L0j0�0�0�0�0"oW[<CR><0><LF><0>JS҉v���v��� @16:2
+InsFile(euc-crlf.txt,2)=head|ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひらがなカタカナ漢字<CRLF>半角ｶﾀｶﾅ ｶﾞﾊﾟｰ｡｢｣<CRLF>ΑΒΓαβγ АБВабв<CRLF>tail @5:1
+InsFile(utf8-crlf.txt,0)=head|ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>譌･譛ｬ隱槭��繧峨′縺ｪ繧ｫ繧ｿ繧ｫ繝頑ｼ｢蟄�<CRLF>蜊願ｧ抵ｽｶ�����ｶ��� ��ｶ��橸ｾ奇ｾ滂ｽｰ��｡��｢��｣<CRLF>險伜捷竭�竇｡��橸ｼ坂挨��｢笙ｪ繹ｱ<CRLF>ﾎ対槻鳶ｱﾎｲﾎｳ ﾐ籍岱漬ｰﾐｱﾐｲ<CRLF>邨ｵ譁��ｭ歴沽� ｮｷ驥主ｮｶ ﾃｩ ﾃ�<CRLF>caf @8:1
+InsFile.withSelection=aplain ascii only<CRLF>second line<CRLF>ef
+InsFile.missing=aplain ascii only<CRLF>second line<CRLF>ef
+dialog=file open error [D:\a\_temp\compare64-data\io69\not-exist.txt]<LF>
+file=put.code0.opt0 size=165 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0d0a94bc8a70b6c0b6c520b6decadfb0a1a2a30d0a8b4c8d86874087558160817c816181ca81f4878a0d0a839f83a083a183bf83c083c1208440844184428470847184720d0a8a4795b68e9a3f203f96ec89c6203f203f0d0a6361663f206e613f7665203f203f0d0a
+file=put.code3.opt0 size=250 hex=410053004300490049002000610062006300200031003200330020007e005c0020002100220023002400250026002700280029002a002b002c002d002e002f000d000a00e5652c679e8a723089304c306a30ab30bf30ab30ca30226f575b0d000a004a53d28976ff80ff76ff85ff200076ff9eff8aff9fff70ff61ff62ff63ff0d000a00188af753602461215eff0dff2522e2ff6a2631320d000a00910392039303b103b203b30320001004110412043004310432040d000a00757d8765575b3dd800de200042d8b7dfce91b65b2000e9002000df000d000a00630061006600e90020006e006100ef00760065002000ff002000ac200d000a00
+file=put.code4.opt0 size=232 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0ae7b5b5e69687e5ad97f09f988020f0a0aeb7e9878ee5aeb620c3a920c39f0d0a636166c3a9206e61c3af766520c3bf20e282ac0d0a
+file=put.code6.opt0 size=250 hex=00410053004300490049002000610062006300200031003200330020007e005c0020002100220023002400250026002700280029002a002b002c002d002e002f000d000a65e5672c8a9e30723089304c306a30ab30bf30ab30ca6f225b57000d000a534a89d2ff76ff80ff76ff850020ff76ff9eff8aff9fff70ff61ff62ff63000d000a8a1853f724602161ff5eff0d2225ffe2266a3231000d000a03910392039303b103b203b30020041004110412043004310432000d000a7d7565875b57d83dde000020d842dfb791ce5bb6002000e9002000df000d000a00630061006600e90020006e006100ef00760065002000ff002020ac000d000a
+file=put.code99.opt0 size=232 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9ee381b2e38289e3818ce381aae382abe382bfe382abe3838ae6bca2e5ad970d0ae58d8ae8a792efbdb6efbe80efbdb6efbe8520efbdb6efbe9eefbe8aefbe9fefbdb0efbda1efbda2efbda30d0ae8a898e58fb7e291a0e285a1efbd9eefbc8de288a5efbfa2e299aae388b10d0ace91ce92ce93ceb1ceb2ceb320d090d091d092d0b0d0b1d0b20d0ae7b5b5e69687e5ad97f09f988020f0a0aeb7e9878ee5aeb620c3a920c39f0d0a636166c3a9206e61c3af766520c3bf20e282ac0d0a
+file=put.sel size=41 hex=4349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0ae697a5e69cace8aa9e
