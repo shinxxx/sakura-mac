@@ -2153,6 +2153,7 @@ struct Document::Impl {
 	COpeBuf opeBuf;
 	COpeBlk* pOpeBlk = nullptr;	//!< BeginEdit 中的操作块（原版 CViewCommander 的 m_pcOpeBlk）
 	int editDepth = 0;
+	std::optional<CLogicPoint> undoCaret;	//!< 第 70 步：画面側の今のカーソル（SetUndoCaret）
 	bool modified = false;
 	std::uint64_t changeCount = 0;	//!< 文字、排版变了的次数（第 36 步：界面层的缓存是否还有效）
 	CEol newLineEol{ EEolType::cr_and_lf };
@@ -2349,6 +2350,10 @@ struct Document::Impl {
 
 		const bool bOwnBlock = (pOpeBlk == nullptr);
 		if (bOwnBlock) pOpeBlk = new COpeBlk();
+		// 第 70 步：まとまりの最初の編集で、範囲の始めがカーソルと違えばカーソル位置を先に入れる（原版 ReplaceData_CEditView）
+		if (undoCaret && pOpeBlk->GetNum() == 0 && range.GetFrom() != *undoCaret) {
+			pOpeBlk->AppendOpe(new CMoveCaretOpe(*undoCaret));
+		}
 		pOpeBlk->AppendOpe(pcReplaceOpe);
 		if (bOwnBlock) CommitBlock();
 		modified = true;
@@ -3014,6 +3019,20 @@ void Document::AppendMoveCaret(const Position& caret)
 	auto& d = *m_impl;
 	if (d.editDepth <= 0 || !d.pOpeBlk) return;
 	d.pOpeBlk->AppendOpe(new CMoveCaretOpe(ToLogic(caret)));
+}
+
+void Document::SetUndoCaret(const Position& caret)
+{
+	m_impl->undoCaret = ToLogic(caret);
+}
+
+void Document::RecordCaretStep(const Position& caret)
+{
+	auto& d = *m_impl;
+	const bool bOwnBlock = (d.pOpeBlk == nullptr);
+	if (bOwnBlock) d.pOpeBlk = new COpeBlk();
+	d.pOpeBlk->AppendOpe(new CMoveCaretOpe(ToLogic(caret)));
+	if (bOwnBlock && d.editDepth <= 0) d.CommitBlock();
 }
 
 bool Document::CanUndo() const { return m_impl->opeBuf.IsEnableUndo(); }

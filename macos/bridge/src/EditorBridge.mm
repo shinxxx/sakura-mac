@@ -2382,6 +2382,8 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 - (void)endEdit { _doc->EndEdit(); }
 - (NSInteger)editDepth { return _doc->EditDepth(); }
 - (void)appendMoveCaret:(ECPosition)caret { _doc->AppendMoveCaret(ToCore(caret)); }
+- (void)setUndoCaret:(ECPosition)caret { _doc->SetUndoCaret(ToCore(caret)); }
+- (void)recordCaretStep:(ECPosition)caret { _doc->RecordCaretStep(ToCore(caret)); }
 - (BOOL)canUndo { return _doc->CanUndo() ? YES : NO; }
 - (BOOL)canRedo { return _doc->CanRedo() ? YES : NO; }
 - (BOOL)hasOpenEdit { return _doc->HasOpenEdit() ? YES : NO; }

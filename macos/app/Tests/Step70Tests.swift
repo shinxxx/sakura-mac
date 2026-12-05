@@ -1,0 +1,125 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import EditorBridge
+import XCTest
+
+/// 第 70 步：第 69 步の差異表（macos/docs/phase5-step69.md）の要修の項目のテスト。
+/// Windows 原版との対照は CI の compare69-mac・compare69-report（WindowsCompare69*.js と保存した原版の出力）。
+final class Step70Tests: XCTestCase {
+    private var window: NSWindow!
+    private var view: EditorTextView!
+    private var pasteboard: NSPasteboard!
+
+    override func setUpWithError() throws {
+        _ = TestCore.home
+        _ = NSApplication.shared
+        let document = try XCTUnwrap(EditorDocument())
+        window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 600, height: 400),
+                          styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        view = EditorTextView(document: document)
+        scrollView.documentView = view
+        window.contentView = scrollView
+        window.makeFirstResponder(view)
+        view.contentDidChange()
+        pasteboard = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.tests.\(UUID().uuidString)"))
+        pasteboard.clearContents()
+        view.pasteboard = pasteboard
+        EditorTextView.messageHandler = { _ in }
+    }
+
+    override func tearDown() {
+        EditorTextView.messageHandler = nil
+        pasteboard.releaseGlobally()
+        window.close()
+        window = nil
+        view = nil
+    }
+
+    private func load(_ text: String, caret: EditorPosition = EditorPosition(line: 0, column: 0)) {
+        XCTAssertEqual(view.document.insert(text, at: EditorPosition(line: 0, column: 0)), .success)
+        view.contentDidChange()
+        view.setCaret(caret)
+    }
+
+    private func pos(_ line: Int, _ column: Int) -> EditorPosition { EditorPosition(line: line, column: column) }
+    private var text: String { view.document.text }
+    private func assertCaret(_ line: Int, _ column: Int, file: StaticString = #filePath, line sourceLine: UInt = #line) {
+        XCTAssertEqual("\(line),\(column)", "\(view.caret.line),\(view.caret.column)", "カーソル", file: file, line: sourceLine)
+    }
+
+    // MARK: - 差異表 1：取り消した後のカーソルは操作の前の位置
+
+    func testUndoReturnsCaretToBeforeDelete() {
+        let original = "zeta\r\nalpha\r\nalpha\r\nBeta 123\r\n"
+        load(original)
+        view.setSelection(from: pos(0, 1), to: pos(3, 2))	// 原版 4:2〜7:3 の選択と同じ形（カーソルは終わり）
+        view.deleteBackward(nil)
+        XCTAssertEqual("zta 123\r\n", text)
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+        assertCaret(3, 2)	// 以前は範囲の始め（0,1）
+
+        view.setCaret(pos(1, 3))
+        view.deleteBackward(nil)
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+        assertCaret(1, 3)	// 以前は 1,2
+    }
+
+    func testUndoReturnsCaretToBeforeLineCommand() {
+        let original = "one\r\ntwo two\r\nthree\r\n"
+        load(original, caret: pos(1, 4))
+        view.deleteLine(nil)
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+        assertCaret(1, 4)	// 以前は行頭
+
+        view.setCaret(pos(1, 4))
+        view.duplicateLine(nil)
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+        assertCaret(1, 4)
+    }
+
+    // MARK: - 差異表 2：何も変えなかった命令も取り消しの 1 歩
+
+    func testNoChangeCommandsAreUndoSteps() {
+        let original = "abc\r\nabd\r\n"
+        load(original)
+        view.setSelection(from: pos(0, 0), to: pos(2, 0))
+        view.unindentTab(nil)	// 先頭に TAB がない
+        XCTAssertEqual(original, text)
+        view.undo(nil)
+        XCTAssertEqual(original, text, "逆TABインデントの空の 1 歩を取り消す（前の挿入は残る）")
+
+        view.setSelection(from: pos(0, 0), to: pos(2, 0))
+        view.unindentSpace(nil)
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+
+        view.setSelection(from: pos(0, 0), to: pos(1, 0))
+        view.merge(nil)	// 1 行だけ
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+
+        view.setCaret(pos(0, 0))
+        view.wordDeleteToStart(nil)	// 文書の先頭
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+    }
+
+    func testWordDeleteToStartUndoCaret() {
+        let original = "foo bar baz\r\n"
+        load(original, caret: pos(0, 6))
+        view.wordDeleteToStart(nil)
+        XCTAssertEqual("foo r baz\r\n", text)
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+        assertCaret(0, 6)
+    }
+}

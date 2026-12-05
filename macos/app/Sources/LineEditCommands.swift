@@ -39,9 +39,23 @@ extension EditorTextView {
             return
         }
         // 単語の左端（右端）に移動（Command_WORDLEFT・WORDRIGHT の選択あり）
+        let start = caret
         cursorCommand(left ? .wordLeft : .wordRight, .select)
         guard hasSelection else {
+            // 第 70 步：文書の先頭では原版 Command_WORDLEFT が幅 0 の選択を始めるので、何も消さずにカーソル位置だけの 1 歩になる
+            if left && start.line == 0 && start.column == 0 {
+                document.recordCaretStep(caret)
+                return
+            }
             Self.beep()
+            return
+        }
+        // 第 70 步：単語の左端まで削除は、取り消すと削除前のカーソル（選択の終わり）に戻る（原版 CMoveCaretOpe(GetSelect().GetTo())）
+        if left, let selected = selection {
+            document.beginEdit()
+            document.appendMoveCaret(selected.to)
+            deleteData()
+            document.endEdit()
             return
         }
         deleteData()
@@ -204,8 +218,11 @@ extension EditorTextView {
             return
         }
         let rows = selectedRows(selected)
+        let changeCount = document.changeCount
         let bottom = document.unindentLines(from: rows.top, to: rows.bottom, character: character)
         selectRows(top: rows.top, bottom: bottom)
+        // 第 70 步：何も削らなくても取り消しの 1 歩になる（原版 Command_INDENT の最後の CMoveCaretOpe）
+        if document.changeCount == changeCount { document.recordCaretStep(caret) }
     }
 
     /// 一文字入力（原版 Command_WCHAR）。命令の中の入力なのでキーマクロには記録しない（命令のほうを記録する）
@@ -305,6 +322,8 @@ extension EditorTextView {
         var block = EditorLineBlock()
         guard document.mergeLines(selected, block: &block) else { return }
         restoreLineSelection(block, caretRow: caretRow)
+        // 第 70 步：マージする行がなくても取り消しの 1 歩になる（原版 Command_MERGE の最後の CMoveCaretOpe）
+        if block.removed == 0 { document.recordCaretStep(caret) }
         if block.removed != 0 {
             Self.showMessage(String(format: L10n.tr("%d行をマージしました。", comment: "STR_ERR_DLGEDITVWCMDNW7"), block.removed))
         } else {

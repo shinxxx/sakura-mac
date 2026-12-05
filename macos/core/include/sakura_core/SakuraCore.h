@@ -2313,6 +2313,17 @@ public:
 	int EditDepth() const;
 	//! 第 65 步：開いている編集のまとまりにカーソル位置の操作を足す（原版 F_APPENDUNDOBUFFERCURSOR の CMoveCaretOpe）。まとまりがなければ何もしない
 	void AppendMoveCaret(const Position& caret);
+	/*!
+		第 70 步：今のカーソル位置（画面側のカーソルが動くたびに知らせる）。
+		取り消しのまとまりの最初の編集の範囲の始めがカーソルと違うとき、その前にカーソル位置の操作を入れる
+		（原版 ReplaceData_CEditView：sDelRangeLogic.GetFrom() != キャレット なら CMoveCaretOpe）。取り消すとカーソルはここに戻る
+	*/
+	void SetUndoCaret(const Position& caret);
+	/*!
+		第 70 步：カーソル位置だけの操作を記録する。まとまりが開いていなければそれだけで取り消しの 1 歩になる
+		（原版：何も変えなかった逆インデント・マージ・単語の左端まで削除も CMoveCaretOpe で 1 歩になる）
+	*/
+	void RecordCaretStep(const Position& caret);
 
 	/*!
 		加到文档的最后，不记入撤销（第 43 步：Grep 的结果。原版 Command_ADDTAIL，Grep 中 m_bDoing_UndoRedo）。

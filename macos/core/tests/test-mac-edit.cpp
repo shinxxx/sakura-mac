@@ -323,3 +323,34 @@ TEST_F(MacEditTest, DeleteLayoutLine)
 	EXPECT_EQ((Position{ 0, 2 }), m_doc->DeleteLayoutLine(0, X(5)));
 	EXPECT_EQ(u"xy\r\n", m_doc->GetText());
 }
+
+// 第 70 步（差異表 1・2）：取り消した後のカーソルは操作の前のカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）、
+// カーソル位置だけの操作も取り消しの 1 歩
+TEST_F(MacEditTest, UndoCaretIsCaretBeforeEdit)
+{
+	SetText(u"abc\r\ndef\r\nghi");
+	m_doc->SetUndoCaret(Position{ 2, 1 });
+	ASSERT_EQ(Result::Ok, m_doc->Delete(Range{ Position{ 0, 1 }, Position{ 2, 1 } }));
+	Position caret{};
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ((Position{ 2, 1 }), caret);
+	EXPECT_EQ(u"abc\r\ndef\r\nghi", m_doc->GetText());
+
+	// 範囲の始めがカーソルなら操作を足さない（範囲の始めに戻る）
+	m_doc->SetUndoCaret(Position{ 1, 1 });
+	ASSERT_EQ(Result::Ok, m_doc->Delete(Range{ Position{ 1, 1 }, Position{ 1, 2 } }));
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ((Position{ 1, 1 }), caret);
+}
+
+TEST_F(MacEditTest, RecordCaretStepIsAnUndoStep)
+{
+	SetText(u"abc");
+	m_doc->RecordCaretStep(Position{ 0, 2 });
+	ASSERT_TRUE(m_doc->CanUndo());
+	Position caret{};
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ((Position{ 0, 2 }), caret);
+	EXPECT_EQ(u"abc", m_doc->GetText());
+	EXPECT_TRUE(m_doc->CanUndo());	// SetText の編集は残る
+}

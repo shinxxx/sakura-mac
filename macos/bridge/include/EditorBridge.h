@@ -1701,6 +1701,10 @@ NS_SWIFT_NAME(EditorDocument)
 @property (readonly) NSInteger editDepth;
 //! 第 65 步：開いている編集のまとまりにカーソル位置を足す（原版 AppendUndoBufferCursor）
 - (void)appendMoveCaret:(ECPosition)caret NS_SWIFT_NAME(appendMoveCaret(_:));
+//! 第 70 步：今のカーソル位置（取り消したあとのカーソル。原版 ReplaceData_CEditView の CMoveCaretOpe）
+- (void)setUndoCaret:(ECPosition)caret NS_SWIFT_NAME(setUndoCaret(_:));
+//! 第 70 步：カーソル位置だけの取り消しの 1 歩（何も変えなかった逆インデント等。原版 CMoveCaretOpe）
+- (void)recordCaretStep:(ECPosition)caret NS_SWIFT_NAME(recordCaretStep(_:));
 
 @property (readonly) BOOL canUndo;
 @property (readonly) BOOL canRedo;

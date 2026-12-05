@@ -259,7 +259,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 光标（逻辑位置：行号和行内的 UTF-16 下标）
     private(set) var caret = EditorPosition(line: 0, column: 0) {
-        didSet { caretLayoutOverride = nil; rulerView?.needsDisplay = true }
+        didSet {
+            caretLayoutOverride = nil
+            rulerView?.needsDisplay = true
+            document.setUndoCaret(caret)	// 第 70 步：取り消したあとのカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）
+        }
     }
     /// 第 66 步：原版のキャレットはレイアウト位置（CCaret::GetCaretLayoutPos）で、行末より右・文字の途中にも置ける
     /// （マクロの MoveCursor・MoveCursorLayout、矩形選択で行末を越えた上下・左右）。そのときのレイアウト位置。
