@@ -466,22 +466,22 @@ final class ReplacePanelController: SearchPanelBase {
         allAreaRadio = b.radio(L10n.tr("ファイル全体(O)", comment: "IDD_REPLACE"), 162, 127, 68, id: "replaceAllArea",
                                target: self, action: #selector(areaChanged(_:)))
 
-        prevButton = b.button(L10n.tr("上検索(U)", comment: "IDD_REPLACE"), 237, 4, 56, id: "replacePrev",
+        prevButton = b.button(L10n.tr("上検索(U)", comment: "IDD_REPLACE"), 237, 4, 58, id: "replacePrev",
                               target: self, action: #selector(searchPrev(_:)))
-        nextButton = b.button(L10n.tr("下検索(D)", comment: "IDD_REPLACE"), 237, 19, 56, id: "replaceNext",
+        nextButton = b.button(L10n.tr("下検索(D)", comment: "IDD_REPLACE"), 237, 19, 58, id: "replaceNext",
                               target: self, action: #selector(searchNext(_:)))
         nextButton.keyEquivalent = "\r"
-        b.button(L10n.tr("該当行マーク(B)", comment: "IDD_REPLACE"), 237, 38, 56, id: "replaceMark",
+        b.button(L10n.tr("該当行マーク(B)", comment: "IDD_REPLACE"), 237, 38, 58, id: "replaceMark",
                  target: self, action: #selector(markLines(_:)))
-        replaceButton = b.button(L10n.tr("置換(R)", comment: "IDD_REPLACE"), 237, 57, 56, id: "replaceOne",
+        replaceButton = b.button(L10n.tr("置換(R)", comment: "IDD_REPLACE"), 237, 57, 58, id: "replaceOne",
                                  target: self, action: #selector(replace(_:)))
-        b.button(L10n.tr("すべて置換(A)", comment: "IDD_REPLACE"), 237, 73, 56, id: "replaceAll",
+        b.button(L10n.tr("すべて置換(A)", comment: "IDD_REPLACE"), 237, 73, 58, id: "replaceAll",
                  target: self, action: #selector(replaceAll(_:)))
-        let cancel = b.button(L10n.tr("キャンセル(X)", comment: "IDD_REPLACE"), 237, 110, 56, id: "replaceCancel",
+        let cancel = b.button(L10n.tr("キャンセル(X)", comment: "IDD_REPLACE"), 237, 110, 58, id: "replaceCancel",
                               target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         // 第 49 步：ヘルプ（原版 CDlgReplace の IDC_BUTTON_HELP）、控件的说明
-        b.button(L10n.tr("ヘルプ(H)", comment: "IDD_REPLACE"), 237, 127, 56, id: "replaceHelp", target: self, action: #selector(showHelp(_:)))
+        b.button(L10n.tr("ヘルプ(H)", comment: "IDD_REPLACE"), 237, 127, 58, id: "replaceHelp", target: self, action: #selector(showHelp(_:)))
         b.setContextHelp(dialog: "IDD_REPLACE", controls: [
             "replaceText": "IDC_COMBO_TEXT", "replaceText2": "IDC_COMBO_TEXT2", "replacePaste": "IDC_CHK_PASTE",
             "replaceWord": "IDC_CHK_WORD", "replaceCase": "IDC_CHK_LOHICASE", "replaceRegex": "IDC_CHK_REGULAREXP",
@@ -707,7 +707,7 @@ final class JumpDialogController: NSObject {
         guard sheet == nil else { return }
         self.view = view
         let b = DialogBuilder()
-        let size = DialogBuilder.size(252, 121)
+        let size = DialogBuilder.size(258, 121)	// 第 68 步：原版 252。「キャンセル(X)」が幅 50 に入らないのでボタンを 58（検索・置換と同じ）にした分
         b.content.frame = NSRect(origin: .zero, size: size)
         let lineLabel = b.label(L10n.tr("行番号(N)", comment: "IDD_JUMP"), 5, 6, 34)
         lineField = b.field(40, 4, 50, id: "jumpLine")
@@ -731,14 +731,14 @@ final class JumpDialogController: NSObject {
         plsqlLabels.append(b.label(L10n.tr("検出されたPL/SQLパッケージのブロックから選択(S)", comment: "IDD_JUMP"), 15, 82, 170))
         // PL/SQL のブロック一覧はアウトライン解析（後のステップ）の移植まで空
         plsqlBlocks = b.combo(15, 94, 170, id: "jumpPlsqlBlocks")
-        let jump = b.button(L10n.tr("ジャンプ(J)", comment: "IDD_JUMP"), 197, 5, 50, id: "jumpOK",
+        let jump = b.button(L10n.tr("ジャンプ(J)", comment: "IDD_JUMP"), 197, 5, 58, id: "jumpOK",
                             target: self, action: #selector(jump(_:)))
         jump.keyEquivalent = "\r"
-        let cancel = b.button(L10n.tr("キャンセル(X)", comment: "IDD_JUMP"), 197, 24, 50, id: "jumpCancel",
+        let cancel = b.button(L10n.tr("キャンセル(X)", comment: "IDD_JUMP"), 197, 24, 58, id: "jumpCancel",
                               target: self, action: #selector(cancel(_:)))
         cancel.keyEquivalent = "\u{1b}"
         // 第 49 步：ヘルプ（原版 CDlgJump の IDC_BUTTON_HELP）、控件的说明
-        b.button(L10n.tr("ヘルプ(H)", comment: "IDD_JUMP"), 197, 101, 50, id: "jumpHelp", target: self, action: #selector(showHelp(_:)))
+        b.button(L10n.tr("ヘルプ(H)", comment: "IDD_JUMP"), 197, 101, 58, id: "jumpHelp", target: self, action: #selector(showHelp(_:)))
         b.setContextHelp(dialog: "IDD_JUMP", controls: [
             "jumpLine": "IDC_EDIT_LINENUM", "jumpLayout": "IDC_RADIO_LINENUM_LAYOUT", "jumpCRLF": "IDC_RADIO_LINENUM_CRLF",
             "jumpPlsql": "IDC_CHECK_PLSQL", "jumpPlsqlLine": "IDC_EDIT_PLSQL_E1", "jumpPlsqlBlocks": "IDC_COMBO_PLSQLBLOCKS",

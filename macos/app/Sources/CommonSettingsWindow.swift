@@ -903,12 +903,22 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
         } else if let scroll = target as? NSScrollView {
             (scroll.documentView as? NSControl)?.isEnabled = on
             // 第 68 步：原版の無効なリストは文字が灰色
-            if let table = scroll.documentView as? NSTableView { table.reloadData() }
+            // （reloadData は選択が消えることがあるので、表示中の文字の色だけ換える）
+            if let table = scroll.documentView as? NSTableView { Self.setTableTextEnabled(table, on) }
         } else if let box = target as? NSBox {
             // 第 68 步：原版の無効な组框（「辞書ファイル一覧」等）は見出しが灰色
             Self.setBoxEnabled(box, on)
         }
         steppers[id]?.isEnabled = on
+    }
+
+    /// 表示中の行の文字（選んだ項目の反転表示は除く）を灰色に・元に
+    static func setTableTextEnabled(_ table: NSTableView, _ on: Bool) {
+        table.enumerateAvailableRowViews { rowView, _ in
+            for case let label as NSTextField in rowView.subviews where !label.drawsBackground {
+                label.textColor = on ? .labelColor : .disabledControlTextColor
+            }
+        }
     }
 
     /// 组框の見出しを灰色に（原版 EnableWindow(组框)）。isBoxEnabled で読める
