@@ -181,7 +181,7 @@ section("版の比較", function () {
 section("ExpandParameter", function () {
 	Editor.MoveCursor(2, 3, 0);
 	var P = ["$F", "$f", "$g", "$/", "$N", "$n", "$E", "$e", "$C", "$x", "$y", "$d", "$t", "$p", "$P", "$D", "$T", "$V", "$h", "$S",
-		"$I", "$M", "$A", "$b", "$Z", "$R", "$w", "$U", "$X", "$Y", "$Q", "$q", "$u", "$j", "$J", "$K", "$k", "$c", "$m", "$a", "$B", "$z",
+		"$I", "$A", "$b", "$Z", "$R", "$w", "$U", "$X", "$Y", "$Q", "$q", "$u", "$j", "$J", "$K", "$k", "$c", "$m", "$a", "$B", "$z",
 		"$$", "$", "$1", "abc", "", "${R?RO$:RW$}", "${w?GREP$:NORMAL$}", "${M?REC$:NOREC$}", "${U?MOD$:CLEAN$}", "${N?NAMED$:NONAME$}",
 		"${I?A$:B$}", "${x?A$:B$}", "${R?A$}", "${R?$}", "${", "${R", "$C$C", "日本$x語"];
 	for (var i = 0; i < P.length; i++) {

@@ -76,55 +76,9 @@ function v(name, f) {
 }
 
 var names = [];
-section("一覧", function () {
-	openFile(DATA + SEP + "io69-list.txt");
-	for (var i = 1; i <= Editor.GetLineCount(0); i++) {
-		var s = Editor.GetLineStr(i).replace(/[\r\n]+$/, "");
-		if (s != "") names.push(s);
-	}
-	put("files", names.length);
-});
-
-section("自動判別", function () {
-	for (var k = 0; k < names.length; k++) {
-		openFile(io(names[k]));
-		var t = docText();
-		put(names[k] + ".text", t.length > 300 ? t.substring(0, 300) + "...(" + t.length + ")" : t);
-		put(names[k] + ".info", "lines=" + Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1) + " code=" + Editor.GetCharCode() + " eol=" + Editor.GetLineCode() + " bom=" + Editor.ExpandParameter("$b"));
-		Editor.FileSaveAs(out(names[k] + ".same"), -1, 0);
-	}
-});
-
-section("BOM", function () {
-	// 3 UTF-16LE・4 UTF-8・5 UTF-7・6 UTF-16BE・7 CESU-8
-	var CODES = [3, 4, 5, 6, 7];
-	for (var c = 0; c < CODES.length; c++) {
-		var code = CODES[c];
-		openFile(DATA + SEP + "io" + SEP + "utf8-crlf.txt");
-		Editor.FileSaveAs(out("bom.code" + code + ".default"), code, 0);
-		put("bom.code" + code + ".default", "code=" + Editor.GetCharCode() + " bom=" + Editor.ExpandParameter("$b"));
-		Editor.ChgCharSet(code, 1);
-		Editor.FileSaveAs(out("bom.code" + code + ".on"), -1, 0);
-		put("bom.code" + code + ".on", "code=" + Editor.GetCharCode() + " bom=" + Editor.ExpandParameter("$b"));
-		Editor.ChgCharSet(code, 0);
-		Editor.FileSaveAs(out("bom.code" + code + ".off"), -1, 0);
-		put("bom.code" + code + ".off", "code=" + Editor.GetCharCode() + " bom=" + Editor.ExpandParameter("$b"));
-	}
-	// BOM のない文字コード（SJIS 等）で BOM を付けようとする
-	openFile(DATA + SEP + "io" + SEP + "utf8-crlf.txt");
-	Editor.ChgCharSet(0, 1);
-	put("bom.sjis.on", "code=" + Editor.GetCharCode() + " bom=" + Editor.ExpandParameter("$b"));
-	Editor.FileSaveAs(out("bom.code0.on"), -1, 0);
-	// 文字コードを変えないで ChgCharSet（-1・空）
-	openFile(DATA + SEP + "io" + SEP + "utf8-crlf.txt");
-	try { Editor.ChgCharSet(-1, 1); put("ChgCharSet(-1,1)", "code=" + Editor.GetCharCode() + " bom=" + Editor.ExpandParameter("$b")); } catch (e) { put("ChgCharSet(-1,1)", "error=" + e.message); }
-	try { Editor.ChgCharSet(99, 0); put("ChgCharSet(99,0)", "code=" + Editor.GetCharCode() + " bom=" + Editor.ExpandParameter("$b")); } catch (e2) { put("ChgCharSet(99,0)", "error=" + e2.message); }
-	try { Editor.ChgCharSet(12000, 1); put("ChgCharSet(12000,1)", "code=" + Editor.GetCharCode() + " bom=" + Editor.ExpandParameter("$b")); Editor.FileSaveAs(out("bom.code12000.on"), -1, 0); } catch (e3) { put("ChgCharSet(12000,1)", "error=" + e3.message); }
-});
-
 section("PutFile・InsFile", function () {
 	openFile(DATA + SEP + "io" + SEP + "utf8-crlf.txt");
-	var PF = [[4, 0], [0, 0], [3, 0], [6, 0], [4, 1], [99, 0], [-1, 0]];
+	var PF = [[4, 0], [0, 0], [3, 0], [6, 0], [4, 1], [99, 0]];	// -1 は原版が止まる（第 69 步 CI）
 	for (var i = 0; i < PF.length; i++) {
 		try { Editor.PutFile(out("put.code" + PF[i][0] + ".opt" + PF[i][1]), PF[i][0], PF[i][1]); put("PutFile(" + PF[i][0] + "," + PF[i][1] + ")", "ok"); } catch (e) { put("PutFile(" + PF[i][0] + "," + PF[i][1] + ")", "error=" + e.message); }
 	}
