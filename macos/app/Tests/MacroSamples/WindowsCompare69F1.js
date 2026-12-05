@@ -55,9 +55,15 @@ function docText() {
 	for (var i = 1; i <= n; i++) a.push(Editor.GetLineStr(i));
 	return esc(a.join(""));
 }
+// 変更のある文書は閉じる前に DATA の下へ保存する（無題の変更を閉じると原版は保存の確認と名前を付けて保存の窓口を出し、止まることがある）
+var SCRATCH = 0;
+function closeClean() {
+	if (Editor.ExpandParameter("${U?1$:0$}") == "1") Editor.FileSaveAs(DATA + SEP + "scratch" + (++SCRATCH) + ".txt", -1, 0);
+	Editor.FileClose();
+}
 function openFile(p, code) {
 	progress("open " + p + " " + code);
-	Editor.FileClose();
+	closeClean();
 	if (code === undefined) Editor.FileOpen(p);
 	else Editor.FileOpen(p, code);
 }
@@ -95,5 +101,5 @@ section("自動判別", function () {
 	}
 });
 
-Editor.FileClose();
+closeClean();
 Editor.InsText(R.join("\r\n"));

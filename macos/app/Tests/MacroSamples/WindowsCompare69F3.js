@@ -55,9 +55,15 @@ function docText() {
 	for (var i = 1; i <= n; i++) a.push(Editor.GetLineStr(i));
 	return esc(a.join(""));
 }
+// 変更のある文書は閉じる前に DATA の下へ保存する（無題の変更を閉じると原版は保存の確認と名前を付けて保存の窓口を出し、止まることがある）
+var SCRATCH = 0;
+function closeClean() {
+	if (Editor.ExpandParameter("${U?1$:0$}") == "1") Editor.FileSaveAs(DATA + SEP + "scratch" + (++SCRATCH) + ".txt", -1, 0);
+	Editor.FileClose();
+}
 function openFile(p, code) {
 	progress("open " + p + " " + code);
-	Editor.FileClose();
+	closeClean();
 	if (code === undefined) Editor.FileOpen(p);
 	else Editor.FileOpen(p, code);
 }
@@ -90,12 +96,12 @@ section("PutFile・InsFile", function () {
 	// InsFile：文字コード指定・自動判別（99）、行の途中・選択中
 	var IF = [["sjis-crlf.txt", 0], ["sjis-crlf.txt", 99], ["utf16le-crlf.txt", 99], ["euc-crlf.txt", 2], ["utf8-crlf.txt", 0]];
 	for (var j = 0; j < IF.length; j++) {
-		Editor.FileClose();
+		closeClean();
 		Editor.InsText("head|tail");
 		Editor.MoveCursor(1, 6, 0);
 		try { Editor.InsFile(DATA + SEP + "io" + SEP + IF[j][0], IF[j][1], 0); put("InsFile(" + IF[j][0] + "," + IF[j][1] + ")", docText().substring(0, 200) + " @" + Editor.ExpandParameter("$y") + ":" + Editor.ExpandParameter("$x")); } catch (e4) { put("InsFile(" + IF[j][0] + "," + IF[j][1] + ")", "error=" + e4.message); }
 	}
-	Editor.FileClose();
+	closeClean();
 	Editor.InsText("abc\r\ndef");
 	Editor.MoveCursor(1, 2, 0); Editor.MoveCursor(2, 2, 1);
 	try { Editor.InsFile(io("ascii.txt"), 0, 0); put("InsFile.withSelection", docText()); } catch (e5) { put("InsFile.withSelection", "error=" + e5.message); }
@@ -129,7 +135,7 @@ section("パス", function () {
 	Editor.Undo();
 	v("ExpandParameter.undone", function () { return Editor.ExpandParameter("${U?MOD$:CLEAN$}"); });
 	// 無題
-	Editor.FileClose();
+	closeClean();
 	var Q = ["$F", "$f", "$g", "$/", "$N", "$n", "$E", "$e"];
 	for (var k = 0; k < Q.length; k++) {
 		var q = Q[k];
@@ -170,5 +176,5 @@ section("改行コードの変換して保存", function () {
 	}
 });
 
-Editor.FileClose();
+closeClean();
 Editor.InsText(R.join("\r\n"));
