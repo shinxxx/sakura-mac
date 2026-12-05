@@ -187,6 +187,11 @@ final class HelpBook {
                 available[path] = (available[path] ?? false) || CommandTable.selector(for: code) != nil
             }
         }
+        // 第 67 步：Mac 版で隠す機能（機能の一覧に出ない。外部ヘルプ・外部コマンド・SQL*Plus 等）のページも
+        for code in 29000..<33000 where EditorCore.isHiddenFunction(code) {
+            guard let path = path(forFunction: code)?.split(separator: "#").first.map(String.init) else { continue }
+            available[path] = available[path] ?? false
+        }
         return Set(available.filter { !$0.value }.keys)
     }()
 

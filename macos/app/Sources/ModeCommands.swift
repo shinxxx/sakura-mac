@@ -84,8 +84,7 @@ extension EditorTextView {
 
     /// 現在のウィンドウ幅で折り返し（F_WRAPWINDOWWIDTH）：折り返し方法变成「指定桁で折り返す」
     @objc func wrapWindowWidthToggle(_ sender: Any?) {
-        let visible = enclosingScrollView?.contentSize.width ?? frame.width
-        let columns = document.wrapWindowWidthColumns(forWidth: Int(max(0, visible - textOriginX)))
+        let columns = document.wrapWindowWidthColumns(forWidth: wrapWindowTextWidth)
         guard columns >= 0 else {
             // 原版も折り返し方法だけ「指定桁で折り返す」にする（桁数は元のまま）
             if document.setWrap(.settingWidth, columns: settings.wrapColumns) { contentDidChange() }
@@ -94,6 +93,24 @@ extension EditorTextView {
         if document.setWrap(.settingWidth, columns: columns) {
             if isBoxSelection { clearSelection() }
             contentDidChange()
+        }
+    }
+
+    /// 折り返しに使える本文の幅（点。原版 m_nViewColNum の幅）
+    private var wrapWindowTextWidth: Int {
+        let visible = enclosingScrollView?.contentSize.width ?? frame.width
+        return Int(max(0, visible - textOriginX))
+    }
+
+    /// 第 67 步：設定 > 折り返し桁数 のメニューの名前（原版 CEditWnd::InitMenu_Function の F_WRAPWINDOWWIDTH）。
+    /// 「折り返し桁数: 99 桁（右端）」のように押したときの桁数と種類。変えられないときは nil（灰色で名前なし）
+    var wrapWindowWidthMenuTitle: String? {
+        var columns = 0
+        switch document.wrapWindowWidthAction(forWidth: wrapWindowTextWidth, columns: &columns) {
+        case 1: return String(format: L10n.tr("折り返し桁数: %d 桁（最大）", comment: "STR_WRAP_WIDTH_FULL"), columns)
+        case 2: return String(format: L10n.tr("折り返し桁数: %d 桁（右端）", comment: "STR_WRAP_WIDTH_WINDOW"), columns)
+        case 3: return String(format: L10n.tr("折り返し桁数: %d 桁（指定）", comment: "STR_WRAP_WIDTH_FIXED"), columns)
+        default: return nil
         }
     }
 
@@ -120,8 +137,13 @@ extension EditorTextView {
         case #selector(changeNewLineEol(_:)):
             item.state = document.isChecked(item.tag) ? .on : .off
             return document.isEnabled(item.tag)
-        case #selector(changeCharset(_:)), #selector(wrapWindowWidthToggle(_:)):
+        case #selector(changeCharset(_:)):
             return !hasMarkedText()
+        case #selector(wrapWindowWidthToggle(_:)):
+            // 第 67 步：名前は押したときの桁数（原版 F_WRAPWINDOWWIDTH）。変えられないときは灰色で名前なし（原版 MF_GRAYED、LTEXT("")）
+            let title = wrapWindowWidthMenuTitle
+            if item.title != (title ?? "") { item.title = title ?? "" }
+            return title != nil && !hasMarkedText()
         case #selector(fontSizeUp(_:)), #selector(fontSizeDown(_:)):
             return true
         default:

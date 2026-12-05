@@ -50,7 +50,13 @@ enum MainMenuBuilder {
             case .special:
                 // 29001 ウィンドウリスト 由 macOS 列出；29005 登録済みマクロリスト は開くときに作る（第 45 步）；
                 // 29004 カスタムメニューリスト も開くときに作る（第 62 步）；29006 プラグイン は Mac 版にない
-                if entry.command == 29005 { parent.delegate = UserMacroMenu.shared }
+                if entry.command == 29005 {
+                    parent.delegate = UserMacroMenu.shared
+                    // 第 67 步：登録済みマクロがないときは子菜单の項目を灰色に（原版 CheckFreeSubMenu）
+                    if level > 0, let item = stack[level - 1].items.last(where: { $0.submenu === parent }) {
+                        UserMacroMenu.shared.attach(to: item)
+                    }
+                }
                 if entry.command == CustomMenus.Special.customMenuList {
                     parent.addItem(CustomMenuListUpdater.placeholder())
                     parent.delegate = CustomMenuListUpdater.shared

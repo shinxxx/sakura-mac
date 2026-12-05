@@ -23,6 +23,21 @@ enum WindowBarSettings {
     }
 
     static var showsToolbar: Bool { isOn(toolbarKey) }
+    /// 共通設定『ウィンドウ』「メニューにアイコンを表示する」（bMenuIcon）。原版はこれが on のとき、表示の項目の名前を状態で変える（SetMenuFuncSel）
+    static var menuIcon: Bool { EditorCore.commonSetting(section: "Common", key: "bMenuIcon").map { (Int($0.trimmingCharacters(in: .whitespaces)) ?? 1) != 0 } ?? true }
+
+    /// 表示の項目の名前（第 67 步。原版 sFuncMenuName：表示していないときは「…を表示」、表示中は「表示中の…を隠す」）
+    static func menuTitle(forCommand code: Int, shown: Bool) -> String? {
+        let show = !menuIcon || !shown	// 原版 !m_bMenuIcon | !hwnd
+        switch code {
+        case 31100: return show ? L10n.tr("ツールバーを表示", comment: "F_SHOWTOOLBAR_ON") : L10n.tr("表示中のツールバーを隠す", comment: "F_SHOWTOOLBAR_OFF")
+        case 31101: return show ? L10n.tr("ファンクションキーを表示", comment: "F_SHOWFUNCKEY_ON") : L10n.tr("表示中のファンクションキーを隠す", comment: "F_SHOWFUNCKEY_OFF")
+        case 31102: return show ? L10n.tr("ステータスバーを表示", comment: "F_SHOWSTATUSBAR_ON") : L10n.tr("表示中のステータスバーを隠す", comment: "F_SHOWSTATUSBAR_OFF")
+        case 31103: return show ? L10n.tr("タブバーを表示", comment: "F_SHOWTAB_ON") : L10n.tr("表示中のタブバーを隠す", comment: "F_SHOWTAB_OFF")
+        case 31104: return show ? L10n.tr("ミニマップを表示", comment: "F_SHOWMINIMAP_ON") : L10n.tr("表示中のミニマップを隠す", comment: "F_SHOWMINIMAP_OFF")
+        default: return nil
+        }
+    }
     static var showsStatusBar: Bool { isOn(statusBarKey) }
     static var showsTabBar: Bool { isOn(tabBarKey) }
 
@@ -58,6 +73,10 @@ extension EditorTextView {
         guard item.action == #selector(toggleWindowBar(_:)) else { return nil }
         if let key = WindowBarSettings.key(forCommand: item.tag) {
             item.state = WindowBarSettings.isOn(key) ? .on : .off
+            // 第 67 步：状態で名前が変わる（「表示中のツールバーを隠す」／「ツールバーを表示」）
+            if let title = WindowBarSettings.menuTitle(forCommand: item.tag, shown: WindowBarSettings.isOn(key)), item.title != title {
+                item.title = title
+            }
         }
         return true
     }

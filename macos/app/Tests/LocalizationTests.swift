@@ -164,7 +164,8 @@ final class LocalizationTests: XCTestCase {
     }
 
     /// 按日文的文字找标签用的 ID（显示的文字不是这个）
-    static let labelKeys: Set<String> = ["左クリックメニューのショートカットキー(K)", "排他制御(H)"]
+    static let labelKeys: Set<String> = ["左クリックメニューのショートカットキー(K)", "排他制御(H)", "ファイルの排他制御",
+                                          "外部ヘルプの設定(L)", "外部HTMLヘルプの設定(P)"]
 
     /// 源代码里的日文都是 L10n.tr 的文字（或者注释参数），没有直接写的
     func testNoJapaneseTextOutsideL10n() throws {

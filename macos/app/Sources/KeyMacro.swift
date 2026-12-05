@@ -28,6 +28,10 @@ final class KeyMacroRecorder {
     var calls: [MacroCall] = []
     /// 実行するキーマクロのファイル（原版 m_szKeyMacroFileName。設定ファイルには保存しない）
     var keyMacroFileName = ""
+    /// キーマクロのファイルを実行した（原版 CSMacroMgr::Load で m_pKeyMacro が CKeyMacroMgr になる）。記録を始めると消す
+    var loadedKeyMacro = false
+    /// キーマクロの保存ができる（第 67 步。原版 CSMacroMgr::IsSaveOk：キーマクロのバッファがある。記録した・キーマクロのファイルを実行した）
+    var isSaveOk: Bool { loadedKeyMacro || !calls.isEmpty }
     /// 記録しない（マクロの中から機能を呼ぶとき等）
     var suppressed = 0
 
@@ -52,6 +56,7 @@ final class KeyMacroRecorder {
 
     func start(in window: NSWindow?) {
         calls = []
+        loadedKeyMacro = false	// 原版 Clear(STAND_KEYMACRO)
         isRecording = true
         self.window = window
         Self.updateTitles()
@@ -190,6 +195,7 @@ extension EditorTextView {
             return
         }
         recorder.calls = result.calls
+        recorder.loadedKeyMacro = true
         runKeyMacro(result.calls, path: path)
     }
 
@@ -273,6 +279,7 @@ extension EditorTextView {
         if recorder.isRecording { return recorder.isRecording(in: window) && !hasMarkedText() }
         switch menuItem.tag {
         case MacroHost.Code.execKeyMacro: return !recorder.keyMacroFileName.isEmpty && !hasMarkedText()
+        case MacroHost.Code.saveKeyMacro: return recorder.isSaveOk && !hasMarkedText()	// 第 67 步：原版 IsSaveOk
         default: return !hasMarkedText()
         }
     }

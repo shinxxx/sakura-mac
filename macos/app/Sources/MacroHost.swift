@@ -119,8 +119,18 @@ enum MacroHost {
     }
 
     /// メッセージボックス（原版 ::MessageBox。タイトル「sakura macro」）。単体テストで差し替える。
-    /// 引数はメッセージと uType（MB_*）、戻り値は IDOK(1)・IDCANCEL(2)・IDYES(6)・IDNO(7)
+    /// 引数はメッセージと uType（MB_*）、戻り値は押したボタンの ID（IDOK 1・IDCANCEL 2・IDABORT 3・IDRETRY 4・IDIGNORE 5・
+    /// IDYES 6・IDNO 7・IDTRYAGAIN 10・IDCONTINUE 11）
     static var messageBox: (String, Int) -> Int = { message, type in
+        let box = messageBoxAlert(message, type)
+        let index = box.alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        return box.results.indices.contains(index) ? box.results[index] : box.results[0]
+    }
+
+    /// 第 67 步：MessageBox のボタンの組み合わせ（原版 Windows の MB_OK・MB_OKCANCEL・MB_ABORTRETRYIGNORE・MB_YESNOCANCEL・
+    /// MB_YESNO・MB_RETRYCANCEL・MB_CANCELTRYCONTINUE）。results はボタンの順に押したときの戻り値。
+    /// 既定のボタン（Return）は MB_DEFBUTTON2〜4、Esc はキャンセルのボタン（MB_OK は OK。はい・いいえ と 中止・再試行・無視 は Esc では閉じない。Windows と同じ）
+    static func messageBoxAlert(_ message: String, _ type: Int) -> (alert: NSAlert, results: [Int]) {
         let alert = NSAlert()
         alert.messageText = "sakura macro"
         alert.informativeText = message
@@ -129,19 +139,35 @@ enum MacroHost {
         case 0x30: alert.alertStyle = .warning			// MB_ICONEXCLAMATION
         default: alert.alertStyle = .informational
         }
+        let ok = (L10n.tr("OK", comment: "MB_OK"), 1), cancel = (L10n.tr("キャンセル", comment: "MB_CANCEL"), 2)
+        let yes = (L10n.tr("はい", comment: "MB_YES"), 6), no = (L10n.tr("いいえ", comment: "MB_NO"), 7)
+        let abort = (L10n.tr("中止", comment: "MB_ABORTRETRYIGNORE：中止(A)"), 3)
+        let retry = (L10n.tr("再試行", comment: "MB_ABORTRETRYIGNORE・MB_RETRYCANCEL：再試行(R)"), 4)
+        let ignore = (L10n.tr("無視", comment: "MB_ABORTRETRYIGNORE：無視(I)"), 5)
+        let tryAgain = (L10n.tr("再実行", comment: "MB_CANCELTRYCONTINUE：再実行(T)"), 10)
+        let resume = (L10n.tr("続行", comment: "MB_CANCELTRYCONTINUE：続行(C)"), 11)
+        let buttons: [(String, Int)]
         switch type & 0x0F {
-        case 1:	// MB_OKCANCEL
-            alert.addButton(withTitle: L10n.tr("OK", comment: "MB_OK"))
-            alert.addButton(withTitle: L10n.tr("キャンセル", comment: "MB_CANCEL"))
-            return alert.runModal() == .alertFirstButtonReturn ? 1 : 2
-        case 4:	// MB_YESNO
-            alert.addButton(withTitle: L10n.tr("はい", comment: "MB_YES"))
-            alert.addButton(withTitle: L10n.tr("いいえ", comment: "MB_NO"))
-            return alert.runModal() == .alertFirstButtonReturn ? 6 : 7
-        default:
-            alert.runModal()
-            return 1
+        case 1: buttons = [ok, cancel]					// MB_OKCANCEL
+        case 2: buttons = [abort, retry, ignore]		// MB_ABORTRETRYIGNORE
+        case 3: buttons = [yes, no, cancel]				// MB_YESNOCANCEL
+        case 4: buttons = [yes, no]						// MB_YESNO
+        case 5: buttons = [retry, cancel]				// MB_RETRYCANCEL
+        case 6: buttons = [cancel, tryAgain, resume]	// MB_CANCELTRYCONTINUE
+        default: buttons = [ok]							// MB_OK
         }
+        for button in buttons { alert.addButton(withTitle: button.0) }
+        let defaultIndex = min((type >> 8) & 0x0F, buttons.count - 1)	// MB_DEFBUTTON1〜4（0x000〜0x300）
+        for (i, button) in alert.buttons.enumerated() {
+            if buttons[i].1 == 2 || buttons.count == 1 {
+                button.keyEquivalent = "\u{1b}"	// Esc（IDCANCEL。MB_OK は IDOK）
+            } else {
+                button.keyEquivalent = ""
+            }
+        }
+        // Return は既定のボタン（Esc と同じボタンなら Return を優先）
+        alert.buttons[defaultIndex].keyEquivalent = "\r"
+        return (alert, buttons.map(\.1))
     }
 
     /// 入力ダイアログ（原版 CDlgInput1。InputBox）。単体テストで差し替える。引数はメッセージ、既定値、最大長。キャンセルは nil

@@ -20,7 +20,7 @@ final class ContextMenuTests: XCTestCase {
     private var savedPresent: ((NSMenu, NSPoint) -> Void)!
     private var pasteboard: NSPasteboard!
     private static let keys = ["bDispTabWnd", "bDispTabWndMultiWin", "bDispSTATUSBAR"]
-    /// Mac 版にない機能（功能对照表で「不移植」：Windows のコマンドプロンプト・PowerShell）。Mac 版では灰色
+    /// Mac 版にない機能（功能对照表で「不移植」：Windows のコマンドプロンプト・PowerShell）。第 67 步から Mac 版のメニューには出さない
     private static let notPorted: Set<Int> = [30197, 30198, 31456, 31457]
 
     override func setUpWithError() throws {
@@ -104,12 +104,11 @@ final class ContextMenuTests: XCTestCase {
         s.replacingOccurrences(of: "\r", with: "\\r").replacingOccurrences(of: "\n", with: "\\n")
     }
 
-    /// Mac 版にない機能の行の [grayed] を外す（Windows 版では使える。Mac 版では主菜单と同じく灰色）
+    /// Mac 版にない機能の行を除く（Windows 版にはある。第 67 步：Mac 版では隠す。EditorCore.isHiddenFunction）
     private func ignoringNotPorted(_ lines: [String]) -> [String] {
-        lines.map { line in
-            guard let hash = line.range(of: " #", options: .backwards), let code = Int(line[hash.upperBound...]),
-                  Self.notPorted.contains(code) else { return line }
-            return line.replacingOccurrences(of: " [grayed]", with: "")
+        lines.filter { line in
+            guard let hash = line.range(of: " #", options: .backwards), let code = Int(line[hash.upperBound...]) else { return true }
+            return !Self.notPorted.contains(code)
         }
     }
 

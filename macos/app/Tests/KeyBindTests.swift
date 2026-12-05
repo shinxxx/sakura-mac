@@ -73,7 +73,8 @@ final class KeyBindTests: XCTestCase {
         let editor = try XCTUnwrap(EditorCommandSettingsEditor())
         XCTAssertEqual(page.itemTitles("IDC_COMBO_FUNCKIND"), editor.functionCategories)
         XCTAssertEqual(page.itemTitles("IDC_COMBO_FUNCKIND").first, "ファイル操作系")
-        XCTAssertEqual(page.itemTitles("IDC_COMBO_FUNCKIND").suffix(3), ["外部マクロ", "カスタムメニュー", "プラグイン"])
+        // 第 67 步：「プラグイン」の種別は Mac 版では出さない
+        XCTAssertEqual(page.itemTitles("IDC_COMBO_FUNCKIND").suffix(2), ["外部マクロ", "カスタムメニュー"])
         XCTAssertEqual(page.selectedIndex("IDC_COMBO_FUNCKIND"), 0)
         XCTAssertEqual(rows(page, "IDC_LIST_FUNC"), editor.functionNames(inCategory: 0))
         XCTAssertEqual(rows(page, "IDC_LIST_KEY").count, editor.keyCount)
@@ -84,9 +85,17 @@ final class KeyBindTests: XCTestCase {
         XCTAssertFalse(page.isEnabled("IDC_BUTTON_ASSIGN"))
         XCTAssertTrue(page.isEnabled("IDC_BUTTON_RELEASE"))
         XCTAssertTrue(page.isEnabled("IDC_BUTTON_IMPORT"))
-        // プラグイン は Mac 版では空
-        selectCategory(page, page.itemTitles("IDC_COMBO_FUNCKIND").count - 1)
-        XCTAssertEqual(rows(page, "IDC_LIST_FUNC"), [])
+        // 第 67 步：Mac 版で隠す機能（外部コマンド実行・SQL*Plus・外部ヘルプ等）はどの種別にもない
+        for category in 0..<page.itemTitles("IDC_COMBO_FUNCKIND").count {
+            selectCategory(page, category)
+            for code in editor.functionCodes(inCategory: category).map(\.intValue) {
+                XCTAssertFalse(EditorCore.isHiddenFunction(code), "\(category) \(code)")
+            }
+            for name in rows(page, "IDC_LIST_FUNC") {
+                XCTAssertFalse(name.contains("SQL*Plus") || name.contains("外部コマンド") || name.contains("外部ヘルプ")
+                               || name.contains("外部HTMLヘルプ") || name.contains("PowerShell") || name.contains("コマンドプロンプト"), name)
+            }
+        }
     }
 
     /// Shift / Ctrl / Alt：キー一覧の名前に付き、キーの機能はその組み合わせのもの（原版 ChangeKeyList）

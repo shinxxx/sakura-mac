@@ -79,6 +79,11 @@ extension EditorTextView {
     func validateKeywordHelpMenuItem(_ menuItem: NSMenuItem) -> Bool? {
         guard menuItem.action == #selector(toggleKeySearch(_:)) else { return nil }
         menuItem.state = Self.useCaretKeyWord ? .on : .off	// 原版 IsFuncChecked
+        // 第 67 步：状態で名前が変わる（原版 SetMenuFuncSel：F_TOGGLE_KEY_SEARCH_ON・F_TOGGLE_KEY_SEARCH_OFF）
+        let title = !WindowBarSettings.menuIcon || !Self.useCaretKeyWord
+            ? L10n.tr("キーワードヘルプ自動表示する", comment: "F_TOGGLE_KEY_SEARCH_ON")
+            : L10n.tr("キーワードヘルプ自動表示しない", comment: "F_TOGGLE_KEY_SEARCH_OFF")
+        if menuItem.title != title { menuItem.title = title }
         return true
     }
 

@@ -238,8 +238,25 @@ extension EditorTextView {
 }
 
 /// ツール > 登録済みマクロ の子メニュー（原版 CEditWnd::InitMenu の F_USERMACRO_LIST：名前がなければファイル名）
-final class UserMacroMenu: NSObject, NSMenuDelegate {
+final class UserMacroMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
     static let shared = UserMacroMenu()
+
+    /// 第 67 步：「登録済みマクロ」の子菜单を持つ項目。登録済みマクロがないときは灰色（原版 CEditWnd::CheckFreeSubMenu：
+    /// 下に何もない子菜单は MF_GRAYED）。macOS は子菜单のある項目を自動では灰色にしないので、動作と対象を持たせて判定させる
+    func attach(to item: NSMenuItem) {
+        item.target = self
+        item.action = #selector(registeredMacrosSubmenu(_:))
+    }
+
+    /// 子菜单を開く項目の動作（何もしない。子菜单は macOS が開く）
+    @objc func registeredMacrosSubmenu(_ sender: Any?) {}
+
+    /// 登録済みマクロがあるか（原版 InitMenu_Special の F_USERMACRO_LIST：bInList）
+    static var hasEntries: Bool { MacroCommands.entries.contains { $0.isEnabled } }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.action == #selector(registeredMacrosSubmenu(_:)) ? Self.hasEntries : true
+    }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()

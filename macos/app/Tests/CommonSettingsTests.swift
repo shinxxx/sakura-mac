@@ -74,7 +74,7 @@ final class CommonSettingsTests: XCTestCase {
         XCTAssertEqual((0..<controller.pageCount).map(controller.pageName), [
             "全般", "ウィンドウ", "メインメニュー", "ツールバー", "タブバー", "ステータスバー", "編集", "ファイル",
             "ファイル名表示", "バックアップ", "書式", "検索", "キー割り当て", "カスタムメニュー", "強調キーワード",
-            "支援", "マクロ", "プラグイン",
+            "支援", "マクロ",	// 第 67 步：プラグイン のページは出さない（Mac 版にはプラグインがない）
         ])
         for index in 0..<controller.pageCount {
             let definition = controller.dialogs.pages[index]
@@ -211,13 +211,49 @@ final class CommonSettingsTests: XCTestCase {
         XCTAssertFalse(helper.isEnabled("IDC_EDIT_EXTHELP1"))
         XCTAssertFalse(helper.isEnabled("IDC_EDIT_MIGEMO_DLL"))
         XCTAssertTrue(helper.isEnabled("IDC_CHECK_m_bHokanKey_TAB"))
+    }
 
-        // Mac 版にない页（プラグイン）：全部变灰，下边有说明（マクロ は第 45 步で移植した）
-        let (keyController, keybind) = try open("プラグイン")
-        defer { keyController.cancel(nil) }
-        for control in keybind.definition.controls where control.id != "IDC_STATIC" && control.kind != "icon" && control.kind != "group" {
-            XCTAssertFalse(keybind.isEnabled(control.id), control.id)
+    /// 第 67 步：Mac 版にない機能（差異表「做不到」）の設定は隠す。値は変えない。機能番号 F_OPTION_PLUGIN は残る
+    func testHiddenWindowsOnlySettings() throws {
+        store.values["Common/szExtHelp"] = "C:\\help.chm"
+        store.values["Common/nFileShareMode"] = "2"
+        // 支援：外部ヘルプ・外部 HTML ヘルプの组框と中の控件を隠し、キーワードヘルプ・migemo を上へ詰める
+        let (helperController, helper) = try open("支援")
+        for id in ["IDC_EDIT_EXTHELP1", "IDC_BUTTON_OPENHELP1", "IDC_EDIT_EXTHTMLHELP", "IDC_BUTTON_OPENEXTHTMLHELP",
+                   "IDC_CHECK_HTMLHELPISSINGLE", "外部ヘルプの設定(L)", "外部HTMLヘルプの設定(P)"] {
+            XCTAssertFalse(helper.isShown(id), id)
         }
+        XCTAssertTrue(helper.isShown("キーワードヘルプ"))
+        XCTAssertTrue(helper.isShown("IDC_EDIT_MIGEMO_DICT"))
+        let keywordHelp = try XCTUnwrap(helper.frame(of: "キーワードヘルプ"))
+        XCTAssertEqual(keywordHelp.minY, PropPage.points(37), accuracy: 1, "外部ヘルプの组框があった位置")
+        let migemoDict = try XCTUnwrap(helper.frame(of: "IDC_EDIT_MIGEMO_DICT"))
+        XCTAssertEqual(migemoDict.minY, PropPage.points(189 - 86), accuracy: 1)
+        XCTAssertGreaterThan(keywordHelp.minY, try XCTUnwrap(helper.frame(of: "入力補完機能")).maxY)
+        helperController.ok(nil)
+        XCTAssertEqual(store.values["Common/szExtHelp"], "C:\\help.chm", "隠した設定は変えない")
+        // ファイル：排他制御を隠し、更新の監視・上書き禁止検出時は… を上へ
+        let (fileController, file) = try open("ファイル")
+        XCTAssertFalse(file.isShown("排他制御(H)"))
+        XCTAssertFalse(file.isShown("IDC_COMBO_FILESHAREMODE"))
+        XCTAssertTrue(file.isShown("ファイルの排他制御"))
+        let group = try XCTUnwrap(file.frame(of: "ファイルの排他制御"))
+        let check = try XCTUnwrap(file.frame(of: "IDC_CHECK_bCheckFileTimeStamp"))
+        XCTAssertEqual(check.minY, PropPage.points(16) - 1, accuracy: 2)
+        XCTAssertTrue(group.contains(check))
+        let unwritable = try XCTUnwrap(file.frame(of: "IDC_CHECK_bUneditableIfUnwritable"))
+        XCTAssertLessThan(unwritable.minY, PropPage.points(46))
+        // 組框の外（ファイルの保存・ファイルオープン）は動かない
+        XCTAssertEqual(try XCTUnwrap(file.frame(of: "IDC_CHECK_AUTOSAVE")).minY, PropPage.points(31), accuracy: 3)
+        XCTAssertEqual(try XCTUnwrap(file.frame(of: "IDC_CHECK_bDropFileAndClose")).minY, PropPage.points(110), accuracy: 3)
+        fileController.ok(nil)
+        XCTAssertEqual(store.values["Common/nFileShareMode"], "2")
+        // プラグイン：ページはない。設定 > 共通設定 の F_OPTION_PLUGIN は前回のページ
+        let controller = try XCTUnwrap(CommonSettingsWindowController(store: store))
+        defer { controller.cancel(nil) }
+        XCTAssertFalse((0..<controller.pageCount).contains { controller.dialogs.pages[$0].dialog == "IDD_PROP_PLUGIN" })
+        XCTAssertNil(CommonSettingsWindowController.pageOfCommand[32017])
+        XCTAssertTrue(EditorCore.isHiddenFunction(32017))
     }
 
     /// ウィンドウ：ファンクションキー表示 のときだけ 位置、グループボタン数
