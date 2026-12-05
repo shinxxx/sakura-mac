@@ -300,10 +300,11 @@ struct WindowPage: CommonSettingsPageLogic {
     func buttonPressed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues, window: NSWindow?) {
         guard id == idc("BUTTON_WINSIZE") else { return }
         // 位置と大きさの設定（原版 CDlgWinSize。rc.right/bottom が幅・高さ、rc.top/left が X・Y 座標）
-        guard let dialog = WinSizeDialog(values: .init(
+        let initial = WinSizeDialog.withCurrentWindow(.init(
             saveSize: values.int("bSaveWindowSize"), savePosition: values.int("nSaveWindowPos"),
             sizeType: values.int("nWinSizeType"), width: values.int("nWinSizeCX"), height: values.int("nWinSizeCY"),
-            x: values.int("nWinPosX"), y: values.int("nWinPosY"))) else {
+            x: values.int("nWinPosX"), y: values.int("nWinPosY")), frame: WinSizeDialog.currentEditorFrame())
+        guard let dialog = WinSizeDialog(values: initial) else {
             NSSound.beep()
             return
         }
@@ -323,6 +324,8 @@ struct WindowPage: CommonSettingsPageLogic {
         for id in ["EDIT_FUNCKEYWND_GROUPNUM", "RADIO_FUNCKEYWND_PLACE1", "RADIO_FUNCKEYWND_PLACE2"] {
             page.setEnabled(idc(id), on)
         }
+        // 第 68 步：原版は数値欄だけ無効にして、上下ボタン（IDC_SPIN_FUNCKEYWND_GROUPNUM）は使えるまま
+        page.setStepperEnabled(idc("EDIT_FUNCKEYWND_GROUPNUM"), true)
     }
 }
 
@@ -1162,7 +1165,11 @@ final class MacroPage: CommonSettingsPageLogic {
         page.setText(idc("MACRODIR"), values.string("szMACROFOLDER", section: "Folders"))
         page.setInt(idc("MACROCANCELTIMER"), values.int("nMacroCancelTimer", section: "Macro"))
         lastPosition = -1
-        fillFiles(page)
+        // 第 68 步：File の候補は一覧を開くときに入れる（原版 CBN_DROPDOWN → OnFileDropdown_Macro）
+        page.onDropDown = { [weak self, weak page] id in
+            guard let self, let page, id == idc("MACROPATH") else { return }
+            self.fillFiles(page)
+        }
     }
 
     func getData(_ page: PropPage, _ values: CommonSettingsValues) {
@@ -1189,7 +1196,6 @@ final class MacroPage: CommonSettingsPageLogic {
     func changed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues) {
         switch id {
         case list: selectionChanged(page)	// 原版 CheckListPosition_Macro
-        case idc("MACRODIR"): fillFiles(page)
         default: break
         }
     }
@@ -1203,7 +1209,6 @@ final class MacroPage: CommonSettingsPageLogic {
             if let folder = CommonSettingsPages.chooseFolder(L10n.tr("Macroディレクトリの選択", comment: "STR_PROPCOMMACR_SEL_DIR"), initial) {
                 page.setText(idc("MACRODIR"), folder.hasSuffix("/") ? folder : folder + "/")
                 FolderAccess.shared.remember(URL(fileURLWithPath: folder, isDirectory: true))	// 沙盒：一覧を読めるように
-                fillFiles(page)
             }
         case idc("MACRO_REG"):	// 設定（原版 SetMacro2List_Macro）
             setMacro(page)
@@ -1257,8 +1262,8 @@ final class MacroPage: CommonSettingsPageLogic {
         if selected != -1 { listView.select(selected) }
     }
 
-    /// File の候補：マクロフォルダーのファイル（原版 OnFileDropdown_Macro。フォルダーは除く）
-    private func fillFiles(_ page: PropPage) {
+    /// File の候補：マクロフォルダーのファイル（原版 OnFileDropdown_Macro。フォルダーは除く。原版も「*.*」で全部のファイル）
+    func fillFiles(_ page: PropPage) {
         var folder = page.text(idc("MACRODIR"))
         if !folder.hasPrefix("/") {
             folder = ((EditorCore.settingsFilePath as NSString).deletingLastPathComponent as NSString).appendingPathComponent(folder)

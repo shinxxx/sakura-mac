@@ -155,7 +155,7 @@
 /* Grep のフォルダーの許可 */
 "「%@」を検索するには、このフォルダーへのアクセスを許可してください。" = "To search \"%@\", please allow access to this folder.";
 /* IDD_REPLACE */
-"「すべて置換」は置換の繰返し" = "'Replace All' Iteratively replaces";
+"「すべて置換」は置換の繰返し(I)" = "'Replace All' Iteratively replaces";
 /* STR_PROPCOMMAINMENU_ERR2 */
 "『共通設定』が有りません。\n" = "Not include [Common Settings]\n";
 /* STR_CAPTION_ACTIVE_KEYMACRO */
@@ -189,7 +189,7 @@
 /* STR_DLGFNCLST_MENU_COLLAPSE */
 "すべて縮小(O)" = "Collapse(O) all";
 /* IDD_REPLACE */
-"すべて置換" = "Replace All";
+"すべて置換(A)" = "Replace All";
 /* STR_IME_SWITCH_DONTSET */
 "そのまま" = "Don't Set";
 /* STR_PROPCOMTAB_DISP_NO */
@@ -222,6 +222,8 @@
 "オートメーション サーバーはオブジェクトを作成できません" = "Automation server can't create object";
 /* 共通設定的确认 */
 "キャンセル" = "Cancel";
+/* IDD_SETCHARSET */
+"キャンセル(X)" = "Cancel(X)";
 /* STR_CODECHECKER_CONFORM_LOSESOME */
 "キャンセル=該当位置に移動" = "Cancel = go to that position";
 /* STR_PROPCOMCUSTMENU_AC2 */
@@ -244,6 +246,8 @@
 "キーマクロの読み込み" = "Load the macro";
 /* ヘルプ窗口的标签 */
 "キーワード" = "Keyword";
+/* STR_DLGTAGJMP3 */
+"キーワード 検索中..." = "Keyword Searching...";
 /* STR_PROPTYPEREGEX_NOSEL */
 "キーワードが選択されていません。" = "No selected Keyword.";
 /* STR_PROPCOMKEYWORD_SETNAME1 */
@@ -267,7 +271,7 @@
 /* STR_PROPCOMKEYWORD_KEYADD1 */
 "キーワード追加" = "Added Keyword";
 /* IDD_REPLACE */
-"クリップボードから貼り付ける" = "Paste from Clipboard";
+"クリップボードから貼り付ける(T)" = "Paste from Clipboard";
 /* STR_DLGREPLC_CLIPBOARD */
 "クリップボードに有効なデータがありません！" = "There is no valid data in the clipboard!";
 /* F_TAB_GROUPIZE */
@@ -285,7 +289,7 @@
 /* App 菜单（macOS） */
 "サービス" = "Services";
 /* IDD_JUMP */
-"ジャンプ" = "Jump";
+"ジャンプ(J)" = "Jump";
 /* STR_ERR_DLGMACRO05 */
 "ジャンプ先行番号が指定されていません．" = "Jump To Line Numer is not defined.";
 /* F_SHOWSTATUSBAR_ON */
@@ -349,7 +353,7 @@
 /* STR_PROPEDIT_SELECT_DIR（第 67 步：原版と同じ文字） */
 "ファイルダイアログの指定フォルダーの選択" = "Select file dialog path";
 /* IDD_REPLACE */
-"ファイル全体" = "Whole Document";
+"ファイル全体(O)" = "Whole Document";
 /* STR_PROPCOMMACR_LIST3 */
 "ファイル名" = "File Name";
 /* STR_ERR_DLGMACRO08 */
@@ -362,6 +366,8 @@
 "プレビューページ指定" = "Preview Page Settings";
 /* IDD_FIND */
 "ヘルプ" = "Help";
+/* IDD_FIND */
+"ヘルプ(H)" = "Help";
 /* ヘルプ窗口 */
 "ホーム" = "Home";
 /* STR_FILETREE_MENU_MYDOC */
@@ -421,13 +427,13 @@
 /* STR_EXCLU_DENY_WRITE */
 "上書きを禁止する" = "Deny Write Access Mode";
 /* IDD_FIND */
-"上検索" = "Previous";
+"上検索(U)" = "Previous";
 /* STR_PROPCOMTAB_TAB_POS_BOTTOM */
 "下" = "Bottom";
 /* STR_DLGFNCLST_MENU_BOTDOC */
 "下ドッキング(B)" = "Bottom docking";
 /* IDD_FIND */
-"下検索" = "Next";
+"下検索(D)" = "Next(D)";
 /* STR_ERR_CSHAREDATA22 */
 "不明" = "unknown";
 /* STR_IMAGE_POS5 */
@@ -451,7 +457,7 @@
 /* STR_KEYHELP_RMENU_TOP */
 "先頭に表示" = "Show Top";
 /* IDD_FIND */
-"先頭（末尾）から再検索する" = "Re-start search from beginning(end)";
+"先頭（末尾）から再検索する(Z)" = "Re-start search from beginning(end)(Z)";
 /* STR_ERR_DLGMACRO03_1 */
 "入力改行コードが指定されていません．" = "Line Break Code is not defined.";
 /* STR_IME_STATE_FULL */
@@ -483,7 +489,7 @@
 /* STR_FUCLIST_NEXT_NOT_FOUND */
 "前方(↓) に関数が見つかりません。" = "Forward (↓) Function wasn't found.";
 /* IDD_FIND */
-"単語単位で探す" = "Match Whole Word";
+"単語単位で探す(W)" = "Match Whole Word";
 /* ヘルプ窗口 */
 "印刷" = "Print...";
 /* STR_ERR_DLGPRNPRVW7 */
@@ -553,13 +559,13 @@
 /* STR_FUCLIST_PREV_NOT_FOUND */
 "後方(↑) に関数が見つかりません。" = "Previous (↑) Function wasn't found.";
 /* IDD_ABOUT */
-"情報をコピー" = "Copy Info";
+"情報をコピー(C)" = "Copy Info";
 /* ヘルプ窗口 */
 "戻る" = "Close";
 /* STR_WRAP_METHOD_NO_WRAP */
 "折り返さない" = "Don't wrap";
 /* IDD_JUMP */
-"折り返し単位の行番号" = "Use Layout";
+"折り返し単位の行番号(R)" = "Use Layout(R)";
 /* STR_WRAP_WIDTH_WINDOW */
 "折り返し桁数: %d 桁（右端）" = "Line Wrap Width: %d Col(Window)";
 /* STR_WRAP_WIDTH_FIXED */
@@ -579,7 +585,7 @@
 /* STR_CODECHECKER_EOL_UNIFY */
 "改行コードが混在しています。" = "Line endings are mixed.";
 /* IDD_JUMP */
-"改行単位の行番号" = "Use CRLF";
+"改行単位の行番号(W)" = "Use CRLF(W)";
 /* IDS_EOLTYPENAME_0 */
 "改行無" = "NONE";
 /* STR_ERR_DLGMACRO16 */
@@ -592,6 +598,8 @@
 "文字コードの変換に失敗しました。\nBOM付きUTF-8またはShift_JIS等で保存されているか確認してください。\n\n%@" = "Failed to convert character encoding.\nCheck that the file is saved as UTF-8 with BOM or Shift_JIS.\n\n%@";
 /* IDD_SETCHARSET */
 "文字コードの指定" = "Select Encoding";
+/* IDD_SETCHARSET */
+"文字コードセット(C):" = "Encoding:";
 /* ファイルダイアログ */
 "文字コードセット:" = "Encoding:";
 /* STR_ERR_DLGEDITDOC5 */
@@ -647,9 +655,9 @@
 /* STR_KEYHELP_RMENU_BOTTOM */
 "末尾に表示" = "Show Bottom";
 /* IDD_FIND */
-"条件" = "Find what";
+"条件(N)" = "Find what";
 /* IDD_JUMP */
-"検出されたPL/SQLパッケージのブロックから選択" = "Select from detected PL/SQL package's block";
+"検出されたPL/SQLパッケージのブロックから選択(S)" = "Select from detected PL/SQL package's block";
 /* ヘルプ窗口的标签 */
 "検索" = "Search";
 /* ヘルプ窗口：キーワード */
@@ -659,7 +667,7 @@
 /* ヘルプ窗口：検索 */
 "検索する語を入力してください:" = "Type in the word(s) to search for:";
 /* IDD_FIND */
-"検索ダイアログを自動的に閉じる" = "Automatically close the search dialog";
+"検索ダイアログを自動的に閉じる(L)" = "Automatically close the search dialog";
 /* STR_DLGFIND1 */
 "検索条件を指定してください。" = "Please supply a search term first.";
 /* STR_IME_STATE_DEF */
@@ -673,7 +681,7 @@
 /* STR_DLGJUMP1 */
 "正しく行番号を入力してください。" = "Please input correct line number";
 /* IDD_FIND */
-"正規表現" = "Regex";
+"正規表現(E)" = "Regex";
 /* STR_REGEX_COMPILE_ERR_PREAMBLE */
 "正規表現の構文に誤りがあります。" = "The given regular expression is incorrect.";
 /* ライセンス情報 */
@@ -733,7 +741,9 @@
 /* IDD_REPLACE */
 "置換" = "Replace";
 /* IDD_REPLACE */
-"置換ダイアログを自動的に閉じる" = "Automatically close dialog";
+"置換(R)" = "Replace";
+/* IDD_REPLACE */
+"置換ダイアログを自動的に閉じる(L)" = "Automatically close dialog";
 /* STR_FILETREE_REPLACE_PATH_FROM */
 "置換元パスを指定してください" = "Please Input Replace 'From' Path";
 /* STR_ERR_DLGMACRO09 */
@@ -745,9 +755,13 @@
 /* STR_PROPCOMFNM_LIST1 */
 "置換前" = "Before Replacement";
 /* IDD_REPLACE */
+"置換前(N)" = "Find what";
+/* IDD_REPLACE */
 "置換対象" = "Substitution Method";
 /* STR_PROPCOMFNM_LIST2 */
 "置換後" = "After Replacement";
+/* IDD_REPLACE */
+"置換後(P)" = "Replace with";
 /* STR_DLGREPLC_REPSTR */
 "置換条件を指定してください。" = "Please provide a replacement term first.";
 /* STR_DLGSMCLR_BTN2 */
@@ -759,11 +773,13 @@
 /* STR_PROPTYPEREGEX_LIST2 */
 "色指定" = "Color Index";
 /* IDD_FIND */
-"英大文字と小文字を区別する" = "Case Sensitive";
+"英大文字と小文字を区別する(C)" = "Case Sensitive";
 /* IDD_REPLACE */
-"行削除" = "(3) line delete";
-/* IDD_JUMP */
+"行削除(3)" = "(3) line delete";
+/* STR_DLGTAGJMP_LIST3 */
 "行番号" = "Line Nr";
+/* IDD_JUMP */
+"行番号(N)" = "Line Number";
 /* IDD_JUMP */
 "行目をブロックの1行目とする" = "Line as a block of 1 Line";
 /* ヘルプ窗口：キーワード・検索のトピックを表示 */
@@ -785,7 +801,7 @@
 /* STR_SUPPORT_NOT_COMPLITE */
 "補完対象がありません" = "There is no completions.";
 /* IDD_FIND */
-"見つからないときにメッセージを表示" = "Display a message if not found";
+"見つからないときにメッセージを表示(M)" = "Display a message if not found";
 /* STR_FILETREE_FROM_FILE */
 "設定: %@" = "Settings: %@";
 /* STR_FILETREE_FROM_TYPE */
@@ -803,7 +819,7 @@
 /* Grep のフォルダーの許可 */
 "許可" = "Allow";
 /* IDD_FIND */
-"該当行マーク" = "Set Bookmark";
+"該当行マーク(B)" = "Bookmark";
 /* STR_REGEX_COMPILE_ERR_PREAMBLE */
 "詳細：" = "Details: ";
 /* STR_EXCLU_DENY_READWRITE */
@@ -825,13 +841,13 @@
 /* STR_PROPCOMMAINMENU_DEL */
 "選択している項目を下位項目ごと削除します。\nよろしいですか？" = "Are you sure you want to delete selected item?";
 /* IDD_REPLACE */
-"選択始点挿入" = "(1) insert before";
+"選択始点(1)挿入" = "(1) insert before";
 /* IDD_REPLACE */
-"選択文字" = "(0) overwrite";
+"選択文字(0)" = "(0) overwrite";
 /* IDD_REPLACE */
-"選択範囲" = "Selected Area";
+"選択範囲(S)" = "Selected text";
 /* IDD_REPLACE */
-"選択終点追加" = "(2) insert after";
+"選択終点(2)追加" = "(2) insert after";
 /* STR_PROPCOMMAINMENU_ERR5 */
 "重複したアクセスキーがあります。\n" = "There is access key duplicate.\n";
 /* STR_TAB_SYMBOL_LONG_ARROW */

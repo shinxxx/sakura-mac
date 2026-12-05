@@ -36,6 +36,7 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
         page.control("IDOK")?.isHidden = tempTypeIndex == nil
         page.control("IDCANCEL")?.isHidden = tempTypeIndex == nil
         page.list(idc("LIST_KEYWORD"))?.table.headerView = nil	// 原版 LVS_NOCOLUMNHEADER
+        page.list(idc("LIST_KEYWORD"))?.setMultiColumn()	// 第 68 步：原版 LVS_LIST（何列にも並べて横にスクロール）
         editor = EditorKeywordSetEditor()
         typeSets = EditorCore.typeSettings.compactMap { type in
             if type.index == tempTypeIndex { return nil }

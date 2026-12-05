@@ -291,7 +291,24 @@ final class Step64DumpTests: XCTestCase {
             lines += Self.dumpView(content, scale: isProp ? (PropPage.scaleX, PropPage.scale) : nil)
             try? shot(window, dialogDir.appendingPathComponent("\(name).png"))
         }
+        if let favorite = FavoriteDialog.current, favorite.window === window { lines = Self.fillFavoriteTabs(lines, favorite) }
         return lines
+    }
+
+    /// 第 68 步：履歴とお気に入りの管理：Mac 版は一覧が 1 つ（タブで中身を入れ替える）。原版はタブごとに ListView があり、
+    /// 隠れたタブの一覧も書かれるので、2 番目からのタブの一覧（IDC_LIST_FAVORITE_*）の行を入れる
+    static func fillFavoriteTabs(_ lines: [String], _ dialog: FavoriteDialog) -> [String] {
+        var result: [String] = []
+        for line in lines {
+            if let tab = FavoriteDialog.listIDs.indices.dropFirst().first(where: { line.hasPrefix("ctrl id=\(FavoriteDialog.listIDs[$0]) ") }) {
+                let rows = dialog.rowTexts(tab: tab)
+                result.append(line.replacingOccurrences(of: #"count=\d+$"#, with: "count=\(rows.count)", options: .regularExpression))
+                result += rows.map { "  row " + esc($0) }
+            } else {
+                result.append(line)
+            }
+        }
+        return result
     }
 
     private func shot(_ window: NSWindow, _ url: URL) throws {
@@ -520,7 +537,7 @@ final class Step64DumpTests: XCTestCase {
                     outline.expandItem(nil, expandChildren: true)	// Windows の TreeView は畳んだ枝も読むので、全部開いてから
                     kind = "tree"
                     extra = " count=\(outline.numberOfRows)"
-                    s = "ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=1 " + frameText(frame, scale) + extra
+                    s = "ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=\(outline.isEnabled ? 1 : 0) " + frameText(frame, scale) + extra
                     lines.append(s)
                     for row in 0..<min(outline.numberOfRows, 2000) {
                         let item = outline.item(atRow: row)
@@ -531,9 +548,20 @@ final class Step64DumpTests: XCTestCase {
                     continue
                 } else if let table = scroll.documentView as? NSTableView {
                     kind = "list"
+                    // 第 68 步：無効なリスト（原版 EnableWindow）も書く
+                    let enabled = table.isEnabled ? 1 : 0
+                    if let list = table.delegate as? PropList, list.isMultiColumn {
+                        // 第 68 步：LVS_LIST（何列にも並べる）。項目の数と、表示の列数・1 列の項目数
+                        extra = " columns=@\(Int(table.tableColumns.first?.width ?? 0)) count=\(list.rows.count) multicolumn=\(list.displayColumnCount) percolumn=\(list.rowsPerColumn)"
+                        lines.append("ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=\(enabled) " + frameText(frame, scale) + extra)
+                        for (index, row) in list.rows.prefix(300).enumerated() {
+                            lines.append("  row " + (index == list.selectedRow ? "*" : "") + esc(row.first ?? ""))
+                        }
+                        continue
+                    }
                     let columns = table.tableColumns.map { esc($0.title) + "@\(Int($0.width))" }
                     extra = " columns=\(columns.joined(separator: "|")) count=\(table.numberOfRows)"
-                    s = "ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=1 " + frameText(frame, scale) + extra
+                    s = "ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=\(enabled) " + frameText(frame, scale) + extra
                     lines.append(s)
                     for row in 0..<min(table.numberOfRows, 300) {
                         let cols = (0..<max(1, table.numberOfColumns)).map { esc(cellText(table, row: row, column: $0) ?? "") }
@@ -553,7 +581,8 @@ final class Step64DumpTests: XCTestCase {
                 leaf = false
             }
             if !kind.isEmpty {
-                let enabled = (sub as? NSControl)?.isEnabled ?? true
+                var enabled = (sub as? NSControl)?.isEnabled ?? true
+                if let box = sub as? NSBox { enabled = PropPage.isBoxEnabled(box) }	// 第 68 步：组框の見出しの灰色
                 lines.append("ctrl id=\(id) kind=\(kind) class=\(type(of: sub)) visible=\(isShown(sub)) enabled=\(enabled ? 1 : 0) " + frameText(frame, scale) + extra)
                 if sub.canBecomeKeyView && !sub.isHidden { keyViews.append(sub) }
             }

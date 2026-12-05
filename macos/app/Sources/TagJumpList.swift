@@ -136,10 +136,12 @@ final class TagJumpListDialogController: NSObject, NSWindowDelegate, NSComboBoxD
         case "IDC_BUTTON_NEXTTAG":
             stopTimer()
             search.nextPage(currentKeyword, ignoreCase: icase, partialMatch: partial)
+            page.setText("IDC_STATIC_KEYWORD", L10n.tr("キーワード", comment: "STR_DLGTAGJMP_LIST1"))	// 原版 FindNext → find_key
             updateData(initial: false)
         case "IDC_BUTTON_PREVTAG":
             stopTimer()
             search.prevPage(currentKeyword, ignoreCase: icase, partialMatch: partial)
+            page.setText("IDC_STATIC_KEYWORD", L10n.tr("キーワード", comment: "STR_DLGTAGJMP_LIST1"))	// 原版 FindNext → find_key
             updateData(initial: false)
         default:
             break
@@ -166,7 +168,10 @@ final class TagJumpListDialogController: NSObject, NSWindowDelegate, NSComboBoxD
     /// 一覧の更新（原版 OnTimer → FindNext(true)）
     func findNow() {
         stopTimer()
+        // 原版 find_key：検索の間は「キーワード 検索中...」、終わったら「キーワード」（テンプレートの「キーワード(&K)」を置き換える）
+        page.setText("IDC_STATIC_KEYWORD", L10n.tr("キーワード 検索中...", comment: "STR_DLGTAGJMP3"))
         search.find(currentKeyword, ignoreCase: icase, partialMatch: partial, newFind: true)
+        page.setText("IDC_STATIC_KEYWORD", L10n.tr("キーワード", comment: "STR_DLGTAGJMP_LIST1"))
         updateData(initial: false)
     }
 

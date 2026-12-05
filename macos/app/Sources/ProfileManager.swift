@@ -100,7 +100,9 @@ final class ProfileManagerDialog: NSObject, NSWindowDelegate {
     func setData(_ selected: Int) {
         let loaded = EditorCore.readProfileSettings()
         let settings = loaded ?? ProfileSettings()
-        if loaded == nil { settings.defaultIndex = -1 }	// 原版：読めないときは SProfileSettings の初期値（-1）
+        // 第 68 步：sakura_prof.ini が無いとき、対照の原版（v2.4.3）は「(default)*」と表示し「デフォルト解除」も使える
+        // （v2.4.3 の SProfileSettings::m_nDefaultIndex は初期化されず、実際は 0 になる）。それと同じにする
+        if loaded == nil { settings.defaultIndex = 0 }
         var rows = [Self.defaultName + (settings.defaultIndex == 0 ? "*" : "")]
         for (i, name) in settings.profiles.enumerated() {
             rows.append(name + (settings.defaultIndex == i + 1 ? "*" : ""))

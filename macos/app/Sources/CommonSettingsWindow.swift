@@ -374,10 +374,16 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 // 原版的 Spin 跟在前一个数值框的右边（UDS_AUTOBUDDY | UDS_ALIGNRIGHT）
                 guard let edit = lastEdit else { continue }
                 let buddyID = edit.0, buddy = edit.1
-                // 分组框の枠線・ページの端からはみ出すときは、数値欄を縮めて中に収める（第 41 步）
-                let edge = (enclosingGroup(buddy.frame).map { $0.maxX - Self.groupMargin } ?? view.frame.width)
-                let overflow = buddy.frame.maxX + 1 + 15 - edge
-                if overflow > 0 && buddy.frame.width - overflow >= 24 { buddy.frame.size.width -= overflow }
+                // 第 68 步：原版 UDS_ALIGNRIGHT は数値欄の右端の内側に上下ボタンを置き、数値欄をその分縮める。
+                // 同じように、上下ボタンの右端を元の数値欄の右端にそろえる（右隣の「分ごと」等が原版の位置のまま）
+                if buddy.frame.width - 16 >= 24 {
+                    buddy.frame.size.width -= 16
+                } else {
+                    // 分组框の枠線・ページの端からはみ出すときは、数値欄を縮めて中に収める（第 41 步）
+                    let edge = (enclosingGroup(buddy.frame).map { $0.maxX - Self.groupMargin } ?? view.frame.width)
+                    let overflow = buddy.frame.maxX + 1 + 15 - edge
+                    if overflow > 0 && buddy.frame.width - overflow >= 24 { buddy.frame.size.width -= overflow }
+                }
                 let stepper = NSStepper(frame: NSRect(x: buddy.frame.maxX + 1, y: buddy.frame.minY - 2, width: 15, height: buddy.frame.height + 4))
                 stepper.controlSize = .small
                 stepper.valueWraps = false
@@ -772,7 +778,10 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
 
     /// 组合框的项的名字（测试用）
     func itemTitles(_ id: String) -> [String] {
-        (controls[id] as? NSPopUpButton)?.itemTitles ?? []
+        if let box = controls[id] as? NSComboBox {	// 入力できるコンボボックスの一覧（第 68 步）
+            return (0..<box.numberOfItems).map { "\(box.itemObjectValue(at: $0))" }
+        }
+        return (controls[id] as? NSPopUpButton)?.itemTitles ?? []
     }
 
     /// トラックバーの位置（原版 SetTrackBarPos / GetTrackBarPos）
@@ -862,7 +871,12 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 && area.contains(NSPoint(x: target.frame.midX, y: target.frame.midY))
         }
         guard let next = below.map(\.frame.minY).min(), next > top else { return }
-        for target in below { target.frame.origin.y -= next - top }
+        // 第 68 步：上下ボタン（数値欄より 2 点上から始まる）は数値欄と一緒に動かす
+        var moving = below
+        for (id, stepper) in steppers where !moving.contains(where: { $0 === stepper }) {
+            if let buddy = controls[id], moving.contains(where: { $0 === buddy }) { moving.append(stepper) }
+        }
+        for target in moving { target.frame.origin.y -= next - top }
     }
 
     /// ShowWindow + EnableWindow（原版 CPropBackup 的 ShowEnable）
@@ -888,8 +902,43 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
             control.isEnabled = on
         } else if let scroll = target as? NSScrollView {
             (scroll.documentView as? NSControl)?.isEnabled = on
+            // 第 68 步：原版の無効なリストは文字が灰色
+            if let table = scroll.documentView as? NSTableView { table.reloadData() }
+        } else if let box = target as? NSBox {
+            // 第 68 步：原版の無効な组框（「辞書ファイル一覧」等）は見出しが灰色
+            Self.setBoxEnabled(box, on)
         }
         steppers[id]?.isEnabled = on
+    }
+
+    /// 组框の見出しを灰色に（原版 EnableWindow(组框)）。isBoxEnabled で読める
+    static func setBoxEnabled(_ box: NSBox, _ on: Bool) {
+        guard let cell = box.titleCell as? NSCell else { return }
+        cell.isEnabled = on
+        (cell as? NSTextFieldCell)?.textColor = on ? .labelColor : .disabledControlTextColor
+        box.needsDisplay = true
+    }
+
+    static func isBoxEnabled(_ box: NSBox) -> Bool {
+        (box.titleCell as? NSCell)?.isEnabled ?? true
+    }
+
+    /// 第 68 步：上下ボタンだけ使える・使えないにする（原版は数値欄だけ EnableWindow して、上下ボタンはそのままのことがある）
+    func setStepperEnabled(_ buddyID: String, _ on: Bool) {
+        steppers[buddyID]?.isEnabled = on
+    }
+
+    /// 数値欄の上下ボタン（测试用）
+    func stepper(_ buddyID: String) -> NSStepper? {
+        steppers[buddyID]
+    }
+
+    /// 第 68 步：入力できるコンボボックスの一覧を開く直前（原版 CBN_DROPDOWN）
+    var onDropDown: ((String) -> Void)?
+
+    func comboBoxWillPopUp(_ notification: Notification) {
+        guard let box = notification.object as? NSComboBox, let id = box.identifier?.rawValue else { return }
+        onDropDown?(id)
     }
 }
 
@@ -931,17 +980,104 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
 
     @objc private func clicked(_ sender: Any?) {
         guard table.clickedRow >= 0 else { return }
+        if isMultiColumn {
+            guard let item = item(row: table.clickedRow, column: table.clickedColumn) else { return }
+            select(item)
+            onClick?(item, 0)
+            return
+        }
         onClick?(table.clickedRow, table.clickedColumn)
     }
 
     @objc private func doubleClicked(_ sender: Any?) {
         guard table.clickedRow >= 0 else { return }
+        if isMultiColumn {
+            guard let item = item(row: table.clickedRow, column: table.clickedColumn) else { return }
+            onDoubleClick?(item, 0)
+            return
+        }
         onDoubleClick?(table.clickedRow, table.clickedColumn)
+    }
+
+    // MARK: 第 68 步：LVS_LIST（項目を上から下へ並べ、下まで来たら右の列へ。横にスクロール。共通設定 > 強調キーワード の一覧）
+
+    /// LVS_LIST の表示
+    private(set) var isMultiColumn = false
+    /// 1 列の項目数（一覧の高さに入る数）
+    private(set) var rowsPerColumn = 1
+    /// LVS_LIST で選んでいる項目（-1 はなし）
+    private var multiSelected = -1
+
+    func setMultiColumn() {
+        isMultiColumn = true
+        table.headerView = nil
+        table.style = .plain
+        table.selectionHighlightStyle = .none
+        table.columnAutoresizingStyle = .noColumnAutoresizing
+        table.allowsColumnReordering = false
+        table.allowsColumnResizing = false
+        table.usesAlternatingRowBackgroundColors = false
+        table.enclosingScrollView?.hasHorizontalScroller = true
+        table.enclosingScrollView?.autohidesScrollers = true
+        layoutColumns()
+    }
+
+    /// 表示の列数（LVS_LIST のとき）
+    var displayColumnCount: Int { isMultiColumn ? table.numberOfColumns : 1 }
+
+    /// 表示の行・列 → 項目の番号（無ければ nil）
+    func item(row: Int, column: Int) -> Int? {
+        guard row >= 0, column >= 0, row < rowsPerColumn else { return nil }
+        let index = column * rowsPerColumn + row
+        return rows.indices.contains(index) ? index : nil
+    }
+
+    /// 列の数・幅を項目に合わせる（原版 LVS_LIST：列の幅は一番長い項目の幅）
+    private func layoutColumns() {
+        guard isMultiColumn else { return }
+        let rowHeight = table.rowHeight + table.intercellSpacing.height
+        let height = (table.enclosingScrollView?.contentSize.height ?? 200) - 16	// 横のスクロールバーの分
+        rowsPerColumn = max(1, Int(height / rowHeight))
+        let font = PropPage.font
+        var width: CGFloat = 60
+        for row in rows { width = max(width, ceil(((row.first ?? "") as NSString).size(withAttributes: [.font: font]).width) + 16) }
+        let count = max(1, (rows.count + rowsPerColumn - 1) / rowsPerColumn)
+        for column in table.tableColumns { table.removeTableColumn(column) }
+        for index in 0..<count {
+            let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(String(index)))
+            column.title = ""
+            column.width = width
+            column.resizingMask = []
+            table.addTableColumn(column)
+        }
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        !isMultiColumn
+    }
+
+    private func multiColumnCell(row: Int, column: Int) -> NSView {
+        let index = item(row: row, column: column)
+        let label = NSTextField(labelWithString: index.map { rows[$0].first ?? "" } ?? "")
+        label.font = PropPage.font
+        label.lineBreakMode = .byClipping
+        if let index, index == multiSelected {
+            label.drawsBackground = true
+            label.backgroundColor = .selectedContentBackgroundColor
+            label.textColor = .alternateSelectedControlTextColor
+        } else if !table.isEnabled {
+            label.textColor = .disabledControlTextColor
+        }
+        return label
     }
 
     /// 一行重画（自己画的格子的内容变了）
     func reloadRow(_ row: Int) {
         guard rows.indices.contains(row) else { return }
+        if isMultiColumn {
+            table.reloadData()
+            return
+        }
         table.reloadData(forRowIndexes: IndexSet(integer: row), columnIndexes: IndexSet(integersIn: 0..<table.numberOfColumns))
     }
 
@@ -960,6 +1096,8 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     /// 换掉全部的行。选择没有了（不通知）
     func setRows(_ rows: [[String]]) {
         self.rows = rows
+        multiSelected = -1
+        layoutColumns()
         notifying = false
         table.reloadData()
         table.deselectAll(nil)
@@ -967,27 +1105,36 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     }
 
     /// 选中的行。没有时 -1（原版 ListView_GetNextItem(…, LVNI_SELECTED)）
-    var selectedRow: Int { table.selectedRow }
+    var selectedRow: Int { isMultiColumn ? multiSelected : table.selectedRow }
 
     /// 选这一行（原版 ListView_SetItemState(…, LVIS_SELECTED)）。没有这行时什么也不做
     func select(_ row: Int) {
         guard rows.indices.contains(row) else { return }
+        if isMultiColumn {
+            multiSelected = row
+            table.reloadData()
+            table.scrollColumnToVisible(row / rowsPerColumn)
+            if notifying { onSelect?() }
+            return
+        }
         table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         table.scrollRowToVisible(row)
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int {
-        rows.count
+        isMultiColumn ? min(rows.count, rowsPerColumn) : rows.count
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let column = Int(tableColumn?.identifier.rawValue ?? "0") ?? 0
+        if isMultiColumn { return multiColumnCell(row: row, column: column) }
         if let cellView, let view = cellView(row, column) { return view }
         let text = rows.indices.contains(row) && rows[row].indices.contains(column) ? rows[row][column] : ""
         let label = NSTextField(labelWithString: text)
         label.font = PropPage.font
         label.lineBreakMode = .byClipping	// 原版の ListBox・TreeView は省略記号を付けず切る
         if columnAlignments.indices.contains(column) { label.alignment = columnAlignments[column] }
+        if !table.isEnabled { label.textColor = .disabledControlTextColor }	// 第 68 步：無効なリストは灰色
         return label
     }
 
@@ -1587,11 +1734,40 @@ final class WinSizeDialog: NSObject, NSWindowDelegate {
         page.setChecked(Self.sizeButtons[(1...2).contains(values.saveSize) ? values.saveSize : 0], true)
         page.setChecked(Self.positionButtons[(1...2).contains(values.savePosition) ? values.savePosition : 0], true)
         page.select("IDC_COMBO_WINTYPE", values.sizeType == 1 ? 2 : values.sizeType == 2 ? 1 : 0)
-        page.setText("IDC_EDIT_SX", String(values.width))
-        page.setText("IDC_EDIT_SY", String(values.height))
-        page.setText("IDC_EDIT_WX", String(values.x))
-        page.setText("IDC_EDIT_WY", String(values.y))
+        page.setText("IDC_EDIT_SX", Self.dlgItemIntText(values.width))
+        page.setText("IDC_EDIT_SY", Self.dlgItemIntText(values.height))
+        page.setText("IDC_EDIT_WX", Self.dlgItemIntText(values.x))
+        page.setText("IDC_EDIT_WY", Self.dlgItemIntText(values.y))
         renewItemState()
+    }
+
+    /// 原版 SetDlgItemInt(…, TRUE) の文字。第 68 步：未設定の CW_USEDEFAULT（0x80000000）は原版の表示と同じ「-0」
+    static func dlgItemIntText(_ value: Int) -> String {
+        value == Int(Int32.min) ? "-0" : String(value)
+    }
+
+    /// 第 68 步：原版は編集窓口の大きさ・位置が変わるたびに共通設定へ書く（CEditWnd の WM_SIZE・WM_MOVE。「継承する」のとき）。
+    /// Mac 版は窓口の大きさを共通設定に書かないので、対話框を開くときに今の編集窓口の値を入れる（原版で表示される値と同じ）
+    static func withCurrentWindow(_ values: Values, frame: NSRect?) -> Values {
+        guard let frame else { return values }
+        var result = values
+        if values.saveSize == 1 {
+            result.width = Int(frame.width.rounded())
+            result.height = Int(frame.height.rounded())
+        }
+        if values.savePosition == 1 {
+            // 原版の座標は画面の左上が原点
+            let top = (NSScreen.screens.first?.frame.maxY ?? frame.maxY)
+            result.x = Int(frame.minX.rounded())
+            result.y = Int((top - frame.maxY).rounded())
+        }
+        return result
+    }
+
+    /// 今の編集窓口（一番手前）の枠
+    static func currentEditorFrame() -> NSRect? {
+        NSApp.orderedWindows.first { $0.windowController is EditorWindowController }?.frame
+            ?? NSApp.windows.first { $0.windowController is EditorWindowController && $0.isVisible }?.frame
     }
 
     /// 原版 GetData
@@ -1618,6 +1794,8 @@ final class WinSizeDialog: NSObject, NSWindowDelegate {
         page.setEnabled("IDC_COMBO_WINTYPE", size)
         page.setEnabled("IDC_EDIT_SX", size)
         page.setEnabled("IDC_EDIT_SY", size)
+        // 第 68 步：原版は数値欄だけ無効にする。上下ボタン（IDC_SPIN_*）はいつも使える
+        for id in ["IDC_EDIT_WX", "IDC_EDIT_WY", "IDC_EDIT_SX", "IDC_EDIT_SY"] { page.setStepperEnabled(id, true) }
     }
 
     /// 「閉じる」

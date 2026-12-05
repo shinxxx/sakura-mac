@@ -337,7 +337,12 @@ final class TypeColorPage: CommonSettingsPageLogic {
 
     private func setUpColorList(_ list: PropList) {
         let width = list.table.enclosingScrollView?.contentSize.width ?? 220
-        list.setColumns(["", "", "", ""], widths: [18, width - 18 - 22 - 22 - 12, 22, 22])
+        // 第 68 步：左右の余白のない表（.inset の表は左右に余白があり、背景色の見本が右にはみ出して見えなかった）。
+        // 原版と同じく 1 行に文字色と背景色の 2 つの見本
+        list.table.style = .plain
+        list.table.columnAutoresizingStyle = .noColumnAutoresizing
+        let spacing = list.table.intercellSpacing.width * 4
+        list.setColumns(["", "", "", ""], widths: [18, width - 18 - 22 - 22 - spacing - 2, 22, 22])
         list.table.rowHeight = 18
         list.setRows(items.map { [$0.name] })
     }
@@ -423,14 +428,23 @@ final class TypeColorPage: CommonSettingsPageLogic {
         page.setEnabled(idc("CHECK_UNDERLINE"), !item.noUnderline)
         for id in ["STATIC_MOZI", "BUTTON_TEXTCOLOR", "BUTTON_SAMETEXTCOLOR"] { page.setEnabled(idc(id), !item.noText) }
         for id in ["STATIC_HAIKEI", "BUTTON_BACKCOLOR", "BUTTON_SAMEBKCOLOR"] { page.setEnabled(idc(id), !item.noBack) }
+        page.setEnabled(idc("CHECK_STRINGENDLINE"), page.isChecked(idc("CHECK_STRINGLINEONLY")))
+    }
+
+    /// 行コメントの桁位置（原版 EnableTypesPropInput）。第 68 步：原版は「桁」のチェックを押したときだけ呼ぶ
+    /// （ページを開いたときは呼ばないので、チェックがなくても桁位置は使える）
+    func enableLineComments(_ page: PropPage) {
         for line in Self.lineComments {
             page.setEnabled(line.pos, page.isChecked(line.check))
             page.setEnabled(line.label, page.isChecked(line.check))
         }
-        page.setEnabled(idc("CHECK_STRINGENDLINE"), page.isChecked(idc("CHECK_STRINGLINEONLY")))
     }
 
     func changed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues) {
+        if Self.lineComments.contains(where: { $0.check == id }) {
+            enableLineComments(page)
+            return
+        }
         switch id {
         case idc("CHECK_DISP"): colors[current].display = page.isChecked(id)
         case idc("CHECK_BOLD"): colors[current].bold = page.isChecked(id)
