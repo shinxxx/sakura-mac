@@ -52,6 +52,14 @@ final class SakuraDocument: NSDocument {
     /// 打开对话框里指定的编码（文件路径 → 编码，SakuraDocumentController 设置）。没有指定时自动识别
     static var requestedEncodings: [String: EditorEncoding] = [:]
 
+    /// 第 70 步（差異表 51）：表示するパス（/private/var 等は /var 等。核心库の文書のパスと同じ）
+    static func displayPath(_ path: String) -> String {
+        for top in ["/private/var/", "/private/tmp/", "/private/etc/"] where path.hasPrefix(top) {
+            return String(path.dropFirst("/private".count))
+        }
+        return path
+    }
+
     static func encodingKey(_ url: URL) -> String {
         url.standardizedFileURL.resolvingSymlinksInPath().path
     }
@@ -111,7 +119,7 @@ final class SakuraDocument: NSDocument {
         alert.informativeText = String(
             format: L10n.tr("%@\n\nこのファイルを文字コード %@ で開こうとしていますが、前回は別の文字コード %@ で開かれています。\n前回と同じ文字コードを使いますか？\n\n・[はい(Y)]  ＝%@\n・[いいえ(N)]＝%@\n",
                                       comment: "STR_ERR_DLGEDITDOC6"),
-            path, currentName, previousName, previousName, currentName)
+            displayPath(path), currentName, previousName, previousName, currentName)
         alert.addButton(withTitle: L10n.tr("はい", comment: "メッセージボックス"))
         alert.addButton(withTitle: L10n.tr("いいえ", comment: "メッセージボックス"))
         NSSound.beep()	// 原版 ConfirmBeep

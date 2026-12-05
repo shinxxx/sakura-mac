@@ -282,14 +282,15 @@ final class Step64DumpTests: XCTestCase {
                 sheet.showPage(i)
                 let page = sheet.page(i)
                 lines.append("page \(i) \(Self.esc(sheet.dialogs.pages[i].title ?? sheet.pageName(i)))")
-                lines += Self.dumpView(page.view, scale: (PropPage.scaleX, PropPage.scale))
+                // 第 70 步（差異表 49・50）：書き出しはツリーを全部開くので、画面はその前に撮る
                 try? Self.shot(window, dialogDir.appendingPathComponent(String(format: "%@-p%02d.png", name, i)))
+                lines += Self.dumpView(page.view, scale: (PropPage.scaleX, PropPage.scale))
             }
         } else if let content = window.contentView {
             // PropPage の対話框（原版のテンプレート）なら対話框単位も
             let isProp = Self.find(content, PropFlippedView.self) != nil
-            lines += Self.dumpView(content, scale: isProp ? (PropPage.scaleX, PropPage.scale) : nil)
             try? Self.shot(window, dialogDir.appendingPathComponent("\(name).png"))
+            lines += Self.dumpView(content, scale: isProp ? (PropPage.scaleX, PropPage.scale) : nil)
         }
         if let favorite = FavoriteDialog.current, favorite.window === window { lines = Self.fillFavoriteTabs(lines, favorite) }
         return lines

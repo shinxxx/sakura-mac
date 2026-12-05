@@ -79,6 +79,8 @@ final class MainMenuSettingsTests: XCTestCase {
         XCTAssertEqual(titles(tree.roots).prefix(3), ["ファイル(F)", "編集(E)", "変換(C)"])
         let file = try node(tree, "ファイル(F)")
         XCTAssertTrue(file.isNode)
+        // 第 70 步（差異表 49）：最初は全部閉じている（Windows 版と同じ。第 69 步の画面は書き出しで開いた後に撮っていた）
+        for root in tree.roots { XCTAssertFalse(tree.isExpanded(root), root.title) }
         XCTAssertEqual(file.children.first?.title, "新規作成(N)")
         XCTAssertTrue(titles(file.children).contains(MainMenuPage.separatorLabel))
         XCTAssertTrue(page.isChecked("IDC_CHECK_KEY_PARENTHESES"))

@@ -150,6 +150,9 @@ final class FileTreeTests: XCTestCase {
         // 「.」は編集中のファイルのフォルダー（ラベルが空ならパス）
         XCTAssertEqual(labels(outline), [directory.path, "G"])
         let root = try node(outline, directory.path)
+        // 第 70 步（差異表 50）：最初は閉じていて、先頭の項目を選んでいる（Windows 版と同じ）
+        XCTAssertFalse(outline.isItemExpanded(root))
+        XCTAssertEqual(outline.selectedRow, 0)
         outline.expandItem(root)
         XCTAssertEqual(labels(outline), [directory.path, "Empty", "Sub", "a.txt", "b.txt", "G"])
         // フォルダーの項目の下にファイルの項目

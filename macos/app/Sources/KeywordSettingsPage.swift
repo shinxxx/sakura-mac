@@ -20,6 +20,16 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
     private(set) var editor: EditorKeywordSetEditor?
     /// 各タイプの強調キーワード 1～10（原版 m_Types_nKeyWordSetIdx）
     private var typeSets: [(index: Int, sets: [Int])] = []
+    /// 第 70 步（差異表 46）：一覧の行 → セットの中のキーワードの番号（原版の一覧は LVS_SORTASCENDING：大文字小文字を区別しない昇順）
+    private var displayOrder: [Int] = []
+
+    /// 一覧の並び（大文字小文字を区別しない UTF-16 の順。同じなら元の順）
+    static func displayOrder(_ keywords: [String]) -> [Int] {
+        let keys = keywords.map { Array($0.lowercased().utf16) }
+        return keywords.indices.sorted { a, b in
+            keys[a] == keys[b] ? a < b : keys[a].lexicographicallyPrecedes(keys[b])
+        }
+    }
     private var originalTypeSets: [Int: [Int]] = [:]
     /// タイプ別設定から開いたとき、編集中のタイプの強調キーワード 1～10（原版 InitData の第 1 引数）
     var tempSets: [Int]?
@@ -96,7 +106,9 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
         guard let editor else { return }
         let set = currentSet
         page.setChecked(idc("CHECK_KEYWORDCASE"), set >= 0 && editor.isCaseSensitive(set))
-        page.list(idc("LIST_KEYWORD"))?.setRows(set >= 0 ? editor.keywords(ofSet: set).map { [$0] } : [])
+        let keywords = set >= 0 ? editor.keywords(ofSet: set) : []
+        displayOrder = Self.displayOrder(keywords)
+        page.list(idc("LIST_KEYWORD"))?.setRows(displayOrder.map { [keywords[$0]] })
         showCount(page)
     }
 
@@ -171,13 +183,14 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
                                                           Self.maxKeyword, ""), !keyword.isEmpty else { return }
             if editor.addKeyword(keyword, toSet: currentSet) == 0 {
                 showSet(page)
-                if let row = editor.keywords(ofSet: currentSet).firstIndex(of: keyword) { page.list(idc("LIST_KEYWORD"))?.select(row) }
+                let keywords = editor.keywords(ofSet: currentSet)
+                if let row = displayOrder.firstIndex(where: { keywords[$0] == keyword }) { page.list(idc("LIST_KEYWORD"))?.select(row) }
             }
         case idc("BUTTON_EDITKEYWORD"):
             editKeyword(page)
         case idc("BUTTON_DELKEYWORD"):
             guard let row = selectedRow(page) else { return }
-            editor.deleteKeyword(editor.keywordIndices(ofSet: currentSet)[row].intValue, ofSet: currentSet)
+            editor.deleteKeyword(editor.keywordIndices(ofSet: currentSet)[displayOrder[row]].intValue, ofSet: currentSet)
             showSet(page)
             page.list(idc("LIST_KEYWORD"))?.select(row)
         case idc("BUTTON_KEYCLEAN"):
@@ -203,17 +216,17 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
     }
 
     private func selectedRow(_ page: PropPage) -> Int? {
-        guard currentSet >= 0, let row = page.list(idc("LIST_KEYWORD"))?.selectedRow, row >= 0 else { return nil }
+        guard currentSet >= 0, let row = page.list(idc("LIST_KEYWORD"))?.selectedRow, row >= 0, row < displayOrder.count else { return nil }
         return row
     }
 
     /// 原版 Edit_List_KeyWord：空にすると削除
     private func editKeyword(_ page: PropPage) {
         guard let editor, let row = selectedRow(page) else { return }
-        let index = editor.keywordIndices(ofSet: currentSet)[row].intValue
+        let index = editor.keywordIndices(ofSet: currentSet)[displayOrder[row]].intValue
         guard let keyword = CommonSettingsPages.input(L10n.tr("キーワード編集", comment: "STR_PROPCOMKEYWORD_KEYEDIT1"),
                                                       L10n.tr("キーワードを編集してください。", comment: "STR_PROPCOMKEYWORD_KEYEDIT2"),
-                                                      Self.maxKeyword, editor.keywords(ofSet: currentSet)[row]) else { return }
+                                                      Self.maxKeyword, editor.keywords(ofSet: currentSet)[displayOrder[row]]) else { return }
         if keyword.isEmpty {
             editor.deleteKeyword(index, ofSet: currentSet)
         } else {

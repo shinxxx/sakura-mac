@@ -115,6 +115,23 @@ final class RecentFilesTests: XCTestCase {
         XCTAssertTrue(EditorCore.recentFolders.contains { $0.path == workDir.path + "/" }, "文件夹也登记（末尾带 /）")
     }
 
+    /// 第 70 步（差異表 51）：/var と /private/var の同じファイル・フォルダーは「最近使った」に 1 つ（/var の形で持つ）
+    func testPrivateVarPathIsOneEntry() throws {
+        let file = try write("private-var.txt", Data("abc\n".utf8))
+        guard file.path.hasPrefix("/var/") else { throw XCTSkip("一時フォルダーが /var の下にない") }
+        let privatePath = "/private" + file.path
+        XCTAssertTrue(FileManager.default.fileExists(atPath: privatePath))
+        XCTAssertEqual(SakuraDocument.displayPath(privatePath), file.path)
+        let first = try open(URL(fileURLWithPath: privatePath))
+        XCTAssertEqual(first.editor.path, file.path, "核心库のパスは /var の形")
+        first.close()
+        let second = try open(file)
+        second.close()
+        XCTAssertEqual(EditorCore.recentFiles.filter { ($0.path as NSString).lastPathComponent == "private-var.txt" }.map(\.path), [file.path])
+        let folder = (file.path as NSString).deletingLastPathComponent + "/"
+        XCTAssertEqual(EditorCore.recentFolders.filter { $0.path.hasSuffix(String(folder.dropFirst())) }.map(\.path), [folder])
+    }
+
     // MARK: - 上次的位置（原版 CMruListener::OnAfterLoad）
 
     func testCaretAndTopLineRestoredOnReopen() throws {

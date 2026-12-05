@@ -82,6 +82,16 @@ core::Text ToText(NSString *s)
 	return t;
 }
 
+// 第 70 步（差異表 51）：/private/var・/private/tmp・/private/etc の文書は /var 等のパスで持つ（Finder・NSTemporaryDirectory と同じ。
+// 開き方で /var と /private/var が混ざると「最近使ったファイル・フォルダー」に同じものが 2 つ並ぶ）
+NSString *DocumentPath(NSString *path)
+{
+	for (NSString *top in @[ @"/private/var/", @"/private/tmp/", @"/private/etc/" ]) {
+		if ([path hasPrefix:top]) return [path substringFromIndex:8];	// "/private" を外す
+	}
+	return path;
+}
+
 NSString *ToNSString(const core::Text& t)
 {
 	return [NSString stringWithCharacters:reinterpret_cast<const unichar *>(t.data()) length:t.size()];
@@ -2257,7 +2267,7 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 			return ask(current, previous) == YES;
 		};
 	}
-	return FromCore(_doc->Open(ToText(path), options));
+	return FromCore(_doc->Open(ToText(DocumentPath(path)), options));
 }
 
 - (nullable ECRestoredView *)restoredView
@@ -2284,12 +2294,12 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 	options.encoding = static_cast<core::Encoding>(encoding);
 	options.bom = (bom == YES);
 	options.eol = static_cast<core::Eol>(eol);
-	return FromCore(_doc->SaveAs(ToText(path), options));
+	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
 }
 
 - (ECResult)saveToPath:(NSString *)path
 {
-	return FromCore(_doc->SaveAs(ToText(path)));
+	return FromCore(_doc->SaveAs(ToText(DocumentPath(path))));
 }
 
 - (ECResult)save

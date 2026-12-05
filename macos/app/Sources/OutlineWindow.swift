@@ -224,6 +224,10 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
             treeView.dataSource = fileTreeData
             treeView.delegate = fileTreeData
             treeView.reloadData()
+            // 第 70 步（差異表 50）：最初の項目を選ぶ（開かない。原版はツリーにフォーカスが来ると先頭の項目が選ばれる）
+            if treeView.selectedRow < 0 && treeView.numberOfRows > 0 {
+                treeView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+            }
         } else if result.isTree {
             treeView.dataSource = treeData
             treeView.delegate = treeData
