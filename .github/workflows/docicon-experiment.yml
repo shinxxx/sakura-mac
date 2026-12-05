@@ -56,6 +56,20 @@ jobs:
           make_app utisolo "<dict><key>CFBundleTypeName</key><string>T0</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconFile</key><string>Doc</string></dict>" ""
           make_app extuti "$E<key>LSItemContentTypes</key><array><string>public.plain-text</string></array><key>CFBundleTypeIconFile</key><string>Doc</string></dict>" ""
           sudo rm -rf /Library/Caches/com.apple.iconservices.store 2>/dev/null; sudo killall iconservicesagent iconservicesd 2>/dev/null; sleep 3
+          make_app ctrl "<dict><key>CFBundleTypeName</key><string>ZZQ</string><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleTypeExtensions</key><array><string>zzq</string></array><key>CFBundleTypeIconFile</key><string>Doc</string><key>LSHandlerRank</key><string>Owner</string></dict>" ""
+          echo hi > $W/ctrl.zzq
+          cat > /tmp/ctrl.swift <<'SW'
+          import AppKit
+          import UniformTypeIdentifiers
+          let f = CommandLine.arguments[1]
+          let a = NSWorkspace.shared.icon(forFile: f), g = NSWorkspace.shared.icon(for: .data)
+          let r = NSBitmapImageRep(data: a.tiffRepresentation!)!
+          try! r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "/tmp/ctrl.png"))
+          print("CTRL handler:", NSWorkspace.shared.urlForApplication(toOpen: URL(fileURLWithPath: f))?.lastPathComponent ?? "-", "tiff equal generic:", a.tiffRepresentation == g.tiffRepresentation)
+          SW
+          sed -i '' 's/^          //' /tmp/ctrl.swift
+          xcrun swift /tmp/ctrl.swift $W/ctrl.zzq || true
+          echo "==BEGIN ctrl=="; base64 -i /tmp/ctrl.png; echo "==END=="
           for n in sysgen utiicon extonly extsolo utisolo extuti; do
             /tmp/setdef com.example.docicon.$n
             # 既定 App で（OpenWith なし）
