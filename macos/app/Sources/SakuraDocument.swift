@@ -348,10 +348,11 @@ final class SakuraDocument: NSDocument {
                            check.lostLine + 1, check.lostColumn + 1, check.lostCharacter, check.lostCharCode)
         }
         let alert = Self.yesNoCancelAlert(
-            message: String(format: L10n.tr("文字エンコード %@ で保存しようとしていますが、文字コード変換により一部の文字情報が失われます。",
-                                                      comment: "STR_CODECHECKER_CONFORM_LOSESOME"),
+            // 第 70 步（差異表 21）：原版と同じく「…ますが、」で改行する（原版 STR_CODECHECKER_CONFORM_LOSESOME の \r\n）
+            message: String(format: L10n.tr("文字エンコード %@ で保存しようとしていますが、", comment: "STR_CODECHECKER_CONFORM_LOSESOME"),
                             EditorCore.name(ofEncoding: encoding)),
-            information: L10n.tr("保存処理を続行しますか？", comment: "STR_CODECHECKER_CONFORM_LOSESOME") + "\n" + place + "\n"
+            information: L10n.tr("文字コード変換により一部の文字情報が失われます。", comment: "STR_CODECHECKER_CONFORM_LOSESOME") + "\n"
+                + L10n.tr("保存処理を続行しますか？", comment: "STR_CODECHECKER_CONFORM_LOSESOME") + "\n" + place + "\n"
                 + L10n.tr("キャンセル=該当位置に移動", comment: "STR_CODECHECKER_CONFORM_LOSESOME"))
         present(alert, completion: completion)
     }

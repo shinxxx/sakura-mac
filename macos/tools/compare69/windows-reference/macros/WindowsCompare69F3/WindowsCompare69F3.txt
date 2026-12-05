@@ -13,6 +13,7 @@ InsFile(euc-crlf.txt,2)=head|ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>日本語ひ�
 InsFile(utf8-crlf.txt,0)=head|ASCII abc 123 ~\ !"#$%&'()*+,-./<CRLF>譌･譛ｬ隱槭��繧峨′縺ｪ繧ｫ繧ｿ繧ｫ繝頑ｼ｢蟄�<CRLF>蜊願ｧ抵ｽｶ�����ｶ��� ��ｶ��橸ｾ奇ｾ滂ｽｰ��｡��｢��｣<CRLF>險伜捷竭�竇｡��橸ｼ坂挨��｢笙ｪ繹ｱ<CRLF>ﾎ対槻鳶ｱﾎｲﾎｳ ﾐ籍岱漬ｰﾐｱﾐｲ<CRLF>邨ｵ譁��ｭ歴沽� ｮｷ驥主ｮｶ ﾃｩ ﾃ�<CRLF>caf @8:1
 InsFile.withSelection=aplain ascii only<CRLF>second line<CRLF>ef
 InsFile.missing=aplain ascii only<CRLF>second line<CRLF>ef
+dialog=改行コードが混在しています。<LF>現在の入力改行コード CRLF に統一しますか？
 dialog=file open error [D:\a\_temp\compare64-data\io69\not-exist.txt]<LF>
 file=put.code0.opt0 size=165 hex=41534349492061626320313233207e5c202122232425262728292a2b2c2d2e2f0d0a93fa967b8cea82d082e782aa82c8834a835e834a83698abf8e9a0d0a94bc8a70b6c0b6c520b6decadfb0a1a2a30d0a8b4c8d86874087558160817c816181ca81f4878a0d0a839f83a083a183bf83c083c1208440844184428470847184720d0a8a4795b68e9a3f203f96ec89c6203f203f0d0a6361663f206e613f7665203f203f0d0a
 file=put.code3.opt0 size=250 hex=410053004300490049002000610062006300200031003200330020007e005c0020002100220023002400250026002700280029002a002b002c002d002e002f000d000a00e5652c679e8a723089304c306a30ab30bf30ab30ca30226f575b0d000a004a53d28976ff80ff76ff85ff200076ff9eff8aff9fff70ff61ff62ff63ff0d000a00188af753602461215eff0dff2522e2ff6a2631320d000a00910392039303b103b203b30320001004110412043004310432040d000a00757d8765575b3dd800de200042d8b7dfce91b65b2000e9002000df000d000a00630061006600e90020006e006100ef00760065002000ff002000ac200d000a00

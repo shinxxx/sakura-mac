@@ -3451,7 +3451,8 @@ std::int32_t Document::ChangeTabWidth(std::int32_t columns)
 	const std::int32_t nTab = static_cast<std::int32_t>(d.tabSpaceCur);
 	if (0 < columns && nTab != columns) {
 		d.tabSpaceCurTemp = true;
-		d.tabSpaceCur = CKetaXInt(columns);
+		// 第 70 步（差異表 15）：原版 v2.4.3 は 64 以上を受け付けず、TAB 幅はタイプ別設定の値に戻る（64・65・100 の後は 4）
+		d.tabSpaceCur = CKetaXInt(columns < TABSPACE_MAX ? columns : static_cast<int>(d.typeConfig.m_nTabSpace));
 		d.DoLayout();
 		// 「折り返さない」の最大幅は DoLayout で算出済み
 	}

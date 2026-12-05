@@ -1024,7 +1024,21 @@ extension EditorTextView {
         v.appName = AboutPanel.appName
         v.appPath = Bundle.main.bundlePath
         v.version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        // 第 70 步（差異表 16）：$n 無題の通し番号（原版は無題の窓を作るたびに 1 から振る番号）
+        if document.path.isEmpty { v.untitledNumber = Self.untitledNumber(for: document) }
         return v
+    }
+
+    /// 無題の文書の通し番号（最初に聞かれたときに 1 から振る。文書が閉じても番号は使い回さない）
+    private static var untitledNumbers: [ObjectIdentifier: Int] = [:]
+    private static var nextUntitledNumber = 1
+    static func untitledNumber(for document: EditorDocument) -> Int {
+        let key = ObjectIdentifier(document)
+        if let n = untitledNumbers[key] { return n }
+        let n = nextUntitledNumber
+        nextUntitledNumber += 1
+        untitledNumbers[key] = n
+        return n
     }
 }
 

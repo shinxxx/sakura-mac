@@ -354,3 +354,15 @@ TEST_F(MacEditTest, RecordCaretStepIsAnUndoStep)
 	EXPECT_EQ(u"abc", m_doc->GetText());
 	EXPECT_TRUE(m_doc->CanUndo());	// SetText の編集は残る
 }
+
+// 第 70 步（差異表 15）：マクロの ChangeTabWidth は 64 以上を受け付けない（原版 v2.4.3：タイプ別設定の TAB 幅に戻る）
+TEST_F(MacEditTest, ChangeTabWidthRejectsWideTabs)
+{
+	const std::int32_t base = m_doc->ChangeTabWidth(0);
+	EXPECT_EQ(base, m_doc->ChangeTabWidth(8));
+	EXPECT_EQ(8, m_doc->ChangeTabWidth(63));
+	EXPECT_EQ(63, m_doc->ChangeTabWidth(64));
+	EXPECT_EQ(base, m_doc->ChangeTabWidth(0));
+	EXPECT_EQ(base, m_doc->ChangeTabWidth(-1));
+	EXPECT_EQ(base, m_doc->ChangeTabWidth(0));
+}

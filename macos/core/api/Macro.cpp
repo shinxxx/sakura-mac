@@ -759,6 +759,17 @@ Text PrepareJScriptMacro(const Text& src)
 		if (k >= 1 && isPunct(k - 1, u".")) {
 			if (!(k >= 2 && isIdent(k - 2, u"Editor"))) continue;
 		}
+		// 第 70 步（差異表 17）：typeof Editor.Xxx・typeof Xxx は原版（JScript の COM のメソッド）では "unknown"
+		{
+			const bool member = k >= 2 && isPunct(k - 1, u".");
+			const size_t kt = member ? k - 3 : k - 1;
+			if (k >= (member ? 3u : 1u) && isIdent(kt, u"typeof") && !isPunct(k + 1, u"(")) {
+				out.append(src, copied, toks[kt].begin - copied);
+				out += u"\"unknown\"";
+				copied = t.end;
+				continue;
+			}
+		}
 		// すでに呼び出し
 		if (isPunct(k + 1, u"(")) continue;
 		// 代入・オブジェクトのキーなどは変えない（「GetFilename = 1」「{ GetFilename: 1 }」）

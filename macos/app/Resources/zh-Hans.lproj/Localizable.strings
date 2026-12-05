@@ -595,7 +595,8 @@
 /* STR_ERR_DLGEDITWND13 */
 "文字:\t\t%@ (%@)\n\nSJIS:\t\t%@\nJIS:\t\t%@\nEUC:\t\t%@\nLatin1:\t\t%@\nUTF-16:\t\t%@\nUTF-8:\t\t%@\nCESU-8:\t\t%@" = "字符:\t\t%@ (%@)\n\nSJIS:\t\t%@\nJIS:\t\t%@\nEUC:\t\t%@\nLatin1:\t\t%@\nUTF-16:\t\t%@\nUTF-8:\t\t%@\nCESU-8:\t\t%@";
 /* STR_CODECHECKER_CONFORM_LOSESOME */
-"文字エンコード %@ で保存しようとしていますが、文字コード変換により一部の文字情報が失われます。" = "正在保存为%@编码，编码转换会导致部分字符信息丢失。";
+"文字エンコード %@ で保存しようとしていますが、" = "正在保存为%@编码...";
+"文字コード変換により一部の文字情報が失われます。" = "编码转换会导致部分字符信息丢失。";
 /* STR_ERR_MACRO_ENCODING */
 "文字コードの変換に失敗しました。\nBOM付きUTF-8またはShift_JIS等で保存されているか確認してください。\n\n%@" = "字符编码转换失败。\n请确认文件是否以带BOM的UTF-8或Shift_JIS等编码保存。\n\n%@";
 /* IDD_SETCHARSET */
