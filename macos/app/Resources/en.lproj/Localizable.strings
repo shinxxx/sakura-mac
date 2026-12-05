@@ -346,6 +346,8 @@
 "ビルド" = "Build";
 /* F_FILE_TOPMENU */
 "ファイル" = "File";
+/* 共通設定 > ファイル：排他制御を隠した组框の題（Mac 版） */
+"ファイルの監視" = "File Monitoring";
 /* STR_IMPEXP_OK_EXPORT */
 "ファイルをエクスポートしました。\n\n" = "Exported to the file\n\n";
 /* STR_ERR_CEDITVIEW_CMD28 */

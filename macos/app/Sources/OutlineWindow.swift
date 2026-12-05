@@ -812,9 +812,14 @@ final class OutlineTreeView: NSOutlineView {
         setAccessibilityIdentifier("IDC_TREE_FL_outline")
     }
 
+    /// fitColumn の中（列・一覧の幅を変えると tile が呼ばれる）
+    private var fitting = false
+
     /// 列の幅を見えている項目の文字が全部入る幅にする（原版の TreeView は横にスクロールして全部見える）
     func fitColumn() {
-        guard let column = outlineTableColumn else { return }
+        guard !fitting, let column = outlineTableColumn else { return }
+        fitting = true
+        defer { fitting = false }
         var width: CGFloat = 0
         for row in 0..<numberOfRows {
             guard let label = (item(atRow: row) as? OutlineTreeItem)?.node.label ?? (item(atRow: row) as? FileTreeNode)?.label else { continue }
@@ -826,7 +831,16 @@ final class OutlineTreeView: NSOutlineView {
         column.width = max(width, visible - 4)
         // 第 68 步：一覧の幅も列に合わせる（長いパスは横にスクロールして全部見える。原版の TreeView と同じ）
         let total = column.width + intercellSpacing.width
+        contentWidth = total
         if abs(frame.width - max(total, visible)) > 0.5 { setFrameSize(NSSize(width: max(total, visible), height: frame.height)) }
+    }
+
+    /// 項目の文字が全部入る一覧の幅（fitColumn で測る）
+    private var contentWidth: CGFloat = 0
+
+    /// スクロールビューが一覧を見える幅に合わせて縮めても、項目の文字が全部入る幅より狭くしない
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(NSSize(width: max(newSize.width, contentWidth), height: newSize.height))
     }
 
     /// 項目の文字が全部見える幅か（测试用：一番長い項目の文字の右端 ≦ 一覧の幅）
@@ -840,6 +854,18 @@ final class OutlineTreeView: NSOutlineView {
 
     override func reloadData() {
         super.reloadData()
+        fitColumn()
+    }
+
+    /// 第 68 步の確認で NG（第 38 項）：長いパスが途中までしか見えなかった（一覧の幅が後から縮められた・
+    /// 項目だけ読み直したとき測っていなかった）。並べ直すたび・項目を読み直すたびに測る
+    override func tile() {
+        super.tile()
+        fitColumn()
+    }
+
+    override func reloadItem(_ item: Any?, reloadChildren: Bool) {
+        super.reloadItem(item, reloadChildren: reloadChildren)
         fitColumn()
     }
 

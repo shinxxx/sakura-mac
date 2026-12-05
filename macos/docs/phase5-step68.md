@@ -32,3 +32,11 @@
 ## compare64-check
 
 `tools/compare64/check_fixed.py` 加上 `check_dialogs`：比较 Windows 版・Mac 版对话框的导出，检查上面第 31〜37、39〜46、48〜50 项（85 处）。导出（`Step64DumpTests`）也改了：列表・组框的可用状态按实际导出，多列列表写列数，履歴とお気に入り 写所有标签的行。
+
+## 集中确认（第 65〜68 步）后的修正（2026-12-05）
+
+- 第 38 项 NG：文件树的长路径滚到最右也看不全。一覧の幅は fitColumn で広げても、後から縮められることがあった（スクロールビューが見える幅に合わせる・項目だけ読み直す）。`OutlineTreeView` が `setFrameSize` で文字の入る幅より狭くしない、`tile`・`reloadItem` のたびに測る。测试：`FileTreeTests.testLongPathScrollsToTheEnd`（開いたとき・窓口を広げた／狭めた後・項目を開いた後に、右端までスクロールすると最後の文字が見える）
+- 共通設定 > ファイル：排他制御を隠した组框の題を「ファイルの監視」に、组框の下の空白をなくした（`hideAndCollapse` が组框も縮める）。测试：`CommonSettingsTests.testHiddenWindowsOnlySettings`
+- 検索・置換・Grep 等の正規表現ライブラリの版：Mac 版には DLL がないので「bregonig.dll」の「.dll」を出さない（「bregonig Ver.4.20 with Onigmo 6.2.0」）。测试：核心库 `MacSearchTest`
+- 共通設定 > ウィンドウ「グループボタン数」の上下ボタン：原版と同じ（変えない）
+- 集中确认の截图を全自動に：`run-tests.sh --manual-check`（界面测试 `testManualCheck`）。[testing.md](testing.md)

@@ -387,6 +387,10 @@
     "en": "Commit",
     "zh": "提交"
   },
+  "ファイルの監視": {
+    "en": "File Monitoring",
+    "zh": "文件监视"
+  },
   "再実行": {
     "en": "Try Again",
     "zh": "重新执行"

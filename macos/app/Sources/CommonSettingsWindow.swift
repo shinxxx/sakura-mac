@@ -877,7 +877,14 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
             if let buddy = controls[id], moving.contains(where: { $0 === buddy }) { moving.append(stepper) }
         }
         for target in moving { target.frame.origin.y -= next - top }
+        // 第 68 步の確認：组框の中を詰めたら组框も縮める（下に空白を残さない）
+        if let box { box.frame.size.height -= next - top }
     }
+
+    /// 组框の題（key は原版の題）
+    func groupTitle(_ key: String) -> String? { groups[key]?.title }
+
+    func setGroupTitle(_ key: String, _ title: String) { groups[key]?.title = title }
 
     /// ShowWindow + EnableWindow（原版 CPropBackup 的 ShowEnable）
     func showEnable(_ id: String, show: Bool, enable: Bool) {

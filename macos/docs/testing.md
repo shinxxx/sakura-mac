@@ -25,7 +25,13 @@ git checkout macos
 git pull
 macos/tools/run-tests.sh            # 全部
 macos/tools/run-tests.sh --no-ui    # 不跑界面测试
+macos/tools/run-tests.sh --manual-check   # 集中确认用的截图（只跑 testManualCheck）
 ```
+
+集中确认（用户 2026-12-05 要求尽量全自动）：`--manual-check` 只跑界面测试 `testManualCheck`，App 用测试模式（设置在临时目录）
+自动打开菜单・对话框・设定画面・文件树等，截图和文字记录（notes-*）按名字放进结果文件夹的 `manual-check/`。
+不需要用户在 Mac 上点「允许」（不用 computer use）。Claude 用 device 的文件夹工具把截图取到云端逐张查看，再附在报告里。
+以后的集中确认在 `testManualCheck` 里加项目。
 
 需要 Xcode、CMake、XcodeGen（`brew install xcodegen cmake`）。不需要开发者账号：测试用本机签名（ad-hoc）。
 `xcode-select` 指向 Command Line Tools 时，脚本自动改用 `/Applications` 里的 Xcode（只在这次运行里，不改系统设置）。

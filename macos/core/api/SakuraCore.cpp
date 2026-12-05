@@ -5173,7 +5173,11 @@ Text RegexpVersion()
 	CBregexp cRegexp;
 	if (!InitRegexp(nullptr, cRegexp, false)) return Text();
 	const WCHAR* p = cRegexp.GetVersionW();
-	return p ? Text(p) : Text();
+	if (!p) return Text();
+	// 第 68 步の確認（2026-12-05 shin）：Mac 版には DLL がないので「bregonig.dll Ver.4.20 …」の「.dll」を出さない
+	Text version(p);
+	for (size_t pos; (pos = version.find(u".dll")) != Text::npos;) version.erase(pos, 4);
+	return version;
 }
 
 //! 查找文字标记用的条件（每次绘制一行都要用，编译好留着）
