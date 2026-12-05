@@ -100,6 +100,11 @@ final class Step69DumpTests: XCTestCase {
         let shots = outDir.appendingPathComponent("shots")
         try FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true)
         var lines: [String] = []
+        // コマンド一覧の弹出菜单は出さずに記録する（上の menuObserver が働かないときにも止まらないように）
+        var allFunctionsItems: Int?
+        let savedPopUp = EditorTextView.popUpAllFunctions
+        EditorTextView.popUpAllFunctions = { menu, _, _ in allFunctionsItems = menu.numberOfItems }
+        defer { EditorTextView.popUpAllFunctions = savedPopUp }
         for row in rows {
             let f = row.components(separatedBy: " ")
             let name = f[0], code = Int(f[1]) ?? 0
@@ -122,8 +127,21 @@ final class Step69DumpTests: XCTestCase {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString("CLIPBOARD-BEFORE", forType: .string)
             var modalLines: [String] = []
+            // 弹出菜单（F_MENU_ALLFUNC など。原版の #32768）は閉じるまで戻らないので、記録して閉じる（第 69 步 CI で 2 時間止まった）
+            var trackingMenu: NSMenu?
+            let menuObserver = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
+                MainActor.assumeIsolated {
+                    guard let menu = note.object as? NSMenu, menu.supermenu == nil, menu !== NSApp.mainMenu else { return }
+                    trackingMenu = menu
+                }
+            }
             let timer = Timer(timeInterval: 0.25, repeats: true) { _ in
                 MainActor.assumeIsolated {
+                    if let menu = trackingMenu {
+                        trackingMenu = nil
+                        modalLines.append("window class=menu items=\(menu.numberOfItems)")
+                        menu.cancelTracking()
+                    }
                     guard let modal = NSApp.modalWindow else { return }
                     modalLines.append(Self.windowLine(modal, prefix: "modal:"))
                     if let panel = modal as? NSSavePanel { panel.cancel(nil) } else { NSApp.stopModal(withCode: .cancel) }
@@ -136,6 +154,8 @@ final class Step69DumpTests: XCTestCase {
             _ = CommandTable.perform(code, from: target)
             RunLoop.main.run(until: Date().addingTimeInterval(1.5))
             timer.invalidate()
+            NotificationCenter.default.removeObserver(menuObserver)
+            if let n = allFunctionsItems { modalLines.append("window class=menu items=\(n)"); allFunctionsItems = nil }
             lines += snapshot(extra: modalLines)
             if Self.shotSet.contains(name), let window, window.isVisible {
                 try? Self.jpeg(window, shots.appendingPathComponent("\(name).jpg"))

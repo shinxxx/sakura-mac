@@ -19,6 +19,11 @@ on:
         description: 'Windows 原版（compare64-windows・compare69-windows）も動かして出力を作り直す'
         type: boolean
         default: false
+      mac_macros:
+        # 第 69 步：compare69-mac で動かすマクロの名前の始め（Mac 版はマクロが遅いので、やり直すときは一部だけ動かせるように）
+        description: 'compare69-mac で動かすマクロの名前の始め'
+        type: string
+        default: 'WindowsCompare69'
 
 jobs:
   # 与 build-sakura.yml 的 check-encoding 相同的规则：Mac 版新增的 .cpp / .h / .mm 必须是带 BOM 的 UTF-8
@@ -884,7 +889,7 @@ jobs:
         working-directory: macos/app
         run: |
           set -o pipefail
-          TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP69_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS=WindowsCompare69 \
+          TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP69_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS="${{ inputs.mac_macros || 'WindowsCompare69' }}" \
           TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare69-mac" xcodebuild \
             -project SakuraMac.xcodeproj \
             -scheme SakuraMac \

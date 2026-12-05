@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Zlib
 //
 // 第 69 步（再一次全面对照）：ファイルの読み書きの続き（第 64 步の WindowsCompare64F.js にないもの）を Windows 版と Mac 版で比べる。
+// F3：PutFile・InsFile（第 69 步 CI：Mac 版で止まったので F3〜F5 に分けた）
 // ・compare64-data/io69/ の各ファイル（make_data69.py が作る：文字コードの宣言・短い文字・NUL・UTF-32・CR だけの改行・長い行等）を
 //   自動判別で開き、文字・行数・文字コード・改行コードを書いてそのまま保存
 // ・BOM の有無（ChgCharSet の 2 番目の引数）× Unicode 系の文字コードで保存
@@ -107,74 +108,6 @@ section("PutFile・InsFile", function () {
 	Editor.MoveCursor(1, 2, 0); Editor.MoveCursor(2, 2, 1);
 	try { Editor.InsFile(io("ascii.txt"), 0, 0); put("InsFile.withSelection", docText()); } catch (e5) { put("InsFile.withSelection", "error=" + e5.message); }
 	try { Editor.InsFile(io("not-exist.txt"), 0, 0); put("InsFile.missing", docText()); } catch (e6) { put("InsFile.missing", "error=" + e6.message); }
-});
-
-section("パス", function () {
-	openFile(io("path-test.txt"));
-	v("GetFilename", function () { return Editor.GetFilename(); });
-	v("GetSaveFilename", function () { return Editor.GetSaveFilename(); });
-	var P = ["$F", "$f", "$g", "$/", "$N", "$n", "$E", "$e", "$b", "${N?NAMED$:NONAME$}", "${U?MOD$:CLEAN$}", "${R?RO$:RW$}"];
-	for (var i = 0; i < P.length; i++) {
-		var p = P[i];
-		v("ExpandParameter(" + p + ")", function () { return Editor.ExpandParameter(p); });
-	}
-	var C = ["CopyPath", "CopyDirPath", "CopyFilename", "CopyTag"];
-	for (var j = 0; j < C.length; j++) {
-		var c = C[j];
-		Editor.MoveCursor(1, 3, 0);
-		v(c, function () { Editor.SetClipboard(0, "-"); Editor[c](); return Editor.GetClipboard(0); });
-	}
-	Editor.MoveCursor(1, 1, 0);
-	v("InsertFileUsedRecently", function () { Editor.InsertFileUsedRecently(); return Editor.GetLineStr(1); });
-	Editor.Undo();
-	Editor.MoveCursor(1, 1, 0);
-	v("InsertFolderUsedRecently", function () { Editor.InsertFolderUsedRecently(); return Editor.GetLineStr(1); });
-	Editor.Undo();
-	// 変更してから
-	Editor.InsText("x");
-	v("ExpandParameter.modified", function () { return Editor.ExpandParameter("${U?MOD$:CLEAN$}"); });
-	Editor.Undo();
-	v("ExpandParameter.undone", function () { return Editor.ExpandParameter("${U?MOD$:CLEAN$}"); });
-	// 無題
-	closeClean();
-	var Q = ["$F", "$f", "$g", "$/", "$N", "$n", "$E", "$e"];
-	for (var k = 0; k < Q.length; k++) {
-		var q = Q[k];
-		v("untitled.ExpandParameter(" + q + ")", function () { return Editor.ExpandParameter(q); });
-	}
-	v("untitled.GetFilename", function () { return Editor.GetFilename(); });
-	v("untitled.CopyPath", function () { Editor.SetClipboard(0, "-"); Editor.CopyPath(); return Editor.GetClipboard(0); });
-	v("untitled.CopyFilename", function () { Editor.SetClipboard(0, "-"); Editor.CopyFilename(); return Editor.GetClipboard(0); });
-});
-
-section("読み取り専用", function () {
-	openFile(io("path-test.txt"));
-	Editor.ViewMode();
-	v("ViewMode.R", function () { return Editor.ExpandParameter("${R?RO$:RW$}"); });
-	Editor.InsText("ZZ");
-	v("ViewMode.InsText", function () { return docText(); });
-	Editor.ViewMode();
-	Editor.ReadOnly();
-	v("ReadOnly.R", function () { return Editor.ExpandParameter("${R?RO$:RW$}"); });
-	Editor.InsText("YY");
-	v("ReadOnly.InsText", function () { return docText(); });
-	Editor.ReadOnly();
-	v("ReadOnly.off", function () { return Editor.ExpandParameter("${R?RO$:RW$}"); });
-});
-
-section("改行コードの変換して保存", function () {
-	openFile(DATA + SEP + "io" + SEP + "mixed-eol.txt");
-	var EO = [0, 1, 2, 3, 4, -1];
-	for (var e = 0; e < EO.length; e++) {
-		try { Editor.FileSaveAs(out("mixed.eolarg" + EO[e]), -1, EO[e]); put("FileSaveAs.eol(" + EO[e] + ")", "ok"); } catch (ex) { put("FileSaveAs.eol(" + EO[e] + ")", "error=" + ex.message); }
-		openFile(DATA + SEP + "io" + SEP + "mixed-eol.txt");
-	}
-	// 文字コードの引数が範囲外
-	var CO = [9, 10, 98, 99, 12000, 65001, 932];
-	for (var c = 0; c < CO.length; c++) {
-		openFile(DATA + SEP + "io" + SEP + "utf8-crlf.txt");
-		try { Editor.FileSaveAs(out("utf8.codearg" + CO[c]), CO[c], 0); put("FileSaveAs.code(" + CO[c] + ")", "code=" + Editor.GetCharCode()); } catch (ex2) { put("FileSaveAs.code(" + CO[c] + ")", "error=" + ex2.message); }
-	}
 });
 
 closeClean();
