@@ -16,7 +16,7 @@ import XCTest
 ///   toolbar.txt      : ツールバーのボタン
 ///   dialogs/<名前>.txt・.png : 機能番号で開く対話框・共通設定・タイプ別設定の全ページ
 final class Step64DumpTests: XCTestCase {
-    private static var outDir: URL {
+    static var outDir: URL {
         if let path = ProcessInfo.processInfo.environment["SAKURA_STEP64_OUT"] { return URL(fileURLWithPath: path) }
         return FileManager.default.temporaryDirectory.appendingPathComponent("sakura-step64-mac")
     }
@@ -77,22 +77,22 @@ final class Step64DumpTests: XCTestCase {
         let view = try openSample()
         let menu = MainMenuBuilder.build(installingAppMenus: false)
         var lines = ["== sample.cpp"]
-        dumpMenu(menu, indent: "", view: view, into: &lines)
+        Self.dumpMenu(menu, indent: "", view: view, into: &lines)
         try write(lines, "menu-main.txt")
     }
 
-    private func dumpMenu(_ menu: NSMenu, indent: String, view: EditorTextView, into lines: inout [String]) {
+    static func dumpMenu(_ menu: NSMenu, indent: String, view: EditorTextView, into lines: inout [String]) {
         menu.delegate?.menuNeedsUpdate?(menu)
         for item in menu.items {
             if item.isSeparatorItem { lines.append(indent + "----"); continue }
             // 第 67 步：先に判定する（validateMenuItem で状態の名前に変わる。原版 SetMenuFuncSel）
-            let enabled = item.submenu == nil || (item.action != nil && item.target != nil) ? isEnabled(item, view: view) : true
+            let enabled = item.submenu == nil || (item.action != nil && item.target != nil) ? Self.isEnabled(item, view: view) : true
             var s = indent + Self.esc(item.title)
             if !item.keyEquivalent.isEmpty { s += "\\t" + Self.keyText(item) }
             if let submenu = item.submenu {
                 // 子菜单の灰色（第 67 步：登録済みマクロ。原版 CheckFreeSubMenu）
                 lines.append(s + (enabled ? "" : " [grayed]") + " >")
-                dumpMenu(submenu, indent: indent + "  ", view: view, into: &lines)
+                Self.dumpMenu(submenu, indent: indent + "  ", view: view, into: &lines)
                 continue
             }
             if !enabled { s += " [grayed]" }
@@ -102,7 +102,7 @@ final class Step64DumpTests: XCTestCase {
     }
 
     /// 応答チェーン（編集画面 → 窓口 → 書類 → 書類コントローラ → App）で動作を持つものの validateMenuItem
-    private func isEnabled(_ item: NSMenuItem, view: EditorTextView) -> Bool {
+    static func isEnabled(_ item: NSMenuItem, view: EditorTextView) -> Bool {
         guard let action = item.action else { return false }
         var chain: [AnyObject] = []
         if let target = item.target { chain.append(target as AnyObject) }
@@ -123,7 +123,7 @@ final class Step64DumpTests: XCTestCase {
         return false
     }
 
-    private static func keyText(_ item: NSMenuItem) -> String {
+    static func keyText(_ item: NSMenuItem) -> String {
         var s = ""
         let m = item.keyEquivalentModifierMask
         if m.contains(.control) { s += "⌃" }
@@ -145,7 +145,7 @@ final class Step64DumpTests: XCTestCase {
             lines = ["none"]
         }
         try write(lines, "toolbar.txt")
-        try shot(window, Self.outDir.appendingPathComponent("editor-window.png"))
+        try Self.shot(window, Self.outDir.appendingPathComponent("editor-window.png"))
         var children: [String] = []
         for sub in window.contentView?.subviews ?? [] {
             children.append("child class=\(type(of: sub)) visible=\(sub.isHidden ? 0 : 1) size=\(Int(sub.frame.width)),\(Int(sub.frame.height)) id=\(sub.accessibilityIdentifier())")
@@ -153,7 +153,7 @@ final class Step64DumpTests: XCTestCase {
         try write(children, "editor-children.txt")
     }
 
-    private static func find<T: NSView>(_ root: NSView?, _ type: T.Type) -> T? {
+    static func find<T: NSView>(_ root: NSView?, _ type: T.Type) -> T? {
         guard let root else { return nil }
         if let v = root as? T { return v }
         for sub in root.subviews { if let v = find(sub, type) { return v } }
@@ -283,13 +283,13 @@ final class Step64DumpTests: XCTestCase {
                 let page = sheet.page(i)
                 lines.append("page \(i) \(Self.esc(sheet.dialogs.pages[i].title ?? sheet.pageName(i)))")
                 lines += Self.dumpView(page.view, scale: (PropPage.scaleX, PropPage.scale))
-                try? shot(window, dialogDir.appendingPathComponent(String(format: "%@-p%02d.png", name, i)))
+                try? Self.shot(window, dialogDir.appendingPathComponent(String(format: "%@-p%02d.png", name, i)))
             }
         } else if let content = window.contentView {
             // PropPage の対話框（原版のテンプレート）なら対話框単位も
             let isProp = Self.find(content, PropFlippedView.self) != nil
             lines += Self.dumpView(content, scale: isProp ? (PropPage.scaleX, PropPage.scale) : nil)
-            try? shot(window, dialogDir.appendingPathComponent("\(name).png"))
+            try? Self.shot(window, dialogDir.appendingPathComponent("\(name).png"))
         }
         if let favorite = FavoriteDialog.current, favorite.window === window { lines = Self.fillFavoriteTabs(lines, favorite) }
         return lines
@@ -311,7 +311,7 @@ final class Step64DumpTests: XCTestCase {
         return result
     }
 
-    private func shot(_ window: NSWindow, _ url: URL) throws {
+    static func shot(_ window: NSWindow, _ url: URL) throws {
         guard let view = window.contentView else { return }
         view.layoutSubtreeIfNeeded()
         view.display()
@@ -338,12 +338,15 @@ final class Step64DumpTests: XCTestCase {
 
     /// MacroSamples/WindowsCompare64*.js を実行し、結果の文書とメッセージボックスの文字を macros/<名前>.txt に書く。
     /// %DATA% はマクロ用のデータ（compare64/data を一時フォルダーにコピーしたもの）、%OUT% は書き出すフォルダー（Windows 版も同じ置き換え）
+    /// 第 69 步：実行するマクロの名前の始め（SAKURA_STEP64_MACROS。既定は WindowsCompare64。第 69 步の CI は WindowsCompare69）
+    static var macroPrefix: String { ProcessInfo.processInfo.environment["SAKURA_STEP64_MACROS"] ?? "WindowsCompare64" }
+
     func testMacros() throws {
         let macroDir = Self.outDir.appendingPathComponent("macros")
         try FileManager.default.createDirectory(at: macroDir, withIntermediateDirectories: true)
         let samples = try XCTUnwrap(Bundle(for: Self.self).resourceURL?.appendingPathComponent("MacroSamples"))
         let names = try FileManager.default.contentsOfDirectory(atPath: samples.path)
-            .filter { $0.hasPrefix("WindowsCompare64") && $0.hasSuffix(".js") }.sorted()
+            .filter { $0.hasPrefix(Self.macroPrefix) && $0.hasSuffix(".js") }.sorted()
         let data = TestCore.home.appendingPathComponent("step64/data")
         try? FileManager.default.removeItem(at: data)
         if FileManager.default.fileExists(atPath: samples.appendingPathComponent("compare64-data").path) {

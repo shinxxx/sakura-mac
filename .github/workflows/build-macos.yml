@@ -108,6 +108,22 @@ jobs:
       - name: Test
         run: ctest --test-dir build/mac-core --output-on-failure -j 4
 
+      # 第 69 步：全部のキーを変えた sakura.ini（macos/tools/compare69/perturbed.ini）を読んで書き出す（Windows 版は compare69-windows）
+      - name: Step 69 ini round trip
+        if: always()
+        run: |
+          mkdir -p compare69-mac-ini
+          SAKURA_STEP69_INI_IN="$GITHUB_WORKSPACE/macos/tools/compare69/perturbed.ini" SAKURA_STEP69_INI_OUT="$GITHUB_WORKSPACE/compare69-mac-ini/roundtrip.ini" \
+            build/mac-core/sakura_core_tests --gtest_filter='MacEnvTest.Step69PerturbedIniRoundTrip'
+          ls -la compare69-mac-ini
+
+      - name: Upload step 69 ini
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare69-mac-ini
+          path: compare69-mac-ini/
+
   # 第 36 步：性能测试。核心库用 Release 构建（App Store 版相同的优化），全部测试 + 大文件、超长行的计时（[PERF] 的行）
   core-perf-macos:
     needs: check-encoding
@@ -734,6 +750,170 @@ jobs:
         run: |
           ls compare64-windows compare64-mac
           python3 macos/tools/compare64/check_fixed.py compare64-windows compare64-mac
+
+  # 第 69 步（再一次全面对照）：命令の実際の動作（窓口・対話框・バーの状態）・状態ごとのメニュー・編集画面・sakura.ini の全部のキーの読み書き・
+  # マクロ（WindowsCompare69*.js：編集命令・マクロ関数の返す値・ファイル）を Windows 版で書き出す。差は失敗にしない（差異表 phase5-step69.md に書く）
+  compare69-windows:
+    needs: check-encoding
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          "$($rel.tagName) $($asset.name)"
+
+      - name: Dump
+        shell: powershell
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          & "$env:WINDIR\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File ./macos/tools/compare69/windows-dump69.ps1 -SakuraExe $exe -OutDir compare69-windows
+          if ($LASTEXITCODE -ne 0) { throw "windows-dump69.ps1 failed: $LASTEXITCODE" }
+
+      # マクロ（MacroSamples/WindowsCompare69*.js）。compare64-windows の Macros と同じ（%DATA%・%OUT%、止まったらやり直す、書いたファイルのバイト）
+      - name: Macros
+        if: always()
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          $data = (New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\compare64-data").FullName
+          Copy-Item -Recurse -Force macos/app/Tests/MacroSamples/compare64-data/* $data
+          $iniDir = Split-Path $exe
+          Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
+          foreach ($f in Get-ChildItem macos/app/Tests/MacroSamples -Filter 'WindowsCompare69*.js' | Sort-Object Name) {
+            $out = (New-Item -ItemType Directory -Force -Path "compare69-windows/macros/$($f.BaseName)").FullName
+            $js = [IO.File]::ReadAllText($f.FullName).Replace('%DATA%', $data.Replace('\', '\\')).Replace('%OUT%', $out.Replace('\', '\\'))
+            $tmp = Join-Path $env:RUNNER_TEMP $f.Name
+            [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
+            $iniBackup = (New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\ini-backup69-$($f.BaseName)").FullName
+            Get-ChildItem $iniDir -Filter '*.ini' | Copy-Item -Destination $iniBackup -Force
+            for ($try = 1; $try -le 2; $try++) {
+              if ($try -gt 1) {
+                Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
+                Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
+                Get-ChildItem $iniBackup -Filter '*.ini' | Copy-Item -Destination $iniDir -Force
+                Get-ChildItem $out | Remove-Item -Recurse -Force
+              }
+              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out -Minutes 15 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
+            }
+            $progress = Join-Path $out 'progress.log'
+            if (Test-Path $progress) { Write-Host "--- $($f.Name) progress (last 10)"; Get-Content $progress -Encoding Unicode | Select-Object -Last 10 | ForEach-Object { Write-Host $_ } }
+            $result = Join-Path $out "$($f.BaseName).txt"
+            $extra = @()
+            foreach ($w in (Get-ChildItem $out -File | Where-Object { $_.Name -notin @("$($f.BaseName).txt", 'macro.js', 'done.txt', 'error.txt', 'progress.log') -and $_.Extension -ne '.png' } | Sort-Object { $_.Name } -Culture '')) {
+              $b = [IO.File]::ReadAllBytes($w.FullName)
+              $hex = -join ($b | Select-Object -First 512 | ForEach-Object { $_.ToString('x2') })
+              $extra += "file=$($w.Name) size=$($b.Length) hex=$hex"
+            }
+            if ($extra.Count -gt 0 -and (Test-Path $result)) { [IO.File]::AppendAllText($result, "`n" + ($extra -join "`n"), (New-Object System.Text.UTF8Encoding $false)) }
+          }
+
+      - name: Print result
+        if: always()
+        shell: bash
+        run: |
+          tar czf compare69-windows.tgz --exclude=work --exclude='*.js' --exclude='progress.log' compare69-windows
+          echo "==BEGIN compare64=="; base64 -w 120 compare69-windows.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare69-windows
+          path: |
+            compare69-windows/*.txt
+            compare69-windows/*.ini
+            compare69-windows/menus/
+            compare69-windows/shots/
+            compare69-windows/display/
+            compare69-windows/macros/
+
+  # 第 69 步：Mac 版の同じ形の出力（App 単元テスト Step69DumpTests と Step64DumpTests.testMacros の WindowsCompare69*.js。差は失敗にしない）
+  compare69-mac:
+    needs: check-encoding
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: macos/app
+        run: xcodegen generate
+
+      - name: Dump
+        working-directory: macos/app
+        run: |
+          set -o pipefail
+          TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP69_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS=WindowsCompare69 \
+          TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare69-mac" xcodebuild \
+            -project SakuraMac.xcodeproj \
+            -scheme SakuraMac \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:SakuraMacTests/Step64DumpTests/testMacros \
+            -only-testing:SakuraMacTests/Step69DumpTests \
+            test
+
+      - name: Print result
+        if: always()
+        run: |
+          tar czf compare69-mac.tgz --exclude='*.js' compare69-mac
+          echo "==BEGIN compare64=="; base64 -b 120 -i compare69-mac.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare69-mac
+          path: compare69-mac/
+
+  # 第 69 步：両方の出力を比べて差を書く（macos/tools/compare69/compare69.py。差は失敗にしない）
+  compare69-report:
+    needs: [compare69-windows, compare69-mac, core-tests-macos]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: results
+
+      - name: Compare
+        run: |
+          ls results
+          python3 macos/tools/compare69/compare69.py results/compare69-windows results/compare69-mac results/compare69-mac-ini/roundtrip.ini report69
+          tar czf report69.tgz report69
+          echo "==BEGIN compare64=="; base64 -w 120 report69.tgz; echo "==END compare64=="
 
   # 第 46 步：バックアップファイル名を官方发布的 sakura.exe で作り、Mac 版の核心库测试（MacBackupTest.BackupWindowsComparison）と同じ期待値と比べる
   backup-windows:
