@@ -119,7 +119,7 @@ final class SakuraDocumentTests: XCTestCase {
         document.makeWindowControllers()
         documents.append(document)
         let w = try window(document)
-        let untitled = "(無題)\(MacroHost.untitledNumber(for: document.editor))"	// 第 72 步：通し番号つき
+        let untitled = "(無題)\(EditorTextView.untitledNumber(for: document.editor))"	// 第 72 步：通し番号つき
         XCTAssertEqual(document.displayName, untitled)
         XCTAssertEqual(w.title, untitled)
 

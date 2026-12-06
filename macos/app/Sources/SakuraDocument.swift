@@ -537,7 +537,7 @@ final class SakuraDocument: NSDocument {
             // 第 63 步：アウトプットウィンドウ（原版のタイトル ${w?…$:アウトプット$:…$}）
             if isOutputMode && fileURL == nil { return EditorCore.resourceString(34876) }	// STR_CAPTION_ACTIVE_OUTPUT
             // 第 72 步（差異表 4）：無題は通し番号つき「(無題)1」（原版のキャプション $n・タブ・ウィンドウ一覧の m_nId）
-            return fileURL == nil ? L10n.tr("(無題)", comment: "無題の文書の名前（原版 STR_NO_TITLE1）") + String(MacroHost.untitledNumber(for: editor)) : super.displayName
+            return fileURL == nil ? L10n.tr("(無題)", comment: "無題の文書の名前（原版 STR_NO_TITLE1）") + String(EditorTextView.untitledNumber(for: editor)) : super.displayName
         }
         set { super.displayName = newValue }
     }

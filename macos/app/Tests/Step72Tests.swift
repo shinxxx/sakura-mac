@@ -332,7 +332,7 @@ final class Step72Tests: XCTestCase {
         let document = SakuraDocument()
         document.makeWindowControllers()
         documents.append(document)
-        let number = MacroHost.untitledNumber(for: document.editor)
+        let number = EditorTextView.untitledNumber(for: document.editor)
         XCTAssertEqual("(無題)\(number)", document.displayName)
         let controller = try XCTUnwrap(document.editorWindowController)
         XCTAssertTrue(WindowListMenu.label(controller, index: 0).contains("(無題)\(number)"), WindowListMenu.label(controller, index: 0))

@@ -14,7 +14,7 @@ struct EditingDocument {
 
     /// 一覧の文字（原版 GetMenuFullLabel_WinListNoEscape）。index が -1 のときはアクセスキーなし
     func label(index: Int) -> String {
-        EditorCore.windowListLabel(path: path, untitledId: path.isEmpty && !isGrep ? MacroHost.untitledNumber(for: document) : -1, modified: document.isModified, encoding: document.encoding,
+        EditorCore.windowListLabel(path: path, untitledId: path.isEmpty && !isGrep ? EditorTextView.untitledNumber(for: document) : -1, modified: document.isModified, encoding: document.encoding,
                                    grepKey: isGrep ? view.sakuraDocument?.grepKey : nil, index: index)
     }
 

@@ -280,6 +280,12 @@ targets:
       - path: Sources/FavoriteDialog.swift
       - path: Sources/ProfileManager.swift
       - path: Sources/CommandLineOptions.swift
+      # 第 72 步：ファイルのドロップ、背景画像、開く前の警告、文字のドラッグ＆ドロップ、ダークモード
+      - path: Sources/DropFiles.swift
+      - path: Sources/BackgroundImage.swift
+      - path: Sources/OpenWarnings.swift
+      - path: Sources/TextDragDrop.swift
+      - path: Sources/DarkMode.swift
       # 第 30 步：第 18 步的编码样本（在 App 里打开再保存，字节不变）
       - path: ../core/tests/data/roundtrip
         type: folder

@@ -639,7 +639,7 @@ enum WindowListMenu {
         let view = controller.textView
         let document = controller.editorDocument
         let grep = view.sakuraDocument?.isGrepMode == true
-        return EditorCore.windowListLabel(path: document.path, untitledId: document.path.isEmpty && !grep ? MacroHost.untitledNumber(for: document) : -1, modified: document.isModified, encoding: document.encoding,
+        return EditorCore.windowListLabel(path: document.path, untitledId: document.path.isEmpty && !grep ? EditorTextView.untitledNumber(for: document) : -1, modified: document.isModified, encoding: document.encoding,
                                           grepKey: grep ? view.sakuraDocument?.grepKey : nil, index: index)
     }
 
