@@ -858,6 +858,14 @@ extension EditorTextView {
             indentBox(box, text: Self.firstLine(text), kind: .none)
             return
         }
+        // 第 74 步（第 73 步差異表 1）：行末より右のキャレット（フリーカーソル）では空白で埋めてから入れる
+        // （原版 Command_INSTEXT → InsertData_CEditView。キー入力の insertText と同じ）
+        if selection == nil, let o = caretLayoutOverride, o.line < document.layoutLineCount, o.x > Int(row(o.line).xs.last ?? 0) {
+            let end = document.insert(text, atLayout: o)
+            textChanged()
+            setCaretLayout(end)
+            return
+        }
         document.beginEdit()
         var at = caret
         if let box = boxRange {

@@ -83,7 +83,7 @@ final class SakuraDocument: NSDocument {
         let path = url.path
         // 用「最近使ったファイル」的历史：上次的编码、类型，打开后恢复光标（第 31 步。原版 CMruListener）
         let result = editor.open(path: path, encoding: encoding) { current, previous in
-            Self.askUsePreviousEncoding(path, current, previous)
+            Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
         }
         editor.viewMode = self.editor.viewMode	// 第 58 步：開き直してもビューモードのまま（原版 CAppMode はプロセスごと）
         editor.unwritable = Self.isUnwritable(path)	// 第 72 步（差異表 10）：原版 CDocLocker::CheckWritable
@@ -636,7 +636,17 @@ final class SakuraDocument: NSDocument {
     /// 读入时有的字符不能用这个编码表示（原版 CCodeChecker::OnFinalLoad）
     func showLostSomeMessage() {
         if let hook = Self.lostSomeMessageHook { hook(self); return }	// 第 72 步：単体テスト
-        showMessage(L10n.tr("一部の文字情報が、ロード時の変換により失われました", comment: "STR_CODECHECKER_LOSESOME_ROAD"))
+        let text = L10n.tr("一部の文字情報が、ロード時の変換により失われました", comment: "STR_CODECHECKER_LOSESOME_ROAD")
+        // 第 74 步（第 73 步差異表 2）：マクロの実行中は閉じるまで待つ（原版はメッセージボックスで、マクロの次の命令はその後。
+        // シートだとマクロが先に進み、知らせはマクロが終わってから出る）
+        if !MacroHost.currentMacroPath.isEmpty {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = text
+            alert.runModal()
+            return
+        }
+        showMessage(text)
     }
 
     /// 内容变化后，让窗口的标题（「(更新)」）和关闭按钮的标记跟上
