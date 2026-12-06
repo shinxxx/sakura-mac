@@ -199,6 +199,9 @@ enum MacroHost {
 
     /// 実行中のマクロのファイル（ExpandParameter の $M）
     static var currentMacroPath = ""
+    /// 第 74 步：実行中のマクロの入れ子の数（パスのないマクロ・ExecExternalMacro の中も数える）
+    static var runningMacroDepth = 0
+    static var isRunningMacro: Bool { runningMacroDepth > 0 }
 
     /// マクロの実行の前後（原版 CMacroBeforeAfter::ExecKeyMacroBefore・After）。
     /// 第 65 步：原版と同じくマクロの中の命令はそれぞれ一つの取り消し単位（マクロ全体をまとめない）。
@@ -851,11 +854,25 @@ extension EditorTextView {
         insertText(String(Character(scalar)), replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
+    /// 第 74 步：行末より右（EOF の行では行頭より右）のレイアウト位置。入れるときは空白で埋める（原版 InsertData_CEditView）
+    func isBeyondLineEnd(_ o: EditorLayoutPosition) -> Bool {
+        if o.line >= document.layoutLineCount { return o.line == document.layoutLineCount && o.x > 0 }
+        return o.x > Int(row(o.line).xs.last ?? 0)
+    }
+
     /// テキストを貼り付け（原版 Command_INSTEXT）：選択範囲を置き換え、カーソルは挿入した文字の後
     func macroInsertText(_ text: String) {
         // 第 70 步（差異表 3）：矩形選択中は各行に最初の行を入れる（原版 Command_INSTEXT → Command_INDENT）
         if let box = boxRange {
             indentBox(box, text: Self.firstLine(text), kind: .none)
+            return
+        }
+        // 第 74 步（第 73 步差異表 1）：行末より右のキャレット（フリーカーソル）では空白で埋めてから入れる
+        // （原版 Command_INSTEXT → InsertData_CEditView。キー入力の insertText と同じ）
+        if selection == nil, let o = caretLayoutOverride, isBeyondLineEnd(o) {
+            let end = document.insert(text, atLayout: o)
+            textChanged()
+            setCaretLayout(end)
             return
         }
         document.beginEdit()

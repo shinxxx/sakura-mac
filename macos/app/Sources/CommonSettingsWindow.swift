@@ -261,6 +261,30 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
 
     // MARK: 生成
 
+    /// 第 74 步（第 73 步差異表 9）：組枠の外にあって、すぐ下の組枠と左がそろっている見出し（タイプ別設定 > ウィンドウ の
+    /// 「入力モード」「ウィンドウ」）は、組枠の題名と左をそろえる（原版は見出しと題名がほぼ同じ位置。Mac の組枠の題名は内側に寄る）
+    private func sectionTitleX(_ frame: [Double]) -> CGFloat? {
+        let boxes = definition.controls.filter { $0.kind == "group" && !($0.text ?? "").isEmpty }
+        let inside = boxes.contains { box in
+            frame[0] >= box.frame[0] && frame[0] < box.frame[0] + box.frame[2] && frame[1] >= box.frame[1] && frame[1] < box.frame[1] + box.frame[3]
+        }
+        // 同じ行にほかの部品がある（「セット名(N)」＋組み合わせボックスなど）ときは項目名なので動かさない
+        let sameRow = definition.controls.contains { c in
+            c.kind != "group" && c.frame[0] > frame[0] + 1 && c.frame[1] < frame[1] + frame[3] && frame[1] < c.frame[1] + min(c.frame[3], 14)
+        }
+        guard !inside, !sameRow, frame[0] <= 10,
+              let below = boxes.filter({ $0.frame[1] > frame[1] && $0.frame[1] - frame[1] <= 30 && abs($0.frame[0] - frame[0]) <= 3 })
+                .min(by: { $0.frame[1] < $1.frame[1] }),
+              let box = view.subviews.compactMap({ $0 as? NSBox }).first(where: { $0.frame == Self.rect(below.frame) })
+        else { return nil }
+        // 組枠の題名は titleRect の中でさらに右に寄せて描かれる（ユーザーの Mac の 2x 截图で測ると、titleRect に合わせても
+        // 見出しの文字が 3〜4.5 点左だった）。その分を足す
+        return box.frame.minX + box.titleRect.minX + Self.boxTitleTextInset - 2	// 2 はラベルの文字の左の余白
+    }
+
+    /// 組枠の題名の文字の、titleRect の左端からの位置（点）
+    static let boxTitleTextInset: CGFloat = 3.5
+
     private func build() {
         // 组框先放（在下面），不挡住里面的控件
         for control in definition.controls where control.kind == "group" {
@@ -326,6 +350,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 // 左寄せの 1 行の説明は、Mac の文字が原版より広いとき切れないように広げる（第 41 步）
                 label.frame = control.has("right") || control.has("center") ? frame
                     : widened(frame, for: label, multiline: text.contains("\n") || frame.height > Self.points(12))
+                if let titleX = sectionTitleX(control.frame) { label.frame.origin.x = titleX }
                 view.addSubview(label)
                 register(label, control)
                 if !text.isEmpty { labels[text] = label }
@@ -1024,6 +1049,11 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private(set) var rowsPerColumn = 1
     /// LVS_LIST で選んでいる項目（-1 はなし）
     private var multiSelected = -1
+    private var scrollerStyleObserver: NSObjectProtocol?
+
+    deinit {
+        if let scrollerStyleObserver { NotificationCenter.default.removeObserver(scrollerStyleObserver) }
+    }
 
     func setMultiColumn() {
         isMultiColumn = true
@@ -1036,6 +1066,16 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         table.usesAlternatingRowBackgroundColors = false
         table.enclosingScrollView?.hasHorizontalScroller = true
         table.enclosingScrollView?.autohidesScrollers = true
+        // 第 74 步（第 73 步差異表 8）：列が入りきらないときの横のスクロールバーはいつも出す形（原版 LVS_LIST。
+        // 重ねて出す形だとスクロール中しか出ず、右にまだ列があることが分からない）。マウスをつなぐ・外すと macOS が戻すので、そのたびに入れ直す
+        table.enclosingScrollView?.scrollerStyle = .legacy
+        scrollerStyleObserver = NotificationCenter.default.addObserver(
+            forName: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let scroll = self?.table.enclosingScrollView else { return }
+                DispatchQueue.main.async { scroll.scrollerStyle = .legacy }	// NSScrollView が既定に戻した後
+            }
+        }
         layoutColumns()
     }
 
@@ -1053,7 +1093,15 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private func layoutColumns() {
         guard isMultiColumn else { return }
         let rowHeight = table.rowHeight + table.intercellSpacing.height
-        let height = (table.enclosingScrollView?.contentSize.height ?? 200) - 16	// 横のスクロールバーの分
+        // 横のスクロールバーの分を除いた高さ（バーが出ているかどうかに関係なく同じ行数）
+        let height: CGFloat
+        if let scroll = table.enclosingScrollView {
+            height = NSScrollView.contentSize(forFrameSize: scroll.frame.size, horizontalScrollerClass: NSScroller.self,
+                                              verticalScrollerClass: nil, borderType: scroll.borderType,
+                                              controlSize: .regular, scrollerStyle: .legacy).height
+        } else {
+            height = 200
+        }
         rowsPerColumn = max(1, Int(height / rowHeight))
         let font = PropPage.font
         var width: CGFloat = 60

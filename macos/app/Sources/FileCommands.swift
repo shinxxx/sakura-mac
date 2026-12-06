@@ -171,7 +171,7 @@ extension SakuraDocument {
         let encoding = Self.requestedEncodings.removeValue(forKey: key) ?? ECEncodingAutoDetect
         let path = url.path
         let result = editor.open(path: path, encoding: encoding) { current, previous in
-            Self.askUsePreviousEncoding(path, current, previous)
+            Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
         }
         guard result == .success || result == .lostSome else {
             editor.closeToUntitled()

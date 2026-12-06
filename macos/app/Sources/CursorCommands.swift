@@ -168,6 +168,12 @@ extension EditorTextView {
         return !KeyMacroRecorder.shared.isRecording(in: window)
     }
 
+    /// 第 74 步：「少し滑らかにする」の 1 行ごとの描き直し（原版 UpdateWindow）。単体テストで差し替えて回数を数える
+    static var repeatedScrollStep: (EditorTextView) -> Void = { view in
+        view.scrollCaretToVisible()
+        view.enclosingScrollView?.displayIfNeeded()
+    }
+
     /// キーリピート時の回数（原版 Command_LEFT・RIGHT の m_nRepeatedMoveCaretNum、Command_UP・DOWN の m_nRepeatedScrollLineNum）
     private func repeatCount(_ key: String) -> Int {
         guard isKeyRepeat else { return 1 }
@@ -176,8 +182,21 @@ extension EditorTextView {
 
     private func performMove(_ move: CursorMove, box: Bool) {
         switch move {
-        case .up: moveVertically(-repeatCount("nRepeatedScrollLineNum"), box: box)
-        case .down: moveVertically(repeatCount("nRepeatedScrollLineNum"), box: box)
+        case .up, .down:
+            let sign = move == .up ? -1 : 1
+            let count = repeatCount("nRepeatedScrollLineNum")
+            // 第 74 步（第 73 步差異表 4）：「少し滑らかにする」は 1 行ずつ動かして毎回描き直す（原版 Command_UP・DOWN の
+            // m_nRepeatedScroll_Smooth と UpdateWindow）。動けなくなったらやめる
+            if count > 1, GrepDialogController.commonInt("nRepeatedScroll_Smooth") != 0 {
+                for i in 0..<count {
+                    let before = caretLayout.line
+                    moveVertically(sign, box: box)
+                    if caretLayout.line == before { break }
+                    if i < count - 1 { Self.repeatedScrollStep(self) }
+                }
+            } else {
+                moveVertically(sign * count, box: box)
+            }
         case .left, .right:
             for _ in 0..<repeatCount("nRepeatedMoveCaretNum") { performSingleMove(move, box: box) }
         default: performSingleMove(move, box: box)
