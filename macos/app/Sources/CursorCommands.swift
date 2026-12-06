@@ -299,7 +299,7 @@ extension EditorTextView {
 
     /// 第 66 步：原版 Command_LEFT をレイアウト位置で（矩形選択中、行末より右・文字の途中のキャレット）。
     /// 文字の途中なら文字の先頭、行末より右なら行末（遠いときは 1 桁ずつ）、行頭なら前の行の末尾（矩形選択中は動かない）
-    private func layoutLeft(box: Bool) {
+    func layoutLeft(box: Bool) {
         if !box, cancelSelectionBeforeMove(toEnd: false) { return }
         let p = caretLayout
         let current = row(p.line)
