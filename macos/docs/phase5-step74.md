@@ -19,7 +19,7 @@
 - 标题对齐的规则也会挪动其他页上「セット名(N)」「設定の名前(N)」这种同一行有输入框的项目名 → 同一行有别的控件时不挪（测试加了スクリーン页）。
 - 用路径判断「宏执行中」，没有路径的宏（ExecExternalMacro 的代码、キーマクロ）判断不到 → 改成执行中的宏的层数 `MacroHost.runningMacroDepth`。
 - 插拔鼠标时 macOS 会把滚动条样式改回去 → 收到 `NSScroller.preferredScrollerStyleDidChangeNotification` 时重新设成一直显示。
-- EOF 行（文件最后的空行）上行头以后的位置 InsText 不补空格 → 也补（键盘输入也一样）。
+- EOF 行（文件最后的空行）上行头以后的位置 InsText 不补空格 → 判断改成也包括 EOF 行（键盘输入也一样）。不过 Mac 版的光标在 EOF 行上不会到行头以后（→ 键不动），所以实际碰不到，测试没加。
 
 ## 番号 10
 

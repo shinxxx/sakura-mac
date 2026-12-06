@@ -82,16 +82,6 @@ final class Step74Tests: XCTestCase {
         XCTAssertEqual("ab  X\n   Y\nlonger line\n", view.document.text)
     }
 
-    func testMacroInsTextPadsOnEofLine() throws {
-        set("1", key: "bIsFreeCursorMode")
-        let (_, view) = try open(write("eof.txt", "ab\n"))
-        view.setCaret(pos(1, 0))
-        for _ in 0..<3 { view.moveRight(nil) }
-        XCTAssertNotNil(view.caretLayoutOverride)
-        view.macroInsertText("X")
-        XCTAssertEqual("ab\n   X", view.document.text, "EOF の行でも行頭から空白で埋める")
-    }
-
     func testMacroInsTextAtLineEndWithoutFreeCursor() throws {
         set("0", key: "bIsFreeCursorMode")
         let (_, view) = try open(write("nofree.txt", "ab\ncd\n"))
@@ -138,6 +128,7 @@ final class Step74Tests: XCTestCase {
         SakuraDocument.askUsePreviousEncoding = { _, _, _ in false }
         SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(privateURL)] = ECEncodingEUC
         let (first, _) = try open(privateURL)
+        SakuraDocument.requestedEncodings.removeAll()
         first.close()
         documents.removeAll { $0 === first }
         var asked: [String] = []
