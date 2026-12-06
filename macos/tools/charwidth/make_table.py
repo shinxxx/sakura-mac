@@ -12,6 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'app/Tests/CharWidthSamples/expected/msgothic.txt'
+# 第 76 步：ＭＳ ゴシックにない字も原版は代わりのフォントで測って桁を決める（例 U+01C5 は 2 桁）
+MISSING = ROOT / 'app/Tests/CharWidthSamples/expected/msgothic-missing.txt'
 OUT = ROOT / 'bridge/src/MSGothicFullWidth.inc'
 
 
@@ -27,13 +29,14 @@ def ranges(codes):
 
 def generate():
     full, half, zero = set(), set(), set()
-    for line in SRC.read_text(encoding='utf-8').splitlines():
+    lines = SRC.read_text(encoding='utf-8').splitlines() + MISSING.read_text(encoding='utf-8').splitlines()
+    for line in lines:
         if not line:
             continue
         code, cells = line.split('\t')[:2]
         {'2': full, '1': half, '0': zero}[cells].add(int(code, 16))
     out = ['// 自動生成（macos/tools/charwidth/make_table.py）。編集しないこと',
-           '// ＭＳ ゴシック（原版の既定のフォント）の字：{ 最初, 最後, 桁数（幅 0 は 0） }。表にない字はＭＳ ゴシックにない',
+           '// ＭＳ ゴシック（原版の既定のフォント）で表示した字（ＭＳ ゴシックにない字は Windows の代わりのフォント）：{ 最初, 最後, 桁数（幅 0 は 0） }。表にない字は Windows で測っていない',
            f'// 全角 {len(full)} 字、半角 {len(half)} 字、幅 0 {len(zero)} 字']
     rows = [(a, b, 2) for a, b in ranges(full)] + [(a, b, 1) for a, b in ranges(half)] + [(a, b, 0) for a, b in ranges(zero)]
     for a, b, n in sorted(rows):

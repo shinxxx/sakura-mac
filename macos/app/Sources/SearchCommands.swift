@@ -271,10 +271,16 @@ extension EditorTextView {
         guard changeCurrentRegexp(), !searchState.key.isEmpty else { return }
         let settings = EditorCore.searchSettings
         let oldView = searchView
+        let beyondEnd = macroSelectionEndBeyondText
         let result = document.searchNext(searchState.key, options: searchState.options, view: oldView, searchAll: settings.searchAll)
         if result.status == .found || result.status == .wrapped { addCurrentLineToHistory() }	// 移動履歴（第 34 步）
         clearBoxSelectionForSearch()
         applySearchView(result.view)
+        // 第 76 步：改行の後で終わる選択から探して見つからないとき、原版のキャレットは選択の終わりのレイアウト位置
+        // （同じ行の改行の後。SetCaretLayoutPos(GetSelect().GetTo())）のまま。次の行の先頭にしない
+        if result.status == .notFound, let beyondEnd, !result.view.hasSelection {
+            setCaretLayout(beyondEnd)
+        }
         switch result.status {
         case .found:
             break
@@ -373,7 +379,11 @@ extension EditorTextView {
         }
         if options.selectedArea && selection == nil { options.selectedArea = false }
         if isBoxSelection { clearSelection() }
-        let result = document.replaceAll(searchState.key, with: text, options: options, view: searchView)
+        let panel = ReplaceRunningPanel(parent: window)
+        let result = document.replaceAll(searchState.key, with: text, options: options, view: searchView) { count, line, lineCount in
+            panel.update(count: count, line: line, lineCount: lineCount)
+        }
+        panel.close()
         if result.status == .invalidPattern {
             Self.showRegexpError(result.error)
             return 0
@@ -388,14 +398,19 @@ extension EditorTextView {
     private func replaceAllInBox(_ box: EditorBoxRange, text: String, options: EditorReplaceOptions) -> Int? {
         let savedAnchor = boxAnchor, savedEnd = boxEnd
         var count = 0
+        let panel = ReplaceRunningPanel(parent: window)
+        defer { panel.close() }
         document.beginEdit()
         for r in stride(from: min(box.bottom, document.layoutLineCount - 1), through: box.top, by: -1) {
+            if panel.canceled { break }
             let from = logicPosition(row: r, x: box.left)
             let to = logicPosition(row: r, x: box.right)
             guard !Self.same(from, to) else { continue }
             let range = EditorRange(from: from, to: to)
             let result = document.replaceAll(searchState.key, with: text, options: options,
-                                             view: EditorSearchView(caret: to, hasSelection: true, selection: range))
+                                             view: EditorSearchView(caret: to, hasSelection: true, selection: range)) { n, _, _ in
+                panel.update(count: count + n, line: box.bottom - r, lineCount: box.bottom - box.top + 1)
+            }
             if result.status == .invalidPattern {
                 document.endEdit()
                 Self.showRegexpError(result.error)
@@ -485,5 +500,110 @@ extension EditorTextView {
         default:
             return nil
         }
+    }
+}
+
+// MARK: - 置換中（第 76 步）
+
+/// すべて置換の「置換中」ダイアログ（原版 IDD_REPLACERUNNING / CDlgCancel）。
+/// 原版は最初から出すが、すぐ終わる置換でちらつかないように showDelay 秒たってから作って出す（すぐ終わる置換では何も作らない）。
+/// 置換は主スレッドで文書の編集の途中なので、16 ms ごとにこのダイアログあての入力だけを専用の実行ループのモードで取り出して処理する
+/// （原版 BlockingHook。親の窓口の描画・タイマー・マクロの中止のタイマーはこのモードでは動かない）
+final class ReplaceRunningPanel: NSObject {
+    /// 出すまでの秒数（テストでは 0）
+    static var showDelay: TimeInterval = 0.3
+    /// 更新のたびに呼ぶ（テスト用：キャンセルを押す等）
+    static var onUpdate: ((ReplaceRunningPanel) -> Void)?
+    /// 最後のすべて置換のダイアログ（テスト用）
+    static var last: ReplaceRunningPanel?
+    /// 置換中の入力を取り出す実行ループのモード
+    static let runLoopMode = RunLoop.Mode("jp.sakura-editor.ReplaceRunning")
+    /// ほかの窓口あてなら捨てる入力
+    private static let userInputTypes: Set<NSEvent.EventType> = [
+        .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
+        .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .mouseMoved, .mouseEntered, .mouseExited,
+        .scrollWheel, .keyDown, .keyUp, .flagsChanged, .magnify, .swipe, .rotate, .gesture, .beginGesture, .endGesture,
+        .smartMagnify, .pressure, .directTouch, .tabletPoint, .tabletProximity, .cursorUpdate,
+    ]
+
+    private(set) var page: PropPage?
+    private(set) var window: NSPanel?
+    weak var parent: NSWindow?
+    private(set) var canceled = false
+    var isShown: Bool { window != nil }
+    private let start = Date()
+    private var lastUpdate = Date.distantPast
+
+    init(parent: NSWindow?) {
+        self.parent = parent
+        super.init()
+        Self.last = self
+    }
+
+    var progressBar: NSProgressIndicator? { page?.control("IDC_PROGRESS_REPLACE") as? NSProgressIndicator }
+    var countText: String { (page?.control("IDC_STATIC_KENSUU") as? NSTextField)?.stringValue ?? "" }
+
+    /// 置換の各回から呼ぶ。false ならキャンセル
+    func update(count: Int, line: Int, lineCount: Int) -> Bool {
+        let now = Date()
+        guard now.timeIntervalSince(lastUpdate) >= 0.016 || Self.onUpdate != nil else { return !canceled }
+        lastUpdate = now
+        if window == nil {
+            guard now.timeIntervalSince(start) >= Self.showDelay, show() else { return !canceled }
+        }
+        page?.setText("IDC_STATIC_KENSUU", String(count))
+        progressBar?.doubleValue = lineCount > 0 ? Double(min(line, lineCount)) * 100 / Double(lineCount) : 0
+        window?.displayIfNeeded()
+        Self.onUpdate?(self)
+        processEvents()
+        return !canceled
+    }
+
+    /// キャンセルを押したことにする（テスト用）
+    func pressCancel() {
+        page?.onButton?("IDCANCEL")
+    }
+
+    /// このダイアログあての入力だけ処理する。ほかの窓口あては捨てる（原版は親の窓口を使えなくする）
+    private func processEvents() {
+        guard let window else { return }
+        while let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: Self.runLoopMode, dequeue: true) {
+            if event.window === window || (event.type == .keyDown && event.keyCode == 53) {
+                window.sendEvent(event)
+            } else if !Self.userInputTypes.contains(event.type) {
+                NSApp.sendEvent(event)	// 窓口の作動・システムの通知等は普通に処理する
+            }
+        }
+        window.displayIfNeeded()
+    }
+
+    private func show() -> Bool {
+        guard let definition = PropDialogs.load("GrepDialogs")?.dialog("IDD_REPLACERUNNING") else { return false }
+        let page = PropPage(definition: definition)
+        let window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = definition.name
+        window.contentView = page.view
+        window.isReleasedWhenClosed = false
+        window.isFloatingPanel = true
+        (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
+        page.onButton = { [weak self] id in
+            if id == "IDCANCEL" { self?.canceled = true }
+        }
+        self.page = page
+        self.window = window
+        if let parent {
+            let frame = parent.frame
+            window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
+            parent.addChildWindow(window, ordered: .above)
+        }
+        window.makeKeyAndOrderFront(nil)
+        return true
+    }
+
+    func close() {
+        guard let window else { return }
+        parent?.removeChildWindow(window)
+        window.orderOut(nil)
+        parent?.makeKey()
     }
 }

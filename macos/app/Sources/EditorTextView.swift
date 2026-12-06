@@ -337,7 +337,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 选择的起点（逻辑位置）。nil 时没有选择。普通选择是起点到光标之间（原版 CViewSelect）
     var selectionAnchor: EditorPosition? {
-        didSet { selectionAnchorLayout = nil; emptySelectionKept = false; selectAllEnd = nil }
+        didSet {
+            selectionAnchorLayout = nil; emptySelectionKept = false; selectAllEnd = nil
+            selectionEndBeyondText = nil	// 第 76 步：前の命令の値が残って、たまたま同じ起点・キャレットで使われないように
+        }
     }
     /// 第 70 步（差異表 10）：すべて選択の終わり。原版 Command_SELECTALL は選択を文書全体にして、キャレットは動かさない。
     /// キャレット・起点が変わると消える（そのあとは起点〜キャレットの普通の選択）
@@ -2820,6 +2823,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 selectRows(top: rows.top, bottom: bottom)
                 return
             }
+        }
+        // 第 76 步：行末より右のキャレット（矩形選択の開始後のマクロ MoveCursor 等）では空白で埋めてから TAB（原版 Command_WCHAR → InsertData_CEditView）
+        if selection == nil, let o = caretLayoutOverride, isBeyondLineEnd(o) {
+            let end = document.insert(document.tabText(at: o.x), atLayout: o)
+            textChanged()
+            setCaretLayout(end)
+            return
         }
         let selected = selection
         let start = caret

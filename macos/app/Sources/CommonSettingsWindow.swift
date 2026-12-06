@@ -453,6 +453,16 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 slider.frame = NSRect(x: frame.minX, y: frame.midY - 10, width: frame.width, height: 20)
                 view.addSubview(slider)
                 register(slider, control)
+            case "progress":
+                // 第 76 步：原版 msctls_progress32（すべて置換の「置換中」）。値は 0〜100
+                let bar = NSProgressIndicator(frame: NSRect(x: frame.minX, y: frame.midY - 6, width: frame.width, height: 12))
+                bar.style = .bar
+                bar.isIndeterminate = false
+                bar.minValue = 0
+                bar.maxValue = 100
+                bar.controlSize = .small
+                view.addSubview(bar)
+                register(bar, control)
             case "hotkey":
                 let field = NSTextField(frame: frame)
                 field.font = Self.font

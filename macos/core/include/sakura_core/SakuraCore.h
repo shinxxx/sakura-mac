@@ -815,6 +815,11 @@ struct ReplaceOptions {
 	bool searchAll = false;			//!< 先頭（末尾）から再検索する（置換时的下一次查找）
 	bool consecutiveAll = false;	//!< 「すべて置換」は置換の繰返し（只在正则表达式时有用）
 	bool selectedArea = false;		//!< すべて置換：只换选择范围里的（没有选择时换整个文件）
+	/*!
+		第 76 步：すべて置換の進み具合（原版 IDD_REPLACERUNNING の進捗表示と中止）。
+		置換を続ける前に呼ぶ（引数：置換した数、今の行（0 から）、全体の行数）。false を返すと中止
+	*/
+	std::function<bool(std::int32_t, std::int32_t, std::int32_t)> progress;
 };
 
 struct ReplaceResult {
@@ -826,6 +831,7 @@ struct ReplaceResult {
 	//! 置換：换了之后下一次查找的结果（NotFound 时原版显示「最後まで置換しました。」）
 	SearchStatus next = SearchStatus::NotFound;
 	std::int32_t count = 0;		//!< 换了的个数
+	bool canceled = false;		//!< すべて置換：途中で中止した（第 76 步）
 	SearchView view;			//!< 之后的光标和选择
 	Text error;
 };

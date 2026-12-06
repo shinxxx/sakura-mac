@@ -282,6 +282,8 @@ NS_SWIFT_NAME(EditorSearchResult)
 @property (readonly) ECSearchView view;
 //! 正则表达式的错误（原版在「正規表現の構文に誤りがあります。」后面显示的部分）
 @property (readonly, copy) NSString *error;
+//! すべて置換：途中で中止した（第 76 步）
+@property (readonly) BOOL canceled;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -1759,6 +1761,9 @@ NS_SWIFT_NAME(EditorDocument)
 - (ECSearchResult *)replaceNext:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options view:(ECSearchView)view NS_SWIFT_NAME(replaceNext(_:with:options:view:));
 //! すべて置換（原版 Command_REPLACE_ALL）
 - (ECSearchResult *)replaceAll:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options view:(ECSearchView)view NS_SWIFT_NAME(replaceAll(_:with:options:view:));
+//! すべて置換（第 76 步：進み具合）。progress は置換を続ける前に呼ばれる（置換した数、今の行、全体の行数）。NO を返すと中止
+- (ECSearchResult *)replaceAll:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options view:(ECSearchView)view
+					  progress:(BOOL (NS_NOESCAPE ^)(NSInteger count, NSInteger line, NSInteger lineCount))progress NS_SWIFT_NAME(replaceAll(_:with:options:view:progress:));
 //! 指定行へジャンプ（原版 Command_JUMP）：跳转后的光标。文档是空的时返回 NO
 - (BOOL)jumpPosition:(ECJumpOptions)options position:(ECPosition *)outPosition NS_SWIFT_NAME(jumpPosition(_:position:));
 //! 这个位置的单词的范围（原版 WhereCurrentWord）。没有单词时返回 NO

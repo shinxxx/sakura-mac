@@ -254,7 +254,8 @@ std::int32_t ShowMessageWithHandler(const char16_t* text, const char16_t* captio
 }
 
 /*!
-	原版の既定のフォント「ＭＳ ゴシック」の字の桁数（0〜2。幅 0 の書式文字は 0）。ＭＳ ゴシックにない字は -1。
+	原版の既定のフォント「ＭＳ ゴシック」で表示したときの字の桁数（0〜2。幅 0 の書式文字は 0）。
+	第 76 步：ＭＳ ゴシックにない BMP の字も、Windows が代わりのフォントで描いた幅の桁数が入っている。表にない字（私用領域等）は -1。
 	表は Windows で測った結果から作る（macos/tools/charwidth/make_table.py。CI の charwidth-windows で確認）
 */
 struct MSGothicWidthRange { char16_t first; char16_t last; std::uint8_t cells; };
@@ -307,8 +308,8 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	CFRelease(attributes);
 	CFRelease(string);
 	CFRelease(font);
-	// 更紗黒体（半角＝字号的一半）：ＭＳ ゴシックにある字はその桁数ちょうど（字形の幅・代わりのフォントの幅によらない）。
-	// ＭＳ ゴシックにない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
+	// 更紗黒体（半角＝字号的一半）：表にある字（ＭＳ ゴシックの字と、Windows が代わりのフォントで描く BMP の字）は
+	// その桁数ちょうど（字形の幅によらない）。表にない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
 	if (EmulatesMSGothic(faceName)) {
 		if (length == 1) {
 			if (const int cells = MSGothicCells(text[0]); cells >= 0) {
@@ -334,6 +335,7 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 @interface ECSearchResult ()
 - (instancetype)initWithStatus:(core::SearchStatus)status next:(core::SearchStatus)next count:(std::int32_t)count
 						  view:(const core::SearchView&)view error:(const core::Text&)error;
+@property (readwrite) BOOL canceled;
 @end
 
 @implementation ECSearchResult
@@ -2476,7 +2478,9 @@ static ECSearchResult *MakeResult(const core::SearchResult& r)
 
 static ECSearchResult *MakeResult(const core::ReplaceResult& r)
 {
-	return [[ECSearchResult alloc] initWithStatus:r.status next:r.next count:r.count view:r.view error:r.error];
+	ECSearchResult *result = [[ECSearchResult alloc] initWithStatus:r.status next:r.next count:r.count view:r.view error:r.error];
+	result.canceled = r.canceled;
+	return result;
 }
 
 static bool FitsInt32(const ECSearchView& v)
@@ -2512,6 +2516,19 @@ static ECSearchResult *InvalidViewResult()
 {
 	if (!FitsInt32(view)) return InvalidViewResult();
 	return MakeResult(_doc->ReplaceAll(ToText(key), ToText(replacement), ToCore(options), ToCore(view)));
+}
+
+- (ECSearchResult *)replaceAll:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options view:(ECSearchView)view
+					  progress:(BOOL (NS_NOESCAPE ^)(NSInteger count, NSInteger line, NSInteger lineCount))progress
+{
+	if (!FitsInt32(view)) return InvalidViewResult();
+	core::ReplaceOptions o = ToCore(options);
+	if (progress) {
+		o.progress = [progress](std::int32_t count, std::int32_t line, std::int32_t lineCount) {
+			return progress(count, line, lineCount) == YES;
+		};
+	}
+	return MakeResult(_doc->ReplaceAll(ToText(key), ToText(replacement), o, ToCore(view)));
 }
 
 - (BOOL)jumpPosition:(ECJumpOptions)options position:(ECPosition *)outPosition
