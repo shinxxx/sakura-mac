@@ -29,11 +29,17 @@ def main():
     win, mac, outdir = results(sys.argv[1]), results(sys.argv[2]), sys.argv[3]
     os.makedirs(outdir, exist_ok=True)
     summary = []
+    failed = False
     for name in sorted(set(win) | set(mac)):
         w, m = win.get(name), mac.get(name)
         if w is None or m is None:
             summary.append('%s\t%s' % (name, 'Windows なし' if w is None else 'Mac なし'))
+            failed = True
             continue
+        # 途中で止まった（中断・エラー）マクロは項目が足りない：違いが少なく見えないように失敗にする
+        if len(m) < len(w) * 0.9 or len(w) < len(m) * 0.9:
+            summary.append('%s\t項目の数が違う（Windows %d、Mac %d）' % (name, len(w), len(m)))
+            failed = True
         rows = ['name\twindows\tmac']
         keys = list(w) + [k for k in m if k not in w]
         for k in keys:
@@ -45,6 +51,8 @@ def main():
     with open(os.path.join(outdir, 'summary.txt'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(summary) + '\n')
     print('\n'.join(summary))
+    if failed or not win or not mac:
+        sys.exit(1)
 
 
 if __name__ == '__main__':

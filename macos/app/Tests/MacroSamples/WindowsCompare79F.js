@@ -131,7 +131,7 @@ var EDITS = [
 	["WordDeleteToEnd", "WordDeleteToEnd"], ["WordDeleteToStart", "WordDeleteToStart"], ["WordDelete", "WordDelete"], ["WordCut", "WordCut"],
 	["IndentTab", "IndentTab"], ["IndentSpace", "IndentSpace"], ["UnindentTab", "UnindentTab"],
 	["SelectWord", "SelectWord"],
-	["overwrite", function () { Editor.ChgmodINS(); Editor.Char(0x5A); Editor.ChgmodINS(); }]
+	["overwrite", function () { Editor.ChgmodINS(); try { Editor.Char(0x5A); } finally { Editor.ChgmodINS(); } }]
 ];
 var MOVES = ["Up", "Down", "Left", "Right", "WordLeft", "WordRight", "GoLineTop", "GoLineEnd",
 	"Up_Sel", "Down_Sel", "Left_Sel", "Right_Sel", "GoLineTop_Sel", "GoLineEnd_Sel"];
@@ -144,6 +144,15 @@ function probe() {
 	var t = lineText(y);
 	Editor.Undo();
 	return t;
+}
+// 命令の取り消し。命令が取り消しの 1 歩を作らなかったら、取り消したのは準備（setText の InsText）なので戻して「none」
+function undoState() {
+	Editor.Undo();
+	if (docText() == "") {
+		Editor.Redo();
+		return "none";
+	}
+	return state();
 }
 function state() {
 	return docText() + " @" + caret() + " " + sel();
@@ -161,7 +170,7 @@ section("edit", function () {
 				return state() + " clip=" + esc(Editor.GetClipboard(0));
 			});
 			tryPut(name + ".probe", probe);
-			tryPut(name + ".undo", function () { Editor.Undo(); return state(); });
+			tryPut(name + ".undo", undoState);
 		}
 	}
 });
@@ -191,7 +200,7 @@ section("over", function () {
 				return state();
 			});
 			tryPut(name + ".probe", probe);
-			tryPut(name + ".undo", function () { Editor.Undo(); return state(); });
+			tryPut(name + ".undo", undoState);
 		}
 	}
 });
