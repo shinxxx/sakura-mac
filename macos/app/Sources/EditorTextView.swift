@@ -619,7 +619,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         line < lineCount ? document.line(at: line) as NSString : ""
     }
 
-    /// 逻辑行里 column 处的一个字（组合字符、补充平面字符算一个字）的范围。
+    /// 逻辑行里 column 处的一个字（原版的一个字：补充平面字符、字＋IVS 算一个字。第 78 步起结合字符・半角浊点是另一个字）的范围。
     /// 只取出前后的一点文字（第 36 步：超长行里移动光标、删除一个字时不取出整行）
     func composedCharacterRange(line: Int, at column: Int) -> NSRange {
         let window = 64
@@ -628,8 +628,25 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard from < to else { return NSRange(location: column, length: 0) }
         let text = document.text(in: EditorRange(from: EditorPosition(line: line, column: from),
                                                  to: EditorPosition(line: line, column: to))) as NSString
-        let range = text.rangeOfComposedCharacterSequence(at: min(max(0, column - from), text.length - 1))
+        let range = Self.originalCharacterRange(text, at: min(max(0, column - from), text.length - 1))
         return NSRange(location: range.location + from, length: range.length)
+    }
+
+    /// 第 78 步：原版の一文字（CNativeW::GetSizeOfChar）。サロゲートペアは 2、字＋IVS 異体字セレクタ（U+E0100〜E01EF）は 3、
+    /// ほかは UTF-16 の 1 字ずつ（半角の濁点 ﾞ・結合文字も別の字。macOS の書記素クラスタとは違う）
+    static func originalCharacterRange(_ text: NSString, at index: Int) -> NSRange {
+        let n = text.length
+        guard n > 0 else { return NSRange(location: 0, length: 0) }
+        func high(_ i: Int) -> Bool { i >= 0 && i < n && (0xD800...0xDBFF).contains(text.character(at: i)) }
+        func low(_ i: Int) -> Bool { i >= 0 && i < n && (0xDC00...0xDFFF).contains(text.character(at: i)) }
+        func ivs(_ i: Int) -> Bool { i >= 0 && i + 1 < n && text.character(at: i) == 0xDB40 && (0xDD00...0xDDEF).contains(text.character(at: i + 1)) }
+        var s = min(max(0, index), n - 1)
+        if low(s) && high(s - 1) { s -= 1 }
+        // IVS の前が普通の字（サロゲートでない）ならその字と一緒
+        if ivs(s), s > 0, !low(s - 1), !high(s - 1) { s -= 1 }
+        if high(s) && low(s + 1) { return NSRange(location: s, length: 2) }
+        if ivs(s + 1) { return NSRange(location: s, length: 3) }
+        return NSRange(location: s, length: 1)
     }
 
     /// 一行的长度（不含换行符）。不取出文字（第 36 步：超长行里每次移动光标都复制整行会很慢）
@@ -890,7 +907,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             result = (x - left) > (right - left) / 2 ? lo + 1 : lo
         }
         if result < length {
-            result = current.text.rangeOfComposedCharacterSequence(at: result).location
+            result = Self.originalCharacterRange(current.text, at: result).location	// 第 78 步：原版の文字の単位（←→ と同じ）
         }
         return result
     }
@@ -994,7 +1011,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if let end = selectAllEnd, let anchor = selectionAnchor, !isBoxSelection {
             return Self.same(anchor, end) ? nil : EditorRange(from: anchor, to: end)
         }
-        guard let anchor = selectionAnchor, !isBoxSelection, !Self.same(anchor, caret) else { return nil }
+        guard let anchor = selectionAnchor, !isBoxSelection else { return nil }
+        // 第 78 步：キャレットが改行のある行の行末より右（caretLayoutOverride）で、選択の終わりのとき、
+        // 原版はロジック位置が改行の中・後ろになり、選択は改行を含む（コピーは改行で終わる・切り取りは次の行とつながる）
+        // 起点のレイアウト位置がキャレットより前のときだけ（クリック・F6 の直後は起点もキャレットも行末より右の同じ所で、選択はない）
+        if let o = caretLayoutOverride, let a = selectionAnchorLayoutPosition, a.line < o.line || (a.line == o.line && a.x < o.x), !isBeyondLineEnd(a),
+           o.line < document.layoutLineCount,
+           caret.line < lineCount, caret.column == lineLength(caret.line), document.eol(ofLine: caret.line) != .none,
+           row(o.line).eol != .none, isBeyondLineEnd(o) {
+            return EditorRange(from: anchor, to: EditorPosition(line: caret.line + 1, column: 0))
+        }
+        guard !Self.same(anchor, caret) else { return nil }
         return Self.less(anchor, caret) ? EditorRange(from: anchor, to: caret) : EditorRange(from: caret, to: anchor)
     }
 
@@ -2350,6 +2377,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         } else {
             moveCaret(to: point)
             selectionAnchor = caret		// 拖动时从这里开始选择
+            selectionAnchorLayout = caretLayoutOverride	// 第 78 步：行末より右をクリックしたら起点もそこ（選択にはならない）
             selectClickedURL()
         }
         needsDisplay = true
@@ -2592,7 +2620,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             replace(selection, with: "")
         } else {
             guard settings.copyWithoutSelection else { return }
-            let position = caretLayoutPosition
+            let position = caretLayout	// 第 78 步：行末より右のキャレットの桁のまま（原版 Command_DELETE_LINE の LineColumnToIndex2）
             let text = document.copyText(ofLayoutLine: position.line)
             guard !text.isEmpty else {
                 NSSound.beep()
@@ -2646,9 +2674,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 原版 Command_PASTEBOX：先删除选择范围，从光标的位置矩形贴付，光标留在开始的位置
     private func pasteBoxText(_ text: String) {
-        var at = caretLayoutPosition
         let box = boxRange
         let selected = selection
+        // 第 78 步：選択がなければ TAB の途中・行末より右のキャレットもそのレイアウト位置から貼り付け、
+        // キャレットもそこに残す（原版 Command_PASTEBOX は GetCaretLayoutPos をそのまま使う）
+        let keepLayout = box == nil && selected == nil
+        var at = keepLayout ? caretLayout : caretLayoutPosition
         edit {
             if let box {
                 let c = document.deleteBox(box)
@@ -2664,6 +2695,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             document.pasteBox(text, at: at)
             return logicPosition(row: at.line, x: at.x)
         }
+        if keepLayout { setCaretLayout(at) }
     }
 
     /// 原版 Command_INSTEXT：矩形选择时每行插入第一行，普通选择时替换。
@@ -2671,6 +2703,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     func insertClipboardText(_ text: String, linePaste: Bool) {
         if let box = boxRange {
             indentBox(box, text: Self.firstLine(text), kind: .none)
+            return
+        }
+        // 第 78 步：行末より右のキャレット（フリーカーソル）では空白で埋めてから貼り付け（原版 Command_INSTEXT → InsertData_CEditView）
+        if !linePaste, selection == nil, let o = caretLayoutOverride, isBeyondLineEnd(o) {
+            let end = document.insert(text, atLayout: o)
+            textChanged()
+            setCaretLayout(end)
             return
         }
         let selected = selection
@@ -2710,6 +2749,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         edit {
             if deleteFirst { _ = document.deleteBox(box) }
             newBox = document.indentBox(box, text: text, kind: kind, caret: &newCaret)
+            document.appendMoveCaret(newCaret)	// 第 78 步：やり直したらここへ（原版 Command_INDENT の最後の CMoveCaretOpe）
             return newCaret
         }
         setBoxSelection(newBox)
@@ -2720,6 +2760,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let from = document.layoutPosition(of: selection.from)
         let to = document.layoutPosition(of: selection.to)
         return (from.line, to.x > 0 ? to.line + 1 : to.line)
+    }
+
+    /// 第 78 步：選択した行のインデント・逆インデント。やり直したときもカーソルは終点（原版 Command_INDENT・Command_UNINDENT の最後の CMoveCaretOpe）。
+    /// 何も変えなかったら false
+    @discardableResult
+    func indentRows(top: Int, _ body: () -> Int) -> Bool {
+        let changeCount = document.changeCount
+        document.beginEdit()
+        let bottom = body()
+        selectRows(top: top, bottom: bottom)
+        let changed = document.changeCount != changeCount
+        if changed { document.appendMoveCaret(caret) }
+        document.endEdit()
+        return changed
     }
 
     /// 缩进之后选择整行（原版：行頭から行頭まで、カーソルは終点）
@@ -2819,8 +2873,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let rows = selectedRows(selected)
             // 通常選択(複数行)：排版上不在同一行时
             if document.layoutPosition(of: selected.from).line != document.layoutPosition(of: selected.to).line {
-                let bottom = document.indentLines(from: rows.top, to: rows.bottom, text: document.tabText(at: 0))
-                selectRows(top: rows.top, bottom: bottom)
+                indentRows(top: rows.top) { document.indentLines(from: rows.top, to: rows.bottom, text: document.tabText(at: 0)) }
                 return
             }
         }
@@ -2864,6 +2917,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             replace(selection, with: "")
             return
         }
+        // 第 78 步：行末より右のキャレットでは消さずに左へ 1 桁（原版 Command_DELETE_BACK：Command_LEFT のあと、行末より右だったなら削除しない）
+        if let o = caretLayoutOverride, isBeyondLineEnd(o) {
+            layoutLeft(box: false)
+            return
+        }
         let start: EditorPosition
         if caret.column > 0 {
             start = EditorPosition(line: caret.line, column: composedCharacterRange(line: caret.line, at: caret.column - 1).location)
@@ -2883,6 +2941,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         if let selection {
             replace(selection, with: "")
+            return
+        }
+        // 第 78 步：行末より右のキャレットでは空白で埋めてから改行を消す（原版 DeleteData。改行のない行では何もしない）
+        if let o = caretLayoutOverride, isBeyondLineEnd(o) {
+            guard o.line < document.layoutLineCount, row(o.line).eol != .none else { return }
+            edit {
+                let padded = document.logicPosition(of: document.insert("", atLayout: o))
+                document.delete(EditorRange(from: padded, to: EditorPosition(line: padded.line + 1, column: 0)))
+                return padded
+            }
             return
         }
         let end: EditorPosition

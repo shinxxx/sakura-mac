@@ -143,7 +143,7 @@ extension EditorTextView {
     /// 行切り取り（F_CUT_LINE）：カーソルの排版行をコピーして削除。選択中はビープ
     @objc func cutLine(_ sender: Any?) {
         guard !hasMarkedText() else { return }
-        let position = caretLayoutPosition
+        let position = caretLayout	// 第 78 步：行末より右のキャレットの桁のまま（原版 GetCaretLayoutPos）
         guard !hasSelection, position.line < document.layoutLineCount else {
             Self.beep()
             return
@@ -157,7 +157,7 @@ extension EditorTextView {
     /// 行削除（F_DELETE_LINE）：カーソルの排版行を削除。カーソルは同じ桁（行末より右なら行末）。選択中はビープ
     @objc func deleteLine(_ sender: Any?) {
         guard !hasMarkedText() else { return }
-        let position = caretLayoutPosition
+        let position = caretLayout	// 第 78 步：行末より右のキャレットの桁のまま（原版 GetCaretLayoutPos）
         guard !hasSelection, position.line < document.layoutLineCount else {
             Self.beep()
             return
@@ -201,8 +201,7 @@ extension EditorTextView {
         if let selected = selection,
            document.layoutPosition(of: selected.from).line != document.layoutPosition(of: selected.to).line {
             let rows = selectedRows(selected)
-            let bottom = document.indentLines(from: rows.top, to: rows.bottom, text: " ")
-            selectRows(top: rows.top, bottom: bottom)
+            indentRows(top: rows.top) { document.indentLines(from: rows.top, to: rows.bottom, text: " ") }
             return
         }
         insertCharacterWithoutRecording(" ")
@@ -227,11 +226,9 @@ extension EditorTextView {
             return
         }
         let rows = selectedRows(selected)
-        let changeCount = document.changeCount
-        let bottom = document.unindentLines(from: rows.top, to: rows.bottom, character: character)
-        selectRows(top: rows.top, bottom: bottom)
+        let changed = indentRows(top: rows.top) { document.unindentLines(from: rows.top, to: rows.bottom, character: character) }
         // 第 70 步：何も削らなくても取り消しの 1 歩になる（原版 Command_INDENT の最後の CMoveCaretOpe）
-        if document.changeCount == changeCount { document.recordCaretStep(caret) }
+        if !changed { document.recordCaretStep(caret) }
     }
 
     /// 一文字入力（原版 Command_WCHAR）。命令の中の入力なのでキーマクロには記録しない（命令のほうを記録する）
