@@ -1,0 +1,223 @@
+Paste.n1@mid=ab<TAB>cdあいef<CRLF>12XY345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:5 nosel
+PasteBox.n1@mid=ab<TAB>cdあいef<CRLF>12XY345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+InsBoxText.n1@mid=ab<TAB>cdあいef<CRLF>12XY345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+Paste.n1@eol=ab<TAB>cdあいeXYf<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:11 nosel
+PasteBox.n1@eol=ab<TAB>cdあいeXYf<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:9 nosel
+InsBoxText.n1@eol=ab<TAB>cdあいeXYf<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:9 nosel
+Paste.n1@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laXYst @5:5 nosel
+PasteBox.n1@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laXYst<CRLF> @5:3 nosel
+InsBoxText.n1@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laXYst<CRLF> @5:3 nosel
+Paste.n1@tabMid=abXY<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:5 nosel
+PasteBox.n1@tabMid=abXY<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:4 nosel
+InsBoxText.n1@tabMid=abXY<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:4 nosel
+Paste.n1@sel=ab<TAB>cdあいef<CRLF>1XY字かな<CRLF>x<CRLF>last @2:4 nosel
+PasteBox.n1@sel=ab<TAB>cdあいef<CRLF>1XY字かな<CRLF>x<CRLF>last @2:2 nosel
+InsBoxText.n1@sel=ab<TAB>cdあいef<CRLF>1XY字かな<CRLF>x<CRLF>last @2:2 nosel
+Paste.n1@boxSel=aXYb<TAB>cdあいef<CRLF>1XY2345678<CRLF>XY漢字かな<CRLF>x<CRLF>last @1:4 sel2(1:22-3:43)
+PasteBox.n1@boxSel=aXYcdあいef<CRLF>15678<CRLF>かな<CRLF>x<CRLF>last @1:2 nosel
+InsBoxText.n1@boxSel=aXYcdあいef<CRLF>15678<CRLF>かな<CRLF>x<CRLF>last @1:2 nosel
+Paste.n2@mid=ab<TAB>cdあいef<CRLF>12L1<CRLF>L2345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:3 nosel
+PasteBox.n2@mid=ab<TAB>cdあいef<CRLF>12L1345678<CRLF>漢L2字かな<CRLF>x<CRLF>last @2:3 nosel
+InsBoxText.n2@mid=ab<TAB>cdあいef<CRLF>12L1345678<CRLF>漢L2字かな<CRLF>x<CRLF>last @2:3 nosel
+Paste.n2@eol=ab<TAB>cdあいeL1<CRLF>L2f<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+PasteBox.n2@eol=ab<TAB>cdあいeL1f<CRLF>12345678   L2<CRLF>漢字かな<CRLF>x<CRLF>last @1:9 nosel
+InsBoxText.n2@eol=ab<TAB>cdあいeL1f<CRLF>12345678   L2<CRLF>漢字かな<CRLF>x<CRLF>last @1:9 nosel
+Paste.n2@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laL1<CRLF>L2st @6:3 nosel
+PasteBox.n2@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laL1st<CRLF>  L2<CRLF> @5:3 nosel
+InsBoxText.n2@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laL1st<CRLF>  L2<CRLF> @5:3 nosel
+Paste.n2@tabMid=abL1<CRLF>L2<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+PasteBox.n2@tabMid=abL1<TAB>cdあいef<CRLF>123L245678<CRLF>漢字かな<CRLF>x<CRLF>last @1:4 nosel
+InsBoxText.n2@tabMid=abL1<TAB>cdあいef<CRLF>123L245678<CRLF>漢字かな<CRLF>x<CRLF>last @1:4 nosel
+Paste.n2@sel=ab<TAB>cdあいef<CRLF>1L1<CRLF>L2字かな<CRLF>x<CRLF>last @3:3 nosel
+PasteBox.n2@sel=ab<TAB>cdあいef<CRLF>1L1字かな<CRLF>xL2<CRLF>last @2:2 nosel
+InsBoxText.n2@sel=ab<TAB>cdあいef<CRLF>1L1字かな<CRLF>xL2<CRLF>last @2:2 nosel
+Paste.n2@boxSel=aL1b<TAB>cdあいef<CRLF>1L12345678<CRLF>L1漢字かな<CRLF>x<CRLF>last @1:4 sel2(1:22-3:43)
+PasteBox.n2@boxSel=aL1cdあいef<CRLF>1L25678<CRLF>かな<CRLF>x<CRLF>last @1:2 nosel
+InsBoxText.n2@boxSel=aL1cdあいef<CRLF>1L25678<CRLF>かな<CRLF>x<CRLF>last @1:2 nosel
+Paste.n2e@mid=ab<TAB>cdあいef<CRLF>12L1<CRLF>L2<CRLF>345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel
+PasteBox.n2e@mid=ab<TAB>cdあいef<CRLF>12L1345678<CRLF>漢L2字かな<CRLF>x<CRLF>last @2:3 nosel
+InsBoxText.n2e@mid=ab<TAB>cdあいef<CRLF>12L1345678<CRLF>漢L2字かな<CRLF>x<CRLF>last @2:3 nosel
+Paste.n2e@eol=ab<TAB>cdあいeL1<CRLF>L2<CRLF>f<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:1 nosel
+PasteBox.n2e@eol=ab<TAB>cdあいeL1f<CRLF>12345678   L2<CRLF>漢字かな<CRLF>x<CRLF>last @1:9 nosel
+InsBoxText.n2e@eol=ab<TAB>cdあいeL1f<CRLF>12345678   L2<CRLF>漢字かな<CRLF>x<CRLF>last @1:9 nosel
+Paste.n2e@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laL1<CRLF>L2<CRLF>st @7:1 nosel
+PasteBox.n2e@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laL1st<CRLF>  L2<CRLF> @5:3 nosel
+InsBoxText.n2e@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laL1st<CRLF>  L2<CRLF> @5:3 nosel
+Paste.n2e@tabMid=abL1<CRLF>L2<CRLF><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:1 nosel
+PasteBox.n2e@tabMid=abL1<TAB>cdあいef<CRLF>123L245678<CRLF>漢字かな<CRLF>x<CRLF>last @1:4 nosel
+InsBoxText.n2e@tabMid=abL1<TAB>cdあいef<CRLF>123L245678<CRLF>漢字かな<CRLF>x<CRLF>last @1:4 nosel
+Paste.n2e@sel=ab<TAB>cdあいef<CRLF>1L1<CRLF>L2<CRLF>字かな<CRLF>x<CRLF>last @4:1 nosel
+PasteBox.n2e@sel=ab<TAB>cdあいef<CRLF>1L1字かな<CRLF>xL2<CRLF>last @2:2 nosel
+InsBoxText.n2e@sel=ab<TAB>cdあいef<CRLF>1L1字かな<CRLF>xL2<CRLF>last @2:2 nosel
+Paste.n2e@boxSel=aL1b<TAB>cdあいef<CRLF>1L12345678<CRLF>L1漢字かな<CRLF>x<CRLF>last @1:4 sel2(1:22-3:43)
+PasteBox.n2e@boxSel=aL1cdあいef<CRLF>1L25678<CRLF>かな<CRLF>x<CRLF>last @1:2 nosel
+InsBoxText.n2e@boxSel=aL1cdあいef<CRLF>1L25678<CRLF>かな<CRLF>x<CRLF>last @1:2 nosel
+Paste.box@mid=ab<TAB>cdあいef<CRLF>12B1345678<CRLF>漢B2字かな<CRLF>x B3<CRLF>last @2:3 nosel
+PasteBox.box@mid=ab<TAB>cdあいef<CRLF>12B1345678<CRLF>漢B2字かな<CRLF>x B3<CRLF>last @2:3 nosel
+InsBoxText.box@mid=ab<TAB>cdあいef<CRLF>12B1345678<CRLF>漢B2字かな<CRLF>x B3<CRLF>last @2:3 nosel
+Paste.box@eol=ab<TAB>cdあいeB1f<CRLF>12345678   B2<CRLF>漢字かな   B3<CRLF>x<CRLF>last @1:9 nosel
+PasteBox.box@eol=ab<TAB>cdあいeB1f<CRLF>12345678   B2<CRLF>漢字かな   B3<CRLF>x<CRLF>last @1:9 nosel
+InsBoxText.box@eol=ab<TAB>cdあいeB1f<CRLF>12345678   B2<CRLF>漢字かな   B3<CRLF>x<CRLF>last @1:9 nosel
+Paste.box@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laB1st<CRLF>  B2<CRLF>  B3<CRLF> @5:3 nosel
+PasteBox.box@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laB1st<CRLF>  B2<CRLF>  B3<CRLF> @5:3 nosel
+InsBoxText.box@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laB1st<CRLF>  B2<CRLF>  B3<CRLF> @5:3 nosel
+Paste.box@tabMid=abB1<TAB>cdあいef<CRLF>123B245678<CRLF>漢B3字かな<CRLF>x<CRLF>last @1:4 nosel
+PasteBox.box@tabMid=abB1<TAB>cdあいef<CRLF>123B245678<CRLF>漢B3字かな<CRLF>x<CRLF>last @1:4 nosel
+InsBoxText.box@tabMid=abB1<TAB>cdあいef<CRLF>123B245678<CRLF>漢B3字かな<CRLF>x<CRLF>last @1:4 nosel
+Paste.box@sel=ab<TAB>cdあいef<CRLF>1B1字かな<CRLF>xB2<CRLF>lB3ast<CRLF> @2:2 nosel
+PasteBox.box@sel=ab<TAB>cdあいef<CRLF>1B1字かな<CRLF>xB2<CRLF>lB3ast<CRLF> @2:2 nosel
+InsBoxText.box@sel=ab<TAB>cdあいef<CRLF>1B1字かな<CRLF>xB2<CRLF>lB3ast<CRLF> @2:2 nosel
+Paste.box@boxSel=aB1cdあいef<CRLF>1B25678<CRLF>B3かな<CRLF>x<CRLF>last @1:2 nosel
+PasteBox.box@boxSel=aB1cdあいef<CRLF>1B25678<CRLF>B3かな<CRLF>x<CRLF>last @1:2 nosel
+InsBoxText.box@boxSel=aB1cdあいef<CRLF>1B25678<CRLF>B3かな<CRLF>x<CRLF>last @1:2 nosel
+Paste.line@mid=ab<TAB>cdあいef<CRLF>LINE<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:3 nosel
+PasteBox.line@mid=ab<TAB>cdあいef<CRLF>12LINE345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+InsBoxText.line@mid=ab<TAB>cdあいef<CRLF>12LINE345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+Paste.line@eol=LINE<CRLF>ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:9 nosel
+PasteBox.line@eol=ab<TAB>cdあいeLINEf<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:9 nosel
+InsBoxText.line@eol=ab<TAB>cdあいeLINEf<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:9 nosel
+Paste.line@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>LINE<CRLF>last @6:3 nosel
+PasteBox.line@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laLINEst<CRLF> @5:3 nosel
+InsBoxText.line@last=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>laLINEst<CRLF> @5:3 nosel
+Paste.line@tabMid=LINE<CRLF>ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+PasteBox.line@tabMid=abLINE<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:4 nosel
+InsBoxText.line@tabMid=abLINE<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:4 nosel
+Paste.line@sel=ab<TAB>cdあいef<CRLF>LINE<CRLF>1字かな<CRLF>x<CRLF>last @3:2 nosel
+PasteBox.line@sel=ab<TAB>cdあいef<CRLF>1LINE字かな<CRLF>x<CRLF>last @2:2 nosel
+InsBoxText.line@sel=ab<TAB>cdあいef<CRLF>1LINE字かな<CRLF>x<CRLF>last @2:2 nosel
+Paste.line@boxSel=aLINEb<TAB>cdあいef<CRLF>1LINE2345678<CRLF>LINE漢字かな<CRLF>x<CRLF>last @1:6 sel2(1:36-3:57)
+PasteBox.line@boxSel=aLINEcdあいef<CRLF>15678<CRLF>かな<CRLF>x<CRLF>last @1:2 nosel
+InsBoxText.line@boxSel=aLINEcdあいef<CRLF>15678<CRLF>かな<CRLF>x<CRLF>last @1:2 nosel
+box1_2_3_4.sel.range=sel2(1:8-3:22)
+box1_2_3_4.sel=b<CRLF>23<CRLF>漢<CRLF>
+box1_2_3_4.copy.range=sel2(1:8-3:22)
+box1_2_3_4.copy=b<CRLF>23<CRLF>漢<CRLF>
+box1_2_3_4.delete.range=sel2(1:8-3:22)
+box1_2_3_4.delete=a<TAB>cdあいef<CRLF>145678<CRLF>字かな<CRLF>x<CRLF>last @1:2
+box1_2_3_4.cut.range=sel2(1:8-3:22)
+box1_2_3_4.cut=a<TAB>cdあいef<CRLF>145678<CRLF>字かな<CRLF>x<CRLF>last @1:2 clip=b<CRLF>23<CRLF>漢<CRLF>
+box1_2_3_4.char.range=sel2(1:8-3:22)
+box1_2_3_4.char=aZb<TAB>cdあいef<CRLF>1Z2345678<CRLF>Z漢字かな<CRLF>x<CRLF>last @1:3 sel2(1:15-3:29)
+box1_2_3_4.indentSp.range=sel2(1:8-3:22)
+box1_2_3_4.indentSp=a b<TAB>cdあいef<CRLF>1 2345678<CRLF> 漢字かな<CRLF>x<CRLF>last @1:3 sel2(1:15-3:29)
+box1_2_3_4.insText.range=sel2(1:8-3:22)
+box1_2_3_4.insText=aQb<TAB>cdあいef<CRLF>1Q2345678<CRLF>Q漢字かな<CRLF>x<CRLF>last @1:3 sel2(1:15-3:29)
+box1_3_3_6.sel.range=sel2(1:15-3:36)
+box1_3_3_6.sel=<TAB>c<CRLF>345<CRLF>字<CRLF>
+box1_3_3_6.copy.range=sel2(1:15-3:36)
+box1_3_3_6.copy=<TAB>c<CRLF>345<CRLF>字<CRLF>
+box1_3_3_6.delete.range=sel2(1:15-3:36)
+box1_3_3_6.delete=abdあいef<CRLF>12678<CRLF>漢かな<CRLF>x<CRLF>last @1:3
+box1_3_3_6.cut.range=sel2(1:15-3:36)
+box1_3_3_6.cut=abdあいef<CRLF>12678<CRLF>漢かな<CRLF>x<CRLF>last @1:3 clip=<TAB>c<CRLF>345<CRLF>字<CRLF>
+box1_3_3_6.char.range=sel2(1:15-3:36)
+box1_3_3_6.char=abZ<TAB>cdあいef<CRLF>12Z345678<CRLF>漢Z字かな<CRLF>x<CRLF>last @1:4 sel2(1:22-3:43)
+box1_3_3_6.indentSp.range=sel2(1:15-3:36)
+box1_3_3_6.indentSp=ab <TAB>cdあいef<CRLF>12 345678<CRLF>漢 字かな<CRLF>x<CRLF>last @1:4 sel2(1:22-3:43)
+box1_3_3_6.insText.range=sel2(1:15-3:36)
+box1_3_3_6.insText=abQ<TAB>cdあいef<CRLF>12Q345678<CRLF>漢Q字かな<CRLF>x<CRLF>last @1:4 sel2(1:22-3:43)
+box1_4_4_8.sel.range=sel2(1:22-4:50)
+box1_4_4_8.sel=<TAB>cd<CRLF>4567<CRLF>字か<CRLF><CRLF>
+box1_4_4_8.copy.range=sel2(1:22-4:50)
+box1_4_4_8.copy=<TAB>cd<CRLF>4567<CRLF>字か<CRLF><CRLF>
+box1_4_4_8.delete.range=sel2(1:22-4:50)
+box1_4_4_8.delete=abあいef<CRLF>1238<CRLF>漢な<CRLF>x<CRLF>last @1:3
+box1_4_4_8.cut.range=sel2(1:22-4:50)
+box1_4_4_8.cut=abあいef<CRLF>1238<CRLF>漢な<CRLF>x<CRLF>last @1:3 clip=<TAB>cd<CRLF>4567<CRLF>字か<CRLF><CRLF>
+box1_4_4_8.char.range=sel2(1:22-4:50)
+box1_4_4_8.char=abZ<TAB>cdあいef<CRLF>123Z45678<CRLF>漢Z字かな<CRLF>x  Z<CRLF>last @1:5 sel2(1:29-4:57)
+box1_4_4_8.indentSp.range=sel2(1:22-4:50)
+box1_4_4_8.indentSp=ab <TAB>cdあいef<CRLF>123 45678<CRLF>漢 字かな<CRLF>x<CRLF>last @1:5 sel2(1:29-4:57)
+box1_4_4_8.insText.range=sel2(1:22-4:50)
+box1_4_4_8.insText=abQ<TAB>cdあいef<CRLF>123Q45678<CRLF>漢Q字かな<CRLF>x  Q<CRLF>last @1:5 sel2(1:29-4:57)
+box1_6_3_9.sel.range=sel2(1:36-3:57)
+box1_6_3_9.sel=dあ<CRLF>678<CRLF>かな<CRLF>
+box1_6_3_9.copy.range=sel2(1:36-3:57)
+box1_6_3_9.copy=dあ<CRLF>678<CRLF>かな<CRLF>
+box1_6_3_9.delete.range=sel2(1:36-3:57)
+box1_6_3_9.delete=ab<TAB>cいef<CRLF>12345<CRLF>漢字<CRLF>x<CRLF>last @1:5
+box1_6_3_9.cut.range=sel2(1:36-3:57)
+box1_6_3_9.cut=ab<TAB>cいef<CRLF>12345<CRLF>漢字<CRLF>x<CRLF>last @1:5 clip=dあ<CRLF>678<CRLF>かな<CRLF>
+box1_6_3_9.char.range=sel2(1:36-3:57)
+box1_6_3_9.char=ab<TAB>cZdあいef<CRLF>12345Z678<CRLF>漢字Zかな<CRLF>x<CRLF>last @1:6 sel2(1:43-3:64)
+box1_6_3_9.indentSp.range=sel2(1:36-3:57)
+box1_6_3_9.indentSp=ab<TAB>c dあいef<CRLF>12345 678<CRLF>漢字 かな<CRLF>x<CRLF>last @1:6 sel2(1:43-3:64)
+box1_6_3_9.insText.range=sel2(1:36-3:57)
+box1_6_3_9.insText=ab<TAB>cQdあいef<CRLF>12345Q678<CRLF>漢字Qかな<CRLF>x<CRLF>last @1:6 sel2(1:43-3:64)
+box2_1_5_2.sel.range=sel2(2:1-5:8)
+box2_1_5_2.sel=1<CRLF><CRLF>x<CRLF>l<CRLF>
+box2_1_5_2.copy.range=sel2(2:1-5:8)
+box2_1_5_2.copy=1<CRLF><CRLF>x<CRLF>l<CRLF>
+box2_1_5_2.delete.range=sel2(2:1-5:8)
+box2_1_5_2.delete=ab<TAB>cdあいef<CRLF>2345678<CRLF>漢字かな<CRLF><CRLF>ast @2:1
+box2_1_5_2.cut.range=sel2(2:1-5:8)
+box2_1_5_2.cut=ab<TAB>cdあいef<CRLF>2345678<CRLF>漢字かな<CRLF><CRLF>ast @2:1 clip=1<CRLF><CRLF>x<CRLF>l<CRLF>
+box2_1_5_2.char.range=sel2(2:1-5:8)
+box2_1_5_2.char=ab<TAB>cdあいef<CRLF>Z12345678<CRLF>Z漢字かな<CRLF>Zx<CRLF>Zlast @2:2 sel2(2:8-5:15)
+box2_1_5_2.indentSp.range=sel2(2:1-5:8)
+box2_1_5_2.indentSp=ab<TAB>cdあいef<CRLF> 12345678<CRLF> 漢字かな<CRLF> x<CRLF> last @2:2 sel2(2:8-5:15)
+box2_1_5_2.insText.range=sel2(2:1-5:8)
+box2_1_5_2.insText=ab<TAB>cdあいef<CRLF>Q12345678<CRLF>Q漢字かな<CRLF>Qx<CRLF>Qlast @2:2 sel2(2:8-5:15)
+box3_2_3_5.sel.range=sel2(3:8-3:29)
+box3_2_3_5.sel=漢字<CRLF>
+box3_2_3_5.copy.range=sel2(3:8-3:29)
+box3_2_3_5.copy=漢字<CRLF>
+box3_2_3_5.delete.range=sel2(3:8-3:29)
+box3_2_3_5.delete=ab<TAB>cdあいef<CRLF>12345678<CRLF>かな<CRLF>x<CRLF>last @3:1
+box3_2_3_5.cut.range=sel2(3:8-3:29)
+box3_2_3_5.cut=ab<TAB>cdあいef<CRLF>12345678<CRLF>かな<CRLF>x<CRLF>last @3:1 clip=漢字<CRLF>
+box3_2_3_5.char.range=sel2(3:8-3:29)
+box3_2_3_5.char=ab<TAB>cdあいef<CRLF>12345678<CRLF>Z漢字かな<CRLF>x<CRLF>last @3:2 sel2(3:15-3:36)
+box3_2_3_5.indentSp.range=sel2(3:8-3:29)
+box3_2_3_5.indentSp=ab<TAB>cdあいef<CRLF>12345678<CRLF> 漢字かな<CRLF>x<CRLF>last @3:2 sel2(3:15-3:36)
+box3_2_3_5.insText.range=sel2(3:8-3:29)
+box3_2_3_5.insText=ab<TAB>cdあいef<CRLF>12345678<CRLF>Q漢字かな<CRLF>x<CRLF>last @3:2 sel2(3:15-3:36)
+beyond.Delete.start=4:3 nosel
+beyond.Delete=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x     last @4:7 clip=C
+beyond.DeleteBack.start=4:3 nosel
+beyond.DeleteBack=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:3 clip=C
+beyond.Cut.start=4:3 nosel
+beyond.Cut=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>last @4:4 clip=x<CRLF>
+beyond.CutLine.start=4:3 nosel
+beyond.CutLine=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>last @4:4 clip=x<CRLF>
+beyond.LineDeleteToEnd.start=4:3 nosel
+beyond.LineDeleteToEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:3 clip=C
+beyond.Paste.start=4:3 nosel
+beyond.Paste=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x     C<CRLF>last @4:8 clip=C
+beyond.InsText.start=4:3 nosel
+beyond.InsText=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x     I<CRLF>last @4:8 clip=C
+Copy@line2=12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:1 sel1(2:1-3:1)
+CopyLines@line2=12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:1 sel1(2:1-3:1)
+CopyLinesWithLineNumber@line2=  2:12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:1 sel1(2:1-3:1)
+CopyLinesAsPassage@line2=> 12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:1 sel1(2:1-3:1)
+CopyAddCRLF@line2=12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:1 sel1(2:1-3:1)
+CopyCRLF@line2=12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:1 sel1(2:1-3:1)
+Cut@line2=12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>漢字かな<CRLF>x<CRLF>last @2:1 nosel
+Copy@toEol=<TAB>cdあいef<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:11 sel1(1:15-1:86)
+CopyLines@toEol=ab<TAB>cdあいef<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:1 sel1(1:1-2:1)
+CopyLinesWithLineNumber@toEol=  1:ab<TAB>cdあいef<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:1 sel1(1:1-2:1)
+CopyLinesAsPassage@toEol=> ab<TAB>cdあいef<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:1 sel1(1:1-2:1)
+CopyAddCRLF@toEol=<TAB>cdあいef<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:11 sel1(1:15-1:86)
+CopyCRLF@toEol=<TAB>cdあいef<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:11 sel1(1:15-1:86)
+Cut@toEol=<TAB>cdあいef<CRLF> doc=ab12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:3 nosel
+Copy@toLast=x<CRLF>last doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @5:5 sel1(4:1-5:29)
+CopyLines@toLast=x<CRLF>last doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @5:5 sel1(4:1-5:29)
+CopyLinesWithLineNumber@toLast=  4:x<CRLF>  5:last<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @5:5 sel1(4:1-5:29)
+CopyLinesAsPassage@toLast=> x<CRLF>> last<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @5:5 sel1(4:1-5:29)
+CopyAddCRLF@toLast=x<CRLF>last<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @5:5 sel1(4:1-5:29)
+CopyCRLF@toLast=x<CRLF>last doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @5:5 sel1(4:1-5:29)
+Cut@toLast=x<CRLF>last doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF> @4:1 nosel
+Copy@all=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:1 sel1(1:1-5:29)
+CopyLines@all=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @5:5 sel1(1:1-5:29)
+CopyLinesWithLineNumber@all=  1:ab<TAB>cdあいef<CRLF>  2:12345678<CRLF>  3:漢字かな<CRLF>  4:x<CRLF>  5:last<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @5:5 sel1(1:1-5:29)
+CopyLinesAsPassage@all=> ab<TAB>cdあいef<CRLF>> 12345678<CRLF>> 漢字かな<CRLF>> x<CRLF>> last<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @5:5 sel1(1:1-5:29)
+CopyAddCRLF@all=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:1 sel1(1:1-5:29)
+CopyCRLF@all=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @1:1 sel1(1:1-5:29)
+Cut@all=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last doc= @1:1 nosel
+Copy@none=12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+CopyLines@none=(empty) doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+CopyLinesWithLineNumber@none=(empty) doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+CopyLinesAsPassage@none=(empty) doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+CopyAddCRLF@none=12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+CopyCRLF@none=12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @2:3 nosel
+Cut@none=12345678<CRLF> doc=ab<TAB>cdあいef<CRLF>漢字かな<CRLF>x<CRLF>last @2:2 nosel
