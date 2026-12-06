@@ -16,7 +16,7 @@ on:
     inputs:
       refresh_windows:
         # 第 69 步：Windows 原版の出力は macos/tools/compare64・compare69 の windows-reference に保存してある。比べる項目を変えたときだけ動かして作り直す
-        description: 'Windows 原版（compare64-windows・compare69-windows）も動かして出力を作り直す'
+        description: 'Windows 原版（compare64-windows・compare69-windows・compare71-windows）も動かして出力を作り直す'
         type: boolean
         default: false
       mac_macros:
@@ -938,6 +938,131 @@ jobs:
           python3 macos/tools/compare69/compare69.py results/compare69-windows results/compare69-mac results/compare69-mac-ini/roundtrip.ini report69
           tar czf report69.tgz report69
           echo "==BEGIN compare64=="; base64 -w 120 report69.tgz; echo "==END compare64=="
+
+  # 第 71 步：対話框・設定画面のチェック・ラジオ・ドロップダウンを 1 つずつ操作して、ほかの控件の灰色・表示の変わり方を比べる
+  # （Windows 版は windows-dump71.ps1、Mac 版は Step71DumpTests、比べるのは compare71.py。差は失敗にしない）
+  compare71-windows:
+    needs: check-encoding
+    if: github.event_name == 'workflow_dispatch' && inputs.refresh_windows
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          "$($rel.tagName) $($asset.name)" | Tee-Object sakura-version.txt
+
+      - name: Dump
+        shell: powershell
+        timeout-minutes: 75
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          & "$env:WINDIR\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File ./macos/tools/compare71/windows-dump71.ps1 -SakuraExe $exe -OutDir compare71-windows
+          if ($LASTEXITCODE -ne 0) { throw "windows-dump71.ps1 failed: $LASTEXITCODE" }
+          Copy-Item sakura-version.txt compare71-windows/
+
+      - name: Print result
+        if: always()
+        shell: bash
+        run: |
+          tar czf compare71-windows.tgz --exclude=work compare71-windows
+          echo "==BEGIN compare64=="; base64 -w 120 compare71-windows.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare71-windows
+          path: |
+            compare71-windows/*.txt
+            compare71-windows/toggles/
+
+  compare71-mac:
+    needs: check-encoding
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: macos/app
+        run: xcodegen generate
+
+      - name: Dump
+        timeout-minutes: 75
+        working-directory: macos/app
+        run: |
+          set -o pipefail
+          TEST_RUNNER_SAKURA_STEP71_DUMP=1 TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare71-mac" xcodebuild \
+            -project SakuraMac.xcodeproj \
+            -scheme SakuraMac \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:SakuraMacTests/Step71DumpTests \
+            test
+
+      - name: Print result
+        if: always()
+        run: |
+          tar czf compare71-mac.tgz compare71-mac
+          echo "==BEGIN compare64=="; base64 -b 120 -i compare71-mac.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare71-mac
+          path: compare71-mac/
+
+  compare71-report:
+    needs: [compare71-windows, compare71-mac]
+    if: always() && needs.compare71-mac.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: compare71-*
+          path: results
+
+      - name: Compare
+        run: |
+          ls results
+          # Windows 版を動かさないときは保存した出力（macos/tools/compare71/windows-reference）と比べる
+          [ -d results/compare71-windows ] || cp -r macos/tools/compare71/windows-reference results/compare71-windows
+          mkdir -p report71
+          python3 macos/tools/compare71/compare71.py results/compare71-windows/toggles results/compare71-mac/toggles report71/toggles.tsv
+          tar czf report71.tgz report71
+          echo "==BEGIN compare64=="; base64 -w 120 report71.tgz; echo "==END compare64=="
 
   # 第 46 步：バックアップファイル名を官方发布的 sakura.exe で作り、Mac 版の核心库测试（MacBackupTest.BackupWindowsComparison）と同じ期待値と比べる
   backup-windows:
