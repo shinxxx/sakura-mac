@@ -112,9 +112,14 @@ final class SakuraDocument: NSDocument {
     static func isUnwritable(_ path: String) -> Bool {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: path) else { return false }
-        if !fileManager.isWritableFile(atPath: path) { return true }
         let attributes = (try? fileManager.attributesOfItem(atPath: path)) ?? [:]
-        return attributes[.immutable] as? Bool ?? false
+        if attributes[.immutable] as? Bool ?? false { return true }
+        if fileManager.isWritableFile(atPath: path) { return false }
+        // 沙盒が書き込みを許していないだけ（自分のファイルで書き込みの権限はある）なら上書き禁止にしない。
+        // 原版の上書き禁止はファイルの属性・ほかのプロセスのロックだけを見る
+        let permissions = (attributes[.posixPermissions] as? NSNumber)?.intValue ?? 0
+        let owner = (attributes[.ownerAccountID] as? NSNumber)?.uint32Value
+        return !(owner == getuid() && permissions & 0o200 != 0)
     }
 
     // MARK: - 最近使ったファイル（第 31 步。原版 CMruListener）
