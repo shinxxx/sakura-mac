@@ -107,8 +107,6 @@ final class JSMacroRunner {
         let document = view.document
         let depth = MacroHost.beginMacroEdit(document)
         installWakeSource()
-        let batchView = view
-        batchView.beginMacroBatch()	// 第 72 步（差異表 2）：実行中は画面の更新をまとめる
         thread.start()
         waitForScript()
         removeWakeSource()
@@ -116,7 +114,6 @@ final class JSMacroRunner {
         KeyMacroRecorder.shared.suppressed -= 1
         MacroHost.currentMacroPath = previousPath
         view.contentDidChange(keepCaches: true)
-        batchView.endMacroBatch()
         if let error {
             MacroHost.showError(error.title, error.message)
             return false

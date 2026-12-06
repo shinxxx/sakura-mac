@@ -257,6 +257,7 @@ enum TabGroup {
 
     /// タブの閉じるボタン：その窓口を閉じる（保存の確認は普通に閉じるときと同じ）
     static func close(_ id: ObjectIdentifier) {
+        controller(id)?.closingByCommand = true
         controller(id)?.window?.performClose(nil)
     }
 
@@ -292,7 +293,7 @@ enum TabGroup {
         model.remove(id)
         // 第 72 步（差異表 28）：まとめて表示で、グループの最後のタブを閉じたら(無題)を残す
         // （共通設定『タブバー』の「最後のファイルを閉じたとき(無題)文書を残す」。原版 CEditWnd::OnClose。全終了のときは残さない）
-        if isGrouping, next == nil, let closingGroup, !suppressRetainEmpty, GrepDialogController.commonBool("bTab_RetainEmptyWin") {
+        if isGrouping, next == nil, let closingGroup, controller.closingByCommand, !suppressRetainEmpty, GrepDialogController.commonBool("bTab_RetainEmptyWin") {
             model.forcedGroupForNextWindow = closingGroup
             let document = SakuraDocument()
             NSDocumentController.shared.addDocument(document)

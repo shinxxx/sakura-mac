@@ -337,6 +337,9 @@ enum CommandTable {
         // 第 45 步：キーマクロの記録中なら記録する（原版 CViewCommander::HandleCommand）
         if let view = responder as? EditorTextView { KeyMacroRecorder.shared.record(code, view: view) }
         let sender = CommandSender(code)
+        if code == 31320 {	// F_WINCLOSE：まとめて表示の最後のタブなら(無題)を残す（第 72 步）
+            ((responder as? NSView)?.window?.windowController as? EditorWindowController)?.closingByCommand = true
+        }
         if let responder, responder.tryToPerform(selector, with: sender) { return true }
         // 書類の命令（保存など）：マクロの取消の窓口（モーダル）が開いているときは sendAction が書類に届かない（第 63 步）
         if let document = (responder as? NSView)?.window?.windowController?.document as? NSDocument, document.responds(to: selector) {

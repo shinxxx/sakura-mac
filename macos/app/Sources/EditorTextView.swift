@@ -2329,7 +2329,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 72 步（差異表 24）：共通設定『編集』の「クリックでURLを選択する」（原版 OnLBUTTONDOWN の m_bSelectClickedURL）：
     /// クリックした所が URL（URL の色の部分）なら URL 全体を選択する
     func selectClickedURL() {
-        guard (NSApp.currentEvent?.clickCount ?? 1) <= 1, GrepDialogController.commonBool("bSelectClickedURL"),
+        let clicks = NSApp.currentEvent.map { [.leftMouseDown, .leftMouseUp].contains($0.type) ? $0.clickCount : 1 } ?? 1
+        guard clicks <= 1, GrepDialogController.commonBool("bSelectClickedURL"),
               caretLayoutOverride == nil, caret.line < document.lineCount else { return }
         let column = caret.column
         guard let run = document.syntaxColors(line: caret.line).first(where: { $0.color == .url && $0.from <= column && column < $0.to }) else { return }

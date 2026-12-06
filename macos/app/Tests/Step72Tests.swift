@@ -347,7 +347,7 @@ final class Step72Tests: XCTestCase {
     func testKeyRepeatMovesSeveralCharacters() throws {
         set("3", key: "nRepeatedMoveCaretNum")
         set("4", key: "nRepeatedScrollLineNum")
-        let (_, view) = try open(write("repeat.txt", "abcdefgh\n1\n2\n3\n4\n5\n6\n"))
+        let (_, view) = try open(write("repeat.txt", "abcdefgh\n" + String(repeating: "12345678\n", count: 6)))
         view.setCaret(pos(0, 0))
         EditorTextView.keyRepeatOverride = true
         defer { EditorTextView.keyRepeatOverride = nil }
@@ -358,6 +358,7 @@ final class Step72Tests: XCTestCase {
         EditorTextView.keyRepeatOverride = false
         view.moveRight(nil)
         XCTAssertEqual(4, view.caret.line)
+        XCTAssertEqual(4, view.caret.column, "キーリピートでないときは 1 文字")
     }
 
     // MARK: - 差異表 16：カーソル形状

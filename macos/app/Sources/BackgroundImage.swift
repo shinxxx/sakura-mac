@@ -59,9 +59,9 @@ extension EditorTextView {
             repeat {
                 if x + w > area.minX && y + h > area.minY { result.append(NSPoint(x: x, y: y)) }
                 x += w
-            } while repeatX && x <= area.maxX
+            } while repeatX && x < area.maxX
             y += h
-        } while repeatY && y <= area.maxY
+        } while repeatY && y < area.maxY
         return result
     }
 
