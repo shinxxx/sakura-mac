@@ -254,7 +254,8 @@ std::int32_t ShowMessageWithHandler(const char16_t* text, const char16_t* captio
 }
 
 /*!
-	原版の既定のフォント「ＭＳ ゴシック」の字の桁数（0〜2。幅 0 の書式文字は 0）。ＭＳ ゴシックにない字は -1。
+	原版の既定のフォント「ＭＳ ゴシック」で表示したときの字の桁数（0〜2。幅 0 の書式文字は 0）。
+	第 76 步：ＭＳ ゴシックにない BMP の字も、Windows が代わりのフォントで描いた幅の桁数が入っている。表にない字（私用領域等）は -1。
 	表は Windows で測った結果から作る（macos/tools/charwidth/make_table.py。CI の charwidth-windows で確認）
 */
 struct MSGothicWidthRange { char16_t first; char16_t last; std::uint8_t cells; };
@@ -307,8 +308,8 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	CFRelease(attributes);
 	CFRelease(string);
 	CFRelease(font);
-	// 更紗黒体（半角＝字号的一半）：ＭＳ ゴシックにある字はその桁数ちょうど（字形の幅・代わりのフォントの幅によらない）。
-	// ＭＳ ゴシックにない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
+	// 更紗黒体（半角＝字号的一半）：表にある字（ＭＳ ゴシックの字と、Windows が代わりのフォントで描く BMP の字）は
+	// その桁数ちょうど（字形の幅によらない）。表にない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
 	if (EmulatesMSGothic(faceName)) {
 		if (length == 1) {
 			if (const int cells = MSGothicCells(text[0]); cells >= 0) {

@@ -83,8 +83,8 @@ final class Step76Tests: XCTestCase {
         ReplaceRunningPanel.onUpdate = { panel in
             counts.append(panel.countText)
             progress.append(panel.progressBar?.doubleValue ?? -1)
-            title = panel.window.title
-            visible = visible && panel.window.isVisible
+            title = panel.window?.title ?? ""
+            visible = visible && panel.window?.isVisible == true
             if counts.count == 10 { panel.pressCancel() }
         }
         let options = EditorReplaceOptions(search: [], target: .selection, paste: false, searchAll: false,
@@ -97,12 +97,27 @@ final class Step76Tests: XCTestCase {
         XCTAssertEqual(progress.sorted(), progress, "進捗は増えるだけ")
         XCTAssertGreaterThan(progress.last ?? 0, 0)
         XCTAssertNotNil(ReplaceRunningPanel.last?.progressBar, "IDC_PROGRESS_REPLACE")
-        XCTAssertFalse(ReplaceRunningPanel.last?.window.isVisible ?? true, "終わったら閉じる")
+        XCTAssertEqual(ReplaceRunningPanel.last?.window?.isVisible, false, "終わったら閉じる")
         XCTAssertTrue(text.hasPrefix(String(repeating: "b\n", count: 9) + "a\n"))
         XCTAssertEqual(view.caret.line, 8, "キャンセルしたときも最後に置換した文字の後（原版）")
         XCTAssertEqual(view.caret.column, 1)
         XCTAssertEqual(view.document.undo(), .success)
         XCTAssertEqual(text, String(repeating: "a\n", count: 100), "取り消しは 1 歩")
+    }
+
+    func testReplaceAllCanceledBeforeFirstReplacementKeepsCaret() throws {
+        load("x\na\na\n")
+        view.setCaret(EditorPosition(line: 2, column: 1))
+        EditorCore.addSearchKey("a")
+        view.setSearchKey("a", options: [])
+        ReplaceRunningPanel.showDelay = 0
+        ReplaceRunningPanel.onUpdate = { $0.pressCancel() }
+        let options = EditorReplaceOptions(search: [], target: .selection, paste: false, searchAll: false,
+                                           consecutiveAll: false, selectedArea: false)
+        XCTAssertEqual(view.replaceAllCommand("b", options: options), 0)
+        XCTAssertEqual(text, "x\na\na\n")
+        XCTAssertEqual(view.caret.line, 2, "何も置換しないうちのキャンセルはキャレットを動かさない")
+        XCTAssertEqual(view.caret.column, 1)
     }
 
     func testReplaceAllWithoutDelayDoesNotShowDialogWhenFast() throws {
@@ -113,7 +128,7 @@ final class Step76Tests: XCTestCase {
         let options = EditorReplaceOptions(search: [], target: .selection, paste: false, searchAll: false,
                                            consecutiveAll: false, selectedArea: false)
         XCTAssertEqual(view.replaceAllCommand("x", options: options), 3)
-        XCTAssertEqual(ReplaceRunningPanel.last?.isShown, false, "すぐ終わる置換では出さない")
+        XCTAssertEqual(ReplaceRunningPanel.last?.isShown, false, "すぐ終わる置換ではダイアログを作らない")
     }
 
     // MARK: - 2：MoveCursor で空行の 2 桁目を選択の終わりに
@@ -126,6 +141,13 @@ final class Step76Tests: XCTestCase {
         XCTAssertEqual(selection.from.line, 1)
         XCTAssertEqual(selection.to.line, 5)
         XCTAssertEqual(selection.to.x, 0)
+        view.clearSelection()
+        // 上へ選択するときは空行が選択の始まり：その行も含める
+        view.document.undo()
+        view.clearSelection()
+        XCTAssertEqual(text, "a\na\nb\n\n\nb\n")
+        XCTAssertTrue(runJS("Editor.MoveCursor(6, 2, 0); Editor.MoveCursor(4, 2, 1); Editor.SortDesc();"))
+        XCTAssertEqual(text, "a\na\nb\nb\n\n\n", "4〜6 行目（空行から）を並べ替える")
         view.clearSelection()
         // 行の途中・空行の 1 桁目は今までどおり
         XCTAssertTrue(runJS("Editor.MoveCursor(1, 1, 0); Editor.MoveCursor(2, 1, 1);"))

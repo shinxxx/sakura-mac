@@ -212,7 +212,8 @@ final class DefaultFontTests: XCTestCase {
 
     /// 每个字排几格与原版的默认字体ＭＳ ゴシック相同：ＭＳ ゴシックにある BMP の字すべて（Windows 上用 GDI 测的结果：
     /// CI の charwidth-windows、CharWidthSamples/expected/msgothic.txt）。
-    /// ＭＳ ゴシックにない字（韩文・emoji 等）は字形の実際の幅：韩文・emoji は 2 格、é 等は 1 格
+    /// ＭＳ ゴシックにない BMP の字（韩文等）は Windows が代わりのフォントで描いた幅（下の testCellWidthsOfCharactersMissingFromMSGothic）。
+    /// 表にない補助平面の emoji は 2 格、私用領域は 1 格
     func testCellWidthsSameAsMSGothic() throws {
         try checkCellWidths("msgothic.txt", minimum: 7000)
         let (view, _) = try makeView(["\u{AC00}", "\u{D55C}", "\u{1F600}", "\u{1F338}", "\u{E0A0}"].joined(separator: "\n") + "\n")

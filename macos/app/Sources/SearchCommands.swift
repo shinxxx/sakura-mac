@@ -381,9 +381,9 @@ extension EditorTextView {
         if isBoxSelection { clearSelection() }
         let panel = ReplaceRunningPanel(parent: window)
         let result = document.replaceAll(searchState.key, with: text, options: options, view: searchView) { count, line, lineCount in
-            panel?.update(count: count, line: line, lineCount: lineCount) ?? true
+            panel.update(count: count, line: line, lineCount: lineCount)
         }
-        panel?.close()
+        panel.close()
         if result.status == .invalidPattern {
             Self.showRegexpError(result.error)
             return 0
@@ -399,17 +399,17 @@ extension EditorTextView {
         let savedAnchor = boxAnchor, savedEnd = boxEnd
         var count = 0
         let panel = ReplaceRunningPanel(parent: window)
-        defer { panel?.close() }
+        defer { panel.close() }
         document.beginEdit()
         for r in stride(from: min(box.bottom, document.layoutLineCount - 1), through: box.top, by: -1) {
-            if panel?.canceled == true { break }
+            if panel.canceled { break }
             let from = logicPosition(row: r, x: box.left)
             let to = logicPosition(row: r, x: box.right)
             guard !Self.same(from, to) else { continue }
             let range = EditorRange(from: from, to: to)
             let result = document.replaceAll(searchState.key, with: text, options: options,
                                              view: EditorSearchView(caret: to, hasSelection: true, selection: range)) { n, _, _ in
-                panel?.update(count: count + n, line: box.bottom - r, lineCount: box.bottom - box.top + 1) ?? true
+                panel.update(count: count + n, line: box.bottom - r, lineCount: box.bottom - box.top + 1)
             }
             if result.status == .invalidPattern {
                 document.endEdit()
@@ -506,81 +506,104 @@ extension EditorTextView {
 // MARK: - 置換中（第 76 步）
 
 /// すべて置換の「置換中」ダイアログ（原版 IDD_REPLACERUNNING / CDlgCancel）。
-/// 原版は最初から出すが、すぐ終わる置換でちらつかないように showDelay 秒たってから出す。
-/// 置換は主スレッドで動くので、16 ms ごとに runModalSession でキャンセルの押下を処理する（原版 BlockingHook）
+/// 原版は最初から出すが、すぐ終わる置換でちらつかないように showDelay 秒たってから作って出す（すぐ終わる置換では何も作らない）。
+/// 置換は主スレッドで文書の編集の途中なので、16 ms ごとにこのダイアログあての入力だけを専用の実行ループのモードで取り出して処理する
+/// （原版 BlockingHook。親の窓口の描画・タイマー・マクロの中止のタイマーはこのモードでは動かない）
 final class ReplaceRunningPanel: NSObject {
     /// 出すまでの秒数（テストでは 0）
     static var showDelay: TimeInterval = 0.3
     /// 更新のたびに呼ぶ（テスト用：キャンセルを押す等）
     static var onUpdate: ((ReplaceRunningPanel) -> Void)?
-    /// 最後に出したダイアログ（テスト用）
+    /// 最後のすべて置換のダイアログ（テスト用）
     static weak var last: ReplaceRunningPanel?
+    /// 置換中の入力を取り出す実行ループのモード
+    static let runLoopMode = RunLoop.Mode("jp.sakura-editor.ReplaceRunning")
+    /// ほかの窓口あてなら捨てる入力
+    private static let userInputTypes: Set<NSEvent.EventType> = [
+        .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
+        .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .mouseMoved, .mouseEntered, .mouseExited,
+        .scrollWheel, .keyDown, .keyUp, .flagsChanged, .magnify, .swipe, .rotate, .gesture, .beginGesture, .endGesture,
+        .smartMagnify, .pressure, .directTouch, .tabletPoint, .tabletProximity, .cursorUpdate,
+    ]
 
-    let page: PropPage
-    let window: NSPanel
+    private(set) var page: PropPage?
+    private(set) var window: NSPanel?
     weak var parent: NSWindow?
     private(set) var canceled = false
-    private(set) var isShown = false
+    var isShown: Bool { window != nil }
     private let start = Date()
     private var lastUpdate = Date.distantPast
-    private var session: NSApplication.ModalSession?
 
-    init?(parent: NSWindow?) {
-        guard let definition = PropDialogs.load("GrepDialogs")?.dialog("IDD_REPLACERUNNING") else { return nil }
+    init(parent: NSWindow?) {
         self.parent = parent
-        page = PropPage(definition: definition)
-        window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: true)
-        window.title = definition.name
-        window.contentView = page.view
-        window.isReleasedWhenClosed = false
-        window.isFloatingPanel = true
         super.init()
-        (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
-        page.onButton = { [weak self] id in
-            if id == "IDCANCEL" { self?.canceled = true }
-        }
         Self.last = self
     }
 
-    var progressBar: NSProgressIndicator? { page.control("IDC_PROGRESS_REPLACE") as? NSProgressIndicator }
-    var countText: String { (page.control("IDC_STATIC_KENSUU") as? NSTextField)?.stringValue ?? "" }
+    var progressBar: NSProgressIndicator? { page?.control("IDC_PROGRESS_REPLACE") as? NSProgressIndicator }
+    var countText: String { (page?.control("IDC_STATIC_KENSUU") as? NSTextField)?.stringValue ?? "" }
 
     /// 置換の各回から呼ぶ。false ならキャンセル
     func update(count: Int, line: Int, lineCount: Int) -> Bool {
         let now = Date()
         guard now.timeIntervalSince(lastUpdate) >= 0.016 || Self.onUpdate != nil else { return !canceled }
         lastUpdate = now
-        if !isShown {
-            guard now.timeIntervalSince(start) >= Self.showDelay else { return true }
-            show()
+        if window == nil {
+            guard now.timeIntervalSince(start) >= Self.showDelay, show() else { return !canceled }
         }
-        page.setText("IDC_STATIC_KENSUU", String(count))
+        page?.setText("IDC_STATIC_KENSUU", String(count))
         progressBar?.doubleValue = lineCount > 0 ? Double(min(line, lineCount)) * 100 / Double(lineCount) : 0
+        window?.displayIfNeeded()
         Self.onUpdate?(self)
-        if let session { _ = NSApp.runModalSession(session) }
+        processEvents()
         return !canceled
     }
 
     /// キャンセルを押したことにする（テスト用）
     func pressCancel() {
-        page.onButton?("IDCANCEL")
+        page?.onButton?("IDCANCEL")
     }
 
-    private func show() {
-        isShown = true
+    /// このダイアログあての入力だけ処理する。ほかの窓口あては捨てる（原版は親の窓口を使えなくする）
+    private func processEvents() {
+        guard let window else { return }
+        while let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: Self.runLoopMode, dequeue: true) {
+            if event.window === window || (event.type == .keyDown && event.keyCode == 53) {
+                window.sendEvent(event)
+            } else if !Self.userInputTypes.contains(event.type) {
+                NSApp.sendEvent(event)	// 窓口の作動・システムの通知等は普通に処理する
+            }
+        }
+        window.displayIfNeeded()
+    }
+
+    private func show() -> Bool {
+        guard let definition = PropDialogs.load("GrepDialogs")?.dialog("IDD_REPLACERUNNING") else { return false }
+        let page = PropPage(definition: definition)
+        let window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = definition.name
+        window.contentView = page.view
+        window.isReleasedWhenClosed = false
+        window.isFloatingPanel = true
+        (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
+        page.onButton = { [weak self] id in
+            if id == "IDCANCEL" { self?.canceled = true }
+        }
+        self.page = page
+        self.window = window
         if let parent {
             let frame = parent.frame
             window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
             parent.addChildWindow(window, ordered: .above)
         }
-        window.orderFront(nil)
-        session = NSApp.beginModalSession(for: window)
+        window.makeKeyAndOrderFront(nil)
+        return true
     }
 
     func close() {
-        if let session { NSApp.endModalSession(session) }
-        session = nil
+        guard let window else { return }
         parent?.removeChildWindow(window)
         window.orderOut(nil)
+        parent?.makeKey()
     }
 }

@@ -11,6 +11,17 @@
 | 5 | 匹配到改行后再检索找不到时的光标 | 原版把光标放到选择终点的排版位置（那一行的改行后）。Mac 版也放在那里（行尾以后的排版位置），不放到下一行行头 | `Step76Tests.testSearchNextNotFoundAfterMatchEndingAfterEol`、75S `SearchNext(https?://[^ ]+/4)` |
 | 6 | ＭＳ ゴシック里没有的字的宽度 | CI 的 charwidth-windows 也量ＭＳ ゴシック里没有的 BMP 字（Windows 用代替字体画的宽度，41264 字），存进 `CharWidthSamples/expected/msgothic-missing.txt`。`make_table.py` 把它也做进 `MSGothicFullWidth.inc`，更纱黑体按这个格数显示（例：`ǅ` U+01C5 是 2 格） | `DefaultFontTests.testCellWidthsOfCharactersMissingFromMSGothic`、CI charwidth-windows 的比较、75C |
 
+## code-review 的结果
+
+合并前用 `/code-review`（medium）审查了这个 PR，找到 6 处，都修了：
+
+- 「置換中」窗口用 `runModalSession` 处理按钮时，编辑到一半的编辑窗口会被重画、计时器（包括宏的中止）会动 → 改成只在专用的 run loop 模式里取出这个窗口的输入来处理（别的窗口的鼠标・键盘输入丢掉，和原版让父窗口不能用一样）。
+- 向上选择到空行时（空行是选择的开始）也移到下一行行头，空行反而不在选择里 → 只在空行是选择的结束时这样做（测试加了向上选择）。
+- 每次全部置换都读 JSON 做窗口，宏里反复 ReplaceAll 会变慢 → 过了 0.3 秒才做窗口。
+- 一个也没置换就取消时光标跳到文件开头 → 光标・选择不动（测试加了）。
+- 字宽表的注释还写着「ＭＳ ゴシックにない字は -1」→ 改了注释。
+- Windows 的测宽脚本每个字测两次 → 删掉多余的一行。
+
 ## 这一步新增・修改的文件
 
 - `macos/docs/phase5-step76.md`（本文件）

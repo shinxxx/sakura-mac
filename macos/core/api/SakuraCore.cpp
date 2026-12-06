@@ -6064,7 +6064,9 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	EndEdit();
 
 	/* カーソル・選択範囲復元 */
-	if (!bSelectedArea || r.canceled) {	// キャンセルされたときも（原版）
+	if (r.canceled && r.count == 0) {
+		r.view = view;	// 何も置換しないうちにキャンセル：キャレット・選択はそのまま
+	} else if (!bSelectedArea || r.canceled) {	// キャンセルされたときも（原版）
 		// 最後に置換した文字列の右へ
 		r.view = SearchView{ d.NormalizePosition(ptLastLogic), std::nullopt };
 	} else {

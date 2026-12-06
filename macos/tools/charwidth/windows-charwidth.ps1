@@ -61,7 +61,6 @@ for ($cp = 0x20; $cp -le 0xFFFF; $cp++) {
         $missing.Add(('{0:X4}' -f $cp) + "`t$cellsMissing`t$w")
         continue
     }
-    $w = [CharWidthWin32]::Width($s)
     $cells = if ($w -eq 0) { 0 } elseif ($w -gt $half) { 2 } else { 1 }
     $lines.Add(('{0:X4}' -f $cp) + "`t$cells`t$w")
 }

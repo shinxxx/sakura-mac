@@ -36,7 +36,7 @@ def generate():
         code, cells = line.split('\t')[:2]
         {'2': full, '1': half, '0': zero}[cells].add(int(code, 16))
     out = ['// 自動生成（macos/tools/charwidth/make_table.py）。編集しないこと',
-           '// ＭＳ ゴシック（原版の既定のフォント）の字：{ 最初, 最後, 桁数（幅 0 は 0） }。表にない字は Windows で測っていない',
+           '// ＭＳ ゴシック（原版の既定のフォント）で表示した字（ＭＳ ゴシックにない字は Windows の代わりのフォント）：{ 最初, 最後, 桁数（幅 0 は 0） }。表にない字は Windows で測っていない',
            f'// 全角 {len(full)} 字、半角 {len(half)} 字、幅 0 {len(zero)} 字']
     rows = [(a, b, 2) for a, b in ranges(full)] + [(a, b, 1) for a, b in ranges(half)] + [(a, b, 0) for a, b in ranges(zero)]
     for a, b, n in sorted(rows):
