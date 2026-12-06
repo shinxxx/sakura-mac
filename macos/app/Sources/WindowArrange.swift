@@ -266,3 +266,73 @@ extension EditorTextView {
         return window != nil
     }
 }
+
+// MARK: - 第 70 步：ウィンドウサイズ継承（原版 CEditWnd::OnSize・CEditWnd::Create。差異表 23）
+
+/// 共通設定『ウィンドウ』の「ウィンドウの位置と大きさ」の大きさ（bSaveWindowSize・nWinSizeType・nWinSizeCX・nWinSizeCY）
+enum WindowSizeMemory {
+    /// 原版 EWinSizeMode
+    static let modeDefault = 0, modeSave = 1, modeSet = 2
+    /// 原版 SIZE_RESTORED・SIZE_MAXIMIZED
+    static let sizeRestored = 0, sizeMaximized = 2
+    /// App 単体テストでは止める（窓を並べる・最大化するテストの後で、ほかのテストの窓の大きさが変わらないように）
+    static var isEnabled = true
+
+    private static func int(_ key: String) -> Int {
+        Int(EditorCore.commonSetting(section: "Common", key: key) ?? "") ?? 0
+    }
+
+    /// 新しい窓の大きさ（原版 CEditWnd::_CreateMainWindow：指定なし以外は nWinSizeCX・CY。CW_USEDEFAULT は既定のまま）
+    static func initialSize() -> NSSize? {
+        guard isEnabled, int("bSaveWindowSize") != modeDefault else { return nil }
+        let width = int("nWinSizeCX"), height = int("nWinSizeCY")
+        guard width > 0, height > 0 else { return nil }
+        return NSSize(width: width, height: height)
+    }
+
+    /// 新しい窓を最大化して開く（原版 CEditWnd::Create：指定なし以外で nWinSizeType が SIZE_MAXIMIZED）
+    static func opensMaximized() -> Bool {
+        isEnabled && int("bSaveWindowSize") != modeDefault && int("nWinSizeType") == sizeMaximized
+    }
+
+    /// 大きさが変わった（原版 CEditWnd::OnSize）：継承するときだけ覚える。最小化は覚えない、最大化は種類だけ
+    static func remember(frame: NSRect, maximized: Bool, minimized: Bool) {
+        guard isEnabled, !minimized, int("bSaveWindowSize") == modeSave else { return }
+        var values = ["nWinSizeType": String(maximized ? sizeMaximized : sizeRestored)]
+        if !maximized {
+            values["nWinSizeCX"] = String(Int(frame.width.rounded()))
+            values["nWinSizeCY"] = String(Int(frame.height.rounded()))
+        }
+        let changed = values.contains { EditorCore.commonSetting(section: "Common", key: $0.key) != $0.value }
+        if changed { _ = EditorCore.setCommonSettings(values, section: "Common") }
+    }
+}
+
+extension EditorWindowController {
+    /// 窓を作ったとき：覚えている大きさにする（左上をそのままにして）
+    func applyRememberedWindowSize() {
+        guard let window, let size = WindowSizeMemory.initialSize() else { return }
+        var frame = window.frame
+        frame.origin.y += frame.height - size.height
+        frame.size = NSSize(width: max(size.width, window.minSize.width), height: max(size.height, window.minSize.height))
+        window.setFrame(frame, display: false)
+    }
+
+    /// 大きさが変わったら覚える（原版 OnSize）
+    func observeWindowSizeForMemory() {
+        guard let window else { return }
+        // ドラッグ中は終わったときにまとめて（共通設定の読み書きは軽くないので）
+        barObservers.append(NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: .main) { [weak self] _ in
+            guard let self, self.window?.inLiveResize != true else { return }
+            self.rememberWindowSize()
+        })
+        barObservers.append(NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main) { [weak self] _ in
+            self?.rememberWindowSize()
+        })
+    }
+
+    func rememberWindowSize() {
+        guard let window, window.isVisible else { return }
+        WindowSizeMemory.remember(frame: window.frame, maximized: isMaximized || window.isZoomed, minimized: window.isMiniaturized)
+    }
+}

@@ -193,4 +193,70 @@ final class Step70Tests: XCTestCase {
         XCTAssertEqual(ins.state, view.document.insertMode ? .on : .off)
         XCTAssertEqual(ins.state, .on)
     }
+
+    // MARK: - 差異表 23：ウィンドウサイズ継承（原版 CEditWnd::OnSize・CEditWnd::Create）
+
+    func testWindowSizeIsRememberedAndUsedForNewWindows() throws {
+        let keys = ["bSaveWindowSize", "nWinSizeType", "nWinSizeCX", "nWinSizeCY"]
+        let saved = keys.map { EditorCore.commonSetting(section: "Common", key: $0) }
+        WindowSizeMemory.isEnabled = true
+        defer {
+            WindowSizeMemory.isEnabled = false
+            for (key, value) in zip(keys, saved) { if let value { _ = EditorCore.setCommonSetting(value, section: "Common", key: key) } }
+        }
+        func common(_ key: String) -> String? { EditorCore.commonSetting(section: "Common", key: key) }
+        func makeController() throws -> EditorWindowController {
+            let controller = EditorWindowController(document: try XCTUnwrap(EditorDocument()))
+            controller.window?.isReleasedWhenClosed = false
+            return controller
+        }
+        _ = EditorCore.setCommonSettings(["bSaveWindowSize": "1", "nWinSizeType": "0", "nWinSizeCX": "-2147483648", "nWinSizeCY": "0"], section: "Common")
+
+        // 既定（CW_USEDEFAULT）なら今までの大きさ。表示したら覚える（原版は作ったときの WM_SIZE）
+        let first = try makeController()
+        let defaultSize = try XCTUnwrap(first.window).frame.size
+        first.showWindow(nil)
+        XCTAssertEqual(common("nWinSizeCX"), String(Int(defaultSize.width.rounded())))
+        XCTAssertEqual(common("nWinSizeCY"), String(Int(defaultSize.height.rounded())))
+
+        // 大きさを変えたら覚える
+        var frame = try XCTUnwrap(first.window).frame
+        frame.size = NSSize(width: 700, height: 500)
+        first.window?.setFrame(frame, display: false)
+        XCTAssertEqual(common("nWinSizeCX"), "700")
+        XCTAssertEqual(common("nWinSizeCY"), "500")
+        XCTAssertEqual(common("nWinSizeType"), "0")
+
+        // 最大化は種類だけ（大きさは前のまま）
+        first.maximizeWindow()
+        XCTAssertEqual(common("nWinSizeType"), "2")
+        XCTAssertEqual(common("nWinSizeCX"), "700")
+        first.restoreWindow()
+        XCTAssertEqual(common("nWinSizeType"), "0")
+        first.window?.close()
+
+        // 新しい窓は覚えた大きさ
+        let second = try makeController()
+        XCTAssertEqual(second.window?.frame.size, NSSize(width: 700, height: 500))
+        second.window?.close()
+
+        // 「指定なし」なら使わない・覚えない
+        _ = EditorCore.setCommonSetting("0", section: "Common", key: "bSaveWindowSize")
+        let third = try makeController()
+        XCTAssertEqual(third.window?.frame.size, defaultSize)
+        third.showWindow(nil)
+        XCTAssertEqual(common("nWinSizeCX"), "700")
+        third.window?.close()
+
+        // 「直接指定」なら使うが覚えない
+        _ = EditorCore.setCommonSettings(["bSaveWindowSize": "2", "nWinSizeCX": "640", "nWinSizeCY": "480"], section: "Common")
+        let fourth = try makeController()
+        XCTAssertEqual(fourth.window?.frame.size, NSSize(width: 640, height: 480))
+        fourth.showWindow(nil)
+        var bigger = try XCTUnwrap(fourth.window).frame
+        bigger.size = NSSize(width: 720, height: 520)
+        fourth.window?.setFrame(bigger, display: false)
+        XCTAssertEqual(common("nWinSizeCX"), "640")
+        fourth.window?.close()
+    }
 }
