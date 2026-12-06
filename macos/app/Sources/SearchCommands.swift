@@ -515,7 +515,7 @@ final class ReplaceRunningPanel: NSObject {
     /// 更新のたびに呼ぶ（テスト用：キャンセルを押す等）
     static var onUpdate: ((ReplaceRunningPanel) -> Void)?
     /// 最後のすべて置換のダイアログ（テスト用）
-    static weak var last: ReplaceRunningPanel?
+    static var last: ReplaceRunningPanel?
     /// 置換中の入力を取り出す実行ループのモード
     static let runLoopMode = RunLoop.Mode("jp.sakura-editor.ReplaceRunning")
     /// ほかの窓口あてなら捨てる入力

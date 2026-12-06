@@ -190,7 +190,7 @@ final class Step76Tests: XCTestCase {
         XCTAssertTrue(runJS("Editor.SearchNext('https?://[^ ]+', 4); Editor.SearchNext('https?://[^ ]+', 4);"))
         XCTAssertNil(view.selection)
         XCTAssertEqual(view.caretLayout.line, 0, "原版 75S SearchNext(https?://[^ ]+/4)：その行の改行の後（次の行の先頭ではない）")
-        XCTAssertEqual(view.caretLayout.x, 14 * unit)
+        XCTAssertEqual(view.caretLayout.x, 13 * unit + 1, "行の幅 + 1（原版 LogicToLayout の改行の後。選択の終わり 5:373 と同じ）")
         XCTAssertEqual(view.caret.line, 0)
         XCTAssertEqual(messages.count, 1, "見つからないメッセージ")
     }
