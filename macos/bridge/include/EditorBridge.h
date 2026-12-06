@@ -824,8 +824,6 @@ NS_SWIFT_NAME(EditorCore)
 + (nullable ECProfileSettings *)readProfileSettings;
 //! sakura_prof.ini を書く。失敗したとき NO
 + (BOOL)writeProfileSettings:(ECProfileSettings *)settings NS_SWIFT_NAME(writeProfileSettings(_:));
-//! プロファイルの設定フォルダー（末尾に "/"）
-+ (NSString *)profileDirectory:(NSString *)name NS_SWIFT_NAME(profileDirectory(_:));
 //! 起動するプロファイル（原版 TrySelectProfile）。profileArgument は -PROF の値（なしは nil）。プロファイルマネージャを表示するとき nil
 + (nullable NSString *)selectStartupProfileShowingManager:(BOOL)showManager profileArgument:(nullable NSString *)profileArgument NS_SWIFT_NAME(selectStartupProfile(showManager:profileArgument:));
 //! 新しい名前の確認。names は一覧の全部（先頭が "(default)"）、skipIndex は名前変更の元の行（新規は -1）
@@ -1440,8 +1438,6 @@ NS_SWIFT_NAME(MacroCore)
 @interface ECMacro : NSObject
 //! 命令・関数の一覧（原版の表の順）
 @property (class, readonly, copy) NSArray<ECMacroFunctionInfo *> *functions;
-//! 名前から（S_ 可、大小を区別、関数が先）。キーマクロ
-+ (nullable ECMacroFunctionInfo *)findFunction:(NSString *)name NS_SWIFT_NAME(findFunction(_:));
 //! 名前から（大小を区別しない。JScript の Editor オブジェクト）
 + (nullable ECMacroFunctionInfo *)findFunctionIgnoreCase:(NSString *)name NS_SWIFT_NAME(findFunctionIgnoreCase(_:));
 //! 機能番号から（命令が先）
@@ -1451,7 +1447,6 @@ NS_SWIFT_NAME(MacroCore)
 //! キーマクロに記録できる機能か（原版 CanFuncIsKeyMacro）
 + (BOOL)canRecord:(NSInteger)code NS_SWIFT_NAME(canRecord(_:));
 + (ECKeyMacroParseResult *)parseKeyMacro:(NSString *)source NS_SWIFT_NAME(parseKeyMacro(_:));
-+ (NSString *)formatKeyMacro:(NSArray<ECMacroCall *> *)calls NS_SWIFT_NAME(formatKeyMacro(_:));
 + (ECKeyMacroParseResult *)loadKeyMacroFile:(NSString *)path NS_SWIFT_NAME(loadKeyMacroFile(_:));
 + (BOOL)saveKeyMacroFile:(NSString *)path calls:(NSArray<ECMacroCall *> *)calls NS_SWIFT_NAME(saveKeyMacroFile(_:calls:));
 //! マクロのファイル（.js）を読む。読めないとき nil、result に理由
@@ -1494,8 +1489,6 @@ NS_SWIFT_NAME(BackupCore)
 @interface ECBackup : NSObject
 //! バックアップファイルのパス。date：「保存時の日付・時刻」に使う時刻（nil は今）。作れないとき nil
 + (nullable NSString *)formatPathFor:(NSString *)target date:(nullable NSDate *)date NS_SWIFT_NAME(formatPath(for:date:));
-//! バックアップの作成（原版 MakeBackUp）
-+ (ECBackupResult)makeBackupOf:(NSString *)target handler:(id<ECBackupHandler>)handler NS_SWIFT_NAME(makeBackup(of:handler:));
 //! 保存の前のバックアップ（原版 OnPreBeforeSave）。保存を続けるとき YES
 + (BOOL)backupBeforeSave:(NSString *)target handler:(id<ECBackupHandler>)handler NS_SWIFT_NAME(backupBeforeSave(_:handler:));
 //! 保存の前にバックアップを作るか（設定が on でファイルがある）
@@ -1648,10 +1641,7 @@ NS_SWIFT_NAME(PrintCore)
 + (NSInteger)printableColumns:(ECPrintSetting *)setting paperWidth:(NSInteger)paperWidth lineNumberColumns:(NSInteger)lineNumberColumns
 	NS_SWIFT_NAME(printableColumns(_:paperWidth:lineNumberColumns:));
 + (NSInteger)printableLines:(ECPrintSetting *)setting paperHeight:(NSInteger)paperHeight NS_SWIFT_NAME(printableLines(_:paperHeight:));
-+ (NSInteger)headerHeight:(ECPrintSetting *)setting NS_SWIFT_NAME(headerHeight(_:));
-+ (NSInteger)footerHeight:(ECPrintSetting *)setting NS_SWIFT_NAME(footerHeight(_:));
 + (NSRange)rangeOfField:(ECPrintSettingField)field NS_SWIFT_NAME(range(of:));
-+ (NSInteger)correctValue:(NSInteger)value field:(ECPrintSettingField)field NS_SWIFT_NAME(correct(_:field:));
 + (void)setField:(ECPrintSettingField)field value:(NSInteger)value in:(ECPrintSetting *)setting NS_SWIFT_NAME(setField(_:value:in:));
 + (NSInteger)field:(ECPrintSettingField)field of:(ECPrintSetting *)setting NS_SWIFT_NAME(field(_:of:));
 + (NSString *)fontSizeText:(NSInteger)fontHeight NS_SWIFT_NAME(fontSizeText(_:));
@@ -1981,8 +1971,6 @@ NS_SWIFT_NAME(EditorDocument)
 */
 - (NSInteger)findFuncListMarkFromLine:(NSInteger)line forward:(BOOL)forward searchAll:(BOOL)searchAll
 	wrapped:(nullable BOOL *)wrapped NS_SWIFT_NAME(findFuncListMark(from:forward:searchAll:wrapped:));
-//! この行に関数リストマークがあるか
-- (BOOL)hasFuncListMark:(NSInteger)line NS_SWIFT_NAME(hasFuncListMark(_:));
 
 // ----- Grep・タグジャンプ（第 43 步） -----
 

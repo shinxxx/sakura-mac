@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 ///   原版 CMacro::AddLParam と同じ引数で記録する（MacroHost.recordedArgs）。記録をやめるとマクロ用フォルダーの RecKey.mac に保存し、
 ///   それが「キーマクロの実行」で実行するファイルになる
 /// - 記録する場所：CommandTable.perform（キー割り当て）、メニュー（NSMenu.willSendActionNotification、項目の tag が機能番号）、
-///   入力（insertText → Char・CharIme）、キーの既定の動き（doCommand(by:) の選択子 → 機能番号）、検索・置換・ジャンプのダイアログ
+///   入力（insertText → Char・CharIme）、キーの既定の動き（doCommand(by:) の選択子 → 機能番号。第 107 步から KeyInput.swift の runKeyCommand）、検索・置換・ジャンプのダイアログ
 /// - 記録中は窓口のタイトルに「【キーマクロの記録中】」（原版のキャプションの ${M?…$}）。ステータスバーの REC 欄も濃く表示する（第 38 步）
 /// - キーマクロの保存（F_SAVEKEYMACRO）・読み込み（F_LOADKEYMACRO。原版と同じくファイル名を覚えるだけ）・実行（F_EXECKEYMACRO。実行の直前に読む）。
 ///   選んだファイルは安全書签を残す（BookmarkStore.settingFiles。沙盒で再起動後も読める）
@@ -227,35 +227,6 @@ extension EditorTextView {
     }
 
     // MARK: - 記録（入力と既定のキー）
-
-    /// キーの既定の動き（選択子）→ 機能番号（原版の既定のキー割り当て：BkSp、Del、Tab、矢印等）。Return は Char(13)
-    static let keyMacroSelectorCodes: [Selector: Int] = [
-        #selector(moveUp(_:)): 30311, #selector(moveDown(_:)): 30312, #selector(moveLeft(_:)): 30313, #selector(moveRight(_:)): 30314,
-        #selector(moveWordLeft(_:)): 30320, #selector(moveWordRight(_:)): 30321,
-        #selector(moveWordBackward(_:)): 30320, #selector(moveWordForward(_:)): 30321,
-        #selector(moveToBeginningOfLine(_:)): 30332, #selector(moveToEndOfLine(_:)): 30333,
-        #selector(moveToLeftEndOfLine(_:)): 30332, #selector(moveToRightEndOfLine(_:)): 30333,
-        #selector(pageUp(_:)): 30342, #selector(pageDown(_:)): 30343,
-        #selector(moveToBeginningOfDocument(_:)): 30350, #selector(moveToEndOfDocument(_:)): 30351,
-        #selector(moveUpAndModifySelection(_:)): 30411, #selector(moveDownAndModifySelection(_:)): 30412,
-        #selector(moveLeftAndModifySelection(_:)): 30413, #selector(moveRightAndModifySelection(_:)): 30414,
-        #selector(moveWordLeftAndModifySelection(_:)): 30420, #selector(moveWordRightAndModifySelection(_:)): 30421,
-        #selector(moveWordBackwardAndModifySelection(_:)): 30420, #selector(moveWordForwardAndModifySelection(_:)): 30421,
-        #selector(moveToBeginningOfLineAndModifySelection(_:)): 30432, #selector(moveToEndOfLineAndModifySelection(_:)): 30433,
-        #selector(moveToLeftEndOfLineAndModifySelection(_:)): 30432, #selector(moveToRightEndOfLineAndModifySelection(_:)): 30433,
-        #selector(pageUpAndModifySelection(_:)): 30442, #selector(pageDownAndModifySelection(_:)): 30443,
-        #selector(moveToBeginningOfDocumentAndModifySelection(_:)): 30450, #selector(moveToEndOfDocumentAndModifySelection(_:)): 30451,
-        #selector(moveParagraphForwardAndModifySelection(_:)): 30482, #selector(moveParagraphBackwardAndModifySelection(_:)): 30483,
-        #selector(deleteBackward(_:)): 30222, #selector(deleteForward(_:)): 30221,
-        #selector(insertTab(_:)): 30260, #selector(insertBacktab(_:)): 30261,
-        #selector(insertNewline(_:)): MacroHost.Code.wchar,
-    ]
-
-    /// doCommand(by:) で実行する選択子を記録する
-    func recordKeyMacro(selector: Selector) {
-        guard KeyMacroRecorder.shared.isRecording, let code = Self.keyMacroSelectorCodes[selector] else { return }
-        KeyMacroRecorder.shared.record(code, view: self, lParam: code == MacroHost.Code.wchar ? 0x0D : 0)
-    }
 
     /// 入力した文字を記録する（原版 WM_CHAR → F_WCHAR、WM_IME_CHAR → F_IME_CHAR。一文字ずつ）。
     /// BMP 外の文字（サロゲートペア）は一文字ずつにできないので InsText にする。

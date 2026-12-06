@@ -1053,7 +1053,6 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 	return core::WriteProfileSettings(s) ? YES : NO;
 }
 
-+ (NSString *)profileDirectory:(NSString *)name { return ToNSString(core::ProfileDirectory(ToText(name))); }
 
 + (nullable NSString *)selectStartupProfileShowingManager:(BOOL)showManager profileArgument:(nullable NSString *)profileArgument
 {
@@ -2989,7 +2988,6 @@ static void StoreLineBlock(const std::optional<core::Document::LineBlock>& b, EC
 	return found;
 }
 
-- (BOOL)hasFuncListMark:(NSInteger)line { return _doc->HasFuncListMark(ClampInt32(line)) ? YES : NO; }
 
 - (ECPosition)appendWithoutUndo:(NSString *)text
 {
@@ -3376,7 +3374,6 @@ std::vector<core::MacroCall> ToCoreCalls(NSArray<ECMacroCall *> *calls)
 
 @implementation ECMacro
 + (NSArray<ECMacroFunctionInfo *> *)functions { return MacroFunctionList(); }
-+ (nullable ECMacroFunctionInfo *)findFunction:(NSString *)name { return MacroInfoFor(core::FindMacroFunction(ToText(name))); }
 + (nullable ECMacroFunctionInfo *)findFunctionIgnoreCase:(NSString *)name { return MacroInfoFor(core::FindMacroFunctionIgnoreCase(ToText(name))); }
 + (nullable ECMacroFunctionInfo *)functionByCode:(NSInteger)code
 {
@@ -3385,7 +3382,6 @@ std::vector<core::MacroCall> ToCoreCalls(NSArray<ECMacroCall *> *calls)
 + (NSString *)displayName:(NSInteger)code { return FitsInt32(code) ? ToNSString(core::MacroFunctionDisplayName(static_cast<std::int32_t>(code))) : @""; }
 + (BOOL)canRecord:(NSInteger)code { return FitsInt32(code) && core::CanRecordInKeyMacro(static_cast<std::int32_t>(code)) ? YES : NO; }
 + (ECKeyMacroParseResult *)parseKeyMacro:(NSString *)source { return [[ECKeyMacroParseResult alloc] initWithResult:core::ParseKeyMacro(ToText(source))]; }
-+ (NSString *)formatKeyMacro:(NSArray<ECMacroCall *> *)calls { return ToNSString(core::FormatKeyMacro(ToCoreCalls(calls))); }
 + (ECKeyMacroParseResult *)loadKeyMacroFile:(NSString *)path { return [[ECKeyMacroParseResult alloc] initWithResult:core::LoadKeyMacroFile(ToText(path))]; }
 + (BOOL)saveKeyMacroFile:(NSString *)path calls:(NSArray<ECMacroCall *> *)calls { return core::SaveKeyMacroFile(ToText(path), ToCoreCalls(calls)) ? YES : NO; }
 + (nullable NSString *)loadSourceFile:(NSString *)path result:(ECMacroLoadResult *)result
@@ -3446,11 +3442,6 @@ core::BackupTime ToBackupTime(NSDate *date)
 	if (date) t = ToBackupTime(date);
 	const auto r = core::FormatBackupPath(ToText(target), date ? &t : nullptr);
 	return r ? ToNSString(*r) : nil;
-}
-+ (ECBackupResult)makeBackupOf:(NSString *)target handler:(id<ECBackupHandler>)handler
-{
-	BridgeBackupHandler h(handler);
-	return static_cast<ECBackupResult>(core::MakeBackup(ToText(target), h));
 }
 + (BOOL)backupBeforeSave:(NSString *)target handler:(id<ECBackupHandler>)handler
 {
@@ -3751,16 +3742,10 @@ core::PrintSettingField ToCoreField(ECPrintSettingField f)
 {
 	return core::PrintableLines([setting coreSetting], ToInt32(paperHeight));
 }
-+ (NSInteger)headerHeight:(ECPrintSetting *)setting { return core::PrintHeaderHeight([setting coreSetting]); }
-+ (NSInteger)footerHeight:(ECPrintSetting *)setting { return core::PrintFooterHeight([setting coreSetting]); }
 + (NSRange)rangeOfField:(ECPrintSettingField)field
 {
 	const auto r = core::PrintSettingRange(ToCoreField(field));
 	return NSMakeRange(static_cast<NSUInteger>(r.first), static_cast<NSUInteger>(r.second - r.first + 1));
-}
-+ (NSInteger)correctValue:(NSInteger)value field:(ECPrintSettingField)field
-{
-	return core::CorrectPrintSettingValue(ToCoreField(field), ToInt32(value));
 }
 + (void)setField:(ECPrintSettingField)field value:(NSInteger)value in:(ECPrintSetting *)setting
 {
