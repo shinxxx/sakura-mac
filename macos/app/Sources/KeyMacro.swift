@@ -213,6 +213,8 @@ extension EditorTextView {
     func runKeyMacro(_ calls: [MacroCall], path: String = "") {
         let previousPath = MacroHost.currentMacroPath
         MacroHost.currentMacroPath = path
+        MacroHost.runningMacroDepth += 1
+        defer { MacroHost.runningMacroDepth -= 1 }
         let depth = MacroHost.beginMacroEdit(document)
         beginMacroBatch()	// 第 72 步（差異表 2）：実行中は画面の更新をまとめる
         for call in calls where !MacroHost.execute(call, view: self) { break }

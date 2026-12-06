@@ -81,6 +81,16 @@ final class Step74Tests: XCTestCase {
         XCTAssertEqual("ab  X\n   Y\nlonger line\n", view.document.text)
     }
 
+    func testMacroInsTextPadsOnEofLine() throws {
+        set("1", key: "bIsFreeCursorMode")
+        let (_, view) = try open(write("eof.txt", "ab\n"))
+        view.setCaret(pos(1, 0))
+        for _ in 0..<3 { view.moveRight(nil) }
+        XCTAssertNotNil(view.caretLayoutOverride)
+        view.macroInsertText("X")
+        XCTAssertEqual("ab\n   X", view.document.text, "EOF の行でも行頭から空白で埋める")
+    }
+
     func testMacroInsTextAtLineEndWithoutFreeCursor() throws {
         set("0", key: "bIsFreeCursorMode")
         let (_, view) = try open(write("nofree.txt", "ab\ncd\n"))
@@ -93,9 +103,9 @@ final class Step74Tests: XCTestCase {
 
     func testLostSomeMessageIsModalDuringMacro() throws {
         let (document, _) = try open(write("lost.txt", "abc\n"))
-        let savedPath = MacroHost.currentMacroPath
-        MacroHost.currentMacroPath = workDir.appendingPathComponent("macro.js").path
-        defer { MacroHost.currentMacroPath = savedPath }
+        // パスのないマクロ（ExecExternalMacro のコード・キーマクロ）でも同じ
+        MacroHost.runningMacroDepth += 1
+        defer { MacroHost.runningMacroDepth -= 1 }
         var shown: [String] = []
         let timer = Timer(timeInterval: 0.1, repeats: true) { _ in
             MainActor.assumeIsolated {
@@ -203,5 +213,9 @@ final class Step74Tests: XCTestCase {
         // 組枠の中のラベルは動かさない
         let inner = try XCTUnwrap(page.frame(of: "改行コード(E)"))
         XCTAssertEqual(PropPage.pointsX(8), inner.minX, accuracy: 1)
+        // 同じ行に入力欄のある項目名（スクリーン の「設定の名前(N)」）も動かさない
+        let screen = try XCTUnwrap(PropDialogs.load("TypeSettingsDialogs")?.pages.first { $0.dialog == "IDD_PROP_SCREEN" })
+        let name = try XCTUnwrap(PropPage(definition: screen).frame(of: "設定の名前(N)"))
+        XCTAssertEqual(PropPage.pointsX(5), name.minX, accuracy: 1)
     }
 }

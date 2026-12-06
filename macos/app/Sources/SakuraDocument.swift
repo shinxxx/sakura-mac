@@ -639,7 +639,7 @@ final class SakuraDocument: NSDocument {
         let text = L10n.tr("一部の文字情報が、ロード時の変換により失われました", comment: "STR_CODECHECKER_LOSESOME_ROAD")
         // 第 74 步（第 73 步差異表 2）：マクロの実行中は閉じるまで待つ（原版はメッセージボックスで、マクロの次の命令はその後。
         // シートだとマクロが先に進み、知らせはマクロが終わってから出る）
-        if !MacroHost.currentMacroPath.isEmpty {
+        if MacroHost.isRunningMacro {
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.messageText = text

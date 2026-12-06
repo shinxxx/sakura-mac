@@ -268,7 +268,11 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
         let inside = boxes.contains { box in
             frame[0] >= box.frame[0] && frame[0] < box.frame[0] + box.frame[2] && frame[1] >= box.frame[1] && frame[1] < box.frame[1] + box.frame[3]
         }
-        guard !inside, frame[0] <= 10,
+        // 同じ行にほかの部品がある（「セット名(N)」＋組み合わせボックスなど）ときは項目名なので動かさない
+        let sameRow = definition.controls.contains { c in
+            c.kind != "group" && c.frame[0] > frame[0] + 1 && c.frame[1] < frame[1] + frame[3] && frame[1] < c.frame[1] + min(c.frame[3], 14)
+        }
+        guard !inside, !sameRow, frame[0] <= 10,
               let below = boxes.filter({ $0.frame[1] > frame[1] && $0.frame[1] - frame[1] <= 30 && abs($0.frame[0] - frame[0]) <= 3 })
                 .min(by: { $0.frame[1] < $1.frame[1] }),
               let box = view.subviews.compactMap({ $0 as? NSBox }).first(where: { $0.frame == Self.rect(below.frame) })
@@ -1040,6 +1044,11 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private(set) var rowsPerColumn = 1
     /// LVS_LIST で選んでいる項目（-1 はなし）
     private var multiSelected = -1
+    private var scrollerStyleObserver: NSObjectProtocol?
+
+    deinit {
+        if let scrollerStyleObserver { NotificationCenter.default.removeObserver(scrollerStyleObserver) }
+    }
 
     func setMultiColumn() {
         isMultiColumn = true
@@ -1052,8 +1061,16 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         table.usesAlternatingRowBackgroundColors = false
         table.enclosingScrollView?.hasHorizontalScroller = true
         table.enclosingScrollView?.autohidesScrollers = true
-        // 第 74 步（第 73 步差異表 5）：横のスクロールバーはいつも出す（原版 LVS_LIST。重ねて出す形だと列が多いことが分からない）
+        // 第 74 步（第 73 步差異表 8）：列が入りきらないときの横のスクロールバーはいつも出す形（原版 LVS_LIST。
+        // 重ねて出す形だとスクロール中しか出ず、右にまだ列があることが分からない）。マウスをつなぐ・外すと macOS が戻すので、そのたびに入れ直す
         table.enclosingScrollView?.scrollerStyle = .legacy
+        scrollerStyleObserver = NotificationCenter.default.addObserver(
+            forName: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let scroll = self?.table.enclosingScrollView else { return }
+                DispatchQueue.main.async { scroll.scrollerStyle = .legacy }	// NSScrollView が既定に戻した後
+            }
+        }
         layoutColumns()
     }
 

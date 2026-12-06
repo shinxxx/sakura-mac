@@ -3111,8 +3111,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         clearMarkedText()
         // 第 72 步（差異表 11）：行末より右のキャレット（フリーカーソル）での入力は空白で埋めてから（原版 InsertData_CEditView）
-        if let o = caretLayoutOverride, selection == nil, replacementRange.location == NSNotFound,
-           o.line < document.layoutLineCount, o.x > Int(row(o.line).xs.last ?? 0) {
+        if let o = caretLayoutOverride, selection == nil, replacementRange.location == NSNotFound, isBeyondLineEnd(o) {
             let end = document.insert(text, atLayout: o)
             textChanged()
             setCaretLayout(end)

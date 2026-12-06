@@ -12,6 +12,15 @@
 | 9 | タイプ別設定 > ウィンドウ 的标题 | 组框外面、紧挨着组框上方并且左边和组框对齐的标题（「入力モード」「ウィンドウ」）对齐到组框标题的文字位置（原版两者几乎在同一位置，Mac 的组框标题往里缩） | `Step74Tests.testTypeWindowSectionTitlesAlignWithGroupTitles`、截图 F_OPTION_TYPE-p02 |
 | 10 | 右键菜单快捷键列的字号 | 见下 | manual-check 截图 |
 
+## code-review 的结果
+
+合并前用 `/code-review`（medium）审查了这个 PR，找到 4 处，都修了：
+
+- 标题对齐的规则也会挪动其他页上「セット名(N)」「設定の名前(N)」这种同一行有输入框的项目名 → 同一行有别的控件时不挪（测试加了スクリーン页）。
+- 用路径判断「宏执行中」，没有路径的宏（ExecExternalMacro 的代码、キーマクロ）判断不到 → 改成执行中的宏的层数 `MacroHost.runningMacroDepth`。
+- 插拔鼠标时 macOS 会把滚动条样式改回去 → 收到 `NSScroller.preferredScrollerStyleDidChangeNotification` 时重新设成一直显示。
+- EOF 行（文件最后的空行）上行头以后的位置 InsText 不补空格 → 也补（键盘输入也一样）。
+
 ## 番号 10
 
 右键菜单和菜单栏的快捷键都是 `NSMenuItem.keyEquivalent`，由 macOS 自己画（App 没有改字体）。F 键的名字（F8・F9）macOS 画得比菜单项的字小一些，菜单栏里的 F 键（例如「検索」菜单的 F3）也一样。这是 macOS 的样式，不改。

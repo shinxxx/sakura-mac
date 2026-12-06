@@ -103,6 +103,8 @@ final class JSMacroRunner {
 
         let previousPath = MacroHost.currentMacroPath
         MacroHost.currentMacroPath = path
+        MacroHost.runningMacroDepth += 1
+        defer { MacroHost.runningMacroDepth -= 1 }
         KeyMacroRecorder.shared.suppressed += 1	// マクロの中の命令は記録しない（原版 FA_NONRECORD）
         let document = view.document
         let depth = MacroHost.beginMacroEdit(document)
