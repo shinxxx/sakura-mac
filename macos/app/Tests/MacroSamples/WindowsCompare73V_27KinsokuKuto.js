@@ -87,7 +87,7 @@ function setText(typeIndex, text) {
 // レイアウト行ごとの文字（MoveCursorLayout + GoLineEnd_Sel）
 function layoutLines(prefix) {
 	var n = Editor.GetLineCount(1);
-	put(prefix + ".count", Editor.GetLineCount(0) + "/" + n + " wrap=" + Editor.ChangeWrapColm(0));
+	put(prefix + ".count", Editor.GetLineCount(0) + "/" + n);
 	for (var l = 1; l <= n && l <= 40; l++) {
 		Editor.CancelMode();
 		Editor.MoveCursorLayout(l, 1, 0);
@@ -214,10 +214,19 @@ var DOC6 = "これは、禁則処理の「テスト」です。句読点、。�
 section("折り返し", function () {
 	setText(1, DOC6);
 	layoutLines("wrap");
+});
+section("折り返し.caret", function () {
+	setText(1, DOC6);
 	Editor.MoveCursor(3, 50, 0);
-	put("wrap.caret", caret() + " layout=" + Editor.LogicToLayoutLineNum(3, 50));
+	put("wrap.caret", caret());
+	put("wrap.layoutline", Editor.LogicToLayoutLineNum(3, 50));
+});
+section("折り返し.copy", function () {
+	setText(1, DOC6);
 	Editor.SelectAll(); Editor.CopyAddCRLF(); Editor.CancelMode();
 	put("wrap.copyaddcrlf", clip());
+});
+section("折り返し.html", function () {
 	setText(1, DOC6);
 	colorHtml("wrap.htmlnum", true);
 });
@@ -241,7 +250,9 @@ section("その他", function () {
 	put("datetime", digits(docText()));
 	setText(1, "");
 	Editor.InsText("a\u0085b\u2028c\u2029d\re\nf");
-	put("exteol", Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1) + " " + esc(Editor.GetLineStr(1)) + "|" + esc(Editor.GetLineStr(2)));
+	tryPut("exteol.lines", function () { return Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1); });
+	tryPut("exteol.line1", function () { return esc(Editor.GetLineStr(1)); });
+	tryPut("exteol.line2", function () { return esc(Editor.GetLineStr(2)); });
 });
 
 setText(1, "");

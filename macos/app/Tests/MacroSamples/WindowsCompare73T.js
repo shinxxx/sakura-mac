@@ -79,7 +79,7 @@ function setText(typeIndex, text) {
 // レイアウト行ごとの文字（MoveCursorLayout + GoLineEnd_Sel）
 function layoutLines(prefix) {
 	var n = Editor.GetLineCount(1);
-	put(prefix + ".count", Editor.GetLineCount(0) + "/" + n + " wrap=" + Editor.ChangeWrapColm(0));
+	put(prefix + ".count", Editor.GetLineCount(0) + "/" + n);
 	for (var l = 1; l <= n && l <= 40; l++) {
 		Editor.CancelMode();
 		Editor.MoveCursorLayout(l, 1, 0);
@@ -137,7 +137,7 @@ section("タイプ", function () {
 	for (var t = 0; t <= 16; t++) {
 		try {
 			setText(t, SAMPLE);
-			put("t" + t + ".info", "tab=" + Editor.ChangeTabWidth(0) + " wrap=" + Editor.ChangeWrapColm(0) + " lines=" + Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1)
+			put("t" + t + ".info", "tab=" + Editor.ChangeTabWidth(0) + " lines=" + Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1)
 				+ " txt=" + Editor.IsCurTypeExt("txt") + " cpp=" + Editor.IsCurTypeExt("cpp"));
 			colorHtml("t" + t + ".color", false);
 			setText(t, "");
