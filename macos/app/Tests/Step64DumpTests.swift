@@ -397,6 +397,10 @@ final class Step64DumpTests: XCTestCase {
             source = source.replacingOccurrences(of: "%DATA%", with: data.path).replacingOccurrences(of: "%OUT%", with: out.path)
             let macro = TestCore.home.appendingPathComponent("step64/" + name)
             try source.write(to: macro, atomically: true, encoding: .utf8)
+            // 第 73 步：頭の「// SAKURA-INI: 節<TAB>キー<TAB>値」の設定を入れて実行し、終わったら戻す
+            // （Windows 版は compare73/apply_ini73.py でその設定を入れた sakura.ini で起動する）
+            let restore = Self.applyIniOverrides(source)
+            defer { Self.restoreIniOverrides(restore) }
             let document = SakuraDocument()
             NSDocumentController.shared.addDocument(document)
             document.makeWindowControllers()
@@ -427,7 +431,7 @@ final class Step64DumpTests: XCTestCase {
                         let windows = NSApp.windows.filter { $0.isVisible }.map { "\(type(of: $0))[\($0.title)]" + (Self.alertText($0).isEmpty ? "" : "{" + line(String(Self.alertText($0).prefix(120))) + "}") }
                         print("STEP64-MACRO-WAIT \(name) \(elapsed)s modal=\(NSApp.modalWindow.map { "\(type(of: $0))[\($0.title)]" } ?? "-") windows=\(windows.joined(separator: " | "))")
                         // 第 64 步のマクロ（compare64-check が全部の結果を見る）は中断しない。第 69 步は止まったものだけ中断する
-                        if name.contains("Compare69"), elapsed >= (name.contains("69A") ? 1500 : 300) {
+                        if name.contains("Compare69") || name.contains("Compare73"), elapsed >= (name.contains("69A") ? 1500 : name.contains("Compare73") ? 600 : 300) {
                             for window in NSApp.windows where window.isVisible && Self.alertText(window).hasPrefix("マクロ実行中") {
                                 func buttons(_ v: NSView) -> [NSButton] { ((v as? NSButton).map { [$0] } ?? []) + v.subviews.flatMap(buttons) }
                                 if let content = window.contentView { buttons(content).first?.performClick(nil) }
@@ -468,6 +472,41 @@ final class Step64DumpTests: XCTestCase {
             for document in documents { document.close() }
             documents = []
         }
+    }
+
+    /// 第 73 步：マクロの頭の「// SAKURA-INI: 節<TAB>キー<TAB>値」を共通設定・タイプ別設定に入れる。戻すための前の値を返す
+    static func applyIniOverrides(_ source: String) -> [(section: String, key: String, value: String)] {
+        var items: [(section: String, key: String, value: String)] = []
+        for line in source.components(separatedBy: "\n") where line.hasPrefix("// SAKURA-INI: ") {
+            let parts = line.dropFirst("// SAKURA-INI: ".count).trimmingCharacters(in: .newlines).components(separatedBy: "\t")
+            guard parts.count >= 3 else { continue }
+            items.append((parts[0], parts[1], parts[2...].joined(separator: "\t")))
+        }
+        guard !items.isEmpty else { return [] }
+        var before: [(section: String, key: String, value: String)] = []
+        for item in items {
+            before.append((item.section, item.key, EditorCore.commonSetting(section: item.section, key: item.key) ?? ""))
+        }
+        var bySection: [String: [String: String]] = [:]
+        var order: [String] = []
+        for item in items {
+            if bySection[item.section] == nil { order.append(item.section) }
+            bySection[item.section, default: [:]][item.key] = item.value
+        }
+        for section in order {
+            let ok = EditorCore.setCommonSettings(bySection[section] ?? [:], section: section)
+            print("STEP73-INI [\(section)] \(bySection[section] ?? [:]) ok=\(ok)")
+        }
+        NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        return before
+    }
+
+    static func restoreIniOverrides(_ before: [(section: String, key: String, value: String)]) {
+        guard !before.isEmpty else { return }
+        for item in before.reversed() {
+            _ = EditorCore.setCommonSetting(item.value, section: item.section, key: item.key)
+        }
+        NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
     }
 
     /// メッセージボックス（NSAlert）の文字：押しボタン以外の文字を上から順に改行でつなぐ
