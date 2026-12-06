@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Zlib
 
 import AppKit
+import EditorBridge
 
 /// 窓口の並べ方（计划第 60 步。原版 CViewCommander_Window.cpp の Command_CASCADE・TILE_V・TILE_H・MAXIMIZE_V・MAXIMIZE_H、
 /// Command_WINMAXIMIZE・WINMINIMIZE・WINRESTORE・MINIMIZE_ALL、CEditWnd::WindowTopMost）。
