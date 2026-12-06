@@ -73,7 +73,8 @@ final class Step74Tests: XCTestCase {
         XCTAssertNotNil(view.caretLayoutOverride)
         view.macroInsertText("X")
         XCTAssertEqual("ab  X\n\nlonger line\n", view.document.text, "原版 Command_INSTEXT：キャレットまで空白で埋める")
-        XCTAssertEqual(pos(0, 5), view.caret)
+        XCTAssertEqual(0, view.caret.line)
+        XCTAssertEqual(5, view.caret.column)
         // 空行でも（第 73 步 V_11FreeCursor の move.free）
         view.setCaret(pos(1, 0))
         for _ in 0..<3 { view.moveRight(nil) }
