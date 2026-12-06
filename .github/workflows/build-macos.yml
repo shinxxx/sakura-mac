@@ -29,6 +29,11 @@ on:
         description: 'Windows 原版の compare75-windows だけ動かす（第 75 步の対照を変えたとき）'
         type: boolean
         default: false
+      refresh_windows77:
+        # 第 77 步：Windows 原版の compare77-windows だけ動かして macos/tools/compare77/windows-reference を作り直す
+        description: 'Windows 原版の compare77-windows だけ動かす（第 77 步の対照を変えたとき）'
+        type: boolean
+        default: false
       mac_macros:
         # 第 69 步：compare69-mac で動かすマクロの名前の始め（Mac 版はマクロが遅いので、やり直すときは一部だけ動かせるように）
         description: 'compare69-mac で動かすマクロの名前の始め'
@@ -1386,6 +1391,154 @@ jobs:
           python3 macos/tools/compare75/compare75.py results/compare75-windows/macros results/compare75-mac/macros report75
           tar czf report75.tgz report75
           echo "==BEGIN compare64=="; base64 -w 120 report75.tgz; echo "==END compare64=="
+
+  # 第 77 步：折り返しとカーソル移動、取り消し・やり直しの単位、貼り付け・コピー・矩形（WindowsCompare77W・U・P）
+  # Windows 版は既定の sakura.ini で sakura.exe を起動、Mac 版は Step64DumpTests.testMacros、比べるのは compare77/compare77.py。
+  # 差は失敗にしない。Windows 版はふだん動かさず保存した出力（compare77/windows-reference）と比べる
+  compare77-windows:
+    needs: check-encoding
+    if: github.event_name == 'workflow_dispatch' && (inputs.refresh_windows || inputs.refresh_windows77)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          New-Item -ItemType Directory -Force -Path compare77-windows | Out-Null
+          "$($rel.tagName) $($asset.name)" | Tee-Object compare77-windows/sakura-version.txt
+
+      - name: Macros
+        timeout-minutes: 100
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          $data = (New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\compare64-data").FullName
+          Copy-Item -Recurse -Force macos/app/Tests/MacroSamples/compare64-data/* $data
+          $iniDir = Split-Path $exe
+          foreach ($f in Get-ChildItem macos/app/Tests/MacroSamples -Filter 'WindowsCompare77*.js' | Sort-Object Name) {
+            $out = (New-Item -ItemType Directory -Force -Path "compare77-windows/macros/$($f.BaseName)").FullName
+            $js = [IO.File]::ReadAllText($f.FullName).Replace('%DATA%', $data.Replace('\', '\\')).Replace('%OUT%', $out.Replace('\', '\\'))
+            $tmp = Join-Path $env:RUNNER_TEMP $f.Name
+            [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
+            for ($try = 1; $try -le 2; $try++) {
+              Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
+              Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
+              # 既定の sakura.ini（第 69 步に保存した v2.4.3 の既定）
+              Copy-Item macos/tools/compare69/windows-default.ini (Join-Path $iniDir 'sakura.ini')
+              if ($try -gt 1) { Get-ChildItem $out | Remove-Item -Recurse -Force }
+              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out -Minutes 8 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
+            }
+          }
+
+      - name: Print result
+        if: always()
+        shell: bash
+        run: |
+          tar czf compare77-windows.tgz --exclude='*.js' --exclude='progress.log' compare77-windows
+          echo "==BEGIN compare64=="; base64 -w 120 compare77-windows.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare77-windows
+          path: |
+            compare77-windows/*.txt
+            compare77-windows/macros/
+
+  compare77-mac:
+    needs: check-encoding
+    runs-on: macos-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: macos/app
+        run: xcodegen generate
+
+      - name: Dump
+        timeout-minutes: 100
+        working-directory: macos/app
+        run: |
+          set -o pipefail
+          TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS=WindowsCompare77 \
+          TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare77-mac" xcodebuild \
+            -project SakuraMac.xcodeproj \
+            -scheme SakuraMac \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:SakuraMacTests/Step64DumpTests/testMacros \
+            test
+
+      - name: Print result
+        if: always()
+        run: |
+          tar czf compare77-mac.tgz --exclude='*.js' compare77-mac
+          echo "==BEGIN compare64=="; base64 -b 120 -i compare77-mac.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare77-mac
+          path: compare77-mac/
+
+  compare77-report:
+    needs: [compare77-windows, compare77-mac]
+    if: always() && needs.compare77-mac.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Mac result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare77-mac
+          path: results/compare77-mac
+
+      - name: Download Windows result
+        if: needs.compare77-windows.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare77-windows
+          path: results/compare77-windows
+
+      - name: Compare
+        run: |
+          ls results
+          [ -d results/compare77-windows ] || cp -r macos/tools/compare77/windows-reference results/compare77-windows
+          python3 macos/tools/compare77/compare77.py results/compare77-windows/macros results/compare77-mac/macros report77
+          tar czf report77.tgz report77
+          echo "==BEGIN compare64=="; base64 -w 120 report77.tgz; echo "==END compare64=="
 
   # 第 46 步：バックアップファイル名を官方发布的 sakura.exe で作り、Mac 版の核心库测试（MacBackupTest.BackupWindowsComparison）と同じ期待値と比べる
   backup-windows:
