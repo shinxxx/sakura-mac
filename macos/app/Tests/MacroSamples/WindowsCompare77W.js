@@ -94,69 +94,54 @@ var TEXTS = [
 ];
 var WIDTHS = [10, 17, 40];
 
+function moves(cmd, n) {
+	var a = [];
+	for (var i = 0; i < n; i++) {
+		var before = caret();
+		Editor[cmd]();
+		var now = caret();
+		if (now == before) break;
+		a.push(now);
+	}
+	return a.join(" ");
+}
 for (var w = 0; w < WIDTHS.length; w++) {
 	for (var t = 0; t < TEXTS.length; t++) {
 		var name = TEXTS[t][0] + "@" + WIDTHS[w];
-		section(name, function () {
-			setText(TEXTS[t][1]);
-			Editor.TextWrapMethod(1);	// 指定桁で折り返す
-			Editor.ChangeWrapColumn(WIDTHS[w]);
-			var rows = Editor.GetLineCount(1);
-			put(name + ".rows", rows);
-			// 各レイアウト行の行頭・行末（GoLineTop(1)・GoLineEnd）
+		progress("section " + name);
+		setText(TEXTS[t][1]);
+		tryPut(name + ".method", function () { Editor.TextWrapMethod(1); return "ok"; });	// 指定桁で折り返す
+		tryPut(name + ".wrap", function () { Editor.ChangeWrapColumn(WIDTHS[w]); return Editor.ChangeWrapColumn(0); });
+		var rows = 0;
+		tryPut(name + ".rows", function () { rows = Editor.GetLineCount(1); return rows; });
+		// 各レイアウト行の行頭・行末（GoLineEnd）
+		tryPut(name + ".layout", function () {
 			var a = [];
 			for (var r = 1; r <= rows; r++) {
 				Editor.MoveCursorLayout(r, 1, 0);
 				var top = caret();
-				Editor.GoLineEnd(0);
+				Editor.GoLineEnd();
 				a.push(top + "-" + caret());
 			}
-			put(name + ".layout", a.join(" "));
-			// 2 行目の真ん中あたりから上下
+			return a.join(" ");
+		});
+		// 5 文字目から上下
+		tryPut(name + ".down", function () {
 			Editor.GoFileTop();
 			for (var i = 0; i < 4; i++) Editor.Right();
-			var d = [caret()];
-			for (var i = 0; i < rows + 1; i++) { Editor.Down(); d.push(caret()); }
-			put(name + ".down", d.join(" "));
-			var u = [];
-			for (var i = 0; i < rows + 1; i++) { Editor.Up(); u.push(caret()); }
-			put(name + ".up", u.join(" "));
-			// 右へ一文字ずつ（折り返し位置・サロゲート・結合文字）
+			return caret() + " " + moves("Down", rows + 1);
+		});
+		tryPut(name + ".up", function () { return moves("Up", rows + 1); });
+		// 右へ一文字ずつ（折り返し位置・サロゲート・結合文字）・左へ
+		tryPut(name + ".right", function () { Editor.GoFileTop(); return moves("Right", 120); });
+		tryPut(name + ".left", function () { return moves("Left", 120); });
+		tryPut(name + ".word", function () { Editor.GoFileTop(); return moves("WordRight", 60); });
+		// 1 行目の折り返しの行末で 1 文字入力（折り返し位置の変化）
+		tryPut(name + ".insAtWrap", function () {
 			Editor.GoFileTop();
-			var rr = [];
-			for (var i = 0; i < 120; i++) {
-				var before = caret();
-				Editor.Right();
-				var now = caret();
-				if (now == before) break;
-				rr.push(now);
-			}
-			put(name + ".right", rr.join(" "));
-			var ll = [];
-			for (var i = 0; i < 120; i++) {
-				var before = caret();
-				Editor.Left();
-				var now = caret();
-				if (now == before) break;
-				ll.push(now);
-			}
-			put(name + ".left", ll.join(" "));
-			// 単語単位
-			Editor.GoFileTop();
-			var ww = [];
-			for (var i = 0; i < 60; i++) {
-				var before = caret();
-				Editor.WordRight();
-				var now = caret();
-				if (now == before) break;
-				ww.push(now);
-			}
-			put(name + ".word", ww.join(" "));
-			// 折り返しの行末で 1 文字入力（折り返し位置の変化）
-			Editor.MoveCursorLayout(1, 1, 0);
-			Editor.GoLineEnd(0);
+			Editor.GoLineEnd();
 			Editor.InsText("X");
-			put(name + ".insAtWrap", docText() + " @" + caret() + " rows=" + Editor.GetLineCount(1));
+			return docText() + " @" + caret() + " rows=" + Editor.GetLineCount(1);
 		});
 	}
 }
