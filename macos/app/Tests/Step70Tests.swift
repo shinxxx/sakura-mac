@@ -108,12 +108,12 @@ final class Step70Tests: XCTestCase {
         view.undo(nil)
         XCTAssertEqual(original, text)
         assertCaret(1, 0)
-        // すべて置換：最初の一致の位置
+        // すべて置換：最初の一致の位置（英大文字小文字を区別しないので「TAB」の A）
         view.setCaret(pos(3, 2))
-        XCTAssertTrue(runMacro("Editor.ReplaceAll('a', 'A', 0);"))
+        XCTAssertTrue(runMacro("Editor.ReplaceAll('a', 'x', 0);"))
         view.undo(nil)
         XCTAssertEqual(original, text)
-        assertCaret(2, 3)
+        assertCaret(1, 2)
         // AddTail：文書の末尾
         view.setCaret(pos(0, 3))
         XCTAssertTrue(runMacro("Editor.AddTail('x');"))
