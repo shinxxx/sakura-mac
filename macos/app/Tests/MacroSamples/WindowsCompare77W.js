@@ -99,7 +99,8 @@ for (var w = 0; w < WIDTHS.length; w++) {
 		var name = TEXTS[t][0] + "@" + WIDTHS[w];
 		section(name, function () {
 			setText(TEXTS[t][1]);
-			Editor.ChangeWrapColm(WIDTHS[w]);
+			Editor.TextWrapMethod(1);	// 指定桁で折り返す
+			Editor.ChangeWrapColumn(WIDTHS[w]);
 			var rows = Editor.GetLineCount(1);
 			put(name + ".rows", rows);
 			// 各レイアウト行の行頭・行末（GoLineTop(1)・GoLineEnd）
@@ -159,5 +160,5 @@ for (var w = 0; w < WIDTHS.length; w++) {
 		});
 	}
 }
-Editor.ChangeWrapColm(120);
+Editor.ChangeWrapColumn(120);
 finish();

@@ -92,7 +92,7 @@ var AT = [
 	["last", function () { Editor.MoveCursor(5, 3, 0); }],
 	["tabMid", function () { Editor.MoveCursorLayout(1, 1 + 3 * Editor.GetDefaultCharLength(), 0); }],
 	["sel", function () { Editor.MoveCursor(2, 2, 0); Editor.MoveCursor(3, 2, 1); }],
-	["boxSel", function () { Editor.MoveCursor(1, 2, 0); Editor.BeginBoxSelect(); Editor.MoveCursor(3, 3, 0); }]
+	["boxSel", function () { Editor.MoveCursor(1, 2, 0); Editor.BeginBoxSelect(); Editor.MoveCursor(3, 3, 2); }]
 ];
 var CMDS = [["Paste", function (s) { Editor.Paste(); }], ["PasteBox", function (s) { Editor.PasteBox(); }], ["InsBoxText", function (s) { Editor.InsBoxText(s); }]];
 
@@ -136,11 +136,30 @@ section("box", function () {
 			setText(BASE);
 			Editor.MoveCursorLayout(bx[0], 1 + (bx[1] - 1) * U, 0);
 			Editor.BeginBoxSelect();
-			Editor.MoveCursorLayout(bx[2], 1 + (bx[3] - 1) * U, 0);
+			Editor.MoveCursorLayout(bx[2], 1 + (bx[3] - 1) * U, 2);	// 2：矩形選択
 			put(name + ".range", sel());
 			tryPut(name, OPS[o][1]);
 			Editor.CancelMode();
 		}
+	}
+});
+
+// 行末より右のキャレット（矩形選択の開始の後の移動。選択は解除される）での削除・切り取り・入力
+section("beyond", function () {
+	var OPS = ["Delete", "DeleteBack", "Cut", "CutLine", "LineDeleteToEnd", "Paste", "InsText"];
+	for (var o = 0; o < OPS.length; o++) {
+		var name = "beyond." + OPS[o];
+		setText(BASE);
+		Editor.SetClipboard(0, "C");
+		Editor.MoveCursor(4, 1, 0);
+		Editor.BeginBoxSelect();
+		Editor.MoveCursorLayout(4, 1 + 6 * U, 0);
+		put(name + ".start", caret() + " " + sel());
+		tryPut(name, function () {
+			if (OPS[o] == "InsText") Editor.InsText("I"); else call(OPS[o]);
+			return docText() + " @" + caret() + " clip=" + esc(Editor.GetClipboard(0));
+		});
+		Editor.CancelMode();
 	}
 });
 
