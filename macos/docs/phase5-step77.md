@@ -18,9 +18,9 @@
    剪贴板 5 种（普通 1 行・2 行・末尾有换行・矩形・行模式）× 粘贴命令 3 种（Paste・PasteBox・InsBoxText）× 位置 6 种（行中・行末・最后一行・TAB 中间・普通选择・矩形选择）；
    切到 TAB・全角字中间的矩形 6 种 × 7 种操作（选中的字・复制・删除・剪切・输入・SPACE 缩进・InsText）；
    行末以后的光标（矩形选择开始后移动）上的 7 种编辑；5 种选择 × 7 种复制命令（Copy・CopyLines・行号・引用・CopyAddCRLF・CopyCRLF・Cut）。
-5. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑（workflow_dispatch `refresh_windows77`，run 47684188436），输出存进
+5. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑（workflow_dispatch `refresh_windows77`，run 47687829502），输出存进
    `macos/tools/compare77/windows-reference/`；Mac 版是 `compare77-mac`（Step64DumpTests.testMacros），比较是 `compare77/compare77.py`。
-   （中途改了 3 次宏：原版没有 `ChangeWrapColm`、`GetLineCount(1)` 在原版出错、矩形选择要用 MoveCursor 的选项 2。）
+   （中途改了 4 次宏：原版没有 `ChangeWrapColm`、`GetLineCount(1)` 在原版出错、矩形选择要用 MoveCursor 的选项 2；code-review 后「行末」改成真的行末、行末以后的光标位置用插入「|」来看。）
 
 ## 结果概要
 
@@ -28,7 +28,7 @@
 | --- | --- | --- |
 | WindowsCompare77W（折行・光标） | 210 | 6（都是番号 5） |
 | WindowsCompare77U（撤销・重做） | 63 | 2（番号 4） |
-| WindowsCompare77P（粘贴・复制・矩形） | 223 | 20（番号 1・2・3） |
+| WindowsCompare77P（粘贴・复制・矩形） | 230 | 25（番号 1・2・3） |
 
 - 21 种「文本 × 折行宽度」的排版（每行在哪里折、禁则、TAB、全角、URL）和上下・单词移动完全一样。
 - 撤销的单位（连续输入合成一步、换行・移动光标后分开等）和每一步撤销后的全文・光标完全一样。
@@ -39,7 +39,7 @@
 | 番号 | 分類 | 項目 | 原版 | Mac 版 | 対照方法 | 影響 | 建議 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 矩形粘贴 | 光标在 TAB 中间（`MoveCursorLayout` 到 TAB 的中间）时的 PasteBox・InsBoxText・矩形剪贴板的 Paste | 第 2 行以后按光标的排版位置（TAB 的中间那一列）插入；光标留在原来的排版位置（1:4） | 光标先被拉到 TAB 的前面，第 2 行以后在那一列插入（差 1 列）；光标 1:3 | 77P `*@tabMid`（11 项） | 低 | 要修 |
-| 2 | 编辑 | 光标在行末以后（矩形选择开始后移动、フリーカーソル）时的 Delete・BackSpace・粘贴・剪切 | Delete：补空格到光标位置再和下一行连起来；BackSpace：只把光标左移一列，不删字；Paste：补空格再插入；Cut（无选择＝整行）：光标保持排版的列 | Delete・Paste 不补空格；BackSpace 删了行末的字；Cut 后光标在行头附近 | 77P `beyond.*`（5 项） | 低 | 要修 |
+| 2 | 编辑 | 光标在行末以后（矩形选择开始后移动、フリーカーソル）时的 Delete・BackSpace・粘贴・剪切 | Delete：补空格到光标位置再和下一行连起来；BackSpace：不删字，光标往左移一列（插入「|」看到前面补 4 个空格）；Paste：补空格再插入；Cut・CutLine（无选择＝整行）：光标在下一行的第 4 列（「las|t」） | Delete・Paste 不补空格；BackSpace 删了行末的字；Cut 后光标在第 2 列（「l|ast」） | 77P `beyond.*`（10 项，包括插入「|」看光标位置的 `.probe`） | 低 | 要修 |
 | 3 | 选择・复制 | 宏 `MoveCursor(行, 桁, 1)` 选到行末以后（桁超过行长）时复制・剪切 | 选择包括这一行的换行码（复制的字以 CRLF 结尾；剪切会把下一行连上来） | 选择只到行末，不包括换行码 | 77P `Copy@toEol`・`CopyAddCRLF@toEol`・`CopyCRLF@toEol`・`Cut@toEol` | 低 | 要修（第 76 步番号 2 的一般化：不只是空行） |
 | 4 | 撤销・重做 | 重做（Redo）缩进・矩形输入后的光标 | 光标回到命令做完时的位置（缩进后 4:1、矩形输入后 1:3） | 光标在最后改的地方（3:2） | 77U `indent.redo`・`boxType.redo` | 低 | 要修 |
 | 5 | 光标 | ←→ 经过半角片假名＋半角浊点（`ﾅﾞ`）、结合字符（`é` = e＋U+0301）时 | 一个 UTF-16 字一个字地移动（在 `ﾅ` 和 `ﾞ`、`e` 和结合符号之间也停）。代理对和 IVS 异体字是一起移动 | 按字形（grapheme）移动，中间不停 | 77W `mix@*.right`・`mix@*.left`（6 项） | 低 | 要修 |
