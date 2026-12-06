@@ -6,7 +6,8 @@
 # 原版 CCharWidthCache::QueryPixelWidth と同じ：GetTextExtentPoint32W で測り、等幅フォントで半角（'a'）より
 # 少しでも広ければ全角（2 桁）。ＭＳ ゴシックにない字は「-」（原版も他のフォントで描く。Mac 版の規則は DefaultFontTests）
 #   BMP の字（U+0020–U+FFFF、サロゲート・私用領域を除く）のうちＭＳ ゴシックにある字をすべて測る
-#   出力: <OutDir>\msgothic.txt（16 進のコードポイント TAB 桁数（幅 0 は 0） TAB 幅 px）。ＭＳ ゴシックにない字は出さない
+#   出力: <OutDir>\msgothic.txt（16 進のコードポイント TAB 桁数（幅 0 は 0） TAB 幅 px）。ＭＳ ゴシックにない字は
+#         <OutDir>\msgothic-missing.txt（同じ形。第 76 步：原版はそれも同じ測り方で桁を決める）
 param(
     [Parameter(Mandatory = $true)][string]$OutDir
 )
@@ -49,13 +50,21 @@ $half = [CharWidthWin32]::Width('a')
 "half width: $half px"
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $lines = New-Object System.Collections.Generic.List[string]
+$missing = New-Object System.Collections.Generic.List[string]
 for ($cp = 0x20; $cp -le 0xFFFF; $cp++) {
     if (($cp -ge 0xD800 -and $cp -le 0xF8FF) -or ($cp -ge 0x7F -and $cp -lt 0xA0)) { continue }
     $s = [string][char]$cp
-    if (-not [CharWidthWin32]::Has($s)) { continue }
+    $w = [CharWidthWin32]::Width($s)
+    # 第 76 步：ＭＳ ゴシックにない字も原版は同じ GetTextExtentPoint32W の幅で桁を決める（別ファイル）
+    if (-not [CharWidthWin32]::Has($s)) {
+        $cellsMissing = if ($w -eq 0) { 0 } elseif ($w -gt $half) { 2 } else { 1 }
+        $missing.Add(('{0:X4}' -f $cp) + "`t$cellsMissing`t$w")
+        continue
+    }
     $w = [CharWidthWin32]::Width($s)
     $cells = if ($w -eq 0) { 0 } elseif ($w -gt $half) { 2 } else { 1 }
     $lines.Add(('{0:X4}' -f $cp) + "`t$cells`t$w")
 }
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'msgothic.txt'), ($lines -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
+[System.IO.File]::WriteAllText((Join-Path $OutDir 'msgothic-missing.txt'), ($missing -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
 "$($lines.Count) chars"

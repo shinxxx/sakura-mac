@@ -418,11 +418,21 @@ jobs:
           name: charwidth-windows
           path: charwidth-result/*.txt
 
+      # 第 76 步：結果をログに出す（compare64/fetch.sh で取り出す）
+      - name: Print result
+        if: always()
+        shell: bash
+        run: |
+          tar czf charwidth-result.tgz charwidth-result
+          echo "==BEGIN compare64=="; base64 -w 120 charwidth-result.tgz; echo "==END compare64=="
+
       - name: Compare with expected
         shell: pwsh
         run: |
-          git diff --no-index --exit-code -- macos/app/Tests/CharWidthSamples/expected/msgothic.txt charwidth-result/msgothic.txt
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::differs from Windows: msgothic.txt"; exit 1 }
+          foreach ($name in 'msgothic.txt', 'msgothic-missing.txt') {
+            git diff --no-index --exit-code -- "macos/app/Tests/CharWidthSamples/expected/$name" "charwidth-result/$name"
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::differs from Windows: $name"; exit 1 }
+          }
 
   # 第 43 步：Grep 的结果与 Windows 官方版 sakura.exe 相同（-GREPMODE 的标准输出与 macos/core/tests/data/grep/expected 比较）
   grep-windows:
