@@ -271,10 +271,16 @@ extension EditorTextView {
         guard changeCurrentRegexp(), !searchState.key.isEmpty else { return }
         let settings = EditorCore.searchSettings
         let oldView = searchView
+        let beyondEnd = macroSelectionEndBeyondText
         let result = document.searchNext(searchState.key, options: searchState.options, view: oldView, searchAll: settings.searchAll)
         if result.status == .found || result.status == .wrapped { addCurrentLineToHistory() }	// 移動履歴（第 34 步）
         clearBoxSelectionForSearch()
         applySearchView(result.view)
+        // 第 76 步：改行の後で終わる選択から探して見つからないとき、原版のキャレットは選択の終わりのレイアウト位置
+        // （同じ行の改行の後。SetCaretLayoutPos(GetSelect().GetTo())）のまま。次の行の先頭にしない
+        if result.status == .notFound, let beyondEnd, !result.view.hasSelection {
+            setCaretLayout(beyondEnd)
+        }
         switch result.status {
         case .found:
             break

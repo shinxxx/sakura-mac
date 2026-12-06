@@ -915,6 +915,10 @@ extension EditorTextView {
             target = EditorLayoutPosition(line: line, x: column)
         } else if line >= document.lineCount {
             target = EditorLayoutPosition(line: displayLineCount, x: 0)	// 文書より後ろは最後（GetAdjustCursorPos）
+        } else if option & 0x03 == 0x01, column > 0, document.lineLength(at: line) == 0, document.eol(ofLine: line) != .none {
+            // 第 76 步：空行の 2 桁目以降を選択の終わりにすると、原版はロジック位置が改行の中（x > 0）になり
+            // 行の命令（並べ替え・インデント等）がその空行も含める。Mac 版のキャレットは改行の中に置けないので次の行頭にする
+            target = document.layoutPosition(of: EditorPosition(line: line + 1, column: 0))
         } else {
             target = document.layoutPosition(of: EditorPosition(line: line, column: column))
         }
