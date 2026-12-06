@@ -184,13 +184,22 @@ final class Step71DumpTests: XCTestCase {
         return after.filter { b[$0.0] != $0.1 }.map { "\($0.0)=\($0.1)" }.joined(separator: " ")
     }
 
+    /// 控件の種類。テストの宿主ではアクセシビリティの役割がチェックでも押しボタンになることがあるので（第 64 步の書き出しも同じ）、
+    /// ボタンの種類（NSButtonCell の _buttonType：.switch=3、.radio=4）で見分ける
     static func kind(_ v: NSView) -> String {
         if v is NSPopUpButton { return "combo" }
-        guard let b = v as? NSButton else { return "" }
+        guard let b = v as? NSButton, let cell = b.cell as? NSButtonCell else { return "" }
+        if cell.responds(to: Selector(("_buttonType"))), let t = cell.value(forKey: "buttonType") as? Int {
+            if t == Int(NSButton.ButtonType.switch.rawValue) { return "check" }
+            if t == Int(NSButton.ButtonType.radio.rawValue) { return "radio" }
+            return ""
+        }
         switch b.accessibilityRole() {
         case .some(.checkBox): return "check"
         case .some(.radioButton): return "radio"
-        default: return ""
+        default:
+            guard cell.showsStateBy.contains(.contentsCellMask) else { return "" }
+            return key(v).lowercased().contains("radio") ? "radio" : "check"
         }
     }
 
