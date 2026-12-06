@@ -88,7 +88,7 @@ var CLIPS = [["n1", 0, "XY"], ["n2", 0, "L1\r\nL2"], ["n2e", 0, "L1\r\nL2\r\n"],
 // [名前, 準備]
 var AT = [
 	["mid", function () { Editor.MoveCursor(2, 3, 0); }],
-	["eol", function () { Editor.MoveCursor(1, 9, 0); }],
+	["eol", function () { Editor.MoveCursor(1, 1, 0); Editor.GoLineEnd(); }],
 	["last", function () { Editor.MoveCursor(5, 3, 0); }],
 	["tabMid", function () { Editor.MoveCursorLayout(1, 1 + 3 * Editor.GetDefaultCharLength(), 0); }],
 	["sel", function () { Editor.MoveCursor(2, 2, 0); Editor.MoveCursor(3, 2, 1); }],
@@ -115,10 +115,10 @@ section("paste", function () {
 	}
 });
 
+var U = Editor.GetDefaultCharLength();	// 半角 1 桁のレイアウトの単位
+
 // 桁で切る矩形（TAB・全角の途中）
-var U = 0;
 section("box", function () {
-	U = Editor.GetDefaultCharLength();
 	var BOX = [[1, 2, 3, 4], [1, 3, 3, 6], [1, 4, 4, 8], [1, 6, 3, 9], [2, 1, 5, 2], [3, 2, 3, 5]];	// 行, 桁(レイアウト), 行, 桁
 	var OPS = [
 		["sel", function () { return esc(Editor.GetSelectedString(0)); }],
@@ -159,6 +159,8 @@ section("beyond", function () {
 			if (OPS[o] == "InsText") Editor.InsText("I"); else call(OPS[o]);
 			return docText() + " @" + caret() + " clip=" + esc(Editor.GetClipboard(0));
 		});
+		// キャレットの横位置（$x は行末より右を表さない）：そこに「|」を入れて、補った空白で見る
+		tryPut(name + ".probe", function () { Editor.InsText("|"); return docText(); });
 		Editor.CancelMode();
 	}
 });

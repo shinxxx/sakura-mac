@@ -1387,6 +1387,8 @@ jobs:
       - name: Compare
         run: |
           ls results
+          # 保存したデータと比べるのは Windows 版を動かさなかったときだけ（動かして失敗したら古いデータと比べない）
+          if [ "${{ needs.compare75-windows.result }}" = "failure" ] || [ "${{ needs.compare75-windows.result }}" = "cancelled" ]; then echo "::error::compare75-windows failed"; exit 1; fi
           [ -d results/compare75-windows ] || cp -r macos/tools/compare75/windows-reference results/compare75-windows
           python3 macos/tools/compare75/compare75.py results/compare75-windows/macros results/compare75-mac/macros report75
           tar czf report75.tgz report75
@@ -1535,6 +1537,8 @@ jobs:
       - name: Compare
         run: |
           ls results
+          # 保存したデータと比べるのは Windows 版を動かさなかったときだけ（動かして失敗したら古いデータと比べない）
+          if [ "${{ needs.compare77-windows.result }}" = "failure" ] || [ "${{ needs.compare77-windows.result }}" = "cancelled" ]; then echo "::error::compare77-windows failed"; exit 1; fi
           [ -d results/compare77-windows ] || cp -r macos/tools/compare77/windows-reference results/compare77-windows
           python3 macos/tools/compare77/compare77.py results/compare77-windows/macros results/compare77-mac/macros report77
           tar czf report77.tgz report77
