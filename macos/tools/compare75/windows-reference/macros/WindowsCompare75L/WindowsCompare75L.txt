@@ -1,0 +1,240 @@
+sort.doc=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last
+SortAsc@sort.all=<TAB>TAB<CRLF><CRLF>  indented<CRLF>10<CRLF>9<CRLF>A<CRLF>Apple<CRLF>Zebra<CRLF>_under<CRLF>a<CRLF>apple<CRLF>apple<CRLF>banana<CRLF>banana<CRLF>~tilde<CRLF>あいう<CRLF>アイウ<CRLF>漢字<CRLF>１０<CRLF>ａｂｃ<CRLF>last @1:1 sel1(1:1-21:1) undo=same
+SortAsc@sort.2-5=banana<CRLF>10<CRLF>9<CRLF>Apple<CRLF>apple<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+SortAsc@sort.mid=banana<CRLF>10<CRLF>9<CRLF>Apple<CRLF>apple<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+SortAsc@sort.toLineTop=banana<CRLF>Apple<CRLF>10<CRLF>apple<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:1 sel1(3:1-5:1) undo=same
+SortAsc@sort.nosel=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @3:2 nosel undo=noop
+SortAsc@sort.box=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:4 nosel undo=noop
+SortDesc@sort.all=ａｂｃ<CRLF>１０<CRLF>漢字<CRLF>アイウ<CRLF>あいう<CRLF>~tilde<CRLF>banana<CRLF>banana<CRLF>apple<CRLF>apple<CRLF>a<CRLF>_under<CRLF>Zebra<CRLF>Apple<CRLF>A<CRLF>9<CRLF>10<CRLF>  indented<CRLF><CRLF><TAB>TAB<CRLF>last @1:1 sel1(1:1-21:1) undo=same
+SortDesc@sort.2-5=banana<CRLF>apple<CRLF>Apple<CRLF>9<CRLF>10<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+SortDesc@sort.mid=banana<CRLF>apple<CRLF>Apple<CRLF>9<CRLF>10<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+SortDesc@sort.toLineTop=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+SortDesc@sort.nosel=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @3:2 nosel undo=noop
+SortDesc@sort.box=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:4 nosel undo=noop
+Merge@sort.all=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @1:1 sel1(1:1-21:1) undo=noop
+Merge@sort.2-5=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+Merge@sort.mid=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+Merge@sort.toLineTop=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+Merge@sort.nosel=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @3:2 nosel undo=noop
+Merge@sort.box=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:4 nosel undo=noop
+IndentTab@sort.all=<TAB>banana<CRLF><TAB>Apple<CRLF><TAB>apple<CRLF><TAB>10<CRLF><TAB>9<CRLF><TAB>１０<CRLF><TAB>あいう<CRLF><TAB>アイウ<CRLF><CRLF><TAB>  indented<CRLF><TAB>banana<CRLF><TAB>Zebra<CRLF><TAB>_under<CRLF><TAB>ａｂｃ<CRLF><TAB><TAB>TAB<CRLF><TAB>apple<CRLF><TAB>a<CRLF><TAB>A<CRLF><TAB>漢字<CRLF><TAB>~tilde<CRLF><TAB>last @21:6 sel1(1:1-22:1) undo=same
+IndentTab@sort.2-5=banana<CRLF><TAB>Apple<CRLF><TAB>apple<CRLF><TAB>10<CRLF><TAB>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+IndentTab@sort.mid=banana<CRLF><TAB>Apple<CRLF><TAB>apple<CRLF><TAB>10<CRLF><TAB>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+IndentTab@sort.toLineTop=banana<CRLF>Apple<CRLF><TAB>apple<CRLF><TAB>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:1 sel1(3:1-5:1) undo=same
+IndentTab@sort.nosel=banana<CRLF>Apple<CRLF>a<TAB>pple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @3:3 nosel undo=same
+IndentTab@sort.box=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０ <TAB><CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:5 nosel undo=same
+UnindentTab@sort.all=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @21:5 sel1(1:1-22:1) undo=same
+UnindentTab@sort.2-5=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+UnindentTab@sort.mid=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+UnindentTab@sort.toLineTop=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+UnindentTab@sort.nosel=banana<CRLF>Apple<CRLF>a<TAB>pple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @3:3 nosel undo=same
+UnindentTab@sort.box=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０ <TAB><CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:5 nosel undo=same
+IndentSpace@sort.all= banana<CRLF> Apple<CRLF> apple<CRLF> 10<CRLF> 9<CRLF> １０<CRLF> あいう<CRLF> アイウ<CRLF><CRLF>   indented<CRLF> banana<CRLF> Zebra<CRLF> _under<CRLF> ａｂｃ<CRLF> <TAB>TAB<CRLF> apple<CRLF> a<CRLF> A<CRLF> 漢字<CRLF> ~tilde<CRLF> last @21:6 sel1(1:1-22:1) undo=same
+IndentSpace@sort.2-5=banana<CRLF> Apple<CRLF> apple<CRLF> 10<CRLF> 9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+IndentSpace@sort.mid=banana<CRLF> Apple<CRLF> apple<CRLF> 10<CRLF> 9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+IndentSpace@sort.toLineTop=banana<CRLF>Apple<CRLF> apple<CRLF> 10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:1 sel1(3:1-5:1) undo=same
+IndentSpace@sort.nosel=banana<CRLF>Apple<CRLF>a pple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @3:3 nosel undo=same
+IndentSpace@sort.box=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０  <CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:5 nosel undo=same
+UnindentSpace@sort.all=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF> indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @21:5 sel1(1:1-22:1) undo=same
+UnindentSpace@sort.2-5=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+UnindentSpace@sort.mid=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+UnindentSpace@sort.toLineTop=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+UnindentSpace@sort.nosel=banana<CRLF>Apple<CRLF>a pple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @3:3 nosel undo=same
+UnindentSpace@sort.box=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０  <CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:5 nosel undo=same
+LTrim@sort.all=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @21:5 sel1(1:1-21:29) undo=same
+LTrim@sort.2-5=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+LTrim@sort.mid=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:2 sel1(2:8-5:8) undo=noop
+LTrim@sort.toLineTop=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+LTrim@sort.nosel=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @4:1 nosel undo=noop
+LTrim@sort.box=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @7:1 nosel undo=noop
+RTrim@sort.all=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @21:5 sel1(1:1-21:29) undo=noop
+RTrim@sort.2-5=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+RTrim@sort.mid=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:2 sel1(2:8-5:8) undo=noop
+RTrim@sort.toLineTop=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+RTrim@sort.nosel=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @4:1 nosel undo=noop
+RTrim@sort.box=banana<CRLF>Apple<CRLF>apple<CRLF>10<CRLF>9<CRLF>１０<CRLF>あいう<CRLF>アイウ<CRLF><CRLF>  indented<CRLF>banana<CRLF>Zebra<CRLF>_under<CRLF>ａｂｃ<CRLF><TAB>TAB<CRLF>apple<CRLF>a<CRLF>A<CRLF>漢字<CRLF>~tilde<CRLF>last @7:1 nosel undo=noop
+dup.doc=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end
+SortAsc@dup.all=<CRLF><CRLF>B<CRLF>a<CRLF>a<CRLF>b<CRLF>b<CRLF>c<CRLF>c<CRLF>c <CRLF>end<CRLF>　<CRLF>　<CRLF>end @1:1 sel1(1:1-14:1) undo=same
+SortAsc@dup.2-5=a<CRLF><CRLF><CRLF>a<CRLF>b<CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=same
+SortAsc@dup.mid=a<CRLF><CRLF><CRLF>a<CRLF>b<CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=same
+SortAsc@dup.toLineTop=a<CRLF>a<CRLF><CRLF>b<CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(3:1-5:1) undo=same
+SortAsc@dup.nosel=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @3:2 nosel undo=noop
+SortAsc@dup.box=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:3 nosel undo=noop
+SortDesc@dup.all=　<CRLF>　<CRLF>end<CRLF>c <CRLF>c<CRLF>c<CRLF>b<CRLF>b<CRLF>a<CRLF>a<CRLF>B<CRLF><CRLF><CRLF>end @1:1 sel1(1:1-14:1) undo=same
+SortDesc@dup.2-5=a<CRLF>b<CRLF>a<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=same
+SortDesc@dup.mid=a<CRLF>b<CRLF>a<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=same
+SortDesc@dup.toLineTop=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(3:1-5:1) undo=noop
+SortDesc@dup.nosel=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @3:2 nosel undo=noop
+SortDesc@dup.box=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:3 nosel undo=noop
+Merge@dup.all=a<CRLF>b<CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>　<CRLF>end<CRLF>end @1:1 sel1(1:1-10:1) undo=same
+Merge@dup.2-5=a<CRLF>a<CRLF>b<CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(2:1-5:1) undo=same
+Merge@dup.mid=a<CRLF>a<CRLF>b<CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(2:1-5:1) undo=same
+Merge@dup.toLineTop=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(3:1-5:1) undo=noop
+Merge@dup.nosel=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @3:2 nosel undo=noop
+Merge@dup.box=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:3 nosel undo=noop
+IndentTab@dup.all=<TAB>a<CRLF><TAB>a<CRLF><TAB>b<CRLF><CRLF><CRLF><TAB>b<CRLF><TAB>B<CRLF><TAB>c <CRLF><TAB>c<CRLF><TAB>c<CRLF><TAB>　<CRLF><TAB>　<CRLF><TAB>end<CRLF><TAB>end @14:5 sel1(1:1-15:1) undo=same
+IndentTab@dup.2-5=a<CRLF><TAB>a<CRLF><TAB>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=same
+IndentTab@dup.mid=a<CRLF><TAB>a<CRLF><TAB>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=same
+IndentTab@dup.toLineTop=a<CRLF>a<CRLF><TAB>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(3:1-5:1) undo=same
+IndentTab@dup.nosel=a<CRLF>a<CRLF>b<TAB><CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @3:3 nosel undo=same
+IndentTab@dup.box=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b <TAB><CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:4 nosel undo=same
+UnindentTab@dup.all=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @14:4 sel1(1:1-15:1) undo=noop
+UnindentTab@dup.2-5=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=noop
+UnindentTab@dup.mid=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=noop
+UnindentTab@dup.toLineTop=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(3:1-5:1) undo=noop
+UnindentTab@dup.nosel=a<CRLF>a<CRLF>b<TAB><CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @3:3 nosel undo=same
+UnindentTab@dup.box=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b <TAB><CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:4 nosel undo=same
+IndentSpace@dup.all= a<CRLF> a<CRLF> b<CRLF><CRLF><CRLF> b<CRLF> B<CRLF> c <CRLF> c<CRLF> c<CRLF> 　<CRLF> 　<CRLF> end<CRLF> end @14:5 sel1(1:1-15:1) undo=same
+IndentSpace@dup.2-5=a<CRLF> a<CRLF> b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=same
+IndentSpace@dup.mid=a<CRLF> a<CRLF> b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=same
+IndentSpace@dup.toLineTop=a<CRLF>a<CRLF> b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(3:1-5:1) undo=same
+IndentSpace@dup.nosel=a<CRLF>a<CRLF>b <CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @3:3 nosel undo=same
+IndentSpace@dup.box=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b  <CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:4 nosel undo=same
+UnindentSpace@dup.all=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @14:4 sel1(1:1-15:1) undo=noop
+UnindentSpace@dup.2-5=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=noop
+UnindentSpace@dup.mid=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=noop
+UnindentSpace@dup.toLineTop=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(3:1-5:1) undo=noop
+UnindentSpace@dup.nosel=a<CRLF>a<CRLF>b <CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @3:3 nosel undo=same
+UnindentSpace@dup.box=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b  <CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:4 nosel undo=same
+LTrim@dup.all=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF><CRLF><CRLF>end<CRLF>end @14:4 sel1(1:1-14:22) undo=same
+LTrim@dup.2-5=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=noop
+LTrim@dup.mid=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:8-6:1) undo=noop
+LTrim@dup.toLineTop=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(3:1-5:1) undo=noop
+LTrim@dup.nosel=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @4:1 nosel undo=noop
+LTrim@dup.box=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @7:1 nosel undo=noop
+RTrim@dup.all=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c<CRLF>c<CRLF>c<CRLF><CRLF><CRLF>end<CRLF>end @14:4 sel1(1:1-14:22) undo=same
+RTrim@dup.2-5=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:1-6:1) undo=noop
+RTrim@dup.mid=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @6:1 sel1(2:8-6:1) undo=noop
+RTrim@dup.toLineTop=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @5:1 sel1(3:1-5:1) undo=noop
+RTrim@dup.nosel=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @4:1 nosel undo=noop
+RTrim@dup.box=a<CRLF>a<CRLF>b<CRLF><CRLF><CRLF>b<CRLF>B<CRLF>c <CRLF>c<CRLF>c<CRLF>　<CRLF>　<CRLF>end<CRLF>end @7:1 nosel undo=noop
+ind.doc=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last
+SortAsc@ind.all=<TAB><TAB>tabs<CRLF><TAB>  mixed<CRLF><CRLF>    four<CRLF>  two<CRLF>plain<CRLF>　full<CRLF>last @1:1 sel1(1:1-8:1) undo=same
+SortAsc@ind.2-5=<TAB>  mixed<CRLF><CRLF>    four<CRLF>plain<CRLF>　full<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+SortAsc@ind.mid=<TAB>  mixed<CRLF><CRLF>    four<CRLF>plain<CRLF>　full<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+SortAsc@ind.toLineTop=<TAB>  mixed<CRLF>    four<CRLF><CRLF>　full<CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:1 sel1(3:1-5:1) undo=same
+SortAsc@ind.nosel=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @3:2 nosel undo=noop
+SortAsc@ind.box=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:4 nosel undo=noop
+SortDesc@ind.all=　full<CRLF>plain<CRLF>  two<CRLF>    four<CRLF><CRLF><TAB>  mixed<CRLF><TAB><TAB>tabs<CRLF>last @1:1 sel1(1:1-8:1) undo=same
+SortDesc@ind.2-5=<TAB>  mixed<CRLF>　full<CRLF>plain<CRLF>    four<CRLF><CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+SortDesc@ind.mid=<TAB>  mixed<CRLF>　full<CRLF>plain<CRLF>    four<CRLF><CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+SortDesc@ind.toLineTop=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+SortDesc@ind.nosel=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @3:2 nosel undo=noop
+SortDesc@ind.box=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:4 nosel undo=noop
+Merge@ind.all=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @1:1 sel1(1:1-8:1) undo=noop
+Merge@ind.2-5=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+Merge@ind.mid=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+Merge@ind.toLineTop=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+Merge@ind.nosel=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @3:2 nosel undo=noop
+Merge@ind.box=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:4 nosel undo=noop
+IndentTab@ind.all=<TAB><TAB>  mixed<CRLF><TAB>    four<CRLF><TAB>　full<CRLF><CRLF><TAB>plain<CRLF><TAB>  two<CRLF><TAB><TAB><TAB>tabs<CRLF><TAB>last @8:6 sel1(1:1-9:1) undo=same
+IndentTab@ind.2-5=<TAB>  mixed<CRLF><TAB>    four<CRLF><TAB>　full<CRLF><CRLF><TAB>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+IndentTab@ind.mid=<TAB>  mixed<CRLF><TAB>    four<CRLF><TAB>　full<CRLF><CRLF><TAB>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+IndentTab@ind.toLineTop=<TAB>  mixed<CRLF>    four<CRLF><TAB>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:1 sel1(3:1-5:1) undo=same
+IndentTab@ind.nosel=<TAB>  mixed<CRLF>    four<CRLF>　<TAB>full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @3:3 nosel undo=same
+IndentTab@ind.box=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  t<TAB>wo<CRLF><TAB><TAB>tabs<CRLF>last @6:5 nosel undo=same
+UnindentTab@ind.all=  mixed<CRLF>four<CRLF>　full<CRLF><CRLF>plain<CRLF>two<CRLF><TAB>tabs<CRLF>last @8:5 sel1(1:1-9:1) undo=same
+UnindentTab@ind.2-5=<TAB>  mixed<CRLF>four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+UnindentTab@ind.mid=<TAB>  mixed<CRLF>four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+UnindentTab@ind.toLineTop=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+UnindentTab@ind.nosel=<TAB>  mixed<CRLF>    four<CRLF>　<TAB>full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @3:3 nosel undo=same
+UnindentTab@ind.box=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  t<TAB>wo<CRLF><TAB><TAB>tabs<CRLF>last @6:5 nosel undo=same
+IndentSpace@ind.all= <TAB>  mixed<CRLF>     four<CRLF> 　full<CRLF><CRLF> plain<CRLF>   two<CRLF> <TAB><TAB>tabs<CRLF> last @8:6 sel1(1:1-9:1) undo=same
+IndentSpace@ind.2-5=<TAB>  mixed<CRLF>     four<CRLF> 　full<CRLF><CRLF> plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+IndentSpace@ind.mid=<TAB>  mixed<CRLF>     four<CRLF> 　full<CRLF><CRLF> plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+IndentSpace@ind.toLineTop=<TAB>  mixed<CRLF>    four<CRLF> 　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:1 sel1(3:1-5:1) undo=same
+IndentSpace@ind.nosel=<TAB>  mixed<CRLF>    four<CRLF>　 full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @3:3 nosel undo=same
+IndentSpace@ind.box=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  t wo<CRLF><TAB><TAB>tabs<CRLF>last @6:5 nosel undo=same
+UnindentSpace@ind.all=<TAB>  mixed<CRLF>   four<CRLF>　full<CRLF><CRLF>plain<CRLF> two<CRLF><TAB><TAB>tabs<CRLF>last @8:5 sel1(1:1-9:1) undo=same
+UnindentSpace@ind.2-5=<TAB>  mixed<CRLF>   four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+UnindentSpace@ind.mid=<TAB>  mixed<CRLF>   four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+UnindentSpace@ind.toLineTop=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+UnindentSpace@ind.nosel=<TAB>  mixed<CRLF>    four<CRLF>　 full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @3:3 nosel undo=same
+UnindentSpace@ind.box=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  t wo<CRLF><TAB><TAB>tabs<CRLF>last @6:5 nosel undo=same
+LTrim@ind.all=mixed<CRLF>four<CRLF>full<CRLF><CRLF>plain<CRLF>two<CRLF>tabs<CRLF>last @8:5 sel1(1:1-8:29) undo=same
+LTrim@ind.2-5=<TAB>  mixed<CRLF>four<CRLF>full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=same
+LTrim@ind.mid=<TAB>  mixed<CRLF> four<CRLF>full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:2 sel1(2:8-5:8) undo=same
+LTrim@ind.toLineTop=<TAB>  mixed<CRLF>    four<CRLF>full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:1 sel1(3:1-5:1) undo=same
+LTrim@ind.nosel=<TAB>  mixed<CRLF>    four<CRLF>full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @4:1 nosel undo=same
+LTrim@ind.box=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>two<CRLF><TAB><TAB>tabs<CRLF>last @7:1 nosel undo=same
+RTrim@ind.all=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @8:5 sel1(1:1-8:29) undo=noop
+RTrim@ind.2-5=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @6:1 sel1(2:1-6:1) undo=noop
+RTrim@ind.mid=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:2 sel1(2:8-5:8) undo=noop
+RTrim@ind.toLineTop=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @5:1 sel1(3:1-5:1) undo=noop
+RTrim@ind.nosel=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @4:1 nosel undo=noop
+RTrim@ind.box=<TAB>  mixed<CRLF>    four<CRLF>　full<CRLF><CRLF>plain<CRLF>  two<CRLF><TAB><TAB>tabs<CRLF>last @7:1 nosel undo=noop
+trim.doc=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle
+SortAsc@trim.all=<TAB><CRLF><CRLF>  <TAB> lead<CRLF>  both  <CRLF>trail <TAB>  <CRLF>　　full　　<CRLF>mid  dle @1:1 sel1(1:1-7:1) undo=same
+SortAsc@trim.2-5=  <TAB> lead<CRLF><TAB><CRLF><CRLF>trail <TAB>  <CRLF>　　full　　<CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+SortAsc@trim.mid=  <TAB> lead<CRLF><TAB><CRLF><CRLF>trail <TAB>  <CRLF>　　full　　<CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+SortAsc@trim.toLineTop=  <TAB> lead<CRLF>trail <TAB>  <CRLF><TAB><CRLF>　　full　　<CRLF><CRLF>  both  <CRLF>mid  dle @5:1 sel1(3:1-5:1) undo=same
+SortAsc@trim.nosel=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @3:2 nosel undo=noop
+SortAsc@trim.box=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:4 nosel undo=noop
+SortDesc@trim.all=　　full　　<CRLF>trail <TAB>  <CRLF>  both  <CRLF>  <TAB> lead<CRLF><CRLF><TAB><CRLF>mid  dle @1:1 sel1(1:1-7:1) undo=same
+SortDesc@trim.2-5=  <TAB> lead<CRLF>　　full　　<CRLF>trail <TAB>  <CRLF><CRLF><TAB><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+SortDesc@trim.mid=  <TAB> lead<CRLF>　　full　　<CRLF>trail <TAB>  <CRLF><CRLF><TAB><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+SortDesc@trim.toLineTop=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @5:1 sel1(3:1-5:1) undo=noop
+SortDesc@trim.nosel=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @3:2 nosel undo=noop
+SortDesc@trim.box=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:4 nosel undo=noop
+Merge@trim.all=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @1:1 sel1(1:1-7:1) undo=noop
+Merge@trim.2-5=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=noop
+Merge@trim.mid=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=noop
+Merge@trim.toLineTop=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @5:1 sel1(3:1-5:1) undo=noop
+Merge@trim.nosel=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @3:2 nosel undo=noop
+Merge@trim.box=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:4 nosel undo=noop
+IndentTab@trim.all=<TAB>  <TAB> lead<CRLF><TAB>trail <TAB>  <CRLF><TAB>　　full　　<CRLF><TAB><TAB><CRLF><CRLF><TAB>  both  <CRLF><TAB>mid  dle @7:10 sel1(1:1-8:1) undo=same
+IndentTab@trim.2-5=  <TAB> lead<CRLF><TAB>trail <TAB>  <CRLF><TAB>　　full　　<CRLF><TAB><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+IndentTab@trim.mid=  <TAB> lead<CRLF><TAB>trail <TAB>  <CRLF><TAB>　　full　　<CRLF><TAB><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+IndentTab@trim.toLineTop=  <TAB> lead<CRLF>trail <TAB>  <CRLF><TAB>　　full　　<CRLF><TAB><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @5:1 sel1(3:1-5:1) undo=same
+IndentTab@trim.nosel=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　<TAB>　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @3:3 nosel undo=same
+IndentTab@trim.box=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  b<TAB>oth  <CRLF>mid  dle @6:5 nosel undo=same
+UnindentTab@trim.all=<TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><CRLF><CRLF>both  <CRLF>mid  dle @7:9 sel1(1:1-8:1) undo=same
+UnindentTab@trim.2-5=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+UnindentTab@trim.mid=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+UnindentTab@trim.toLineTop=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><CRLF><CRLF>  both  <CRLF>mid  dle @5:1 sel1(3:1-5:1) undo=same
+UnindentTab@trim.nosel=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　<TAB>　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @3:3 nosel undo=same
+UnindentTab@trim.box=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  b<TAB>oth  <CRLF>mid  dle @6:5 nosel undo=same
+IndentSpace@trim.all=   <TAB> lead<CRLF> trail <TAB>  <CRLF> 　　full　　<CRLF> <TAB><CRLF><CRLF>   both  <CRLF> mid  dle @7:10 sel1(1:1-8:1) undo=same
+IndentSpace@trim.2-5=  <TAB> lead<CRLF> trail <TAB>  <CRLF> 　　full　　<CRLF> <TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+IndentSpace@trim.mid=  <TAB> lead<CRLF> trail <TAB>  <CRLF> 　　full　　<CRLF> <TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+IndentSpace@trim.toLineTop=  <TAB> lead<CRLF>trail <TAB>  <CRLF> 　　full　　<CRLF> <TAB><CRLF><CRLF>  both  <CRLF>mid  dle @5:1 sel1(3:1-5:1) undo=same
+IndentSpace@trim.nosel=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　 　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @3:3 nosel undo=same
+IndentSpace@trim.box=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  b oth  <CRLF>mid  dle @6:5 nosel undo=same
+UnindentSpace@trim.all= <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF> both  <CRLF>mid  dle @7:9 sel1(1:1-8:1) undo=same
+UnindentSpace@trim.2-5=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=noop
+UnindentSpace@trim.mid=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=noop
+UnindentSpace@trim.toLineTop=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @5:1 sel1(3:1-5:1) undo=noop
+UnindentSpace@trim.nosel=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　 　full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @3:3 nosel undo=same
+UnindentSpace@trim.box=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  b oth  <CRLF>mid  dle @6:5 nosel undo=same
+LTrim@trim.all=lead<CRLF>trail <TAB>  <CRLF>full　　<CRLF><CRLF><CRLF>both  <CRLF>mid  dle @7:9 sel1(1:1-7:57) undo=same
+LTrim@trim.2-5=  <TAB> lead<CRLF>trail <TAB>  <CRLF>full　　<CRLF><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+LTrim@trim.mid=  <TAB> lead<CRLF>trail <TAB>  <CRLF>full　　<CRLF><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:8-6:1) undo=same
+LTrim@trim.toLineTop=  <TAB> lead<CRLF>trail <TAB>  <CRLF>full　　<CRLF><CRLF><CRLF>  both  <CRLF>mid  dle @5:1 sel1(3:1-5:1) undo=same
+LTrim@trim.nosel=  <TAB> lead<CRLF>trail <TAB>  <CRLF>full　　<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @4:1 nosel undo=same
+LTrim@trim.box=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>both  <CRLF>mid  dle @7:1 nosel undo=same
+RTrim@trim.all=  <TAB> lead<CRLF>trail<CRLF>　　full<CRLF><CRLF><CRLF>  both<CRLF>mid  dle @7:9 sel1(1:1-7:57) undo=same
+RTrim@trim.2-5=  <TAB> lead<CRLF>trail<CRLF>　　full<CRLF><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:1-6:1) undo=same
+RTrim@trim.mid=  <TAB> lead<CRLF>trail<CRLF>　　full<CRLF><CRLF><CRLF>  both  <CRLF>mid  dle @6:1 sel1(2:8-6:1) undo=same
+RTrim@trim.toLineTop=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full<CRLF><CRLF><CRLF>  both  <CRLF>mid  dle @5:1 sel1(3:1-5:1) undo=same
+RTrim@trim.nosel=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full<CRLF><TAB><CRLF><CRLF>  both  <CRLF>mid  dle @4:1 nosel undo=same
+RTrim@trim.box=  <TAB> lead<CRLF>trail <TAB>  <CRLF>　　full　　<CRLF><TAB><CRLF><CRLF>  both<CRLF>mid  dle @7:1 nosel undo=same
+IndentTab@tab8=<TAB><TAB>  mixed<CRLF><TAB>    four<CRLF><TAB>　full<CRLF><CRLF><TAB>plain<CRLF><TAB>  two<CRLF><TAB><TAB><TAB>tabs<CRLF><TAB>last
+UnindentTab@tab8=  mixed<CRLF>four<CRLF>　full<CRLF><CRLF>plain<CRLF>two<CRLF><TAB>tabs<CRLF>last
+IndentSpace@tab8= <TAB>  mixed<CRLF>     four<CRLF> 　full<CRLF><CRLF> plain<CRLF>   two<CRLF> <TAB><TAB>tabs<CRLF> last
+UnindentSpace@tab8=<TAB>  mixed<CRLF>   four<CRLF>　full<CRLF><CRLF>plain<CRLF> two<CRLF><TAB><TAB>tabs<CRLF>last
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=4行をマージしました。
+dialog=1行をマージしました。
+dialog=1行をマージしました。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。
+dialog=マージ可能な行がみつかりませんでした。

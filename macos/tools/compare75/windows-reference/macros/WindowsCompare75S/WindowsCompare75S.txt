@@ -1,0 +1,204 @@
+ReplaceAll((?<<EQ>quick )brown/RED/4)=The quick RED fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
+ReplaceAll(fox(?<EQ> jumps)/cat/4)=The quick brown cat jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
+ReplaceAll((?<!re)peat/X/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:1
+ReplaceAll(repeat(?!ed)/R/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>R R repeated R<CRLF><CRLF>last line @8:1
+ReplaceAll(\b\w{3}\b/[$&]/4)=[The] quick brown [fox] jumps over [the] lazy [dog]. [THE] [END].<CRLF>foo123bar [456] 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>[aaa] [aab] [abb] [bbb]  [tab]<TAB>here<CRLF>email: a.b@example.[com] [url]: https://example.[org]/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @6:1
+ReplaceAll(\b\w{3}\b/[\0]/4)=[<0>] quick brown [<0>] jumps over [<0>] lazy [<0>]. [<0>] [<0>].<CRLF>foo123bar [<0>] 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>[<0>] [<0>] [<0>] [<0>]  [<0>]<TAB>here<CRLF>email: a.b@example.[<0>] [<0>]: https://example.[<0>]/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @6:1
+ReplaceAll((a+)(b+)/\2\1/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa baa bba bbb  tba<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @5:1
+ReplaceAll((a+)(b+)/$2$1/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa baa bba bbb  tba<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @5:1
+ReplaceAll(a+?/-/4)=The quick brown fox jumps over the l-zy dog. THE END.<CRLF>foo123b-r 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>--- --b -bb bbb  t-b<TAB>here<CRLF>em-il: -.b@ex-mple.com url: https://ex-mple.org/x?y=1<CRLF>(nested (p-ren) [br-cket] {br-ce})<CRLF>repe-t repe-t repe-ted Repe-t<CRLF><CRLF>l-st line @9:10
+ReplaceAll(a*/-/4)=-T-h-e- -q-u-i-c-k- -b-r-o-w-n- -f-o-x- -j-u-m-p-s- -o-v-e-r- -t-h-e- -l--z-y- -d-o-g-.- -T-H-E- -E-N-D-.-<CR>-<LF>--f-o-o-1-2-3-b--r- -4-5-6- -7-.-8-9- ---1-0- -0-x-1-F-<CR>-<LF>--日-本-語-テ-キ-ス-ト-　-漢-字-か-な-カ-ナ-ｶ-ﾅ- -Ａ-Ｂ-Ｃ-１-２-３-ａ-ｂ-ｃ-<CR>-<LF>--- --b- --b-b- -b-b-b- - -t--b-<TAB>-h-e-r-e-<CR>-<LF>--e-m--i-l-:- --.-b-@-e-x--m-p-l-e-.-c-o-m- -u-r-l-:- -h-t-t-p-s-:-/-/-e-x--m-p-l-e-.-o-r-g-/-x-?-y-=-1-<CR>-<LF>--(-n-e-s-t-e-d- -(-p--r-e-n-)- -[-b-r--c-k-e-t-]- -{-b-r--c-e-}-)-<CR>-<LF>--r-e-p-e--t- -r-e-p-e--t- -r-e-p-e--t-e-d- -R-e-p-e--t-<CR>-<LF>--<CR>-<LF>--l--s-t- -l-i-n-e- @17:20
+ReplaceAll(b*$/!/4)=The quick brown fox jumps over the lazy dog. THE END.!<CRLF>foo123bar 456 7.89 -10 0x1F!<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ!<CRLF>aaa aab abb bbb  tab<TAB>here!<CRLF>email: a.b@example.com url: https://example.org/x?y=1!<CRLF>(nested (paren) [bracket] {brace})!<CRLF>repeat repeat repeated Repeat!<CRLF>!<CRLF>last line @9:10
+ReplaceAll(\p{Han}+/H/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>Hテキスト　Hかなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @4:1
+ReplaceAll(\p{Hiragana}+/h/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字hカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @4:1
+ReplaceAll(\p{Katakana}+/k/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語k　漢字かなk ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @4:1
+ReplaceAll([[:upper:]]+/U/4)=U U U U U U U U U. U U.<CRLF>U123U 456 7.89 -10 0U1U<CRLF>日本語テキスト　漢字かなカナｶﾅ U１２３U<CRLF>U U U U  U<TAB>U<CRLF>U: U.U@U.U U: U://U.U/U?U=1<CRLF>(U (U) [U] {U})<CRLF>U U U U<CRLF><CRLF>U U @9:4
+ReplaceAll([[:digit:]]+/#/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo#bar # #.# -# #x#F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ#ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=#<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @6:1
+ReplaceAll(\x{65E5}/D/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>D本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @4:1
+ReplaceAll((?<w>repeat) \k<w>/R2/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>R2 repeated Repeat<CRLF><CRLF>last line @8:1
+ReplaceAll((repeat) \1/R2/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>R2 repeated Repeat<CRLF><CRLF>last line @8:1
+ReplaceAll(\s+/_/4)=The_quick_brown_fox_jumps_over_the_lazy_dog._THE_END._foo123bar_456_7.89_-10_0x1F_日本語テキスト_漢字かなカナｶﾅ_ＡＢＣ１２３ａｂｃ_aaa_aab_abb_bbb_tab_here_email:_a.b@example.com_url:_https://example.org/x?y=1_(nested_(paren)_[bracket]_{brace})_repeat_repeat_repeated_Repeat__last_line @1:264
+ReplaceAll(\S+/x/4)=x x x x x x x x x x x<CRLF>x x x x x<CRLF>x　x x<CRLF>x x x x  x<TAB>x<CRLF>x x x x<CRLF>x x x x<CRLF>x x x x<CRLF><CRLF>x x @9:4
+ReplaceAll(^\s*$/EMPTY/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF>EMPTY<CRLF>last line @9:1
+ReplaceAll(\./!/4)=The quick brown fox jumps over the lazy dog! THE END!<CRLF>foo123bar 456 7!89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a!b@example!com url: https://example!org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @6:1
+ReplaceAll((\d+)\.(\d+)/$2,$1/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 89,7 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @3:1
+ReplaceAll(END/E\nD/4)=The quick brown fox jumps over the lazy dog. THE E<LF>D.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @3:1
+ReplaceAll(END/E\tD/4)=The quick brown fox jumps over the lazy dog. THE E<TAB>D.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
+ReplaceAll(END/$$/4)=The quick brown fox jumps over the lazy dog. THE $$.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
+ReplaceAll(END/\\/4)=The quick brown fox jumps over the lazy dog. THE \.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
+ReplaceAll($/;/4)=The quick brown fox jumps over the lazy dog. THE END.;<CRLF>foo123bar 456 7.89 -10 0x1F;<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ;<CRLF>aaa aab abb bbb  tab<TAB>here;<CRLF>email: a.b@example.com url: https://example.org/x?y=1;<CRLF>(nested (paren) [bracket] {brace});<CRLF>repeat repeat repeated Repeat;<CRLF>;<CRLF>last line @9:10
+ReplaceAll(^/>/4)=>The quick brown fox jumps over the lazy dog. THE END.<CRLF>>foo123bar 456 7.89 -10 0x1F<CRLF>>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>>aaa aab abb bbb  tab<TAB>here<CRLF>>email: a.b@example.com url: https://example.org/x?y=1<CRLF>>(nested (paren) [bracket] {brace})<CRLF>>repeat repeat repeated Repeat<CRLF>><CRLF>>last line @9:11
+ReplaceAll(\A/<</4)=<<The quick brown fox jumps over the lazy dog. THE END.<CRLF><<foo123bar 456 7.89 -10 0x1F<CRLF><<日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF><<aaa aab abb bbb  tab<TAB>here<CRLF><<email: a.b@example.com url: https://example.org/x?y=1<CRLF><<(nested (paren) [bracket] {brace})<CRLF><<repeat repeat repeated Repeat<CRLF><<<CRLF><<last line @9:12
+ReplaceAll(\z/>>/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>>>foo123bar 456 7.89 -10 0x1F<CRLF>>>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>>>aaa aab abb bbb  tab<TAB>here<CRLF>>>email: a.b@example.com url: https://example.org/x?y=1<CRLF>>>(nested (paren) [bracket] {brace})<CRLF>>>repeat repeat repeated Repeat<CRLF>>><CRLF>>>last line @9:12
+ReplaceAll(\Z/>>/4)=The quick brown fox jumps over the lazy dog. THE END.<CR>>><LF>>>foo123bar 456 7.89 -10 0x1F<CR>>><LF>>>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CR>>><LF>>>aaa aab abb bbb  tab<TAB>here<CR>>><LF>>>email: a.b@example.com url: https://example.org/x?y=1<CR>>><LF>>>(nested (paren) [bracket] {brace})<CR>>><LF>>>repeat repeat repeated Repeat<CR>>><LF>>><CR>>><LF>>>last line @17:12
+ReplaceAll([^\x00-\x7F]+/J/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:1
+ReplaceAll((?i)the/t/4)=t quick brown fox jumps over t lazy dog. t END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
+ReplaceAll(the/t/6)=The quick brown fox jumps over t lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
+ReplaceAll(a{2,}/A/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>A Ab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @5:1
+ReplaceAll(\d{2,3}/N/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>fooNbar N 7.N -N 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣNａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @4:1
+ReplaceAll([ａ-ｚ]+/z/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ z１２３z<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @4:1
+ReplaceAll([Ａ-Ｚ]+/Z/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ Z１２３Z<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @4:1
+ReplaceAll([ｱ-ﾝ]+/K/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナK ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @4:1
+ReplaceAll(\w+@\w+\.\w+/MAIL/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.MAIL url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @6:1
+ReplaceAll(https?://[^ ]+/URL/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: URL(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @5:32
+ReplaceAll(\(([^()]*)\)/<$1>/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested <paren> [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @7:1
+ReplaceAll(\[|\]/|/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) |bracket| {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @7:1
+ReplaceAll(\h+/H/4)=THe quick brown fox jumps over tHe lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>Here<CRLF>email: a.b@example.com url: Https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @6:1
+ReplaceAll(\R///4)=The quick brown fox jumps over the lazy dog. THE END./foo123bar 456 7.89 -10 0x1F/日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ/aaa aab abb bbb  tab<TAB>here/email: a.b@example.com url: https://example.org/x?y=1/(nested (paren) [bracket] {brace})/repeat repeat repeated Repeat//last line @1:256
+ReplaceAll(\n///4)=The quick brown fox jumps over the lazy dog. THE END.<CR>/foo123bar 456 7.89 -10 0x1F<CR>/日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CR>/aaa aab abb bbb  tab<TAB>here<CR>/email: a.b@example.com url: https://example.org/x?y=1<CR>/(nested (paren) [bracket] {brace})<CR>/repeat repeat repeated Repeat<CR>/<CR>/last line @9:2
+ReplaceAll(e\r\nr/E R/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:1
+ReplaceAll(the/t/0)=t quick brown fox jumps over t lazy dog. t END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:43
+ReplaceAll(the/t/2)=The quick brown fox jumps over t lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:33
+ReplaceAll(THE/t/1)=t quick brown fox jumps over t lazy dog. t END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:43
+ReplaceAll(repeat/R/1)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>R R repeated R<CRLF><CRLF>last line @7:15
+ReplaceAll(repeat/R/3)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>R R repeated Repeat<CRLF><CRLF>last line @7:4
+ReplaceAll(rep\w*/R/5)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>R R R R<CRLF><CRLF>last line @8:1
+ReplaceAll(ａｂｃ/z/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ z１２３z<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @3:23
+ReplaceAll(ａｂｃ/z/2)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３z<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @3:25
+ReplaceAll(ABC/z/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:1
+ReplaceAll(ｶﾅ/z/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナz ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @3:16
+ReplaceAll(カナ/z/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなzｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @3:14
+ReplaceAll(かな/z/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字zカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @3:12
+ReplaceAll(　/_/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト_漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @3:9
+ReplaceAll(<TAB>/<T>/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<T>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @4:24
+ReplaceAll(o/0/0)=The quick br0wn f0x jumps 0ver the lazy d0g. THE END.<CRLF>f00123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.c0m url: https://example.0rg/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @5:46
+ReplaceAll(/x/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:1
+ReplaceAll((/[/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>[nested [paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @6:10
+ReplaceAll((/[/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:1
+SearchNext((?<<EQ>quick )brown/4)=1:11 sel1(1:71-1:106) brown | 1:16 nosel 
+SearchPrev((?<<EQ>quick )brown/4)=1:11 sel1(1:71-1:106) brown
+SearchNext(fox(?<EQ> jumps)/4)=1:17 sel1(1:113-1:134) fox | 1:20 nosel 
+SearchPrev(fox(?<EQ> jumps)/4)=1:17 sel1(1:113-1:134) fox
+SearchNext((?<!re)peat/4)=1:1 nosel  | 1:1 nosel 
+SearchPrev((?<!re)peat/4)=9:10 nosel 
+SearchNext(repeat(?!ed)/4)=7:1 sel1(7:1-7:43) repeat | 7:8 sel1(7:50-7:92) repeat
+SearchPrev(repeat(?!ed)/4)=7:24 sel1(7:162-7:204) Repeat
+SearchNext(\b\w{3}\b/4)=1:1 sel1(1:1-1:22) The | 1:17 sel1(1:113-1:134) fox
+SearchPrev(\b\w{3}\b/4)=5:45 sel1(5:309-5:330) org
+SearchNext((a+)(b+)/4)=4:5 sel1(4:29-4:50) aab | 4:9 sel1(4:57-4:78) abb
+SearchPrev((a+)(b+)/4)=4:19 sel1(4:127-4:141) ab
+SearchNext(a+?/4)=1:37 sel1(1:253-1:260) a | 2:8 sel1(2:50-2:57) a
+SearchPrev(a+?/4)=9:2 sel1(9:8-9:15) a
+SearchNext(a*/4)=1:1 sel1(1:1-1:1)  | 1:2 sel1(1:8-1:8) 
+SearchPrev(a*/4)=9:9 sel1(9:57-9:57) 
+SearchNext(b*$/4)=1:54 sel1(1:372-1:372)  | 2:28 sel1(2:190-2:190) 
+SearchPrev(b*$/4)=8:1 sel1(8:1-8:1) 
+SearchNext(\p{Han}+/4)=3:1 sel1(3:1-3:43) 日本語 | 3:9 sel1(3:113-3:141) 漢字
+SearchPrev(\p{Han}+/4)=3:9 sel1(3:113-3:141) 漢字
+SearchNext(\p{Hiragana}+/4)=3:11 sel1(3:141-3:169) かな | 3:13 nosel 
+SearchPrev(\p{Hiragana}+/4)=3:11 sel1(3:141-3:169) かな
+SearchNext(\p{Katakana}+/4)=3:4 sel1(3:43-3:99) テキスト | 3:13 sel1(3:169-3:211) カナｶﾅ
+SearchPrev(\p{Katakana}+/4)=3:13 sel1(3:169-3:211) カナｶﾅ
+SearchNext([[:upper:]]+/4)=1:1 sel1(1:1-1:22) The | 1:5 sel1(1:29-1:64) quick
+SearchPrev([[:upper:]]+/4)=9:6 sel1(9:36-9:64) line
+SearchNext([[:digit:]]+/4)=2:4 sel1(2:22-2:43) 123 | 2:11 sel1(2:71-2:92) 456
+SearchPrev([[:digit:]]+/4)=5:53 sel1(5:365-5:372) 1
+SearchNext(\x{65E5}/4)=3:1 sel1(3:1-3:15) 日 | 3:2 nosel 
+SearchPrev(\x{65E5}/4)=3:1 sel1(3:1-3:15) 日
+SearchNext((?<w>repeat) \k<w>/4)=7:1 sel1(7:1-7:92) repeat repeat | 7:14 nosel 
+SearchPrev((?<w>repeat) \k<w>/4)=7:1 sel1(7:1-7:92) repeat repeat
+SearchNext((repeat) \1/4)=7:1 sel1(7:1-7:92) repeat repeat | 7:14 nosel 
+SearchPrev((repeat) \1/4)=7:1 sel1(7:1-7:92) repeat repeat
+SearchNext(\s+/4)=1:4 sel1(1:22-1:29)   | 1:10 sel1(1:64-1:71)  
+SearchPrev(\s+/4)=9:5 sel1(9:29-9:36)  
+SearchNext(\S+/4)=1:1 sel1(1:1-1:22) The | 1:5 sel1(1:29-1:64) quick
+SearchPrev(\S+/4)=9:6 sel1(9:36-9:64) line
+SearchNext(^\s*$/4)=8:1 sel1(8:1-8:1)  | 8:1 nosel 
+SearchPrev(^\s*$/4)=8:1 sel1(8:1-8:1) 
+SearchNext(\./4)=1:44 sel1(1:302-1:309) . | 1:53 sel1(1:365-1:372) .
+SearchPrev(\./4)=5:44 sel1(5:302-5:309) .
+SearchNext((\d+)\.(\d+)/4)=2:15 sel1(2:99-2:127) 7.89 | 2:19 nosel 
+SearchPrev((\d+)\.(\d+)/4)=2:15 sel1(2:99-2:127) 7.89
+SearchNext(END/4)=1:50 sel1(1:344-1:365) END | 1:53 nosel 
+SearchPrev(END/4)=1:50 sel1(1:344-1:365) END
+SearchNext($/4)=1:54 sel1(1:372-1:372)  | 2:28 sel1(2:190-2:190) 
+SearchPrev($/4)=8:1 sel1(8:1-8:1) 
+SearchNext(^/4)=1:1 sel1(1:1-1:1)  | 2:1 sel1(2:1-2:1) 
+SearchPrev(^/4)=9:1 sel1(9:1-9:1) 
+SearchNext(\A/4)=1:1 sel1(1:1-1:1)  | 2:1 sel1(2:1-2:1) 
+SearchPrev(\A/4)=9:1 sel1(9:1-9:1) 
+SearchNext(\z/4)=1:54 sel1(1:372-1:373) <CRLF> | 2:28 sel1(2:190-2:191) <CRLF>
+SearchPrev(\z/4)=8:1 sel1(8:1-8:2) <CRLF>
+SearchNext(\Z/4)=1:54 sel1(1:372-1:373) <CRLF> | 2:28 sel1(2:190-2:191) <CRLF>
+SearchPrev(\Z/4)=8:1 sel1(8:1-8:2) <CRLF>
+SearchNext([^\x00-\x7F]+/4)=1:1 nosel  | 1:1 nosel 
+SearchPrev([^\x00-\x7F]+/4)=9:10 nosel 
+SearchNext((?i)the/4)=1:1 sel1(1:1-1:22) The | 1:32 sel1(1:218-1:239) the
+SearchPrev((?i)the/4)=1:46 sel1(1:316-1:337) THE
+SearchNext(the/6)=1:32 sel1(1:218-1:239) the | 1:35 nosel 
+SearchPrev(the/6)=1:32 sel1(1:218-1:239) the
+SearchNext(a{2,}/4)=4:1 sel1(4:1-4:22) aaa | 4:5 sel1(4:29-4:43) aa
+SearchPrev(a{2,}/4)=4:5 sel1(4:29-4:43) aa
+SearchNext(\d{2,3}/4)=2:4 sel1(2:22-2:43) 123 | 2:11 sel1(2:71-2:92) 456
+SearchPrev(\d{2,3}/4)=3:21 sel1(3:260-3:302) １２３
+SearchNext([ａ-ｚ]+/4)=3:18 sel1(3:218-3:260) ＡＢＣ | 3:24 sel1(3:302-3:344) ａｂｃ
+SearchPrev([ａ-ｚ]+/4)=3:24 sel1(3:302-3:344) ａｂｃ
+SearchNext([Ａ-Ｚ]+/4)=3:18 sel1(3:218-3:260) ＡＢＣ | 3:24 sel1(3:302-3:344) ａｂｃ
+SearchPrev([Ａ-Ｚ]+/4)=3:24 sel1(3:302-3:344) ａｂｃ
+SearchNext([ｱ-ﾝ]+/4)=3:15 sel1(3:197-3:211) ｶﾅ | 3:17 nosel 
+SearchPrev([ｱ-ﾝ]+/4)=3:15 sel1(3:197-3:211) ｶﾅ
+SearchNext(\w+@\w+\.\w+/4)=5:10 sel1(5:64-5:155) b@example.com | 5:23 nosel 
+SearchPrev(\w+@\w+\.\w+/4)=5:10 sel1(5:64-5:155) b@example.com
+SearchNext(https?://[^ ]+/4)=5:29 sel1(5:197-5:373) https://example.org/x?y=1<CRLF> | 5:55 nosel 
+SearchPrev(https?://[^ ]+/4)=5:29 sel1(5:197-5:373) https://example.org/x?y=1<CRLF>
+SearchNext(\(([^()]*)\)/4)=6:9 sel1(6:57-6:106) (paren) | 6:16 nosel 
+SearchPrev(\(([^()]*)\)/4)=6:9 sel1(6:57-6:106) (paren)
+SearchNext(\[|\]/4)=6:17 sel1(6:113-6:120) [ | 6:25 sel1(6:169-6:176) ]
+SearchPrev(\[|\]/4)=6:25 sel1(6:169-6:176) ]
+SearchNext(\h+/4)=1:2 sel1(1:8-1:15) h | 1:33 sel1(1:225-1:232) h
+SearchPrev(\h+/4)=5:29 sel1(5:197-5:204) h
+SearchNext(\R/4)=1:54 sel1(1:372-1:373) <CRLF> | 2:28 sel1(2:190-2:191) <CRLF>
+SearchPrev(\R/4)=8:1 sel1(8:1-8:2) <CRLF>
+SearchNext(\n/4)=1:54 sel1(1:372-1:373) <CRLF> | 2:28 sel1(2:190-2:191) <CRLF>
+SearchPrev(\n/4)=8:1 sel1(8:1-8:2) <CRLF>
+SearchNext(e\r\nr/4)=1:1 nosel  | 1:1 nosel 
+SearchPrev(e\r\nr/4)=9:10 nosel 
+SearchNext(the/0)=1:1 sel1(1:1-1:22) The | 1:32 sel1(1:218-1:239) the
+SearchPrev(the/0)=1:46 sel1(1:316-1:337) THE
+SearchNext(the/2)=1:32 sel1(1:218-1:239) the | 1:35 nosel 
+SearchPrev(the/2)=1:32 sel1(1:218-1:239) the
+SearchNext(THE/1)=1:1 sel1(1:1-1:22) The | 1:32 sel1(1:218-1:239) the
+SearchPrev(THE/1)=1:46 sel1(1:316-1:337) THE
+SearchNext(repeat/1)=7:1 sel1(7:1-7:43) repeat | 7:8 sel1(7:50-7:92) repeat
+SearchPrev(repeat/1)=7:24 sel1(7:162-7:204) Repeat
+SearchNext(repeat/3)=7:1 sel1(7:1-7:43) repeat | 7:8 sel1(7:50-7:92) repeat
+SearchPrev(repeat/3)=7:8 sel1(7:50-7:92) repeat
+SearchNext(rep\w*/5)=7:1 sel1(7:1-7:43) repeat | 7:8 sel1(7:50-7:92) repeat
+SearchPrev(rep\w*/5)=7:24 sel1(7:162-7:204) Repeat
+SearchNext(ａｂｃ/0)=3:18 sel1(3:218-3:260) ＡＢＣ | 3:24 sel1(3:302-3:344) ａｂｃ
+SearchPrev(ａｂｃ/0)=3:24 sel1(3:302-3:344) ａｂｃ
+SearchNext(ａｂｃ/2)=3:24 sel1(3:302-3:344) ａｂｃ | 3:27 nosel 
+SearchPrev(ａｂｃ/2)=3:24 sel1(3:302-3:344) ａｂｃ
+SearchNext(ABC/0)=1:1 nosel  | 1:1 nosel 
+SearchPrev(ABC/0)=9:10 nosel 
+SearchNext(ｶﾅ/0)=3:15 sel1(3:197-3:211) ｶﾅ | 3:17 nosel 
+SearchPrev(ｶﾅ/0)=3:15 sel1(3:197-3:211) ｶﾅ
+SearchNext(カナ/0)=3:13 sel1(3:169-3:197) カナ | 3:15 nosel 
+SearchPrev(カナ/0)=3:13 sel1(3:169-3:197) カナ
+SearchNext(かな/0)=3:11 sel1(3:141-3:169) かな | 3:13 nosel 
+SearchPrev(かな/0)=3:11 sel1(3:141-3:169) かな
+SearchNext(　/0)=3:8 sel1(3:99-3:113) 　 | 3:9 nosel 
+SearchPrev(　/0)=3:8 sel1(3:99-3:113) 　
+SearchNext(<TAB>/0)=4:21 sel1(4:141-4:169) <TAB> | 4:22 nosel 
+SearchPrev(<TAB>/0)=4:21 sel1(4:141-4:169) <TAB>
+SearchNext(o/0)=1:13 sel1(1:85-1:92) o | 1:18 sel1(1:120-1:127) o
+SearchPrev(o/0)=5:45 sel1(5:309-5:316) o
+SearchNext(/0)=1:13 sel1(1:85-1:92) o | 1:18 sel1(1:120-1:127) o
+SearchPrev(/0)=5:45 sel1(5:309-5:316) o
+SearchNext((/0)=6:1 sel1(6:1-6:8) ( | 6:9 sel1(6:57-6:64) (
+SearchPrev((/0)=6:9 sel1(6:57-6:64) (
+SearchNext((/4)=1:1 nosel  | 1:1 nosel 
+SearchPrev((/4)=9:10 nosel 
+Replace(a+/A/4)=A Ab Abb bbb  tab<TAB>here / repeat repeat repeated Repeat @4:3 sel1(4:15-4:29) 4:6 sel1(4:36-4:43) 4:16 sel1(4:106-4:113)
+Replace(\b\w/_/4)=_aa _ab _bb bbb  tab<TAB>here / repeat repeat repeated Repeat @4:5 sel1(4:29-4:36) 4:9 sel1(4:57-4:64) 4:13 sel1(4:85-4:92)
+Replace($/;/4)=aaa aab abb bbb  tab<TAB>here; / repeat repeat repeated Repeat @5:54 sel1(5:372-5:372) 6:35 sel1(6:239-6:239) 7:30 sel1(7:204-7:204)
+Replace(repeat/R/1)=aaa aab abb bbb  tab<TAB>here / R R repeated R @7:3 sel1(7:15-7:57) 7:14 sel1(7:92-7:134) 7:15 nosel
+dialog=正規表現の構文に誤りがあります。<LF>詳細：too short multibyte code string
+dialog=置換元パターンが指定されていません．
+dialog=正規表現の構文に誤りがあります。<LF>詳細：end pattern with unmatched parenthesis
+dialog=正規表現の構文に誤りがあります。<LF>詳細：too short multibyte code string
+dialog=正規表現の構文に誤りがあります。<LF>詳細：too short multibyte code string
+dialog=正規表現の構文に誤りがあります。<LF>詳細：too short multibyte code string
+dialog=正規表現の構文に誤りがあります。<LF>詳細：end pattern with unmatched parenthesis
+dialog=正規表現の構文に誤りがあります。<LF>詳細：end pattern with unmatched parenthesis
+dialog=正規表現の構文に誤りがあります。<LF>詳細：end pattern with unmatched parenthesis
