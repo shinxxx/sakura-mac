@@ -83,6 +83,10 @@ Editor.ChangeType(2);	// テキスト（Types(1)）
 Editor.ChangeTabWidth(4);
 Editor.SetDrawSwitch(0);
 
+// 結果の名前に使う文字（compare_macro.py は最初の「=」で名前と値を分けるので「=」は <EQ>）
+function nm(s) {
+	return esc(s).replace(/=/g, "<EQ>");
+}
 var DOC = [
 	"The quick brown fox jumps over the lazy dog. THE END.",
 	"foo123bar 456 7.89 -10 0x1F",
@@ -114,7 +118,7 @@ var P = [
 
 section("ReplaceAll", function () {
 	for (var i = 0; i < P.length; i++) {
-		var label = esc(P[i][0]) + "/" + esc(P[i][1]) + "/" + P[i][2];
+		var label = nm(P[i][0]) + "/" + nm(P[i][1]) + "/" + P[i][2];
 		setText(DOC);
 		tryPut("ReplaceAll(" + label + ")", function () {
 			Editor.ReplaceAll(P[i][0], P[i][1], P[i][2]);
@@ -124,8 +128,11 @@ section("ReplaceAll", function () {
 });
 
 section("SearchNext", function () {
+	var done = {};
 	for (var i = 0; i < P.length; i++) {
-		var label = esc(P[i][0]) + "/" + P[i][2];
+		var label = nm(P[i][0]) + "/" + P[i][2];
+		if (done[label]) continue;	// 置換文字列だけ違う組は 1 回
+		done[label] = true;
 		setText(DOC);
 		tryPut("SearchNext(" + label + ")", function () {
 			Editor.SearchNext(P[i][0], P[i][2]);
@@ -145,7 +152,7 @@ section("SearchNext", function () {
 section("Replace", function () {
 	var Q = [["a+", "A", 4], ["\\b\\w", "_", 4], ["$", ";", 4], ["repeat", "R", 1]];
 	for (var i = 0; i < Q.length; i++) {
-		var label = esc(Q[i][0]) + "/" + esc(Q[i][1]) + "/" + Q[i][2];
+		var label = nm(Q[i][0]) + "/" + nm(Q[i][1]) + "/" + Q[i][2];
 		setText(DOC);
 		Editor.MoveCursor(4, 1, 0);
 		tryPut("Replace(" + label + ")", function () {

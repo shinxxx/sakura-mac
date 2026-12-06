@@ -67,5 +67,5 @@
 - `macos/docs/phase5-step75.md`（本文件）
 - `macos/app/Tests/MacroSamples/WindowsCompare75S.js`・`WindowsCompare75C.js`・`WindowsCompare75W.js`・`WindowsCompare75L.js`（新增）
 - `macos/tools/compare75/compare75.py`（比较）・`windows-reference/`（保存的原版输出）
-- `macos/app/Tests/Step64DumpTests.swift`：Compare75 的宏也在停住时中断（25 分钟）
+- `macos/app/Tests/Step64DumpTests.swift`：Compare75 的宏也在停住时中断（15 分钟）
 - `.github/workflows/build-macos.yml`：compare75-windows（只在 refresh_windows・refresh_windows75 时）・compare75-mac・compare75-report

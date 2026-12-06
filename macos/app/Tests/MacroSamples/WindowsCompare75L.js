@@ -112,17 +112,20 @@ section("行の命令", function () {
 				setText(lines(DOCS[d][1]));
 				try { STARTS[s][1](); } catch (e) { put(name, "error(start)=" + e.message); continue; }
 				tryPut(name, function () {
+					var before = docText();
 					call(CMD[c]);
 					var r = docText() + " @" + caret() + " " + sel();
+					// 変わらなかったときは取り消さない（取り消すと setText の挿入が消える）
+					if (docText() == before) return r + " undo=noop";
 					Editor.Undo();
-					return r + " undo=" + (docText() == esc(lines(DOCS[d][1])) ? "same" : docText());
+					return r + " undo=" + (docText() == before ? "same" : docText());
 				});
 			}
 		}
 	}
 });
 
-// TAB 幅 8・スペースの挿入あり でのインデント
+// TAB 幅 8 でのインデント
 section("TAB幅8", function () {
 	Editor.ChangeTabWidth(8);
 	var cmd = ["IndentTab", "UnindentTab", "IndentSpace", "UnindentSpace"];
