@@ -15,6 +15,9 @@ final class EditorWindowController: NSWindowController {
     static let tabbingIdentifier = "SakuraEditorWindow"
 
     let editorDocument: EditorDocument
+    /// 第 72 步（差異表 28）：「閉じる」の命令（F_WINCLOSE）・タブの閉じるボタンで閉じる。
+    /// 原版はこのとき（MYWM_CLOSE）だけ最後のタブで(無題)を残す。窓口の閉じるボタン（WM_CLOSE）では残さない
+    var closingByCommand = false
     /// 第 60 步：分割の窓格（ペイン。原版 CEditWnd の m_pcEditViewArr：0 左上、1 右上、2 左下、3 右下）。
     /// 最初は 0 だけ。初めて分割するときに 4 つまで作る（原版 CreateEditViewBySplit）。SplitPanes.swift
     var panes: [EditorTextView]
@@ -139,10 +142,21 @@ final class EditorWindowController: NSWindowController {
                 window.subtitle = encoding
             }
         }
+        // 第 72 步（差異表 30）：文書アイコンを使わないときはタイトルのアイコンも App のアイコン（原版のキャプションのアイコン）
+        if let button = window?.standardWindowButton(.documentIconButton) {
+            let useDocumentIcon = textView.settings.useDocumentIcon
+            if !useDocumentIcon {
+                button.image = NSApp.applicationIconImage
+            } else if !editorDocument.path.isEmpty {
+                button.image = NSWorkspace.shared.icon(forFile: editorDocument.path)
+            }
+        }
         // 第 45 步：キーマクロの記録中（原版のキャプションの ${M?  【キーマクロの記録中】$}）
         let recording = KeyMacroRecorder.shared.isRecording(in: window) ? KeyMacroRecorder.recordingCaption : ""
         // 第 58 步：ビューモード（原版のキャプションの ${R?(ビューモード)$:(上書き禁止)$}）
-        let viewMode = editorDocument.viewMode ? " " + EditorCore.resourceString(EditorTextView.ViewModeString.captionView) : ""
+        var viewMode = editorDocument.viewMode ? " " + EditorCore.resourceString(EditorTextView.ViewModeString.captionView) : ""
+        // 第 72 步（差異表 10）：上書き禁止（STR_CAPTION_ACTIVE_OVERWRITE「(上書き禁止)」）
+        if !editorDocument.viewMode && editorDocument.unwritable { viewMode = " " + EditorCore.resourceString(34879) }
         return displayName + (editorDocument.isModified ? " " + L10n.tr("(更新)", comment: "ウィンドウのタイトル（原版 STR_CAPTION_ACTIVE_UPDATE）") : "")
             + viewMode + recording
     }

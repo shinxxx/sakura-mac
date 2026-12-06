@@ -1059,6 +1059,13 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         var width: CGFloat = 60
         for row in rows { width = max(width, ceil(((row.first ?? "") as NSString).size(withAttributes: [.font: font]).width) + 16) }
         let count = max(1, (rows.count + rowsPerColumn - 1) / rowsPerColumn)
+        // 第 72 步（差異表 40）：見えている幅に入る列は切れずに出るように、見える列の数で幅を割り振る（右端で列が途中で切れない）
+        let visibleWidth = (table.enclosingScrollView?.contentSize.width ?? 0) - table.intercellSpacing.width
+        let spacing = table.intercellSpacing.width
+        if visibleWidth > width {
+            let fit = max(1, Int((visibleWidth + spacing) / (width + spacing)))
+            width = floor((visibleWidth + spacing) / CGFloat(fit) - spacing)
+        }
         for column in table.tableColumns { table.removeTableColumn(column) }
         for index in 0..<count {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(String(index)))

@@ -214,10 +214,12 @@ extension EditorTextView {
         let previousPath = MacroHost.currentMacroPath
         MacroHost.currentMacroPath = path
         let depth = MacroHost.beginMacroEdit(document)
+        beginMacroBatch()	// 第 72 步（差異表 2）：実行中は画面の更新をまとめる
         for call in calls where !MacroHost.execute(call, view: self) { break }
         MacroHost.endMacroEdit(document, before: depth)
         MacroHost.currentMacroPath = previousPath
         contentDidChange(keepCaches: true)	// 各命令が画面を直している。選択は残す
+        endMacroBatch()
     }
 
     // MARK: - 記録（入力と既定のキー）

@@ -86,6 +86,7 @@ final class SakuraDocument: NSDocument {
             Self.askUsePreviousEncoding(path, current, previous)
         }
         editor.viewMode = self.editor.viewMode	// 第 58 步：開き直してもビューモードのまま（原版 CAppMode はプロセスごと）
+        editor.unwritable = Self.isUnwritable(path)	// 第 72 步（差異表 10）：原版 CDocLocker::CheckWritable
         switch result {
         case .success:
             self.editor = editor
@@ -104,6 +105,21 @@ final class SakuraDocument: NSDocument {
         // 记下访问权限，重启后从「最近使ったファイル」打开时用（第 31 步）
         BookmarkStore.shared.remember(url)
         BookmarkStore.shared.pruneToRecentFiles()
+    }
+
+    /// 第 72 步（差異表 10）：上書き禁止か（原版 CDocLocker::CheckWritable：ファイルがあって書き込めない。
+    /// ファイルのプロパティと同じく、書き込み権限がない・ロックされている）
+    static func isUnwritable(_ path: String) -> Bool {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: path) else { return false }
+        let attributes = (try? fileManager.attributesOfItem(atPath: path)) ?? [:]
+        if attributes[.immutable] as? Bool ?? false { return true }
+        if fileManager.isWritableFile(atPath: path) { return false }
+        // 沙盒が書き込みを許していないだけ（自分のファイルで書き込みの権限はある）なら上書き禁止にしない。
+        // 原版の上書き禁止はファイルの属性・ほかのプロセスのロックだけを見る
+        let permissions = (attributes[.posixPermissions] as? NSNumber)?.intValue ?? 0
+        let owner = (attributes[.ownerAccountID] as? NSNumber)?.uint32Value
+        return !(owner == getuid() && permissions & 0o200 != 0)
     }
 
     // MARK: - 最近使ったファイル（第 31 步。原版 CMruListener）
@@ -208,6 +224,7 @@ final class SakuraDocument: NSDocument {
                 nextSaveSettings = nil
                 fileSafety.afterSave(succeeded: error == nil, overwrite: overwrite, url: url)
                 if error == nil {
+                    editor.unwritable = false	// 第 72 步：保存できたら書き込める（原版 CDocLocker::OnAfterSave）
                     // タイプが変わったら（名前を付けて保存で拡張子が変わった等）タイプ変更後の自動実行マクロ（原版 CEditDoc::OnChangeType）
                     if editor.typeIndex != typeBefore, let view = (windowControllers.first as? EditorWindowController)?.textView {
                         MacroCommands.runAuto("nMacroOnTypeChanged", view: view)
@@ -524,7 +541,8 @@ final class SakuraDocument: NSDocument {
             }
             // 第 63 步：アウトプットウィンドウ（原版のタイトル ${w?…$:アウトプット$:…$}）
             if isOutputMode && fileURL == nil { return EditorCore.resourceString(34876) }	// STR_CAPTION_ACTIVE_OUTPUT
-            return fileURL == nil ? L10n.tr("(無題)", comment: "無題の文書の名前（原版 STR_NO_TITLE1）") : super.displayName
+            // 第 72 步（差異表 4）：無題は通し番号つき「(無題)1」（原版のキャプション $n・タブ・ウィンドウ一覧の m_nId）
+            return fileURL == nil ? L10n.tr("(無題)", comment: "無題の文書の名前（原版 STR_NO_TITLE1）") + String(EditorTextView.untitledNumber(for: editor)) : super.displayName
         }
         set { super.displayName = newValue }
     }
@@ -603,6 +621,7 @@ final class SakuraDocument: NSDocument {
         // 第 45 步：新規／開いた後の自動実行マクロ（原版 CNormalProcess・CDocFileOperation → RunAutoMacro(nMacroOnOpened)）
         if !ranOpenedMacro, let view = (windowControllers.first as? EditorWindowController)?.textView {
             ranOpenedMacro = true
+            view.applyStartupIme()	// 第 72 步（差異表 15）：起動時のIME（原版 CEditWnd の SetImeMode）
             MacroCommands.runAuto("nMacroOnOpened", view: view)
         }
         if lostSomeOnLoad {
@@ -611,8 +630,12 @@ final class SakuraDocument: NSDocument {
         }
     }
 
+    /// 第 72 步：単体テストで「ロード時の変換により失われました」を受ける
+    static var lostSomeMessageHook: ((SakuraDocument) -> Void)?
+
     /// 读入时有的字符不能用这个编码表示（原版 CCodeChecker::OnFinalLoad）
     func showLostSomeMessage() {
+        if let hook = Self.lostSomeMessageHook { hook(self); return }	// 第 72 步：単体テスト
         showMessage(L10n.tr("一部の文字情報が、ロード時の変換により失われました", comment: "STR_CODECHECKER_LOSESOME_ROAD"))
     }
 

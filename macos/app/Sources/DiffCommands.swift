@@ -14,7 +14,7 @@ struct EditingDocument {
 
     /// 一覧の文字（原版 GetMenuFullLabel_WinListNoEscape）。index が -1 のときはアクセスキーなし
     func label(index: Int) -> String {
-        EditorCore.windowListLabel(path: path, untitledId: -1, modified: document.isModified, encoding: document.encoding,
+        EditorCore.windowListLabel(path: path, untitledId: path.isEmpty && !isGrep ? EditorTextView.untitledNumber(for: document) : -1, modified: document.isModified, encoding: document.encoding,
                                    grepKey: isGrep ? view.sakuraDocument?.grepKey : nil, index: index)
     }
 
@@ -215,13 +215,9 @@ final class DiffDialogController: NSObject, NSWindowDelegate {
 
     func run(parent: NSWindow?) -> Bool {
         if let hook = Self.runModal { return hook(self) }
-        if let parent {
-            let frame = parent.frame
-            window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
-        } else {
-            window.center()
-        }
+        DialogRectMemory.place(window, key: "rcDiffDialog", parent: parent, saveOnClose: false)	// 第 72 步（差異表 32）
         NSApp.runModal(for: window)
+        DialogRectMemory.save(window, key: "rcDiffDialog")
         return accepted
     }
 
@@ -325,13 +321,9 @@ final class CompareDialogController: NSObject, NSWindowDelegate {
 
     func run(parent: NSWindow?) -> Bool {
         if let hook = Self.runModal { return hook(self) }
-        if let parent {
-            let frame = parent.frame
-            window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
-        } else {
-            window.center()
-        }
+        DialogRectMemory.place(window, key: "rcCompareDialog", parent: parent, saveOnClose: false)	// 第 72 步（差異表 32）
         NSApp.runModal(for: window)
+        DialogRectMemory.save(window, key: "rcCompareDialog")
         return accepted
     }
 

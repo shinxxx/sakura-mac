@@ -29,6 +29,28 @@ extension EditorTextView {
     /// 上書きモードの光标宽度：光标处的字的宽度（行末、TAB 时是半角一字。原版 CCaret::ShowEditCaret 的 Windows 型）
     var overwriteCaretWidth: CGFloat? {
         guard !document.insertMode, !hasMarkedText() else { return nil }
+        return caretCharWidth
+    }
+
+    /// 第 72 步（差異表 16）：共通設定『全般』の「カーソル形状」が MS-DOS 風か（原版 m_nCaretType 1）
+    var isDosCaret: Bool { GrepDialogController.commonInt("nCaretType") == 1 }
+
+    /// 描くキャレットの枠（原版 CCaret::ShowEditCaret）。Windows 風：挿入は幅 2、上書きは一字の幅。
+    /// MS-DOS 風：幅は一字、高さは挿入で半分・上書きで全部（下寄せ）
+    var caretDrawRect: NSRect {
+        var rect = caretRect
+        guard isDosCaret, !hasMarkedText() else { return rect }
+        rect.size.width = caretCharWidth
+        if document.insertMode {
+            let height = floor(rect.height / 2)
+            rect.origin.y = rect.maxY - height
+            rect.size.height = height
+        }
+        return rect
+    }
+
+    /// キャレットの所の字の幅（行末・TAB・改行は半角一字）
+    var caretCharWidth: CGFloat {
         let c = caretRowAndIndex
         let r = row(c.row)
         let text = r.text

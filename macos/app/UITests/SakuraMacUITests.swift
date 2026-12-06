@@ -3285,14 +3285,14 @@ final class SakuraMacUITests: XCTestCase {
         let before = text.value as? String
         text.typeText("X")
         XCTAssertEqual(text.value as? String, before, "応答ファイルの -R")
-        // -- の後ろの -R はファイル名（開けないメッセージ）。ファイルはビューモードでない
+        // -- の後ろの -R はファイル名。ファイルはビューモードでない。
+        // 第 72 步（差異表 26）：存在しない「-R」は原版と同じく新しい文書として開く（「存在しないとき警告する」は既定で OFF）
         relaunch(base(home) + [file.path, "--", "-R"])
         let second = documentWindow(app, "target.txt")
         XCTAssertTrue(second.waitForExistence(timeout: 10))
-        let alert = app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.sheets.firstMatch
-        XCTAssertTrue(waitFor { app.dialogs.firstMatch.exists || app.sheets.firstMatch.exists }, "「-R」というファイルは開けない")
-        keepScreenshot(alert.exists ? alert : app.dialogs.firstMatch, "step63-end-of-options")
-        (alert.exists ? alert : app.dialogs.firstMatch).buttons.firstMatch.click()
+        XCTAssertTrue(documentWindow(app, "-R").waitForExistence(timeout: 10), "「-R」というファイルの窓口")
+        keepScreenshot(XCUIScreen.main, "step63-end-of-options")
+        XCTAssertFalse(app.dialogs.firstMatch.exists || app.sheets.firstMatch.exists, "警告は出ない")
         let text2 = second.textViews["editor"]
         text2.click()
         text2.typeText("Y")

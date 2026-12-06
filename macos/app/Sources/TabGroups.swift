@@ -22,6 +22,10 @@ struct TabGroupModel {
     private(set) var entries: [Entry] = []
     private(set) var groupSequence = 0
     private(set) var orderSequence = 0
+    /// 次に登録する窓口を新しいグループにする
+    var newGroupForNextWindow = false
+    /// 次に登録する窓口をこのグループにする（最後のタブを閉じたときの(無題)）
+    var forcedGroupForNextWindow: Int?
 
     func contains(_ id: ObjectIdentifier) -> Bool { entries.contains { $0.id == id } }
 
@@ -35,7 +39,15 @@ struct TabGroupModel {
             return
         }
         let group: Int
-        if let recent = entries.first?.group {
+        if let forced = forcedGroupForNextWindow {
+            forcedGroupForNextWindow = nil
+            group = forced
+        } else if newGroupForNextWindow {
+            // 第 72 步（差異表 28）：外から開いたファイルは新しいグループ（共通設定『タブバー』の「外部から起動するときは新しいウインドウで開く」）
+            newGroupForNextWindow = false
+            groupSequence += 1
+            group = groupSequence
+        } else if let recent = entries.first?.group {
             group = recent	// 最近アクティブのグループ
         } else {
             groupSequence += 1
@@ -204,7 +216,8 @@ enum TabGroup {
     static func tab(_ controller: EditorWindowController) -> TabBarView.Tab {
         let path = controller.editorDocument.path
         return TabBarView.Tab(id: ObjectIdentifier(controller), title: controller.tabTitle,
-                              toolTip: path.isEmpty ? controller.tabTitle : path, path: path)
+                              toolTip: path.isEmpty ? controller.tabTitle : path, path: path,
+                              useDocumentIcon: controller.textView.settings.useDocumentIcon)
     }
 
     /// この窓口のタブバーのタブ（原版 CTabWnd::Refresh：自グループのウィンドウ、タブの並び）
@@ -244,6 +257,7 @@ enum TabGroup {
 
     /// タブの閉じるボタン：その窓口を閉じる（保存の確認は普通に閉じるときと同じ）
     static func close(_ id: ObjectIdentifier) {
+        controller(id)?.closingByCommand = true
         controller(id)?.window?.performClose(nil)
     }
 
@@ -275,7 +289,20 @@ enum TabGroup {
         let id = ObjectIdentifier(controller)
         let next = model.nextAfterClosing(id)
         let wasShown = controller.window?.isVisible == true || controller.window?.isKeyWindow == true
+        let closingGroup = model.group(of: id)
         model.remove(id)
+        // 第 72 步（差異表 28）：まとめて表示で、グループの最後のタブを閉じたら(無題)を残す
+        // （共通設定『タブバー』の「最後のファイルを閉じたとき(無題)文書を残す」。原版 CEditWnd::OnClose。全終了のときは残さない）
+        if isGrouping, next == nil, let closingGroup, controller.closingByCommand, !suppressRetainEmpty, GrepDialogController.commonBool("bTab_RetainEmptyWin") {
+            model.forcedGroupForNextWindow = closingGroup
+            let document = SakuraDocument()
+            NSDocumentController.shared.addDocument(document)
+            document.makeWindowControllers()
+            if let frame = controller.window?.frame { document.editorWindowController?.window?.setFrame(frame, display: false) }
+            document.showWindows()
+            sync()
+            model.forcedGroupForNextWindow = nil
+        }
         if isGrouping, wasShown, let next {
             // 次の窓口はすぐ見せる（見えている窓口が一つもなくなると、AppKit が最後の窓口を閉じたとみなして App を終えることがある）。
             // 手前に出す（キー）のは閉じ終わってから
@@ -289,6 +316,9 @@ enum TabGroup {
         }
         DispatchQueue.main.async { refreshAll() }
     }
+
+    /// 全終了の途中（最後のタブを閉じても(無題)を残さない）
+    static var suppressRetainEmpty = false
 
     /// 設定が変わった：まとめるようになったらグループごとに一つだけ見せる、まとめなくなったら全部見せる
     static func settingsChanged() {
@@ -610,7 +640,7 @@ enum WindowListMenu {
         let view = controller.textView
         let document = controller.editorDocument
         let grep = view.sakuraDocument?.isGrepMode == true
-        return EditorCore.windowListLabel(path: document.path, untitledId: -1, modified: document.isModified, encoding: document.encoding,
+        return EditorCore.windowListLabel(path: document.path, untitledId: document.path.isEmpty && !grep ? EditorTextView.untitledNumber(for: document) : -1, modified: document.isModified, encoding: document.encoding,
                                           grepKey: grep ? view.sakuraDocument?.grepKey : nil, index: index)
     }
 

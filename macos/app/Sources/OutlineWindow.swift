@@ -492,6 +492,13 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
                 menu.addItem(.separator())
                 menu.addItem(item(L10n.tr("すべて展開(E)", comment: "STR_DLGFNCLST_MENU_EXPAND"), #selector(menuExpandAll(_:))))
                 menu.addItem(item(L10n.tr("すべて縮小(O)", comment: "STR_DLGFNCLST_MENU_COLLAPSE"), #selector(menuCollapseAll(_:))))
+            } else if result.listType == .bookmark {
+                // 第 72 步（差異表 36）：ブックマークの一覧では「ブックマーク削除」「ブックマーク全削除」（原版 DoMenu の 510・511）
+                menu.addItem(.separator())
+                let delete = item(EditorCore.resourceString(35027).replacingOccurrences(of: "&", with: ""), #selector(menuDeleteBookmark(_:)))
+                delete.isEnabled = selectedItem != nil
+                menu.addItem(delete)
+                menu.addItem(item(EditorCore.resourceString(35028).replacingOccurrences(of: "&", with: ""), #selector(menuDeleteAllBookmarks(_:))))
             }
             menu.addItem(.separator())
             let position = NSMenuItem(title: L10n.tr("ウィンドウの位置(W)", comment: "STR_DLGFNCLST_MENU_WINPOS"), action: nil, keyEquivalent: "")
@@ -554,6 +561,24 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
         }
     }
     @objc func menuCollapseAll(_ sender: Any?) { treeView.collapseItem(nil, collapseChildren: true) }
+
+    /// ブックマーク削除（原版 510：選んでいる項目の行のブックマークを外して一覧を作り直す）
+    @objc func menuDeleteBookmark(_ sender: Any?) {
+        guard let item = selectedItem, let view else { return }
+        let line = item.line - 1
+        if line >= 0 && line < view.document.lineCount {
+            view.document.setBookmark(false, line: line)
+            view.needsDisplay = true
+        }
+        reload()
+    }
+
+    /// ブックマーク全削除（原版 511：F_BOOKMARK_RESET の後で一覧を作り直す）
+    @objc func menuDeleteAllBookmarks(_ sender: Any?) {
+        guard let view else { return }
+        view.bookmarkReset(nil)
+        reload()
+    }
 
     // MARK: - 窗口
 

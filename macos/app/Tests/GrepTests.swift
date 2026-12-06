@@ -340,9 +340,10 @@ final class GrepTests: XCTestCase {
         try runGrep(view, key: "HIT") { $0.page.setChecked("IDC_CHK_FROMTHISTEXT", true) }
         XCTAssertEqual(documents.count, 2, "\(messages)")
         let text = try self.view(documents[1]).document.text
-        XCTAssertTrue(text.contains("](無題)(1,7)"), text)	// :HWND:[番号](無題)(1,7)
-        XCTAssertTrue(text.contains("](無題)(3,1)"), text)
-        XCTAssertTrue(text.contains("Window:[(無題)]"), text)
+        // 第 72 步（差異表 4）：無題は通し番号つき（原版 GetHwndTitle の node->m_nId）
+        XCTAssertNotNil(text.range(of: #"\]\(無題\)\d+\(1,7\)"#, options: .regularExpression), text)	// :HWND:[番号](無題)1(1,7)
+        XCTAssertNotNil(text.range(of: #"\]\(無題\)\d+\(3,1\)"#, options: .regularExpression), text)
+        XCTAssertNotNil(text.range(of: #"Window:\[\(無題\)\d+\]"#, options: .regularExpression), text)
     }
 
     /// 実行中は閉じられない（原版 OnBeforeClose）。保存すると Grep の窓口でなくなる（原版 OnAfterSave）

@@ -1,0 +1,60 @@
+dialog	page	toggle	kind	control	windows	mac
+F_BOOKMARK_VIEW	-	IDC_BUTTON_WINSIZE	check		操作できる	操作できない（灰色・ない・項目が違う）
+F_FILETREE	-	IDC_BUTTON_WINSIZE	check		操作できる	操作できない（灰色・ない・項目が違う）
+F_GREP_DIALOG	-	IDC_CHK_EXCLUDE_FILE_REGEXP	check		操作できない（灰色・ない）	操作できる
+F_GREP_REPLACE_DLG	-	IDC_CHK_PASTE	check	IDC_CHK_PASTE	使える=1 見える=1 チェック=1	変わらない
+F_GREP_REPLACE_DLG	-	IDC_CHK_PASTE	check	(メッセージ)	-	:クリップボードに有効なデータがありません！
+F_GREP_REPLACE_DLG	-	IDC_CHK_EXCLUDE_FILE_REGEXP	check		操作できない（灰色・ない）	操作できる
+F_OPTION	全般	(最初)		IDC_CHECK_USETRAYICON	使える=1 見える=1 チェック=1	使える=0 見える=1 チェック=1
+F_OPTION	全般	(最初)		IDC_CHECK_STAYTASKTRAY	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	全般	(最初)		S:左クリックメニューのショートカットキー(K)	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	全般	(最初)		IDC_HOTKEY_TRAYMENU	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	全般	(最初)		IDC_CHECK_MEMDC	使える=1 見える=1 チェック=1	使える=0 見える=1 チェック=1
+F_OPTION	全般	IDC_CHECK_USETRAYICON	check		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	全般	IDC_CHECK_STAYTASKTRAY	check		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	全般	IDC_CHECK_MEMDC	check		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	ウィンドウ	(最初)		IDC_COMBO_LANGUAGE	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=1
+F_OPTION	ウィンドウ	IDC_CHECK_DispMENUBAR	check		操作できない（灰色・ない）	操作できる
+F_OPTION	メインメニュー	IDC_COMBO_FUNCKIND	combo 18		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	ツールバー	IDC_COMBO_FUNCKIND	combo 17		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	編集	(最初)		IDC_CHECK_VISTA_STYLE_FILEDIALOG	使える=1 見える=1 チェック=1	使える=0 見える=1 チェック=1
+F_OPTION	編集	IDC_CHECK_VISTA_STYLE_FILEDIALOG	check		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	ファイル	(最初)		S:排他制御(H)	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=0
+F_OPTION	ファイル	(最初)		IDC_COMBO_FILESHAREMODE	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=1
+F_OPTION	ファイル	IDC_COMBO_FILESHAREMODE	combo 1		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	ファイル	IDC_COMBO_FILESHAREMODE	combo 2		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	バックアップ	(最初)		S:	使える=1 見える=0 チェック=0	使える=1 見える=1 チェック=0
+F_OPTION	検索	(最初)		IDC_LABEL_REGEXP	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	検索	(最初)		IDC_EDIT_REGEXPLIB	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	キー割り当て	IDC_COMBO_FUNCKIND	combo 17		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	カスタムメニュー	IDC_COMBO_FUNCKIND	combo 18		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	カスタムメニュー	IDC_COMBO_MENU	combo 1	IDC_BUTTON_DELETE	変わらない	使える=0 見える=1 チェック=0
+F_OPTION	カスタムメニュー	IDC_COMBO_MENU	combo 1	IDC_BUTTON_DOWN	変わらない	使える=0 見える=1 チェック=0
+F_OPTION	支援	(最初)		S:外部ヘルプの設定(L)	使える=1 見える=1 チェック=0	使える=1 見える=0 チェック=0
+F_OPTION	支援	(最初)		IDC_EDIT_EXTHELP1	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=0
+F_OPTION	支援	(最初)		IDC_BUTTON_OPENHELP1	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=0
+F_OPTION	支援	(最初)		S:外部HTMLヘルプの設定(P)	使える=1 見える=1 チェック=0	使える=1 見える=0 チェック=0
+F_OPTION	支援	(最初)		IDC_EDIT_EXTHTMLHELP	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=0
+F_OPTION	支援	(最初)		IDC_BUTTON_OPENEXTHTMLHELP	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=0
+F_OPTION	支援	(最初)		IDC_CHECK_HTMLHELPISSINGLE	使える=1 見える=1 チェック=1	使える=0 見える=0 チェック=1
+F_OPTION	支援	(最初)		S:DLL(M)	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	支援	(最初)		IDC_EDIT_MIGEMO_DLL	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	支援	(最初)		IDC_BUTTON_OPENMDLL	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	支援	IDC_CHECK_HTMLHELPISSINGLE	check		操作できる	操作できない（灰色・ない・項目が違う）
+F_OPTION	マクロ	(最初)		IDC_PYTHONDIR	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	マクロ	(最初)		IDC_PYTHONDIRREF	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_OPTION	プラグイン				ページあり	ページなし
+F_OPTION_TYPE	支援	(最初)		IDC_COMBO_HOKAN_TYPE	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=1
+F_OPTION_TYPE	支援	(最初)		S:外部ヘルプの設定(L)	使える=1 見える=1 チェック=0	使える=1 見える=0 チェック=0
+F_OPTION_TYPE	支援	(最初)		IDC_EDIT_TYPEEXTHELP	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=0
+F_OPTION_TYPE	支援	(最初)		IDC_BUTTON_TYPEOPENHELP	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=0
+F_OPTION_TYPE	支援	(最初)		S:外部HTMLヘルプの設定(P)	使える=1 見える=1 チェック=0	使える=1 見える=0 チェック=0
+F_OPTION_TYPE	支援	(最初)		IDC_EDIT_TYPEEXTHTMLHELP	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=0
+F_OPTION_TYPE	支援	(最初)		IDC_BUTTON_TYPEOPENEXTHTMLHELP	使える=1 見える=1 チェック=0	使える=0 見える=0 チェック=0
+F_OPTION_TYPE	支援	(最初)		IDC_CHECK_TYPEHTMLHELPISSINGLE	使える=1 見える=1 チェック=1	使える=0 見える=0 チェック=1
+F_OPTION_TYPE	支援	IDC_CHECK_TYPEHTMLHELPISSINGLE	check		操作できる	操作できない（灰色・ない・項目が違う）
+F_OUTLINE	-	IDC_BUTTON_WINSIZE	check		操作できる	操作できない（灰色・ない・項目が違う）
+F_REPLACE_DIALOG	-	IDC_CHK_PASTE	check	IDC_CHK_PASTE	使える=1 見える=1 チェック=1	変わらない
+F_REPLACE_DIALOG	-	IDC_CHK_PASTE	check	(メッセージ)	-	:クリップボードに有効なデータがありません！
+F_TYPE_LIST	-	(最初)		IDC_CHECK_EXT_RMENU	使える=1 見える=1 チェック=0	使える=0 見える=1 チェック=0
+F_TYPE_LIST	-	IDC_CHECK_EXT_RMENU	check		操作できる	操作できない（灰色・ない・項目が違う）

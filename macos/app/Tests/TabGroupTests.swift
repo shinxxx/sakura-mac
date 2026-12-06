@@ -18,7 +18,7 @@ import XCTest
 final class TabGroupTests: XCTestCase {
     private var documents: [SakuraDocument] = []
     private var saved: [String: String] = [:]
-    private static let keys = ["bDispTabWnd", "bDispTabWndMultiWin", "bCloseAllConfirm", "bTab_ListFull", "bSortTabList"]
+    private static let keys = ["bDispTabWnd", "bDispTabWndMultiWin", "bCloseAllConfirm", "bTab_ListFull", "bSortTabList", "bTab_RetainEmptyWin"]
     private var savedConfirm: ((String) -> Bool)!
     private var savedClose: (([EditorWindowController], @escaping (Bool) -> Void) -> Void)!
     private var savedSave: ((EditorWindowController) -> Void)!
@@ -240,6 +240,26 @@ final class TabGroupTests: XCTestCase {
         XCTAssertFalse(a.window?.isVisible == true)
         b.close()
         XCTAssertTrue(a.window?.isVisible == true)	// 非同期の activate を待たずに
+    }
+
+    /// 第 72 步（差異表 28）：まとめて表示で最後のタブを閉じるボタン・「閉じる」で閉じると(無題)を残す（原版 MYWM_CLOSE）。
+    /// 窓口そのものを閉じる（WM_CLOSE 相当）ときは残さない
+    func testRetainEmptyWindowOnLastTabClose() throws {
+        _ = EditorCore.setCommonSettings(["bTab_RetainEmptyWin": "1"], section: "Common")
+        let a = try untitled()
+        TabGroup.sync()
+        XCTAssertTrue(TabGroup.isGrouping)
+        let before = Set(EditorWindowController.allControllers.map(ObjectIdentifier.init))
+        TabGroup.close(ObjectIdentifier(a))
+        let added = EditorWindowController.allControllers.filter { !before.contains(ObjectIdentifier($0)) }
+        XCTAssertEqual(1, added.count, "(無題)を残す")
+        for controller in added { if let d = controller.document as? SakuraDocument { documents.append(d) } }
+        XCTAssertTrue(added.first?.editorDocument.path.isEmpty == true)
+        // 窓口を直接閉じるときは残さない
+        let b = try XCTUnwrap(added.first)
+        let before2 = Set(EditorWindowController.allControllers.map(ObjectIdentifier.init))
+        b.close()
+        XCTAssertTrue(EditorWindowController.allControllers.allSatisfy { before2.contains(ObjectIdentifier($0)) })
     }
 
     /// 左・右・ほかを閉じる：同じグループの並び。2 つ以上なら確認（bCloseAllConfirm）、キャンセルなら閉じない

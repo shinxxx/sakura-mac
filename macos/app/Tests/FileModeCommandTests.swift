@@ -227,7 +227,7 @@ final class FileModeCommandTests: XCTestCase {
         XCTAssertEqual(view.caret.line, 0)
         XCTAssertEqual(view.caret.column, 0)
         XCTAssertTrue(view.window === window, "同一个窗口")
-        XCTAssertEqual(window.title, "(無題)")
+        XCTAssertNotNil(window.title.range(of: #"^\(無題\)\d+$"#, options: .regularExpression), window.title)	// 第 72 步：通し番号つき
         // 之后照常输入
         type(view, "new")
         XCTAssertEqual(document.editor.text, "new")

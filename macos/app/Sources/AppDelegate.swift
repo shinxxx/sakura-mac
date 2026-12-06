@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
+        DarkModeSetting.startObserving()	// 第 72 步（差異表 31）
         // 第 49 步：ヘルプメニューの検索欄でヘルプのキーワードも探す
         NSApp.registerUserInterfaceItemSearchHandler(HelpMenuSearch.shared)
         UITesting.openTestFileIfRequested()
@@ -61,6 +62,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         // 第 63 步：引数のファイルを開いている途中（文字コードの確認の窓口を閉じたときなど、まだ編集の窓口がない）も終わらない
         !SettingsImporter.shared.isImporting && LaunchOptions.openingCount == 0
+    }
+
+    /// 第 72 步（差異表 29）：サクラエディタの全終了（⌘Q・F_EXITALL）の確認（共通設定『全般』の「終了時の確認をする」bExitConfirm。
+    /// 原版 CControlTray::TerminateApplication：編集の窓口があるときに STR_TRAY_EXITALL）
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard EditorCore.isStarted, GrepDialogController.commonBool("bExitConfirm"),
+              !EditorTextView.openDocuments().isEmpty else { return .terminateNow }
+        return EditorTextView.confirmCloseAll(EditorCore.resourceString(34305)) ? .terminateNow : .terminateCancel
     }
 
     // 原版在控制进程结束时写出 sakura.ini（导入了设置、重新启动之前不写出：核心库判断）

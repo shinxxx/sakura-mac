@@ -119,12 +119,13 @@ final class SakuraDocumentTests: XCTestCase {
         document.makeWindowControllers()
         documents.append(document)
         let w = try window(document)
-        XCTAssertEqual(document.displayName, "(無題)")
-        XCTAssertEqual(w.title, "(無題)")
+        let untitled = "(無題)\(EditorTextView.untitledNumber(for: document.editor))"	// 第 72 步：通し番号つき
+        XCTAssertEqual(document.displayName, untitled)
+        XCTAssertEqual(w.title, untitled)
 
         let view = try XCTUnwrap(w.initialFirstResponder as? EditorTextView)
         view.insertText("int main() {}", replacementRange: NSRange(location: NSNotFound, length: 0))
-        XCTAssertEqual(w.title, "(無題) (更新)")
+        XCTAssertEqual(w.title, untitled + " (更新)")
 
         let url = workDir.appendingPathComponent("new.cpp")
         try document.writeSafely(to: url, ofType: "public.plain-text", for: .saveAsOperation)

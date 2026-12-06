@@ -21,6 +21,8 @@ final class SakuraDocumentController: NSDocumentController {
         if let directory = nextOpenPanelDirectory {
             openPanel.directoryURL = directory
             nextOpenPanelDirectory = nil
+        } else if let directory = Self.initialOpenDirectory(current: currentDocument as? SakuraDocument) {
+            openPanel.directoryURL = directory	// 第 72 步（差異表 25）
         }
         super.beginOpenPanel(openPanel, forTypes: inTypes) { result in
             if result == NSApplication.ModalResponse.OK.rawValue && accessory.encoding != ECEncodingAutoDetect {
@@ -35,6 +37,15 @@ final class SakuraDocumentController: NSDocumentController {
     /// 打开以后（已经打开的文件只是显示出来）去掉指定的编码，之后从别处打开时自动识别
     override func openDocument(withContentsOf url: URL, display displayDocument: Bool,
                                completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {
+        // 第 72 步（差異表 26）：大きいファイルの警告（原版 CLoadAgent::OnCheckLoad。既に開いているファイルは聞かない）
+        if document(for: url) == nil, !SakuraDocument.confirmOpenLargeFile(url) {
+            completionHandler(nil, false, CocoaError(.userCancelled))
+            return
+        }
+        // 第 72 步（差異表 28）：Finder・open コマンドから開くファイルは、設定により新しいウインドウ（新しいグループ）で開く
+        // （原版 CControlTray の OpenNewEditor(..., m_bNewWindow)）
+        let external = Self.isExternalOpen && document(for: url) == nil && TabGroup.isGrouping && GrepDialogController.commonBool("bNewWindow")
+        if external { TabGroup.model.newGroupForNextWindow = true }
         let key = SakuraDocument.encodingKey(url)
         // 第 63 步：起動のときに Finder・open から開いたファイルにもコマンドライン引数の指定を使う（引数のファイルは LaunchOptions が使う）
         let launchFile = LaunchOptions.isLaunching && !LaunchOptions.openingOwnFile && LaunchOptions.current.hasFileOptions
@@ -43,10 +54,45 @@ final class SakuraDocumentController: NSDocumentController {
         }
         super.openDocument(withContentsOf: url, display: displayDocument) { document, alreadyOpen, error in
             SakuraDocument.requestedEncodings.removeValue(forKey: key)
+            if external {
+                TabGroup.sync()
+                TabGroup.model.newGroupForNextWindow = false
+            }
             if launchFile, let view = (document as? SakuraDocument)?.editorWindowController?.textView {
                 LaunchOptions.apply(to: view, isNew: !alreadyOpen)
             }
             completionHandler(document, alreadyOpen, error)
+        }
+    }
+
+    /// 外（Finder・open コマンド・ほかの App）からの「書類を開く」の Apple イベントを処理中か。単体テストで差し替える
+    static var externalOpenOverride: Bool?
+    static var isExternalOpen: Bool {
+        if let value = externalOpenOverride { return value }
+        return NSAppleEventManager.shared().currentAppleEvent?.eventID == AEEventID(0x6F64_6F63)	// kAEOpenDocuments 'odoc'
+    }
+
+    /// 第 72 步（差異表 25）：開くダイアログの最初のフォルダー（原版：カレントディレクトリ。ファイルがあればそのフォルダー、
+    /// 無題なら共通設定『編集』の「ファイルダイアログの初期位置」（CEditDoc::SetCurDirNotitle：0 カレント、1 最近使ったフォルダー、2 指定フォルダー））。
+    /// nil は macOS の既定（前に開いたフォルダー）
+    static func initialOpenDirectory(current: SakuraDocument?) -> URL? {
+        if let file = current?.fileURL { return file.deletingLastPathComponent() }
+        let fileManager = FileManager.default
+        func isFolder(_ path: String) -> Bool {
+            var isDirectory: ObjCBool = false
+            return fileManager.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
+        }
+        switch GrepDialogController.commonInt("eOpenDialogDir") {
+        case 1:
+            guard let path = EditorCore.recentFolders.map(\.path).first(where: isFolder) else { return nil }
+            return URL(fileURLWithPath: path, isDirectory: true)
+        case 2:
+            let path = (EditorCore.commonSetting(section: "Common", key: "szOpenDialogSelDir") ?? "") as NSString
+            let expanded = path.expandingTildeInPath
+            guard !expanded.isEmpty, isFolder(expanded) else { return nil }
+            return URL(fileURLWithPath: expanded, isDirectory: true)
+        default:
+            return nil
         }
     }
 

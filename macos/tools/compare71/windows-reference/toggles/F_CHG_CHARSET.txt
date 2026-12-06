@@ -1,0 +1,23 @@
+dialog F_CHG_CHARSET
+page 0 -
+base S:文字コードセット(&C):=1,1,0 1194=1,1,0 1671=1,1,0 1462=1,1,0 1=1,1,0 2=1,1,0
+toggle 1194 combo 0
+  1462=0,1,0
+toggle 1194 combo 1
+  1462=0,1,0
+toggle 1194 combo 2
+  1462=0,1,0
+toggle 1194 combo 3
+  1462=0,1,0
+toggle 1194 combo 4
+  1462=1,1,1
+toggle 1194 combo 5
+  1462=1,1,1
+toggle 1194 combo 7
+  
+toggle 1194 combo 8
+  
+toggle 1671 check
+  1671=0,1,1
+toggle 1462 check
+  1462=1,1,1
