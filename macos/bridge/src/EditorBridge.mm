@@ -82,6 +82,16 @@ core::Text ToText(NSString *s)
 	return t;
 }
 
+// 第 70 步（差異表 51）：/private/var・/private/tmp・/private/etc の文書は /var 等のパスで持つ（Finder・NSTemporaryDirectory と同じ。
+// 開き方で /var と /private/var が混ざると「最近使ったファイル・フォルダー」に同じものが 2 つ並ぶ）
+NSString *DocumentPath(NSString *path)
+{
+	for (NSString *top in @[ @"/private/var/", @"/private/tmp/", @"/private/etc/" ]) {
+		if ([path hasPrefix:top]) return [path substringFromIndex:8];	// "/private" を外す
+	}
+	return path;
+}
+
 NSString *ToNSString(const core::Text& t)
 {
 	return [NSString stringWithCharacters:reinterpret_cast<const unichar *>(t.data()) length:t.size()];
@@ -776,6 +786,12 @@ static_assert(static_cast<NSInteger>(core::ImportResult::WriteFailed) == ECImpor
 	return ToNSString(core::EncodingName(static_cast<core::Encoding>(encoding)));
 }
 
++ (NSString *)shortNameOfEncoding:(ECEncoding)encoding
+{
+	if (!FitsInt32(encoding)) return @"";
+	return ToNSString(core::EncodingShortName(static_cast<core::Encoding>(encoding)));
+}
+
 + (NSString *)nameOfCommand:(ECCommand)command
 {
 	if (!FitsInt32(command)) return @"";
@@ -1200,6 +1216,14 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 - (BOOL)hideHanging { return _v.hideHanging ? YES : NO; }
 - (BOOL)hangEol { return _v.hangEol ? YES : NO; }
 - (BOOL)hangPunctuation { return _v.hangPunctuation ? YES : NO; }
+- (NSArray<NSNumber *> *)verticalLines
+{
+	NSMutableArray<NSNumber *> *result = [NSMutableArray arrayWithCapacity:_v.verticalLines.size()];
+	for (std::int32_t value : _v.verticalLines) [result addObject:@(value)];
+	return result;
+}
+- (NSInteger)noteLineOffset { return _v.noteLineOffset; }
+- (NSInteger)verticalLineOffset { return _v.verticalLineOffset; }
 
 @end
 
@@ -2243,7 +2267,7 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 			return ask(current, previous) == YES;
 		};
 	}
-	return FromCore(_doc->Open(ToText(path), options));
+	return FromCore(_doc->Open(ToText(DocumentPath(path)), options));
 }
 
 - (nullable ECRestoredView *)restoredView
@@ -2270,12 +2294,12 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 	options.encoding = static_cast<core::Encoding>(encoding);
 	options.bom = (bom == YES);
 	options.eol = static_cast<core::Eol>(eol);
-	return FromCore(_doc->SaveAs(ToText(path), options));
+	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
 }
 
 - (ECResult)saveToPath:(NSString *)path
 {
-	return FromCore(_doc->SaveAs(ToText(path)));
+	return FromCore(_doc->SaveAs(ToText(DocumentPath(path))));
 }
 
 - (ECResult)save
@@ -2382,6 +2406,8 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 - (void)endEdit { _doc->EndEdit(); }
 - (NSInteger)editDepth { return _doc->EditDepth(); }
 - (void)appendMoveCaret:(ECPosition)caret { _doc->AppendMoveCaret(ToCore(caret)); }
+- (void)setUndoCaret:(ECPosition)caret { _doc->SetUndoCaret(ToCore(caret)); }
+- (void)recordCaretStep:(ECPosition)caret { _doc->RecordCaretStep(ToCore(caret)); }
 - (BOOL)canUndo { return _doc->CanUndo() ? YES : NO; }
 - (BOOL)canRedo { return _doc->CanRedo() ? YES : NO; }
 - (BOOL)hasOpenEdit { return _doc->HasOpenEdit() ? YES : NO; }

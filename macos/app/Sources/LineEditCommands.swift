@@ -39,9 +39,22 @@ extension EditorTextView {
             return
         }
         // 単語の左端（右端）に移動（Command_WORDLEFT・WORDRIGHT の選択あり）
+        let start = caret
         cursorCommand(left ? .wordLeft : .wordRight, .select)
         guard hasSelection else {
+            // 第 70 步：文書の先頭では原版 Command_WORDLEFT が幅 0 の選択を始めるので、何も消さずにカーソル位置だけの 1 歩になる
+            if left && start.line == 0 && start.column == 0 {
+                clearSelection()
+                document.recordCaretStep(caret)
+                return
+            }
             Self.beep()
+            return
+        }
+        // 第 70 步：取り消すと削除前のカーソルに戻る。左端まで：選択の終わり（原版 CMoveCaretOpe(GetSelect().GetTo())）、
+        // 右端まで：選択の始め（原版 Command_WordDeleteToEnd の CMoveCaretOpe(GetSelect().GetFrom())）
+        if let selected = selection {
+            deleteKeepingUndoCaret(left ? selected.to : selected.from)
             return
         }
         deleteData()
@@ -65,6 +78,14 @@ extension EditorTextView {
         guard !hasMarkedText() else { return }
         if !hasSelection { selectCurrentWord(sender) }
         deleteData()
+    }
+
+    /// 第 70 步：取り消したときのカーソル位置を先に入れてから削除（または切り取り）する
+    private func deleteKeepingUndoCaret(_ undoCaret: EditorPosition, cut isCut: Bool = false) {
+        document.beginEdit()
+        document.appendMoveCaret(undoCaret)
+        if isCut { cut(nil) } else { deleteData() }
+        document.endEdit()
     }
 
     /// 原版 CEditView::DeleteData：選択範囲（矩形も）を削除。選択がなければカーソル位置の一文字
@@ -107,12 +128,14 @@ extension EditorTextView {
             Self.beep()
             return
         }
+        // 第 70 步：原版は SetSelectArea でカーソルを動かさずに消すので、取り消すと命令の前のカーソル
+        let start = caret
         if toEnd {
             setSelection(from: caret, to: target)
         } else {
             setSelection(from: target, to: caret)
         }
-        if isCut { cut(nil) } else { deleteData() }
+        deleteKeepingUndoCaret(start, cut: isCut)
     }
 
     // MARK: - 行（折り返し単位）
@@ -204,8 +227,11 @@ extension EditorTextView {
             return
         }
         let rows = selectedRows(selected)
+        let changeCount = document.changeCount
         let bottom = document.unindentLines(from: rows.top, to: rows.bottom, character: character)
         selectRows(top: rows.top, bottom: bottom)
+        // 第 70 步：何も削らなくても取り消しの 1 歩になる（原版 Command_INDENT の最後の CMoveCaretOpe）
+        if document.changeCount == changeCount { document.recordCaretStep(caret) }
     }
 
     /// 一文字入力（原版 Command_WCHAR）。命令の中の入力なのでキーマクロには記録しない（命令のほうを記録する）
@@ -242,9 +268,14 @@ extension EditorTextView {
                 to = EditorPosition(line: from.line + 1, column: 0)
             }
         }
+        // 第 70 步：原版 Command_TRIM は SetSelectArea でカーソルを動かさないので、取り消すと命令の前のカーソル
+        let start = caret
         setSelection(from: from, to: to)
         if hasSelection {
+            document.beginEdit()
+            document.appendMoveCaret(start)
             convertSelectedArea(code: code)
+            document.endEdit()
         }
         if hasSelection { clearSelection() }
         needsDisplay = true
@@ -305,6 +336,8 @@ extension EditorTextView {
         var block = EditorLineBlock()
         guard document.mergeLines(selected, block: &block) else { return }
         restoreLineSelection(block, caretRow: caretRow)
+        // 第 70 步：マージする行がなくても取り消しの 1 歩になる（原版 Command_MERGE の最後の CMoveCaretOpe）
+        if block.removed == 0 { document.recordCaretStep(caret) }
         if block.removed != 0 {
             Self.showMessage(String(format: L10n.tr("%d行をマージしました。", comment: "STR_ERR_DLGEDITVWCMDNW7"), block.removed))
         } else {
@@ -329,6 +362,10 @@ extension EditorTextView {
     /// 第 56 步の命令のメニュー項目（原版 IsFuncEnable：変更できない文書以外はいつも有効）。ほかは nil
     func validateLineEditMenuItem(_ menuItem: NSMenuItem) -> Bool? {
         guard let action = menuItem.action, Self.lineEditSelectors.contains(action) else { return nil }
+        // 第 70 步（差異表 31）：行切り取り・行削除（折り返し単位）は選択があると使えない（原版 IsFuncEnable F_CUT_LINE・F_DELETE_LINE）
+        if action == #selector(cutLine(_:)) || action == #selector(deleteLine(_:)) {
+            return !hasMarkedText() && macroIsTextSelected == 0
+        }
         return !hasMarkedText()
     }
 

@@ -569,6 +569,8 @@ enum MacroHost {
         case Code.isTextSelected:
             return .int(view.macroIsTextSelected)
         case Code.getSelLineFrom, Code.getSelColumnFrom, Code.getSelLineTo, Code.getSelColumnTo:
+            // 第 70 步（差異表 14）：選択がなければ 0（原版 m_sSelect は無効で -1 + 1）
+            if view.macroIsTextSelected == 0 { return .int(0) }
             let sel = view.macroLayoutSelection
             switch code {
             case Code.getSelLineFrom: return .int(sel.from.line + 1)
@@ -851,6 +853,11 @@ extension EditorTextView {
 
     /// テキストを貼り付け（原版 Command_INSTEXT）：選択範囲を置き換え、カーソルは挿入した文字の後
     func macroInsertText(_ text: String) {
+        // 第 70 步（差異表 3）：矩形選択中は各行に最初の行を入れる（原版 Command_INSTEXT → Command_INDENT）
+        if let box = boxRange {
+            indentBox(box, text: Self.firstLine(text), kind: .none)
+            return
+        }
         document.beginEdit()
         var at = caret
         if let box = boxRange {
@@ -871,6 +878,7 @@ extension EditorTextView {
     func macroAddTail(_ text: String) {
         clearSelection()
         let at = document.endPosition
+        setCaret(at)	// 第 70 步：原版 Command_ADDTAIL は先に Command_GOFILEEND（取り消すと文書の末尾）
         var end = EditorPosition()
         document.replace(EditorRange(from: at, to: at), with: text, newEnd: &end)
         setCaret(end)
@@ -949,6 +957,9 @@ extension EditorTextView {
         if let box = boxRange {
             return (EditorLayoutPosition(line: box.top, x: box.left), EditorLayoutPosition(line: box.bottom, x: box.right))
         }
+        if let end = selectAllEnd, selection != nil {	// 第 70 步：すべて選択（キャレットは選択の中）
+            return (EditorLayoutPosition(line: 0, x: 0), document.layoutPosition(of: end))
+        }
         if selectionAnchor != nil, !isBoxSelection, let anchor = selectionAnchorLayoutPosition {
             // 第 65 步：TAB インデント等の後の選択の終わりは文書の外のことがある（原版 1:1〜5:1）
             if let selection, let to = macroSelectionEndBeyondText {
@@ -966,7 +977,7 @@ extension EditorTextView {
     var macroIsTextSelected: Int {
         if isBoxSelection { return 2 }
         guard selectionAnchor != nil else { return 0 }
-        if hasSelection || selectingLock { return 1 }
+        if hasSelection || selectingLock || emptySelectionKept { return 1 }
         if let anchor = selectionAnchorLayoutPosition, anchor.line != caretLayout.line || anchor.x != caretLayout.x { return 1 }
         return 0
     }
@@ -1014,7 +1025,21 @@ extension EditorTextView {
         v.appName = AboutPanel.appName
         v.appPath = Bundle.main.bundlePath
         v.version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        // 第 70 步（差異表 16）：$n 無題の通し番号（原版は無題の窓を作るたびに 1 から振る番号）
+        if document.path.isEmpty { v.untitledNumber = Self.untitledNumber(for: document) }
         return v
+    }
+
+    /// 無題の文書の通し番号（最初に聞かれたときに 1 から振る。文書が閉じても番号は使い回さない）
+    private static var untitledNumbers: [ObjectIdentifier: Int] = [:]
+    private static var nextUntitledNumber = 1
+    static func untitledNumber(for document: EditorDocument) -> Int {
+        let key = ObjectIdentifier(document)
+        if let n = untitledNumbers[key] { return n }
+        let n = nextUntitledNumber
+        nextUntitledNumber += 1
+        untitledNumbers[key] = n
+        return n
     }
 }
 

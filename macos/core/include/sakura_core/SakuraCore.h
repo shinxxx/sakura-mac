@@ -389,6 +389,8 @@ namespace encoding {
 
 //! 编码的显示名（与原版状态栏、对话框里的名字相同，例如 "SJIS"、"UTF-8"）
 Text EncodingName(Encoding code);
+//! 编码的短名（原版 CCodePage::GetNameShort。状态栏隐藏时菜单栏右端用，例如 "UTF-8"、"cp1252"。第 70 步）
+Text EncodingShortName(Encoding code);
 
 //! 能否用于打开和保存
 bool IsValidEncoding(Encoding code);
@@ -927,6 +929,9 @@ struct ViewSettings {
 	bool hideHanging = false;			//!< ぶら下げを隠す
 	bool hangEol = false;				//!< 改行文字をぶら下げる
 	bool hangPunctuation = false;		//!< 句読点ぶら下げ
+	std::vector<std::int32_t> verticalLines;	//!< 指定桁縦線（nVertLineIdx。最初の 0 の前まで。負の値は 開始・終了・間隔 の繰り返し。第 70 步）
+	std::int32_t noteLineOffset = 0;	//!< ノート線のオフセット（点）
+	std::int32_t verticalLineOffset = -1;	//!< 縦線の描画位置のオフセット（共通設定 nVertLineOffset）
 };
 
 /*!
@@ -2313,6 +2318,17 @@ public:
 	int EditDepth() const;
 	//! 第 65 步：開いている編集のまとまりにカーソル位置の操作を足す（原版 F_APPENDUNDOBUFFERCURSOR の CMoveCaretOpe）。まとまりがなければ何もしない
 	void AppendMoveCaret(const Position& caret);
+	/*!
+		第 70 步：今のカーソル位置（画面側のカーソルが動くたびに知らせる）。
+		取り消しのまとまりの最初の編集の範囲の始めがカーソルと違うとき、その前にカーソル位置の操作を入れる
+		（原版 ReplaceData_CEditView：sDelRangeLogic.GetFrom() != キャレット なら CMoveCaretOpe）。取り消すとカーソルはここに戻る
+	*/
+	void SetUndoCaret(const Position& caret);
+	/*!
+		第 70 步：カーソル位置だけの操作を記録する。まとまりが開いていなければそれだけで取り消しの 1 歩になる
+		（原版：何も変えなかった逆インデント・マージ・単語の左端まで削除も CMoveCaretOpe で 1 歩になる）
+	*/
+	void RecordCaretStep(const Position& caret);
 
 	/*!
 		加到文档的最后，不记入撤销（第 43 步：Grep 的结果。原版 Command_ADDTAIL，Grep 中 m_bDoing_UndoRedo）。

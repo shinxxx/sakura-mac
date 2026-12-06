@@ -396,3 +396,12 @@ TEST_F(MacMacroTest, Cookie)
 }
 
 } // namespace
+
+// 第 70 步（差異表 17）：typeof Editor.Xxx は原版 JScript では "unknown"（COM のメソッド）
+TEST_F(MacMacroTest, PrepareJScriptMacroTypeof)
+{
+	EXPECT_EQ(u"var t = \"unknown\";", PrepareJScriptMacro(u"var t = typeof Editor.CreateMenu;"));
+	EXPECT_EQ(u"x(\"unknown\")", PrepareJScriptMacro(u"x(typeof GetFilename)"));
+	EXPECT_EQ(u"typeof Editor.GetFilename()", PrepareJScriptMacro(u"typeof Editor.GetFilename()"));
+	EXPECT_EQ(u"typeof foo.GetFilename", PrepareJScriptMacro(u"typeof foo.GetFilename"));
+}

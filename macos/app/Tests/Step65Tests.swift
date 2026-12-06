@@ -302,7 +302,7 @@ final class Step65Tests: XCTestCase {
             """))
         XCTAssertTrue(opened.isEmpty, "新しい窓口には開かない")
         XCTAssertEqual(document.fileURL?.lastPathComponent, "b.txt", "同じ窓口に読み、マクロはその文書で続く")
-        XCTAssertEqual(view.document.text, "other\r\nsecond\r\n|" + SakuraDocument.realFileURL(a).path)
+        XCTAssertEqual(view.document.text, "other\r\nsecond\r\n|" + a.path, "開いたときのパス（/private を付けない。差異表 51）")
         XCTAssertTrue(errors.isEmpty, "\(errors)")
         // 変更されている（無題でない）窓口からは新しい窓口（原版 IsAcceptLoad）
         XCTAssertFalse(document.isAcceptLoad)

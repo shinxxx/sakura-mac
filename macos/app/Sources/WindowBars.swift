@@ -223,6 +223,10 @@ extension EditorWindowController {
             for (part, text) in texts { statusBar.setText(part, text) }
             statusBar.isRecording = KeyMacroRecorder.shared.isRecording(in: window)
             textView.updateSelectionInfo()	// 第 55 步：選択範囲情報メッセージ（原版 PrintSelectionInfoMsg）
+            menuBarView?.caretInfo = ""
+        } else if let menuBarView {
+            // 第 70 步（差異表 41）：ステータスバーがないときはメニューバーの右端に（原版 PrintMenubarMessage）
+            menuBarView.caretInfo = textView.menuBarCaretText(encoding: editorDocument.encoding, bom: editorDocument.hasBOM)
         }
         if let toolbarView {
             toolbarView.updateStates()

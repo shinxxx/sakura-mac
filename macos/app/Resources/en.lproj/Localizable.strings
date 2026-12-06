@@ -595,7 +595,7 @@
 /* STR_ERR_DLGEDITWND13 */
 "文字:\t\t%@ (%@)\n\nSJIS:\t\t%@\nJIS:\t\t%@\nEUC:\t\t%@\nLatin1:\t\t%@\nUTF-16:\t\t%@\nUTF-8:\t\t%@\nCESU-8:\t\t%@" = "Character:\t\t%@ (%@)\n\nSJIS:\t\t%@\nJIS:\t\t%@\nEUC:\t\t%@\nLatin1:\t\t%@\nUTF-16:\t\t%@\nUTF-8:\t\t%@\nCESU-8:\t\t%@";
 /* STR_CODECHECKER_CONFORM_LOSESOME */
-"文字エンコード %@ で保存しようとしていますが、文字コード変換により一部の文字情報が失われます。" = "Saving in %@, but some character information will be lost by the encoding conversion.";
+"文字エンコード %@ で保存しようとしていますが、" = "Saving in %@, but";
 /* STR_ERR_MACRO_ENCODING */
 "文字コードの変換に失敗しました。\nBOM付きUTF-8またはShift_JIS等で保存されているか確認してください。\n\n%@" = "Failed to convert character encoding.\nCheck that the file is saved as UTF-8 with BOM or Shift_JIS.\n\n%@";
 /* IDD_SETCHARSET */
@@ -604,6 +604,8 @@
 "文字コードセット(C):" = "Encoding:";
 /* ファイルダイアログ */
 "文字コードセット:" = "Encoding:";
+/* STR_CODECHECKER_CONFORM_LOSESOME */
+"文字コード変換により一部の文字情報が失われます。" = "some character information will be lost by the encoding conversion.";
 /* STR_ERR_DLGEDITDOC5 */
 "文字コード情報" = "Character Encoding";
 /* STR_DLGREPLC_STR */

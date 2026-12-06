@@ -133,9 +133,22 @@ extension EditorTextView {
             let anchor = Self.same(view.caret, view.selection.from) ? view.selection.to : view.selection.from
             setSelection(from: anchor, to: view.caret)
             searchState.zeroMatch = nil
+            // 第 70 步（差異表 9）：改行の後で終わる一致（正規表現の \n 等）の終わりは、原版では次の行の先頭ではなく
+            // 同じ行の改行の後（LogicToLayout(行, 改行込みの長さ)）。マクロの GetSelectLineTo・GetSelectColumnTo 用
+            let to = view.selection.to
+            if to.column == 0 && to.line > view.selection.from.line, let anchor = selectionAnchor {
+                let line = to.line - 1
+                let end = document.layoutPosition(of: EditorPosition(line: line, column: document.line(at: line, withEol: true).utf16.count))
+                selectionEndBeyondText = (anchor: anchor, caret: caret, to: end)
+            }
         } else {
             setCaret(view.caret)
             searchState.zeroMatch = view.hasSelection ? view.caret : nil
+            // 第 70 步（差異表 7）：幅 0 の一致も選択中（原版 SetSelectArea で始点＝終点。マクロの IsTextSelected は 1）
+            if view.hasSelection {
+                selectionAnchor = view.caret
+                emptySelectionKept = true
+            }
         }
     }
 
@@ -354,7 +367,10 @@ extension EditorTextView {
             }
             text = clip
         }
-        // 選択範囲は普通の選択のときだけ（Mac 版：矩形選択の範囲内置換はまだない）
+        // 第 70 步（差異表 5）：矩形選択の「選択範囲」は矩形の中だけ置換する（原版 Command_REPLACE_ALL の bBeginBoxSelect）
+        if options.selectedArea, let box = boxRange {
+            return replaceAllInBox(box, text: text, options: options)
+        }
         if options.selectedArea && selection == nil { options.selectedArea = false }
         if isBoxSelection { clearSelection() }
         let result = document.replaceAll(searchState.key, with: text, options: options, view: searchView)
@@ -365,6 +381,39 @@ extension EditorTextView {
         if result.count > 0 { textChanged() }
         applySearchView(result.view)
         return result.count
+    }
+
+    /// 矩形の中だけのすべて置換：各レイアウト行の矩形の部分を選択範囲にして置換する（下の行から。取り消しは 1 歩）。
+    /// 終わったら矩形選択はそのまま、カーソルは矩形の終わり（原版 sRangeA.GetTo()）
+    private func replaceAllInBox(_ box: EditorBoxRange, text: String, options: EditorReplaceOptions) -> Int? {
+        let savedAnchor = boxAnchor, savedEnd = boxEnd
+        var count = 0
+        document.beginEdit()
+        for r in stride(from: min(box.bottom, document.layoutLineCount - 1), through: box.top, by: -1) {
+            let from = logicPosition(row: r, x: box.left)
+            let to = logicPosition(row: r, x: box.right)
+            guard !Self.same(from, to) else { continue }
+            let range = EditorRange(from: from, to: to)
+            let result = document.replaceAll(searchState.key, with: text, options: options,
+                                             view: EditorSearchView(caret: to, hasSelection: true, selection: range))
+            if result.status == .invalidPattern {
+                document.endEdit()
+                Self.showRegexpError(result.error)
+                return 0
+            }
+            count += result.count
+        }
+        document.endEdit()
+        if count > 0 { textChanged() }
+        extendingSelection = true
+        setCaret(logicPosition(row: savedEnd.row, x: Int(savedEnd.x)))
+        extendingSelection = false
+        selectionAnchor = nil
+        isBoxSelection = true
+        boxAnchor = savedAnchor
+        boxEnd = savedEnd
+        needsDisplay = true
+        return count
     }
 
     /// 検索 > 検索マークの切替え（F_SEARCH_CLEARMARK）。

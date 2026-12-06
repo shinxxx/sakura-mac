@@ -52,6 +52,14 @@ final class SakuraDocument: NSDocument {
     /// 打开对话框里指定的编码（文件路径 → 编码，SakuraDocumentController 设置）。没有指定时自动识别
     static var requestedEncodings: [String: EditorEncoding] = [:]
 
+    /// 第 70 步（差異表 51）：表示するパス（/private/var 等は /var 等。核心库の文書のパスと同じ）
+    static func displayPath(_ path: String) -> String {
+        for top in ["/private/var/", "/private/tmp/", "/private/etc/"] where path.hasPrefix(top) {
+            return String(path.dropFirst("/private".count))
+        }
+        return path
+    }
+
     static func encodingKey(_ url: URL) -> String {
         url.standardizedFileURL.resolvingSymlinksInPath().path
     }
@@ -111,7 +119,7 @@ final class SakuraDocument: NSDocument {
         alert.informativeText = String(
             format: L10n.tr("%@\n\nこのファイルを文字コード %@ で開こうとしていますが、前回は別の文字コード %@ で開かれています。\n前回と同じ文字コードを使いますか？\n\n・[はい(Y)]  ＝%@\n・[いいえ(N)]＝%@\n",
                                       comment: "STR_ERR_DLGEDITDOC6"),
-            path, currentName, previousName, previousName, currentName)
+            displayPath(path), currentName, previousName, previousName, currentName)
         alert.addButton(withTitle: L10n.tr("はい", comment: "メッセージボックス"))
         alert.addButton(withTitle: L10n.tr("いいえ", comment: "メッセージボックス"))
         NSSound.beep()	// 原版 ConfirmBeep
@@ -348,10 +356,11 @@ final class SakuraDocument: NSDocument {
                            check.lostLine + 1, check.lostColumn + 1, check.lostCharacter, check.lostCharCode)
         }
         let alert = Self.yesNoCancelAlert(
-            message: String(format: L10n.tr("文字エンコード %@ で保存しようとしていますが、文字コード変換により一部の文字情報が失われます。",
-                                                      comment: "STR_CODECHECKER_CONFORM_LOSESOME"),
+            // 第 70 步（差異表 21）：原版と同じく「…ますが、」で改行する（原版 STR_CODECHECKER_CONFORM_LOSESOME の \r\n）
+            message: String(format: L10n.tr("文字エンコード %@ で保存しようとしていますが、", comment: "STR_CODECHECKER_CONFORM_LOSESOME"),
                             EditorCore.name(ofEncoding: encoding)),
-            information: L10n.tr("保存処理を続行しますか？", comment: "STR_CODECHECKER_CONFORM_LOSESOME") + "\n" + place + "\n"
+            information: L10n.tr("文字コード変換により一部の文字情報が失われます。", comment: "STR_CODECHECKER_CONFORM_LOSESOME") + "\n"
+                + L10n.tr("保存処理を続行しますか？", comment: "STR_CODECHECKER_CONFORM_LOSESOME") + "\n" + place + "\n"
                 + L10n.tr("キャンセル=該当位置に移動", comment: "STR_CODECHECKER_CONFORM_LOSESOME"))
         present(alert, completion: completion)
     }

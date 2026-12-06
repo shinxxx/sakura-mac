@@ -70,7 +70,22 @@ final class EditorWindowController: NSWindowController {
         setUpPane(first)
         first.contentDidChange()
         setUpWindowBars()	// 第 38 步
+        applyRememberedWindowSize()	// 第 70 步：ウィンドウサイズ継承
+        observeWindowSizeForMemory()
     }
+
+    /// 第 70 步：表示したときの大きさも覚える（原版は作ったときの WM_SIZE で書く）
+    /// 原版 CEditWnd::Create：前回が最大化なら最大化して表示（SW_SHOWMAXIMIZED）
+    override func showWindow(_ sender: Any?) {
+        let firstShow = window?.isVisible == false && !didShowOnce
+        didShowOnce = true
+        super.showWindow(sender)
+        if firstShow, WindowSizeMemory.opensMaximized() {
+            maximizeWindow()
+        }
+        rememberWindowSize()
+    }
+    private var didShowOnce = false
 
     deinit {
         barObservers.forEach { NotificationCenter.default.removeObserver($0) }

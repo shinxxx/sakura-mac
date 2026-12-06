@@ -30,6 +30,26 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
     }
 
     private(set) var items: [Item] = []
+    /// 第 70 步（差異表 41）：ステータスバーを隠したときのカーソル位置の情報（右端に出す。原版 CEditWnd::PrintMenubarMessage）
+    var caretInfo = "" {
+        didSet {
+            if oldValue != caretInfo {
+                setAccessibilityValue(caretInfo)
+                needsDisplay = true
+            }
+        }
+    }
+    /// カーソル位置の情報の文字（原版 ＭＳ ゴシック 9pt）
+    static let caretInfoFont = NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+
+    /// カーソル位置の情報を書く所（最後の段の右端。右の余白は原版 SM_CXSIZEFRAME + 2）
+    var caretInfoRect: NSRect? {
+        guard !caretInfo.isEmpty else { return nil }
+        let size = (caretInfo as NSString).size(withAttributes: [.font: Self.caretInfoFont])
+        let row = Self.rowHeight
+        return NSRect(x: bounds.maxX - ceil(size.width) - 6, y: bounds.maxY - row + ((row - ceil(size.height)) / 2).rounded(.down),
+                      width: ceil(size.width), height: ceil(size.height))
+    }
     private var itemRects: [NSRect] = []
     private var titleViews: [MenuBarTitleView] = []
     private var trackingArea: NSTrackingArea?
@@ -190,6 +210,12 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
             let size = (item.title as NSString).size(withAttributes: attrs)
             let point = NSPoint(x: rect.minX + Self.itemPadding, y: rect.minY + ((rect.height - size.height) / 2).rounded(.down))
             (item.title as NSString).draw(at: point, withAttributes: attrs)
+        }
+        if let rect = caretInfoRect {
+            // 原版：ダイアログの背景色で塗ってから書く（ETO_OPAQUE）
+            NSColor.windowBackgroundColor.setFill()
+            rect.fill()
+            (caretInfo as NSString).draw(at: rect.origin, withAttributes: [.font: Self.caretInfoFont, .foregroundColor: NSColor.labelColor])
         }
     }
 

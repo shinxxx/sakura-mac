@@ -68,13 +68,25 @@ final class KeywordSettingsTests: XCTestCase {
         let editor = EditorKeywordSetEditor()!
         let set = editor.currentSet
         XCTAssertEqual(page.selectedTag("IDC_COMBO_SET"), set)
-        XCTAssertEqual(page.list("IDC_LIST_KEYWORD")?.rows.map { $0[0] }, editor.keywords(ofSet: set))
+        // 第 70 步（差異表 46）：大文字小文字を区別しない昇順（原版 LVS_SORTASCENDING）
+        let sorted = { (k: [String]) in KeywordSettingsPage.displayOrder(k).map { k[$0] } }
+        XCTAssertEqual(page.list("IDC_LIST_KEYWORD")?.rows.map { $0[0] }, sorted(editor.keywords(ofSet: set)))
         XCTAssertTrue(page.text("IDC_STATIC_KEYWORD_COUNT").hasPrefix("(最大 63 文字, 登録数 \(editor.keywords(ofSet: set).count), 空き "))
         XCTAssertFalse(page.isEnabled("IDC_BUTTON_EDITKEYWORD"), "選んでいないときは編集できない")
         // 別のセットに換える
         (page.control("IDC_COMBO_SET") as? NSPopUpButton)?.selectItem(withTag: 1)
         page.onChange?("IDC_COMBO_SET")
-        XCTAssertEqual(page.list("IDC_LIST_KEYWORD")?.rows.map { $0[0] }, editor.keywords(ofSet: 1))
+        XCTAssertEqual(page.list("IDC_LIST_KEYWORD")?.rows.map { $0[0] }, sorted(editor.keywords(ofSet: 1)))
+    }
+
+    /// 第 70 步（差異表 46）：Windows 版の一覧の並び（compare64 の F_OPTION の C/C++ のセット）
+    func testDisplayOrderIgnoresCase() {
+        let windows = ["__inline", "__LINE__", "__PRETTY_FUNCTION__", "__restrict", "__restrict__", "__TIME__", "__VA_ARGS__",
+                       "_Alignas", "_Bool", "_Thread_local", "alignas", "char16_t", "char32_t", "char8_t", "class", "co_await",
+                       "co_yield", "compl", "const", "const_cast", "consteval"]
+        let shuffled = windows.sorted()	// 文字コード順（大文字が先）
+        XCTAssertNotEqual(shuffled, windows)
+        XCTAssertEqual(KeywordSettingsPage.displayOrder(shuffled).map { shuffled[$0] }, windows)
     }
 
     /// セットの追加・名称変更、キーワードの追加・編集・削除、英大文字小文字区別。OK で [KeyWords] に書く

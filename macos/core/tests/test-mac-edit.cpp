@@ -323,3 +323,83 @@ TEST_F(MacEditTest, DeleteLayoutLine)
 	EXPECT_EQ((Position{ 0, 2 }), m_doc->DeleteLayoutLine(0, X(5)));
 	EXPECT_EQ(u"xy\r\n", m_doc->GetText());
 }
+
+// 第 70 步（差異表 1・2）：取り消した後のカーソルは操作の前のカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）、
+// カーソル位置だけの操作も取り消しの 1 歩
+TEST_F(MacEditTest, UndoCaretIsCaretBeforeEdit)
+{
+	SetText(u"abc\r\ndef\r\nghi");
+	m_doc->SetUndoCaret(Position{ 2, 1 });
+	ASSERT_EQ(Result::Ok, m_doc->Delete(Range{ Position{ 0, 1 }, Position{ 2, 1 } }));
+	Position caret{};
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ((Position{ 2, 1 }), caret);
+	EXPECT_EQ(u"abc\r\ndef\r\nghi", m_doc->GetText());
+
+	// 範囲の始めがカーソルなら操作を足さない（範囲の始めに戻る）
+	m_doc->SetUndoCaret(Position{ 1, 1 });
+	ASSERT_EQ(Result::Ok, m_doc->Delete(Range{ Position{ 1, 1 }, Position{ 1, 2 } }));
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ((Position{ 1, 1 }), caret);
+}
+
+// すべて置換は取り消すと最初の一致の位置（原版 Command_REPLACE_ALL は一致ごとにカーソルを動かす）
+TEST_F(MacEditTest, ReplaceAllUndoCaretIsFirstMatch)
+{
+	SetText(u"xbc\r\nxay\r\nza");
+	m_doc->SetUndoCaret(Position{ 0, 1 });
+	ReplaceOptions options;
+	EXPECT_EQ(2, m_doc->ReplaceAll(u"a", u"b", options, SearchView{}).count);
+	m_doc->SetUndoCaret(Position{ 0, 1 });	// 画面側が置換のあとに知らせるカーソル（次の命令のため）
+	Position caret{};
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ(u"xbc\r\nxay\r\nza", m_doc->GetText());
+	EXPECT_EQ((Position{ 1, 1 }), caret);
+}
+
+TEST_F(MacEditTest, RecordCaretStepIsAnUndoStep)
+{
+	SetText(u"abc");
+	m_doc->RecordCaretStep(Position{ 0, 2 });
+	ASSERT_TRUE(m_doc->CanUndo());
+	Position caret{};
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ((Position{ 0, 2 }), caret);
+	EXPECT_EQ(u"abc", m_doc->GetText());
+	EXPECT_TRUE(m_doc->CanUndo());	// SetText の編集は残る
+}
+
+// 第 70 步（差異表 15）：マクロの ChangeTabWidth は 64 以上を受け付けない（原版 v2.4.3：タイプ別設定の TAB 幅に戻る）
+// 第 70 步（差異表 36・41）：指定桁縦線・ノート線のオフセットを画面に渡す、文字コードの短い名前
+TEST_F(MacEditTest, ViewSettingsVerticalLinesAndNoteLine)
+{
+	const std::vector<Text> keys = { u"nVertLineIdx1", u"nVertLineIdx2", u"nVertLineIdx3", u"nVertLineIdx4", u"nNoteLineOffset" };
+	std::vector<std::optional<Text>> saved;
+	for (const auto& key : keys) saved.push_back(GetCommonSetting(u"Types(0)", key));
+	ASSERT_TRUE(SetCommonSettings(u"Types(0)", { { u"nVertLineIdx1", u"-10" }, { u"nVertLineIdx2", u"40" },
+		{ u"nVertLineIdx3", u"10" }, { u"nVertLineIdx4", u"0" }, { u"nNoteLineOffset", u"3" } }));
+	m_doc->ApplyTypeSettingChange(0);
+	const ViewSettings v = m_doc->GetViewSettings();
+	EXPECT_EQ((std::vector<std::int32_t>{ -10, 40, 10 }), v.verticalLines);
+	EXPECT_EQ(3, v.noteLineOffset);
+	EXPECT_EQ(-1, v.verticalLineOffset);	// 共通設定 nVertLineOffset の既定
+	for (size_t i = 0; i < keys.size(); ++i) {
+		if (saved[i]) SetCommonSetting(u"Types(0)", keys[i], *saved[i]);
+	}
+	m_doc->ApplyTypeSettingChange(0);
+	EXPECT_TRUE(m_doc->GetViewSettings().verticalLines.empty());
+
+	EXPECT_EQ(Text(u"UTF-8"), EncodingShortName(encoding::UTF8));
+	EXPECT_EQ(Text(u"SJIS"), EncodingShortName(encoding::SJIS));
+}
+
+TEST_F(MacEditTest, ChangeTabWidthRejectsWideTabs)
+{
+	const std::int32_t base = m_doc->ChangeTabWidth(0);
+	EXPECT_EQ(base, m_doc->ChangeTabWidth(8));
+	EXPECT_EQ(8, m_doc->ChangeTabWidth(63));
+	EXPECT_EQ(63, m_doc->ChangeTabWidth(64));
+	EXPECT_EQ(base, m_doc->ChangeTabWidth(0));
+	EXPECT_EQ(base, m_doc->ChangeTabWidth(-1));
+	EXPECT_EQ(base, m_doc->ChangeTabWidth(0));
+}

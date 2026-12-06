@@ -1904,6 +1904,14 @@ Text EncodingName(Encoding code)
 	return Text(name);
 }
 
+Text EncodingShortName(Encoding code)
+{
+	if (!IsValidCodeOrCPType(code)) return {};
+	WCHAR name[100] = {};
+	CCodePage::GetNameShort(name, code);
+	return Text(name);
+}
+
 bool IsValidEncoding(Encoding code)
 {
 	return IsValidCodeOrCPType(code);
@@ -2153,6 +2161,7 @@ struct Document::Impl {
 	COpeBuf opeBuf;
 	COpeBlk* pOpeBlk = nullptr;	//!< BeginEdit 中的操作块（原版 CViewCommander 的 m_pcOpeBlk）
 	int editDepth = 0;
+	std::optional<CLogicPoint> undoCaret;	//!< 第 70 步：画面側の今のカーソル（SetUndoCaret）
 	bool modified = false;
 	std::uint64_t changeCount = 0;	//!< 文字、排版变了的次数（第 36 步：界面层的缓存是否还有效）
 	CEol newLineEol{ EEolType::cr_and_lf };
@@ -2349,6 +2358,10 @@ struct Document::Impl {
 
 		const bool bOwnBlock = (pOpeBlk == nullptr);
 		if (bOwnBlock) pOpeBlk = new COpeBlk();
+		// 第 70 步：まとまりの最初の編集で、範囲の始めがカーソルと違えばカーソル位置を先に入れる（原版 ReplaceData_CEditView）
+		if (undoCaret && pOpeBlk->GetNum() == 0 && range.GetFrom() != *undoCaret) {
+			pOpeBlk->AppendOpe(new CMoveCaretOpe(*undoCaret));
+		}
 		pOpeBlk->AppendOpe(pcReplaceOpe);
 		if (bOwnBlock) CommitBlock();
 		modified = true;
@@ -3016,6 +3029,20 @@ void Document::AppendMoveCaret(const Position& caret)
 	d.pOpeBlk->AppendOpe(new CMoveCaretOpe(ToLogic(caret)));
 }
 
+void Document::SetUndoCaret(const Position& caret)
+{
+	m_impl->undoCaret = ToLogic(caret);
+}
+
+void Document::RecordCaretStep(const Position& caret)
+{
+	auto& d = *m_impl;
+	const bool bOwnBlock = (d.pOpeBlk == nullptr);
+	if (bOwnBlock) d.pOpeBlk = new COpeBlk();
+	d.pOpeBlk->AppendOpe(new CMoveCaretOpe(ToLogic(caret)));
+	if (bOwnBlock && d.editDepth <= 0) d.CommitBlock();
+}
+
 bool Document::CanUndo() const { return m_impl->opeBuf.IsEnableUndo(); }
 bool Document::CanRedo() const { return m_impl->opeBuf.IsEnableRedo(); }
 bool Document::HasOpenEdit() const { return m_impl->pOpeBlk && 0 < m_impl->pOpeBlk->GetNum(); }
@@ -3171,6 +3198,21 @@ std::vector<Range> Document::FindAll(const Text& pattern, const SearchOptions& o
 	return result;
 }
 
+/*!
+	第 70 步：この間の編集は、まとまりの最初にカーソル位置の操作（SetUndoCaret）を入れない。
+	原版で編集の前にカーソルを編集の場所へ動かす（または InsertData_CEditView だけで CMoveCaretOpe を作らない）命令：
+	すべて置換・インデント・矩形の変換。取り消すと最初の編集の位置に戻る
+*/
+template <class ImplT>	// Document::Impl（非公開の型なので推論させる）
+struct SuppressUndoCaret {
+	explicit SuppressUndoCaret(ImplT& impl) : d(impl), saved(impl.undoCaret) { d.undoCaret.reset(); }
+	~SuppressUndoCaret() { d.undoCaret = saved; }
+	SuppressUndoCaret(const SuppressUndoCaret&) = delete;
+	SuppressUndoCaret& operator=(const SuppressUndoCaret&) = delete;
+	ImplT& d;
+	std::optional<CLogicPoint> saved;
+};
+
 std::int32_t Document::ReplaceAll(const Text& pattern, const Text& replacement, const SearchOptions& options)
 {
 	// 第 32 步：Command_REPLACE_ALL の移植（下の ReplaceAll）で、ファイル全体・選択文字の置換をする
@@ -3308,6 +3350,11 @@ ViewSettings Document::GetViewSettings() const
 	v.hideHanging = t.m_bKinsokuHide;
 	v.hangEol = t.m_bKinsokuRet;
 	v.hangPunctuation = t.m_bKinsokuKuto;
+	for (int k = 0; k < MAX_VERTLINES && t.m_nVertLineIdx[k] != 0; ++k) {
+		v.verticalLines.push_back(static_cast<std::int32_t>((Int)t.m_nVertLineIdx[k]));
+	}
+	v.noteLineOffset = t.m_nNoteLineOffset;
+	v.verticalLineOffset = GetDllShareData().m_Common.m_sWindow.m_nVertLineOffset;
 	return v;
 }
 
@@ -3432,7 +3479,8 @@ std::int32_t Document::ChangeTabWidth(std::int32_t columns)
 	const std::int32_t nTab = static_cast<std::int32_t>(d.tabSpaceCur);
 	if (0 < columns && nTab != columns) {
 		d.tabSpaceCurTemp = true;
-		d.tabSpaceCur = CKetaXInt(columns);
+		// 第 70 步（差異表 15）：原版 v2.4.3 は 64 以上を受け付けず、TAB 幅はタイプ別設定の値に戻る（64・65・100 の後は 4）
+		d.tabSpaceCur = CKetaXInt(columns < TABSPACE_MAX ? columns : static_cast<int>(d.typeConfig.m_nTabSpace));
 		d.DoLayout();
 		// 「折り返さない」の最大幅は DoLayout で算出済み
 	}
@@ -4528,6 +4576,7 @@ void Document::PasteBox(const LayoutPosition& at, const Text& text)
 BoxRange Document::IndentBox(const BoxRange& boxIn, const Text& text, IndentKind kind, Position* pCaret)
 {
 	auto& d = *m_impl;
+	const SuppressUndoCaret suppressUndoCaret(d);
 	BoxRange box = boxIn;
 	const CLayoutInt nMaxLineLayout = d.layout.GetMaxLineLayout();
 	// Command_INDENT ver1：SPACE か TAB のインデントで矩形選択桁がゼロの時は選択範囲を最大にする
@@ -4635,6 +4684,7 @@ std::int32_t Document::IndentLines(std::int32_t top, std::int32_t bottom, const 
 {
 	// Command_INDENT の通常選択(複数行)
 	auto& d = *m_impl;
+	const SuppressUndoCaret suppressUndoCaret(d);
 	if (text.empty()) return bottom;
 	BeginEdit();
 	for (std::int32_t i = top; i < bottom; i++) {
@@ -4843,6 +4893,7 @@ Position Document::ConvertBox(const BoxRange& box, FunctionCode code)
 {
 	// ConvSelectedArea の矩形選択：下の行から、各行の矩形の部分を削除して変換したものを同じ位置に挿入
 	auto& d = *m_impl;
+	const SuppressUndoCaret suppressUndoCaret(d);
 	const bool bExtEol = ExtEolEnabled();
 	const int nLayoutXDefault = std::max<int>(1, static_cast<int>(d.layout.GetWidthPerKeta()));
 	BeginEdit();
@@ -5462,6 +5513,9 @@ ReplaceResult Document::ReplaceNext(const Text& key, const Text& replacement, co
 ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, const ReplaceOptions& options, const SearchView& view)
 {
 	auto& d = *m_impl;
+	// 第 70 步：すべて置換は置換ごとにカーソルを一致の位置へ動かしてから置き換える（原版 Command_REPLACE_ALL）ので、
+	// 取り消すと最初の一致の位置に戻る。命令の前のカーソル（SetUndoCaret）は入れない
+	const SuppressUndoCaret suppressUndoCaret(d);
 	ReplaceResult r;
 	r.view = view;
 	if (key.empty()) return r;
@@ -5558,7 +5612,6 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		}
 
 		bool bReplaced = true;
-		bool bWholeLine = false;	// 一括置換で行の残りを全部置換した
 		CLogicPoint ptNew = ptCaret;
 		if (bPaste || target == ReplaceTarget::DeleteLine || !bRegularExp) {
 			const Text& text = (target == ReplaceTarget::DeleteLine) ? Text() : repKey;
@@ -5585,7 +5638,6 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 				if (!bConsecutiveAll) {
 					// 行単位での置換処理：選択範囲を物理行末までのばす
 					cSelectLogic.SetTo(CLogicPoint(nLen, nLogicLineNum));
-					bWholeLine = true;
 				} else {
 					CLogicInt nIdxTo = nIdx + cRegexp.GetMatchLen();	// 検索文字列の末尾
 					if (nIdx == nIdxTo && nIdxTo < nLen) {
@@ -5619,6 +5671,8 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 			// 置換できなかった（原版は同じ位置を探し続ける）：一致の後ろから探す
 			ptNew = found.GetTo();
 			if (found.GetFrom() == found.GetTo()) ptNew.x += 1;
+			// 第 70 步（差異表 8）：原版のカーソルは検索で見つけた位置にあり、それが「最後に置換した位置」になる（ptLast = GetCaret()）
+			ptLastLogic = found.GetTo();
 		}
 
 		/* 置換後の位置を確認 */
@@ -5637,11 +5691,10 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		}
 
 		/* 次を検索 */
+		// 第 70 步（差異表 6）：行の残りを一括置換した後も、原版と同じく置換した文字列の後ろから探す。
+		// 改行を置換して次の行とつながったときは、つながった部分（もとの次の行）も探す（以前は次の行へ飛ばしたので \r\n の置換が 1 行おきになった）。
+		// 文書の最後での長さ０の一致の繰り返しはループの始めで止める
 		CLogicPoint ptNext = ptNew;
-		if (bWholeLine && ptNext.x != 0) {
-			// 行の残りを一括置換した：置換後の文字列が改行で終わらないとき（改行のない最終行）は次の行から
-			ptNext = CLogicPoint(CLogicInt(0), ptNext.y + 1);
-		}
 		ptPrevEnd = ptNew;
 		cur = SearchView{ FromLogic(ptNext), std::nullopt };
 		bFound = d.lines.GetLine(ptNext.GetY2()) != nullptr
