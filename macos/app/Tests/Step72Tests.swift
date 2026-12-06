@@ -638,8 +638,10 @@ final class Step72Tests: XCTestCase {
         let (_, view) = try open(write("ime-space.txt", "a\nb\n"))
         defer { EditorTextView.inputMethodActiveOverride = nil }
         EditorTextView.inputMethodActiveOverride = true
-        XCTAssertTrue(view.passesSpaceToInputMethod(spaceKey(view)))
-        XCTAssertFalse(view.passesSpaceToInputMethod(spaceKey(view, flags: .command)), "⌘スペースは入力メソッドに渡さない")
+        XCTAssertTrue(view.passesKeyToInputMethod(spaceKey(view)))
+        XCTAssertFalse(view.passesKeyToInputMethod(spaceKey(view, flags: .command)), "⌘スペースは入力メソッドに渡さない")
+        XCTAssertFalse(view.passesKeyToInputMethod(spaceKey(view, flags: .control)), "⌃スペース（F_HOKAN）も")
+        XCTAssertTrue(view.passesKeyToInputMethod(spaceKey(view, flags: .shift)), "⇧スペースは入力メソッド（原版も IME が受け取る）")
         view.setSelection(from: pos(0, 0), to: pos(1, 1))
         view.keyDown(with: spaceKey(view))
         XCTAssertEqual(" \n", view.document.text.replacingOccurrences(of: "\r\n", with: "\n"), "入力メソッドの文字で選択範囲を置き換える（字下げにしない）")
@@ -649,9 +651,36 @@ final class Step72Tests: XCTestCase {
         let (_, view) = try open(write("ime-space2.txt", "a\nb\n"))
         defer { EditorTextView.inputMethodActiveOverride = nil }
         EditorTextView.inputMethodActiveOverride = false
-        XCTAssertFalse(view.passesSpaceToInputMethod(spaceKey(view)))
+        XCTAssertFalse(view.passesKeyToInputMethod(spaceKey(view)))
         view.setSelection(from: pos(0, 0), to: pos(1, 1))
         view.keyDown(with: spaceKey(view))
         XCTAssertEqual(" a\n b\n", view.document.text.replacingOccurrences(of: "\r\n", with: "\n"), "原版 Space = F_INDENT_SPACE")
+    }
+
+    func testConvertingInputSources() {
+        XCTAssertFalse(EditorTextView.isConvertingInputSource("com.apple.keylayout.ABC"))
+        XCTAssertFalse(EditorTextView.isConvertingInputSource("com.apple.keylayout.US"))
+        XCTAssertTrue(EditorTextView.isConvertingInputSource("com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"), "ひらがな")
+        XCTAssertTrue(EditorTextView.isConvertingInputSource("com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese.Katakana"))
+        XCTAssertTrue(EditorTextView.isConvertingInputSource("com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese.FullWidthRoman"), "全角英字")
+        XCTAssertFalse(EditorTextView.isConvertingInputSource("com.apple.inputmethod.Kotoeri.RomajiTyping.Roman"), "英字モード")
+        XCTAssertFalse(EditorTextView.isConvertingInputSource("com.google.inputmethod.Japanese.Roman"))
+        XCTAssertTrue(EditorTextView.isConvertingInputSource("com.google.inputmethod.Japanese.base"))
+        XCTAssertTrue(EditorTextView.isConvertingInputSource("com.apple.inputmethod.SCIM.ITABC"), "中国語ピンイン")
+    }
+
+    func testArrowAndTabKeepKeyBinding() throws {
+        let (_, view) = try open(write("ime-keys.txt", "a\n"))
+        defer { EditorTextView.inputMethodActiveOverride = nil }
+        EditorTextView.inputMethodActiveOverride = true
+        func key(_ chars: String, _ code: UInt16) -> NSEvent {
+            NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                             characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)!
+        }
+        XCTAssertFalse(view.passesKeyToInputMethod(key("\t", 48)), "Tab")
+        XCTAssertFalse(view.passesKeyToInputMethod(key("\r", 36)), "Return")
+        XCTAssertFalse(view.passesKeyToInputMethod(key(String(UnicodeScalar(0xF702)!), 123)), "←")
+        XCTAssertFalse(view.passesKeyToInputMethod(key(String(UnicodeScalar(0xF704)!), 122)), "F1")
+        XCTAssertTrue(view.passesKeyToInputMethod(key("a", 0)), "文字のキー")
     }
 }
