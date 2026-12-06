@@ -228,3 +228,23 @@ TEST_F(MacStep72Test, RTrimPrevLineSetting)
 	m_doc = Document::Create();
 	EXPECT_TRUE(m_doc->GetEditSettings().rtrimPrevLine);
 }
+
+// ---------------------------------------------------------------------------
+// 1：読み込み時の変換で文字が失われたとき（原版 CCodeChecker::OnFinalLoad の LOADED_LOSESOME）
+// ---------------------------------------------------------------------------
+
+TEST_F(MacStep72Test, LostSomeWhenReadingUtf8AsJis)
+{
+	// compare64 の utf8-crlf.txt と同じ内容を各文字コードで読む。原版 v2.4.3：JIS だけ「ロード時の変換により失われました」
+	const fs::path path = m_dir / "utf8-crlf.txt";
+	{
+		std::ofstream out(path, std::ios::binary);
+		out << "ASCII abc 123 ~\\ !\"#$%&'()*+,-./\r\n"
+			   "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E\xE3\x81\xB2\xE3\x82\x89\xE3\x81\x8C\xE3\x81\xAA\r\n"
+			   "\xE7\xB5\xB5\xE6\x96\x87\xE5\xAD\x97\xF0\x9F\x98\x80 \xC3\xA9 \xC3\x9F\r\n";
+	}
+	EXPECT_EQ(Result::Ok, m_doc->Open(path.u16string(), OpenOptions{ encoding::SJIS, false }));
+	EXPECT_EQ(Result::LostSome, m_doc->Open(path.u16string(), OpenOptions{ encoding::JIS, false }));
+	EXPECT_EQ(Result::Ok, m_doc->Open(path.u16string(), OpenOptions{ encoding::EUC, false }));
+	EXPECT_EQ(Result::Ok, m_doc->Open(path.u16string(), OpenOptions{ encoding::UTF8, false }));
+}

@@ -309,14 +309,58 @@ enum WindowSizeMemory {
     }
 }
 
+/// 第 72 步（差異表 13）：ウィンドウ位置（共通設定『ウィンドウ』の「ウィンドウの位置」。原版 m_eSaveWindowPos・m_nWinPosX・m_nWinPosY）。
+/// 位置は原版と同じくメイン画面の左上からの点（Windows のスクリーン座標）で覚える
+enum WindowPosMemory {
+    private static func int(_ key: String) -> Int {
+        Int(EditorCore.commonSetting(section: "Common", key: key) ?? "") ?? 0
+    }
+
+    /// メイン画面（メニューバーのある画面）の枠。原版のスクリーン座標の原点はその左上
+    private static var screenFrame: NSRect { NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900) }
+
+    /// 新しい窓の左上（原版 CEditWnd::_CreateMainWindow：指定なし以外は nWinPosX・nWinPosY）。指定なしは nil
+    static func initialTopLeft() -> NSPoint? {
+        guard WindowSizeMemory.isEnabled, int("nSaveWindowPos") != WindowSizeMemory.modeDefault else { return nil }
+        return topLeft(x: int("nWinPosX"), y: int("nWinPosY"))
+    }
+
+    /// 原版の座標（左上原点、y は下向き）→ Mac の窓の左上
+    static func topLeft(x: Int, y: Int) -> NSPoint {
+        let screen = screenFrame
+        return NSPoint(x: screen.minX + CGFloat(x), y: screen.maxY - CGFloat(y))
+    }
+
+    /// Mac の窓の左上 → 原版の座標
+    static func windowsPoint(of topLeft: NSPoint) -> (x: Int, y: Int) {
+        let screen = screenFrame
+        return (Int((topLeft.x - screen.minX).rounded()), Int((screen.maxY - topLeft.y).rounded()))
+    }
+
+    /// 動いた（原版 WM_MOVE）：継承するときだけ覚える。最大化・最小化のときは覚えない
+    static func remember(frame: NSRect, maximized: Bool, minimized: Bool) {
+        guard WindowSizeMemory.isEnabled, !minimized, !maximized, int("nSaveWindowPos") == WindowSizeMemory.modeSave else { return }
+        let p = windowsPoint(of: NSPoint(x: frame.minX, y: frame.maxY))
+        let values = ["nWinPosX": String(p.x), "nWinPosY": String(p.y)]
+        let changed = values.contains { EditorCore.commonSetting(section: "Common", key: $0.key) != $0.value }
+        if changed { _ = EditorCore.setCommonSettings(values, section: "Common") }
+    }
+}
+
 extension EditorWindowController {
-    /// 窓を作ったとき：覚えている大きさにする（左上をそのままにして）
+    /// 窓を作ったとき：覚えている大きさにする（左上をそのままにして）。第 72 步：位置の指定があればその位置
     func applyRememberedWindowSize() {
-        guard let window, let size = WindowSizeMemory.initialSize() else { return }
-        var frame = window.frame
-        frame.origin.y += frame.height - size.height
-        frame.size = NSSize(width: max(size.width, window.minSize.width), height: max(size.height, window.minSize.height))
-        window.setFrame(frame, display: false)
+        guard let window else { return }
+        if let size = WindowSizeMemory.initialSize() {
+            var frame = window.frame
+            frame.origin.y += frame.height - size.height
+            frame.size = NSSize(width: max(size.width, window.minSize.width), height: max(size.height, window.minSize.height))
+            window.setFrame(frame, display: false)
+        }
+        if let topLeft = WindowPosMemory.initialTopLeft() {
+            shouldCascadeWindows = false	// 原版は位置の指定があればずらさない
+            window.setFrameTopLeftPoint(topLeft)
+        }
     }
 
     /// 大きさが変わったら覚える（原版 OnSize）
@@ -329,6 +373,11 @@ extension EditorWindowController {
         })
         barObservers.append(NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: window, queue: .main) { [weak self] _ in
             self?.rememberWindowSize()
+        })
+        // 第 72 步（差異表 13）：動いたら位置を覚える（原版 WM_MOVE）
+        barObservers.append(NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: window, queue: .main) { [weak self] _ in
+            guard let self, let window = self.window, window.isVisible else { return }
+            WindowPosMemory.remember(frame: window.frame, maximized: self.isMaximized || window.isZoomed, minimized: window.isMiniaturized)
         })
     }
 

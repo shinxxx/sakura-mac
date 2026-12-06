@@ -3385,6 +3385,17 @@ ViewSettings Document::GetViewSettings() const
 	}
 	v.noteLineOffset = t.m_nNoteLineOffset;
 	v.verticalLineOffset = GetDllShareData().m_Common.m_sWindow.m_nVertLineOffset;
+	v.backgroundImagePath = Text(t.m_szBackImgPath.c_str());
+	v.backgroundImagePosition = static_cast<std::int32_t>(t.m_backImgPos);
+	v.backgroundImageRepeatX = t.m_backImgRepeatX;
+	v.backgroundImageRepeatY = t.m_backImgRepeatY;
+	v.backgroundImageScrollX = t.m_backImgScrollX;
+	v.backgroundImageScrollY = t.m_backImgScrollY;
+	v.backgroundImageOffsetX = t.m_backImgPosOffset.x;
+	v.backgroundImageOffsetY = t.m_backImgPosOffset.y;
+	v.backgroundImageOpacity = t.m_backImgOpacity;
+	v.imeState = t.m_nImeState;
+	v.useDocumentIcon = t.m_bUseDocumentIcon;
 	return v;
 }
 

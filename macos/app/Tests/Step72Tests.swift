@@ -177,4 +177,143 @@ final class Step72Tests: XCTestCase {
         XCTAssertFalse(view.document.unwritable)
         XCTAssertTrue(view.isDocumentEditable)
     }
+
+    // MARK: - 差異表 1：開き直したときの「ロード時の変換により失われました」
+
+    func testReopenUtf8AsJisReportsLostCharacters() throws {
+        let bytes = "ASCII abc\r\n日本語ひらがな\r\n絵文字😀 é ß\r\n"
+        let (document, _) = try open(write("utf8-crlf.txt", bytes))
+        var reported: [String] = []
+        SakuraDocument.lostSomeMessageHook = { _ in reported.append("lost") }
+        defer { SakuraDocument.lostSomeMessageHook = nil }
+        for (name, encoding) in [("SJIS", ECEncodingSJIS), ("JIS", ECEncodingJIS), ("EUC", ECEncodingEUC), ("UTF8", ECEncodingUTF8)] {
+            document.reopen(encoding: encoding, confirm: false)
+            reported.append(name)
+        }
+        // 原版 v2.4.3（compare64 の WindowsCompare64F）：JIS で開き直したときだけ
+        XCTAssertEqual(["SJIS", "lost", "JIS", "EUC", "UTF8"], reported)
+    }
+
+    // MARK: - 差異表 11：フリーカーソルモード
+
+    func testFreeCursorMovesBeyondLineEnd() throws {
+        set("1", key: "bIsFreeCursorMode")
+        let (_, view) = try open(write("free.txt", "ab\nlonger line\n"))
+        view.setCaret(pos(0, 2))
+        view.moveRight(nil)
+        XCTAssertNotNil(view.caretLayoutOverride, "行末より右へ動く")
+        type(view, "x")
+        XCTAssertEqual("ab x\nlonger line\n", view.document.text, "行末より右で入力すると空白で埋める")
+    }
+
+    func testNoFreeCursorWrapsToNextLine() throws {
+        set("0", key: "bIsFreeCursorMode")
+        let (_, view) = try open(write("nofree.txt", "ab\ncd\n"))
+        view.setCaret(pos(0, 2))
+        view.moveRight(nil)
+        XCTAssertNil(view.caretLayoutOverride)
+        XCTAssertEqual(1, view.caret.line, "フリーカーソルでなければ次の行の先頭")
+        XCTAssertEqual(0, view.caret.column)
+    }
+
+    // MARK: - 差異表 13：ウィンドウの位置
+
+    func testWindowPositionConversionRoundTrips() {
+        let topLeft = WindowPosMemory.topLeft(x: 120, y: 80)
+        let back = WindowPosMemory.windowsPoint(of: topLeft)
+        XCTAssertEqual(120, back.x)
+        XCTAssertEqual(80, back.y)
+    }
+
+    func testWindowPositionSpecifiedIsUsed() {
+        let enabled = WindowSizeMemory.isEnabled
+        WindowSizeMemory.isEnabled = true
+        defer { WindowSizeMemory.isEnabled = enabled }
+        set(String(WindowSizeMemory.modeSet), key: "nSaveWindowPos")
+        set("200", key: "nWinPosX")
+        set("150", key: "nWinPosY")
+        XCTAssertEqual(WindowPosMemory.topLeft(x: 200, y: 150), WindowPosMemory.initialTopLeft())
+        set(String(WindowSizeMemory.modeDefault), key: "nSaveWindowPos")
+        XCTAssertNil(WindowPosMemory.initialTopLeft(), "指定なしは macOS の既定")
+    }
+
+    // MARK: - 差異表 14：背景画像の置き方
+
+    func testBackgroundImageOrigins() {
+        let area = NSRect(x: 0, y: 0, width: 100, height: 80)
+        let size = NSSize(width: 30, height: 20)
+        func origins(_ position: Int, repeatX: Bool = false, repeatY: Bool = false) -> [NSPoint] {
+            EditorTextView.backgroundImageOrigins(area: area, imageSize: size, position: position, offset: .zero,
+                                                  repeatX: repeatX, repeatY: repeatY, scrollX: false, scrollY: false, scroll: .zero)
+        }
+        XCTAssertEqual([NSPoint(x: 0, y: 0)], origins(0), "左上")
+        XCTAssertEqual([NSPoint(x: 70, y: 60)], origins(3), "右下")
+        XCTAssertEqual([NSPoint(x: 35, y: 30)], origins(4), "中央")
+        XCTAssertEqual(4, origins(0, repeatX: true).count, "横に繰り返す（100 ÷ 30 → 4 枚）")
+        XCTAssertEqual(16, origins(0, repeatX: true, repeatY: true).count, "縦横に繰り返す（4 × 4 枚）")
+    }
+
+    // MARK: - 差異表 15：起動時の IME
+
+    func testStartupImeTarget() {
+        XCTAssertNil(EditorTextView.imeTarget(state: 0, japaneseActive: false), "指定なしは変えない")
+        XCTAssertEqual(.ascii, EditorTextView.imeTarget(state: 2, japaneseActive: true), "OFF")
+        XCTAssertEqual(.hiragana, EditorTextView.imeTarget(state: 1, japaneseActive: false), "ON")
+        XCTAssertEqual(.katakana, EditorTextView.imeTarget(state: 1 | (3 << 2), japaneseActive: false), "ON・カタカナ")
+        XCTAssertNil(EditorTextView.imeTarget(state: 2 << 2, japaneseActive: false), "モードだけの指定は英字入力のときは変えない")
+        XCTAssertEqual(.hiragana, EditorTextView.imeTarget(state: 2 << 2, japaneseActive: true))
+    }
+
+    // MARK: - 差異表 35・27：ファイルのドロップ
+
+    private func chooseDrop(_ choice: EditorTextView.DropFileChoice) {
+        EditorTextView.chooseDropFileAction = { _, _ in choice }
+    }
+
+    func testDropMenuStrings() {
+        let titles = EditorTextView.dropMenuStrings.map { EditorTextView.dropMenuTitle($0.1) }
+        XCTAssertEqual(4, titles.count)
+        XCTAssertTrue(titles.allSatisfy { !$0.isEmpty && !$0.contains("&") }, "\(titles)")
+        XCTAssertTrue(titles[0].contains("パス名"), titles[0])
+        XCTAssertTrue(titles[2].contains("開く"), titles[2])
+    }
+
+    func testDropPastesPathNames() throws {
+        let saved = EditorTextView.chooseDropFileAction
+        defer { EditorTextView.chooseDropFileAction = saved }
+        chooseDrop(.path)
+        let (_, view) = try open(write("target.txt", "hello\n"))
+        let a = try write("a.txt", "a"), b = try write("b.txt", "b")
+        view.dropFiles([a, b], at: .zero)
+        XCTAssertEqual(a.path + "\n" + b.path + "hello\n", view.document.text)
+        XCTAssertTrue(view.hasSelection, "貼り付けた文字を選択する")
+    }
+
+    func testDropPastesFileNames() throws {
+        let saved = EditorTextView.chooseDropFileAction
+        defer { EditorTextView.chooseDropFileAction = saved }
+        chooseDrop(.fileName)
+        let (_, view) = try open(write("target.txt", "hello\n"))
+        view.dropFiles([try write("a.txt", "a")], at: .zero)
+        XCTAssertEqual("a.txthello\n", view.document.text)
+    }
+
+    func testDropCancelDoesNothing() throws {
+        let saved = EditorTextView.chooseDropFileAction
+        defer { EditorTextView.chooseDropFileAction = saved }
+        chooseDrop(.cancel)
+        let (_, view) = try open(write("target.txt", "hello\n"))
+        view.dropFiles([try write("a.txt", "a")], at: .zero)
+        XCTAssertEqual("hello\n", view.document.text)
+    }
+
+    func testDropPasteRefusedWhenViewMode() throws {
+        let saved = EditorTextView.chooseDropFileAction
+        defer { EditorTextView.chooseDropFileAction = saved }
+        chooseDrop(.path)
+        let (document, view) = try open(write("target.txt", "hello\n"))
+        view.document.viewMode = true
+        view.dropFiles([try write("a.txt", "a")], at: .zero)
+        XCTAssertEqual("hello\n", view.document.text, "ビューモードでは貼り付けない")
+    }
 }

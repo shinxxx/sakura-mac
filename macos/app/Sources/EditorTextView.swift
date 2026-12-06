@@ -1015,6 +1015,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 整体是文字的背景色。没有行的地方（[EOF] 的下面）行号区域也是这个颜色（原版 DispLineNumber）
         Self.nsColor(textBack).setFill()
         dirtyRect.fill()
+        drawBackgroundImage(dirtyRect)	// 第 72 步（差異表 14）
         if !settings.showLineNumbers {
             // 不显示行号时左边 8 点的空白：行号的背景色（原版相同）
             let number = color(.lineNumber)
@@ -2126,16 +2127,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         draggingEntered(sender)
     }
 
-    /// 拖进来的文件各自在窗口里打开（已经打开的只是显示出来）。
-    /// 沙盒里拖放的文件可以读写，打开后 SakuraDocument 记下书签
+    /// 第 72 步（差異表 35）：ファイルをドロップしたらメニュー（パス名貼り付け・ファイル名貼り付け・ファイルを開く・キャンセル）を出す
+    /// （原版 CEditView::OnDropFiles）。沙盒里拖放的文件可以读写，打开后 SakuraDocument 记下书签。DropFiles.swift
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let urls = Self.droppedFileURLs(sender.draggingPasteboard)
         guard !urls.isEmpty else { return false }
-        for url in urls {
-            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
-                if let error { NSApp.presentError(error) }
-            }
-        }
+        dropFiles(urls, at: convert(sender.draggingLocation, from: nil))
         return true
     }
 
@@ -2282,6 +2279,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private func moveCaret(to point: NSPoint) {
         let r = rowIndex(atY: point.y)
         let i = index(row: r, x: point.x)
+        // 第 72 步（差異表 11）：フリーカーソルモードでは行末より右にも置ける（原版 MoveCursorToClientPoint。桁に合わせる）
+        let current = row(r)
+        if !extendingSelection && current.isLayoutLine && i == current.text.length && isFreeCursorMode {
+            let width = Int(current.xs[current.text.length])
+            let column = Int(max(0, ((point.x - textOriginX) / charWidth).rounded()))
+            let x = column * Int(charWidth)
+            let maxLayout = (document.viewSettings.wrapMethod == .none ? 10240 : document.viewSettings.wrapColumns) * Int(charWidth)
+            if x > width && !(isWrapped(r) && r + 1 < displayLineCount) {
+                setCaretLayout(EditorLayoutPosition(line: r, x: min(x, max(width, maxLayout))))
+                return
+            }
+        }
         setCaret(position(row: r, index: i), atLineEnd: isWrapped(r) && i == row(r).text.length)
     }
 
@@ -2984,6 +2993,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             range = EditorRange(from: from, to: to)
         }
         clearMarkedText()
+        // 第 72 步（差異表 11）：行末より右のキャレット（フリーカーソル）での入力は空白で埋めてから（原版 InsertData_CEditView）
+        if let o = caretLayoutOverride, selection == nil, replacementRange.location == NSNotFound,
+           o.line < document.layoutLineCount, o.x > Int(row(o.line).xs.last ?? 0) {
+            let end = document.insert(text, atLayout: o)
+            textChanged()
+            setCaretLayout(end)
+            return
+        }
         // 第 72 步（差異表 9）：一文字の入力はスマートインデントする（原版 Command_WCHAR）
         let utf16 = Array(text.utf16)
         if utf16.count == 1, Self.smartIndentCharacters.contains(utf16[0]), document.editSettings.smartIndentCpp {

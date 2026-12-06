@@ -1224,6 +1224,17 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 }
 - (NSInteger)noteLineOffset { return _v.noteLineOffset; }
 - (NSInteger)verticalLineOffset { return _v.verticalLineOffset; }
+- (NSString *)backgroundImagePath { return ToNSString(_v.backgroundImagePath); }
+- (NSInteger)backgroundImagePosition { return _v.backgroundImagePosition; }
+- (BOOL)backgroundImageRepeatX { return _v.backgroundImageRepeatX ? YES : NO; }
+- (BOOL)backgroundImageRepeatY { return _v.backgroundImageRepeatY ? YES : NO; }
+- (BOOL)backgroundImageScrollX { return _v.backgroundImageScrollX ? YES : NO; }
+- (BOOL)backgroundImageScrollY { return _v.backgroundImageScrollY ? YES : NO; }
+- (NSInteger)backgroundImageOffsetX { return _v.backgroundImageOffsetX; }
+- (NSInteger)backgroundImageOffsetY { return _v.backgroundImageOffsetY; }
+- (NSInteger)backgroundImageOpacity { return _v.backgroundImageOpacity; }
+- (NSInteger)imeState { return _v.imeState; }
+- (BOOL)useDocumentIcon { return _v.useDocumentIcon ? YES : NO; }
 
 @end
 

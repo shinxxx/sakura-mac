@@ -615,6 +615,7 @@ final class SakuraDocument: NSDocument {
         // 第 45 步：新規／開いた後の自動実行マクロ（原版 CNormalProcess・CDocFileOperation → RunAutoMacro(nMacroOnOpened)）
         if !ranOpenedMacro, let view = (windowControllers.first as? EditorWindowController)?.textView {
             ranOpenedMacro = true
+            view.applyStartupIme()	// 第 72 步（差異表 15）：起動時のIME（原版 CEditWnd の SetImeMode）
             MacroCommands.runAuto("nMacroOnOpened", view: view)
         }
         if lostSomeOnLoad {
@@ -623,8 +624,12 @@ final class SakuraDocument: NSDocument {
         }
     }
 
+    /// 第 72 步：単体テストで「ロード時の変換により失われました」を受ける
+    static var lostSomeMessageHook: ((SakuraDocument) -> Void)?
+
     /// 读入时有的字符不能用这个编码表示（原版 CCodeChecker::OnFinalLoad）
     func showLostSomeMessage() {
+        if let hook = Self.lostSomeMessageHook { hook(self); return }	// 第 72 步：単体テスト
         showMessage(L10n.tr("一部の文字情報が、ロード時の変換により失われました", comment: "STR_CODECHECKER_LOSESOME_ROAD"))
     }
 

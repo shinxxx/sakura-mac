@@ -190,6 +190,7 @@ extension SakuraDocument {
                 view.setCaret(EditorPosition(line: 0, column: 0))
             }
             view.refreshOutline()
+            view.applyStartupIme()	// 第 72 步（差異表 15）：原版 CDocEditor::OnAfterLoad の SetImeMode
         }
         contentDidChange()
         if result == .lostSome { showLostSomeMessage() }

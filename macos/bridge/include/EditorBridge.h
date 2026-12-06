@@ -349,6 +349,18 @@ NS_SWIFT_NAME(EditorViewSettings)
 @property (readonly, copy) NSArray<NSNumber *> *verticalLines;	//!< 指定桁縦線（第 70 步）
 @property (readonly) NSInteger noteLineOffset;			//!< ノート線のオフセット
 @property (readonly) NSInteger verticalLineOffset;		//!< 縦線の描画位置のオフセット
+// 第 72 步（差異表 14・15・30）
+@property (readonly, copy) NSString *backgroundImagePath;	//!< 背景画像
+@property (readonly) NSInteger backgroundImagePosition;		//!< 表示位置（原版 EBackgroundImagePos）
+@property (readonly) BOOL backgroundImageRepeatX;
+@property (readonly) BOOL backgroundImageRepeatY;
+@property (readonly) BOOL backgroundImageScrollX;
+@property (readonly) BOOL backgroundImageScrollY;
+@property (readonly) NSInteger backgroundImageOffsetX;
+@property (readonly) NSInteger backgroundImageOffsetY;
+@property (readonly) NSInteger backgroundImageOpacity;		//!< 0〜255
+@property (readonly) NSInteger imeState;					//!< 起動時のIME（原版 m_nImeState）
+@property (readonly) BOOL useDocumentIcon;					//!< 文書アイコンを使う
 - (instancetype)init NS_UNAVAILABLE;
 @end
 

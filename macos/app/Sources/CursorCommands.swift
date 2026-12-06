@@ -166,7 +166,7 @@ extension EditorTextView {
         case .up2: moveVertically(-2, box: box)
         case .down2: moveVertically(2, box: box)
         case .left: if box || caretLayoutOverride != nil { layoutLeft(box: box) } else { moveCaretLeft() }
-        case .right: if box { layoutRightInBox() } else { moveCaretRight() }
+        case .right: if box { layoutRightInBox() } else if isFreeCursorMode { layoutRightFree() } else { moveCaretRight() }
         case .wordLeft, .wordRight:
             // 第 66 步：行末より右のキャレット（原版のロジック位置が改行の後ろ）からの単語移動：
             // 左は行末へ、右は行末から右へ（次の行の頭。空白で始まる行なら最初の単語）
@@ -248,7 +248,7 @@ extension EditorTextView {
             }
         }
         var x = xs[min(index, xs.count - 1)]
-        if beyond && box && current.isLayoutLine { x = prevX }	// 矩形選択中は改行や EOF の前に制限しない
+        if beyond && (box || isFreeCursorMode) && current.isLayoutLine { x = prevX }	// フリーカーソルモードと矩形選択中は改行や EOF の前に制限しない
         if target == from.line && Int(x) == from.x { return }
         setCaretLayout(EditorLayoutPosition(line: target, x: Int(x)), keepPreferredX: true)
     }
@@ -308,6 +308,48 @@ extension EditorTextView {
         to = min(to, xMax)
         if to == p.x { return }
         setCaretLayout(EditorLayoutPosition(line: p.line, x: to))
+    }
+
+    /// 第 72 步（差異表 11）：共通設定「フリーカーソル」（原版 m_bIsFreeCursorMode）
+    var isFreeCursorMode: Bool { GrepDialogController.commonBool("bIsFreeCursorMode") }
+
+    /// 第 72 步（差異表 11）：フリーカーソルモードの右（原版 Command_RIGHT：改行文字の位置で止まらず、
+    /// 折り返し桁（「折り返さない」は最大桁）まで 1 桁ずつ。そこまで来たら次の行の頭。折り返した行の右端は次の行の頭）
+    private func layoutRightFree() {
+        if cancelSelectionBeforeMove(toEnd: true) { return }
+        let p = caretLayout
+        let current = row(p.line)
+        guard current.isLayoutLine else { moveCaretRight(); return }
+        let xs = current.xs
+        let length = current.text.length
+        let width = Int(xs[length])
+        if p.x < width && caretLayoutOverride == nil { moveCaretRight(); return }
+        let unit = Int(charWidth)
+        let wrapped = current.eol == .none
+        let nextExists = p.line + 1 < displayLineCount
+        let maxLayout = (document.viewSettings.wrapMethod == .none ? 10240 : document.viewSettings.wrapColumns) * unit
+        if wrapped && nextExists {
+            moveCaretRight()
+            return
+        }
+        var xMax: Int
+        var nextImmediately = true
+        if wrapped {
+            xMax = max(width, maxLayout)
+            nextImmediately = false
+        } else if width + unit < maxLayout {
+            xMax = maxLayout
+        } else {
+            xMax = width	// 改行文字がぶら下がっているとき
+        }
+        let to = p.x < width ? width : p.x + unit
+        if nextExists && ((nextImmediately && xMax <= to) || (!nextImmediately && xMax < to)) {
+            setCaret(EditorPosition(line: current.start.line + 1, column: 0))
+            return
+        }
+        let x = min(to, xMax)
+        if x == p.x { return }
+        setCaretLayout(EditorLayoutPosition(line: p.line, x: x))
     }
 
     /// 原版 Command_LEFT：有选择时只取消选择；行头时到上一行的末尾

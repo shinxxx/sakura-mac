@@ -932,6 +932,18 @@ struct ViewSettings {
 	std::vector<std::int32_t> verticalLines;	//!< 指定桁縦線（nVertLineIdx。最初の 0 の前まで。負の値は 開始・終了・間隔 の繰り返し。第 70 步）
 	std::int32_t noteLineOffset = 0;	//!< ノート線のオフセット（点）
 	std::int32_t verticalLineOffset = -1;	//!< 縦線の描画位置のオフセット（共通設定 nVertLineOffset）
+	// 第 72 步（差異表 14・15・30）：タイプ別設定『ウィンドウ』
+	Text backgroundImagePath;			//!< 背景画像（bgImgPath。相対パスは設定ファイルのフォルダーから）
+	std::int32_t backgroundImagePosition = 0;	//!< 表示位置（EBackgroundImagePos：0 左上 1 右上 2 左下 3 右下 4 中央 5 中央上 6 中央下 7 中央左 8 中央右）
+	bool backgroundImageRepeatX = true;	//!< 横方向の繰り返し
+	bool backgroundImageRepeatY = true;	//!< 縦方向の繰り返し
+	bool backgroundImageScrollX = true;	//!< 横方向のスクロール
+	bool backgroundImageScrollY = true;	//!< 縦方向のスクロール
+	std::int32_t backgroundImageOffsetX = 0;	//!< 表示位置のオフセット（点）
+	std::int32_t backgroundImageOffsetY = 0;
+	std::int32_t backgroundImageOpacity = 255;	//!< 不透明度（0〜255）
+	std::int32_t imeState = 0;			//!< 起動時のIME（m_nImeState：下位 2 ビット 0 そのまま 1 ON 2 OFF、上位 0 そのまま 1 全角 2 全角ひらがな 3 全角カタカナ 4 無変換）
+	bool useDocumentIcon = false;		//!< 文書アイコンを使う（m_bUseDocumentIcon）
 };
 
 /*!
