@@ -60,12 +60,15 @@ final class KeyMacroRecorder {
         isRecording = true
         self.window = window
         Self.updateTitles()
+        (window?.windowController as? EditorWindowController)?.updateWindowBars()
     }
 
     func stop() {
+        let recorded = window
         isRecording = false
         window = nil
         Self.updateTitles()
+        (recorded?.windowController as? EditorWindowController)?.updateWindowBars()
     }
 
     /// 記録中のとき、この機能を記録する（原版 CViewCommander::HandleCommand の記録の部分）
@@ -89,9 +92,12 @@ final class KeyMacroRecorder {
         for document in NSDocumentController.shared.documents {
             for controller in document.windowControllers {
                 controller.synchronizeWindowTitleWithDocumentName()
-                // 第 70 步（差異表 42）：ステータスバーの REC もすぐ濃くする（原版 CEditWnd::RedrawAllViews → WM_DRAWITEM）
-                (controller as? EditorWindowController)?.updateWindowBars()
             }
+        }
+        // 第 70 步（差異表 42）：ステータスバーの REC もすぐ濃くする（原版 CEditWnd::RedrawAllViews → WM_DRAWITEM）。
+        // 文書の一覧に入っていない窓（まだ登録前など）も含めて、編集窓すべて
+        for window in NSApp?.windows ?? [] {
+            (window.windowController as? EditorWindowController)?.updateWindowBars()
         }
     }
 
