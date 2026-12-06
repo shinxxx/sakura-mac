@@ -2245,7 +2245,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         restartKeywordTipTimer()	// 第 44 步：キーを押したら辞書 Tip を消す
         // 第 55 步：キーを押したらオートスクロールを終わる（原版 HandleCommand：F_AUTOSCROLL 以外の命令）
         if autoScroll.mode != 0 && KeyCommands.command(for: event) != Self.autoScrollCode { autoScrollExit() }
-        if !hasMarkedText() {
+        if !hasMarkedText() && !passesKeyToInputMethod(event) {
             if hokanHandleKey(event) { return }	// 第 44 步：補完ウィンドウの一覧の移動・決定
             let code = KeyCommands.command(for: event)
             hokanPreprocess(code: code)
@@ -2254,6 +2254,32 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         // 其它交给输入法；输入法不要的键变成 insertText(_:replacementRange:) 或 doCommand(by:)
         interpretKeyEvents([event])
+    }
+
+    /// 日本語入力などの入力メソッドが文字を変換するモードか。単体テストで差し替える
+    static var inputMethodActiveOverride: Bool?
+    var isInputMethodActive: Bool {
+        if let value = Self.inputMethodActiveOverride { return value }
+        guard let source = inputContext?.selectedKeyboardInputSource else { return false }
+        return Self.isConvertingInputSource(source)
+    }
+
+    /// 入力ソースの ID が変換する入力メソッドか。キーボード配列（com.apple.keylayout.ABC 等）と、
+    /// 入力メソッドの英字モード（…Kotoeri.RomajiTyping.Roman、Google 日本語入力の …Japanese.Roman 等。原版の IME OFF・半角英数）は変換しない
+    static func isConvertingInputSource(_ id: String) -> Bool {
+        !id.hasPrefix("com.apple.keylayout.") && !id.hasSuffix(".Roman")
+    }
+
+    /// 入力メソッドが変換するモードのとき、⌘・⌃・⌥なしの文字のキー（スペース含む）は入力メソッドに渡す。
+    /// 原版は IME が受け取ったキーを WM_KEYDOWN の VK_PROCESSKEY にするので、キー割り当て（アクセラレーター。
+    /// 既定では Space = F_INDENT_SPACE）にならず、IME の文字（ひらがなモードのスペースは全角スペース）が入る
+    func passesKeyToInputMethod(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard flags.isDisjoint(with: [.command, .control, .option]),
+              let scalar = event.charactersIgnoringModifiers?.unicodeScalars.first else { return false }
+        // 制御文字（Tab・Return・Esc・Delete）と矢印・ファンクションキー（U+F700〜）は割り当てのまま
+        guard scalar.value >= 0x20, scalar.value != 0x7F, !(0xF700...0xF8FF).contains(scalar.value) else { return false }
+        return isInputMethodActive
     }
 
     /// 第 62 步：右ボタン。メニューは離したときに出す（原版 OnRBUTTONUP → 共通設定『キー割り当て』の右クリックの機能。CustomMenus.swift）
