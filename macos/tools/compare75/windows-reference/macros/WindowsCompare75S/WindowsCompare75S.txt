@@ -1,5 +1,5 @@
-ReplaceAll((?<=quick )brown/RED/4)=The quick RED fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
-ReplaceAll(fox(?= jumps)/cat/4)=The quick brown cat jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
+ReplaceAll((?<<EQ>quick )brown/RED/4)=The quick RED fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
+ReplaceAll(fox(?<EQ> jumps)/cat/4)=The quick brown cat jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @2:1
 ReplaceAll((?<!re)peat/X/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:1
 ReplaceAll(repeat(?!ed)/R/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>R R repeated R<CRLF><CRLF>last line @8:1
 ReplaceAll(\b\w{3}\b/[$&]/4)=[The] quick brown [fox] jumps over [the] lazy [dog]. [THE] [END].<CRLF>foo123bar [456] 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>[aaa] [aab] [abb] [bbb]  [tab]<TAB>here<CRLF>email: a.b@example.[com] [url]: https://example.[org]/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @6:1
@@ -65,20 +65,16 @@ ReplaceAll(o/0/0)=The quick br0wn f0x jumps 0ver the lazy d0g. THE END.<CRLF>f00
 ReplaceAll(/x/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:1
 ReplaceAll((/[/0)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>[nested [paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @6:10
 ReplaceAll((/[/4)=The quick brown fox jumps over the lazy dog. THE END.<CRLF>foo123bar 456 7.89 -10 0x1F<CRLF>日本語テキスト　漢字かなカナｶﾅ ＡＢＣ１２３ａｂｃ<CRLF>aaa aab abb bbb  tab<TAB>here<CRLF>email: a.b@example.com url: https://example.org/x?y=1<CRLF>(nested (paren) [bracket] {brace})<CRLF>repeat repeat repeated Repeat<CRLF><CRLF>last line @1:1
-SearchNext((?<=quick )brown/4)=1:11 sel1(1:71-1:106) brown | 1:16 nosel 
-SearchPrev((?<=quick )brown/4)=1:11 sel1(1:71-1:106) brown
-SearchNext(fox(?= jumps)/4)=1:17 sel1(1:113-1:134) fox | 1:20 nosel 
-SearchPrev(fox(?= jumps)/4)=1:17 sel1(1:113-1:134) fox
+SearchNext((?<<EQ>quick )brown/4)=1:11 sel1(1:71-1:106) brown | 1:16 nosel 
+SearchPrev((?<<EQ>quick )brown/4)=1:11 sel1(1:71-1:106) brown
+SearchNext(fox(?<EQ> jumps)/4)=1:17 sel1(1:113-1:134) fox | 1:20 nosel 
+SearchPrev(fox(?<EQ> jumps)/4)=1:17 sel1(1:113-1:134) fox
 SearchNext((?<!re)peat/4)=1:1 nosel  | 1:1 nosel 
 SearchPrev((?<!re)peat/4)=9:10 nosel 
 SearchNext(repeat(?!ed)/4)=7:1 sel1(7:1-7:43) repeat | 7:8 sel1(7:50-7:92) repeat
 SearchPrev(repeat(?!ed)/4)=7:24 sel1(7:162-7:204) Repeat
 SearchNext(\b\w{3}\b/4)=1:1 sel1(1:1-1:22) The | 1:17 sel1(1:113-1:134) fox
 SearchPrev(\b\w{3}\b/4)=5:45 sel1(5:309-5:330) org
-SearchNext(\b\w{3}\b/4)=1:1 sel1(1:1-1:22) The | 1:17 sel1(1:113-1:134) fox
-SearchPrev(\b\w{3}\b/4)=5:45 sel1(5:309-5:330) org
-SearchNext((a+)(b+)/4)=4:5 sel1(4:29-4:50) aab | 4:9 sel1(4:57-4:78) abb
-SearchPrev((a+)(b+)/4)=4:19 sel1(4:127-4:141) ab
 SearchNext((a+)(b+)/4)=4:5 sel1(4:29-4:50) aab | 4:9 sel1(4:57-4:78) abb
 SearchPrev((a+)(b+)/4)=4:19 sel1(4:127-4:141) ab
 SearchNext(a+?/4)=1:37 sel1(1:253-1:260) a | 2:8 sel1(2:50-2:57) a
@@ -113,12 +109,6 @@ SearchNext(\./4)=1:44 sel1(1:302-1:309) . | 1:53 sel1(1:365-1:372) .
 SearchPrev(\./4)=5:44 sel1(5:302-5:309) .
 SearchNext((\d+)\.(\d+)/4)=2:15 sel1(2:99-2:127) 7.89 | 2:19 nosel 
 SearchPrev((\d+)\.(\d+)/4)=2:15 sel1(2:99-2:127) 7.89
-SearchNext(END/4)=1:50 sel1(1:344-1:365) END | 1:53 nosel 
-SearchPrev(END/4)=1:50 sel1(1:344-1:365) END
-SearchNext(END/4)=1:50 sel1(1:344-1:365) END | 1:53 nosel 
-SearchPrev(END/4)=1:50 sel1(1:344-1:365) END
-SearchNext(END/4)=1:50 sel1(1:344-1:365) END | 1:53 nosel 
-SearchPrev(END/4)=1:50 sel1(1:344-1:365) END
 SearchNext(END/4)=1:50 sel1(1:344-1:365) END | 1:53 nosel 
 SearchPrev(END/4)=1:50 sel1(1:344-1:365) END
 SearchNext($/4)=1:54 sel1(1:372-1:372)  | 2:28 sel1(2:190-2:190) 
@@ -203,9 +193,7 @@ Replace(a+/A/4)=A Ab Abb bbb  tab<TAB>here / repeat repeat repeated Repeat @4:3 
 Replace(\b\w/_/4)=_aa _ab _bb bbb  tab<TAB>here / repeat repeat repeated Repeat @4:5 sel1(4:29-4:36) 4:9 sel1(4:57-4:64) 4:13 sel1(4:85-4:92)
 Replace($/;/4)=aaa aab abb bbb  tab<TAB>here; / repeat repeat repeated Repeat @5:54 sel1(5:372-5:372) 6:35 sel1(6:239-6:239) 7:30 sel1(7:204-7:204)
 Replace(repeat/R/1)=aaa aab abb bbb  tab<TAB>here / R R repeated R @7:3 sel1(7:15-7:57) 7:14 sel1(7:92-7:134) 7:15 nosel
-dialog=置換中です・・・・
 dialog=正規表現の構文に誤りがあります。<LF>詳細：too short multibyte code string
-dialog=置換中です・・・・
 dialog=置換元パターンが指定されていません．
 dialog=正規表現の構文に誤りがあります。<LF>詳細：end pattern with unmatched parenthesis
 dialog=正規表現の構文に誤りがあります。<LF>詳細：too short multibyte code string

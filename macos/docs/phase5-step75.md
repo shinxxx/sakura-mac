@@ -27,7 +27,7 @@
    9 个行命令（SortAsc・SortDesc・Merge・IndentTab・UnindentTab・IndentSpace・UnindentSpace・LTrim・RTrim）×
    4 种文本（大小写・数字・全角・日文・空行・重复、连续重复、TAB 和空格混合的缩进、前后空白和全角空格）×
    6 种选择（全选、2〜5 行、行中间到行中间、到下一行行头、不选、矩形），结果・光标・选择和撤销；TAB 宽 8 的缩进。
-6. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑一次（workflow_dispatch `refresh_windows75`，run 47646729532），输出存进
+6. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑一次（workflow_dispatch `refresh_windows75`，run 47650188813），输出存进
    `macos/tools/compare75/windows-reference/`；Mac 版是 `compare75-mac`（Step64DumpTests.testMacros），比较是 `compare75/compare75.py`。
 
 ## 结果概要
