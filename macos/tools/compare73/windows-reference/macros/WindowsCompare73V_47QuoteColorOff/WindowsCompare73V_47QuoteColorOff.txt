@@ -1,0 +1,58 @@
+variant=QuoteColorOff
+text.tab=4
+text.typed=abc  <CRLF>  ind<CRLF>  x<CRLF>  <TAB>t<CRLF>  <TAB>y<CRLF>  <TAB>　z<CRLF>  <TAB>　w<CRLF>  <TAB>　*> q<CRLF>  <TAB>　r<CRLF>  <TAB>　 @10:5
+text.tabkey=a<TAB>b<LF>cd @1:3
+cpp.typed=int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>}<CRLF><TAB>s = "{";<CRLF><TAB>/* {<CRLF><TAB>*/<CRLF><TAB>switch (x) {<CRLF><TAB>case 1:<CRLF><TAB><TAB>break;<CRLF><TAB>}<CRLF>}<CRLF> @13:1
+cpp.undos=108 
+copy.nosel=alpha beta<CRLF> @1:3 nosel
+copy.sel=alpha @1:6 sel1(1:1-1:36)
+cut.nosel=alpha beta<CRLF>delta epsilon<CRLF>zeta clip=gamma<CRLF> @2:2
+paste.linemode=delta epsilon<CRLF>alpha beta<CRLF>gamma<CRLF>delta epsilon<CRLF>zeta @2:3
+paste.lf=alpha beta<CRLF>p<LF>q<LF>rgamma<CRLF>delta epsilon<CRLF>zeta @4:2
+copy.box=al<CRLF>ga<CRLF>de<CRLF>
+paste.box=alpha beta<CRLF>gamma<CRLF>delta epsilon<CRLF>zaleta<CRLF> ga<CRLF> de<CRLF> @4:2
+copy.passage=> alpha beta<CRLF>> gamma<CRLF>> delta epsilon<CRLF>
+copy.linenumber=  1:alpha beta<CRLF>  2:gamma<CRLF>  3:delta epsilon<CRLF>
+copy.lines=alpha beta<CRLF>gamma<CRLF>delta epsilon<CRLF>
+copy.colorhtml=<pre style="background-color:#fffbf0">pha beta<CRLF>gamma<CRLF>de</pre>
+move.wordright=1:10 1:13 1:14 1:17 1:18 1:19 1:21 1:22 1:25 1:28 1:32 1:33
+move.wordleft=1:38 1:33 1:32 1:28 1:25 1:22 1:21 1:19 1:18 1:17 1:14 1:13
+move.nextpara=3:1 7:1 7:1 7:1 7:1
+move.prevpara=3:8 1:8 1:8 1:8 1:8
+move.free=4:1 4:2 5:1 6:1 foo_bar  baz.qux(1, 2)  日本語テキスト　ｶﾀｶﾅ end<CRLF><CRLF>para2 line1<CRLF>para2 line2<CRLF><CRLF>X<CRLF>para3 x
+move.updown=1:30 2:1 3:12 4:12 3:12
+move.beyond=2:2
+ovr.eol=aQRS<CRLF>全角文字<CRLF>xyz<CRLF>uvw @1:5
+ovr.zen=aQRS<CRLF>ab文字<CRLF>xyz<CRLF>uvw @2:3
+ovr.box=aQRS<CRLF>ab文字<CRLF>Qxyz<CRLF>Quvw @3:2
+wrap.count=5/5
+wrap.1=1:1 これは、禁則処理の「テスト」です。句読点、。が行頭に来るかどうか（確認）する！ＡＢＣ…終わり。
+wrap.2=2:1 The quick brown fox jumps over the lazy dog, again and again until wrapped.
+wrap.3=3:1     indented line that is long enough to wrap around twice or more ok
+wrap.4=4:1 abc（def）ghi「jkl」mno、pqr。stu,vwx.yz!?
+wrap.5=5:1 　　全角空白で始まる長い行です。ここでも折り返しがどうなるかを見ます。
+wrap.caret=3:50
+wrap.layoutline=3
+wrap.copyaddcrlf=これは、禁則処理の「テスト」です。句読点、。が行頭に来るかどうか（確認）する！ＡＢＣ…終わり。<CRLF>The quick brown fox jumps over the lazy dog, again and again until wrapped.<CRLF>    indented line that is long enough to wrap around twice or more ok<CRLF>abc（def）ghi「jkl」mno、pqr。stu,vwx.yz!?<CRLF>　　全角空白で始まる長い行です。ここでも折り返しがどうなるかを見ます。<CRLF>
+wrap.htmlnum.1=<pre style="background-color:#fffbf0">1:これは、禁則処理の「テスト」です。句読点、。が行頭に来るかどうか（確認）する！ＡＢＣ…終わり。
+wrap.htmlnum.2=2:The quick brown fox jumps over the lazy dog, again and again until wrapped.
+wrap.htmlnum.3=3:    indented line that is long enough to wrap around twice or more ok
+wrap.htmlnum.4=4:abc（def）ghi「jkl」mno、pqr。stu,vwx.yz!?
+wrap.htmlnum.5=5:　　全角空白で始まる長い行です。ここでも折り返しがどうなるかを見ます。</pre>
+color.cpp.1=<pre style="background-color:#fffbf0"><span style="color:#0000ff;background-color:#fffbf0">#include</span><span style="color:#000000;background-color:#fffbf0"> &lt;stdio.h&gt; </span><span style="color:#008000;background-color:#fffbf0">// comment</span><span style="color:#000000;background-color:#fffbf0">
+color.cpp.2=</span><span style="color:#008000;background-color:#fffbf0">/* block
+color.cpp.3= comment */</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">int</span><span style="color:#000000;background-color:#fffbf0"> main(</span><span style="color:#0000ff;background-color:#fffbf0">void</span><span style="color:#000000;background-color:#fffbf0">) {
+color.cpp.4=<TAB></span><span style="color:#0000ff;background-color:#fffbf0">char</span><span style="color:#000000;background-color:#fffbf0"> *s = "str \"esc\" {"; </span><span style="color:#0000ff;background-color:#fffbf0">char</span><span style="color:#000000;background-color:#fffbf0"> c = '\'';
+color.cpp.5=<TAB>INT Return = </span><span style="color:#eb0000;background-color:#fffbf0">0x1F</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">12.5e3</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">077</span><span style="color:#000000;background-color:#fffbf0">; </span><span style="color:#008000;background-color:#fffbf0">// TODO fix</span><span style="color:#000000;background-color:#fffbf0">
+color.cpp.6=<TAB>printf("multi
+color.cpp.7=</span><span style="color:#0000ff;background-color:#fffbf0">line</span><span style="color:#000000;background-color:#fffbf0">"); </span><span style="color:#008000;background-color:#fffbf0">/* (* pas *) */</span><span style="color:#000000;background-color:#fffbf0"> (* x *) # hash
+color.cpp.8=<TAB></span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0</span><span style="color:#000000;background-color:#fffbf0">; } </span><span style="color:#0000ff;background-color:#fffbf0"><u>http://example.com/x</u></span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+color.cpp.9=　全角<TAB></span></pre>
+color.text.1=<pre style="background-color:#fffbf0">text <span style="color:#0000ff;background-color:#fffbf0"><u>http://example.com/a?b=c</u></span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+color.text.2=　全角<TAB>TAB  末尾  
+color.text.3="quoted" 'single' 123 // not comment
+color.text.4=TODO</span></pre>
+datetime=9999年99月9日 9:99:99
+exteol.lines=3/3
+exteol.line1=a<NEL>b<LS>c<PS>d<CR>
+exteol.line2=e<LF>

@@ -1,0 +1,357 @@
+t0.info=tab=4 lines=19/19 txt=0 cpp=0
+t0.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash ' vb % tex
+t0.color.2=REM batch remark
+t0.color.3=/* multi
+t0.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t0.color.5=int main(void) { return 0x1F + 12.5e3 + 077; } if else while for begin end select from where
+t0.color.6="double \"esc\" str" 'single ''sq'' str' `back` "open
+t0.color.7=&lt;a href="<span style="color:#0000ff;background-color:#fffbf0"><u>http://example.com/x</u></span><span style="color:#000000;background-color:#fffbf0">"&gt;link&lt;/a&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t0.color.8=\section{Title} $x^2$ \begin{document}
+t0.color.9=def f(self): print("x") ; my $v = @a; sub name {} %hash
+t0.color.10=Dim x As Integer : MsgBox "hi" ' comment
+t0.color.11=[section] key=value ; ini comment
+t0.color.12=　全角スペース<TAB>TAB 末尾空白   
+t0.color.13=SELECT * FROM t WHERE a = 'x'; -- end
+t0.color.14=       IDENTIFICATION DIVISION.
+t0.color.15=      * cobol comment
+t0.color.16=mov eax, 1 ; asm comment
+t0.color.17={\rtf1\ansi hello} BEGIN END
+t0.color.18=@echo off &amp; set X=1 &amp; goto :label
+t0.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t0.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t1.info=tab=4 lines=19/19 txt=1 cpp=0
+t1.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash ' vb % tex
+t1.color.2=REM batch remark
+t1.color.3=/* multi
+t1.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t1.color.5=int main(void) { return 0x1F + 12.5e3 + 077; } if else while for begin end select from where
+t1.color.6="double \"esc\" str" 'single ''sq'' str' `back` "open
+t1.color.7=&lt;a href="<span style="color:#0000ff;background-color:#fffbf0"><u>http://example.com/x</u></span><span style="color:#000000;background-color:#fffbf0">"&gt;link&lt;/a&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t1.color.8=\section{Title} $x^2$ \begin{document}
+t1.color.9=def f(self): print("x") ; my $v = @a; sub name {} %hash
+t1.color.10=Dim x As Integer : MsgBox "hi" ' comment
+t1.color.11=[section] key=value ; ini comment
+t1.color.12=　全角スペース<TAB>TAB 末尾空白   
+t1.color.13=SELECT * FROM t WHERE a = 'x'; -- end
+t1.color.14=       IDENTIFICATION DIVISION.
+t1.color.15=      * cobol comment
+t1.color.16=mov eax, 1 ; asm comment
+t1.color.17={\rtf1\ansi hello} BEGIN END
+t1.color.18=@echo off &amp; set X=1 &amp; goto :label
+t1.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t1.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t2.info=tab=4 lines=19/19 txt=0 cpp=1
+t2.color.1=<pre style="background-color:#fffbf0"><span style="color:#008000;background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash ' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t2.color.2=REM batch remark
+t2.color.3=</span><span style="color:#008000;background-color:#fffbf0">/* multi
+t2.color.4=line */</span><span style="color:#000000;background-color:#fffbf0"> { pascal } (* pas *) &lt;!-- html --&gt; x
+t2.color.5=</span><span style="color:#0000ff;background-color:#fffbf0">int</span><span style="color:#000000;background-color:#fffbf0"> main(</span><span style="color:#0000ff;background-color:#fffbf0">void</span><span style="color:#000000;background-color:#fffbf0">) { </span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0x1F</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">12.5e3</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">077</span><span style="color:#000000;background-color:#fffbf0">; } </span><span style="color:#0000ff;background-color:#fffbf0">if</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">else</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">while</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">for</span><span style="color:#000000;background-color:#fffbf0"> begin end select from where
+t2.color.6=</span><span style="color:#800040;background-color:#fffbf0">"double \"esc\" str"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#408080;background-color:#fffbf0">'single ''sq'' str'</span><span style="color:#000000;background-color:#fffbf0"> `back` "open
+t2.color.7=&lt;a href=</span><span style="color:#800040;background-color:#fffbf0">"http://example.com/x"</span><span style="color:#000000;background-color:#fffbf0">&gt;link&lt;/a&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t2.color.8=\section{Title} $x^</span><span style="color:#eb0000;background-color:#fffbf0">2</span><span style="color:#000000;background-color:#fffbf0">$ \begin{document}
+t2.color.9=def f(self): print(</span><span style="color:#800040;background-color:#fffbf0">"x"</span><span style="color:#000000;background-color:#fffbf0">) ; my $v = @a; sub name {} %hash
+t2.color.10=Dim x As Integer : MsgBox </span><span style="color:#800040;background-color:#fffbf0">"hi"</span><span style="color:#000000;background-color:#fffbf0"> ' comment
+t2.color.11=[section] key=value ; ini comment
+t2.color.12=　全角スペース<TAB>TAB 末尾空白   
+t2.color.13=SELECT * FROM t WHERE a = </span><span style="color:#408080;background-color:#fffbf0">'x'</span><span style="color:#000000;background-color:#fffbf0">; -- end
+t2.color.14=       IDENTIFICATION DIVISION.
+t2.color.15=      * cobol comment
+t2.color.16=mov eax, </span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> ; </span><span style="color:#0000ff;background-color:#fffbf0">asm</span><span style="color:#000000;background-color:#fffbf0"> comment
+t2.color.17={\rtf1\ansi hello} BEGIN END
+t2.color.18=@echo off &amp; set X=</span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> &amp; </span><span style="color:#0000ff;background-color:#fffbf0">goto</span><span style="color:#000000;background-color:#fffbf0"> :label
+t2.color.19=TODO FIXME </span><span style="color:#eb0000;background-color:#fffbf0">123</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">4.5</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">-6</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">1e10</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0</span><span style="color:#000000;background-color:#fffbf0">b101 abc_def</span></pre>
+t2.typed=int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>}<CRLF><TAB>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t3.info=tab=4 lines=19/19 txt=0 cpp=0
+t3.color.1=<pre style="background-color:#fffbf0">// line <span style="color:#0000ff;background-color:#fffbf0">comment</span><span style="color:#000000;background-color:#fffbf0"> /* block */ -- sql ; asm # hash ' vb % tex
+t3.color.2=REM batch remark
+t3.color.3=/* multi
+t3.color.4=line */ { pascal } (* pas *) </span><span style="color:#008000;background-color:#fffbf0">&lt;!-- html --&gt;</span><span style="color:#000000;background-color:#fffbf0"> x
+t3.color.5=int </span><span style="color:#0000ff;background-color:#fffbf0">main</span><span style="color:#000000;background-color:#fffbf0">(</span><span style="color:#0000ff;background-color:#fffbf0">void</span><span style="color:#000000;background-color:#fffbf0">) { return 0x1F + 12.5e3 + 077; } if else while </span><span style="color:#0000ff;background-color:#fffbf0">for</span><span style="color:#000000;background-color:#fffbf0"> begin end </span><span style="color:#0000ff;background-color:#fffbf0">select</span><span style="color:#000000;background-color:#fffbf0"> from where
+t3.color.6="double \"esc\" str" 'single ''sq'' str' `back` "open
+t3.color.7=&lt;</span><span style="color:#0000ff;background-color:#fffbf0">a</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">href</span><span style="color:#000000;background-color:#fffbf0">=</span><span style="color:#800040;background-color:#fffbf0">"http://example.com/x"</span><span style="color:#000000;background-color:#fffbf0">&gt;</span><span style="color:#0000ff;background-color:#fffbf0">link</span><span style="color:#000000;background-color:#fffbf0">&lt;/</span><span style="color:#0000ff;background-color:#fffbf0">a</span><span style="color:#000000;background-color:#fffbf0">&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t3.color.8=\section{</span><span style="color:#0000ff;background-color:#fffbf0">Title</span><span style="color:#000000;background-color:#fffbf0">} $x^2$ \begin{document}
+t3.color.9=def f(self): print("x") ; my $v = @a; </span><span style="color:#0000ff;background-color:#fffbf0">sub</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">name</span><span style="color:#000000;background-color:#fffbf0"> {} %hash
+t3.color.10=Dim x As Integer : MsgBox "hi" ' </span><span style="color:#0000ff;background-color:#fffbf0">comment</span><span style="color:#000000;background-color:#fffbf0">
+t3.color.11=[</span><span style="color:#0000ff;background-color:#fffbf0">section</span><span style="color:#000000;background-color:#fffbf0">] key=</span><span style="color:#0000ff;background-color:#fffbf0">value</span><span style="color:#000000;background-color:#fffbf0"> ; ini </span><span style="color:#0000ff;background-color:#fffbf0">comment</span><span style="color:#000000;background-color:#fffbf0">
+t3.color.12=　全角スペース<TAB>TAB 末尾空白   
+t3.color.13=</span><span style="color:#0000ff;background-color:#fffbf0">SELECT</span><span style="color:#000000;background-color:#fffbf0"> * FROM t WHERE </span><span style="color:#0000ff;background-color:#fffbf0">a</span><span style="color:#000000;background-color:#fffbf0"> = </span><span style="color:#408080;background-color:#fffbf0">'x'</span><span style="color:#000000;background-color:#fffbf0">; -- end
+t3.color.14=       IDENTIFICATION DIVISION.
+t3.color.15=      * cobol </span><span style="color:#0000ff;background-color:#fffbf0">comment</span><span style="color:#000000;background-color:#fffbf0">
+t3.color.16=mov eax, 1 ; asm </span><span style="color:#0000ff;background-color:#fffbf0">comment</span><span style="color:#000000;background-color:#fffbf0">
+t3.color.17={\rtf1\ansi hello} BEGIN END
+t3.color.18=@echo off &amp; set X=1 &amp; goto :</span><span style="color:#0000ff;background-color:#fffbf0">label</span><span style="color:#000000;background-color:#fffbf0">
+t3.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t3.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t4.info=tab=4 lines=19/19 txt=0 cpp=0
+t4.color.1=<pre style="background-color:#fffbf0">// line comment <span style="color:#008000;background-color:#fffbf0">/* block */</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#008000;background-color:#fffbf0">-- sql ; asm # hash ' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t4.color.2=REM batch remark
+t4.color.3=</span><span style="color:#008000;background-color:#fffbf0">/* multi
+t4.color.4=line */</span><span style="color:#000000;background-color:#fffbf0"> { pascal } (* pas *) &lt;!</span><span style="color:#008000;background-color:#fffbf0">-- html --&gt; x</span><span style="color:#000000;background-color:#fffbf0">
+t4.color.5=int main(void) { </span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> 0x1F + 12.5e3 + 077; } </span><span style="color:#0000ff;background-color:#fffbf0">if</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">else</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">while</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">for</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">begin</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">end</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">select</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">from</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">where</span><span style="color:#000000;background-color:#fffbf0">
+t4.color.6=</span><span style="color:#800040;background-color:#fffbf0">"double \"</span><span style="color:#000000;background-color:#fffbf0">esc\</span><span style="color:#800040;background-color:#fffbf0">" str"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#408080;background-color:#fffbf0">'single ''sq'' str'</span><span style="color:#000000;background-color:#fffbf0"> `back` </span><span style="color:#800040;background-color:#fffbf0">"open
+t4.color.7=&lt;a href="</span><span style="color:#0000ff;background-color:#fffbf0"><u>http://example.com/x</u></span><span style="color:#800040;background-color:#fffbf0">"&gt;link&lt;/a&gt; &amp;amp; mail@example.com
+t4.color.8=\section{Title} $x^2$ \begin{document}
+t4.color.9=def f(self): print("</span><span style="color:#000000;background-color:#fffbf0">x</span><span style="color:#800040;background-color:#fffbf0">") ; my $v = @a; sub name {} %hash
+t4.color.10=Dim x As Integer : MsgBox "</span><span style="color:#000000;background-color:#fffbf0">hi</span><span style="color:#800040;background-color:#fffbf0">" ' comment
+t4.color.11=[section] key=value ; ini comment
+t4.color.12=　全角スペース<TAB>TAB 末尾空白   
+t4.color.13=SELECT * FROM t WHERE a = 'x'; -- end
+t4.color.14=       IDENTIFICATION DIVISION.
+t4.color.15=      * cobol comment
+t4.color.16=mov eax, 1 ; asm comment
+t4.color.17={\rtf1\ansi hello} BEGIN END
+t4.color.18=@echo off &amp; set X=1 &amp; goto :label
+t4.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t4.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t5.info=tab=4 lines=19/19 txt=0 cpp=0
+t5.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash <span style="color:#408080;background-color:#fffbf0">' vb % tex
+t5.color.2=REM batch remark
+t5.color.3=/* multi
+t5.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t5.color.5=int main(void) { return 0x1F + 12.5e3 + 077; } if else while for begin end select from where
+t5.color.6="double \"esc\" str" '</span><span style="color:#000000;background-color:#fffbf0">single </span><span style="color:#408080;background-color:#fffbf0">''</span><span style="color:#000000;background-color:#fffbf0">sq</span><span style="color:#408080;background-color:#fffbf0">''</span><span style="color:#000000;background-color:#fffbf0"> str</span><span style="color:#408080;background-color:#fffbf0">' `back` "open
+t5.color.7=&lt;a href="http://example.com/x"&gt;link&lt;/a&gt; &amp;amp; mail@example.com
+t5.color.8=\section{Title} $x^2$ \begin{document}
+t5.color.9=def f(self): print("x") ; my $v = @a; sub name {} %hash
+t5.color.10=Dim x As Integer : MsgBox "hi" '</span><span style="color:#000000;background-color:#fffbf0"> comment
+t5.color.11=[section] key=value ; ini comment
+t5.color.12=　全角スペース<TAB>TAB 末尾空白   
+t5.color.13=</span><span style="color:#0000ff;background-color:#fffbf0">SELECT</span><span style="color:#000000;background-color:#fffbf0"> * </span><span style="color:#0000ff;background-color:#fffbf0">FROM</span><span style="color:#000000;background-color:#fffbf0"> t WHERE a = </span><span style="color:#408080;background-color:#fffbf0">'x'</span><span style="color:#000000;background-color:#fffbf0">; -- end
+t5.color.14=       </span><span style="color:#0000ff;background-color:#fffbf0">IDENTIFICATION</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">DIVISION</span><span style="color:#000000;background-color:#fffbf0">.
+t5.color.15=      </span><span style="color:#008000;background-color:#fffbf0">* cobol comment</span><span style="color:#000000;background-color:#fffbf0">
+t5.color.16=mov eax, 1 ; asm comment
+t5.color.17={\rtf1\ansi hello} BEGIN </span><span style="color:#0000ff;background-color:#fffbf0">END</span><span style="color:#000000;background-color:#fffbf0">
+t5.color.18=@echo off &amp; set X=1 &amp; goto :label
+t5.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t5.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t6.info=tab=4 lines=19/19 txt=0 cpp=0
+t6.color.1=<pre style="background-color:#fffbf0"><span style="color:#008000;background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash ' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t6.color.2=REM batch remark
+t6.color.3=</span><span style="color:#008000;background-color:#fffbf0">/* multi
+t6.color.4=line */</span><span style="color:#000000;background-color:#fffbf0"> { pascal } (* pas *) &lt;!-- html --&gt; x
+t6.color.5=</span><span style="color:#0000ff;background-color:#fffbf0">int</span><span style="color:#000000;background-color:#fffbf0"> main(</span><span style="color:#0000ff;background-color:#fffbf0">void</span><span style="color:#000000;background-color:#fffbf0">) { </span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0x1F</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">12.5e3</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">077</span><span style="color:#000000;background-color:#fffbf0">; } </span><span style="color:#0000ff;background-color:#fffbf0">if</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">else</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">while</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">for</span><span style="color:#000000;background-color:#fffbf0"> begin end select from where
+t6.color.6=</span><span style="color:#800040;background-color:#fffbf0">"double \"esc\" str"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#408080;background-color:#fffbf0">'single ''sq'' str'</span><span style="color:#000000;background-color:#fffbf0"> `back` "open
+t6.color.7=&lt;a href=</span><span style="color:#800040;background-color:#fffbf0">"http://example.com/x"</span><span style="color:#000000;background-color:#fffbf0">&gt;link&lt;/a&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t6.color.8=\section{Title} $x^</span><span style="color:#eb0000;background-color:#fffbf0">2</span><span style="color:#000000;background-color:#fffbf0">$ \begin{document}
+t6.color.9=def f(self): print(</span><span style="color:#800040;background-color:#fffbf0">"x"</span><span style="color:#000000;background-color:#fffbf0">) ; my $v = @a; sub name {} %hash
+t6.color.10=Dim x As Integer : MsgBox </span><span style="color:#800040;background-color:#fffbf0">"hi"</span><span style="color:#000000;background-color:#fffbf0"> ' comment
+t6.color.11=[section] key=value ; ini comment
+t6.color.12=　全角スペース<TAB>TAB 末尾空白   
+t6.color.13=SELECT * FROM t WHERE a = </span><span style="color:#408080;background-color:#fffbf0">'x'</span><span style="color:#000000;background-color:#fffbf0">; -- end
+t6.color.14=       IDENTIFICATION DIVISION.
+t6.color.15=      * cobol comment
+t6.color.16=mov eax, </span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> ; asm comment
+t6.color.17={\rtf1\ansi hello} BEGIN END
+t6.color.18=@echo off &amp; set X=</span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> &amp; </span><span style="color:#0000ff;background-color:#fffbf0">goto</span><span style="color:#000000;background-color:#fffbf0"> :label
+t6.color.19=TODO FIXME </span><span style="color:#eb0000;background-color:#fffbf0">123</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">4.5</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">-6</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">1e10</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0</span><span style="color:#000000;background-color:#fffbf0">b101 abc_def</span></pre>
+t6.typed=int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>}<CRLF><TAB>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t7.info=tab=4 lines=19/19 txt=0 cpp=0
+t7.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql <span style="color:#008000;background-color:#fffbf0">; asm # hash ' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t7.color.2=REM batch remark
+t7.color.3=/* multi
+t7.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t7.color.5=int main(void) { return </span><span style="color:#eb0000;background-color:#fffbf0">0x1F</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">12.5e3</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">077</span><span style="color:#008000;background-color:#fffbf0">; } if else while for begin end select from where</span><span style="color:#000000;background-color:#fffbf0">
+t7.color.6=</span><span style="color:#800040;background-color:#fffbf0">"double \"esc\" str"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#408080;background-color:#fffbf0">'single ''sq'' str'</span><span style="color:#000000;background-color:#fffbf0"> `back` </span><span style="color:#800040;background-color:#fffbf0">"open
+t7.color.7=&lt;a href="</span><span style="color:#0000ff;background-color:#fffbf0"><u>http://example.com/x</u></span><span style="color:#800040;background-color:#fffbf0">"&gt;link&lt;/a&gt; &amp;amp; mail@example.com
+t7.color.8=\section{Title} $x^2$ \begin{document}
+t7.color.9=def f(self): print("</span><span style="color:#000000;background-color:#fffbf0">x</span><span style="color:#800040;background-color:#fffbf0">") ; my $v = @a; sub name {} %hash
+t7.color.10=Dim x As Integer : MsgBox "</span><span style="color:#000000;background-color:#fffbf0">hi</span><span style="color:#800040;background-color:#fffbf0">" ' comment
+t7.color.11=[section] key=value ; ini comment
+t7.color.12=　全角スペース<TAB>TAB 末尾空白   
+t7.color.13=SELECT * FROM t WHERE a = 'x'; -- end
+t7.color.14=       IDENTIFICATION DIVISION.
+t7.color.15=      * cobol comment
+t7.color.16=mov eax, 1 ; asm comment
+t7.color.17={\rtf1\ansi hello} BEGIN END
+t7.color.18=@echo off &amp; set X=1 &amp; goto :label
+t7.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t7.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t8.info=tab=4 lines=19/19 txt=0 cpp=0
+t8.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql ; asm <span style="color:#008000;background-color:#fffbf0"># hash ' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t8.color.2=REM batch remark
+t8.color.3=/* multi
+t8.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t8.color.5=</span><span style="color:#0000ff;background-color:#fffbf0">int</span><span style="color:#000000;background-color:#fffbf0"> main(void) { </span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> 0x1F + 12.5e3 + 077; } </span><span style="color:#0000ff;background-color:#fffbf0">if</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">else</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">while</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">for</span><span style="color:#000000;background-color:#fffbf0"> begin end select from where
+t8.color.6=</span><span style="color:#800040;background-color:#fffbf0">"double \"esc\" str"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#408080;background-color:#fffbf0">'single ''sq'' str'</span><span style="color:#000000;background-color:#fffbf0"> `back` </span><span style="color:#800040;background-color:#fffbf0">"open
+t8.color.7=&lt;a href="</span><span style="color:#0000ff;background-color:#fffbf0"><u>http://example.com/x</u></span><span style="color:#800040;background-color:#fffbf0">"&gt;link&lt;/a&gt; &amp;amp; mail@example.com
+t8.color.8=\section{Title} $x^2$ \begin{document}
+t8.color.9=def f(self): print("</span><span style="color:#000000;background-color:#fffbf0">x</span><span style="color:#800040;background-color:#fffbf0">") ; my $v = @a; sub name {} %hash
+t8.color.10=Dim x As Integer : MsgBox "</span><span style="color:#000000;background-color:#fffbf0">hi</span><span style="color:#800040;background-color:#fffbf0">" ' comment
+t8.color.11=[section] key=value ; ini comment
+t8.color.12=　全角スペース<TAB>TAB 末尾空白   
+t8.color.13=SELECT * FROM t WHERE a = 'x'; -- end
+t8.color.14=       IDENTIFICATION DIVISION.
+t8.color.15=      * cobol comment
+t8.color.16=mov eax, 1 ; asm comment
+t8.color.17={\rtf1\ansi hello} BEGIN END
+t8.color.18=@echo off &amp; set X=1 &amp; goto :label
+t8.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t8.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t9.info=tab=4 lines=19/19 txt=0 cpp=0
+t9.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash <span style="color:#408080;background-color:#fffbf0">' vb % tex
+t9.color.2=REM batch remark
+t9.color.3=/* multi
+t9.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t9.color.5=int main(void) { return 0x1F + 12.5e3 + 077; } if else while for begin end select from where
+t9.color.6="double \"esc\" str" '</span><span style="color:#000000;background-color:#fffbf0">single </span><span style="color:#408080;background-color:#fffbf0">''</span><span style="color:#000000;background-color:#fffbf0">sq</span><span style="color:#408080;background-color:#fffbf0">''</span><span style="color:#000000;background-color:#fffbf0"> str</span><span style="color:#408080;background-color:#fffbf0">' `back` "open
+t9.color.7=&lt;a href="http://example.com/x"&gt;link&lt;/a&gt; &amp;amp; mail@example.com
+t9.color.8=\section{Title} $x^2$ \begin{document}
+t9.color.9=def f(self): print("x") ; my $v = @a; sub name {} %hash
+t9.color.10=Dim x As Integer : MsgBox "hi" '</span><span style="color:#000000;background-color:#fffbf0"> comment
+t9.color.11=[section] key=value ; ini comment
+t9.color.12=　全角スペース<TAB>TAB 末尾空白   
+t9.color.13=SELECT * FROM t WHERE a = </span><span style="color:#408080;background-color:#fffbf0">'x'</span><span style="color:#000000;background-color:#fffbf0">; -- end
+t9.color.14=       IDENTIFICATION DIVISION.
+t9.color.15=      * cobol comment
+t9.color.16=mov eax, 1 ; asm comment
+t9.color.17={\rtf1\ansi hello} BEGIN END
+t9.color.18=</span><span style="color:#0000ff;background-color:#fffbf0">@echo</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">off</span><span style="color:#000000;background-color:#fffbf0"> &amp; </span><span style="color:#0000ff;background-color:#fffbf0">set</span><span style="color:#000000;background-color:#fffbf0"> X=1 &amp; </span><span style="color:#0000ff;background-color:#fffbf0">goto</span><span style="color:#000000;background-color:#fffbf0"> :label
+t9.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t9.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t10.info=tab=4 lines=19/19 txt=0 cpp=0
+t10.color.1=<pre style="background-color:#fffbf0"><span style="color:#008000;background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash ' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t10.color.2=REM batch remark
+t10.color.3=/* multi
+t10.color.4=line */ </span><span style="color:#008000;background-color:#fffbf0">{ pascal }</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#008000;background-color:#fffbf0">(* pas *)</span><span style="color:#000000;background-color:#fffbf0"> &lt;!-- html --&gt; x
+t10.color.5=int main(void) </span><span style="color:#008000;background-color:#fffbf0">{ return 0x1F + 12.5e3 + 077; }</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">if</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">else</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">while</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">for</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">begin</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">end</span><span style="color:#000000;background-color:#fffbf0"> select from where
+t10.color.6=</span><span style="color:#800040;background-color:#fffbf0">"double \"</span><span style="color:#000000;background-color:#fffbf0">esc\</span><span style="color:#800040;background-color:#fffbf0">" str"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#408080;background-color:#fffbf0">'single ''sq'' str'</span><span style="color:#000000;background-color:#fffbf0"> `back` "open
+t10.color.7=&lt;a href=</span><span style="color:#800040;background-color:#fffbf0">"http://example.com/x"</span><span style="color:#000000;background-color:#fffbf0">&gt;link&lt;/a&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t10.color.8=\section</span><span style="color:#008000;background-color:#fffbf0">{Title}</span><span style="color:#000000;background-color:#fffbf0"> $x^</span><span style="color:#eb0000;background-color:#fffbf0">2</span><span style="color:#000000;background-color:#fffbf0">$ \begin</span><span style="color:#008000;background-color:#fffbf0">{document}</span><span style="color:#000000;background-color:#fffbf0">
+t10.color.9=def f(self): print(</span><span style="color:#800040;background-color:#fffbf0">"x"</span><span style="color:#000000;background-color:#fffbf0">) ; my $v = @a; sub name </span><span style="color:#008000;background-color:#fffbf0">{}</span><span style="color:#000000;background-color:#fffbf0"> %hash
+t10.color.10=Dim x </span><span style="color:#0000ff;background-color:#fffbf0">As</span><span style="color:#000000;background-color:#fffbf0"> Integer : MsgBox </span><span style="color:#800040;background-color:#fffbf0">"hi"</span><span style="color:#000000;background-color:#fffbf0"> ' comment
+t10.color.11=[section] key=value ; ini comment
+t10.color.12=　全角スペース<TAB>TAB 末尾空白   
+t10.color.13=SELECT * FROM t WHERE a = </span><span style="color:#408080;background-color:#fffbf0">'x'</span><span style="color:#000000;background-color:#fffbf0">; -- </span><span style="color:#0000ff;background-color:#fffbf0">end</span><span style="color:#000000;background-color:#fffbf0">
+t10.color.14=       IDENTIFICATION DIVISION.
+t10.color.15=      * cobol comment
+t10.color.16=mov eax, </span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> ; </span><span style="color:#0000ff;background-color:#fffbf0">asm</span><span style="color:#000000;background-color:#fffbf0"> comment
+t10.color.17=</span><span style="color:#008000;background-color:#fffbf0">{\rtf1\ansi hello}</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">BEGIN</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">END</span><span style="color:#000000;background-color:#fffbf0">
+t10.color.18=@echo off &amp; </span><span style="color:#0000ff;background-color:#fffbf0">set</span><span style="color:#000000;background-color:#fffbf0"> X=</span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> &amp; </span><span style="color:#0000ff;background-color:#fffbf0">goto</span><span style="color:#000000;background-color:#fffbf0"> :</span><span style="color:#0000ff;background-color:#fffbf0">label</span><span style="color:#000000;background-color:#fffbf0">
+t10.color.19=TODO FIXME </span><span style="color:#eb0000;background-color:#fffbf0">123</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">4.5</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">-6</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">1e10</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0</span><span style="color:#000000;background-color:#fffbf0">b101 abc_def</span></pre>
+t10.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t11.info=tab=4 lines=19/19 txt=0 cpp=0
+t11.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash ' vb <span style="color:#008000;background-color:#fffbf0">% tex</span><span style="color:#000000;background-color:#fffbf0">
+t11.color.2=REM batch remark
+t11.color.3=/* multi
+t11.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t11.color.5=int main(void) { return 0x1F + 12.5e3 + 077; } if else while for begin end select from where
+t11.color.6="double \"esc\" str" 'single ''sq'' str' `back` "open
+t11.color.7=&lt;a href="</span><span style="color:#0000ff;background-color:#fffbf0"><u>http://example.com/x</u></span><span style="color:#000000;background-color:#fffbf0">"&gt;link&lt;/a&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t11.color.8=</span><span style="color:#0000ff;background-color:#fffbf0">\section</span><span style="color:#000000;background-color:#fffbf0">{Title} $x^2$ </span><span style="color:#0000ff;background-color:#fffbf0">\begin</span><span style="color:#000000;background-color:#fffbf0">{</span><span style="color:#ff8000;background-color:#fffbf0">document</span><span style="color:#000000;background-color:#fffbf0">}
+t11.color.9=def f(self): print("x") ; my $v = @a; sub name {} </span><span style="color:#008000;background-color:#fffbf0">%hash</span><span style="color:#000000;background-color:#fffbf0">
+t11.color.10=Dim x As Integer : MsgBox "hi" ' comment
+t11.color.11=[section] key=value ; ini comment
+t11.color.12=　全角スペース<TAB>TAB 末尾空白   
+t11.color.13=SELECT * FROM t WHERE a = 'x'; -- end
+t11.color.14=       IDENTIFICATION DIVISION.
+t11.color.15=      * cobol comment
+t11.color.16=mov eax, 1 ; asm comment
+t11.color.17={\rtf1\ansi hello} BEGIN END
+t11.color.18=@echo off &amp; set X=1 &amp; goto :label
+t11.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t11.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t12.info=tab=4 lines=19/19 txt=0 cpp=0
+t12.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql ; asm <span style="color:#008000;background-color:#fffbf0"># hash ' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t12.color.2=REM batch remark
+t12.color.3=/* multi
+t12.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t12.color.5=</span><span style="color:#0000ff;background-color:#fffbf0">int</span><span style="color:#000000;background-color:#fffbf0"> main(void) { </span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0x1F</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">12.5e3</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">077</span><span style="color:#000000;background-color:#fffbf0">; } </span><span style="color:#0000ff;background-color:#fffbf0">if</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">else</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">while</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">for</span><span style="color:#000000;background-color:#fffbf0"> begin end </span><span style="color:#0000ff;background-color:#fffbf0">select</span><span style="color:#000000;background-color:#fffbf0"> from where
+t12.color.6=</span><span style="color:#800040;background-color:#fffbf0">"double \"esc\" str"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#408080;background-color:#fffbf0">'single ''sq'' str'</span><span style="color:#000000;background-color:#fffbf0"> `back` "</span><span style="color:#0000ff;background-color:#fffbf0">open</span><span style="color:#000000;background-color:#fffbf0">
+t12.color.7=&lt;a href=</span><span style="color:#800040;background-color:#fffbf0">"http://example.com/x"</span><span style="color:#000000;background-color:#fffbf0">&gt;</span><span style="color:#0000ff;background-color:#fffbf0">link</span><span style="color:#000000;background-color:#fffbf0">&lt;/a&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t12.color.8=\section{Title} $x^</span><span style="color:#eb0000;background-color:#fffbf0">2</span><span style="color:#000000;background-color:#fffbf0">$ \begin{document}
+t12.color.9=def f(self): </span><span style="color:#0000ff;background-color:#fffbf0">print</span><span style="color:#000000;background-color:#fffbf0">(</span><span style="color:#800040;background-color:#fffbf0">"x"</span><span style="color:#000000;background-color:#fffbf0">) ; </span><span style="color:#0000ff;background-color:#fffbf0">my</span><span style="color:#000000;background-color:#fffbf0"> $v = @a; </span><span style="color:#0000ff;background-color:#fffbf0">sub</span><span style="color:#000000;background-color:#fffbf0"> name {} %hash
+t12.color.10=Dim x As Integer : MsgBox </span><span style="color:#800040;background-color:#fffbf0">"hi"</span><span style="color:#000000;background-color:#fffbf0"> ' comment
+t12.color.11=[section] key=value ; ini comment
+t12.color.12=　全角スペース<TAB>TAB 末尾空白   
+t12.color.13=SELECT * FROM t WHERE a = </span><span style="color:#408080;background-color:#fffbf0">'x'</span><span style="color:#000000;background-color:#fffbf0">; -- end
+t12.color.14=       IDENTIFICATION DIVISION.
+t12.color.15=      * cobol comment
+t12.color.16=mov eax, </span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> ; asm comment
+t12.color.17={\rtf1\ansi hello} BEGIN END
+t12.color.18=@echo off &amp; set X=</span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> &amp; </span><span style="color:#0000ff;background-color:#fffbf0">goto</span><span style="color:#000000;background-color:#fffbf0"> :label
+t12.color.19=TODO FIXME </span><span style="color:#eb0000;background-color:#fffbf0">123</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">4.5</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">-6</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">1e10</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0</span><span style="color:#000000;background-color:#fffbf0">b101 abc_def</span></pre>
+t12.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t13.info=tab=4 lines=19/19 txt=0 cpp=0
+t13.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql ; asm <span style="color:#008000;background-color:#fffbf0"># hash ' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t13.color.2=REM batch remark
+t13.color.3=/* multi
+t13.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t13.color.5=int main(void) { </span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0x1F</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">12.5e3</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">077</span><span style="color:#000000;background-color:#fffbf0">; } </span><span style="color:#0000ff;background-color:#fffbf0">if</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">else</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">while</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">for</span><span style="color:#000000;background-color:#fffbf0"> begin end select </span><span style="color:#0000ff;background-color:#fffbf0">from</span><span style="color:#000000;background-color:#fffbf0"> where
+t13.color.6=</span><span style="color:#800040;background-color:#fffbf0">"double \"esc\" str"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#408080;background-color:#fffbf0">'single ''sq'' str'</span><span style="color:#000000;background-color:#fffbf0"> `back` "open
+t13.color.7=&lt;a href=</span><span style="color:#800040;background-color:#fffbf0">"http://example.com/x"</span><span style="color:#000000;background-color:#fffbf0">&gt;link&lt;/a&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t13.color.8=\section{Title} $x^</span><span style="color:#eb0000;background-color:#fffbf0">2</span><span style="color:#000000;background-color:#fffbf0">$ \begin{document}
+t13.color.9=</span><span style="color:#0000ff;background-color:#fffbf0">def</span><span style="color:#000000;background-color:#fffbf0"> f(</span><span style="color:#0000ff;background-color:#fffbf0">self</span><span style="color:#000000;background-color:#fffbf0">): print(</span><span style="color:#800040;background-color:#fffbf0">"x"</span><span style="color:#000000;background-color:#fffbf0">) ; my $v = @a; sub name {} %hash
+t13.color.10=Dim x As Integer : MsgBox </span><span style="color:#800040;background-color:#fffbf0">"hi"</span><span style="color:#000000;background-color:#fffbf0"> ' comment
+t13.color.11=[section] key=value ; ini comment
+t13.color.12=　全角スペース<TAB>TAB 末尾空白   
+t13.color.13=SELECT * FROM t WHERE a = </span><span style="color:#408080;background-color:#fffbf0">'x'</span><span style="color:#000000;background-color:#fffbf0">; -- end
+t13.color.14=       IDENTIFICATION DIVISION.
+t13.color.15=      * cobol comment
+t13.color.16=mov eax, </span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> ; asm comment
+t13.color.17={\rtf1\ansi hello} BEGIN END
+t13.color.18=@echo off &amp; set X=</span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> &amp; goto :label
+t13.color.19=TODO FIXME </span><span style="color:#eb0000;background-color:#fffbf0">123</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">4.5</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">-6</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">1e10</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0</span><span style="color:#000000;background-color:#fffbf0">b101 abc_def</span></pre>
+t13.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t14.info=tab=4 lines=19/19 txt=0 cpp=0
+t14.color.1=<pre style="background-color:#fffbf0">// <span style="color:#ff8000;background-color:#fffbf0">line</span><span style="color:#000000;background-color:#fffbf0"> comment /* block */ -- sql ; asm # hash </span><span style="color:#008000;background-color:#fffbf0">' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t14.color.2=</span><span style="color:#0000ff;background-color:#fffbf0">REM</span><span style="color:#000000;background-color:#fffbf0"> batch remark
+t14.color.3=/* multi
+t14.color.4=</span><span style="color:#ff8000;background-color:#fffbf0">line</span><span style="color:#000000;background-color:#fffbf0"> */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t14.color.5=</span><span style="color:#ff8000;background-color:#fffbf0">int</span><span style="color:#000000;background-color:#fffbf0"> main(void) { </span><span style="color:#0000ff;background-color:#fffbf0">return</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0x1F</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">12.5e3</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">077</span><span style="color:#000000;background-color:#fffbf0">; } </span><span style="color:#0000ff;background-color:#fffbf0">if</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">else</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">while</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">for</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">begin</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">end</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">select</span><span style="color:#000000;background-color:#fffbf0"> from where
+t14.color.6=</span><span style="color:#800040;background-color:#fffbf0">"double \"</span><span style="color:#000000;background-color:#fffbf0">esc\</span><span style="color:#800040;background-color:#fffbf0">" str"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#008000;background-color:#fffbf0">'single ''sq'' str' `back` "open</span><span style="color:#000000;background-color:#fffbf0">
+t14.color.7=&lt;a href=</span><span style="color:#800040;background-color:#fffbf0">"http://example.com/x"</span><span style="color:#000000;background-color:#fffbf0">&gt;link&lt;/a&gt; &amp;amp; </span><span style="color:#0000ff;background-color:#fffbf0"><u>mail@example.com</u></span><span style="color:#000000;background-color:#fffbf0">
+t14.color.8=\section{Title} $x^</span><span style="color:#eb0000;background-color:#fffbf0">2</span><span style="color:#000000;background-color:#fffbf0">$ \begin{document}
+t14.color.9=def f(self): </span><span style="color:#ff8000;background-color:#fffbf0">print</span><span style="color:#000000;background-color:#fffbf0">(</span><span style="color:#800040;background-color:#fffbf0">"x"</span><span style="color:#000000;background-color:#fffbf0">) ; my $v = @a; </span><span style="color:#0000ff;background-color:#fffbf0">sub</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#ff8000;background-color:#fffbf0">name</span><span style="color:#000000;background-color:#fffbf0"> {} %hash
+t14.color.10=</span><span style="color:#0000ff;background-color:#fffbf0">Dim</span><span style="color:#000000;background-color:#fffbf0"> x </span><span style="color:#0000ff;background-color:#fffbf0">As</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">Integer</span><span style="color:#000000;background-color:#fffbf0"> : </span><span style="color:#ff8000;background-color:#fffbf0">MsgBox</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#800040;background-color:#fffbf0">"hi"</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#008000;background-color:#fffbf0">' comment</span><span style="color:#000000;background-color:#fffbf0">
+t14.color.11=[section] key=value ; ini comment
+t14.color.12=　全角スペース<TAB></span><span style="color:#ff8000;background-color:#fffbf0">TAB</span><span style="color:#000000;background-color:#fffbf0"> 末尾空白   
+t14.color.13=</span><span style="color:#0000ff;background-color:#fffbf0">SELECT</span><span style="color:#000000;background-color:#fffbf0"> * FROM t WHERE a = </span><span style="color:#008000;background-color:#fffbf0">'x'; -- end</span><span style="color:#000000;background-color:#fffbf0">
+t14.color.14=       IDENTIFICATION DIVISION.
+t14.color.15=      * cobol comment
+t14.color.16=mov eax, </span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> ; asm comment
+t14.color.17={\rtf1\ansi hello} </span><span style="color:#0000ff;background-color:#fffbf0">BEGIN</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#0000ff;background-color:#fffbf0">END</span><span style="color:#000000;background-color:#fffbf0">
+t14.color.18=@echo off &amp; </span><span style="color:#0000ff;background-color:#fffbf0">set</span><span style="color:#000000;background-color:#fffbf0"> X=</span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> &amp; </span><span style="color:#0000ff;background-color:#fffbf0">goto</span><span style="color:#000000;background-color:#fffbf0"> :label
+t14.color.19=TODO FIXME </span><span style="color:#eb0000;background-color:#fffbf0">123</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">4.5</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">-6</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">1e10</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0</span><span style="color:#000000;background-color:#fffbf0">b101 abc_def</span></pre>
+t14.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t15.info=tab=4 lines=19/19 txt=0 cpp=0
+t15.color.1=<pre style="background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash ' vb % tex
+t15.color.2=REM batch remark
+t15.color.3=/* multi
+t15.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t15.color.5=int main(void) { return <span style="color:#eb0000;background-color:#fffbf0">0x1F</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">12.5e3</span><span style="color:#000000;background-color:#fffbf0"> + </span><span style="color:#eb0000;background-color:#fffbf0">077</span><span style="color:#000000;background-color:#fffbf0">; } if else while for begin end select from where
+t15.color.6="double \"esc\" str" 'single ''sq'' str' `back` "open
+t15.color.7=&lt;a href="http://example.com/x"&gt;link&lt;/a&gt; &amp;amp; mail@example.com
+t15.color.8=\section{Title} $x^</span><span style="color:#eb0000;background-color:#fffbf0">2</span><span style="color:#000000;background-color:#fffbf0">$ \begin{document}
+t15.color.9=def f(self): print("x") ; my $v = @a; sub name {} %hash
+t15.color.10=Dim x As Integer : MsgBox "hi" ' comment
+t15.color.11=[section] key=value ; ini comment
+t15.color.12=　全角スペース<TAB>TAB 末尾空白   
+t15.color.13=SELECT * FROM t WHERE a = 'x'; -- end
+t15.color.14=       IDENTIFICATION DIVISION.
+t15.color.15=      * cobol comment
+t15.color.16=mov eax, </span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> ; asm comment
+t15.color.17={\rtf1\ansi hello} BEGIN END
+t15.color.18=@echo off &amp; set X=</span><span style="color:#eb0000;background-color:#fffbf0">1</span><span style="color:#000000;background-color:#fffbf0"> &amp; goto :label
+t15.color.19=TODO FIXME </span><span style="color:#eb0000;background-color:#fffbf0">123</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">4.5</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">-6</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">1e10</span><span style="color:#000000;background-color:#fffbf0"> </span><span style="color:#eb0000;background-color:#fffbf0">0</span><span style="color:#000000;background-color:#fffbf0">b101 abc_def</span></pre>
+t15.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
+t16.info=tab=4 lines=19/19 txt=0 cpp=0
+t16.color.1=<pre style="background-color:#fffbf0"><span style="color:#008000;background-color:#fffbf0">// line comment /* block */ -- sql ; asm # hash ' vb % tex</span><span style="color:#000000;background-color:#fffbf0">
+t16.color.2=REM batch remark
+t16.color.3=/* multi
+t16.color.4=line */ { pascal } (* pas *) &lt;!-- html --&gt; x
+t16.color.5=int main(void) { return 0x1F + 12.5e3 + 077</span><span style="color:#008000;background-color:#fffbf0">; } if else while for begin end select from where</span><span style="color:#000000;background-color:#fffbf0">
+t16.color.6="double \"esc\" str" 'single ''sq'' str' `back` "open
+t16.color.7=&lt;a href="</span><span style="color:#0000ff;background-color:#fffbf0"><u>http://example.com/x</u></span><span style="color:#000000;background-color:#fffbf0">"&gt;link&lt;/a&gt; &amp;amp</span><span style="color:#008000;background-color:#fffbf0">; mail@example.com</span><span style="color:#000000;background-color:#fffbf0">
+t16.color.8=\section{Title} $x^2$ \begin{document}
+t16.color.9=def f(self): print("x") </span><span style="color:#008000;background-color:#fffbf0">; my $v = @a; sub name {} %hash</span><span style="color:#000000;background-color:#fffbf0">
+t16.color.10=Dim x As Integer : MsgBox "hi" ' comment
+t16.color.11=[section] key=value </span><span style="color:#008000;background-color:#fffbf0">; ini comment</span><span style="color:#000000;background-color:#fffbf0">
+t16.color.12=　全角スペース<TAB>TAB 末尾空白   
+t16.color.13=SELECT * FROM t WHERE a = 'x'</span><span style="color:#008000;background-color:#fffbf0">; -- end</span><span style="color:#000000;background-color:#fffbf0">
+t16.color.14=       IDENTIFICATION DIVISION.
+t16.color.15=      * cobol comment
+t16.color.16=mov eax, 1 </span><span style="color:#008000;background-color:#fffbf0">; asm comment</span><span style="color:#000000;background-color:#fffbf0">
+t16.color.17={\rtf1\ansi hello} BEGIN END
+t16.color.18=@echo off &amp; set X=1 &amp; goto :label
+t16.color.19=TODO FIXME 123 4.5 -6 1e10 0b101 abc_def</span></pre>
+t16.typed=int f() {<CRLF>if (a) {<CRLF>b;<CRLF>}<CRLF>s = "{";<CRLF>}<CRLF>  sp<CRLF>  <TAB>tab<CRLF>  <TAB>　zen<CRLF>  <TAB>　end<CRLF>  <TAB>　 @11:5
