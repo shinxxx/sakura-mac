@@ -157,6 +157,14 @@ final class Step78Tests: XCTestCase {
         assertCaret(0, 2, "原版 @1:3")
     }
 
+    func testBeginSelectionBeyondLineEndSelectsNothing() {
+        load(Self.base)
+        XCTAssertTrue(runJS(beyond))
+        view.beginSelection(nil)
+        XCTAssertNil(view.selection, "F6 の直後：起点もキャレットも行末より右の同じ所（code-review）")
+        view.beginSelection(nil)
+    }
+
     // MARK: - 4：やり直しのカーソル
 
     func testRedoIndentPutsCaretAtCommandEnd() {
@@ -196,6 +204,11 @@ final class Step78Tests: XCTestCase {
             lefts.append(view.caret.column)
         }
         XCTAssertEqual(lefts, [9, 6, 4, 3, 2, 1, 0], "原版 77W mix@*.left")
+    }
+
+    func testOverwriteCaretWidthIsOneOriginalCharacter() {
+        load("ﾅﾞx")
+        XCTAssertEqual(view.caretCharWidth, view.charWidth, accuracy: 0.5, "ﾅ だけの幅（ﾞ は別の字）")
     }
 
     func testDeleteAndBackSpaceRemoveOneOriginalCharacter() {

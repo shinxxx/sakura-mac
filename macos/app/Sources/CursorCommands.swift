@@ -701,6 +701,7 @@ extension EditorTextView {
         if !hasSelection {
             isBoxSelection = false
             selectionAnchor = caret
+            selectionAnchorLayout = caretLayoutOverride	// 第 78 步：行末より右なら起点もそこ（選択にはならない）
         }
         selectingLock.toggle()
     }

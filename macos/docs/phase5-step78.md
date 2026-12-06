@@ -12,10 +12,13 @@
 
 ## code-review 的结果
 
-（合并前填写）
+合并前用 `/code-review`（medium）审查了这个 PR，找到 2 处，都修了：
+
+- 自由光标模式下点击行末以后、或在那里按 F6 后，起点和光标在同一位置，却被当成「选择包括改行」（输入会把下一行连上来）→ 只在起点的排版位置真的在光标前面、而且起点不在行末以后时才包括改行；点击和 F6 也记下起点的排版位置（测试 `testBeginSelectionBeyondLineEndSelectsNothing`）。
+- ←→ 改成原版的字符单位后，鼠标点击的位置和上書き模式的光标宽度还按字形 → 也改成原版的单位（测试 `testOverwriteCaretWidthIsOneOriginalCharacter`）。
 
 ## 这一步新增・修改的文件
 
 - `macos/docs/phase5-step78.md`（本文件）
 - `macos/app/Tests/Step78Tests.swift`（新增）
-- `macos/app/Sources/EditorTextView.swift`、`LineEditCommands.swift`、`CursorCommands.swift`
+- `macos/app/Sources/EditorTextView.swift`、`LineEditCommands.swift`、`CursorCommands.swift`、`ModeCommands.swift`

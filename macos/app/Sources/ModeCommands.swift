@@ -57,7 +57,7 @@ extension EditorTextView {
         guard c.index < text.length, c.index + 1 < r.xs.count else { return charWidth }
         let ch = text.character(at: c.index)
         if ch == 0x09 || ch == 0x0A || ch == 0x0D { return charWidth }
-        let end = NSMaxRange(text.rangeOfComposedCharacterSequence(at: c.index))
+        let end = NSMaxRange(Self.originalCharacterRange(text, at: c.index))
         return max(1, r.xs[min(end, r.xs.count - 1)] - r.xs[c.index])
     }
 

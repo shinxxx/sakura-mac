@@ -907,7 +907,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             result = (x - left) > (right - left) / 2 ? lo + 1 : lo
         }
         if result < length {
-            result = current.text.rangeOfComposedCharacterSequence(at: result).location
+            result = Self.originalCharacterRange(current.text, at: result).location	// 第 78 步：原版の文字の単位（←→ と同じ）
         }
         return result
     }
@@ -1014,7 +1014,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard let anchor = selectionAnchor, !isBoxSelection else { return nil }
         // 第 78 步：キャレットが改行のある行の行末より右（caretLayoutOverride）で、選択の終わりのとき、
         // 原版はロジック位置が改行の中・後ろになり、選択は改行を含む（コピーは改行で終わる・切り取りは次の行とつながる）
-        if Self.less(anchor, caret) || Self.same(anchor, caret), let o = caretLayoutOverride, o.line < document.layoutLineCount,
+        // 起点のレイアウト位置がキャレットより前のときだけ（クリック・F6 の直後は起点もキャレットも行末より右の同じ所で、選択はない）
+        if let o = caretLayoutOverride, let a = selectionAnchorLayoutPosition, a.line < o.line || (a.line == o.line && a.x < o.x), !isBeyondLineEnd(a),
+           o.line < document.layoutLineCount,
            caret.line < lineCount, caret.column == lineLength(caret.line), document.eol(ofLine: caret.line) != .none,
            row(o.line).eol != .none, isBeyondLineEnd(o) {
             return EditorRange(from: anchor, to: EditorPosition(line: caret.line + 1, column: 0))
@@ -2375,6 +2377,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         } else {
             moveCaret(to: point)
             selectionAnchor = caret		// 拖动时从这里开始选择
+            selectionAnchorLayout = caretLayoutOverride	// 第 78 步：行末より右をクリックしたら起点もそこ（選択にはならない）
             selectClickedURL()
         }
         needsDisplay = true
