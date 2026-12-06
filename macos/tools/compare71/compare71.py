@@ -56,8 +56,30 @@ def win_name(k, mac_keys):
             return n + k[len(base):]
     return (names[0] if names else '#%d' % i) + k[len(base):]
 
+# Mac 版の検索・置換・ジャンプ・文字コードの指定は独自の ID（SearchDialogs.swift 等）。原版の ID に直して比べる
+ALIAS = {
+    'findText': 'IDC_COMBO_TEXT', 'findWord': 'IDC_CHK_WORD', 'findCase': 'IDC_CHK_LOHICASE', 'findRegex': 'IDC_CHK_REGULAREXP',
+    'findRegexVersion': 'IDC_STATIC_JRE32VER', 'findNotify': 'IDC_CHECK_NOTIFYNOTFOUND', 'findAutoClose': 'IDC_CHECK_bAutoCloseDlgFind',
+    'findSearchAll': 'IDC_CHECK_SEARCHALL', 'findPrev': 'IDC_BUTTON_SEARCHPREV', 'findNext': 'IDC_BUTTON_SEARCHNEXT',
+    'findMark': 'IDC_BUTTON_SETMARK', 'findCancel': 'IDCANCEL', 'findHelp': 'IDC_BUTTON_HELP',
+    'replaceText': 'IDC_COMBO_TEXT', 'replaceText2': 'IDC_COMBO_TEXT2', 'replacePaste': 'IDC_CHK_PASTE', 'replaceWord': 'IDC_CHK_WORD',
+    'replaceCase': 'IDC_CHK_LOHICASE', 'replaceRegex': 'IDC_CHK_REGULAREXP', 'replaceRegexVersion': 'IDC_STATIC_JRE32VER',
+    'replaceConsecutive': 'IDC_CHECK_CONSECUTIVEALL', 'replaceNotify': 'IDC_CHECK_NOTIFYNOTFOUND',
+    'replaceAutoClose': 'IDC_CHECK_bAutoCloseDlgReplace', 'replaceSearchAll': 'IDC_CHECK_SEARCHALL',
+    'replaceTargetSelection': 'IDC_RADIO_REPLACE', 'replaceTargetInsert': 'IDC_RADIO_INSERT', 'replaceTargetAdd': 'IDC_RADIO_ADD',
+    'replaceTargetDeleteLine': 'IDC_RADIO_LINEDELETE', 'replaceSelectedArea': 'IDC_RADIO_SELECTEDAREA', 'replaceAllArea': 'IDC_RADIO_ALLAREA',
+    'replacePrev': 'IDC_BUTTON_SEARCHPREV', 'replaceNext': 'IDC_BUTTON_SEARCHNEXT', 'replaceMark': 'IDC_BUTTON_SETMARK',
+    'replaceOne': 'IDC_BUTTON_REPALCE', 'replaceAll': 'IDC_BUTTON_REPALCEALL', 'replaceCancel': 'IDCANCEL', 'replaceHelp': 'IDC_BUTTON_HELP',
+    'jumpLine': 'IDC_EDIT_LINENUM', 'jumpLineSpin': 'IDC_SPIN_LINENUM', 'jumpLayout': 'IDC_RADIO_LINENUM_LAYOUT', 'jumpCRLF': 'IDC_RADIO_LINENUM_CRLF',
+    'jumpPlsql': 'IDC_CHECK_PLSQL', 'jumpPlsqlLine': 'IDC_EDIT_PLSQL_E1', 'jumpPlsqlLineSpin': 'IDC_SPIN_PLSQL_E1',
+    'jumpPlsqlBlocks': 'IDC_COMBO_PLSQLBLOCKS', 'jumpOK': 'IDC_BUTTON_JUMP', 'jumpCancel': 'IDCANCEL', 'jumpHelp': 'IDC_BUTTON_HELP',
+    'encoding': 'IDC_COMBO_CHARSET', 'codePage': 'IDC_CHECK_CP', 'bom': 'IDC_CHECK_BOM',
+}
+
 def mac_name(k):
     base = k.rstrip("'")
+    if base in ALIAS:
+        return ALIAS[base] + k[len(base):]
     if base.startswith('S:'):
         return 'S:' + norm(base[2:]) + k[len(base):]
     return k
@@ -87,12 +109,13 @@ def main():
             if mp is None:
                 rows.append((name, wp['title'], '', '', '', 'ページあり', 'ページなし'))
                 continue
-            mac_keys = set(k.rstrip("'") for k in mp['base'])
+            mac_keys = set(mac_name(k).rstrip("'") for k in mp['base'])
             # 文字で対にする（Mac 独自の ID・アクセスキーのない文字）
-            mloose = {loose(k): k for k in mp['base']}
+            mloose = {loose(mac_name(k)): mac_name(k) for k in mp['base']}
+            mb0 = {mac_name(k) for k in mp['base']}
             def wn(k):
                 n = win_name(k, mac_keys)
-                if n not in mp['base'] and n.startswith('S:') and loose(n) in mloose:
+                if n not in mb0 and n.startswith('S:') and loose(n) in mloose:
                     return mloose[loose(n)]
                 return n
             mb = {mac_name(k): v for k, v in mp['base'].items()}
@@ -125,6 +148,13 @@ def main():
                         continue	# Mac にない控件（第 64 步で比べた）
                     if a is None and b is not None and k in wb:
                         a = None
+                    # チェックはボタンだけ比べる（Mac のドロップダウンは NSButton なので state が入る）。操作した控件のチェックは比べる
+                    if k != key[0]:
+                        a2 = a[:2] if a else None
+                        b2 = b[:2] if b else None
+                        if a and b is None and k in mb and mb[k][:2] == a2: continue
+                        if b and a is None and k in wb and wb[k][:2] == b2: continue
+                        if a2 == b2: continue
                     if a != b:
                         # 片方だけ変わった。変わらなかった方は今の状態を「変わらない」と書く
                         rows.append((name, wp['title'], key[0], ' '.join(key[1:]), k,
