@@ -117,7 +117,7 @@ function State([IntPtr]$page) {
     }
     return $st
 }
-function Diff($before, $after) {
+function Diff-State($before, $after) {
     $d = @()
     foreach ($k in $after.Keys) {
         if (-not $before.Contains($k)) { $d += "$k=$($after[$k])" }
@@ -202,7 +202,7 @@ function Toggle-Page([IntPtr]$dlg, [IntPtr]$page, $lines) {
             $pop = Close-Popups $known
             $after = State $page
             $lines.Add("toggle $key $kind")
-            $lines.Add('  ' + (Diff $before $after))
+            $lines.Add('  ' + (Diff-State $before $after))
             if ($pop) { $lines.Add("  popup $pop") }
             # 元に戻す：チェックはもう一度（3 状態は元に戻るまで）、ラジオは前に選ばれていたものを押す
             if ($kind -eq 'check') {
@@ -229,7 +229,7 @@ function Toggle-Page([IntPtr]$dlg, [IntPtr]$page, $lines) {
                 $pop = Close-Popups $known
                 $after = State $page
                 $lines.Add("toggle $key combo $i")
-                $lines.Add('  ' + (Diff $before $after))
+                $lines.Add('  ' + (Diff-State $before $after))
                 if ($pop) { $lines.Add("  popup $pop") }
                 Select-Combo $page $c $sel
                 Close-Popups $known | Out-Null

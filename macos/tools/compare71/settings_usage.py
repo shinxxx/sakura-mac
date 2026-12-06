@@ -83,26 +83,31 @@ def count(name, corpus, word=True):
             hits[os.path.relpath(p, ROOT)] += n
     return hits
 
-rows = []
-for m, s in members.items():
-    w = count(m, W)
-    mu = count(m, MU)
-    mo = count(m, MO)
-    for a in accessor.get(m, []):
-        w.update(count(a, W)); mu.update(count(a, MU)); mo.update(count(a, MO))
-    if not w:
-        continue
-    key = inikey.get(m, '')
-    sw = collections.Counter()
-    if key:
-        k = count('"' + key + '"', {p: t for p, t in MO.items() if p.endswith('.swift') and not SETTINGS_UI.search(p)}, word=False)
-        sw.update(k)
-    if mu or mo or sw:
-        continue
-    rows.append((m, key, s, ', '.join('%s(%d)' % (os.path.relpath(os.path.join(ROOT, p), CORE) if p.startswith('sakura_core') else p, n) for p, n in w.most_common(4))))
-out = sys.argv[1] if len(sys.argv) > 1 else '-'
-f = open(out, 'w', encoding='utf-8') if out != '-' else sys.stdout
-f.write('member\tini\tstruct\twindows_uses\n')
-for r in rows:
-    f.write('\t'.join(r) + '\n')
-print('%d members, %d candidates' % (len(members), len(rows)), file=sys.stderr)
+def main():
+    rows = []
+    for m, s in members.items():
+        w = count(m, W)
+        mu = count(m, MU)
+        mo = count(m, MO)
+        for a in accessor.get(m, []):
+            w.update(count(a, W)); mu.update(count(a, MU)); mo.update(count(a, MO))
+        if not w:
+            continue
+        key = inikey.get(m, '')
+        sw = collections.Counter()
+        if key:
+            k = count('"' + key + '"', {p: t for p, t in MO.items() if p.endswith('.swift') and not SETTINGS_UI.search(p)}, word=False)
+            sw.update(k)
+        if mu or mo or sw:
+            continue
+        rows.append((m, key, s, ', '.join('%s(%d)' % (os.path.relpath(os.path.join(ROOT, p), CORE) if p.startswith('sakura_core') else p, n) for p, n in w.most_common(4))))
+    out = sys.argv[1] if len(sys.argv) > 1 else '-'
+    f = open(out, 'w', encoding='utf-8') if out != '-' else sys.stdout
+    f.write('member\tini\tstruct\twindows_uses\n')
+    for r in rows:
+        f.write('\t'.join(r) + '\n')
+    print('%d members, %d candidates' % (len(members), len(rows)), file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()
