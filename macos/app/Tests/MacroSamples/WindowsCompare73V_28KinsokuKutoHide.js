@@ -85,9 +85,15 @@ function setText(typeIndex, text) {
 	Editor.GoFileTop();
 	Editor.CancelMode();
 }
+// レイアウト行の数（原版の GetLineCount はレイアウト行(1)を返さないので、最後の行の終わりのレイアウト行番号）
+function layoutCount() {
+	var n = Editor.GetLineCount(0);
+	var s = String(Editor.GetLineStr(n)).replace(/[\r\n]+$/, "");
+	return Editor.LogicToLayoutLineNum(n, s.length + 1);
+}
 // レイアウト行ごとの文字（MoveCursorLayout + GoLineEnd_Sel）
 function layoutLines(prefix) {
-	var n = Editor.GetLineCount(1);
+	var n = layoutCount();
 	put(prefix + ".count", Editor.GetLineCount(0) + "/" + n);
 	for (var l = 1; l <= n && l <= 40; l++) {
 		Editor.CancelMode();
@@ -251,7 +257,7 @@ section("その他", function () {
 	put("datetime", digits(docText()));
 	setText(1, "");
 	Editor.InsText("a\u0085b\u2028c\u2029d\re\nf");
-	tryPut("exteol.lines", function () { return Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1); });
+	tryPut("exteol.lines", function () { return Editor.GetLineCount(0) + "/" + layoutCount(); });
 	tryPut("exteol.line1", function () { return esc(Editor.GetLineStr(1)); });
 	tryPut("exteol.line2", function () { return esc(Editor.GetLineStr(2)); });
 });

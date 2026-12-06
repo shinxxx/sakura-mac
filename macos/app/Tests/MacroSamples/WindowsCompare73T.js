@@ -76,9 +76,15 @@ function setText(typeIndex, text) {
 	Editor.GoFileTop();
 	Editor.CancelMode();
 }
+// レイアウト行の数（原版の GetLineCount はレイアウト行(1)を返さないので、最後の行の終わりのレイアウト行番号）
+function layoutCount() {
+	var n = Editor.GetLineCount(0);
+	var s = String(Editor.GetLineStr(n)).replace(/[\r\n]+$/, "");
+	return Editor.LogicToLayoutLineNum(n, s.length + 1);
+}
 // レイアウト行ごとの文字（MoveCursorLayout + GoLineEnd_Sel）
 function layoutLines(prefix) {
-	var n = Editor.GetLineCount(1);
+	var n = layoutCount();
 	put(prefix + ".count", Editor.GetLineCount(0) + "/" + n);
 	for (var l = 1; l <= n && l <= 40; l++) {
 		Editor.CancelMode();
@@ -137,7 +143,7 @@ section("タイプ", function () {
 	for (var t = 0; t <= 16; t++) {
 		try {
 			setText(t, SAMPLE);
-			put("t" + t + ".info", "tab=" + Editor.ChangeTabWidth(0) + " lines=" + Editor.GetLineCount(0) + "/" + Editor.GetLineCount(1)
+			put("t" + t + ".info", "tab=" + Editor.ChangeTabWidth(0) + " lines=" + Editor.GetLineCount(0) + "/" + layoutCount()
 				+ " txt=" + Editor.IsCurTypeExt("txt") + " cpp=" + Editor.IsCurTypeExt("cpp"));
 			colorHtml("t" + t + ".color", false);
 			setText(t, "");
