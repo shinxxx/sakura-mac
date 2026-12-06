@@ -196,7 +196,7 @@ final class Step74Tests: XCTestCase {
         let boxes = page.view.subviews.compactMap { $0 as? NSBox }
         func titleX(_ title: String) throws -> CGFloat {
             let box = try XCTUnwrap(boxes.first { $0.title == title }, title)
-            return box.frame.minX + box.titleRect.minX
+            return box.frame.minX + box.titleRect.minX + PropPage.boxTitleTextInset
         }
         // ラベルの文字の左端（NSTextField の左の余白 2 点）
         func textX(_ text: String) throws -> CGFloat { try XCTUnwrap(page.frame(of: text), text).minX + 2 }

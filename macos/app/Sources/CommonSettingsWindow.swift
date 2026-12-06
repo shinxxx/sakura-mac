@@ -277,8 +277,13 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 .min(by: { $0.frame[1] < $1.frame[1] }),
               let box = view.subviews.compactMap({ $0 as? NSBox }).first(where: { $0.frame == Self.rect(below.frame) })
         else { return nil }
-        return box.frame.minX + box.titleRect.minX - 2	// 2 はラベルの文字の左の余白
+        // 組枠の題名は titleRect の中でさらに右に寄せて描かれる（ユーザーの Mac の 2x 截图で測ると、titleRect に合わせても
+        // 見出しの文字が 3〜4.5 点左だった）。その分を足す
+        return box.frame.minX + box.titleRect.minX + Self.boxTitleTextInset - 2	// 2 はラベルの文字の左の余白
     }
+
+    /// 組枠の題名の文字の、titleRect の左端からの位置（点）
+    static let boxTitleTextInset: CGFloat = 3.5
 
     private func build() {
         // 组框先放（在下面），不挡住里面的控件
