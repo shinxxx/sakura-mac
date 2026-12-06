@@ -138,10 +138,42 @@ function Close-Popups($known) {
     }
     return ($texts -join ' | ')
 }
-function Click([IntPtr]$c) {
+# BM_CLICK は対話框が前面にないと効かないので、チェックを変えてから BN_CLICKED を親に送る（原版の処理は IsDlgButtonChecked を読む）
+function Radio-Group([IntPtr]$c) {
+    $start = $c
+    for ($i = 0; $i -lt 200; $i++) {
+        if (([W]::GetWindowLong($start, -16) -band 0x00020000) -ne 0) { break }	# WS_GROUP
+        $p = [W]::GetWindow($start, 3)	# GW_HWNDPREV
+        if ($p -eq [IntPtr]::Zero) { break }
+        $start = $p
+    }
+    $group = @()
+    $h = $start
+    for ($i = 0; $i -lt 200 -and $h -ne [IntPtr]::Zero; $i++) {
+        if ($h -ne $start -and ([W]::GetWindowLong($h, -16) -band 0x00020000) -ne 0) { break }
+        if ((Ctrl-Kind $h) -eq 'radio') { $group += $h }
+        $h = [W]::GetWindow($h, 2)	# GW_HWNDNEXT
+    }
+    return ,$group
+}
+function Notify([IntPtr]$c) {
     $r = [IntPtr]::Zero
-    [W]::SendMessageTimeout($c, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero, 2, 3000, [ref]$r) | Out-Null	# BM_CLICK, SMTO_ABORTIFHUNG
+    $id = [W]::GetDlgCtrlID($c)
+    $wp = [IntPtr]($id -band 0xFFFF)	# BN_CLICKED
+    [W]::SendMessageTimeout([W]::GetParent($c), 0x0111, $wp, $c, 2, 3000, [ref]$r) | Out-Null
     Start-Sleep -Milliseconds 60
+}
+function Set-Check([IntPtr]$c, [int]$v) { [W]::SM($c, 0x00F1, [IntPtr]$v, [IntPtr]::Zero) | Out-Null }	# BM_SETCHECK
+function Click([IntPtr]$c) {
+    $kind = Ctrl-Kind $c
+    $style = [W]::GetWindowLong($c, -16) -band 0xF
+    $cur = [W]::SM($c, 0x00F0, [IntPtr]::Zero, [IntPtr]::Zero)
+    if ($kind -eq 'radio') {
+        if ($style -eq 9) { foreach ($o in (Radio-Group $c)) { if ($o -ne $c) { Set-Check $o 0 } } }	# BS_AUTORADIOBUTTON
+        if ($style -eq 9) { Set-Check $c 1 }
+    } elseif ($style -eq 3) { Set-Check $c (1 - $cur) }	# BS_AUTOCHECKBOX
+    elseif ($style -eq 6) { Set-Check $c (($cur + 1) % 3) }	# BS_AUTO3STATE
+    Notify $c
 }
 function Select-Combo([IntPtr]$page, [IntPtr]$c, [int]$i) {
     $r = [IntPtr]::Zero
