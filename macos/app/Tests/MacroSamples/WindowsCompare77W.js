@@ -113,7 +113,18 @@ for (var w = 0; w < WIDTHS.length; w++) {
 		tryPut(name + ".method", function () { Editor.TextWrapMethod(1); return "ok"; });	// 指定桁で折り返す
 		tryPut(name + ".wrap", function () { Editor.ChangeWrapColumn(WIDTHS[w]); return Editor.ChangeWrapColumn(0); });
 		var rows = 0;
-		tryPut(name + ".rows", function () { rows = Editor.GetLineCount(1); return rows; });
+		// レイアウト行の数（GetLineCount(1) は原版でエラーになるので下へ移動して数える）
+		tryPut(name + ".rows", function () {
+			Editor.GoFileTop();
+			rows = 1;
+			for (var i = 0; i < 200; i++) {
+				var before = caret();
+				Editor.Down();
+				if (caret() == before) break;
+				rows++;
+			}
+			return rows;
+		});
 		// 各レイアウト行の行頭・行末（GoLineEnd）
 		tryPut(name + ".layout", function () {
 			var a = [];
@@ -141,7 +152,7 @@ for (var w = 0; w < WIDTHS.length; w++) {
 			Editor.GoFileTop();
 			Editor.GoLineEnd();
 			Editor.InsText("X");
-			return docText() + " @" + caret() + " rows=" + Editor.GetLineCount(1);
+			return docText() + " @" + caret();
 		});
 	}
 }
