@@ -74,6 +74,7 @@
 #include "env/CDataProfile.h"
 #include "env/CSearchKeywordManager.h"
 #include "parse/CWordParse.h"
+#include "parse/DetectIndentationStyle.h"
 #include "env/CDicMgr.h"
 #include "doc/CDocReader.h"
 #include "charset/charcode.h"
@@ -2228,6 +2229,34 @@ struct Document::Impl {
 		return mini;
 	}
 
+	/*!
+		第 72 步（差異表 8）：ファイル読み込み時にインデントスタイルを検出する（原版 CDocEditor::OnAfterLoad）。
+		空白でインデントしたファイルは「スペースの挿入」を有効にして TAB 幅をインデント幅に一時設定、
+		TAB でインデントしたファイルは「スペースの挿入」を無効にする（.editorconfig があればそれに従う）。
+		ResetWrap の後、DoLayout の前に呼ぶ
+	*/
+	void DetectIndentOnLoad()
+	{
+		if (!typeConfig.m_bDetectIndentationStyleOnFileLoad || info.path.empty()) return;
+		IndentationStyle indentStyle{};
+		DetectIndentationStyle(CFilePath(info.path.c_str()), lines, 256, indentStyle);
+		auto setTemporaryTabSpaceKetas = [&]() {
+			tabSpaceCurTemp = true;
+			tabSpaceCur = CKetaXInt(indentStyle.tabSpace);
+		};
+		if (indentStyle.character == IndentationStyle::Character::Spaces) {
+			if (indentStyle.tabSpace > 0) {
+				typeConfig.m_bInsSpace = true;
+				setTemporaryTabSpaceKetas();
+			}
+		} else if (indentStyle.character == IndentationStyle::Character::Tabs) {
+			typeConfig.m_bInsSpace = false;
+			if (indentStyle.tabSpace != -1) {
+				setTemporaryTabSpaceKetas();
+			}
+		}
+	}
+
 	//! 与 CDocEditor::OnAfterLoad 相同：输入换行符用类型别设置的默认值，第一行有换行符时用它
 	void ResetNewLineEol()
 	{
@@ -2525,6 +2554,7 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 	d.loadedEncoding = eCharCode;
 	d.loadedBom = bBom;
 	d.ResetNewLineEol();
+	d.DetectIndentOnLoad();	// 第 72 步：CDocEditor::OnAfterLoad のインデントスタイル検出
 	d.DoLayout();	// CLoadAgent::OnLoad
 
 	// 恢复光标位置，登记到历史（与原版 CMruListener::OnAfterLoad 相同，第 31 步）
@@ -3852,6 +3882,9 @@ EditSettings Document::GetEditSettings() const
 	e.insertSpacesForTab = t.m_bInsSpace;
 	e.autoIndent = t.m_bAutoIndent;
 	e.boxSelectLock = sEdit.m_bBoxSelectLock;
+	e.smartIndentCpp = t.m_eSmartIndent == SMARTINDENT_CPP;
+	e.smartIndentUndoSeparate = t.m_bIndentCppUndoSep;
+	e.rtrimPrevLine = t.m_bRTrimPrevLine;
 	return e;
 }
 
@@ -4786,6 +4819,317 @@ Text Document::AutoIndentText(const Position& caret) const
 		nPos += nCharChars;
 	}
 	return Text(pLine, nPos);
+}
+
+namespace {
+
+//! CPPキーワードで始まっていれば true（原版 CType_Cpp.cpp の IsHeadCppKeyword）
+bool IsHeadCppKeywordMac(const WCHAR* pData)
+{
+	if (wcsncmp_literal(pData, LTEXT("case")) == 0) return true;
+	if (wcsncmp_literal(pData, LTEXT("default:")) == 0) return true;
+	if (wcsncmp_literal(pData, LTEXT("public:")) == 0) return true;
+	if (wcsncmp_literal(pData, LTEXT("private:")) == 0) return true;
+	if (wcsncmp_literal(pData, LTEXT("protected:")) == 0) return true;
+	return false;
+}
+
+struct SCommentBlockMac {
+	int nFirst;
+	int nLast;
+};
+
+bool IsCommentBlockMac(const std::vector<SCommentBlockMac>& arr, int pos)
+{
+	for (const auto& b : arr) {
+		if (b.nFirst <= pos && pos <= b.nLast) return true;
+	}
+	return false;
+}
+
+} // namespace
+
+std::optional<Position> Document::SmartIndentCpp(const Position& caret, char16_t ch)
+{
+	// 原版 CEditView::SmartIndent_CPP（types/CType_Cpp.cpp）。caret は入力した文字（改行）の後のカーソル
+	auto& d = *m_impl;
+	const STypeConfig& t = d.typeConfig;
+	WCHAR wcChar = static_cast<WCHAR>(ch);
+	if (wcChar == WCODE::LF) wcChar = WCODE::CR;
+	if (!(wcChar == WCODE::CR || wcschr(LTEXT(":{}()"), wcChar) != nullptr)) return std::nullopt;
+
+	const CLogicInt caretY(caret.line);
+	CLogicRange sRangeA;
+	sRangeA.Clear(-1);
+	const WCHAR wcCharOrg = wcChar;
+	int nCaretPosX_PHY = caret.column;
+	int nWork = 0;
+
+	CLogicInt nLineLen(0);
+	const CDocLine* pCaretLine = d.lines.GetLine(caretY);
+	const WCHAR* pLine = pCaretLine ? pCaretLine->GetDocLineStrWithEOL(&nLineLen) : nullptr;
+	if (nullptr == pLine) {
+		if (WCODE::CR != wcChar) return std::nullopt;
+		sRangeA.Set(CLogicPoint(0, caretY));
+	} else {
+		if (WCODE::CR != wcChar) {
+			nWork = nCaretPosX_PHY - 1;
+		} else {
+			// CRが入力された時、カーソル直後の識別子をインデントする。'}' や ')' ならその入力と同じ処理
+			int i;
+			for (i = nCaretPosX_PHY; i < nLineLen; i++) {
+				if (WCODE::TAB != pLine[i] && WCODE::SPACE != pLine[i]) break;
+			}
+			if (i < nLineLen) {
+				const int nCharChars = CNativeW::GetSizeOfChar(pLine, nLineLen, i);
+				if (1 == nCharChars && (pLine[i] == L')' || pLine[i] == L'}')) {
+					wcChar = pLine[i];
+				}
+				nCaretPosX_PHY = i;
+				nWork = nCaretPosX_PHY;
+			} else {
+				nWork = nCaretPosX_PHY;
+			}
+		}
+		int i;
+		for (i = 0; i < nWork; i++) {
+			if (WCODE::TAB != pLine[i] && WCODE::SPACE != pLine[i]) break;
+		}
+		if (i < nWork) {
+			if ((L':' == wcChar && IsHeadCppKeywordMac(&pLine[i]))
+				|| (L'{' == wcChar && L'#' != pLine[i])
+				|| (L'(' == wcChar && L'#' != pLine[i])) {
+			} else {
+				return std::nullopt;
+			}
+		} else {
+			if (L':' == wcChar) return std::nullopt;
+		}
+		sRangeA.SetFrom(CLogicPoint(0, caretY));
+		sRangeA.SetTo(CLogicPoint(i, caretY));
+	}
+
+	// 対応する括弧をさがす
+	int nLevel = 0;
+	std::vector<WCHAR> data;
+	int nDataLen = 0;
+	CLogicInt j;
+	for (j = caretY; j >= CLogicInt(0); --j) {
+		CLogicInt nLineLen2(0);
+		const CDocLine* pDocLine2 = d.lines.GetLine(j);
+		const WCHAR* pLine2 = pDocLine2 ? pDocLine2->GetDocLineStrWithEOL(&nLineLen2) : nullptr;
+		int nCharChars;
+		int k;
+		if (j == caretY) {
+			// EOF のみの行もスマートインデントの対象にする
+			if (nullptr == pLine2) {
+				if (caretY == d.lines.GetLineCount()) continue;	// EOF のみの行
+				break;
+			}
+			nCharChars = static_cast<int>(&pLine2[nWork] - CNativeW::GetCharPrev(pLine2, nLineLen2, &pLine2[nWork]));
+			k = nWork - nCharChars;
+		} else {
+			if (nullptr == pLine2) break;
+			nCharChars = static_cast<int>(&pLine2[nLineLen2] - CNativeW::GetCharPrev(pLine2, nLineLen2, &pLine2[nLineLen2]));
+			k = nLineLen2 - nCharChars;
+		}
+
+		// コメント・文字列検索
+		const bool bCommentStringCheck = t.m_bIndentCppStringIgnore || t.m_bIndentCppCommentIgnore;
+		std::vector<SCommentBlockMac> arrCommentBlock;
+		if (bCommentStringCheck) {
+			int nMode = 0;
+			int nBegin = -1;
+			CLayoutPoint pointLayout;
+			d.layout.LogicToLayout(CLogicPoint(CLogicInt(0), j), &pointLayout);
+			const CLayout* layout = d.layout.SearchLineByLayoutY(pointLayout.GetY2());
+			if (layout) {
+				switch (layout->GetColorTypePrev()) {
+				case COLORIDX_SSTRING:
+					if (t.m_bIndentCppStringIgnore) { nMode = 2; nBegin = 0; }
+					break;
+				case COLORIDX_WSTRING:
+					if (t.m_bIndentCppStringIgnore) { nMode = 1; nBegin = 0; }
+					break;
+				case COLORIDX_BLOCK1:
+					if (t.m_bIndentCppCommentIgnore) { nMode = 3; nBegin = 0; }
+					break;
+				default:
+					break;
+				}
+			}
+			for (int n = 0; n < nLineLen2; n++) {
+				switch (nMode) {
+				case 0:
+					if (t.m_bIndentCppStringIgnore && L'"' == pLine2[n]) {
+						nMode = 1; nBegin = n;
+					} else if (t.m_bIndentCppStringIgnore && L'\'' == pLine2[n]) {
+						nMode = 2; nBegin = n;
+					} else if (t.m_bIndentCppCommentIgnore && n + 1 < nLineLen2 && '/' == pLine2[n] && '*' == pLine2[n + 1]) {
+						nMode = 3; nBegin = n; n++;
+					} else if (t.m_bIndentCppCommentIgnore && n + 1 < nLineLen2 && '/' == pLine2[n] && '/' == pLine2[n + 1]) {
+						arrCommentBlock.push_back({ n, nLineLen2 - 1 });
+						n = nLineLen2 - 1;
+					}
+					break;
+				case 1:
+					if (L'\\' == pLine2[n]) {
+						n++;
+					} else if (L'"' == pLine2[n]) {
+						arrCommentBlock.push_back({ nBegin, n });
+						nBegin = -1; nMode = 0;
+					}
+					break;
+				case 2:
+					if (L'\\' == pLine2[n]) {
+						n++;
+					} else if (L'\'' == pLine2[n]) {
+						arrCommentBlock.push_back({ nBegin, n });
+						nBegin = -1; nMode = 0;
+					}
+					break;
+				case 3:
+					if (n + 1 < nLineLen2 && '*' == pLine2[n] && '/' == pLine2[n + 1]) {
+						arrCommentBlock.push_back({ nBegin, n + 1 });
+						nBegin = -1; nMode = 0; n++;
+					}
+					break;
+				default:
+					break;
+				}
+			}
+			if (0 < nBegin) {
+				// 終わりのない文字列orコメント
+				arrCommentBlock.push_back({ nBegin, static_cast<int>(nLineLen2) });
+			}
+			if (j == caretY && wcCharOrg != WCODE::CR) {
+				if (IsCommentBlockMac(arrCommentBlock, caret.column)) {
+					// もし最後に入力した文字がコメント内だったら何もしない
+					return std::nullopt;
+				}
+			}
+		}
+
+		for (; k >= 0;) {
+			if (1 == nCharChars && (L'}' == pLine2[k] || L')' == pLine2[k])) {
+				if (0 < k && L'\'' == pLine2[k - 1] && nLineLen2 - 1 > k && L'\'' == pLine2[k + 1]) {
+				} else if (bCommentStringCheck && IsCommentBlockMac(arrCommentBlock, k)) {
+				} else {
+					// 同じ行の場合
+					if (j == caretY) {
+						if (L'{' == wcChar && L'}' == pLine2[k]) { wcChar = L'}'; nLevel--; }
+						if (L'(' == wcChar && L')' == pLine2[k]) { wcChar = L')'; nLevel--; }
+					}
+					nLevel++;
+				}
+			}
+			if (1 == nCharChars && (L'{' == pLine2[k] || L'(' == pLine2[k])) {
+				if (0 < k && L'\'' == pLine2[k - 1] && nLineLen2 - 1 > k && L'\'' == pLine2[k + 1]) {
+				} else if (bCommentStringCheck && IsCommentBlockMac(arrCommentBlock, k)) {
+				} else {
+					// 同じ行の場合
+					if (j == caretY) {
+						if (L'{' == wcChar && L'{' == pLine2[k]) return std::nullopt;
+						if (L'(' == wcChar && L'(' == pLine2[k]) return std::nullopt;
+					}
+					if (0 == nLevel) {
+						break;
+					} else {
+						nLevel--;
+					}
+				}
+			}
+			nCharChars = static_cast<int>(&pLine2[k] - CNativeW::GetCharPrev(pLine2, nLineLen2, &pLine2[k]));
+			if (0 == nCharChars) nCharChars = 1;
+			k -= nCharChars;
+		}
+		if (k < 0) {
+			// この行にはない
+			continue;
+		}
+
+		int m;
+		for (m = 0; m < nLineLen2; m++) {
+			if (WCODE::TAB != pLine2[m] && WCODE::SPACE != pLine2[m]) break;
+		}
+		nDataLen = m;
+		data.assign(pLine2, pLine2 + nDataLen);
+		if (WCODE::CR == wcChar || L'{' == wcChar || L'(' == wcChar) {
+			// TABキーがSPACE挿入の設定なら追加インデントもSPACEにする
+			if (t.m_bInsSpace) {
+				CKetaXInt col(0);
+				int i = 0;
+				while (i < nDataLen) {
+					const int nChars = CNativeW::GetSizeOfChar(data.data(), nDataLen, i);
+					const CKetaXInt nCharKetas = CNativeW::GetKetaOfChar(data.data(), nDataLen, i);
+					if (nChars == 1 && WCODE::TAB == data[i]) {
+						col += d.layout.GetActualTabSpaceKetas(col);
+					} else {
+						col += nCharKetas;
+					}
+					i += nChars;
+				}
+				const int nSpaces = static_cast<int>(d.layout.GetActualTabSpaceKetas(col));
+				data.insert(data.end(), nSpaces, WCODE::SPACE);
+				nDataLen += nSpaces;
+			} else {
+				data.push_back(WCODE::TAB);
+				++nDataLen;
+			}
+		}
+		break;
+	}
+	if (j < 0) {
+		// 対応する括弧が見つからなかった
+		if (WCODE::CR == wcChar) return std::nullopt;
+		data.clear();
+		nDataLen = 0;
+	}
+
+	// 調整後のカーソル位置
+	const CLogicPoint ptCP(nCaretPosX_PHY - sRangeA.GetTo().x + nDataLen, caretY);
+
+	const int nSrcLen = sRangeA.GetTo().x - sRangeA.GetFrom().x;
+	if (nSrcLen >= 1024 - 1) return std::nullopt;
+	std::vector<WCHAR> src;
+	if (pLine) src.assign(pLine + sRangeA.GetFrom().x, pLine + sRangeA.GetFrom().x + nSrcLen);
+
+	CLayoutRange sRangeLayout;
+	d.layout.LogicToLayout(sRangeA, &sRangeLayout);
+	const bool bChange = !((0 == nDataLen && sRangeLayout.IsOne())
+		|| (nDataLen == nSrcLen && std::equal(data.begin(), data.end(), src.begin())));
+	if (bChange) {
+		BeginEdit();
+		d.ReplaceWithUndo(sRangeA, data.data(), nDataLen);
+		AppendMoveCaret(Position{ static_cast<std::int32_t>(ptCP.y), static_cast<std::int32_t>(ptCP.x) });
+		EndEdit();
+	}
+	return Position{ static_cast<std::int32_t>(ptCP.y), static_cast<std::int32_t>(ptCP.x) };
+}
+
+bool Document::RTrimPrevLine(const Position& caret)
+{
+	// 原版 CEditView::RTrimPrevLine（改行時に末尾の空白を削除）：カーソルの前の行の末尾の空白を消す
+	auto& d = *m_impl;
+	if (caret.line <= 0) return false;
+	const CDocLine* pDocLine = d.lines.GetLine(CLogicInt(caret.line - 1));
+	if (!pDocLine) return false;
+	const int nLineLen = pDocLine->GetLengthWithoutEOL();
+	const WCHAR* pLine = pDocLine->GetPtr();
+	if (nullptr == pLine || nLineLen <= 0) return false;
+	int i = 0;
+	int j = 0;
+	while (i < nLineLen) {
+		const int nCharChars = CNativeW::GetSizeOfChar(pLine, nLineLen, i);
+		if (!WCODE::IsBlank(pLine[i])) j = i + nCharChars;
+		i += nCharChars;
+	}
+	if (j >= nLineLen) return false;
+	BeginEdit();
+	d.ReplaceWithUndo(CLogicRange(CLogicPoint(j, caret.line - 1), CLogicPoint(nLineLen, caret.line - 1)), nullptr, 0);
+	AppendMoveCaret(caret);
+	EndEdit();
+	return true;
 }
 
 Text Document::ConvertEolToNewLine(const Text& text) const

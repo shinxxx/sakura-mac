@@ -212,6 +212,9 @@ typedef struct ECEditSettings {
 	bool insertSpacesForTab;		//!< スペースの挿入（TAB 键输入空白）
 	bool autoIndent;				//!< オートインデント
 	bool boxSelectLock;				//!< 矩形選択移動で選択をロックする（第 34 步）
+	bool smartIndentCpp;			//!< 第 72 步：スマートインデントが C/C++
+	bool smartIndentUndoSeparate;	//!< 第 72 步：キー入力とインデントを別のアンドゥバッファにする
+	bool rtrimPrevLine;				//!< 第 72 步：改行時に末尾の空白を削除
 } NS_SWIFT_NAME(EditorEditSettings) ECEditSettings;
 
 //! ソート・マージした逻辑行（第 56 步。sakura::core::Document::LineBlock）
@@ -1665,6 +1668,8 @@ NS_SWIFT_NAME(EditorDocument)
 @property (readonly, getter=isModified) BOOL modified;
 //! 第 58 步：ビューモード（原版 CAppMode::IsViewMode。原版は窓口＝プロセスごと、Mac 版は文書ごと）。書き換えの機能は使えない
 @property (nonatomic) BOOL viewMode;
+//! 第 72 步（差異表 10）：上書き禁止（原版 CDocLocker::IsDocWritable の逆。読み取り専用のファイルを開いたとき YES。保存すると NO）
+@property (nonatomic) BOOL unwritable;
 //! 第 58 步：コマンド実行回数（原版 CEditDoc::m_nCommandExecNum。ファイルのプロパティに出す。開いたとき 0）
 @property (nonatomic) NSInteger commandExecCount;
 //! 文字コードセット指定（第 34 步）：下次保存用的编码和 BOM（不能加 BOM 的编码时 BOM 是 NO）
@@ -1875,6 +1880,10 @@ NS_SWIFT_NAME(EditorDocument)
 - (NSString *)tabTextAt:(NSInteger)x NS_SWIFT_NAME(tabText(at:));
 //! 改行时的オートインデント
 - (NSString *)autoIndentTextAt:(ECPosition)caret NS_SWIFT_NAME(autoIndentText(at:));
+//! 第 72 步（差異表 9）：C/C++スマートインデント（原版 SmartIndent_CPP）。caret は入れた文字の後。調整したとき YES、newCaret は調整後のカーソル
+- (BOOL)smartIndentCppAt:(ECPosition)caret character:(unichar)character newCaret:(ECPosition *)newCaret NS_SWIFT_NAME(smartIndentCpp(at:character:newCaret:));
+//! 第 72 步（差異表 12）：改行時に末尾の空白を削除（原版 RTrimPrevLine）。caret の前の行。削除したとき YES
+- (BOOL)rtrimPrevLineAt:(ECPosition)caret NS_SWIFT_NAME(rtrimPrevLine(at:));
 //! 把换行符都换成输入用的换行符
 - (NSString *)convertEolToNewLine:(NSString *)text NS_SWIFT_NAME(convertEolToNewLine(_:));
 //! 删除一个排版行。返回之后的光标

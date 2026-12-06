@@ -1073,6 +1073,10 @@ struct EditSettings {
 	bool insertSpacesForTab = false;		//!< 类型别「スペースの挿入」：TAB 键输入空白（m_bInsSpace）
 	bool autoIndent = true;					//!< 类型别「オートインデント」（m_bAutoIndent）
 	bool boxSelectLock = true;				//!< 矩形選択移動で選択をロックする（m_bBoxSelectLock，第 34 步）
+	// 第 72 步
+	bool smartIndentCpp = false;			//!< 类型别「スマートインデント」が C/C++（m_eSmartIndent == SMARTINDENT_CPP。差異表 9）
+	bool smartIndentUndoSeparate = false;	//!< 类型别「キー入力とインデントを別のアンドゥバッファにする」（m_bIndentCppUndoSep）
+	bool rtrimPrevLine = false;				//!< 类型别「改行時に末尾の空白を削除」（m_bRTrimPrevLine。差異表 12）
 };
 
 // ---------------------------------------------------------------------------
@@ -2720,6 +2724,20 @@ public:
 		「その他のインデント対象文字」）到光标为止的部分。オートインデント关闭时是空。
 	*/
 	Text AutoIndentText(const Position& caret) const;
+
+	/*!
+		第 72 步（差異表 9）：C/C++スマートインデント（原版 CEditView::SmartIndent_CPP）。
+		文字入力（原版の文字入力コマンド）で「:{}()」や改行を入れた直後に呼ぶ。caret は入れた文字の後のカーソル、ch は入れた文字（改行は CR）。
+		対応する括弧の行に合わせて今の行のインデントを置き換える（1 回の編集。外に BeginEdit があればその中）。
+		@return 調整後のカーソル。何もしないとき nullopt
+	*/
+	std::optional<Position> SmartIndentCpp(const Position& caret, char16_t ch);
+
+	/*!
+		第 72 步（差異表 12）：改行時に末尾の空白を削除（原版 CEditView::RTrimPrevLine）。
+		caret（改行した後のカーソル）の前の行の末尾の空白・TAB を削除する。削除したとき true
+	*/
+	bool RTrimPrevLine(const Position& caret);
 
 	/*!
 		把文字里的换行符都换成输入用的换行符（原版 CViewCommander::ConvertEol，贴付时用）

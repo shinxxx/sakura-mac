@@ -2730,7 +2730,8 @@ static ECSearchResult *InvalidViewResult()
 {
 	const core::EditSettings e = _doc->GetEditSettings();
 	return ECEditSettings{ e.copyWithoutSelection, e.lineModePaste, e.clearSelectionAfterCopy, e.autoColumnPaste,
-						   e.convertEolOnPaste, e.addEolAtWrapOnCopy, e.insertSpacesForTab, e.autoIndent, e.boxSelectLock };
+						   e.convertEolOnPaste, e.addEolAtWrapOnCopy, e.insertSpacesForTab, e.autoIndent, e.boxSelectLock,
+						   e.smartIndentCpp, e.smartIndentUndoSeparate, e.rtrimPrevLine };
 }
 
 - (NSString *)copyTextInRange:(ECRange)range { return ToNSString(_doc->GetCopyText(ToCore(range))); }
@@ -2795,6 +2796,14 @@ static ECSearchResult *InvalidViewResult()
 
 - (NSString *)tabTextAt:(NSInteger)x { return ToNSString(_doc->TabText(ClampInt32(x))); }
 - (NSString *)autoIndentTextAt:(ECPosition)caret { return ToNSString(_doc->AutoIndentText(ToCore(caret))); }
+- (BOOL)smartIndentCppAt:(ECPosition)caret character:(unichar)character newCaret:(ECPosition *)newCaret
+{
+	const std::optional<core::Position> p = _doc->SmartIndentCpp(ToCore(caret), static_cast<char16_t>(character));
+	if (!p) return NO;
+	if (newCaret) *newCaret = FromCore(*p);
+	return YES;
+}
+- (BOOL)rtrimPrevLineAt:(ECPosition)caret { return _doc->RTrimPrevLine(ToCore(caret)) ? YES : NO; }
 - (NSString *)convertEolToNewLine:(NSString *)text { return ToNSString(_doc->ConvertEolToNewLine(ToText(text))); }
 - (ECPosition)deleteLayoutLine:(NSInteger)line x:(NSInteger)x { return FromCore(_doc->DeleteLayoutLine(ClampInt32(line), ClampInt32(x))); }
 

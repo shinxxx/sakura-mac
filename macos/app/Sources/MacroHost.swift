@@ -1012,6 +1012,7 @@ extension EditorTextView {
         v.macroPath = MacroHost.currentMacroPath
         v.recordingKeyMacro = KeyMacroRecorder.shared.isRecording(in: window)
         v.viewMode = document.viewMode	// 第 58 步：$R・${R?…$}（原版 CAppMode::IsViewMode）
+        v.readOnly = document.unwritable	// 第 72 步：${R?…$:上書き禁止$}（原版 CDocLocker::IsDocWritable）
         v.minimized = window?.isMiniaturized ?? false
         let now = Date()
         let common = { (key: String) in EditorCore.commonSetting(section: "Common", key: key) ?? "" }

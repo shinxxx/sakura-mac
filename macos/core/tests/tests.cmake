@@ -78,5 +78,6 @@ list(APPEND SAKURA_CORE_TEST_SOURCES
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-codecnv-step58.cpp"   # 第 58 步：コード変換、Base64・uudecode
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-copy-step59.cpp"      # 第 59 步：複写の各種（折り返し・改行・引用符・行番号・色付きHTML）、クリップボード形式、キー割り当て一覧
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-history-step63.cpp"   # 第 63 步：履歴とお気に入りの管理・プロファイル（設定の分離、sakura_prof.ini）
+  "${CMAKE_CURRENT_LIST_DIR}/test-mac-step72.cpp"          # 第 72 步：インデントスタイル検出・スマートインデント・改行時の末尾空白削除
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-statusbar.cpp"       # 第 38 步：ステータスバー（行・桁、カーソル位置の文字コード、ShowCodeBox）
 )

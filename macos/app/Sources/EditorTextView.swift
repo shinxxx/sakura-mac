@@ -2309,7 +2309,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     override func doCommand(by selector: Selector) {
         // 第 58 步：ビューモードでは文字の入力・削除をしない（原版 F_WCHAR・F_DELETE_BACK 等は IsModificationForbidden）
-        if document.viewMode && Self.isEditingSelector(selector) { return }
+        if !isDocumentEditable && Self.isEditingSelector(selector) { return }
         if isearchHandleSelector(selector) { return }	// 第 44 步：インクリメンタルサーチ中
         if hokanActive && selector != #selector(deleteBackward(_:)) { hokanHide() }	// 原版 PreprocessCommand_hokan
         if responds(to: selector) { recordKeyMacro(selector: selector) }	// 第 45 步：キーマクロの記録
@@ -2624,7 +2624,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let box = boxRange
         let selected = selection
         let start = caret
-        edit {
+        inputWithSmartIndent(0x0D) {
             var at = start
             if let box {
                 at = document.deleteBox(box)
@@ -2638,6 +2638,40 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return end
         }
     }
+
+    /// 第 72 步（差異表 9・12）：文字入力（原版 Command_WCHAR）の後半。入れた後にスマートインデント（C/C++）、
+    /// 改行なら「改行時に末尾の空白を削除」。「キー入力とインデントを別のアンドゥバッファにする」ときは入力とインデントを別の 1 歩にする
+    func inputWithSmartIndent(_ character: unichar, insert: () -> EditorPosition) {
+        let settings = document.editSettings
+        let isNewline = character == 0x0D || character == 0x0A
+        let smart = settings.smartIndentCpp && (isNewline || Self.smartIndentCharacters.contains(character))
+        let rtrim = isNewline && settings.rtrimPrevLine
+        guard smart || rtrim else {
+            edit(insert)
+            return
+        }
+        let after: (EditorPosition) -> EditorPosition = { [self] end in
+            var position = end
+            if smart {
+                var adjusted = EditorPosition()
+                if document.smartIndentCpp(at: position, character: isNewline ? 0x0D : character, newCaret: &adjusted) {
+                    position = adjusted
+                }
+            }
+            if rtrim { _ = document.rtrimPrevLine(at: position) }
+            return position
+        }
+        if smart && settings.smartIndentUndoSeparate {
+            edit(insert)
+            let end = caret
+            edit { after(end) }
+        } else {
+            edit { after(insert()) }
+        }
+    }
+
+    /// スマートインデントのきっかけになる文字（原版 SmartIndent_CPP の「:{}()」）
+    static let smartIndentCharacters: Set<unichar> = Set(":{}()".utf16)
 
     /// TAB（原版 F_INDENT_TAB）：多行选择时每行行首插入 TAB，矩形选择时每行插入，
     /// 否则与输入 TAB 相同（「スペースの挿入」时插入到下一个 TAB 位置的空白）
@@ -2907,7 +2941,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     func insertText(_ string: Any, replacementRange: NSRange) {
         let text = Self.plainString(string)
         // 第 58 步：ビューモードでは入力しない（原版 F_WCHAR・F_IME_CHAR は IsModificationForbidden）。入力法の未確定文字も捨てる
-        if document.viewMode && !isearch.isActive && !viewModeInputAllowed {
+        if !isDocumentEditable && !isearch.isActive && !viewModeInputAllowed {
             clearMarkedText()
             contentDidChange(keepCaches: true)
             return
@@ -2950,12 +2984,25 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             range = EditorRange(from: from, to: to)
         }
         clearMarkedText()
+        // 第 72 步（差異表 9）：一文字の入力はスマートインデントする（原版 Command_WCHAR）
+        let utf16 = Array(text.utf16)
+        if utf16.count == 1, Self.smartIndentCharacters.contains(utf16[0]), document.editSettings.smartIndentCpp {
+            inputWithSmartIndent(utf16[0]) {
+                var end = EditorPosition()
+                guard document.replace(range, with: text, newEnd: &end) == .success else {
+                    NSSound.beep()
+                    return caret
+                }
+                return end
+            }
+            return
+        }
         replace(range, with: text)
     }
 
     func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
         // 第 58 步：ビューモードでは入力しない（確定しても入らない文字を未確定で見せない。再変換も文書を変えない）
-        if document.viewMode && !isearch.isActive {
+        if !isDocumentEditable && !isearch.isActive {
             inputContext?.discardMarkedText()
             return
         }

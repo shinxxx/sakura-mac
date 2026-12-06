@@ -86,6 +86,7 @@ final class SakuraDocument: NSDocument {
             Self.askUsePreviousEncoding(path, current, previous)
         }
         editor.viewMode = self.editor.viewMode	// 第 58 步：開き直してもビューモードのまま（原版 CAppMode はプロセスごと）
+        editor.unwritable = Self.isUnwritable(path)	// 第 72 步（差異表 10）：原版 CDocLocker::CheckWritable
         switch result {
         case .success:
             self.editor = editor
@@ -104,6 +105,16 @@ final class SakuraDocument: NSDocument {
         // 记下访问权限，重启后从「最近使ったファイル」打开时用（第 31 步）
         BookmarkStore.shared.remember(url)
         BookmarkStore.shared.pruneToRecentFiles()
+    }
+
+    /// 第 72 步（差異表 10）：上書き禁止か（原版 CDocLocker::CheckWritable：ファイルがあって書き込めない。
+    /// ファイルのプロパティと同じく、書き込み権限がない・ロックされている）
+    static func isUnwritable(_ path: String) -> Bool {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: path) else { return false }
+        if !fileManager.isWritableFile(atPath: path) { return true }
+        let attributes = (try? fileManager.attributesOfItem(atPath: path)) ?? [:]
+        return attributes[.immutable] as? Bool ?? false
     }
 
     // MARK: - 最近使ったファイル（第 31 步。原版 CMruListener）
@@ -208,6 +219,7 @@ final class SakuraDocument: NSDocument {
                 nextSaveSettings = nil
                 fileSafety.afterSave(succeeded: error == nil, overwrite: overwrite, url: url)
                 if error == nil {
+                    editor.unwritable = false	// 第 72 步：保存できたら書き込める（原版 CDocLocker::OnAfterSave）
                     // タイプが変わったら（名前を付けて保存で拡張子が変わった等）タイプ変更後の自動実行マクロ（原版 CEditDoc::OnChangeType）
                     if editor.typeIndex != typeBefore, let view = (windowControllers.first as? EditorWindowController)?.textView {
                         MacroCommands.runAuto("nMacroOnTypeChanged", view: view)

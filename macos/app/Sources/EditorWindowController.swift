@@ -142,7 +142,9 @@ final class EditorWindowController: NSWindowController {
         // 第 45 步：キーマクロの記録中（原版のキャプションの ${M?  【キーマクロの記録中】$}）
         let recording = KeyMacroRecorder.shared.isRecording(in: window) ? KeyMacroRecorder.recordingCaption : ""
         // 第 58 步：ビューモード（原版のキャプションの ${R?(ビューモード)$:(上書き禁止)$}）
-        let viewMode = editorDocument.viewMode ? " " + EditorCore.resourceString(EditorTextView.ViewModeString.captionView) : ""
+        var viewMode = editorDocument.viewMode ? " " + EditorCore.resourceString(EditorTextView.ViewModeString.captionView) : ""
+        // 第 72 步（差異表 10）：上書き禁止（STR_CAPTION_ACTIVE_OVERWRITE「(上書き禁止)」）
+        if !editorDocument.viewMode && editorDocument.unwritable { viewMode = " " + EditorCore.resourceString(34879) }
         return displayName + (editorDocument.isModified ? " " + L10n.tr("(更新)", comment: "ウィンドウのタイトル（原版 STR_CAPTION_ACTIVE_UPDATE）") : "")
             + viewMode + recording
     }

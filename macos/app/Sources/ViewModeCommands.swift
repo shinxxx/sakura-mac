@@ -50,9 +50,15 @@ extension EditorTextView {
         31001, 31430,							// F_CHGMOD_INS・F_HOKAN
     ]
 
-    /// 書き換えが禁止された機能か（原版 IsModificationForbidden：ビューモードのときだけ）
+    /// 書き換えが禁止された機能か（原版 IsModificationForbidden：編集できないとき）
     func isModificationForbidden(_ code: Int) -> Bool {
-        document.viewMode && Self.modificationForbiddenCodes.contains(code)
+        !isDocumentEditable && Self.modificationForbiddenCodes.contains(code)
+    }
+
+    /// 第 72 步（差異表 10）：編集できるか（原版 CEditDoc::IsEditable）。ビューモードでなく、
+    /// 上書き禁止（読み取り専用のファイル）で共通設定「上書き禁止検出時は編集禁止にする」のときでもない
+    var isDocumentEditable: Bool {
+        !document.viewMode && !(document.unwritable && GrepDialogController.commonBool("bUneditableIfUnwritable"))
     }
 
     /// ビューモードの文字入力（キーボード・入力法）・削除の選択子。原版の F_WCHAR・F_IME_CHAR・F_DELETE 等
