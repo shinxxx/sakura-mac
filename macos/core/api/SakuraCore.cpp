@@ -5929,6 +5929,12 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	CLogicPoint ptOld(CLogicInt(0), CLogicInt(-1));
 	std::optional<CLogicPoint> ptPrevEnd;	// 前回の置換の後ろ（長さ０の一致の無限置換を止めるため）
 	while (bFound) {
+		// 第 76 步：進捗表示・中止（原版は 16 ms ごとに BlockingHook、キャンセルなら止める）
+		if (options.progress && !options.progress(r.count, static_cast<std::int32_t>(cSelectLogic.GetFrom().y),
+												  static_cast<std::int32_t>(d.lines.GetLineCount()))) {
+			r.canceled = true;
+			break;
+		}
 		const CLogicRange found = cSelectLogic;
 		// 文書の末尾で長さ０の一致を置換した直後に、また同じ位置で一致したら止める（原版は止まらない）
 		if (found.GetFrom() == found.GetTo() && ptPrevEnd && *ptPrevEnd == found.GetFrom()
@@ -6058,7 +6064,7 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	EndEdit();
 
 	/* カーソル・選択範囲復元 */
-	if (!bSelectedArea) {
+	if (!bSelectedArea || r.canceled) {	// キャンセルされたときも（原版）
 		// 最後に置換した文字列の右へ
 		r.view = SearchView{ d.NormalizePosition(ptLastLogic), std::nullopt };
 	} else {

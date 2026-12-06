@@ -95,5 +95,12 @@
   {"id": "IDC_STATIC_HITCOUNT", "kind": "label", "frame": [76, 5, 44, 10], "text": "0"},
   {"id": "IDC_STATIC", "kind": "label", "frame": [122, 5, 60, 10], "text": "件みつかりました。"},
   {"id": "IDC_CHECK_REALTIMEVIEW", "kind": "check", "frame": [149, 59, 84, 14], "text": "リアルタイム表示(V)"}
+ ]},
+ {"name": "置換中", "dialog": "IDD_REPLACERUNNING", "size": [190, 35], "controls": [
+  {"id": "IDC_STATIC", "kind": "label", "frame": [5, 5, 55, 10], "text": "置換中です・・・・"},
+  {"id": "IDC_PROGRESS_REPLACE", "kind": "progress", "frame": [5, 20, 120, 10], "text": "Progress1"},
+  {"id": "IDCANCEL", "kind": "button", "frame": [135, 16, 50, 14], "text": "キャンセル(X)"},
+  {"id": "IDC_STATIC_KENSUU", "kind": "label", "frame": [64, 5, 37, 10], "text": "9999999999", "flags": ["right"]},
+  {"id": "IDC_STATIC", "kind": "label", "frame": [104, 5, 8, 10], "text": "個"}
  ]}
 ]}

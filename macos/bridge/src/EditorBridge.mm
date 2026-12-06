@@ -334,6 +334,7 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 @interface ECSearchResult ()
 - (instancetype)initWithStatus:(core::SearchStatus)status next:(core::SearchStatus)next count:(std::int32_t)count
 						  view:(const core::SearchView&)view error:(const core::Text&)error;
+@property (readwrite) BOOL canceled;
 @end
 
 @implementation ECSearchResult
@@ -2476,7 +2477,9 @@ static ECSearchResult *MakeResult(const core::SearchResult& r)
 
 static ECSearchResult *MakeResult(const core::ReplaceResult& r)
 {
-	return [[ECSearchResult alloc] initWithStatus:r.status next:r.next count:r.count view:r.view error:r.error];
+	ECSearchResult *result = [[ECSearchResult alloc] initWithStatus:r.status next:r.next count:r.count view:r.view error:r.error];
+	result.canceled = r.canceled;
+	return result;
 }
 
 static bool FitsInt32(const ECSearchView& v)
@@ -2512,6 +2515,19 @@ static ECSearchResult *InvalidViewResult()
 {
 	if (!FitsInt32(view)) return InvalidViewResult();
 	return MakeResult(_doc->ReplaceAll(ToText(key), ToText(replacement), ToCore(options), ToCore(view)));
+}
+
+- (ECSearchResult *)replaceAll:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options view:(ECSearchView)view
+					  progress:(BOOL (NS_NOESCAPE ^)(NSInteger count, NSInteger line, NSInteger lineCount))progress
+{
+	if (!FitsInt32(view)) return InvalidViewResult();
+	core::ReplaceOptions o = ToCore(options);
+	if (progress) {
+		o.progress = [progress](std::int32_t count, std::int32_t line, std::int32_t lineCount) {
+			return progress(count, line, lineCount) == YES;
+		};
+	}
+	return MakeResult(_doc->ReplaceAll(ToText(key), ToText(replacement), o, ToCore(view)));
 }
 
 - (BOOL)jumpPosition:(ECJumpOptions)options position:(ECPosition *)outPosition

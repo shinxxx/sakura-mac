@@ -67,6 +67,7 @@ GREP_DIALOGS = [
     "IDD_GREP",
     "IDD_GREP_REPLACE",
     "IDD_GREPRUNNING",
+    "IDD_REPLACERUNNING",	# 第 76 步：すべて置換の「置換中」（原版 CDlgCancel）
 ]
 
 # 编辑辅助功能（第 44 步。原版 CDlgDiff、CDlgCompare、CDlgTagJumpList）
@@ -127,7 +128,7 @@ def kind_of(word, cls, style):
             return "button"
         return {
             "msctls_updown32": "spin", "msctls_hotkey32": "hotkey", "SysListView32": "listview",
-            "SysTreeView32": "tree", "Static": "label", "msctls_trackbar32": "slider", "Edit": "edit", "ComboBox": "combo", "ListBox": "list",
+            "SysTreeView32": "tree", "Static": "label", "msctls_trackbar32": "slider", "msctls_progress32": "progress", "Edit": "edit", "ComboBox": "combo", "ListBox": "list",
         }.get(cls, "unknown")
     return {
         "GROUPBOX": "group", "LTEXT": "label", "RTEXT": "label", "CTEXT": "label", "EDITTEXT": "edit",

@@ -373,7 +373,11 @@ extension EditorTextView {
         }
         if options.selectedArea && selection == nil { options.selectedArea = false }
         if isBoxSelection { clearSelection() }
-        let result = document.replaceAll(searchState.key, with: text, options: options, view: searchView)
+        let panel = ReplaceRunningPanel(parent: window)
+        let result = document.replaceAll(searchState.key, with: text, options: options, view: searchView) { count, line, lineCount in
+            panel?.update(count: count, line: line, lineCount: lineCount) ?? true
+        }
+        panel?.close()
         if result.status == .invalidPattern {
             Self.showRegexpError(result.error)
             return 0
@@ -388,14 +392,19 @@ extension EditorTextView {
     private func replaceAllInBox(_ box: EditorBoxRange, text: String, options: EditorReplaceOptions) -> Int? {
         let savedAnchor = boxAnchor, savedEnd = boxEnd
         var count = 0
+        let panel = ReplaceRunningPanel(parent: window)
+        defer { panel?.close() }
         document.beginEdit()
         for r in stride(from: min(box.bottom, document.layoutLineCount - 1), through: box.top, by: -1) {
+            if panel?.canceled == true { break }
             let from = logicPosition(row: r, x: box.left)
             let to = logicPosition(row: r, x: box.right)
             guard !Self.same(from, to) else { continue }
             let range = EditorRange(from: from, to: to)
             let result = document.replaceAll(searchState.key, with: text, options: options,
-                                             view: EditorSearchView(caret: to, hasSelection: true, selection: range))
+                                             view: EditorSearchView(caret: to, hasSelection: true, selection: range)) { n, _, _ in
+                panel?.update(count: count + n, line: box.bottom - r, lineCount: box.bottom - box.top + 1) ?? true
+            }
             if result.status == .invalidPattern {
                 document.endEdit()
                 Self.showRegexpError(result.error)
@@ -485,5 +494,87 @@ extension EditorTextView {
         default:
             return nil
         }
+    }
+}
+
+// MARK: - 置換中（第 76 步）
+
+/// すべて置換の「置換中」ダイアログ（原版 IDD_REPLACERUNNING / CDlgCancel）。
+/// 原版は最初から出すが、すぐ終わる置換でちらつかないように showDelay 秒たってから出す。
+/// 置換は主スレッドで動くので、16 ms ごとに runModalSession でキャンセルの押下を処理する（原版 BlockingHook）
+final class ReplaceRunningPanel: NSObject {
+    /// 出すまでの秒数（テストでは 0）
+    static var showDelay: TimeInterval = 0.3
+    /// 更新のたびに呼ぶ（テスト用：キャンセルを押す等）
+    static var onUpdate: ((ReplaceRunningPanel) -> Void)?
+    /// 最後に出したダイアログ（テスト用）
+    static weak var last: ReplaceRunningPanel?
+
+    let page: PropPage
+    let window: NSPanel
+    weak var parent: NSWindow?
+    private(set) var canceled = false
+    private(set) var isShown = false
+    private let start = Date()
+    private var lastUpdate = Date.distantPast
+    private var session: NSApplication.ModalSession?
+
+    init?(parent: NSWindow?) {
+        guard let definition = PropDialogs.load("GrepDialogs")?.dialog("IDD_REPLACERUNNING") else { return nil }
+        self.parent = parent
+        page = PropPage(definition: definition)
+        window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: true)
+        window.title = definition.name
+        window.contentView = page.view
+        window.isReleasedWhenClosed = false
+        window.isFloatingPanel = true
+        super.init()
+        (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
+        page.onButton = { [weak self] id in
+            if id == "IDCANCEL" { self?.canceled = true }
+        }
+        Self.last = self
+    }
+
+    var progressBar: NSProgressIndicator? { page.control("IDC_PROGRESS_REPLACE") as? NSProgressIndicator }
+    var countText: String { (page.control("IDC_STATIC_KENSUU") as? NSTextField)?.stringValue ?? "" }
+
+    /// 置換の各回から呼ぶ。false ならキャンセル
+    func update(count: Int, line: Int, lineCount: Int) -> Bool {
+        let now = Date()
+        guard now.timeIntervalSince(lastUpdate) >= 0.016 || Self.onUpdate != nil else { return !canceled }
+        lastUpdate = now
+        if !isShown {
+            guard now.timeIntervalSince(start) >= Self.showDelay else { return true }
+            show()
+        }
+        page.setText("IDC_STATIC_KENSUU", String(count))
+        progressBar?.doubleValue = lineCount > 0 ? Double(min(line, lineCount)) * 100 / Double(lineCount) : 0
+        Self.onUpdate?(self)
+        if let session { _ = NSApp.runModalSession(session) }
+        return !canceled
+    }
+
+    /// キャンセルを押したことにする（テスト用）
+    func pressCancel() {
+        page.onButton?("IDCANCEL")
+    }
+
+    private func show() {
+        isShown = true
+        if let parent {
+            let frame = parent.frame
+            window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
+            parent.addChildWindow(window, ordered: .above)
+        }
+        window.orderFront(nil)
+        session = NSApp.beginModalSession(for: window)
+    }
+
+    func close() {
+        if let session { NSApp.endModalSession(session) }
+        session = nil
+        parent?.removeChildWindow(window)
+        window.orderOut(nil)
     }
 }

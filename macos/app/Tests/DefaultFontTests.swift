@@ -214,13 +214,27 @@ final class DefaultFontTests: XCTestCase {
     /// CI の charwidth-windows、CharWidthSamples/expected/msgothic.txt）。
     /// ＭＳ ゴシックにない字（韩文・emoji 等）は字形の実際の幅：韩文・emoji は 2 格、é 等は 1 格
     func testCellWidthsSameAsMSGothic() throws {
-        let file = LicenseTests.root.appendingPathComponent("macos/app/Tests/CharWidthSamples/expected/msgothic.txt")
+        try checkCellWidths("msgothic.txt", minimum: 7000)
+        let (view, _) = try makeView(["\u{AC00}", "\u{D55C}", "\u{1F600}", "\u{1F338}", "\u{E0A0}"].joined(separator: "\n") + "\n")
+        let w = view.charWidth
+        for (i, (scalar, expected)) in [("AC00", 2), ("D55C", 2), ("1F600", 2), ("1F338", 2), ("E0A0", 1)].enumerated() {
+            let row = view.row(i)
+            XCTAssertEqual(Int((((row.xs.last ?? 0) - (row.xs.first ?? 0)) / w).rounded()), expected, scalar)
+        }
+    }
+
+    /// 第 76 步：ＭＳ ゴシックにない BMP の字も原版は代わりのフォントで測った幅で桁を決める（例 U+01C5 ǅ は 2 桁）。
+    /// Windows で測った CharWidthSamples/expected/msgothic-missing.txt と同じ
+    func testCellWidthsOfCharactersMissingFromMSGothic() throws {
+        try checkCellWidths("msgothic-missing.txt", minimum: 40000)
+    }
+
+    private func checkCellWidths(_ name: String, minimum: Int) throws {
+        let file = LicenseTests.root.appendingPathComponent("macos/app/Tests/CharWidthSamples/expected/" + name)
         let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map { $0.split(separator: "\t").map(String.init) }
-        XCTAssertGreaterThan(lines.count, 7000)
+        XCTAssertGreaterThan(lines.count, minimum)
         let codes = try lines.map { try XCTUnwrap(UInt32($0[0], radix: 16).flatMap(Unicode.Scalar.init), $0[0]) }
-        let extra: [(Unicode.Scalar, Int)] = [("\u{AC00}", 2), ("\u{D55C}", 2), ("\u{1F600}", 2), ("\u{1F338}", 2), ("\u{E0A0}", 1)]
-        let all = codes + extra.map(\.0)
-        let (view, _) = try makeView(all.map { String(Character($0)) }.joined(separator: "\n") + "\n")
+        let (view, _) = try makeView(codes.map { String(Character($0)) }.joined(separator: "\n") + "\n")
         let w = view.charWidth
         func cells(_ i: Int) -> Int {
             let row = view.row(i)
@@ -231,10 +245,7 @@ final class DefaultFontTests: XCTestCase {
         for (i, line) in lines.enumerated() where String(cells(i)) != line[1] {
             differences.append("\(line[0]) \(String(Character(codes[i]))) Mac \(cells(i)) Windows \(line[1])")
         }
-        XCTAssertEqual(differences, [], "ＭＳ ゴシックと桁が違う字 \(differences.count) 個")
-        for (k, (scalar, expected)) in extra.enumerated() {
-            XCTAssertEqual(cells(lines.count + k), expected, String(scalar.value, radix: 16))
-        }
+        XCTAssertEqual(differences.prefix(50), [], "\(name)：原版と桁が違う字 \(differences.count) 個")
     }
 
     /// 字体面板（設定 > フォント設定）の「既定のフォントに戻す」：别的字体・大小から更紗黒体 14 点に戻る（2026-12-01）
