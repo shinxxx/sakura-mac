@@ -3198,6 +3198,21 @@ std::vector<Range> Document::FindAll(const Text& pattern, const SearchOptions& o
 	return result;
 }
 
+/*!
+	第 70 步：この間の編集は、まとまりの最初にカーソル位置の操作（SetUndoCaret）を入れない。
+	原版で編集の前にカーソルを編集の場所へ動かす（または InsertData_CEditView だけで CMoveCaretOpe を作らない）命令：
+	すべて置換・インデント・矩形の変換。取り消すと最初の編集の位置に戻る
+*/
+template <class ImplT>	// Document::Impl（非公開の型なので推論させる）
+struct SuppressUndoCaret {
+	explicit SuppressUndoCaret(ImplT& impl) : d(impl), saved(impl.undoCaret) { d.undoCaret.reset(); }
+	~SuppressUndoCaret() { d.undoCaret = saved; }
+	SuppressUndoCaret(const SuppressUndoCaret&) = delete;
+	SuppressUndoCaret& operator=(const SuppressUndoCaret&) = delete;
+	ImplT& d;
+	std::optional<CLogicPoint> saved;
+};
+
 std::int32_t Document::ReplaceAll(const Text& pattern, const Text& replacement, const SearchOptions& options)
 {
 	// 第 32 步：Command_REPLACE_ALL の移植（下の ReplaceAll）で、ファイル全体・選択文字の置換をする
@@ -4561,6 +4576,7 @@ void Document::PasteBox(const LayoutPosition& at, const Text& text)
 BoxRange Document::IndentBox(const BoxRange& boxIn, const Text& text, IndentKind kind, Position* pCaret)
 {
 	auto& d = *m_impl;
+	const SuppressUndoCaret suppressUndoCaret(d);
 	BoxRange box = boxIn;
 	const CLayoutInt nMaxLineLayout = d.layout.GetMaxLineLayout();
 	// Command_INDENT ver1：SPACE か TAB のインデントで矩形選択桁がゼロの時は選択範囲を最大にする
@@ -4668,6 +4684,7 @@ std::int32_t Document::IndentLines(std::int32_t top, std::int32_t bottom, const 
 {
 	// Command_INDENT の通常選択(複数行)
 	auto& d = *m_impl;
+	const SuppressUndoCaret suppressUndoCaret(d);
 	if (text.empty()) return bottom;
 	BeginEdit();
 	for (std::int32_t i = top; i < bottom; i++) {
@@ -4876,6 +4893,7 @@ Position Document::ConvertBox(const BoxRange& box, FunctionCode code)
 {
 	// ConvSelectedArea の矩形選択：下の行から、各行の矩形の部分を削除して変換したものを同じ位置に挿入
 	auto& d = *m_impl;
+	const SuppressUndoCaret suppressUndoCaret(d);
 	const bool bExtEol = ExtEolEnabled();
 	const int nLayoutXDefault = std::max<int>(1, static_cast<int>(d.layout.GetWidthPerKeta()));
 	BeginEdit();
@@ -5495,6 +5513,9 @@ ReplaceResult Document::ReplaceNext(const Text& key, const Text& replacement, co
 ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, const ReplaceOptions& options, const SearchView& view)
 {
 	auto& d = *m_impl;
+	// 第 70 步：すべて置換は置換ごとにカーソルを一致の位置へ動かしてから置き換える（原版 Command_REPLACE_ALL）ので、
+	// 取り消すと最初の一致の位置に戻る。命令の前のカーソル（SetUndoCaret）は入れない
+	const SuppressUndoCaret suppressUndoCaret(d);
 	ReplaceResult r;
 	r.view = view;
 	if (key.empty()) return r;

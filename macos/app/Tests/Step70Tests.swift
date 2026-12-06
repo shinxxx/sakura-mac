@@ -86,6 +86,42 @@ final class Step70Tests: XCTestCase {
         assertCaret(1, 4)
     }
 
+    /// CI の対照（宏 A1〜A5 の .undo）で残っていた命令：原版がカーソルを動かさずに消す命令は命令の前、
+    /// 編集の場所へ動いてから編集する命令（インデント・すべて置換・矩形・AddTail）は最初の編集の場所
+    private func runMacro(_ source: String) -> Bool {
+        JSMacroRunner(view: view, source: source, path: NSTemporaryDirectory() + "step70-\(UUID().uuidString).js").run()
+    }
+
+    func testUndoCaretOfSelectAndDeleteCommands() {
+        let original = "  Hello World  \r\n\tTAB\r\nzeta\r\nalpha\r\n"
+        load(original)
+        for command in [view.wordDeleteToEnd, view.lineDeleteToEnd, view.lineCutToEnd, view.lTrim, view.rTrim] as [(Any?) -> Void] {
+            view.setCaret(pos(0, 3))
+            command(nil)
+            view.undo(nil)
+            XCTAssertEqual(original, text)
+            assertCaret(0, 3)
+        }
+        // TABインデント（普通の選択）：最初に挿入した行の先頭（原版 4:2〜7:3 の選択 → 4:1）
+        view.setSelection(from: pos(1, 1), to: pos(3, 2))
+        view.indentTab(nil)
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+        assertCaret(1, 0)
+        // すべて置換：最初の一致の位置
+        view.setCaret(pos(3, 2))
+        XCTAssertTrue(runMacro("Editor.ReplaceAll('a', 'A', 0);"))
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+        assertCaret(2, 3)
+        // AddTail：文書の末尾
+        view.setCaret(pos(0, 3))
+        XCTAssertTrue(runMacro("Editor.AddTail('x');"))
+        view.undo(nil)
+        XCTAssertEqual(original, text)
+        assertCaret(4, 0)
+    }
+
     // MARK: - 差異表 2：何も変えなかった命令も取り消しの 1 歩
 
     func testNoChangeCommandsAreUndoSteps() {

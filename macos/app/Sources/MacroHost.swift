@@ -878,6 +878,7 @@ extension EditorTextView {
     func macroAddTail(_ text: String) {
         clearSelection()
         let at = document.endPosition
+        setCaret(at)	// 第 70 步：原版 Command_ADDTAIL は先に Command_GOFILEEND（取り消すと文書の末尾）
         var end = EditorPosition()
         document.replace(EditorRange(from: at, to: at), with: text, newEnd: &end)
         setCaret(end)

@@ -51,12 +51,10 @@ extension EditorTextView {
             Self.beep()
             return
         }
-        // 第 70 步：単語の左端まで削除は、取り消すと削除前のカーソル（選択の終わり）に戻る（原版 CMoveCaretOpe(GetSelect().GetTo())）
-        if left, let selected = selection {
-            document.beginEdit()
-            document.appendMoveCaret(selected.to)
-            deleteData()
-            document.endEdit()
+        // 第 70 步：取り消すと削除前のカーソルに戻る。左端まで：選択の終わり（原版 CMoveCaretOpe(GetSelect().GetTo())）、
+        // 右端まで：選択の始め（原版 Command_WordDeleteToEnd の CMoveCaretOpe(GetSelect().GetFrom())）
+        if let selected = selection {
+            deleteKeepingUndoCaret(left ? selected.to : selected.from)
             return
         }
         deleteData()
@@ -80,6 +78,14 @@ extension EditorTextView {
         guard !hasMarkedText() else { return }
         if !hasSelection { selectCurrentWord(sender) }
         deleteData()
+    }
+
+    /// 第 70 步：取り消したときのカーソル位置を先に入れてから削除（または切り取り）する
+    private func deleteKeepingUndoCaret(_ undoCaret: EditorPosition, cut isCut: Bool = false) {
+        document.beginEdit()
+        document.appendMoveCaret(undoCaret)
+        if isCut { cut(nil) } else { deleteData() }
+        document.endEdit()
     }
 
     /// 原版 CEditView::DeleteData：選択範囲（矩形も）を削除。選択がなければカーソル位置の一文字
@@ -122,12 +128,14 @@ extension EditorTextView {
             Self.beep()
             return
         }
+        // 第 70 步：原版は SetSelectArea でカーソルを動かさずに消すので、取り消すと命令の前のカーソル
+        let start = caret
         if toEnd {
             setSelection(from: caret, to: target)
         } else {
             setSelection(from: target, to: caret)
         }
-        if isCut { cut(nil) } else { deleteData() }
+        deleteKeepingUndoCaret(start, cut: isCut)
     }
 
     // MARK: - 行（折り返し単位）
@@ -260,9 +268,14 @@ extension EditorTextView {
                 to = EditorPosition(line: from.line + 1, column: 0)
             }
         }
+        // 第 70 步：原版 Command_TRIM は SetSelectArea でカーソルを動かさないので、取り消すと命令の前のカーソル
+        let start = caret
         setSelection(from: from, to: to)
         if hasSelection {
+            document.beginEdit()
+            document.appendMoveCaret(start)
             convertSelectedArea(code: code)
+            document.endEdit()
         }
         if hasSelection { clearSelection() }
         needsDisplay = true

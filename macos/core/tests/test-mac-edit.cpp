@@ -343,6 +343,20 @@ TEST_F(MacEditTest, UndoCaretIsCaretBeforeEdit)
 	EXPECT_EQ((Position{ 1, 1 }), caret);
 }
 
+// すべて置換は取り消すと最初の一致の位置（原版 Command_REPLACE_ALL は一致ごとにカーソルを動かす）
+TEST_F(MacEditTest, ReplaceAllUndoCaretIsFirstMatch)
+{
+	SetText(u"xbc\r\nxay\r\nza");
+	m_doc->SetUndoCaret(Position{ 0, 1 });
+	ReplaceOptions options;
+	EXPECT_EQ(2, m_doc->ReplaceAll(u"a", u"b", options, SearchView{}).count);
+	m_doc->SetUndoCaret(Position{ 0, 1 });	// 画面側が置換のあとに知らせるカーソル（次の命令のため）
+	Position caret{};
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ(u"xbc\r\nxay\r\nza", m_doc->GetText());
+	EXPECT_EQ((Position{ 1, 1 }), caret);
+}
+
 TEST_F(MacEditTest, RecordCaretStepIsAnUndoStep)
 {
 	SetText(u"abc");
