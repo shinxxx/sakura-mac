@@ -1,0 +1,142 @@
+WordRight.1=9,16,19,23,25,26,30,33,36,39,40,42,43,46,47,50,51,54,56,57,59,60,62,63,66,68,69,70,72,73,74,75,79,80,84,85,88,89,93,2:1
+WordLeft.1=89,88,85,84,80,79,75,74,73,72,70,69,68,66,63,62,60,59,57,56,54,51,50,47,46,43,42,40,39,36,33,30,26,25,23,19,16,9,1,1
+WordRight_Sel.1=1:16 sel1(1:1-1:106) abc_def ghi123 
+WordRight.2=3,7,11,15,18,21,24,27,31,32,35,36,37,3:4
+WordLeft.2=36,35,32,31,27,24,21,18,15,11,7,3,1,1:93
+WordRight_Sel.2=2:7 sel1(2:1-2:85) 漢字ひらがな
+WordRight.3=4,12,22,4:1
+WordLeft.3=12,4,1,2:37
+WordRight_Sel.3=3:12 sel1(3:1-3:85)   <TAB>indent  
+WordRight.4=2,3,4,5,6,7,8,9,10,11,13,14,16,18,20,22,23,25,27,28,29,32,34,35,37,39,40,41,43,44,46,47,49,50,52,54,55,5:1
+WordLeft.4=54,52,50,49,47,46,44,43,41,40,39,37,35,34,32,29,28,27,25,23,22,20,18,16,14,13,11,10,9,8,7,6,5,4,3,2,1,3:22
+WordRight_Sel.4=4:3 sel1(4:1-4:15) (a
+WordRight.5=7,18,20,21,6:1
+WordLeft.5=20,18,7,1,4:55
+WordRight_Sel.5=5:18 sel1(5:1-5:120) ((()) unbalanced 
+WordRight.6=7:1
+WordLeft.6=5:21
+WordRight_Sel.6=7:4 sel1(6:1-7:22) <CRLF>end
+WordRight.7=4,4
+WordLeft.7=1,6:1
+WordRight_Sel.7=7:4 sel1(7:1-7:22) end
+SelectWord.1=1:abc_def 2:abc_def 3:abc_def 4:abc_def 5:abc_def 6:abc_def 7:abc_def 8:  9:ghi123 10:ghi123 11:ghi123 12:ghi123 13:ghi123 14:ghi123 15:  16:日本語 17:日本語 18:日本語 19:テキスト 20:テキスト 21:テキスト 22:テキスト 23:です 24:です 25:。 26:カタカナ 27:カタカナ 28:カタカナ 29:カタカナ 30:ABC 31:ABC 32:ABC 33:１２３ 34:１２３ 35:１２３ 36:ｱｲｳ 37:ｱｲｳ 38:ｱｲｳ 39:　 40:全角 41:全角 42:　 43:foo 44:foo 45:foo 46:. 47:bar 48:bar 49:bar 50:( 51:baz 52:baz 53:baz 54:) 55:  56:x 57:+= 58:+= 59:y 60:; 61:  62:" 63:str 64:str 65:str 66:" 67:  68:' 69:c 70:' 71:  72:- 73:1 74:. 75:5e3 76:5e3 77:5e3 78:  79:$ 80:var 81:var 82:var 83:  84:@ 85:at 86:at 87:  88:# 89:hash 90:hash 91:hash 92:hash 93:
+SelectWord.2=1:漢字 2:漢字 3:ひらがな 4:ひらがな 5:ひらがな 6:ひらがな 7:カタカナ 8:カタカナ 9:カタカナ 10:カタカナ 11:ｶﾀｶﾅ 12:ｶﾀｶﾅ 13:ｶﾀｶﾅ 14:ｶﾀｶﾅ 15:ＡＢＣ 16:ＡＢＣ 17:ＡＢＣ 18:abc 19:abc 20:abc 21:１２３ 22:１２３ 23:１２３ 24:123 25:123 26:123 27:、。！？ 28:、。！？ 29:、。！？ 30:、。！？ 31:ー 32:〜々〆 33:〜々〆 34:〜々〆 35:ヶ 36:ゝ 37:
+SelectWord.3=1:   2:   3:<TAB> 4:indent 5:indent 6:indent 7:indent 8:indent 9:indent 10:   11:   12:trailing 13:trailing 14:trailing 15:trailing 16:trailing 17:trailing 18:trailing 19:trailing 20:<TAB> 21:  22:
+WordDeleteToEnd@1:1=ghi123 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:1
+WordDeleteToEnd@1:5=abc_ghi123 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:5
+WordDeleteToEnd@1:9=abc_def 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:9
+WordDeleteToEnd@1:16=abc_def ghi123 テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:16
+WordDeleteToEnd@1:22=abc_def ghi123 日本語テキスです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:22
+WordDeleteToEnd@1:34=abc_def ghi123 日本語テキストです。カタカナABC１ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:34
+WordDeleteToEnd@2:3=漢字カタカナｶﾀｶﾅＡＢＣabc１２３123、。！？ー〜々〆ヶゝ @2:3
+WordDeleteToEnd@2:9=漢字ひらがなカタｶﾀｶﾅＡＢＣabc１２３123、。！？ー〜々〆ヶゝ @2:9
+WordDeleteToEnd@2:20=漢字ひらがなカタカナｶﾀｶﾅＡＢＣab１２３123、。！？ー〜々〆ヶゝ @2:20
+WordDeleteToEnd@3:1=indent  trailing<TAB>  @3:1
+WordDeleteToEnd@3:7=  <TAB>indtrailing<TAB>  @3:7
+WordDeleteToEnd@3:18=  <TAB>indent  traili @3:18
+WordDeleteToStart@1:1=abc_def ghi123 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:1
+WordDeleteToStart@1:5=def ghi123 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:1
+WordDeleteToStart@1:9=ghi123 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:1
+WordDeleteToStart@1:16=abc_def 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:9
+WordDeleteToStart@1:22=abc_def ghi123 日本語トです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:19
+WordDeleteToStart@1:34=abc_def ghi123 日本語テキストです。カタカナABC２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:33
+WordDeleteToStart@2:3=ひらがなカタカナｶﾀｶﾅＡＢＣabc１２３123、。！？ー〜々〆ヶゝ @2:1
+WordDeleteToStart@2:9=漢字ひらがなカナｶﾀｶﾅＡＢＣabc１２３123、。！？ー〜々〆ヶゝ @2:7
+WordDeleteToStart@2:20=漢字ひらがなカタカナｶﾀｶﾅＡＢＣc１２３123、。！？ー〜々〆ヶゝ @2:18
+WordDeleteToStart@3:1=(a[b{c}d]e) 「かぎ」『二重』【隅】（全角）<ang> ｢半角｣ 〔亀〕［大］｛波｝〈山〉《二山》 @2:37
+WordDeleteToStart@3:7=  <TAB>ent  trailing<TAB>  @3:4
+WordDeleteToStart@3:18=  <TAB>indent  ng<TAB>  @3:12
+WordCut@1:1= ghi123 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:1
+WordCut@1:5= ghi123 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:1
+WordCut@1:9=abc_def  日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:9
+WordCut@1:16=abc_def ghi123 テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:16
+WordCut@1:22=abc_def ghi123 日本語です。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:19
+WordCut@1:34=abc_def ghi123 日本語テキストです。カタカナABCｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:33
+WordCut@2:3=漢字カタカナｶﾀｶﾅＡＢＣabc１２３123、。！？ー〜々〆ヶゝ @2:3
+WordCut@2:9=漢字ひらがなｶﾀｶﾅＡＢＣabc１２３123、。！？ー〜々〆ヶゝ @2:7
+WordCut@2:20=漢字ひらがなカタカナｶﾀｶﾅＡＢＣ１２３123、。！？ー〜々〆ヶゝ @2:18
+WordCut@3:1=<TAB>indent  trailing<TAB>  @3:1
+WordCut@3:7=  <TAB>  trailing<TAB>  @3:4
+WordCut@3:18=  <TAB>indent  <TAB>  @3:12
+WordDelete@1:1= ghi123 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:1
+WordDelete@1:5= ghi123 日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:1
+WordDelete@1:9=abc_def  日本語テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:9
+WordDelete@1:16=abc_def ghi123 テキストです。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:16
+WordDelete@1:22=abc_def ghi123 日本語です。カタカナABC１２３ｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:19
+WordDelete@1:34=abc_def ghi123 日本語テキストです。カタカナABCｱｲｳ　全角　foo.bar(baz) x+=y; "str" 'c' -1.5e3 $var @at #hash @1:33
+WordDelete@2:3=漢字カタカナｶﾀｶﾅＡＢＣabc１２３123、。！？ー〜々〆ヶゝ @2:3
+WordDelete@2:9=漢字ひらがなｶﾀｶﾅＡＢＣabc１２３123、。！？ー〜々〆ヶゝ @2:7
+WordDelete@2:20=漢字ひらがなカタカナｶﾀｶﾅＡＢＣ１２３123、。！？ー〜々〆ヶゝ @2:18
+WordDelete@3:1=<TAB>indent  trailing<TAB>  @3:1
+WordDelete@3:7=  <TAB>  trailing<TAB>  @3:4
+WordDelete@3:18=  <TAB>indent  <TAB>  @3:12
+BracketPair@4:1=4:11
+BracketPair@4:1+1=4:11
+BracketPair@4:3=4:9
+BracketPair@4:3+1=4:9
+BracketPair@4:5=4:7
+BracketPair@4:5+1=4:7
+BracketPair@4:7=4:5
+BracketPair@4:7+1=4:5
+BracketPair@4:9=4:3
+BracketPair@4:9+1=4:3
+BracketPair@4:11=4:1
+BracketPair@4:11+1=4:1
+BracketPair@4:13=4:16
+BracketPair@4:13+1=4:16
+BracketPair@4:16=4:13
+BracketPair@4:16+1=4:20
+BracketPair@4:17=4:20
+BracketPair@4:17+1=4:20
+BracketPair@4:20=4:17
+BracketPair@4:20+1=4:23
+BracketPair@4:21=4:23
+BracketPair@4:21+1=4:23
+BracketPair@4:23=4:21
+BracketPair@4:23+1=4:27
+BracketPair@4:24=4:27
+BracketPair@4:24+1=4:27
+BracketPair@4:27=4:24
+BracketPair@4:27+1=4:32
+BracketPair@4:28=4:32
+BracketPair@4:28+1=4:32
+BracketPair@4:32=4:28
+BracketPair@4:32+1=4:28
+BracketPair@4:34=4:37
+BracketPair@4:34+1=4:37
+BracketPair@4:37=4:34
+BracketPair@4:37+1=4:34
+BracketPair@4:39=4:41
+BracketPair@4:39+1=4:41
+BracketPair@4:41=4:39
+BracketPair@4:41+1=4:44
+BracketPair@4:42=4:44
+BracketPair@4:42+1=4:44
+BracketPair@4:44=4:42
+BracketPair@4:44+1=4:47
+BracketPair@4:45=4:47
+BracketPair@4:45+1=4:47
+BracketPair@4:47=4:45
+BracketPair@4:47+1=4:50
+BracketPair@4:48=4:50
+BracketPair@4:48+1=4:50
+BracketPair@4:50=4:48
+BracketPair@4:50+1=4:54
+BracketPair@4:51=4:54
+BracketPair@4:51+1=4:54
+BracketPair@4:54=4:51
+BracketPair@4:54+1=4:51
+BracketPair@5:1=5:18
+BracketPair@5:1+1=5:5
+BracketPair@5:2=5:5
+BracketPair@5:2+1=5:4
+BracketPair@5:3=5:4
+BracketPair@5:3+1=5:3
+BracketPair@5:4=5:3
+BracketPair@5:4+1=5:2
+BracketPair@5:5=5:2
+BracketPair@5:5+1=5:2
+BracketPair@5:18=5:1
+BracketPair@5:18+1=5:1
+BracketPair@5:20=5:20
+BracketPair@5:20+1=5:21
