@@ -77,12 +77,7 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
         }
         guard let dialog = FavoriteDialog() else { return nil }
         current = dialog
-        if let parent {
-            let frame = parent.frame
-            dialog.window.setFrameOrigin(NSPoint(x: frame.midX - dialog.window.frame.width / 2, y: frame.midY - dialog.window.frame.height / 2))
-        } else {
-            dialog.window.center()
-        }
+        DialogRectMemory.place(dialog.window, key: "rcFavoriteDialog", parent: parent)	// 第 72 步（差異表 32）
         dialog.window.makeKeyAndOrderFront(nil)
         return dialog
     }

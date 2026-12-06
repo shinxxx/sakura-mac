@@ -557,7 +557,7 @@ enum MacroHost {
             return .string(view.macroSelectedText)
         case Code.expandParameter:
             guard args.count == 1, let source = str(0) else { return nil }
-            return .string(document.expandParameter(source, view: view.expandParameterView))
+            return .string(document.expandParameter(source, view: view.expandParameterView(for: source)))
         case Code.getLineStr:
             guard args.count == 1, let n = int(0), n > -1 else { return nil }
             let line = n == 0 ? view.caret.line : n - 1
@@ -1002,9 +1002,13 @@ extension EditorTextView {
     }
 
     /// ExpandParameter の画面の側の値
-    var expandParameterView: ExpandParameterView {
+    var expandParameterView: ExpandParameterView { expandParameterView(for: nil) }
+
+    /// 第 72 步（差異表 2）：source（展開する文字列）で使う値だけ求める（日付・時刻の書式、ファイルの時刻、選択中の文字は重い）
+    func expandParameterView(for source: String?) -> ExpandParameterView {
+        let uses = { (letter: Character) in source.map { $0.contains("$\(letter)") } ?? true }
         let v = ExpandParameterView()
-        v.selectedText = hasSelection ? macroSelectedText : currentTextForSearch()
+        if uses("C") { v.selectedText = hasSelection ? macroSelectedText : currentTextForSearch() }
         v.caret = caretLogicRaw	// 第 66 步：$x・$y は原版 GetCaretLogicPos（行末より右のこともある）
         v.grepMode = sakuraDocument?.isGrepMode ?? false
         v.outputMode = sakuraDocument?.isOutputMode ?? false	// 第 63 步：$w アウトプットウィンドウ
@@ -1016,9 +1020,9 @@ extension EditorTextView {
         v.minimized = window?.isMiniaturized ?? false
         let now = Date()
         let common = { (key: String) in EditorCore.commonSetting(section: "Common", key: key) ?? "" }
-        v.date = WindowsDateFormat.date(now, type: Int(common("nDateFormatType")) ?? 0, format: common("szDateFormat"))
-        v.time = WindowsDateFormat.time(now, type: Int(common("nTimeFormatType")) ?? 0, format: common("szTimeFormat"))
-        if !document.path.isEmpty,
+        if uses("d") { v.date = WindowsDateFormat.date(now, type: Int(common("nDateFormatType")) ?? 0, format: common("szDateFormat")) }
+        if uses("t") { v.time = WindowsDateFormat.time(now, type: Int(common("nTimeFormatType")) ?? 0, format: common("szTimeFormat")) }
+        if uses("D") || uses("T"), !document.path.isEmpty,
            let modified = (try? FileManager.default.attributesOfItem(atPath: document.path))?[.modificationDate] as? Date {
             v.fileDate = WindowsDateFormat.date(modified, type: Int(common("nDateFormatType")) ?? 0, format: common("szDateFormat"))
             v.fileTime = WindowsDateFormat.time(modified, type: Int(common("nTimeFormatType")) ?? 0, format: common("szTimeFormat"))

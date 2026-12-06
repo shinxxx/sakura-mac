@@ -140,7 +140,11 @@ extension EditorTextView {
     }
     /// 全部の文書を閉じる（単体テストで差し替える）。変更のある文書は保存を問い合わせる。キャンセルでそこで止まる
     static var closeAllDocuments: () -> Void = {
-        NSDocumentController.shared.closeAllDocuments(withDelegate: nil, didCloseAllSelector: nil, contextInfo: nil)
+        // 第 72 步（差異表 28）：全終了では最後のタブを閉じても(無題)を残さない（原版 PM_CLOSE_EXIT）
+        TabGroup.suppressRetainEmpty = true
+        NSDocumentController.shared.closeAllDocuments(withDelegate: CloseAllDone.shared,
+                                                      didCloseAllSelector: #selector(CloseAllDone.documentController(_:didCloseAll:contextInfo:)),
+                                                      contextInfo: nil)
     }
 
     /// ファイル > 編集の全終了（F_EXITALLEDITORS）：全部の窓口を閉じる。
@@ -175,5 +179,13 @@ extension EditorTextView {
         default:
             return nil
         }
+    }
+}
+
+/// 全部の文書を閉じ終わった（キャンセルを含む）
+final class CloseAllDone: NSObject {
+    static let shared = CloseAllDone()
+    @objc func documentController(_ controller: NSDocumentController, didCloseAll: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        TabGroup.suppressRetainEmpty = false
     }
 }

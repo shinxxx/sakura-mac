@@ -386,3 +386,62 @@ extension EditorWindowController {
         WindowSizeMemory.remember(frame: window.frame, maximized: isMaximized || window.isZoomed, minimized: window.isMiniaturized)
     }
 }
+
+/// 第 72 步（差異表 32）：ダイアログの位置・大きさを覚える（sakura.ini の rcCompareDialog・rcDiffDialog・rcFavoriteDialog・
+/// rcTagJumpDialog・rcWindowListDialog。原版 CDialog の m_xPos・m_yPos・m_nWidth・m_nHeight を OnDestroy で保存、OnInitDialog で使う）。
+/// 値は「左,上,右,下」（メイン画面の左上からの点）。0,0,0,0 は未設定（親の窓口の真ん中に出す）
+enum DialogRectMemory {
+    private static var observers: [ObjectIdentifier: NSObjectProtocol] = [:]
+
+    /// 覚えている位置（と、大きさを変えられるダイアログでは大きさ）に置く。なければ親の真ん中。閉じたら覚える
+    static func place(_ window: NSWindow, key: String, parent: NSWindow?, saveOnClose: Bool = true) {
+        if !restore(window, key: key) {
+            if let parent {
+                let frame = parent.frame
+                window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
+            } else {
+                window.center()
+            }
+        }
+        let id = ObjectIdentifier(window)
+        if saveOnClose && observers[id] == nil {
+            observers[id] = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak window] _ in
+                if let window { save(window, key: key) }
+                if let observer = observers.removeValue(forKey: id) { NotificationCenter.default.removeObserver(observer) }
+            }
+        }
+    }
+
+    static func rect(_ key: String) -> (left: Int, top: Int, right: Int, bottom: Int)? {
+        let parts = (EditorCore.commonSetting(section: "Common", key: key) ?? "").split(separator: ",")
+            .map { Int($0.trimmingCharacters(in: .whitespaces)) ?? 0 }
+        guard parts.count == 4, parts[0] != 0 || parts[3] != 0 else { return nil }
+        return (parts[0], parts[1], parts[2], parts[3])
+    }
+
+    @discardableResult
+    static func restore(_ window: NSWindow, key: String) -> Bool {
+        guard let r = rect(key) else { return false }
+        if window.styleMask.contains(.resizable), r.right > r.left, r.bottom > r.top {
+            let size = NSSize(width: max(CGFloat(r.right - r.left), window.minSize.width), height: max(CGFloat(r.bottom - r.top), window.minSize.height))
+            window.setFrame(NSRect(origin: window.frame.origin, size: size), display: false)
+        }
+        window.setFrameTopLeftPoint(WindowPosMemory.topLeft(x: r.left, y: r.top))
+        // 画面の外に出ないように（原版 SetDialogPosSize：作業領域に収める）
+        if let screen = window.screen ?? NSScreen.main {
+            let visible = screen.visibleFrame
+            var frame = window.frame
+            frame.origin.x = min(max(frame.minX, visible.minX), max(visible.minX, visible.maxX - frame.width))
+            frame.origin.y = min(max(frame.minY, visible.minY), max(visible.minY, visible.maxY - frame.height))
+            window.setFrameOrigin(frame.origin)
+        }
+        return true
+    }
+
+    static func save(_ window: NSWindow, key: String) {
+        let frame = window.frame
+        let p = WindowPosMemory.windowsPoint(of: NSPoint(x: frame.minX, y: frame.maxY))
+        let value = "\(p.x),\(p.y),\(p.x + Int(frame.width.rounded())),\(p.y + Int(frame.height.rounded()))"
+        if EditorCore.commonSetting(section: "Common", key: key) != value { _ = EditorCore.setCommonSetting(value, section: "Common", key: key) }
+    }
+}

@@ -360,6 +360,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var selectingLock = false
     /// 第 62 步：右ボタンで選択を始めた（原版 IsMouseSelecting）、⌃クリックを右クリックとして扱っている
     var controlClickAsRight = false
+    /// 第 72 步（差異表 22）：選択範囲の中を押した位置（ドラッグが始まるまで。TextDragDrop.swift）
+    var pendingTextDrag: NSPoint?
+    /// 同じ画面の中で移動し終わった印（ドラッグの終わりに元を二度消さない）
+    var textDragMovedInside = false
+    /// 第 72 步（差異表 2）：マクロの実行中の深さと、終わってから画面を直すか
+    var macroBatchDepth = 0
+    var pendingMacroContentUpdate = false
+    /// ドロップする位置（ドラッグ中に縦線を描く）
+    var textDropPosition: EditorPosition? {
+        didSet { if oldValue != nil || textDropPosition != nil { needsDisplay = true } }
+    }
     /// 移動履歴（第 34 步：原版 CEditView::m_cHistory，CursorCommands.swift）
     var jumpHistory = JumpHistory()
 
@@ -463,7 +474,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             inputContext?.allowedInputSourceLocales = [NSAllRomanInputSourcesLocaleIdentifier]
         }
         // 从 Finder 拖进来的文件打开（第 31 步。原版 CDropTarget 的文件拖放）
-        registerForDraggedTypes([.fileURL])
+        registerForDraggedTypes([.fileURL, .string])	// 第 72 步（差異表 22）：文字も
     }
 
     override func accessibilityValue() -> Any? {
@@ -500,9 +511,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 共通設定变了：重新读设置，重画（原版 CEditWnd::OnChangeSetting → CEditView::OnChangeSetting）
     @objc private func commonSettingsDidChange(_ notification: Notification) {
         settings = document.viewSettings
+        lineNumberRightSpace = Self.readLineNumberRightSpace()
         updateFontMetrics()
         reloadColors()
         contentDidChange()
+        applyHorizontalScrollerSetting()
+    }
+
+    /// 第 72 步（差異表 20）：共通設定『ウィンドウ』の「水平スクロールバー」（原版 m_bScrollBarHorz）。OFF なら横のスクロールバーを出さない
+    func applyHorizontalScrollerSetting() {
+        guard let scrollView = enclosingScrollView, !(scrollView is MiniMapScrollView) else { return }
+        let show = EditorCore.commonSetting(section: "Common", key: "bScrollBarHorz") != "0"
+        if scrollView.hasHorizontalScroller != show { scrollView.hasHorizontalScroller = show }
     }
 
     /// メニューの機能の実行の前（第 44 步）：インクリメンタルサーチ以外の機能ならインクリメンタルサーチを抜ける
@@ -576,6 +596,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     override var isFlipped: Bool { true }
+
+    /// 行番号とテキストの隙間（点。共通設定が変わったら読み直す）
+    var lineNumberRightSpace: CGFloat = EditorTextView.readLineNumberRightSpace()
+
+    /// 第 72 步（差異表 17）：窓口を有効にするクリックでもキャレットを動かす（原版の既定）。
+    /// 共通設定『全般』の「マウスクリックでのアクティブ化ではカーソルを移動しない」が ON なら、そのクリックは窓口を有効にするだけ（原版 WM_MOUSEACTIVATE の MA_ACTIVATEANDEAT）
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        !GrepDialogController.commonBool("NoCaretMoveByActivation")
+    }
     override var acceptsFirstResponder: Bool { true }
     override var isOpaque: Bool { true }
 
@@ -802,7 +831,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return settings.showLineNumbers ? charWidth * CGFloat(lineNumberDigits + 2) : 8
     }
 
-    var textOriginX: CGFloat { gutterWidth }
+    /// 第 72 步（差異表 21）：行番号とテキストの隙間（原版 CTextArea の LeftYohaku＝m_nLineNumRightSpace）。ミニマップはなし
+    var textOriginX: CGFloat { gutterWidth + (isMiniMapRenderer ? 0 : lineNumberRightSpace) }
+
+    /// 共通設定『ウィンドウ』の「行番号とテキストの隙間」（sakura.ini nLineNumberRightSpace）
+    static func readLineNumberRightSpace() -> CGFloat {
+        CGFloat(min(32, max(0, GrepDialogController.commonInt("nLineNumberRightSpace"))))
+    }
 
     func lineTop(_ row: Int) -> CGFloat {
         topMargin + CGFloat(row) * lineHeight
@@ -947,7 +982,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     // MARK: - 选择（第 28 步）
 
-    private static func less(_ a: EditorPosition, _ b: EditorPosition) -> Bool {
+    static func less(_ a: EditorPosition, _ b: EditorPosition) -> Bool {
         a.line < b.line || (a.line == b.line && a.column < b.column)
     }
 
@@ -1054,9 +1089,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if window?.firstResponder === self && caretBlinkOn {
             // 上書きモードの光标盖住一个字：半透明，下面的字也看得见（原版的光标是反转显示）
             let color = Self.nsColor(caretColor)
-            (overwriteCaretWidth == nil ? color : color.withAlphaComponent(0.5)).setFill()
-            caretRect.fill()
+            // 第 72 步（差異表 16）：MS-DOS 風のカーソル形状
+            (overwriteCaretWidth == nil && !isDosCaret ? color : color.withAlphaComponent(0.5)).setFill()
+            caretDrawRect.fill()
         }
+        drawTextDropIndicator()	// 第 72 步（差異表 22）
     }
 
     /// 第 60 步：ミニマップの絵（MiniMap.swift が縮小した座標系で呼ぶ）。rect はこのビューの座標。
@@ -1782,11 +1819,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             caretRowCache = nil
             cachedChangeCount = document.changeCount
         }
+        settings = document.viewSettings
+        // 第 72 步（差異表 2）：マクロの実行中は、スクロール位置に関係するもの以外（色・ルーラー・キャレットの点滅・
+        // ほかのペイン・ステータスバー等）を終わってからまとめて直す（原版も SetDrawSwitch(false) で描画を止める）
+        if macroBatchDepth > 0 {
+            pendingMacroContentUpdate = true
+            fitFrameToContent()
+            scrollCaretToVisible()
+            bracketHighlightDirty = true
+            return
+        }
         defer {
             // 第 60 步：分割したほかのペイン・ミニマップも新しい文書で描き直す（原版 CEditWnd::RedrawAllViews）
             if cachesCleared { paneController?.paneContentDidChange(self) }
         }
-        settings = document.viewSettings
         reloadColors()
         // 滚动到头时露出的部分也是文字的背景色
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
@@ -1972,6 +2018,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         caretAtLineEnd = false
         clearSelection()
         contentDidChange()
+        if macroBatchDepth > 0 { return }	// 第 72 步：マクロが終わってから
+        onChange?()
+    }
+
+    /// 第 72 步（差異表 2）：マクロの実行中（画面の更新をまとめる）
+    func beginMacroBatch() {
+        macroBatchDepth += 1
+    }
+
+    func endMacroBatch() {
+        macroBatchDepth = max(0, macroBatchDepth - 1)
+        guard macroBatchDepth == 0, pendingMacroContentUpdate else { return }
+        pendingMacroContentUpdate = false
+        contentDidChange()
         onChange?()
     }
 
@@ -2022,7 +2082,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let timer = Timer(timeInterval: interval.isFinite && interval < 5 ? interval : 0.53, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.caretBlinkOn.toggle()
-            self.setNeedsDisplay(self.caretRect.insetBy(dx: -1, dy: 0))
+            self.setNeedsDisplay(self.caretRect.union(self.caretDrawRect).insetBy(dx: -1, dy: 0))
         }
         RunLoop.main.add(timer, forMode: .common)
         caretBlinkTimer = timer
@@ -2120,18 +2180,27 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        Self.droppedFileURLs(sender.draggingPasteboard).isEmpty ? [] : .copy
+        if !Self.droppedFileURLs(sender.draggingPasteboard).isEmpty { return .copy }
+        return textDraggingUpdated(sender)	// 第 72 步（差異表 22）：文字のドロップ
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         draggingEntered(sender)
     }
 
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        textDropPosition = nil
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        textDropPosition = nil
+    }
+
     /// 第 72 步（差異表 35）：ファイルをドロップしたらメニュー（パス名貼り付け・ファイル名貼り付け・ファイルを開く・キャンセル）を出す
     /// （原版 CEditView::OnDropFiles）。沙盒里拖放的文件可以读写，打开后 SakuraDocument 记下书签。DropFiles.swift
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let urls = Self.droppedFileURLs(sender.draggingPasteboard)
-        guard !urls.isEmpty else { return false }
+        guard !urls.isEmpty else { return performTextDrop(sender) }
         dropFiles(urls, at: convert(sender.draggingLocation, from: nil))
         return true
     }
@@ -2206,6 +2275,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             rightButtonUp(flags: event.modifierFlags.subtracting(.control))
             return
         }
+        if endPendingTextDrag(at: convert(event.locationInWindow, from: nil)) { return }	// 第 72 步（差異表 22）
         super.mouseUp(with: event)
     }
 
@@ -2216,6 +2286,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         if inputContext?.handleEvent(event) == true { return }
+        // 第 72 步（差異表 22）：選択範囲の中を押したらドラッグ＆ドロップの元（原版 OnLBUTTONDOWN の DragSelection）
+        if beginTextDragIfNeeded(event) { return }
         mouseTracking = true
         beginMouseSelection(at: convert(event.locationInWindow, from: nil), flags: event.modifierFlags)
         mouseTracking = false
@@ -2249,13 +2321,27 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         } else {
             moveCaret(to: point)
             selectionAnchor = caret		// 拖动时从这里开始选择
+            selectClickedURL()
         }
         needsDisplay = true
+    }
+
+    /// 第 72 步（差異表 24）：共通設定『編集』の「クリックでURLを選択する」（原版 OnLBUTTONDOWN の m_bSelectClickedURL）：
+    /// クリックした所が URL（URL の色の部分）なら URL 全体を選択する
+    func selectClickedURL() {
+        guard (NSApp.currentEvent?.clickCount ?? 1) <= 1, GrepDialogController.commonBool("bSelectClickedURL"),
+              caretLayoutOverride == nil, caret.line < document.lineCount else { return }
+        let column = caret.column
+        guard let run = document.syntaxColors(line: caret.line).first(where: { $0.color == .url && $0.from <= column && column < $0.to }) else { return }
+        selectionAnchor = EditorPosition(line: caret.line, column: run.from)
+        setCaret(EditorPosition(line: caret.line, column: run.to))
+        selectionAnchor = EditorPosition(line: caret.line, column: run.from)
     }
 
     override func mouseDragged(with event: NSEvent) {
         if controlClickAsRight { return }	// 第 62 步：⌃クリック（右クリック）
         if inputContext?.handleEvent(event) == true { return }
+        if continueTextDrag(event) { return }	// 第 72 步（差異表 22）
         mouseTracking = true
         defer { mouseTracking = false }
         autoscroll(with: event)
@@ -2588,7 +2674,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     func indentBox(_ box: EditorBoxRange, text: String, kind: EditorIndentKind) {
         var newCaret = caret
         var newBox = box
+        // 第 72 步（差異表 23）：共通設定『編集』の「矩形入力で選択範囲を削除する」：上書きモードなら先に矩形の中を消す
+        // （原版 Command_INDENT の m_bOverWriteBoxDelete。範囲はそのまま）
+        let deleteFirst = !document.insertMode && GrepDialogController.commonBool("bOverWriteBoxDelete")
         edit {
+            if deleteFirst { _ = document.deleteBox(box) }
             newBox = document.indentBox(box, text: text, kind: kind, caret: &newCaret)
             return newCaret
         }

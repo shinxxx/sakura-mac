@@ -435,6 +435,13 @@ enum LaunchOptions {
     static func open(_ path: String, completion: @escaping (EditorTextView?) -> Void) {
         let url = URL(fileURLWithPath: path)
         let o = current
+        // 第 72 步（差異表 26）：存在しないファイルは新しい文書として開く（原版：保存したときに作る。設定によっては知らせる）
+        if !FileManager.default.fileExists(atPath: url.path), NSDocumentController.shared.document(for: url) == nil {
+            guard let view = SakuraDocument.openNonexistent(url).editorWindowController?.textView else { completion(nil); return }
+            apply(to: view, isNew: true)
+            completion(view)
+            return
+        }
         // 沙盒：許可を覚えているフォルダー（Grep・タグジャンプと同じ）か、最近使ったファイルの書類の許可があれば使う
         FolderAccess.shared.startAccess(file: path)
         let scoped = BookmarkStore.shared.resolve(path: path)

@@ -67,6 +67,14 @@ final class TabBarView: NSView, WindowBarSizing {
         let title: String
         let toolTip: String
         let path: String
+        /// 第 72 步（差異表 30）：タイプ別設定『ウィンドウ』の「文書アイコンを使う」。OFF なら App のアイコン（原版の窓口のアイコン）
+        var useDocumentIcon = true
+    }
+
+    /// タブのアイコン（原版 CEditWnd::SetDocumentTypeIcon：文書アイコンを使うときはファイルの種類のアイコン、ほかは App のアイコン）
+    static func icon(for tab: Tab) -> NSImage? {
+        guard tab.useDocumentIcon else { return NSApp.applicationIconImage }
+        return tab.path.isEmpty ? NSImage(named: NSImage.multipleDocumentsName) : NSWorkspace.shared.icon(forFile: tab.path)
     }
 
     var settings: Settings {
@@ -231,7 +239,7 @@ final class TabBarView: NSView, WindowBarSizing {
         }
         var textLeft = r.minX + Self.padding
         if settings.showIcon {
-            let icon = tab.path.isEmpty ? NSImage(named: NSImage.multipleDocumentsName) : NSWorkspace.shared.icon(forFile: tab.path)
+            let icon = Self.icon(for: tab)
             icon?.draw(in: NSRect(x: textLeft, y: r.midY - Self.iconSize / 2, width: Self.iconSize, height: Self.iconSize),
                        from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             textLeft += Self.iconSize + 6

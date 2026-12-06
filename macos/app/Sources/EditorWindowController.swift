@@ -139,6 +139,15 @@ final class EditorWindowController: NSWindowController {
                 window.subtitle = encoding
             }
         }
+        // 第 72 步（差異表 30）：文書アイコンを使わないときはタイトルのアイコンも App のアイコン（原版のキャプションのアイコン）
+        if let button = window?.standardWindowButton(.documentIconButton) {
+            let useDocumentIcon = textView.settings.useDocumentIcon
+            if !useDocumentIcon {
+                button.image = NSApp.applicationIconImage
+            } else if !editorDocument.path.isEmpty {
+                button.image = NSWorkspace.shared.icon(forFile: editorDocument.path)
+            }
+        }
         // 第 45 步：キーマクロの記録中（原版のキャプションの ${M?  【キーマクロの記録中】$}）
         let recording = KeyMacroRecorder.shared.isRecording(in: window) ? KeyMacroRecorder.recordingCaption : ""
         // 第 58 步：ビューモード（原版のキャプションの ${R?(ビューモード)$:(上書き禁止)$}）

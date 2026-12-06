@@ -161,6 +161,7 @@ extension SakuraDocument {
     func replace(with url: URL) {
         // シンボリックリンク（/var → /private/var 等）を解決した実体のパスにする（NSDocumentController が開くときと同じ）
         let url = Self.realFileURL(url)
+        if NSDocumentController.shared.document(for: url) == nil, !Self.confirmOpenLargeFile(url) { return }	// 第 72 步（差異表 26）
         resetToUntitled()
         if let other = NSDocumentController.shared.document(for: url) {
             other.showWindows()

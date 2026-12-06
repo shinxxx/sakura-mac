@@ -159,7 +159,32 @@ extension EditorTextView {
         scroll(NSPoint(x: visibleRect.minX, y: rowOriginY(min(r, limit))))
     }
 
+    /// 第 72 步（差異表 19）：キーリピート中か（原版 HandleCommand の bRepeat：同じコマンドが続き、キーを離していない）。
+    /// キーボードマクロの記録中・実行中はリピートにしない。単体テストで差し替える
+    static var keyRepeatOverride: Bool?
+    var isKeyRepeat: Bool {
+        if let value = Self.keyRepeatOverride { return value }
+        guard let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat else { return false }
+        return !KeyMacroRecorder.shared.isRecording(in: window)
+    }
+
+    /// キーリピート時の回数（原版 Command_LEFT・RIGHT の m_nRepeatedMoveCaretNum、Command_UP・DOWN の m_nRepeatedScrollLineNum）
+    private func repeatCount(_ key: String) -> Int {
+        guard isKeyRepeat else { return 1 }
+        return max(1, GrepDialogController.commonInt(key))
+    }
+
     private func performMove(_ move: CursorMove, box: Bool) {
+        switch move {
+        case .up: moveVertically(-repeatCount("nRepeatedScrollLineNum"), box: box)
+        case .down: moveVertically(repeatCount("nRepeatedScrollLineNum"), box: box)
+        case .left, .right:
+            for _ in 0..<repeatCount("nRepeatedMoveCaretNum") { performSingleMove(move, box: box) }
+        default: performSingleMove(move, box: box)
+        }
+    }
+
+    private func performSingleMove(_ move: CursorMove, box: Bool) {
         switch move {
         case .up: moveVertically(-1, box: box)
         case .down: moveVertically(1, box: box)
@@ -532,6 +557,62 @@ extension EditorTextView {
         let y = min(max(0, visibleRect.minY + CGFloat(dy) * lineHeight), maxY)
         let x = min(max(0, visibleRect.minX + CGFloat(dx) * charWidth), maxX)
         scroll(NSPoint(x: x, y: y))
+    }
+
+    // MARK: - キー＋ホイール（第 72 步・差異表 18）
+
+    /// ホイールの動き方（原版 OnMOUSEWHEEL2 の bKeyPageScroll・bHorizontal）
+    enum WheelScrollMode: Equatable { case normal, page, horizontal, horizontalPage }
+
+    /// 共通設定『全般』の「キー/マウスボタン＋ホイールでページスクロール／横スクロール」（原版 IsSpecialScrollMode）。
+    /// 値：2 中ボタン、3 サイドボタン 1、4 サイドボタン 2、16 SHIFT、17 CONTROL（Mac は ⌃）
+    static func isSpecialScrollMode(_ setting: Int, flags: NSEvent.ModifierFlags, buttons: Int) -> Bool {
+        switch setting {
+        case 2: return buttons & (1 << 2) != 0
+        case 3: return buttons & (1 << 3) != 0
+        case 4: return buttons & (1 << 4) != 0
+        case 16: return flags.contains(.shift)
+        case 17: return flags.contains(.control)
+        default: return false
+        }
+    }
+
+    static func wheelScrollMode(flags: NSEvent.ModifierFlags, buttons: Int) -> WheelScrollMode {
+        let page = isSpecialScrollMode(GrepDialogController.commonInt("nPageScrollByWheel"), flags: flags, buttons: buttons)
+        let horizontal = isSpecialScrollMode(GrepDialogController.commonInt("nHorizontalScrollByWheel"), flags: flags, buttons: buttons)
+        switch (page, horizontal) {
+        case (true, true): return .horizontalPage
+        case (true, false): return .page
+        case (false, true): return .horizontal
+        default: return .normal
+        }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        let mode = Self.wheelScrollMode(flags: event.modifierFlags, buttons: NSEvent.pressedMouseButtons)
+        guard mode != .normal else { super.scrollWheel(with: event); return }
+        // Mac は SHIFT＋ホイールを横の動きにして届けるので、縦・横の大きいほうを使う
+        let delta = abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) ? event.scrollingDeltaY : event.scrollingDeltaX
+        guard delta != 0 else { return }
+        wheelScroll(mode: mode, delta: delta, precise: event.hasPreciseScrollingDeltas)
+    }
+
+    /// delta はホイールの量（正は上・左へ）。1 刻みで、ページなら画面の大きさ、横なら 3 桁（原版 nRollLineNum）
+    func wheelScroll(mode: WheelScrollMode, delta: CGFloat, precise: Bool) {
+        let page = mode == .page || mode == .horizontalPage
+        let horizontal = mode == .horizontal || mode == .horizontalPage
+        let unit = horizontal ? charWidth : lineHeight
+        guard unit > 0 else { return }
+        let perNotch = CGFloat(page ? (horizontal ? max(1, Int(visibleRect.width / charWidth) - 1) : max(1, viewRowCount - 1)) : 3)
+        // トラックパッドは点の量なので、普通の 1 行（3 行で 1 刻み）に合わせて大きくする
+        let amount = precise ? -delta / (lineHeight * 3) * perNotch * unit : -(delta > 0 ? 1 : -1) * perNotch * unit * max(1, (abs(delta)).rounded())
+        let maxY = max(0, bounds.height - visibleRect.height)
+        let maxX = max(0, bounds.width - visibleRect.width)
+        if horizontal {
+            scroll(NSPoint(x: min(max(0, visibleRect.minX + amount), maxX), y: visibleRect.minY))
+        } else {
+            scroll(NSPoint(x: visibleRect.minX, y: min(max(0, visibleRect.minY + amount), maxY)))
+        }
     }
 
     // MARK: - 移動履歴

@@ -190,14 +190,10 @@ final class TagJumpListDialogController: NSObject, NSWindowDelegate, NSComboBoxD
 
     func run(parent: NSWindow?) -> Bool {
         if let hook = Self.runModal { return hook(self) }
-        if let parent {
-            let frame = parent.frame
-            window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
-        } else {
-            window.center()
-        }
+        DialogRectMemory.place(window, key: "rcTagJumpDialog", parent: parent, saveOnClose: false)	// 第 72 步（差異表 32）
         window.makeFirstResponder(isDirect ? page.list("IDC_LIST_TAGJUMP")?.table : page.control("IDC_KEYWORD"))
         NSApp.runModal(for: window)
+        DialogRectMemory.save(window, key: "rcTagJumpDialog")
         return accepted
     }
 

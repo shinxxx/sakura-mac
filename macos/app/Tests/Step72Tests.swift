@@ -316,4 +316,312 @@ final class Step72Tests: XCTestCase {
         view.dropFiles([try write("a.txt", "a")], at: .zero)
         XCTAssertEqual("hello\n", view.document.text, "ビューモードでは貼り付けない")
     }
+
+    // MARK: - 差異表 3・4：ウィンドウ一覧の「*」、無題の通し番号
+
+    func testWindowListLabelShowsModifiedMark() throws {
+        let (document, view) = try open(write("modified.txt", "abc\n"))
+        _ = CommandTable.perform(30250, from: view)	// F_DUPLICATELINE
+        XCTAssertTrue(view.document.isModified)
+        let controller = try XCTUnwrap(document.editorWindowController)
+        let label = WindowListMenu.label(controller, index: 0)
+        XCTAssertTrue(label.contains("modified.txt *"), label)
+    }
+
+    func testUntitledNumberInTitleAndWindowList() throws {
+        let document = SakuraDocument()
+        document.makeWindowControllers()
+        documents.append(document)
+        let number = MacroHost.untitledNumber(for: document.editor)
+        XCTAssertEqual("(無題)\(number)", document.displayName)
+        let controller = try XCTUnwrap(document.editorWindowController)
+        XCTAssertTrue(WindowListMenu.label(controller, index: 0).contains("(無題)\(number)"), WindowListMenu.label(controller, index: 0))
+        let other = SakuraDocument()
+        other.makeWindowControllers()
+        documents.append(other)
+        XCTAssertNotEqual(document.displayName, other.displayName, "無題ごとに違う番号")
+    }
+
+    // MARK: - 差異表 19：キーリピート時の移動数
+
+    func testKeyRepeatMovesSeveralCharacters() throws {
+        set("3", key: "nRepeatedMoveCaretNum")
+        set("4", key: "nRepeatedScrollLineNum")
+        let (_, view) = try open(write("repeat.txt", "abcdefgh\n1\n2\n3\n4\n5\n6\n"))
+        view.setCaret(pos(0, 0))
+        EditorTextView.keyRepeatOverride = true
+        defer { EditorTextView.keyRepeatOverride = nil }
+        view.moveRight(nil)
+        XCTAssertEqual(3, view.caret.column, "キーリピート中は nRepeatedMoveCaretNum 文字")
+        view.moveDown(nil)
+        XCTAssertEqual(4, view.caret.line, "キーリピート中は nRepeatedScrollLineNum 行")
+        EditorTextView.keyRepeatOverride = false
+        view.moveRight(nil)
+        XCTAssertEqual(4, view.caret.line)
+    }
+
+    // MARK: - 差異表 16：カーソル形状
+
+    func testDosCaretShape() throws {
+        let (_, view) = try open(write("caret.txt", "abc\n"))
+        view.setCaret(pos(0, 1))
+        set("0", key: "nCaretType")
+        XCTAssertEqual(view.caretRect, view.caretDrawRect, "Windows 風")
+        set("1", key: "nCaretType")
+        view.document.insertMode = true
+        let insert = view.caretDrawRect
+        XCTAssertEqual(view.caretCharWidth, insert.width, accuracy: 0.01, "MS-DOS 風は一字の幅")
+        XCTAssertEqual(floor(view.caretRect.height / 2), insert.height, accuracy: 0.01, "挿入モードは高さ半分")
+        XCTAssertEqual(view.caretRect.maxY, insert.maxY, accuracy: 0.01, "下寄せ")
+        view.document.insertMode = false
+        XCTAssertEqual(view.caretRect.height, view.caretDrawRect.height, accuracy: 0.01, "上書きモードは高さ全部")
+        view.document.insertMode = true
+    }
+
+    // MARK: - 差異表 17：クリックでのアクティブ化
+
+    func testActivationClickMovesCaretByDefault() throws {
+        let (_, view) = try open(write("activate.txt", "abc\n"))
+        set("0", key: "NoCaretMoveByActivation")
+        XCTAssertTrue(view.acceptsFirstMouse(for: nil))
+        set("1", key: "NoCaretMoveByActivation")
+        XCTAssertFalse(view.acceptsFirstMouse(for: nil))
+    }
+
+    // MARK: - 差異表 18：キー＋ホイール
+
+    func testWheelScrollModes() {
+        XCTAssertTrue(EditorTextView.isSpecialScrollMode(17, flags: .control, buttons: 0))
+        XCTAssertFalse(EditorTextView.isSpecialScrollMode(17, flags: .shift, buttons: 0))
+        XCTAssertTrue(EditorTextView.isSpecialScrollMode(16, flags: .shift, buttons: 0))
+        XCTAssertTrue(EditorTextView.isSpecialScrollMode(2, flags: [], buttons: 1 << 2), "中ボタン")
+        XCTAssertFalse(EditorTextView.isSpecialScrollMode(0, flags: [.shift, .control], buttons: 0xFF), "組み合わせなし")
+        set("17", key: "nPageScrollByWheel")
+        set("16", key: "nHorizontalScrollByWheel")
+        XCTAssertEqual(.page, EditorTextView.wheelScrollMode(flags: .control, buttons: 0))
+        XCTAssertEqual(.horizontal, EditorTextView.wheelScrollMode(flags: .shift, buttons: 0))
+        XCTAssertEqual(.horizontalPage, EditorTextView.wheelScrollMode(flags: [.shift, .control], buttons: 0))
+        XCTAssertEqual(.normal, EditorTextView.wheelScrollMode(flags: [], buttons: 0))
+    }
+
+    // MARK: - 差異表 20・21：水平スクロールバー、行番号とテキストの隙間
+
+    func testHorizontalScrollerAndLineNumberSpace() throws {
+        let (_, view) = try open(write("bars.txt", "abc\n"))
+        set("0", key: "bScrollBarHorz")
+        set("6", key: "nLineNumberRightSpace")
+        NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        XCTAssertEqual(false, view.enclosingScrollView?.hasHorizontalScroller)
+        XCTAssertEqual(6, view.lineNumberRightSpace, accuracy: 0.01)
+        XCTAssertEqual(view.gutterWidth + 6, view.textOriginX, accuracy: 0.01)
+        set("1", key: "bScrollBarHorz")
+        NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        XCTAssertEqual(true, view.enclosingScrollView?.hasHorizontalScroller)
+    }
+
+    // MARK: - 差異表 22：文字のドラッグ＆ドロップ
+
+    func testTextDragSettings() {
+        set("1", key: "bUseOLE_DragDrop")
+        set("1", key: "bUseOLE_DropSource")
+        XCTAssertTrue(EditorTextView.usesTextDragSource)
+        set("0", key: "bUseOLE_DropSource")
+        XCTAssertTrue(EditorTextView.usesTextDragDrop)
+        XCTAssertFalse(EditorTextView.usesTextDragSource, "ドロップ元にしない")
+        set("1", key: "bUseOLE_DropSource")
+        set("0", key: "bUseOLE_DragDrop")
+        XCTAssertFalse(EditorTextView.usesTextDragDrop)
+        XCTAssertFalse(EditorTextView.usesTextDragSource)
+    }
+
+    func testDropPositionAfterRemovingSelection() {
+        let range = EditorRange(from: pos(1, 2), to: pos(3, 4))
+        XCTAssertEqual(0, EditorTextView.shifted(pos(0, 5), removing: range).line, "前はそのまま")
+        let sameLine = EditorTextView.shifted(pos(3, 7), removing: range)
+        XCTAssertEqual(1, sameLine.line)
+        XCTAssertEqual(5, sameLine.column, "選択の終わりの行は選択の始まりの桁＋残り")
+        let later = EditorTextView.shifted(pos(5, 1), removing: range)
+        XCTAssertEqual(3, later.line)
+        XCTAssertEqual(1, later.column)
+    }
+
+    func testInsideSelection() throws {
+        let (_, view) = try open(write("inside.txt", "abcdef\n"))
+        view.setSelection(from: pos(0, 1), to: pos(0, 4))
+        XCTAssertTrue(view.isInsideSelection(pos(0, 2)))
+        XCTAssertFalse(view.isInsideSelection(pos(0, 4)))
+        XCTAssertFalse(view.isInsideSelection(pos(0, 0)))
+    }
+
+    // MARK: - 差異表 23：矩形入力で選択範囲を削除する
+
+    func testOverwriteBoxDelete() throws {
+        let (_, view) = try open(write("box.txt", "abcd\nefgh\n"))
+        let w = view.document.charWidth
+        set("1", key: "bOverWriteBoxDelete")
+        view.document.insertMode = false
+        defer { view.document.insertMode = true }
+        view.setBoxSelection(EditorBoxRange(top: 0, bottom: 1, left: 1 * w, right: 3 * w))
+        type(view, "X")
+        XCTAssertEqual("aXd\neXh\n", view.document.text, "上書きモードでは矩形の中を消してから入れる")
+    }
+
+    func testOverwriteBoxKeepsTextWhenSettingOff() throws {
+        let (_, view) = try open(write("box2.txt", "abcd\nefgh\n"))
+        let w = view.document.charWidth
+        set("0", key: "bOverWriteBoxDelete")
+        view.document.insertMode = false
+        defer { view.document.insertMode = true }
+        view.setBoxSelection(EditorBoxRange(top: 0, bottom: 1, left: 1 * w, right: 3 * w))
+        type(view, "X")
+        XCTAssertEqual("aXbcd\neXfgh\n", view.document.text)
+    }
+
+    // MARK: - 差異表 24：クリックで URL を選択する
+
+    func testClickSelectsURL() throws {
+        set("1", key: "bSelectClickedURL")
+        let (_, view) = try open(write("url.txt", "see https://example.com/a now\n"))
+        view.setCaret(pos(0, 10))
+        view.selectionAnchor = view.caret
+        view.selectClickedURL()
+        let selection = try XCTUnwrap(view.selection)
+        XCTAssertEqual(4, selection.from.column)
+        XCTAssertEqual(25, selection.to.column)
+    }
+
+    func testClickDoesNotSelectURLWhenOff() throws {
+        set("0", key: "bSelectClickedURL")
+        let (_, view) = try open(write("url2.txt", "see https://example.com/a now\n"))
+        view.setCaret(pos(0, 10))
+        view.selectionAnchor = view.caret
+        view.selectClickedURL()
+        XCTAssertNil(view.selection)
+    }
+
+    // MARK: - 差異表 25：ファイルダイアログの初期位置
+
+    func testInitialOpenDirectory() throws {
+        set("2", key: "eOpenDialogDir")
+        set(workDir.path, key: "szOpenDialogSelDir")
+        XCTAssertEqual(workDir.standardizedFileURL.path, SakuraDocumentController.initialOpenDirectory(current: nil)?.standardizedFileURL.path)
+        set("0", key: "eOpenDialogDir")
+        XCTAssertNil(SakuraDocumentController.initialOpenDirectory(current: nil), "カレントは macOS の既定")
+        let (document, _) = try open(write("dir.txt", "a"))
+        XCTAssertEqual(workDir.standardizedFileURL.resolvingSymlinksInPath().path,
+                       SakuraDocumentController.initialOpenDirectory(current: document)?.standardizedFileURL.resolvingSymlinksInPath().path,
+                       "ファイルがあればそのフォルダー")
+    }
+
+    // MARK: - 差異表 26：大きいファイル・存在しないファイル
+
+    func testLargeFileWarning() throws {
+        let url = try write("big.txt", String(repeating: "a", count: 1 << 20))
+        var asked: [String] = []
+        let saved = SakuraDocument.askOpenLargeFile
+        defer { SakuraDocument.askOpenLargeFile = saved }
+        SakuraDocument.askOpenLargeFile = { asked.append($0); return false }
+        set("1", key: "bAlertIfLargeFile")
+        set("1", key: "nAlertFileSize")
+        XCTAssertFalse(SakuraDocument.confirmOpenLargeFile(url), "「いいえ」なら開かない")
+        XCTAssertEqual(1, asked.count)
+        XCTAssertTrue(asked[0].contains("big.txt") && asked[0].contains("1MB"), asked[0])
+        set("2", key: "nAlertFileSize")
+        XCTAssertTrue(SakuraDocument.confirmOpenLargeFile(url), "閾値より小さい")
+        set("0", key: "bAlertIfLargeFile")
+        set("1", key: "nAlertFileSize")
+        XCTAssertTrue(SakuraDocument.confirmOpenLargeFile(url), "設定が OFF")
+        XCTAssertEqual(1, asked.count)
+    }
+
+    func testOpenNonexistentFile() throws {
+        var shown: [String] = []
+        let saved = SakuraDocument.showFileNotExist
+        defer { SakuraDocument.showFileNotExist = saved }
+        SakuraDocument.showFileNotExist = { shown.append($0) }
+        set("1", key: "bAlertIfFileNotExist")
+        let url = workDir.appendingPathComponent("new-file.cpp")
+        let document = SakuraDocument.openNonexistent(url)
+        documents.append(document)
+        XCTAssertEqual(url, document.fileURL)
+        XCTAssertEqual(1, shown.count)
+        XCTAssertTrue(shown[0].contains("new-file.cpp"), shown[0])
+        let view = try XCTUnwrap(document.editorWindowController?.textView)
+        type(view, "int x;")
+        document.save(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertEqual("int x;", try String(contentsOf: url, encoding: .utf8), "保存するとファイルを作る")
+    }
+
+    // MARK: - 差異表 28：外部から開くときは新しいウインドウ
+
+    func testModelNewGroupForNextWindow() {
+        let objects = (0..<3).map { _ in NSObject() }
+        var model = TabGroupModel()
+        model.add(ObjectIdentifier(objects[0]))
+        model.newGroupForNextWindow = true
+        model.add(ObjectIdentifier(objects[1]))
+        XCTAssertNotEqual(model.group(of: ObjectIdentifier(objects[0])), model.group(of: ObjectIdentifier(objects[1])), "新しいグループ")
+        model.forcedGroupForNextWindow = model.group(of: ObjectIdentifier(objects[0]))
+        model.add(ObjectIdentifier(objects[2]))
+        XCTAssertEqual(model.group(of: ObjectIdentifier(objects[0])), model.group(of: ObjectIdentifier(objects[2])), "指定のグループ")
+    }
+
+    // MARK: - 差異表 30・31：文書アイコン、ダークモード
+
+    func testDocumentIconSetting() {
+        let tab = TabBarView.Tab(id: ObjectIdentifier(self), title: "a", toolTip: "", path: "/tmp/a.txt", useDocumentIcon: false)
+        XCTAssertTrue(TabBarView.icon(for: tab) === NSApp.applicationIconImage, "文書アイコンを使わないときは App のアイコン")
+        var on = tab
+        on.useDocumentIcon = true
+        XCTAssertFalse(TabBarView.icon(for: on) === NSApp.applicationIconImage)
+    }
+
+    func testDarkModeAppearance() {
+        XCTAssertEqual(NSAppearance.Name.darkAqua, DarkModeSetting.appearance(darkMode: true)?.name)
+        XCTAssertNil(DarkModeSetting.appearance(darkMode: false), "OFF は macOS の外観に従う")
+    }
+
+    // MARK: - 差異表 32：ダイアログの位置・大きさ
+
+    func testDialogRectMemory() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled, .resizable], backing: .buffered, defer: true)
+        set("0,0,0,0", key: "rcFavoriteDialog")
+        XCTAssertNil(DialogRectMemory.rect("rcFavoriteDialog"))
+        XCTAssertFalse(DialogRectMemory.restore(window, key: "rcFavoriteDialog"))
+        set("100,120,500,420", key: "rcFavoriteDialog")
+        XCTAssertTrue(DialogRectMemory.restore(window, key: "rcFavoriteDialog"))
+        XCTAssertEqual(400, window.frame.width, accuracy: 0.5)
+        XCTAssertEqual(300, window.frame.height, accuracy: 0.5)
+        DialogRectMemory.save(window, key: "rcFavoriteDialog")
+        let r = DialogRectMemory.rect("rcFavoriteDialog")
+        XCTAssertEqual(400, (r?.right ?? 0) - (r?.left ?? 0))
+        XCTAssertEqual(300, (r?.bottom ?? 0) - (r?.top ?? 0))
+    }
+
+    // MARK: - 差異表 2：マクロの ExpandParameter で使う値だけ求める
+
+    func testExpandParameterComputesOnlyUsedValues() throws {
+        let (_, view) = try open(write("expand.txt", "abc\n"))
+        let lazy = view.expandParameterView(for: "$f")
+        XCTAssertEqual("", lazy.date)
+        XCTAssertEqual("", lazy.time)
+        let full = view.expandParameterView(for: "$d $t")
+        XCTAssertFalse(full.date.isEmpty)
+        XCTAssertFalse(full.time.isEmpty)
+    }
+
+    func testMacroBatchDefersUpdates() throws {
+        let (_, view) = try open(write("batch.txt", "abc\n"))
+        var changes = 0
+        let previous = view.onChange
+        view.onChange = { changes += 1; previous?() }
+        view.beginMacroBatch()
+        type(view, "x")
+        type(view, "y")
+        XCTAssertEqual(0, changes, "マクロの実行中はまとめる")
+        view.endMacroBatch()
+        XCTAssertEqual(1, changes, "終わったら 1 回")
+        XCTAssertEqual("xyabc\n", view.document.text)
+    }
 }
