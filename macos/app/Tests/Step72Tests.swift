@@ -625,4 +625,33 @@ final class Step72Tests: XCTestCase {
         XCTAssertEqual(1, changes, "終わったら 1 回")
         XCTAssertEqual("xyabc\n", view.document.text)
     }
+
+    // MARK: - 日本語入力のスペース（全角スペース）は入力メソッドに渡す
+
+    private func spaceKey(_ view: EditorTextView, flags: NSEvent.ModifierFlags = []) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                         windowNumber: view.window?.windowNumber ?? 0, context: nil, characters: " ",
+                         charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)!
+    }
+
+    func testSpaceGoesToInputMethodWhenActive() throws {
+        let (_, view) = try open(write("ime-space.txt", "a\nb\n"))
+        defer { EditorTextView.inputMethodActiveOverride = nil }
+        EditorTextView.inputMethodActiveOverride = true
+        XCTAssertTrue(view.passesSpaceToInputMethod(spaceKey(view)))
+        XCTAssertFalse(view.passesSpaceToInputMethod(spaceKey(view, flags: .command)), "⌘スペースは入力メソッドに渡さない")
+        view.setSelection(from: pos(0, 0), to: pos(1, 1))
+        view.keyDown(with: spaceKey(view))
+        XCTAssertEqual(" \n", view.document.text.replacingOccurrences(of: "\r\n", with: "\n"), "入力メソッドの文字で選択範囲を置き換える（字下げにしない）")
+    }
+
+    func testSpaceIndentsWithoutInputMethod() throws {
+        let (_, view) = try open(write("ime-space2.txt", "a\nb\n"))
+        defer { EditorTextView.inputMethodActiveOverride = nil }
+        EditorTextView.inputMethodActiveOverride = false
+        XCTAssertFalse(view.passesSpaceToInputMethod(spaceKey(view)))
+        view.setSelection(from: pos(0, 0), to: pos(1, 1))
+        view.keyDown(with: spaceKey(view))
+        XCTAssertEqual(" a\n b\n", view.document.text.replacingOccurrences(of: "\r\n", with: "\n"), "原版 Space = F_INDENT_SPACE")
+    }
 }

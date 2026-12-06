@@ -2245,7 +2245,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         restartKeywordTipTimer()	// 第 44 步：キーを押したら辞書 Tip を消す
         // 第 55 步：キーを押したらオートスクロールを終わる（原版 HandleCommand：F_AUTOSCROLL 以外の命令）
         if autoScroll.mode != 0 && KeyCommands.command(for: event) != Self.autoScrollCode { autoScrollExit() }
-        if !hasMarkedText() {
+        if !hasMarkedText() && !passesSpaceToInputMethod(event) {
             if hokanHandleKey(event) { return }	// 第 44 步：補完ウィンドウの一覧の移動・決定
             let code = KeyCommands.command(for: event)
             hokanPreprocess(code: code)
@@ -2254,6 +2254,24 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         // 其它交给输入法；输入法不要的键变成 insertText(_:replacementRange:) 或 doCommand(by:)
         interpretKeyEvents([event])
+    }
+
+    /// 日本語入力などの入力メソッドを使っているか（キーボード配列「ABC」等でない）。単体テストで差し替える
+    static var inputMethodActiveOverride: Bool?
+    var isInputMethodActive: Bool {
+        if let value = Self.inputMethodActiveOverride { return value }
+        guard let source = inputContext?.selectedKeyboardInputSource else { return false }
+        return !source.hasPrefix("com.apple.keylayout.")
+    }
+
+    /// 入力メソッドを使っているときのスペースキー（⌘・⌃・⌥なし）は入力メソッドに渡す。
+    /// 原版も IME が ON のときはスペースを IME が受け取り（VK_PROCESSKEY）、F_INDENT_SPACE にならないので、
+    /// 日本語入力で全角スペースが入る（ひらがなモードの「スペースの入力：全角」）
+    func passesSpaceToInputMethod(_ event: NSEvent) -> Bool {
+        guard event.keyCode == 49 else { return false }	// kVK_Space
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard flags.isDisjoint(with: [.command, .control, .option]) else { return false }
+        return isInputMethodActive
     }
 
     /// 第 62 步：右ボタン。メニューは離したときに出す（原版 OnRBUTTONUP → 共通設定『キー割り当て』の右クリックの機能。CustomMenus.swift）
