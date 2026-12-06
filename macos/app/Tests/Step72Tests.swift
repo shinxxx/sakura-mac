@@ -134,7 +134,7 @@ final class Step72Tests: XCTestCase {
         let (_, view) = try open(write("e.txt", "abc  \t"))
         view.setCaret(pos(0, 6))
         view.insertNewline(nil)
-        XCTAssertEqual("abc\n", view.document.text)
+        XCTAssertEqual("abc\n", view.document.text.replacingOccurrences(of: "\r\n", with: "\n"), "改行コードは既定（CRLF のことがある）")
         XCTAssertEqual(1, view.caret.line)
         view.undo(nil)
         XCTAssertEqual("abc  \t", view.document.text, "改行と削除で取り消しの 1 歩")
