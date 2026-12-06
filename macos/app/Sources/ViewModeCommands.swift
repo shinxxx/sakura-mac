@@ -61,15 +61,6 @@ extension EditorTextView {
         !document.viewMode && !(document.unwritable && GrepDialogController.commonBool("bUneditableIfUnwritable"))
     }
 
-    /// ビューモードの文字入力（キーボード・入力法）・削除の選択子。原版の F_WCHAR・F_IME_CHAR・F_DELETE 等
-    /// （キーの割り当てのない Enter・Tab・Backspace 等は interpretKeyEvents → doCommand(by:) で来る）
-    static func isEditingSelector(_ selector: Selector) -> Bool {
-        let name = NSStringFromSelector(selector)
-        return name.hasPrefix("insert") || name.hasPrefix("delete") || name.hasPrefix("yank") || name.hasPrefix("transpose")
-            || name.hasPrefix("capitalize") || name.hasPrefix("uppercase") || name.hasPrefix("lowercase")
-            || name.hasPrefix("paste") || name.hasPrefix("cut:") || name.hasPrefix("undo") || name.hasPrefix("redo")
-    }
-
     /// ビューモード（F_VIEWMODE。原版 Command_VIEWMODE）：反転してタイトルを更新。Mac 版はファイルをロックしないので排他制御はない
     @objc func toggleViewMode(_ sender: Any?) {
         document.viewMode.toggle()
