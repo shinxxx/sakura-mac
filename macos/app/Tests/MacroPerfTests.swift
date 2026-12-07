@@ -70,7 +70,7 @@ bench("InsTextUndo", N, function () { for (var i = 0; i < N; i += 2) { Editor.In
 bench("Clipboard", N, function () { for (var i = 0; i < N; i += 2) { Editor.SetClipboard(0, "C"); Editor.GetClipboard(0); } });
 bench("SetText", N, function () { for (var i = 0; i < N; i += 7) setText(BASE); });
 bench("Mixed79", N, function () {
-	for (var i = 0; i < N; i += 20) {
+	for (var i = 0; i < N; i += 25) {	// 1 回に 25 呼び出し
 		setText(BASE);
 		Editor.MoveCursor(2, 3, 0);
 		Editor.SetClipboard(0, "(empty)");

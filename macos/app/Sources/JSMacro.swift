@@ -106,7 +106,6 @@ final class JSMacroRunner {
         let previousPath = MacroHost.currentMacroPath
         MacroHost.currentMacroPath = path
         MacroHost.runningMacroDepth += 1
-        defer { MacroHost.runningMacroDepth -= 1 }
         KeyMacroRecorder.shared.suppressed += 1	// マクロの中の命令は記録しない（原版 FA_NONRECORD）
         let document = view.document
         let depth = MacroHost.beginMacroEdit(document)
@@ -118,6 +117,7 @@ final class JSMacroRunner {
         KeyMacroRecorder.shared.suppressed -= 1
         MacroHost.currentMacroPath = previousPath
         view.contentDidChange(keepCaches: true)
+        MacroHost.runningMacroDepth -= 1	// 第 81 步：エラーの窓口の前に（後回しにしたタイトルを先に直す）
         if let error {
             MacroHost.showError(error.title, error.message)
             return false
@@ -159,7 +159,10 @@ final class JSMacroRunner {
             // 窓口の処理は 0.05 秒に一度で足りる（毎回回すと命令・関数ごとに時間がかかる）
             if let s = session, let panel = cancelPanel, Date().timeIntervalSince(lastModalRun) >= 0.05 {
                 lastModalRun = Date()
+                inModalSessionRun = true
                 _ = NSApp.runModalSession(s)
+                inModalSessionRun = false
+                drainRequests()	// runModalSession の中に来た頼み（そこでは実行しない）
                 if panel.canceled && !canceled { cancel() }
             }
             if canceled {
@@ -186,10 +189,12 @@ final class JSMacroRunner {
     /// 表示の 1 コマ（約 8 ms）待つので、命令 1 回ごとにその時間がかかる（原版もマクロの実行中は WM_PAINT を処理しない）。
     /// 画面と「マクロ実行中・・・」の窓口が止まらないように、0.05 秒ごとには実行ループに戻る
     private var draining = false
+    /// NSApp.runModalSession の中（頼みは実行しない：操作が開くモーダルの窓口を窓口のセッションの中で入れ子にしない。戻ってから実行する）
+    private var inModalSessionRun = false
     private let requestArrived = DispatchSemaphore(value: 0)
 
     private func drainRequests() {
-        if draining { return }
+        if draining || inModalSessionRun { return }
         draining = true
         defer { draining = false }
         let start = DispatchTime.now().uptimeNanoseconds
@@ -204,6 +209,7 @@ final class JSMacroRunner {
                 if requestArrived.wait(timeout: .now() + .milliseconds(2)) == .timedOut { return }
                 continue
             }
+            while requestArrived.wait(timeout: .now()) == .success {}	// 待たずに受け取った頼みの合図を捨てる
             for w in work { w() }
         }
     }
@@ -211,9 +217,9 @@ final class JSMacroRunner {
     private func installWakeSource() {
         var context = CFRunLoopSourceContext()
         // 第 81 步：頼まれた操作はこの入力元の中で実行する（処理したことで RunLoop.run(mode:before:) も戻る）。
-        // 「マクロ実行中・・・」の窓口を出した後は NSApp.runModalSession の中の実行ループがこの入力元を処理してしまい、
-        // 以前（perform が何もしない）は合図が消えて、頼みが 0.05 秒の締め切りまで待たされていた（命令・関数 1 回に 50〜90 ms。
-        // 第 79 步の対照マクロが Windows 版の 50〜100 倍かかった原因）
+        // 「マクロ実行中・・・」の窓口を出した後は、RunLoop.run(mode: .modalPanel) の前に合図が消費されることがあり、
+        // 以前（perform が何もしない）は頼みが 0.05 秒の締め切りまで待たされていた（命令・関数 1 回に 50〜90 ms。
+        // 第 79 步の対照マクロが Windows 版の 50〜100 倍かかった原因）。NSApp.runModalSession の中では実行せず、戻ってから実行する
         context.info = Unmanaged.passUnretained(self).toOpaque()
         context.perform = { info in
             guard let info else { return }

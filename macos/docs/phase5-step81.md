@@ -36,7 +36,7 @@ Mac 版每本要 13〜23 分钟。在用户的 Mac 上跑基准测试并用 `sam
 
 - App 单元测试 `macos/app/Tests/MacroPerfTests.swift`（新增，2 个）：和第 79 步对照同样种类的命令・函数各调用 2000 次（停止窗口弹出的情况 1000 次），
   每次的时间超过上限就失败（上限按 Debug・CI 的机器留几倍的余量）。`testJScriptMacroCallSpeedWithCancelPanel` 把「キャンセル確認待ち時間」设成 1 秒，确认窗口弹出后也不变慢。
-- CI 的 compare79-mac 的限时：作业 120 → 45 分钟，Dump 100 → 30 分钟；`Step64DumpTests` 的 Compare79 停住判断 40 → 10 分钟。
+- CI 的 compare79-mac 的限时：作业 120 → 55 分钟，Dump 100 → 40 分钟（构建约 10 分钟＋两本各 10 分钟的停住判断）；`Step64DumpTests` 的 Compare79 停住判断 40 → 10 分钟。
 
 ## 结果
 
