@@ -457,6 +457,8 @@ final class Step64DumpTests: XCTestCase {
             RunLoop.main.add(timer, forMode: .modalPanel)
             defer { timer.invalidate() }
             view.execExternalMacro(path: macro.path, type: nil)
+            // 第 84 步：マクロごとの実行時間（報告に書く）
+            print(String(format: "STEP64-MACRO-TIME %@ %.1fs", name, Date().timeIntervalSince(started)))
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             timer.invalidate()
             var lines = view.document.text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")

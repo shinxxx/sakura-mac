@@ -1902,6 +1902,7 @@ jobs:
             $js = [IO.File]::ReadAllText($f.FullName).Replace('%DATA%', $data.Replace('\', '\\')).Replace('%OUT%', $out.Replace('\', '\\'))
             $tmp = Join-Path $env:RUNNER_TEMP $f.Name
             [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
+            $sw = [Diagnostics.Stopwatch]::StartNew()
             for ($try = 1; $try -le 2; $try++) {
               Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
               Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
@@ -1912,6 +1913,8 @@ jobs:
               try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out -Minutes 8 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
               if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
             }
+            # 第 84 步：マクロごとの実行時間（sakura.exe の起動を含む。報告に書く）
+            Write-Host ("MACRO-TIME {0} {1:N1}s" -f $f.BaseName, $sw.Elapsed.TotalSeconds)
           }
 
       - name: Print result
