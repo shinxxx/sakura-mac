@@ -131,6 +131,7 @@ function makeSel(s) {
 	return s[1] == "file" ? 0 : 0x80;
 }
 // text にして、選択を作って ReplaceAll。そのあとの状態と、1 回取り消したあと
+// （何も置換しなかったときは取り消しが setText の挿入を戻して空の文書になる。原版は何も置換しないと取り消しの単位を作らないので、それも比べている）
 function replaceAll(name, s, key, rep, flags, text) {
 	tryPut(name, function () {
 		setText(text === undefined ? BASE : text);
@@ -223,12 +224,16 @@ section("replace", function () {
 			for (var s = 0; s < START.length; s++) {
 				var name = "Replace." + P[p][0] + T[t][0] + "@" + START[s][0];
 				Editor.SetClipboard(0, "C");
+				// .1 が失敗したら（前の項目の文書のまま続けないように）.2 から後は書かない（第 86 步の代码审查）
+				var ok = false;
 				tryPut(name + ".1", function () {
 					setText(BASE);
 					START[s][1]();
 					Editor.Replace(P[p][1], P[p][2], P[p][3] | T[t][1] | KEEP);
+					ok = true;
 					return state();
 				});
+				if (!ok) continue;
 				tryPut(name + ".2", function () { Editor.Replace(P[p][1], P[p][2], P[p][3] | T[t][1] | KEEP); return state(); });
 				tryPut(name + ".3", function () { Editor.Replace(P[p][1], P[p][2], P[p][3] | T[t][1] | KEEP); return state(); });
 				tryPut(name + ".undo", function () { Editor.Undo(); return state(); });
@@ -243,7 +248,7 @@ section("after", function () {
 		setText(BASE);
 		makeSel(SELS[4]);
 		Editor.ReplaceAll("abc", "X", 0x80 | KEEP);
-		Editor.SearchNext("abc", 0);
+		Editor.SearchNext("abc", KEEP);
 		return state();
 	});
 	tryPut("ReplaceAll.twice@midToMid", function () {
@@ -267,8 +272,11 @@ section("after", function () {
 		Editor.ReplaceAll("^", "#", 4 | KEEP);
 		return state();
 	});
+	// 幅 0 の選択（BeginSelect だけ）で 0x80
 	tryPut("ReplaceAll.emptySel", function () {
 		setText(BASE);
+		at(1, 5);
+		Editor.BeginSelect();
 		Editor.ReplaceAll("abc", "X", 0x80 | KEEP);
 		return state();
 	});
