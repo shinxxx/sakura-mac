@@ -452,7 +452,7 @@ BookmarkPattern(\t,4)=B[6] M[] mod=0 @4:3
 BookmarkPattern(あい,0)=B[4] M[] mod=0 @4:3
 BookmarkPattern(a$,4)=B[1,2,6] M[] mod=0 @4:3
 BookmarkPattern(^,4)=B[1,2,3,4,5,6,7,8,9,10] M[] mod=0 @4:3
-BookmarkPattern(,0)=B[1,2,3,4,5,6,7,8,9,10] M[] mod=0 @4:3
+BookmarkPattern(,0)=B[] M[] mod=0 @4:3
 BookmarkPattern(TODO|todo,4)=B[2,5,9] M[] mod=0 @4:3
 BookmarkPattern(TODO|todo,0)=B[] M[] mod=0 @4:3
 BookmarkPattern.onMarked=B[2,3,5,9] M[] mod=0
@@ -484,3 +484,34 @@ FileOpen=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 
 FileOpen.edit=B[3,7] M[3] mod=1
 FileOpen.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[3,7] M[] mod=0
 dialog=1行をマージしました。
+dialog=前方(↓) にブックマークが見つかりません。
+dialog=前方(↓) にブックマークが見つかりません。
+dialog=前方(↓) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=前方(↓) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
