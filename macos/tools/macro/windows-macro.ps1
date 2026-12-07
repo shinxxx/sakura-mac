@@ -96,7 +96,7 @@ public static class SakuraDialogs {
 	}
 	static HashSet<IntPtr> seen = new HashSet<IntPtr>();
 	public static List<string> Log = new List<string>();
-	// sakura のプロセスのメッセージボックス（#32770。「マクロ実行中」の窓は除く）の文字（ID 0xFFFF の STATIC）を読んで、
+	// sakura のプロセスのメッセージボックス（#32770。「マクロ実行中」「置換中」の窓は除く）の文字（ID 0xFFFF の STATIC）を読んで、
 	// ボタンを押して閉じる（WM_COMMAND BN_CLICKED → BM_CLICK → WM_CLOSE の順に、閉じるまで）。どうやって閉じたかは Log に書く
 	public static List<string> Dismiss() {
 		var pids = new HashSet<uint>();
@@ -111,7 +111,8 @@ public static class SakuraDialogs {
 		var texts = new List<string>();
 		foreach (var h in found) {
 			var text = TextOf(GetDlgItem(h, 0xFFFF));
-			if (text.StartsWith("マクロ実行中")) continue;
+			// 第 86 步：「置換中です」（すべて置換の進み具合の窓）も押さない。最初のボタンは「キャンセル」なので、押すと置換が途中で止まる
+			if (text.StartsWith("マクロ実行中") || text.StartsWith("置換中")) continue;
 			seen.Add(h);
 			texts.Add(text);
 			var button = IntPtr.Zero;
