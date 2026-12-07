@@ -38,9 +38,17 @@ Mac 版每本要 13〜23 分钟。在用户的 Mac 上跑基准测试并用 `sam
   每次的时间超过上限就失败（上限按 Debug・CI 的机器留几倍的余量）。`testJScriptMacroCallSpeedWithCancelPanel` 把「キャンセル確認待ち時間」设成 1 秒，确认窗口弹出后也不变慢。
 - CI 的 compare79-mac 的限时：作业 120 → 55 分钟，Dump 100 → 40 分钟（构建约 10 分钟＋两本各 10 分钟的停住判断）；`Step64DumpTests` 的 Compare79 停住判断 40 → 10 分钟。
 
+另外在 CI 上发现第 5 个原因：CI 上 App 在后台，主线程的 QoS 是 Utility，比脚本线程（userInteractive）低，
+Debug 的 Thread Performance Checker 每个命令都打印一次警告和调用栈（一本宏 1.5 万次），对照宏每本还要 2〜4 分钟。
+脚本线程改成和当时的主线程相同的 QoS（`JSMacroRunner.currentQualityOfService`），加了 `testScriptThreadHasMainThreadQoS`。
+
 ## 结果
 
-（CI 的结果写在下面）
+- CI（PR 108，run 47751794185）：**compare79-mac 的 testMacros 8.3 秒**（79F・79N 两本合计。Windows 原版约 18 秒，以前每本 13〜23 分钟）；
+  compare79-report **79N 0/1924・79F 0/1924**；compare64・69・71・73・75・77 照旧全部 0 差异。App 单元测试・界面测试・核心库测试全部通过。
+- CI 上的 MacroPerfTests（μs/次）：ExpandParameter 55.5・GetLineStr 29.0・MoveCursor 76.5・Char＋Undo 92.5・InsText＋Undo 110.0・剪贴板 305.5・重设文档 61.5・混合 89.5；
+  停止窗口弹出后也差不多（剪贴板 517）。剪贴板的上限改成 2000（系统的剪贴板 XPC 揺れ大）。
+- 用户的 Mac：run-tests.sh 全部通过（核心库 1654、App 单元・界面测试 969 通过 0 失败）；对照宏 79F 1.86 秒・79N 1.64 秒，0 差异。
 
 ## 这一步新增・修改的文件
 

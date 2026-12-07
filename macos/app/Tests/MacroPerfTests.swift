@@ -110,10 +110,10 @@ Editor.InsText(R.join("\r\n"));
 
     static let names = ["ExpandParameter", "GetLineStr", "IsTextSelected", "MoveCursor", "UpDown", "CharUndo", "InsTextUndo",
                         "Clipboard", "SetText", "Mixed79"]
-    /// 1 回あたりの上限（マイクロ秒）
+    /// 1 回あたりの上限（マイクロ秒）。CI では実測の 3〜10 倍。クリップボードはシステムの NSPasteboard（XPC）で揺れが大きい（CI で 300〜520）
     static let limits: [String: Double] = [
         "ExpandParameter": 300, "GetLineStr": 300, "IsTextSelected": 300, "MoveCursor": 600, "UpDown": 600, "CharUndo": 800,
-        "InsTextUndo": 800, "Clipboard": 600, "SetText": 600, "Mixed79": 600,
+        "InsTextUndo": 800, "Clipboard": 2000, "SetText": 600, "Mixed79": 600,
     ]
 
     private func check(_ result: [String: Double], _ label: String) {
