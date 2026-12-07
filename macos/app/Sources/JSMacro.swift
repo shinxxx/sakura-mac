@@ -96,6 +96,7 @@ final class JSMacroRunner {
             lock.lock()
             finished = true
             lock.unlock()
+            requestArrived.signal()
             wakeMain()
         }
         thread.stackSize = 8 << 20
@@ -179,19 +180,29 @@ final class JSMacroRunner {
         cancelPanel = nil
     }
 
-    /// 頼まれた画面の操作を全部実行する（メインスレッド）。入れ子（操作の中のモーダルの実行ループ）では何もしない
+    /// 頼まれた画面の操作を全部実行する（メインスレッド）。入れ子（操作の中のモーダルの実行ループ）では何もしない。
+    /// 第 81 步：操作の後、次の頼みを少し（2 ms）待つ。すぐ実行ループに戻ると、待つ前に Core Animation が画面を描き直して
+    /// 表示の 1 コマ（約 8 ms）待つので、命令 1 回ごとにその時間がかかる（原版もマクロの実行中は WM_PAINT を処理しない）。
+    /// 画面と「マクロ実行中・・・」の窓口が止まらないように、0.05 秒ごとには実行ループに戻る
     private var draining = false
+    private let requestArrived = DispatchSemaphore(value: 0)
 
     private func drainRequests() {
         if draining { return }
         draining = true
         defer { draining = false }
+        let start = DispatchTime.now().uptimeNanoseconds
         while true {
             lock.lock()
             let work = requests
             requests.removeAll()
+            let done = finished || abandoned || canceled
             lock.unlock()
-            if work.isEmpty { return }
+            if work.isEmpty {
+                if done || DispatchTime.now().uptimeNanoseconds - start > 50_000_000 { return }
+                if requestArrived.wait(timeout: .now() + .milliseconds(2)) == .timedOut { return }
+                continue
+            }
             for w in work { w() }
         }
     }
@@ -262,6 +273,7 @@ final class JSMacroRunner {
             done.signal()
         }
         lock.unlock()
+        requestArrived.signal()
         wakeMain()
         done.wait()
         return result
