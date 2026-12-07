@@ -1,4 +1,4 @@
-/*! @file
+﻿/*! @file
 	@brief 第 87 步：レイアウト位置での置換（原版 Command_REPLACE・Command_REPLACE_ALL の bFastMode でない処理）の测试
 
 	第 86 步对照（WindowsCompare86R）找到的差异：矩形选择里的すべて置換（撤销后的光标、^ 和零宽匹配、行数变化）、
