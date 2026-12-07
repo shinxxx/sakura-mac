@@ -14,7 +14,7 @@
      记录之后的全文・光标・选择・剪贴板，插入「|」看光标的横位置（`.probe`），再撤销一次（`.undo`）。
    - 上書き模式 10 种（文字・全角・TAB・换行・连续 3 字・InsText・粘贴・矩形粘贴・Delete・BackSpace）。
    - 光标移动 14 种（上下左右・单词・行头行末，加上 Shift 选择的 6 种）。
-3. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑（workflow_dispatch `refresh_windows79`，run 47714562910，79F 用 `compare73/apply_ini73.py` 在 sakura.ini 里打开フリーカーソル），输出存进
+3. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑（workflow_dispatch `refresh_windows79`，run 47719172423，79F 用 `compare73/apply_ini73.py` 在 sakura.ini 里打开フリーカーソル），输出存进
    `macos/tools/compare79/windows-reference/`；Mac 版是 `compare79-mac`（Step64DumpTests.testMacros），比较是 `compare79/compare79.py`。
 
 ## 结果概要
