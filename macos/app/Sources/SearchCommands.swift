@@ -450,6 +450,7 @@ extension EditorTextView {
             boxSelectionCleared = false
             boxAnchor = BoxPoint(row: v.selectFrom.line, x: CGFloat(v.selectFrom.x))
             boxEnd = BoxPoint(row: v.selectTo.line, x: CGFloat(v.selectTo.x))
+            replaceBoxSelection = (from: v.selectFrom, to: v.selectTo)
         } else if v.selected {
             let atFrom = caretL.line == v.selectFrom.line && caretL.x == v.selectFrom.x
             let anchorL = atFrom ? v.selectTo : v.selectFrom

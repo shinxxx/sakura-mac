@@ -346,6 +346,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 87 步：置換の後の選択の始点・終点（原版 m_sSelect のまま。逆向きのこともある）。マクロの GetSelectLineFrom 等が使う。
     /// 起点・キャレットが変わると使わない
     var replaceSelectionLayout: (anchor: EditorPosition, caret: EditorPosition, from: EditorLayoutPosition, to: EditorLayoutPosition)?
+    /// 第 87 步：置換の後の矩形選択の始点・終点（原版 m_sSelect のまま。行削除の後は始点の行が終点の行より後のこともある）。
+    /// 矩形の 2 点が変わると使わない
+    var replaceBoxSelection: (from: EditorLayoutPosition, to: EditorLayoutPosition)?
     /// 第 87 步：原版のキャレットのロジック位置がレイアウト位置と合わないまま残っているとき（置換の「前に挿入」で次が見つからなかったとき。
     /// 原版は SetCaretLayoutPos だけ動かす）。マクロの $x・$y 等が使う。キャレット・文書が変わると使わない
     var staleCaretLogic: (layout: EditorLayoutPosition, logic: EditorPosition, changeCount: UInt)?
@@ -1175,6 +1178,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         selectionAnchorLayout = nil
         isBoxSelection = false
         boxSelectionCleared = false
+        replaceBoxSelection = nil
         selectingLock = false	// 原版 DisableSelectArea 也解除选择的锁定
     }
 

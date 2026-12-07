@@ -179,6 +179,12 @@ final class Step87Tests: XCTestCase {
         XCTAssertEqual(where_, "2:4 sel1(1:6-2:4)", "原版 ReplaceAll.deleteLine.plain@midToMid：選択の始めの桁はそのまま")
     }
 
+    func testDeleteLineInBoxKeepsSelectionOrder() {
+        runJS("setBase(); box(2, 3, 5, 12); Editor.ReplaceAll('^', '#', 0x384);")
+        XCTAssertEqual(text, "abc abc ABC\r\naaaa abc\r\nlast abc")
+        XCTAssertEqual(where_, "1:12 sel2(2:15-1:78)", "原版 ReplaceAll.deleteLine.reHead@boxCut：矩形の始点の行が終点の行より後のまま")
+    }
+
     // MARK: - 12・13
 
     func testInsertBeforeLastMatchKeepsLogicCaret() {

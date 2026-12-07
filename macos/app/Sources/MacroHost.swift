@@ -1011,6 +1011,7 @@ extension EditorTextView {
             // 第 80 步：矩形の 2 点を前後の順に（原版 m_sSelect：起点とキャレットの位置。矩形の左上・右下ではない）
             let a = EditorLayoutPosition(line: boxAnchor.row, x: Int(boxAnchor.x))
             let e = EditorLayoutPosition(line: boxEnd.row, x: Int(boxEnd.x))
+            if let r = replaceBoxSelection, a.line == r.from.line, a.x == r.from.x, e.line == r.to.line, e.x == r.to.x { return (a, e) }	// 第 87 步
             return a.line < e.line || (a.line == e.line && a.x <= e.x) ? (a, e) : (e, a)
         }
         if let end = selectAllEnd, selection != nil {	// 第 70 步：すべて選択（キャレットは選択の中）
