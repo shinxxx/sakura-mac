@@ -39,11 +39,14 @@
 
 ## 结果
 
-（CI 后填写）
+- compare79-report（PR 107 的 CI，run 47731237675）：**WindowsCompare79N 0/1924、WindowsCompare79F 0/1924**（第 79 步是 135・164 项不同）。
+- compare69・71・73・75・77 的对照照旧全部 0 差异。App 单元测试・核心库测试全部通过。
+- 这次 CI 的机器慢，79F・79N 的宏各花了 23 分钟左右，接近停住判断的 25 分钟，所以 Compare79 的宏的限时改成 40 分钟（`Step64DumpTests.swift`）。
+- 第一次 CI 时 `Step76Tests` 的「从空行开始往上选择」失败：改成选择的开始在改行文字上（`MoveCursor` 放的行末 + 1 点）时用行末，选择的结束在改行文字上或行末以后时用下一行头。
 
 ## 这一步新增・修改的文件
 
 - `macos/docs/phase5-step80.md`（本文件，新增）
 - `macos/app/Tests/Step80Tests.swift`（新增）
 - `macos/app/Sources/EditorTextView.swift`・`LineEditCommands.swift`・`CursorCommands.swift`・`MacroHost.swift`
-- `macos/app/Tests/Step78Tests.swift`
+- `macos/app/Tests/Step78Tests.swift`・`Step64DumpTests.swift`（Compare79 的限时）
