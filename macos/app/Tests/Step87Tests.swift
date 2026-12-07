@@ -182,7 +182,7 @@ final class Step87Tests: XCTestCase {
     func testDeleteLineInBoxKeepsSelectionOrder() {
         runJS("setBase(); box(2, 3, 5, 12); Editor.ReplaceAll('^', '#', 0x384);")
         XCTAssertEqual(text, "abc abc ABC\r\naaaa abc\r\nlast abc")
-        XCTAssertEqual(where_, "1:12 sel2(2:15-1:78)", "原版 ReplaceAll.deleteLine.reHead@boxCut：矩形の始点の行が終点の行より後のまま")
+        XCTAssertEqual(where_, "1:12 sel2(2:3-1:12)", "原版 ReplaceAll.deleteLine.reHead@boxCut（sel2(2:15-1:78)、桁は半角単位に直した値）：矩形の始点の行が終点の行より後のまま")
     }
 
     // MARK: - 12・13
