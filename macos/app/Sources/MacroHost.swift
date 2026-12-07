@@ -945,7 +945,7 @@ extension EditorTextView {
     /// 行頭に移動（マクロの GoLineTop(lparam)。原版 Command_GOLINETOP：1 行頭だけ、4 選択して、8 改行単位）
     func macroGoLineTop(lparam: Int, select: Bool) {
         let move = { self.goLineTop(lineTopOnly: lparam & 1 != 0, logical: lparam & 8 != 0) }
-        if (select || lparam & 4 != 0 || selectingLock) && isBoxSelection {
+        if (select || lparam & 4 != 0 || selectingLock) && isBoxSelection && boxSelection != nil {
             extendBox(move)	// 第 80 步：矩形選択中は矩形を広げる（原版 MoveCursorSelecting：選択中なら ChangeSelectAreaByCurrentCursor）
         } else if select || lparam & 4 != 0 || selectingLock {
             modifySelection(move)
@@ -958,7 +958,7 @@ extension EditorTextView {
     /// 行末に移動（マクロの GoLineEnd(lparam)。原版 Command_GOLINEEND：4 選択して、8 改行単位）
     func macroGoLineEnd(lparam: Int, select: Bool) {
         let move = { self.goLineEnd(logical: lparam & 8 != 0) }
-        if (select || lparam & 4 != 0 || selectingLock) && isBoxSelection {
+        if (select || lparam & 4 != 0 || selectingLock) && isBoxSelection && boxSelection != nil {
             extendBox(move)	// 第 80 步：矩形選択中は矩形を広げる（原版 MoveCursorSelecting：選択中なら ChangeSelectAreaByCurrentCursor）
         } else if select || lparam & 4 != 0 || selectingLock {
             modifySelection(move)

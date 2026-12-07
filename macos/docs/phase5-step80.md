@@ -24,9 +24,18 @@
 
 ## 测试
 
-- App 单元测试 `macos/app/Tests/Step80Tests.swift`（新增，22 个）：12 项各自按原版输出（79N・79F）检查。
+- App 单元测试 `macos/app/Tests/Step80Tests.swift`（新增，23 个）：12 项各自按原版输出（79N・79F）检查。
 - `Step78Tests.testDeleteBeyondEndOfLastLineOnlyPads`：第 78 步「最后一行的行末以后 Delete 什么也不做」是错的，改成补空格（番号 3）。
 - CI 的 compare79-report：结果写在下面。
+
+## 代码审查（/code-review medium）
+
+找到 5 处，改了 4 处：
+1. Shift+→ 从行末以后选到下一行头（选择里没有字）之后，Cut 切了整行、Delete 连了下一行。改成和 WordCut 一样什么也不删（剪贴板为空），加了测试。
+2. 取消矩形选择时只在矩形有大小时才把光标拉回行末。改成矩形选择中就拉回（原版看的是矩形模式）。
+3. 宏的 `GoLineTop_Sel`・`GoLineEnd_Sel` 在矩形还没有大小时也扩展矩形，和其他移动命令不一致。改成和 `cursorCommand` 一样。
+4. `LineDeleteToEnd`・`LineCutToEnd` 的撤销光标也用逻辑位置（和注释一致）。
+5. 没改：`deleteSelected` 里替换失败时会留下只移动光标的一步撤销。替换只在文档被禁止修改时失败，这时命令本身就不会执行到这里，所以不改。
 
 ## 结果
 

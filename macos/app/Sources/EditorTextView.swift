@@ -2503,7 +2503,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// Esc：取消选择和选择的锁定（原版 F_CANCEL_MODE）
     override func cancelOperation(_ sender: Any?) {
         // 第 80 步：矩形選択の解除では、フリーカーソルでなければ行末より右のキャレットを行末へ（原版 Command_CANCEL_MODE）
-        let clamp = boxRange != nil && !isFreeCursorMode
+        let clamp = isBoxSelection && !isFreeCursorMode
         clearSelection()
         if clamp, let o = caretLayoutOverride, isBeyondLineEnd(o) { setCaret(caret) }
     }
@@ -2666,6 +2666,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         } else if let selection {
             setClipboard(document.copyText(in: selection))
             deleteSelected(selection)
+        } else if deleteEmptyLayoutSelection(cut: true) {
+            return	// 第 80 步：行末より右だけの選択（code-review）
         } else {
             guard settings.copyWithoutSelection else { return }
             let position = caretLayout	// 第 78 步：行末より右のキャレットの桁のまま（原版 Command_DELETE_LINE の LineColumnToIndex2）
@@ -2994,6 +2996,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             deleteSelected(selection)
             return
         }
+        if deleteEmptyLayoutSelection(cut: false) { return }	// 第 80 步：行末より右だけの選択は消す文字がない（原版 DeleteData。code-review）
         // 第 78 步：行末より右のキャレットでは消さずに左へ 1 桁（原版 Command_DELETE_BACK：Command_LEFT のあと、行末より右だったなら削除しない）
         if let o = caretLayoutOverride, isBeyondLineEnd(o) {
             layoutLeft(box: false)
@@ -3035,6 +3038,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             deleteSelected(selection)
             return
         }
+        if deleteEmptyLayoutSelection(cut: false) { return }	// 第 80 步：行末より右だけの選択は消す文字がない（原版 DeleteData。code-review）
         // 第 78 步：行末より右のキャレットでは空白で埋めてから改行を消す（原版 Command_DELETE → DeleteData）。
         // 第 80 步：改行のない行（最後の行・折り返し）では空白で埋めるだけ。折り返しで次の行があればその先頭の文字を消す
         if let o = caretLayoutOverride, isBeyondLineEnd(o) {

@@ -181,6 +181,14 @@ final class Step80Tests: XCTestCase {
         assertCaret(5, 0, "原版 @6:1")
     }
 
+    func testCutAndDeleteOfEmptyBeyondSelectionDeleteNothing() {
+        runJS("beyond(5, 7); Editor.Right_Sel(); Editor.Cut();")
+        XCTAssertEqual(text, Self.base, "code-review：行末より右だけの選択（文字なし）の切り取りは行を切り取らない")
+        XCTAssertEqual(clipboard ?? "", "")
+        runJS("beyond(5, 7); Editor.Right_Sel(); Editor.Delete();")
+        XCTAssertEqual(text, Self.base, "Delete も行をつながない")
+    }
+
     // MARK: - 5：行モード貼り付け・行の二重化のキャレット
 
     func testLinePasteBeyondKeepsLogicColumn() {

@@ -157,9 +157,8 @@ extension EditorTextView {
             Self.beep()
             return
         }
-        let start = caret
         setSelection(from: caret, to: target)
-        deleteKeepingUndoCaret(start, cut: isCut)
+        deleteKeepingUndoCaret(raw, cut: isCut)
     }
 
     // MARK: - 行（折り返し単位）
