@@ -56,3 +56,9 @@
 - `macos/tools/compare82/compare82.py`（比较）・`make82.py`・`windows-reference/`（保存的原版输出）
 - `macos/app/Tests/Step64DumpTests.swift`：Compare82 的宏也在停住时中断（10 分钟）
 - `.github/workflows/build-macos.yml`：compare82-windows（只在 refresh_windows・refresh_windows82 时）・compare82-mac・compare82-report，check-encoding 里检查 82F 是不是从 82N 生成的
+
+## 代码审查（/code-review medium）
+
+没有正确性问题。两条小建议（不影响结果），留到「代码整理」一起做：
+- `compare82.py` 和 `compare79.py` 几乎一样，以后可以合成一个带前缀参数的脚本。
+- `Step64DumpTests` 的中断时间是一长串 `name.contains("CompareNN")`，以后可以改成前缀→时间的表。
