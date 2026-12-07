@@ -24,7 +24,7 @@
 
 ## 测试
 
-- App 单元测试 `macos/app/Tests/Step80Tests.swift`（新增，24 个）：12 项各自按原版输出（79N・79F）检查。
+- App 单元测试 `macos/app/Tests/Step80Tests.swift`（新增，22 个）：12 项各自按原版输出（79N・79F）检查。
 - `Step78Tests.testDeleteBeyondEndOfLastLineOnlyPads`：第 78 步「最后一行的行末以后 Delete 什么也不做」是错的，改成补空格（番号 3）。
 - CI 的 compare79-report：结果写在下面。
 
