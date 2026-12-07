@@ -133,6 +133,15 @@ Editor.InsText(R.join("\r\n"));
         check(try runBenchmark(view, calls: 2000), "")
     }
 
+    /// スクリプトのスレッドはメインスレッドと同じ QoS（違うとお互いを待つたびに優先度の逆転になり、
+    /// Debug の Thread Performance Checker が毎回警告と backtrace を出して CI のマクロが何十倍も遅くなった）
+    func testScriptThreadHasMainThreadQoS() throws {
+        let view = try openView()
+        JSMacroRunner.lastScriptQualityOfService = nil
+        view.execExternalMacro(path: "Editor.GetLineStr(1);", type: "js")
+        XCTAssertEqual(JSMacroRunner.lastScriptQualityOfService, JSMacroRunner.currentQualityOfService())
+    }
+
     /// 「マクロ実行中・・・」の窓口（キャンセル確認待ち時間を過ぎた）が出ている間も遅くならない
     /// （第 81 步まで：窓口が出た後は命令・関数 1 回に 50〜90 ms かかっていた）
     func testJScriptMacroCallSpeedWithCancelPanel() throws {

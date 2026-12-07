@@ -92,6 +92,7 @@ final class JSMacroRunner {
     func run() -> Bool {
         let prepared = MacroCore.prepareJScript(source)
         let thread = Thread { [self] in
+            Self.lastScriptQualityOfService = Self.currentQualityOfService()
             autoreleasepool { evaluate(prepared) }
             lock.lock()
             finished = true
@@ -100,7 +101,10 @@ final class JSMacroRunner {
             wakeMain()
         }
         thread.stackSize = 8 << 20
-        thread.qualityOfService = .userInteractive	// 第 81 步：メインスレッドがこのスレッドを待つので同じ優先度（優先度の逆転を避ける）
+        // 第 81 步：メインスレッドとこのスレッドはお互いを待つので、今のメインスレッドと同じ QoS にする（優先度の逆転を避ける。
+        // 違うと Xcode の Thread Performance Checker が呼び出しのたびに警告と backtrace を出し、CI（App が裏でメインスレッドが Utility）では
+        // 第 79 步の対照マクロが 1 本数分かかっていた）
+        thread.qualityOfService = Self.currentQualityOfService()
         thread.name = "SakuraJSMacro"
 
         let previousPath = MacroHost.currentMacroPath
@@ -127,6 +131,20 @@ final class JSMacroRunner {
             return false
         }
         return !canceled
+    }
+
+    /// 最後に動かしたスクリプトのスレッドの QoS（単体テスト用）
+    static var lastScriptQualityOfService: QualityOfService?
+
+    /// 今のスレッドの QoS（qos_class_self）
+    static func currentQualityOfService() -> QualityOfService {
+        switch qos_class_self() {
+        case QOS_CLASS_USER_INTERACTIVE: return .userInteractive
+        case QOS_CLASS_USER_INITIATED: return .userInitiated
+        case QOS_CLASS_UTILITY: return .utility
+        case QOS_CLASS_BACKGROUND: return .background
+        default: return .default
+        }
     }
 
     /// スクリプトが終わるまで、頼まれた画面の操作を実行する。待ち時間を過ぎたらキャンセルの窓口
