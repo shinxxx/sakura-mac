@@ -200,7 +200,12 @@ enum MacroHost {
     /// 実行中のマクロのファイル（ExpandParameter の $M）
     static var currentMacroPath = ""
     /// 第 74 步：実行中のマクロの入れ子の数（パスのないマクロ・ExecExternalMacro の中も数える）
-    static var runningMacroDepth = 0
+    static var runningMacroDepth = 0 {
+        didSet {
+            // 第 81 步：実行中に後回しにした窓口のタイトル（「(更新)」）を終わったら直す
+            if runningMacroDepth == 0 && oldValue > 0 { SakuraDocument.flushDeferredTitles() }
+        }
+    }
     static var isRunningMacro: Bool { runningMacroDepth > 0 }
 
     /// マクロの実行の前後（原版 CMacroBeforeAfter::ExecKeyMacroBefore・After）。

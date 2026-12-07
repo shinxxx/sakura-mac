@@ -100,6 +100,7 @@ final class JSMacroRunner {
             wakeMain()
         }
         thread.stackSize = 8 << 20
+        thread.qualityOfService = .userInteractive	// 第 81 步：メインスレッドがこのスレッドを待つので同じ優先度（優先度の逆転を避ける）
         thread.name = "SakuraJSMacro"
 
         let previousPath = MacroHost.currentMacroPath
@@ -324,7 +325,7 @@ final class JSMacroRunner {
 
     /// Editor オブジェクト・グローバルの名前・ActiveXObject
     private func installHost(_ context: JSContext) {
-        let has: @convention(block) (String) -> Bool = { name in MacroCore.findFunctionIgnoreCase(name) != nil }
+        let has: @convention(block) (String) -> Bool = { [weak self] name in self?.findFunction(name) != nil }
         let call: @convention(block) (String) -> Any? = { [weak self] name in
             let args = Array((JSContext.currentArguments() as? [JSValue] ?? []).dropFirst())
             return self?.invoke(name, args)
@@ -370,9 +371,20 @@ final class JSMacroRunner {
         """, withSourceURL: URL(string: "sakura-macro:prelude"))
     }
 
+    /// 第 81 步：名前 → 命令・関数（MacroCore.findFunctionIgnoreCase は表を頭から大文字小文字を無視して比べるので、
+    /// 名前ごとに覚えておく）。スクリプトのスレッドだけで使う
+    private var functionCache: [String: MacroFunctionInfo?] = [:]
+
+    private func findFunction(_ name: String) -> MacroFunctionInfo? {
+        if let cached = functionCache[name] { return cached }
+        let info = MacroCore.findFunctionIgnoreCase(name)
+        functionCache[name] = .some(info)
+        return info
+    }
+
     /// 命令・関数を一つ実行する（原版 CWSHIfObj::MacroCommand）
     private func invoke(_ name: String, _ args: [JSValue]) -> Any? {
-        guard let info = MacroCore.findFunctionIgnoreCase(name) else { return nil }
+        guard let info = findFunction(name) else { return nil }
         let code = info.code
         if code >= 40000 {	// F_FUNCTION_FIRST 以上は関数
             let values = args.map(Self.macroValue)
