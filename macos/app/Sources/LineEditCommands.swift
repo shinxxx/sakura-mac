@@ -95,8 +95,8 @@ extension EditorTextView {
 
     /// 原版 CEditView::DeleteData：選択範囲（矩形も）を削除。選択がなければカーソル位置の一文字
     private func deleteData() {
-        if let box = boxRange {
-            edit { document.deleteBox(box) }
+        if let box = validBoxRange {
+            deleteBoxSelection(box)	// 第 83 步
         } else if let selection {
             deleteSelected(selection)
         } else {
@@ -324,7 +324,12 @@ extension EditorTextView {
     /// 普通の選択は変換後の文字を選択、矩形選択は選択を解除してカーソルを矩形の左上へ
     func convertSelectedArea(code: Int) {
         if let box = boxRange {
-            edit { document.convertBox(box, code: code) }
+            // 第 83 步：キャレットは矩形の左上のレイアウト位置（行末より右・文字の途中でもそのまま）。何も変えなくても
+            // 取り消しの 1 歩になり、やり直すと左上（原版：最後の CMoveCaretOpe はいつも入る）
+            document.beginEdit()
+            _ = document.convertBox(box, code: code)
+            finishBoxCommand(caretAt: EditorLayoutPosition(line: box.top, x: box.left))
+            document.endEdit()
             return
         }
         guard let selected = selection else { return }
@@ -351,11 +356,19 @@ extension EditorTextView {
         var block = EditorLineBlock()
         if let box = boxRange {
             let anchor = boxAnchor, end = boxEnd
-            guard document.sortBoxLines(box, ascending: ascending, block: &block) else { return }
+            // 第 83 步：取り消すと命令の前のキャレットのロジック位置（行末より右のこともある。原版 ReplaceData_CEditView3 の CMoveCaretOpe）。
+            // キャレットは選択の始点（上の点）のレイアウト位置（行末より右・文字の途中でもそのまま）、やり直してもそこ（原版の最後の CMoveCaretOpe）
+            document.beginEdit()
+            document.setUndoCaret(caretLogicRaw)
+            guard document.sortBoxLines(box, ascending: ascending, block: &block) else {
+                document.setUndoCaret(caret)
+                document.endEdit()
+                return
+            }
             // 矩形選択の復元。カーソルは選択の始点（上の点）へ
             let from = anchor.row < end.row || (anchor.row == end.row && anchor.x <= end.x) ? anchor : end
-            textChanged()
-            setCaret(logicPosition(row: from.row, x: Int(from.x)))
+            finishBoxCommand(caretAt: EditorLayoutPosition(line: from.row, x: Int(from.x)))
+            document.endEdit()
             isBoxSelection = true
             boxAnchor = anchor
             boxEnd = end

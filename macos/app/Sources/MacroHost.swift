@@ -933,11 +933,11 @@ extension EditorTextView {
         if option & 0x02 != 0 {
             // 矩形選択（通常選択からも矩形選択に変える）
             if !isBoxSelection { beginBoxSelection(lock: false) }
+            beginBoxSelectAreaIfCleared()	// 第 83 步：原版 MoveCursorSelecting の BeginSelectArea
             extendingSelection = true
             move()
             extendingSelection = false
-            boxEnd = caretBoxPoint
-            needsDisplay = true
+            changeBoxSelectionToCaret()	// 第 83 步：起点に戻ったら選択なし（原版 ChangeSelectAreaByCurrentCursor）
         } else if option & 0x01 != 0 {
             modifySelection(move)
         } else {
@@ -975,16 +975,16 @@ extension EditorTextView {
 
     /// 第 80 步：キャレットを動かして矩形選択を広げる（矩形の終わりはキャレットのレイアウト位置）
     func extendBox(_ move: () -> Void) {
+        beginBoxSelectAreaIfCleared()	// 第 83 步：原版 MoveCursorSelecting の BeginSelectArea
         extendingSelection = true
         move()
         extendingSelection = false
-        boxEnd = caretBoxPoint
-        needsDisplay = true
+        changeBoxSelectionToCaret()	// 第 83 步：起点に戻ったら選択なし（原版 ChangeSelectAreaByCurrentCursor）
     }
 
     /// 選択範囲の文字（原版 GetSelectedDataSimple。矩形選択は行ごとに改行）
     var macroSelectedText: String {
-        if let box = boxRange { return document.boxText(box) }
+        if let box = validBoxRange { return document.boxText(box) }	// 第 83 步：点の矩形も 1 行（原版：各行に CRLF）
         if let selection { return document.text(in: selection) }
         return ""
     }
@@ -1019,7 +1019,7 @@ extension EditorTextView {
 
     /// マクロの IsTextSelected（原版 m_sSelect.IsValid：選択を始めたら範囲が空でも選択中）
     var macroIsTextSelected: Int {
-        if isBoxSelection { return 2 }
+        if isBoxSelection { return validBoxRange != nil ? 2 : 0 }	// 第 83 步：起点に戻って選択が解除されたら 0
         guard selectionAnchor != nil else { return 0 }
         if hasSelection || selectingLock || emptySelectionKept { return 1 }
         if let anchor = selectionAnchorLayoutPosition, anchor.line != caretLayout.line || anchor.x != caretLayout.x { return 1 }

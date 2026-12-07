@@ -355,6 +355,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 矩形选择的起点和终点：画面上的行和横向位置（文字区域里的点，按桁对齐）
     var boxAnchor = BoxPoint(row: 0, x: 0)
     var boxEnd = BoxPoint(row: 0, x: 0)
+    /// 第 83 步：矩形選択の起点と終点が同じ点のとき、選択として扱わない（原版 ChangeSelectAreaByCurrentCursor がキャレットが起点に戻ったので
+    /// m_sSelect を Clear した状態。矩形選択モードのまま IsTextSelected は偽）。false なら点の矩形も選択（原版 BeginSelectArea の直後：
+    /// BeginBoxSelect のすぐ後、動けなかった上下・左の移動の後。マクロの IsTextSelected は 2、Delete は何も消さない）。
+    /// マウスの Option＋クリックは true（原版 OnLBUTTONUP：m_sSelect.IsOne() なら DisableSelectArea）
+    var boxSelectionCleared = false
     struct BoxPoint: Equatable {
         var row: Int
         var x: CGFloat
@@ -1092,6 +1097,60 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     var hasSelection: Bool { selection != nil || boxSelection != nil }
 
+    /// 第 83 步：有効な矩形選択（原版 IsBoxSelecting() && IsTextSelected()）。起点と終点が同じ点の矩形も、選択が解除されていなければ含む
+    var validBoxRange: EditorBoxRange? {
+        guard isBoxSelection, boxAnchor != boxEnd || !boxSelectionCleared else { return nil }
+        return EditorBoxRange(top: min(boxAnchor.row, boxEnd.row), bottom: max(boxAnchor.row, boxEnd.row),
+                              left: Int(min(boxAnchor.x, boxEnd.x)), right: Int(max(boxAnchor.x, boxEnd.x)))
+    }
+
+    /// 第 83 步：矩形選択の終わりをキャレットの位置にする（原版 ChangeSelectAreaByCurrentCursor）。キャレットが起点に戻ったら選択なし
+    func changeBoxSelectionToCaret() {
+        boxEnd = caretBoxPoint
+        boxSelectionCleared = boxEnd == boxAnchor
+        needsDisplay = true
+    }
+
+    /// 第 83 步：矩形選択の移動の始め（原版 Command_UP 等の BeginSelectArea：選択がなければキャレットから選択を始める）
+    func beginBoxSelectAreaIfCleared() {
+        guard isBoxSelection, boxSelectionCleared, boxAnchor == boxEnd else { return }
+        boxAnchor = caretBoxPoint
+        boxEnd = boxAnchor
+        boxSelectionCleared = false
+    }
+
+    /// 第 83 步：矩形選択の削除（原版 CEditView::DeleteData の矩形選択）。どの行も矩形の左端に文字がなければ選択を解いて
+    /// キャレットを左上へ（行末より右でもそのまま。取り消しの 1 歩はない）。そうでなければ各行の矩形の部分を消し、キャレットは左上
+    /// （行の中なら文字の先頭にそろえる）。取り消すと命令の前のキャレット（ロジック位置）、やり直すと左上（前後の CMoveCaretOpe）
+    func deleteBoxSelection(_ box: EditorBoxRange) {
+        let topLeft = EditorLayoutPosition(line: box.top, x: box.left)
+        let raw = caretLogicRaw
+        clearSelection()
+        if (box.top...box.bottom).allSatisfy({ isEmptyArea(EditorLayoutPosition(line: $0, x: box.left)) }) {
+            setCaretLayout(topLeft)
+            return
+        }
+        document.beginEdit()
+        document.appendMoveCaret(raw)
+        let at = document.deleteBox(box)
+        textChanged()
+        if box.top < document.layoutLineCount, row(box.top).isLayoutLine, box.left <= Int(row(box.top).xs.last ?? 0) {
+            setCaret(at)
+        } else {
+            setCaretLayout(topLeft)
+        }
+        document.appendMoveCaret(caretLogicRaw)
+        document.endEdit()
+    }
+
+    /// 第 83 步：矩形の命令の終わり（原版 ConvSelectedArea・Command_PASTEBOX・Command_INDENT 等）：キャレットをそのレイアウト位置へ
+    /// （行末より右・文字の途中でもそのまま）。やり直したときにそこへ戻る CMoveCaretOpe を入れる。編集のまとまりの中で呼ぶ
+    func finishBoxCommand(caretAt layout: EditorLayoutPosition) {
+        textChanged()
+        setCaretLayout(layout)
+        document.appendMoveCaret(caretLogicRaw)
+    }
+
     func clearSelection() {
         if selectionAnchor != nil || isBoxSelection {
             needsDisplay = true
@@ -1100,6 +1159,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         selectionAnchor = nil
         selectionAnchorLayout = nil
         isBoxSelection = false
+        boxSelectionCleared = false
         selectingLock = false	// 原版 DisableSelectArea 也解除选择的锁定
     }
 
@@ -2429,6 +2489,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             isBoxSelection = true
             boxAnchor = boxPoint(at: point)
             boxEnd = boxAnchor
+            boxSelectionCleared = true	// 第 83 步：動かさずに離したら選択なし（原版 OnLBUTTONUP の IsOne）
         } else if flags.contains(.shift) {
             // Shift+点击：从原来的起点（没有选择时是光标）选择到点击的位置
             modifySelection { moveCaret(to: point) }
@@ -2596,6 +2657,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     func setBoxSelection(_ box: EditorBoxRange) {
         selectionAnchor = nil
         isBoxSelection = true
+        boxSelectionCleared = false
         boxAnchor = BoxPoint(row: box.top, x: CGFloat(box.left))
         boxEnd = BoxPoint(row: box.bottom, x: CGFloat(box.right))
         needsDisplay = true
@@ -2673,9 +2735,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     @objc func cut(_ sender: Any?) {
         guard !hasMarkedText() else { return }
         let settings = document.editSettings
-        if let box = boxRange {
+        if let box = validBoxRange {
             setClipboard(document.boxText(box), column: true)
-            edit { document.deleteBox(box) }
+            deleteBoxSelection(box)	// 第 83 步
         } else if let selection {
             setClipboard(document.copyText(in: selection))
             deleteSelected(selection)
@@ -2737,28 +2799,24 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 原版 Command_PASTEBOX：先删除选择范围，从光标的位置矩形贴付，光标留在开始的位置
     private func pasteBoxText(_ text: String) {
-        let box = boxRange
+        let box = validBoxRange
         let selected = selection
         // 第 78 步：選択がなければ TAB の途中・行末より右のキャレットもそのレイアウト位置から貼り付け、
-        // キャレットもそこに残す（原版 Command_PASTEBOX は GetCaretLayoutPos をそのまま使う）
-        let keepLayout = box == nil && selected == nil
-        var at = keepLayout ? caretLayout : caretLayoutPosition
-        edit {
-            if let box {
-                let c = document.deleteBox(box)
-                at = document.layoutPosition(of: c)
-                // 矩形的左端在行末之后时，光标留在那个横向位置（原版 DeleteData）
-                if c.column == lineLength(c.line) && box.left > at.x {
-                    at = EditorLayoutPosition(line: at.line, x: box.left)
-                }
-            } else if let selected {
-                document.delete(selected)
-                at = document.layoutPosition(of: selected.from)
-            }
-            document.pasteBox(text, at: at)
-            return logicPosition(row: at.line, x: at.x)
+        // キャレットもそこに残す（原版 Command_PASTEBOX は GetCaretLayoutPos をそのまま使う）。
+        // 第 83 步：矩形選択は DeleteData（deleteBoxSelection）のあとのキャレットから。最後にキャレットを貼り付けた先頭へ戻し、
+        // やり直したときもそこ（原版の最後の CMoveCaretOpe）
+        var at = caretLayout
+        document.beginEdit()
+        if let box {
+            deleteBoxSelection(box)
+            at = caretLayout
+        } else if let selected {
+            document.delete(selected)
+            at = document.layoutPosition(of: selected.from)
         }
-        if keepLayout { setCaretLayout(at) }
+        document.pasteBox(text, at: at)
+        finishBoxCommand(caretAt: at)
+        document.endEdit()
     }
 
     /// 原版 Command_INSTEXT：矩形选择时每行插入第一行，普通选择时替换。
@@ -2826,12 +2884,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 第 72 步（差異表 23）：共通設定『編集』の「矩形入力で選択範囲を削除する」：上書きモードなら先に矩形の中を消す
         // （原版 Command_INDENT の m_bOverWriteBoxDelete。範囲はそのまま）
         let deleteFirst = !document.insertMode && GrepDialogController.commonBool("bOverWriteBoxDelete")
-        edit {
-            if deleteFirst { _ = document.deleteBox(box) }
-            newBox = document.indentBox(box, text: text, kind: kind, caret: &newCaret)
-            document.appendMoveCaret(newCaret)	// 第 78 步：やり直したらここへ（原版 Command_INDENT の最後の CMoveCaretOpe）
-            return newCaret
-        }
+        // 第 83 步：キャレットは新しい矩形の左上のレイアウト位置（行末より右・文字の途中でもそのまま。原版 MoveCursor( rcSel.GetFrom() )）
+        document.beginEdit()
+        if deleteFirst { _ = document.deleteBox(box) }
+        newBox = document.indentBox(box, text: text, kind: kind, caret: &newCaret)
+        finishBoxCommand(caretAt: EditorLayoutPosition(line: newBox.top, x: newBox.left))	// 第 78 步：やり直したらここへ（原版 Command_INDENT の最後の CMoveCaretOpe）
+        document.endEdit()
         setBoxSelection(newBox)
     }
 
@@ -2884,12 +2942,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             tagJump(close: NSApp.currentEvent?.modifierFlags.contains(.control) == true)
             return
         }
-        let box = boxRange
+        // 第 83 步：矩形選択は先に DeleteData（deleteBoxSelection：左上が行末より右ならキャレットはそこ）、それから改行（原版 Command_WCHAR）
+        if let box = validBoxRange {
+            document.beginEdit()
+            deleteBoxSelection(box)
+            insertNewline(sender)
+            document.endEdit()
+            return
+        }
         let selected = selection
         let start = caret
         // 第 80 步：行末より右のキャレットでは空白で埋めてから改行（原版 Command_WCHAR → InsertData_CEditView）。
         // 新しい行のインデントは埋める前の行で決める（埋めた空白はインデントにしない）
-        if box == nil, selected == nil, let o = caretLayoutOverride, isBeyondLineEnd(o) {
+        if selected == nil, let o = caretLayoutOverride, isBeyondLineEnd(o) {
             inputWithSmartIndent(0x0D) {
                 let indent = document.autoIndentText(at: start)
                 let at = document.logicPosition(of: document.insert("", atLayout: o))
@@ -2901,9 +2966,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         inputWithSmartIndent(0x0D) {
             var at = start
-            if let box {
-                at = document.deleteBox(box)
-            } else if let selected {
+            if let selected {
                 document.delete(selected)
                 at = selected.from
             }
@@ -3001,8 +3064,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// BackSpace（F_DELETE_BACK）：有选择时删除选择范围，否则删除光标前的一个字
     override func deleteBackward(_ sender: Any?) {
         defer { hokanPostprocess() }	// 第 44 步：補完ウィンドウが出ていれば候補を出し直す
-        if let box = boxRange {
-            edit { document.deleteBox(box) }
+        if let box = validBoxRange {
+            deleteBoxSelection(box)	// 第 83 步
             return
         }
         if let selection {
@@ -3043,8 +3106,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// Delete（F_DELETE）：有选择时删除选择范围，否则删除光标处的一个字（行末时与下一行连接）
     override func deleteForward(_ sender: Any?) {
-        if let box = boxRange {
-            edit { document.deleteBox(box) }
+        if let box = validBoxRange {
+            deleteBoxSelection(box)	// 第 83 步
             return
         }
         if let selection {
