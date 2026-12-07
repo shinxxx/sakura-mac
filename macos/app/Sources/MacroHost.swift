@@ -945,7 +945,9 @@ extension EditorTextView {
     /// 行頭に移動（マクロの GoLineTop(lparam)。原版 Command_GOLINETOP：1 行頭だけ、4 選択して、8 改行単位）
     func macroGoLineTop(lparam: Int, select: Bool) {
         let move = { self.goLineTop(lineTopOnly: lparam & 1 != 0, logical: lparam & 8 != 0) }
-        if select || lparam & 4 != 0 || selectingLock {
+        if (select || lparam & 4 != 0 || selectingLock) && isBoxSelection && boxSelection != nil {
+            extendBox(move)	// 第 80 步：矩形選択中は矩形を広げる（原版 MoveCursorSelecting：選択中なら ChangeSelectAreaByCurrentCursor）
+        } else if select || lparam & 4 != 0 || selectingLock {
             modifySelection(move)
         } else {
             if hasSelection || isBoxSelection { clearSelection() }
@@ -956,12 +958,23 @@ extension EditorTextView {
     /// 行末に移動（マクロの GoLineEnd(lparam)。原版 Command_GOLINEEND：4 選択して、8 改行単位）
     func macroGoLineEnd(lparam: Int, select: Bool) {
         let move = { self.goLineEnd(logical: lparam & 8 != 0) }
-        if select || lparam & 4 != 0 || selectingLock {
+        if (select || lparam & 4 != 0 || selectingLock) && isBoxSelection && boxSelection != nil {
+            extendBox(move)	// 第 80 步：矩形選択中は矩形を広げる（原版 MoveCursorSelecting：選択中なら ChangeSelectAreaByCurrentCursor）
+        } else if select || lparam & 4 != 0 || selectingLock {
             modifySelection(move)
         } else {
             if hasSelection || isBoxSelection { clearSelection() }
             move()
         }
+    }
+
+    /// 第 80 步：キャレットを動かして矩形選択を広げる（矩形の終わりはキャレットのレイアウト位置）
+    func extendBox(_ move: () -> Void) {
+        extendingSelection = true
+        move()
+        extendingSelection = false
+        boxEnd = caretBoxPoint
+        needsDisplay = true
     }
 
     /// 選択範囲の文字（原版 GetSelectedDataSimple。矩形選択は行ごとに改行）
@@ -977,8 +990,11 @@ extension EditorTextView {
     /// 選択範囲の排版位置（原版 m_sSelect。第 66 步：桁は原版と同じくレイアウトの内部単位（半角 1 桁 = layoutUnit）。
     /// 選択の端はキャレットのレイアウト位置（行末より右・折り返しの行末のこともある）。選択がないときはカーソル位置）
     var macroLayoutSelection: (from: EditorLayoutPosition, to: EditorLayoutPosition) {
-        if let box = boxRange {
-            return (EditorLayoutPosition(line: box.top, x: box.left), EditorLayoutPosition(line: box.bottom, x: box.right))
+        if boxRange != nil {
+            // 第 80 步：矩形の 2 点を前後の順に（原版 m_sSelect：起点とキャレットの位置。矩形の左上・右下ではない）
+            let a = EditorLayoutPosition(line: boxAnchor.row, x: Int(boxAnchor.x))
+            let e = EditorLayoutPosition(line: boxEnd.row, x: Int(boxEnd.x))
+            return a.line < e.line || (a.line == e.line && a.x <= e.x) ? (a, e) : (e, a)
         }
         if let end = selectAllEnd, selection != nil {	// 第 70 步：すべて選択（キャレットは選択の中）
             return (EditorLayoutPosition(line: 0, x: 0), document.layoutPosition(of: end))

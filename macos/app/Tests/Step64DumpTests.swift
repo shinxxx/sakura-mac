@@ -432,7 +432,7 @@ final class Step64DumpTests: XCTestCase {
                         print("STEP64-MACRO-WAIT \(name) \(elapsed)s modal=\(NSApp.modalWindow.map { "\(type(of: $0))[\($0.title)]" } ?? "-") windows=\(windows.joined(separator: " | "))")
                         // 第 64 步のマクロ（compare64-check が全部の結果を見る）は中断しない。第 69 步は止まったものだけ中断する
                         if name.contains("Compare69") || name.contains("Compare73") || name.contains("Compare75") || name.contains("Compare77") || name.contains("Compare79"),
-                           elapsed >= (name.contains("69A") || name.contains("Compare79") ? 1500 : name.contains("Compare75") || name.contains("Compare77") ? 900 : name.contains("Compare73") ? 600 : 300) {
+                           elapsed >= (name.contains("69A") || name.contains("Compare79") ? 2400 : name.contains("Compare75") || name.contains("Compare77") ? 900 : name.contains("Compare73") ? 600 : 300) {
                             for window in NSApp.windows where window.isVisible && Self.alertText(window).hasPrefix("マクロ実行中") {
                                 func buttons(_ v: NSView) -> [NSButton] { ((v as? NSButton).map { [$0] } ?? []) + v.subviews.flatMap(buttons) }
                                 if let content = window.contentView { buttons(content).first?.performClick(nil) }

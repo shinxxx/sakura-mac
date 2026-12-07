@@ -386,7 +386,8 @@ extension EditorTextView {
         } else {
             xMax = width	// 改行文字がぶら下がっているとき
         }
-        let to = p.x < width ? width : p.x + unit
+        // 第 80 步：TAB・全角の途中からは次の文字の境目へ（原版 Command_RIGHT：キャレットより右の最初の桁）
+        let to = p.x < width ? Int(xs.first(where: { Int($0) > p.x }) ?? CGFloat(width)) : p.x + unit
         if nextExists && ((nextImmediately && xMax <= to) || (!nextImmediately && xMax < to)) {
             setCaret(EditorPosition(line: current.start.line + 1, column: 0))
             return
@@ -413,6 +414,9 @@ extension EditorTextView {
             setCaret(EditorPosition(line: caret.line, column: NSMaxRange(composedCharacterRange(line: caret.line, at: caret.column))))
         } else if caret.line < document.endPosition.line {
             setCaret(EditorPosition(line: caret.line + 1, column: 0))
+        } else if caretLayoutOverride != nil {
+            // 第 80 步：最後の行の行末より右からは文書の終わりへ（原版 Command_RIGHT：次の行がなければ行の幅に収める）
+            setCaret(caret)
         }
     }
 
@@ -425,7 +429,8 @@ extension EditorTextView {
         }
         // 行内没有时按一个字移动（跨到前后的行）
         if left {
-            moveCaretLeft()
+            // 第 80 步：TAB・全角の途中からは文字の先頭へ（原版 Command_WORDLEFT → Command_LEFT はレイアウト位置で動く）
+            if caretLayoutOverride != nil { layoutLeft(box: false) } else { moveCaretLeft() }
             return
         }
         moveCaretRight()
