@@ -340,8 +340,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         didSet {
             selectionAnchorLayout = nil; emptySelectionKept = false; selectAllEnd = nil; lockedSelectionCleared = false
             selectionEndBeyondText = nil	// 第 76 步：前の命令の値が残って、たまたま同じ起点・キャレットで使われないように
+            replaceSelectionLayout = nil
         }
     }
+    /// 第 87 步：置換の後の選択の始点・終点（原版 m_sSelect のまま。逆向きのこともある）。マクロの GetSelectLineFrom 等が使う。
+    /// 起点・キャレットが変わると使わない
+    var replaceSelectionLayout: (anchor: EditorPosition, caret: EditorPosition, from: EditorLayoutPosition, to: EditorLayoutPosition)?
+    /// 第 87 步：原版のキャレットのロジック位置がレイアウト位置と合わないまま残っているとき（置換の「前に挿入」で次が見つからなかったとき。
+    /// 原版は SetCaretLayoutPos だけ動かす）。マクロの $x・$y 等が使う。キャレット・文書が変わると使わない
+    var staleCaretLogic: (layout: EditorLayoutPosition, logic: EditorPosition, changeCount: UInt)?
     /// 第 70 步（差異表 10）：すべて選択の終わり。原版 Command_SELECTALL は選択を文書全体にして、キャレットは動かさない。
     /// キャレット・起点が変わると消える（そのあとは起点〜キャレットの普通の選択）
     var selectAllEnd: EditorPosition?
@@ -792,6 +799,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 第 66 步：キャレットのロジック位置（原版 GetCaretLogicPos：レイアウト位置から求めるので、行末より右のこともある）
     var caretLogicRaw: EditorPosition {
+        if let stale = staleCaretLogic {
+            let c = caretLayout
+            if stale.changeCount == document.changeCount && stale.layout.line == c.line && stale.layout.x == c.x { return stale.logic }
+            staleCaretLogic = nil
+        }
         guard let o = caretLayoutOverride else { return caret }
         return document.logicPosition(of: o)
     }
