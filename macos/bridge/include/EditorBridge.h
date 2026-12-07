@@ -707,6 +707,8 @@ NS_SWIFT_NAME(EditorCore)
 + (BOOL)setCommonSetting:(NSString *)value section:(NSString *)section key:(NSString *)key NS_SWIFT_NAME(setCommonSetting(_:section:key:));
 //! 一次改同一节的几项（项目 → 值）。ファイル名表示 的置換リスト（ArrNum、From%02d、To%02d）用。有一项不在这一节里时 NO，什么也不改
 + (BOOL)setCommonSettings:(NSDictionary<NSString *, NSString *> *)values section:(NSString *)section NS_SWIFT_NAME(setCommonSettings(_:section:));
+//! 第 81 步：共通設定・タイプ別設定を setCommonSetting(s) で変えるたび（と起動・終了）に増える数（App 側のキャッシュが古いかどうかを見る）
+@property (class, readonly) NSInteger commonSettingsGeneration;
 //! 现在的设置写进 sakura.ini。导入设置以后、重新启动之前不写，返回 NO
 + (BOOL)saveSettings;
 //! タイプ別設定的一览（第 40 步。顺序与 Types(0)、Types(1)… 相同）

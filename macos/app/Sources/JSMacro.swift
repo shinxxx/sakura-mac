@@ -140,13 +140,14 @@ final class JSMacroRunner {
         defer { keepAlive.invalidate() }
         while true {
             RunLoop.current.run(mode: session == nil ? Self.waitMode : .modalPanel, before: Date().addingTimeInterval(0.05))
+            drainRequests()
             lock.lock()
-            let work = requests
-            requests.removeAll()
             let done = finished
             lock.unlock()
-            for w in work { w() }
-            if done { break }
+            if done {
+                drainRequests()
+                break
+            }
             if timer > 0 && cancelPanel == nil && Date().timeIntervalSince(start) >= TimeInterval(timer) {
                 let panel = MacroCancelPanel(documentPath: view.document.path)
                 cancelPanel = panel
@@ -178,9 +179,34 @@ final class JSMacroRunner {
         cancelPanel = nil
     }
 
+    /// 頼まれた画面の操作を全部実行する（メインスレッド）。入れ子（操作の中のモーダルの実行ループ）では何もしない
+    private var draining = false
+
+    private func drainRequests() {
+        if draining { return }
+        draining = true
+        defer { draining = false }
+        while true {
+            lock.lock()
+            let work = requests
+            requests.removeAll()
+            lock.unlock()
+            if work.isEmpty { return }
+            for w in work { w() }
+        }
+    }
+
     private func installWakeSource() {
         var context = CFRunLoopSourceContext()
-        context.perform = { _ in }	// 何もしない：処理したことで RunLoop.run(mode:before:) が戻る
+        // 第 81 步：頼まれた操作はこの入力元の中で実行する（処理したことで RunLoop.run(mode:before:) も戻る）。
+        // 「マクロ実行中・・・」の窓口を出した後は NSApp.runModalSession の中の実行ループがこの入力元を処理してしまい、
+        // 以前（perform が何もしない）は合図が消えて、頼みが 0.05 秒の締め切りまで待たされていた（命令・関数 1 回に 50〜90 ms。
+        // 第 79 步の対照マクロが Windows 版の 50〜100 倍かかった原因）
+        context.info = Unmanaged.passUnretained(self).toOpaque()
+        context.perform = { info in
+            guard let info else { return }
+            Unmanaged<JSMacroRunner>.fromOpaque(info).takeUnretainedValue().drainRequests()
+        }
         guard let source = CFRunLoopSourceCreate(kCFAllocatorDefault, 0, &context) else { return }
         let main = CFRunLoopGetMain()
         CFRunLoopAddSource(main, source, CFRunLoopMode(Self.waitMode.rawValue as CFString))

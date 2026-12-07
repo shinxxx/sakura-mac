@@ -662,13 +662,18 @@ static_assert(static_cast<NSInteger>(core::ImportResult::WriteFailed) == ECImpor
 
 @implementation ECCore
 
+//! 第 81 步：設定が変わり得たときに増やす（commonSettingsGeneration。setCommonSetting(s)・起動・終了）
+static NSInteger g_commonSettingsGeneration = 0;
+
 + (BOOL)startup
 {
+	++g_commonSettingsGeneration;
 	return core::Startup() ? YES : NO;
 }
 
 + (void)shutdownSavingSettings:(BOOL)save
 {
+	++g_commonSettingsGeneration;
 	core::Shutdown(save);
 }
 
@@ -762,13 +767,20 @@ static_assert(static_cast<NSInteger>(core::ImportResult::WriteFailed) == ECImpor
 	return value ? ToNSString(*value) : nil;
 }
 
++ (NSInteger)commonSettingsGeneration
+{
+	return g_commonSettingsGeneration;
+}
+
 + (BOOL)setCommonSetting:(NSString *)value section:(NSString *)section key:(NSString *)key
 {
+	++g_commonSettingsGeneration;
 	return core::SetCommonSetting(ToText(section), ToText(key), ToText(value)) ? YES : NO;
 }
 
 + (BOOL)setCommonSettings:(NSDictionary<NSString *, NSString *> *)values section:(NSString *)section
 {
+	++g_commonSettingsGeneration;
 	std::vector<std::pair<core::Text, core::Text>> items;
 	items.reserve(values.count);
 	for (NSString *key in values) {

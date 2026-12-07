@@ -95,8 +95,12 @@ Editor.InsText(R.join("\r\n"));
         let code = Self.benchmark.replacingOccurrences(of: "%N%", with: String(calls))
         view.execExternalMacro(path: code, type: "js")
         XCTAssertEqual(errors, [])
+        return Self.parse(view.document.text)
+    }
+
+    private static func parse(_ text: String) -> [String: Double] {
         var result: [String: Double] = [:]
-        for line in view.document.text.components(separatedBy: "\r\n") {
+        for line in text.components(separatedBy: "\r\n") {
             let parts = line.components(separatedBy: "\t")
             guard parts.count == 3, let n = Double(parts[1]), let ms = Double(parts[2]), n > 0 else { continue }
             result[parts[0]] = ms * 1000 / n
@@ -104,17 +108,53 @@ Editor.InsText(R.join("\r\n"));
         return result
     }
 
+    static let names = ["ExpandParameter", "GetLineStr", "IsTextSelected", "MoveCursor", "UpDown", "CharUndo", "InsTextUndo",
+                        "Clipboard", "SetText", "Mixed79"]
+    /// 1 回あたりの上限（マイクロ秒）
+    static let limits: [String: Double] = [
+        "ExpandParameter": 300, "GetLineStr": 300, "IsTextSelected": 300, "MoveCursor": 600, "UpDown": 600, "CharUndo": 800,
+        "InsTextUndo": 800, "Clipboard": 600, "SetText": 600, "Mixed79": 600,
+    ]
+
+    private func check(_ result: [String: Double], _ label: String) {
+        XCTAssertEqual(Set(result.keys), Set(Self.names))
+        for name in Self.names {
+            let us = result[name] ?? .infinity
+            let limit = Self.limits[name] ?? 0
+            print(String(format: "[PERF] macro%@ %@: %.1f us/call (limit %.0f)", label, name, us, limit))
+            XCTAssertLessThan(us, limit, "\(name)\(label) が遅い")
+        }
+    }
+
     /// JScript マクロの命令・関数 1 回の時間
     func testJScriptMacroCallSpeed() throws {
         let view = try openView()
         _ = try runBenchmark(view, calls: 200)	// 準備運転（JavaScriptCore・フォント等）
-        let result = try runBenchmark(view, calls: 2000)
-        let names = ["ExpandParameter", "GetLineStr", "IsTextSelected", "MoveCursor", "UpDown", "CharUndo", "InsTextUndo",
-                     "Clipboard", "SetText", "Mixed79"]
-        XCTAssertEqual(Set(result.keys), Set(names))
-        for name in names {
-            let us = result[name] ?? .infinity
-            print(String(format: "[PERF] macro %@: %.1f us/call", name, us))
+        check(try runBenchmark(view, calls: 2000), "")
+    }
+
+    /// 「マクロ実行中・・・」の窓口（キャンセル確認待ち時間を過ぎた）が出ている間も遅くならない
+    /// （第 81 步まで：窓口が出た後は命令・関数 1 回に 50〜90 ms かかっていた）
+    func testJScriptMacroCallSpeedWithCancelPanel() throws {
+        let view = try openView()
+        let saved = EditorCore.commonSetting(section: "Macro", key: "nMacroCancelTimer") ?? "10"
+        defer {
+            _ = EditorCore.setCommonSetting(saved, section: "Macro", key: "nMacroCancelTimer")
+            JSMacroRunner.cancelPanelDidShow = nil
         }
+        XCTAssertTrue(EditorCore.setCommonSetting("1", section: "Macro", key: "nMacroCancelTimer"))
+        var shown = false
+        JSMacroRunner.cancelPanelDidShow = { _ in shown = true }
+        // 1.5 秒は命令を呼び続けて窓口を出してから測る
+        let code = Self.benchmark.replacingOccurrences(of: "var N = %N%;",
+            with: "var T0 = new Date().getTime(); while (new Date().getTime() - T0 < 1500) Editor.GetLineStr(1);\nvar N = %N%;")
+        var errors: [String] = []
+        let savedError = MacroHost.showError
+        defer { MacroHost.showError = savedError }
+        MacroHost.showError = { _, message in errors.append(message) }
+        view.execExternalMacro(path: code.replacingOccurrences(of: "%N%", with: "1000"), type: "js")
+        XCTAssertEqual(errors, [])
+        XCTAssertTrue(shown, "「マクロ実行中・・・」の窓口が出なかった")
+        check(Self.parse(view.document.text), " (cancel panel)")
     }
 }

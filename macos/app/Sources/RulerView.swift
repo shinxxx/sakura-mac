@@ -33,12 +33,26 @@ final class EditorRulerView: NSView {
 
     /// ルーラーの高さ（共通設定「ルーラー高さ」。原版の既定 13、範囲 2〜32）
     static var rulerHeight: CGFloat {
-        CGFloat(min(32, max(2, Int(EditorCore.commonSetting(section: "Common", key: "nRulerHeight") ?? "") ?? 13)))
+        CGFloat(min(32, max(2, Int(cachedCommonSetting("nRulerHeight") ?? "") ?? 13)))
     }
 
     /// ルーラーと本文の隙間（共通設定「ルーラーとテキストの隙間」。既定 0）
     static var bottomSpace: CGFloat {
-        CGFloat(max(0, Int(EditorCore.commonSetting(section: "Common", key: "nRulerBottomSpace") ?? "") ?? 0))
+        CGFloat(max(0, Int(cachedCommonSetting("nRulerBottomSpace") ?? "") ?? 0))
+    }
+
+    /// 第 81 步：共通設定の値を覚えておく（EditorCore.commonSetting は毎回共通設定の全部を書き出してから一つ取り出すので遅い。
+    /// 編集のたびの updateRuler で 2 回呼び、マクロの編集命令 1 回の時間の 8 割を占めていた）。
+    /// setCommonSetting(s) で設定が変わったら（commonSettingsGeneration が変わったら）読み直す
+    private static var settingCache: (generation: Int, values: [String: String?]) = (-1, [:])
+
+    private static func cachedCommonSetting(_ key: String) -> String? {
+        let generation = EditorCore.commonSettingsGeneration
+        if settingCache.generation != generation { settingCache = (generation, [:]) }
+        if let value = settingCache.values[key] { return value }
+        let value = EditorCore.commonSetting(section: "Common", key: key)
+        settingCache.values[key] = .some(value)
+        return value
     }
 
     /// ルーラーの部分の高さ（原版 GetAreaTop）
