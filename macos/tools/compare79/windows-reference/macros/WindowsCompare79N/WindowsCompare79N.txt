@@ -1,0 +1,1924 @@
+charZ@half=ab<TAB>cdあいef<CRLF>12Z345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel clip=(empty)
+charZ@half.probe=12Z|345678
+charZ@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+charA@half=ab<TAB>cdあいef<CRLF>12あ345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel clip=(empty)
+charA@half.probe=12あ|345678
+charA@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+charTab@half=ab<TAB>cdあいef<CRLF>12<TAB>345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel clip=(empty)
+charTab@half.probe=12<TAB>|345678
+charTab@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+charCR@half=ab<TAB>cdあいef<CRLF>12<CRLF>345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+charCR@half.probe=|345678
+charCR@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+insText@half=ab<TAB>cdあいef<CRLF>12I345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel clip=(empty)
+insText@half.probe=12I|345678
+insText@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+insText2@half=ab<TAB>cdあいef<CRLF>12I1<CRLF>I2345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel clip=(empty)
+insText2@half.probe=I2|345678
+insText2@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+paste@half=ab<TAB>cdあいef<CRLF>12C345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel clip=C
+paste@half.probe=12C|345678
+paste@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+pasteBox@half=ab<TAB>cdあいef<CRLF>12B1345678<CRLF>漢B2字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=B1<CRLF>B2
+pasteBox@half.probe=12|B1345678
+pasteBox@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+pasteLine@half=ab<TAB>cdあいef<CRLF>L<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel clip=L<CRLF>
+pasteLine@half.probe=12|345678
+pasteLine@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+insBoxText@half=ab<TAB>cdあいef<CRLF>12B1345678<CRLF>漢B2字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+insBoxText@half.probe=12|B1345678
+insBoxText@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+Delete@half=ab<TAB>cdあいef<CRLF>1245678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+Delete@half.probe=12|45678
+Delete@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+DeleteBack@half=ab<TAB>cdあいef<CRLF>1345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=(empty)
+DeleteBack@half.probe=1|345678
+DeleteBack@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+Cut@half=ab<TAB>cdあいef<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=12345678<CRLF>
+Cut@half.probe=漢|字かな
+Cut@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+Copy@half=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=12345678<CRLF>
+Copy@half.probe=12|345678
+Copy@half.undo=none
+CutLine@half=ab<TAB>cdあいef<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=12345678<CRLF>
+CutLine@half.probe=漢|字かな
+CutLine@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+DeleteLine@half=ab<TAB>cdあいef<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=(empty)
+DeleteLine@half.probe=漢|字かな
+DeleteLine@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+DuplicateLine@half=ab<TAB>cdあいef<CRLF>12345678<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel clip=(empty)
+DuplicateLine@half.probe=12|345678
+DuplicateLine@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+LineDeleteToEnd@half=ab<TAB>cdあいef<CRLF>12<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+LineDeleteToEnd@half.probe=12|
+LineDeleteToEnd@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+LineCutToEnd@half=ab<TAB>cdあいef<CRLF>12<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=345678
+LineCutToEnd@half.probe=12|
+LineCutToEnd@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+LineDeleteToStart@half=ab<TAB>cdあいef<CRLF>345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+LineDeleteToStart@half.probe=|345678
+LineDeleteToStart@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+LineCutToStart@half=ab<TAB>cdあいef<CRLF>345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=12
+LineCutToStart@half.probe=|345678
+LineCutToStart@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+WordDeleteToEnd@half=ab<TAB>cdあいef<CRLF>12<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+WordDeleteToEnd@half.probe=12|
+WordDeleteToEnd@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+WordDeleteToStart@half=ab<TAB>cdあいef<CRLF>345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+WordDeleteToStart@half.probe=|345678
+WordDeleteToStart@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+WordDelete@half=ab<TAB>cdあいef<CRLF><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+WordDelete@half.probe=|
+WordDelete@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+WordCut@half=ab<TAB>cdあいef<CRLF><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=12345678
+WordCut@half.probe=|
+WordCut@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+IndentTab@half=ab<TAB>cdあいef<CRLF>12<TAB>345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel clip=(empty)
+IndentTab@half.probe=12<TAB>|345678
+IndentTab@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+IndentSpace@half=ab<TAB>cdあいef<CRLF>12 345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel clip=(empty)
+IndentSpace@half.probe=12 |345678
+IndentSpace@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+UnindentTab@half=ab<TAB>cdあいef<CRLF>12<TAB>345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel clip=(empty)
+UnindentTab@half.probe=12<TAB>|345678
+UnindentTab@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+SelectWord@half=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 sel1(2:1-2:57) clip=(empty)
+SelectWord@half.probe=12345678|
+SelectWord@half.undo=none
+overwrite@half=ab<TAB>cdあいef<CRLF>12Z45678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel clip=(empty)
+overwrite@half.probe=12Z|45678
+overwrite@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+charZ@full=ab<TAB>cdZあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=(empty)
+charZ@full.probe=ab<TAB>cdZ|あいef
+charZ@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+charA@full=ab<TAB>cdああいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=(empty)
+charA@full.probe=ab<TAB>cdあ|あいef
+charA@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+charTab@full=ab<TAB>cd<TAB>あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=(empty)
+charTab@full.probe=ab<TAB>cd<TAB>|あいef
+charTab@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+charCR@full=ab<TAB>cd<CRLF>あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+charCR@full.probe=|あいef
+charCR@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+insText@full=ab<TAB>cdIあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=(empty)
+insText@full.probe=ab<TAB>cdI|あいef
+insText@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+insText2@full=ab<TAB>cdI1<CRLF>I2あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+insText2@full.probe=I2|あいef
+insText2@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+paste@full=ab<TAB>cdCあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=C
+paste@full.probe=ab<TAB>cdC|あいef
+paste@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+pasteBox@full=ab<TAB>cdB1あいef<CRLF>123456B278<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel clip=B1<CRLF>B2
+pasteBox@full.probe=ab<TAB>cd|B1あいef
+pasteBox@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+pasteLine@full=L<CRLF>ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:6 nosel clip=L<CRLF>
+pasteLine@full.probe=ab<TAB>cd|あいef
+pasteLine@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+insBoxText@full=ab<TAB>cdB1あいef<CRLF>123456B278<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel clip=(empty)
+insBoxText@full.probe=ab<TAB>cd|B1あいef
+insBoxText@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+Delete@full=ab<TAB>cdいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel clip=(empty)
+Delete@full.probe=ab<TAB>cd|いef
+Delete@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+DeleteBack@full=ab<TAB>cあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:5 nosel clip=(empty)
+DeleteBack@full.probe=ab<TAB>c|あいef
+DeleteBack@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+Cut@full=12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=ab<TAB>cdあいef<CRLF>
+Cut@full.probe=123456|78
+Cut@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+Copy@full=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel clip=ab<TAB>cdあいef<CRLF>
+Copy@full.probe=ab<TAB>cd|あいef
+Copy@full.undo=none
+CutLine@full=12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=ab<TAB>cdあいef<CRLF>
+CutLine@full.probe=123456|78
+CutLine@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+DeleteLine@full=12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=(empty)
+DeleteLine@full.probe=123456|78
+DeleteLine@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+DuplicateLine@full=ab<TAB>cdあいef<CRLF>ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:6 nosel clip=(empty)
+DuplicateLine@full.probe=ab<TAB>cd|あいef
+DuplicateLine@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+LineDeleteToEnd@full=ab<TAB>cd<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel clip=(empty)
+LineDeleteToEnd@full.probe=ab<TAB>cd|
+LineDeleteToEnd@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+LineCutToEnd@full=ab<TAB>cd<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel clip=あいef
+LineCutToEnd@full.probe=ab<TAB>cd|
+LineCutToEnd@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+LineDeleteToStart@full=あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:1 nosel clip=(empty)
+LineDeleteToStart@full.probe=|あいef
+LineDeleteToStart@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+LineCutToStart@full=あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:1 nosel clip=ab<TAB>cd
+LineCutToStart@full.probe=|あいef
+LineCutToStart@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+WordDeleteToEnd@full=ab<TAB>cdef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel clip=(empty)
+WordDeleteToEnd@full.probe=ab<TAB>cd|ef
+WordDeleteToEnd@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+WordDeleteToStart@full=ab<TAB>あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+WordDeleteToStart@full.probe=ab<TAB>|あいef
+WordDeleteToStart@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+WordDelete@full=ab<TAB>cdef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel clip=(empty)
+WordDelete@full.probe=ab<TAB>cd|ef
+WordDelete@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:8 nosel
+WordCut@full=ab<TAB>cdef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel clip=あい
+WordCut@full.probe=ab<TAB>cd|ef
+WordCut@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:8 nosel
+IndentTab@full=ab<TAB>cd<TAB>あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=(empty)
+IndentTab@full.probe=ab<TAB>cd<TAB>|あいef
+IndentTab@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+IndentSpace@full=ab<TAB>cd あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=(empty)
+IndentSpace@full.probe=ab<TAB>cd |あいef
+IndentSpace@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+UnindentTab@full=ab<TAB>cd<TAB>あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=(empty)
+UnindentTab@full.probe=ab<TAB>cd<TAB>|あいef
+UnindentTab@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+SelectWord@full=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:8 sel1(1:43-1:71) clip=(empty)
+SelectWord@full.probe=ab<TAB>cdあい|ef
+SelectWord@full.undo=none
+overwrite@full=ab<TAB>cdZいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel clip=(empty)
+overwrite@full.probe=ab<TAB>cdZ|いef
+overwrite@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+charZ@tab=abZ<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+charZ@tab.probe=abZ|<TAB>cdあいef
+charZ@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+charA@tab=abあ<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+charA@tab.probe=abあ|<TAB>cdあいef
+charA@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+charTab@tab=ab<TAB><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+charTab@tab.probe=ab<TAB>|<TAB>cdあいef
+charTab@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+charCR@tab=ab<CRLF><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+charCR@tab.probe=|<TAB>cdあいef
+charCR@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+insText@tab=abI<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+insText@tab.probe=abI|<TAB>cdあいef
+insText@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+insText2@tab=abI1<CRLF>I2<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+insText2@tab.probe=I2|<TAB>cdあいef
+insText2@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+paste@tab=abC<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=C
+paste@tab.probe=abC|<TAB>cdあいef
+paste@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+pasteBox@tab=abB1<TAB>cdあいef<CRLF>12B2345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=B1<CRLF>B2
+pasteBox@tab.probe=ab|B1<TAB>cdあいef
+pasteBox@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+pasteLine@tab=L<CRLF>ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=L<CRLF>
+pasteLine@tab.probe=ab|<TAB>cdあいef
+pasteLine@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+insBoxText@tab=abB1<TAB>cdあいef<CRLF>12B2345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+insBoxText@tab.probe=ab|B1<TAB>cdあいef
+insBoxText@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+Delete@tab=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+Delete@tab.probe=ab|cdあいef
+Delete@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+DeleteBack@tab=a<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=(empty)
+DeleteBack@tab.probe=a|<TAB>cdあいef
+DeleteBack@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+Cut@tab=12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=ab<TAB>cdあいef<CRLF>
+Cut@tab.probe=12|345678
+Cut@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+Copy@tab=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=ab<TAB>cdあいef<CRLF>
+Copy@tab.probe=ab|<TAB>cdあいef
+Copy@tab.undo=none
+CutLine@tab=12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=ab<TAB>cdあいef<CRLF>
+CutLine@tab.probe=12|345678
+CutLine@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+DeleteLine@tab=12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+DeleteLine@tab.probe=12|345678
+DeleteLine@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+DuplicateLine@tab=ab<TAB>cdあいef<CRLF>ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+DuplicateLine@tab.probe=ab|<TAB>cdあいef
+DuplicateLine@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+LineDeleteToEnd@tab=ab<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+LineDeleteToEnd@tab.probe=ab|
+LineDeleteToEnd@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+LineCutToEnd@tab=ab<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=<TAB>cdあいef
+LineCutToEnd@tab.probe=ab|
+LineCutToEnd@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+LineDeleteToStart@tab=<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:1 nosel clip=(empty)
+LineDeleteToStart@tab.probe=|<TAB>cdあいef
+LineDeleteToStart@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+LineCutToStart@tab=<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:1 nosel clip=ab
+LineCutToStart@tab.probe=|<TAB>cdあいef
+LineCutToStart@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+WordDeleteToEnd@tab=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+WordDeleteToEnd@tab.probe=ab|cdあいef
+WordDeleteToEnd@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+WordDeleteToStart@tab=<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:1 nosel clip=(empty)
+WordDeleteToStart@tab.probe=|<TAB>cdあいef
+WordDeleteToStart@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+WordDelete@tab=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+WordDelete@tab.probe=ab|cdあいef
+WordDelete@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+WordCut@tab=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=<TAB>
+WordCut@tab.probe=ab|cdあいef
+WordCut@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+IndentTab@tab=ab<TAB><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+IndentTab@tab.probe=ab<TAB>|<TAB>cdあいef
+IndentTab@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+IndentSpace@tab=ab <TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+IndentSpace@tab.probe=ab |<TAB>cdあいef
+IndentSpace@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+UnindentTab@tab=ab<TAB><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+UnindentTab@tab.probe=ab<TAB>|<TAB>cdあいef
+UnindentTab@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+SelectWord@tab=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 sel1(1:15-1:29) clip=(empty)
+SelectWord@tab.probe=ab<TAB>|cdあいef
+SelectWord@tab.undo=none
+overwrite@tab=abZcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+overwrite@tab.probe=abZ|cdあいef
+overwrite@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+charZ@tabMid=abZ<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+charZ@tabMid.probe=abZ|<TAB>cdあいef
+charZ@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+charA@tabMid=abあ<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+charA@tabMid.probe=abあ|<TAB>cdあいef
+charA@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+charTab@tabMid=ab<TAB><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+charTab@tabMid.probe=ab<TAB>|<TAB>cdあいef
+charTab@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+charCR@tabMid=ab<CRLF><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+charCR@tabMid.probe=|<TAB>cdあいef
+charCR@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+insText@tabMid=abI<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+insText@tabMid.probe=abI|<TAB>cdあいef
+insText@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+insText2@tabMid=abI1<CRLF>I2<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+insText2@tabMid.probe=I2|<TAB>cdあいef
+insText2@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+paste@tabMid=abC<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=C
+paste@tabMid.probe=abC|<TAB>cdあいef
+paste@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+pasteBox@tabMid=abB1<TAB>cdあいef<CRLF>123B245678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=B1<CRLF>B2
+pasteBox@tabMid.probe=abB|1<TAB>cdあいef
+pasteBox@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+pasteLine@tabMid=L<CRLF>ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=L<CRLF>
+pasteLine@tabMid.probe=ab|<TAB>cdあいef
+pasteLine@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+insBoxText@tabMid=abB1<TAB>cdあいef<CRLF>123B245678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+insBoxText@tabMid.probe=abB|1<TAB>cdあいef
+insBoxText@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+Delete@tabMid=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+Delete@tabMid.probe=ab|cdあいef
+Delete@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+DeleteBack@tabMid=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+DeleteBack@tabMid.probe=ab|cdあいef
+DeleteBack@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+Cut@tabMid=12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=ab<TAB>cdあいef<CRLF>
+Cut@tabMid.probe=123|45678
+Cut@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+Copy@tabMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=ab<TAB>cdあいef<CRLF>
+Copy@tabMid.probe=ab|<TAB>cdあいef
+Copy@tabMid.undo=none
+CutLine@tabMid=12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=ab<TAB>cdあいef<CRLF>
+CutLine@tabMid.probe=123|45678
+CutLine@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+DeleteLine@tabMid=12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+DeleteLine@tabMid.probe=123|45678
+DeleteLine@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+DuplicateLine@tabMid=ab<TAB>cdあいef<CRLF>ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+DuplicateLine@tabMid.probe=ab|<TAB>cdあいef
+DuplicateLine@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+LineDeleteToEnd@tabMid=ab<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+LineDeleteToEnd@tabMid.probe=ab|
+LineDeleteToEnd@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+LineCutToEnd@tabMid=ab<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=<TAB>cdあいef
+LineCutToEnd@tabMid.probe=ab|
+LineCutToEnd@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+LineDeleteToStart@tabMid=<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:1 nosel clip=(empty)
+LineDeleteToStart@tabMid.probe=|<TAB>cdあいef
+LineDeleteToStart@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+LineCutToStart@tabMid=<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:1 nosel clip=ab
+LineCutToStart@tabMid.probe=|<TAB>cdあいef
+LineCutToStart@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+WordDeleteToEnd@tabMid=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+WordDeleteToEnd@tabMid.probe=ab|cdあいef
+WordDeleteToEnd@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+WordDeleteToStart@tabMid=<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:1 nosel clip=(empty)
+WordDeleteToStart@tabMid.probe=|<TAB>cdあいef
+WordDeleteToStart@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+WordDelete@tabMid=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=(empty)
+WordDelete@tabMid.probe=ab|cdあいef
+WordDelete@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+WordCut@tabMid=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel clip=<TAB>
+WordCut@tabMid.probe=ab|cdあいef
+WordCut@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+IndentTab@tabMid=ab<TAB><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+IndentTab@tabMid.probe=ab<TAB>|<TAB>cdあいef
+IndentTab@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+IndentSpace@tabMid=ab <TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+IndentSpace@tabMid.probe=ab |<TAB>cdあいef
+IndentSpace@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+UnindentTab@tabMid=ab<TAB><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+UnindentTab@tabMid.probe=ab<TAB>|<TAB>cdあいef
+UnindentTab@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+SelectWord@tabMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 sel1(1:15-1:29) clip=(empty)
+SelectWord@tabMid.probe=ab<TAB>|cdあいef
+SelectWord@tabMid.undo=none
+overwrite@tabMid=abZcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel clip=(empty)
+overwrite@tabMid.probe=abZ|cdあいef
+overwrite@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+charZ@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>Z漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=(empty)
+charZ@fullMid.probe=Z|漢字かな
+charZ@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+charA@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>あ漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=(empty)
+charA@fullMid.probe=あ|漢字かな
+charA@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+charTab@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><TAB>漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=(empty)
+charTab@fullMid.probe=<TAB>|漢字かな
+charTab@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+charCR@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+charCR@fullMid.probe=|漢字かな
+charCR@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+insText@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>I漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=(empty)
+insText@fullMid.probe=I|漢字かな
+insText@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+insText2@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>I1<CRLF>I2漢字かな<CRLF><CRLF>x<CRLF>last @4:3 nosel clip=(empty)
+insText2@fullMid.probe=I2|漢字かな
+insText2@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+paste@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>C漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=C
+paste@fullMid.probe=C|漢字かな
+paste@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+pasteBox@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>B1漢字かな<CRLF> B2<CRLF>x<CRLF>last @3:2 nosel clip=B1<CRLF>B2
+pasteBox@fullMid.probe=B|1漢字かな
+pasteBox@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+pasteLine@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>L<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel clip=L<CRLF>
+pasteLine@fullMid.probe=|漢字かな
+pasteLine@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+insBoxText@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>B1漢字かな<CRLF> B2<CRLF>x<CRLF>last @3:2 nosel clip=(empty)
+insBoxText@fullMid.probe=B|1漢字かな
+insBoxText@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+Delete@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+Delete@fullMid.probe=|字かな
+Delete@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+DeleteBack@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+DeleteBack@fullMid.probe=|字かな
+DeleteBack@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+Cut@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=漢字かな<CRLF>
+Cut@fullMid.probe=|
+Cut@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+Copy@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=漢字かな<CRLF>
+Copy@fullMid.probe=|漢字かな
+Copy@fullMid.undo=none
+CutLine@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=漢字かな<CRLF>
+CutLine@fullMid.probe=|
+CutLine@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+DeleteLine@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+DeleteLine@fullMid.probe=|
+DeleteLine@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+DuplicateLine@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+DuplicateLine@fullMid.probe=|漢字かな
+DuplicateLine@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+LineDeleteToEnd@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+LineDeleteToEnd@fullMid.probe=|
+LineDeleteToEnd@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+LineCutToEnd@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><CRLF><CRLF>x<CRLF>last @3:1 nosel clip=漢字かな
+LineCutToEnd@fullMid.probe=|
+LineCutToEnd@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+LineDeleteToStart@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+LineDeleteToStart@fullMid.probe=|漢字かな
+LineDeleteToStart@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+LineCutToStart@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=
+LineCutToStart@fullMid.probe=|漢字かな
+LineCutToStart@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+WordDeleteToEnd@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+WordDeleteToEnd@fullMid.probe=|かな
+WordDeleteToEnd@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+WordDeleteToStart@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+WordDeleteToStart@fullMid.probe=|漢字かな
+WordDeleteToStart@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+WordDelete@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+WordDelete@fullMid.probe=|かな
+WordDelete@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+WordCut@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=漢字
+WordCut@fullMid.probe=|かな
+WordCut@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+IndentTab@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><TAB>漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=(empty)
+IndentTab@fullMid.probe=<TAB>|漢字かな
+IndentTab@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+IndentSpace@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF> 漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=(empty)
+IndentSpace@fullMid.probe= |漢字かな
+IndentSpace@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+UnindentTab@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><TAB>漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=(empty)
+UnindentTab@fullMid.probe=<TAB>|漢字かな
+UnindentTab@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+SelectWord@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 sel1(3:1-3:29) clip=(empty)
+SelectWord@fullMid.probe=漢字|かな
+SelectWord@fullMid.undo=none
+overwrite@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>Z字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=(empty)
+overwrite@fullMid.probe=Z|字かな
+overwrite@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+charZ@eol=ab<TAB>cdあいef<CRLF>12345678Z<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel clip=(empty)
+charZ@eol.probe=12345678Z|
+charZ@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+charA@eol=ab<TAB>cdあいef<CRLF>12345678あ<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel clip=(empty)
+charA@eol.probe=12345678あ|
+charA@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+charTab@eol=ab<TAB>cdあいef<CRLF>12345678<TAB><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel clip=(empty)
+charTab@eol.probe=12345678<TAB>|
+charTab@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+charCR@eol=ab<TAB>cdあいef<CRLF>12345678<CRLF><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+charCR@eol.probe=|
+charCR@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+insText@eol=ab<TAB>cdあいef<CRLF>12345678I<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel clip=(empty)
+insText@eol.probe=12345678I|
+insText@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+insText2@eol=ab<TAB>cdあいef<CRLF>12345678I1<CRLF>I2<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel clip=(empty)
+insText2@eol.probe=I2|
+insText2@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+paste@eol=ab<TAB>cdあいef<CRLF>12345678C<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel clip=C
+paste@eol.probe=12345678C|
+paste@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+pasteBox@eol=ab<TAB>cdあいef<CRLF>12345678B1<CRLF>漢字かなB2<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=B1<CRLF>B2
+pasteBox@eol.probe=12345678|B1
+pasteBox@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+pasteLine@eol=ab<TAB>cdあいef<CRLF>L<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:9 nosel clip=L<CRLF>
+pasteLine@eol.probe=12345678|
+pasteLine@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+insBoxText@eol=ab<TAB>cdあいef<CRLF>12345678B1<CRLF>漢字かなB2<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=(empty)
+insBoxText@eol.probe=12345678|B1
+insBoxText@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+Delete@eol=ab<TAB>cdあいef<CRLF>12345678漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=(empty)
+Delete@eol.probe=12345678|漢字かな
+Delete@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+DeleteBack@eol=ab<TAB>cdあいef<CRLF>1234567<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:8 nosel clip=(empty)
+DeleteBack@eol.probe=1234567|
+DeleteBack@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+Cut@eol=ab<TAB>cdあいef<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel clip=12345678<CRLF>
+Cut@eol.probe=漢字かな|
+Cut@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+Copy@eol=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=12345678<CRLF>
+Copy@eol.probe=12345678|
+Copy@eol.undo=none
+CutLine@eol=ab<TAB>cdあいef<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel clip=12345678<CRLF>
+CutLine@eol.probe=漢字かな|
+CutLine@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+DeleteLine@eol=ab<TAB>cdあいef<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel clip=(empty)
+DeleteLine@eol.probe=漢字かな|
+DeleteLine@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+DuplicateLine@eol=ab<TAB>cdあいef<CRLF>12345678<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:9 nosel clip=(empty)
+DuplicateLine@eol.probe=12345678|
+DuplicateLine@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+LineDeleteToEnd@eol=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=(empty)
+LineDeleteToEnd@eol.probe=12345678|
+LineDeleteToEnd@eol.undo=none
+LineCutToEnd@eol=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=(empty)
+LineCutToEnd@eol.probe=12345678|
+LineCutToEnd@eol.undo=none
+LineDeleteToStart@eol=ab<TAB>cdあいef<CRLF><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+LineDeleteToStart@eol.probe=|
+LineDeleteToStart@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+LineCutToStart@eol=ab<TAB>cdあいef<CRLF><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=12345678
+LineCutToStart@eol.probe=|
+LineCutToStart@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+WordDeleteToEnd@eol=ab<TAB>cdあいef<CRLF>12345678漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=(empty)
+WordDeleteToEnd@eol.probe=12345678|漢字かな
+WordDeleteToEnd@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+WordDeleteToStart@eol=ab<TAB>cdあいef<CRLF><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+WordDeleteToStart@eol.probe=|
+WordDeleteToStart@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+WordDelete@eol=ab<TAB>cdあいef<CRLF>12345678漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=(empty)
+WordDelete@eol.probe=12345678|漢字かな
+WordDelete@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+WordCut@eol=ab<TAB>cdあいef<CRLF>12345678漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=<CRLF>
+WordCut@eol.probe=12345678|漢字かな
+WordCut@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+IndentTab@eol=ab<TAB>cdあいef<CRLF>12345678<TAB><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel clip=(empty)
+IndentTab@eol.probe=12345678<TAB>|
+IndentTab@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+IndentSpace@eol=ab<TAB>cdあいef<CRLF>12345678 <CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel clip=(empty)
+IndentSpace@eol.probe=12345678 |
+IndentSpace@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+UnindentTab@eol=ab<TAB>cdあいef<CRLF>12345678<TAB><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel clip=(empty)
+UnindentTab@eol.probe=12345678<TAB>|
+UnindentTab@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+SelectWord@eol=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel clip=(empty)
+SelectWord@eol.probe=12345678|
+SelectWord@eol.undo=none
+overwrite@eol=ab<TAB>cdあいef<CRLF>12345678Z<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel clip=(empty)
+overwrite@eol.probe=12345678Z|
+overwrite@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+charZ@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>Z<CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+charZ@empty.probe=Z|
+charZ@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+charA@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>あ<CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+charA@empty.probe=あ|
+charA@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+charTab@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><TAB><CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+charTab@empty.probe=<TAB>|
+charTab@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+charCR@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF><CRLF>x<CRLF>last @5:1 nosel clip=(empty)
+charCR@empty.probe=|
+charCR@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+insText@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>I<CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+insText@empty.probe=I|
+insText@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+insText2@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>I1<CRLF>I2<CRLF>x<CRLF>last @5:3 nosel clip=(empty)
+insText2@empty.probe=I2|
+insText2@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+paste@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>C<CRLF>x<CRLF>last @4:2 nosel clip=C
+paste@empty.probe=C|
+paste@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+pasteBox@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>B1<CRLF>B2x<CRLF>last @4:1 nosel clip=B1<CRLF>B2
+pasteBox@empty.probe=|B1
+pasteBox@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+pasteLine@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>L<CRLF><CRLF>x<CRLF>last @5:1 nosel clip=L<CRLF>
+pasteLine@empty.probe=|
+pasteLine@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+insBoxText@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>B1<CRLF>B2x<CRLF>last @4:1 nosel clip=(empty)
+insBoxText@empty.probe=|B1
+insBoxText@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+Delete@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+Delete@empty.probe=|x
+Delete@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+DeleteBack@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:5 nosel clip=(empty)
+DeleteBack@empty.probe=漢字かな|
+DeleteBack@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+Cut@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=<CRLF>
+Cut@empty.probe=|x
+Cut@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+Copy@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel clip=<CRLF>
+Copy@empty.probe=|
+Copy@empty.undo=none
+CutLine@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=<CRLF>
+CutLine@empty.probe=|x
+CutLine@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+DeleteLine@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+DeleteLine@empty.probe=|x
+DeleteLine@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+DuplicateLine@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF><CRLF>x<CRLF>last @5:1 nosel clip=(empty)
+DuplicateLine@empty.probe=|
+DuplicateLine@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+LineDeleteToEnd@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+LineDeleteToEnd@empty.probe=|
+LineDeleteToEnd@empty.undo=none
+LineCutToEnd@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+LineCutToEnd@empty.probe=|
+LineCutToEnd@empty.undo=none
+LineDeleteToStart@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+LineDeleteToStart@empty.probe=|
+LineDeleteToStart@empty.undo=none
+LineCutToStart@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+LineCutToStart@empty.probe=|
+LineCutToStart@empty.undo=none
+WordDeleteToEnd@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+WordDeleteToEnd@empty.probe=|x
+WordDeleteToEnd@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+WordDeleteToStart@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:5 nosel clip=(empty)
+WordDeleteToStart@empty.probe=漢字かな|
+WordDeleteToStart@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+WordDelete@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+WordDelete@empty.probe=|x
+WordDelete@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+WordCut@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=<CRLF>
+WordCut@empty.probe=|x
+WordCut@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:1 nosel
+IndentTab@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><TAB><CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+IndentTab@empty.probe=<TAB>|
+IndentTab@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+IndentSpace@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF> <CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+IndentSpace@empty.probe= |
+IndentSpace@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+UnindentTab@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><TAB><CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+UnindentTab@empty.probe=<TAB>|
+UnindentTab@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+SelectWord@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+SelectWord@empty.probe=|
+SelectWord@empty.undo=none
+overwrite@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>Z<CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+overwrite@empty.probe=Z|
+overwrite@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+charZ@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastZ @6:6 nosel clip=(empty)
+charZ@lastEnd.probe=lastZ|
+charZ@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+charA@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastあ @6:6 nosel clip=(empty)
+charA@lastEnd.probe=lastあ|
+charA@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+charTab@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last<TAB> @6:6 nosel clip=(empty)
+charTab@lastEnd.probe=last<TAB>|
+charTab@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+charCR@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last<CRLF> @7:1 nosel clip=(empty)
+charCR@lastEnd.probe=|
+charCR@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+insText@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastI @6:6 nosel clip=(empty)
+insText@lastEnd.probe=lastI|
+insText@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+insText2@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastI1<CRLF>I2 @7:3 nosel clip=(empty)
+insText2@lastEnd.probe=I2|
+insText2@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+paste@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastC @6:6 nosel clip=C
+paste@lastEnd.probe=lastC|
+paste@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+pasteBox@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastB1<CRLF>    B2<CRLF> @6:5 nosel clip=B1<CRLF>B2
+pasteBox@lastEnd.probe=last|B1
+pasteBox@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+pasteLine@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>L<CRLF>last @7:5 nosel clip=L<CRLF>
+pasteLine@lastEnd.probe=last|
+pasteLine@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+insBoxText@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastB1<CRLF>    B2<CRLF> @6:5 nosel clip=(empty)
+insBoxText@lastEnd.probe=last|B1
+insBoxText@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+Delete@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+Delete@lastEnd.probe=last|
+Delete@lastEnd.undo=none
+DeleteBack@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>las @6:4 nosel clip=(empty)
+DeleteBack@lastEnd.probe=las|
+DeleteBack@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+Cut@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=last
+Cut@lastEnd.probe=|
+Cut@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+Copy@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=last
+Copy@lastEnd.probe=last|
+Copy@lastEnd.undo=none
+CutLine@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=last
+CutLine@lastEnd.probe=|
+CutLine@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+DeleteLine@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=(empty)
+DeleteLine@lastEnd.probe=|
+DeleteLine@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+DuplicateLine@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last<CRLF>last @7:5 nosel clip=(empty)
+DuplicateLine@lastEnd.probe=last|
+DuplicateLine@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+LineDeleteToEnd@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+LineDeleteToEnd@lastEnd.probe=last|
+LineDeleteToEnd@lastEnd.undo=none
+LineCutToEnd@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+LineCutToEnd@lastEnd.probe=last|
+LineCutToEnd@lastEnd.undo=none
+LineDeleteToStart@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=(empty)
+LineDeleteToStart@lastEnd.probe=|
+LineDeleteToStart@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+LineCutToStart@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=last
+LineCutToStart@lastEnd.probe=|
+LineCutToStart@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+WordDeleteToEnd@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+WordDeleteToEnd@lastEnd.probe=last|
+WordDeleteToEnd@lastEnd.undo=none
+WordDeleteToStart@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=(empty)
+WordDeleteToStart@lastEnd.probe=|
+WordDeleteToStart@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+WordDelete@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+WordDelete@lastEnd.probe=last|
+WordDelete@lastEnd.undo=none
+WordCut@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=last
+WordCut@lastEnd.probe=|
+WordCut@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+IndentTab@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last<TAB> @6:6 nosel clip=(empty)
+IndentTab@lastEnd.probe=last<TAB>|
+IndentTab@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+IndentSpace@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last  @6:6 nosel clip=(empty)
+IndentSpace@lastEnd.probe=last |
+IndentSpace@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+UnindentTab@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last<TAB> @6:6 nosel clip=(empty)
+UnindentTab@lastEnd.probe=last<TAB>|
+UnindentTab@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+SelectWord@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+SelectWord@lastEnd.probe=last|
+SelectWord@lastEnd.undo=none
+overwrite@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastZ @6:6 nosel clip=(empty)
+overwrite@lastEnd.probe=lastZ|
+overwrite@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+charZ@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     Z<CRLF>last @5:8 nosel clip=(empty)
+charZ@beyond.probe=x     Z|
+charZ@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+charA@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     あ<CRLF>last @5:8 nosel clip=(empty)
+charA@beyond.probe=x     あ|
+charA@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+charTab@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     <TAB><CRLF>last @5:8 nosel clip=(empty)
+charTab@beyond.probe=x     <TAB>|
+charTab@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+charCR@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     <CRLF><CRLF>last @6:1 nosel clip=(empty)
+charCR@beyond.probe=|
+charCR@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+insText@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     I<CRLF>last @5:8 nosel clip=(empty)
+insText@beyond.probe=x     I|
+insText@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+insText2@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     I1<CRLF>I2<CRLF>last @6:3 nosel clip=(empty)
+insText2@beyond.probe=I2|
+insText2@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+paste@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     C<CRLF>last @5:8 nosel clip=C
+paste@beyond.probe=x     C|
+paste@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+pasteBox@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     B1<CRLF>last  B2<CRLF> @5:7 nosel clip=B1<CRLF>B2
+pasteBox@beyond.probe=x     |B1
+pasteBox@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+pasteLine@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>L<CRLF>x<CRLF>last @6:3 nosel clip=L<CRLF>
+pasteLine@beyond.probe=x |
+pasteLine@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+insBoxText@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     B1<CRLF>last  B2<CRLF> @5:7 nosel clip=(empty)
+insBoxText@beyond.probe=x     |B1
+insBoxText@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+Delete@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     last @5:7 nosel clip=(empty)
+Delete@beyond.probe=x     |last
+Delete@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+DeleteBack@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel clip=(empty)
+DeleteBack@beyond.probe=x    |
+DeleteBack@beyond.undo=none
+Cut@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>last @5:4 nosel clip=x<CRLF>
+Cut@beyond.probe=las|t
+Cut@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+Copy@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel clip=x<CRLF>
+Copy@beyond.probe=x     |
+Copy@beyond.undo=none
+CutLine@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>last @5:4 nosel clip=x<CRLF>
+CutLine@beyond.probe=las|t
+CutLine@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+DeleteLine@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>last @5:4 nosel clip=(empty)
+DeleteLine@beyond.probe=las|t
+DeleteLine@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+DuplicateLine@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>x<CRLF>last @6:3 nosel clip=(empty)
+DuplicateLine@beyond.probe=x     |
+DuplicateLine@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+LineDeleteToEnd@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel clip=(empty)
+LineDeleteToEnd@beyond.probe=x     |
+LineDeleteToEnd@beyond.undo=none
+LineCutToEnd@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel clip=(empty)
+LineCutToEnd@beyond.probe=x     |
+LineCutToEnd@beyond.undo=none
+LineDeleteToStart@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>last @5:1 nosel clip=(empty)
+LineDeleteToStart@beyond.probe=|last
+LineDeleteToStart@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+LineCutToStart@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>last @5:1 nosel clip=x<CRLF>
+LineCutToStart@beyond.probe=|last
+LineCutToStart@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+WordDeleteToEnd@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:1 nosel clip=(empty)
+WordDeleteToEnd@beyond.probe=|last
+WordDeleteToEnd@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+WordDeleteToStart@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>xlast @5:2 nosel clip=(empty)
+WordDeleteToStart@beyond.probe=x|last
+WordDeleteToStart@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+WordDelete@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel clip=(empty)
+WordDelete@beyond.probe=x     |
+WordDelete@beyond.undo=none
+WordCut@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:1 nosel clip=
+WordCut@beyond.probe=|last
+WordCut@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:1 nosel
+IndentTab@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     <TAB><CRLF>last @5:8 nosel clip=(empty)
+IndentTab@beyond.probe=x     <TAB>|
+IndentTab@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+IndentSpace@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x      <CRLF>last @5:8 nosel clip=(empty)
+IndentSpace@beyond.probe=x      |
+IndentSpace@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+UnindentTab@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     <TAB><CRLF>last @5:8 nosel clip=(empty)
+UnindentTab@beyond.probe=x     <TAB>|
+UnindentTab@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+SelectWord@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel clip=(empty)
+SelectWord@beyond.probe=x     |
+SelectWord@beyond.undo=none
+overwrite@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     Z<CRLF>last @5:8 nosel clip=(empty)
+overwrite@beyond.probe=x     Z|
+overwrite@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+charZ@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   Z<CRLF>x<CRLF>last @4:5 nosel clip=(empty)
+charZ@beyondEmpty.probe=   Z|
+charZ@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+charA@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   あ<CRLF>x<CRLF>last @4:5 nosel clip=(empty)
+charA@beyondEmpty.probe=   あ|
+charA@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+charTab@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   <TAB><CRLF>x<CRLF>last @4:5 nosel clip=(empty)
+charTab@beyondEmpty.probe=   <TAB>|
+charTab@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+charCR@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   <CRLF><CRLF>x<CRLF>last @5:1 nosel clip=(empty)
+charCR@beyondEmpty.probe=|
+charCR@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+insText@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   I<CRLF>x<CRLF>last @4:5 nosel clip=(empty)
+insText@beyondEmpty.probe=   I|
+insText@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+insText2@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   I1<CRLF>I2<CRLF>x<CRLF>last @5:3 nosel clip=(empty)
+insText2@beyondEmpty.probe=I2|
+insText2@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+paste@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   C<CRLF>x<CRLF>last @4:5 nosel clip=C
+paste@beyondEmpty.probe=   C|
+paste@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+pasteBox@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   B1<CRLF>x  B2<CRLF>last @4:4 nosel clip=B1<CRLF>B2
+pasteBox@beyondEmpty.probe=   |B1
+pasteBox@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+pasteLine@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>L<CRLF><CRLF>x<CRLF>last @5:2 nosel clip=L<CRLF>
+pasteLine@beyondEmpty.probe= |
+pasteLine@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+insBoxText@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   B1<CRLF>x  B2<CRLF>last @4:4 nosel clip=(empty)
+insBoxText@beyondEmpty.probe=   |B1
+insBoxText@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+Delete@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   x<CRLF>last @4:4 nosel clip=(empty)
+Delete@beyondEmpty.probe=   |x
+Delete@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+DeleteBack@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+DeleteBack@beyondEmpty.probe=  |
+DeleteBack@beyondEmpty.undo=none
+Cut@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:2 nosel clip=<CRLF>
+Cut@beyondEmpty.probe=x|
+Cut@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+Copy@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel clip=<CRLF>
+Copy@beyondEmpty.probe=   |
+Copy@beyondEmpty.undo=none
+CutLine@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:2 nosel clip=<CRLF>
+CutLine@beyondEmpty.probe=x|
+CutLine@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+DeleteLine@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+DeleteLine@beyondEmpty.probe=x|
+DeleteLine@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+DuplicateLine@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF><CRLF>x<CRLF>last @5:2 nosel clip=(empty)
+DuplicateLine@beyondEmpty.probe=   |
+DuplicateLine@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+LineDeleteToEnd@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+LineDeleteToEnd@beyondEmpty.probe=   |
+LineDeleteToEnd@beyondEmpty.undo=none
+LineCutToEnd@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+LineCutToEnd@beyondEmpty.probe=   |
+LineCutToEnd@beyondEmpty.undo=none
+LineDeleteToStart@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+LineDeleteToStart@beyondEmpty.probe=|x
+LineDeleteToStart@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+LineCutToStart@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=<CRLF>
+LineCutToStart@beyondEmpty.probe=|x
+LineCutToStart@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+WordDeleteToEnd@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:1 nosel clip=(empty)
+WordDeleteToEnd@beyondEmpty.probe=|x
+WordDeleteToEnd@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+WordDeleteToStart@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel clip=(empty)
+WordDeleteToStart@beyondEmpty.probe=|x
+WordDeleteToStart@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+WordDelete@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+WordDelete@beyondEmpty.probe=   |
+WordDelete@beyondEmpty.undo=none
+WordCut@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:1 nosel clip=
+WordCut@beyondEmpty.probe=|x
+WordCut@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:1 nosel
+IndentTab@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   <TAB><CRLF>x<CRLF>last @4:5 nosel clip=(empty)
+IndentTab@beyondEmpty.probe=   <TAB>|
+IndentTab@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+IndentSpace@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>    <CRLF>x<CRLF>last @4:5 nosel clip=(empty)
+IndentSpace@beyondEmpty.probe=    |
+IndentSpace@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+UnindentTab@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   <TAB><CRLF>x<CRLF>last @4:5 nosel clip=(empty)
+UnindentTab@beyondEmpty.probe=   <TAB>|
+UnindentTab@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+SelectWord@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel clip=(empty)
+SelectWord@beyondEmpty.probe=   |
+SelectWord@beyondEmpty.undo=none
+overwrite@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   Z<CRLF>x<CRLF>last @4:5 nosel clip=(empty)
+overwrite@beyondEmpty.probe=   Z|
+overwrite@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+charZ@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   Z @6:9 nosel clip=(empty)
+charZ@beyondLast.probe=last   Z|
+charZ@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+charA@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   あ @6:9 nosel clip=(empty)
+charA@beyondLast.probe=last   あ|
+charA@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+charTab@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   <TAB> @6:9 nosel clip=(empty)
+charTab@beyondLast.probe=last   <TAB>|
+charTab@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+charCR@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   <CRLF> @7:1 nosel clip=(empty)
+charCR@beyondLast.probe=|
+charCR@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+insText@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   I @6:9 nosel clip=(empty)
+insText@beyondLast.probe=last   I|
+insText@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+insText2@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   I1<CRLF>I2 @7:3 nosel clip=(empty)
+insText2@beyondLast.probe=I2|
+insText2@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+paste@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   C @6:9 nosel clip=C
+paste@beyondLast.probe=last   C|
+paste@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+pasteBox@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   B1<CRLF>       B2<CRLF> @6:8 nosel clip=B1<CRLF>B2
+pasteBox@beyondLast.probe=last   |B1
+pasteBox@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+pasteLine@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>L<CRLF>last @7:5 nosel clip=L<CRLF>
+pasteLine@beyondLast.probe=last|
+pasteLine@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+insBoxText@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   B1<CRLF>       B2<CRLF> @6:8 nosel clip=(empty)
+insBoxText@beyondLast.probe=last   |B1
+insBoxText@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+Delete@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last    @6:8 nosel clip=(empty)
+Delete@beyondLast.probe=last   |
+Delete@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+DeleteBack@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+DeleteBack@beyondLast.probe=last  |
+DeleteBack@beyondLast.undo=none
+Cut@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=last
+Cut@beyondLast.probe=|
+Cut@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+Copy@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=last
+Copy@beyondLast.probe=last   |
+Copy@beyondLast.undo=none
+CutLine@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=last
+CutLine@beyondLast.probe=|
+CutLine@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+DeleteLine@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=(empty)
+DeleteLine@beyondLast.probe=|
+DeleteLine@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+DuplicateLine@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last<CRLF>last @7:5 nosel clip=(empty)
+DuplicateLine@beyondLast.probe=last   |
+DuplicateLine@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+LineDeleteToEnd@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+LineDeleteToEnd@beyondLast.probe=last   |
+LineDeleteToEnd@beyondLast.undo=none
+LineCutToEnd@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+LineCutToEnd@beyondLast.probe=last   |
+LineCutToEnd@beyondLast.undo=none
+LineDeleteToStart@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=(empty)
+LineDeleteToStart@beyondLast.probe=|
+LineDeleteToStart@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+LineCutToStart@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=last
+LineCutToStart@beyondLast.probe=|
+LineCutToStart@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+WordDeleteToEnd@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+WordDeleteToEnd@beyondLast.probe=last|
+WordDeleteToEnd@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+WordDeleteToStart@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF> @6:1 nosel clip=(empty)
+WordDeleteToStart@beyondLast.probe=|
+WordDeleteToStart@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+WordDelete@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+WordDelete@beyondLast.probe=last   |
+WordDelete@beyondLast.undo=none
+WordCut@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=
+WordCut@beyondLast.probe=last|
+WordCut@beyondLast.undo=none
+IndentTab@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   <TAB> @6:9 nosel clip=(empty)
+IndentTab@beyondLast.probe=last   <TAB>|
+IndentTab@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+IndentSpace@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last     @6:9 nosel clip=(empty)
+IndentSpace@beyondLast.probe=last    |
+IndentSpace@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+UnindentTab@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   <TAB> @6:9 nosel clip=(empty)
+UnindentTab@beyondLast.probe=last   <TAB>|
+UnindentTab@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+SelectWord@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel clip=(empty)
+SelectWord@beyondLast.probe=last   |
+SelectWord@beyondLast.undo=none
+overwrite@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   Z @6:9 nosel clip=(empty)
+overwrite@beyondLast.probe=last   Z|
+overwrite@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+charZ@sel=ab<TAB>cdあいef<CRLF>1Z5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+charZ@sel.probe=1Z|5678
+charZ@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+charA@sel=ab<TAB>cdあいef<CRLF>1あ5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+charA@sel.probe=1あ|5678
+charA@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+charTab@sel=ab<TAB>cdあいef<CRLF>1<TAB>5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+charTab@sel.probe=1<TAB>|5678
+charTab@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+charCR@sel=ab<TAB>cdあいef<CRLF>1<CRLF>5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel clip=(empty)
+charCR@sel.probe=|5678
+charCR@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+insText@sel=ab<TAB>cdあいef<CRLF>1I5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+insText@sel.probe=1I|5678
+insText@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+insText2@sel=ab<TAB>cdあいef<CRLF>1I1<CRLF>I25678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel clip=(empty)
+insText2@sel.probe=I2|5678
+insText2@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+paste@sel=ab<TAB>cdあいef<CRLF>1C5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=C
+paste@sel.probe=1C|5678
+paste@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+pasteBox@sel=ab<TAB>cdあいef<CRLF>1B15678<CRLF>B2漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=B1<CRLF>B2
+pasteBox@sel.probe=1|B15678
+pasteBox@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+pasteLine@sel=ab<TAB>cdあいef<CRLF>L<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel clip=L<CRLF>
+pasteLine@sel.probe=1|5678
+pasteLine@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+insBoxText@sel=ab<TAB>cdあいef<CRLF>1B15678<CRLF>B2漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=(empty)
+insBoxText@sel.probe=1|B15678
+insBoxText@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+Delete@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=(empty)
+Delete@sel.probe=1|5678
+Delete@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+DeleteBack@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=(empty)
+DeleteBack@sel.probe=1|5678
+DeleteBack@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+Cut@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=234
+Cut@sel.probe=1|5678
+Cut@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+Copy@sel=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 sel1(2:8-2:29) clip=234
+Copy@sel.probe=1234|5678
+Copy@sel.undo=none
+CutLine@sel=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 sel1(2:8-2:29) clip=(empty)
+CutLine@sel.probe=1234|5678
+CutLine@sel.undo=none
+DeleteLine@sel=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 sel1(2:8-2:29) clip=(empty)
+DeleteLine@sel.probe=1234|5678
+DeleteLine@sel.undo=none
+DuplicateLine@sel=ab<TAB>cdあいef<CRLF>12345678<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:5 nosel clip=(empty)
+DuplicateLine@sel.probe=1234|5678
+DuplicateLine@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+LineDeleteToEnd@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=(empty)
+LineDeleteToEnd@sel.probe=1|5678
+LineDeleteToEnd@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+LineCutToEnd@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=234
+LineCutToEnd@sel.probe=1|5678
+LineCutToEnd@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+LineDeleteToStart@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=(empty)
+LineDeleteToStart@sel.probe=1|5678
+LineDeleteToStart@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+LineCutToStart@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=234
+LineCutToStart@sel.probe=1|5678
+LineCutToStart@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+WordDeleteToEnd@sel=ab<TAB>cdあいef<CRLF>1<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=(empty)
+WordDeleteToEnd@sel.probe=1|
+WordDeleteToEnd@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel
+WordDeleteToStart@sel=ab<TAB>cdあいef<CRLF>2345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+WordDeleteToStart@sel.probe=|2345678
+WordDeleteToStart@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel
+WordDelete@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=(empty)
+WordDelete@sel.probe=1|5678
+WordDelete@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+WordCut@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel clip=234
+WordCut@sel.probe=1|5678
+WordCut@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+IndentTab@sel=ab<TAB>cdあいef<CRLF>1<TAB>5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+IndentTab@sel.probe=1<TAB>|5678
+IndentTab@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+IndentSpace@sel=ab<TAB>cdあいef<CRLF>1 5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+IndentSpace@sel.probe=1 |5678
+IndentSpace@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+UnindentTab@sel=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 sel1(2:1-3:1) clip=(empty)
+UnindentTab@sel.probe=|漢字かな
+UnindentTab@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+SelectWord@sel=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 sel1(2:1-2:57) clip=(empty)
+SelectWord@sel.probe=12345678|
+SelectWord@sel.undo=none
+overwrite@sel=ab<TAB>cdあいef<CRLF>1Z5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel clip=(empty)
+overwrite@sel.probe=1Z|5678
+overwrite@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+charZ@box=aZb<TAB>cdあいef<CRLF>1Z2345678<CRLF>Z漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:15-3:36) clip=(empty)
+charZ@box.probe=aZ|b<TAB>cdあいef
+charZ@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+charA@box=aあb<TAB>cdあいef<CRLF>1あ2345678<CRLF>あ漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:22-3:43) clip=(empty)
+charA@box.probe=aあ|b<TAB>cdあいef
+charA@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+charTab@box=a<TAB>b<TAB>cdあいef<CRLF>1<TAB>2345678<CRLF><TAB>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:29-3:50) clip=(empty)
+charTab@box.probe=a<TAB>|b<TAB>cdあいef
+charTab@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+charCR@box=a<CRLF>cdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @2:1 nosel clip=(empty)
+charCR@box.probe=|cdあいef
+charCR@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+insText@box=aIb<TAB>cdあいef<CRLF>1I2345678<CRLF>I漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:15-3:36) clip=(empty)
+insText@box.probe=aI|b<TAB>cdあいef
+insText@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+insText2@box=aI1b<TAB>cdあいef<CRLF>1I12345678<CRLF>I1漢字かな<CRLF><CRLF>x<CRLF>last @1:4 sel2(1:22-3:43) clip=(empty)
+insText2@box.probe=aI1|b<TAB>cdあいef
+insText2@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+paste@box=aCb<TAB>cdあいef<CRLF>1C2345678<CRLF>C漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:15-3:36) clip=C
+paste@box.probe=aC|b<TAB>cdあいef
+paste@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+pasteBox@box=aB1cdあいef<CRLF>1B25678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=B1<CRLF>B2
+pasteBox@box.probe=a|B1cdあいef
+pasteBox@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+pasteLine@box=aLb<TAB>cdあいef<CRLF>1L2345678<CRLF>L漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:15-3:36) clip=L<CRLF>
+pasteLine@box.probe=aL|b<TAB>cdあいef
+pasteLine@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+insBoxText@box=aB1cdあいef<CRLF>1B25678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=(empty)
+insBoxText@box.probe=a|B1cdあいef
+insBoxText@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+Delete@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=(empty)
+Delete@box.probe=a|cdあいef
+Delete@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+DeleteBack@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=(empty)
+DeleteBack@box.probe=a|cdあいef
+DeleteBack@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+Cut@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=b<TAB><CRLF>234<CRLF>漢字<CRLF>
+Cut@box.probe=a|cdあいef
+Cut@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+Copy@box=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 sel2(1:8-3:29) clip=b<TAB><CRLF>234<CRLF>漢字<CRLF>
+Copy@box.probe=漢字|かな
+Copy@box.undo=none
+CutLine@box=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 sel2(1:8-3:29) clip=(empty)
+CutLine@box.probe=漢字|かな
+CutLine@box.undo=none
+DeleteLine@box=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 sel2(1:8-3:29) clip=(empty)
+DeleteLine@box.probe=漢字|かな
+DeleteLine@box.undo=none
+DuplicateLine@box=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:3 nosel clip=(empty)
+DuplicateLine@box.probe=漢字|かな
+DuplicateLine@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+LineDeleteToEnd@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=(empty)
+LineDeleteToEnd@box.probe=a|cdあいef
+LineDeleteToEnd@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+LineCutToEnd@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=b<TAB><CRLF>234<CRLF>漢字<CRLF>
+LineCutToEnd@box.probe=a|cdあいef
+LineCutToEnd@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+LineDeleteToStart@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=(empty)
+LineDeleteToStart@box.probe=a|cdあいef
+LineDeleteToStart@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+LineCutToStart@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=b<TAB><CRLF>234<CRLF>漢字<CRLF>
+LineCutToStart@box.probe=a|cdあいef
+LineCutToStart@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+WordDeleteToEnd@box=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 sel2(1:8-3:29) clip=(empty)
+WordDeleteToEnd@box.probe=漢字|かな
+WordDeleteToEnd@box.undo=none
+WordDeleteToStart@box=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 sel2(1:8-3:29) clip=(empty)
+WordDeleteToStart@box.probe=漢字|かな
+WordDeleteToStart@box.undo=none
+WordDelete@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=(empty)
+WordDelete@box.probe=a|cdあいef
+WordDelete@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+WordCut@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel clip=b<TAB><CRLF>234<CRLF>漢字<CRLF>
+WordCut@box.probe=a|cdあいef
+WordCut@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+IndentTab@box=a<TAB>b<TAB>cdあいef<CRLF>1<TAB>2345678<CRLF><TAB>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:29-3:50) clip=(empty)
+IndentTab@box.probe=a<TAB>|b<TAB>cdあいef
+IndentTab@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+IndentSpace@box=a b<TAB>cdあいef<CRLF>1 2345678<CRLF> 漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:15-3:36) clip=(empty)
+IndentSpace@box.probe=a |b<TAB>cdあいef
+IndentSpace@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+UnindentTab@box=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 sel2(1:8-3:29) clip=(empty)
+UnindentTab@box.probe=漢字|かな
+UnindentTab@box.undo=none
+SelectWord@box=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:5 sel1(3:29-3:57) clip=(empty)
+SelectWord@box.probe=漢字かな|
+SelectWord@box.undo=none
+overwrite@box=aZb<TAB>cdあいef<CRLF>1Z2345678<CRLF>Z漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:15-3:36) clip=(empty)
+overwrite@box.probe=aZ|b<TAB>cdあいef
+overwrite@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.charZ@half=ab<TAB>cdあいef<CRLF>12Z45678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel
+over.charZ@half.probe=12Z|45678
+over.charZ@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.charA@half=ab<TAB>cdあいef<CRLF>12あ45678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel
+over.charA@half.probe=12あ|45678
+over.charA@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.charTab@half=ab<TAB>cdあいef<CRLF>12<TAB>45678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel
+over.charTab@half.probe=12<TAB>|45678
+over.charTab@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.charCR@half=ab<TAB>cdあいef<CRLF>12<CRLF>345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.charCR@half.probe=|345678
+over.charCR@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.charZZZ@half=ab<TAB>cdあいef<CRLF>12ZZZ678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:6 nosel
+over.charZZZ@half.probe=12ZZZ|678
+over.charZZZ@half.undo=ab<TAB>cdあいef<CRLF>12ZZ5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.insText@half=ab<TAB>cdあいef<CRLF>12IJ345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.insText@half.probe=12IJ|345678
+over.insText@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.paste@half=ab<TAB>cdあいef<CRLF>12C345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel
+over.paste@half.probe=12C|345678
+over.paste@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.pasteBox@half=ab<TAB>cdあいef<CRLF>12B1345678<CRLF>漢B2字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.pasteBox@half.probe=12|B1345678
+over.pasteBox@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.Delete@half=ab<TAB>cdあいef<CRLF>1245678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.Delete@half.probe=12|45678
+over.Delete@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.DeleteBack@half=ab<TAB>cdあいef<CRLF>1345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel
+over.DeleteBack@half.probe=1|345678
+over.DeleteBack@half.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.charZ@full=ab<TAB>cdZいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel
+over.charZ@full.probe=ab<TAB>cdZ|いef
+over.charZ@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.charA@full=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel
+over.charA@full.probe=ab<TAB>cdあ|いef
+over.charA@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.charTab@full=ab<TAB>cd<TAB>いef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel
+over.charTab@full.probe=ab<TAB>cd<TAB>|いef
+over.charTab@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.charCR@full=ab<TAB>cd<CRLF>あいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel
+over.charCR@full.probe=|あいef
+over.charCR@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.charZZZ@full=ab<TAB>cdZZZf<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:9 nosel
+over.charZZZ@full.probe=ab<TAB>cdZZZ|f
+over.charZZZ@full.undo=ab<TAB>cdZZef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:8 nosel
+over.insText@full=ab<TAB>cdIJあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:8 nosel
+over.insText@full.probe=ab<TAB>cdIJ|あいef
+over.insText@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.paste@full=ab<TAB>cdCあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:7 nosel
+over.paste@full.probe=ab<TAB>cdC|あいef
+over.paste@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.pasteBox@full=ab<TAB>cdB1あいef<CRLF>123456B278<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.pasteBox@full.probe=ab<TAB>cd|B1あいef
+over.pasteBox@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.Delete@full=ab<TAB>cdいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.Delete@full.probe=ab<TAB>cd|いef
+over.Delete@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.DeleteBack@full=ab<TAB>cあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:5 nosel
+over.DeleteBack@full.probe=ab<TAB>c|あいef
+over.DeleteBack@full.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.charZ@tab=abZcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.charZ@tab.probe=abZ|cdあいef
+over.charZ@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charA@tab=abあcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.charA@tab.probe=abあ|cdあいef
+over.charA@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charTab@tab=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.charTab@tab.probe=ab<TAB>|cdあいef
+over.charTab@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charCR@tab=ab<CRLF><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel
+over.charCR@tab.probe=|<TAB>cdあいef
+over.charCR@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charZZZ@tab=abZZZあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.charZZZ@tab.probe=abZZZ|あいef
+over.charZZZ@tab.undo=abZZdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:5 nosel
+over.insText@tab=abIJ<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:5 nosel
+over.insText@tab.probe=abIJ|<TAB>cdあいef
+over.insText@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.paste@tab=abC<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.paste@tab.probe=abC|<TAB>cdあいef
+over.paste@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.pasteBox@tab=abB1<TAB>cdあいef<CRLF>12B2345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.pasteBox@tab.probe=ab|B1<TAB>cdあいef
+over.pasteBox@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.Delete@tab=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.Delete@tab.probe=ab|cdあいef
+over.Delete@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.DeleteBack@tab=a<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.DeleteBack@tab.probe=a|<TAB>cdあいef
+over.DeleteBack@tab.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charZ@tabMid=abZcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.charZ@tabMid.probe=abZ|cdあいef
+over.charZ@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charA@tabMid=abあcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.charA@tabMid.probe=abあ|cdあいef
+over.charA@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charTab@tabMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.charTab@tabMid.probe=ab<TAB>|cdあいef
+over.charTab@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charCR@tabMid=ab<CRLF><TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:1 nosel
+over.charCR@tabMid.probe=|<TAB>cdあいef
+over.charCR@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charZZZ@tabMid=abZZZあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:6 nosel
+over.charZZZ@tabMid.probe=abZZZ|あいef
+over.charZZZ@tabMid.undo=abZZdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:5 nosel
+over.insText@tabMid=abIJ<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:5 nosel
+over.insText@tabMid.probe=abIJ|<TAB>cdあいef
+over.insText@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.paste@tabMid=abC<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.paste@tabMid.probe=abC|<TAB>cdあいef
+over.paste@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.pasteBox@tabMid=abB1<TAB>cdあいef<CRLF>123B245678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.pasteBox@tabMid.probe=abB|1<TAB>cdあいef
+over.pasteBox@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.Delete@tabMid=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.Delete@tabMid.probe=ab|cdあいef
+over.Delete@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.DeleteBack@tabMid=abcdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.DeleteBack@tabMid.probe=ab|cdあいef
+over.DeleteBack@tabMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 nosel
+over.charZ@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>Z字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel
+over.charZ@fullMid.probe=Z|字かな
+over.charZ@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.charA@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>あ字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel
+over.charA@fullMid.probe=あ|字かな
+over.charA@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.charTab@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><TAB>字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel
+over.charTab@fullMid.probe=<TAB>|字かな
+over.charTab@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.charCR@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charCR@fullMid.probe=|漢字かな
+over.charCR@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.charZZZ@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>ZZZな<CRLF><CRLF>x<CRLF>last @3:4 nosel
+over.charZZZ@fullMid.probe=ZZZ|な
+over.charZZZ@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>ZZかな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+over.insText@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>IJ漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+over.insText@fullMid.probe=IJ|漢字かな
+over.insText@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.paste@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>C漢字かな<CRLF><CRLF>x<CRLF>last @3:2 nosel
+over.paste@fullMid.probe=C|漢字かな
+over.paste@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.pasteBox@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>B1漢字かな<CRLF> B2<CRLF>x<CRLF>last @3:2 nosel
+over.pasteBox@fullMid.probe=B|1漢字かな
+over.pasteBox@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.Delete@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.Delete@fullMid.probe=|字かな
+over.Delete@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.DeleteBack@fullMid=ab<TAB>cdあいef<CRLF>12345678<CRLF>字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.DeleteBack@fullMid.probe=|字かな
+over.DeleteBack@fullMid.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.charZ@eol=ab<TAB>cdあいef<CRLF>12345678Z<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel
+over.charZ@eol.probe=12345678Z|
+over.charZ@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.charA@eol=ab<TAB>cdあいef<CRLF>12345678あ<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel
+over.charA@eol.probe=12345678あ|
+over.charA@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.charTab@eol=ab<TAB>cdあいef<CRLF>12345678<TAB><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel
+over.charTab@eol.probe=12345678<TAB>|
+over.charTab@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.charCR@eol=ab<TAB>cdあいef<CRLF>12345678<CRLF><CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.charCR@eol.probe=|
+over.charCR@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.charZZZ@eol=ab<TAB>cdあいef<CRLF>12345678ZZZ<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:12 nosel
+over.charZZZ@eol.probe=12345678ZZZ|
+over.charZZZ@eol.undo=ab<TAB>cdあいef<CRLF>12345678ZZ<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:11 nosel
+over.insText@eol=ab<TAB>cdあいef<CRLF>12345678IJ<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:11 nosel
+over.insText@eol.probe=12345678IJ|
+over.insText@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.paste@eol=ab<TAB>cdあいef<CRLF>12345678C<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:10 nosel
+over.paste@eol.probe=12345678C|
+over.paste@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.pasteBox@eol=ab<TAB>cdあいef<CRLF>12345678B1<CRLF>漢字かなB2<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.pasteBox@eol.probe=12345678|B1
+over.pasteBox@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.Delete@eol=ab<TAB>cdあいef<CRLF>12345678漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.Delete@eol.probe=12345678|漢字かな
+over.Delete@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.DeleteBack@eol=ab<TAB>cdあいef<CRLF>1234567<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:8 nosel
+over.DeleteBack@eol.probe=1234567|
+over.DeleteBack@eol.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:9 nosel
+over.charZ@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>Z<CRLF>x<CRLF>last @4:2 nosel
+over.charZ@empty.probe=Z|
+over.charZ@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charA@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>あ<CRLF>x<CRLF>last @4:2 nosel
+over.charA@empty.probe=あ|
+over.charA@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charTab@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><TAB><CRLF>x<CRLF>last @4:2 nosel
+over.charTab@empty.probe=<TAB>|
+over.charTab@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charCR@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF><CRLF>x<CRLF>last @5:1 nosel
+over.charCR@empty.probe=|
+over.charCR@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charZZZ@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>ZZZ<CRLF>x<CRLF>last @4:4 nosel
+over.charZZZ@empty.probe=ZZZ|
+over.charZZZ@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>ZZ<CRLF>x<CRLF>last @4:3 nosel
+over.insText@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>IJ<CRLF>x<CRLF>last @4:3 nosel
+over.insText@empty.probe=IJ|
+over.insText@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.paste@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>C<CRLF>x<CRLF>last @4:2 nosel
+over.paste@empty.probe=C|
+over.paste@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.pasteBox@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>B1<CRLF>B2x<CRLF>last @4:1 nosel
+over.pasteBox@empty.probe=|B1
+over.pasteBox@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.Delete@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @4:1 nosel
+over.Delete@empty.probe=|x
+over.Delete@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.DeleteBack@empty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>x<CRLF>last @3:5 nosel
+over.DeleteBack@empty.probe=漢字かな|
+over.DeleteBack@empty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charZ@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastZ @6:6 nosel
+over.charZ@lastEnd.probe=lastZ|
+over.charZ@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.charA@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastあ @6:6 nosel
+over.charA@lastEnd.probe=lastあ|
+over.charA@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.charTab@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last<TAB> @6:6 nosel
+over.charTab@lastEnd.probe=last<TAB>|
+over.charTab@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.charCR@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last<CRLF> @7:1 nosel
+over.charCR@lastEnd.probe=|
+over.charCR@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.charZZZ@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastZZZ @6:8 nosel
+over.charZZZ@lastEnd.probe=lastZZZ|
+over.charZZZ@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastZZ @6:7 nosel
+over.insText@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastIJ @6:7 nosel
+over.insText@lastEnd.probe=lastIJ|
+over.insText@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.paste@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastC @6:6 nosel
+over.paste@lastEnd.probe=lastC|
+over.paste@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.pasteBox@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>lastB1<CRLF>    B2<CRLF> @6:5 nosel
+over.pasteBox@lastEnd.probe=last|B1
+over.pasteBox@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.Delete@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.Delete@lastEnd.probe=last|
+over.Delete@lastEnd.undo=none
+over.DeleteBack@lastEnd=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>las @6:4 nosel
+over.DeleteBack@lastEnd.probe=las|
+over.DeleteBack@lastEnd.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.charZ@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     Z<CRLF>last @5:8 nosel
+over.charZ@beyond.probe=x     Z|
+over.charZ@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+over.charA@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     あ<CRLF>last @5:8 nosel
+over.charA@beyond.probe=x     あ|
+over.charA@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+over.charTab@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     <TAB><CRLF>last @5:8 nosel
+over.charTab@beyond.probe=x     <TAB>|
+over.charTab@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+over.charCR@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     <CRLF><CRLF>last @6:1 nosel
+over.charCR@beyond.probe=|
+over.charCR@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+over.charZZZ@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     ZZZ<CRLF>last @5:10 nosel
+over.charZZZ@beyond.probe=x     ZZZ|
+over.charZZZ@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     ZZ<CRLF>last @5:9 nosel
+over.insText@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     IJ<CRLF>last @5:9 nosel
+over.insText@beyond.probe=x     IJ|
+over.insText@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+over.paste@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     C<CRLF>last @5:8 nosel
+over.paste@beyond.probe=x     C|
+over.paste@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+over.pasteBox@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     B1<CRLF>last  B2<CRLF> @5:7 nosel
+over.pasteBox@beyond.probe=x     |B1
+over.pasteBox@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+over.Delete@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x     last @5:7 nosel
+over.Delete@beyond.probe=x     |last
+over.Delete@beyond.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:2 nosel
+over.DeleteBack@beyond=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @5:3 nosel
+over.DeleteBack@beyond.probe=x    |
+over.DeleteBack@beyond.undo=none
+over.charZ@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   Z<CRLF>x<CRLF>last @4:5 nosel
+over.charZ@beyondEmpty.probe=   Z|
+over.charZ@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charA@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   あ<CRLF>x<CRLF>last @4:5 nosel
+over.charA@beyondEmpty.probe=   あ|
+over.charA@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charTab@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   <TAB><CRLF>x<CRLF>last @4:5 nosel
+over.charTab@beyondEmpty.probe=   <TAB>|
+over.charTab@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charCR@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   <CRLF><CRLF>x<CRLF>last @5:1 nosel
+over.charCR@beyondEmpty.probe=|
+over.charCR@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.charZZZ@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   ZZZ<CRLF>x<CRLF>last @4:7 nosel
+over.charZZZ@beyondEmpty.probe=   ZZZ|
+over.charZZZ@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   ZZ<CRLF>x<CRLF>last @4:6 nosel
+over.insText@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   IJ<CRLF>x<CRLF>last @4:6 nosel
+over.insText@beyondEmpty.probe=   IJ|
+over.insText@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.paste@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   C<CRLF>x<CRLF>last @4:5 nosel
+over.paste@beyondEmpty.probe=   C|
+over.paste@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.pasteBox@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   B1<CRLF>x  B2<CRLF>last @4:4 nosel
+over.pasteBox@beyondEmpty.probe=   |B1
+over.pasteBox@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.Delete@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF>   x<CRLF>last @4:4 nosel
+over.Delete@beyondEmpty.probe=   |x
+over.Delete@beyondEmpty.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:1 nosel
+over.DeleteBack@beyondEmpty=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @4:2 nosel
+over.DeleteBack@beyondEmpty.probe=  |
+over.DeleteBack@beyondEmpty.undo=none
+over.charZ@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   Z @6:9 nosel
+over.charZ@beyondLast.probe=last   Z|
+over.charZ@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.charA@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   あ @6:9 nosel
+over.charA@beyondLast.probe=last   あ|
+over.charA@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.charTab@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   <TAB> @6:9 nosel
+over.charTab@beyondLast.probe=last   <TAB>|
+over.charTab@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.charCR@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   <CRLF> @7:1 nosel
+over.charCR@beyondLast.probe=|
+over.charCR@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.charZZZ@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   ZZZ @6:11 nosel
+over.charZZZ@beyondLast.probe=last   ZZZ|
+over.charZZZ@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   ZZ @6:10 nosel
+over.insText@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   IJ @6:10 nosel
+over.insText@beyondLast.probe=last   IJ|
+over.insText@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.paste@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   C @6:9 nosel
+over.paste@beyondLast.probe=last   C|
+over.paste@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.pasteBox@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last   B1<CRLF>       B2<CRLF> @6:8 nosel
+over.pasteBox@beyondLast.probe=last   |B1
+over.pasteBox@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.Delete@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last    @6:8 nosel
+over.Delete@beyondLast.probe=last   |
+over.Delete@beyondLast.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.DeleteBack@beyondLast=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @6:5 nosel
+over.DeleteBack@beyondLast.probe=last  |
+over.DeleteBack@beyondLast.undo=none
+over.charZ@sel=ab<TAB>cdあいef<CRLF>1Z5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.charZ@sel.probe=1Z|5678
+over.charZ@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.charA@sel=ab<TAB>cdあいef<CRLF>1あ5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.charA@sel.probe=1あ|5678
+over.charA@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.charTab@sel=ab<TAB>cdあいef<CRLF>1<TAB>5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.charTab@sel.probe=1<TAB>|5678
+over.charTab@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.charCR@sel=ab<TAB>cdあいef<CRLF>1<CRLF>5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:1 nosel
+over.charCR@sel.probe=|5678
+over.charCR@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.charZZZ@sel=ab<TAB>cdあいef<CRLF>1ZZZ78<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.charZZZ@sel.probe=1ZZZ|78
+over.charZZZ@sel.undo=ab<TAB>cdあいef<CRLF>1ZZ678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel
+over.insText@sel=ab<TAB>cdあいef<CRLF>1IJ5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:4 nosel
+over.insText@sel.probe=1IJ|5678
+over.insText@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.paste@sel=ab<TAB>cdあいef<CRLF>1C5678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:3 nosel
+over.paste@sel.probe=1C|5678
+over.paste@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.pasteBox@sel=ab<TAB>cdあいef<CRLF>1B15678<CRLF>B2漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel
+over.pasteBox@sel.probe=1|B15678
+over.pasteBox@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.Delete@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel
+over.Delete@sel.probe=1|5678
+over.Delete@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.DeleteBack@sel=ab<TAB>cdあいef<CRLF>15678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:2 nosel
+over.DeleteBack@sel.probe=1|5678
+over.DeleteBack@sel.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @2:5 nosel
+over.charZ@box=aZb<TAB>cdあいef<CRLF>1Z2345678<CRLF>Z漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:15-3:36)
+over.charZ@box.probe=aZ|b<TAB>cdあいef
+over.charZ@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.charA@box=aあb<TAB>cdあいef<CRLF>1あ2345678<CRLF>あ漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:22-3:43)
+over.charA@box.probe=aあ|b<TAB>cdあいef
+over.charA@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.charTab@box=a<TAB>b<TAB>cdあいef<CRLF>1<TAB>2345678<CRLF><TAB>漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:29-3:50)
+over.charTab@box.probe=a<TAB>|b<TAB>cdあいef
+over.charTab@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.charCR@box=a<CRLF>cdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @2:1 nosel
+over.charCR@box.probe=|cdあいef
+over.charCR@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+over.charZZZ@box=aZZZb<TAB>cdあいef<CRLF>1ZZZ2345678<CRLF>ZZZ漢字かな<CRLF><CRLF>x<CRLF>last @1:5 sel2(1:29-3:50)
+over.charZZZ@box.probe=aZZZ|b<TAB>cdあいef
+over.charZZZ@box.undo=aZZb<TAB>cdあいef<CRLF>1ZZ2345678<CRLF>ZZ漢字かな<CRLF><CRLF>x<CRLF>last @1:4 nosel
+over.insText@box=aIJb<TAB>cdあいef<CRLF>1IJ2345678<CRLF>IJ漢字かな<CRLF><CRLF>x<CRLF>last @1:4 sel2(1:22-3:43)
+over.insText@box.probe=aIJ|b<TAB>cdあいef
+over.insText@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.paste@box=aCb<TAB>cdあいef<CRLF>1C2345678<CRLF>C漢字かな<CRLF><CRLF>x<CRLF>last @1:3 sel2(1:15-3:36)
+over.paste@box.probe=aC|b<TAB>cdあいef
+over.paste@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.pasteBox@box=aB1cdあいef<CRLF>1B25678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.pasteBox@box.probe=a|B1cdあいef
+over.pasteBox@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+over.Delete@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.Delete@box.probe=a|cdあいef
+over.Delete@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+over.DeleteBack@box=acdあいef<CRLF>15678<CRLF>かな<CRLF><CRLF>x<CRLF>last @1:2 nosel
+over.DeleteBack@box.probe=a|cdあいef
+over.DeleteBack@box.undo=ab<TAB>cdあいef<CRLF>12345678<CRLF>漢字かな<CRLF><CRLF>x<CRLF>last @3:3 nosel
+Up@half=@1:3 nosel
+Up@half.probe=ab|<TAB>cdあいef
+Down@half=@3:2 nosel
+Down@half.probe=漢|字かな
+Left@half=@2:2 nosel
+Left@half.probe=1|2345678
+Right@half=@2:4 nosel
+Right@half.probe=123|45678
+WordLeft@half=@2:1 nosel
+WordLeft@half.probe=|12345678
+WordRight@half=@2:9 nosel
+WordRight@half.probe=12345678|
+GoLineTop@half=@2:1 nosel
+GoLineTop@half.probe=|12345678
+GoLineEnd@half=@2:9 nosel
+GoLineEnd@half.probe=12345678|
+Up_Sel@half=@1:3 sel1(1:15-2:15) text=<TAB>cdあいef<CRLF>12
+Up_Sel@half.probe=ab|<TAB>cdあいef
+Down_Sel@half=@3:2 sel1(2:15-3:15) text=345678<CRLF>漢
+Down_Sel@half.probe=漢|字かな
+Left_Sel@half=@2:2 sel1(2:8-2:15) text=2
+Left_Sel@half.probe=1|2345678
+Right_Sel@half=@2:4 sel1(2:15-2:22) text=3
+Right_Sel@half.probe=123|45678
+GoLineTop_Sel@half=@2:1 sel1(2:1-2:15) text=12
+GoLineTop_Sel@half.probe=|12345678
+GoLineEnd_Sel@half=@2:9 sel1(2:15-2:57) text=345678
+GoLineEnd_Sel@half.probe=12345678|
+Up@full=@1:6 nosel
+Up@full.probe=ab<TAB>cd|あいef
+Down@full=@2:7 nosel
+Down@full.probe=123456|78
+Left@full=@1:5 nosel
+Left@full.probe=ab<TAB>c|dあいef
+Right@full=@1:7 nosel
+Right@full.probe=ab<TAB>cdあ|いef
+WordLeft@full=@1:4 nosel
+WordLeft@full.probe=ab<TAB>|cdあいef
+WordRight@full=@1:8 nosel
+WordRight@full.probe=ab<TAB>cdあい|ef
+GoLineTop@full=@1:1 nosel
+GoLineTop@full.probe=|ab<TAB>cdあいef
+GoLineEnd@full=@1:10 nosel
+GoLineEnd@full.probe=ab<TAB>cdあいef|
+Up_Sel@full=@1:6 sel1(1:43-1:43) text=
+Up_Sel@full.probe=ab<TAB>cd|あいef
+Down_Sel@full=@2:7 sel1(1:43-2:43) text=あいef<CRLF>123456
+Down_Sel@full.probe=123456|78
+Left_Sel@full=@1:5 sel1(1:36-1:43) text=d
+Left_Sel@full.probe=ab<TAB>c|dあいef
+Right_Sel@full=@1:7 sel1(1:43-1:57) text=あ
+Right_Sel@full.probe=ab<TAB>cdあ|いef
+GoLineTop_Sel@full=@1:1 sel1(1:1-1:43) text=ab<TAB>cd
+GoLineTop_Sel@full.probe=|ab<TAB>cdあいef
+GoLineEnd_Sel@full=@1:10 sel1(1:43-1:85) text=あいef
+GoLineEnd_Sel@full.probe=ab<TAB>cdあいef|
+Up@tab=@1:3 nosel
+Up@tab.probe=ab|<TAB>cdあいef
+Down@tab=@2:3 nosel
+Down@tab.probe=12|345678
+Left@tab=@1:2 nosel
+Left@tab.probe=a|b<TAB>cdあいef
+Right@tab=@1:4 nosel
+Right@tab.probe=ab<TAB>|cdあいef
+WordLeft@tab=@1:1 nosel
+WordLeft@tab.probe=|ab<TAB>cdあいef
+WordRight@tab=@1:4 nosel
+WordRight@tab.probe=ab<TAB>|cdあいef
+GoLineTop@tab=@1:1 nosel
+GoLineTop@tab.probe=|ab<TAB>cdあいef
+GoLineEnd@tab=@1:10 nosel
+GoLineEnd@tab.probe=ab<TAB>cdあいef|
+Up_Sel@tab=@1:3 sel1(1:15-1:15) text=
+Up_Sel@tab.probe=ab|<TAB>cdあいef
+Down_Sel@tab=@2:3 sel1(1:15-2:15) text=<TAB>cdあいef<CRLF>12
+Down_Sel@tab.probe=12|345678
+Left_Sel@tab=@1:2 sel1(1:8-1:15) text=b
+Left_Sel@tab.probe=a|b<TAB>cdあいef
+Right_Sel@tab=@1:4 sel1(1:15-1:29) text=<TAB>
+Right_Sel@tab.probe=ab<TAB>|cdあいef
+GoLineTop_Sel@tab=@1:1 sel1(1:1-1:15) text=ab
+GoLineTop_Sel@tab.probe=|ab<TAB>cdあいef
+GoLineEnd_Sel@tab=@1:10 sel1(1:15-1:85) text=<TAB>cdあいef
+GoLineEnd_Sel@tab.probe=ab<TAB>cdあいef|
+Up@tabMid=@1:3 nosel
+Up@tabMid.probe=ab|<TAB>cdあいef
+Down@tabMid=@2:4 nosel
+Down@tabMid.probe=123|45678
+Left@tabMid=@1:3 nosel
+Left@tabMid.probe=ab|<TAB>cdあいef
+Right@tabMid=@1:4 nosel
+Right@tabMid.probe=ab<TAB>|cdあいef
+WordLeft@tabMid=@1:1 nosel
+WordLeft@tabMid.probe=|ab<TAB>cdあいef
+WordRight@tabMid=@1:4 nosel
+WordRight@tabMid.probe=ab<TAB>|cdあいef
+GoLineTop@tabMid=@1:1 nosel
+GoLineTop@tabMid.probe=|ab<TAB>cdあいef
+GoLineEnd@tabMid=@1:10 nosel
+GoLineEnd@tabMid.probe=ab<TAB>cdあいef|
+Up_Sel@tabMid=@1:3 sel1(1:15-1:22) text=
+Up_Sel@tabMid.probe=ab|<TAB>cdあいef
+Down_Sel@tabMid=@2:4 sel1(1:22-2:22) text=<TAB>cdあいef<CRLF>123
+Down_Sel@tabMid.probe=123|45678
+Left_Sel@tabMid=@1:3 sel1(1:15-1:22) text=
+Left_Sel@tabMid.probe=ab|<TAB>cdあいef
+Right_Sel@tabMid=@1:4 sel1(1:22-1:29) text=<TAB>
+Right_Sel@tabMid.probe=ab<TAB>|cdあいef
+GoLineTop_Sel@tabMid=@1:1 sel1(1:1-1:22) text=ab
+GoLineTop_Sel@tabMid.probe=|ab<TAB>cdあいef
+GoLineEnd_Sel@tabMid=@1:10 sel1(1:22-1:85) text=<TAB>cdあいef
+GoLineEnd_Sel@tabMid.probe=ab<TAB>cdあいef|
+Up@fullMid=@2:2 nosel
+Up@fullMid.probe=1|2345678
+Down@fullMid=@4:1 nosel
+Down@fullMid.probe=|
+Left@fullMid=@3:1 nosel
+Left@fullMid.probe=|漢字かな
+Right@fullMid=@3:2 nosel
+Right@fullMid.probe=漢|字かな
+WordLeft@fullMid=@3:1 nosel
+WordLeft@fullMid.probe=|漢字かな
+WordRight@fullMid=@3:3 nosel
+WordRight@fullMid.probe=漢字|かな
+GoLineTop@fullMid=@3:1 nosel
+GoLineTop@fullMid.probe=|漢字かな
+GoLineEnd@fullMid=@3:5 nosel
+GoLineEnd@fullMid.probe=漢字かな|
+Up_Sel@fullMid=@2:2 sel1(2:8-3:8) text=2345678<CRLF>
+Up_Sel@fullMid.probe=1|2345678
+Down_Sel@fullMid=@4:1 sel1(3:8-4:1) text=漢字かな<CRLF>
+Down_Sel@fullMid.probe=|
+Left_Sel@fullMid=@3:1 sel1(3:1-3:8) text=
+Left_Sel@fullMid.probe=|漢字かな
+Right_Sel@fullMid=@3:2 sel1(3:8-3:15) text=漢
+Right_Sel@fullMid.probe=漢|字かな
+GoLineTop_Sel@fullMid=@3:1 sel1(3:1-3:8) text=
+GoLineTop_Sel@fullMid.probe=|漢字かな
+GoLineEnd_Sel@fullMid=@3:5 sel1(3:8-3:57) text=漢字かな
+GoLineEnd_Sel@fullMid.probe=漢字かな|
+Up@eol=@1:7 nosel
+Up@eol.probe=ab<TAB>cdあ|いef
+Down@eol=@3:5 nosel
+Down@eol.probe=漢字かな|
+Left@eol=@2:8 nosel
+Left@eol.probe=1234567|8
+Right@eol=@3:1 nosel
+Right@eol.probe=|漢字かな
+WordLeft@eol=@2:1 nosel
+WordLeft@eol.probe=|12345678
+WordRight@eol=@3:1 nosel
+WordRight@eol.probe=|漢字かな
+GoLineTop@eol=@2:1 nosel
+GoLineTop@eol.probe=|12345678
+GoLineEnd@eol=@2:9 nosel
+GoLineEnd@eol.probe=12345678|
+Up_Sel@eol=@1:7 sel1(1:57-2:57) text=いef<CRLF>12345678
+Up_Sel@eol.probe=ab<TAB>cdあ|いef
+Down_Sel@eol=@3:5 sel1(2:57-3:57) text=<CRLF>漢字かな
+Down_Sel@eol.probe=漢字かな|
+Left_Sel@eol=@2:8 sel1(2:50-2:57) text=8
+Left_Sel@eol.probe=1234567|8
+Right_Sel@eol=@3:1 sel1(2:57-3:1) text=<CRLF>
+Right_Sel@eol.probe=|漢字かな
+GoLineTop_Sel@eol=@2:1 sel1(2:1-2:57) text=12345678
+GoLineTop_Sel@eol.probe=|12345678
+GoLineEnd_Sel@eol=@2:9 nosel
+GoLineEnd_Sel@eol.probe=12345678|
+Up@empty=@3:1 nosel
+Up@empty.probe=|漢字かな
+Down@empty=@5:1 nosel
+Down@empty.probe=|x
+Left@empty=@3:5 nosel
+Left@empty.probe=漢字かな|
+Right@empty=@5:1 nosel
+Right@empty.probe=|x
+WordLeft@empty=@3:5 nosel
+WordLeft@empty.probe=漢字かな|
+WordRight@empty=@5:1 nosel
+WordRight@empty.probe=|x
+GoLineTop@empty=@4:1 nosel
+GoLineTop@empty.probe=|
+GoLineEnd@empty=@4:1 nosel
+GoLineEnd@empty.probe=|
+Up_Sel@empty=@3:1 sel1(3:1-4:1) text=漢字かな<CRLF>
+Up_Sel@empty.probe=|漢字かな
+Down_Sel@empty=@5:1 sel1(4:1-5:1) text=<CRLF>
+Down_Sel@empty.probe=|x
+Left_Sel@empty=@3:5 sel1(3:57-4:1) text=<CRLF>
+Left_Sel@empty.probe=漢字かな|
+Right_Sel@empty=@5:1 sel1(4:1-5:1) text=<CRLF>
+Right_Sel@empty.probe=|x
+GoLineTop_Sel@empty=@4:1 nosel
+GoLineTop_Sel@empty.probe=|
+GoLineEnd_Sel@empty=@4:1 nosel
+GoLineEnd_Sel@empty.probe=|
+Up@lastEnd=@5:2 nosel
+Up@lastEnd.probe=x|
+Down@lastEnd=@6:5 nosel
+Down@lastEnd.probe=last|
+Left@lastEnd=@6:4 nosel
+Left@lastEnd.probe=las|t
+Right@lastEnd=@6:5 nosel
+Right@lastEnd.probe=last|
+WordLeft@lastEnd=@6:1 nosel
+WordLeft@lastEnd.probe=|last
+WordRight@lastEnd=@6:5 nosel
+WordRight@lastEnd.probe=last|
+GoLineTop@lastEnd=@6:1 nosel
+GoLineTop@lastEnd.probe=|last
+GoLineEnd@lastEnd=@6:5 nosel
+GoLineEnd@lastEnd.probe=last|
+Up_Sel@lastEnd=@5:2 sel1(5:8-6:29) text=<CRLF>last
+Up_Sel@lastEnd.probe=x|
+Down_Sel@lastEnd=@6:5 sel1(6:29-6:29) text=
+Down_Sel@lastEnd.probe=last|
+Left_Sel@lastEnd=@6:4 sel1(6:22-6:29) text=t
+Left_Sel@lastEnd.probe=las|t
+Right_Sel@lastEnd=@6:5 nosel
+Right_Sel@lastEnd.probe=last|
+GoLineTop_Sel@lastEnd=@6:1 sel1(6:1-6:29) text=last
+GoLineTop_Sel@lastEnd.probe=|last
+GoLineEnd_Sel@lastEnd=@6:5 nosel
+GoLineEnd_Sel@lastEnd.probe=last|
+Up@beyond=@4:1 nosel
+Up@beyond.probe=|
+Down@beyond=@6:5 nosel
+Down@beyond.probe=last|
+Left@beyond=@5:3 nosel
+Left@beyond.probe=x    |
+Right@beyond=@6:1 nosel
+Right@beyond.probe=|last
+WordLeft@beyond=@5:2 nosel
+WordLeft@beyond.probe=x|
+WordRight@beyond=@6:1 nosel
+WordRight@beyond.probe=|last
+GoLineTop@beyond=@5:1 nosel
+GoLineTop@beyond.probe=|x
+GoLineEnd@beyond=@5:2 nosel
+GoLineEnd@beyond.probe=x|
+Up_Sel@beyond=@4:1 sel1(4:1-5:43) text=<CRLF>x<CRLF>
+Up_Sel@beyond.probe=|
+Down_Sel@beyond=@6:5 sel1(5:43-6:29) text=last
+Down_Sel@beyond.probe=last|
+Left_Sel@beyond=@5:3 sel1(5:36-5:43) text=
+Left_Sel@beyond.probe=x    |
+Right_Sel@beyond=@6:1 sel1(5:43-6:1) text=
+Right_Sel@beyond.probe=|last
+GoLineTop_Sel@beyond=@5:1 sel1(5:1-5:43) text=x<CRLF>
+GoLineTop_Sel@beyond.probe=|x
+GoLineEnd_Sel@beyond=@5:2 sel1(5:8-5:43) text=<CRLF>
+GoLineEnd_Sel@beyond.probe=x|
+Up@beyondEmpty=@3:2 nosel
+Up@beyondEmpty.probe=漢|字かな
+Down@beyondEmpty=@5:2 nosel
+Down@beyondEmpty.probe=x|
+Left@beyondEmpty=@4:2 nosel
+Left@beyondEmpty.probe=  |
+Right@beyondEmpty=@5:1 nosel
+Right@beyondEmpty.probe=|x
+WordLeft@beyondEmpty=@4:1 nosel
+WordLeft@beyondEmpty.probe=|
+WordRight@beyondEmpty=@5:1 nosel
+WordRight@beyondEmpty.probe=|x
+GoLineTop@beyondEmpty=@4:1 nosel
+GoLineTop@beyondEmpty.probe=|
+GoLineEnd@beyondEmpty=@4:1 nosel
+GoLineEnd@beyondEmpty.probe=|
+Up_Sel@beyondEmpty=@3:2 sel1(3:15-4:22) text=字かな<CRLF><CRLF>
+Up_Sel@beyondEmpty.probe=漢|字かな
+Down_Sel@beyondEmpty=@5:2 sel1(4:22-5:8) text=x
+Down_Sel@beyondEmpty.probe=x|
+Left_Sel@beyondEmpty=@4:2 sel1(4:15-4:22) text=
+Left_Sel@beyondEmpty.probe=  |
+Right_Sel@beyondEmpty=@5:1 sel1(4:22-5:1) text=
+Right_Sel@beyondEmpty.probe=|x
+GoLineTop_Sel@beyondEmpty=@4:1 sel1(4:1-4:22) text=<CRLF>
+GoLineTop_Sel@beyondEmpty.probe=|
+GoLineEnd_Sel@beyondEmpty=@4:1 sel1(4:1-4:22) text=<CRLF>
+GoLineEnd_Sel@beyondEmpty.probe=|
+Up@beyondLast=@5:2 nosel
+Up@beyondLast.probe=x|
+Down@beyondLast=@6:5 nosel
+Down@beyondLast.probe=last|
+Left@beyondLast=@6:5 nosel
+Left@beyondLast.probe=last  |
+Right@beyondLast=@6:5 nosel
+Right@beyondLast.probe=last|
+WordLeft@beyondLast=@6:1 nosel
+WordLeft@beyondLast.probe=|last
+WordRight@beyondLast=@6:5 nosel
+WordRight@beyondLast.probe=last|
+GoLineTop@beyondLast=@6:1 nosel
+GoLineTop@beyondLast.probe=|last
+GoLineEnd@beyondLast=@6:5 nosel
+GoLineEnd@beyondLast.probe=last|
+Up_Sel@beyondLast=@5:2 sel1(5:8-6:50) text=<CRLF>last
+Up_Sel@beyondLast.probe=x|
+Down_Sel@beyondLast=@6:5 sel1(6:29-6:50) text=
+Down_Sel@beyondLast.probe=last|
+Left_Sel@beyondLast=@6:5 sel1(6:43-6:50) text=
+Left_Sel@beyondLast.probe=last  |
+Right_Sel@beyondLast=@6:5 sel1(6:29-6:50) text=
+Right_Sel@beyondLast.probe=last|
+GoLineTop_Sel@beyondLast=@6:1 sel1(6:1-6:50) text=last
+GoLineTop_Sel@beyondLast.probe=|last
+GoLineEnd_Sel@beyondLast=@6:5 sel1(6:29-6:50) text=
+GoLineEnd_Sel@beyondLast.probe=last|
+Up@sel=@1:4 nosel
+Up@sel.probe=ab<TAB>|cdあいef
+Down@sel=@3:3 nosel
+Down@sel.probe=漢字|かな
+Left@sel=@2:2 nosel
+Left@sel.probe=1|2345678
+Right@sel=@2:5 nosel
+Right@sel.probe=1234|5678
+WordLeft@sel=@2:1 nosel
+WordLeft@sel.probe=|12345678
+WordRight@sel=@2:9 nosel
+WordRight@sel.probe=12345678|
+GoLineTop@sel=@2:1 nosel
+GoLineTop@sel.probe=|12345678
+GoLineEnd@sel=@2:9 nosel
+GoLineEnd@sel.probe=12345678|
+Up_Sel@sel=@1:4 sel1(1:29-2:8) text=cdあいef<CRLF>1
+Up_Sel@sel.probe=ab<TAB>|cdあいef
+Down_Sel@sel=@3:3 sel1(2:8-3:29) text=2345678<CRLF>漢字
+Down_Sel@sel.probe=漢字|かな
+Left_Sel@sel=@2:4 sel1(2:8-2:22) text=23
+Left_Sel@sel.probe=123|45678
+Right_Sel@sel=@2:6 sel1(2:8-2:36) text=2345
+Right_Sel@sel.probe=12345|678
+GoLineTop_Sel@sel=@2:1 sel1(2:1-2:8) text=1
+GoLineTop_Sel@sel.probe=|12345678
+GoLineEnd_Sel@sel=@2:9 sel1(2:8-2:57) text=2345678
+GoLineEnd_Sel@sel.probe=12345678|
+Up@box=@2:5 sel2(1:8-2:29) text=b<TAB><CRLF>234<CRLF>
+Up@box.probe=1234|5678
+Down@box=@4:2 sel2(1:8-4:29) text=b<TAB><CRLF>234<CRLF>漢字<CRLF><CRLF>
+Down@box.probe=|
+Left@box=@3:2 sel2(1:8-3:15) text=b<CRLF>2<CRLF>漢<CRLF>
+Left@box.probe=漢|字かな
+Right@box=@3:4 sel2(1:8-3:43) text=b<TAB>cd<CRLF>23456<CRLF>漢字か<CRLF>
+Right@box.probe=漢字か|な
+WordLeft@box=@3:1 sel2(1:8-3:1) text=a<CRLF>1<CRLF><CRLF>
+WordLeft@box.probe=|漢字かな
+WordRight@box=@3:5 sel2(1:8-3:57) text=b<TAB>cdあ<CRLF>2345678<CRLF>漢字かな<CRLF>
+WordRight@box.probe=漢字かな|
+GoLineTop@box=@3:1 sel2(1:8-3:1) text=a<CRLF>1<CRLF><CRLF>
+GoLineTop@box.probe=|漢字かな
+GoLineEnd@box=@3:5 sel2(1:8-3:57) text=b<TAB>cdあ<CRLF>2345678<CRLF>漢字かな<CRLF>
+GoLineEnd@box.probe=漢字かな|
+Up_Sel@box=@2:5 sel2(1:8-2:29) text=b<TAB><CRLF>234<CRLF>
+Up_Sel@box.probe=1234|5678
+Down_Sel@box=@4:2 sel2(1:8-4:29) text=b<TAB><CRLF>234<CRLF>漢字<CRLF><CRLF>
+Down_Sel@box.probe=|
+Left_Sel@box=@3:2 sel2(1:8-3:15) text=b<CRLF>2<CRLF>漢<CRLF>
+Left_Sel@box.probe=漢|字かな
+Right_Sel@box=@3:4 sel2(1:8-3:43) text=b<TAB>cd<CRLF>23456<CRLF>漢字か<CRLF>
+Right_Sel@box.probe=漢字か|な
+GoLineTop_Sel@box=@3:1 sel2(1:8-3:1) text=a<CRLF>1<CRLF><CRLF>
+GoLineTop_Sel@box.probe=|漢字かな
+GoLineEnd_Sel@box=@3:5 sel2(1:8-3:57) text=b<TAB>cdあ<CRLF>2345678<CRLF>漢字かな<CRLF>
+GoLineEnd_Sel@box.probe=漢字かな|
