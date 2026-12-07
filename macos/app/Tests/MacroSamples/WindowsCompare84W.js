@@ -147,6 +147,9 @@ function prep(lines, text) {
 	Editor.CancelMode();
 }
 var BM = [2, 5, 9];
+// 置換・BookmarkPattern のオプションに 0x1000（マクロ専用：検索オプションを元に戻す）を足す。足さないと原版は共通設定の
+// 「先頭（末尾）から再検索」などをオプションの値で上書きしたままにするので、84W の設定が後ろの移動の項目まで残らない（第 84 步の代码审查）
+var KEEP = 0x1000;
 
 // 保存のあとの編集：[名前, 操作]
 var OPS = [
@@ -196,11 +199,11 @@ var OPS = [
 	["ToUpperLine5", function () { selRange(5, 1, 5, 11); Editor.ToUpper(); }],
 	["RTrimNone", function () { Editor.SelectAll(); Editor.RTrim(); }],
 	["TABToSPACE", function () { Editor.SelectAll(); Editor.TABToSPACE(); }],
-	["ReplaceAll", function () { Editor.ReplaceAll("TODO", "DONE", 0); }],
-	["ReplaceAllNone", function () { Editor.ReplaceAll("zzz", "y", 0); }],
-	["ReplaceAllRegex", function () { Editor.ReplaceAll("^line", "L", 4); }],
-	["ReplaceAllSame", function () { Editor.ReplaceAll("TODO", "TODO", 0); }],
-	["Replace1", function () { Editor.GoFileTop(); Editor.Replace("todo", "XX", 0); }],
+	["ReplaceAll", function () { Editor.ReplaceAll("TODO", "DONE", KEEP); }],
+	["ReplaceAllNone", function () { Editor.ReplaceAll("zzz", "y", KEEP); }],
+	["ReplaceAllRegex", function () { Editor.ReplaceAll("^line", "L", 4 | KEEP); }],
+	["ReplaceAllSame", function () { Editor.ReplaceAll("TODO", "TODO", KEEP); }],
+	["Replace1", function () { Editor.GoFileTop(); Editor.Replace("todo", "XX", KEEP); }],
 	["boxDel", function () { at(2, 2); Editor.BeginBoxSelect(); Editor.MoveCursor(5, 4, 2); Editor.Delete(); }],
 	["boxIns", function () { at(2, 2); Editor.BeginBoxSelect(); Editor.MoveCursor(5, 2, 2); Editor.InsText("Q"); }],
 	["overChar", function () { Editor.ChgmodINS(); try { at(2, 3); Editor.Char(0x5A); } finally { Editor.ChgmodINS(); } }],
@@ -307,14 +310,14 @@ section("pattern", function () {
 		tryPut("BookmarkPattern(" + esc(P[i][0]) + "," + P[i][1] + ")", function () {
 			prep([]);
 			at(4, 3);
-			Editor.BookmarkPattern(P[i][0], P[i][1]);
+			Editor.BookmarkPattern(P[i][0], P[i][1] | KEEP);
 			return marks() + " @" + caret();
 		});
 	}
 	// すでに付いている行に：付けたまま？外す？
-	tryPut("BookmarkPattern.onMarked", function () { prep([2, 3]); Editor.BookmarkPattern("TODO", 0); return marks(); });
-	tryPut("BookmarkPattern.twice", function () { prep([]); Editor.BookmarkPattern("TODO", 0); Editor.BookmarkPattern("TODO", 0); return marks(); });
-	tryPut("BookmarkPattern.undo", function () { prep([]); at(2, 3); Editor.Char(0x5A); Editor.BookmarkPattern("TODO", 0); Editor.Undo(); return marks() + " " + docText(); });
+	tryPut("BookmarkPattern.onMarked", function () { prep([2, 3]); Editor.BookmarkPattern("TODO", KEEP); return marks(); });
+	tryPut("BookmarkPattern.twice", function () { prep([]); Editor.BookmarkPattern("TODO", KEEP); Editor.BookmarkPattern("TODO", KEEP); return marks(); });
+	tryPut("BookmarkPattern.undo", function () { prep([]); at(2, 3); Editor.Char(0x5A); Editor.BookmarkPattern("TODO", KEEP); Editor.Undo(); return marks() + " " + docText(); });
 	// BookmarkSet：複数行の選択・空行・最後の行・付けたり外したり
 	tryPut("BookmarkSet.sel", function () { prep([]); selRange(2, 3, 4, 2); Editor.BookmarkSet(); return marks() + " @" + caret() + " " + sel(); });
 	tryPut("BookmarkSet.selUp", function () { prep([]); selRange(6, 2, 4, 2); Editor.BookmarkSet(); return marks() + " @" + caret() + " " + sel(); });
