@@ -369,6 +369,50 @@ TEST_F(MacEditTest, RecordCaretStepIsAnUndoStep)
 	EXPECT_TRUE(m_doc->CanUndo());	// SetText の編集は残る
 }
 
+// 第 85 步：空の挿入も取り消しの 1 歩で、文書は変更あり（原版 InsertData_CEditView は空でも CInsertOpe）
+TEST_F(MacEditTest, InsertEmptyIsAnUndoStep)
+{
+	SetText(u"abc\r\ndef");
+	m_doc->SetUnmodified();
+	m_doc->SetUndoCaret(Position{ 1, 1 });
+	m_doc->InsertEmpty(Position{ 1, 1 });
+	EXPECT_TRUE(m_doc->IsModified());
+	EXPECT_EQ(u"abc\r\ndef", m_doc->GetText());
+	Position caret{};
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ((Position{ 1, 1 }), caret);
+	EXPECT_FALSE(m_doc->IsModified());
+	EXPECT_EQ(u"abc\r\ndef", m_doc->GetText());
+	EXPECT_TRUE(m_doc->CanUndo());	// SetText の編集は残る
+	ASSERT_EQ(Result::Ok, m_doc->Redo(&caret));
+	EXPECT_TRUE(m_doc->IsModified());
+}
+
+// 第 85 步：MarkModified は文字を変えずに変更あり。取り消して保存した時点に戻れば変更なし
+TEST_F(MacEditTest, MarkModifiedWithCaretStep)
+{
+	SetText(u"abc");
+	m_doc->SetUnmodified();
+	m_doc->RecordCaretStep(Position{ 0, 2 });
+	m_doc->MarkModified();
+	EXPECT_TRUE(m_doc->IsModified());
+	ASSERT_EQ(Result::Ok, m_doc->Undo());
+	EXPECT_FALSE(m_doc->IsModified());
+}
+
+// 第 85 步：置換（1 つ）は取り消すと置換した位置（命令の前のカーソルではない。原版 Command_REPLACE）
+TEST_F(MacEditTest, ReplaceNextUndoCaretIsMatch)
+{
+	SetText(u"abc\r\nxyTODO z");
+	m_doc->SetUndoCaret(Position{ 0, 0 });
+	ReplaceOptions options;
+	EXPECT_EQ(1, m_doc->ReplaceNext(u"todo", u"XX", options, SearchView{}).count);
+	EXPECT_EQ(u"abc\r\nxyXX z", m_doc->GetText());
+	Position caret{};
+	ASSERT_EQ(Result::Ok, m_doc->Undo(&caret));
+	EXPECT_EQ((Position{ 1, 2 }), caret);
+}
+
 // 第 70 步（差異表 15）：マクロの ChangeTabWidth は 64 以上を受け付けない（原版 v2.4.3：タイプ別設定の TAB 幅に戻る）
 // 第 70 步（差異表 36・41）：指定桁縦線・ノート線のオフセットを画面に渡す、文字コードの短い名前
 TEST_F(MacEditTest, ViewSettingsVerticalLinesAndNoteLine)

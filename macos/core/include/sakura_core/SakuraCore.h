@@ -2351,6 +2351,16 @@ public:
 		（原版：何も変えなかった逆インデント・マージ・単語の左端まで削除も CMoveCaretOpe で 1 歩になる）
 	*/
 	void RecordCaretStep(const Position& caret);
+	/*!
+		第 85 步：何も変えなくても文書を変更ありにする（原版 Command_INDENT・Command_UNINDENT の最初の SetModified(true)）。
+		取り消して保存した時点に戻れば変更なしに戻る（COpeBuf の位置で決まる）
+	*/
+	void MarkModified();
+	/*!
+		第 85 步：空の文字列の挿入を取り消しの 1 歩として記録する（原版 Command_INSTEXT → InsertData_CEditView は空でも CInsertOpe を足す）。
+		文字は変わらないが、文書は変更ありになり、取り消すと at に戻る
+	*/
+	void InsertEmpty(const Position& at);
 
 	/*!
 		加到文档的最后，不记入撤销（第 43 步：Grep 的结果。原版 Command_ADDTAIL，Grep 中 m_bDoing_UndoRedo）。

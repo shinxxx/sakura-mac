@@ -3073,6 +3073,19 @@ void Document::RecordCaretStep(const Position& caret)
 	if (bOwnBlock && d.editDepth <= 0) d.CommitBlock();
 }
 
+void Document::MarkModified()
+{
+	m_impl->modified = true;
+}
+
+void Document::InsertEmpty(const Position& at)
+{
+	auto& d = *m_impl;
+	if (!d.IsValidPosition(at)) return;
+	const CLogicPoint pt = ToLogic(at);
+	d.ReplaceWithUndo(CLogicRange(pt, pt), nullptr, 0);
+}
+
 bool Document::CanUndo() const { return m_impl->opeBuf.IsEnableUndo(); }
 bool Document::CanRedo() const { return m_impl->opeBuf.IsEnableRedo(); }
 bool Document::HasOpenEdit() const { return m_impl->pOpeBlk && 0 < m_impl->pOpeBlk->GetNum(); }
@@ -5758,6 +5771,9 @@ CLogicRange LineRange(const CDocLineMgr& lines, CLogicInt nLine)
 ReplaceResult Document::ReplaceNext(const Text& key, const Text& replacement, const ReplaceOptions& options, const SearchView& view)
 {
 	auto& d = *m_impl;
+	// 第 85 步：原版 Command_REPLACE は検索でキャレットを一致の位置（挿入・行削除では置き換える範囲の始め）へ動かしてから置き換えるので、
+	// 取り消すと置換した位置に戻る。命令の前のカーソル（SetUndoCaret）は入れない
+	const SuppressUndoCaret suppressUndoCaret(d);
 	ReplaceResult r;
 	// 選択があれば、その先頭にカーソルを移して選択を解除（原版 Command_LEFT）
 	const SearchView start{ view.selection ? view.selection->from : view.caret, std::nullopt };

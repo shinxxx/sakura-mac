@@ -1731,6 +1731,10 @@ NS_SWIFT_NAME(EditorDocument)
 - (void)setUndoCaret:(ECPosition)caret NS_SWIFT_NAME(setUndoCaret(_:));
 //! 第 70 步：カーソル位置だけの取り消しの 1 歩（何も変えなかった逆インデント等。原版 CMoveCaretOpe）
 - (void)recordCaretStep:(ECPosition)caret NS_SWIFT_NAME(recordCaretStep(_:));
+//! 第 85 步：何も変えなくても文書を変更ありにする（原版 Command_UNINDENT の SetModified(true)）
+- (void)markModified;
+//! 第 85 步：空の文字列の挿入を取り消しの 1 歩として記録する（原版 Command_INSTEXT の空の CInsertOpe）
+- (void)insertEmptyAt:(ECPosition)position NS_SWIFT_NAME(insertEmpty(at:));
 
 @property (readonly) BOOL canUndo;
 @property (readonly) BOOL canRedo;
