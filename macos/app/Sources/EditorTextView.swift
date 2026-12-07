@@ -1015,10 +1015,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 第 78・80 步：改行のある行の行末より右のキャレット・選択の起点は、原版ではロジック位置が改行の後ろ（次の行の頭）。
         // 選択は改行を含む（上・行頭へ伸ばすと改行から、下へ伸ばすと次の行の頭から。コピーは改行で終わる・切り取りは次の行とつながる）。
         // クリック・F6 の直後は起点もキャレットも行末より右の同じ所で、選択はない
-        let from = selectionAnchorLayout.flatMap(afterEolPosition) ?? anchor
-        let to = caretLayoutOverride.flatMap(afterEolPosition) ?? caret
+        // 改行文字の上（行の幅 + 1 点など。MoveCursor の行末より右の桁）は、選択の終わりなら改行を含め、始まりなら行末（その行も選択に入る。第 76 步）
+        var caretLater = true
+        if selectionAnchorLayout != nil || caretLayoutOverride != nil, let a = selectionAnchorLayoutPosition {
+            let c = caretLayout
+            caretLater = a.line < c.line || (a.line == c.line && a.x < c.x)
+        }
+        let from = effectiveSelectionEnd(selectionAnchorLayout, anchor, later: !caretLater)
+        let to = effectiveSelectionEnd(caretLayoutOverride, caret, later: caretLater)
         guard !Self.same(from, to) else { return nil }
         return Self.less(from, to) ? EditorRange(from: from, to: to) : EditorRange(from: to, to: from)
+    }
+
+    /// 第 80 步：選択の端のロジック位置。改行のある行の行末より右なら改行の後ろ（改行文字の上で選択の始まりのときは行末）
+    private func effectiveSelectionEnd(_ layout: EditorLayoutPosition?, _ logic: EditorPosition, later: Bool) -> EditorPosition {
+        guard let layout, let next = afterEolPosition(layout) else { return logic }
+        if later || layout.x >= Int(row(layout.line).xs.last ?? 0) + layoutUnit { return next }
+        return logic
     }
 
     /// 第 80 步：改行のある行の行末より右のレイアウト位置のロジック位置（原版 LayoutToLogic：改行の後ろ = 次の行の頭）。
