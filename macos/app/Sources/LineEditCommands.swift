@@ -192,13 +192,17 @@ extension EditorTextView {
     /// 原版 DeleteData の CMoveCaretOpe）。フリーカーソルでは消した後のキャレットは同じレイアウト位置（原版は行末に収めない）
     func deleteLayoutLineKeepingCaret(_ position: EditorLayoutPosition) {
         let raw = caretLayoutOverride != nil ? caretLogicRaw : nil
+        document.beginEdit()
         edit {
             if let raw { document.appendMoveCaret(raw) }
             return document.deleteLayoutLine(position.line, x: position.x)
         }
-        if isFreeCursorMode, position.line < document.layoutLineCount {
-            setCaretLayout(position)
+        if position.line < document.layoutLineCount {
+            if isFreeCursorMode { setCaretLayout(position) }
+            // 第 85 步：最後にキャレット位置（原版 Command_DELETE_LINE の CMoveCaretOpe）。やり直すと命令の後の位置（同じ桁）
+            document.appendMoveCaret(caretLogicRaw)
         }
+        document.endEdit()
     }
 
     /// 行の二重化（F_DUPLICATELINE）：選択を解除して、カーソルの排版行をその前に入れる。カーソルは次の行の同じ位置
@@ -214,13 +218,18 @@ extension EditorTextView {
         // 取り消したら命令の前のロジック位置（原版の最初の CMoveCaretOpe(GetCaretLogicPos())）
         let override = caretLayoutOverride
         let raw = caretLogicRaw
+        document.beginEdit()
+        var duplicated = false
         edit {
             if override != nil { document.appendMoveCaret(raw) }
             var newCaret = caret
-            _ = document.duplicateLayoutLine(position, caret: &newCaret)
+            duplicated = document.duplicateLayoutLine(position, caret: &newCaret)
             return newCaret
         }
         if let override { setCaretLayout(EditorLayoutPosition(line: override.line + 1, x: override.x)) }
+        // 第 85 步：最後にキャレット位置（原版 Command_DUPLICATELINE の最後の CMoveCaretOpe）。やり直すと次の行の同じ桁
+        if duplicated { document.appendMoveCaret(caretLogicRaw) }
+        document.endEdit()
     }
 
     // MARK: - SPACE インデント
@@ -269,8 +278,13 @@ extension EditorTextView {
         }
         let rows = selectedRows(selected)
         let changed = indentRows(top: rows.top) { document.unindentLines(from: rows.top, to: rows.bottom, character: character) }
-        // 第 70 步：何も削らなくても取り消しの 1 歩になる（原版 Command_INDENT の最後の CMoveCaretOpe）
-        if !changed { document.recordCaretStep(caret) }
+        // 第 70 步：何も削らなくても取り消しの 1 歩になる（原版 Command_INDENT の最後の CMoveCaretOpe）。
+        // 第 85 步：文書は変更ありになる（原版 Command_UNINDENT の最初の SetModified(true)）
+        if !changed {
+            document.recordCaretStep(caret)
+            document.markModified()
+            notifyModifiedOnly()
+        }
     }
 
     /// 一文字入力（原版 Command_WCHAR）。命令の中の入力なのでキーマクロには記録しない（命令のほうを記録する）
@@ -375,9 +389,13 @@ extension EditorTextView {
             needsDisplay = true
             return
         }
-        guard let selected = selection,
-              document.sortLines(selected, ascending: ascending, block: &block) else { return }
+        guard let selected = selection else { return }
+        document.beginEdit()
+        defer { document.endEdit() }
+        guard document.sortLines(selected, ascending: ascending, block: &block) else { return }
         restoreLineSelection(block, caretRow: caretRow)
+        // 第 85 步：最後にキャレット位置（原版 Command_SORT の最後の CMoveCaretOpe）。やり直すと命令の後のキャレット
+        document.appendMoveCaret(caretLogicRaw)
     }
 
     /// 選択行のマージ（F_MERGE。原版 Command_MERGE）：連続する同じ行を 1 行にまとめて、何行減ったかを知らせる。
@@ -386,10 +404,16 @@ extension EditorTextView {
         guard !hasMarkedText(), let selected = selection else { return }
         let caretRow = caretRowAndIndex.row
         var block = EditorLineBlock()
-        guard document.mergeLines(selected, block: &block) else { return }
+        document.beginEdit()
+        guard document.mergeLines(selected, block: &block) else {
+            document.endEdit()
+            return
+        }
         restoreLineSelection(block, caretRow: caretRow)
-        // 第 70 步：マージする行がなくても取り消しの 1 歩になる（原版 Command_MERGE の最後の CMoveCaretOpe）
-        if block.removed == 0 { document.recordCaretStep(caret) }
+        // 第 70 步：マージする行がなくても取り消しの 1 歩になる。第 85 步：マージしたときも最後にキャレット位置
+        // （原版 Command_MERGE の最後の CMoveCaretOpe。やり直すと命令の後のキャレット）
+        document.appendMoveCaret(caretLogicRaw)
+        document.endEdit()
         if block.removed != 0 {
             Self.showMessage(String(format: L10n.tr("%d行をマージしました。", comment: "STR_ERR_DLGEDITVWCMDNW7"), block.removed))
         } else {

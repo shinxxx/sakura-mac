@@ -279,7 +279,7 @@ enum MacroHost {
                 return error(L10n.tr("引数(文字列)が指定されていません．", comment: "STR_ERR_DLGMACRO04"))
             }
             switch code {
-            case Code.insText: view.macroInsertText(text)
+            case Code.insText: view.macroInsertText(text, recordEmpty: true)
             case Code.addTail: view.macroAddTail(text)
             default: view.insertBoxText(text)	// 第 65 步：矩形テキスト挿入（原版 Command_INSBOXTEXT）
             }
@@ -866,7 +866,8 @@ extension EditorTextView {
     }
 
     /// テキストを貼り付け（原版 Command_INSTEXT）：選択範囲を置き換え、カーソルは挿入した文字の後
-    func macroInsertText(_ text: String) {
+    /// recordEmpty：InsText の空の文字列も取り消しの 1 歩（第 85 步）。InsFile の空のファイルは何もしない（原版 Command_INSFILE は行ごとに INSTEXT）
+    func macroInsertText(_ text: String, recordEmpty: Bool = false) {
         // 第 70 步（差異表 3）：矩形選択中は各行に最初の行を入れる（原版 Command_INSTEXT → Command_INDENT）
         if let box = boxRange {
             indentBox(box, text: Self.firstLine(text), kind: .none)
@@ -878,6 +879,12 @@ extension EditorTextView {
             let end = document.insert(text, atLayout: o)
             textChanged()
             setCaretLayout(end)
+            return
+        }
+        // 第 85 步：空の文字列でも取り消しの 1 歩になり、文書は変更あり（原版 InsertData_CEditView は空でも CInsertOpe を足す）
+        if text.isEmpty, recordEmpty, selection == nil {
+            document.insertEmpty(at: caret)
+            textChanged()
             return
         }
         document.beginEdit()
@@ -1021,7 +1028,7 @@ extension EditorTextView {
     var macroIsTextSelected: Int {
         if isBoxSelection { return validBoxRange != nil ? 2 : 0 }	// 第 83 步：起点に戻って選択が解除されたら 0
         guard selectionAnchor != nil else { return 0 }
-        if hasSelection || selectingLock || emptySelectionKept { return 1 }
+        if hasSelection || (selectingLock && !lockedSelectionCleared) || emptySelectionKept { return 1 }
         if let anchor = selectionAnchorLayoutPosition, anchor.line != caretLayout.line || anchor.x != caretLayout.x { return 1 }
         return 0
     }

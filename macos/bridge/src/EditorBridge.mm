@@ -2433,6 +2433,8 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 - (void)appendMoveCaret:(ECPosition)caret { _doc->AppendMoveCaret(ToCore(caret)); }
 - (void)setUndoCaret:(ECPosition)caret { _doc->SetUndoCaret(ToCore(caret)); }
 - (void)recordCaretStep:(ECPosition)caret { _doc->RecordCaretStep(ToCore(caret)); }
+- (void)markModified { _doc->MarkModified(); }
+- (void)insertEmptyAt:(ECPosition)position { _doc->InsertEmpty(ToCore(position)); }
 - (BOOL)canUndo { return _doc->CanUndo() ? YES : NO; }
 - (BOOL)canRedo { return _doc->CanRedo() ? YES : NO; }
 - (BOOL)hasOpenEdit { return _doc->HasOpenEdit() ? YES : NO; }

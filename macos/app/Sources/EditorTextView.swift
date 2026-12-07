@@ -338,7 +338,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 选择的起点（逻辑位置）。nil 时没有选择。普通选择是起点到光标之间（原版 CViewSelect）
     var selectionAnchor: EditorPosition? {
         didSet {
-            selectionAnchorLayout = nil; emptySelectionKept = false; selectAllEnd = nil
+            selectionAnchorLayout = nil; emptySelectionKept = false; selectAllEnd = nil; lockedSelectionCleared = false
             selectionEndBeyondText = nil	// 第 76 步：前の命令の値が残って、たまたま同じ起点・キャレットで使われないように
         }
     }
@@ -348,6 +348,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 70 步：幅 0 の選択が有効（原版 m_sSelect が始点＝終点のまま IsValid。文書の最後での Down_Sel、正規表現の幅 0 の一致）。
     /// マクロの IsTextSelected・GetSelectLineFrom 等が使う。起点が変わると消える
     var emptySelectionKept = false
+    /// 第 85 步：選択中にキャレットが起点に戻って選択が解除された（原版 m_sSelect.Clear(-1)）。範囲選択の固定（F6）が続いていても
+    /// マクロの IsTextSelected は 0。起点が変わると消える
+    var lockedSelectionCleared = false
     /// 第 65 步：選択の終わりが文書の外（最後の行の次の行の先頭）になったとき（selectRows）
     var selectionEndBeyondText: (anchor: EditorPosition, caret: EditorPosition, to: EditorLayoutPosition)?
     /// 矩形选择（原版 Alt+拖动，Mac 版 Option+拖动）
@@ -2154,6 +2157,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         other.boxAnchor = boxAnchor
         other.boxEnd = boxEnd
         other.selectingLock = selectingLock
+        other.lockedSelectionCleared = lockedSelectionCleared
         other.contentDidChange(keepCaches: true)
         other.scroll(origin ?? visibleRect.origin)
         other.needsDisplay = true
@@ -2167,6 +2171,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         clearSelection()
         contentDidChange()
         if macroBatchDepth > 0 { return }	// 第 72 步：マクロが終わってから
+        onChange?()
+    }
+
+    /// 第 85 步：文字は変わらず、文書の変更の印だけが変わったとき（タイトルの「(更新)」）。選択はそのまま
+    func notifyModifiedOnly() {
+        if macroBatchDepth > 0 { return }
         onChange?()
     }
 
@@ -2209,12 +2219,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let anchor = (isBoxSelection ? nil : selectionAnchor) ?? caret
         // 第 66 步：起点はキャレットのレイアウト位置（行末より右のこともある。原版 BeginSelectArea）
         let anchorLayout = starting ? caretLayoutOverride : selectionAnchorLayout
+        let before = caretLayout
         isBoxSelection = false
         extendingSelection = true
         move()
         extendingSelection = false
         selectionAnchor = anchor
         selectionAnchorLayout = anchorLayout
+        // 第 85 步：選択中にキャレットが動いて起点に戻ったら選択なし（原版 ChangeSelectAreaByCurrentCursorTEST の Clear(-1)）。
+        // 範囲選択の固定（F6）中でもマクロの IsTextSelected は 0。動かなかったとき（上下の端）は変えない
+        let after = caretLayout
+        if !starting, after.line != before.line || after.x != before.x,
+           let a = selectionAnchorLayoutPosition, a.line == after.line, a.x == after.x {
+            lockedSelectionCleared = true
+        }
         needsDisplay = true
     }
 
@@ -2826,6 +2844,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             indentBox(box, text: Self.firstLine(text), kind: .none)
             return
         }
+        guard linePaste else {
+            insertClipboardTextBody(text, linePaste: false)
+            return
+        }
+        // 第 85 步：ラインモード貼り付けは最後にキャレット位置（原版 Command_INSTEXT の 2 つ目の CMoveCaretOpe）。
+        // やり直すと元の桁（貼り付けた行の次の行）
+        document.beginEdit()
+        insertClipboardTextBody(text, linePaste: true)
+        document.appendMoveCaret(caretLogicRaw)
+        document.endEdit()
+    }
+
+    private func insertClipboardTextBody(_ text: String, linePaste: Bool) {
         // 第 78 步：行末より右のキャレット（フリーカーソル）では空白で埋めてから貼り付け（原版 Command_INSTEXT → InsertData_CEditView）
         if !linePaste, selection == nil, let o = caretLayoutOverride, isBeyondLineEnd(o) {
             let end = document.insert(text, atLayout: o)
