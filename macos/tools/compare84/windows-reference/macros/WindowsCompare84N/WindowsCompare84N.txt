@@ -1,0 +1,517 @@
+charMid=line1 alpha<CRLF>liZne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[2] mod=1
+charMid.seq=1,2,1,1,1,1,1,1,1,1
+charMid.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=0
+charMid.redo=line1 alpha<CRLF>liZne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[2] mod=1
+charMid.save=line1 alpha<CRLF>liZne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[] mod=0
+charMid.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[2] mod=1
+charHead=line1 alpha<CRLF>Zline2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[2] mod=1
+charHead.seq=3,4,3,3,3,3,3,3,3,3
+charHead.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=0
+charHead.redo=line1 alpha<CRLF>Zline2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[2] mod=1
+charHead.save=line1 alpha<CRLF>Zline2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[] mod=0
+charHead.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[2] mod=1
+charEOF=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>lastZ @10:6 nosel B[2,5,9] M[10] mod=1
+charEOF.seq=5,5,5,5,5,5,5,5,5,6
+charEOF.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[2,5,9] M[] mod=0
+charEOF.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>lastZ @10:6 nosel B[2,5,9] M[10] mod=1
+charEOF.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>lastZ @10:6 nosel B[2,5,9] M[] mod=0
+charEOF.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[2,5,9] M[10] mod=1
+enterHead=line1 alpha<CRLF><CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[3,6,10] M[2] mod=1
+enterHead.seq=7,8,7,7,7,7,7,7,7,7,7
+enterHead.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=0
+enterHead.redo=line1 alpha<CRLF><CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[3,6,10] M[2] mod=1
+enterHead.save=line1 alpha<CRLF><CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[3,6,10] M[] mod=0
+enterHead.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=1
+enterMid=line1 alpha<CRLF>lin<CRLF>e2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,6,10] M[2,3] mod=1
+enterMid.seq=9,10,10,9,9,9,9,9,9,9,9
+enterMid.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[] mod=0
+enterMid.redo=line1 alpha<CRLF>lin<CRLF>e2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,6,10] M[2,3] mod=1
+enterMid.save=line1 alpha<CRLF>lin<CRLF>e2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,6,10] M[] mod=0
+enterMid.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[2] mod=1
+enterEnd=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,6,10] M[2,3] mod=1
+enterEnd.seq=11,12,12,11,11,11,11,11,11,11,11
+enterEnd.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,5,9] M[] mod=0
+enterEnd.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,6,10] M[2,3] mod=1
+enterEnd.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,6,10] M[] mod=0
+enterEnd.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,5,9] M[2] mod=1
+enterEmpty=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:1 nosel B[2,6,10] M[3] mod=1
+enterEmpty.seq=13,13,14,13,13,13,13,13,13,13,13
+enterEmpty.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,5,9] M[] mod=0
+enterEmpty.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:1 nosel B[2,6,10] M[3] mod=1
+enterEmpty.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:1 nosel B[2,6,10] M[] mod=0
+enterEmpty.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,5,9] M[] mod=1
+enterEnd9=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF><CRLF>last @10:1 nosel B[2,5,9] M[9,10] mod=1
+enterEnd9.seq=15,15,15,15,15,15,15,15,16,16,15
+enterEnd9.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @9:11 nosel B[2,5,9] M[] mod=0
+enterEnd9.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF><CRLF>last @10:1 nosel B[2,5,9] M[9,10] mod=1
+enterEnd9.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF><CRLF>last @10:1 nosel B[2,5,9] M[] mod=0
+enterEnd9.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @9:11 nosel B[2,5,9] M[9] mod=1
+enterEOF=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last<CRLF> @11:1 nosel B[2,5,9] M[10] mod=1
+enterEOF.seq=17,17,17,17,17,17,17,17,17,18
+enterEOF.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[2,5,9] M[] mod=0
+enterEOF.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last<CRLF> @11:1 nosel B[2,5,9] M[10] mod=1
+enterEOF.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last<CRLF> @11:1 nosel B[2,5,9] M[] mod=0
+enterEOF.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[2,5,9] M[10] mod=1
+bsHead2=line1 alphaline2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[4,8] M[1] mod=1
+bsHead2.seq=20,19,19,19,19,19,19,19,19
+bsHead2.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[5,9] M[] mod=0
+bsHead2.redo=line1 alphaline2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[4,8] M[1] mod=1
+bsHead2.save=line1 alphaline2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[4,8] M[] mod=0
+bsHead2.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[5,9] M[1,2] mod=1
+bsHead3=line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,4,8] M[2] mod=1
+bsHead3.seq=21,22,21,21,21,21,21,21,21
+bsHead3.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,5,9] M[] mod=0
+bsHead3.redo=line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,4,8] M[2] mod=1
+bsHead3.save=line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,4,8] M[] mod=0
+bsHead3.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,5,9] M[2,3] mod=1
+bsHead6=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todoline6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:11 nosel B[2,5,8] M[5] mod=1
+bsHead6.seq=23,23,23,23,24,23,23,23,23
+bsHead6.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,5,9] M[] mod=0
+bsHead6.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todoline6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:11 nosel B[2,5,8] M[5] mod=1
+bsHead6.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todoline6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:11 nosel B[2,5,8] M[] mod=0
+bsHead6.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,5,9] M[5,6] mod=1
+bsMid=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>lne5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:2 nosel B[2,5,9] M[5] mod=1
+bsMid.seq=25,25,25,25,26,25,25,25,25,25
+bsMid.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:3 nosel B[2,5,9] M[] mod=0
+bsMid.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>lne5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:2 nosel B[2,5,9] M[5] mod=1
+bsMid.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>lne5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:2 nosel B[2,5,9] M[] mod=0
+bsMid.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:3 nosel B[2,5,9] M[5] mod=1
+delEnd1=line1 alphaline2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[4,8] M[1] mod=1
+delEnd1.seq=28,27,27,27,27,27,27,27,27
+delEnd1.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[5,9] M[] mod=0
+delEnd1.redo=line1 alphaline2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[4,8] M[1] mod=1
+delEnd1.save=line1 alphaline2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[4,8] M[] mod=0
+delEnd1.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[5,9] M[1,2] mod=1
+delEnd2=line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,4,8] M[2] mod=1
+delEnd2.seq=29,30,29,29,29,29,29,29,29
+delEnd2.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,5,9] M[] mod=0
+delEnd2.redo=line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,4,8] M[2] mod=1
+delEnd2.save=line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,4,8] M[] mod=0
+delEnd2.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:16 nosel B[2,5,9] M[2,3] mod=1
+delEnd9=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODOlast @9:11 nosel B[2,5,9] M[9] mod=1
+delEnd9.seq=31,31,31,31,31,31,31,31,32
+delEnd9.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @9:11 nosel B[2,5,9] M[] mod=0
+delEnd9.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODOlast @9:11 nosel B[2,5,9] M[9] mod=1
+delEnd9.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODOlast @9:11 nosel B[2,5,9] M[] mod=0
+delEnd9.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @9:11 nosel B[2,5,9] M[9,10] mod=1
+delEmpty3=line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,4,8] M[] mod=1
+delEmpty3.seq=33,33,33,33,33,33,33,33,33
+delEmpty3.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,5,9] M[] mod=0
+delEmpty3.redo=line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,4,8] M[] mod=1
+delEmpty3.save=line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,4,8] M[] mod=0
+delEmpty3.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[2,5,9] M[3] mod=1
+DeleteLine2=line1 alpha<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[4,8] M[] mod=1
+DeleteLine2.seq=35,35,35,35,35,35,35,35,35
+DeleteLine2.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[5,9] M[] mod=0
+DeleteLine2.redo=line1 alpha<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[4,8] M[] mod=1
+DeleteLine2.save=line1 alpha<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[4,8] M[] mod=0
+DeleteLine2.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[5,9] M[2] mod=1
+DeleteLine4=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:3 nosel B[2,4,8] M[] mod=1
+DeleteLine4.seq=37,37,37,37,37,37,37,37,37
+DeleteLine4.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:3 nosel B[2,5,9] M[] mod=0
+DeleteLine4.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:3 nosel B[2,4,8] M[] mod=1
+DeleteLine4.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:3 nosel B[2,4,8] M[] mod=0
+DeleteLine4.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:3 nosel B[2,5,9] M[4] mod=1
+DeleteLine10=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF> @10:1 nosel B[2,5,9] M[] mod=1
+DeleteLine10.seq=39,39,39,39,39,39,39,39,39
+DeleteLine10.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:1 nosel B[2,5,9] M[] mod=0
+DeleteLine10.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF> @10:1 nosel B[2,5,9] M[] mod=1
+DeleteLine10.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF> @10:1 nosel B[2,5,9] M[] mod=0
+DeleteLine10.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:1 nosel B[2,5,9] M[10] mod=1
+CutLine5=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,8] M[] mod=1
+CutLine5.seq=41,41,41,41,41,41,41,41,41
+CutLine5.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,9] M[] mod=0
+CutLine5.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,8] M[] mod=1
+CutLine5.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,8] M[] mod=0
+CutLine5.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,9] M[5] mod=1
+DuplicateLine2=line1 alpha<CRLF>line2 TODO beta<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:3 nosel B[3,6,10] M[2] mod=1
+DuplicateLine2.seq=43,44,43,43,43,43,43,43,43,43,43
+DuplicateLine2.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=0
+DuplicateLine2.redo=line1 alpha<CRLF>line2 TODO beta<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:3 nosel B[3,6,10] M[2] mod=1
+DuplicateLine2.save=line1 alpha<CRLF>line2 TODO beta<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:3 nosel B[3,6,10] M[] mod=0
+DuplicateLine2.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=1
+DuplicateLine10=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last<CRLF>last @11:2 nosel B[2,5,9] M[10] mod=1
+DuplicateLine10.seq=45,45,45,45,45,45,45,45,45,46,45
+DuplicateLine10.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:2 nosel B[2,5,9] M[] mod=0
+DuplicateLine10.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last<CRLF>last @11:2 nosel B[2,5,9] M[10] mod=1
+DuplicateLine10.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last<CRLF>last @11:2 nosel B[2,5,9] M[] mod=0
+DuplicateLine10.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:2 nosel B[2,5,9] M[] mod=1
+LineCutToEnd2=line1 alpha<CRLF>line2<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:6 nosel B[2,5,9] M[2] mod=1
+LineCutToEnd2.seq=47,48,47,47,47,47,47,47,47,47
+LineCutToEnd2.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:6 nosel B[2,5,9] M[] mod=0
+LineCutToEnd2.redo=line1 alpha<CRLF>line2<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:6 nosel B[2,5,9] M[2] mod=1
+LineCutToEnd2.save=line1 alpha<CRLF>line2<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:6 nosel B[2,5,9] M[] mod=0
+LineCutToEnd2.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:6 nosel B[2,5,9] M[2] mod=1
+LineDeleteToStart2=line1 alpha<CRLF> TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[2] mod=1
+LineDeleteToStart2.seq=49,50,49,49,49,49,49,49,49,49
+LineDeleteToStart2.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:6 nosel B[2,5,9] M[] mod=0
+LineDeleteToStart2.redo=line1 alpha<CRLF> TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[2] mod=1
+LineDeleteToStart2.save=line1 alpha<CRLF> TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=0
+LineDeleteToStart2.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:6 nosel B[2,5,9] M[2] mod=1
+insText2=line1 alpha<CRLF>liX<CRLF>Yne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:2 nosel B[2,6,10] M[2,3] mod=1
+insText2.seq=51,52,52,51,51,51,51,51,51,51,51
+insText2.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=0
+insText2.redo=line1 alpha<CRLF>liX<CRLF>Yne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:2 nosel B[2,6,10] M[2,3] mod=1
+insText2.save=line1 alpha<CRLF>liX<CRLF>Yne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:2 nosel B[2,6,10] M[] mod=0
+insText2.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[2] mod=1
+insTextHead=line1 alpha<CRLF>X<CRLF>Y<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:1 nosel B[4,7,11] M[2,3] mod=1
+insTextHead.seq=53,54,54,53,53,53,53,53,53,53,53,53
+insTextHead.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=0
+insTextHead.redo=line1 alpha<CRLF>X<CRLF>Y<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:1 nosel B[4,7,11] M[2,3] mod=1
+insTextHead.save=line1 alpha<CRLF>X<CRLF>Y<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:1 nosel B[4,7,11] M[] mod=0
+insTextHead.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=1
+insTextEnd1=line1 alpha<CRLF>N<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[3,6,10] M[1,2] mod=1
+insTextEnd1.seq=56,56,55,55,55,55,55,55,55,55,55
+insTextEnd1.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[2,5,9] M[] mod=0
+insTextEnd1.redo=line1 alpha<CRLF>N<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[3,6,10] M[1,2] mod=1
+insTextEnd1.save=line1 alpha<CRLF>N<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[3,6,10] M[] mod=0
+insTextEnd1.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:12 nosel B[2,5,9] M[1] mod=1
+insTextSame=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=1
+insTextSame.seq=57,57,57,57,57,57,57,57,57,57
+insTextSame.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=0
+insTextSame.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=1
+insTextSame.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=0
+insTextSame.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=1
+pasteLine2=line1 alpha<CRLF>L<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:3 nosel B[3,6,10] M[2] mod=1
+pasteLine2.seq=59,60,59,59,59,59,59,59,59,59,59
+pasteLine2.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=0
+pasteLine2.redo=line1 alpha<CRLF>L<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:3 nosel B[3,6,10] M[2] mod=1
+pasteLine2.save=line1 alpha<CRLF>L<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:3 nosel B[3,6,10] M[] mod=0
+pasteLine2.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=1
+paste2=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>P1<CRLF>P2line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:3 nosel B[2,5,10] M[5,6] mod=1
+paste2.seq=61,61,61,61,62,62,61,61,61,61,61
+paste2.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,9] M[] mod=0
+paste2.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>P1<CRLF>P2line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:3 nosel B[2,10] M[5,6] mod=1
+paste2.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>P1<CRLF>P2line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:3 nosel B[2,10] M[] mod=0
+paste2.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,9] M[5] mod=1
+selDelMid=line1 alpha<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,6] M[2] mod=1
+selDelMid.seq=63,64,63,63,63,63,63
+selDelMid.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:3 nosel B[2,9] M[] mod=0
+selDelMid.redo=line1 alpha<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,6] M[2] mod=1
+selDelMid.save=line1 alpha<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,6] M[] mod=0
+selDelMid.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:3 nosel B[2,9] M[2,3,4,5] mod=1
+selDelLines=line1 alpha<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[3,7] M[] mod=1
+selDelLines.seq=65,65,65,65,65,65,65,65
+selDelLines.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:1 nosel B[5,9] M[] mod=0
+selDelLines.redo=line1 alpha<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[3,7] M[] mod=1
+selDelLines.save=line1 alpha<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[3,7] M[] mod=0
+selDelLines.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @4:1 nosel B[5,9] M[2,3] mod=1
+selDelTail=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF> @8:1 nosel B[2,5] M[] mod=1
+selDelTail.seq=67,67,67,67,67,67,67
+selDelTail.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[2,5] M[] mod=0
+selDelTail.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF> @8:1 nosel B[2,5] M[] mod=1
+selDelTail.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF> @8:1 nosel B[2,5] M[] mod=0
+selDelTail.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[2,5] M[8,9,10] mod=1
+selDelAll= @1:1 nosel B[] M[] mod=1
+selDelAll.seq=
+selDelAll.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[] mod=0
+selDelAll.redo= @1:1 nosel B[] M[] mod=1
+selDelAll.save= @1:1 nosel B[] M[] mod=0
+selDelAll.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+selReplace=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>R<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,8] M[4] mod=1
+selReplace.seq=71,71,71,72,71,71,71,71,71
+selReplace.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,9] M[] mod=0
+selReplace.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>R<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,8] M[4] mod=1
+selReplace.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>R<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:1 nosel B[2,8] M[] mod=0
+selReplace.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,9] M[4,5] mod=1
+selCharLine=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>Zline6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:2 nosel B[2,8] M[5] mod=1
+selCharLine.seq=73,73,73,73,74,73,73,73,73
+selCharLine.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,9] M[] mod=0
+selCharLine.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>Zline6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:2 nosel B[2,8] M[5] mod=1
+selCharLine.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>Zline6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:2 nosel B[2,8] M[] mod=0
+selCharLine.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,9] M[5,6] mod=1
+SortAscAll=<CRLF><CRLF>line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF>line9 TODO<CRLF>last @1:1 sel1(1:1-10:1) B[] M[1,2,3,4,5,6,7,8,9] mod=1
+SortAscAll.seq=76,76,76,76,76,76,76,76,76,75
+SortAscAll.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[] mod=0
+SortAscAll.redo=<CRLF><CRLF>line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[1,2,3,4,5,6,7,8,9] mod=1
+SortAscAll.save=<CRLF><CRLF>line1 alpha<CRLF>line2 TODO beta<CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[] mod=0
+SortAscAll.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[1,2,3,4,5,6,7,8,9] mod=1
+SortDesc2to6=line1 alpha<CRLF>line6<TAB>gamma<CRLF>line5 todo<CRLF>line4 あいう<CRLF>line2 TODO beta<CRLF><CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @7:1 sel1(2:1-7:1) B[9] M[2,3,4,5,6] mod=1
+SortDesc2to6.seq=77,78,78,78,78,78,77,77,77,77
+SortDesc2to6.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @7:1 nosel B[9] M[] mod=0
+SortDesc2to6.redo=line1 alpha<CRLF>line6<TAB>gamma<CRLF>line5 todo<CRLF>line4 あいう<CRLF>line2 TODO beta<CRLF><CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @7:1 nosel B[9] M[2,3,4,5,6] mod=1
+SortDesc2to6.save=line1 alpha<CRLF>line6<TAB>gamma<CRLF>line5 todo<CRLF>line4 あいう<CRLF>line2 TODO beta<CRLF><CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @7:1 nosel B[9] M[] mod=0
+SortDesc2to6.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @7:1 nosel B[9] M[2,3,4,5,6] mod=1
+MergeAll=a<CRLF>b<CRLF>c @3:1 sel1(1:1-3:1) B[] M[1,2] mod=1
+MergeAll.seq=82,82,81
+MergeAll.undo=a<CRLF>b<CRLF>b<CRLF>c @3:1 nosel B[] M[] mod=0
+MergeAll.redo=a<CRLF>b<CRLF>c @3:1 nosel B[] M[1,2] mod=1
+MergeAll.save=a<CRLF>b<CRLF>c @3:1 nosel B[] M[] mod=0
+MergeAll.saveUndo=a<CRLF>b<CRLF>b<CRLF>c @3:1 nosel B[] M[1,2,3] mod=1
+IndentTab=line1 alpha<CRLF><TAB>line2 TODO beta<CRLF><CRLF><TAB>line4 あいう<CRLF><TAB>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 sel1(2:1-6:1) B[2,5,9] M[2,4,5] mod=1
+IndentTab.seq=83,84,83,84,84,83,83,83,83,83
+IndentTab.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=0
+IndentTab.redo=line1 alpha<CRLF><TAB>line2 TODO beta<CRLF><CRLF><TAB>line4 あいう<CRLF><TAB>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,5,9] M[2,4,5] mod=1
+IndentTab.save=line1 alpha<CRLF><TAB>line2 TODO beta<CRLF><CRLF><TAB>line4 あいう<CRLF><TAB>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,5,9] M[] mod=0
+IndentTab.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[2,4,5] mod=1
+UnindentNone=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 sel1(2:1-6:1) B[2,5,9] M[] mod=1
+UnindentNone.seq=85,85,85,85,85,85,85,85,85,85
+UnindentNone.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,5,9] M[] mod=0
+UnindentNone.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,5,9] M[] mod=1
+UnindentNone.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,5,9] M[] mod=0
+UnindentNone.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @6:1 nosel B[2,5,9] M[] mod=1
+ToUpperAll=LINE1 ALPHA<CRLF>LINE2 TODO BETA<CRLF><CRLF>LINE4 あいう<CRLF>LINE5 TODO<CRLF>LINE6<TAB>GAMMA<CRLF>LINE7<CRLF><CRLF>LINE9 TODO<CRLF>LAST @10:5 sel1(1:1-10:29) B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+ToUpperAll.seq=88,88,88,88,88,88,88,88,88,88
+ToUpperAll.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[] mod=0
+ToUpperAll.redo=LINE1 ALPHA<CRLF>LINE2 TODO BETA<CRLF><CRLF>LINE4 あいう<CRLF>LINE5 TODO<CRLF>LINE6<TAB>GAMMA<CRLF>LINE7<CRLF><CRLF>LINE9 TODO<CRLF>LAST @10:5 nosel B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+ToUpperAll.save=LINE1 ALPHA<CRLF>LINE2 TODO BETA<CRLF><CRLF>LINE4 あいう<CRLF>LINE5 TODO<CRLF>LINE6<TAB>GAMMA<CRLF>LINE7<CRLF><CRLF>LINE9 TODO<CRLF>LAST @10:5 nosel B[] M[] mod=0
+ToUpperAll.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+ToUpperLine5=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>LINE5 TODO<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:11 sel1(5:1-5:71) B[2,5,9] M[5] mod=1
+ToUpperLine5.seq=89,89,89,89,90,89,89,89,89,89
+ToUpperLine5.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:11 nosel B[2,5,9] M[] mod=0
+ToUpperLine5.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>LINE5 TODO<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:11 nosel B[2,5,9] M[5] mod=1
+ToUpperLine5.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>LINE5 TODO<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:11 nosel B[2,5,9] M[] mod=0
+ToUpperLine5.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:11 nosel B[2,5,9] M[5] mod=1
+RTrimNone=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 sel1(1:1-10:29) B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+RTrimNone.seq=92,92,92,92,92,92,92,92,92,92
+RTrimNone.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[] mod=0
+RTrimNone.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+RTrimNone.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[] M[] mod=0
+RTrimNone.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+TABToSPACE=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6   gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 sel1(1:1-10:29) B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+TABToSPACE.seq=94,94,94,94,94,94,94,94,94,94
+TABToSPACE.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[] mod=0
+TABToSPACE.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6   gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+TABToSPACE.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6   gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[] M[] mod=0
+TABToSPACE.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+ReplaceAll=line1 alpha<CRLF>line2 DONE beta<CRLF><CRLF>line4 あいう<CRLF>line5 DONE<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 DONE<CRLF>last @9:11 nosel B[2,5,9] M[2,5,9] mod=1
+ReplaceAll.seq=95,96,95,95,96,95,95,95,96,95
+ReplaceAll.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:7 nosel B[2,5,9] M[] mod=0
+ReplaceAll.redo=line1 alpha<CRLF>line2 DONE beta<CRLF><CRLF>line4 あいう<CRLF>line5 DONE<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 DONE<CRLF>last @9:11 nosel B[2,5,9] M[2,5,9] mod=1
+ReplaceAll.save=line1 alpha<CRLF>line2 DONE beta<CRLF><CRLF>line4 あいう<CRLF>line5 DONE<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 DONE<CRLF>last @9:11 nosel B[2,5,9] M[] mod=0
+ReplaceAll.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:7 nosel B[2,5,9] M[2,5,9] mod=1
+ReplaceAllNone=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[2,5,9] M[] mod=0
+ReplaceAllNone.seq=97,97,97,97,97,97,97,97,97,97
+ReplaceAllNone.undo= @1:1 nosel B[] M[] mod=1
+ReplaceAllNone.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[] M[] mod=0
+ReplaceAllNone.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @10:5 nosel B[] M[] mod=0
+ReplaceAllNone.saveUndo= @1:1 nosel B[] M[] mod=1
+ReplaceAllRegex=L1 alpha<CRLF>L2 TODO beta<CRLF><CRLF>L4 あいう<CRLF>L5 todo<CRLF>L6<TAB>gamma<CRLF>L7<CRLF><CRLF>L9 TODO<CRLF>last @10:1 nosel B[] M[1,2,4,5,6,7,9] mod=1
+ReplaceAllRegex.seq=98,98,97,98,98,98,98,97,98,97
+ReplaceAllRegex.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[] mod=0
+ReplaceAllRegex.redo=L1 alpha<CRLF>L2 TODO beta<CRLF><CRLF>L4 あいう<CRLF>L5 todo<CRLF>L6<TAB>gamma<CRLF>L7<CRLF><CRLF>L9 TODO<CRLF>last @10:1 nosel B[] M[1,2,4,5,6,7,9] mod=1
+ReplaceAllRegex.save=L1 alpha<CRLF>L2 TODO beta<CRLF><CRLF>L4 あいう<CRLF>L5 todo<CRLF>L6<TAB>gamma<CRLF>L7<CRLF><CRLF>L9 TODO<CRLF>last @10:1 nosel B[] M[] mod=0
+ReplaceAllRegex.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[1,2,4,5,6,7,9] mod=1
+ReplaceAllSame=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 TODO<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @9:11 nosel B[2,5,9] M[2,5,9] mod=1
+ReplaceAllSame.seq=99,100,99,99,100,99,99,99,100,99
+ReplaceAllSame.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:7 nosel B[2,5,9] M[] mod=0
+ReplaceAllSame.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 TODO<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @9:11 nosel B[2,5,9] M[2,5,9] mod=1
+ReplaceAllSame.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 TODO<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @9:11 nosel B[2,5,9] M[] mod=0
+ReplaceAllSame.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:7 nosel B[2,5,9] M[2,5,9] mod=1
+Replace1=line1 alpha<CRLF>line2 XX beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:7 sel1(5:43-5:71) B[2,5,9] M[2] mod=1
+Replace1.seq=101,102,101,101,101,101,101,101,101,101
+Replace1.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:7 nosel B[2,5,9] M[] mod=0
+Replace1.redo=line1 alpha<CRLF>line2 XX beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:9 nosel B[2,5,9] M[2] mod=1
+Replace1.save=line1 alpha<CRLF>line2 XX beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:9 nosel B[2,5,9] M[] mod=0
+Replace1.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:7 nosel B[2,5,9] M[2] mod=1
+boxDel=line1 alpha<CRLF>le2 TODO beta<CRLF><CRLF>le4 あいう<CRLF>le5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[2,4,5] mod=1
+boxDel.seq=103,104,103,104,104,103,103,103,103,103
+boxDel.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:4 nosel B[2,5,9] M[] mod=0
+boxDel.redo=line1 alpha<CRLF>le2 TODO beta<CRLF><CRLF>le4 あいう<CRLF>le5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[2,4,5] mod=1
+boxDel.save=line1 alpha<CRLF>le2 TODO beta<CRLF><CRLF>le4 あいう<CRLF>le5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[] mod=0
+boxDel.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:4 nosel B[2,5,9] M[2,4,5] mod=1
+boxIns=line1 alpha<CRLF>lQine2 TODO beta<CRLF> Q<CRLF>lQine4 あいう<CRLF>lQine5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 sel2(2:15-5:15) B[2,5,9] M[2,3,4,5] mod=1
+boxIns.seq=105,106,106,106,106,105,105,105,105,105
+boxIns.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[] mod=0
+boxIns.redo=line1 alpha<CRLF>lQine2 TODO beta<CRLF> Q<CRLF>lQine4 あいう<CRLF>lQine5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[2,3,4,5] mod=1
+boxIns.save=line1 alpha<CRLF>lQine2 TODO beta<CRLF> Q<CRLF>lQine4 あいう<CRLF>lQine5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=0
+boxIns.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[2,3,4,5] mod=1
+overChar=line1 alpha<CRLF>liZe2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[2] mod=1
+overChar.seq=107,108,107,107,107,107,107,107,107,107
+overChar.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=0
+overChar.redo=line1 alpha<CRLF>liZe2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[2] mod=1
+overChar.save=line1 alpha<CRLF>liZe2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[] mod=0
+overChar.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[2] mod=1
+overSame=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[2] mod=1
+overSame.seq=109,110,109,109,109,109,109,109,109,109
+overSame.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[] mod=0
+overSame.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[2] mod=1
+overSame.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:2 nosel B[2,5,9] M[] mod=0
+overSame.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:1 nosel B[2,5,9] M[2] mod=1
+charThenBack=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[2] mod=1
+charThenBack.seq=111,113,111,111,111,111,111,111,111,111
+charThenBack.undo=line1 alpha<CRLF>liZne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[2] mod=1
+charThenBack.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[2] mod=1
+charThenBack.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=0
+charThenBack.saveUndo=line1 alpha<CRLF>liZne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:4 nosel B[2,5,9] M[2] mod=1
+twoLines=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>lZine5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>lZine9 TODO<CRLF>last @9:3 nosel B[2,5,9] M[5,9] mod=1
+twoLines.seq=114,114,114,114,115,114,114,114,116,114
+twoLines.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>lZine5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @9:2 nosel B[2,5,9] M[5] mod=1
+twoLines.redo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>lZine5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>lZine9 TODO<CRLF>last @9:3 nosel B[2,5,9] M[5,9] mod=1
+twoLines.save=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>lZine5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>lZine9 TODO<CRLF>last @9:3 nosel B[2,5,9] M[] mod=0
+twoLines.saveUndo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>lZine5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @9:2 nosel B[2,5,9] M[9] mod=1
+save.twice=line1 alpha<CRLF>liZne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>liZne5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:4 nosel B[2,5,9] M[5] mod=1
+save.twice.undo=line1 alpha<CRLF>liZne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:3 nosel B[2,5,9] M[] mod=0
+save.twice.undo2=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[2] mod=1
+save.twice.redo2=line1 alpha<CRLF>liZne2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>liZne5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @5:4 nosel B[2,5,9] M[5] mod=1
+undo.toSaved=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @2:3 nosel B[2,5,9] M[] mod=0
+undo.toSaved.edit=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>Zline7<CRLF><CRLF>line9 TODO<CRLF>last @7:2 nosel B[2,5,9] M[7] mod=1
+undo.toSaved.seq=121,121,121,121,121,121,122,121,121,121
+unsaved=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[] M[1,2,3,4,5,6,7,8,9,10] mod=1
+unsaved.seq=124,124,124,124,124,124,124,124,124,124
+move.marks=B[2,5,9] M[3,6,7] mod=1
+BookmarkNext@1:1=2:1 nosel
+BookmarkNext@2:1=5:1 nosel
+BookmarkNext@2:3=5:1 nosel
+BookmarkNext@3:1=5:1 nosel
+BookmarkNext@5:4=9:1 nosel
+BookmarkNext@6:1=9:1 nosel
+BookmarkNext@7:3=9:1 nosel
+BookmarkNext@8:1=9:1 nosel
+BookmarkNext@9:1=9:1 nosel
+BookmarkNext@10:1=10:1 nosel
+BookmarkNext@10:5=10:5 nosel
+BookmarkNext@sel=5:1 sel1(3:1-5:1)
+BookmarkNext@twice=9:1 nosel
+BookmarkPrev@1:1=1:1 nosel
+BookmarkPrev@2:1=2:1 nosel
+BookmarkPrev@2:3=2:3 nosel
+BookmarkPrev@3:1=2:1 nosel
+BookmarkPrev@5:4=2:1 nosel
+BookmarkPrev@6:1=5:1 nosel
+BookmarkPrev@7:3=5:1 nosel
+BookmarkPrev@8:1=5:1 nosel
+BookmarkPrev@9:1=5:1 nosel
+BookmarkPrev@10:1=9:1 nosel
+BookmarkPrev@10:5=9:1 nosel
+BookmarkPrev@sel=2:1 sel1(2:1-3:1)
+BookmarkPrev@twice=2:1 nosel
+GoModifyLineNext@1:1=3:1 nosel
+GoModifyLineNext@2:1=3:1 nosel
+GoModifyLineNext@2:3=3:1 nosel
+GoModifyLineNext@3:1=4:1 nosel
+GoModifyLineNext@5:4=6:1 nosel
+GoModifyLineNext@6:1=8:1 nosel
+GoModifyLineNext@7:3=8:1 nosel
+GoModifyLineNext@8:1=8:1 nosel
+GoModifyLineNext@9:1=9:1 nosel
+GoModifyLineNext@10:1=10:1 nosel
+GoModifyLineNext@10:5=10:5 nosel
+GoModifyLineNext@sel=6:1 sel1(3:1-6:1)
+GoModifyLineNext@twice=8:1 nosel
+GoModifyLinePrev@1:1=1:1 nosel
+GoModifyLinePrev@2:1=2:1 nosel
+GoModifyLinePrev@2:3=2:3 nosel
+GoModifyLinePrev@3:1=3:1 nosel
+GoModifyLinePrev@5:4=4:1 nosel
+GoModifyLinePrev@6:1=4:1 nosel
+GoModifyLinePrev@7:3=6:1 nosel
+GoModifyLinePrev@8:1=6:1 nosel
+GoModifyLinePrev@9:1=8:1 nosel
+GoModifyLinePrev@10:1=8:1 nosel
+GoModifyLinePrev@10:5=8:1 nosel
+GoModifyLinePrev@sel=3:1 nosel
+GoModifyLinePrev@twice=3:1 nosel
+GoModifyLineNext_Sel@1:1=3:1 sel1(1:1-3:1)
+GoModifyLineNext_Sel@2:1=3:1 sel1(2:1-3:1)
+GoModifyLineNext_Sel@2:3=3:1 sel1(2:15-3:1)
+GoModifyLineNext_Sel@3:1=4:1 sel1(3:1-4:1)
+GoModifyLineNext_Sel@5:4=6:1 sel1(5:22-6:1)
+GoModifyLineNext_Sel@6:1=8:1 sel1(6:1-8:1)
+GoModifyLineNext_Sel@7:3=8:1 sel1(7:15-8:1)
+GoModifyLineNext_Sel@8:1=8:1 nosel
+GoModifyLineNext_Sel@9:1=9:1 nosel
+GoModifyLineNext_Sel@10:1=10:1 nosel
+GoModifyLineNext_Sel@10:5=10:5 nosel
+GoModifyLineNext_Sel@sel=6:1 sel1(3:1-6:1)
+GoModifyLineNext_Sel@twice=8:1 sel1(4:1-8:1)
+GoModifyLinePrev_Sel@1:1=1:1 nosel
+GoModifyLinePrev_Sel@2:1=2:1 nosel
+GoModifyLinePrev_Sel@2:3=2:3 nosel
+GoModifyLinePrev_Sel@3:1=3:1 nosel
+GoModifyLinePrev_Sel@5:4=4:1 sel1(4:1-5:22)
+GoModifyLinePrev_Sel@6:1=4:1 sel1(4:1-6:1)
+GoModifyLinePrev_Sel@7:3=6:1 sel1(6:1-7:15)
+GoModifyLinePrev_Sel@8:1=6:1 sel1(6:1-8:1)
+GoModifyLinePrev_Sel@9:1=8:1 sel1(8:1-9:1)
+GoModifyLinePrev_Sel@10:1=8:1 sel1(8:1-10:1)
+GoModifyLinePrev_Sel@10:5=8:1 sel1(8:1-10:29)
+GoModifyLinePrev_Sel@sel=3:1 nosel
+GoModifyLinePrev_Sel@twice=3:1 sel1(3:1-4:1)
+BookmarkNext@none=4:3 nosel
+BookmarkPrev@none=4:3 nosel
+GoModifyLineNext@none=4:3 nosel
+GoModifyLinePrev@none=4:3 nosel
+GoModifyLineNext_Sel@none=4:3 nosel
+GoModifyLinePrev_Sel@none=4:3 nosel
+wrap.lines=error=
+wrap.BookmarkPrev=1:1
+wrap.BookmarkNext=3:1
+wrap.BookmarkPrevFrom2=1:1
+wrap.GoModifyLinePrev=4:1
+wrap.BookmarkSet=B[2] M[4] mod=1
+BookmarkPattern(TODO,0)=B[2,5,9] M[] mod=0 @4:3
+BookmarkPattern(TODO,2)=B[2,9] M[] mod=0 @4:3
+BookmarkPattern(todo,2)=B[5] M[] mod=0 @4:3
+BookmarkPattern(todo,1)=B[2,5,9] M[] mod=0 @4:3
+BookmarkPattern(TOD,1)=B[] M[] mod=0 @4:3
+BookmarkPattern(^$,4)=B[3,8] M[] mod=0 @4:3
+BookmarkPattern(^line[0-9]$,4)=B[7] M[] mod=0 @4:3
+BookmarkPattern(o,0)=B[2,5,9] M[] mod=0 @4:3
+BookmarkPattern(\t,4)=B[6] M[] mod=0 @4:3
+BookmarkPattern(あい,0)=B[4] M[] mod=0 @4:3
+BookmarkPattern(a$,4)=B[1,2,6] M[] mod=0 @4:3
+BookmarkPattern(^,4)=B[1,2,3,4,5,6,7,8,9,10] M[] mod=0 @4:3
+BookmarkPattern(,0)=B[] M[] mod=0 @4:3
+BookmarkPattern(TODO|todo,4)=B[2,5,9] M[] mod=0 @4:3
+BookmarkPattern(TODO|todo,0)=B[] M[] mod=0 @4:3
+BookmarkPattern.onMarked=B[2,3,5,9] M[] mod=0
+BookmarkPattern.twice=B[2,5,9] M[] mod=0
+BookmarkPattern.undo=B[2,5,9] M[] mod=0 line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last
+BookmarkSet.sel=B[2,3,4] M[] mod=0 @4:2 sel1(2:15-4:8)
+BookmarkSet.selUp=B[4,5,6] M[] mod=0 @4:2 sel1(4:8-6:8)
+BookmarkSet.toggle=B[] M[] mod=0
+BookmarkSet.eofLine=B[] M[] mod=0 @3:1 lines=2
+BookmarkSet.empty=B[] M[] mod=0 @1:1
+BookmarkSet.undo=B[2] M[] mod=0 line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last
+BookmarkReset.undo=B[] M[] mod=0
+BookmarkSet.notModified=B[4] M[] mod=0
+GetLineAttribute(0,0)=1
+GetLineAttribute(0,2)=1
+GetLineAttribute(5,1)=187
+GetLineAttribute(10,2)=0
+GetLineAttribute(11,2)=error=
+GetLineAttribute(12,2)=error=
+GetLineAttribute(-1,2)=error=
+GetLineAttribute(2,3)=0
+GetLineAttribute(2,4)=0
+GetLineAttribute(2,5)=error=
+GetLineAttribute(2,-1)=error=
+GetLineAttribute.eofLine=E/E lines=2
+FileReopen=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[2,5,9] M[] mod=0
+FileClose=B[] M[] mod=0 lines=0
+FileOpen=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @1:1 nosel B[3,7] M[] mod=0
+FileOpen.edit=B[3,7] M[3] mod=1
+FileOpen.undo=line1 alpha<CRLF>line2 TODO beta<CRLF><CRLF>line4 あいう<CRLF>line5 todo<CRLF>line6<TAB>gamma<CRLF>line7<CRLF><CRLF>line9 TODO<CRLF>last @3:1 nosel B[3,7] M[] mod=0
+dialog=1行をマージしました。
+dialog=前方(↓) にブックマークが見つかりません。
+dialog=前方(↓) にブックマークが見つかりません。
+dialog=前方(↓) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=前方(↓) にブックマークが見つかりません。
+dialog=後方(↑) にブックマークが見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。
+dialog=前方(↓) に変更行が見つかりません。
+dialog=後方(↑) に変更行が見つかりません。

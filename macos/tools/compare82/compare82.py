@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """第 82 步：Windows 版と Mac 版の対照マクロ（WindowsCompare82*）の結果を比べる。
+第 84 步からほかの番号の対照も使う（compare84/compare84.py が prefix を変えて main を呼ぶ）。
 使い方: compare82.py <windows の macros/> <mac の macros/> <出力フォルダー>
 出力:
   summary.txt       ：マクロごとの項目の数・違いの数
@@ -10,13 +11,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from compare_macro import load  # noqa: E402
 
 
-def results(root):
+def results(root, prefix='WindowsCompare82'):
     out = {}
     if not os.path.isdir(root):
         return out
     for name in sorted(os.listdir(root)):
         path = os.path.join(root, name, name + '.txt')
-        if name.startswith('WindowsCompare82') and os.path.exists(path):
+        if name.startswith(prefix) and os.path.exists(path):
             out[name] = load(path)
     return out
 
@@ -25,8 +26,8 @@ def cell(v):
     return '(なし)' if v is None else v
 
 
-def main():
-    win, mac, outdir = results(sys.argv[1]), results(sys.argv[2]), sys.argv[3]
+def main(prefix='WindowsCompare82'):
+    win, mac, outdir = results(sys.argv[1], prefix), results(sys.argv[2], prefix), sys.argv[3]
     os.makedirs(outdir, exist_ok=True)
     summary = []
     failed = False

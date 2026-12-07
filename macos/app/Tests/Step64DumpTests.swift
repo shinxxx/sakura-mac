@@ -431,8 +431,7 @@ final class Step64DumpTests: XCTestCase {
                         let windows = NSApp.windows.filter { $0.isVisible }.map { "\(type(of: $0))[\($0.title)]" + (Self.alertText($0).isEmpty ? "" : "{" + line(String(Self.alertText($0).prefix(120))) + "}") }
                         print("STEP64-MACRO-WAIT \(name) \(elapsed)s modal=\(NSApp.modalWindow.map { "\(type(of: $0))[\($0.title)]" } ?? "-") windows=\(windows.joined(separator: " | "))")
                         // 第 64 步のマクロ（compare64-check が全部の結果を見る）は中断しない。第 69 步は止まったものだけ中断する
-                        if name.contains("Compare69") || name.contains("Compare73") || name.contains("Compare75") || name.contains("Compare77") || name.contains("Compare79") || name.contains("Compare82"),
-                           elapsed >= (name.contains("69A") ? 2400 : name.contains("Compare79") || name.contains("Compare82") ? 600 : name.contains("Compare75") || name.contains("Compare77") ? 900 : name.contains("Compare73") ? 600 : 300) {
+                        if let limit = Self.macroTimeLimits.first(where: { name.contains($0.key) })?.seconds, elapsed >= limit {
                             for window in NSApp.windows where window.isVisible && Self.alertText(window).hasPrefix("マクロ実行中") {
                                 func buttons(_ v: NSView) -> [NSButton] { ((v as? NSButton).map { [$0] } ?? []) + v.subviews.flatMap(buttons) }
                                 if let content = window.contentView { buttons(content).first?.performClick(nil) }
@@ -458,6 +457,8 @@ final class Step64DumpTests: XCTestCase {
             RunLoop.main.add(timer, forMode: .modalPanel)
             defer { timer.invalidate() }
             view.execExternalMacro(path: macro.path, type: nil)
+            // 第 84 步：マクロごとの実行時間（報告に書く）
+            print(String(format: "STEP64-MACRO-TIME %@ %.1fs", name, Date().timeIntervalSince(started)))
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             timer.invalidate()
             var lines = view.document.text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
@@ -474,6 +475,12 @@ final class Step64DumpTests: XCTestCase {
             documents = []
         }
     }
+
+    /// 止まったマクロを中断するまでの秒（名前に key を含む最初のもの。第 64 步のマクロは compare64-check が全部の結果を見るので中断しない）
+    static let macroTimeLimits: [(key: String, seconds: Int)] = [
+        ("69A", 2400), ("Compare69", 300), ("Compare73", 600), ("Compare75", 900), ("Compare77", 900),
+        ("Compare79", 600), ("Compare82", 600), ("Compare84", 600),
+    ]
 
     /// 第 73 步：マクロの頭の「// SAKURA-INI: 節<TAB>キー<TAB>値」を共通設定・タイプ別設定に入れる。戻すための前の値を返す
     static func applyIniOverrides(_ source: String) -> [(section: String, key: String, value: String)] {

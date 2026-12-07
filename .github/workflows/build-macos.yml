@@ -44,6 +44,11 @@ on:
         description: 'Windows 原版の compare82-windows だけ動かす（第 82 步の対照を変えたとき）'
         type: boolean
         default: false
+      refresh_windows84:
+        # 第 84 步：Windows 原版の compare84-windows だけ動かして macos/tools/compare84/windows-reference を作り直す
+        description: 'Windows 原版の compare84-windows だけ動かす（第 84 步の対照を変えたとき）'
+        type: boolean
+        default: false
       mac_macros:
         # 第 69 步：compare69-mac で動かすマクロの名前の始め（Mac 版はマクロが遅いので、やり直すときは一部だけ動かせるように）
         description: 'compare69-mac で動かすマクロの名前の始め'
@@ -86,6 +91,7 @@ jobs:
           python3 macos/tools/help/make_help_data.py --check
           python3 macos/tools/compare79/make79.py --check
           python3 macos/tools/compare82/make82.py --check
+          python3 macos/tools/compare84/make84.py --check
 
       # 第 37 步：App 的图标（Assets.xcassets/AppIcon）与从原版图标生成的结果相同
       - name: Check app icon
@@ -1856,6 +1862,159 @@ jobs:
           python3 macos/tools/compare82/compare82.py results/compare82-windows/macros results/compare82-mac/macros report82
           tar czf report82.tgz report82
           echo "==BEGIN compare64=="; base64 -w 120 report82.tgz; echo "==END compare64=="
+
+  # 第 84 步：行の印（保存のあとの編集でブックマーク・変更行の印がどの行に付くか、その移動・BookmarkPattern・再読み込み。既定と「先頭（末尾）から再検索」）
+  compare84-windows:
+    needs: check-encoding
+    if: github.event_name == 'workflow_dispatch' && (inputs.refresh_windows || inputs.refresh_windows84)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          New-Item -ItemType Directory -Force -Path compare84-windows | Out-Null
+          "$($rel.tagName) $($asset.name)" | Tee-Object compare84-windows/sakura-version.txt
+
+      - name: Macros
+        timeout-minutes: 100
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          $data = (New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\compare64-data").FullName
+          Copy-Item -Recurse -Force macos/app/Tests/MacroSamples/compare64-data/* $data
+          $iniDir = Split-Path $exe
+          foreach ($f in Get-ChildItem macos/app/Tests/MacroSamples -Filter 'WindowsCompare84*.js' | Sort-Object Name) {
+            $out = (New-Item -ItemType Directory -Force -Path "compare84-windows/macros/$($f.BaseName)").FullName
+            $js = [IO.File]::ReadAllText($f.FullName).Replace('%DATA%', $data.Replace('\', '\\')).Replace('%OUT%', $out.Replace('\', '\\'))
+            $tmp = Join-Path $env:RUNNER_TEMP $f.Name
+            [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            for ($try = 1; $try -le 2; $try++) {
+              Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
+              Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
+              # 既定の sakura.ini（第 69 步に保存した v2.4.3 の既定）に
+              # 頭の「// SAKURA-INI:」の設定（84W：先頭（末尾）から再検索）を入れる（compare73 と同じ）
+              python macos/tools/compare73/apply_ini73.py macos/tools/compare69/windows-default.ini $f.FullName (Join-Path $iniDir 'sakura.ini')
+              if ($try -gt 1) { Get-ChildItem $out | Remove-Item -Recurse -Force }
+              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out -Minutes 8 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
+            }
+            # 第 84 步：マクロごとの実行時間（sakura.exe の起動を含む。報告に書く）
+            Write-Host ("MACRO-TIME {0} {1:N1}s" -f $f.BaseName, $sw.Elapsed.TotalSeconds)
+          }
+
+      - name: Print result
+        if: always()
+        shell: bash
+        run: |
+          tar czf compare84-windows.tgz --exclude='*.js' --exclude='progress.log' compare84-windows
+          echo "==BEGIN compare64=="; base64 -w 120 compare84-windows.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare84-windows
+          path: |
+            compare84-windows/*.txt
+            compare84-windows/macros/
+
+  compare84-mac:
+    needs: check-encoding
+    runs-on: macos-latest
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: macos/app
+        run: xcodegen generate
+
+      - name: Dump
+        # 第 81 步：マクロの速度を直して 1 本数秒になった（以前は 13〜23 分）。構築（約 10 分）＋ 2 本が止まったときの中断（各 10 分）が収まる 40 分
+        timeout-minutes: 40
+        working-directory: macos/app
+        run: |
+          set -o pipefail
+          TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS=WindowsCompare84 \
+          TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare84-mac" xcodebuild \
+            -project SakuraMac.xcodeproj \
+            -scheme SakuraMac \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            -only-testing:SakuraMacTests/Step64DumpTests/testMacros \
+            test
+
+      - name: Print result
+        if: always()
+        run: |
+          tar czf compare84-mac.tgz --exclude='*.js' compare84-mac
+          echo "==BEGIN compare64=="; base64 -b 120 -i compare84-mac.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare84-mac
+          path: compare84-mac/
+
+  compare84-report:
+    needs: [compare84-windows, compare84-mac]
+    if: always() && needs.compare84-mac.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Mac result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare84-mac
+          path: results/compare84-mac
+
+      - name: Download Windows result
+        if: needs.compare84-windows.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare84-windows
+          path: results/compare84-windows
+
+      - name: Compare
+        run: |
+          ls results
+          # 保存したデータと比べるのは Windows 版を動かさなかったときだけ（動かして失敗したら古いデータと比べない）
+          if [ "${{ needs.compare84-windows.result }}" = "failure" ] || [ "${{ needs.compare84-windows.result }}" = "cancelled" ]; then echo "::error::compare84-windows failed"; exit 1; fi
+          [ -d results/compare84-windows ] || cp -r macos/tools/compare84/windows-reference results/compare84-windows
+          python3 macos/tools/compare84/compare84.py results/compare84-windows/macros results/compare84-mac/macros report84
+          tar czf report84.tgz report84
+          echo "==BEGIN compare64=="; base64 -w 120 report84.tgz; echo "==END compare64=="
 
   # 第 46 步：バックアップファイル名を官方发布的 sakura.exe で作り、Mac 版の核心库测试（MacBackupTest.BackupWindowsComparison）と同じ期待値と比べる
   backup-windows:
