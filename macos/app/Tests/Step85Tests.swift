@@ -164,7 +164,7 @@ final class Step85Tests: XCTestCase {
         runJS("Editor.Right();")
         XCTAssertEqual(where_, "3:2 sel1")
         runJS("Editor.GoModifyLineNext();")
-        XCTAssertEqual(where_, "6:1 sel1", "原版 GoModifyLineNext@sel と同じく選択を伸ばす")
+        XCTAssertEqual(where_, "4:1 sel1", "原版 GoModifyLineNext@3:1 と同じく変更行の続きの終わり（4:1）へ、選択を伸ばす")
     }
 
     func testBeginSelectWithoutMoveStillSelected() {
