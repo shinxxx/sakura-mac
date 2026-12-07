@@ -2352,7 +2352,7 @@ public:
 	*/
 	void RecordCaretStep(const Position& caret);
 	/*!
-		第 85 步：何も変えなくても文書を変更ありにする（原版 Command_INDENT・Command_UNINDENT の最初の SetModified(true)）。
+		第 85 步：何も変えなくても文書を変更ありにする（原版 Command_UNINDENT の最初の SetModified(true)。何も削らない逆インデント）。
 		取り消して保存した時点に戻れば変更なしに戻る（COpeBuf の位置で決まる）
 	*/
 	void MarkModified();

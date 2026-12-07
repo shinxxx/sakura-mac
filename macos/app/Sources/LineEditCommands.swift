@@ -219,15 +219,16 @@ extension EditorTextView {
         let override = caretLayoutOverride
         let raw = caretLogicRaw
         document.beginEdit()
+        var duplicated = false
         edit {
             if override != nil { document.appendMoveCaret(raw) }
             var newCaret = caret
-            _ = document.duplicateLayoutLine(position, caret: &newCaret)
+            duplicated = document.duplicateLayoutLine(position, caret: &newCaret)
             return newCaret
         }
         if let override { setCaretLayout(EditorLayoutPosition(line: override.line + 1, x: override.x)) }
         // 第 85 步：最後にキャレット位置（原版 Command_DUPLICATELINE の最後の CMoveCaretOpe）。やり直すと次の行の同じ桁
-        document.appendMoveCaret(caretLogicRaw)
+        if duplicated { document.appendMoveCaret(caretLogicRaw) }
         document.endEdit()
     }
 

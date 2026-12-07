@@ -2157,6 +2157,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         other.boxAnchor = boxAnchor
         other.boxEnd = boxEnd
         other.selectingLock = selectingLock
+        other.lockedSelectionCleared = lockedSelectionCleared
         other.contentDidChange(keepCaches: true)
         other.scroll(origin ?? visibleRect.origin)
         other.needsDisplay = true
