@@ -39,7 +39,7 @@ extension EditorTextView {
     func copyCommand(addEolAtWrap: Bool, newEol: EditorEol) {
         guard !hasMarkedText() else { return }
         let settings = document.editSettings
-        if let box = boxRange {
+        if let box = validBoxRange {	// 第 83 步：切り取りと同じく、点の矩形選択（解除されていない）もコピー（各行 CRLF）
             setClipboard(document.boxText(box), column: true)	// 矩形は各行 CRLF（改行コードの指定は効かない）
         } else if let selection {
             setClipboard(document.copyText(in: selection, addEolAtWrap: addEolAtWrap, newEol: newEol, quote: nil, lineNumber: false))
@@ -51,7 +51,7 @@ extension EditorTextView {
         }
         // 選択範囲の後片付け
         selectingLock = false
-        if settings.clearSelectionAfterCopy && hasSelection { clearSelection() }
+        if settings.clearSelectionAfterCopy && (hasSelection || validBoxRange != nil) { clearSelection() }
     }
 
     // MARK: - 選択範囲内全行コピー・引用符付き・行番号付き

@@ -52,6 +52,15 @@ extension EditorTextView {
         case halfPageUp, halfPageDown, pageUp, pageDown, fileTop, fileEnd
         case nextParagraph, prevParagraph, nextModified, prevModified
 
+        /// 第 83 步：矩形選択で、動けなくても選択範囲を変える移動（原版 Command_RIGHT・MoveCursorSelecting・Command_WORDRIGHT。
+        /// 上下・左・単語の左端は動けなければ変えない）
+        var alwaysChangesBoxSelection: Bool {
+            switch self {
+            case .right, .wordRight, .lineTop, .lineEnd, .logicalLineTop, .logicalLineEnd, .fileTop: return true
+            default: return false
+            }
+        }
+
         /// 上下移动（矩形选择时横向位置不变）
         var isVertical: Bool {
             switch self {
@@ -132,12 +141,21 @@ extension EditorTextView {
             }
         case .box:
             if !isBoxSelection { beginBoxSelection(lock: document.editSettings.boxSelectLock) }
+            beginBoxSelectAreaIfCleared()	// 第 83 步：原版 BeginSelectArea（選択が解除されていたらキャレットから）
+            let before = caretLayout
             extendingSelection = true
             performMove(move, box: true)
             extendingSelection = false
-            // 原版 ChangeSelectAreaByCurrentCursor：矩形の終わりはキャレットのレイアウト位置（行末より右のこともある）
-            boxEnd = caretBoxPoint
-            needsDisplay = true
+            // 原版 ChangeSelectAreaByCurrentCursor：矩形の終わりはキャレットのレイアウト位置（行末より右のこともある）。
+            // 第 83 步：キャレットが起点に戻ったら選択なし。上下・左は動けなければ選択を変えない（原版 Cursor_UPDOWN・Command_LEFT は
+            // 動けないとき ChangeSelectAreaByCurrentCursor を呼ばない）。右・行頭・行末・ファイルの先頭はいつも呼ぶ
+            let after = caretLayout
+            if after.line != before.line || after.x != before.x || move.alwaysChangesBoxSelection {
+                changeBoxSelectionToCaret()
+            } else {
+                boxEnd = caretBoxPoint
+                needsDisplay = true
+            }
         }
     }
 
@@ -211,6 +229,8 @@ extension EditorTextView {
         case .down2: moveVertically(2, box: box)
         case .left: if box || caretLayoutOverride != nil { layoutLeft(box: box) } else { moveCaretLeft() }
         case .right: if box { layoutRightInBox() } else if isFreeCursorMode { layoutRightFree() } else { moveCaretRight() }
+        case .wordLeft where box: moveWordLeftInBox()
+        case .wordRight where box: moveWordRightInBox()
         case .wordLeft, .wordRight:
             // 第 66 步：行末より右のキャレット（原版のロジック位置が改行の後ろ）からの単語移動：
             // 左は行末へ、右は行末から右へ（次の行の頭。空白で始まる行なら最初の単語）
@@ -440,6 +460,52 @@ extension EditorTextView {
         if caret.column == 0, first.length > 0, first.character(at: 0) == 0x20 || first.character(at: 0) == 0x09,
            document.wordMoveTarget(from: caret, left: false, position: &target) {
             setCaret(target)
+        }
+    }
+
+    /// 第 83 步：矩形選択中の単語の左端へ（原版 Command_WORDLEFT：単語はキャレットの行の中だけで探し（PrevWord）、なければ
+    /// Command_LEFT（矩形選択中は前の行へ行かない。文字の途中なら文字の先頭）。行末より右からは行末へ）
+    private func moveWordLeftInBox() {
+        let p = caretLayout
+        guard p.line < document.layoutLineCount, row(p.line).isLayoutLine else {
+            layoutLeft(box: true)
+            return
+        }
+        let logic = document.logicPosition(of: p)
+        if logic.line < document.lineCount, logic.column > lineLength(logic.line), document.eol(ofLine: logic.line) != .none {
+            setCaret(EditorPosition(line: logic.line, column: lineLength(logic.line)))	// 改行の後ろから：改行の前（行末）
+            return
+        }
+        var target = EditorPosition()
+        let from = EditorPosition(line: logic.line, column: min(logic.column, lineLength(logic.line)))
+        if document.wordMoveTarget(from: from, left: true, position: &target) {
+            setCaret(target)
+            return
+        }
+        layoutLeft(box: true)
+    }
+
+    /// 第 83 步：矩形選択中の単語の右端へ（原版 Command_WORDRIGHT：単語はキャレットの行の中だけで探し（NextWord：改行・行末より右からは
+    /// 見つからない）、なければ Command_RIGHT（矩形選択中は次の行へ行かず 1 桁右）。そのあと行が空白・TAB で始まるならもう一度）
+    private func moveWordRightInBox() {
+        var tryAgain = false
+        while true {
+            let p = caretLayout
+            guard p.line < document.layoutLineCount, row(p.line).isLayoutLine else { return }
+            if tryAgain {
+                let text = row(p.line).text
+                guard text.length > 0, text.character(at: 0) == 0x20 || text.character(at: 0) == 0x09 else { return }
+            }
+            let logic = document.logicPosition(of: p)
+            var target = EditorPosition()
+            if logic.line < document.lineCount, logic.column < lineLength(logic.line),
+               document.wordMoveTarget(from: logic, left: false, position: &target) {
+                setCaret(target)
+                return
+            }
+            layoutRightInBox()
+            if tryAgain { return }
+            tryAgain = true
         }
     }
 
@@ -722,6 +788,7 @@ extension EditorTextView {
     func beginBoxSelection(lock: Bool) {
         selectionAnchor = nil
         isBoxSelection = true
+        boxSelectionCleared = false	// 第 83 步：原版 BeginSelectArea：点の矩形も選択（IsTextSelected）
         boxAnchor = caretBoxPoint
         boxEnd = boxAnchor
         selectingLock = lock
