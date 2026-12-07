@@ -2718,7 +2718,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     @objc func copy(_ sender: Any?) {
         guard !hasMarkedText() else { return }
         let settings = document.editSettings
-        if let box = boxRange {
+        if let box = validBoxRange {	// 第 83 步：点の矩形選択（解除されていない）も選択あり
             setClipboard(document.boxText(box), column: true)
         } else if let selection {
             setClipboard(document.copyText(in: selection))
@@ -3289,8 +3289,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         switch menuItem.action {
         case #selector(selectAll(_:)): return !hasMarkedText()
         // 第 29 步（原版 IsFuncEnable：选择范围、「選択なしでコピーを可能にする」、剪贴板）
-        case #selector(cut(_:)), #selector(copy(_:)):
-            return !hasMarkedText() && (hasSelection || document.editSettings.copyWithoutSelection)
+        case #selector(cut(_:)), #selector(copy(_:)):	// 第 83 步：起点と終点が同じ点の矩形選択も選択あり（原版 IsTextSelected）
+            return !hasMarkedText() && (hasSelection || validBoxRange != nil || document.editSettings.copyWithoutSelection)
         case #selector(paste(_:)), #selector(pasteAsBox(_:)):
             return !hasMarkedText() && clipboardText != nil
         case #selector(delete(_:)), #selector(deleteBack(_:)), #selector(indentTab(_:)), #selector(unindentTab(_:)):

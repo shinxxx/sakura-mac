@@ -136,6 +136,17 @@ final class Step83Tests: XCTestCase {
         XCTAssertEqual(where_, "1:2 nosel")
     }
 
+    func testCopyOfPointBoxCopiesLikeCut() {
+        // 代码审查：点の矩形選択は Cut と同じく Copy でも選択あり（原版 IsTextSelected）。「選択なしでコピー」がオフでも使え、CRLF だけをコピー
+        let saved = EditorCore.commonSetting(section: "Common", key: "bEnableNoSelectCopy") ?? "1"
+        defer { _ = EditorCore.setCommonSetting(saved, section: "Common", key: "bEnableNoSelectCopy") }
+        _ = EditorCore.setCommonSetting("0", section: "Common", key: "bEnableNoSelectCopy")
+        runJS("goLayout(1, 2); Editor.Up_BoxSel();")
+        XCTAssertTrue(view.validateMenuItem(NSMenuItem(title: "", action: #selector(EditorTextView.cut(_:)), keyEquivalent: "")))
+        view.copy(nil)
+        XCTAssertEqual(clipboard, "\r\n")
+    }
+
     func testDeleteOfPointBoxOnEmptyLineKeepsEol() {
         runJS("goLayout(4, 1); Editor.Left_BoxSel(); Editor.Left_BoxSel(); Editor.Delete();")
         XCTAssertEqual(view.document.text, Self.base, "原版 82N kbd.Left2@empty.delete：空行の改行を消さない")
