@@ -92,19 +92,24 @@ final class JSMacroRunner {
     func run() -> Bool {
         let prepared = MacroCore.prepareJScript(source)
         let thread = Thread { [self] in
+            Self.lastScriptQualityOfService = Self.currentQualityOfService()
             autoreleasepool { evaluate(prepared) }
             lock.lock()
             finished = true
             lock.unlock()
+            requestArrived.signal()
             wakeMain()
         }
         thread.stackSize = 8 << 20
+        // 第 81 步：メインスレッドとこのスレッドはお互いを待つので、今のメインスレッドと同じ QoS にする（優先度の逆転を避ける。
+        // 違うと Xcode の Thread Performance Checker が呼び出しのたびに警告と backtrace を出し、CI（App が裏でメインスレッドが Utility）では
+        // 第 79 步の対照マクロが 1 本数分かかっていた）
+        thread.qualityOfService = Self.currentQualityOfService()
         thread.name = "SakuraJSMacro"
 
         let previousPath = MacroHost.currentMacroPath
         MacroHost.currentMacroPath = path
         MacroHost.runningMacroDepth += 1
-        defer { MacroHost.runningMacroDepth -= 1 }
         KeyMacroRecorder.shared.suppressed += 1	// マクロの中の命令は記録しない（原版 FA_NONRECORD）
         let document = view.document
         let depth = MacroHost.beginMacroEdit(document)
@@ -116,6 +121,7 @@ final class JSMacroRunner {
         KeyMacroRecorder.shared.suppressed -= 1
         MacroHost.currentMacroPath = previousPath
         view.contentDidChange(keepCaches: true)
+        MacroHost.runningMacroDepth -= 1	// 第 81 步：エラーの窓口の前に（後回しにしたタイトルを先に直す）
         if let error {
             MacroHost.showError(error.title, error.message)
             return false
@@ -125,6 +131,20 @@ final class JSMacroRunner {
             return false
         }
         return !canceled
+    }
+
+    /// 最後に動かしたスクリプトのスレッドの QoS（単体テスト用）
+    static var lastScriptQualityOfService: QualityOfService?
+
+    /// 今のスレッドの QoS（qos_class_self）
+    static func currentQualityOfService() -> QualityOfService {
+        switch qos_class_self() {
+        case QOS_CLASS_USER_INTERACTIVE: return .userInteractive
+        case QOS_CLASS_USER_INITIATED: return .userInitiated
+        case QOS_CLASS_UTILITY: return .utility
+        case QOS_CLASS_BACKGROUND: return .background
+        default: return .default
+        }
     }
 
     /// スクリプトが終わるまで、頼まれた画面の操作を実行する。待ち時間を過ぎたらキャンセルの窓口
@@ -140,13 +160,14 @@ final class JSMacroRunner {
         defer { keepAlive.invalidate() }
         while true {
             RunLoop.current.run(mode: session == nil ? Self.waitMode : .modalPanel, before: Date().addingTimeInterval(0.05))
+            drainRequests()
             lock.lock()
-            let work = requests
-            requests.removeAll()
             let done = finished
             lock.unlock()
-            for w in work { w() }
-            if done { break }
+            if done {
+                drainRequests()
+                break
+            }
             if timer > 0 && cancelPanel == nil && Date().timeIntervalSince(start) >= TimeInterval(timer) {
                 let panel = MacroCancelPanel(documentPath: view.document.path)
                 cancelPanel = panel
@@ -156,7 +177,10 @@ final class JSMacroRunner {
             // 窓口の処理は 0.05 秒に一度で足りる（毎回回すと命令・関数ごとに時間がかかる）
             if let s = session, let panel = cancelPanel, Date().timeIntervalSince(lastModalRun) >= 0.05 {
                 lastModalRun = Date()
+                inModalSessionRun = true
                 _ = NSApp.runModalSession(s)
+                inModalSessionRun = false
+                drainRequests()	// runModalSession の中に来た頼み（そこでは実行しない）
                 if panel.canceled && !canceled { cancel() }
             }
             if canceled {
@@ -178,9 +202,47 @@ final class JSMacroRunner {
         cancelPanel = nil
     }
 
+    /// 頼まれた画面の操作を全部実行する（メインスレッド）。入れ子（操作の中のモーダルの実行ループ）では何もしない。
+    /// 第 81 步：操作の後、次の頼みを少し（2 ms）待つ。すぐ実行ループに戻ると、待つ前に Core Animation が画面を描き直して
+    /// 表示の 1 コマ（約 8 ms）待つので、命令 1 回ごとにその時間がかかる（原版もマクロの実行中は WM_PAINT を処理しない）。
+    /// 画面と「マクロ実行中・・・」の窓口が止まらないように、0.05 秒ごとには実行ループに戻る
+    private var draining = false
+    /// NSApp.runModalSession の中（頼みは実行しない：操作が開くモーダルの窓口を窓口のセッションの中で入れ子にしない。戻ってから実行する）
+    private var inModalSessionRun = false
+    private let requestArrived = DispatchSemaphore(value: 0)
+
+    private func drainRequests() {
+        if draining || inModalSessionRun { return }
+        draining = true
+        defer { draining = false }
+        let start = DispatchTime.now().uptimeNanoseconds
+        while true {
+            lock.lock()
+            let work = requests
+            requests.removeAll()
+            let done = finished || abandoned || canceled
+            lock.unlock()
+            if work.isEmpty {
+                if done || DispatchTime.now().uptimeNanoseconds - start > 50_000_000 { return }
+                if requestArrived.wait(timeout: .now() + .milliseconds(2)) == .timedOut { return }
+                continue
+            }
+            while requestArrived.wait(timeout: .now()) == .success {}	// 待たずに受け取った頼みの合図を捨てる
+            for w in work { w() }
+        }
+    }
+
     private func installWakeSource() {
         var context = CFRunLoopSourceContext()
-        context.perform = { _ in }	// 何もしない：処理したことで RunLoop.run(mode:before:) が戻る
+        // 第 81 步：頼まれた操作はこの入力元の中で実行する（処理したことで RunLoop.run(mode:before:) も戻る）。
+        // 「マクロ実行中・・・」の窓口を出した後は、RunLoop.run(mode: .modalPanel) の前に合図が消費されることがあり、
+        // 以前（perform が何もしない）は頼みが 0.05 秒の締め切りまで待たされていた（命令・関数 1 回に 50〜90 ms。
+        // 第 79 步の対照マクロが Windows 版の 50〜100 倍かかった原因）。NSApp.runModalSession の中では実行せず、戻ってから実行する
+        context.info = Unmanaged.passUnretained(self).toOpaque()
+        context.perform = { info in
+            guard let info else { return }
+            Unmanaged<JSMacroRunner>.fromOpaque(info).takeUnretainedValue().drainRequests()
+        }
         guard let source = CFRunLoopSourceCreate(kCFAllocatorDefault, 0, &context) else { return }
         let main = CFRunLoopGetMain()
         CFRunLoopAddSource(main, source, CFRunLoopMode(Self.waitMode.rawValue as CFString))
@@ -236,6 +298,7 @@ final class JSMacroRunner {
             done.signal()
         }
         lock.unlock()
+        requestArrived.signal()
         wakeMain()
         done.wait()
         return result
@@ -286,7 +349,7 @@ final class JSMacroRunner {
 
     /// Editor オブジェクト・グローバルの名前・ActiveXObject
     private func installHost(_ context: JSContext) {
-        let has: @convention(block) (String) -> Bool = { name in MacroCore.findFunctionIgnoreCase(name) != nil }
+        let has: @convention(block) (String) -> Bool = { [weak self] name in self?.findFunction(name) != nil }
         let call: @convention(block) (String) -> Any? = { [weak self] name in
             let args = Array((JSContext.currentArguments() as? [JSValue] ?? []).dropFirst())
             return self?.invoke(name, args)
@@ -332,9 +395,20 @@ final class JSMacroRunner {
         """, withSourceURL: URL(string: "sakura-macro:prelude"))
     }
 
+    /// 第 81 步：名前 → 命令・関数（MacroCore.findFunctionIgnoreCase は表を頭から大文字小文字を無視して比べるので、
+    /// 名前ごとに覚えておく）。スクリプトのスレッドだけで使う
+    private var functionCache: [String: MacroFunctionInfo?] = [:]
+
+    private func findFunction(_ name: String) -> MacroFunctionInfo? {
+        if let cached = functionCache[name] { return cached }
+        let info = MacroCore.findFunctionIgnoreCase(name)
+        functionCache[name] = .some(info)
+        return info
+    }
+
     /// 命令・関数を一つ実行する（原版 CWSHIfObj::MacroCommand）
     private func invoke(_ name: String, _ args: [JSValue]) -> Any? {
-        guard let info = MacroCore.findFunctionIgnoreCase(name) else { return nil }
+        guard let info = findFunction(name) else { return nil }
         let code = info.code
         if code >= 40000 {	// F_FUNCTION_FIRST 以上は関数
             let values = args.map(Self.macroValue)

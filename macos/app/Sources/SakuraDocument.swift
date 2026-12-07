@@ -649,8 +649,24 @@ final class SakuraDocument: NSDocument {
         showMessage(text)
     }
 
+    /// 第 81 步：マクロの実行中に後回しにしたタイトルの更新
+    private var titleSyncDeferred = false
+
+    static func flushDeferredTitles() {
+        for case let document as SakuraDocument in NSDocumentController.shared.documents where document.titleSyncDeferred {
+            document.contentDidChange()
+        }
+    }
+
     /// 内容变化后，让窗口的标题（「(更新)」）和关闭按钮的标记跟上
     func contentDidChange() {
+        // 第 81 步：マクロの実行中は終わってから一度だけ（タイトルを設定するとタイトルバー全体を並べ直すので、
+        // 編集命令 1 回の時間の半分以上を占めていた。原版もマクロの実行中は画面を描き直さない）
+        if MacroHost.isRunningMacro {
+            titleSyncDeferred = true
+            return
+        }
+        titleSyncDeferred = false
         for controller in windowControllers {
             controller.synchronizeWindowTitleWithDocumentName()
             controller.window?.isDocumentEdited = isDocumentEdited

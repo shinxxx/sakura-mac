@@ -424,7 +424,7 @@ final class Step64DumpTests: XCTestCase {
             var lastReport = Date()
             let timer = Timer(timeInterval: 0.3, repeats: true) { _ in
                 MainActor.assumeIsolated {
-                    // 止まったときの手がかり（1 分ごとに今の窓口をログへ）。5 分（編集命令の 69A* は 25 分。Mac 版のマクロは 1 回の呼び出しが遅い）を過ぎたら「マクロ実行中」の中断を押す
+                    // 止まったときの手がかり（1 分ごとに今の窓口をログへ）。5 分（編集命令の 69A* は 40 分。第 79 步は 10 分。第 81 步でマクロの呼び出しを速くした）を過ぎたら「マクロ実行中」の中断を押す
                     if Date().timeIntervalSince(lastReport) >= 60 {
                         lastReport = Date()
                         let elapsed = Int(Date().timeIntervalSince(started))
@@ -432,7 +432,7 @@ final class Step64DumpTests: XCTestCase {
                         print("STEP64-MACRO-WAIT \(name) \(elapsed)s modal=\(NSApp.modalWindow.map { "\(type(of: $0))[\($0.title)]" } ?? "-") windows=\(windows.joined(separator: " | "))")
                         // 第 64 步のマクロ（compare64-check が全部の結果を見る）は中断しない。第 69 步は止まったものだけ中断する
                         if name.contains("Compare69") || name.contains("Compare73") || name.contains("Compare75") || name.contains("Compare77") || name.contains("Compare79"),
-                           elapsed >= (name.contains("69A") || name.contains("Compare79") ? 2400 : name.contains("Compare75") || name.contains("Compare77") ? 900 : name.contains("Compare73") ? 600 : 300) {
+                           elapsed >= (name.contains("69A") ? 2400 : name.contains("Compare79") ? 600 : name.contains("Compare75") || name.contains("Compare77") ? 900 : name.contains("Compare73") ? 600 : 300) {
                             for window in NSApp.windows where window.isVisible && Self.alertText(window).hasPrefix("マクロ実行中") {
                                 func buttons(_ v: NSView) -> [NSButton] { ((v as? NSButton).map { [$0] } ?? []) + v.subviews.flatMap(buttons) }
                                 if let content = window.contentView { buttons(content).first?.performClick(nil) }

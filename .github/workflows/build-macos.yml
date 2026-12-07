@@ -1621,7 +1621,7 @@ jobs:
   compare79-mac:
     needs: check-encoding
     runs-on: macos-latest
-    timeout-minutes: 120
+    timeout-minutes: 55
     permissions:
       contents: read
     steps:
@@ -1639,7 +1639,8 @@ jobs:
         run: xcodegen generate
 
       - name: Dump
-        timeout-minutes: 100
+        # 第 81 步：マクロの速度を直して 1 本数秒になった（以前は 13〜23 分）。構築（約 10 分）＋ 2 本が止まったときの中断（各 10 分）が収まる 40 分
+        timeout-minutes: 40
         working-directory: macos/app
         run: |
           set -o pipefail
