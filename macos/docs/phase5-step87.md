@@ -49,3 +49,8 @@
   原版矩形选择在行削除后起点的行会在终点的行之后（`sel2(2:15-1:78)`），Mac 版把两点按前后排了。
   改为置换后保留原版的两点顺序（`replaceBoxSelection`，矩形的两点变了就不用），加了 App 测试 `testDeleteLineInBoxKeepsSelectionOrder`。
 - 对照宏运行时间：Windows 22.5 秒（保存的数据），Mac 2.4 秒。
+
+## 代码审查（/code-review）
+
+- 「前に挿入」で残した原版のロジック位置（`staleCaretLogic`）が、キャレットが動いて同じ位置に戻ったときにまた使われる → キャレットが動いたら消す（原版も MoveCursor で作り直す）。App 测试 `testStaleLogicCaretClearedWhenCaretMoves` を追加。
+- 置換の後の選択のレイアウト位置（`replaceSelectionLayout`・`replaceBoxSelection`）はフォントの大きさなどで再レイアウトしても残る：既存の `selectionAnchorLayout` と同じ扱いなので今回は直さない。

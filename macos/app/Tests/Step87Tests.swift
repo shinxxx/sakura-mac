@@ -196,6 +196,12 @@ final class Step87Tests: XCTestCase {
         XCTAssertEqual(where_, "7:7 nosel")
     }
 
+    func testStaleLogicCaretClearedWhenCaretMoves() {
+        // 代码审查：キャレットが動いて同じ位置に戻ったら、原版は MoveCursor でロジック位置を作り直す（挿入した文字の前の値は残らない）
+        runJS("setBase(); at(7, 3); Editor.Replace('abc', 'X', 0x100); Editor.Left(); Editor.Right();")
+        XCTAssertEqual(where_, "7:10 nosel", "レイアウトのキャレットは行末（7:10）")
+    }
+
     func testEmptySelectionReplacesNothing() {
         runJS("setBase(); at(1, 5); Editor.BeginSelect(); Editor.ReplaceAll('abc', 'X', 0x80);")
         XCTAssertEqual(text, Self.base, "原版 ReplaceAll.emptySel：幅 0 の選択の中は何も置換しない")

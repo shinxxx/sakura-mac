@@ -261,6 +261,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private(set) var caret = EditorPosition(line: 0, column: 0) {
         didSet {
             caretLayoutOverride = nil
+            staleCaretLogic = nil	// 第 87 步（代码审查）：キャレットが動いたら原版も MoveCursor でロジック位置を作り直す
             rulerView?.needsDisplay = true
             document.setUndoCaret(caret)	// 第 70 步：取り消したあとのカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）
             selectAllEnd = nil
@@ -270,7 +271,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// （マクロの MoveCursor・MoveCursorLayout、矩形選択で行末を越えた上下・左右）。そのときのレイアウト位置。
     /// caret はその位置を文書の中に収めた位置。caret が変わると消える
     var caretLayoutOverride: EditorLayoutPosition? {
-        didSet { if caretLayoutOverride != nil || oldValue != nil { rulerView?.needsDisplay = true } }
+        didSet {
+            if caretLayoutOverride != nil || oldValue != nil { rulerView?.needsDisplay = true }
+            staleCaretLogic = nil	// 第 87 步（代码审查）
+        }
     }
     /// 第 66 步：選択の起点のレイアウト位置（起点が caretLayoutOverride だったとき。原版 m_sSelectBgn）
     var selectionAnchorLayout: EditorLayoutPosition?
