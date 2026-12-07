@@ -113,10 +113,11 @@ final class Step78Tests: XCTestCase {
         XCTAssertEqual(text, Self.base, "埋めた空白と改行の削除は取り消しの 1 歩")
     }
 
-    func testDeleteBeyondEndOfLastLineDoesNothing() {
+    func testDeleteBeyondEndOfLastLineOnlyPads() {
         load(Self.base)
         XCTAssertTrue(runJS("Editor.MoveCursor(5, 1, 0); Editor.BeginBoxSelect(); Editor.MoveCursorLayout(5, 1 + 8 * Editor.GetDefaultCharLength(), 0); Editor.Delete();"))
-        XCTAssertEqual(text, Self.base)
+        XCTAssertEqual(text, head + "x\nlast    ", "第 80 步（第 79 步差異表 3）：つなぐ行がないので空白で埋めるだけ（原版 79N Delete@beyondLast）")
+        assertCaret(4, 8, "原版 @6:8 と同じく埋めた空白の後")
     }
 
     func testBackSpaceBeyondLineEndOnlyMovesLeft() {

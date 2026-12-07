@@ -39,25 +39,26 @@ extension EditorTextView {
             return
         }
         // 単語の左端（右端）に移動（Command_WORDLEFT・WORDRIGHT の選択あり）
-        let start = caret
+        let atTop = caret.line == 0 && caret.column == 0 && caretLayoutOverride == nil
         cursorCommand(left ? .wordLeft : .wordRight, .select)
-        guard hasSelection else {
-            // 第 70 步：文書の先頭では原版 Command_WORDLEFT が幅 0 の選択を始めるので、何も消さずにカーソル位置だけの 1 歩になる
-            if left && start.line == 0 && start.column == 0 {
-                clearSelection()
-                document.recordCaretStep(caret)
-                return
-            }
-            Self.beep()
-            return
-        }
         // 第 70 步：取り消すと削除前のカーソルに戻る。左端まで：選択の終わり（原版 CMoveCaretOpe(GetSelect().GetTo())）、
-        // 右端まで：選択の始め（原版 Command_WordDeleteToEnd の CMoveCaretOpe(GetSelect().GetFrom())）
-        if let selected = selection {
-            deleteKeepingUndoCaret(left ? selected.to : selected.from)
+        // 右端まで：選択の始め（原版 Command_WordDeleteToEnd の CMoveCaretOpe(GetSelect().GetFrom())）。
+        // 第 80 步：レイアウト位置のロジック位置（行末より右なら改行の中・後ろ）
+        let layoutSelection = macroLayoutSelection
+        let undoCaret = document.logicPosition(of: left ? layoutSelection.to : layoutSelection.from)
+        if selection != nil {
+            deleteKeepingUndoCaret(undoCaret)
             return
         }
-        deleteData()
+        // 第 70 步：文書の先頭では原版 Command_WORDLEFT が幅 0 の選択を始めるので、何も消さずにカーソル位置だけの 1 歩になる
+        if left && atTop {
+            clearSelection()
+            document.recordCaretStep(caret)
+            return
+        }
+        // 第 80 步：行末より右・文字の途中からの移動で、レイアウト位置では選択があるのに消す文字がない（原版 DeleteData：何も消さない 1 歩）
+        if deleteEmptyLayoutSelection(cut: false, undoCaret: undoCaret) { return }
+        Self.beep()
     }
 
     /// 単語切り取り（F_WordCut）：選択があれば切り取り。なければ現在位置の単語を選択して切り取り。
@@ -70,6 +71,8 @@ extension EditorTextView {
         }
         selectCurrentWord(sender)
         if !hasSelection { cursorCommand(.right, .select) }
+        // 第 80 步：次の文字が行末より右（フリーカーソル・行末より右のキャレット）なら何も切り取らない（クリップボードは空。原版 Command_CUT）
+        if deleteEmptyLayoutSelection(cut: true) { return }
         cut(sender)
     }
 
@@ -77,6 +80,8 @@ extension EditorTextView {
     @objc func wordDelete(_ sender: Any?) {
         guard !hasMarkedText() else { return }
         if !hasSelection { selectCurrentWord(sender) }
+        // 第 80 步：単語がなく、キャレットが文字のない所（行末より右）なら何もしない（原版 DeleteData の IsEmptyArea）
+        if !hasSelection, let o = caretLayoutOverride, isEmptyArea(o) { return }
         deleteData()
     }
 
@@ -93,7 +98,7 @@ extension EditorTextView {
         if let box = boxRange {
             edit { document.deleteBox(box) }
         } else if let selection {
-            replace(selection, with: "")
+            deleteSelected(selection)
         } else {
             deleteForward(nil)
         }
@@ -123,18 +128,37 @@ extension EditorTextView {
             Self.beep()
             return
         }
-        let target = EditorPosition(line: line, column: toEnd ? lineLength(line) : 0)
-        if toEnd ? caret.column >= target.column : Self.same(caret, target) {
+        // 第 70 步：原版は SetSelectArea でカーソルを動かさずに消すので、取り消すと命令の前のカーソル。
+        // 第 80 步：そのロジック位置（行末より右なら改行の中・後ろ）
+        let raw = caretLogicRaw
+        if !toEnd {
+            // 第 80 步：原版 Command_LineDeleteToStart：行頭のレイアウト位置からキャレットのレイアウト位置まで。
+            // 行末より右なら改行まで消す（次の行とつながる）。文字の途中から行頭（消す文字がない）なら何も消さない 1 歩
+            let top = EditorPosition(line: line, column: 0)
+            let topLayout = document.layoutPosition(of: top)
+            let c = caretLayout
+            if topLayout.line == c.line && topLayout.x == c.x {
+                Self.beep()
+                return
+            }
+            let end = caretLayoutOverride.flatMap(afterEolPosition) ?? caret
+            if Self.same(top, end) {
+                if isCut { setClipboard("") }
+                setCaret(top)
+                document.recordCaretStep(raw)
+                return
+            }
+            setSelection(from: top, to: end)
+            deleteKeepingUndoCaret(raw, cut: isCut)
+            return
+        }
+        let target = EditorPosition(line: line, column: lineLength(line))
+        if caret.column >= target.column {
             Self.beep()
             return
         }
-        // 第 70 步：原版は SetSelectArea でカーソルを動かさずに消すので、取り消すと命令の前のカーソル
         let start = caret
-        if toEnd {
-            setSelection(from: caret, to: target)
-        } else {
-            setSelection(from: target, to: caret)
-        }
+        setSelection(from: caret, to: target)
         deleteKeepingUndoCaret(start, cut: isCut)
     }
 
@@ -151,7 +175,7 @@ extension EditorTextView {
         // 原版 CopyCurLine（共通設定「折り返し行に改行を付けてコピー」「ラインモード貼り付けを可能にする」）
         let text = document.copyText(ofLayoutLine: position.line)
         setClipboard(text, line: document.editSettings.lineModePaste)
-        edit { document.deleteLayoutLine(position.line, x: position.x) }
+        deleteLayoutLineKeepingCaret(position)
     }
 
     /// 行削除（F_DELETE_LINE）：カーソルの排版行を削除。カーソルは同じ桁（行末より右なら行末）。選択中はビープ
@@ -162,7 +186,20 @@ extension EditorTextView {
             Self.beep()
             return
         }
-        edit { document.deleteLayoutLine(position.line, x: position.x) }
+        deleteLayoutLineKeepingCaret(position)
+    }
+
+    /// 第 80 步：排版行を消す（原版 Command_DELETE_LINE）。取り消したら命令の前のキャレットのロジック位置（行末より右のことも。
+    /// 原版 DeleteData の CMoveCaretOpe）。フリーカーソルでは消した後のキャレットは同じレイアウト位置（原版は行末に収めない）
+    func deleteLayoutLineKeepingCaret(_ position: EditorLayoutPosition) {
+        let raw = caretLayoutOverride != nil ? caretLogicRaw : nil
+        edit {
+            if let raw { document.appendMoveCaret(raw) }
+            return document.deleteLayoutLine(position.line, x: position.x)
+        }
+        if isFreeCursorMode, position.line < document.layoutLineCount {
+            setCaretLayout(position)
+        }
     }
 
     /// 行の二重化（F_DUPLICATELINE）：選択を解除して、カーソルの排版行をその前に入れる。カーソルは次の行の同じ位置
@@ -174,11 +211,17 @@ extension EditorTextView {
             Self.beep()
             return
         }
+        // 第 80 步：行末より右・文字の途中のキャレットは、次の行の同じレイアウト位置へ（原版 MoveCursor(ptCaretPosOld)）。
+        // 取り消したら命令の前のロジック位置（原版の最初の CMoveCaretOpe(GetCaretLogicPos())）
+        let override = caretLayoutOverride
+        let raw = caretLogicRaw
         edit {
+            if override != nil { document.appendMoveCaret(raw) }
             var newCaret = caret
             _ = document.duplicateLayoutLine(position, caret: &newCaret)
             return newCaret
         }
+        if let override { setCaretLayout(EditorLayoutPosition(line: override.line + 1, x: override.x)) }
     }
 
     // MARK: - SPACE インデント
