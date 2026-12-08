@@ -99,10 +99,14 @@ function at(line, col) {
 	Editor.CancelMode();
 	Editor.MoveCursor(line, col, 0);
 }
+// 数を小数 3 桁までにする（半角の桁にならない値の書き方を JScript と Mac の JavaScript で同じにする）
+function num(x) {
+	return Math.round(x * 1000) / 1000;
+}
 // キャレットのレイアウトの位置（行:半角の桁）。BeginSelect の幅 0 の選択の始まりを読んで、選択をやめる
 function lpos() {
 	Editor.BeginSelect();
-	var s = Editor.GetSelectLineFrom() + ":" + ((Editor.GetSelectColmFrom() - 1) / U + 1);
+	var s = Editor.GetSelectLineFrom() + ":" + num((Editor.GetSelectColmFrom() - 1) / U + 1);
 	Editor.CancelMode();
 	return s;
 }
@@ -112,7 +116,7 @@ function widths() {
 	var n = Editor.GetLineCount(0);
 	for (var i = 1; i <= n; i++) {
 		var s = String(Editor.GetLineStr(i)).replace(/[\r\n]+$/, "");
-		a.push(Editor.GetStrLayoutLength(s) / U);
+		a.push(num(Editor.GetStrLayoutLength(s) / U));
 	}
 	return a.join(",");
 }
@@ -140,7 +144,7 @@ section("width", function () {
 		for (var i = 0; i < LINES.length; i++) a.push(Editor.GetStrWidth(LINES[i]));
 		return a.join(",");
 	});
-	tryPut("layoutAt5", function () { return Editor.GetStrLayoutLength("a\tb,c", 5) / U; });
+	tryPut("layoutAt5", function () { return num(Editor.GetStrLayoutLength("a\tb,c", 5) / U); });
 });
 
 // 2. 1 字ずつ右・左、行末、単語の移動
