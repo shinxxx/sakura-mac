@@ -2211,12 +2211,19 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(helpWindow.waitForExistence(timeout: 10), "ヘルプ目次でヘルプの窓")
         XCTAssertTrue(waitFor { self.helpWindow.outlines["HelpContents"].isHittable }, "目次のタブ")
         keepScreenshot(helpWindow, "menubar-help-contents")
+        // ヘルプの窓を閉じる（画面が狭いと窓口の中のメニューバーの ヘルプ(H) を隠す）
+        func closeHelpWindow() {
+            helpWindow.buttons[XCUIIdentifierCloseWindow].click()
+            XCTAssertTrue(waitFor { !self.helpWindow.exists }, "ヘルプの窓を閉じる")
+        }
+        closeHelpWindow()
 
         // 3. ヘルプキーワード検索：キーワードのタブ
         try item("ヘルプキーワード検索").click()
         let indexField = helpWindow.descendants(matching: .any).matching(identifier: "HelpIndexField").firstMatch
         XCTAssertTrue(waitFor { indexField.exists && indexField.isHittable }, "キーワードのタブ")
         keepScreenshot(helpWindow, "menubar-help-index")
+        closeHelpWindow()
 
         // 4. コマンド一覧：種別ごとのサブメニューの全機能のメニュー
         try item("コマンド一覧").click()
