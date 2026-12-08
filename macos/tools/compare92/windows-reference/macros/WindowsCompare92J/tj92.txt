@@ -1,0 +1,8 @@
+first line
+second 日本語 line
+	third	with tabs
+fourth
+
+sixth line is a bit longer than the others
+seventh
+eighth last
