@@ -354,7 +354,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 89 步：選択のロック中の検索の後の選択（原版 m_sSelect。起点〜キャレットではなく、起点〜マッチの終わり・マッチの始め〜起点、
     /// 見つからないときは元の選択の始め〜検索前のキャレット。始め＝終わりなら幅 0 の選択）。キャレット・起点が変わると消える
     /// （そのあとはロック中の移動なので起点〜キャレット。原版 ChangeSelectAreaByCurrentCursor）
-    var lockSearchSelection: EditorRange?
+    var lockSearchSelection: EditorRange? {
+        didSet { lockSearchSelectionChangeCount = document.changeCount }
+    }
+    /// 第 89 步（代码审查）：lockSearchSelection を作ったときの文書の変更回数。文書が変わったら（別の分割画面での編集など）使わない
+    var lockSearchSelectionChangeCount: UInt = 0
+    /// 文書が変わっていなければ lockSearchSelection
+    var validLockSearchSelection: EditorRange? {
+        guard let s = lockSearchSelection, lockSearchSelectionChangeCount == document.changeCount, selectionAnchor != nil, !isBoxSelection else { return nil }
+        return s
+    }
     /// 第 89 步：lockSearchSelection の終わりが改行の後で終わる一致の終わりのとき、原版のレイアウト位置（同じ行の改行の後。
     /// マクロの GetSelectLineTo 等用）
     var lockSearchSelectionEndLayout: EditorLayoutPosition?
@@ -1046,7 +1055,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 普通的选择范围（从前到后）。没有选择或矩形选择时 nil
     var selection: EditorRange? {
-        if let s = lockSearchSelection, selectionAnchor != nil, !isBoxSelection {
+        if let s = validLockSearchSelection {
             return Self.same(s.from, s.to) ? nil : (Self.less(s.to, s.from) ? EditorRange(from: s.to, to: s.from) : s)
         }
         if let end = selectAllEnd, let anchor = selectionAnchor, !isBoxSelection {

@@ -271,8 +271,11 @@ extension EditorTextView {
         guard changeCurrentRegexp(), !searchState.key.isEmpty else { return }
         let settings = EditorCore.searchSettings
         let result: EditorSearchResult
+        let status: EditorSearchStatus
         if let lock = lockedSearchSelect {
-            result = searchLocked(next: true, lock)	// 第 89 步：選択のロック中
+            let r = searchLocked(next: true, lock)	// 第 89 步：選択のロック中
+            result = r.0
+            status = r.1
         } else {
             let oldView = searchViewFromLayout
             let oldLayout = oldView.hasSelection ? nil : caretLayoutOverride
@@ -293,8 +296,9 @@ extension EditorTextView {
                 setCaretLayout(oldLayout)	// 第 89 步：行末より右のキャレットはそのまま（原版はレイアウト位置を動かさない）
             }
             if keepLock { keepSelectingLockAfterSearch(result) }
+            status = result.status
         }
-        switch result.status {
+        switch status {
         case .found:
             break
         case .wrapped:
@@ -314,8 +318,11 @@ extension EditorTextView {
         guard changeCurrentRegexp(), !searchState.key.isEmpty else { return }
         let settings = EditorCore.searchSettings
         let result: EditorSearchResult
+        let status: EditorSearchStatus
         if let lock = lockedSearchSelect {
-            result = searchLocked(next: false, lock)	// 第 89 步：選択のロック中
+            let r = searchLocked(next: false, lock)	// 第 89 步：選択のロック中
+            result = r.0
+            status = r.1
         } else {
             let oldView = searchViewFromLayout
             let oldLayout = oldView.hasSelection ? nil : caretLayoutOverride
@@ -328,8 +335,9 @@ extension EditorTextView {
                 setCaretLayout(oldLayout)	// 第 89 步：行末より右のキャレットはそのまま
             }
             if keepLock { keepSelectingLockAfterSearch(result) }
+            status = result.status
         }
-        switch result.status {
+        switch status {
         case .found:
             break
         case .wrapped:
@@ -357,7 +365,7 @@ extension EditorTextView {
     /// （BeginSelect の直後の幅 0 も選択）ときだけ。矩形選択・選択が解除されたとき（起点に戻った）は nil
     var lockedSearchSelect: (bgn: EditorPosition, select: EditorRange)? {
         guard selectingLock, !isBoxSelection, let anchor = selectionAnchor else { return nil }
-        if let s = lockSearchSelection { return (anchor, s) }
+        if let s = validLockSearchSelection { return (anchor, s) }
         if let sel = selection { return (anchor, sel) }
         if lockedSelectionCleared { return nil }
         return (anchor, EditorRange(from: caret, to: caret))
@@ -366,13 +374,14 @@ extension EditorTextView {
     /// 第 89 步：選択のロック中の次を検索・前を検索（原版 Command_SEARCH_NEXT・Command_SEARCH_PREV の bSelecting）。
     /// 起点は変えず、選択をマッチまで広げる（ChangeSelectAreaByCurrentCursor：次はマッチの終わり、前はマッチの始めまで）。
     /// キャレットはマッチの始め、ロックは続く。見つからないとき：次は元の選択の始め〜検索前のキャレット、前は元の選択のまま
-    func searchLocked(next: Bool, _ lock: (bgn: EditorPosition, select: EditorRange)) -> EditorSearchResult {
+    func searchLocked(next: Bool, _ lock: (bgn: EditorPosition, select: EditorRange)) -> (EditorSearchResult, EditorSearchStatus) {
         let key = searchState.key, options = searchState.options
         let searchAll = EditorCore.searchSettings.searchAll
         let origCaret = caret
         let bgn = lock.bgn
         var historyAt = origCaret
         var result: EditorSearchResult
+        var wrapped = false
         if next {
             // 起点がキャレット以後なら選択の始めから、そうでなければ選択の終わりから。幅 0 の選択は 1 文字進める（無限マッチ対策）
             let flag1 = !Self.less(bgn, origCaret)
@@ -384,20 +393,29 @@ extension EditorTextView {
             // 選択の始めから探してキャレットの位置で一致したら、その一致の後ろから探し直す（幅 0 は 1 文字進める）
             if flag1, result.status == .found || result.status == .wrapped, Self.same(result.view.selection.from, start) {
                 let m = result.view.selection
+                let firstWrapped = result.status == .wrapped
                 result = document.searchNext(key, options: options, view: EditorSearchView(
                     caret: m.to, hasSelection: Self.same(m.from, m.to), selection: EditorRange(from: m.to, to: m.to)), searchAll: searchAll)
+                if firstWrapped && result.status == .found { wrapped = true }	// 折り返して見つけた（代码审查）
             }
-            if result.status == .wrapped { historyAt = origCaret }	// 原版：見つからなかったときにキャレットを戻してから先頭から探す
+            if result.status == .wrapped || wrapped { historyAt = origCaret }	// 原版：見つからなかったときにキャレットを戻してから先頭から探す
         } else {
+            // 行末より右のキャレットは改行の後ろから（searchViewFromLayout と同じ。代码审查）
+            var from = origCaret
+            if let o = caretLayoutOverride, afterEolPosition(o) != nil {
+                from = EditorPosition(line: origCaret.line, column: document.line(at: origCaret.line, withEol: true).utf16.count)
+            }
             result = document.searchPrev(key, options: options, view: EditorSearchView(
-                caret: origCaret, hasSelection: false, selection: EditorRange(from: origCaret, to: origCaret)), searchAll: searchAll)
+                caret: from, hasSelection: false, selection: EditorRange(from: from, to: from)), searchAll: searchAll)
         }
-        if result.status == .invalidPattern { return result }
+        let status: EditorSearchStatus = wrapped ? .wrapped : result.status
+        if result.status == .invalidPattern { return (result, status) }
         guard result.status == .found || result.status == .wrapped else {
             if next {
                 lockSearchSelection = EditorRange(from: lock.select.from, to: origCaret)
+                lockSearchSelectionEndLayout = nil	// 代码审查：前の一致の終わりを残さない
             }
-            return result
+            return (result, status)
         }
         addCurrentLineToHistory(at: historyAt)
         let m = result.view.selection
@@ -421,7 +439,7 @@ extension EditorTextView {
             }
         }
         needsDisplay = true
-        return result
+        return (result, status)
     }
 
     /// 第 89 步：選択のロック中で選択がない（起点に戻って解除された）ときの検索の後も、原版はロックを解かない
@@ -431,9 +449,16 @@ extension EditorTextView {
             let m = result.view.selection
             selectionAnchor = m.from
             lockSearchSelection = m
+            if m.to.column == 0 && m.to.line > m.from.line {	// 改行の後で終わる一致（代码审查）
+                let line = m.to.line - 1
+                lockSearchSelectionEndLayout = document.layoutPosition(
+                    of: EditorPosition(line: line, column: document.line(at: line, withEol: true).utf16.count))
+            }
             searchState.zeroMatch = nil
         } else {
+            let layout = caretLayoutOverride
             selectionAnchor = caret
+            selectionAnchorLayout = layout	// 行末より右のキャレットなら起点もそこ（代码审查）
             lockedSelectionCleared = true
         }
         selectingLock = true

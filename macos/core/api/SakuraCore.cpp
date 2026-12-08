@@ -5713,6 +5713,7 @@ SearchResult Document::SearchPrev(const Text& key, const SearchOptions& options,
 	CLogicInt nLineNum = CLogicInt(view.caret.line);
 	CLogicInt nIdx = CLogicInt(view.caret.column);
 	bool bStart = true;
+	bool bSkipFirst = false;	// 第 89 步
 	if (d.lines.GetLineCount() <= nLineNum) {
 		// [EOF] から前検索：１行前の行末（行末の \0 にも一致させるため +1）から
 		nLineNum = CLogicInt(d.lines.GetLineCount() - 1);
@@ -5732,13 +5733,13 @@ SearchResult Document::SearchPrev(const Text& key, const SearchOptions& options,
 				--nLineNum;
 				nIdx = d.lines.GetLine(nLineNum)->GetLengthWithoutEOL();
 			} else {
-				bStart = false;
+				bSkipFirst = true;	// 最初の行：見つからない（末尾から再検索は「折り返した」）
 			}
 		}
 	}
 	CSearchAgent agent(&d.lines);
 	CLogicRange match;
-	if (bStart && agent.SearchWord(CLogicPoint(nIdx, nLineNum), SEARCH_BACKWARD, &match, prepared.pattern)) {
+	if (bStart && !bSkipFirst && agent.SearchWord(CLogicPoint(nIdx, nLineNum), SEARCH_BACKWARD, &match, prepared.pattern)) {
 		r.status = SearchStatus::Found;
 	} else if (searchAll) {
 		// 末尾から再検索（原版は最終レイアウト行の MAXLINEKETAS から）
