@@ -47,12 +47,6 @@ function sel() {
 	if (t == 0) return "nosel";
 	return "sel" + t + "(" + Editor.GetSelectLineFrom() + ":" + Editor.GetSelectColmFrom() + "-" + Editor.GetSelectLineTo() + ":" + Editor.GetSelectColmTo() + ")";
 }
-function docText() {
-	var n = Editor.GetLineCount(0);
-	var a = [];
-	for (var i = 1; i <= n; i++) a.push(Editor.GetLineStr(i));
-	return esc(a.join(""));
-}
 function state() {
 	return caret() + " " + sel();
 }
@@ -101,7 +95,7 @@ function goLayout(line, col) {
 }
 // 開始状態：[名前, 種類, 行, 桁, 行, 桁]。
 // at＝キャレットだけ（論理の桁）、eof＝GoFileEnd、sel＝通常の選択、lock＝BeginSelect してから移動（選択のロック。桁が同じなら幅 0）、
-// box＝矩形（レイアウトの半角の桁）、beyond＝行末より右（レイアウトの半角の桁）
+// box＝矩形（レイアウトの半角の桁）、beyond＝行末より右（レイアウトの半角の桁。既定の設定では矩形選択を始めないと行末より右へ行けないので、矩形選択の開始（幅 0・ロック中）のまま）
 var STARTS = [
 	["top", "at", 1, 1],
 	["inMatch", "at", 1, 2],
@@ -174,7 +168,6 @@ section("start", function () {
 		for (var s = 0; s < STARTS.length; s++) {
 			for (var d = 0; d < DIRS.length; d++) {
 				var name = DIRS[d] + "." + KEYS[k][0] + "@" + STARTS[s][0];
-				var ok = true;
 				tryPut(name, function () {
 					start(STARTS[s]);
 					Editor[DIRS[d]](KEYS[k][1], KEYS[k][2] | KEEP);
@@ -252,7 +245,7 @@ section("wrapped", function () {
 	setText(TEXT);
 	tryPut("wrapped.method", function () { Editor.TextWrapMethod(1); return "ok"; });
 	tryPut("wrapped.wrap", function () { Editor.ChangeWrapColumn(10); return Editor.ChangeWrapColumn(0); });
-	// レイアウトの行頭から（2・3・4 行目は 1 行目の折り返し）
+	// レイアウトの行頭から（2・3 行目は 1 行目の折り返し、4 行目から論理の 2 行目）
 	var LS = [[1, 1], [2, 1], [2, 3], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1]];
 	for (var i = 0; i < LS.length; i++) {
 		var name = "wrapped@L" + LS[i][0] + "." + LS[i][1];
@@ -318,7 +311,8 @@ section("jump", function () {
 	Editor.CancelMode();
 });
 
-// 7. 移動履歴（検索・ジャンプで積まれる位置）と SearchStartPos
+// 7. 移動履歴（検索・ジャンプで積まれる位置）と SearchStartPos。
+// 履歴は消せないので、hist.prev の 7 回目（・hist.next の 1 回目）は前の節で積まれた位置（両方とも同じになることを確かめてある）
 section("hist", function () {
 	setText(BASE);
 	tryPut("hist.build", function () {

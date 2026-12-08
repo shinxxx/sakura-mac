@@ -2269,7 +2269,7 @@ jobs:
         run: xcodegen generate
 
       - name: Dump
-        # 第 81 步：マクロの速度を直して 1 本数秒になった（以前は 13〜23 分）。構築（約 10 分）＋ 2 本が止まったときの中断（各 10 分）が収まる 40 分
+        # 第 88 步：マクロは WindowsCompare88S の 1 本（約 1 秒、止まったときの中断は 600 秒）。構築（約 10 分）を含めて第 81 步と同じ 40 分
         timeout-minutes: 40
         working-directory: macos/app
         run: |
