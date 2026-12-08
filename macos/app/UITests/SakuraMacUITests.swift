@@ -2176,6 +2176,66 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertEqual(bar.frame.maxY, toolbar.frame.minY, accuracy: 1)
     }
 
+    /// 第 91 步：窓口の中のメニューバーの ヘルプ(H)。以前は上部のメニューバーと同じ NSMenu（NSApp.helpMenu。macOS が検索欄を付けるなど特別に扱う）を
+    /// 開いていたので、項目が灰色で押しても何も起きなかった。項目がどれも使え、選ぶとそれぞれ動く（キー割り当て一覧をコピーは原版と同じくクリップボードだけ）
+    func testWindowMenuBarHelpMenu() throws {
+        let bar = app.descendants(matching: .any)["windowMenuBar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "窓口の中のメニューバー")
+        let help = bar.children(matching: .any).matching(NSPredicate(format: "label == %@", "ヘルプ(H)")).firstMatch
+        XCTAssertTrue(help.exists, "ヘルプ(H)")
+        /// ヘルプ(H) を開いてその項目
+        func item(_ title: String) throws -> XCUIElement {
+            if shownMenuItem(title, under: help, tries: 1) == nil { help.click() }
+            return try XCTUnwrap(shownMenuItem(title, under: help), "ヘルプ(H) > \(title)")
+        }
+        func closeMenus(_ probe: () -> Bool) {
+            for _ in 0..<3 where probe() {
+                app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+                _ = waitFor(timeout: 2) { !probe() }
+            }
+        }
+
+        // 1. 項目はどれも使える（灰色でない）
+        let titles = ["ヘルプ目次", "ヘルプキーワード検索", "コマンド一覧", "キー割り当て一覧をコピー", "バージョン情報"]
+        for title in titles {
+            XCTAssertTrue(try item(title).isEnabled, "\(title) が使える")
+        }
+        keepScreenshot(XCUIScreen.main, "menubar-help-open")
+
+        // 2. ヘルプ目次：ヘルプの窓の目次
+        try item("ヘルプ目次").click()
+        XCTAssertTrue(helpWindow.waitForExistence(timeout: 10), "ヘルプ目次でヘルプの窓")
+        XCTAssertTrue(waitFor { self.helpWindow.outlines["HelpContents"].isHittable }, "目次のタブ")
+        keepScreenshot(helpWindow, "menubar-help-contents")
+
+        // 3. ヘルプキーワード検索：キーワードのタブ
+        try item("ヘルプキーワード検索").click()
+        let indexField = helpWindow.descendants(matching: .any).matching(identifier: "HelpIndexField").firstMatch
+        XCTAssertTrue(waitFor { indexField.exists && indexField.isHittable }, "キーワードのタブ")
+        keepScreenshot(helpWindow, "menubar-help-index")
+
+        // 4. コマンド一覧：種別ごとのサブメニューの全機能のメニュー
+        try item("コマンド一覧").click()
+        let category = app.menuItems.matching(NSPredicate(format: "title == %@", "ファイル操作系")).firstMatch
+        XCTAssertTrue(waitFor { category.exists && category.isHittable }, "コマンド一覧のメニュー")
+        keepScreenshot(XCUIScreen.main, "menubar-help-allfunc")
+        closeMenus { category.exists && category.isHittable }
+        XCTAssertFalse(category.exists && category.isHittable, "Esc で閉じる")
+
+        // 5. キー割り当て一覧をコピー：クリップボードに一覧（窓口・メッセージは出ない。原版 Command_CREATEKEYBINDLIST）
+        testPasteboard.clearContents()
+        try item("キー割り当て一覧をコピー").click()
+        XCTAssertTrue(waitFor { self.clipboardText().contains("すべて選択") }, "キー割り当て一覧：\(clipboardText().prefix(200))")
+
+        // 6. バージョン情報
+        try item("バージョン情報").click()
+        let author = app.staticTexts["原作者: たけ(竹パンダ) さん"]
+        XCTAssertTrue(author.waitForExistence(timeout: 5), "バージョン情報")
+        keepScreenshot(XCUIScreen.main, "menubar-help-about")
+        app.buttons["aboutOK"].click()
+        XCTAssertFalse(author.waitForExistence(timeout: 1), "閉じる")
+    }
+
     // MARK: - 第 55 步：オートスクロール（中ボタン）
 
     /// 中ボタンの操作。XCUITest は中ボタンを押せないので、操作を測試専用の剪贴板に書いて App に事件を作ってもらう（UITesting.swift）。
