@@ -15,6 +15,7 @@ final class Step95Tests: XCTestCase {
     private var tempDir: URL!
     private var savedSearchAll = false
     private var savedAutoClose: String?
+    private var savedHidesOnDeactivate = true
 
     /// 対照の宏（WindowsCompare94F.js）と同じ見本と関数。見出し（■）は 3・8・9・15・22・30 行目
     private static let prelude = """
@@ -56,6 +57,7 @@ final class Step95Tests: XCTestCase {
     override func setUpWithError() throws {
         _ = TestCore.home
         _ = NSApplication.shared
+        savedHidesOnDeactivate = OutlineWindowController.hidesOnDeactivate
         OutlineWindowController.hidesOnDeactivate = false
         savedAutoClose = EditorCore.commonSetting(section: "Common", key: "bAutoCloseDlgFuncList")
         _ = EditorCore.setCommonSetting("0", section: "Common", key: "bAutoCloseDlgFuncList")
@@ -86,7 +88,8 @@ final class Step95Tests: XCTestCase {
         let settings = EditorCore.searchSettings
         settings.searchAll = savedSearchAll
         EditorCore.searchSettings = settings
-        _ = EditorCore.setCommonSetting(savedAutoClose ?? "0", section: "Common", key: "bAutoCloseDlgFuncList")
+        _ = EditorCore.setCommonSetting(savedAutoClose ?? "", section: "Common", key: "bAutoCloseDlgFuncList")	// OutlineTests と同じ戻し方
+        OutlineWindowController.hidesOnDeactivate = savedHidesOnDeactivate
         view?.pasteboard.releaseGlobally()
         try? FileManager.default.removeItem(at: tempDir)
         window.close()
