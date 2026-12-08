@@ -5,7 +5,7 @@
 // 第 90 步（第 12 次全面对照）：TSV モード・CSV モード（タイプ別設定の「TSVモード」）のレイアウト。
 // TAB（CSV ではカンマも）の幅が列の一番長い欄に合わせて決まる。各行のレイアウトの幅（GetStrLayoutLength）、
 // 1 字ずつ右・行末・上下・単語の移動のレイアウトの桁、MoveCursorLayout で TAB の途中へ、編集して欄が長く・短くなったとき
-// （原版は編集しても TAB 位置を計算し直さない：レイアウトを変える操作のときだけ）、矩形選択、TAB→空白、インデント、折り返し。
+// （原版は編集しても TAB 位置を計算し直さない：レイアウトを変える操作のときだけ）、矩形選択、TAB→空白、インデント。
 // WindowsCompare90N.js（TSV モードなし）が元。90T（TSV）・90C（CSV）は macos/tools/compare90/make90.py がこれから作る（頭の SAKURA-INI だけ違う）。
 // Mac：App 単元テスト Step64DumpTests.testMacros（SAKURA_STEP64_MACROS=WindowsCompare90）が実行して compare90-mac/macros/ に書く。
 // Windows：CI の compare90-windows が windows-macro.ps1 で実行して compare90-windows/macros/ に書く。比べるのは compare90/compare90.py。
@@ -241,29 +241,8 @@ section("convert", function () {
 	Editor.ChangeTabWidth(4);
 });
 
-// 7. 折り返し（指定桁 10）：レイアウトの行の数と各行の頭
-section("wrap", function () {
-	tsvText(BASE);
-	tryPut("wrap10", function () {
-		Editor.TextWrapMethod(1);
-		Editor.ChangeWrapColumn(10);
-		Editor.GoFileTop();
-		var a = [lpos()];
-		for (var k = 0; k < 40; k++) {
-			var before = lpos();
-			Editor.Down();
-			Editor.GoLineTop(0);
-			var now = lpos();
-			if (now == before) break;
-			a.push(caret() + "=" + now);
-		}
-		return a.join(" ");
-	});
-	tryPut("wrap10.widths", widths);
-	tryPut("wrap10.right3", function () { return walk(3, "Right", 20); });
-	Editor.TextWrapMethod(0);
-	tryPut("nowrap.widths", widths);
-});
+// 7. 折り返しは見ない：原版は TSV・CSV モードで指定桁 10 にすると止まる（第 90 步の CI。TAB の幅が折り返し幅より広いとき）。
+//    TSV モードなしの折り返しは第 77 步、レイアウトの変更は WindowsCompare90L で見る
 
 // 8. 全選択・ファイルの最後
 section("misc", function () {
