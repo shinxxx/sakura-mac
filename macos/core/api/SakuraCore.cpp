@@ -3593,6 +3593,24 @@ Position Document::LayoutToLogic(const LayoutPosition& position) const
 	return FromLogic(ptLogic);
 }
 
+LogicPositionEx Document::LayoutToLogicEx(const LayoutPosition& position) const
+{
+	CLogicPointEx ptLogic;
+	m_impl->layout.LayoutToLogicEx(CLayoutPoint(CLayoutInt(position.x), CLayoutInt(position.line)), &ptLogic);
+	return LogicPositionEx{ FromLogic(ptLogic), static_cast<std::int32_t>((Int)ptLogic.ext), static_cast<std::int32_t>((Int)ptLogic.haba) };
+}
+
+LayoutPosition Document::LogicToLayoutEx(const LogicPositionEx& position) const
+{
+	CLogicPointEx ptLogic;
+	ptLogic.Set(CLogicInt(position.position.column), CLogicInt(position.position.line));
+	ptLogic.ext = CLayoutInt(position.ext);
+	ptLogic.haba = CLayoutXInt(std::max<std::int32_t>(1, position.haba));
+	CLayoutPoint ptLayout;
+	m_impl->layout.LogicToLayoutEx(ptLogic, &ptLayout);
+	return LayoutPosition{ static_cast<std::int32_t>(ptLayout.GetY2()), static_cast<std::int32_t>(ptLayout.GetX2()) };
+}
+
 std::int32_t Document::CharWidth() const
 {
 	return static_cast<std::int32_t>(m_impl->layout.GetWidthPerKeta());

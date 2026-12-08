@@ -102,8 +102,12 @@ extension EditorTextView {
         guard let dialog = TypeListDialog(selectedIndex: document.typeIndex, enableTempChange: true) else { return }
         guard TypeSettingsPages.runTypeListDialog(dialog, window), let result = dialog.result else { return }
         if result.temporary {
-            if document.changeTypeTemporarily(result.index) {
-                typeSettingsReloaded()
+            // 第 91 步：選択・キャレット・表示の先頭は保つ（原版 Command_CHANGETYPE → OnChangeType）
+            if changeLayout({
+                guard document.changeTypeTemporarily(result.index) else { return false }
+                typeSettingsReloaded(keepSelection: true)
+                return true
+            }) {
                 refreshOutline()	// 第 42 步：タイプが変わった（原版 CEditDoc::OnChangeType → Refresh）
                 MacroCommands.runAuto("nMacroOnTypeChanged", view: self)	// 第 45 步：タイプ変更後の自動実行マクロ
             }

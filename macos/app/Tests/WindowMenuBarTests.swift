@@ -180,6 +180,42 @@ final class WindowMenuBarTests: XCTestCase {
         XCTAssertTrue(opened[1] === bar.items[3].menu, "検索(S) に切り替わる")
     }
 
+    /// 第 91 步：ヘルプ(H) は NSApp.helpMenu そのものではなく写しを開く（macOS が特別に扱うので、窓口の中では項目が灰色で動かなかった）。
+    /// 項目の機能・番号・ショートカットは同じ、検索欄（view のある項目）はない。ほかのメニューは同じ NSMenu のまま
+    func testHelpMenuOpensCopy() throws {
+        let bar = WindowMenuBarView(menu: mainMenu)
+        bar.frame = NSRect(x: 0, y: 0, width: 760, height: 20)
+        bar.resizeSubviews(withOldSize: .zero)
+        let helpIndex = try XCTUnwrap(bar.items.firstIndex { $0.title == "ヘルプ(H)" })
+        let help = bar.items[helpIndex].menu
+        let savedHelpMenu = NSApp.helpMenu
+        NSApp.helpMenu = help
+        defer { NSApp.helpMenu = savedHelpMenu }
+        // macOS が付ける検索欄の代わり（view のある項目）
+        let searchField = NSMenuItem()
+        searchField.view = NSSearchField(frame: NSRect(x: 0, y: 0, width: 100, height: 22))
+        help.insertItem(searchField, at: 0)
+        defer { help.removeItem(searchField) }
+        var opened: [NSMenu] = []
+        WindowMenuBarView.popUpForTesting = { menu, _, _ in opened.append(menu) }
+        bar.openMenu(at: helpIndex)
+        bar.openMenu(at: 1)
+        XCTAssertEqual(opened.count, 2)
+        let shown = try XCTUnwrap(opened.first)
+        XCTAssertFalse(shown === help, "ヘルプは写し")
+        XCTAssertFalse(shown.items.contains { $0.view != nil }, "検索欄はない")
+        let original = help.items.filter { $0.view == nil }
+        XCTAssertEqual(shown.items.map(\.title), original.map(\.title))
+        XCTAssertEqual(shown.items.map(\.tag), original.map(\.tag))
+        XCTAssertEqual(shown.items.map { $0.action.map(NSStringFromSelector) ?? "" }, original.map { $0.action.map(NSStringFromSelector) ?? "" })
+        XCTAssertEqual(shown.items.map(\.keyEquivalent), original.map(\.keyEquivalent))
+        XCTAssertEqual(shown.items.map(\.keyEquivalentModifierMask), original.map(\.keyEquivalentModifierMask))
+        for tag in [31440, 31441, 31445, 30630] {
+            XCTAssertTrue(shown.items.contains { $0.tag == tag }, "ヘルプ目次・ヘルプキーワード検索・コマンド一覧・キー割り当て一覧をコピー：\(tag)")
+        }
+        XCTAssertTrue(opened[1] === bar.items[1].menu, "編集(E) は同じ NSMenu")
+    }
+
     /// 項目の位置
     func testIndexAtPoint() throws {
         let bar = WindowMenuBarView(menu: mainMenu)

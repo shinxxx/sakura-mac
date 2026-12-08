@@ -1,0 +1,104 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import EditorBridge
+
+/// 第 91 步：レイアウトの変更（折り返し方法・折り返し桁・TAB 幅・タイプ）の前後でキャレット・選択・表示の先頭の行を保つ
+/// （原版 CEditWnd::ChangeLayoutParam・CEditDoc::OnChangeSetting の SavePhysPosOfAllView → RestorePhysPosOfAllView）。
+/// 変える前にレイアウトの位置を論理の位置（行末より右・TAB の途中ははみ出した量も。LayoutToLogicEx）にして、
+/// 変えた後にその論理の位置のレイアウトの位置（LogicToLayoutEx）に戻す。
+extension EditorTextView {
+    /// 変える前に覚えておくもの（原版 pptPosArray の 6 点：表示の先頭・選択の起点・選択の 2 点・キャレット）
+    struct SavedLayoutPositions {
+        /// 表示の先頭のレイアウト行の真ん中の論理の位置（原版 nLineCenter）
+        var top: EditorLogicPositionEx
+        var caret: EditorLogicPositionEx
+        /// 普通の選択の起点
+        var anchor: EditorLogicPositionEx?
+        /// 矩形選択の 2 点
+        var box: (anchor: EditorLogicPositionEx, end: EditorLogicPositionEx)?
+        var selectingLock: Bool
+        var emptySelectionKept: Bool
+        var lockedSelectionCleared: Bool
+        var boxSelectionCleared: Bool
+    }
+
+    /// 同じ文書を表示している（分割した）ペイン。原版は全部のビューの位置を保つ
+    private var layoutChangeViews: [EditorTextView] {
+        guard let panes = paneController?.panes, !panes.isEmpty else { return [self] }
+        return panes.contains(where: { $0 === self }) ? panes : [self] + panes
+    }
+
+    /// レイアウトを変える。body がレイアウトを変えたら（true を返したら）全部のペインの位置を戻す。body の値を返す
+    @discardableResult
+    func changeLayout(_ body: () -> Bool) -> Bool {
+        let views = layoutChangeViews
+        let saved = views.map { $0.saveLayoutPositions() }
+        guard body() else { return false }
+        for (view, positions) in zip(views, saved) {
+            view.restoreLayoutPositions(positions)
+        }
+        return true
+    }
+
+    /// 今の位置を論理の位置にして覚える（原版 SavePhysPosOfAllView）
+    func saveLayoutPositions() -> SavedLayoutPositions {
+        let topRow = topVisibleRow
+        var top = EditorLogicPositionEx(position: EditorPosition(line: 0, column: 0), ext: 0, haba: max(1, document.charWidth))
+        if topRow < document.layoutLineCount {
+            let line = document.layoutLine(at: topRow)
+            top.position = EditorPosition(line: line.start.line, column: line.start.column + line.length / 2)
+        }
+        var anchor: EditorLogicPositionEx?
+        var box: (anchor: EditorLogicPositionEx, end: EditorLogicPositionEx)?
+        if isBoxSelection {
+            box = (document.logicPositionEx(of: EditorLayoutPosition(line: boxAnchor.row, x: Int(boxAnchor.x))),
+                   document.logicPositionEx(of: EditorLayoutPosition(line: boxEnd.row, x: Int(boxEnd.x))))
+        } else if let a = selectionAnchorLayoutPosition {
+            anchor = document.logicPositionEx(of: a)
+        }
+        return SavedLayoutPositions(top: top, caret: document.logicPositionEx(of: caretLayout), anchor: anchor, box: box,
+                                    selectingLock: selectingLock, emptySelectionKept: emptySelectionKept,
+                                    lockedSelectionCleared: lockedSelectionCleared, boxSelectionCleared: boxSelectionCleared)
+    }
+
+    /// 新しいレイアウトで覚えた位置に戻す（原版 RestorePhysPosOfAllView）。キャレットへはスクロールせず、表示の先頭は覚えた行
+    func restoreLayoutPositions(_ saved: SavedLayoutPositions) {
+        let suppressed = suppressCaretScroll
+        suppressCaretScroll = true
+        defer { suppressCaretScroll = suppressed }
+        otherPaneDidChangeContent()	// 行のキャッシュを消して新しい設定を読む
+        let topRow = document.layoutPosition(ofEx: saved.top).line
+        let caretAt = document.layoutPosition(ofEx: saved.caret)
+        extendingSelection = true
+        setCaretLayout(caretAt)
+        extendingSelection = false
+        preferredX = nil	// 原版 m_nCaretPosX_Prev = キャレットの X
+        if let box = saved.box {
+            let a = document.layoutPosition(ofEx: box.anchor)
+            let e = document.layoutPosition(ofEx: box.end)
+            selectionAnchor = nil
+            isBoxSelection = true
+            boxAnchor = BoxPoint(row: a.line, x: CGFloat(a.x))
+            boxEnd = BoxPoint(row: e.line, x: CGFloat(e.x))
+            boxSelectionCleared = saved.boxSelectionCleared
+        } else if let anchor = saved.anchor {
+            let a = document.layoutPosition(ofEx: anchor)
+            isBoxSelection = false
+            selectionAnchor = clamped(anchor.position)
+            // 行末より右・TAB の途中はレイアウトの位置のまま（原版 m_sSelectBgn はレイアウトの位置）
+            if anchor.ext > 0 { selectionAnchorLayout = a }
+            emptySelectionKept = saved.emptySelectionKept
+            lockedSelectionCleared = saved.lockedSelectionCleared
+        } else {
+            selectionAnchor = nil
+            isBoxSelection = false
+        }
+        selectingLock = saved.selectingLock
+        contentDidChange(keepCaches: true)
+        scrollRow(toTop: topRow)
+        needsDisplay = true
+    }
+}

@@ -292,7 +292,9 @@ void CLayoutMgr::_MakeOneLine(SLayoutWork* pWork, PF_OnLine pfOnLine)
 			nCharKetas = GetLayoutXOfChar( pWork->cLineStr, pWork->nPos );
 		}
 
-		if( pWork->nPosX + nCharKetas > GetMaxLineLayout() ){
+		// 第 91 步（Mac 版）：レイアウト行の最初の文字は折り返さない。TSV・CSV モードの TAB（列の幅）が折り返し幅より広いと、
+		// 原版はここで空のレイアウト行を作り続けて止まる（v2.4.3 で TSV モードの折り返し桁を 10 にすると固まる）
+		if( pWork->nPosX + nCharKetas > GetMaxLineLayout() && pWork->nBgn < pWork->nPos ){
 			if( pWork->eKinsokuType != KINSOKU_TYPE_KINSOKU_KUTO )
 			{
 				if( ! (m_pTypeConfig->m_bKinsokuRet && (pWork->nPos == pWork->cLineStr.GetLength() - nEol) && nEol) )	//改行文字をぶら下げる		//@@@ 2002.04.14 MIK

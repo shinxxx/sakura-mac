@@ -108,6 +108,13 @@ typedef struct ECLayoutPosition {
 	NSInteger x;
 } NS_SWIFT_NAME(EditorLayoutPosition) ECLayoutPosition;
 
+//! 第 91 步：行末より右・TAB の途中も表せる逻辑位置（原版 CLogicPointEx）。ext ははみ出した量（点）、haba はそのときの半角一字の幅（点）
+typedef struct ECLogicPositionEx {
+	ECPosition position;
+	NSInteger ext;
+	NSInteger haba;
+} NS_SWIFT_NAME(EditorLogicPositionEx) ECLogicPositionEx;
+
 //! 一个排版行（原版的 CLayout）
 typedef struct ECLayoutLine {
 	ECPosition start;		//!< 在逻辑行里的开始位置
@@ -1883,6 +1890,10 @@ NS_SWIFT_NAME(EditorDocument)
 - (ECLayoutPosition)layoutPositionOf:(ECPosition)position NS_SWIFT_NAME(layoutPosition(of:));
 //! 排版位置 → 逻辑位置
 - (ECPosition)logicPositionOf:(ECLayoutPosition)position NS_SWIFT_NAME(logicPosition(of:));
+//! 第 91 步：排版位置 → 逻辑位置（はみ出した量も。原版 LayoutToLogicEx）
+- (ECLogicPositionEx)logicPositionExOf:(ECLayoutPosition)position NS_SWIFT_NAME(logicPositionEx(of:));
+//! 第 91 步：logicPositionEx(of:) の結果 → 今の排版位置（原版 LogicToLayoutEx）
+- (ECLayoutPosition)layoutPositionOfEx:(ECLogicPositionEx)position NS_SWIFT_NAME(layoutPosition(ofEx:));
 //! 半角一字的宽度（点，包括文字间隔）
 @property (readonly) NSInteger charWidth;
 //! ステータスバーのカーソル位置の情報（第 38 步）。caret はカーソルの排版位置
