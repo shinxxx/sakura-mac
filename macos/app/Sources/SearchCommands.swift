@@ -675,11 +675,7 @@ extension EditorTextView {
         addCurrentLineToHistory()	// 移動履歴（第 34 步，原版 Command_JUMP）
         // 第 89 步：選択のロック中・矩形選択のロック中は選択を広げる（原版 MoveCursorSelecting(…, m_bSelectingLock)。
         // 2006.07.09「選択状態を解除しないように」）
-        if selectingLock && isBoxSelection {
-            extendBox { setCaret(position) }
-        } else {
-            moveCursorSelecting(position)
-        }
+        moveCursorSelectingKeepingBox(position)
     }
 
     /// 検索メニューの有効・無効（原版 IsFuncEnable）。検索メニュー以外は nil

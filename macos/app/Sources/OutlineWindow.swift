@@ -1114,7 +1114,9 @@ extension EditorTextView {
     }
 
     /// 原版 Command_FUNCLIST
-    func outlineCommand(action: OutlineAction, type requested: OutlineType, focus: Bool = true) {
+    /// deferFloatingClose：マクロから閉じるとき（第 95 步）。原版はフローティングなら WM_CLOSE を送り、ダイアログの既定の処理が
+    /// IDCANCEL を PostMessage するので、マクロの実行中は開いたまま（同じマクロのもう一度の Outline(2) も閉じるだけで解析しない）
+    func outlineCommand(action: OutlineAction, type requested: OutlineType, focus: Bool = true, deferFloatingClose: Bool = false) {
         let type = document.resolveOutlineType(requested)
         if let panel = outlinePanel, panel.isOpen, action != .reload {
             switch action {
@@ -1127,7 +1129,11 @@ extension EditorTextView {
             case .toggle:
                 // 開いているものと種別が同じなら閉じる．異なれば再解析
                 if panel.outlineType == type {
-                    panel.close()
+                    if deferFloatingClose && !panel.isDocking {
+                        DispatchQueue.main.async { [weak panel] in panel?.close() }
+                    } else {
+                        panel.close()
+                    }
                     return
                 }
             case .reload:
@@ -1191,7 +1197,8 @@ extension EditorTextView {
         let line = document.findFuncListMark(from: caret.line, forward: next, searchAll: EditorCore.searchSettings.searchAll,
                                              wrapped: &wrapped)
         if line >= 0 {
-            moveCursorSelecting(EditorPosition(line: line, column: 0))
+            // 第 95 步：矩形選択のロック中は矩形を広げる（原版 Command_FUNCLIST_NEXT：MoveCursorSelecting( …, m_bSelectingLock )）
+            moveCursorSelectingKeepingBox(EditorPosition(line: line, column: 0))
             if wrapped.boolValue { sendSearchStatus(next: next, wrapped: true) }	// 第 44 步：ステータスメッセージ
             return
         }

@@ -743,6 +743,16 @@ extension EditorTextView {
         }
     }
 
+    /// 原版 MoveCursorSelecting( …, m_bSelectingLock )：矩形選択のロック中も矩形を広げる
+    /// （第 89 步 Jump、第 95 步 次/前の関数リストマーク）
+    func moveCursorSelectingKeepingBox(_ position: EditorPosition) {
+        if selectingLock && isBoxSelection {
+            extendBox { setCaret(position) }
+        } else {
+            moveCursorSelecting(position)
+        }
+    }
+
     // MARK: - 選択
 
     /// 現在位置の単語選択（F_SELECTWORD）：单词选中，光标在单词的末尾
