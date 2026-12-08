@@ -94,13 +94,13 @@ sel.overwrite=4:2 nosel ins=0
 sel.jumpThenType=2:9 nosel second @日本語 line<CRLF>
 sel.jumpThenUpDown=6:30 nosel 7:8 nosel 8:12 nosel
 back.one=3:5 nosel back=10:7 nosel
-back.two=11:3 nosel 11:3 nosel back1=11:3 nosel back2=11:4 nosel
+back.two=11:3 nosel 3:5 nosel back1=10:2 nosel back2=11:4 nosel
 back.afterEdit=10:9 nosel
 back.afterDelete=10:1 nosel
 back.withSelection=4:3 sel1(3:50-4:15) back=10:6 nosel
 back.failedJump=3:5 nosel 11:2 nosel back=10:3 nosel
 back.noMove=10:5 nosel back=10:5 nosel
-back.three=2:4 nosel 12:2 nosel 10:1 nosel 10:1 nosel
+back.three=2:4 nosel 12:3 nosel 11:2 nosel 10:1 nosel
 back.emptyAgain=10:1 nosel
 view.150=150:3 nosel top=146
 view.10=10:3 nosel top=6
@@ -112,6 +112,6 @@ view.200=200:3 nosel top=183
 view.14=14:3 nosel top=10
 view.140=140:3 nosel top=136
 view.1=1:3 nosel top=1
-view.inside=before=110 100:3 nosel top=96
+view.inside=before=1 20:3 nosel top=1
 view.back=jumpTop=6 back=202:1 nosel top=181
 wrap.col=6:25 nosel layout=12 2:13 nosel

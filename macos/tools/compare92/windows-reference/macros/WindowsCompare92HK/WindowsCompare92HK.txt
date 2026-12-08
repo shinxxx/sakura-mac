@@ -1,78 +1,78 @@
 h.key.appe=13:5 nosel -> appendix @13:9 nosel lines=13 undo=appe @13:5 nosel more=1
-h.key.appl=13:5 nosel -> appl @13:5 nosel lines=13 undo= @1:1 nosel more=1
-h.key.app=13:4 nosel -> app @13:4 nosel lines=13 undo= @1:1 nosel more=1
-h.key.apple=13:6 nosel -> apple @13:6 nosel lines=13 undo=apple @13:6 nosel more=1
-h.key.a=13:2 nosel -> a @13:2 nosel lines=13 undo= @1:1 nosel more=1
+h.key.appl=13:5 nosel -> appl @13:5 nosel lines=13
+h.key.app=13:4 nosel -> app @13:4 nosel lines=13
+h.key.apple=13:6 nosel -> apple @13:6 nosel lines=13
+h.key.a=13:2 nosel -> a @13:2 nosel lines=13
 h.key.uniq=13:5 nosel -> unique_word_xyz @13:16 nosel lines=13 undo=uniq @13:5 nosel more=1
-h.key.unique_word_xyz=13:16 nosel -> unique_word_xyz @13:16 nosel lines=13 undo=unique_word_xyz @13:16 nosel more=1
-h.key.unique_word_xyzz=13:17 nosel -> unique_word_xyzz @13:17 nosel lines=13 undo= @1:1 nosel more=1
+h.key.unique_word_xyz=13:16 nosel -> unique_word_xyz @13:16 nosel lines=13
+h.key.unique_word_xyzz=13:17 nosel -> unique_word_xyzz @13:17 nosel lines=13
 h.key.Ban=13:4 nosel -> Banana @13:7 nosel lines=13 undo=Ban @13:4 nosel more=1
 h.key.BANA=13:5 nosel -> BANANA @13:7 nosel lines=13 undo=BANA @13:5 nosel more=1
-h.key.ban=13:4 nosel -> ban @13:4 nosel lines=13 undo= @1:1 nosel more=1
-h.key.band=13:5 nosel -> band @13:5 nosel lines=13 undo= @1:1 nosel more=1
+h.key.ban=13:4 nosel -> ban @13:4 nosel lines=13
+h.key.band=13:5 nosel -> band @13:5 nosel lines=13
 h.key.bandan=13:7 nosel -> bandana @13:8 nosel lines=13 undo=bandan @13:7 nosel more=1
-h.key.日本=13:3 nosel -> 日本 @13:3 nosel lines=13 undo= @1:1 nosel more=1
-h.key.日本語=13:4 nosel -> 日本語 @13:4 nosel lines=13 undo=日本語 @13:4 nosel more=1
-h.key.日本人=13:4 nosel -> 日本人 @13:4 nosel lines=13 undo=日本人 @13:4 nosel more=1
-h.key.日=13:2 nosel -> 日 @13:2 nosel lines=13 undo= @1:1 nosel more=1
+h.key.日本=13:3 nosel -> 日本 @13:3 nosel lines=13
+h.key.日本語=13:4 nosel -> 日本語 @13:4 nosel lines=13
+h.key.日本人=13:4 nosel -> 日本人 @13:4 nosel lines=13
+h.key.日=13:2 nosel -> 日 @13:2 nosel lines=13
 h.key.日曜=13:3 nosel -> 日曜日 @13:4 nosel lines=13 undo=日曜 @13:3 nosel more=1
-h.key.書=13:2 nosel -> 書 @13:2 nosel lines=13 undo= @1:1 nosel more=1
-h.key.書き=13:3 nosel -> 書き @13:3 nosel lines=13 undo= @1:1 nosel more=1
+h.key.書=13:2 nosel -> 書 @13:2 nosel lines=13
+h.key.書き=13:3 nosel -> 書き @13:3 nosel lines=13
 h.key.書き込=13:4 nosel -> 書き込み @13:5 nosel lines=13 undo=書き込 @13:4 nosel more=1
 h.key.読=13:2 nosel -> 読み @13:3 nosel lines=13 undo=読 @13:2 nosel more=1
-h.key.読み=13:3 nosel -> 読み @13:3 nosel lines=13 undo= @1:1 nosel more=1
+h.key.読み=13:3 nosel -> 読み @13:3 nosel lines=13
 h.key.にほ=13:3 nosel -> にほんご @13:5 nosel lines=13 undo=にほ @13:3 nosel more=1
 h.key.かき=13:3 nosel -> かきこみ @13:5 nosel lines=13 undo=かき @13:3 nosel more=1
 h.key.かきこ=13:4 nosel -> かきこみ @13:5 nosel lines=13 undo=かきこ @13:4 nosel more=1
-h.key.$va=13:4 nosel -> $va @13:4 nosel lines=13 undo= @1:1 nosel more=1
+h.key.$va=13:4 nosel -> $va @13:4 nosel lines=13
 h.key.$valu=13:6 nosel -> $value @13:7 nosel lines=13 undo=$valu @13:6 nosel more=1
-h.key.$=13:2 nosel -> $ @13:2 nosel lines=13 undo= @1:1 nosel more=1
+h.key.$=13:2 nosel -> $ @13:2 nosel lines=13
 h.key.@arr=13:5 nosel -> @array @13:7 nosel lines=13 undo=@arr @13:5 nosel more=1
 h.key.@=13:2 nosel -> @array @13:7 nosel lines=13 undo=@ @13:2 nosel more=1
 h.key.#def=13:5 nosel -> #define @13:8 nosel lines=13 undo=#def @13:5 nosel more=1
 h.key.\sec=13:5 nosel -> \section @13:9 nosel lines=13 undo=\sec @13:5 nosel more=1
 h.key.\=13:2 nosel -> \section @13:9 nosel lines=13 undo=\ @13:2 nosel more=1
-h.key.va=13:3 nosel -> va @13:3 nosel lines=13 undo= @1:1 nosel more=1
+h.key.va=13:3 nosel -> va @13:3 nosel lines=13
 h.key.val=13:4 nosel -> value @13:6 nosel lines=13 undo=val @13:4 nosel more=1
 h.key.arr=13:4 nosel -> array @13:6 nosel lines=13 undo=arr @13:4 nosel more=1
 h.key.def=13:4 nosel -> define @13:7 nosel lines=13 undo=def @13:4 nosel more=1
 h.key.sec=13:4 nosel -> section @13:8 nosel lines=13 undo=sec @13:4 nosel more=1
-h.key.foo=13:4 nosel -> foo @13:4 nosel lines=13 undo= @1:1 nosel more=1
+h.key.foo=13:4 nosel -> foo @13:4 nosel lines=13
 h.key.foo_=13:5 nosel -> foo_bar @13:8 nosel lines=13 undo=foo_ @13:5 nosel more=1
 h.key.foo1=13:5 nosel -> foo123 @13:7 nosel lines=13 undo=foo1 @13:5 nosel more=1
-h.key.foo-=13:5 nosel -> foo- @13:5 nosel lines=13 undo= @1:1 nosel more=1
-h.key.baz=13:4 nosel -> baz @13:4 nosel lines=13 undo=baz @13:4 nosel more=1
-h.key.qux=13:4 nosel -> qux @13:4 nosel lines=13 undo=qux @13:4 nosel more=1
-h.key.ＡＢＣ=13:4 nosel -> ＡＢＣ @13:4 nosel lines=13 undo= @1:1 nosel more=1
+h.key.foo-=13:5 nosel -> foo- @13:5 nosel lines=13
+h.key.baz=13:4 nosel -> baz @13:4 nosel lines=13
+h.key.qux=13:4 nosel -> qux @13:4 nosel lines=13
+h.key.ＡＢＣ=13:4 nosel -> ＡＢＣ @13:4 nosel lines=13
 h.key.ＡＢＣ全=13:5 nosel -> ＡＢＣ全角 @13:6 nosel lines=13 undo=ＡＢＣ全 @13:5 nosel more=1
 h.key.全=13:2 nosel -> 全角 @13:3 nosel lines=13 undo=全 @13:2 nosel more=1
 h.key.ｱｲｳｴ=13:5 nosel -> ｱｲｳｴｵ @13:6 nosel lines=13 undo=ｱｲｳｴ @13:5 nosel more=1
-h.key.ｱｲ=13:3 nosel -> ｱｲ @13:3 nosel lines=13 undo= @1:1 nosel more=1
+h.key.ｱｲ=13:3 nosel -> ｱｲ @13:3 nosel lines=13
 h.key.camelC=13:7 nosel -> camelCase @13:10 nosel lines=13 undo=camelC @13:7 nosel more=1
 h.key.Camel=13:6 nosel -> CamelCaseWord @13:14 nosel lines=13 undo=Camel @13:6 nosel more=1
-h.key.camel=13:6 nosel -> camel @13:6 nosel lines=13 undo= @1:1 nosel more=1
+h.key.camel=13:6 nosel -> camel @13:6 nosel lines=13
 h.key.CamelCaseW=13:11 nosel -> CamelCaseWord @13:14 nosel lines=13 undo=CamelCaseW @13:11 nosel more=1
-h.key.カタ=13:3 nosel -> カタ @13:3 nosel lines=13 undo= @1:1 nosel more=1
+h.key.カタ=13:3 nosel -> カタ @13:3 nosel lines=13
 h.key.カタロ=13:4 nosel -> カタログ @13:5 nosel lines=13 undo=カタロ @13:4 nosel more=1
 h.key.カタカ=13:4 nosel -> カタカナ @13:5 nosel lines=13 undo=カタカ @13:4 nosel more=1
 h.key.ラー=13:3 nosel -> ラーメン @13:5 nosel lines=13 undo=ラー @13:3 nosel more=1
 h.key.ラ=13:2 nosel -> ラーメン @13:5 nosel lines=13 undo=ラ @13:2 nosel more=1
 h.key.123=13:4 nosel -> 123abc @13:7 nosel lines=13 undo=123 @13:4 nosel more=1
 h.key.123a=13:5 nosel -> 123abc @13:7 nosel lines=13 undo=123a @13:5 nosel more=1
-h.key.4=13:2 nosel -> 4 @13:2 nosel lines=13 undo=4 @13:2 nosel more=1
+h.key.4=13:2 nosel -> 4 @13:2 nosel lines=13
 h.key.0x=13:3 nosel -> 0x1F @13:5 nosel lines=13 undo=0x @13:3 nosel more=1
-h.key.1F=13:3 nosel -> 1F @13:3 nosel lines=13 undo= @1:1 nosel more=1
+h.key.1F=13:3 nosel -> 1F @13:3 nosel lines=13
 h.key.Ünï=13:4 nosel -> Ünïcödé @13:8 nosel lines=13 undo=Ünï @13:4 nosel more=1
 h.key.ün=13:3 nosel -> ünique @13:7 nosel lines=13 undo=ün @13:3 nosel more=1
 h.key.éc=13:3 nosel -> éclair @13:7 nosel lines=13 undo=éc @13:3 nosel more=1
-h.key.zzz=13:4 nosel -> zzz @13:4 nosel lines=13 undo= @1:1 nosel more=1
-h.key.ap=13:3 nosel -> ap @13:3 nosel lines=13 undo= @1:1 nosel more=1
-h.key.Ap=13:3 nosel -> Ap @13:3 nosel lines=13 undo= @1:1 nosel more=1
-h.key.APP=13:4 nosel -> APP @13:4 nosel lines=13 undo= @1:1 nosel more=1
-h.key.bAn=13:4 nosel -> bAn @13:4 nosel lines=13 undo= @1:1 nosel more=1
-h.afterSpace=13:7 nosel -> apple  @13:7 nosel lines=13 undo= @1:1 nosel more=1
-h.lineStart=13:1 nosel -> appe @13:1 nosel lines=13 undo= @1:1 nosel more=1
-h.emptyLine=13:1 nosel ->  @13:1 nosel lines=12 undo= @1:1 nosel more=1
+h.key.zzz=13:4 nosel -> zzz @13:4 nosel lines=13
+h.key.ap=13:3 nosel -> ap @13:3 nosel lines=13
+h.key.Ap=13:3 nosel -> Ap @13:3 nosel lines=13
+h.key.APP=13:4 nosel -> APP @13:4 nosel lines=13
+h.key.bAn=13:4 nosel -> bAn @13:4 nosel lines=13
+h.afterSpace=13:7 nosel -> apple  @13:7 nosel lines=13
+h.lineStart=13:1 nosel -> appe @13:1 nosel lines=13
+h.emptyLine=13:1 nosel ->  @13:1 nosel lines=12
 h.midWord=13:5 nosel -> appendixXYZ @13:9 nosel lines=13 undo=appeXYZ @13:5 nosel more=1
 h.midWord2=13:5 nosel -> unique_word_xyzXYZ more @13:16 nosel lines=13 undo=uniqXYZ more @13:5 nosel more=1
 h.afterSymbol=13:8 nosel -> x=(appendix @13:12 nosel lines=13 undo=x=(appe @13:8 nosel more=1
@@ -82,28 +82,28 @@ h.afterKanji=13:7 nosel -> 漢字appendix @13:11 nosel lines=13 undo=漢字appe 
 h.afterHira=13:9 nosel -> ひらがなappendix @13:13 nosel lines=13 undo=ひらがなappe @13:9 nosel more=1
 h.afterDot=13:9 nosel -> obj.appendix @13:13 nosel lines=13 undo=obj.appe @13:9 nosel more=1
 h.afterHyphen=13:7 nosel -> a-appendix @13:11 nosel lines=13 undo=a-appe @13:7 nosel more=1
-h.afterUnderscore=13:7 nosel -> x_appe @13:7 nosel lines=13 undo= @1:1 nosel more=1
-h.afterDigit=13:6 nosel -> 9appe @13:6 nosel lines=13 undo= @1:1 nosel more=1
+h.afterUnderscore=13:7 nosel -> x_appe @13:7 nosel lines=13
+h.afterDigit=13:6 nosel -> 9appe @13:6 nosel lines=13
 h.secondWord=13:13 nosel -> one two appendix @13:17 nosel lines=13 undo=one two appe @13:13 nosel more=1
-h.prevLine=14:1 nosel ->  @14:1 nosel lines=13 undo= @1:1 nosel more=1
-h.corpusLine=1:5 nosel -> apple application apply appendix @1:5 nosel lines=12 undo= @1:1 nosel more=1
-h.corpusWordEnd=8:16 nosel -> unique_word_xyz @8:16 nosel lines=12 undo= @1:1 nosel more=1
-h.corpusCamel=9:6 nosel -> camelCase CamelCaseWord camel @9:6 nosel lines=12 undo=camelCase CamelCaseWord camel @9:6 nosel more=1
+h.prevLine=14:1 nosel ->  @14:1 nosel lines=13
+h.corpusLine=1:5 nosel -> apple application apply appendix @1:5 nosel lines=12
+h.corpusWordEnd=8:16 nosel -> unique_word_xyz @8:16 nosel lines=12
+h.corpusCamel=9:6 nosel -> camelCase CamelCaseWord camel @9:6 nosel lines=12
 h.sameLineBefore=13:16 nosel -> zebra_unique zebra_unique @13:26 nosel lines=13 undo=zebra_unique ze @13:16 nosel more=1
 h.sameLineAfter=13:3 nosel -> zebra_unique zebra_unique @13:13 nosel lines=13 undo=ze zebra_unique @13:3 nosel more=1
-h.sameLineTouching=13:14 nosel -> zebra_uniquez @13:14 nosel lines=13 undo= @1:1 nosel more=1
+h.sameLineTouching=13:14 nosel -> zebra_uniquez @13:14 nosel lines=13
 h.twice=13:15 nosel -> xylo_phone xylo_phone @13:22 nosel lines=13 undo=xylo_phone xyl @13:15 nosel more=1
 h.long=13:245 nosel -> lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword @13:482 nosel lines=13 undo=lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword lon @13:245 nosel more=1
 h.longKey=13:356 nosel -> lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword @13:482 nosel lines=13 undo=lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlo @13:356 nosel more=1
 h.longKey2=13:354 nosel -> lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword @13:482 nosel lines=13 undo=lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword lonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGwordlonGword @13:354 nosel more=1
 h.surrogate=13:8 nosel -> 𠮷野家 𠮷野家 @13:10 nosel lines=13 undo=𠮷野家 𠮷 @13:8 nosel more=1
 h.surrogate2=13:9 nosel -> 𠮷野家 𠮷野家 @13:10 nosel lines=13 undo=𠮷野家 𠮷野 @13:9 nosel more=1
-h.combining=13:7 nosel -> かﾞき かﾞ @13:7 nosel lines=13 undo=かﾞき かﾞ @13:7 nosel more=1
+h.combining=13:7 nosel -> かﾞき かﾞ @13:7 nosel lines=13
 h.selection=13:5 sel1(13:1-13:29) -> appendixappe @13:9 nosel lines=13 undo=appe @13:1 nosel more=1
-h.selectionRev=13:2 sel1(13:8-13:29) -> appe @13:2 sel1(13:8-13:29) lines=13 undo= @1:1 nosel more=1
+h.selectionRev=13:2 sel1(13:8-13:29) -> appe @13:2 sel1(13:8-13:29) lines=13
 h.selectionOther=13:5 sel1(13:29-13:64) -> appendixmore @13:9 nosel lines=13 undo=appe and more @13:10 nosel more=1
 h.lock=13:5 sel1(13:1-13:29) -> appendixappe @13:9 nosel lines=13 undo=appe @13:1 nosel more=1
-h.box=14:5 sel2(13:1-14:29) -> appe @14:5 sel2(13:1-14:29) lines=14 undo= @1:1 nosel more=1
+h.box=14:5 sel2(13:1-14:29) -> appe @14:5 sel2(13:1-14:29) lines=14
 h.overwrite=13:5 nosel -> appendixXYZ @13:9 nosel lines=13 undo=appeXYZ @13:5 nosel more=1
 h.overwriteEnd=13:5 nosel -> appendix @13:9 nosel lines=13 undo=appe @13:5 nosel more=1
 h.twiceInRow=appendix @13:9 nosel appendix @13:9 nosel undo1=appendix @13:9 nosel undo2=appe @13:5 nosel
@@ -111,14 +111,14 @@ h.thenType=appendixAb @13:11 nosel
 h.multiThenType=appli @13:6 nosel application @13:12 nosel
 h.multiThenMove=appl @13:4 nosel
 h.multiThenDelete=application appication @13:4 nosel
-h.wrapStart=13:11 nosel -> 12345678appe more @13:11 nosel lines=13 undo= @1:1 nosel more=1
-h.wrapStartSpace=13:9 nosel -> 1234567 appe more @13:9 nosel lines=13 undo= @1:1 nosel more=1
-h.wrapStartWord=13:11 nosel -> 123456789 appe @13:11 nosel lines=13 undo= @1:1 nosel more=1
-h.wrapMid=13:13 nosel -> 12345678appe more @13:13 nosel lines=13 undo= @1:1 nosel more=1
-h.wrapLong=13:29 nosel -> xx unique_unique_unique_uniq @13:29 nosel lines=13 undo= @1:1 nosel more=1
+h.wrapStart=13:11 nosel -> 12345678appe more @13:11 nosel lines=13
+h.wrapStartSpace=13:9 nosel -> 1234567 appe more @13:9 nosel lines=13
+h.wrapStartWord=13:11 nosel -> 123456789 appe @13:11 nosel lines=13
+h.wrapMid=13:13 nosel -> 12345678appe more @13:13 nosel lines=13
+h.wrapLong=13:29 nosel -> xx unique_unique_unique_uniq @13:29 nosel lines=13
 h.cpp.whil=13:5 nosel -> while @13:6 nosel lines=13 undo=whil @13:5 nosel more=1
 h.cpp.retu=13:5 nosel -> return @13:7 nosel lines=13 undo=retu @13:5 nosel more=1
-h.cpp.stat=13:5 nosel -> stat @13:5 nosel lines=13 undo= @1:1 nosel more=1
+h.cpp.stat=13:5 nosel -> stat @13:5 nosel lines=13
 h.cpp.unsig=13:6 nosel -> unsigned @13:9 nosel lines=13 undo=unsig @13:6 nosel more=1
 h.cpp.nullp=13:6 nosel -> nullptr @13:8 nosel lines=13 undo=nullp @13:6 nosel more=1
 h.cpp.#incl=13:6 nosel -> #include @13:9 nosel lines=13 undo=#incl @13:6 nosel more=1
@@ -127,5 +127,5 @@ h.cpp.appe=13:5 nosel -> appendix @13:9 nosel lines=13 undo=appe @13:5 nosel mor
 h.cpp.Ban=13:4 nosel -> Banana @13:7 nosel lines=13 undo=Ban @13:4 nosel more=1
 h.cpp.swi=13:4 nosel -> switch @13:7 nosel lines=13 undo=swi @13:4 nosel more=1
 h.cpp.defau=13:6 nosel -> default @13:8 nosel lines=13 undo=defau @13:6 nosel more=1
-h.cpp.co=13:3 nosel -> co @13:3 nosel lines=13 undo= @1:1 nosel more=1
+h.cpp.co=13:3 nosel -> co @13:3 nosel lines=13
 h.cpp.templat=13:8 nosel -> template @13:9 nosel lines=13 undo=templat @13:8 nosel more=1
