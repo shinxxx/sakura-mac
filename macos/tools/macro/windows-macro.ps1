@@ -96,7 +96,7 @@ public static class SakuraDialogs {
 	}
 	static bool HasListBox(IntPtr h) {
 		bool found = false;
-		EnumChildWindows(h, (c, l) => { if (ClassOf(c) == "ListBox") found = true; return true; }, IntPtr.Zero);
+		EnumChildWindows(h, (c, l) => { if (ClassOf(c) == "ListBox" && GetDlgCtrlID(c) == 1281) found = true; return true; }, IntPtr.Zero);	// IDC_LIST_WORDS
 		return found;
 	}
 	static HashSet<IntPtr> seen = new HashSet<IntPtr>();
@@ -118,7 +118,7 @@ public static class SakuraDialogs {
 			var text = TextOf(GetDlgItem(h, 0xFFFF));
 			// 第 86 步：「置換中です」（すべて置換の進み具合の窓）も押さない。最初のボタンは「キャンセル」なので、押すと置換が途中で止まる
 			if (text.StartsWith("マクロ実行中") || text.StartsWith("置換中")) continue;
-			// 第 92 步：入力補完の一覧（原版 IDD_HOKAN。題名なし・ListBox だけ）はメッセージボックスではない：閉じない・記録しない
+			// 第 92 步：入力補完の一覧（原版 IDD_HOKAN。題名なし・ListBox IDC_LIST_WORDS(1281) だけ）はメッセージボックスではない：閉じない・記録しない
 			if (TextOf(h) == "" && HasListBox(h)) continue;
 			seen.Add(h);
 			texts.Add(text);

@@ -292,9 +292,10 @@ section("back", function () {
 	tryPut("back.two", function () {
 		doc([FULL + "(3,5): x", FULL + "(11,3): y"]);
 		at(TAGTOP + 1, 4);
-		Editor.TagJump();	// 11:3（1 行目のタグの行）
+		Editor.TagJump();	// 11:3（2 つ目のタグの行の上）
 		var a = state();
-		Editor.TagJump();	// 1 行目のタグ → 3:5
+		at(TAGTOP, 2);
+		Editor.TagJump();	// 1 つ目のタグ → 3:5
 		var b = state();
 		Editor.TagJumpBack();
 		var c = state();
@@ -351,7 +352,7 @@ section("back", function () {
 		return a + " back=" + state();
 	});
 	tryPut("back.three", function () {
-		doc([FULL + "(12,2): a", FULL + "(13,3): b", FULL + "(2,4): c", "x"]);
+		doc([FULL + "(11,2): a", FULL + "(12,3): b", FULL + "(2,4): c"]);	// 10 行 → 11 行 → 12 行 → 2 行
 		at(TAGTOP, 1);
 		Editor.TagJump();
 		Editor.TagJump();
@@ -387,16 +388,15 @@ section("view", function () {
 			return state() + " top=" + Editor.GetViewTop();
 		});
 	}
-	// 画面の中にある行へ：スクロールしない？
+	// 画面の中にある行へ：スクロールしない？（タグの行と飛び先が同じ画面の中）
 	tryPut("view.inside", function () {
-		at(120, 1);
-		Editor.SetViewTop(110);
+		setText(FULL + "(20,3): v\r\n" + lines.join("\r\n"));
+		at(1, 1);
 		var before = Editor.GetViewTop();
-		Editor.MoveCursor(top + 2, 1, 0);	// 100 行目へのタグ
-		Editor.SetViewTop(95);
-		at(top + 2, 1);
 		Editor.TagJump();
-		return "before=" + before + " " + state() + " top=" + Editor.GetViewTop();
+		var r = "before=" + before + " " + state() + " top=" + Editor.GetViewTop();
+		setText(lines.join("\r\n") + "\r\n" + tags.join("\r\n"));
+		return r;
 	});
 	tryPut("view.back", function () {
 		at(top + 1, 1);	// 10 行目へのタグ

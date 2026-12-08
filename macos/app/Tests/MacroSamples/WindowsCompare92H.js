@@ -112,10 +112,12 @@ function hokan(name, lines, line, col, prepare) {
 		at(y, x);
 		if (prepare) prepare();
 		var before = state();
+		var text = lineText(y) + " " + Editor.GetLineCount(0);
 		Editor.Complete();
 		var after = lineText(y) + " @" + state() + " lines=" + Editor.GetLineCount(0);
 		var undo = "";
-		if (Editor.IsPossibleUndo()) {
+		// 補完で文書が変わったときだけ元に戻す（変わらないときの Undo は文書を作った InsText を戻してしまう）
+		if (lineText(y) + " " + Editor.GetLineCount(0) != text && Editor.IsPossibleUndo()) {
 			Editor.Undo();
 			undo = " undo=" + lineText(y) + " @" + state() + " more=" + Editor.IsPossibleUndo();
 		}
