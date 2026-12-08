@@ -1,0 +1,117 @@
+saved=same
+back0=2:3 nosel
+j.basic=3:5 nosel top=1
+j.basicCaretMid=3:5 nosel top=1
+j.basicCaretEnd=3:5 nosel top=1
+j.noCol=6:1 nosel top=1
+j.col0=6:1 nosel top=1
+j.zero=10:1 nosel top=1
+j.noNumber=10:1 nosel top=1
+j.pathOnly=10:1 nosel top=1
+j.enc=4:3 nosel top=1
+j.encSJIS=2:8 nosel top=1
+j.beyondLine=4:7 nosel top=1
+j.beyondEOF=10:88 nosel top=1
+j.lastLineEnd=8:12 nosel top=1
+j.wideChar=2:9 nosel top=1
+j.afterWide=2:11 nosel top=1
+j.tabCol=3:2 nosel top=1
+j.tabCol3=3:3 nosel top=1
+j.emptyLine=5:1 nosel top=1
+j.tagLineItself=10:4 nosel top=1
+j.noSpaceAfter=3:5 nosel top=1
+j.noColon=3:5 nosel top=1
+j.leadingSpace=3:5 nosel top=1
+j.leadingTab=3:5 nosel top=1
+j.spaceBeforeParen=3:5 nosel top=1
+j.bigNumbers=7:3 nosel top=1
+j.negative=3:5 nosel top=1
+j.borland=7:1 nosel top=1
+j.borlandWarn=6:1 nosel top=1
+j.gcc=6:1 nosel top=1
+j.gccNoCol=4:1 nosel top=1
+j.python=4:1 nosel top=1
+j.include=10:1 nosel top=1
+j.includeAngle=10:1 nosel top=1
+j.quoted=2:3 nosel top=1
+j.twoPaths=2:3 nosel top=1
+j.wordsBefore=6:4 nosel top=1
+j.notExist=10:1 nosel top=1
+j.dirOnly=10:1 nosel top=1
+j.upper=3:5 nosel top=1
+j.dotdot=3:5 nosel top=1
+j.dot=4:2 nosel top=1
+j.emptyTagLine=10:1 nosel top=1
+j.textOnly=10:1 nosel top=1
+j.relative=3:5 nosel top=1
+j.normalBase=3:5 nosel top=1
+j.normalBaseEnc=3:5 nosel top=1
+j.normalBaseSub=4:2 nosel top=1
+j.normalBaseSecond=6:8 nosel top=1
+j.normalBaseHeaderLine=10:1 nosel top=1
+j.normalBaseCaretMid=3:5 nosel top=1
+j.baseFolderPer=6:3 nosel top=1
+j.baseFolderRoot=7:2 nosel top=1
+j.baseFolderMulti=3:3 nosel top=1
+j.baseFolderMultiFirst=2:4 nosel top=1
+j.baseFolderMultiOther=12:1 nosel top=1
+j.baseFolderHeaderLine=11:1 nosel top=1
+j.baseLineItself=10:1 nosel top=1
+j.folderPer=8:4 nosel top=1
+j.wz=3:5 nosel top=1
+j.wzEnc=6:7 nosel top=1
+j.wzMulti=7:4 nosel top=1
+j.wzHeader=10:1 nosel top=1
+j.wzHeaderNumbers=4:3 nosel top=1
+j.wzBeyondEOF=11:17 nosel top=1
+j.wzNoCol=6:1 nosel top=1
+j.wzUpper=3:5 nosel top=1
+j.wzBase=5:1 nosel top=1
+j.wzBaseEnc=6:4 nosel top=1
+j.wzBaseSub=2:5 nosel top=1
+j.wzBaseFileLine=11:1 nosel top=1
+j.wzBaseFolderPer=6:10 nosel top=1
+j.wzBaseFolderRoot=3:4 nosel top=1
+j.wzBaseFolderPerEnc=2:2 nosel top=1
+j.wzBaseFolderMulti=8:2 nosel top=1
+j.wzFolderPer=4:4 nosel top=1
+j.wzFolderPerDiamond=11:1 nosel top=1
+j.folderHeaderLine=11:1 nosel top=1
+j.gap=12:1 nosel top=1
+j.noHeader=10:1 nosel top=1
+j.wrongName=11:1 nosel top=1
+j.wzNoHeader=10:1 nosel top=1
+j.wzRelNoBase=11:1 nosel top=1
+j.normalNoColon=11:1 nosel top=1
+j.normalNoNumber=11:1 nosel top=1
+j.diamondNoHeader=11:1 nosel top=1
+j.baseMissingFile=12:1 nosel top=1
+j.textBetween=12:1 nosel top=1
+sel.normal=10:6 sel1(10:8-10:36) -> 3:5 nosel
+sel.lock=10:3 sel1(10:8-10:15) -> 3:5 nosel down=4:7 nosel
+sel.box=10:3 sel2(10:8-10:15) -> 3:5 nosel
+sel.overwrite=4:2 nosel ins=0
+sel.jumpThenType=2:9 nosel second @日本語 line<CRLF>
+sel.jumpThenUpDown=6:30 nosel 7:8 nosel 8:12 nosel
+back.one=3:5 nosel back=10:7 nosel
+back.two=11:3 nosel 11:3 nosel back1=11:3 nosel back2=11:4 nosel
+back.afterEdit=10:9 nosel
+back.afterDelete=10:1 nosel
+back.withSelection=4:3 sel1(3:50-4:15) back=10:6 nosel
+back.failedJump=3:5 nosel 11:2 nosel back=10:3 nosel
+back.noMove=10:5 nosel back=10:5 nosel
+back.three=2:4 nosel 12:2 nosel 10:1 nosel 10:1 nosel
+back.emptyAgain=10:1 nosel
+view.150=150:3 nosel top=146
+view.10=10:3 nosel top=6
+view.100=100:3 nosel top=96
+view.190=190:3 nosel top=180
+view.27=27:3 nosel top=23
+view.28=28:3 nosel top=24
+view.200=200:3 nosel top=183
+view.14=14:3 nosel top=10
+view.140=140:3 nosel top=136
+view.1=1:3 nosel top=1
+view.inside=before=110 100:3 nosel top=96
+view.back=jumpTop=6 back=202:1 nosel top=181
+wrap.col=6:25 nosel layout=12 2:13 nosel
