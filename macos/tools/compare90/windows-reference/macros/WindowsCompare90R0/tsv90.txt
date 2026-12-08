@@ -1,0 +1,11 @@
+id	name	value
+1	applYYYYYYe	100
+22	バナナ	2000
+333		empty
+4	kiwi,fig	5,6
+no tab line
+			last
+a,b,c
+longer,x,yy
+ｱｲｳ,全角,end
+z	z
