@@ -99,6 +99,12 @@ public static class SakuraDialogs {
 		EnumChildWindows(h, (c, l) => { if (ClassOf(c) == "ListBox" && GetDlgCtrlID(c) == 1281) found = true; return true; }, IntPtr.Zero);	// IDC_LIST_WORDS
 		return found;
 	}
+	// 第 94 步：アウトライン解析の窓（原版 IDD_FUNCLIST。TreeView IDC_TREE_FL(1137) がある）
+	static bool HasOutlineTree(IntPtr h) {
+		bool found = false;
+		EnumChildWindows(h, (c, l) => { if (ClassOf(c) == "SysTreeView32" && GetDlgCtrlID(c) == 1137) found = true; return true; }, IntPtr.Zero);	// IDC_TREE_FL
+		return found;
+	}
 	static HashSet<IntPtr> seen = new HashSet<IntPtr>();
 	public static List<string> Log = new List<string>();
 	// sakura のプロセスのメッセージボックス（#32770。「マクロ実行中」「置換中」の窓は除く）の文字（ID 0xFFFF の STATIC）を読んで、
@@ -120,6 +126,8 @@ public static class SakuraDialogs {
 			if (text.StartsWith("マクロ実行中") || text.StartsWith("置換中")) continue;
 			// 第 92 步：入力補完の一覧（原版 IDD_HOKAN。題名なし・ListBox IDC_LIST_WORDS(1281) だけ）はメッセージボックスではない：閉じない・記録しない
 			if (TextOf(h) == "" && HasListBox(h)) continue;
+			// 第 94 步：アウトライン解析の窓（フローティング）もメッセージボックスではない：閉じない・記録しない
+			if (HasOutlineTree(h)) continue;
 			seen.Add(h);
 			texts.Add(text);
 			var button = IntPtr.Zero;

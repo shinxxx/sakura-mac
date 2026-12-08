@@ -34,6 +34,8 @@ def apply(lines, items):
 
 
 def main():
+    # 第 94 步：Windows の CI の標準出力は cp1252。表せない文字（全角の「＃」など）は \uXXXX で出す
+    sys.stdout.reconfigure(errors='backslashreplace')
     text = open(sys.argv[1], encoding='utf-8-sig').read().replace('\r\n', '\n')
     lines = text.split('\n')
     items = overrides(sys.argv[2])
