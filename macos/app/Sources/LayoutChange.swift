@@ -23,6 +23,9 @@ extension EditorTextView {
         var emptySelectionKept: Bool
         var lockedSelectionCleared: Bool
         var boxSelectionCleared: Bool
+        /// すべて選択の終わり・ロック中の検索の後の選択（論理の位置なのでレイアウトが変わってもそのまま。原版 m_sSelect の 2 点）
+        var selectAllEnd: EditorPosition?
+        var lockSearchSelection: EditorRange?
     }
 
     /// 同じ文書を表示している（分割した）ペイン。原版は全部のビューの位置を保つ
@@ -40,6 +43,7 @@ extension EditorTextView {
         for (view, positions) in zip(views, saved) {
             view.restoreLayoutPositions(positions)
         }
+        paneController?.paneArea.miniMap?.refresh()	// ミニマップも新しいレイアウトで（restore はキャッシュを消してから描くので paneContentDidChange を通らない）
         return true
     }
 
@@ -61,7 +65,8 @@ extension EditorTextView {
         }
         return SavedLayoutPositions(top: top, caret: document.logicPositionEx(of: caretLayout), anchor: anchor, box: box,
                                     selectingLock: selectingLock, emptySelectionKept: emptySelectionKept,
-                                    lockedSelectionCleared: lockedSelectionCleared, boxSelectionCleared: boxSelectionCleared)
+                                    lockedSelectionCleared: lockedSelectionCleared, boxSelectionCleared: boxSelectionCleared,
+                                    selectAllEnd: isBoxSelection ? nil : selectAllEnd, lockSearchSelection: validLockSearchSelection)
     }
 
     /// 新しいレイアウトで覚えた位置に戻す（原版 RestorePhysPosOfAllView）。キャレットへはスクロールせず、表示の先頭は覚えた行
@@ -92,6 +97,8 @@ extension EditorTextView {
             if anchor.ext > 0 { selectionAnchorLayout = a }
             emptySelectionKept = saved.emptySelectionKept
             lockedSelectionCleared = saved.lockedSelectionCleared
+            selectAllEnd = saved.selectAllEnd.map(clamped)
+            if let range = saved.lockSearchSelection { lockSearchSelection = range }
         } else {
             selectionAnchor = nil
             isBoxSelection = false

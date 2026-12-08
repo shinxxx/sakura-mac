@@ -150,6 +150,23 @@ final class Step91Tests: XCTestCase {
         XCTAssertEqual(run("Editor.Down();"), "3:6 sel1(2:9-3:9)", "原版 type@lockEmpty.down")
     }
 
+    /// 代码审查：すべて選択（キャレットは動かさない）の後にレイアウトを変えても文書全体の選択のまま（原版 m_sSelect の 2 点を戻す）
+    func testSelectAllKeptAcrossLayoutChange() {
+        runJS("base(); at(2, 5);")
+        view.selectAll(nil)
+        let end = view.document.endPosition
+        func selected() -> [Int] {
+            guard let s = view.selection else { return [] }
+            return [s.from.line, s.from.column, s.to.line, s.to.column]
+        }
+        let all = [0, 0, end.line, end.column]
+        XCTAssertEqual(selected(), all)
+        view.wrapNone(nil)
+        XCTAssertEqual(selected(), all, "折り返さない")
+        view.wrapSettingWidth(nil)
+        XCTAssertEqual(selected(), all, "指定桁で折り返す")
+    }
+
     // MARK: - 4：表示の先頭の行
 
     func testViewTopFollowsLogicalPositionOfTopLine() {
