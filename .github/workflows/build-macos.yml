@@ -2607,7 +2607,8 @@ jobs:
           xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build-for-testing | tail -5
           ng=""
-          for m in 92J 92H 92HC 92HK; do
+          # 92H は「92H.」（名前の始めで選ぶので 92HC・92HK まで動かないように）
+          for m in 92J 92H. 92HC 92HK; do
             if ! TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS=WindowsCompare$m \
               TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare92-mac" xcodebuild \
                 -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build \
