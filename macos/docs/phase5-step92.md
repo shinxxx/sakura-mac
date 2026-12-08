@@ -24,7 +24,7 @@
      - 选择中（正向・反向・别的范围）・选择锁定・矩形・上書き模式、连续补完两次再撤销两次、补完后输入、一览出来以后输入/移动/删除再补完。
      - 折返 10 时光标在折返的行头（原版取前一个排版行末尾的词）。C/C++ 类型的 13 个键（92HK 时从关键字补完）。
 2. 宏 4 个（92J 117 项、92H・92HC・92HK 各 131 项，共 510 项）。
-3. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑（workflow_dispatch `refresh_windows92`，run 48055043028），输出存进
+3. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑（workflow_dispatch `refresh_windows92`，run 48061131425），输出存进
    `macos/tools/compare92/windows-reference/`；Mac 版是 `compare92-mac`（Step64DumpTests.testMacros，一个宏一个宏分开跑），比较是 `compare92/compare92.py`。
 
 ### 对照中途做的事
@@ -35,13 +35,13 @@
 
 | 宏 | Windows 原版 | Mac 版 |
 | --- | --- | --- |
-| WindowsCompare92J | 1.1 秒 | 1.7 秒 |
-| WindowsCompare92H | 7.1 秒 | 0.7 秒 |
+| WindowsCompare92J | 1.1 秒 | 2.1 秒 |
+| WindowsCompare92H | 6.4 秒 | 0.5 秒 |
 | WindowsCompare92HC | 0.6 秒 | 0.6 秒 |
-| WindowsCompare92HK | 0.6 秒 | 0.6 秒 |
-| 合计 | 9.4 秒 | 3.6 秒 |
+| WindowsCompare92HK | 0.6 秒 | 1.1 秒 |
+| 合计 | 8.7 秒 | 4.3 秒 |
 
-Windows 是 CI 的 `MACRO-TIME`（含启动 sakura.exe；92H 是那次 CI 第一个跑的宏，多了第一次启动的时间），Mac 是 `STEP64-MACRO-TIME`（只算宏本身）。Windows 是 run 48055043028，Mac 是 PR 119 的 run 48055037878。
+Windows 是 CI 的 `MACRO-TIME`（含启动 sakura.exe；92H 是那次 CI 第一个跑的宏，多了第一次启动的时间），Mac 是 `STEP64-MACRO-TIME`（只算宏本身）。Windows 是 run 48061131425，Mac 是 PR 119 的 run 48064903254。
 
 ## 结果概要
 
@@ -67,6 +67,18 @@ Windows 是 CI 的 `MACRO-TIME`（含启动 sakura.exe；92H 是那次 CI 第一
 | 2 | タグジャンプ | 行号**超出文件末尾** | 跳到最后一行的**行末**（例 `(50,2)` → 10:88，`・(40,1)` → 11:17） | 跳到最后一行，桁照指定（10:2・11:1） | `j.beyondEOF`・`j.wzBeyondEOF`（2） | 低 | 要修 |
 | 3 | タグジャンプ | **相对路径**（`tj92.txt(3,5): x`，没有 `■`・`◎`） | 原版的当前文件夹是这个文件的文件夹，相对路径能找到文件，跳到 3:5 | 找不到文件，不动 | `j.relative`（1） | 低 | 要修（相对路径从这个文书的文件夹找） |
 | 4 | タグジャンプ | **选择锁定中**（BeginSelect）跳转 | 选择解除，锁定也解除（之后 Down 不选择） | 锁定留着：选择从原来的位置扩大到跳转处（3:50-10:8），之后 Down 继续扩大 | `sel.lock`（1） | 低 | 要修 |
+
+## 代码审查（/code-review）
+
+发现 5 个小问题，都已处理（只改宏和 CI 的脚本，改了宏所以重跑了一次原版，上面的数都是重跑后的）：
+
+- `back.two`：第 1 次跳到的就是第 2 个タグ行自己，第 2 次跳转跳到同一处，栈只有同样的两层。改成第 2 次在第 1 个タグ行上跳。
+- `back.three`：第 3 次跳转在不是タグ行的行上，实际只跳了 2 次。改成 10 行 → 11 行 → 12 行 → 2 行连着跳。
+- `view.inside`：移到タグ行时画面已经滚走，跳转目标不在画面里。改成タグ行和目标都在第一个画面里。
+- 入力補完没有改变文书时也撤销一次，撤销的是做文书的 InsText。改成只有补完改变了文书时才撤销。
+- `windows-macro.ps1`：「没有标题、有 ListBox」的条件太宽，别的对话框也可能被漏掉。改成只认 ListBox 的控件号 IDC_LIST_WORDS（1281）。
+
+重跑后的结果：差异还是同样的 4 组 13 项。
 
 ## 这次没能对照的地方
 
