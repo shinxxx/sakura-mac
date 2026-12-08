@@ -22,4 +22,26 @@
 
 ## 对照结果
 
-（CI 跑完后填写）
+PR 120 的 CI（run 48104305043）的 `compare92-mac` 和保存的原版输出比较：
+
+| 宏 | 项目数 | 第 92 步的不同 | 这一步的不同 |
+| --- | --- | --- | --- |
+| WindowsCompare92J | 117 | 4 | 1（见下） |
+| WindowsCompare92H | 131 | 3 | 0 |
+| WindowsCompare92HC | 131 | 3 | 0 |
+| WindowsCompare92HK | 131 | 3 | 0 |
+| 合计 | 510 | 13 | 1 |
+
+剩下的 1 项 `j.beyondEOF`（Windows `10:88`，Mac `10:98`）两边都是**最后一行的行末**：这一行是「`%OUT%` 的全路径 + `(50,2): x`」，
+Mac 的 `%OUT%` 路径比 Windows 长 10 个字，所以行末的桁不同。没有路径的同样情况 `j.wzBeyondEOF` 两边都是 `11:17`，已经一致。
+改宏把桁换成「行末」要重跑原版，不值得，所以照这样接受。
+
+### 宏的用时（Mac 版，STEP64-MACRO-TIME）
+
+| 宏 | 第 92 步 | 这一步 |
+| --- | --- | --- |
+| WindowsCompare92J | 2.1 秒 | 2.1 秒 |
+| WindowsCompare92H | 0.5 秒 | 0.8 秒 |
+| WindowsCompare92HC | 0.6 秒 | 0.9 秒 |
+| WindowsCompare92HK | 1.1 秒 | 0.6 秒 |
+| 合计 | 4.3 秒 | 4.4 秒 |
