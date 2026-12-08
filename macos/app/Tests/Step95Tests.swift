@@ -148,8 +148,12 @@ final class Step95Tests: XCTestCase {
     func testOutline2TwiceInOneMacro() {
         XCTAssertEqual(eval("load(); at(5, 1); Editor.InsText('■new\\r\\n'); Editor.Outline(2); var a = marks(); Editor.Outline(2); return a + ' / ' + marks();"),
                        "6:3,9,10,16,23,31 / 6:3,9,10,16,23,31", "原版 re.outline2")
+        // 閉じると view.outlinePanel は nil になるので、窓口そのものを見る
+        let panel = view.outlinePanel
+        XCTAssertTrue(panel?.isOpen ?? false, "マクロが終わった直後はまだ開いている")
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        XCTAssertFalse(view.outlinePanel?.isOpen ?? false, "マクロのあとで閉じる")
+        XCTAssertFalse(panel?.isOpen ?? true, "マクロのあとで閉じる")
+        XCTAssertNil(view.outlinePanel)
         // 閉じているので、次の Outline(2) は解析し直して開く
         XCTAssertEqual(eval("Editor.Outline(2); return marks();"), "7:3,5,9,10,16,23,31")
         XCTAssertTrue(view.outlinePanel?.isOpen ?? false)
@@ -166,8 +170,10 @@ final class Step95Tests: XCTestCase {
     /// キーボード・メニューのアウトライン解析(toggle) はすぐ閉じる（今までどおり）
     func testToggleCommandClosesImmediately() {
         _ = eval("load(); return '';")
-        XCTAssertTrue(view.outlinePanel?.isOpen ?? false)
+        let panel = view.outlinePanel
+        XCTAssertTrue(panel?.isOpen ?? false)
         view.toggleOutline(nil)
-        XCTAssertFalse(view.outlinePanel?.isOpen ?? true)
+        XCTAssertFalse(panel?.isOpen ?? true)
+        XCTAssertNil(view.outlinePanel, "閉じると view.outlinePanel は nil")
     }
 }
