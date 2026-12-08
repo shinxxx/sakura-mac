@@ -590,12 +590,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard let changed = notification.userInfo?["index"] as? Int else { return }
         let index = changed == -1 ? document.typeIndex : changed
         // 第 91 步：キャレット・選択・表示の先頭は保つ（原版 CEditDoc::OnChangeSetting の SavePhysPosOfAllView・RestorePhysPosOfAllView）
-        let changed = changeLayout {
+        let relaid = changeLayout {
             guard document.applyTypeSettingChange(index) else { return false }
             typeSettingsReloaded(keepSelection: true)
             return true
         }
-        guard changed else { return }
+        guard relaid else { return }
         outlineTypeSettingsChanged()
     }
 

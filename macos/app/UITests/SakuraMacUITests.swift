@@ -2183,9 +2183,13 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(bar.waitForExistence(timeout: 5), "窓口の中のメニューバー")
         let help = bar.children(matching: .any).matching(NSPredicate(format: "label == %@", "ヘルプ(H)")).firstMatch
         XCTAssertTrue(help.exists, "ヘルプ(H)")
-        /// ヘルプ(H) を開いてその項目
+        let editorWindow = app.windows.containing(.textView, identifier: "editor").firstMatch
+        /// ヘルプ(H) を開いてその項目。ヘルプの窓が ヘルプ(H) を隠していることがあるので、先に編集窓口を手前に（タイトルバーを押す）
         func item(_ title: String) throws -> XCUIElement {
-            if shownMenuItem(title, under: help, tries: 1) == nil { help.click() }
+            if shownMenuItem(title, under: help, tries: 1) == nil {
+                if helpWindow.exists { editorWindow.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.01)).click() }
+                help.click()
+            }
             return try XCTUnwrap(shownMenuItem(title, under: help), "ヘルプ(H) > \(title)")
         }
         func closeMenus(_ probe: () -> Bool) {
