@@ -13,7 +13,7 @@
    - **TSV・CSV 模式**（宏 `WindowsCompare90N`＝没有 TSV，`90T`＝TSV，`90C`＝CSV，内容相同，`compare90/make90.py` 生成）：
      11 行（TAB 分隔・全角・空栏・栏里有逗号・没有 TAB 的行・行头 3 个 TAB・逗号分隔・半角片假名・最后一行没有改行）。
      每行的排版宽度（`GetStrLayoutLength`）・`GetStrWidth`、一个字一个字往右・往左・行末・单词移动时的排版位置、
-     从第 1 行 7 个桁位置往下 11 次・从最后往上 11 次、`MoveCursorLayout` 到 TAB 中间、
+     从第 1 行 7 个桁位置往下 11 次・从最后往上 11 次（只记逻辑位置：读排版位置要先选择再取消，原版取消时会改掉记住的桁）、取消选择后的上下移动（`cancelKeepsColumn`）、`MoveCursorLayout` 到 TAB 中间、
      8 种编辑（栏变长・变短・加栏・加行・输入 TAB・删 TAB・加逗号・全部置换）以后的宽度、改 TAB 宽再改回（`.relayout`）、换类型再换回（`.retype`）、撤销，
      3 种跨栏的矩形选择（选中的字・删除・输入・复制），TAB⇔空格・缩进 4 种命令、TAB 宽 8・2。
    - **保存后重新打开**（`90R0`・`90RT`・`90RC`）：原版读文件以后重新计算 TSV 的栏宽（`CLoadAgent`），编辑・上書き保存・再打开。
@@ -22,8 +22,8 @@
      12 种改变（折返桁 10・40・同样的 20・范围外 9・0、不折返、不折返再改回、TAB 宽 8・2・同样的 4・0、换类型）：
      改变后的返回值・光标・选择，之后 Down・Right、输入一个字、撤销。
      画面顶行：60 行的文本滚到第 1・50・61・100 行以后改折返桁 40・10・不折返・TAB 宽 8（画面 27 行）。返回值：连续改折返桁・TAB 宽（范围外）、不折返以后、换类型以后。
-2. 宏 7 个（90L 1027 项、90N・90T・90C 各 117 项、90R0・90RT・90RC 各 6 项，共 1396 项）。
-3. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑（workflow_dispatch `refresh_windows90`，run 47998517524），输出存进
+2. 宏 7 个（90L 1028 项、90N・90T・90C 各 118 项、90R0・90RT・90RC 各 6 项，共 1400 项）。
+3. Windows 版（官方 sakura.exe v2.4.3）在 CI 上跑（workflow_dispatch `refresh_windows90`，run 48002164606），输出存进
    `macos/tools/compare90/windows-reference/`；Mac 版是 `compare90-mac`（Step64DumpTests.testMacros，7 个宏一个一个分开跑，一个出问题也能拿到别的结果），比较是 `compare90/compare90.py`。
 
 ### 对照中途发现的事
@@ -36,29 +36,29 @@
 
 | 宏 | Windows 原版 | Mac 版 |
 | --- | --- | --- |
-| WindowsCompare90L | 2.1 秒 | 3.3 秒 |
-| WindowsCompare90N | 1.1 秒 | 1.0 秒 |
-| WindowsCompare90T | 1.1 秒 | 0.8 秒 |
-| WindowsCompare90C | 6.2 秒 | 0.7 秒 |
-| WindowsCompare90R0 | 2.1 秒 | 0.7 秒 |
-| WindowsCompare90RT | 0.6 秒 | 0.3 秒 |
+| WindowsCompare90L | 3.1 秒 | 3.4 秒 |
+| WindowsCompare90N | 1.6 秒 | 0.8 秒 |
+| WindowsCompare90T | 1.1 秒 | 0.9 秒 |
+| WindowsCompare90C | 8.6 秒 | 0.7 秒 |
+| WindowsCompare90R0 | 1.1 秒 | 0.7 秒 |
+| WindowsCompare90RT | 0.6 秒 | 0.2 秒 |
 | WindowsCompare90RC | 0.6 秒 | 0.2 秒 |
-| 合计 | 13.8 秒 | 7.0 秒 |
+| 合计 | 16.7 秒 | 6.9 秒 |
 
-Windows 是 CI 的 `MACRO-TIME`（含启动 sakura.exe），Mac 是 `STEP64-MACRO-TIME`（只算宏本身，CI）。
+Windows 是 CI 的 `MACRO-TIME`（含启动 sakura.exe），Mac 是 `STEP64-MACRO-TIME`（只算宏本身，CI）。都是 run 48002164606。
 
 ## 结果概要
 
 | 宏 | 项目数 | 不同 |
 | --- | --- | --- |
-| WindowsCompare90L | 1027 | 96 |
-| WindowsCompare90N | 117 | 8 |
-| WindowsCompare90T | 117 | 11 |
-| WindowsCompare90C | 117 | 13 |
+| WindowsCompare90L | 1028 | 96 |
+| WindowsCompare90N | 118 | 0 |
+| WindowsCompare90T | 118 | 4 |
+| WindowsCompare90C | 118 | 6 |
 | WindowsCompare90R0・RT・RC | 各 6 | 0 |
-| 合计 | 1396 | 128 |
+| 合计 | 1400 | 106 |
 
-- **一致的部分**：TSV・CSV 模式的栏宽（每行的排版宽度、读文件后的重新计算、编辑后不重新计算）、左右・行末・单词移动的排版位置、`MoveCursorLayout` 到 TAB 中间、
+- **一致的部分**：TSV・CSV 模式的栏宽（每行的排版宽度、读文件后的重新计算、编辑后不重新计算）、左右・上下（记住的桁）・行末・单词移动、`MoveCursorLayout` 到 TAB 中间、
   编辑・撤销、跨栏的矩形选择（选中的字・删除・输入・复制）、TAB⇔空格・缩进；改变排版以后**光标在字上**时的位置、普通选择・选择锁定的恢复（换类型以外）、
   之后的 Down・Right・输入・撤销；`ChangeWrapColumn`・`ChangeTabWidth` 的返回值和范围外不改，**都和原版相同**。
 - 差异分成 8 组（番号 1〜8，番号 8 是卡死）。
@@ -72,7 +72,7 @@ Windows 是 CI 的 `MACRO-TIME`（含启动 sakura.exe），Mac 是 `STEP64-MACR
 | 3 | 选择 | **换类型**（`ChangeType`、「タイプ別設定一時適用」）时的普通选择・选择锁定 | 选择和锁定都留着（之后 Down・Right 继续扩大） | 选择解除，锁定也没了 | `type@sel/selRev/lock/lockEmpty*`（11） | 低 | 要修 |
 | 4 | 画面 | 改变排版以后**画面顶行** | 顶行那一排版行的中间的逻辑位置排版后在哪一行，就从那一行显示（例 第 50 行 → 折返 40 后 33、折返 10 后 84；TAB 宽 8 时不变） | 另外算（例 35・124・65 等，看起来是让光标留在画面里） | `viewTop.*`（16） | 低 | 要修 |
 | 5 | 宏 | 不折返（`TextWrapMethod(0)`）以后 `ChangeWrapColumn(0)` 的返回值；换类型后的返回值 | 10240（不折返时折返桁是最大值 MAXLINEKETAS） | 40・120（以前的指定桁・类型的设定值） | `seq.afterNoWrap`・`seq.afterType`（2） | 低 | 要修 |
-| 6 | 光标 | 有选择时（`BeginSelect` 的宽 0 选择也算）**取消选择**（`CancelMode`・Esc）以后的上下移动 | 取消时把「上下移动时记住的桁」改成现在的位置（原版 `Command_CANCEL_MODE`：`m_nCaretPosX_Prev`），之后上下移动按现在的桁 | 不改，之后上下移动回到以前记住的桁（例 从 1:4 往下：原版 2:2→3:2，Mac 2:2→3:3） | `down@*`・`up@lastEnd`（90N・T・C 各 8，24） | 低 | 要修 |
+| 6 | 光标 | 有选择时（`BeginSelect` 的宽 0 选择也算）**取消选择**（`CancelMode`・Esc）以后的上下移动 | 取消时把「上下移动时记住的桁」改成现在的位置（原版 `Command_CANCEL_MODE`：`m_nCaretPosX_Prev`），之后上下移动按现在的桁 | 不改，之后上下移动回到以前记住的桁（例 TSV 模式 从第 1 行第 9 桁往下两次到 3:3，取消后再往下：原版 4:3，Mac 4:4） | `cancelKeepsColumn`（90T・90C 各 1，2。90N 的文本上两边碰巧相同） | 低 | 要修 |
 | 7 | 排版 | TSV・CSV 模式下改 TAB 宽（`ChangeTabWidth`）时的栏宽 | 不重新计算（只在换类型・读文件时计算），编辑后变长的栏还用以前的宽度 | 重新计算（和原版换类型以后的值相同） | `edit.*.relayout`（90T 3・90C 5，8） | 低 | 可接受（Mac 的栏宽是对的；原版之后换类型或重新打开也会变成同样的值） |
 | 8 | 排版 | TSV・CSV 模式下把折返桁改窄（10） | 卡死（CI 8 分钟后中断） | 也停住，4 分钟后测试进程被结束 | 第 90 步最初的 CI（宏的 `wrap` 节，已拿掉） | 低 | 要修（Mac 不卡死：TAB 比折返宽度宽时照普通 TAB 折返） |
 
@@ -82,3 +82,13 @@ Windows 是 CI 的 `MACRO-TIME`（含启动 sakura.exe），Mac 是 `STEP64-MACR
 - 「右端で折り返す」（窗口宽度）：Mac 和 Windows 的窗口宽度不同，不对照。
 - 改变排版时的进度条（原版状态栏里的）：宏看不到。
 - 第 69・71・73 步列出的限制（浮动面板・印刷・外部程序）同样适用。
+
+## 代码审查（/code-review）
+
+发现 4 个问题，都已处理（只改宏和注释，改了宏所以重跑了一次原版，上面的数都是重跑后的）：
+
+- 90L 的项数写成了 1027（`wc -l` 少数了没有改行的最后一行），实际 1028。
+- 90N・T・C 的上下移动：每步用 `lpos()`（BeginSelect 后 CancelMode）读排版位置，原版的 CancelMode 会改掉记住的桁，所以上下移动本身没对照到（24 项都是番号 6 的同一个原因）。
+  改成上下移动时只记逻辑位置，番号 6 另加 `cancelKeepsColumn` 一项。重跑后 TSV・CSV 模式的上下移动全部一致。
+- 90L 注释里的排版行对应错了（第 3 行在折返 20 时占 2 排版行），「行末以后」的开始状态其实在空行上。改了注释，差异表的说法（行末以后）不变。
+- 90R0 的说明还写着「折り返し」（那一节已拿掉）。
