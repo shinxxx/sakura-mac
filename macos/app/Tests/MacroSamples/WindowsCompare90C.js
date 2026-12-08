@@ -131,22 +131,6 @@ function walk(line, cmd, max) {
 	return a.join(" ");
 }
 
-// 0. ファイルを読んだとき：保存して開き直す（原版 CLoadAgent は読んだあと TAB 位置を計算する）。編集したあと上書き保存して開き直す
-section("load", function () {
-	setText(BASE);
-	tryPut("load.before", widths);
-	Editor.FileSaveAs(OUT + SEP + "tsv90.txt", 4, 1);	// UTF-8、CRLF
-	Editor.FileReopen(4);
-	tryPut("load", function () { return Editor.GetLineCount(0) + " " + widths(); });
-	tryPut("load.right3", function () { return walk(3, "Right", 20); });
-	tryPut("load.edit", function () { at(2, 7); Editor.InsText("YYYYYY"); return widths(); });
-	tryPut("load.save", function () { Editor.FileSave(); return widths(); });
-	tryPut("load.reopen", function () { Editor.FileReopen(4); return widths(); });
-	Editor.FileClose();
-	Editor.ChangeType(2);
-	Editor.ChangeTabWidth(4);
-});
-
 // 1. 各行の幅（TSV 対応の GetStrLayoutLength・TSV を見ない GetStrWidth）
 section("width", function () {
 	tsvText(BASE);

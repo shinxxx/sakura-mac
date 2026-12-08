@@ -2383,7 +2383,7 @@ jobs:
               # 頭の「// SAKURA-INI:」の設定があれば入れる（compare73 と同じ。90T・90C の TSV・CSV モード）
               python macos/tools/compare73/apply_ini73.py macos/tools/compare69/windows-default.ini $f.FullName (Join-Path $iniDir 'sakura.ini')
               if ($try -gt 1) { Get-ChildItem $out | Remove-Item -Recurse -Force }
-              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out -Minutes 8 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out -Minutes 4 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
               if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
             }
             # マクロごとの実行時間（sakura.exe の起動を含む。報告に書く）
@@ -2394,7 +2394,8 @@ jobs:
         if: always()
         shell: bash
         run: |
-          tar czf compare90-windows.tgz --exclude='*.js' --exclude='progress.log' compare90-windows
+          # 第 90 步：止まったところが分かるように progress.log も出す
+          tar czf compare90-windows.tgz --exclude='*.js' compare90-windows
           echo "==BEGIN compare64=="; base64 -w 120 compare90-windows.tgz; echo "==END compare64=="
 
       - name: Upload result
@@ -2427,7 +2428,7 @@ jobs:
         run: xcodegen generate
 
       - name: Dump
-        # 第 90 步：マクロは WindowsCompare90L・N・T・C の 4 本。1 本が落ちてもほかを取れるように 1 本ずつ別に動かす
+        # 第 90 步：マクロは WindowsCompare90L・N・T・C・R0・RT・RC の 7 本。1 本が落ちてもほかを取れるように 1 本ずつ別に動かす
         # （第 90 步の最初の CI で 90C のときテストのプロセスが落ちた）。落ちたら DiagnosticReports の xctest の報告を出す
         timeout-minutes: 45
         working-directory: macos/app
@@ -2436,7 +2437,7 @@ jobs:
           xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build-for-testing | tail -5
           ng=""
-          for m in 90L 90N 90T 90C; do
+          for m in 90L 90N 90T 90C 90R0 90RT 90RC; do
             if ! TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS=WindowsCompare$m \
               TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare90-mac" xcodebuild \
                 -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build \
