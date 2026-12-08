@@ -129,7 +129,8 @@ section("xml", function () {
 
 // 5. C（.c と同じ）・C++ だけ
 section("cOnly", function () {
-	var body = ["class K {", "\tint m();", "};", "int K::m() { return 0; }", "int plain(void)", "{", "\treturn 0;", "}", "struct T { int a; };", "namespace N { void n() { } }"];
+	var body = ["class K {", "\tint m();", "};", "int K::m() { return 0; }", "int plain(void)", "{", "\treturn 0;", "}", "struct T { int a; };", "namespace N { void n() { } }",
+		"int proto(int a);", "int kr(a)", "int a;", "{", "\treturn a;", "}", "int K::cm() const;", "void thr() throw(int);"];	// 大域の宣言・K&R・const 付きの宣言は C と C++ で違う
 	sample("c.only", T_C, body);
 	sample("cpp.only", T_CPPONLY, body);
 });

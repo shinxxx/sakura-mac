@@ -233,7 +233,7 @@ section("reanalyze", function () {
 	tryPut("re.typed", function () { load(); at(5, 1); Editor.InsText("■new\r\n"); return marks(); });	// 新しい見出しには印がない
 	tryPut("re.outline0", function () { Editor.Outline(0); return marks(); });	// 開いていて同じ種類：解析しない
 	tryPut("re.outline1", function () { Editor.Outline(1); return marks(); });	// SHOW_RELOAD：解析し直す
-	tryPut("re.outline2", function () { load(); at(5, 1); Editor.InsText("■new\r\n"); Editor.Outline(2); var a = marks(); Editor.Outline(2); return a + " / " + marks(); });	// 閉じる、開く
+	tryPut("re.outline2", function () { load(); at(5, 1); Editor.InsText("■new\r\n"); Editor.Outline(2); var a = marks(); Editor.Outline(2); return a + " / " + marks(); });	// 2 回の Outline(2)（閉じる・開く／解析し直すかどうか）
 	tryPut("re.changeType", function () { load(); at(5, 1); Editor.InsText("■new\r\n"); Editor.ChangeType(15); return marks(); });	// タイプを変えたとき
 	tryPut("re.changeTypeBack", function () { Editor.ChangeType(T_TEXT); return marks(); });
 	tryPut("re.bookmarkView", function () {

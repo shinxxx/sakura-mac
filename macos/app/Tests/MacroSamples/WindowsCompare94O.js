@@ -121,8 +121,10 @@ section("cpp", function () {
 
 // 3. C/C++ を拡張子で（.c は C、.cpp は C++、.h は自動認識）
 section("cppExt", function () {
-	var body = ["class K {", "\tint m();", "};", "int K::m() { return 0; }", "int plain(void)", "{", "\treturn 0;", "}", "struct T { int a; };"];
-	var ext = ["c", "cpp", "h", "hpp", "cxx", "C"];
+	// 大域の宣言（int proto(int a);）・K&R の定義・const の付いた宣言は、C++ では項目になり C では飛ばす（原版 MakeFuncList_C）
+	var body = ["class K {", "\tint m();", "};", "int K::m() { return 0; }", "int plain(void)", "{", "\treturn 0;", "}", "struct T { int a; };",
+		"int proto(int a);", "int kr(a)", "int a;", "{", "\treturn a;", "}", "int K::cm() const;", "void thr() throw(int);"];
+	var ext = ["c", "cpp", "h", "hpp", "cxx"];
 	for (var i = 0; i < ext.length; i++) {
 		(function (e) {
 			tryPut("o.ext." + e, function () {
