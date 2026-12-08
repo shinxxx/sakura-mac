@@ -270,16 +270,27 @@ extension EditorTextView {
         guard !hasMarkedText() else { return }
         guard changeCurrentRegexp(), !searchState.key.isEmpty else { return }
         let settings = EditorCore.searchSettings
-        let oldView = searchView
-        let beyondEnd = macroSelectionEndBeyondText
-        let result = document.searchNext(searchState.key, options: searchState.options, view: oldView, searchAll: settings.searchAll)
-        if result.status == .found || result.status == .wrapped { addCurrentLineToHistory() }	// 移動履歴（第 34 步）
-        clearBoxSelectionForSearch()
-        applySearchView(result.view)
-        // 第 76 步：改行の後で終わる選択から探して見つからないとき、原版のキャレットは選択の終わりのレイアウト位置
-        // （同じ行の改行の後。SetCaretLayoutPos(GetSelect().GetTo())）のまま。次の行の先頭にしない
-        if result.status == .notFound, let beyondEnd, !result.view.hasSelection {
-            setCaretLayout(beyondEnd)
+        let result: EditorSearchResult
+        if let lock = lockedSearchSelect {
+            result = searchLocked(next: true, lock)	// 第 89 步：選択のロック中
+        } else {
+            let oldView = searchViewFromLayout
+            let oldLayout = oldView.hasSelection ? nil : caretLayoutOverride
+            let beyondEnd = macroSelectionEndBeyondText
+            result = document.searchNext(searchState.key, options: searchState.options, view: oldView, searchAll: settings.searchAll)
+            // 移動履歴（第 34 步）。第 89 步：選択があれば原版はキャレットを選択の終わりへ動かしてから積む
+            if result.status == .found || result.status == .wrapped {
+                addCurrentLineToHistory(at: oldView.hasSelection ? oldView.selection.to : caret)
+            }
+            clearBoxSelectionForSearch()
+            applySearchView(result.view)
+            // 第 76 步：改行の後で終わる選択から探して見つからないとき、原版のキャレットは選択の終わりのレイアウト位置
+            // （同じ行の改行の後。SetCaretLayoutPos(GetSelect().GetTo())）のまま。次の行の先頭にしない
+            if result.status == .notFound, let beyondEnd, !result.view.hasSelection {
+                setCaretLayout(beyondEnd)
+            } else if result.status == .notFound, let oldLayout {
+                setCaretLayout(oldLayout)	// 第 89 步：行末より右のキャレットはそのまま（原版はレイアウト位置を動かさない）
+            }
         }
         switch result.status {
         case .found:
@@ -300,10 +311,20 @@ extension EditorTextView {
         guard !hasMarkedText() else { return }
         guard changeCurrentRegexp(), !searchState.key.isEmpty else { return }
         let settings = EditorCore.searchSettings
-        let result = document.searchPrev(searchState.key, options: searchState.options, view: searchView, searchAll: settings.searchAll)
-        if result.status == .found || result.status == .wrapped { addCurrentLineToHistory() }	// 移動履歴（第 34 步）
-        clearBoxSelectionForSearch()
-        applySearchView(result.view)
+        let result: EditorSearchResult
+        if let lock = lockedSearchSelect {
+            result = searchLocked(next: false, lock)	// 第 89 步：選択のロック中
+        } else {
+            let oldView = searchViewFromLayout
+            let oldLayout = oldView.hasSelection ? nil : caretLayoutOverride
+            result = document.searchPrev(searchState.key, options: searchState.options, view: oldView, searchAll: settings.searchAll)
+            if result.status == .found || result.status == .wrapped { addCurrentLineToHistory() }	// 移動履歴（第 34 步）
+            clearBoxSelectionForSearch()
+            applySearchView(result.view)
+            if result.status == .notFound, let oldLayout {
+                setCaretLayout(oldLayout)	// 第 89 步：行末より右のキャレットはそのまま
+            }
+        }
         switch result.status {
         case .found:
             break
@@ -316,6 +337,81 @@ extension EditorTextView {
             Self.alertNotFound(String(format: L10n.tr(
                 "後方(↑) に文字列 '%@' が１つも見つかりません。", comment: "STR_ERR_SRPREV3"), Self.keyName(searchState.key)))
         }
+    }
+
+    /// 第 89 步：検索の開始位置。キャレットが改行のある行の行末より右（矩形選択で行末を越えた・改行で終わる一致の後）なら、
+    /// 原版 LineColumnToIndex は改行の後ろ（改行を含む行の長さ）を返すので、その行の $ 等は探さない
+    var searchViewFromLayout: EditorSearchView {
+        let view = searchView
+        guard !view.hasSelection, let o = caretLayoutOverride, afterEolPosition(o) != nil else { return view }
+        let line = caret.line
+        let p = EditorPosition(line: line, column: document.line(at: line, withEol: true).utf16.count)
+        return EditorSearchView(caret: p, hasSelection: false, selection: EditorRange(from: p, to: p))
+    }
+
+    /// 第 89 步：選択のロック中の検索に使う原版の選択（m_sSelectBgn の点＝起点、m_sSelect）。ロック中で選択がある
+    /// （BeginSelect の直後の幅 0 も選択）ときだけ。矩形選択・選択が解除されたとき（起点に戻った）は nil
+    var lockedSearchSelect: (bgn: EditorPosition, select: EditorRange)? {
+        guard selectingLock, !isBoxSelection, let anchor = selectionAnchor else { return nil }
+        if let s = lockSearchSelection { return (anchor, s) }
+        if let sel = selection { return (anchor, sel) }
+        if lockedSelectionCleared { return nil }
+        return (anchor, EditorRange(from: caret, to: caret))
+    }
+
+    /// 第 89 步：選択のロック中の次を検索・前を検索（原版 Command_SEARCH_NEXT・Command_SEARCH_PREV の bSelecting）。
+    /// 起点は変えず、選択をマッチまで広げる（ChangeSelectAreaByCurrentCursor：次はマッチの終わり、前はマッチの始めまで）。
+    /// キャレットはマッチの始め、ロックは続く。見つからないとき：次は元の選択の始め〜検索前のキャレット、前は元の選択のまま
+    func searchLocked(next: Bool, _ lock: (bgn: EditorPosition, select: EditorRange)) -> EditorSearchResult {
+        let key = searchState.key, options = searchState.options
+        let searchAll = EditorCore.searchSettings.searchAll
+        let origCaret = caret
+        let bgn = lock.bgn
+        var historyAt = origCaret
+        var result: EditorSearchResult
+        if next {
+            // 起点がキャレット以後なら選択の始めから、そうでなければ選択の終わりから。幅 0 の選択は 1 文字進める（無限マッチ対策）
+            let flag1 = !Self.less(bgn, origCaret)
+            let start = flag1 ? lock.select.from : lock.select.to
+            let isOne = Self.same(lock.select.from, lock.select.to)
+            historyAt = start
+            result = document.searchNext(key, options: options, view: EditorSearchView(
+                caret: start, hasSelection: isOne, selection: EditorRange(from: start, to: start)), searchAll: searchAll)
+            // 選択の始めから探してキャレットの位置で一致したら、その一致の後ろから探し直す（幅 0 は 1 文字進める）
+            if flag1, result.status == .found || result.status == .wrapped, Self.same(result.view.selection.from, start) {
+                let m = result.view.selection
+                result = document.searchNext(key, options: options, view: EditorSearchView(
+                    caret: m.to, hasSelection: Self.same(m.from, m.to), selection: EditorRange(from: m.to, to: m.to)), searchAll: searchAll)
+            }
+            if result.status == .wrapped { historyAt = origCaret }	// 原版：見つからなかったときにキャレットを戻してから先頭から探す
+        } else {
+            result = document.searchPrev(key, options: options, view: EditorSearchView(
+                caret: origCaret, hasSelection: false, selection: EditorRange(from: origCaret, to: origCaret)), searchAll: searchAll)
+        }
+        if result.status == .invalidPattern { return result }
+        guard result.status == .found || result.status == .wrapped else {
+            if next {
+                lockSearchSelection = EditorRange(from: lock.select.from, to: origCaret)
+            }
+            return result
+        }
+        addCurrentLineToHistory(at: historyAt)
+        let m = result.view.selection
+        let end = next ? m.to : m.from
+        extendingSelection = true
+        setCaret(m.from)
+        extendingSelection = false
+        searchState.zeroMatch = nil
+        selectingLock = true
+        if Self.same(end, bgn) {
+            // 起点に戻った：選択なし（原版 m_sSelect.Clear(-1)）。次の移動はキャレットから選択を始める（BeginSelectArea）
+            selectionAnchor = caret
+            lockedSelectionCleared = true
+        } else {
+            lockSearchSelection = Self.less(end, bgn) ? EditorRange(from: end, to: bgn) : EditorRange(from: bgn, to: end)
+        }
+        needsDisplay = true
+        return result
     }
 
     /// 矩形選択中に検索したら矩形選択は解除する（Mac 版：矩形選択からの検索は光标位置から）
@@ -526,7 +622,13 @@ extension EditorTextView {
             return
         }
         addCurrentLineToHistory()	// 移動履歴（第 34 步，原版 Command_JUMP）
-        setCaret(position)
+        // 第 89 步：選択のロック中・矩形選択のロック中は選択を広げる（原版 MoveCursorSelecting(…, m_bSelectingLock)。
+        // 2006.07.09「選択状態を解除しないように」）
+        if selectingLock && isBoxSelection {
+            extendBox { setCaret(position) }
+        } else {
+            moveCursorSelecting(position)
+        }
     }
 
     /// 検索メニューの有効・無効（原版 IsFuncEnable）。検索メニュー以外は nil

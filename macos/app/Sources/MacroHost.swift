@@ -494,7 +494,13 @@ enum MacroHost {
         }
         if backup {
             EditorCore.searchSettings = savedSettings
+            // 第 89 步：原版が戻すのは検索文字列・条件・マーク・履歴の番号だけ。幅 0 の一致の位置（原版は幅 0 の選択）・検索開始位置は戻さない
+            // （戻すと次の検索が同じ幅 0 の一致から進まない）
+            let after = view.searchState
             view.searchState = savedState
+            view.searchState.zeroMatch = after.zeroMatch
+            view.searchState.startPosition = after.startPosition
+            view.searchState.registerStart = after.registerStart
             view.needsDisplay = true
         }
     }
@@ -543,7 +549,13 @@ enum MacroHost {
         }
         if backup {
             EditorCore.searchSettings = savedSettings
+            // 第 89 步：原版が戻すのは検索文字列・条件・マーク・履歴の番号だけ。幅 0 の一致の位置（原版は幅 0 の選択）・検索開始位置は戻さない
+            // （戻すと次の検索が同じ幅 0 の一致から進まない）
+            let after = view.searchState
             view.searchState = savedState
+            view.searchState.zeroMatch = after.zeroMatch
+            view.searchState.startPosition = after.startPosition
+            view.searchState.registerStart = after.registerStart
             view.needsDisplay = true
         }
     }
@@ -1013,6 +1025,9 @@ extension EditorTextView {
             let e = EditorLayoutPosition(line: boxEnd.row, x: Int(boxEnd.x))
             if let r = replaceBoxSelection, a.line == r.from.line, a.x == r.from.x, e.line == r.to.line, e.x == r.to.x { return (a, e) }	// 第 87 步
             return a.line < e.line || (a.line == e.line && a.x <= e.x) ? (a, e) : (e, a)
+        }
+        if let s = lockSearchSelection, selectionAnchor != nil, !isBoxSelection {	// 第 89 步：ロック中の検索の後の選択（原版 m_sSelect のまま）
+            return (document.layoutPosition(of: s.from), document.layoutPosition(of: s.to))
         }
         if let end = selectAllEnd, selection != nil {	// 第 70 步：すべて選択（キャレットは選択の中）
             return (EditorLayoutPosition(line: 0, x: 0), document.layoutPosition(of: end))

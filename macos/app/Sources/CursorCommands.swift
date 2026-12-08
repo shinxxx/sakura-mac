@@ -708,8 +708,8 @@ extension EditorTextView {
     // MARK: - 移動履歴
 
     /// 原版 CEditView::AddCurrentLineToHistory
-    func addCurrentLineToHistory() {
-        jumpHistory.add(caret)
+    func addCurrentLineToHistory(at position: EditorPosition? = nil) {
+        jumpHistory.add(position ?? caret)
     }
 
     /// 移動履歴: 前へ（F_JUMPHIST_PREV）

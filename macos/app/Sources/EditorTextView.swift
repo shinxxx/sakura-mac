@@ -265,6 +265,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             rulerView?.needsDisplay = true
             document.setUndoCaret(caret)	// 第 70 步：取り消したあとのカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）
             selectAllEnd = nil
+            lockSearchSelection = nil	// 第 89 步
         }
     }
     /// 第 66 步：原版のキャレットはレイアウト位置（CCaret::GetCaretLayoutPos）で、行末より右・文字の途中にも置ける
@@ -345,8 +346,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             selectionAnchorLayout = nil; emptySelectionKept = false; selectAllEnd = nil; lockedSelectionCleared = false
             selectionEndBeyondText = nil	// 第 76 步：前の命令の値が残って、たまたま同じ起点・キャレットで使われないように
             replaceSelectionLayout = nil
+            lockSearchSelection = nil	// 第 89 步
         }
     }
+    /// 第 89 步：選択のロック中の検索の後の選択（原版 m_sSelect。起点〜キャレットではなく、起点〜マッチの終わり・マッチの始め〜起点、
+    /// 見つからないときは元の選択の始め〜検索前のキャレット。始め＝終わりなら幅 0 の選択）。キャレット・起点が変わると消える
+    /// （そのあとはロック中の移動なので起点〜キャレット。原版 ChangeSelectAreaByCurrentCursor）
+    var lockSearchSelection: EditorRange?
     /// 第 87 步：置換の後の選択の始点・終点（原版 m_sSelect のまま。逆向きのこともある）。マクロの GetSelectLineFrom 等が使う。
     /// 起点・キャレットが変わると使わない
     var replaceSelectionLayout: (anchor: EditorPosition, caret: EditorPosition, from: EditorLayoutPosition, to: EditorLayoutPosition)?
@@ -1035,6 +1041,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 普通的选择范围（从前到后）。没有选择或矩形选择时 nil
     var selection: EditorRange? {
+        if let s = lockSearchSelection, selectionAnchor != nil, !isBoxSelection {
+            return Self.same(s.from, s.to) ? nil : (Self.less(s.to, s.from) ? EditorRange(from: s.to, to: s.from) : s)
+        }
         if let end = selectAllEnd, let anchor = selectionAnchor, !isBoxSelection {
             return Self.same(anchor, end) ? nil : EditorRange(from: anchor, to: end)
         }
@@ -2178,6 +2187,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         other.boxEnd = boxEnd
         other.selectingLock = selectingLock
         other.lockedSelectionCleared = lockedSelectionCleared
+        other.lockSearchSelection = lockSearchSelection
         other.contentDidChange(keepCaches: true)
         other.scroll(origin ?? visibleRect.origin)
         other.needsDisplay = true
