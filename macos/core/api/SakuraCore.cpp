@@ -5713,6 +5713,7 @@ SearchResult Document::SearchPrev(const Text& key, const SearchOptions& options,
 	CLogicInt nLineNum = CLogicInt(view.caret.line);
 	CLogicInt nIdx = CLogicInt(view.caret.column);
 	bool bStart = true;
+	bool bSkipFirst = false;	// 第 89 步
 	if (d.lines.GetLineCount() <= nLineNum) {
 		// [EOF] から前検索：１行前の行末（行末の \0 にも一致させるため +1）から
 		nLineNum = CLogicInt(d.lines.GetLineCount() - 1);
@@ -5722,10 +5723,23 @@ SearchResult Document::SearchPrev(const Text& key, const SearchOptions& options,
 		} else {
 			nIdx = CLogicInt(pDocLine->GetLengthWithEOL() + 1);
 		}
+	} else if (options.wholeWord && !options.regularExpression) {
+		// 第 89 步：単語単位の前検索で、キャレットが改行のある行の行末より右（改行の後ろ）のとき、原版 v2.4.3 の
+		// SearchWordBackwardByWord は PrevOrNextWord が改行の位置を返して WhereCurrentWord が単語でないとするので、その行を飛ばして
+		// 前の行の行末からさかのぼる（最初の行なら見つからない）
+		const CDocLine* pDocLine = d.lines.GetLine(nLineNum);
+		if (pDocLine && pDocLine->GetEol().IsValid() && pDocLine->GetLengthWithoutEOL() < nIdx) {
+			if (0 < nLineNum) {
+				--nLineNum;
+				nIdx = d.lines.GetLine(nLineNum)->GetLengthWithoutEOL();
+			} else {
+				bSkipFirst = true;	// 最初の行：見つからない（末尾から再検索は「折り返した」）
+			}
+		}
 	}
 	CSearchAgent agent(&d.lines);
 	CLogicRange match;
-	if (bStart && agent.SearchWord(CLogicPoint(nIdx, nLineNum), SEARCH_BACKWARD, &match, prepared.pattern)) {
+	if (bStart && !bSkipFirst && agent.SearchWord(CLogicPoint(nIdx, nLineNum), SEARCH_BACKWARD, &match, prepared.pattern)) {
 		r.status = SearchStatus::Found;
 	} else if (searchAll) {
 		// 末尾から再検索（原版は最終レイアウト行の MAXLINEKETAS から）
