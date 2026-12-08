@@ -1002,10 +1002,16 @@ extension EditorTextView {
     /// 選択範囲の排版位置（原版 m_sSelect。第 66 步：桁は原版と同じくレイアウトの内部単位（半角 1 桁 = layoutUnit）。
     /// 選択の端はキャレットのレイアウト位置（行末より右・折り返しの行末のこともある）。選択がないときはカーソル位置）
     var macroLayoutSelection: (from: EditorLayoutPosition, to: EditorLayoutPosition) {
+        // 第 87 步：置換の後の選択（原版 m_sSelect のまま。逆向きのこともある）
+        if let r = replaceSelectionLayout, let anchor = selectionAnchor, !isBoxSelection,
+           Self.same(anchor, r.anchor), Self.same(caret, r.caret) {
+            return (r.from, r.to)
+        }
         if boxRange != nil {
             // 第 80 步：矩形の 2 点を前後の順に（原版 m_sSelect：起点とキャレットの位置。矩形の左上・右下ではない）
             let a = EditorLayoutPosition(line: boxAnchor.row, x: Int(boxAnchor.x))
             let e = EditorLayoutPosition(line: boxEnd.row, x: Int(boxEnd.x))
+            if let r = replaceBoxSelection, a.line == r.from.line, a.x == r.from.x, e.line == r.to.line, e.x == r.to.x { return (a, e) }	// 第 87 步
             return a.line < e.line || (a.line == e.line && a.x <= e.x) ? (a, e) : (e, a)
         }
         if let end = selectAllEnd, selection != nil {	// 第 70 步：すべて選択（キャレットは選択の中）

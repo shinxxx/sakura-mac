@@ -963,6 +963,32 @@ struct LayoutPosition {
 	friend bool operator==(const LayoutPosition&, const LayoutPosition&) = default;
 };
 
+//! 第 87 步：画面の状態（原版 CEditView のキャレットと m_sSelect）。位置はレイアウト位置
+struct ReplaceLayoutView {
+	LayoutPosition caret;				//!< キャレットのレイアウト位置（GetCaretLayoutPos）
+	Position caretLogic;				//!< キャレットのロジック位置（GetCaretLogicPos。行末より右のこともある。ふつうは caret のロジック位置）
+	bool selected = false;				//!< 選択あり（IsTextSelected。幅 0 の選択も）
+	bool box = false;					//!< 矩形選択
+	LayoutPosition selectFrom;			//!< 選択の始点（矩形は左上）
+	LayoutPosition selectTo;			//!< 選択の終点（矩形は右下）
+};
+
+//! 第 87 步：貼り付けるテキストの種類（原版 MyGetClipboardData の bColumnSelect・bLineSelect）
+enum class ClipboardKind : std::uint8_t {
+	Normal,		//!< 普通のテキスト
+	Box,		//!< 矩形コピーのテキスト（矩形貼り付け）
+	Line,		//!< 行コピーのテキスト（ラインモード貼り付け）
+};
+
+struct ReplaceLayoutResult {
+	SearchStatus status = SearchStatus::NotFound;	//!< ReplaceAllLayout と同じ（ReplaceResult::status）
+	SearchStatus next = SearchStatus::NotFound;		//!< 置換：置換後の次の検索の結果
+	std::int32_t count = 0;
+	bool canceled = false;
+	ReplaceLayoutView view;
+	Text error;
+};
+
 //! 一个排版行（原版的 CLayout）：逻辑行自动换行后的一段
 struct LayoutLine {
 	Position start;				//!< 这一段在逻辑行里的开始位置
@@ -2431,6 +2457,23 @@ public:
 		之后的选择是换了以后的范围；否则换整个文件，光标在最后换的地方后面。作为撤销的一步。
 	*/
 	ReplaceResult ReplaceAll(const Text& key, const Text& replacement, const ReplaceOptions& options, const SearchView& view);
+
+	/*!
+		第 87 步：すべて置換を原版と同じくレイアウト位置で行う（原版 Command_REPLACE_ALL の bFastMode でない処理）。
+		「選択範囲」（矩形選択・幅 0 の選択も）と「クリップボードから貼り付ける」（矩形・行モードの貼り付けも）のときに使う。
+		view は置換前の画面の状態（キャレット・選択。矩形の選択は左上〜右下）、clip は貼り付けるテキストの種類。
+		結果の view は置換後の画面の状態（選択の始点・終点は原版のまま：逆向きのこともある）。取り消しの 1 歩
+	*/
+	ReplaceLayoutResult ReplaceAllLayout(const Text& key, const Text& replacement, const ReplaceOptions& options,
+										 const ReplaceLayoutView& view, ClipboardKind clip);
+
+	/*!
+		第 87 步：置換（原版 Command_REPLACE）をレイアウト位置で行う。矩形選択（矩形の始めから探す）と、
+		「クリップボードから貼り付ける」で矩形・行モードのテキストを貼り付けるとき（原版 Command_PASTE）に使う。
+		結果の view.caret と view.caretLogic は違うことがある（原版の「前に挿入」で見つからなかったときのキャレット）
+	*/
+	ReplaceLayoutResult ReplaceNextLayout(const Text& key, const Text& replacement, const ReplaceOptions& options,
+										  const ReplaceLayoutView& view, ClipboardKind clip);
 
 	/*!
 		指定行へジャンプ（原版 Command_JUMP）：跳转后的光标（行首）。文档是空的时是 nullopt（原版 ErrorBeep）。

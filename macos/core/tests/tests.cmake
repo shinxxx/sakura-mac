@@ -54,6 +54,7 @@ list(APPEND SAKURA_CORE_TEST_SOURCES
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-save.cpp"        # 第 30 步：打开与保存（编码列表、BOM、保存前的检查）
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-recent.cpp"      # 第 31 步：最近使ったファイル・フォルダー、前回の文字コード、カーソル位置復元
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-search.cpp"      # 第 32 步：検索・置換・すべて置換・指定行へジャンプ、検索文字列の色、検索の設定と履歴
+  "${CMAKE_CURRENT_LIST_DIR}/test-mac-replace-step87.cpp"  # 第 87 步：レイアウト位置での置換（矩形・幅 0 の選択・矩形／行モードの貼り付け）
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-syntax-color.cpp" # 第 33 步：语法颜色（各内置类型的色分け）
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-menu.cpp"         # 第 34 步：主菜单、按键分配
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-cursor.cpp"       # 第 34 步：光标移动的目标

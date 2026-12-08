@@ -324,7 +324,8 @@ extension EditorTextView {
     }
 
     /// 置換（原版 Command_REPLACE）。置換後の文字列 replacement（paste 时是剪贴板的文字）。
-    /// 剪贴板是空的时返回 false（对话框关掉「クリップボードから貼り付ける」）
+    /// 剪贴板没有文字时返回 false（对话框关掉「クリップボードから貼り付ける」）。
+    /// 第 87 步：原版と同じくレイアウト位置で（矩形選択は矩形の始めから探す、矩形・行モードのクリップボードは矩形・ラインモード貼り付け）
     @discardableResult
     func replaceCommand(_ replacement: String, options: EditorReplaceOptions) -> Bool {
         guard !hasMarkedText() else { return true }
@@ -333,17 +334,18 @@ extension EditorTextView {
         options.search = searchState.options
         if options.target == .deleteLine { options.paste = false }
         var text = replacement
+        var clip = EditorClipboardKind.normal
         if options.paste {
-            guard let clip = clipboardText else {
+            guard let c = replaceClipboard else {
                 Self.showMessage(L10n.tr("クリップボードに有効なデータがありません！", comment: "STR_ERR_CEDITVIEW_CMD10"))
                 return false
             }
-            text = clip
+            text = c.text
+            clip = c.kind
         }
-        if isBoxSelection { clearSelection() }
-        let result = document.replaceNext(searchState.key, with: text, options: options, view: searchView)
+        let result = document.replaceNextLayout(searchState.key, with: text, options: options, view: replaceLayoutView, clip: clip)
         if result.count > 0 { textChanged() }
-        applySearchView(result.view)
+        applyReplaceLayoutView(result.layoutView)
         switch result.status {
         case .invalidPattern:
             Self.showRegexpError(result.error)
@@ -358,7 +360,7 @@ extension EditorTextView {
         return true
     }
 
-    /// すべて置換（原版 Command_REPLACE_ALL）。置換した数を返す。剪贴板是空的时 nil
+    /// すべて置換（原版 Command_REPLACE_ALL）。置換した数を返す。剪贴板没有文字时 nil
     func replaceAllCommand(_ replacement: String, options: EditorReplaceOptions) -> Int? {
         guard !hasMarkedText() else { return 0 }
         guard changeCurrentRegexp(), !searchState.key.isEmpty else { return 0 }
@@ -366,18 +368,32 @@ extension EditorTextView {
         options.search = searchState.options
         if options.target == .deleteLine { options.paste = false }
         var text = replacement
+        var clip = EditorClipboardKind.normal
         if options.paste {
-            guard let clip = clipboardText else {
+            guard let c = replaceClipboard else {
                 Self.showMessage(L10n.tr("クリップボードに有効なデータがありません！", comment: "STR_ERR_CEDITVIEW_CMD10"))
                 return nil
             }
-            text = clip
+            text = c.text
+            clip = c.kind
         }
-        // 第 70 步（差異表 5）：矩形選択の「選択範囲」は矩形の中だけ置換する（原版 Command_REPLACE_ALL の bBeginBoxSelect）
-        if options.selectedArea, let box = boxRange {
-            return replaceAllInBox(box, text: text, options: options)
+        // 第 87 步：「選択範囲」（矩形・幅 0 の選択も）と貼り付けは、原版と同じくレイアウト位置で置換する（原版 bFastMode でない処理）
+        let layoutView = replaceLayoutView
+        if options.paste || (options.selectedArea && layoutView.selected) {
+            let panel = ReplaceRunningPanel(parent: window)
+            let result = document.replaceAllLayout(searchState.key, with: text, options: options, view: layoutView, clip: clip) { count, line, lineCount in
+                panel.update(count: count, line: line, lineCount: lineCount)
+            }
+            panel.close()
+            if result.status == .invalidPattern {
+                Self.showRegexpError(result.error)
+                return 0
+            }
+            if result.count > 0 { textChanged() }
+            applyReplaceLayoutView(result.layoutView)
+            return result.count
         }
-        if options.selectedArea && selection == nil { options.selectedArea = false }
+        options.selectedArea = false
         if isBoxSelection { clearSelection() }
         let panel = ReplaceRunningPanel(parent: window)
         let result = document.replaceAll(searchState.key, with: text, options: options, view: searchView) { count, line, lineCount in
@@ -393,42 +409,68 @@ extension EditorTextView {
         return result.count
     }
 
-    /// 矩形の中だけのすべて置換：各レイアウト行の矩形の部分を選択範囲にして置換する（下の行から。取り消しは 1 歩）。
-    /// 終わったら矩形選択はそのまま、カーソルは矩形の終わり（原版 sRangeA.GetTo()）
-    private func replaceAllInBox(_ box: EditorBoxRange, text: String, options: EditorReplaceOptions) -> Int? {
-        let savedAnchor = boxAnchor, savedEnd = boxEnd
-        var count = 0
-        let panel = ReplaceRunningPanel(parent: window)
-        defer { panel.close() }
-        document.beginEdit()
-        for r in stride(from: min(box.bottom, document.layoutLineCount - 1), through: box.top, by: -1) {
-            if panel.canceled { break }
-            let from = logicPosition(row: r, x: box.left)
-            let to = logicPosition(row: r, x: box.right)
-            guard !Self.same(from, to) else { continue }
-            let range = EditorRange(from: from, to: to)
-            let result = document.replaceAll(searchState.key, with: text, options: options,
-                                             view: EditorSearchView(caret: to, hasSelection: true, selection: range)) { n, _, _ in
-                panel.update(count: count + n, line: box.bottom - r, lineCount: box.bottom - box.top + 1)
-            }
-            if result.status == .invalidPattern {
-                document.endEdit()
-                Self.showRegexpError(result.error)
-                return 0
-            }
-            count += result.count
+    /// 第 87 步：置換に貼り付けるクリップボードのテキストと種類（原版 MyGetClipboardData・Command_PASTE）。
+    /// 空の文字列も有効（原版：テキストがあれば空でも貼り付ける）。テキストがないときは nil
+    var replaceClipboard: (text: String, kind: EditorClipboardKind)? {
+        guard let text = pasteboard.string(forType: .string) else { return nil }
+        let settings = document.editSettings
+        let types = pasteboard.types ?? []
+        if settings.autoColumnPaste && types.contains(Self.columnSelectType) { return (text, .box) }
+        if settings.lineModePaste && types.contains(Self.lineSelectType) { return (text, .line) }
+        return (text, .normal)
+    }
+
+    /// 第 87 步：置換の前の画面の状態（原版のキャレットと m_sSelect）。矩形選択は左上〜右下
+    var replaceLayoutView: EditorReplaceLayoutView {
+        var v = EditorReplaceLayoutView()
+        v.caret = caretLayout
+        v.caretLogic = caretLogicRaw
+        if let box = validBoxRange {
+            v.selected = true
+            v.box = true
+            v.selectFrom = EditorLayoutPosition(line: box.top, x: box.left)
+            v.selectTo = EditorLayoutPosition(line: box.bottom, x: box.right)
+        } else if macroIsTextSelected == 1 || searchView.hasSelection {
+            let range = macroLayoutSelection
+            v.selected = true
+            v.selectFrom = range.from
+            v.selectTo = range.to
         }
-        document.endEdit()
-        if count > 0 { textChanged() }
-        extendingSelection = true
-        setCaret(logicPosition(row: savedEnd.row, x: Int(savedEnd.x)))
-        extendingSelection = false
-        selectionAnchor = nil
-        isBoxSelection = true
-        boxAnchor = savedAnchor
-        boxEnd = savedEnd
+        return v
+    }
+
+    /// 第 87 步：置換の後の画面の状態を画面に（原版 SetSelectArea・MoveCursor。選択の始点・終点は原版のまま、逆向きのこともある）
+    func applyReplaceLayoutView(_ v: EditorReplaceLayoutView) {
+        clearSelection()
+        let caretL = v.caret
+        setCaretLayout(caretL)
+        if v.selected && v.box {
+            selectionAnchor = nil
+            isBoxSelection = true
+            boxSelectionCleared = false
+            boxAnchor = BoxPoint(row: v.selectFrom.line, x: CGFloat(v.selectFrom.x))
+            boxEnd = BoxPoint(row: v.selectTo.line, x: CGFloat(v.selectTo.x))
+            replaceBoxSelection = (from: v.selectFrom, to: v.selectTo)
+        } else if v.selected {
+            let atFrom = caretL.line == v.selectFrom.line && caretL.x == v.selectFrom.x
+            let anchorL = atFrom ? v.selectTo : v.selectFrom
+            let anchor = document.logicPosition(of: anchorL)
+            let roundTrip = document.layoutPosition(of: anchor)
+            selectionAnchor = anchor
+            if roundTrip.line != anchorL.line || roundTrip.x != anchorL.x { selectionAnchorLayout = anchorL }
+            if v.selectFrom.line == v.selectTo.line && v.selectFrom.x == v.selectTo.x {
+                // 幅 0 の一致も選択中（原版 SetSelectArea で始点＝終点。マクロの IsTextSelected は 1）
+                searchState.zeroMatch = caret
+                emptySelectionKept = true
+            }
+            replaceSelectionLayout = (anchor: anchor, caret: caret, from: v.selectFrom, to: v.selectTo)
+        }
+        // 原版のキャレットのロジック位置がレイアウト位置と合わないとき（「前に挿入」で見つからなかったとき）はその値を残す
+        let logic = caretLogicRaw
+        if logic.line != v.caretLogic.line || logic.column != v.caretLogic.column {
+            staleCaretLogic = (layout: caretL, logic: v.caretLogic, changeCount: document.changeCount)
+        }
         needsDisplay = true
-        return count
     }
 
     /// 検索 > 検索マークの切替え（F_SEARCH_CLEARMARK）。

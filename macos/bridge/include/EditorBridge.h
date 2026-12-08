@@ -259,6 +259,23 @@ typedef struct ECReplaceOptions {
 	bool selectedArea;		//!< すべて置換：選択範囲
 } NS_SWIFT_NAME(EditorReplaceOptions) ECReplaceOptions;
 
+//! 第 87 步：画面の状態（sakura::core::ReplaceLayoutView。原版 CEditView のキャレットと m_sSelect）
+typedef struct ECReplaceLayoutView {
+	ECLayoutPosition caret;			//!< キャレットのレイアウト位置
+	ECPosition caretLogic;			//!< キャレットのロジック位置（行末より右のこともある）
+	bool selected;					//!< 選択あり（幅 0 の選択も）
+	bool box;						//!< 矩形選択
+	ECLayoutPosition selectFrom;	//!< 選択の始点（矩形は左上）
+	ECLayoutPosition selectTo;		//!< 選択の終点（矩形は右下）
+} NS_SWIFT_NAME(EditorReplaceLayoutView) ECReplaceLayoutView;
+
+//! 第 87 步：貼り付けるテキストの種類（sakura::core::ClipboardKind）
+typedef NS_ENUM(NSInteger, ECClipboardKind) {
+	ECClipboardKindNormal NS_SWIFT_NAME(normal) = 0,	//!< 普通のテキスト
+	ECClipboardKindBox NS_SWIFT_NAME(box) = 1,			//!< 矩形コピーのテキスト（矩形貼り付け）
+	ECClipboardKindLine NS_SWIFT_NAME(line) = 2,		//!< 行コピーのテキスト（ラインモード貼り付け）
+} NS_SWIFT_NAME(EditorClipboardKind);
+
 //! 指定行へジャンプ的条件（sakura::core::JumpOptions）
 typedef struct ECJumpOptions {
 	NSInteger lineNumber;			//!< 行番号（从 1 开始）
@@ -284,6 +301,8 @@ NS_SWIFT_NAME(EditorSearchResult)
 @property (readonly, copy) NSString *error;
 //! すべて置換：途中で中止した（第 76 步）
 @property (readonly) BOOL canceled;
+//! 第 87 步：レイアウト位置での置換（replaceAllLayout・replaceNextLayout）の後の画面の状態
+@property (readonly) ECReplaceLayoutView layoutView;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -1770,6 +1789,18 @@ NS_SWIFT_NAME(EditorDocument)
 //! すべて置換（第 76 步：進み具合）。progress は置換を続ける前に呼ばれる（置換した数、今の行、全体の行数）。NO を返すと中止
 - (ECSearchResult *)replaceAll:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options view:(ECSearchView)view
 					  progress:(BOOL (NS_NOESCAPE ^)(NSInteger count, NSInteger line, NSInteger lineCount))progress NS_SWIFT_NAME(replaceAll(_:with:options:view:progress:));
+/*!
+	第 87 步：すべて置換をレイアウト位置で（原版 Command_REPLACE_ALL の bFastMode でない処理）。
+	「選択範囲」（矩形・幅 0 の選択も）と「クリップボードから貼り付ける」のときに使う。結果は layoutView
+*/
+- (ECSearchResult *)replaceAllLayout:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options
+								view:(ECReplaceLayoutView)view clip:(ECClipboardKind)clip
+							progress:(nullable BOOL (NS_NOESCAPE ^)(NSInteger count, NSInteger line, NSInteger lineCount))progress
+	NS_SWIFT_NAME(replaceAllLayout(_:with:options:view:clip:progress:));
+//! 第 87 步：置換をレイアウト位置で（原版 Command_REPLACE。矩形選択は矩形の始めから、矩形・行モードの貼り付けも）。結果は layoutView
+- (ECSearchResult *)replaceNextLayout:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options
+								 view:(ECReplaceLayoutView)view clip:(ECClipboardKind)clip
+	NS_SWIFT_NAME(replaceNextLayout(_:with:options:view:clip:));
 //! 指定行へジャンプ（原版 Command_JUMP）：跳转后的光标。文档是空的时返回 NO
 - (BOOL)jumpPosition:(ECJumpOptions)options position:(ECPosition *)outPosition NS_SWIFT_NAME(jumpPosition(_:position:));
 //! 这个位置的单词的范围（原版 WhereCurrentWord）。没有单词时返回 NO

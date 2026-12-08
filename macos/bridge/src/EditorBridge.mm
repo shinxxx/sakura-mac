@@ -336,6 +336,7 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 - (instancetype)initWithStatus:(core::SearchStatus)status next:(core::SearchStatus)next count:(std::int32_t)count
 						  view:(const core::SearchView&)view error:(const core::Text&)error;
 @property (readwrite) BOOL canceled;
+@property (readwrite) ECReplaceLayoutView layoutView;
 @end
 
 @implementation ECSearchResult
@@ -2543,6 +2544,60 @@ static ECSearchResult *InvalidViewResult()
 		};
 	}
 	return MakeResult(_doc->ReplaceAll(ToText(key), ToText(replacement), o, ToCore(view)));
+}
+
+static core::ReplaceLayoutView ToCore(const ECReplaceLayoutView& v)
+{
+	core::ReplaceLayoutView r;
+	r.caret = ToCore(v.caret);
+	r.caretLogic = ToCore(v.caretLogic);
+	r.selected = v.selected;
+	r.box = v.box;
+	r.selectFrom = ToCore(v.selectFrom);
+	r.selectTo = ToCore(v.selectTo);
+	return r;
+}
+
+static ECReplaceLayoutView FromCore(const core::ReplaceLayoutView& v)
+{
+	ECReplaceLayoutView r;
+	r.caret = ECLayoutPosition{ v.caret.line, v.caret.x };
+	r.caretLogic = FromCore(v.caretLogic);
+	r.selected = v.selected;
+	r.box = v.box;
+	r.selectFrom = ECLayoutPosition{ v.selectFrom.line, v.selectFrom.x };
+	r.selectTo = ECLayoutPosition{ v.selectTo.line, v.selectTo.x };
+	return r;
+}
+
+static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
+{
+	core::SearchView view;	// 使わない（layoutView を使う）
+	view.caret = r.view.caretLogic;
+	ECSearchResult *result = [[ECSearchResult alloc] initWithStatus:r.status next:r.next count:r.count view:view error:r.error];
+	result.canceled = r.canceled;
+	result.layoutView = FromCore(r.view);
+	return result;
+}
+
+- (ECSearchResult *)replaceAllLayout:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options
+								view:(ECReplaceLayoutView)view clip:(ECClipboardKind)clip
+							progress:(BOOL (NS_NOESCAPE ^)(NSInteger count, NSInteger line, NSInteger lineCount))progress
+{
+	core::ReplaceOptions o = ToCore(options);
+	if (progress) {
+		o.progress = [progress](std::int32_t count, std::int32_t line, std::int32_t lineCount) {
+			return progress(count, line, lineCount) == YES;
+		};
+	}
+	return MakeResult(_doc->ReplaceAllLayout(ToText(key), ToText(replacement), o, ToCore(view), static_cast<core::ClipboardKind>(clip)));
+}
+
+- (ECSearchResult *)replaceNextLayout:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options
+								 view:(ECReplaceLayoutView)view clip:(ECClipboardKind)clip
+{
+	return MakeResult(_doc->ReplaceNextLayout(ToText(key), ToText(replacement), ToCore(options), ToCore(view),
+											  static_cast<core::ClipboardKind>(clip)));
 }
 
 - (BOOL)jumpPosition:(ECJumpOptions)options position:(ECPosition *)outPosition
