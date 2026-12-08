@@ -1027,7 +1027,7 @@ extension EditorTextView {
             return a.line < e.line || (a.line == e.line && a.x <= e.x) ? (a, e) : (e, a)
         }
         if let s = lockSearchSelection, selectionAnchor != nil, !isBoxSelection {	// 第 89 步：ロック中の検索の後の選択（原版 m_sSelect のまま）
-            return (document.layoutPosition(of: s.from), document.layoutPosition(of: s.to))
+            return (document.layoutPosition(of: s.from), lockSearchSelectionEndLayout ?? document.layoutPosition(of: s.to))
         }
         if let end = selectAllEnd, selection != nil {	// 第 70 步：すべて選択（キャレットは選択の中）
             return (EditorLayoutPosition(line: 0, x: 0), document.layoutPosition(of: end))

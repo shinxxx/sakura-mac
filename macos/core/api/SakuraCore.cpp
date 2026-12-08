@@ -5722,6 +5722,19 @@ SearchResult Document::SearchPrev(const Text& key, const SearchOptions& options,
 		} else {
 			nIdx = CLogicInt(pDocLine->GetLengthWithEOL() + 1);
 		}
+	} else if (options.wholeWord && !options.regularExpression) {
+		// 第 89 步：単語単位の前検索で、キャレットが改行のある行の行末より右（改行の後ろ）のとき、原版 v2.4.3 の
+		// SearchWordBackwardByWord は PrevOrNextWord が改行の位置を返して WhereCurrentWord が単語でないとするので、その行を飛ばして
+		// 前の行の行末からさかのぼる（最初の行なら見つからない）
+		const CDocLine* pDocLine = d.lines.GetLine(nLineNum);
+		if (pDocLine && pDocLine->GetEol().IsValid() && pDocLine->GetLengthWithoutEOL() < nIdx) {
+			if (0 < nLineNum) {
+				--nLineNum;
+				nIdx = d.lines.GetLine(nLineNum)->GetLengthWithoutEOL();
+			} else {
+				bStart = false;
+			}
+		}
 	}
 	CSearchAgent agent(&d.lines);
 	CLogicRange match;

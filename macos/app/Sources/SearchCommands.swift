@@ -276,6 +276,7 @@ extension EditorTextView {
         } else {
             let oldView = searchViewFromLayout
             let oldLayout = oldView.hasSelection ? nil : caretLayoutOverride
+            let keepLock = selectingLock && !isBoxSelection && selectionAnchor != nil
             let beyondEnd = macroSelectionEndBeyondText
             result = document.searchNext(searchState.key, options: searchState.options, view: oldView, searchAll: settings.searchAll)
             // 移動履歴（第 34 步）。第 89 步：選択があれば原版はキャレットを選択の終わりへ動かしてから積む
@@ -291,6 +292,7 @@ extension EditorTextView {
             } else if result.status == .notFound, let oldLayout {
                 setCaretLayout(oldLayout)	// 第 89 步：行末より右のキャレットはそのまま（原版はレイアウト位置を動かさない）
             }
+            if keepLock { keepSelectingLockAfterSearch(result) }
         }
         switch result.status {
         case .found:
@@ -317,6 +319,7 @@ extension EditorTextView {
         } else {
             let oldView = searchViewFromLayout
             let oldLayout = oldView.hasSelection ? nil : caretLayoutOverride
+            let keepLock = selectingLock && !isBoxSelection && selectionAnchor != nil
             result = document.searchPrev(searchState.key, options: searchState.options, view: oldView, searchAll: settings.searchAll)
             if result.status == .found || result.status == .wrapped { addCurrentLineToHistory() }	// 移動履歴（第 34 步）
             clearBoxSelectionForSearch()
@@ -324,6 +327,7 @@ extension EditorTextView {
             if result.status == .notFound, let oldLayout {
                 setCaretLayout(oldLayout)	// 第 89 步：行末より右のキャレットはそのまま
             }
+            if keepLock { keepSelectingLockAfterSearch(result) }
         }
         switch result.status {
         case .found:
@@ -409,9 +413,31 @@ extension EditorTextView {
             lockedSelectionCleared = true
         } else {
             lockSearchSelection = Self.less(end, bgn) ? EditorRange(from: end, to: bgn) : EditorRange(from: bgn, to: end)
+            // 改行の後で終わる一致（c\r\n 等）の終わりは、原版では次の行の先頭ではなく同じ行の改行の後（第 70 步と同じ）
+            if next, Self.less(bgn, end), end.column == 0, end.line > m.from.line {
+                let line = end.line - 1
+                lockSearchSelectionEndLayout = document.layoutPosition(
+                    of: EditorPosition(line: line, column: document.line(at: line, withEol: true).utf16.count))
+            }
         }
         needsDisplay = true
         return result
+    }
+
+    /// 第 89 步：選択のロック中で選択がない（起点に戻って解除された）ときの検索の後も、原版はロックを解かない
+    /// （DisableSelectArea を呼ばない）。見つかったら SetSelectArea：起点はマッチの始め
+    private func keepSelectingLockAfterSearch(_ result: EditorSearchResult) {
+        if result.status == .found || result.status == .wrapped {
+            let m = result.view.selection
+            selectionAnchor = m.from
+            lockSearchSelection = m
+            searchState.zeroMatch = nil
+        } else {
+            selectionAnchor = caret
+            lockedSelectionCleared = true
+        }
+        selectingLock = true
+        needsDisplay = true
     }
 
     /// 矩形選択中に検索したら矩形選択は解除する（Mac 版：矩形選択からの検索は光标位置から）

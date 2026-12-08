@@ -165,6 +165,18 @@ final class Step89Tests: XCTestCase {
         XCTAssertEqual(run("Editor.Right();"), "4:5 sel1(4:4-4:5)")
     }
 
+    func testLockClearedThenSearchKeepsLock() {
+        XCTAssertEqual(run("setBase(); lock(1, 2, 1, 3); Editor.SearchPrev('x*', 4 | K);"), "1:2 nosel", "原版 SearchPrev.reZero@lockFwd：起点に戻った")
+        XCTAssertEqual(run("Editor.SearchPrev('x*', 4 | K);"), "1:1 sel1(1:1-1:1)")
+        XCTAssertEqual(run("Editor.Right();"), "1:2 sel1(1:1-1:2)", "原版 SearchPrev.reZero@lockFwd.right：ロックは続く")
+    }
+
+    func testLockMatchEndingAfterNewline() {
+        XCTAssertEqual(run("setBase(); lock(1, 2, 1, 3); Editor.SearchNext('c\\r\\n', 4 | K);"), "1:11 sel1(1:2-1:12+1)",
+                       "原版 SearchNext.reCross@lockFwd：選択の終わりは同じ行の改行の後")
+        XCTAssertEqual(run("Editor.SearchNext('c\\r\\n', 4 | K);"), "2:12 sel1(1:2-2:19+1)")
+    }
+
     func testLockHeadRegexAndWrap() {
         XCTAssertEqual(run("setBase(); lock(1, 2, 1, 3); Editor.SearchNext('^', 4 | K);"), "2:1 sel1(1:2-2:1)", "原版 SearchNext.reHead@lockFwd")
         XCTAssertEqual(run("Editor.SearchNext('^', 4 | K);"), "2:1 sel1(1:2-2:1)")
