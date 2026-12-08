@@ -94,6 +94,11 @@ public static class SakuraDialogs {
 		for (int i = 0; i < ms / 100 && IsWindow(h); i++) System.Threading.Thread.Sleep(100);
 		return !IsWindow(h);
 	}
+	static bool HasListBox(IntPtr h) {
+		bool found = false;
+		EnumChildWindows(h, (c, l) => { if (ClassOf(c) == "ListBox") found = true; return true; }, IntPtr.Zero);
+		return found;
+	}
 	static HashSet<IntPtr> seen = new HashSet<IntPtr>();
 	public static List<string> Log = new List<string>();
 	// sakura のプロセスのメッセージボックス（#32770。「マクロ実行中」「置換中」の窓は除く）の文字（ID 0xFFFF の STATIC）を読んで、
@@ -113,6 +118,8 @@ public static class SakuraDialogs {
 			var text = TextOf(GetDlgItem(h, 0xFFFF));
 			// 第 86 步：「置換中です」（すべて置換の進み具合の窓）も押さない。最初のボタンは「キャンセル」なので、押すと置換が途中で止まる
 			if (text.StartsWith("マクロ実行中") || text.StartsWith("置換中")) continue;
+			// 第 92 步：入力補完の一覧（原版 IDD_HOKAN。題名なし・ListBox だけ）はメッセージボックスではない：閉じない・記録しない
+			if (TextOf(h) == "" && HasListBox(h)) continue;
 			seen.Add(h);
 			texts.Add(text);
 			var button = IntPtr.Zero;
