@@ -206,6 +206,10 @@ extension EditorTextView {
 
     /// 単語の左端まで削除して候補を入れる（原版 F_WordDeleteToStart + F_INSTEXT_W）
     private func hokanInsert(_ word: String) {
+        if hasSelection && !isBoxSelection {
+            hokanInsertSelecting(word)
+            return
+        }
         var from = EditorPosition()
         if !document.wordMoveTarget(from: caret, left: true, position: &from) {
             from = caret.column > 0 ? EditorPosition(line: caret.line, column: caret.column - 1) : caret
@@ -214,6 +218,22 @@ extension EditorTextView {
         var end = EditorPosition()
         if document.replace(EditorRange(from: from, to: caret), with: word, newEnd: &end) == .success {
             setCaret(end)
+        }
+        document.endEdit()
+        textChanged()
+    }
+
+    /// 第 93 步：選択があるとき（選択ロック中も）。原版 Command_WordDeleteToStart は Command_WORDLEFT(true) で選択を単語の左端まで
+    /// 広げてから選択を消す。選択の起点が単語の左端なら選択は空になって何も消さず（ErrorBeep）、候補は選択の起点に入る
+    /// （「appe」を選んで補完 →「appendixappe」）。選択のもう一方の端が後ろにあれば、単語の左端からそこまでを消して入れる。
+    private func hokanInsertSelecting(_ word: String) {
+        document.beginEdit()
+        wordDeleteToStart(nil)
+        var end = EditorPosition()
+        if document.replace(EditorRange(from: caret, to: caret), with: word, newEnd: &end) == .success {
+            setCaret(end)
+        } else {
+            clearSelection()
         }
         document.endEdit()
         textChanged()

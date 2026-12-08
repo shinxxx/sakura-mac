@@ -94,6 +94,54 @@ final class HokanTests: XCTestCase {
         XCTAssertFalse(view.hokanActive)
     }
 
+    /// 第 93 步：選択があるとき（原版 Command_WordDeleteToStart：Command_WORDLEFT(true) で選択を単語の左端まで広げてから消す）。
+    /// 選択の起点が単語の左端なら何も消さず、候補は選択の起点に入る。選択のもう一方の端が後ろなら、単語の左端からそこまでを消して入れる。
+    /// 取り消すと、消さなかったときは選択の起点、消したときは選択の終わりにキャレットが戻る（Windows 版の対照 h.selection・h.selectionOther・h.lock）
+    func testDecideWithSelection() {
+        setType(["bUseHokanByFile": "1", "szHokanFile": "", "bUseHokanByKeyword": "0", "bHokanLoHiCase": "0"])
+        // 前へ選択：「appe」を選んで補完 →「appendixappe」
+        load("appendix\nappe", caret: EditorPosition(line: 1, column: 0))
+        view.setSelection(from: EditorPosition(line: 1, column: 0), to: EditorPosition(line: 1, column: 4))
+        CommandTable.perform(31430, from: view)
+        XCTAssertEqual(view.document.line(at: 1), "appendixappe")
+        XCTAssertEqual([view.caret.line, view.caret.column], [1, 8])
+        XCTAssertFalse(view.hasSelection)
+        view.undo(nil)
+        XCTAssertEqual(view.document.line(at: 1), "appe")
+        XCTAssertEqual([view.caret.line, view.caret.column], [1, 0])
+        XCTAssertFalse(view.hasSelection)
+    }
+
+    /// 第 93 步：選択のもう一方の端が後ろ（後ろから「appe」の終わりまで選ぶ）：単語の左端から選択の端までを消して入れる
+    func testDecideWithSelectionOther() {
+        setType(["bUseHokanByFile": "1", "szHokanFile": "", "bUseHokanByKeyword": "0", "bHokanLoHiCase": "0"])
+        load("appendix\nappe and more", caret: EditorPosition(line: 1, column: 9))
+        view.setSelection(from: EditorPosition(line: 1, column: 9), to: EditorPosition(line: 1, column: 4))
+        CommandTable.perform(31430, from: view)
+        XCTAssertEqual(view.document.line(at: 1), "appendixmore")
+        XCTAssertEqual([view.caret.line, view.caret.column], [1, 8])
+        XCTAssertFalse(view.hasSelection)
+        view.undo(nil)
+        XCTAssertEqual(view.document.line(at: 1), "appe and more")
+        XCTAssertEqual([view.caret.line, view.caret.column], [1, 9])
+    }
+
+    /// 第 93 步：選択ロック中（BeginSelect のあと行末へ）も同じ
+    func testDecideWithSelectingLock() {
+        setType(["bUseHokanByFile": "1", "szHokanFile": "", "bUseHokanByKeyword": "0", "bHokanLoHiCase": "0"])
+        load("appendix\nappe", caret: EditorPosition(line: 1, column: 0))
+        view.selectingLock = true
+        view.moveCursorSelecting(EditorPosition(line: 1, column: 4))
+        XCTAssertTrue(view.hasSelection)
+        CommandTable.perform(31430, from: view)
+        XCTAssertEqual(view.document.line(at: 1), "appendixappe")
+        XCTAssertEqual([view.caret.line, view.caret.column], [1, 8])
+        XCTAssertFalse(view.hasSelection)
+        view.undo(nil)
+        XCTAssertEqual(view.document.line(at: 1), "appe")
+        XCTAssertEqual([view.caret.line, view.caret.column], [1, 0])
+    }
+
     /// 候補が複数：並べた一覧、↑↓ で選んで Return で決める（Return が決定キーのとき）。入力で絞り込み、Backspace で広がる
     func testListAndDecide() throws {
         setType(["bUseHokanByFile": "1", "szHokanFile": "", "bUseHokanByKeyword": "0", "bHokanLoHiCase": "0"])

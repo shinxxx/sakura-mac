@@ -32,6 +32,7 @@
 #include "mem/CMemory.h"
 #include "mem/CNativeW.h"
 #include "types/CType.h"
+#include "util/file.h"
 #include "util/string_ex.h"
 #include "view/colors/EColorIndexType.h"
 #include "CSelectLang.h"
@@ -2472,6 +2473,38 @@ TEST_F(TagJumpTest, MessageFormat)
 	EXPECT_THAT(jumps[0].second->path, Eq(folder.PathOf(u"m.c")));
 	EXPECT_THAT(jumps[0].second->line, Eq(12));
 	EXPECT_THAT(jumps[0].second->column, Eq(5));
+}
+
+//! 第 93 步：相対パス（「m.c(3,5): x」）は文書のフォルダー（baseFolder）から探す（原版はカレントフォルダー＝開いたファイルのフォルダー）。
+//! 見つかった相対パスは絶対パスにする。baseFolder がなければ（無題の文書）今までどおり見つからない
+TEST_F(TagJumpTest, RelativePathFromBaseFolder)
+{
+	folder.AddFile(u"m.c", "int x;\r\n");
+	folder.AddFile(u"sub/n.c", "int y;\r\n");
+	auto doc = Document::Create();
+	doc->Insert(Position{}, Text(u"m.c(3,5): x\r\nsub/n.c(2): y\r\n../m.c(1,1): z\r\nnone.c(1,1): w\r\n"));
+
+	EXPECT_FALSE(FindTagJump(*doc, 0).has_value());
+	EXPECT_FALSE(FindTagJump(*doc, 0, Text()).has_value());
+
+	const auto base = folder.PathText();
+	const auto m = FindTagJump(*doc, 0, base);
+	ASSERT_TRUE(m.has_value());
+	EXPECT_THAT(m->path, Eq(folder.PathOf(u"m.c")));
+	EXPECT_THAT(m->line, Eq(3));
+	EXPECT_THAT(m->column, Eq(5));
+	const auto n = FindTagJump(*doc, 1, base);
+	ASSERT_TRUE(n.has_value());
+	EXPECT_THAT(n->path, Eq(folder.PathOf(u"sub/n.c")));
+	EXPECT_THAT(n->line, Eq(2));
+	const auto up = FindTagJump(*doc, 2, folder.PathOf(u"sub"));
+	ASSERT_TRUE(up.has_value());
+	EXPECT_THAT(up->path, Eq(folder.PathOf(u"m.c")));	// 「..」は取る
+	EXPECT_FALSE(FindTagJump(*doc, 3, base).has_value());
+
+	// 基準フォルダーは FindTagJump の中だけ（終わったら元に戻る）
+	EXPECT_THAT(CRelativePathBase::Get(), IsEmpty());
+	EXPECT_FALSE(IsFileExists(u"m.c", true));
 }
 
 //! 編集中のテキストから検索の結果: :HWND:[番号] の文書に飛ぶ

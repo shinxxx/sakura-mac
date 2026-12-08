@@ -1770,8 +1770,9 @@ struct TagJumpTarget {
 	逻辑行 line 的タグジャンプ（原版 Command_TagJumpNoMessage）：Grep 的结果的各种形式（ノーマル、ファイル毎、ベースフォルダー、フォルダー毎、
 	:HWND:）往上找文件名，或者「ファイル名(行,桁)」形式的消息（Borland 形式）。文件存在才是目标。
 	tags 文件的タグジャンプ（ダイレクトタグジャンプ）是第 44 步。没有目标时 nullopt。
+	baseFolder（第 93 步）：相对路径从这个文件夹找（原版是当前文件夹＝打开的文件的文件夹），找到的相对路径也变成从这里开始的绝对路径。空时照旧。
 */
-std::optional<TagJumpTarget> FindTagJump(const Document& document, std::int32_t line);
+std::optional<TagJumpTarget> FindTagJump(const Document& document, std::int32_t line, const Text& baseFolder = {});
 
 // ----- ファイルツリー（第 43 步。原版 CDlgFuncList::LoadFileTreeSetting・SetTreeFile・SetTreeFileSub、CDlgFileTree）-----
 
