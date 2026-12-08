@@ -3137,6 +3137,12 @@ static void StoreLineBlock(const std::optional<core::Document::LineBlock>& b, EC
 	return target ? [[ECTagJumpTarget alloc] initWithTarget:*target] : nil;
 }
 
+- (nullable ECTagJumpTarget *)tagJumpAtLine:(NSInteger)line baseFolder:(NSString *)baseFolder
+{
+	const auto target = core::FindTagJump(*_doc, ClampInt32(line), ToText(baseFolder));
+	return target ? [[ECTagJumpTarget alloc] initWithTarget:*target] : nil;
+}
+
 // ----- マクロ（第 45 步） -----
 
 // ----- 印刷（第 47 步） -----

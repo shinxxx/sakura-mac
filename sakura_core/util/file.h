@@ -29,6 +29,24 @@ bool fexist(const std::filesystem::path& path) noexcept; //!< ファイルまた
 
 bool IsFilePath( const WCHAR* pLine, size_t* pnBgn, size_t* pnPathLen, bool bFileOnly = true );
 bool IsFileExists(const WCHAR* path, bool bFileOnly = false);
+#if !defined(_WIN32)
+/*!
+	Mac 版（第 93 步）：IsFileExists が相対パスを探すフォルダー（このスレッドだけ）。
+	原版はプロセスのカレントフォルダー（開いたファイルのフォルダー）から探す。Mac 版の App のカレントフォルダーは「/」なので、
+	タグジャンプのときだけ文書のフォルダーを指定する。デストラクタで元に戻す。
+*/
+class CRelativePathBase {
+public:
+	explicit CRelativePathBase(const sakura::wstring& folder);
+	~CRelativePathBase();
+	CRelativePathBase(const CRelativePathBase&) = delete;
+	CRelativePathBase& operator=(const CRelativePathBase&) = delete;
+	//! 今の基準フォルダー（なければ空）
+	static const sakura::wstring& Get();
+private:
+	sakura::wstring m_prev;
+};
+#endif
 bool IsDirectory(LPCWSTR pszPath);	// 2009.08.20 ryoji
 
 /*!

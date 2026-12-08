@@ -71,7 +71,10 @@ extension EditorTextView {
     /// タグジャンプ（原版 Command_TagJumpNoMessage + TagJumpSub）。飛べたら true
     @discardableResult
     func tagJump(close: Bool) -> Bool {
-        guard let target = document.tagJump(at: caret.line) else {
+        // 第 93 步：相対パスはこの文書のフォルダーから探す（原版はカレントフォルダー＝開いたファイルのフォルダー）
+        let baseFolder = document.path.isEmpty ? "" : (document.path as NSString).deletingLastPathComponent
+        if !baseFolder.isEmpty { FolderAccess.shared.startAccess(path: baseFolder) }
+        guard let target = document.tagJump(at: caret.line, baseFolder: baseFolder) else {
             // ファイル名がなければ tags ファイルで（第 44 步，原版 Command_TagJumpByTagsFile）
             if tagJumpByTagsFile(close: close) { return true }
             NSSound.beep()
@@ -114,8 +117,18 @@ extension EditorTextView {
         }
     }
 
-    /// 行・桁（1 開始。桁が 0 なら行頭）へ移る（原版 MYWM_SETCARETPOS）
+    /// 行・桁（1 開始。桁が 0 なら行頭）へ移る（原版 MYWM_SETCARETPOS。lParam 0 なので MoveCursorSelecting(bSelect=false)）
     func jumpToTagPosition(line: Int, column: Int) {
-        jumpFromOutline(line: line - 1, column: max(0, column - 1))
+        // 第 93 步：選択があれば解除する。選択ロックも解除（原版 DisableSelectArea）。選択がなければロックはそのまま
+        let keepLock = selectingLock && !hasSelection
+        addCurrentLineToHistory()
+        // 第 93 步：文書の最後の行より後ろは文書の最後（原版 LogicToLayout が最終行の後ろにし、GetAdjustCursorPos が最後の位置に直す）
+        if line - 1 >= document.lineCount {
+            setCaret(document.endPosition)
+        } else {
+            setCaret(EditorPosition(line: line - 1, column: max(0, column - 1)))
+        }
+        if keepLock { selectingLock = true }
+        scrollCaretToVisible(caretMarginRate: 20 / 3)
     }
 }

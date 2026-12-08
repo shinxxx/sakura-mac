@@ -472,6 +472,65 @@ final class GrepTests: XCTestCase {
         XCTAssertFalse(view.tagJump(close: false))
     }
 
+    /// 第 93 步：相対パス（「a.txt(3,5): x」）はこの文書のフォルダーから探す（原版のカレントフォルダー＝開いたファイルのフォルダー）。
+    /// 無題の文書では見つからない
+    func testTagJumpRelativePath() throws {
+        let url = directory.appendingPathComponent("messages.log")
+        try "a.txt(3,5): x\r\nSub/../b.txt(1): y\r\n".write(to: url, atomically: true, encoding: .utf8)
+        let document = try SakuraDocument(contentsOf: url, ofType: "public.plain-text")
+        document.makeWindowControllers()
+        documents.append(document)
+        let view = try view(document)
+        view.setCaret(EditorPosition(line: 0, column: 0))
+        XCTAssertTrue(view.tagJump(close: false))
+        XCTAssertEqual(opened.map(\.path), [path("a.txt")])
+        let target = try self.view(try XCTUnwrap(documents.last))
+        XCTAssertEqual([target.caret.line, target.caret.column], [2, 4])
+        view.setCaret(EditorPosition(line: 1, column: 0))
+        XCTAssertTrue(view.tagJump(close: false))
+        XCTAssertEqual(opened.map(\.path), [path("a.txt"), path("b.txt")])
+
+        let untitled = try self.view(makeDocument())
+        untitled.document.insert("a.txt(3,5): x\r\n", at: EditorPosition(line: 0, column: 0))
+        untitled.setCaret(EditorPosition(line: 0, column: 0))
+        XCTAssertFalse(untitled.tagJump(close: false))
+    }
+
+    /// 第 93 步：飛び先（原版 MYWM_SETCARETPOS）。最後の行より後ろの行は文書の最後（最後の行に改行がなければその行末）。
+    /// 選択は解除し、選択ロックも解除する（原版 MoveCursorSelecting(bSelect=false) の DisableSelectArea）
+    func testTagJumpPositionBeyondEOFAndSelectingLock() throws {
+        let view = try view(makeDocument())
+        view.document.insert("first\r\nsecond line\r\nlast line", at: EditorPosition(line: 0, column: 0))
+        view.contentDidChange()
+        view.jumpToTagPosition(line: 50, column: 2)
+        XCTAssertEqual([view.caret.line, view.caret.column], [2, 9])
+        view.jumpToTagPosition(line: 3, column: 2)
+        XCTAssertEqual([view.caret.line, view.caret.column], [2, 1], "最後の行は桁のとおり")
+        // 最後に改行があれば [EOF] の行
+        view.document.insert("\r\n", at: EditorPosition(line: 2, column: 9))
+        view.contentDidChange()
+        view.jumpToTagPosition(line: 40, column: 1)
+        XCTAssertEqual([view.caret.line, view.caret.column], [3, 0])
+
+        // 選択ロック中：選択を解除してロックも解除（このあとの移動は選択しない）
+        view.setCaret(EditorPosition(line: 0, column: 1))
+        view.selectingLock = true
+        view.moveCursorSelecting(EditorPosition(line: 0, column: 3))
+        XCTAssertTrue(view.hasSelection)
+        view.jumpToTagPosition(line: 2, column: 5)
+        XCTAssertEqual([view.caret.line, view.caret.column], [1, 4])
+        XCTAssertFalse(view.hasSelection)
+        XCTAssertFalse(view.selectingLock)
+        view.moveCursorSelecting(EditorPosition(line: 2, column: 1))
+        XCTAssertFalse(view.hasSelection)
+        // 選択がまだないロックはそのまま（原版：選択がなければ DisableSelectArea しない）
+        view.setCaret(EditorPosition(line: 0, column: 0))
+        view.selectingLock = true
+        view.jumpToTagPosition(line: 2, column: 1)
+        XCTAssertTrue(view.selectingLock)
+        view.selectingLock = false
+    }
+
     /// 編集中のテキストから検索の結果：その窓口に戻る
     func testTagJumpToSourceWindow() throws {
         let source = makeDocument()

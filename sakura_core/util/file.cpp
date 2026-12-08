@@ -924,11 +924,37 @@ bool IsFileExists(const WCHAR* path, bool bFileOnly)
 	return false;
 #else
 	std::error_code ec;
-	const auto status = std::filesystem::status(std::filesystem::path{ sakura::wstring_view{ path } }, ec);
+	std::filesystem::path target{ sakura::wstring_view{ path } };
+	if (const auto& base = CRelativePathBase::Get(); !base.empty() && target.is_relative()) {
+		target = std::filesystem::path{ sakura::wstring_view{ base } } / target;	// 第 93 步：原版のカレントフォルダーの代わり
+	}
+	const auto status = std::filesystem::status(target, ec);
 	if (ec || !std::filesystem::exists(status)) return false;
 	return !(bFileOnly && std::filesystem::is_directory(status));
 #endif
 }
+
+#if !defined(_WIN32)
+namespace {
+thread_local sakura::wstring g_relativePathBase;
+}
+
+CRelativePathBase::CRelativePathBase(const sakura::wstring& folder)
+	: m_prev(g_relativePathBase)
+{
+	g_relativePathBase = folder;
+}
+
+CRelativePathBase::~CRelativePathBase()
+{
+	g_relativePathBase = m_prev;
+}
+
+const sakura::wstring& CRelativePathBase::Get()
+{
+	return g_relativePathBase;
+}
+#endif
 
 /**	ディレクトリチェック
 

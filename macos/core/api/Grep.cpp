@@ -549,8 +549,10 @@ int GetLineColumnPos(const WCHAR* pLine)
 
 } // namespace
 
-std::optional<TagJumpTarget> FindTagJump(const Document& document, std::int32_t line)
+std::optional<TagJumpTarget> FindTagJump(const Document& document, std::int32_t line, const Text& baseFolder)
 {
+	// 第 93 步：相対パス（「tj92.txt(3,5): x」）は baseFolder から探す（原版はカレントフォルダー＝開いたファイルのフォルダー）
+	const CRelativePathBase relativeBase{ baseFolder };
 	int nJumpToLine = 0;
 	int nJumpToColumn = 0;
 	size_t nBgn;
@@ -756,6 +758,9 @@ std::optional<TagJumpTarget> FindTagJump(const Document& document, std::int32_t 
 		return target;
 	}
 	target.path = strJumpToFile;
+	if (!baseFolder.empty() && _IS_REL_PATH(target.path.c_str())) {
+		target.path = AbsoluteFolder(target.path, baseFolder);
+	}
 	return target;
 }
 
