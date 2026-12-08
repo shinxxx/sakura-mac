@@ -2427,20 +2427,31 @@ jobs:
         run: xcodegen generate
 
       - name: Dump
-        # 第 90 步：マクロは WindowsCompare90L・N・T・C の 4 本（止まったときの中断は各 600 秒）。構築（約 10 分）を含めて第 81 步と同じ 40 分
-        timeout-minutes: 40
+        # 第 90 步：マクロは WindowsCompare90L・N・T・C の 4 本。1 本が落ちてもほかを取れるように 1 本ずつ別に動かす
+        # （第 90 步の最初の CI で 90C のときテストのプロセスが落ちた）。落ちたら DiagnosticReports の xctest の報告を出す
+        timeout-minutes: 45
         working-directory: macos/app
         run: |
           set -o pipefail
-          TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS=WindowsCompare90 \
-          TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare90-mac" xcodebuild \
-            -project SakuraMac.xcodeproj \
-            -scheme SakuraMac \
-            -configuration Debug \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            -only-testing:SakuraMacTests/Step64DumpTests/testMacros \
-            test
+          xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build-for-testing | tail -5
+          ng=""
+          for m in 90L 90N 90T 90C; do
+            if ! TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS=WindowsCompare$m \
+              TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare90-mac" xcodebuild \
+                -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build \
+                CODE_SIGNING_ALLOWED=NO -only-testing:SakuraMacTests/Step64DumpTests/testMacros \
+                test-without-building | grep -E "STEP64|STEP73|Test Case|error|Restarting"; then
+              ng="$ng $m"
+              echo "::warning::WindowsCompare$m: test failed (crash?)"
+              for r in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -3); do
+                echo "=== $r"; head -c 60000 "$r"
+              done
+            fi
+          done
+          echo "failed:$ng"
+          # 落ちたマクロは compare90-report の summary に「Mac なし」と出る
+          ls "$GITHUB_WORKSPACE/compare90-mac/macros"
 
       - name: Print result
         if: always()
