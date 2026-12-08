@@ -22,6 +22,7 @@
 #include "env/CDocTypeManager.h"
 #include "env/DLLSHAREDATA.h"
 #include "types/CType.h"
+#include "doc/layout/CTsvModeInfo.h"
 
 using namespace sakura::core;
 
@@ -446,4 +447,53 @@ TEST_F(MacEditTest, ChangeTabWidthRejectsWideTabs)
 	EXPECT_EQ(base, m_doc->ChangeTabWidth(0));
 	EXPECT_EQ(base, m_doc->ChangeTabWidth(-1));
 	EXPECT_EQ(base, m_doc->ChangeTabWidth(0));
+}
+
+// 第 91 步（第 90 步の差異表 1）：行末より右・TAB の途中のレイアウトの位置を、はみ出した量も含めた論理の位置にして、
+// レイアウトが変わった後に戻す（原版 CLayoutMgr::LayoutToLogicEx・LogicToLayoutEx。ChangeLayoutParam が使う）
+TEST_F(MacEditTest, LayoutToLogicExKeepsTabMiddleAndBeyondLineEnd)
+{
+	SetText(u"\tTAB\r\nab");
+	// TAB（4 桁＝32 点）の途中の 16 点：TAB の前 + 16
+	const LogicPositionEx mid = m_doc->LayoutToLogicEx(LayoutPosition{ 0, 2 * kHan });
+	EXPECT_EQ((Position{ 0, 0 }), mid.position);
+	EXPECT_EQ(2 * kHan, mid.ext);
+	EXPECT_EQ(kHan, mid.haba);
+	// 最後の行（改行なし）の行末より 3 桁右
+	const LogicPositionEx beyond = m_doc->LayoutToLogicEx(LayoutPosition{ 1, 5 * kHan });
+	EXPECT_EQ((Position{ 1, 2 }), beyond.position);
+	EXPECT_EQ(3 * kHan, beyond.ext);
+	// TAB 幅を 8 にしても同じ論理の位置 + はみ出した量
+	m_doc->ChangeTabWidth(8);
+	EXPECT_EQ((LayoutPosition{ 0, 2 * kHan }), m_doc->LogicToLayoutEx(mid));
+	EXPECT_EQ((LayoutPosition{ 1, 5 * kHan }), m_doc->LogicToLayoutEx(beyond));
+	// 文字の境目ならはみ出しなし
+	const LogicPositionEx at = m_doc->LayoutToLogicEx(LayoutPosition{ 0, 8 * kHan + kHan });
+	EXPECT_EQ((Position{ 0, 2 }), at.position);
+	EXPECT_EQ(0, at.ext);
+}
+
+// 第 91 步（第 90 步の差異表 8）：TSV・CSV モードで列の幅（TAB）が折り返し幅より広くても止まらない
+// （原版 v2.4.3 は折り返し桁を 10 にすると空のレイアウト行を作り続けて固まる。Mac 版はレイアウト行の最初の文字は折り返さない）
+TEST_F(MacEditTest, TsvModeNarrowWrapDoesNotHang)
+{
+	for (const int mode : { TSV_MODE_TSV, TSV_MODE_CSV }) {
+		m_type.m_nTsvMode = TSV_MODE_NONE;
+		m_type.m_nTextWrapMethod = WRAP_NO_TEXT_WRAP;
+		ApplyType();
+		SetText(u"a\tlong column 0123456789012345678901234567890\tc\r\nb,another long column 0123456789012345678901234567890,d\r\nx\ty");
+		// TSV・CSV モードにする（列の幅はタイプが変わったときに計算する。原版 CLayoutMgr::SetLayoutInfo）
+		m_type.m_nTsvMode = mode;
+		ASSERT_TRUE(CDocTypeManager().SetTypeConfig(CTypeConfig(0), m_type));
+		ASSERT_TRUE(m_doc->ApplyTypeSettingChange(0));
+		ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 10));
+		const std::int32_t count = m_doc->LayoutLineCount();
+		EXPECT_LT(count, 40) << mode;
+		// どのレイアウト行にも文字がある（空のレイアウト行を作らない）
+		for (std::int32_t i = 0; i < count; ++i) {
+			EXPECT_GT(m_doc->GetLayoutLine(i).length, 0) << mode << " " << i;
+		}
+		// 最後の行の TAB も含めて文書の終わりまで並べられる
+		EXPECT_EQ(m_doc->EndPosition(), m_doc->LayoutToLogic(LayoutPosition{ count - 1, 1000 * kHan }));
+	}
 }

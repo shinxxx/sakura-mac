@@ -395,8 +395,12 @@ enum MacroHost {
             // タイプ別設定一時適用（原版 Command_CHANGETYPE：引数は番号 + 1。0 は今のタイプ）
             let n = int(0)
             let index = n == 0 ? view.document.typeIndex : n - 1
-            if index >= 0 && index < EditorCore.typeSettings.count && view.document.changeTypeTemporarily(index) {
-                view.typeSettingsReloaded()
+            // 第 91 步：選択・選択のロック・キャレット・表示の先頭は保つ（原版 OnChangeType → OnChangeSetting の SavePhysPosOfAllView）
+            if index >= 0 && index < EditorCore.typeSettings.count && view.changeLayout({
+                guard view.document.changeTypeTemporarily(index) else { return false }
+                view.typeSettingsReloaded(keepSelection: true)
+                return true
+            }) {
                 view.refreshOutline()
                 MacroCommands.runAuto("nMacroOnTypeChanged", view: view)	// 原版 CEditDoc::OnChangeType
             }
@@ -701,16 +705,21 @@ enum MacroHost {
         case Code.chgTabWidth:
             // 第 66 步：タブサイズを取得、設定する（原版 F_CHGTABWIDTH：今の TAB 幅を返し、0 より大きく違えば一時的に変える）
             guard args.count == 1, let n = int(0) else { return nil }
-            let old = document.changeTabWidth(n)
-            if old != n && n > 0 { view.contentDidChange() }
+            // 第 91 步：キャレット・選択・表示の先頭は論理の位置で保つ（原版 ChangeLayoutParam）
+            var old = 0
+            view.changeLayout {
+                old = document.changeTabWidth(n)
+                return old != n && n > 0
+            }
             return .int(old)
         case Code.chgWrapColumn:
             // 折り返し桁を取得、設定する（原版：MINLINEKETAS 10 ～ MAXLINEKETAS 10240 なら指定桁で折り返す）
             guard args.count == 1, let n = int(0) else { return nil }
-            let current = document.viewSettings.wrapColumns
+            // 第 91 步：今の折り返し桁は「折り返さない」なら 10240（原版 GetMaxLineKetas＝MAXLINEKETAS）
+            let settings = document.viewSettings
+            let current = settings.wrapMethod == .none ? 10240 : settings.wrapColumns
             if (10...10240).contains(n) {
-                _ = document.setWrap(.settingWidth, columns: n)
-                view.contentDidChange()
+                view.changeLayout { document.setWrap(.settingWidth, columns: n) }	// 第 91 步：位置を保つ
             }
             return .int(current)
         case Code.fileOpenDialog, Code.fileSaveDialog:

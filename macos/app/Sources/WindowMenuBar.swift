@@ -275,7 +275,7 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
             hoverIndex = current
             needsDisplay = true
             displayIfNeeded()
-            let menu = items[current].menu
+            let menu = Self.menuToShow(items[current].menu)
             let origin = NSPoint(x: rect.minX, y: rect.maxY)
             // メニューの機能・使える状態は手前の窓口の編集画面で決まる：開く前にこの窓口を手前に（裏の窓口のメニューバーを押したとき）、
             // 入力先がどこにもない（窓口自身・このバー）ときは編集画面に戻す
@@ -296,6 +296,18 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
             hoverIndex = self.index(at: convert(window.mouseLocationOutsideOfEventStream, from: nil))
         }
         needsDisplay = true
+    }
+
+    /// 第 91 步：窓口の中で開くメニュー。ヘルプ（NSApp.helpMenu）は macOS が特別に扱う（上に検索欄を付ける）メニューで、
+    /// 窓口の中で開くと項目が灰色になり、押しても何も起きなかった。ヘルプだけ写しを開く（検索欄など項目でないものは除く。
+    /// 開くたびに作り直すので、共通設定『メインメニュー』の変更にも付いていく）。ほかのメニューは delegate・windowsMenu で
+    /// 中身を作るので写さない
+    static func menuToShow(_ menu: NSMenu) -> NSMenu {
+        guard menu === NSApp.helpMenu, let copy = menu.copy() as? NSMenu else { return menu }
+        for item in copy.items.reversed() where item.view != nil {
+            copy.removeItem(item)
+        }
+        return copy
     }
 
     private func prepareResponder() {

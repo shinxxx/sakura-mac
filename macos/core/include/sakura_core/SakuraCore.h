@@ -963,6 +963,16 @@ struct LayoutPosition {
 	friend bool operator==(const LayoutPosition&, const LayoutPosition&) = default;
 };
 
+/*!
+	第 91 步：行末より右・TAB の途中も表せる逻辑位置（原版 CLogicPointEx）。
+	ext は文字の境目（行末）から右へはみ出した量（点）、haba はそのときの半角一字の幅（点）
+*/
+struct LogicPositionEx {
+	Position position;
+	std::int32_t ext = 0;
+	std::int32_t haba = 1;
+};
+
 //! 第 87 步：画面の状態（原版 CEditView のキャレットと m_sSelect）。位置はレイアウト位置
 struct ReplaceLayoutView {
 	LayoutPosition caret;				//!< キャレットのレイアウト位置（GetCaretLayoutPos）
@@ -2654,6 +2664,12 @@ public:
 
 	//! 排版位置 → 逻辑位置（原版 CLayoutMgr::LayoutToLogic）
 	Position LayoutToLogic(const LayoutPosition& position) const;
+
+	//! 第 91 步：排版位置 → 逻辑位置（行末より右・TAB の途中ははみ出した量も。原版 CLayoutMgr::LayoutToLogicEx）
+	LogicPositionEx LayoutToLogicEx(const LayoutPosition& position) const;
+
+	//! 第 91 步：LayoutToLogicEx の結果 → 排版位置（はみ出した量は今の半角幅で換算。原版 CLayoutMgr::LogicToLayoutEx）
+	LayoutPosition LogicToLayoutEx(const LogicPositionEx& position) const;
 
 	//! 半角一字的宽度（点，包括文字间隔）。TAB、行号、记号的宽度按它算
 	std::int32_t CharWidth() const;

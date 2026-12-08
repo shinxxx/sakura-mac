@@ -2791,6 +2791,23 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	return FromCore(p);
 }
 
+- (ECLogicPositionEx)logicPositionExOf:(ECLayoutPosition)position
+{
+	if (!FitsInt32(position.line) || !FitsInt32(position.x)) return ECLogicPositionEx{ ECPosition{}, 0, 1 };
+	const core::LogicPositionEx p = _doc->LayoutToLogicEx(core::LayoutPosition{ static_cast<std::int32_t>(position.line), static_cast<std::int32_t>(position.x) });
+	return ECLogicPositionEx{ FromCore(p.position), p.ext, p.haba };
+}
+
+- (ECLayoutPosition)layoutPositionOfEx:(ECLogicPositionEx)position
+{
+	if (!FitsInt32(position.position.line) || !FitsInt32(position.position.column) || !FitsInt32(position.ext) || !FitsInt32(position.haba)) {
+		return ECLayoutPosition{};
+	}
+	const core::LayoutPosition p = _doc->LogicToLayoutEx(core::LogicPositionEx{ ToCore(position.position),
+		static_cast<std::int32_t>(position.ext), static_cast<std::int32_t>(position.haba) });
+	return ECLayoutPosition{ p.line, p.x };
+}
+
 - (NSInteger)charWidth { return _doc->CharWidth(); }
 
 - (ECCaretStatus *)caretStatusAt:(ECLayoutPosition)caret

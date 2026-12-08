@@ -167,8 +167,10 @@ extension EditorTextView {
 
     /// 画面上能显示的行数（原版 m_nViewRowNum）
     var viewRowCount: Int {
-        guard lineHeight > 0 else { return 1 }
-        return max(1, Int(floor(visibleRect.height / lineHeight)))
+        // 第 91 步：窓口に入っていないビューの visibleRect は無限大のことがある（Int にできず止まっていた）
+        let height = visibleRect.height
+        guard lineHeight > 0, height.isFinite else { return 1 }
+        return max(1, Int(min(floor(height / lineHeight), CGFloat(Int32.max))))
     }
 
     /// 这一行放到画面的最上面（原版 SetViewTopLine / ScrollAtV：レイアウト行数 + 2 − 画面の行数まで）

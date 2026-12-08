@@ -589,8 +589,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // -1 は全部のタイプ（強調キーワードが変わったとき）
         guard let changed = notification.userInfo?["index"] as? Int else { return }
         let index = changed == -1 ? document.typeIndex : changed
-        guard document.applyTypeSettingChange(index) else { return }
-        typeSettingsReloaded()
+        // 第 91 步：キャレット・選択・表示の先頭は保つ（原版 CEditDoc::OnChangeSetting の SavePhysPosOfAllView・RestorePhysPosOfAllView）
+        let relaid = changeLayout {
+            guard document.applyTypeSettingChange(index) else { return false }
+            typeSettingsReloaded(keepSelection: true)
+            return true
+        }
+        guard relaid else { return }
         outlineTypeSettingsChanged()
     }
 
@@ -599,12 +604,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if document.applyTypeListChange() { typeSettingsReloaded() }
     }
 
-    /// 文書のタイプ別設定が変わった後：新しい設定で排版・重画
-    func typeSettingsReloaded() {
+    /// 文書のタイプ別設定が変わった後：新しい設定で排版・重画。
+    /// keepSelection：選択を解除しない（第 91 步：changeLayout の中で呼ぶとき。位置は changeLayout が戻す）
+    func typeSettingsReloaded(keepSelection: Bool = false) {
         settings = document.viewSettings
         updateFontMetrics()
         reloadColors()
-        clearSelection()
+        if !keepSelection { clearSelection() }
         if settings.wrapMethod == .windowWidth && !isMiniMapRenderer {
             _ = document.setWrap(.windowWidth, columns: windowWrapColumns)
         }
@@ -2019,7 +2025,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if macroBatchDepth > 0 {
             pendingMacroContentUpdate = true
             fitFrameToContent()
-            scrollCaretToVisible()
+            if !suppressCaretScroll { scrollCaretToVisible() }
             bracketHighlightDirty = true
             return
         }
@@ -2033,7 +2039,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         updateRuler()	// 第 66 步：ルーラー
         restartCaretBlink()
         fitFrameToContent()
-        scrollCaretToVisible()
+        if !suppressCaretScroll { scrollCaretToVisible() }
         bracketHighlightDirty = true
         needsDisplay = true
         inputContext?.invalidateCharacterCoordinates()
@@ -2147,6 +2153,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// マウスのボタンを押している間（原版 IsMouseSelecting）：キャレットのスクロールは見えるところまで
     var mouseTracking = false
+    /// 第 91 步：レイアウトを変えた後の位置の復元中（原版 RestorePhysPosOfAllView の MoveCursor(…, false)）：キャレットへスクロールしない
+    var suppressCaretScroll = false
 
     /// rect が見えるようにスクロールする。縦は行単位：表示の先頭が行の先頭に揃う（2026-12-03。原版は表示の先頭が m_nViewTopLine の行。
     /// 以前は scrollToVisible で半端な位置に止まり、すべて選択でファイルの末尾へ移ったとき先頭の行が半分だけ見えていた）。
@@ -2323,10 +2331,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         case .windowWidth: columns = windowWrapColumns
         default: columns = 0
         }
-        if document.setWrap(method, columns: columns) {
-            if isBoxSelection { clearSelection() }	// 矩形选择是排版上的位置，排版变了就取消
-            contentDidChange()
-        }
+        // 第 91 步：キャレット・選択（矩形も）・表示の先頭は論理の位置で保つ（原版 Command_TEXTWRAPMETHOD → ChangeLayoutParam）
+        changeLayout { document.setWrap(method, columns: columns) }
     }
 
     /// 「右端で折り返す」的桁数：看得见的宽度减去行号的宽度
@@ -2337,9 +2343,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 窗口的大小变了：「右端で折り返す」时让折り返し桁数跟着变（原版 CEditWnd::WrapWindowWidth）
     @objc private func visibleSizeDidChange(_ notification: Notification) {
-        if settings.wrapMethod == .windowWidth && !isMiniMapRenderer && document.setWrap(.windowWidth, columns: windowWrapColumns) {
-            if isBoxSelection { clearSelection() }
-            contentDidChange()
+        if settings.wrapMethod == .windowWidth && !isMiniMapRenderer
+            && changeLayout({ document.setWrap(.windowWidth, columns: windowWrapColumns) }) {
+            // 第 91 步：位置は changeLayout が保つ（原版 CEditWnd::WrapWindowWidth → ChangeLayoutParam）
         } else {
             // 窓口が広がったときも右端まで描く（キャレット行の下線など。frame が前の幅のままだと途中で切れる）
             if !isMiniMapRenderer { fitFrameToContent() }
@@ -2641,8 +2647,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func cancelOperation(_ sender: Any?) {
         // 第 80 步：矩形選択の解除では、フリーカーソルでなければ行末より右のキャレットを行末へ（原版 Command_CANCEL_MODE）
         let clamp = isBoxSelection && !isFreeCursorMode
+        let selected = macroIsTextSelected != 0
         clearSelection()
         if clamp, let o = caretLayoutOverride, isBeyondLineEnd(o) { setCaret(caret) }
+        // 第 91 步：選択（BeginSelect の幅 0 も）があったときは、上下の移動で保つ横位置を今の位置にする（原版 m_nCaretPosX_Prev）
+        if selected { preferredX = nil }
     }
 
     override func doCommand(by selector: Selector) {
