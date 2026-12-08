@@ -98,7 +98,7 @@ extension EditorTextView {
         }
         selectingLock = saved.selectingLock
         contentDidChange(keepCaches: true)
-        scrollRow(toTop: topRow)
+        if window != nil { scrollRow(toTop: topRow) }	// 窓口に入っていないビュー（隠れたペイン等）はスクロールしない
         needsDisplay = true
     }
 }
