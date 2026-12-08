@@ -163,7 +163,8 @@ section("walk", function () {
 	});
 });
 
-// 3. 上下の移動（覚えている桁）と、MoveCursorLayout で TAB の途中へ
+// 3. 上下の移動（覚えている桁）と、MoveCursorLayout で TAB の途中へ。
+//    上下の移動の間は lpos() を使わない（lpos() の CancelMode が原版では覚えている桁を変えるので、キャレットの論理の位置だけ書く）
 section("updown", function () {
 	tsvText(BASE);
 	var COLS = [2, 4, 6, 9, 12, 15, 20];
@@ -177,14 +178,29 @@ section("updown", function () {
 			Editor.CancelMode();
 			Editor.MoveCursorLayout(1, 1 + (COLS[c] - 1) * U, 0);
 			var a = [];
-			for (var k = 0; k < 11; k++) { Editor.Down(); a.push(caret() + "=" + lpos()); }
+			for (var k = 0; k < 11; k++) { Editor.Down(); a.push(caret()); }
 			return a.join(" ");
 		});
 	}
 	tryPut("up@lastEnd", function () {
 		Editor.GoFileEnd();
 		var a = [];
-		for (var k = 0; k < 11; k++) { Editor.Up(); a.push(caret() + "=" + lpos()); }
+		for (var k = 0; k < 11; k++) { Editor.Up(); a.push(caret()); }
+		return a.join(" ");
+	});
+	// 選択（BeginSelect の幅 0 も）を CancelMode でやめると、原版は覚えている桁を今の位置にする（Command_CANCEL_MODE）
+	tryPut("cancelKeepsColumn", function () {
+		Editor.CancelMode();
+		Editor.MoveCursorLayout(1, 1 + (9 - 1) * U, 0);
+		Editor.Down();
+		Editor.Down();
+		var a = [caret()];
+		Editor.BeginSelect();
+		Editor.CancelMode();
+		Editor.Down();
+		a.push(caret());
+		Editor.Down();
+		a.push(caret());
 		return a.join(" ");
 	});
 });

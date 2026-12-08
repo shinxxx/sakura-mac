@@ -7,7 +7,7 @@
 // 以下は 90N の説明：TSV モード・CSV モード（タイプ別設定の「TSVモード」）のレイアウト。
 // TAB（CSV ではカンマも）の幅が列の一番長い欄に合わせて決まる。各行のレイアウトの幅（GetStrLayoutLength）、
 // 1 字ずつ右・行末・上下・単語の移動のレイアウトの桁、MoveCursorLayout で TAB の途中へ、編集して欄が長く・短くなったとき
-// （原版は編集しても TAB 位置を計算し直さない：レイアウトを変える操作のときだけ）、矩形選択、TAB→空白、インデント、折り返し。
+// （原版は編集しても TAB 位置を計算し直さない：レイアウトを変える操作のときだけ）、矩形選択、TAB→空白、インデント。
 // WindowsCompare90R0.js（TSV モードなし）が元。90RT（TSV）・90RC（CSV）は macos/tools/compare90/make90.py がこれから作る（頭の SAKURA-INI だけ違う）。
 // Mac：App 単元テスト Step64DumpTests.testMacros（SAKURA_STEP64_MACROS=WindowsCompare90）が実行して compare90-mac/macros/ に書く。
 // Windows：CI の compare90-windows が windows-macro.ps1 で実行して compare90-windows/macros/ に書く。比べるのは compare90/compare90.py。
