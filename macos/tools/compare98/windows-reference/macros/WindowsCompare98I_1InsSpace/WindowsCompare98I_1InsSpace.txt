@@ -1,0 +1,109 @@
+cr.afterOpen=1:10 nosel -> int f() {<CRLF>     @2:5 nosel | undo int f() { @1:10 | undos 1
+cr.afterOpenType=1:10 nosel -> int f() {<CRLF>    x;<CRLF>    y; @3:7 nosel | undo int f() {<CRLF>    x;<CRLF>    y @3:6 | undos 6
+cr.nested=2:10 nosel -> int f() {<CRLF><TAB>if (a) {<CRLF><TAB>     @3:6 nosel | undo int f() {<CRLF><TAB>if (a) { @2:10 | undos 1
+cr.inBlock=3:5 nosel -> int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>     @4:6 nosel | undo int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b; @3:5 | undos 1
+cr.afterClose=4:3 nosel -> int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>}<CRLF>     @5:5 nosel | undo int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>} @4:3 | undos 1
+cr.closeType=2:4 nosel -> int f() {<CRLF><TAB>x;<CRLF>} @3:2 nosel | undo int f() {<CRLF><TAB>x;<CRLF>     @3:5 | undos 2
+cr.betweenBraces=1:10 nosel -> int f() {<CRLF>} @2:1 nosel | undo int f() {} @1:10 | undos 1
+cr.beforeSpacesClose=2:4 nosel -> int f() {<CRLF><TAB>x;<CRLF>} @3:1 nosel | undo int f() {<CRLF><TAB>x;   } @2:4 | undos 1
+cr.beforeCloseParen=2:3 nosel -> foo(a,<CRLF><TAB>b<CRLF>) @3:1 nosel | undo foo(a,<CRLF><TAB>b) @2:3 | undos 1
+cr.openParen=1:8 nosel -> <TAB>foo(a,<CRLF><TAB>     @2:6 nosel | undo <TAB>foo(a, @1:8 | undos 1
+cr.parenNested=2:12 nosel -> int f() {<CRLF><TAB>foo(bar(1,<CRLF><TAB>     @3:6 nosel | undo int f() {<CRLF><TAB>foo(bar(1, @2:12 | undos 1
+cr.parenClosed=2:16 nosel -> int f() {<CRLF><TAB>foo(bar(1), 2,<CRLF><TAB>     @3:6 nosel | undo int f() {<CRLF><TAB>foo(bar(1), 2, @2:16 | undos 1
+cr.midIndent=2:2 nosel -> int f() {<CRLF><TAB><CRLF>    foo(); @3:5 nosel | undo int f() {<CRLF><TAB><TAB>foo(); @2:2 | undos 1
+cr.lineTop=2:1 nosel -> int f() {<CRLF><CRLF>    foo(); @3:5 nosel | undo int f() {<CRLF><TAB>foo(); @2:1 | undos 1
+cr.beforeText=2:8 nosel -> int f() {<CRLF><TAB>foo();<CRLF>    bar(); @3:5 nosel | undo int f() {<CRLF><TAB>foo(); bar(); @2:8 | undos 1
+cr.noBrace=2:9 nosel -> x = 1;<CRLF><TAB><TAB>y = 2;<CRLF><TAB><TAB> @3:3 nosel | undo x = 1;<CRLF><TAB><TAB>y = 2; @2:9 | undos 1
+cr.eofLine=2:1 nosel -> int f() {<CRLF><CRLF>     @3:5 nosel | undo int f() {<CRLF> @2:1 | undos 1
+cr.emptyDoc=1:1 nosel -> <CRLF> @2:1 nosel | undo  @1:1 | undos 1
+cr.twice=1:10 nosel -> int f() {<CRLF>    <CRLF>     @3:5 nosel | undo int f() {<CRLF>     @2:5 | undos 2
+cr.zenkaku=2:10 nosel -> int f() {<CRLF><TAB>あ = "い";<CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>あ = "い"; @2:10 | undos 1
+cr.zenIndent=2:10 nosel -> int f() {<CRLF><ZSP>if (a) {<CRLF><ZSP> @3:2 nosel | undo int f() {<CRLF><ZSP>if (a) { @2:10 | undos 1
+cr.mixedIndent=2:13 nosel -> int f() {<CRLF>  <TAB> if (a) {<CRLF>  <TAB>     @3:8 nosel | undo int f() {<CRLF>  <TAB> if (a) { @2:13 | undos 1
+cr.spaceIndent=2:13 nosel -> int f() {<CRLF>    if (a) {<CRLF>         @3:9 nosel | undo int f() {<CRLF>    if (a) { @2:13 | undos 1
+cr.spaceIndentTab8=2:13 nosel -> int f() {<CRLF>    if (a) {<CRLF>         @3:9 nosel | undo int f() {<CRLF>    if (a) { @2:13 | undos 1
+cr.strUntermStart=2:6 nosel -> int f() {<CRLF>"abc{<CRLF>     @3:5 nosel | undo int f() {<CRLF>"abc{ @2:6 | undos 1
+cr.strUntermMid=2:11 nosel -> int f() {<CRLF><TAB>x = "abc{<CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>x = "abc{ @2:11 | undos 1
+cr.strClosed=2:13 nosel -> int f() {<CRLF><TAB>x = "abc{";<CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>x = "abc{"; @2:13 | undos 1
+cr.strEscaped=2:12 nosel -> int f() {<CRLF><TAB>s = "\"{";<CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>s = "\"{"; @2:12 | undos 1
+cr.blockComment=4:3 nosel -> int f() {<CRLF>/*<CRLF>{<CRLF>*/<CRLF>     @5:5 nosel | undo int f() {<CRLF>/*<CRLF>{<CRLF>*/ @4:3 | undos 1
+cr.blockCommentOneLine=2:12 nosel -> int f() {<CRLF><TAB>x; /* { */<CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>x; /* { */ @2:12 | undos 1
+cr.lineComment=2:9 nosel -> int f() {<CRLF><TAB>x; // {<CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>x; // { @2:9 | undos 1
+cr.charLit=2:10 nosel -> int f() {<CRLF><TAB>c = '{';<CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>c = '{'; @2:10 | undos 1
+cr.charLitParen=2:10 nosel -> int f() {<CRLF><TAB>c = '(';<CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>c = '('; @2:10 | undos 1
+cr.hashLine=2:7 nosel -> int f() {<CRLF>#if (A<CRLF>     @3:5 nosel | undo int f() {<CRLF>#if (A @2:7 | undos 1
+cr.selection=3:3 sel1(2:29-3:36) -> int f() {<CRLF><TAB><CRLF>    ef @3:5 nosel | undo int f() {<CRLF><TAB>abc<CRLF><TAB>def @3:3 | undos 1
+cr.selectionWhole=3:5 sel1(2:1-3:50) -> int f() {<CRLF><CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>abc<CRLF><TAB>def @3:5 | undos 1
+cr.box=3:3 sel2(2:29-3:36) -> int f() {<CRLF><TAB><CRLF>    b<CRLF><TAB>d @3:5 nosel | undo int f() {<CRLF><TAB>ab<CRLF><TAB>cd @3:3 | undos 1
+cr.overwrite=2:3 nosel -> int f() {<CRLF><TAB>a<CRLF>    bc @3:5 nosel | undo int f() {<CRLF><TAB>abc @2:3 | undos 1
+cr.beyondEol=2:4 nosel -> int f() {<CRLF><TAB>x;     <CRLF>     @3:5 nosel | undo int f() {<CRLF><TAB>x; @2:4 | undos 1
+cr.wrapped=2:18 nosel -> int f() {<CRLF><TAB>aaaaaaaaaaaaaaaa<CRLF>    aaaaaaaa { @3:5 nosel | undo int f() {<CRLF><TAB>aaaaaaaaaaaaaaaaaaaaaaaa { @2:18 | undos 1
+cr.wrappedMid=2:26 nosel -> int f() {<CRLF><TAB>aaaaaaaaaaaaaaaaaaaaaaaa<CRLF>    bbb; @3:5 nosel | undo int f() {<CRLF><TAB>aaaaaaaaaaaaaaaaaaaaaaaa bbb; @2:26 | undos 1
+close.own=4:3 nosel -> int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>} @4:3 nosel | undo int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB><TAB> @4:3 | undos 1
+close.outer=5:2 nosel -> int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>}<CRLF>} @5:2 nosel | undo int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>}<CRLF><TAB> @5:2 | undos 1
+close.ownNoIndent=4:1 nosel -> int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>} @4:3 nosel | undo int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF> @4:1 | undos 1
+close.twoLevels=4:3 nosel -> int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>}<CRLF>} @5:2 nosel | undo int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB>}<CRLF>     @5:5 | undos 3
+close.afterText=2:6 nosel -> int f() {<CRLF><TAB><TAB>x; } @2:7 nosel | undo int f() {<CRLF><TAB><TAB>x;  @2:6 | undos 1
+close.noOpen=1:3 nosel -> } @1:2 nosel | undo <TAB><TAB> @1:3 | undos 1
+close.eofLine=2:1 nosel -> int f() {<CRLF>} @2:2 nosel | undo int f() {<CRLF> @2:1 | undos 1
+close.inString=2:7 nosel -> int f() {<CRLF><TAB>s = "} @2:8 nosel | undo int f() {<CRLF><TAB>s = " @2:7 | undos 1
+close.inLineComment=2:5 nosel -> int f() {<CRLF><TAB>// } @2:6 nosel | undo int f() {<CRLF><TAB>//  @2:5 | undos 1
+close.inBlockCommentCont=3:3 nosel -> int f() {<CRLF>/*<CRLF>} @3:2 nosel | undo int f() {<CRLF>/*<CRLF><TAB><TAB> @3:3 | undos 1
+close.inBlockCommentClosed=3:3 nosel -> int f() {<CRLF>/*<CRLF><TAB><TAB>} */ @3:4 nosel | undo int f() {<CRLF>/*<CRLF><TAB><TAB> */ @3:3 | undos 1
+close.quoteBrace=4:3 nosel -> int f() {<CRLF><TAB>if (c == '}') {<CRLF><TAB><TAB>x;<CRLF><TAB>} @4:3 nosel | undo int f() {<CRLF><TAB>if (c == '}') {<CRLF><TAB><TAB>x;<CRLF><TAB><TAB> @4:3 | undos 1
+close.stringBrace=4:3 nosel -> int f() {<CRLF><TAB>if (s == "}") {<CRLF><TAB><TAB>x;<CRLF><TAB>} @4:3 nosel | undo int f() {<CRLF><TAB>if (s == "}") {<CRLF><TAB><TAB>x;<CRLF><TAB><TAB> @4:3 | undos 1
+close.commentBrace=4:3 nosel -> int f() {<CRLF><TAB>if (a) { // }<CRLF><TAB><TAB>x;<CRLF><TAB>} @4:3 nosel | undo int f() {<CRLF><TAB>if (a) { // }<CRLF><TAB><TAB>x;<CRLF><TAB><TAB> @4:3 | undos 1
+close.blockCommentBrace=7:3 nosel -> int f() {<CRLF>/*<CRLF>}<CRLF>*/<CRLF><TAB>if (a) {<CRLF><TAB><TAB>x;<CRLF><TAB>} @7:3 nosel | undo int f() {<CRLF>/*<CRLF>}<CRLF>*/<CRLF><TAB>if (a) {<CRLF><TAB><TAB>x;<CRLF><TAB><TAB> @7:3 | undos 1
+close.zenkakuBefore=3:3 nosel -> int f() {<CRLF><TAB>あ {<CRLF><TAB>} @3:3 nosel | undo int f() {<CRLF><TAB>あ {<CRLF><TAB><TAB> @3:3 | undos 1
+close.paren=3:3 nosel -> foo(a,<CRLF><TAB><TAB>b,<CRLF>) @3:2 nosel | undo foo(a,<CRLF><TAB><TAB>b,<CRLF><TAB><TAB> @3:3 | undos 1
+close.parenNested=4:4 nosel -> int f() {<CRLF><TAB>foo(a,<CRLF><TAB><TAB>bar(b,<CRLF><TAB><TAB>)<CRLF><TAB>) @5:3 nosel | undo int f() {<CRLF><TAB>foo(a,<CRLF><TAB><TAB>bar(b,<CRLF><TAB><TAB>)<CRLF><TAB>     @5:6 | undos 3
+close.parenAfterText=2:4 nosel -> foo(a,<CRLF><TAB><TAB>b) @2:5 nosel | undo foo(a,<CRLF><TAB><TAB>b @2:4 | undos 1
+close.selection=2:7 sel1(2:85-2:106) -> int f() {<CRLF>} @2:2 nosel | undo int f() {<CRLF><TAB><TAB><TAB>abc @2:7 | undos 1
+close.box=3:3 sel2(2:29-3:36) -> int f() {<CRLF><TAB>}ab<CRLF><TAB>}cd @2:3 sel2(2:36-3:43) | undo int f() {<CRLF><TAB>ab<CRLF><TAB>cd @2:2 | undos 1
+close.overwrite=2:4 nosel -> int f() {<CRLF>} @2:2 nosel | undo int f() {<CRLF><TAB><TAB><TAB>x @2:4 | undos 1
+close.overwriteTab=2:3 nosel -> int f() {<CRLF>} @2:2 nosel | undo int f() {<CRLF><TAB><TAB><TAB> @2:3 | undos 1
+close.beyondEol=2:2 nosel -> int f() {<CRLF>} @2:2 nosel | undo int f() {<CRLF><TAB> @2:2 | undos 1
+close.beyondEolEof=2:1 nosel -> int f() {<CRLF>} @2:2 nosel | undo int f() {<CRLF> @2:1 | undos 1
+open.ownLine=3:4 nosel -> int f() {<CRLF><TAB>if (a)<CRLF>    { @3:6 nosel | undo int f() {<CRLF><TAB>if (a)<CRLF><TAB><TAB><TAB> @3:4 | undos 1
+open.ownLineTop=2:3 nosel -> if (a)<CRLF>{ @2:2 nosel | undo if (a)<CRLF><TAB><TAB> @2:3 | undos 1
+open.afterText=2:11 nosel -> int f() {<CRLF>    if (a) { @2:13 nosel | undo int f() {<CRLF><TAB><TAB><TAB>if (a)  @2:11 | undos 1
+open.afterTextTop=1:10 nosel -> if (a) { @1:9 nosel | undo <TAB><TAB>if (a)  @1:10 | undos 1
+open.sameLineOpen=2:14 nosel -> int f() {<CRLF><TAB>if (a) { b; { @2:15 nosel | undo int f() {<CRLF><TAB>if (a) { b;  @2:14 | undos 1
+open.afterElse=4:10 nosel -> int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>x;<CRLF><TAB>} else { @4:10 nosel | undo int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>x;<CRLF><TAB><TAB>} else  @4:10 | undos 1
+open.hash=1:8 nosel -> <TAB>#if X { @1:9 nosel | undo <TAB>#if X  @1:8 | undos 1
+open.hashIndented=2:13 nosel -> int f() {<CRLF><TAB><TAB>#define X { @2:14 nosel | undo int f() {<CRLF><TAB><TAB>#define X  @2:13 | undos 1
+open.inString=2:9 nosel -> int f() {<CRLF><TAB><TAB><TAB>s = "{ @2:10 nosel | undo int f() {<CRLF><TAB><TAB><TAB>s = " @2:9 | undos 1
+open.inLineComment=2:7 nosel -> int f() {<CRLF>    // { @2:9 nosel | undo int f() {<CRLF><TAB><TAB><TAB>//  @2:7 | undos 1
+open.thenBlock=2:8 nosel -> int f() {<CRLF>    if (a) {<CRLF>        x;<CRLF>    } @4:6 nosel | undo int f() {<CRLF>    if (a) {<CRLF>        x;<CRLF>         @4:9 | undos 7
+open.midLine=2:11 nosel -> int f() {<CRLF>    if (a) { x; @2:13 nosel | undo int f() {<CRLF><TAB><TAB><TAB>if (a)  x; @2:11 | undos 1
+open.selection=2:14 sel1(2:134-2:155) -> int f() {<CRLF>    if (a) { @2:13 nosel | undo int f() {<CRLF><TAB><TAB><TAB>if (a) abc @2:14 | undos 1
+open.overwrite=3:4 nosel -> int f() {<CRLF><TAB>if (a)<CRLF>    { @3:6 nosel | undo int f() {<CRLF><TAB>if (a)<CRLF><TAB><TAB><TAB>x @3:4 | undos 1
+open.beyondEol=3:1 nosel -> int f() {<CRLF><TAB>if (a)<CRLF>    { @3:6 nosel | undo int f() {<CRLF><TAB>if (a)<CRLF> @3:1 | undos 1
+paren.afterText=2:7 nosel -> int f() {<CRLF>    foo( @2:9 nosel | undo int f() {<CRLF><TAB><TAB><TAB>foo @2:7 | undos 1
+paren.top=1:6 nosel -> foo( @1:5 nosel | undo <TAB><TAB>foo @1:6 | undos 1
+paren.hash=1:11 nosel -> <TAB>#define M( @1:12 nosel | undo <TAB>#define M @1:11 | undos 1
+paren.sameLine=2:14 nosel -> int f() {<CRLF><TAB><TAB><TAB>foo(a, bar( @2:15 nosel | undo int f() {<CRLF><TAB><TAB><TAB>foo(a, bar @2:14 | undos 1
+paren.ownLine=2:4 nosel -> int f() {<CRLF>    ( @2:6 nosel | undo int f() {<CRLF><TAB><TAB><TAB> @2:4 | undos 1
+paren.afterClose=2:16 nosel -> int f() {<CRLF><TAB><TAB><TAB>foo(a) + bar( @2:17 nosel | undo int f() {<CRLF><TAB><TAB><TAB>foo(a) + bar @2:16 | undos 1
+paren.inParen=2:7 nosel -> foo(a,<CRLF>    bar( @2:9 nosel | undo foo(a,<CRLF><TAB><TAB><TAB>bar @2:7 | undos 1
+paren.call=2:7 nosel -> int f() {<CRLF>    foo(a, b); @2:15 nosel | undo int f() {<CRLF>    foo(a, b) @2:14 | undos 7
+colon.case=3:10 nosel -> int f() {<CRLF><TAB>switch (x) {<CRLF><TAB>case 1: @3:9 nosel | undo int f() {<CRLF><TAB>switch (x) {<CRLF><TAB><TAB><TAB>case 1 @3:10 | undos 1
+colon.default=3:11 nosel -> int f() {<CRLF><TAB>switch (x) {<CRLF><TAB>default: @3:10 nosel | undo int f() {<CRLF><TAB>switch (x) {<CRLF><TAB><TAB><TAB>default @3:11 | undos 1
+colon.public=2:9 nosel -> class A {<CRLF>public: @2:8 nosel | undo class A {<CRLF><TAB><TAB>public @2:9 | undos 1
+colon.private=2:10 nosel -> class A {<CRLF>private: @2:9 nosel | undo class A {<CRLF><TAB><TAB>private @2:10 | undos 1
+colon.protected=2:12 nosel -> class A {<CRLF>protected: @2:11 nosel | undo class A {<CRLF><TAB><TAB>protected @2:12 | undos 1
+colon.label=2:8 nosel -> int f() {<CRLF><TAB><TAB>label: @2:9 nosel | undo int f() {<CRLF><TAB><TAB>label @2:8 | undos 1
+colon.caseX=3:9 nosel -> int f() {<CRLF><TAB>switch (x) {<CRLF><TAB>caseX: @3:8 nosel | undo int f() {<CRLF><TAB>switch (x) {<CRLF><TAB><TAB><TAB>caseX @3:9 | undos 1
+colon.defaultSpace=3:12 nosel -> int f() {<CRLF><TAB>switch (x) {<CRLF><TAB><TAB><TAB>default : @3:13 nosel | undo int f() {<CRLF><TAB>switch (x) {<CRLF><TAB><TAB><TAB>default  @3:12 | undos 1
+colon.scope=3:10 nosel -> int f() {<CRLF><TAB>switch (x) {<CRLF><TAB>case A::B: @3:12 nosel | undo int f() {<CRLF><TAB>switch (x) {<CRLF><TAB>case A::B @3:11 | undos 4
+colon.first=2:3 nosel -> int f() {<CRLF><TAB><TAB>: @2:4 nosel | undo int f() {<CRLF><TAB><TAB> @2:3 | undos 1
+colon.ternary=2:14 nosel -> int f() {<CRLF><TAB><TAB><TAB>x = a ? b : @2:15 nosel | undo int f() {<CRLF><TAB><TAB><TAB>x = a ? b  @2:14 | undos 1
+colon.caseTop=1:9 nosel -> case 1: @1:8 nosel | undo <TAB><TAB>case 1 @1:9 | undos 1
+colon.caseInString=3:11 nosel -> int f() {<CRLF><TAB>switch (x) {<CRLF><TAB><TAB><TAB>case "a: @3:12 nosel | undo int f() {<CRLF><TAB>switch (x) {<CRLF><TAB><TAB><TAB>case "a @3:11 | undos 1
+java.close=4:3 nosel -> class A {<CRLF><TAB>void f() {<CRLF><TAB><TAB>x;<CRLF><TAB>} @4:3 nosel | undo class A {<CRLF><TAB>void f() {<CRLF><TAB><TAB>x;<CRLF><TAB><TAB> @4:3 | undos 1
+java.cr=1:10 nosel -> class A {<CRLF><TAB> @2:2 nosel | undo class A { @1:10 | undos 1
+text.close=4:3 nosel -> int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB><TAB>} @4:4 nosel | undo int f() {<CRLF><TAB>if (a) {<CRLF><TAB><TAB>b;<CRLF><TAB><TAB> @4:3 | undos 1
+text.cr=1:10 nosel -> int f() {<CRLF> @2:1 nosel | undo int f() { @1:10 | undos 1
+full.typed=1:1 nosel -> int f() {<CRLF>    if (a) {<CRLF>        b;<CRLF>    }<CRLF>    else<CRLF>    {<CRLF>        c;<CRLF>    }<CRLF>    switch (x) {<CRLF>    case 1:<CRLF>        break;<CRLF>    default:<CRLF>        break;<CRLF>    }<CRLF>    foo(a,<CRLF>        b);<CRLF>}<CRLF> @18:1 nosel | undo int f() {<CRLF>    if (a) {<CRLF>        b;<CRLF>    }<CRLF>    else<CRLF>    {<CRLF>        c;<CRLF>    }<CRLF>    switch (x) {<CRLF>    case 1:<CRLF>        break;<CRLF>    default:<CRLF>        break;<CRLF>    }<CRLF>    foo(a,<CRLF>        b);<CRLF>} @17:2 | undos 40
+full.class=1:1 nosel -> class A {<CRLF>public:<CRLF>    A();<CRLF>private:<CRLF>    int x;<CRLF>};<CRLF> @7:1 nosel | undo class A {<CRLF>public:<CRLF>    A();<CRLF>private:<CRLF>    int x;<CRLF>}; @6:3 | undos 40
+full.tab8=1:1 nosel -> int f() {<CRLF>        if (a) {<CRLF>                b;<CRLF>        }<CRLF>}<CRLF> @6:1 nosel | undo int f() {<CRLF>        if (a) {<CRLF>                b;<CRLF>        }<CRLF>} @5:2 | undos 26
