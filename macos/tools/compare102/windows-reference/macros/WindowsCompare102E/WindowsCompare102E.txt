@@ -720,45 +720,4 @@ mod.saveThenUndo=U=1 undo=0 redo=1 abc<CRLF>abc<CRLF>def @3:4
 mod.saveThenUndoRedo=U=0 undo=1 redo=0 abc<CRLF>abc<CRLF>defx @3:5
 mod.editUndoSaveRedo=U=1 undo=1 redo=0 abc<CRLF>abc<CRLF>defx @3:5
 mod.reopen=U=0 undo=0 redo=0 abc<CRLF>abc<CRLF>defx @3:5
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
 dialog=D:\a\_temp\compare64-data\x102mod.txt<LF>はテキストの変更は有りませんが、<LF>文字コードセットが変更されています。<LF>閉じる前に保存しますか？
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF>はテキストの変更は有りませんが、<LF>文字コードセットが変更されています。<LF>閉じる前に保存しますか？
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
-dialog=D:\a\_temp\compare64-data\x102mod.txt<LF><LF>このファイルを文字コード UTF-8 で開こうとしていますが、前回は別の文字コード SJIS で開かれています。<LF>前回と同じ文字コードを使いますか？<LF><LF>・[はい(Y)]  ＝SJIS<LF>・[いいえ(N)]＝UTF-8<LF>
