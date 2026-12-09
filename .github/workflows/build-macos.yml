@@ -496,7 +496,7 @@ jobs:
       - name: Compare with expected
         shell: pwsh
         run: |
-          foreach ($name in 'msgothic.txt', 'msgothic-missing.txt') {
+          foreach ($name in 'msgothic.txt', 'msgothic-missing.txt', 'msgothic-control.txt') {
             git diff --no-index --exit-code -- "macos/app/Tests/CharWidthSamples/expected/$name" "charwidth-result/$name"
             if ($LASTEXITCODE -ne 0) { Write-Host "::error::differs from Windows: $name"; exit 1 }
           }

@@ -258,11 +258,12 @@ extension EditorTextView {
     }
 
     /// 入力した文字を記録する（原版 WM_CHAR → F_WCHAR、WM_IME_CHAR → F_IME_CHAR。一文字ずつ）。
-    /// BMP 外の文字（サロゲートペア）は一文字ずつにできないので InsText にする
-    func recordKeyMacro(typed text: String, fromInputMethod: Bool) {
+    /// BMP 外の文字（サロゲートペア）は一文字ずつにできないので InsText にする。
+    /// 第 101 步（第 100 步差異表 2）：挿入モードの入力法の確定（asInsText）は確定 1 回で InsText 1 つ（原版 F_INSTEXT_W）
+    func recordKeyMacro(typed text: String, fromInputMethod: Bool, asInsText: Bool = false) {
         let recorder = KeyMacroRecorder.shared
         guard recorder.isRecording, !text.isEmpty else { return }
-        if text.unicodeScalars.contains(where: { $0.value > 0xFFFF }) {
+        if asInsText || text.unicodeScalars.contains(where: { $0.value > 0xFFFF }) {
             recorder.record(MacroHost.Code.insText, view: self, text: text)
             return
         }

@@ -230,6 +230,12 @@ final class DefaultFontTests: XCTestCase {
         try checkCellWidths("msgothic-missing.txt", minimum: 40000)
     }
 
+    /// 第 101 步：制御文字（U+0001–U+001F（TAB・LF・CR を除く）・U+007F–U+009F）も原版が測った幅の桁（U+0001 は全角近い幅）。
+    /// Windows で測った CharWidthSamples/expected/msgothic-control.txt と同じ
+    func testCellWidthsOfControlCharacters() throws {
+        try checkCellWidths("msgothic-control.txt", minimum: 60)
+    }
+
     private func checkCellWidths(_ name: String, minimum: Int) throws {
         let file = LicenseTests.root.appendingPathComponent("macos/app/Tests/CharWidthSamples/expected/" + name)
         let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map { $0.split(separator: "\t").map(String.init) }

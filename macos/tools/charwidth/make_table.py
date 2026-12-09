@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'app/Tests/CharWidthSamples/expected/msgothic.txt'
 # 第 76 步：ＭＳ ゴシックにない字も原版は代わりのフォントで測って桁を決める（例 U+01C5 は 2 桁）
 MISSING = ROOT / 'app/Tests/CharWidthSamples/expected/msgothic-missing.txt'
+# 第 101 步：制御文字（U+0001–U+001F（TAB・LF・CR を除く）・U+007F–U+009F）も原版は同じ測り方で桁を決める（U+0001 は全角近い幅）
+CONTROL = ROOT / 'app/Tests/CharWidthSamples/expected/msgothic-control.txt'
 OUT = ROOT / 'bridge/src/MSGothicFullWidth.inc'
 
 
@@ -29,7 +31,8 @@ def ranges(codes):
 
 def generate():
     full, half, zero = set(), set(), set()
-    lines = SRC.read_text(encoding='utf-8').splitlines() + MISSING.read_text(encoding='utf-8').splitlines()
+    lines = (SRC.read_text(encoding='utf-8').splitlines() + MISSING.read_text(encoding='utf-8').splitlines()
+             + CONTROL.read_text(encoding='utf-8').splitlines())
     for line in lines:
         if not line:
             continue
