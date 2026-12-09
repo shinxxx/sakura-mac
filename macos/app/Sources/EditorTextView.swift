@@ -3112,6 +3112,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// スマートインデントのきっかけになる文字（原版 SmartIndent_CPP の「:{}()」）
     static let smartIndentCharacters: Set<unichar> = Set(":{}()".utf16)
 
+    /// 一文字の入力がスマートインデントのきっかけ（C/C++ のスマートインデントが有効で「:{}()」の一文字）ならその文字
+    func smartIndentCharacter(_ text: String) -> unichar? {
+        let utf16 = Array(text.utf16)
+        guard utf16.count == 1, Self.smartIndentCharacters.contains(utf16[0]), document.editSettings.smartIndentCpp else { return nil }
+        return utf16[0]
+    }
+
     /// TAB（原版 F_INDENT_TAB）：多行选择时每行行首插入 TAB，矩形选择时每行插入，
     /// 否则与输入 TAB 相同（「スペースの挿入」时插入到下一个 TAB 位置的空白）
     override func insertTab(_ sender: Any?) {
@@ -3466,6 +3473,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 第 80 步：上書きモードも同じ（原版 Command_WCHAR：行末より右には上書きする文字がない）
         if let o = caretLayoutOverride, selection == nil, replacementRange.location == NSNotFound, isBeyondLineEnd(o) {
             clearMarkedText()
+            // 第 99 步（第 98 步差異表 2）：埋めた空白もインデントとして、スマートインデントする（原版 Command_WCHAR → SmartIndent_CPP）
+            if let c = smartIndentCharacter(text) {
+                inputWithSmartIndent(c) { document.logicPosition(of: document.insert(text, atLayout: o)) }
+                return
+            }
             let end = document.insert(text, atLayout: o)
             textChanged()
             setCaretLayout(end)
@@ -3474,6 +3486,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 上書きモード（第 34 步）：输入法确定的文字也一个字一个字地上書き（原版 WM_IME_CHAR → F_IME_CHAR）
         if shouldOverwrite(replacementRange: replacementRange) {
             clearMarkedText()
+            // 第 99 步（第 98 步差異表 1）：上書きのあともスマートインデント（原版 Command_WCHAR：DelCharForOverwrite → InsertData → SmartIndent_CPP）
+            if let c = smartIndentCharacter(text) {
+                inputWithSmartIndent(c) {
+                    var end = EditorPosition()
+                    guard document.overwrite(text, at: caret, newCaret: &end) == .success else {
+                        NSSound.beep()
+                        return caret
+                    }
+                    return end
+                }
+                return
+            }
             overwrite(text)
             return
         }
@@ -3486,9 +3510,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         clearMarkedText()
         // 第 72 步（差異表 9）：一文字の入力はスマートインデントする（原版 Command_WCHAR）
-        let utf16 = Array(text.utf16)
-        if utf16.count == 1, Self.smartIndentCharacters.contains(utf16[0]), document.editSettings.smartIndentCpp {
-            inputWithSmartIndent(utf16[0]) {
+        if let c = smartIndentCharacter(text) {
+            inputWithSmartIndent(c) {
                 var end = EditorPosition()
                 guard document.replace(range, with: text, newEnd: &end) == .success else {
                     NSSound.beep()
