@@ -237,6 +237,17 @@ final class Step101Tests: XCTestCase {
         XCTAssertEqual("abcdef   x\nあいうえ\n", view.document.text)
     }
 
+    // MARK: - 差異表 6：制御文字の幅
+
+    func testControlCharacterWidth() throws {
+        let (_, view) = try open(write("c1.txt", "a\u{0001}b\u{0002}c"))
+        let xs = view.row(0).xs
+        XCTAssertEqual(6, xs.count)
+        let w = view.charWidth
+        XCTAssertEqual(xs[2] - xs[1], (w * 13 / 7).rounded(), accuracy: 0.01, "U+0001 は原版の 13 px（半角 7 px の 13/7）")
+        XCTAssertEqual(xs[4] - xs[3], w, accuracy: 0.01, "U+0002 は半角")
+    }
+
     // MARK: - 差異表 7：矩形入力で選択範囲を削除：幅 0 の矩形の入力を取り消すとキャレットは命令の前
 
     func testBoxDeleteZeroWidthUndoCaret() throws {

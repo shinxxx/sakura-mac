@@ -312,6 +312,8 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	// その桁数ちょうど（字形の幅によらない）。表にない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
 	if (EmulatesMSGothic(faceName)) {
 		if (length == 1) {
+			// 第 101 步（第 100 步差異表 6）：U+0001 は原版（ＭＳ ゴシック 13 px、半角 7 px）で 13 px。全角（14 px）ちょうどではないので半角の 13/7
+			if (text[0] == 0x0001) return static_cast<std::int32_t>(std::lround(size * 0.5 * 13.0 / 7.0));
 			if (const int cells = MSGothicCells(text[0]); cells >= 0) {
 				return static_cast<std::int32_t>(std::lround(size * 0.5 * cells));
 			}
