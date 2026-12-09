@@ -39,6 +39,7 @@ function hex4(c) {
 	return h;
 }
 function esc(s) {
+	var n = String(s).length;	// 置き換える前の長さ
 	s = String(s).replace(/\r\n/g, "<CRLF>").replace(/\r/g, "<CR>").replace(/\n/g, "<LF>").replace(/\t/g, "<TAB>")
 		.replace(/　/g, "<ZSP>");
 	var o = "";
@@ -50,7 +51,7 @@ function esc(s) {
 			o += s.charAt(i);
 	}
 	// 長い文字は長さと始め・終わりだけ書く
-	if (o.length > 60) o = "len" + String(s).length + ":" + o.substring(0, 8) + "…" + o.substring(o.length - 8);
+	if (o.length > 60) o = "len" + n + ":" + o.substring(0, 8) + "…" + o.substring(o.length - 8);
 	return o;
 }
 function caret() {
@@ -87,7 +88,7 @@ var LINES = [
 	"サーバー々時々ABCabc＿全角",
 	"$x @y #z %w",
 	LONG,
-	"p q\u0085r",
+	"p\u2028q\u0085r",
 	"end"
 ];
 var TEXT = LINES.join("\n");

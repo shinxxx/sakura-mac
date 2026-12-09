@@ -256,7 +256,7 @@ named.$a=$a
 named.$b=txt
 named.$c=$c
 named.$d=9年9月9日
-named.$e=<DATA>/xt
+named.$e=<DATA>/…
 named.$f=x102named.txt
 named.$g=x102named
 named.$h=
@@ -340,7 +340,7 @@ namedMod.$a=$a
 namedMod.$b=txt
 namedMod.$c=$c
 namedMod.$d=9年9月9日
-namedMod.$e=<DATA>/xt
+namedMod.$e=<DATA>/…
 namedMod.$f=x102named.txt
 namedMod.$g=x102named
 namedMod.$h=
@@ -424,7 +424,7 @@ readOnly.$a=$a
 readOnly.$b=txt
 readOnly.$c=$c
 readOnly.$d=9年9月9日
-readOnly.$e=<DATA>/xt
+readOnly.$e=<DATA>/…
 readOnly.$f=x102named.txt
 readOnly.$g=x102named
 readOnly.$h=
@@ -509,7 +509,7 @@ viewMode.$a=$a
 viewMode.$b=txt
 viewMode.$c=$c
 viewMode.$d=9年9月9日
-viewMode.$e=<DATA>/xt
+viewMode.$e=<DATA>/…
 viewMode.$f=x102named.txt
 viewMode.$g=x102named
 viewMode.$h=
@@ -596,7 +596,7 @@ cpp.$a=$a
 cpp.$b=cpp
 cpp.$c=$c
 cpp.$d=9年9月9日
-cpp.$e=<DATA>/.txt
+cpp.$e=<DATA>/…
 cpp.$f=x102.cpp
 cpp.$g=x102
 cpp.$h=
@@ -650,34 +650,34 @@ cpp.condN=1
 cpp.condI=1
 cpp.GetFilename=<DATA>/x102.cpp
 cpp.GetSaveFilename=<DATA>/x102.cpp
-name[x102noext]=$F=<DATA>/x102noext | $f=x102noext | $g=x102noext | $/=<DATA>/x102noext | $e=<DATA>/txt | $b= | $B= | $N=<DATA>/x102noext | $E=<DATA>/
+name[x102noext]=$F=<DATA>/x102noext | $f=x102noext | $g=x102noext | $/=<DATA>/x102noext | $e=<DATA>/… | $b= | $B= | $N=<DATA>/x102noext | $E=<DATA>/
 name[x102noext].GetFilename=<DATA>/x102noext
 name[x102noext].GetSaveFilename=<DATA>/x102noext
-name[x102.two.dots.cpp]=$F=<DATA>/x102.two.dots.cpp | $f=x102.two.dots.cpp | $g=x102.two.dots | $/=<DATA>/x102.two.dots.cpp | $e=<DATA>/ | $b=cpp | $B=C/C++ | $N=<DATA>/x102.two.dots.cpp | $E=<DATA>/
+name[x102.two.dots.cpp]=$F=<DATA>/x102.two.dots.cpp | $f=x102.two.dots.cpp | $g=x102.two.dots | $/=<DATA>/x102.two.dots.cpp | $e=<DATA>/… | $b=cpp | $B=C/C++ | $N=<DATA>/x102.two.dots.cpp | $E=<DATA>/
 name[x102.two.dots.cpp].GetFilename=<DATA>/x102.two.dots.cpp
 name[x102.two.dots.cpp].GetSaveFilename=<DATA>/x102.two.dots.cpp
-name[.x102hidden]=$F=<DATA>/.x102hidden | $f=.x102hidden | $g=.x102hidden | $/=<DATA>/.x102hidden | $e=<DATA>/s.cpp | $b=x102hidden | $B= | $N=<DATA>/.x102hidden | $E=<DATA>/
+name[.x102hidden]=$F=<DATA>/.x102hidden | $f=.x102hidden | $g=.x102hidden | $/=<DATA>/.x102hidden | $e=<DATA>/… | $b=x102hidden | $B= | $N=<DATA>/.x102hidden | $E=<DATA>/
 name[.x102hidden].GetFilename=<DATA>/.x102hidden
 name[.x102hidden].GetSaveFilename=<DATA>/.x102hidden
-name[x102 日本語 名前.TXT]=$F=<DATA>/x102 日本語 名前.TXT | $f=x102 日本語 名前.TXT | $g=x102 日本語 名前 | $/=<DATA>/x102 日本語 名前.TXT | $e=<DATA>/p | $b=TXT | $B=テキスト | $N=<DATA>/x102 日本語 名前.TXT | $E=<DATA>/
+name[x102 日本語 名前.TXT]=$F=<DATA>/x102 日本語 名前.TXT | $f=x102 日本語 名前.TXT | $g=x102 日本語 名前 | $/=<DATA>/x102 日本語 名前.TXT | $e=<DATA>/… | $b=TXT | $B=テキスト | $N=<DATA>/x102 日本語 名前.TXT | $E=<DATA>/
 name[x102 日本語 名前.TXT].GetFilename=<DATA>/x102 日本語 名前.TXT
 name[x102 日本語 名前.TXT].GetSaveFilename=<DATA>/x102 日本語 名前.TXT
-name[x102.c]=$F=<DATA>/x102.c | $f=x102.c | $g=x102 | $/=<DATA>/x102.c | $e=<DATA>/語 名前.TXT | $b=c | $B=C/C++ | $N=<DATA>/x102.c | $E=<DATA>/
+name[x102.c]=$F=<DATA>/x102.c | $f=x102.c | $g=x102 | $/=<DATA>/x102.c | $e=<DATA>/… | $b=c | $B=C/C++ | $N=<DATA>/x102.c | $E=<DATA>/
 name[x102.c].GetFilename=<DATA>/x102.c
 name[x102.c].GetSaveFilename=<DATA>/x102.c
-name[x102.html]=$F=<DATA>/x102.html | $f=x102.html | $g=x102 | $/=<DATA>/x102.html | $e=<DATA>/前.TXT | $b=html | $B=HTML | $N=<DATA>/x102.html | $E=<DATA>/
+name[x102.html]=$F=<DATA>/x102.html | $f=x102.html | $g=x102 | $/=<DATA>/x102.html | $e=<DATA>/… | $b=html | $B=HTML | $N=<DATA>/x102.html | $E=<DATA>/
 name[x102.html].GetFilename=<DATA>/x102.html
 name[x102.html].GetSaveFilename=<DATA>/x102.html
-name[x102.pl]=$F=<DATA>/x102.pl | $f=x102.pl | $g=x102 | $/=<DATA>/x102.pl | $e=<DATA>/l | $b=pl | $B=Perl | $N=<DATA>/x102.pl | $E=<DATA>/
+name[x102.pl]=$F=<DATA>/x102.pl | $f=x102.pl | $g=x102 | $/=<DATA>/x102.pl | $e=<DATA>/… | $b=pl | $B=Perl | $N=<DATA>/x102.pl | $E=<DATA>/
 name[x102.pl].GetFilename=<DATA>/x102.pl
 name[x102.pl].GetSaveFilename=<DATA>/x102.pl
-name[x102.]=$F=<DATA>/x102 | $f=x102 | $g=x102 | $/=<DATA>/x102 | $e=<DATA>/pl | $b= | $B= | $N=<DATA>/x102 | $E=<DATA>/
+name[x102.]=$F=<DATA>/x102 | $f=x102 | $g=x102 | $/=<DATA>/x102 | $e=<DATA>/… | $b= | $B= | $N=<DATA>/x102 | $E=<DATA>/
 name[x102.].GetFilename=<DATA>/x102
 name[x102.].GetSaveFilename=<DATA>/x102
-name[x102.h.bak]=$F=<DATA>/x102.h.bak | $f=x102.h.bak | $g=x102.h | $/=<DATA>/x102.h.bak | $e=<DATA>/.TXT | $b=bak | $B= | $N=<DATA>/x102.h.bak | $E=<DATA>/
+name[x102.h.bak]=$F=<DATA>/x102.h.bak | $f=x102.h.bak | $g=x102.h | $/=<DATA>/x102.h.bak | $e=<DATA>/… | $b=bak | $B= | $N=<DATA>/x102.h.bak | $E=<DATA>/
 name[x102.h.bak].GetFilename=<DATA>/x102.h.bak
 name[x102.h.bak].GetSaveFilename=<DATA>/x102.h.bak
-name[x102_a-b.java]=$F=<DATA>/x102_a-b.java | $f=x102_a-b.java | $g=x102_a-b | $/=<DATA>/x102_a-b.java | $e=<DATA>/T | $b=java | $B=Java | $N=<DATA>/x102_a-b.java | $E=<DATA>/
+name[x102_a-b.java]=$F=<DATA>/x102_a-b.java | $f=x102_a-b.java | $g=x102_a-b | $/=<DATA>/x102_a-b.java | $e=<DATA>/… | $b=java | $B=Java | $N=<DATA>/x102_a-b.java | $E=<DATA>/
 name[x102_a-b.java].GetFilename=<DATA>/x102_a-b.java
 name[x102_a-b.java].GetSaveFilename=<DATA>/x102_a-b.java
 mod.open=U=0 undo=0 redo=0 abc<CRLF>abc<CRLF>def @3:4

@@ -60,8 +60,14 @@ function docText() {
 function caret() {
 	return Editor.ExpandParameter("$y") + ":" + Editor.ExpandParameter("$x");
 }
+// $e は原版ではフォルダーの後に前の展開の残りの文字が続く（原版の bug。残りは実行ごとに変わる）ので、フォルダーの後ろは「…」にする
+function folderOnly(s) {
+	var d = "<DATA>/";
+	return (s.indexOf(d) == 0 && s.length > d.length) ? d + "…" : s;
+}
 function ex(s) {
-	return norm(Editor.ExpandParameter(s));
+	var t = norm(Editor.ExpandParameter(s));
+	return s == "$e" ? folderOnly(t) : t;
 }
 function v(name, f) {
 	progress("call " + name);
@@ -120,6 +126,7 @@ var CODES = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz/!#%&()*+,-.0;>
 function codeValue(c) {
 	var s = Editor.ExpandParameter("$" + c);
 	if (c == "d" || c == "t" || c == "D" || c == "T") return norm(s).replace(/[0-9]+/g, "9");
+	if (c == "e") return folderOnly(norm(s));
 	if (c == "S" || c == "I" || c == "M") {
 		var t = s.replace(/\\/g, "/");
 		return t == "" ? "" : "…" + t.substring(t.lastIndexOf("/")).replace(/[0-9]+/g, "9");
