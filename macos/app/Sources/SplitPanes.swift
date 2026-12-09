@@ -563,6 +563,7 @@ extension EditorWindowController {
     /// ペインがスクロールした：同期スクロール（原版 SyncScrollV・SyncScrollH）とミニマップの表示範囲
     func paneDidScroll(_ view: EditorTextView) {
         view.rulerView?.needsDisplay = true	// 第 66 步：ルーラーは本文と一緒に横へスクロールする
+        view.dropOverscrollIfNeeded()	// 第 97 步：最後のページより先から限りの中へ戻った
         guard let index = panes.firstIndex(where: { $0 === view }) else { return }
         // 隠れたペインのスクロールは同期しない（原版では隠れたペインはスクロールしない）
         if !isSyncingScroll && splitState.isVisible(index) {

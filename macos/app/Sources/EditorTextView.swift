@@ -411,6 +411,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var textDragMovedInside = false
     /// 第 72 步（差異表 2）：マクロの実行中の深さと、終わってから画面を直すか
     var macroBatchDepth = 0
+    /// 第 97 步：最後のページより先までスクロールしている表示の先頭の行（0：していない。原版 MoveViewTopLine）
+    var overscrollTopRow = 0
     var pendingMacroContentUpdate = false
     /// ドロップする位置（ドラッグ中に縦線を描く）
     var textDropPosition: EditorPosition? {
@@ -2070,15 +2072,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 文書の大きさと見えている大きさから frame を決める（見えている方が大きければ見えている大きさまで広げる）
-    func fitFrameToContent() {
+    func fitFrameToContent(keepOverscroll: Bool = false) {
+        // 第 97 步：最後のページより先から限りの中へ戻ったら、伸ばした分をやめる
+        if overscrollTopRow > 0 && !keepOverscroll && topVisibleRow <= scrollTopLimit { overscrollTopRow = 0 }
         let visible = enclosingScrollView?.contentSize ?? frame.size
         // 文字部分的宽度 + 行末的记号（改行記号 1 桁 + 4 点，[EOF] 5 桁）
         let textWidth = CGFloat(document.layoutWidth) + charWidth * 6 + markedWidth
         let width = settings.wrapMethod == .windowWidth ? visible.width : max(visible.width, textOriginX + textWidth)
         // 縦：原版 ScrollAtV と同じく、表示の先頭はレイアウト行数 + 2 − 画面の行数まで（第 66 步）
         let rows = max(displayLineCount + 1, document.layoutLineCount + 2)
-        let size = NSSize(width: width, height: Self.documentHeight(content: topMargin * 2 + CGFloat(rows) * lineHeight,
-                                                                    visible: visible.height, lineHeight: lineHeight))
+        var height = Self.documentHeight(content: topMargin * 2 + CGFloat(rows) * lineHeight, visible: visible.height, lineHeight: lineHeight)
+        // 第 97 步：CurLineTop・CurLineCenter で最後のページより先まで（原版 MoveViewTopLine）
+        if overscrollTopRow > 0 { height = max(height, CGFloat(overscrollTopRow) * lineHeight + visible.height) }
+        let size = NSSize(width: width, height: height)
         if frame.size != size { setFrameSize(size) }
     }
 
@@ -2107,6 +2113,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                                          lineCount: document.layoutLineCount, marginRate: caretMarginRate)
         target.y = newTop == top ? visibleRect.minY : rowOriginY(newTop)
         if target != visibleRect.origin { scroll(target) }
+        dropOverscrollIfNeeded()
     }
 
     /// 行 r が表示の先頭になるときの表示の上端（点）。スクロールできる範囲に収める

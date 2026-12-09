@@ -113,11 +113,13 @@ final class JSMacroRunner {
         KeyMacroRecorder.shared.suppressed += 1	// マクロの中の命令は記録しない（原版 FA_NONRECORD）
         let document = view.document
         let depth = MacroHost.beginMacroEdit(document)
+        let drawSwitch = view.macroDrawSwitch	// 第 97 步：原版 ExecKeyMacroAfter の SetDrawSwitchOfAllViews( m_bDrawSwitchOld )
         installWakeSource()
         thread.start()
         waitForScript()
         removeWakeSource()
         MacroHost.endMacroEdit(document, before: depth)
+        view.macroDrawSwitch = drawSwitch
         KeyMacroRecorder.shared.suppressed -= 1
         MacroHost.currentMacroPath = previousPath
         view.contentDidChange(keepCaches: true)

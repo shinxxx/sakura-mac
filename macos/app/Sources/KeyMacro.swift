@@ -216,9 +216,11 @@ extension EditorTextView {
         MacroHost.runningMacroDepth += 1
         defer { MacroHost.runningMacroDepth -= 1 }
         let depth = MacroHost.beginMacroEdit(document)
+        let drawSwitch = macroDrawSwitch	// 第 97 步：原版 ExecKeyMacroAfter の SetDrawSwitchOfAllViews( m_bDrawSwitchOld )
         beginMacroBatch()	// 第 72 步（差異表 2）：実行中は画面の更新をまとめる
         for call in calls where !MacroHost.execute(call, view: self) { break }
         MacroHost.endMacroEdit(document, before: depth)
+        macroDrawSwitch = drawSwitch
         MacroHost.currentMacroPath = previousPath
         contentDidChange(keepCaches: true)	// 各命令が画面を直している。選択は残す
         endMacroBatch()
