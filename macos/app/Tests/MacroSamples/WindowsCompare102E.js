@@ -10,7 +10,7 @@
 // ・ファイル名の形（拡張子なし・ドット 2 つ・先頭がドット・日本語と空白・大文字の拡張子・.c・.html・.pl）ごとの $F $f $g $/ $e $b $B $N $E・GetFilename・GetSaveFilename
 // ・変更あり（${U?}）になるかどうか：保存後の編集・取り消し・やり直し・同じ文字への置換・選択だけ・コピー・入力改行コードの変更・文字コードの変更・
 //   ブックマーク・変換で変わらない文字・該当なしのすべて置換など
-// パスは %DATA%・%OUT% に、区切りは / に置き換える。日付・時刻の数字は 9 にする。$S・$I・$M はファイル名の終わりだけ書く。
+// パスは <DATA>・<OUT> に、区切りは / に置き換える。日付・時刻の数字は 9 にする。$S・$I・$M はファイル名の終わりだけ書く。
 // JScript（ES3）で書く。命令がないとき・失敗したときは「error=」を書いて続ける。
 var R = [];
 var DATA = "%DATA%", OUT = "%OUT%";
@@ -39,12 +39,13 @@ function esc(s) {
 	return String(s).replace(/\r\n/g, "<CRLF>").replace(/\r/g, "<CR>").replace(/\n/g, "<LF>").replace(/\t/g, "<TAB>")
 		.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, function (c) { return "<" + c.charCodeAt(0) + ">"; });
 }
-// パスを %DATA%・%OUT% に、区切りを / にする（$F と $/ は同じ形になる）
+// パスを <DATA>・<OUT> に、区切りを / にする（$F と $/ は同じ形になる）
 function norm(s) {
 	s = esc(s).replace(/\\/g, "/");
 	var d = DATA.replace(/\\/g, "/").replace(/\/+$/, ""), o = OUT.replace(/\\/g, "/").replace(/\/+$/, "");
 	// Mac の一時フォルダーは /var と /private/var の両方の書き方がある（長い方から置き換える）
-	var forms = [["/private" + d, "%DATA%"], ["/private" + o, "%OUT%"], [d, "%DATA%"], [o, "%OUT%"]];
+	// 置き換えた後の名前は <DATA>・<OUT>（「％DATA％」と書くと CI がマクロの中の文字も置き換えてしまう）
+	var forms = [["/private" + d, "<DATA>"], ["/private" + o, "<OUT>"], [d, "<DATA>"], [o, "<OUT>"]];
 	for (var i = 0; i < forms.length; i++) {
 		s = s.split(forms[i][0]).join(forms[i][1]);	// JScript の replace(文字列) は使わない（原版で止まった）
 	}
