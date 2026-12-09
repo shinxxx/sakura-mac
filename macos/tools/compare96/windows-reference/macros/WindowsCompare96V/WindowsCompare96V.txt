@@ -1,0 +1,248 @@
+CurLineTop.top1.at1=top=1 1:1 -> top=1 1:1
+CurLineTop.top5.at1=top=5 1:1 -> top=1 1:1
+CurLineTop.top13.at1=top=13 1:1 -> top=1 1:1
+CurLineTop.top14.at1=top=14 1:1 -> top=1 1:1
+CurLineTop.top30.at1=top=30 1:1 -> top=1 1:1
+CurLineTop.top100.at90=top=100 90:1 -> top=91 90:1
+CurLineTop.top100.at100=top=100 100:1 -> top=101 100:1
+CurLineTop.top100.at120=top=100 120:1 -> top=121 120:1
+CurLineTop.top180.at185=top=177 185:1 -> top=186 185:1
+CurLineTop.top180.at199=top=177 199:1 -> top=200 199:1
+CurLineTop.top180.at200=top=177 200:5 -> top=201 200:5
+CurLineCenter.top1.at1=top=1 1:1 -> top=1 1:1
+CurLineCenter.top5.at1=top=5 1:1 -> top=1 1:1
+CurLineCenter.top13.at1=top=13 1:1 -> top=1 1:1
+CurLineCenter.top14.at1=top=14 1:1 -> top=1 1:1
+CurLineCenter.top30.at1=top=30 1:1 -> top=1 1:1
+CurLineCenter.top100.at90=top=100 90:1 -> top=78 90:1
+CurLineCenter.top100.at100=top=100 100:1 -> top=88 100:1
+CurLineCenter.top100.at120=top=100 120:1 -> top=108 120:1
+CurLineCenter.top180.at185=top=177 185:1 -> top=173 185:1
+CurLineCenter.top180.at199=top=177 199:1 -> top=187 199:1
+CurLineCenter.top180.at200=top=177 200:5 -> top=188 200:5
+CurLineBottom.top1.at1=top=1 1:1 -> top=1 1:1
+CurLineBottom.top5.at1=top=5 1:1 -> top=1 1:1
+CurLineBottom.top13.at1=top=13 1:1 -> top=1 1:1
+CurLineBottom.top14.at1=top=14 1:1 -> top=1 1:1
+CurLineBottom.top30.at1=top=30 1:1 -> top=1 1:1
+CurLineBottom.top100.at90=top=100 90:1 -> top=64 90:1
+CurLineBottom.top100.at100=top=100 100:1 -> top=74 100:1
+CurLineBottom.top100.at120=top=100 120:1 -> top=94 120:1
+CurLineBottom.top180.at185=top=177 185:1 -> top=159 185:1
+CurLineBottom.top180.at199=top=177 199:1 -> top=173 199:1
+CurLineBottom.top180.at200=top=177 200:5 -> top=174 200:5
+CurLineTop.twice=top=61 60:1
+CurLineCenter.wrap=top=134 40:20 -> top=145 40:20
+CurLineBottom.wrap=top=131 40:20
+CurLineTop.short=top=3 3:1
+CurLineBottom.sel=top=34 60:3 sel1(50:1-61:15)
+wheel.down0.top50=top=50 60:3 -> top=53 60:3 nosel
+wheel.down0.top1=top=1 5:3 -> top=4 5:3 nosel
+wheel.down0.top3=top=3 5:3 -> top=6 5:3 nosel
+wheel.down0.top170=top=170 180:3 -> top=173 180:3 nosel
+wheel.down0.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down0.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down120.top50=top=50 60:3 -> top=53 60:3 nosel
+wheel.down120.top1=top=1 5:3 -> top=4 5:3 nosel
+wheel.down120.top3=top=3 5:3 -> top=6 5:3 nosel
+wheel.down120.top170=top=170 180:3 -> top=173 180:3 nosel
+wheel.down120.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down120.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down240.top50=top=50 60:3 -> top=56 60:3 nosel
+wheel.down240.top1=top=1 5:3 -> top=7 5:3 nosel
+wheel.down240.top3=top=3 5:3 -> top=9 5:3 nosel
+wheel.down240.top170=top=170 180:3 -> top=176 180:3 nosel
+wheel.down240.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down240.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down360.top50=top=50 60:3 -> top=59 60:3 nosel
+wheel.down360.top1=top=1 5:3 -> top=10 5:3 nosel
+wheel.down360.top3=top=3 5:3 -> top=12 5:3 nosel
+wheel.down360.top170=top=170 180:3 -> top=177 180:3 nosel
+wheel.down360.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down360.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down40.top50=top=50 60:3 -> top=51 60:3 nosel
+wheel.down40.top1=top=1 5:3 -> top=2 5:3 nosel
+wheel.down40.top3=top=3 5:3 -> top=4 5:3 nosel
+wheel.down40.top170=top=170 180:3 -> top=171 180:3 nosel
+wheel.down40.top175=top=175 199:3 -> top=176 199:3 nosel
+wheel.down40.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down60.top50=top=50 60:3 -> top=51 60:3 nosel
+wheel.down60.top1=top=1 5:3 -> top=2 5:3 nosel
+wheel.down60.top3=top=3 5:3 -> top=4 5:3 nosel
+wheel.down60.top170=top=170 180:3 -> top=171 180:3 nosel
+wheel.down60.top175=top=175 199:3 -> top=176 199:3 nosel
+wheel.down60.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down60x2.top50=top=50 60:3 -> top=53 60:3 nosel
+wheel.down60x2.top1=top=1 5:3 -> top=4 5:3 nosel
+wheel.down60x2.top3=top=3 5:3 -> top=6 5:3 nosel
+wheel.down60x2.top170=top=170 180:3 -> top=173 180:3 nosel
+wheel.down60x2.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down60x2.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down60x4.top50=top=50 60:3 -> top=56 60:3 nosel
+wheel.down60x4.top1=top=1 5:3 -> top=7 5:3 nosel
+wheel.down60x4.top3=top=3 5:3 -> top=9 5:3 nosel
+wheel.down60x4.top170=top=170 180:3 -> top=176 180:3 nosel
+wheel.down60x4.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down60x4.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down30x4.top50=top=50 60:3 -> top=53 60:3 nosel
+wheel.down30x4.top1=top=1 5:3 -> top=4 5:3 nosel
+wheel.down30x4.top3=top=3 5:3 -> top=6 5:3 nosel
+wheel.down30x4.top170=top=170 180:3 -> top=173 180:3 nosel
+wheel.down30x4.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down30x4.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down-120.top50=top=50 60:3 -> top=53 60:3 nosel
+wheel.down-120.top1=top=1 5:3 -> top=4 5:3 nosel
+wheel.down-120.top3=top=3 5:3 -> top=6 5:3 nosel
+wheel.down-120.top170=top=170 180:3 -> top=173 180:3 nosel
+wheel.down-120.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down-120.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down1200.top50=top=50 60:3 -> top=80 60:3 nosel
+wheel.down1200.top1=top=1 5:3 -> top=31 5:3 nosel
+wheel.down1200.top3=top=3 5:3 -> top=33 5:3 nosel
+wheel.down1200.top170=top=170 180:3 -> top=177 180:3 nosel
+wheel.down1200.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down1200.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.down12000.top50=top=50 60:3 -> top=177 60:3 nosel
+wheel.down12000.top1=top=1 5:3 -> top=177 5:3 nosel
+wheel.down12000.top3=top=3 5:3 -> top=177 5:3 nosel
+wheel.down12000.top170=top=170 180:3 -> top=177 180:3 nosel
+wheel.down12000.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down12000.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.up0.top50=top=50 60:3 -> top=47 60:3 nosel
+wheel.up0.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.up0.top3=top=3 5:3 -> top=1 5:3 nosel
+wheel.up0.top170=top=170 180:3 -> top=167 180:3 nosel
+wheel.up0.top175=top=175 199:3 -> top=172 199:3 nosel
+wheel.up0.top190=top=177 200:3 -> top=174 200:3 nosel
+wheel.up120.top50=top=50 60:3 -> top=47 60:3 nosel
+wheel.up120.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.up120.top3=top=3 5:3 -> top=1 5:3 nosel
+wheel.up120.top170=top=170 180:3 -> top=167 180:3 nosel
+wheel.up120.top175=top=175 199:3 -> top=172 199:3 nosel
+wheel.up120.top190=top=177 200:3 -> top=174 200:3 nosel
+wheel.up240.top50=top=50 60:3 -> top=44 60:3 nosel
+wheel.up240.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.up240.top3=top=3 5:3 -> top=1 5:3 nosel
+wheel.up240.top170=top=170 180:3 -> top=164 180:3 nosel
+wheel.up240.top175=top=175 199:3 -> top=169 199:3 nosel
+wheel.up240.top190=top=177 200:3 -> top=171 200:3 nosel
+wheel.up60x2.top50=top=50 60:3 -> top=47 60:3 nosel
+wheel.up60x2.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.up60x2.top3=top=3 5:3 -> top=1 5:3 nosel
+wheel.up60x2.top170=top=170 180:3 -> top=167 180:3 nosel
+wheel.up60x2.top175=top=175 199:3 -> top=172 199:3 nosel
+wheel.up60x2.top190=top=177 200:3 -> top=174 200:3 nosel
+wheel.up-120.top50=top=50 60:3 -> top=47 60:3 nosel
+wheel.up-120.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.up-120.top3=top=3 5:3 -> top=1 5:3 nosel
+wheel.up-120.top170=top=170 180:3 -> top=167 180:3 nosel
+wheel.up-120.top175=top=175 199:3 -> top=172 199:3 nosel
+wheel.up-120.top190=top=177 200:3 -> top=174 200:3 nosel
+wheel.down60up60.top50=top=50 60:3 -> top=50 60:3 nosel
+wheel.down60up60.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.down60up60.top3=top=3 5:3 -> top=3 5:3 nosel
+wheel.down60up60.top170=top=170 180:3 -> top=170 180:3 nosel
+wheel.down60up60.top175=top=175 199:3 -> top=175 199:3 nosel
+wheel.down60up60.top190=top=177 200:3 -> top=176 200:3 nosel
+wheel.down60up60down60.top50=top=50 60:3 -> top=51 60:3 nosel
+wheel.down60up60down60.top1=top=1 5:3 -> top=2 5:3 nosel
+wheel.down60up60down60.top3=top=3 5:3 -> top=4 5:3 nosel
+wheel.down60up60down60.top170=top=170 180:3 -> top=171 180:3 nosel
+wheel.down60up60down60.top175=top=175 199:3 -> top=176 199:3 nosel
+wheel.down60up60down60.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.pageDown0.top50=top=50 60:3 -> top=76 60:3 nosel
+wheel.pageDown0.top1=top=1 5:3 -> top=27 5:3 nosel
+wheel.pageDown0.top3=top=3 5:3 -> top=29 5:3 nosel
+wheel.pageDown0.top170=top=170 180:3 -> top=177 180:3 nosel
+wheel.pageDown0.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.pageDown0.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.pageDown120.top50=top=50 60:3 -> top=76 60:3 nosel
+wheel.pageDown120.top1=top=1 5:3 -> top=27 5:3 nosel
+wheel.pageDown120.top3=top=3 5:3 -> top=29 5:3 nosel
+wheel.pageDown120.top170=top=170 180:3 -> top=177 180:3 nosel
+wheel.pageDown120.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.pageDown120.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.pageDown240.top50=top=50 60:3 -> top=102 60:3 nosel
+wheel.pageDown240.top1=top=1 5:3 -> top=53 5:3 nosel
+wheel.pageDown240.top3=top=3 5:3 -> top=55 5:3 nosel
+wheel.pageDown240.top170=top=170 180:3 -> top=177 180:3 nosel
+wheel.pageDown240.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.pageDown240.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.pageDown60.top50=top=50 60:3 -> top=63 60:3 nosel
+wheel.pageDown60.top1=top=1 5:3 -> top=14 5:3 nosel
+wheel.pageDown60.top3=top=3 5:3 -> top=16 5:3 nosel
+wheel.pageDown60.top170=top=170 180:3 -> top=177 180:3 nosel
+wheel.pageDown60.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.pageDown60.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.pageDown60x2.top50=top=50 60:3 -> top=76 60:3 nosel
+wheel.pageDown60x2.top1=top=1 5:3 -> top=27 5:3 nosel
+wheel.pageDown60x2.top3=top=3 5:3 -> top=29 5:3 nosel
+wheel.pageDown60x2.top170=top=170 180:3 -> top=177 180:3 nosel
+wheel.pageDown60x2.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.pageDown60x2.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.pageUp0.top50=top=50 60:3 -> top=24 60:3 nosel
+wheel.pageUp0.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.pageUp0.top3=top=3 5:3 -> top=1 5:3 nosel
+wheel.pageUp0.top170=top=170 180:3 -> top=144 180:3 nosel
+wheel.pageUp0.top175=top=175 199:3 -> top=149 199:3 nosel
+wheel.pageUp0.top190=top=177 200:3 -> top=151 200:3 nosel
+wheel.pageUp240.top50=top=50 60:3 -> top=1 60:3 nosel
+wheel.pageUp240.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.pageUp240.top3=top=3 5:3 -> top=1 5:3 nosel
+wheel.pageUp240.top170=top=170 180:3 -> top=118 180:3 nosel
+wheel.pageUp240.top175=top=175 199:3 -> top=123 199:3 nosel
+wheel.pageUp240.top190=top=177 200:3 -> top=125 200:3 nosel
+wheel.down60page60.top50=top=50 60:3 -> top=64 60:3 nosel
+wheel.down60page60.top1=top=1 5:3 -> top=15 5:3 nosel
+wheel.down60page60.top3=top=3 5:3 -> top=17 5:3 nosel
+wheel.down60page60.top170=top=170 180:3 -> top=177 180:3 nosel
+wheel.down60page60.top175=top=175 199:3 -> top=177 199:3 nosel
+wheel.down60page60.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.left0.top50=top=50 60:3 -> top=50 60:3 nosel
+wheel.left0.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.left0.top3=top=3 5:3 -> top=3 5:3 nosel
+wheel.left0.top170=top=170 180:3 -> top=170 180:3 nosel
+wheel.left0.top175=top=175 199:3 -> top=175 199:3 nosel
+wheel.left0.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.right0.top50=top=50 60:3 -> top=50 60:3 nosel
+wheel.right0.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.right0.top3=top=3 5:3 -> top=3 5:3 nosel
+wheel.right0.top170=top=170 180:3 -> top=170 180:3 nosel
+wheel.right0.top175=top=175 199:3 -> top=175 199:3 nosel
+wheel.right0.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.pageRight0.top50=top=50 60:3 -> top=50 60:3 nosel
+wheel.pageRight0.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.pageRight0.top3=top=3 5:3 -> top=3 5:3 nosel
+wheel.pageRight0.top170=top=170 180:3 -> top=170 180:3 nosel
+wheel.pageRight0.top175=top=175 199:3 -> top=175 199:3 nosel
+wheel.pageRight0.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.pageLeft0.top50=top=50 60:3 -> top=50 60:3 nosel
+wheel.pageLeft0.top1=top=1 5:3 -> top=1 5:3 nosel
+wheel.pageLeft0.top3=top=3 5:3 -> top=3 5:3 nosel
+wheel.pageLeft0.top170=top=170 180:3 -> top=170 180:3 nosel
+wheel.pageLeft0.top175=top=175 199:3 -> top=175 199:3 nosel
+wheel.pageLeft0.top190=top=177 200:3 -> top=177 200:3 nosel
+wheel.selection=top=53 62:5 sel1(61:15-63:29)
+wheel.lock=top=53 60:3 sel1(61:15-61:15) | top=53 61:3 sel1(61:15-62:15)
+wheel.wrap=top=33 1:1
+wheel.short=top=1 1:1 top=1 1:1
+down2.top=top=1 3:1
+down2.col=top=38 50:4
+down2.toShort=top=38 50:4 top=38 51:140
+down2.toLong=top=39 51:20 top=39 52:20
+down2.end=top=177 200:5
+down2.end2=top=177 200:5
+down2.last=top=177 200:5
+down2.scroll=top=10 34:5 top=10 36:5 top=10 38:5 top=10 40:5
+up2.top=top=1 1:5
+up2.second=top=1 1:5
+up2.third=top=1 1:5
+up2.col=top=43 51:140 top=43 50:4
+up2.scroll=top=50 58:5 top=50 56:5 top=50 54:5 top=50 52:5 top=50 51:5 top=50 49:5
+mix=top=50 58:20 top=50 60:20 top=50 62:20
+down2.wrap=51:23 51:43 51:63 51:83
+up2.wrap=51:143 51:123 51:103 51:83
+down2.tab=3:5 4:2
+down2.zen=3:5 1:3
+down2.sel=7:6 nosel
+down2.overwrite=top=1 7:3 ins=0
