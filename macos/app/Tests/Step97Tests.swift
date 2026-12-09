@@ -185,12 +185,15 @@ final class Step97Tests: XCTestCase {
 
     /// 最後のページより先から普通のスクロール（ScrollAtV）で戻ると、限りの中になり、伸ばした frame も元に戻る
     func testOverscrollReturnsToLimit() {
-        XCTAssertEqual(eval("loadV(180, 199, 1); Editor.CurLineTop(); return view();"), "top=200 199:1")
+        _ = eval("loadV(180, 199, 1); return '';")
+        let normalHeight = view.frame.height
+        XCTAssertEqual(eval("Editor.CurLineTop(); return view();"), "top=200 199:1")
         XCTAssertEqual(view.overscrollTopRow, 199)
+        XCTAssertGreaterThan(view.frame.height, normalHeight)
         XCTAssertEqual(eval("Editor.WheelUp(0); return view();"), "top=177 199:1", "原版 ScrollAtV：限り（レイアウト行数 + 2 − 27）")
         XCTAssertEqual(view.overscrollTopRow, 0)
         XCTAssertEqual(view.topVisibleRow, view.scrollTopLimit)
-        XCTAssertEqual(view.visibleRect.maxY, view.bounds.maxY, accuracy: 0.5, "frame は元の大きさ（いちばん下まで見えている）")
+        XCTAssertEqual(view.frame.height, normalHeight, "frame は元の大きさ")
     }
 
     // MARK: - 3：ホイールのコマンドの zDelta（原版 OnMOUSEWHEEL2）
