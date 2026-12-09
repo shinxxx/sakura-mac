@@ -2086,7 +2086,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let rows = max(displayLineCount + 1, document.layoutLineCount + 2)
         var height = Self.documentHeight(content: topMargin * 2 + CGFloat(rows) * lineHeight, visible: visible.height, lineHeight: lineHeight)
         // 第 97 步：CurLineTop・CurLineCenter で最後のページより先まで（原版 MoveViewTopLine）
-        if overscrollTopRow > 0 { height = max(height, CGFloat(overscrollTopRow) * lineHeight + visible.height) }
+        // （rowOriginY と同じく visibleRect の高さで。ルーラーがあると contentSize より大きいことがある）
+        if overscrollTopRow > 0 {
+            let shown = visibleRect.height.isFinite ? max(visible.height, visibleRect.height) : visible.height
+            height = max(height, CGFloat(overscrollTopRow) * lineHeight + shown)
+        }
         let size = NSSize(width: width, height: height)
         if frame.size != size { setFrameSize(size) }
     }
