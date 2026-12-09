@@ -54,6 +54,8 @@ enum MacroHost {
         static let selectCountMode = 31144, redraw = 31360
         // 第 60 步
         static let topMost = 31334
+        // 第 95 步
+        static let outline = 30930, outlineToggle = 30931
         // 第 63 步
         static let traceOut = 32802, grep = 30911, grepReplace = 30913, diff = 30977
         // 値を返す関数
@@ -450,6 +452,12 @@ enum MacroHost {
             if arg(0) != nil { (view.window?.windowController as? EditorWindowController)?.setTopMost(int(0)) }
         case Code.chgInsSpace:
             return handleFunction(code, [.int(int(0))], view: view) != nil
+        case Code.outline:
+            // 第 95 步：アウトライン解析（Outline(n)。原版 Command_FUNCLIST( lparam1 )：0 SHOW_NORMAL、2 SHOW_TOGGLE、
+            // 1 SHOW_RELOAD。そのほかの値も、開いている同じ種別を再解析する）
+            view.outlineCommand(action: MacroHost.outlineAction(int(0)), type: .default, deferFloatingClose: true)
+        case Code.outlineToggle:
+            view.outlineCommand(action: .toggle, type: .default, deferFloatingClose: true)	// 原版：引数は使わない
         case Code.goLineTop, Code.goLineTopSel:
             // 第 66 步：引数（原版 Command_GOLINETOP の lparam：1 行頭だけ、4 選択して、8 改行単位）
             view.macroGoLineTop(lparam: int(0), select: code == Code.goLineTopSel)
@@ -460,6 +468,16 @@ enum MacroHost {
             _ = CommandTable.perform(code, from: view)
         }
         return true
+    }
+
+    /// 第 95 步：マクロの Outline(n) の引数（原版 SHOW_NORMAL 0、SHOW_RELOAD 1、SHOW_TOGGLE 2。
+    /// Command_FUNCLIST の switch は NORMAL・TOGGLE だけで、ほかの値は再解析になる）
+    static func outlineAction(_ n: Int) -> EditorTextView.OutlineAction {
+        switch n {
+        case 0: return .normal
+        case 2: return .toggle
+        default: return .reload
+        }
     }
 
     /// 次を検索・前を検索・該当行マーク（原版 HandleCommand の F_SEARCH_NEXT 等）
