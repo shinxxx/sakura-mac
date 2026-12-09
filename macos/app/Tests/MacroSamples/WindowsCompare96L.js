@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: Zlib
 //
 // 第 96 步（第 15 次全面対照）：選択・選択のロック・矩形選択のロックの中で「移動する命令」を実行したときの選択。
-// 原版は ブックマーク次/前・対括弧・変更行次/前・移動履歴 前/次・検索開始位置へ戻る・指定行へジャンプ・2 行ずつの上下 を
+// 原版は ブックマーク次/前・対括弧・変更行次/前・移動履歴 前/次・指定行へジャンプ・2 行ずつの上下 を
 // MoveCursorSelecting(…, m_bSelectingLock)（Up2・Down2 は Cursor_UPDOWN(±2, m_bSelectingLock)）で動かす。ロック中は選択を広げ、
 // 矩形選択のロック中は矩形を広げる。ロックしていない選択は解除する（第 95 步の審査で見つけた、矩形のときの違いを確かめる）。
+// 検索開始位置へ戻る（SearchStartPos）は、開始位置を検索ダイアログ・インクリメンタルサーチでしか覚えない（マクロの SearchNext では覚えない）ので入れない。
 // それぞれ 6 つの始めの状態（選択なし・ロックしない選択・ロック・幅 0 のロック・矩形のロック・幅 0 の矩形のロック）から 1 回動かし、
 // そのあと Down で選択がまだ広がるか（ロックが残るか）も記録する。
 // Mac：App 単元テスト Step64DumpTests.testMacros（SAKURA_STEP64_MACROS=WindowsCompare96L）が実行して compare96-mac/macros/ に書く。
@@ -80,15 +81,13 @@ Editor.ChangeTabWidth(4);
 Editor.ChangeWrapColumn(120);
 Editor.SetDrawSwitch(0);
 
-// 見本：20 行。3 行目の { と 5 行目の } が対、1 行目に ( [ ] )。ブックマークは 8・14 行目、保存のあと 11・12 行目を変える。15 行目に needle
+// 見本：20 行。3 行目の { と 5 行目の } が対、1 行目に ( [ ] )。ブックマークは 8・14 行目、保存のあと 11・12 行目を変える
 var LINES = [];
 for (var i = 1; i <= 20; i++) LINES.push("line" + (i < 10 ? "0" : "") + i + " text abcdef");
 LINES[0] = "line01 (alpha [beta] gamma)";
 LINES[2] = "line03 {brace open";
 LINES[4] = "line05 } brace close";
-LINES[14] = "line15 needle here";
 var FILE = DATA + SEP + "lock96.txt";
-var KEEP = 0x1000 | 0x800;	// 検索オプションを元に戻す・履歴に登録しない
 function load() {
 	setText(LINES.join("\r\n"));
 	Editor.BookmarkReset();
@@ -123,7 +122,6 @@ var CMDS = [
 	["MoveHistPrev", 4, 3, function () { at(17, 2); Editor.MoveHistSet(); }, function () { Editor.MoveHistPrev(); }],
 	["MoveHistNext", 4, 3, function () { at(17, 2); Editor.MoveHistSet(); at(9, 4); Editor.MoveHistSet(); Editor.MoveHistPrev(); Editor.MoveHistPrev(); },
 		function () { Editor.MoveHistNext(); }],
-	["SearchStartPos", 17, 3, function () { at(4, 3); Editor.SearchNext("needle", KEEP); }, function () { Editor.SearchStartPos(); }],
 	["Jump", 4, 3, null, function () { Editor.Jump(9, 1); }],
 	["JumpBack", 17, 3, null, function () { Editor.Jump(9, 1); }]
 ];

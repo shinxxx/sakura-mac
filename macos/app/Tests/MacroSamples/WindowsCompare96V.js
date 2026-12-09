@@ -188,13 +188,14 @@ section("wheel", function () {
 section("updown2", function () {
 	var P = [
 		["down2.top", 1, 1, "Down2", 1], ["down2.col", 48, 20, "Down2", 1], ["down2.toShort", 48, 20, "Down2", 2], ["down2.toLong", 49, 20, "Down2", 2],
-		["down2.end", 198, 5, "Down2", 1], ["down2.end2", 199, 5, "Down2", 1], ["down2.last", 200, 5, "Down2", 1], ["down2.scroll", 20, 5, "Down2", 6],
+		["down2.end", 198, 5, "Down2", 1], ["down2.end2", 199, 5, "Down2", 1], ["down2.last", 200, 5, "Down2", 1], ["down2.scroll", 32, 5, "Down2", 4, 10],
 		["up2.top", 1, 5, "Up2", 1], ["up2.second", 2, 5, "Up2", 1], ["up2.third", 3, 5, "Up2", 1], ["up2.col", 53, 20, "Up2", 2],
-		["up2.scroll", 60, 5, "Up2", 6], ["mix", 60, 20, "Up2Down2", 1]
+		["up2.scroll", 60, 5, "Up2", 6, 50], ["mix", 60, 20, "Up2Down2", 1]
 	];
 	for (var i = 0; i < P.length; i++) {
 		tryPut(P[i][0], function () {
-			load(Math.max(1, P[i][1] - 10), P[i][1], P[i][2]);
+			// 6 番目は表示の一番上（scroll：キャレットが表示の外に出る。描画を止めていると原版はスクロールしない）
+			load(P[i].length > 5 ? P[i][5] : Math.max(1, P[i][1] - 10), P[i][1], P[i][2]);
 			var r = [];
 			for (var n = 0; n < P[i][4]; n++) {
 				if (P[i][3] == "Up2Down2") { Editor.Up2(); r.push(view()); Editor.Down2(); r.push(view()); Editor.Down2(); r.push(view()); }
