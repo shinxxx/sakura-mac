@@ -88,11 +88,12 @@ function openFile(p) {
 function path(name) {
 	return DATA + SEP + name;
 }
-// 新しい名前で保存した文書を作る（無題の文書に text を入れて FileSaveAs。文字コード SJIS・改行 CRLF）
+// 新しい名前で保存した文書を作る（無題の文書に text を入れて FileSaveAs。文字コード UTF-8・改行 CRLF。
+// SJIS で保存すると、ASCII だけのファイルを開き直すたびに自動判別（UTF-8）と前回の文字コードが違うという問い合わせが出る）
 function makeFile(name, text) {
 	closeClean();
 	if (text != "") Editor.InsText(text);
-	Editor.FileSaveAs(path(name), 0, 1);
+	Editor.FileSaveAs(path(name), 4, 1);
 }
 
 // ----- 書き方（無題・変更なしの文書で） -----
@@ -236,8 +237,9 @@ var MODS = [
 	["tabToSpaceNoTab", function () { Editor.SelectAll(); Editor.TABToSPACE(); }],
 	["sortSorted", function () { Editor.SelectAll(); Editor.SortAsc(); }],
 	["chgmodEOL", function () { Editor.ChgmodEOL(3); }],
-	["chgCharSet", function () { Editor.ChgCharSet(4, 0); }],
-	["chgCharSetSame", function () { Editor.ChgCharSet(0, 0); }],
+	// 文字コードだけ変えた文書は、閉じるときに原版は「テキストの変更は有りませんが、文字コードセットが変更されています。」と聞く（closeClean の FileClose）
+	["chgCharSet", function () { Editor.ChgCharSet(0, 0); }],
+	["chgCharSetSame", function () { Editor.ChgCharSet(4, 0); }],
 	["chgCharSetBom", function () { Editor.ChgCharSet(4, 1); Editor.ChgCharSet(4, 0); }],
 	["bookmark", function () { Editor.BookmarkSet(); }],
 	["tabWidth", function () { Editor.ChangeTabWidth(8); Editor.ChangeTabWidth(4); }],
