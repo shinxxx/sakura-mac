@@ -16,4 +16,20 @@
 
 ## 对照结果
 
-（CI 结果出来后填写）
+CI run 48255506716（compare98-report，Mac 版和保存的原版输出比较）：
+
+| 宏 | 不同／项目数 |
+| --- | --- |
+| WindowsCompare98A | 0/51 |
+| WindowsCompare98I_0Base | 0/109 |
+| WindowsCompare98I_1InsSpace | 0/109 |
+| WindowsCompare98I_2IgnoreOff | 0/109 |
+| WindowsCompare98I_3UndoSep | 0/109 |
+
+第 98 步的 16 项差异全部消失，**0 差异**。其他对照（compare64〜compare96）也都和以前一样通过。
+
+## 代码审查（/code-review）
+
+- 已修：输入本身失败（`overwrite`・`replace` 返回失败）时，仍然做了スマートインデント → `inputWithSmartIndent` 的 insert 返回 nil 时不再缩进。
+- 可接受：输入法确定的一个 `}` 也会スマートインデント（原版 `Command_IME_CHAR` 不做）。这是第 72 步以来的既有行为，不在这次的对照范围内，留到以后的对照再看。
+- 可接受：测试恢复设定时，原来没有的键写回 "0"（和以前的测试相同的做法）。
