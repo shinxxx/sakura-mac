@@ -303,6 +303,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private var reconvertDeletion: (from: EditorPosition, text: String, changeCount: UInt)?
     /// 第 58 步：ビューモードでも入力する文字（原版 F_CTRL_CODE は EIsModificationForbidden にないので、マクロの CtrlCode は入る）
     var viewModeInputAllowed = false
+    /// 第 101 步：マクロの Char・CharIme で入れたサロゲートの前半（文書には U+FFFD で入れてある）と、入れる前のキャレット・入れた後のキャレット・changeCount。
+    /// 次の Char・CharIme が後半なら 1 字（サロゲートペア）に入れ直す（MacroHost.swift の macroInsertCharacter）
+    var pendingHighSurrogate: (unit: UInt16, before: EditorPosition, after: EditorPosition, insertMode: Bool, changeCount: UInt)?
 
     private(set) var font: NSFont
     private var boldFont: NSFont
@@ -2703,6 +2706,32 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         textChanged()
     }
 
+    /// 行末より右（フリーカーソル）への入力：空白で埋めてから入れる（原版 InsertData_CEditView）。
+    /// 第 101 步（第 100 步差異表 4）：上書きモードで「改行は上書きしない」が切なら、1 字目で改行を上書きして次の行をつなげ
+    /// （原版 Command_WCHAR → DelCharForOverwrite の bEol → Command_DELETE）、2 字目からはつながった文字を上書きする。取り消しは 1 回
+    func insertBeyondLineEnd(_ text: String, at o: EditorLayoutPosition) -> EditorLayoutPosition {
+        let units = Array(text.utf16)
+        guard !document.insertMode, !GrepDialogController.commonBool("bNotOverWriteCRLF"), let first = units.first,
+              first != 0x0A, first != 0x0D else {
+            return document.insert(text, atLayout: o)
+        }
+        // 1 字目（サロゲートペアは 2 単位。原版 CNativeW::GetSizeOfChar）
+        let n = units.count >= 2 && UTF16.isLeadSurrogate(first) && UTF16.isTrailSurrogate(units[1]) ? 2 : 1
+        let head = String(utf16CodeUnits: units, count: n)
+        let rest = String(utf16CodeUnits: Array(units[n...]), count: units.count - n)
+        document.beginEdit()
+        defer { document.endEdit() }
+        var end = document.logicPosition(of: document.insert(head, atLayout: o))
+        if end.line < document.lineCount, end.column == document.lineLength(at: end.line), document.eol(ofLine: end.line) != .none {
+            document.delete(EditorRange(from: end, to: EditorPosition(line: end.line + 1, column: 0)))
+        }
+        if !rest.isEmpty {
+            var newEnd = EditorPosition()
+            if document.overwrite(rest, at: end, newCaret: &newEnd) == .success { end = newEnd }
+        }
+        return document.layoutPosition(of: end)
+    }
+
     /// 输入的文字放到哪里：有选择时替换选择范围，否则插在光标处（矩形选择由 insertText 另外处理）
     private var insertionRange: EditorRange {
         if let selection { return selection }
@@ -2987,7 +3016,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let deleteFirst = !document.insertMode && GrepDialogController.commonBool("bOverWriteBoxDelete")
         // 第 83 步：キャレットは新しい矩形の左上のレイアウト位置（行末より右・文字の途中でもそのまま。原版 MoveCursor( rcSel.GetFrom() )）
         document.beginEdit()
-        if deleteFirst { _ = document.deleteBox(box) }
+        if deleteFirst {
+            // 第 101 步（第 100 步差異表 7）：取り消したらキャレットは命令の前の位置（原版 DeleteData の矩形：先に CMoveCaretOpe を足す。幅 0 の矩形で何も消さなくても）
+            document.appendMoveCaret(caret)
+            _ = document.deleteBox(box)
+        }
         newBox = document.indentBox(box, text: text, kind: kind, caret: &newCaret)
         finishBoxCommand(caretAt: EditorLayoutPosition(line: newBox.top, x: newBox.left))	// 第 78 步：やり直したらここへ（原版 Command_INDENT の最後の CMoveCaretOpe）
         document.endEdit()
@@ -3463,7 +3496,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         document.commandExecCount += 1	// 原版 F_WCHAR・F_IME_CHAR も HandleCommand で ++m_nCommandExecNum
-        recordKeyMacro(typed: text, fromInputMethod: hasMarkedText())	// 第 45 步：キーマクロの記録（Char・CharIme）
+        // 第 101 步（第 100 步差異表 1・2）：挿入モードで入力法の未確定文字を確定したら原版は F_INSTEXT_W（Command_INSTEXT）：
+        // スマートインデントしない、キーマクロは確定 1 回で InsText 1 つ。上書きモードは一字ずつ WM_IME_CHAR → F_IME_CHAR（今まで通り）
+        let committedAsInsText = hasMarkedText() && document.insertMode
+        recordKeyMacro(typed: text, fromInputMethod: hasMarkedText(), asInsText: committedAsInsText)	// 第 45 步：キーマクロの記録（Char・CharIme）
         // 第 44 步：インクリメンタルサーチ中の文字入力は検索文字列に（原版 F_WCHAR、F_IME_CHAR → F_ISEARCH_ADD_CHAR）
         if isearch.isActive {
             clearMarkedText()
@@ -3483,11 +3519,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if let o = caretLayoutOverride, selection == nil, replacementRange.location == NSNotFound, isBeyondLineEnd(o) {
             clearMarkedText()
             // 第 99 步（第 98 步差異表 2）：埋めた空白もインデントとして、スマートインデントする（原版 Command_WCHAR → SmartIndent_CPP）
-            if let c = smartIndentCharacter(text) {
-                inputWithSmartIndent(c) { document.logicPosition(of: document.insert(text, atLayout: o)) }
+            if !committedAsInsText, let c = smartIndentCharacter(text) {
+                inputWithSmartIndent(c) { document.logicPosition(of: insertBeyondLineEnd(text, at: o)) }
                 return
             }
-            let end = document.insert(text, atLayout: o)
+            let end = insertBeyondLineEnd(text, at: o)
             textChanged()
             setCaretLayout(end)
             return
@@ -3518,8 +3554,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             range = EditorRange(from: from, to: to)
         }
         clearMarkedText()
-        // 第 72 步（差異表 9）：一文字の入力はスマートインデントする（原版 Command_WCHAR）
-        if let c = smartIndentCharacter(text) {
+        // 第 72 步（差異表 9）：一文字の入力はスマートインデントする（原版 Command_WCHAR）。挿入モードの確定（Command_INSTEXT）はしない（第 101 步）
+        if !committedAsInsText, let c = smartIndentCharacter(text) {
             inputWithSmartIndent(c) {
                 var end = EditorPosition()
                 guard document.replace(range, with: text, newEnd: &end) == .success else {

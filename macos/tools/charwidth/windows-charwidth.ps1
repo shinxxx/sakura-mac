@@ -8,6 +8,7 @@
 #   BMP の字（U+0020–U+FFFF、サロゲート・私用領域を除く）のうちＭＳ ゴシックにある字をすべて測る
 #   出力: <OutDir>\msgothic.txt（16 進のコードポイント TAB 桁数（幅 0 は 0） TAB 幅 px）。ＭＳ ゴシックにない字は
 #         <OutDir>\msgothic-missing.txt（同じ形。第 76 步：原版はそれも同じ測り方で桁を決める）
+#         <OutDir>\msgothic-control.txt（同じ形。第 101 步：制御文字 U+0001–U+001F（TAB・LF・CR を除く）・U+007F–U+009F。フォントにあるかは問わない）
 param(
     [Parameter(Mandatory = $true)][string]$OutDir
 )
@@ -64,6 +65,15 @@ for ($cp = 0x20; $cp -le 0xFFFF; $cp++) {
     $cells = if ($w -eq 0) { 0 } elseif ($w -gt $half) { 2 } else { 1 }
     $lines.Add(('{0:X4}' -f $cp) + "`t$cells`t$w")
 }
+# 第 101 步：制御文字も原版は同じ GetTextExtentPoint32W の幅で桁を決める（U+0001 は全角近い幅）
+$control = New-Object System.Collections.Generic.List[string]
+foreach ($cp in @(0x01..0x1F) + @(0x7F..0x9F)) {
+    if ($cp -eq 0x09 -or $cp -eq 0x0A -or $cp -eq 0x0D) { continue }
+    $w = [CharWidthWin32]::Width([string][char]$cp)
+    $cells = if ($w -eq 0) { 0 } elseif ($w -gt $half) { 2 } else { 1 }
+    $control.Add(('{0:X4}' -f $cp) + "`t$cells`t$w")
+}
+[System.IO.File]::WriteAllText((Join-Path $OutDir 'msgothic-control.txt'), ($control -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'msgothic.txt'), ($lines -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'msgothic-missing.txt'), ($missing -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
 "$($lines.Count) chars"

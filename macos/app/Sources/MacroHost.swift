@@ -895,11 +895,51 @@ extension EditorTextView {
             insertNewline(nil)
             return
         }
-        guard let scalar = Unicode.Scalar(UInt32(truncatingIfNeeded: value & 0xFFFF)) ?? Unicode.Scalar(0xFFFD) else { return }
+        // 第 101 步（第 100 步差異表 3）：サロゲートペアを半分ずつ 2 回で入れたら 1 字にする（原版は UTF-16 のまま文書に入り、並べば 1 字）。
+        // 半分だけのときは U+FFFD（Mac 版の文字列は半分のサロゲートを持てない）
+        let unit = UInt16(truncatingIfNeeded: value & 0xFFFF)
+        let pending = pendingHighSurrogate
+        pendingHighSurrogate = nil
+        if code != MacroHost.Code.ctrlCode, UTF16.isTrailSurrogate(unit), let pending, combineSurrogate(pending, low: unit) { return }
+        guard let scalar = Unicode.Scalar(UInt32(unit)) ?? Unicode.Scalar(0xFFFD) else { return }
         // CtrlCode（F_CTRL_CODE）はビューモードでも入る（原版 EIsModificationForbidden にない）
         viewModeInputAllowed = code == MacroHost.Code.ctrlCode
         defer { viewModeInputAllowed = false }
+        let before = caret
+        let canCombine = code != MacroHost.Code.ctrlCode && UTF16.isLeadSurrogate(unit) && selection == nil && boxRange == nil
+            && !isearch.isActive && caretLayoutOverride.map { isBeyondLineEnd($0) } != true
+        let changeCount = document.changeCount
         insertText(String(Character(scalar)), replacementRange: NSRange(location: NSNotFound, length: 0))
+        if canCombine, document.changeCount != changeCount {
+            pendingHighSurrogate = (unit, before, caret, document.insertMode, document.changeCount)
+        }
+    }
+
+    /// 第 101 步：前半（U+FFFD で入れた 1 歩）を取り消して、サロゲートペアの 1 字を同じように入れ直し、後半の分は別の 1 歩にする
+    /// （原版も Char 2 回で取り消し 2 歩。1 回取り消すと後半の分だけ戻り、ペアの字は残る：挿入は空の 1 歩、上書きは後半が上書きした文字を消す 1 歩）。
+    /// 前半を入れた後に文書・キャレットが変わっていたら false（後半も U+FFFD）
+    private func combineSurrogate(_ pending: (unit: UInt16, before: EditorPosition, after: EditorPosition, insertMode: Bool, changeCount: UInt),
+                                  low: UInt16) -> Bool {
+        guard document.changeCount == pending.changeCount, Self.same(caret, pending.after), selection == nil, boxRange == nil,
+              document.insertMode == pending.insertMode, document.canUndo, document.undo() == .success else { return false }
+        textChanged()
+        setCaret(pending.before)
+        insertText(String(utf16CodeUnits: [pending.unit, low], count: 2), replacementRange: NSRange(location: NSNotFound, length: 0))
+        let at = caret
+        if document.insertMode {
+            document.insertEmpty(at: at)
+        } else {
+            // 後半が上書きで消す文字（「文字幅に合わせてスペースを詰める」も同じ）だけ消す
+            document.beginEdit()
+            var end = EditorPosition()
+            if document.overwrite("\u{FFFD}", at: at, newCaret: &end) == .success {
+                document.delete(EditorRange(from: at, to: end))
+            }
+            document.endEdit()
+        }
+        textChanged()
+        setCaret(at)
+        return true
     }
 
     /// 第 74 步：行末より右（EOF の行では行頭より右）のレイアウト位置。入れるときは空白で埋める（原版 InsertData_CEditView）
