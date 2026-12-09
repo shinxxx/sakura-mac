@@ -205,6 +205,7 @@ var CASES = [
 	["full.tab8", CPP, "", 1, 1, "int f() {\nif (a) {\nb;\n}\n}\n", "tab:8"]
 ];
 
+var U = Editor.GetDefaultCharLength();	// 半角 1 桁のレイアウトの単位（MoveCursorLayout の桁）
 Editor.SetDrawSwitch(0);
 section("cases", function () {
 	for (var i = 0; i < CASES.length; i++) {
@@ -222,7 +223,10 @@ section("cases", function () {
 			Editor.ChangeTabWidth(tab);
 			Editor.CancelMode();
 			if (opt.indexOf("lay") >= 0) {
-				Editor.MoveCursorLayout(c[3], c[4], 0);
+				// 行末より右：矩形選択を始めてから MoveCursorLayout（オプション 0。選択は解除され、キャレットはそのレイアウト位置に残る。第 79 步と同じ）
+				Editor.MoveCursor(c[3], 1, 0);
+				Editor.BeginBoxSelect();
+				Editor.MoveCursorLayout(c[3], 1 + (c[4] - 1) * U, 0);
 			} else {
 				Editor.MoveCursor(c[3], c[4] == 0 ? 1 : c[4], 0);
 				if (c[4] == 0) Editor.GoLineEnd();
@@ -234,9 +238,9 @@ section("cases", function () {
 			}
 			m = /box:(\d+):(\d+):(\d+):(\d+)/.exec(opt);
 			if (m) {
-				Editor.MoveCursorLayout(Number(m[1]), Number(m[2]), 0);
+				Editor.MoveCursorLayout(Number(m[1]), 1 + (Number(m[2]) - 1) * U, 0);
 				Editor.BeginBoxSelect();
-				Editor.MoveCursorLayout(Number(m[3]), Number(m[4]), 2);
+				Editor.MoveCursorLayout(Number(m[3]), 1 + (Number(m[4]) - 1) * U, 2);
 			}
 			if (opt.indexOf("ovr") >= 0 && Editor.IsInsMode()) Editor.ChgmodINS();
 			var initial = docText();
