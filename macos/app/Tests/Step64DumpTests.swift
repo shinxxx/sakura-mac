@@ -479,7 +479,7 @@ final class Step64DumpTests: XCTestCase {
     /// 止まったマクロを中断するまでの秒（名前に key を含む最初のもの。第 64 步のマクロは compare64-check が全部の結果を見るので中断しない）
     static let macroTimeLimits: [(key: String, seconds: Int)] = [
         ("69A", 2400), ("Compare69", 300), ("Compare73", 600), ("Compare75", 900), ("Compare77", 900),
-        ("Compare79", 600), ("Compare82", 600), ("Compare84", 600), ("Compare86", 600), ("Compare88", 600), ("Compare90", 600), ("Compare92", 600), ("Compare94", 600),
+        ("Compare79", 600), ("Compare82", 600), ("Compare84", 600), ("Compare86", 600), ("Compare88", 600), ("Compare90", 600), ("Compare92", 600), ("Compare94", 600), ("Compare96", 600),
     ]
 
     /// 第 73 步：マクロの頭の「// SAKURA-INI: 節<TAB>キー<TAB>値」を共通設定・タイプ別設定に入れる。戻すための前の値を返す
