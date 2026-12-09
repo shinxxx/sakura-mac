@@ -79,7 +79,8 @@ final class Step99Tests: XCTestCase {
         view.setCaret(pos(1, 3))
         type(view, "}")
         XCTAssertEqual(F + "}", view.document.text, "x を } で上書きして、インデントを int f() { の行に合わせる")
-        XCTAssertEqual(pos(1, 1), view.caret)
+        XCTAssertEqual(1, view.caret.line)
+        XCTAssertEqual(1, view.caret.column)
         view.undo(nil)
         XCTAssertEqual(F + "\t\t\tx", view.document.text, "上書きとインデントで取り消しの 1 歩")
     }
@@ -135,7 +136,8 @@ final class Step99Tests: XCTestCase {
         XCTAssertNotNil(view.caretLayoutOverride, "行末より右")
         type(view, "}")
         XCTAssertEqual(F + "}", view.document.text, "埋めた空白もインデントとして } の行を合わせる")
-        XCTAssertEqual(pos(1, 1), view.caret)
+        XCTAssertEqual(1, view.caret.line)
+        XCTAssertEqual(1, view.caret.column)
         view.undo(nil)
         XCTAssertEqual(F + "\t", view.document.text, "埋めた空白・入力・インデントで取り消しの 1 歩")
     }
