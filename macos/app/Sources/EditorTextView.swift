@@ -413,6 +413,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var macroBatchDepth = 0
     /// 第 97 步：最後のページより先までスクロールしている表示の先頭の行（0：していない。原版 MoveViewTopLine）
     var overscrollTopRow = 0
+    /// 第 97 步：ホイールのコマンドの持ち越し（原版 CEditView の m_eWheelScroll・m_nWheelDelta）
+    var wheelScrollCommand = 0
+    var wheelScrollDelta = 0
     var pendingMacroContentUpdate = false
     /// ドロップする位置（ドラッグ中に縦線を描く）
     var textDropPosition: EditorPosition? {

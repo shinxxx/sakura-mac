@@ -654,10 +654,6 @@ extension EditorTextView {
         wheelCommand(code, zDelta: 0)
     }
 
-    /// 第 97 步：ホイールのコマンドの持ち越し（原版 CEditView の m_eWheelScroll・m_nWheelDelta）
-    var wheelScrollCommand = 0
-    var wheelScrollDelta = 0
-
     /// 第 97 步：原版 Command_WHEELUP 等 → OnMOUSEWHEEL2。zDelta はマクロの引数（0 は 120。WPARAM の上位 16 ビットなので short）。
     /// 向きはコマンドで決まり、量は |zDelta| × 行数 ÷ 120（行数 3（WheelScrollLines・WheelScrollChars）、ページは表示の行数・桁数 − 1）。
     /// 割り切れない分は次に持ち越す（同じコマンド・同じ向きのときだけ。違えば捨てる）。キャレットは動かさない
