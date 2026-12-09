@@ -79,11 +79,12 @@ final class Step97Tests: XCTestCase {
         let document = try XCTUnwrap(EditorDocument())
         window = NSWindow(contentRect: NSRect(x: 200, y: 100, width: 700, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 700, height: 500))
-        scrollView.autoresizingMask = [.width, .height]
         view = EditorTextView(document: document)
         view.pasteboard = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.step97-tests.\(UUID().uuidString)"))
-        scrollView.documentView = view
+        // App と同じペインのスクロールビュー（ルーラーつき。最後のページより先までのスクロールはルーラーの分の高さも見る）
+        let scrollView = EditorWindowController.makePaneScrollView(view)
+        scrollView.frame = NSRect(x: 0, y: 0, width: 700, height: 500)
+        scrollView.autoresizingMask = [.width, .height]
         window.contentView = scrollView
         window.makeFirstResponder(view)
         view.contentDidChange()
