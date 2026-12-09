@@ -175,8 +175,16 @@ extension EditorTextView {
 
     /// 这一行放到画面的最上面（原版 SetViewTopLine / ScrollAtV：レイアウト行数 + 2 − 画面の行数まで）
     func scrollRow(toTop r: Int) {
-        let limit = max(0, document.layoutLineCount + 2 - viewRowCount)
-        scroll(NSPoint(x: visibleRect.minX, y: rowOriginY(min(r, limit))))
+        scroll(NSPoint(x: visibleRect.minX, y: rowOriginY(min(r, scrollTopLimit))))
+        dropOverscrollIfNeeded()
+    }
+
+    /// 原版 ScrollAtV の表示の先頭の限り（レイアウト行数 + 2 − 表示の行数）
+    var scrollTopLimit: Int { max(0, document.layoutLineCount + 2 - viewRowCount) }
+
+    /// 第 97 步：CurLineTop 等で最後のページより先までスクロールした後、表示の先頭が限りの中に戻ったら frame を元の大きさに
+    func dropOverscrollIfNeeded() {
+        if overscrollTopRow > 0 { fitFrameToContent() }
     }
 
     /// 第 72 步（差異表 19）：キーリピート中か（原版 HandleCommand の bRepeat：同じコマンドが続き、キーを離していない）。
@@ -316,6 +324,11 @@ extension EditorTextView {
         var x = xs[min(index, xs.count - 1)]
         if beyond && (box || isFreeCursorMode) && current.isLayoutLine { x = prevX }	// フリーカーソルモードと矩形選択中は改行や EOF の前に制限しない
         if target == from.line && Int(x) == from.x { return }
+        // 第 97 步：原版 Cursor_UPDOWN は MoveCursor( ptTo, GetDrawSwitch() )：マクロで描画を止めている（SetDrawSwitch(0)）間は
+        // キャレットが画面の外へ出てもスクロールしない
+        let suppressed = suppressCaretScroll
+        if !macroDrawSwitch { suppressCaretScroll = true }
+        defer { suppressCaretScroll = suppressed }
         setCaretLayout(EditorLayoutPosition(line: target, x: Int(x)), keepPreferredX: true)
     }
 
@@ -589,18 +602,31 @@ extension EditorTextView {
 
     /// カーソル行をウィンドウ中央へ（F_CURLINECENTER）
     @objc func curLineCenter(_ sender: Any?) {
-        scrollRow(toTop: caretRowAndIndex.row - viewRowCount / 2)
+        moveViewTopLine(caretRowAndIndex.row - viewRowCount / 2)
     }
 
     /// カーソル行をウィンドウ上部へ（F_CURLINETOP）
     @objc func curLineTop(_ sender: Any?) {
-        scrollRow(toTop: caretRowAndIndex.row)
+        moveViewTopLine(caretRowAndIndex.row)
     }
 
     /// カーソル行をウィンドウ下部へ（F_CURLINEBOTTOM）：原版 Command_CURLINEBOTTOM は表示の先頭を「キャレット行 − 画面の行数」に
     /// （第 66 步：以前は + 1 していた）
     @objc func curLineBottom(_ sender: Any?) {
-        scrollRow(toTop: caretLayout.line - viewRowCount)
+        moveViewTopLine(caretLayout.line - viewRowCount)
+    }
+
+    /// 第 97 步：原版 MoveViewTopLine：表示の先頭を 0 より小さくしないだけで、上の限り（ScrollAtV のレイアウト行数 + 2 − 表示の行数）はない。
+    /// 文末の近くでは最後のページより先までスクロールする（その分だけ frame を伸ばす。普通のスクロールで限りの中へ戻ったら元に戻す）
+    func moveViewTopLine(_ r: Int) {
+        let top = max(0, r)
+        overscrollTopRow = top > scrollTopLimit ? top : 0
+        // 伸ばしている間（縦のスクロールバーが出てタイルし直し、そこから fitFrameToContent が呼ばれることがある）は、
+        // まだ表示の先頭が限りの中でも伸ばした分をやめない
+        movingViewTopLine = true
+        defer { movingViewTopLine = false }
+        fitFrameToContent(keepOverscroll: true)
+        scroll(NSPoint(x: visibleRect.minX, y: rowOriginY(top)))
     }
 
     /// テキストを１行下へスクロール（F_WndScrollDown，原版 Ctrl+↑。第 66 步：原版 Command_WndScrollDown の計算）。
@@ -626,29 +652,46 @@ extension EditorTextView {
         }
     }
 
-    /// ホイールアップ／ダウン／左／右、ホイールページ～（F_WHEELUP 等：按键分配给鼠标的滚轮时用）。
-    /// 一次 3 行（3 桁），ページ是画面的大小
+    /// ホイールアップ／ダウン／左／右、ホイールページ～（F_WHEELUP 等：按键分配给鼠标的滚轮时用。キー・メニューからは zDelta 0＝120）
     @objc func wheelCommandAction(_ sender: Any?) {
         guard let code = Self.commandCode(of: sender) else { return }
-        let page = max(1, viewRowCount - 1)
-        let columns = max(1, Int(visibleRect.width / charWidth) - 1)
-        var dy = 0, dx = 0
-        switch code {
-        case 30385: dy = -3			// F_WHEELUP
-        case 30386: dy = 3			// F_WHEELDOWN
-        case 30387: dx = -3			// F_WHEELLEFT
-        case 30388: dx = 3			// F_WHEELRIGHT
-        case 30389: dy = -page		// F_WHEELPAGEUP
-        case 30390: dy = page		// F_WHEELPAGEDOWN
-        case 30391: dx = -columns	// F_WHEELPAGELEFT
-        case 30392: dx = columns	// F_WHEELPAGERIGHT
-        default: return
+        wheelCommand(code, zDelta: 0)
+    }
+
+    /// 第 97 步：原版 Command_WHEELUP 等 → OnMOUSEWHEEL2。zDelta はマクロの引数（0 は 120。WPARAM の上位 16 ビットなので short）。
+    /// 向きはコマンドで決まり、量は |zDelta| × 行数 ÷ 120（行数 3（WheelScrollLines・WheelScrollChars）、ページは表示の行数・桁数 − 1）。
+    /// 割り切れない分は次に持ち越す（同じコマンド・同じ向きのときだけ。違えば捨てる）。キャレットは動かさない
+    func wheelCommand(_ code: Int, zDelta: Int) {
+        guard (30385...30392).contains(code) else { return }
+        let backward = [30385, 30387, 30389, 30391].contains(code)	// 上・左（原版 SB_LINEUP）
+        let horizontal = [30387, 30388, 30391, 30392].contains(code)
+        let page = code >= 30389
+        let raw = Int(Int16(truncatingIfNeeded: zDelta == 0 ? 120 : zDelta))
+        let delta = (backward ? 1 : -1) * abs(raw)	// 原版：上・左は正、下・右は負
+        var rollLines = 3
+        if page { rollLines = horizontal ? viewColumnCount - 1 : viewRowCount - 1 }
+        rollLines = max(1, rollLines)
+        if code != wheelScrollCommand || (delta < 0 && 0 < wheelScrollDelta) || (0 < delta && wheelScrollDelta < 0) {
+            wheelScrollDelta = 0
+            wheelScrollCommand = code
         }
-        let maxY = max(0, bounds.height - visibleRect.height)
-        let maxX = max(0, bounds.width - visibleRect.width)
-        let y = min(max(0, visibleRect.minY + CGFloat(dy) * lineHeight), maxY)
-        let x = min(max(0, visibleRect.minX + CGFloat(dx) * charWidth), maxX)
-        scroll(NSPoint(x: x, y: y))
+        wheelScrollDelta += delta
+        let count = abs(wheelScrollDelta) * rollLines / 120
+        wheelScrollDelta = (abs(wheelScrollDelta) - count * 120 / rollLines) * (backward ? 1 : -1)
+        let n = (backward ? -1 : 1) * count
+        guard n != 0 else { return }
+        if horizontal {
+            let maxX = max(0, bounds.width - visibleRect.width)
+            scroll(NSPoint(x: min(max(0, visibleRect.minX + CGFloat(n) * charWidth), maxX), y: visibleRect.minY))
+        } else {
+            scrollRow(toTop: max(0, topVisibleRow + n))	// 原版 ScrollAtV（0 〜 レイアウト行数 + 2 − 表示の行数）
+        }
+    }
+
+    /// 表示の桁数（原版 m_nViewColNum。マクロの GetViewColumns と同じ）
+    var viewColumnCount: Int {
+        guard charWidth > 0, visibleRect.width.isFinite else { return 1 }
+        return max(1, Int(floor((visibleRect.width - textOriginX) / charWidth)))
     }
 
     // MARK: - キー＋ホイール（第 72 步・差異表 18）
@@ -681,6 +724,9 @@ extension EditorTextView {
     }
 
     override func scrollWheel(with event: NSEvent) {
+        // 第 97 步：本物のホイールは原版 OnMOUSEWHEEL2( F_0 )：コマンドの持ち越しは捨てる
+        wheelScrollCommand = 0
+        wheelScrollDelta = 0
         let mode = Self.wheelScrollMode(flags: event.modifierFlags, buttons: NSEvent.pressedMouseButtons)
         guard mode != .normal else { super.scrollWheel(with: event); return }
         // Mac は SHIFT＋ホイールを横の動きにして届けるので、縦・横の大きいほうを使う
@@ -734,22 +780,16 @@ extension EditorTextView {
         addCurrentLineToHistory()
     }
 
-    /// 原版 MoveCursorSelecting：選択状態のロック中一边选择一边移动
+    /// 原版 MoveCursorSelecting( …, m_bSelectingLock )：選択状態のロック中は選択しながら移動する。
+    /// 矩形選択のロック中も矩形を広げる（第 97 步：ブックマーク次/前・対括弧・移動履歴・差分移動・アウトラインからのジャンプも。
+    /// 以前は第 89 步 Jump・第 95 步 次/前の関数だけが moveCursorSelectingKeepingBox で広げていた）
     func moveCursorSelecting(_ position: EditorPosition) {
-        if selectingLock && !isBoxSelection {
+        if selectingLock && isBoxSelection {
+            extendBox { setCaret(position) }
+        } else if selectingLock {
             modifySelection { setCaret(position) }
         } else {
             setCaret(position)
-        }
-    }
-
-    /// 原版 MoveCursorSelecting( …, m_bSelectingLock )：矩形選択のロック中も矩形を広げる
-    /// （第 89 步 Jump、第 95 步 次/前の関数リストマーク）
-    func moveCursorSelectingKeepingBox(_ position: EditorPosition) {
-        if selectingLock && isBoxSelection {
-            extendBox { setCaret(position) }
-        } else {
-            moveCursorSelecting(position)
         }
     }
 

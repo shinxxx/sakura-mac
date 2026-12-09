@@ -92,6 +92,7 @@ enum MacroHost {
         Code.fileSaveAs, Code.putFile, Code.insFile, Code.fileOpen2, Code.setFontSize, Code.selectCountMode, Code.chgInsSpace,
         Code.topMost, Code.traceOut, Code.grep, Code.grepReplace, Code.diff,
         Code.goLineTop, Code.goLineEnd, Code.goLineTopSel, Code.goLineEndSel,
+        30385, 30386, 30387, 30388, 30389, 30390, 30391, 30392,	// 第 97 步：ホイール（zDelta）
     ]
     /// handleFunction が値を返す関数（ここにない関数は nil）
     static let functionsHandledHere: Set<Int> = [
@@ -458,6 +459,9 @@ enum MacroHost {
             view.outlineCommand(action: MacroHost.outlineAction(int(0)), type: .default, deferFloatingClose: true)
         case Code.outlineToggle:
             view.outlineCommand(action: .toggle, type: .default, deferFloatingClose: true)	// 原版：引数は使わない
+        case 30385...30392:
+            // 第 97 步：ホイールのコマンドの引数 zDelta（原版 Command_WHEELUP( lparam1 ) 等。0 は 120）
+            view.wheelCommand(code, zDelta: int(0))
         case Code.goLineTop, Code.goLineTopSel:
             // 第 66 步：引数（原版 Command_GOLINETOP の lparam：1 行頭だけ、4 選択して、8 改行単位）
             view.macroGoLineTop(lparam: int(0), select: code == Code.goLineTopSel)
@@ -756,7 +760,7 @@ enum MacroHost {
         case Code.getViewLines:
             return .int(view.viewRowCount)
         case Code.getViewColumns:
-            return .int(max(1, Int(floor((view.visibleRect.width - view.textOriginX) / view.charWidth))))
+            return .int(view.viewColumnCount)
         case Code.getViewTop:
             return .int(view.topVisibleRow + 1)
         // ----- 第 55 步 -----

@@ -1198,7 +1198,7 @@ extension EditorTextView {
                                              wrapped: &wrapped)
         if line >= 0 {
             // 第 95 步：矩形選択のロック中は矩形を広げる（原版 Command_FUNCLIST_NEXT：MoveCursorSelecting( …, m_bSelectingLock )）
-            moveCursorSelectingKeepingBox(EditorPosition(line: line, column: 0))
+            moveCursorSelecting(EditorPosition(line: line, column: 0))
             if wrapped.boolValue { sendSearchStatus(next: next, wrapped: true) }	// 第 44 步：ステータスメッセージ
             return
         }
