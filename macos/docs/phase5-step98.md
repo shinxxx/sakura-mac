@@ -60,6 +60,10 @@ Windows 是 CI 的 `MACRO-TIME`（含启动 sakura.exe；98A 是第一个跑的�
 | 1 | 编辑 | **上書きモード**中打 `}`・`{`（C/C++・Java） | `Command_WCHAR`：先 `DelCharForOverwrite` 删掉 1 个字，再插入，然后照样スマートインデント。例 `\t\t\tx` 的 `x` 上打 `}` → `}`（缩进对齐 `int f() {` 的行），`\t\t\t` 的最后一个 TAB 上打 `}` → `}`；`if (a)` 下一行 `\t\t\tx` 上打 `{` → `\t{`（スペースの挿入时 `    {`）。「キー入力とインデントを別のアンドゥバッファにする」时撤销 1 次只撤销缩进 | 上書き（`overwrite`）不做スマートインデント：`\t\t\t}`、`\t\t}`、`\t\t\t{` 原样留着 | `close.overwrite`・`close.overwriteTab`・`open.overwrite`（4 种设定 × 3＝12） | 低 | 要修（上書き的输入后面也调用 `inputWithSmartIndent`） |
 | 2 | 编辑 | **行末より右**（矩形选择开始后・フリーカーソル）打 `}` | 先用空白填到光标的位置（`InsertData_CEditView`），再スマートインデント：`int f() {` 下一行 `\t` 的第 9 桁打 `}` → `}`（填的空白也被当作缩进换掉） | 只填空白插入 `}`，不做スマートインデント：`\t    }` | `close.beyondEol`（4 种设定 × 1＝4） | 低 | 要修（行末より右的输入也走 `inputWithSmartIndent`；改行和 EOF 行上的 `{` 现在已经一致） |
 
+## 代码审查（/code-review）
+
+没有发现问题（CLAUDE.md 的规则・宏和生成脚本・CI 任务・文档的数字和保存的原版数据都核对过）。
+
 ## 这次没能对照的地方
 
 - 插件的スマートインデント（原版 `PP_SMARTINDENT`）：Mac 版不移植插件。
