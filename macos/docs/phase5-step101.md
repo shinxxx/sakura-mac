@@ -19,7 +19,26 @@
 
 ## 对照结果
 
-（CI の結果を待って書く）
+CI run 48321000850（compare100-report，Mac 版和保存的原版输出比较）：
+
+| 宏 | 第 100 步 不同／项目数 | 第 101 步 不同／项目数 |
+| --- | --- | --- |
+| WindowsCompare100C | 62/760 | 49/760 |
+| WindowsCompare100I_0Base | 6/87 | 3/87 |
+| WindowsCompare100I_1FixMode | 6/87 | 3/87 |
+| WindowsCompare100I_2CRLF | 7/87 | 3/87 |
+| WindowsCompare100I_3BoxDelete | 7/87 | 3/87 |
+
+剩下的都是**可接受**的，**可修的差异 0**：
+
+- 100C 的 49 项：番号 5（サロゲートペア的字・ZWJ の絵文字・国旗・TAB と絵文字の行の選択範囲の桁）。原版是 Windows 的代替字体的像素宽度，Mac 画彩色绘文字要 2 格。
+- 100I 的 3 项 × 4 种设定：`sur.charHigh`・`sur.imeHigh`・`sur.imeLow`（サロゲートの半分だけ）。原版那一半照样进文书，Mac 版是 U+FFFD（Mac 版的文字列は半分のサロゲートを持てない。第 100 步差异表番号 3 的建議里已定为可接受）。文本的长度・光标・撤销都和原版相同。
+
+第一轮（提交 6105fde）的对照里 U+0001 还差 1 px（全角 14 px，原版 13 px），改成原版实测的 13 px 后消失。
+
+## 代码审查（/code-review）
+
+没有发现问题（API 名・撤销的步数・编辑块的嵌套・`pendingHighSurrogate` 的清除・测试的期待值・charwidth 的表和 CI・CLAUDE.md 的规则（Windows 版的任务平时不跑、只支持 arm64）都核对过）。
 
 ## 这一步新增・修改的文件
 
