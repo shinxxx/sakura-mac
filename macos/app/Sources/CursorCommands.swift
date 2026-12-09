@@ -621,6 +621,10 @@ extension EditorTextView {
     func moveViewTopLine(_ r: Int) {
         let top = max(0, r)
         overscrollTopRow = top > scrollTopLimit ? top : 0
+        // 伸ばしている間（縦のスクロールバーが出てタイルし直し、そこから fitFrameToContent が呼ばれることがある）は、
+        // まだ表示の先頭が限りの中でも伸ばした分をやめない
+        movingViewTopLine = true
+        defer { movingViewTopLine = false }
         fitFrameToContent(keepOverscroll: true)
         scroll(NSPoint(x: visibleRect.minX, y: rowOriginY(top)))
     }

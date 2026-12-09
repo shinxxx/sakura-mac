@@ -413,6 +413,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var macroBatchDepth = 0
     /// 第 97 步：最後のページより先までスクロールしている表示の先頭の行（0：していない。原版 MoveViewTopLine）
     var overscrollTopRow = 0
+    /// 第 97 步：moveViewTopLine の中（frame を伸ばしてからスクロールするまで）
+    var movingViewTopLine = false
     /// 第 97 步：ホイールのコマンドの持ち越し（原版 CEditView の m_eWheelScroll・m_nWheelDelta）
     var wheelScrollCommand = 0
     var wheelScrollDelta = 0
@@ -2077,7 +2079,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 文書の大きさと見えている大きさから frame を決める（見えている方が大きければ見えている大きさまで広げる）
     func fitFrameToContent(keepOverscroll: Bool = false) {
         // 第 97 步：最後のページより先から限りの中へ戻ったら、伸ばした分をやめる
-        if overscrollTopRow > 0 && !keepOverscroll && topVisibleRow <= scrollTopLimit { overscrollTopRow = 0 }
+        if overscrollTopRow > 0 && !keepOverscroll && !movingViewTopLine && topVisibleRow <= scrollTopLimit { overscrollTopRow = 0 }
         let visible = enclosingScrollView?.contentSize ?? frame.size
         // 文字部分的宽度 + 行末的记号（改行記号 1 桁 + 4 点，[EOF] 5 桁）
         let textWidth = CGFloat(document.layoutWidth) + charWidth * 6 + markedWidth
