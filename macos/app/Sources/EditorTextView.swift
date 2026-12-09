@@ -3080,13 +3080,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 第 72 步（差異表 9・12）：文字入力（原版 Command_WCHAR）の後半。入れた後にスマートインデント（C/C++）、
     /// 改行なら「改行時に末尾の空白を削除」。「キー入力とインデントを別のアンドゥバッファにする」ときは入力とインデントを別の 1 歩にする
-    func inputWithSmartIndent(_ character: unichar, insert: () -> EditorPosition) {
+    /// insert が nil を返したとき（入力に失敗）はスマートインデントもしない（code-review）
+    func inputWithSmartIndent(_ character: unichar, insert: () -> EditorPosition?) {
         let settings = document.editSettings
         let isNewline = character == 0x0D || character == 0x0A
         let smart = settings.smartIndentCpp && (isNewline || Self.smartIndentCharacters.contains(character))
         let rtrim = isNewline && settings.rtrimPrevLine
         guard smart || rtrim else {
-            edit(insert)
+            edit { insert() ?? caret }
             return
         }
         let after: (EditorPosition) -> EditorPosition = { [self] end in
@@ -3101,11 +3102,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return position
         }
         if smart && settings.smartIndentUndoSeparate {
-            edit(insert)
+            var inserted = true
+            edit {
+                guard let end = insert() else { inserted = false; return caret }
+                return end
+            }
+            guard inserted else { return }
             let end = caret
             edit { after(end) }
         } else {
-            edit { after(insert()) }
+            edit {
+                guard let end = insert() else { return caret }
+                return after(end)
+            }
         }
     }
 
@@ -3492,7 +3501,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                     var end = EditorPosition()
                     guard document.overwrite(text, at: caret, newCaret: &end) == .success else {
                         NSSound.beep()
-                        return caret
+                        return nil
                     }
                     return end
                 }
@@ -3515,7 +3524,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 var end = EditorPosition()
                 guard document.replace(range, with: text, newEnd: &end) == .success else {
                     NSSound.beep()
-                    return caret
+                    return nil
                 }
                 return end
             }
