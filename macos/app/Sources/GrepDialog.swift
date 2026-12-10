@@ -62,10 +62,7 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
         self.sourceToken = sourceToken
         baseFolder = currentFilePath.isEmpty ? Self.homeFolder : (currentFilePath as NSString).deletingLastPathComponent
         page = PropPage(definition: definition)
-        window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: true)
-        window.title = definition.name
-        window.contentView = page.view
-        window.isReleasedWhenClosed = false
+        window = page.makePanel(title: definition.name)
         super.init()
         window.delegate = self
         setUpControls()
@@ -478,12 +475,7 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
     /// 模态显示（原版 DoModal）。OK 时 true
     func run(parent: NSWindow?) -> Bool {
         if let hook = Self.runModal { return hook(self) }
-        if let parent {
-            let frame = parent.frame
-            window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
-        } else {
-            window.center()
-        }
+        window.center(on: parent)
         window.makeFirstResponder(page.control("IDC_COMBO_TEXT"))
         NSApp.runModal(for: window)
         return accepted
@@ -491,11 +483,7 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
 
     /// 单元测试：按钮（原版 BN_CLICKED）
     func press(_ id: String) {
-        if let button = page.control(id) as? NSButton, button.target != nil {
-            button.performClick(nil)
-        } else {
-            buttonClicked(id)
-        }
+        page.press(id, otherwise: buttonClicked)
     }
 
     var isAccepted: Bool { accepted }

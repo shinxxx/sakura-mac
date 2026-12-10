@@ -863,15 +863,6 @@ final class OutlineTreeView: NSOutlineView {
         super.setFrameSize(NSSize(width: max(newSize.width, contentWidth), height: newSize.height))
     }
 
-    /// 項目の文字が全部見える幅か（测试用：一番長い項目の文字の右端 ≦ 一覧の幅）
-    func textFits(row: Int) -> Bool {
-        guard let column = outlineTableColumn,
-              let label = (item(atRow: row) as? OutlineTreeItem)?.node.label ?? (item(atRow: row) as? FileTreeNode)?.label else { return false }
-        let indent = CGFloat(level(forRow: row) + 1) * indentationPerLevel + 16
-        let needed = indent + ceil((label as NSString).size(withAttributes: [.font: PropPage.font]).width)
-        return needed <= column.width && column.width <= frame.width + 0.5
-    }
-
     override func reloadData() {
         super.reloadData()
         fitColumn()

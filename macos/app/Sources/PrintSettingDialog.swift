@@ -321,11 +321,7 @@ final class PrintSettingDialog: NSObject {
             self?.result = false
             self?.onClose?()
         }
-        if let parent {
-            panel.setFrameOrigin(NSPoint(x: parent.frame.midX - panel.frame.width / 2, y: parent.frame.midY - panel.frame.height / 2))
-        } else {
-            panel.center()
-        }
+        panel.center(on: parent)
         onClose = { NSApp.stopModal() }
         _ = NSApp.runModal(for: panel)
         onClose = nil

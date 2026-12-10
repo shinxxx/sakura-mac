@@ -238,10 +238,6 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
         favorites[currentTab][index] = on
     }
 
-    func isFavoriteChecked(index: Int) -> Bool {
-        favorites[currentTab].indices.contains(index) && favorites[currentTab][index]
-    }
-
     /// 並べ替え（原版 ListViewSort：0 列は番号、1 列は文字の大文字小文字を区別しない比較）。reverse：同じ列なら逆に
     func sort(column: Int, reverse: Bool) {
         var s = sorts[currentTab]

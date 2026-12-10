@@ -1856,13 +1856,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         drawUnderlines(current, row: r, visible: visible, baseline: baseline, indices: indices, marks: marks)
     }
 
-    /// 编辑用的字体（普通・太字）本身的字形？不是时是 Core Text 换的代わりのフォント
-    private func isEditorFont(_ runFont: CTFont) -> Bool {
-        let name = CTFontCopyPostScriptName(runFont) as String
-        return name == font.fontName || name == boldFont.fontName
-            || fontSets.values.contains { name == $0.regular.fontName || name == $0.bold.fontName }
-    }
-
     /// 排版上一个字占的宽度（不含文字間隔）。next 是下一个字的下标
     private func cellWidth(row r: Int, index: Int, next: Int) -> CGFloat {
         let xs = row(r).xs

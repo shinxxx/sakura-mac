@@ -388,12 +388,7 @@ enum DialogRectMemory {
     /// 覚えている位置（と、大きさを変えられるダイアログでは大きさ）に置く。なければ親の真ん中。閉じたら覚える
     static func place(_ window: NSWindow, key: String, parent: NSWindow?, saveOnClose: Bool = true) {
         if !restore(window, key: key) {
-            if let parent {
-                let frame = parent.frame
-                window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
-            } else {
-                window.center()
-            }
+            window.center(on: parent)
         }
         let id = ObjectIdentifier(window)
         if saveOnClose && observers[id] == nil {

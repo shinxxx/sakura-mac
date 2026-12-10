@@ -21,17 +21,13 @@ final class InputDialog: NSObject, NSWindowDelegate {
         guard let definition = PropDialogs.load("EditSupportDialogs")?.dialog("IDD_INPUT1") else { return nil }
         page = PropPage(definition: definition)
         self.maxLength = maxLength
-        window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: true)
-        window.title = title
-        window.contentView = page.view
-        window.isReleasedWhenClosed = false
+        window = page.makePanel(title: title)
         window.identifier = NSUserInterfaceItemIdentifier("InputDialog")
         super.init()
         window.delegate = self
         page.setText("IDC_STATIC_MSG", message)
         page.setText("IDC_EDIT_INPUT1", text)
-        (page.control("IDOK") as? NSButton)?.keyEquivalent = "\r"
-        (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
+        page.setDefaultKeys()
         page.onButton = { [weak self] id in self?.buttonClicked(id) }
     }
 
@@ -63,12 +59,7 @@ final class InputDialog: NSObject, NSWindowDelegate {
     static func run(title: String, message: String, text: String = "", maxLength: Int, parent: NSWindow?) -> String? {
         if let runHook { return runHook(title, message, text) }
         guard let dialog = InputDialog(title: title, message: message, text: text, maxLength: maxLength) else { return nil }
-        if let parent {
-            let frame = parent.frame
-            dialog.window.setFrameOrigin(NSPoint(x: frame.midX - dialog.window.frame.width / 2, y: frame.midY - dialog.window.frame.height / 2))
-        } else {
-            dialog.window.center()
-        }
+        dialog.window.center(on: parent)
         dialog.window.makeKeyAndOrderFront(nil)
         if let edit = dialog.page.control("IDC_EDIT_INPUT1") { dialog.window.makeFirstResponder(edit) }
         NSApp.runModal(for: dialog.window)

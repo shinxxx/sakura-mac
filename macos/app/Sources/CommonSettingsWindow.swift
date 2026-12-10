@@ -1891,19 +1891,11 @@ final class WinSizeDialog: NSObject, NSWindowDelegate {
 
     /// 閉じるまで待つ（原版 DoModal）
     func runModal(parent: NSWindow?) {
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size),
-                            styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        panel.title = title
-        panel.isReleasedWhenClosed = false
+        let panel = page.makePanel(title: title, styleMask: [.titled, .closable], deferred: false)
         panel.setAccessibilityIdentifier("WinSizeDialog")
-        panel.contentView = page.view
         panel.delegate = self
         (page.control("IDOK") as? NSButton)?.keyEquivalent = "\r"
-        if let parent {
-            panel.setFrameOrigin(NSPoint(x: parent.frame.midX - panel.frame.width / 2, y: parent.frame.midY - panel.frame.height / 2))
-        } else {
-            panel.center()
-        }
+        panel.center(on: parent)
         window = panel
         _ = NSApp.runModal(for: panel)
         window = nil
