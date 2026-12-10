@@ -1,0 +1,501 @@
+﻿/*! @file
+	@brief SakuraCore*.cpp の間で共通に使うもの（非公開。界面層からは使わない）
+
+	第 110 步（代码整理第 4 轮）：SakuraCore.cpp を機能ごとのファイルに分けたときに、
+	複数のファイルから使う型・関数の宣言をここに集めた。定義はもとの場所（各 .cpp）にある。
+*/
+/*
+	Copyright (C) 2026, Sakura Editor Organization
+
+	SPDX-License-Identifier: Zlib
+*/
+#pragma once
+
+#include "sakura_core/SakuraCore.h"
+#include "PrintSource.h"
+
+#include "Funccode_enum.h"
+#include "_main/global.h"
+#include "agent/CSearchAgent.h"
+#include "basis/CEol.h"
+#include "charset/CCodeFactory.h"
+#include "charset/CCodeMediator.h"
+#include "charset/CCodePage.h"
+#include "charset/CUnicode.h"
+#include "charset/CUtf8.h"
+#include "mem/CNativeA.h"
+#include "cmd/COpe.h"
+#include "cmd/COpeBlk.h"
+#include "cmd/COpeBuf.h"
+#include "doc/logic/CDocLine.h"
+#include "doc/logic/CDocLineMgr.h"
+#include "doc/layout/CLayout.h"
+#include "doc/layout/CLayoutMgr.h"
+#include "docplus/CModifyManager.h"
+#include "docplus/CBookmarkManager.h"
+#include "docplus/CDiffManager.h"
+#include "view/colors/EColorIndexType.h"
+#include "view/colors/CColorStrategy.h"
+#include "env/CRegexKeyword.h"
+#include "../src/color_support.h"
+#include "OutlineView.h"
+#include "doc/CDocOutline.h"
+#include "docplus/CFuncListManager.h"
+#include "outline/CFuncInfo.h"
+#include "outline/CFuncInfoArr.h"
+#include "mem/CMemoryIterator.h"
+#include "convert/CConvert.h"
+#include "convert/CDecode_Base64Decode.h"
+#include "convert/CDecode_UuDecode.h"
+#include "config/app_constants.h"
+#include "env/CDocTypeManager.h"
+#include "doc/CDocTypeSetting.h"
+#include "typeprop/CImpExpManager.h"
+#include "func/CFuncLookup.h"
+#include "func/Funccode.h"
+#include "func/CKeyBind.h"
+#include "uiparts/CMenuDrawer.h"
+#include "mem/CNativeW.h"
+#include "util/string_ex2.h"
+#include "types/CType.h"
+#include "CSelectLang.h"
+#include "env/CShareData.h"
+#include "env/CShareData_IO.h"
+#include "env/CDataProfile.h"
+#include "env/CSearchKeywordManager.h"
+#include "parse/CWordParse.h"
+#include "parse/DetectIndentationStyle.h"
+#include "env/CDicMgr.h"
+#include "doc/CDocReader.h"
+#include "charset/charcode.h"
+#include "recent/CRecentSearch.h"
+#include "recent/CRecentReplace.h"
+#include "env/DLLSHAREDATA.h"
+#include "extmodule/CBregexp.h"
+#include "extmodule/CMigemo.h"
+#include "io/CBinaryStream.h"
+#include "io/CFileLoad.h"
+#include "io/CTextStream.h"
+#include "io/CIoBridge.h"
+#include "recent/CMRUFile.h"
+#include "recent/CMRUFolder.h"
+#include "env/CFileNameManager.h"
+#include "macro/CCookieManager.h"
+#include "charset/charset.h"
+#include "util/file.h"
+#include "util/zoom.h"
+#include "util/zoom.h"
+#include "sakura_platform_hooks.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <array>
+#include <atomic>
+#include <limits>
+#include <type_traits>
+#include <utility>
+
+namespace sakura::core {
+
+// ----- SakuraCore.cpp -----
+
+//! 导入了设置、还没有重新启动（第 35 步）
+extern bool g_settingsImportPending;
+//! 排版用的字体（原版 CEditWnd::GetLogfont）
+extern LOGFONT g_layoutFont;
+//! インクリメンタルサーチの MIGEMO（第 44 步）
+extern std::unique_ptr<CMigemo> g_migemo;
+
+
+bool ExtEolEnabled();
+CLogicPoint ToLogic(const Position& p);
+Position FromLogic(const CLogicPoint& p);
+void StringToOpeLineData(const WCHAR* pLineData, int nLineDataLen, COpeLineData& lineData, int opeSeq);
+Result FromConvertResult(EConvertResult r);
+size_t GetLengthByMode(const std::string& data, int nMode, int nEndMode);
+SSearchOption ToSearchOption(const SearchOptions& o);
+CLayoutInt LineIndexToColumn(const CLayoutMgr& mgr, const CLayout* pcLayout, CLogicInt nIndex);
+
+//! 准备查找条件（CSearchStringPattern::SetPattern，正则表达式在这里编译）
+struct PreparedPattern {
+	SSearchOption option;
+	CBregexp regexp;
+	CSearchStringPattern pattern;
+	bool ok = false;
+	Text error;
+
+	PreparedPattern(const Text& key, const SearchOptions& o)
+		: option(ToSearchOption(o))
+	{
+		if (key.empty()) {
+			error = u"empty pattern";
+			return;
+		}
+		ok = pattern.SetPattern(nullptr, key.c_str(), key.size(), option, &regexp);
+		if (!ok) {
+			const WCHAR* msg = option.bRegularExp ? regexp.GetLastMessage() : nullptr;
+			error = (msg && *msg) ? Text(msg) : Text(u"invalid pattern");
+		}
+	}
+};
+
+// ----- SakuraCoreSettings.cpp -----
+
+/*!
+	第 67 步：隠す機能（IsHiddenFunction）を除く。除いたために並んだ区切線・メニューの最初や最後に来た区切線も除く
+	（もともと並んでいる区切線はそのまま）。level・isSeparator・isHidden は項目から値を取る
+*/
+template <class T, class Level, class IsSeparator, class IsHidden>
+std::vector<T> RemoveHiddenFunctions(const std::vector<T>& items, Level level, IsSeparator isSeparator, IsHidden isHidden)
+{
+	const int n = static_cast<int>(items.size());
+	std::vector<bool> hidden(n), removed(n);
+	for (int i = 0; i < n; ++i) removed[i] = hidden[i] = isHidden(items[i]);
+	for (int i = 0; i < n; ++i) {
+		if (removed[i] || !isSeparator(items[i])) continue;
+		const int lv = level(items[i]);
+		// 同じメニューの前・後の残る項目と、その間に隠した項目があるか
+		bool gapBefore = false, gapAfter = false;
+		int prev = -1, next = -1;
+		for (int j = i - 1; j >= 0; --j) {
+			if (level(items[j]) < lv) break;
+			if (level(items[j]) > lv) continue;
+			if (removed[j]) { gapBefore = gapBefore || hidden[j]; continue; }
+			prev = j;
+			break;
+		}
+		for (int j = i + 1; j < n; ++j) {
+			if (level(items[j]) < lv) break;
+			if (level(items[j]) > lv) continue;
+			if (removed[j]) { gapAfter = gapAfter || hidden[j]; continue; }
+			next = j;
+			break;
+		}
+		if ((gapBefore && (prev < 0 || isSeparator(items[prev]))) || (gapAfter && (next < 0 || isSeparator(items[next])))) {
+			removed[i] = true;
+		}
+	}
+	std::vector<T> result;
+	for (int i = 0; i < n; ++i) {
+		if (!removed[i]) result.push_back(items[i]);
+	}
+	return result;
+}
+
+// ----- SakuraCoreEdit.cpp -----
+
+CLogicInt LineColumnToIndex(const CLayoutMgr& mgr, const CLayout* pcLayout, CLayoutInt nColumn);
+CLogicInt LineColumnToIndex2(const CLayoutMgr& mgr, const CLayout* pcLayout, CLayoutInt nColumn, CLayoutInt* pnLineAllColLen);
+
+// ----- 文档の中身（SakuraCore.cpp の「文档」） -----
+
+struct SearchMarkCache;	// 第 32 步：查找文字标记用的条件（定义在后面）
+
+struct Document::Impl {
+	CDocLineMgr lines;
+	CLayoutMgr layout;			//!< 排版（第 27 步）。行数据之后析构
+	STypeConfig typeConfig{};	//!< 类型别设置的复制（原版 CDocType::m_typeConfig）。layout 指着它
+	int wrapMethodCur = WRAP_SETTING_WIDTH;	//!< 现在的折り返し方法（原版 CEditDoc::m_nTextWrapMethodCur）
+	CKetaXInt wrapColumnsCur{ 80 };			//!< 现在的折り返し桁数
+	CKetaXInt tabSpaceCur{ 4 };				//!< 第 66 步：现在的 TAB 幅（原版 m_cLayoutMgr.GetTabSpaceKetas。マクロ ChangeTabWidth で一時的に変わる）
+	bool tabSpaceCurTemp = false;			//!< 第 66 步：TAB 幅の一時設定中（原版 CEditDoc::m_bTabSpaceCurTemp）
+	COpeBuf opeBuf;
+	COpeBlk* pOpeBlk = nullptr;	//!< BeginEdit 中的操作块（原版 CViewCommander 的 m_pcOpeBlk）
+	int editDepth = 0;
+	std::optional<CLogicPoint> undoCaret;	//!< 第 70 步：画面側の今のカーソル（SetUndoCaret）
+	bool modified = false;
+	std::uint64_t changeCount = 0;	//!< 文字、排版变了的次数（第 36 步：界面层的缓存是否还有效）
+	CEol newLineEol{ EEolType::cr_and_lf };
+	FileInfo info;
+	//! 打开（保存）时的编码和 BOM（原版 SFileInfo 的 eCharCodeLoad、bBomExistLoad，第 34 步）
+	Encoding loadedEncoding = encoding::UTF8;
+	bool loadedBom = false;
+	//! 挿入モード（原版 CDocEditor::m_bInsMode：按共通設定「挿入モード」开始，第 34 步）
+	bool insertMode = GetDllShareData().m_Common.m_sGeneral.m_bIsINSMode;
+	Text lastSearchError;
+	std::optional<RestoredView> restoredView;	//!< 打开时从历史恢复的位置（第 31 步）
+	std::shared_ptr<SearchMarkCache> searchMarkCache;	//!< 查找文字标记用的条件（第 32 步）
+	std::unique_ptr<CRegexKeyword> regexKeyword;	//!< 正規表現キーワード（第 33 步，原版 CEditView::m_cRegexKeyword）
+	bool typeLocked = false;	//!< タイプ別設定一覧の一時適用（原版 CDocType::m_nSettingTypeLocked。第 40 步）
+	bool diffUse = false;		//!< DIFF差分表示実施中（原版 CDiffManager::m_bIsDiffUse。第 44 步）
+	CCookieManager cookie;		//!< マクロの Cookie（原版 CEditDoc::m_cCookie。第 45 步）
+
+	~Impl()
+	{
+		// 色分け对象是这个文档时清除（不留下指向已经释放的设置的指针）
+		if (GetColorTypeConfigMac() == &typeConfig) SetColorTargetMac(nullptr, nullptr);
+	}
+
+	/*!
+		让色分け（CColorStrategyPool）以这个文档为对象（第 33 步）。排版和取颜色之前调用。
+		原版一个进程一个文档，CDocType::SetDocumentType 时 CColorStrategyPool::OnChangeSetting；
+		Mac 版一个进程多个文档，切换文档时也重新读设置。
+		@param force 类型别设置的内容改了时 true
+	*/
+	void ActivateColors(bool force = false)
+	{
+		// 正規表現キーワードの設定（CEditView::OnPaint2：変更があればタイプ設定を行う）
+		if (typeConfig.m_bUseRegexKeyword || (regexKeyword && regexKeyword->m_bUseRegexKeyword)) {
+			if (!regexKeyword) {
+				regexKeyword = std::make_unique<CRegexKeyword>(GetDllShareData().m_Common.m_sSearch.m_szRegexpLib);
+			}
+			regexKeyword->RegexKeySetTypes(&typeConfig);
+		}
+		SetColorTargetMac(&typeConfig, regexKeyword.get(), force);
+	}
+
+	//! typeId 是历史里上次的类型（原版 EditInfo::m_nTypeId）。-1 或找不到时按文件名决定
+	void ResetForType(const Text& path, int typeId = -1)
+	{
+		// 按文件名决定类型别设置（CDocTypeManager::GetDocumentTypeOfPath）
+		CTypeConfig type = (0 <= typeId) ? CDocTypeManager().GetDocumentTypeOfId(typeId) : CTypeConfig(-1);
+		if (!type.IsValidType()) {
+			type = path.empty() ? CTypeConfig(0) : CDocTypeManager().GetDocumentTypeOfPath(path.c_str());
+		}
+		info.typeIndex = type.GetIndex();
+		if (!CDocTypeManager().GetTypeConfig(type, typeConfig)) {
+			(void)CDocTypeManager().GetTypeConfig(CTypeConfig(0), typeConfig);
+		}
+		const STypeConfigMini* mini = nullptr;
+		if (CDocTypeManager().GetTypeConfigMini(type, &mini)) {
+			info.typeName = Text(mini->m_szTypeName.c_str());
+		}
+	}
+
+	const STypeConfigMini* TypeMini() const
+	{
+		const STypeConfigMini* mini = nullptr;
+		if (!CDocTypeManager().GetTypeConfigMini(CTypeConfig(info.typeIndex), &mini)) return nullptr;
+		return mini;
+	}
+
+	/*!
+		第 72 步（差異表 8）：ファイル読み込み時にインデントスタイルを検出する（原版 CDocEditor::OnAfterLoad）。
+		空白でインデントしたファイルは「スペースの挿入」を有効にして TAB 幅をインデント幅に一時設定、
+		TAB でインデントしたファイルは「スペースの挿入」を無効にする（.editorconfig があればそれに従う）。
+		ResetWrap の後、DoLayout の前に呼ぶ
+	*/
+	void DetectIndentOnLoad()
+	{
+		if (!typeConfig.m_bDetectIndentationStyleOnFileLoad || info.path.empty()) return;
+		IndentationStyle indentStyle{};
+		DetectIndentationStyle(CFilePath(info.path.c_str()), lines, 256, indentStyle);
+		auto setTemporaryTabSpaceKetas = [&]() {
+			tabSpaceCurTemp = true;
+			tabSpaceCur = CKetaXInt(indentStyle.tabSpace);
+		};
+		if (indentStyle.character == IndentationStyle::Character::Spaces) {
+			if (indentStyle.tabSpace > 0) {
+				typeConfig.m_bInsSpace = true;
+				setTemporaryTabSpaceKetas();
+			}
+		} else if (indentStyle.character == IndentationStyle::Character::Tabs) {
+			typeConfig.m_bInsSpace = false;
+			if (indentStyle.tabSpace != -1) {
+				setTemporaryTabSpaceKetas();
+			}
+		}
+	}
+
+	//! 与 CDocEditor::OnAfterLoad 相同：输入换行符用类型别设置的默认值，第一行有换行符时用它
+	void ResetNewLineEol()
+	{
+		const STypeConfigMini* mini = TypeMini();
+		if (mini && info.encoding == mini->m_encoding.m_eDefaultCodetype) {
+			newLineEol.SetType(mini->m_encoding.m_eDefaultEoltype);
+		} else {
+			newLineEol.SetType(EEolType::cr_and_lf);
+		}
+		if (const CDocLine* pFirst = lines.GetLine(CLogicInt(0)); pFirst && pFirst->GetEol().IsValid()) {
+			newLineEol.SetType(pFirst->GetEol().GetType());
+		}
+	}
+
+	//! 指向换行符中间或之后的位置（正则表达式匹配的末尾等）改成下一行的开头
+	Position NormalizePosition(const CLogicPoint& pt) const
+	{
+		const CDocLine* pLine = lines.GetLine(pt.GetY2());
+		if (pLine && pt.GetX2() > pLine->GetLengthWithoutEOL()) {
+			return Position{ pt.GetY2() + 1, 0 };
+		}
+		return FromLogic(pt);
+	}
+
+	bool IsValidPosition(const Position& p) const
+	{
+		const int nLines = lines.GetLineCount();
+		if (p.line < 0 || p.column < 0) return false;
+		if (p.line == nLines) {
+			// 文档末尾（EOF）：空文档的开头，或者最后一行以换行结束时的下一行开头
+			if (p.column != 0) return false;
+			if (nLines == 0) return true;
+			const CDocLine* pLast = lines.GetLine(CLogicInt(nLines - 1));
+			return pLast && pLast->GetEol().IsValid();
+		}
+		if (p.line > nLines) return false;
+		const CDocLine* pLine = lines.GetLine(CLogicInt(p.line));
+		return pLine && p.column <= pLine->GetLengthWithoutEOL();
+	}
+
+	/*!
+		与 ReplaceData_CEditView3 的 bFastMode 相同的替换。
+		@param pInsData   [in] 要插入的数据（内容会被移走）。可以是 nullptr
+		@param pDeleted   [out] 被删除的数据。可以是 nullptr
+		@param pnInsSeq   [out] 插入的行原来的序号
+	*/
+	CLogicPoint ReplaceRaw(const CLogicRange& range, COpeLineData* pInsData, COpeLineData* pDeleted, int nDelSeq, int* pnInsSeq)
+	{
+		// 经过排版来替换（CLayoutMgr::ReplaceData_CLayoutMgr 里调用 CSearchAgent::ReplaceData），排版随着更新
+		ActivateColors();	// 排版时记下每行开头的色分け状态（第 33 步）
+		LayoutReplaceArg arg;
+		layout.LogicToLayout(range, &arg.sDelRange);
+		arg.pcmemDeleted = pDeleted;
+		arg.pInsData = pInsData;
+		arg.nDelSeq = nDelSeq;
+		layout.ReplaceData_CLayoutMgr(&arg);
+		++changeCount;
+		if (pnInsSeq) *pnInsSeq = arg.nInsSeq;
+		CLogicPoint ptNew;
+		layout.LayoutToLogic(arg.ptLayoutNew, &ptNew);
+		return ptNew;
+	}
+
+	//! 折り返し方法回到类型别设置（CLoadAgent::OnAfterLoad：解除临时设置）
+	void ResetWrap()
+	{
+		wrapMethodCur = typeConfig.m_nTextWrapMethod;
+		wrapColumnsCur = typeConfig.m_nMaxLineKetas;
+		tabSpaceCur = typeConfig.m_nTabSpace;
+		tabSpaceCurTemp = false;
+	}
+
+	/*!
+		按现在的设置重新排版（CEditDoc::OnChangeSetting、CLoadAgent::OnLoad 的 SetLayoutInfo）。
+		「指定桁で折り返す」以外的折り返し桁数：「折り返さない」是 MAXLINEKETAS，
+		「右端で折り返す」是界面层按窗口宽度给的桁数（SetWrap）。
+	*/
+	void DoLayout()
+	{
+		const STypeConfig& ref = typeConfig;
+		CKetaXInt nMaxLineKetas = wrapColumnsCur;
+		if (wrapMethodCur == WRAP_NO_TEXT_WRAP) {
+			nMaxLineKetas = CKetaXInt(MAXLINEKETAS);
+		}
+		layout.m_nTextWrapMethodCurMac = wrapMethodCur;
+		// CLoadAgent::OnLoad：读入文件后重新计算 TAB 位置（TSV 模式）
+		if (ref.m_nTsvMode != TSV_MODE_NONE) {
+			layout.m_tsvInfo.m_nTsvMode = ref.m_nTsvMode;
+			layout.m_tsvInfo.CalcTabLength(&lines);
+		}
+		ActivateColors(true);	// 类型别设置可能改了，重新读色分け的设置（第 33 步）
+		layout.SetLayoutInfo(true, false, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+		++changeCount;
+		// 「折り返さない」时计算文字的最大宽度，其他时候清除
+		if (wrapMethodCur == WRAP_NO_TEXT_WRAP) {
+			layout.CalculateTextWidth(FALSE);
+		} else {
+			layout.ClearLayoutLineWidth();
+		}
+	}
+
+	//! 编辑（记入撤销缓冲）。序号与 ReplaceData_CEditView 相同
+	CLogicPoint ReplaceWithUndo(const CLogicRange& range, const WCHAR* pData, int nDataLen)
+	{
+		const int opeSeq = opeBuf.GetNextSeq();
+		COpeLineData insData;
+		if (0 < nDataLen) {
+			StringToOpeLineData(pData, nDataLen, insData, opeSeq);
+		}
+		return ReplaceLinesWithUndo(range, insData, opeSeq);
+	}
+
+	/*!
+		按行的数据替换（原版 ReplaceData_CEditView3 的 COpeLineData：Command_SORT・Command_MERGE）。
+		insData 的每一行是带换行符的一行，序号是 opeSeq（opeBuf.GetNextSeq()）。内容会被移走
+	*/
+	CLogicPoint ReplaceLinesWithUndo(const CLogicRange& range, COpeLineData& insData, int opeSeq)
+	{
+		auto* pcReplaceOpe = new CReplaceOpe();
+		pcReplaceOpe->m_ptCaretPos_PHY_Before = range.GetFrom();
+		pcReplaceOpe->m_ptCaretPos_PHY_To = range.GetTo();
+		COpeLineData deleted;
+		int nInsSeq = 0;
+		const CLogicPoint ptNew = ReplaceRaw(range, insData.empty() ? nullptr : &insData, &deleted, opeSeq, &nInsSeq);
+		pcReplaceOpe->m_pcmemDataDel.swap(deleted);
+		pcReplaceOpe->m_ptCaretPos_PHY_After = ptNew;
+		pcReplaceOpe->m_nOrgInsSeq = nInsSeq;
+
+		const bool bOwnBlock = (pOpeBlk == nullptr);
+		if (bOwnBlock) pOpeBlk = new COpeBlk();
+		// 第 70 步：まとまりの最初の編集で、範囲の始めがカーソルと違えばカーソル位置を先に入れる（原版 ReplaceData_CEditView）
+		if (undoCaret && pOpeBlk->GetNum() == 0 && range.GetFrom() != *undoCaret) {
+			pOpeBlk->AppendOpe(new CMoveCaretOpe(*undoCaret));
+		}
+		pOpeBlk->AppendOpe(pcReplaceOpe);
+		if (bOwnBlock) CommitBlock();
+		modified = true;
+		return ptNew;
+	}
+
+	//! 把操作块放进撤销缓冲（CEditView::SetUndoBuffer）
+	void CommitBlock()
+	{
+		if (!pOpeBlk) return;
+		if (0 < pOpeBlk->GetNum()) {
+			opeBuf.AppendOpeBlk(pOpeBlk);	// 之后由 COpeBuf 负责释放
+		} else {
+			delete pOpeBlk;
+		}
+		pOpeBlk = nullptr;
+	}
+
+	//! 新文档的状态（类型「基本」，编码是它的默认值）。Create 和 CloseToUntitled 用
+	void InitNew()
+	{
+		ResetForType(Text());
+		if (const STypeConfigMini* mini = TypeMini()) {
+			info.encoding = mini->m_encoding.m_eDefaultCodetype;
+			info.bom = mini->m_encoding.m_bDefaultBom;
+		}
+		loadedEncoding = info.encoding;
+		loadedBom = info.bom;
+		ResetNewLineEol();
+		ResetWrap();
+		DoLayout();
+	}
+
+	void ClearDocument()
+	{
+		if (pOpeBlk) {
+			delete pOpeBlk;
+			pOpeBlk = nullptr;
+		}
+		editDepth = 0;
+		opeBuf.ClearAll();
+		// 排版行指着行数据，先清空排版
+		layout._Empty();
+		layout.Init();
+		lines.DeleteAllLine();
+		modified = false;
+		++changeCount;
+		cookie.DeleteAll(LTEXT("document"));	// 原版 CEditDoc::InitDoc
+	}
+};
+
+/*!
+	第 70 步：この間の編集は、まとまりの最初にカーソル位置の操作（SetUndoCaret）を入れない。
+	原版で編集の前にカーソルを編集の場所へ動かす（または InsertData_CEditView だけで CMoveCaretOpe を作らない）命令：
+	すべて置換・インデント・矩形の変換。取り消すと最初の編集の位置に戻る
+*/
+template <class ImplT>	// Document::Impl（非公開の型なので推論させる）
+struct SuppressUndoCaret {
+	explicit SuppressUndoCaret(ImplT& impl) : d(impl), saved(impl.undoCaret) { d.undoCaret.reset(); }
+	~SuppressUndoCaret() { d.undoCaret = saved; }
+	SuppressUndoCaret(const SuppressUndoCaret&) = delete;
+	SuppressUndoCaret& operator=(const SuppressUndoCaret&) = delete;
+	ImplT& d;
+	std::optional<CLogicPoint> saved;
+};
+
+} // namespace sakura::core
