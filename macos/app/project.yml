@@ -175,6 +175,7 @@ targets:
         buildPhase: resources
       # 第 39 步：共通設定窗口
       - path: Sources/CommonSettingsWindow.swift
+      - path: Sources/PropPage.swift   # 第 111 步：対話框模板から画面を作る仕組み（CommonSettingsWindow.swift から移した）
       - path: Sources/CommonSettingsPages.swift
       - path: Sources/WindowsDateFormat.swift
       # 第 40 步：タイプ別設定窗口
