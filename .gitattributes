@@ -29,3 +29,4 @@ macos/tools/compare64/windows-reference/** -text
 macos/tools/compare69/windows-reference/** -text
 # 第 105 步：Grep の対照のフォルダー（文字コード・改行そのもののテスト）と保存した Windows 原版の結果
 macos/tools/compare105/** -text
+macos/tools/compare106/windows-reference/** -text
