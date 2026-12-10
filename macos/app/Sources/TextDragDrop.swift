@@ -10,8 +10,8 @@ import EditorBridge
 /// 「ドロップ元にする」（bUseOLE_DropSource）が OFF なら、選択範囲をドラッグしない（ほかからのドロップは受ける）。
 /// 同じ編集画面の中では移動（⌥ で複写）、ほかの窓口・App へは複写（Sakura の別の窓口へは移動）
 extension EditorTextView: NSDraggingSource {
-    static var usesTextDragDrop: Bool { GrepDialogController.commonBool("bUseOLE_DragDrop") }
-    static var usesTextDragSource: Bool { usesTextDragDrop && GrepDialogController.commonBool("bUseOLE_DropSource") }
+    static var usesTextDragDrop: Bool { Ini.common.bool("bUseOLE_DragDrop") }
+    static var usesTextDragSource: Bool { usesTextDragDrop && Ini.common.bool("bUseOLE_DropSource") }
 
     /// 位置が選択範囲の中か（原版 IsCurrentPositionSelected）
     func isInsideSelection(_ position: EditorPosition) -> Bool {

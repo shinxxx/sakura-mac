@@ -19,12 +19,12 @@ enum WindowBarSettings {
     static let didChangeNotification = Notification.Name("SakuraWindowBarsDidChange")
 
     static func isOn(_ key: String) -> Bool {
-        (Int(EditorCore.commonSetting(section: "Common", key: key)?.trimmingCharacters(in: .whitespaces) ?? "") ?? 0) != 0
+        Ini.common.bool(key)
     }
 
     static var showsToolbar: Bool { isOn(toolbarKey) }
     /// 共通設定『ウィンドウ』「メニューにアイコンを表示する」（bMenuIcon）。原版はこれが on のとき、表示の項目の名前を状態で変える（SetMenuFuncSel）
-    static var menuIcon: Bool { EditorCore.commonSetting(section: "Common", key: "bMenuIcon").map { (Int($0.trimmingCharacters(in: .whitespaces)) ?? 1) != 0 } ?? true }
+    static var menuIcon: Bool { Ini.common.bool("bMenuIcon", default: true) }
 
     /// 表示の項目の名前（第 67 步。原版 sFuncMenuName：表示していないときは「…を表示」、表示中は「表示中の…を隠す」）
     static func menuTitle(forCommand code: Int, shown: Bool) -> String? {
@@ -43,7 +43,7 @@ enum WindowBarSettings {
 
     /// 表示を切り替える（原版 Command_SHOWTOOLBAR 等）
     static func toggle(_ key: String) {
-        EditorCore.setCommonSetting(isOn(key) ? "0" : "1", section: "Common", key: key)
+        Ini.common.set(key, isOn(key) ? "0" : "1")
         if key == tabBarKey { TabGroup.resetGroups() }	// 第 61 步：原版 Command_SHOWTAB の ResetGroupId
         NotificationCenter.default.post(name: didChangeNotification, object: nil)
     }

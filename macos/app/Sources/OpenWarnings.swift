@@ -30,8 +30,8 @@ extension SakuraDocument {
 
     /// 開いてよいか（大きいファイルの警告で「いいえ」なら false）
     static func confirmOpenLargeFile(_ url: URL) -> Bool {
-        guard GrepDialogController.commonBool("bAlertIfLargeFile") else { return true }
-        let limit = GrepDialogController.commonInt("nAlertFileSize")
+        guard Ini.common.bool("bAlertIfLargeFile") else { return true }
+        let limit = Ini.common.int("nAlertFileSize", default: 0)
         guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? UInt64,
               (size >> 20) >= UInt64(max(0, limit)) else { return true }
         // STR_LOADAGENT_BIG_WARNING「'%s'\nファイルサイズが%dMB以上あります。開きますか？」
@@ -41,7 +41,7 @@ extension SakuraDocument {
 
     /// 存在しないファイルを開くとき（原版：新しい文書として開き、保存したときに作る）
     static func alertFileNotExist(_ url: URL) {
-        guard GrepDialogController.commonBool("bAlertIfFileNotExist") else { return }
+        guard Ini.common.bool("bAlertIfFileNotExist") else { return }
         // STR_NOT_EXSIST_SAVE「%s\nというファイルは存在しません。…」
         showFileNotExist(String(format: EditorTextView.printfToCocoa(EditorCore.resourceString(34313)), url.path)
             .trimmingCharacters(in: .newlines))

@@ -220,7 +220,7 @@ final class StatusBarView: NSView {
         guard let textView else { return nil }
         let menu = NSMenu()
         var codes = [31081, 31082, 31083]	// F_CHGMOD_EOL_CRLF、LF、CR
-        if EditorCore.commonSetting(section: "Common", key: "bEnableExtEol") == "1" {
+        if Ini.common.bool("bEnableExtEol") {
             codes += [31084, 31086, 31085]	// F_CHGMOD_EOL_NEL、LS、PS（原版の並び）
         }
         for code in codes {

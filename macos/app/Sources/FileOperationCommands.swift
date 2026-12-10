@@ -154,7 +154,7 @@ extension EditorTextView {
     @objc func exitAllEditors(_ sender: Any?) {
         // [すべて閉じる]で他に編集用のウィンドウがあれば確認する（共通設定『全般』の「すべて閉じる」確認）
         let count = Self.openDocuments().count
-        if count > 1, EditorCore.commonSetting(section: "Common", key: "bCloseAllConfirm") == "1" {
+        if count > 1, Ini.common.bool("bCloseAllConfirm") {
             guard Self.confirmCloseAll(EditorCore.resourceString(34656)) else { return }	// STR_ERR_CSHAREDATA19
         }
         Self.closeAllDocuments()

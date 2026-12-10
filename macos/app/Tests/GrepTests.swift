@@ -220,8 +220,8 @@ final class GrepTests: XCTestCase {
         XCTAssertTrue(o.baseFolder)
         XCTAssertEqual(o.charSet, 99)
         XCTAssertFalse(o.replace)
-        XCTAssertEqual(GrepDialogController.commonInt("nGrepOutputStyle"), 2)
-        XCTAssertTrue(GrepDialogController.commonBool("bGrepSubFolder"))
+        XCTAssertEqual(Ini.common.int("nGrepOutputStyle"), 2)
+        XCTAssertTrue(Ini.common.bool("bGrepSubFolder"))
         XCTAssertEqual(GrepCore.history(.folder).first, directory.path)
         XCTAssertEqual(GrepCore.history(.file).first, "*.txt")
         XCTAssertEqual(GrepCore.history(.excludeFolder).first, "obj")
@@ -581,7 +581,7 @@ final class GrepTests: XCTestCase {
         XCTAssertEqual(try String(contentsOfFile: path("1.txt.skrold"), encoding: .utf8), "one HIT\r\n")
         XCTAssertTrue(view.document.text.contains("個を置換しました。"))
         XCTAssertEqual(EditorCore.replaceKeyHistory.first, "REP")
-        XCTAssertTrue(GrepDialogController.commonBool("bGrepBackup"))
+        XCTAssertTrue(Ini.common.bool("bGrepBackup"))
     }
 
     /// クリップボードの内容で置換の文字（ラインモードの改行・改行コードの変換。原版 DoGrep）

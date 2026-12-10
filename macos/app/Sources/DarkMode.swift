@@ -16,7 +16,7 @@ enum DarkModeSetting {
 
     static func apply() {
         guard EditorCore.isStarted else { return }
-        let appearance = appearance(darkMode: GrepDialogController.commonBool("bDarkMode"))
+        let appearance = appearance(darkMode: Ini.common.bool("bDarkMode"))
         if NSApp.appearance?.name != appearance?.name { NSApp.appearance = appearance }
     }
 

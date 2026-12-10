@@ -293,7 +293,7 @@ enum TabGroup {
         model.remove(id)
         // 第 72 步（差異表 28）：まとめて表示で、グループの最後のタブを閉じたら(無題)を残す
         // （共通設定『タブバー』の「最後のファイルを閉じたとき(無題)文書を残す」。原版 CEditWnd::OnClose。全終了のときは残さない）
-        if isGrouping, next == nil, let closingGroup, controller.closingByCommand, !suppressRetainEmpty, GrepDialogController.commonBool("bTab_RetainEmptyWin") {
+        if isGrouping, next == nil, let closingGroup, controller.closingByCommand, !suppressRetainEmpty, Ini.common.bool("bTab_RetainEmptyWin") {
             model.forcedGroupForNextWindow = closingGroup
             let document = SakuraDocument()
             NSDocumentController.shared.addDocument(document)
@@ -453,7 +453,7 @@ enum TabGroup {
     static func requestClose(_ ids: [ObjectIdentifier], checkConfirm: Bool, completion: ((Bool) -> Void)? = nil) {
         let targets = controllers(ids)
         guard !targets.isEmpty else { completion?(true); return }
-        if checkConfirm, targets.count > 1, EditorCore.commonSetting(section: "Common", key: "bCloseAllConfirm") == "1" {
+        if checkConfirm, targets.count > 1, Ini.common.bool("bCloseAllConfirm") {
             guard EditorTextView.confirmCloseAll(EditorCore.resourceString(34656)) else { completion?(false); return }	// STR_ERR_CSHAREDATA19
         }
         closeControllers(targets) { done in
@@ -520,7 +520,7 @@ extension EditorTextView {
     @objc func bindWindowCommand(_ sender: Any?) {
         guard WindowBarSettings.showsTabBar else { return }
         let multi = TabBarView.Settings.current.group	// 今まとめている → まとめない
-        _ = EditorCore.setCommonSetting(multi ? "1" : "0", section: "Common", key: "bDispTabWndMultiWin")
+        Ini.common.set("bDispTabWndMultiWin", multi)
         TabGroup.resetGroups()
         if !multi, let controller = tabController { controller.setTopMost(controller.isTopMost ? 1 : 2) }
         NotificationCenter.default.post(name: WindowBarSettings.didChangeNotification, object: nil)
@@ -662,7 +662,7 @@ enum WindowListMenu {
     }
 
     /// ウィンドウ一覧のタブ一覧をパス名で出す（共通設定 bTab_ListFull。原版 TabListMenu の bSel）
-    static var listFull: Bool { EditorCore.commonSetting(section: "Common", key: "bTab_ListFull") == "1" }
+    static var listFull: Bool { Ini.common.bool("bTab_ListFull") }
 
     /// ウィンドウ一覧（F_WINLIST）のメニュー。タブバーがあればタブ一覧（表示切替つき・他グループも）
     static func popupMenu(for controller: EditorWindowController) -> NSMenu {

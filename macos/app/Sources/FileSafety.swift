@@ -235,8 +235,8 @@ final class FileSafetyAgent: NSObject {
 
     /// 設定変更を自動保存動作に反映する（原版 ReloadAutoSaveParam）
     func reloadAutoSaveParam() {
-        autoSaveTimer.setInterval(minutes: GrepDialogController.commonInt("bBackUpType2_Opt3"))
-        autoSaveTimer.enable(GrepDialogController.commonInt("bBackUpType2_Opt1") & 64 != 0)	// BKUP_AUTO
+        autoSaveTimer.setInterval(minutes: Ini.common.int("bBackUpType2_Opt3", default: 0))
+        autoSaveTimer.enable(Ini.common.int("bBackUpType2_Opt1", default: 0) & 64 != 0)	// BKUP_AUTO
     }
 
     /// 原版 CheckAutoSave：間隔が経ったら、変更があってファイル名があれば上書き保存
@@ -277,7 +277,7 @@ final class FileSafetyAgent: NSObject {
     /// 調べるか（原版 _ToDoChecking）。原版の「排他制御」（nFileShareMode）は見ない：Mac 版はファイルをロックしない
     func toDoChecking() -> Bool {
         guard let document, !isPausing else { return false }
-        guard GrepDialogController.commonBool("bCheckFileTimeStamp") else { return false }	// 更新の監視設定
+        guard Ini.common.bool("bCheckFileTimeStamp") else { return false }	// 更新の監視設定
         guard watchUpdate != .none else { return false }
         guard Self.isActiveWindow(document.windowControllers.first?.window) else { return false }	// アクティブ？
         guard document.fileURL != nil else { return false }
@@ -289,7 +289,7 @@ final class FileSafetyAgent: NSObject {
         // 未編集で再ロード時の遅延
         if watchUpdate == .autoload {
             delayCount += 1
-            if delayCount < GrepDialogController.commonInt("nAutoloadDelay") { return }
+            if delayCount < Ini.common.int("nAutoloadDelay", default: 0) { return }
             delayCount = 0
         }
         guard toDoChecking(), let document, let url = document.fileURL else { return }

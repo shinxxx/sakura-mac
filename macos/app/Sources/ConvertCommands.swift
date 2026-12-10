@@ -63,7 +63,7 @@ extension EditorTextView {
     }
 
     private static func formatSetting(_ key: String) -> String {
-        EditorCore.commonSetting(section: "Common", key: key) ?? ""
+        Ini.common.string(key, default: "")
     }
 
     /// 日付の文字（原版 CFormatManager::MyGetDateFormat）

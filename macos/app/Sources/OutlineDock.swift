@@ -33,31 +33,29 @@ enum OutlineDockSettings {
     /// ドッキングの最小の幅・高さ（原版 DOCK_MIN_SIZE）
     static let minSize: CGFloat = 60
 
-    static func common(_ key: String) -> String? { EditorCore.commonSetting(section: "Common", key: key) }
-
     /// ドッキング配置をタイプ別継承（nOutlineDockSet：0 共通、1 タイプ別）
     static var useType: Bool {
-        get { (common("nOutlineDockSet") ?? "0") != "0" }
-        set { _ = EditorCore.setCommonSetting(newValue ? "1" : "0", section: "Common", key: "nOutlineDockSet") }
+        get { Ini.common.bool("nOutlineDockSet") }
+        set { Ini.common.set("nOutlineDockSet", newValue) }
     }
 
     /// ドッキング配置を同期（bOutlineDockSync）
     static var sync: Bool {
-        get { (common("bOutlineDockSync") ?? "0") != "0" }
-        set { _ = EditorCore.setCommonSetting(newValue ? "1" : "0", section: "Common", key: "bOutlineDockSync") }
+        get { Ini.common.bool("bOutlineDockSync") }
+        set { Ini.common.set("bOutlineDockSync", newValue) }
     }
 
     /// 設定の節：共通設定か、このタイプ
-    static func section(typeIndex: Int) -> String {
-        useType ? "Types(\(typeIndex))" : "Common"
+    static func section(typeIndex: Int) -> Ini.Section {
+        useType ? Ini.type(typeIndex) : Ini.common
     }
 
     static func value(_ key: String, typeIndex: Int) -> String? {
-        EditorCore.commonSetting(section: section(typeIndex: typeIndex), key: key)
+        section(typeIndex: typeIndex).string(key)
     }
 
     static func set(_ values: [String: String], typeIndex: Int) {
-        _ = EditorCore.setCommonSettings(values, section: section(typeIndex: typeIndex))
+        section(typeIndex: typeIndex).set(values)
     }
 
     /// アウトライン解析表示の有無（bOutlineDockDisp）
@@ -719,9 +717,9 @@ extension OutlineWindowController {
         }
         let values = ["bOutlineDockDisp": isOpen ? "1" : "0", "eOutlineDockSide": String(side.rawValue),
                       "xyOutlineDock": OutlineDockSettings.xyValue(sizes)]
-        _ = EditorCore.setCommonSettings(values, section: "Common")
+        Ini.common.set(values)
         for type in EditorCore.typeSettings {
-            _ = EditorCore.setCommonSettings(values, section: "Types(\(type.index))")
+            Ini.type(type.index).set(values)
         }
         view.changeOutlineLayout(.foreground)
         view.notifyOutlineToOthers()
@@ -774,9 +772,9 @@ extension OutlineWindowController {
 
     /// フローティングにしたときの大きさ：記憶した大きさ、ないときは対話框の大きさ
     var floatingSize: NSSize {
-        if Self.commonBool("bRememberOutlineWindowPos"),
-           let w = Int(EditorCore.commonSetting(section: "Common", key: "widthOutlineWindow") ?? ""),
-           let h = Int(EditorCore.commonSetting(section: "Common", key: "heightOutlineWindow") ?? ""), w > 0, h > 0 {
+        if Ini.common.bool("bRememberOutlineWindowPos"),
+           let w = Ini.common.int("widthOutlineWindow"),
+           let h = Ini.common.int("heightOutlineWindow"), w > 0, h > 0 {
             return NSSize(width: w, height: h)
         }
         let content = NSSize(width: PropPage.pointsX(page.definition.size[0]), height: PropPage.points(page.definition.size[1]))

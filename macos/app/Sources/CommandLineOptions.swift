@@ -551,10 +551,10 @@ enum LaunchOptions {
             state.text2 = o.grepReplacement
             state.file = o.grepFile
             state.folder = o.grepFolder.isEmpty ? base : o.grepFolder
-            GrepDialogController.setCommon("bGrepSubFolder", o.grepSubFolder)
-            GrepDialogController.setCommon("nGrepCharSet", o.grepCharSet)
-            GrepDialogController.setCommon("bGrepOutputLine", o.grepOutputLineType)
-            GrepDialogController.setCommon("nGrepOutputStyle", o.grepOutputStyle)
+            Ini.common.set("bGrepSubFolder", o.grepSubFolder)
+            Ini.common.set("nGrepCharSet", o.grepCharSet)
+            Ini.common.set("bGrepOutputLine", o.grepOutputLineType)
+            Ini.common.set("nGrepOutputStyle", o.grepOutputStyle)
             let search = EditorCore.searchSettings
             var searchOptions: EditorSearchOptions = []
             if o.grepMatchCase { searchOptions.insert(.matchCase) }

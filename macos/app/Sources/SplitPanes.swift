@@ -427,7 +427,7 @@ extension EditorWindowController {
     static func makePaneScrollView(_ view: EditorTextView) -> NSScrollView {
         let scrollView = EditorPaneScrollView()	// 第 66 步：上端にルーラー
         scrollView.hasVerticalScroller = true
-        scrollView.hasHorizontalScroller = EditorCore.commonSetting(section: "Common", key: "bScrollBarHorz") != "0"	// 第 72 步（差異表 20）
+        scrollView.hasHorizontalScroller = Ini.common.bool("bScrollBarHorz", default: true)	// 第 72 步（差異表 20）
         scrollView.documentView = view
         // 第 66 步：ルーラー（原版 CRuler。本文の上。表示はカラー「ルーラー」の表示で決まる）
         scrollView.installRuler(for: view)

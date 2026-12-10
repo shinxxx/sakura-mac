@@ -205,7 +205,7 @@ extension EditorTextView {
     /// キーリピート時の回数（原版 Command_LEFT・RIGHT の m_nRepeatedMoveCaretNum、Command_UP・DOWN の m_nRepeatedScrollLineNum）
     private func repeatCount(_ key: String) -> Int {
         guard isKeyRepeat else { return 1 }
-        return max(1, GrepDialogController.commonInt(key))
+        return max(1, Ini.common.int(key, default: 0))
     }
 
     private func performMove(_ move: CursorMove, box: Bool) {
@@ -215,7 +215,7 @@ extension EditorTextView {
             let count = repeatCount("nRepeatedScrollLineNum")
             // 第 74 步（第 73 步差異表 4）：「少し滑らかにする」は 1 行ずつ動かして毎回描き直す（原版 Command_UP・DOWN の
             // m_nRepeatedScroll_Smooth と UpdateWindow）。動けなくなったらやめる
-            if count > 1, GrepDialogController.commonInt("nRepeatedScroll_Smooth") != 0 {
+            if count > 1, Ini.common.int("nRepeatedScroll_Smooth", default: 0) != 0 {
                 for i in 0..<count {
                     let before = caretLayout.line
                     moveVertically(sign, box: box)
@@ -390,7 +390,7 @@ extension EditorTextView {
     }
 
     /// 第 72 步（差異表 11）：共通設定「フリーカーソル」（原版 m_bIsFreeCursorMode）
-    var isFreeCursorMode: Bool { GrepDialogController.commonBool("bIsFreeCursorMode") }
+    var isFreeCursorMode: Bool { Ini.common.bool("bIsFreeCursorMode") }
 
     /// 第 72 步（差異表 11）：フリーカーソルモードの右（原版 Command_RIGHT：改行文字の位置で止まらず、
     /// 折り返し桁（「折り返さない」は最大桁）まで 1 桁ずつ。そこまで来たら次の行の頭。折り返した行の右端は次の行の頭）
@@ -713,8 +713,8 @@ extension EditorTextView {
     }
 
     static func wheelScrollMode(flags: NSEvent.ModifierFlags, buttons: Int) -> WheelScrollMode {
-        let page = isSpecialScrollMode(GrepDialogController.commonInt("nPageScrollByWheel"), flags: flags, buttons: buttons)
-        let horizontal = isSpecialScrollMode(GrepDialogController.commonInt("nHorizontalScrollByWheel"), flags: flags, buttons: buttons)
+        let page = isSpecialScrollMode(Ini.common.int("nPageScrollByWheel", default: 0), flags: flags, buttons: buttons)
+        let horizontal = isSpecialScrollMode(Ini.common.int("nHorizontalScrollByWheel", default: 0), flags: flags, buttons: buttons)
         switch (page, horizontal) {
         case (true, true): return .horizontalPage
         case (true, false): return .page

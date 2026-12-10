@@ -267,6 +267,7 @@ targets:
       # 第 60 步：窓口の分割・ミニマップ・窓口の並べ方
       - path: Sources/SplitPanes.swift
       - path: Sources/RulerView.swift	# 第 66 步：ルーラー
+      - path: Sources/IniSettings.swift	# 第 108 步：共通設定・タイプ別設定の読み書きの入口
       - path: Sources/LayoutChange.swift	# 第 91 步：レイアウトの変更で位置を保つ
       - path: Sources/MiniMap.swift
       - path: Sources/WindowArrange.swift

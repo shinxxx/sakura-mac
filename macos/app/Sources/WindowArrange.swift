@@ -279,50 +279,42 @@ enum WindowSizeMemory {
     /// App 単体テストでは止める（窓を並べる・最大化するテストの後で、ほかのテストの窓の大きさが変わらないように）
     static var isEnabled = true
 
-    private static func int(_ key: String) -> Int {
-        Int(EditorCore.commonSetting(section: "Common", key: key) ?? "") ?? 0
-    }
-
     /// 新しい窓の大きさ（原版 CEditWnd::_CreateMainWindow：指定なし以外は nWinSizeCX・CY。CW_USEDEFAULT は既定のまま）
     static func initialSize() -> NSSize? {
-        guard isEnabled, int("bSaveWindowSize") != modeDefault else { return nil }
-        let width = int("nWinSizeCX"), height = int("nWinSizeCY")
+        guard isEnabled, Ini.common.int("bSaveWindowSize", default: 0) != modeDefault else { return nil }
+        let width = Ini.common.int("nWinSizeCX", default: 0), height = Ini.common.int("nWinSizeCY", default: 0)
         guard width > 0, height > 0 else { return nil }
         return NSSize(width: width, height: height)
     }
 
     /// 新しい窓を最大化して開く（原版 CEditWnd::Create：指定なし以外で nWinSizeType が SIZE_MAXIMIZED）
     static func opensMaximized() -> Bool {
-        isEnabled && int("bSaveWindowSize") != modeDefault && int("nWinSizeType") == sizeMaximized
+        isEnabled && Ini.common.int("bSaveWindowSize", default: 0) != modeDefault && Ini.common.int("nWinSizeType", default: 0) == sizeMaximized
     }
 
     /// 大きさが変わった（原版 CEditWnd::OnSize）：継承するときだけ覚える。最小化は覚えない、最大化は種類だけ
     static func remember(frame: NSRect, maximized: Bool, minimized: Bool) {
-        guard isEnabled, !minimized, int("bSaveWindowSize") == modeSave else { return }
+        guard isEnabled, !minimized, Ini.common.int("bSaveWindowSize", default: 0) == modeSave else { return }
         var values = ["nWinSizeType": String(maximized ? sizeMaximized : sizeRestored)]
         if !maximized {
             values["nWinSizeCX"] = String(Int(frame.width.rounded()))
             values["nWinSizeCY"] = String(Int(frame.height.rounded()))
         }
-        let changed = values.contains { EditorCore.commonSetting(section: "Common", key: $0.key) != $0.value }
-        if changed { _ = EditorCore.setCommonSettings(values, section: "Common") }
+        let changed = values.contains { Ini.common.string($0.key) != $0.value }
+        if changed { Ini.common.set(values) }
     }
 }
 
 /// 第 72 步（差異表 13）：ウィンドウ位置（共通設定『ウィンドウ』の「ウィンドウの位置」。原版 m_eSaveWindowPos・m_nWinPosX・m_nWinPosY）。
 /// 位置は原版と同じくメイン画面の左上からの点（Windows のスクリーン座標）で覚える
 enum WindowPosMemory {
-    private static func int(_ key: String) -> Int {
-        Int(EditorCore.commonSetting(section: "Common", key: key) ?? "") ?? 0
-    }
-
     /// メイン画面（メニューバーのある画面）の枠。原版のスクリーン座標の原点はその左上
     private static var screenFrame: NSRect { NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900) }
 
     /// 新しい窓の左上（原版 CEditWnd::_CreateMainWindow：指定なし以外は nWinPosX・nWinPosY）。指定なしは nil
     static func initialTopLeft() -> NSPoint? {
-        guard WindowSizeMemory.isEnabled, int("nSaveWindowPos") != WindowSizeMemory.modeDefault else { return nil }
-        return topLeft(x: int("nWinPosX"), y: int("nWinPosY"))
+        guard WindowSizeMemory.isEnabled, Ini.common.int("nSaveWindowPos", default: 0) != WindowSizeMemory.modeDefault else { return nil }
+        return topLeft(x: Ini.common.int("nWinPosX", default: 0), y: Ini.common.int("nWinPosY", default: 0))
     }
 
     /// 原版の座標（左上原点、y は下向き）→ Mac の窓の左上
@@ -339,11 +331,11 @@ enum WindowPosMemory {
 
     /// 動いた（原版 WM_MOVE）：継承するときだけ覚える。最大化・最小化のときは覚えない
     static func remember(frame: NSRect, maximized: Bool, minimized: Bool) {
-        guard WindowSizeMemory.isEnabled, !minimized, !maximized, int("nSaveWindowPos") == WindowSizeMemory.modeSave else { return }
+        guard WindowSizeMemory.isEnabled, !minimized, !maximized, Ini.common.int("nSaveWindowPos", default: 0) == WindowSizeMemory.modeSave else { return }
         let p = windowsPoint(of: NSPoint(x: frame.minX, y: frame.maxY))
         let values = ["nWinPosX": String(p.x), "nWinPosY": String(p.y)]
-        let changed = values.contains { EditorCore.commonSetting(section: "Common", key: $0.key) != $0.value }
-        if changed { _ = EditorCore.setCommonSettings(values, section: "Common") }
+        let changed = values.contains { Ini.common.string($0.key) != $0.value }
+        if changed { Ini.common.set(values) }
     }
 }
 
@@ -413,7 +405,7 @@ enum DialogRectMemory {
     }
 
     static func rect(_ key: String) -> (left: Int, top: Int, right: Int, bottom: Int)? {
-        let parts = (EditorCore.commonSetting(section: "Common", key: key) ?? "").split(separator: ",")
+        let parts = Ini.common.string(key, default: "").split(separator: ",")
             .map { Int($0.trimmingCharacters(in: .whitespaces)) ?? 0 }
         guard parts.count == 4, parts[0] != 0 || parts[3] != 0 else { return nil }
         return (parts[0], parts[1], parts[2], parts[3])
@@ -442,6 +434,6 @@ enum DialogRectMemory {
         let frame = window.frame
         let p = WindowPosMemory.windowsPoint(of: NSPoint(x: frame.minX, y: frame.maxY))
         let value = "\(p.x),\(p.y),\(p.x + Int(frame.width.rounded())),\(p.y + Int(frame.height.rounded()))"
-        if EditorCore.commonSetting(section: "Common", key: key) != value { _ = EditorCore.setCommonSetting(value, section: "Common", key: key) }
+        if Ini.common.string(key) != value { Ini.common.set(key, value) }
     }
 }

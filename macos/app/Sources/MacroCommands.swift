@@ -33,7 +33,7 @@ enum MacroCommands {
     }
 
     static func entry(_ index: Int) -> MacroEntry {
-        func value(_ prefix: String) -> String { EditorCore.commonSetting(section: "Macro", key: key(prefix, index)) ?? "" }
+        func value(_ prefix: String) -> String { Ini.macro.string(key(prefix, index), default: "") }
         return MacroEntry(name: value("Name"), file: value("File"), reloadWhenExecute: value("ReloadWhenExecute") == "1")
     }
 
@@ -154,7 +154,7 @@ enum MacroCommands {
 
     /// 自動実行マクロ（原版 CEditDoc::RunAutoMacro）。key は nMacroOnOpened・nMacroOnTypeChanged・nMacroOnSave
     static func runAuto(_ key: String, view: EditorTextView, savePath: String? = nil) {
-        guard !runningAuto, let index = Int(EditorCore.commonSetting(section: "Macro", key: key) ?? ""),
+        guard !runningAuto, let index = Ini.macro.int(key),
               (0..<maxCount).contains(index), entry(index).isEnabled,
               !NSEvent.modifierFlags.contains(.shift) else { return }	// Shift キーが押されていなければ実行
         runningAuto = true

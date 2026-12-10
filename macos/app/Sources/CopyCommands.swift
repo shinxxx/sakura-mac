@@ -73,7 +73,7 @@ extension EditorTextView {
 
     /// 共通設定『書式』の引用符（原版 m_sFormat.m_szInyouKigou）
     static var quoteString: String {
-        EditorCore.commonSetting(section: "Common", key: "szInyouKigou") ?? "> "
+        Ini.common.string("szInyouKigou", default: "> ")
     }
 
     /// 选择的两端（排版位置）。普通选择是前后，矩形选择是起点和终点（原版 m_sSelect）

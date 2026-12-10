@@ -18,7 +18,7 @@ extension EditorTextView {
 
     /// 共通設定 > ステータスバー「選択文字数を文字単位ではなくバイト単位で表示する」（原版 m_bDispSelCountByByte）
     static var dispSelectCountByByte: Bool {
-        (EditorCore.commonSetting(section: "Statusbar", key: "DispSelectCountByByte") ?? "0") != "0"
+        Ini.statusbar.bool("DispSelectCountByByte")
     }
 
     /// 選択文字数をバイト数で数えるか（窓口の設定が 0 のときは共通設定）
@@ -178,10 +178,10 @@ extension EditorTextView {
             return
         }
         // 共通設定（mode 0）・タイプ別設定（mode 1）：今のフォントの大きさ（1/10 ポイント）
-        let typeSection = "Types(\(document.typeIndex))"
-        let useTypeFont = mode == 1 && (EditorCore.commonSetting(section: typeSection, key: "bUseTypeFont") ?? "0") != "0"
+        let typeSection = Ini.type(document.typeIndex)
+        let useTypeFont = mode == 1 && typeSection.bool("bUseTypeFont")
         var base = Self.fontSize * 10
-        if useTypeFont, let size = EditorCore.commonSetting(section: typeSection, key: "nPointSize").flatMap({ Int($0) }), size > 0 {
+        if useTypeFont, let size = typeSection.int("nPointSize"), size > 0 {
             base = size
         }
         var pointSize: Int
@@ -203,7 +203,7 @@ extension EditorTextView {
         // タイプ別設定のフォント（原版：m_bUseTypeFont を有効にして m_lf、m_nPointSize を変える）。
         // Mac 版の画面はまだタイプ別フォントで表示しない（共通設定のフォントのまま。phase5-step55.md）
         var values: [String: String] = ["bUseTypeFont": "1", "nPointSize": String(pointSize)]
-        var lf = (EditorCore.commonSetting(section: typeSection, key: "lf") ?? "").split(separator: ",")
+        var lf = typeSection.string("lf", default: "").split(separator: ",")
             .map { Int($0.trimmingCharacters(in: .whitespaces)) ?? 0 }
         if !useTypeFont || lf.count != 13 {
             lf = [0, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0]
@@ -211,7 +211,7 @@ extension EditorTextView {
         }
         lf[0] = -Int((Double(pointSize) * 96 / 720).rounded())	// 原版 DpiPointsToPixels（96 DPI）
         values["lf"] = lf.map(String.init).joined(separator: ",")
-        _ = EditorCore.setCommonSettings(values, section: typeSection)
+        typeSection.set(values)
     }
 }
 

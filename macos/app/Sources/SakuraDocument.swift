@@ -438,7 +438,7 @@ final class SakuraDocument: NSDocument {
     /// 第 43 步：Grep の窓口は、共通設定「Grepモードで保存確認する」なら閉じるときいつも確認、でなければ確認しない（原版 OnFileClose）
     override var isDocumentEdited: Bool {
         if isOutputMode { return false }	// 第 63 步：アウトプットウィンドウは保存を確認しない（原版 OnFileClose）
-        if isGrepMode { return GrepDialogController.commonBool("bGrepExitConfirm") }
+        if isGrepMode { return Ini.common.bool("bGrepExitConfirm") }
         return editor.isModified || editor.isEncodingChanged
     }
 

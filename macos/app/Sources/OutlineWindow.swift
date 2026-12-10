@@ -186,10 +186,10 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
         OutlineDockSettings.setDockOutline(outlineType.rawValue, typeIndex: typeIndex)
 
         // 共通設定の項目（アウトライン ダイアログを自動的に閉じる 等）
-        let autoClose = Self.commonBool("bAutoCloseDlgFuncList")
+        let autoClose = Ini.common.bool("bAutoCloseDlgFuncList")
         page.setChecked("IDC_CHECK_bAutoCloseDlgFuncList", autoClose)
-        page.setChecked("IDC_CHECK_bMarkUpBlankLineEnable", Self.commonBool("bMarkUpBlankLineEnable"))
-        page.setChecked("IDC_CHECK_bFunclistSetFocusOnJump", Self.commonBool("bFunclistSetFocusOnJump"))
+        page.setChecked("IDC_CHECK_bMarkUpBlankLineEnable", Ini.common.bool("bMarkUpBlankLineEnable"))
+        page.setChecked("IDC_CHECK_bFunclistSetFocusOnJump", Ini.common.bool("bFunclistSetFocusOnJump"))
         updateWinSizeButton()
         // ダイアログを自動的に閉じるならフォーカス移動オプションは関係ない
         page.setEnabled("IDC_CHECK_bFunclistSetFocusOnJump", !autoClose)
@@ -250,17 +250,9 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    static func commonBool(_ key: String) -> Bool {
-        (EditorCore.commonSetting(section: "Common", key: key) ?? "0") != "0"
-    }
-
-    static func setCommon(_ key: String, _ value: Bool) {
-        _ = EditorCore.setCommonSetting(value ? "1" : "0", section: "Common", key: key)
-    }
-
     private func updateWinSizeButton() {
         guard let button = page.control("IDC_BUTTON_WINSIZE") as? NSButton else { return }
-        let remember = Self.commonBool("bRememberOutlineWindowPos")
+        let remember = Ini.common.bool("bRememberOutlineWindowPos")
         button.state = remember ? .on : .off
         // ボタンが押されているかはっきりさせる
         button.title = remember ? "■" : "□"
@@ -318,13 +310,13 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
         case "IDC_BUTTON_WINSIZE":
             // ウィンドウの位置とサイズを記憶
             let on = (page.control(id) as? NSButton)?.state == .on
-            Self.setCommon("bRememberOutlineWindowPos", on)
+            Ini.common.set("bRememberOutlineWindowPos", on)
             updateWinSizeButton()
         case "IDC_CHECK_bAutoCloseDlgFuncList", "IDC_CHECK_bMarkUpBlankLineEnable", "IDC_CHECK_bFunclistSetFocusOnJump":
             let autoClose = page.isChecked("IDC_CHECK_bAutoCloseDlgFuncList")
-            Self.setCommon("bAutoCloseDlgFuncList", autoClose)
-            Self.setCommon("bMarkUpBlankLineEnable", page.isChecked("IDC_CHECK_bMarkUpBlankLineEnable"))
-            Self.setCommon("bFunclistSetFocusOnJump", page.isChecked("IDC_CHECK_bFunclistSetFocusOnJump"))
+            Ini.common.set("bAutoCloseDlgFuncList", autoClose)
+            Ini.common.set("bMarkUpBlankLineEnable", page.isChecked("IDC_CHECK_bMarkUpBlankLineEnable"))
+            Ini.common.set("bFunclistSetFocusOnJump", page.isChecked("IDC_CHECK_bFunclistSetFocusOnJump"))
             page.setEnabled("IDC_CHECK_bFunclistSetFocusOnJump", !autoClose)
             // オプション切替後 List/Tree にフォーカス移動
             window?.makeFirstResponder(result.isTree ? treeView : listView)
@@ -332,7 +324,7 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
             // 原版 OnCbnSelEndOk：順序を変えてタイプ別設定に記憶
             let index = page.selectedIndex(id)
             guard let sort = OutlineSort(rawValue: index), sort != result.sort else { return }
-            _ = EditorCore.setCommonSetting(String(index), section: "Types(\(typeIndex))", key: "nOutlineSortType")
+            Ini.type(typeIndex).set("nOutlineSortType", index)
             sortTree(sort)
         default:
             break
@@ -352,8 +344,7 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
     /// リストの列名をクリック（原版 LVN_COLUMNCLICK）：同じ列は昇順・降順を切り替え、タイプ別設定に記憶
     func sortList(column: Int) {
         let descending = column == result.sortColumn ? !result.sortDescending : result.sortDescending
-        _ = EditorCore.setCommonSettings(["nOutlineSortCol": String(column), "bOutlineSortDesc": descending ? "1" : "0"],
-                                         section: "Types(\(typeIndex))")
+        Ini.type(typeIndex).set(["nOutlineSortCol": String(column), "bOutlineSortDesc": descending ? "1" : "0"])
         let selected = listData.selectedItem(listView)
         result.sortRows(column: column, descending: descending)
         listData.load(result)
@@ -395,10 +386,10 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
             } else {
                 DispatchQueue.main.async { [weak self] in self?.focusEditor() }
             }
-        } else if Self.commonBool("bAutoCloseDlgFuncList") {
+        } else if Ini.common.bool("bAutoCloseDlgFuncList") {
             close()
             focusEditor()
-        } else if Self.commonBool("bFunclistSetFocusOnJump") {
+        } else if Ini.common.bool("bFunclistSetFocusOnJump") {
             focusEditor()
         }
     }
@@ -463,7 +454,7 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
             }
             opened.window?.makeKeyAndOrderFront(nil)
             // 原版 OnTimer：アウトライン ダイアログを自動的に閉じる（フローティングのとき）
-            guard let self, checkAutoClose, !self.isDocking, Self.commonBool("bAutoCloseDlgFuncList") else { return }
+            guard let self, checkAutoClose, !self.isDocking, Ini.common.bool("bAutoCloseDlgFuncList") else { return }
             self.close()
         }
     }
@@ -592,7 +583,7 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
         guard let panel = window else { return }
         if !panel.isVisible, let owner = view?.window {
             let frame = owner.frame
-            if Self.commonBool("bRememberOutlineWindowPos"), let saved = Self.savedFrame(owner: frame) {
+            if Ini.common.bool("bRememberOutlineWindowPos"), let saved = Self.savedFrame(owner: frame) {
                 panel.setFrame(saved, display: false)
             } else {
                 panel.setFrameTopLeftPoint(NSPoint(x: frame.midX - panel.frame.width / 2,
@@ -609,7 +600,7 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
 
     /// 記憶した位置（共通設定 xOutlineWindowPos 等：编辑窗口左上からの距離と大きさ、点）
     static func savedFrame(owner: NSRect) -> NSRect? {
-        func value(_ key: String) -> Int? { Int(EditorCore.commonSetting(section: "Common", key: key) ?? "") }
+        func value(_ key: String) -> Int? { Ini.common.int(key) }
         guard let x = value("xOutlineWindowPos"), let y = value("yOutlineWindowPos"),
               let width = value("widthOutlineWindow"), let height = value("heightOutlineWindow"),
               width > 0, height > 0 else { return nil }
@@ -619,14 +610,14 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
     /// 閉じるとき（原版 OnDestroy）：「位置と大きさを記憶する」なら位置と大きさを記憶
     func windowWillClose(_ notification: Notification) {
         guard !isDocking else { return }
-        if Self.commonBool("bRememberOutlineWindowPos"), let panel = window, let owner = view?.window {
+        if Ini.common.bool("bRememberOutlineWindowPos"), let panel = window, let owner = view?.window {
             let frame = panel.frame, base = owner.frame
-            _ = EditorCore.setCommonSettings([
+            Ini.common.set([
                 "xOutlineWindowPos": String(Int((frame.minX - base.minX).rounded())),
                 "yOutlineWindowPos": String(Int((base.maxY - frame.maxY).rounded())),
                 "widthOutlineWindow": String(Int(frame.width.rounded())),
                 "heightOutlineWindow": String(Int(frame.height.rounded())),
-            ], section: "Common")
+            ])
         }
         destroy()
     }
@@ -1167,7 +1158,7 @@ extension EditorTextView {
     /// アウトライン解析。ルールファイルは設定で選んだときの書签で読む（沙盒の外のファイル）
     func analyzeOutlineWithAccess(_ type: OutlineType) -> OutlineResult {
         guard type == .ruleFile,
-              let path = EditorCore.commonSetting(section: "Types(\(document.typeIndex))", key: "szOutlineRuleFilename") else {
+              let path = Ini.type(document.typeIndex).string("szOutlineRuleFilename") else {
             return document.analyzeOutline(type)
         }
         return BookmarkStore.settingFiles.withAccess(path: path) { document.analyzeOutline(type) }
