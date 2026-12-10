@@ -36,4 +36,5 @@ Ini.cachedCommon("nRulerHeight")                // 第 81 步的缓存（每次�
 
 ## 行为
 
-不变。现有的测试和原版对照数据（compare64〜compare106）应全部保持原样。
+不变。只有一点：`bCloseAllConfirm`・`bSortTabList`・`bTab_ListFull`・`bEnableExtEol` 以前只认 `1`，现在和其他开关一样「0 以外都是开」（原版也是这样）。App 自己只写 0／1，所以只有手改 sakura.ini 写成 2 之类时才有区别。
+现有的测试和原版对照数据（compare64〜compare106）应全部保持原样。

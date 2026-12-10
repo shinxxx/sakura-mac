@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: Zlib
 
+import EditorBridge
 import Foundation
 
 /// 第 108 步（代码整理第 2 步）：共通設定・タイプ別設定を読み書きするただ一つの入口。
