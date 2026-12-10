@@ -126,10 +126,7 @@ final class GrepRunningPanel: NSObject, NSWindowDelegate {
         self.runner = runner
         self.parent = parent
         page = PropPage(definition: definition)
-        window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: true)
-        window.title = definition.name
-        window.contentView = page.view
-        window.isReleasedWhenClosed = false
+        window = page.makePanel(title: definition.name)
         window.isFloatingPanel = true
         super.init()
         window.delegate = self

@@ -77,11 +77,7 @@ final class FileUpdateQueryDialog: NSObject {
             self?.result = .close
             self?.onClose?()
         }
-        if let parent {
-            panel.setFrameOrigin(NSPoint(x: parent.frame.midX - panel.frame.width / 2, y: parent.frame.midY - panel.frame.height / 2))
-        } else {
-            panel.center()
-        }
+        panel.center(on: parent)
         onClose = { NSApp.stopModal() }
         NSApp.activate(ignoringOtherApps: false)
         _ = NSApp.runModal(for: panel)

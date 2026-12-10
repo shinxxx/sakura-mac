@@ -30,14 +30,10 @@ final class TagJumpListDialogController: NSObject, NSWindowDelegate, NSComboBoxD
         isDirect = direct
         self.keyword = keyword ?? ""
         page = PropPage(definition: definition)
-        window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: true)
-        window.title = definition.name
-        window.contentView = page.view
-        window.isReleasedWhenClosed = false
+        window = page.makePanel(title: definition.name)
         super.init()
         window.delegate = self
-        (page.control("IDOK") as? NSButton)?.keyEquivalent = "\r"
-        (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
+        page.setDefaultKeys()
         page.onButton = { [weak self] id in self?.buttonClicked(id) }
         page.onChange = { [weak self] id in self?.controlChanged(id) }
         if let list = page.list("IDC_LIST_TAGJUMP") {
@@ -196,18 +192,13 @@ final class TagJumpListDialogController: NSObject, NSWindowDelegate, NSComboBoxD
     }
 
     func press(_ id: String) {
-        if let button = page.control(id) as? NSButton, button.target != nil {
-            button.performClick(nil)
-        } else {
-            buttonClicked(id)
-        }
+        page.press(id, otherwise: buttonClicked)
     }
 
     var isAccepted: Bool { accepted }
 
     private func close() {
-        if NSApp.modalWindow === window { NSApp.stopModal() }
-        window.orderOut(nil)
+        window.endModalAndHide()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

@@ -217,11 +217,7 @@ final class FilePropertyDialog: NSObject, NSWindowDelegate {
     init?(text: String, dialogID: String = "IDD_PROPERTY_FILE") {
         guard let definition = PropDialogs.load("EditSupportDialogs")?.dialog(dialogID) else { return nil }
         page = PropPage(definition: definition)
-        window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled, .closable],
-                         backing: .buffered, defer: true)
-        window.title = definition.name
-        window.contentView = page.view
-        window.isReleasedWhenClosed = false
+        window = page.makePanel(title: definition.name, styleMask: [.titled, .closable])
         window.identifier = NSUserInterfaceItemIdentifier("FilePropertyDialog")
         // 欄は縦スクロールのある文字の表示に置き換える（NSTextField はスクロールできない）
         let field = page.control("IDC_EDIT_PROPERTY")
@@ -258,19 +254,13 @@ final class FilePropertyDialog: NSObject, NSWindowDelegate {
             hook(self)
             return
         }
-        if let parent {
-            let frame = parent.frame
-            window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
-        } else {
-            window.center()
-        }
+        window.center(on: parent)
         window.makeFirstResponder(page.control("IDOK"))
         NSApp.runModal(for: window)
     }
 
     func close() {
-        if NSApp.modalWindow === window { NSApp.stopModal() }
-        window.orderOut(nil)
+        window.endModalAndHide()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

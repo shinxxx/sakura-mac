@@ -100,19 +100,10 @@ enum PropModal {
     /// setClose に「閉じる（OK か）」を渡すので、ダイアログの IDOK・IDCANCEL で呼んでもらう
     static func run(_ page: PropPage, title: String, parent: NSWindow?, identifier: String,
                     setClose: (@escaping (Bool) -> Void) -> Void) -> Bool {
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size),
-                            styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        panel.title = title
-        panel.isReleasedWhenClosed = false
+        let panel = page.makePanel(title: title, styleMask: [.titled, .closable], deferred: false)
         panel.setAccessibilityIdentifier(identifier)
-        panel.contentView = page.view
-        (page.control("IDOK") as? NSButton)?.keyEquivalent = "\r"
-        (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
-        if let parent {
-            panel.setFrameOrigin(NSPoint(x: parent.frame.midX - panel.frame.width / 2, y: parent.frame.midY - panel.frame.height / 2))
-        } else {
-            panel.center()
-        }
+        page.setDefaultKeys()
+        panel.center(on: parent)
         var ok = false
         setClose { result in
             ok = result

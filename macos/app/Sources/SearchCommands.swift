@@ -771,10 +771,7 @@ final class ReplaceRunningPanel: NSObject {
     private func show() -> Bool {
         guard let definition = PropDialogs.load("GrepDialogs")?.dialog("IDD_REPLACERUNNING") else { return false }
         let page = PropPage(definition: definition)
-        let window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled], backing: .buffered, defer: false)
-        window.title = definition.name
-        window.contentView = page.view
-        window.isReleasedWhenClosed = false
+        let window = page.makePanel(title: definition.name, deferred: false)
         window.isFloatingPanel = true
         (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
         page.onButton = { [weak self] id in

@@ -39,11 +39,7 @@ final class WindowListDialog: NSObject, NSWindowDelegate {
     init?(dialogID: String = "IDD_WINLIST") {
         guard let definition = PropDialogs.load("EditSupportDialogs")?.dialog(dialogID) else { return nil }
         page = PropPage(definition: definition)
-        window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled, .closable, .resizable],
-                         backing: .buffered, defer: true)
-        window.title = definition.name
-        window.contentView = page.view
-        window.isReleasedWhenClosed = false
+        window = page.makePanel(title: definition.name, styleMask: [.titled, .closable, .resizable])
         window.hidesOnDeactivate = false
         window.identifier = NSUserInterfaceItemIdentifier("WindowListDialog")
         window.contentMinSize = page.view.frame.size	// 原版 OnMinMaxInfo：最初の大きさより小さくしない

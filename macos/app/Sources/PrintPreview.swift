@@ -469,8 +469,7 @@ final class PrintPreviewController: NSObject {
         }
         layOutBar()
         // 「印刷」は既定のボタン（原版 IDOK）、「戻る」は Esc（IDCANCEL）
-        (page.control("IDOK") as? NSButton)?.keyEquivalent = "\r"
-        (page.control("IDCANCEL") as? NSButton)?.keyEquivalent = "\u{1b}"
+        page.setDefaultKeys()
         page.onButton = { [weak self] id in self?.buttonPressed(id) }
         page.onChange = { [weak self] id in
             if id == "IDC_CHECK_ANTIALIAS" { self?.antialiasChanged() }

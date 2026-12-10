@@ -59,11 +59,7 @@ final class ProfileManagerDialog: NSObject, NSWindowDelegate {
     init?(dialogID: String = "IDD_PROFILEMGR") {
         guard let definition = PropDialogs.load("EditSupportDialogs")?.dialog(dialogID) else { return nil }
         page = PropPage(definition: definition)
-        window = NSPanel(contentRect: NSRect(origin: .zero, size: page.view.frame.size), styleMask: [.titled, .closable],
-                         backing: .buffered, defer: true)
-        window.title = definition.name
-        window.contentView = page.view
-        window.isReleasedWhenClosed = false
+        window = page.makePanel(title: definition.name, styleMask: [.titled, .closable])
         window.identifier = NSUserInterfaceItemIdentifier("ProfileManagerDialog")
         super.init()
         window.delegate = self
