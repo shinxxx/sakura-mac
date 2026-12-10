@@ -43,20 +43,17 @@ final class TabBarView: NSView, WindowBarSizing {
         var minWidthMulti: CGFloat = 100
 
         static var current: Settings {
-            func int(_ key: String, _ fallback: Int = 0) -> Int {
-                Int(EditorCore.commonSetting(section: "Common", key: key)?.trimmingCharacters(in: .whitespaces) ?? "") ?? fallback
-            }
             var s = Settings()
-            s.atBottom = int("eTabPosition") == 1
-            s.sameWidth = int("bSameTabWidth") != 0
-            s.showIcon = int("bDispTabIcon") != 0
-            s.closeButton = int("bDispTabClose")
-            s.multiLine = int("bTabMultiLine") != 0
-            s.wheelSwitch = int("bChgWndByWheel") != 0
-            s.group = int("bDispTabWndMultiWin") == 0
-            s.maxWidth = CGFloat(max(1, int("nTabMaxWidth", 200)))
-            s.minWidth = CGFloat(max(1, int("nTabMinWidth", 60)))
-            s.minWidthMulti = CGFloat(max(1, int("nTabMinWidthOnMulti", 100)))
+            s.atBottom = Ini.common.int("eTabPosition", default: 0) == 1
+            s.sameWidth = Ini.common.bool("bSameTabWidth")
+            s.showIcon = Ini.common.bool("bDispTabIcon")
+            s.closeButton = Ini.common.int("bDispTabClose", default: 0)
+            s.multiLine = Ini.common.bool("bTabMultiLine")
+            s.wheelSwitch = Ini.common.bool("bChgWndByWheel")
+            s.group = Ini.common.int("bDispTabWndMultiWin", default: 0) == 0
+            s.maxWidth = CGFloat(max(1, Ini.common.int("nTabMaxWidth", default: 200)))
+            s.minWidth = CGFloat(max(1, Ini.common.int("nTabMinWidth", default: 60)))
+            s.minWidthMulti = CGFloat(max(1, Ini.common.int("nTabMinWidthOnMulti", default: 100)))
             return s
         }
     }
@@ -372,7 +369,7 @@ final class TabBarView: NSView, WindowBarSizing {
     func listMenu(paths: Bool, switchable: Bool = false, showOthers: Bool = false) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        let sorted = EditorCore.commonSetting(section: "Common", key: "bSortTabList") == "1"
+        let sorted = Ini.common.bool("bSortTabList")
         func title(_ tab: Tab) -> String { paths && !tab.path.isEmpty ? tab.path : tab.title }
         func ordered(_ list: [Tab]) -> [Tab] {
             sorted ? list.sorted { (title($0) as NSString).localizedStandardCompare(title($1)) == .orderedAscending } : list
@@ -429,7 +426,7 @@ final class TabBarView: NSView, WindowBarSizing {
             if case .tab(let id)? = listChoice { chosen = id }
             break
         }
-        if switchable { _ = EditorCore.setCommonSetting(full ? "1" : "0", section: "Common", key: "bTab_ListFull") }
+        if switchable { Ini.common.set("bTab_ListFull", full) }
         if let chosen { onSelect?(chosen) }
     }
 

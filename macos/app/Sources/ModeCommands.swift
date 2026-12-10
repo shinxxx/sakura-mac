@@ -33,7 +33,7 @@ extension EditorTextView {
     }
 
     /// 第 72 步（差異表 16）：共通設定『全般』の「カーソル形状」が MS-DOS 風か（原版 m_nCaretType 1）
-    var isDosCaret: Bool { Int(EditorCore.cachedCommonSetting("nCaretType") ?? "") == 1 }	// 第 81 步：描画のたびに読むので覚えておく
+    var isDosCaret: Bool { Int(Ini.cachedCommon("nCaretType") ?? "") == 1 }	// 第 81 步：描画のたびに読むので覚えておく
 
     /// 描くキャレットの枠（原版 CCaret::ShowEditCaret）。Windows 風：挿入は幅 2、上書きは一字の幅。
     /// MS-DOS 風：幅は一字、高さは挿入で半分・上書きで全部（下寄せ）

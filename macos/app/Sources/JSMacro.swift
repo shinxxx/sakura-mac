@@ -153,7 +153,7 @@ final class JSMacroRunner {
     private func waitForScript() {
         let start = Date()
         var lastModalRun = Date.distantPast
-        let timer = max(0, Int(EditorCore.commonSetting(section: "Macro", key: "nMacroCancelTimer") ?? "") ?? 0)
+        let timer = max(0, Ini.macro.int("nMacroCancelTimer", default: 0))
         var session: NSApplication.ModalSession?
         var canceledAt: Date?
         // 実行ループは入力元がないとすぐ戻るので、何もしないタイマーを置く

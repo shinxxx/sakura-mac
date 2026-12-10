@@ -66,10 +66,10 @@ extension EditorTextView {
 
     /// ファイルを開く（原版 CEditWnd::OnDropFiles）
     func openDroppedFiles(_ urls: [URL]) {
-        let closeAndOpen = GrepDialogController.commonBool("bDropFileAndClose")
+        let closeAndOpen = Ini.common.bool("bDropFileAndClose")
         var files = urls
         if closeAndOpen { files = Array(files.prefix(1)) }	// ファイルをドロップしたときは閉じて開く
-        let maxCount = GrepDialogController.commonInt("nDropFileNumMax")
+        let maxCount = Ini.common.int("nDropFileNumMax", default: 0)
         if maxCount > 0 && files.count > maxCount { files = Array(files.prefix(maxCount)) }	// 一度にドロップ可能なファイル数
         window?.makeKeyAndOrderFront(nil)
         for url in files {

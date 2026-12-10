@@ -68,8 +68,8 @@ final class TagJumpListDialogController: NSObject, NSWindowDelegate, NSComboBoxD
             page.setChecked("IDC_CHECK_ICASE", false)
             page.setChecked("IDC_CHECK_ANYWHERE", false)
         } else {
-            page.setChecked("IDC_CHECK_ICASE", Self.otherBool("m_bTagJumpICase"))
-            page.setChecked("IDC_CHECK_ANYWHERE", Self.otherBool("m_bTagJumpAnyWhere"))
+            page.setChecked("IDC_CHECK_ICASE", Ini.other.bool("m_bTagJumpICase"))
+            page.setChecked("IDC_CHECK_ANYWHERE", Ini.other.bool("m_bTagJumpAnyWhere"))
             let history = EditorCore.tagJumpKeywordHistory
             page.setItems("IDC_KEYWORD", history, selected: -1)
             if keyword.isEmpty, let first = history.first { keyword = first }
@@ -80,8 +80,6 @@ final class TagJumpListDialogController: NSObject, NSWindowDelegate, NSComboBoxD
         updateData(initial: true)
         if !isDirect { startTimer(Self.timerDelayShort) }	// 最初は規定時間待たない
     }
-
-    static func otherBool(_ key: String) -> Bool { (EditorCore.commonSetting(section: "Other", key: key) ?? "0") != "0" }
 
     /// 一覧を作り直す（原版 UpdateData）
     func updateData(initial: Bool) {
@@ -107,8 +105,8 @@ final class TagJumpListDialogController: NSObject, NSWindowDelegate, NSComboBoxD
     private func getData() -> Bool {
         let index = page.list("IDC_LIST_TAGJUMP")?.selectedRow ?? -1
         if !isDirect {
-            _ = EditorCore.setCommonSetting(icase ? "1" : "0", section: "Other", key: "m_bTagJumpICase")
-            _ = EditorCore.setCommonSetting(partial ? "1" : "0", section: "Other", key: "m_bTagJumpAnyWhere")
+            Ini.other.set("m_bTagJumpICase", icase)
+            Ini.other.set("m_bTagJumpAnyWhere", partial)
             guard index >= 0 && index < search.items.count else { return false }
             keyword = page.text("IDC_KEYWORD")
             EditorCore.addTagJumpKeyword(keyword)

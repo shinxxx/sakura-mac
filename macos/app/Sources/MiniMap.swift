@@ -11,22 +11,18 @@ enum MiniMapSettings {
     static let key = "bDispMiniMap"
     static var isOn: Bool { WindowBarSettings.isOn(key) }
 
-    private static func intSetting(_ key: String) -> Int? {
-        Int(EditorCore.commonSetting(section: "Common", key: key)?.trimmingCharacters(in: .whitespaces) ?? "")
-    }
-
     /// 幅（原版 m_nMiniMapWidth、既定 150）
     static var width: CGFloat {
-        CGFloat(max(1, intSetting("nMiniMapWidth") ?? 150))
+        CGFloat(max(1, Ini.common.int("nMiniMapWidth") ?? 150))
     }
 
     /// 字の高さ（原版 m_nMiniMapFontSize：LOGFONT の lfHeight、既定 -2 = 2 ドット）
     static var fontSize: CGFloat {
-        CGFloat(max(1, abs(intSetting("nMiniMapFontSize") ?? -2)))
+        CGFloat(max(1, abs(Ini.common.int("nMiniMapFontSize") ?? -2)))
     }
 
     /// 字の描き方（原版 m_nMiniMapQuality：LOGFONT の lfQuality、既定 NONANTIALIASED_QUALITY = 3）
-    static var quality: Int { intSetting("nMiniMapQuality") ?? 3 }
+    static var quality: Int { Ini.common.int("nMiniMapQuality") ?? 3 }
 
     /// 1 行の高さ（原版：ミニマップのフォントの高さ。行間なし）。字の高さの 1.2 倍を切り上げ（2 ドットなら 3）
     static func lineHeight(fontSize: CGFloat) -> CGFloat {

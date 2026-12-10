@@ -32,8 +32,8 @@ final class KeywordTipWindow: NSPanel {
 
     /// キーワードヘルプのフォント（共通設定『支援』の「キーワードヘルプのフォント」。原版 m_lf_kh）
     static var font: NSFont {
-        let face = EditorCore.commonSetting(section: "Common", key: "khlfFaceName") ?? ""
-        let points = Int(EditorCore.commonSetting(section: "Common", key: "khps") ?? "") ?? 0
+        let face = Ini.common.string("khlfFaceName", default: "")
+        let points = Ini.common.int("khps", default: 0)
         if face.isEmpty || points <= 0 { return NSFont.systemFont(ofSize: NSFont.smallSystemFontSize) }
         return LogFontSetting.font(face: face, pointSize: points, bold: false, italic: false)
     }

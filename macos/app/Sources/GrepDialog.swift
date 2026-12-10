@@ -108,12 +108,6 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
         page.setItems(id, items, selected: -1)
     }
 
-    static func common(_ key: String) -> String { EditorCore.commonSetting(section: "Common", key: key) ?? "0" }
-    static func commonInt(_ key: String) -> Int { Int(common(key)) ?? 0 }
-    static func commonBool(_ key: String) -> Bool { common(key) != "0" }
-    static func setCommon(_ key: String, _ value: Int) { _ = EditorCore.setCommonSetting(String(value), section: "Common", key: key) }
-    static func setCommon(_ key: String, _ value: Bool) { setCommon(key, value ? 1 : 0) }
-
     // MARK: - 表示（原版 DoModal・OnInitDialog・SetData）
 
     private var subFolder = false
@@ -126,18 +120,18 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
 
     private func setData() {
         // DoModal：共通設定の値
-        subFolder = Self.commonBool("bGrepSubFolder")
+        subFolder = Ini.common.bool("bGrepSubFolder")
         searchOptions = EditorCore.searchSettings.options
-        charSet = Self.commonInt("nGrepCharSet")
-        outputLineType = Self.commonInt("bGrepOutputLine")
-        outputStyle = Self.commonInt("nGrepOutputStyle")
-        exceptFileRegexp = Self.commonBool("bGrepExceptFileRegexp")
+        charSet = Ini.common.int("nGrepCharSet", default: 0)
+        outputLineType = Ini.common.int("bGrepOutputLine", default: 0)
+        outputStyle = Ini.common.int("nGrepOutputStyle", default: 0)
+        exceptFileRegexp = Ini.common.bool("bGrepExceptFileRegexp")
         if isReplace {
-            backup = Self.commonBool("bGrepBackup")
+            backup = Ini.common.bool("bGrepBackup")
         } else {
-            state.fileOnly = Self.commonBool("bGrepOutputFileOnly")
-            state.baseFolder = Self.commonBool("bGrepOutputBaseFolder")
-            state.separateFolder = Self.commonBool("bGrepSeparateFolder")
+            state.fileOnly = Ini.common.bool("bGrepOutputFileOnly")
+            state.baseFolder = Ini.common.bool("bGrepOutputBaseFolder")
+            state.separateFolder = Ini.common.bool("bGrepSeparateFolder")
         }
         let defaults = GrepCore.dialogDefaults()
         if state.file.isEmpty { state.file = defaults["file"] ?? "" }
@@ -146,7 +140,7 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
         if state.excludeFolder.isEmpty { state.excludeFolder = defaults["excludeFolder"] ?? "" }
 
         // OnInitDialog：カレントフォルダーが初期値
-        if (state.folder.isEmpty || Self.commonBool("bGrepDefaultFolder")) && !currentFilePath.isEmpty {
+        if (state.folder.isEmpty || Ini.common.bool("bGrepDefaultFolder")) && !currentFilePath.isEmpty {
             state.folder = (currentFilePath as NSString).deletingLastPathComponent
         }
 
@@ -202,7 +196,7 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
         page.setChecked("IDC_CHECK_BASE_PATH", state.baseFolder)
         page.setChecked("IDC_CHECK_SEP_FOLDER", state.separateFolder)
         page.setChecked("IDC_CHK_EXCLUDE_FILE_REGEXP", exceptFileRegexp)
-        page.setChecked("IDC_CHK_DEFAULTFOLDER", Self.commonBool("bGrepDefaultFolder"))
+        page.setChecked("IDC_CHK_DEFAULTFOLDER", Ini.common.bool("bGrepDefaultFolder"))
         if isReplace {
             page.setEnabled("IDC_CHK_FROMTHISTEXT", false)	// Grep置換 は編集中のテキストを対象にできない
             page.setEnabled("IDC_COMBO_TEXT2", true)
@@ -268,7 +262,7 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
                 page.appendTaggedItems("IDC_COMBO_CHARSET", EditorCore.codePageChoices.map { (value: $0.encoding, title: $0.name) }, selectedValue: nil)
             }
         case "IDC_CHK_DEFAULTFOLDER":
-            Self.setCommon("bGrepDefaultFolder", page.isChecked(id))
+            Ini.common.set("bGrepDefaultFolder", page.isChecked(id))
         case "IDC_RADIO_OUTPUTSTYLE3":
             page.setEnabled("IDC_CHECK_BASE_PATH", false)
             page.setEnabled("IDC_CHECK_SEP_FOLDER", false)
@@ -361,7 +355,7 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
                 return false
             }
             backup = page.isChecked("IDC_CHK_BACKUP")
-            Self.setCommon("bGrepBackup", backup)
+            Ini.common.set("bGrepBackup", backup)
         }
         subFolder = page.isChecked("IDC_CHK_SUBFOLDER")
         state.fromThisText = !isReplace && page.isChecked("IDC_CHK_FROMTHISTEXT")
@@ -398,15 +392,15 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
             state.excludeFolder = excludeFolder
         }
 
-        Self.setCommon("nGrepCharSet", charSet)
-        Self.setCommon("bGrepOutputLine", outputLineType)
-        Self.setCommon("nGrepOutputStyle", outputStyle)
+        Ini.common.set("nGrepCharSet", charSet)
+        Ini.common.set("bGrepOutputLine", outputLineType)
+        Ini.common.set("nGrepOutputStyle", outputStyle)
         if !isReplace {
-            Self.setCommon("bGrepOutputFileOnly", state.fileOnly)
-            Self.setCommon("bGrepOutputBaseFolder", state.baseFolder)
-            Self.setCommon("bGrepSeparateFolder", state.separateFolder)
+            Ini.common.set("bGrepOutputFileOnly", state.fileOnly)
+            Ini.common.set("bGrepOutputBaseFolder", state.baseFolder)
+            Ini.common.set("bGrepSeparateFolder", state.separateFolder)
         }
-        Self.setCommon("bGrepExceptFileRegexp", exceptFileRegexp)
+        Ini.common.set("bGrepExceptFileRegexp", exceptFileRegexp)
 
         // 沙盒：検索場所の権限（原版には無い。OK の前に、権限の無いフォルダーは許可を求める）
         if !state.fromThisText && !folder.isEmpty {
@@ -445,7 +439,7 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
             GrepCore.addHistory(check.folders, kind: .folder)
             GrepCore.addHistory(excludeFile, kind: .excludeFile)
             GrepCore.addHistory(excludeFolder, kind: .excludeFolder)
-            Self.setCommon("bGrepSubFolder", subFolder)
+            Ini.common.set("bGrepSubFolder", subFolder)
         }
         if isReplace {
             if (state.text2 as NSString).length < 260 { EditorCore.addReplaceKey(state.text2) }

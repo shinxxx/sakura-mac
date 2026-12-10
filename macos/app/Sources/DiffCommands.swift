@@ -41,8 +41,8 @@ final class DiffDialogController: NSObject, NSWindowDelegate {
     }
     /// 原版 m_pShareData->m_nDiffFlgOpt（sakura.ini の [Other] nDiffFlgOpt）
     static var lastFlags: Int {
-        get { Int(EditorCore.commonSetting(section: "Other", key: "nDiffFlgOpt") ?? "0") ?? 0 }
-        set { _ = EditorCore.setCommonSetting(String(newValue), section: "Other", key: "nDiffFlgOpt") }
+        get { Ini.other.int("nDiffFlgOpt", default: 0) }
+        set { Ini.other.set("nDiffFlgOpt", newValue) }
     }
 
     let page: PropPage
@@ -299,7 +299,7 @@ final class CompareDialogController: NSObject, NSWindowDelegate {
         }
         page.list("IDC_LIST_FILES")?.setRows(entries.map { [$0.label] })
         page.list("IDC_LIST_FILES")?.select(selIndex)
-        page.setChecked("IDC_CHECK_TILE_H", GrepDialogController.commonBool("bCompareAndTileHorz"))
+        page.setChecked("IDC_CHECK_TILE_H", Ini.common.bool("bCompareAndTileHorz"))
     }
 
     private func buttonClicked(_ id: String) {
@@ -443,7 +443,7 @@ extension EditorTextView {
     @objc func compareFiles(_ sender: Any?) {
         guard !hasMarkedText(), let dialog = CompareDialogController(view: self), dialog.run(parent: window),
               let target = dialog.target else { return }
-        GrepDialogController.setCommon("bCompareAndTileHorz", dialog.tileHorizontally)
+        Ini.common.set("bCompareAndTileHorz", dialog.tileHorizontally)
         var mine = EditorPosition(), theirs = EditorPosition()
         let different = document.compare(with: target.document, from: caret, otherFrom: target.view.caret, mine: &mine, theirs: &theirs)
         // 比較後、左右に並べて表示

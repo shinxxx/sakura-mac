@@ -109,7 +109,7 @@ final class KeyMacroRecorder {
     /// マクロ用フォルダー（共通設定 Folders の szMACROFOLDER。相対パスは設定ファイルのフォルダーから。原版 GetInidirOrExedir）
     static var macroFolder: String {
         let iniDir = (EditorCore.settingsFilePath as NSString).deletingLastPathComponent
-        let folder = EditorCore.commonSetting(section: "Folders", key: "szMACROFOLDER") ?? ""
+        let folder = Ini.folders.string("szMACROFOLDER", default: "")
         // 空・Windows のパス（インポートした設定）は設定ファイルのフォルダー
         if folder.isEmpty || folder.contains("\\") || folder.contains(":") { return iniDir }
         if folder.hasPrefix("/") { return folder }

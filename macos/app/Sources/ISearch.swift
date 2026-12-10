@@ -116,7 +116,7 @@ extension EditorTextView {
 
     /// Migemo の辞書のフォルダー（原版 CMigemo::migemo_load_all：空のときは sakura.ini のフォルダーの dict、相対パスは sakura.ini から）
     static var migemoDictionaryFolder: String {
-        let setting = EditorCore.commonSetting(section: "Common", key: "szMigemoDict") ?? ""
+        let setting = Ini.common.string("szMigemoDict", default: "")
         let iniFolder = (EditorCore.settingsFilePath as NSString).deletingLastPathComponent
         if setting.isEmpty { return (iniFolder as NSString).appendingPathComponent("dict") }
         if setting.hasPrefix("/") { return setting }

@@ -576,7 +576,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 72 步（差異表 20）：共通設定『ウィンドウ』の「水平スクロールバー」（原版 m_bScrollBarHorz）。OFF なら横のスクロールバーを出さない
     func applyHorizontalScrollerSetting() {
         guard let scrollView = enclosingScrollView, !(scrollView is MiniMapScrollView) else { return }
-        let show = EditorCore.commonSetting(section: "Common", key: "bScrollBarHorz") != "0"
+        let show = Ini.common.bool("bScrollBarHorz", default: true)
         if scrollView.hasHorizontalScroller != show { scrollView.hasHorizontalScroller = show }
     }
 
@@ -664,7 +664,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 72 步（差異表 17）：窓口を有効にするクリックでもキャレットを動かす（原版の既定）。
     /// 共通設定『全般』の「マウスクリックでのアクティブ化ではカーソルを移動しない」が ON なら、そのクリックは窓口を有効にするだけ（原版 WM_MOUSEACTIVATE の MA_ACTIVATEANDEAT）
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-        !GrepDialogController.commonBool("NoCaretMoveByActivation")
+        !Ini.common.bool("NoCaretMoveByActivation")
     }
     override var acceptsFirstResponder: Bool { true }
     override var isOpaque: Bool { true }
@@ -919,7 +919,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 共通設定『ウィンドウ』の「行番号とテキストの隙間」（sakura.ini nLineNumberRightSpace）
     static func readLineNumberRightSpace() -> CGFloat {
-        CGFloat(min(32, max(0, GrepDialogController.commonInt("nLineNumberRightSpace"))))
+        CGFloat(min(32, max(0, Ini.common.int("nLineNumberRightSpace", default: 0))))
     }
 
     func lineTop(_ row: Int) -> CGFloat {
@@ -2568,7 +2568,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         beginMouseSelection(at: convert(event.locationInWindow, from: nil), flags: event.modifierFlags)
         mouseTracking = false
         // 第 43 步：Grep の窓口でダブルクリックしたらタグジャンプ（共通設定「ダブルクリックでタグジャンプ」。原版 OnLBUTTONDBLCLK）
-        if event.clickCount == 2 && (isGrepMode || isOutputMode) && GrepDialogController.commonBool("bGTJW_LDBLCLK") {	// 第 63 步：アウトプットも（原版 OnLBUTTONDBLCLK）
+        if event.clickCount == 2 && (isGrepMode || isOutputMode) && Ini.common.bool("bGTJW_LDBLCLK") {	// 第 63 步：アウトプットも（原版 OnLBUTTONDBLCLK）
             selectionAnchor = nil
             tagJump(close: false)
         }
@@ -2608,7 +2608,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// クリックした所が URL（URL の色の部分）なら URL 全体を選択する
     func selectClickedURL() {
         let clicks = NSApp.currentEvent.map { [.leftMouseDown, .leftMouseUp].contains($0.type) ? $0.clickCount : 1 } ?? 1
-        guard clicks <= 1, GrepDialogController.commonBool("bSelectClickedURL"),
+        guard clicks <= 1, Ini.common.bool("bSelectClickedURL"),
               caretLayoutOverride == nil, caret.line < document.lineCount else { return }
         let column = caret.column
         guard let run = document.syntaxColors(line: caret.line).first(where: { $0.color == .url && $0.from <= column && column < $0.to }) else { return }
@@ -2728,7 +2728,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// （原版 Command_WCHAR → DelCharForOverwrite の bEol → Command_DELETE）、2 字目からはつながった文字を上書きする。取り消しは 1 回
     func insertBeyondLineEnd(_ text: String, at o: EditorLayoutPosition) -> EditorLayoutPosition {
         let units = Array(text.utf16)
-        guard !document.insertMode, !GrepDialogController.commonBool("bNotOverWriteCRLF"), let first = units.first,
+        guard !document.insertMode, !Ini.common.bool("bNotOverWriteCRLF"), let first = units.first,
               first != 0x0A, first != 0x0D else {
             return document.insert(text, atLayout: o)
         }
@@ -3048,7 +3048,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         var newBox = box
         // 第 72 步（差異表 23）：共通設定『編集』の「矩形入力で選択範囲を削除する」：上書きモードなら先に矩形の中を消す
         // （原版 Command_INDENT の m_bOverWriteBoxDelete。範囲はそのまま）
-        let deleteFirst = !document.insertMode && GrepDialogController.commonBool("bOverWriteBoxDelete")
+        let deleteFirst = !document.insertMode && Ini.common.bool("bOverWriteBoxDelete")
         // 第 83 步：キャレットは新しい矩形の左上のレイアウト位置（行末より右・文字の途中でもそのまま。原版 MoveCursor( rcSel.GetFrom() )）
         document.beginEdit()
         if deleteFirst {
@@ -3107,7 +3107,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// Enter（原版 Command_WCHAR の改行）：选择范围删除后，插入输入用的换行符和オートインデント
     override func insertNewline(_ sender: Any?) {
         // 第 43 步：Grep の窓口ではタグジャンプ（共通設定「エンターキーでタグジャンプ」。Ctrl+Enter は閉じてタグジャンプ。原版 TranslateCommand_grep）
-        if isGrepMode && GrepDialogController.commonBool("bGTJW_RETURN") {
+        if isGrepMode && Ini.common.bool("bGTJW_RETURN") {
             tagJump(close: NSApp.currentEvent?.modifierFlags.contains(.control) == true)
             return
         }

@@ -66,13 +66,8 @@ final class FileTreeDialogController: NSObject {
     /// 設定を読む（デフォルト設定ファイルは設定で選んだときの書签で読む）
     static func loadSetting(typeIndex: Int, folder: String) -> FileTreeSetting {
         FolderAccess.shared.startAccess(path: folder)
-        let name = EditorCore.commonSetting(section: Self.section(typeIndex), key: "szFileTreeProjectIni") ?? ""
+        let name = OutlineDockSettings.section(typeIndex: typeIndex).string("szFileTreeProjectIni", default: "")
         return BookmarkStore.settingFiles.withAccess(path: name) { FileTreeCore.load(typeIndex: typeIndex, folder: folder) }
-    }
-
-    /// 設定の項目のセクション（原版 ProfDockSet：ドッキング配置が「タイプ別」ならタイプ別設定）
-    static func section(_ typeIndex: Int) -> String {
-        OutlineDockSettings.useType ? "Types(\(typeIndex))" : "Common"
     }
 
     func runModal(parent: NSWindow? = nil) -> Bool {

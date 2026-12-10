@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 第 72 步（差異表 29）：サクラエディタの全終了（⌘Q・F_EXITALL）の確認（共通設定『全般』の「終了時の確認をする」bExitConfirm。
     /// 原版 CControlTray::TerminateApplication：編集の窓口があるときに STR_TRAY_EXITALL）
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard EditorCore.isStarted, GrepDialogController.commonBool("bExitConfirm"),
+        guard EditorCore.isStarted, Ini.common.bool("bExitConfirm"),
               !EditorTextView.openDocuments().isEmpty else { return .terminateNow }
         return EditorTextView.confirmCloseAll(EditorCore.resourceString(34305)) ? .terminateNow : .terminateCancel
     }

@@ -58,7 +58,7 @@ extension EditorTextView {
     /// 第 72 步（差異表 10）：編集できるか（原版 CEditDoc::IsEditable）。ビューモードでなく、
     /// 上書き禁止（読み取り専用のファイル）で共通設定「上書き禁止検出時は編集禁止にする」のときでもない
     var isDocumentEditable: Bool {
-        !document.viewMode && !(document.unwritable && GrepDialogController.commonBool("bUneditableIfUnwritable"))
+        !document.viewMode && !(document.unwritable && Ini.common.bool("bUneditableIfUnwritable"))
     }
 
     /// ビューモード（F_VIEWMODE。原版 Command_VIEWMODE）：反転してタイトルを更新。Mac 版はファイルをロックしないので排他制御はない

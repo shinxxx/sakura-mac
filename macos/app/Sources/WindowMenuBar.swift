@@ -121,7 +121,7 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
 
     /// 共通設定『メインメニュー』「()付きでアクセスキーを表示」（bKeyParentheses。原版 m_bMainMenuKeyParentheses）
     static var keyParentheses: Bool {
-        (Int(EditorCore.commonSetting(section: "MainMenu", key: "bKeyParentheses")?.trimmingCharacters(in: .whitespaces) ?? "") ?? 1) != 0
+        Ini.mainMenu.bool("bKeyParentheses", default: true)
     }
 
     /// 表示する文字（原版 CKeyBind::MakeMenuLabel の結果から & を除いたもの。Windows 版は Alt を押すまで下線を出さない）：

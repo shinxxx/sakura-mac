@@ -44,7 +44,7 @@ final class SakuraDocumentController: NSDocumentController {
         }
         // 第 72 步（差異表 28）：Finder・open コマンドから開くファイルは、設定により新しいウインドウ（新しいグループ）で開く
         // （原版 CControlTray の OpenNewEditor(..., m_bNewWindow)）
-        let external = Self.isExternalOpen && document(for: url) == nil && TabGroup.isGrouping && GrepDialogController.commonBool("bNewWindow")
+        let external = Self.isExternalOpen && document(for: url) == nil && TabGroup.isGrouping && Ini.common.bool("bNewWindow")
         if external { TabGroup.model.newGroupForNextWindow = true }
         let key = SakuraDocument.encodingKey(url)
         // 第 63 步：起動のときに Finder・open から開いたファイルにもコマンドライン引数の指定を使う（引数のファイルは LaunchOptions が使う）
@@ -82,12 +82,12 @@ final class SakuraDocumentController: NSDocumentController {
             var isDirectory: ObjCBool = false
             return fileManager.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
         }
-        switch GrepDialogController.commonInt("eOpenDialogDir") {
+        switch Ini.common.int("eOpenDialogDir", default: 0) {
         case 1:
             guard let path = EditorCore.recentFolders.map(\.path).first(where: isFolder) else { return nil }
             return URL(fileURLWithPath: path, isDirectory: true)
         case 2:
-            let path = (EditorCore.commonSetting(section: "Common", key: "szOpenDialogSelDir") ?? "") as NSString
+            let path = Ini.common.string("szOpenDialogSelDir", default: "") as NSString
             let expanded = path.expandingTildeInPath
             guard !expanded.isEmpty, isFolder(expanded) else { return nil }
             return URL(fileURLWithPath: expanded, isDirectory: true)

@@ -196,7 +196,7 @@ extension EditorTextView {
     func hokanDecide(key: Int?) -> Bool {
         if let key {
             let settings = [NSCarriageReturnCharacter: "bHokanKey_RETURN", NSTabCharacter: "bHokanKey_TAB", NSRightArrowFunctionKey: "bHokanKey_RIGHT"]
-            guard let setting = settings[key], GrepDialogController.commonBool(setting) else { return false }
+            guard let setting = settings[key], Ini.common.bool(setting) else { return false }
         }
         guard let word = hokanWindow?.selectedWord else { return false }
         hokanInsert(word)

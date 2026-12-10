@@ -40,13 +40,13 @@ final class FunctionKeyBarView: NSView, WindowBarSizing {
 
     /// グループのボタンの数（原版 m_nFUNCKEYWND_GroupNum。1〜12 以外は 4）
     static var groupNum: Int {
-        let n = Int(EditorCore.commonSetting(section: "Common", key: "nFUNCKEYWND_GroupNum") ?? "") ?? 4
+        let n = Ini.common.int("nFUNCKEYWND_GroupNum", default: 4)
         return (1...12).contains(n) ? n : 4
     }
 
     /// 位置：下（原版 m_nFUNCKEYWND_Place 1）
     static var atBottom: Bool {
-        (Int(EditorCore.commonSetting(section: "Common", key: "nFUNCKEYWND_Place") ?? "") ?? 1) != 0
+        Ini.common.bool("nFUNCKEYWND_Place", default: true)
     }
 
     let groupNum: Int

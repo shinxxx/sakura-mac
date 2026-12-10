@@ -389,7 +389,7 @@ enum MacroHost {
             guard let quote = arg(0) else {
                 return error(L10n.tr("引数(文字列)が指定されていません．", comment: "STR_ERR_DLGMACRO04"))
             }
-            EditorCore.setCommonSetting(quote, section: "Common", key: "szInyouKigou")
+            Ini.common.set("szInyouKigou", quote)
         case Code.textWrapMethod:
             // テキストの折り返し方法：0 折り返さない、1 指定桁、2 右端（原版 WRAP_NO_TEXT_WRAP 等）
             let commands = [0: 31141, 1: 31142, 2: 31143]
@@ -1165,7 +1165,7 @@ extension EditorTextView {
         v.readOnly = document.unwritable	// 第 72 步：${R?…$:上書き禁止$}（原版 CDocLocker::IsDocWritable）
         v.minimized = window?.isMiniaturized ?? false
         let now = Date()
-        let common = { (key: String) in EditorCore.commonSetting(section: "Common", key: key) ?? "" }
+        let common = { (key: String) in Ini.common.string(key, default: "") }
         if uses("d") { v.date = WindowsDateFormat.date(now, type: Int(common("nDateFormatType")) ?? 0, format: common("szDateFormat")) }
         if uses("t") { v.time = WindowsDateFormat.time(now, type: Int(common("nTimeFormatType")) ?? 0, format: common("szTimeFormat")) }
         if uses("D") || uses("T"), !document.path.isEmpty,
