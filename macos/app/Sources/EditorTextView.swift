@@ -3480,7 +3480,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 第 29 步（原版 IsFuncEnable：选择范围、「選択なしでコピーを可能にする」、剪贴板）
         case #selector(cut(_:)), #selector(copy(_:)):	// 第 83 步：起点と終点が同じ点の矩形選択も選択あり（原版 IsTextSelected）
             return !hasMarkedText() && (hasSelection || validBoxRange != nil || document.editSettings.copyWithoutSelection)
-        case #selector(paste(_:)), #selector(pasteAsBox(_:)):
+        case #selector(paste(_:)):	// 第 103 步：空の文字列も貼り付けられる（原版 IsEnablePaste はテキストの形式があるか）
+            return !hasMarkedText() && pasteboard.string(forType: .string) != nil
+        case #selector(pasteAsBox(_:)):
             return !hasMarkedText() && clipboardText != nil
         case #selector(delete(_:)), #selector(deleteBack(_:)), #selector(indentTab(_:)), #selector(unindentTab(_:)):
             return !hasMarkedText()
