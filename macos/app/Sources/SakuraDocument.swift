@@ -675,7 +675,7 @@ final class SakuraDocument: NSDocument {
 }
 
 /// 名前を付けて保存の結果（document:didSave:contextInfo:）を閉包で受ける（第 58 步）
-private final class SaveCallback: NSObject {
+final class SaveCallback: NSObject {
     let done: (Bool) -> Void
 
     init(_ done: @escaping (Bool) -> Void) {

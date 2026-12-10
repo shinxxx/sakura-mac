@@ -1151,7 +1151,10 @@ extension EditorTextView {
     func expandParameterView(for source: String?) -> ExpandParameterView {
         let uses = { (letter: Character) in source.map { $0.contains("$\(letter)") } ?? true }
         let v = ExpandParameterView()
-        if uses("C") { v.selectedText = hasSelection ? macroSelectedText : currentTextForSearch() }
+        // 第 103 步：$C は原版 GetCurrentTextForSearch（bStripMaxPath = true）：最初の改行まで、最長 259 字（_MAX_PATH - 1）
+        if uses("C") {
+            v.selectedText = Self.limitStringLength(Self.firstLine(hasSelection ? macroSelectedText : currentTextForSearch()), 259)
+        }
         v.caret = caretLogicRaw	// 第 66 步：$x・$y は原版 GetCaretLogicPos（行末より右のこともある）
         v.grepMode = sakuraDocument?.isGrepMode ?? false
         v.outputMode = sakuraDocument?.isOutputMode ?? false	// 第 63 步：$w アウトプットウィンドウ

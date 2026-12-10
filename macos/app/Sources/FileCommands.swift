@@ -125,7 +125,58 @@ extension SakuraDocument {
 
     /// 保存的确认（原版 CEditDoc::OnFileClose）之后执行 then。取消时什么也不做
     func confirmClose(then: @escaping () -> Void) {
+        // 第 103 步：マクロの実行中は原版と同じくモーダルで聞き、答えが出て（保存が終わって）から戻る。
+        // マクロの次の命令は閉じた後の文書で続く（原版 CEditDoc::OnFileClose の MYMESSAGEBOX）
+        if MacroHost.isRunningMacro, grepRunner == nil, !isGrepMode, !isOutputMode, !editor.viewMode, isDocumentEdited {
+            if macroConfirmClose() { then() }
+            return
+        }
         CloseConfirmation(then: then).ask(self)
+    }
+
+    /// 第 103 步：マクロ実行中の閉じる前の保存確認（原版 OnFileClose。ビューモード・Grep は今まで通り）。
+    /// 文字コードセットだけ変わったときは STR_CHANGE_CHARSET、ほかは STR_ERR_DLGEDITDOC31。はい＝保存（無題は名前を付けて）して閉じる、
+    /// いいえ＝保存しないで閉じる、キャンセル＝閉じない。閉じてよければ true
+    func macroConfirmClose() -> Bool {
+        let title = fileURL.map { Self.displayPath($0.path) } ?? (displayName ?? "")
+        let id = editor.isEncodingChanged ? 34871 : 34329	// STR_CHANGE_CHARSET、STR_ERR_DLGEDITDOC31
+        let message = String(format: EditorTextView.printfToCocoa(EditorCore.resourceString(id)), title)
+        windowControllers.first?.window?.bringToUser()
+        switch Self.macroCloseQuestion(message) {
+        case 6:	// IDYES
+            return saveAndWait()
+        case 7:	// IDNO
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// 第 103 步：マクロ実行中の保存確認（はい・いいえ・キャンセル。戻り値は IDYES 6・IDNO 7・IDCANCEL 2）。単体テストで差し替える
+    static var macroCloseQuestion: (String) -> Int = { message in
+        let box = MacroHost.messageBoxAlert(message, 0x23)	// MB_YESNOCANCEL | MB_ICONQUESTION
+        box.alert.messageText = AboutPanel.appName
+        let index = box.alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        return box.results.indices.contains(index) ? box.results[index] : 2
+    }
+
+    /// 第 103 步：上書き保存（無題は名前を付けて保存）して、終わるまで待つ（保存前の確認・保存のダイアログのイベントも配る）。保存できたら true
+    func saveAndWait() -> Bool {
+        var finished = false
+        var saved = false
+        let callback = SaveCallback { didSave in
+            saved = didSave
+            finished = true
+        }
+        withExtendedLifetime(callback) {
+            save(withDelegate: callback, didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
+            while !finished {
+                if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
+                    NSApp.sendEvent(event)
+                }
+            }
+        }
+        return saved
     }
 
     /// 内容、文件名都清除，同一个窗口变成新文档（原版 CDocFileOperation::FileClose）
