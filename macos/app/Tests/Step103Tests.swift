@@ -56,6 +56,7 @@ final class Step103Tests: XCTestCase {
     }
 
     private func pos(_ line: Int, _ column: Int) -> EditorPosition { EditorPosition(line: line, column: column) }
+    private func str(_ p: EditorPosition) -> String { "\(p.line):\(p.column)" }
 
     private func expandC(_ view: EditorTextView) -> String {
         view.document.expandParameter("$C", view: view.expandParameterView(for: "$C"))
@@ -116,7 +117,7 @@ final class Step103Tests: XCTestCase {
         XCTAssertEqual("abc\nabc\ndef", view.document.text)
         XCTAssertTrue(document.isDocumentEdited, "原版：空の文字列でも Command_INSTEXT で変更あり")
         XCTAssertTrue(view.document.canUndo)
-        XCTAssertEqual(pos(2, 3), view.caret)
+        XCTAssertEqual("2:3", str(view.caret))
     }
 
     func testPasteEmptyClipboardDeletesSelection() throws {
@@ -134,7 +135,7 @@ final class Step103Tests: XCTestCase {
         XCTAssertEqual("abc\nabc\ndef", view.document.text, "原版：空の範囲を消す")
         XCTAssertTrue(document.isDocumentEdited)
         XCTAssertTrue(view.document.canUndo)
-        XCTAssertEqual(pos(0, 1), view.caret)
+        XCTAssertEqual("0:1", str(view.caret))
         XCTAssertFalse(view.selectingLock, "選択は解除")
     }
 
@@ -143,7 +144,7 @@ final class Step103Tests: XCTestCase {
         run(view, "MoveCursor(1, 2, 0);\r\nBeginSelect();\r\nDeleteBack();")
         XCTAssertEqual("abc\nabc\ndef", view.document.text)
         XCTAssertTrue(document.isDocumentEdited)
-        XCTAssertEqual(pos(0, 1), view.caret)
+        XCTAssertEqual("0:1", str(view.caret))
     }
 
     func testDeleteOnLockedSelectionWithWidthStillDeletes() throws {
