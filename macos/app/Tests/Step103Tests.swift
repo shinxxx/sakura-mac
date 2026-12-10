@@ -113,7 +113,8 @@ final class Step103Tests: XCTestCase {
         let (document, view) = try open(write("p1.txt", "abc\nabc\ndef"))
         view.setCaret(pos(2, 3))
         XCTAssertFalse(document.isDocumentEdited)
-        run(view, "SetClipboard(0, '');\r\nPaste();")
+        XCTAssertTrue(view.macroSetClipboard("", column: false, line: false))
+        run(view, "Paste();")
         XCTAssertEqual("abc\nabc\ndef", view.document.text)
         XCTAssertTrue(document.isDocumentEdited, "原版：空の文字列でも Command_INSTEXT で変更あり")
         XCTAssertTrue(view.document.canUndo)
@@ -123,7 +124,8 @@ final class Step103Tests: XCTestCase {
     func testPasteEmptyClipboardDeletesSelection() throws {
         let (_, view) = try open(write("p2.txt", "abcdef"))
         view.setSelection(from: pos(0, 1), to: pos(0, 3))
-        run(view, "SetClipboard(0, '');\r\nPaste();")
+        XCTAssertTrue(view.macroSetClipboard("", column: false, line: false))
+        run(view, "Paste();")
         XCTAssertEqual("adef", view.document.text, "選択は空の文字列で置き換わる")
     }
 
@@ -150,7 +152,7 @@ final class Step103Tests: XCTestCase {
     func testDeleteOnLockedSelectionWithWidthStillDeletes() throws {
         let (_, view) = try open(write("d3.txt", "abcdef"))
         run(view, "MoveCursor(1, 2, 0);\r\nBeginSelect();\r\nRight();\r\nRight();\r\nDelete();")
-        XCTAssertEqual("aef", view.document.text, "幅のある選択は今まで通り消す")
+        XCTAssertEqual("adef", view.document.text, "幅のある選択（b・c）は今まで通り消す")
     }
 
     func testDeleteWithoutSelectionStillDeletesCharacter() throws {
