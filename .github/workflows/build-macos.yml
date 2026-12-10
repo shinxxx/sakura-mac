@@ -104,6 +104,11 @@ on:
         description: 'Windows 原版の compare105-windows だけ動かす（第 105 步の対照を変えたとき）'
         type: boolean
         default: false
+      refresh_windows106:
+        # 第 106 步：Windows 原版の compare106-windows だけ動かして macos/tools/compare106/windows-reference を作り直す
+        description: 'Windows 原版の compare106-windows だけ動かす（第 106 步の対照を変えたとき）'
+        type: boolean
+        default: false
       mac_macros:
         # 第 69 步：compare69-mac で動かすマクロの名前の始め（Mac 版はマクロが遅いので、やり直すときは一部だけ動かせるように）
         description: 'compare69-mac で動かすマクロの名前の始め'
@@ -3707,6 +3712,171 @@ jobs:
           python3 macos/tools/compare104/compare104.py results/compare104-windows/macros results/compare104-mac/macros report104
           tar czf report104.tgz report104
           echo "==BEGIN compare64=="; base64 -w 120 report104.tgz; echo "==END compare64=="
+
+  # 第 106 步：文字ごとの単語の区切り（WindowsCompare106W）を Windows 原版と比べる
+  compare106-windows:
+    needs: check-encoding
+    if: github.event_name == 'workflow_dispatch' && (inputs.refresh_windows || inputs.refresh_windows106)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          New-Item -ItemType Directory -Force -Path compare106-windows | Out-Null
+          "$($rel.tagName) $($asset.name)" | Tee-Object compare106-windows/sakura-version.txt
+
+      - name: Macros
+        timeout-minutes: 100
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          $data = (New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\compare64-data").FullName
+          Copy-Item -Recurse -Force macos/app/Tests/MacroSamples/compare64-data/* $data
+          $iniDir = Split-Path $exe
+          foreach ($f in Get-ChildItem macos/app/Tests/MacroSamples -Filter 'WindowsCompare106*.js' | Sort-Object Name) {
+            $out = (New-Item -ItemType Directory -Force -Path "compare106-windows/macros/$($f.BaseName)").FullName
+            $js = [IO.File]::ReadAllText($f.FullName).Replace('%DATA%', $data.Replace('\', '\\')).Replace('%OUT%', $out.Replace('\', '\\'))
+            $tmp = Join-Path $env:RUNNER_TEMP $f.Name
+            [IO.File]::WriteAllText($tmp, $js, (New-Object System.Text.UTF8Encoding $false))
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            for ($try = 1; $try -le 2; $try++) {
+              Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
+              Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
+              # 既定の sakura.ini（第 69 步に保存した v2.4.3 の既定）に
+              # 頭の「// SAKURA-INI:」の設定があれば入れる（compare73 と同じ）
+              python macos/tools/compare73/apply_ini73.py macos/tools/compare69/windows-default.ini $f.FullName (Join-Path $iniDir 'sakura.ini')
+              if ($try -gt 1) { Get-ChildItem $out | Remove-Item -Recurse -Force }
+              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $tmp -OutDir $out -Minutes 4 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
+            }
+            # マクロごとの実行時間（sakura.exe の起動を含む。報告に書く）
+            Write-Host ("MACRO-TIME {0} {1:N1}s" -f $f.BaseName, $sw.Elapsed.TotalSeconds)
+          }
+
+      - name: Print result
+        if: always()
+        shell: bash
+        run: |
+          # 止まったところが分かるように progress.log も出す
+          tar czf compare106-windows.tgz --exclude='*.js' compare106-windows
+          echo "==BEGIN compare64=="; base64 -w 120 compare106-windows.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare106-windows
+          path: |
+            compare106-windows/*.txt
+            compare106-windows/macros/
+
+  compare106-mac:
+    needs: check-encoding
+    runs-on: macos-latest
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: macos/app
+        run: xcodegen generate
+
+      - name: Dump
+        # 第 106 步：マクロは WindowsCompare106W（文字ごとの単語の区切り：WordDeleteToEnd・WordDeleteToStart・SelectWord）の 1 本。
+        # 落ちたら DiagnosticReports の xctest の報告を出す
+        timeout-minutes: 45
+        working-directory: macos/app
+        run: |
+          set -o pipefail
+          xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build-for-testing | tail -5
+          ng=""
+          for m in 106W; do
+            if ! TEST_RUNNER_SAKURA_STEP64_DUMP=1 TEST_RUNNER_SAKURA_STEP64_MACROS=WindowsCompare$m \
+              TEST_RUNNER_SAKURA_STEP64_OUT="$GITHUB_WORKSPACE/compare106-mac" xcodebuild \
+                -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build \
+                CODE_SIGNING_ALLOWED=NO -only-testing:SakuraMacTests/Step64DumpTests/testMacros \
+                test-without-building | grep -E "STEP64|STEP73|Test Case|error|Restarting"; then
+              ng="$ng $m"
+              echo "::warning::WindowsCompare$m: test failed (crash?)"
+              for r in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -3); do
+                echo "=== $r"; head -c 60000 "$r"
+              done
+            fi
+          done
+          echo "failed:$ng"
+          # 落ちたマクロは compare106-report の summary に「Mac なし」と出る
+          ls "$GITHUB_WORKSPACE/compare106-mac/macros"
+
+      - name: Print result
+        if: always()
+        run: |
+          tar czf compare106-mac.tgz --exclude='*.js' compare106-mac
+          echo "==BEGIN compare64=="; base64 -b 120 -i compare106-mac.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare106-mac
+          path: compare106-mac/
+
+  compare106-report:
+    needs: [compare106-windows, compare106-mac]
+    if: always() && needs.compare106-mac.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Mac result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare106-mac
+          path: results/compare106-mac
+
+      - name: Download Windows result
+        if: needs.compare106-windows.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare106-windows
+          path: results/compare106-windows
+
+      - name: Compare
+        run: |
+          ls results
+          # 保存したデータと比べるのは Windows 版を動かさなかったときだけ（動かして失敗したら古いデータと比べない）
+          if [ "${{ needs.compare106-windows.result }}" = "failure" ] || [ "${{ needs.compare106-windows.result }}" = "cancelled" ]; then echo "::error::compare106-windows failed"; exit 1; fi
+          [ -d results/compare106-windows ] || cp -r macos/tools/compare106/windows-reference results/compare106-windows
+          python3 macos/tools/compare106/compare106.py results/compare106-windows/macros results/compare106-mac/macros report106
+          tar czf report106.tgz report106
+          echo "==BEGIN compare64=="; base64 -w 120 report106.tgz; echo "==END compare64=="
 
   # 第 105 步：Grep・Grep置換（macos/tools/compare105/cases.txt）を Windows 原版で動かす（refresh_windows105 のときだけ）
   compare105-windows:
