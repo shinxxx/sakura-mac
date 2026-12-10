@@ -3524,7 +3524,6 @@ jobs:
           tar czf report102.tgz report102
           echo "==BEGIN compare64=="; base64 -w 120 report102.tgz; echo "==END compare64=="
 
-  # 第 46 步：バックアップファイル名を官方发布的 sakura.exe で作り、Mac 版の核心库测试（MacBackupTest.BackupWindowsComparison）と同じ期待値と比べる
   compare104-windows:
     needs: check-encoding
     if: github.event_name == 'workflow_dispatch' && (inputs.refresh_windows || inputs.refresh_windows104)
