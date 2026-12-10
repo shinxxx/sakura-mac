@@ -295,6 +295,10 @@ endif()
 # ---------------------------------------------------------------------------
 add_library(sakura_core_api STATIC
   "${CMAKE_CURRENT_SOURCE_DIR}/api/SakuraCore.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/api/SakuraCoreSettings.cpp"  # 第 110 步：SakuraCore.cpp を機能ごとに分けた（設定の読み書き）
+  "${CMAKE_CURRENT_SOURCE_DIR}/api/SakuraCoreEdit.cpp"      # 同上（編集コマンド）
+  "${CMAKE_CURRENT_SOURCE_DIR}/api/SakuraCoreSearch.cpp"    # 同上（検索・置換・ジャンプ）
+  "${CMAKE_CURRENT_SOURCE_DIR}/api/SakuraCoreView.cpp"      # 同上（カーソル移動・モード・アウトライン・対括弧・補完・マクロ・印刷など）
   "${CMAKE_CURRENT_SOURCE_DIR}/api/OutlineView.cpp"    # 第 42 步：アウトライン解析的结果（原版 CDlgFuncList 的数据部分）
   "${CMAKE_CURRENT_SOURCE_DIR}/api/Grep.cpp"          # 第 43 步：Grep・Grep置換（原版 CGrepAgent::DoGrep 在别的线程运行）
   "${CMAKE_CURRENT_SOURCE_DIR}/api/FileTree.cpp"       # 第 43 步：ファイルツリー（原版 CDlgFuncList::SetTreeFile 等的数据部分）
