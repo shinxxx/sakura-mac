@@ -24,7 +24,7 @@ window.center(on: parent)
 ```
 
 - 20 个文件改用这几个写法，少了约 130 行。每处换之前和换之后做的事相同（只有 IDOK 或只有 IDCANCEL 的对话框不动，保持原样）。
-- 顺便删掉 3 个没有任何地方调用的函数：`EditorTextView.isEditorFont`、`FavoriteDialog.isFavoriteChecked`、`OutlineView.textFits`。
+- 顺便删掉 3 个没有任何地方调用的函数：`EditorTextView.isEditorFont`、`FavoriteDialog.isFavoriteChecked`、`OutlineTreeView.textFits`。
 
 ## 自动检查（`app/Tests/PropDialogPanelTests.swift`）
 
