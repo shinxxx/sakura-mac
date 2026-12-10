@@ -774,6 +774,9 @@ Text PrepareJScriptMacro(const Text& src)
 		if (isPunct(k + 1, u"(")) continue;
 		// 代入・オブジェクトのキーなどは変えない（「GetFilename = 1」「{ GetFilename: 1 }」）
 		if (isPunct(k + 1, u"=") && !(k + 2 < toks.size() && isPunct(k + 2, u"="))) continue;
+		// 第 104 步：オブジェクトのキー（「{ SJIStoJIS: 1, Undo: 2 }」。「{」か「,」の後ろで「:」の前）も変えない。
+		// 「a ? Undo : Redo」「case Undo:」は値なので変える
+		if (isPunct(k + 1, u":") && k >= 1 && (isPunct(k - 1, u"{") || isPunct(k - 1, u","))) continue;
 		out.append(src, copied, t.end - copied);
 		out += u"()";
 		copied = t.end;

@@ -319,6 +319,9 @@ TEST_F(MacMacroTest, PrepareJScriptMacro)
 		PrepareJScriptMacro(u"var Left = 1, Right = 2; function Up(Down) { return Down + Left; }\ntry {} catch (Copy) { Copy; }\nPaste;"));
 	// 代入の左辺は変えない、比較は変える
 	EXPECT_EQ(Text(u"if (GetCharCode() == 4) x = 1;"), PrepareJScriptMacro(u"if (GetCharCode == 4) x = 1;"));
+	// 第 104 步：オブジェクトのキーは変えない、三項演算子・case の値は変える
+	EXPECT_EQ(Text(u"var o = { SJIStoJIS: 1, Undo: \"x\" }; var v = a ? Undo() : Redo(); switch (x) { case GetCharCode(): break; }"),
+		PrepareJScriptMacro(u"var o = { SJIStoJIS: 1, Undo: \"x\" }; var v = a ? Undo : Redo; switch (x) { case GetCharCode: break; }"));
 	// 大文字小文字が違う名前は変えない（JavaScript の名前は区別する）
 	EXPECT_EQ(Text(u"getfilename;"), PrepareJScriptMacro(u"getfilename;"));
 	// 正規表現と割り算の区別
