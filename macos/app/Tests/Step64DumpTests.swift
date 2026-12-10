@@ -357,8 +357,9 @@ final class Step64DumpTests: XCTestCase {
         }
         var dialogs: [String] = []
         let saved = (MacroHost.showError, MacroHost.messageBox, MacroHost.inputBox, MacroHost.showWarning, JSMacroRunner.popup, EditorTextView.messageHandler,
-                     SakuraDocument.askUsePreviousEncoding)
+                     SakuraDocument.askUsePreviousEncoding, SakuraDocument.macroCloseQuestion)
         defer {
+            SakuraDocument.macroCloseQuestion = saved.7
             MacroHost.showError = saved.0; MacroHost.messageBox = saved.1; MacroHost.inputBox = saved.2
             MacroHost.showWarning = saved.3; JSMacroRunner.popup = saved.4; EditorTextView.messageHandler = saved.5
             SakuraDocument.askUsePreviousEncoding = saved.6
@@ -384,6 +385,11 @@ final class Step64DumpTests: XCTestCase {
                 format: "%@\n\nこのファイルを文字コード %@ で開こうとしていますが、前回は別の文字コード %@ で開かれています。\n前回と同じ文字コードを使いますか？\n\n・[はい(Y)]  ＝%@\n・[いいえ(N)]＝%@\n",
                 path, currentName, previousName, previousName, currentName)))
             return true
+        }
+        // 第 103 步：マクロの FileClose の保存確認（原版 OnFileClose の MB_YESNOCANCEL）。Windows の CI と同じく最初のボタン（はい）
+        SakuraDocument.macroCloseQuestion = { message in
+            dialogs.append("dialog=" + line(message))
+            return 6
         }
         MacroHost.showWarning = { message in dialogs.append("dialog=" + line(message)) }
         JSMacroRunner.popup = { text, _, title, _ in dialogs.append("dialog=" + line(text)); _ = title; return 1 }

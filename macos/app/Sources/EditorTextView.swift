@@ -1135,6 +1135,25 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return true
     }
 
+    /// 第 103 步：範囲選択の固定（BeginSelect）中の幅 0 の選択で Delete・BackSpace：原版は選択ありとして空の範囲を消す（DeleteData）。
+    /// 文字は消さないが取り消しの 1 歩になり変更あり、選択は解除。テキストのないところ（行末より右）なら選択の解除だけ。処理したら true
+    func deleteEmptyLockedSelection() -> Bool {
+        guard selection == nil, !isBoxSelection, selectingLock, !lockedSelectionCleared,
+              let a = selectionAnchorLayoutPosition else { return false }
+        let c = caretLayout
+        guard a.line == c.line && a.x == c.x else { return false }
+        let raw = caretLogicRaw
+        let at = caret
+        clearSelection()
+        if isEmptyArea(c) { return true }
+        document.beginEdit()
+        document.appendMoveCaret(raw)
+        document.insertEmpty(at: at)
+        document.endEdit()
+        textChanged()
+        return true
+    }
+
     /// 第 80 步：選択範囲を消す。キャレットが行末より右・文字の途中なら、取り消したらそのロジック位置へ
     /// （原版 DeleteData の CMoveCaretOpe(GetCaretLogicPos())）
     func deleteSelected(_ range: EditorRange) {
@@ -2813,6 +2832,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return String(utf16CodeUnits: utf16, count: end)
     }
 
+    /// 第 103 步：limit（UTF-16 の数）以内に切り詰める。サロゲートペアは分けない（原版 LimitStringLengthW）
+    static func limitStringLength(_ text: String, _ limit: Int) -> String {
+        let utf16 = Array(text.utf16)
+        guard utf16.count > limit else { return text }
+        var i = 0
+        while i < utf16.count {
+            let size = UTF16.isLeadSurrogate(utf16[i]) && i + 1 < utf16.count && UTF16.isTrailSurrogate(utf16[i + 1]) ? 2 : 1
+            if i + size > limit { break }
+            i += size
+        }
+        return String(utf16CodeUnits: utf16, count: i)
+    }
+
     /// 写进剪贴板（原版 MySetClipboardData）
     func setClipboard(_ text: String, column: Bool = false, line: Bool = false) {
         pasteboard.clearContents()
@@ -2876,7 +2908,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 編集 > 貼り付け（F_PASTE）。矩形复制的文字按矩形贴付，一行复制的文字贴在行首
     @objc func paste(_ sender: Any?) {
         guard !hasMarkedText() else { return }
-        guard var text = clipboardText else {
+        // 第 103 步：空の文字列も貼り付ける（原版 MyGetClipboardData はテキストがあれば空でも成功し、Command_INSTEXT で取り消しの 1 歩・変更あり）
+        guard var text = pasteboard.string(forType: .string) else {
             NSSound.beep()
             return
         }
@@ -2894,6 +2927,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         if settings.convertEolOnPaste {
             text = document.convertEolToNewLine(text)
+        }
+        if text.isEmpty {
+            macroInsertText("", recordEmpty: true)	// 第 103 步
+            return
         }
         insertClipboardText(text, linePaste: linePaste)
     }
@@ -3223,6 +3260,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         if deleteEmptyLayoutSelection(cut: false) { return }	// 第 80 步：行末より右だけの選択は消す文字がない（原版 DeleteData。code-review）
+        if deleteEmptyLockedSelection() { return }	// 第 103 步
         // 第 78 步：行末より右のキャレットでは消さずに左へ 1 桁（原版 Command_DELETE_BACK：Command_LEFT のあと、行末より右だったなら削除しない）
         if let o = caretLayoutOverride, isBeyondLineEnd(o) {
             layoutLeft(box: false)
@@ -3265,6 +3303,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         if deleteEmptyLayoutSelection(cut: false) { return }	// 第 80 步：行末より右だけの選択は消す文字がない（原版 DeleteData。code-review）
+        if deleteEmptyLockedSelection() { return }	// 第 103 步
         // 第 78 步：行末より右のキャレットでは空白で埋めてから改行を消す（原版 Command_DELETE → DeleteData）。
         // 第 80 步：改行のない行（最後の行・折り返し）では空白で埋めるだけ。折り返しで次の行があればその先頭の文字を消す
         if let o = caretLayoutOverride, isBeyondLineEnd(o) {
