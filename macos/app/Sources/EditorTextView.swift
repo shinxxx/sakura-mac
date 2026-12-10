@@ -2500,13 +2500,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         restartKeywordTipTimer()	// 第 44 步：キーを押したら辞書 Tip を消す
         // 第 55 步：キーを押したらオートスクロールを終わる（原版 HandleCommand：F_AUTOSCROLL 以外の命令）
         if autoScroll.mode != 0 && KeyCommands.command(for: event) != Self.autoScrollCode { autoScrollExit() }
-        if !hasMarkedText() && !passesKeyToInputMethod(event) {
-            if hokanHandleKey(event) { return }	// 第 44 步：補完ウィンドウの一覧の移動・決定
-            let code = KeyCommands.command(for: event)
-            hokanPreprocess(code: code)
-            if isearchHandleKey(code: code) { return }	// 第 44 步：インクリメンタルサーチ中
-            if code != 0, CommandTable.perform(code, from: self) { return }
-        }
+        // 第 107 步：キー割り当て・補完ウィンドウ・入力メソッドの順番は KeyInput.swift の handleKeyBeforeInputMethod
+        if handleKeyBeforeInputMethod(event) { return }
         // 其它交给输入法；输入法不要的键变成 insertText(_:replacementRange:) 或 doCommand(by:)
         interpretKeyEvents([event])
     }
@@ -2692,15 +2687,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if selected { preferredX = nil }
     }
 
+    /// 输入法和 macOS 的按键把方向键、Backspace 等变成选择子。
+    /// 第 107 步：有对应功能编号的选择子和按键分配走同一个入口（KeyInput.swift 的 runKeyCommand）
     override func doCommand(by selector: Selector) {
-        // 第 58 步：ビューモードでは文字の入力・削除をしない（原版 F_WCHAR・F_DELETE_BACK 等は IsModificationForbidden）
-        if !isDocumentEditable && Self.isEditingSelector(selector) { return }
-        if isearchHandleSelector(selector) { return }	// 第 44 步：インクリメンタルサーチ中
-        if hokanActive && selector != #selector(deleteBackward(_:)) { hokanHide() }	// 原版 PreprocessCommand_hokan
-        if responds(to: selector) { recordKeyMacro(selector: selector) }	// 第 45 步：キーマクロの記録
-        // 输入法和按键分配把方向键、Backspace 等变成选择子。这里只处理原型需要的几个
-        if responds(to: selector) {
-            perform(selector, with: nil)
+        if let code = Self.keySelectorCodes[selector] {
+            runKeyCommand(code)
+        } else if selector == #selector(insertNewline(_:)) {
+            typeNewline()
+        } else {
+            // 機能番号のない動き（段落の先頭・末尾への移動など。書き換えない）
+            if isearch.isActive { isearchExit() }	// 第 44 步：インクリメンタルサーチを抜ける
+            if hokanActive { hokanHide() }	// 原版 PreprocessCommand_hokan
+            if responds(to: selector) { perform(selector, with: nil) }
         }
     }
 

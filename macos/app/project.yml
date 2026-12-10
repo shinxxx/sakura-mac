@@ -146,6 +146,7 @@ targets:
       - path: Sources/SearchDialogs.swift
       # 第 34 步：菜单与快捷键
       - path: Sources/CommandTable.swift
+      - path: Sources/KeyInput.swift   # 第 107 步：キー入力の入口
       - path: Sources/KeyCommands.swift
       - path: Sources/MainMenuBuilder.swift
       - path: Sources/CursorCommands.swift

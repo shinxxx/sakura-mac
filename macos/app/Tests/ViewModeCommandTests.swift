@@ -338,10 +338,11 @@ final class ViewModeCommandTests: XCTestCase {
         // カーソルの移動はできる
         view.doCommand(by: #selector(NSResponder.moveRight(_:)))
         XCTAssertEqual(view.caret.column, 2)
+        XCTAssertEqual(view.document.commandExecCount, 1, "第 107 步：既定のキーの移動もキー割り当てと同じく数える（原版 F_RIGHT も HandleCommand）")
         view.document.viewMode = false
         view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
         XCTAssertEqual(view.document.text, "abxc")
-        XCTAssertEqual(view.document.commandExecCount, 1, "原版 F_WCHAR も ++m_nCommandExecNum")
+        XCTAssertEqual(view.document.commandExecCount, 2, "原版 F_WCHAR も ++m_nCommandExecNum")
     }
 
     func testViewModeIgnoresMacroCommands() throws {

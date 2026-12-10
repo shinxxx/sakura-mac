@@ -267,23 +267,4 @@ extension EditorTextView {
             return false
         }
     }
-
-    /// インクリメンタルサーチ中の編集キー（doCommand）。処理したら true
-    func isearchHandleSelector(_ selector: Selector) -> Bool {
-        guard isearch.isActive else { return false }
-        switch selector {
-        case #selector(insertNewline(_:)), #selector(insertLineBreak(_:)):
-            isearchExit()
-            return true
-        case #selector(deleteBackward(_:)):
-            isearchBack()
-            return true
-        case #selector(insertTab(_:)), #selector(insertBacktab(_:)):
-            isearchAdd("\t")
-            return true
-        default:
-            isearchExit()
-            return false
-        }
-    }
 }
