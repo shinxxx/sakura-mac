@@ -1,0 +1,79 @@
+
+□検索条件  "abc"
+検索対象       *.txt
+フォルダー       {DIR}
+除外ファイル   
+除外フォルダー   
+    (サブフォルダーも検索)
+    (英大文字小文字を区別しない)
+    (文字コードセットの自動判別)
+    (一致した行を出力)
+
+
+■"{DIR}/a.txt"  [UTF-8]
+・(     1,1    ): abc ABC abcdef xabc
+・(     2,10   ): 日本語のテキスト abc
+・(     3,6    ): 	tab	abc
+・(     5,1    ): Abc_abc abc-abc abc.abc
+・(     6,5    ): end abc abc abc
+■"{DIR}/c.txt"  [UTF-16]
+・(     1,1    ): abc 漢字
+・(     3,1    ): ABC
+■"{DIR}/d.txt"  [U16BE]
+・(     1,1    ): abc 漢字 BE
+■"{DIR}/e.txt"  [EUC]
+・(     1,5    ): 日本語 abc EUC
+・(     2,4    ): かな ABC
+■"{DIR}/eol.txt"  [UTF-8]
+・(     1,1    ): abc crlf
+・(     2,1    ): abc lf
+・(     3,1    ): abc cr
+・(     4,1    ): abc end
+■"{DIR}/f.txt"  [JIS]
+・(     1,5    ): 日本語 abc JIS
+・(     2,4    ): ｶﾅ abc
+■"{DIR}/g.txt"  [UTF-8]
+・(     1,5    ): ＡＢＣ abc 𠮷 abc
+・(     2,5    ): é ü abc
+■"{DIR}/i.TXT"  [UTF-8]
+・(     1,1    ): ABC upper ext abc
+■"{DIR}/l1.txt"  [UTF-8]
+・(     1,6    ): caf� abc �
+■"{DIR}/long.txt"  [UTF-8]
+・(     1,3002 ): xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+・(     2,7    ): short abc
+■"{DIR}/many.txt"  [UTF-8]
+・(    10,9    ): line 10 abc
+・(    20,9    ): line 20 abc
+・(    30,9    ): line 30 abc
+・(    40,9    ): line 40 abc
+・(    50,9    ): line 50 abc
+・(    60,9    ): line 60 abc
+・(    70,9    ): line 70 abc
+・(    80,9    ): line 80 abc
+・(    90,9    ): line 90 abc
+・(   100,10   ): line 100 abc
+・(   110,10   ): line 110 abc
+・(   120,10   ): line 120 abc
+・(   130,10   ): line 130 abc
+・(   140,10   ): line 140 abc
+・(   150,10   ): line 150 abc
+・(   160,10   ): line 160 abc
+・(   170,10   ): line 170 abc
+・(   180,10   ): line 180 abc
+・(   190,10   ): line 190 abc
+・(   200,10   ): line 200 abc
+■"{DIR}/noeol.txt"  [UTF-8]
+・(     1,6    ): last abc
+■"{DIR}/space name.txt"  [UTF-8]
+・(     1,1    ): abc space
+■"{DIR}/zz.txt"  [UTF-8]
+・(     1,1    ): abcabcabc
+■"{DIR}/日本語名.txt"  [UTF-8]
+・(     1,1    ): abc 日本語ファイル名
+■"{DIR}/sub/s1.txt"  [UTF-8]
+・(     1,1    ): abc in sub
+・(     2,1    ): ABC in sub
+■"{DIR}/sub2/s3.txt"  [UTF-8]
+・(     1,1    ): abc sub2
+49 個が検索されました。

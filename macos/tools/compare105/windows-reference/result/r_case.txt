@@ -1,0 +1,70 @@
+
+□検索条件  "abc"
+検索対象       *.txt
+フォルダー       {DIR}
+除外ファイル   
+除外フォルダー   
+    (サブフォルダーも検索)
+    (英大文字小文字を区別する)
+    (正規表現:{VERSION})
+    (文字コードセットの自動判別)
+    (一致した箇所のみ出力)
+
+
+{DIR}/a.txt(1,1)  [UTF-8]: abc
+{DIR}/a.txt(1,9)  [UTF-8]: abc
+{DIR}/a.txt(1,17)  [UTF-8]: abc
+{DIR}/a.txt(2,10)  [UTF-8]: abc
+{DIR}/a.txt(3,6)  [UTF-8]: abc
+{DIR}/a.txt(5,5)  [UTF-8]: abc
+{DIR}/a.txt(5,9)  [UTF-8]: abc
+{DIR}/a.txt(5,13)  [UTF-8]: abc
+{DIR}/a.txt(5,17)  [UTF-8]: abc
+{DIR}/a.txt(5,21)  [UTF-8]: abc
+{DIR}/a.txt(6,5)  [UTF-8]: abc
+{DIR}/a.txt(6,9)  [UTF-8]: abc
+{DIR}/a.txt(6,13)  [UTF-8]: abc
+{DIR}/c.txt(1,1)  [UTF-16]: abc
+{DIR}/d.txt(1,1)  [U16BE]: abc
+{DIR}/e.txt(1,5)  [EUC]: abc
+{DIR}/eol.txt(1,1)  [UTF-8]: abc
+{DIR}/eol.txt(2,1)  [UTF-8]: abc
+{DIR}/eol.txt(3,1)  [UTF-8]: abc
+{DIR}/eol.txt(4,1)  [UTF-8]: abc
+{DIR}/f.txt(1,5)  [JIS]: abc
+{DIR}/f.txt(2,4)  [JIS]: abc
+{DIR}/g.txt(1,5)  [UTF-8]: abc
+{DIR}/g.txt(1,12)  [UTF-8]: abc
+{DIR}/g.txt(2,5)  [UTF-8]: abc
+{DIR}/i.TXT(1,15)  [UTF-8]: abc
+{DIR}/long.txt(1,3002)  [UTF-8]: abc
+{DIR}/long.txt(2,7)  [UTF-8]: abc
+{DIR}/many.txt(10,9)  [UTF-8]: abc
+{DIR}/many.txt(20,9)  [UTF-8]: abc
+{DIR}/many.txt(30,9)  [UTF-8]: abc
+{DIR}/many.txt(40,9)  [UTF-8]: abc
+{DIR}/many.txt(50,9)  [UTF-8]: abc
+{DIR}/many.txt(60,9)  [UTF-8]: abc
+{DIR}/many.txt(70,9)  [UTF-8]: abc
+{DIR}/many.txt(80,9)  [UTF-8]: abc
+{DIR}/many.txt(90,9)  [UTF-8]: abc
+{DIR}/many.txt(100,10)  [UTF-8]: abc
+{DIR}/many.txt(110,10)  [UTF-8]: abc
+{DIR}/many.txt(120,10)  [UTF-8]: abc
+{DIR}/many.txt(130,10)  [UTF-8]: abc
+{DIR}/many.txt(140,10)  [UTF-8]: abc
+{DIR}/many.txt(150,10)  [UTF-8]: abc
+{DIR}/many.txt(160,10)  [UTF-8]: abc
+{DIR}/many.txt(170,10)  [UTF-8]: abc
+{DIR}/many.txt(180,10)  [UTF-8]: abc
+{DIR}/many.txt(190,10)  [UTF-8]: abc
+{DIR}/many.txt(200,10)  [UTF-8]: abc
+{DIR}/noeol.txt(1,6)  [UTF-8]: abc
+{DIR}/space name.txt(1,1)  [UTF-8]: abc
+{DIR}/zz.txt(1,1)  [UTF-8]: abc
+{DIR}/zz.txt(1,4)  [UTF-8]: abc
+{DIR}/zz.txt(1,7)  [UTF-8]: abc
+{DIR}/日本語名.txt(1,1)  [UTF-8]: abc
+{DIR}/sub/s1.txt(1,1)  [UTF-8]: abc
+{DIR}/sub2/s3.txt(1,1)  [UTF-8]: abc
+56 個が検索されました。

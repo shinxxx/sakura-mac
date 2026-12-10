@@ -1,0 +1,20 @@
+
+□検索条件  "ABC"
+検索対象       *.*
+フォルダー       {DIR}
+除外ファイル   
+除外フォルダー   
+    (サブフォルダーも検索)
+    (英大文字小文字を区別する)
+    (文字コードセットの自動判別)
+    (一致した箇所のみ出力)
+
+
+{DIR}/a.txt(1,5)  [UTF-8]: ABC
+{DIR}/b.c(2,12)  [SJIS]: ABC
+{DIR}/c.txt(3,1)  [UTF-16]: ABC
+{DIR}/e.txt(2,4)  [EUC]: ABC
+{DIR}/i.TXT(1,1)  [UTF-8]: ABC
+{DIR}/sub/s1.txt(2,1)  [UTF-8]: ABC
+{DIR}/sub/deep/s2.c(1,4)  [UTF-8]: ABC
+7 個が検索されました。

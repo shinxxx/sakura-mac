@@ -1,0 +1,40 @@
+
+□検索条件  "abc"
+検索対象       ?.txt
+フォルダー       {DIR}
+除外ファイル   
+除外フォルダー   
+    (サブフォルダーも検索)
+    (英大文字小文字を区別しない)
+    (文字コードセットの自動判別)
+    (一致した箇所のみ出力)
+
+
+{DIR}/a.txt(1,1)  [UTF-8]: abc
+{DIR}/a.txt(1,5)  [UTF-8]: ABC
+{DIR}/a.txt(1,9)  [UTF-8]: abc
+{DIR}/a.txt(1,17)  [UTF-8]: abc
+{DIR}/a.txt(2,10)  [UTF-8]: abc
+{DIR}/a.txt(3,6)  [UTF-8]: abc
+{DIR}/a.txt(5,1)  [UTF-8]: Abc
+{DIR}/a.txt(5,5)  [UTF-8]: abc
+{DIR}/a.txt(5,9)  [UTF-8]: abc
+{DIR}/a.txt(5,13)  [UTF-8]: abc
+{DIR}/a.txt(5,17)  [UTF-8]: abc
+{DIR}/a.txt(5,21)  [UTF-8]: abc
+{DIR}/a.txt(6,5)  [UTF-8]: abc
+{DIR}/a.txt(6,9)  [UTF-8]: abc
+{DIR}/a.txt(6,13)  [UTF-8]: abc
+{DIR}/c.txt(1,1)  [UTF-16]: abc
+{DIR}/c.txt(3,1)  [UTF-16]: ABC
+{DIR}/d.txt(1,1)  [U16BE]: abc
+{DIR}/e.txt(1,5)  [EUC]: abc
+{DIR}/e.txt(2,4)  [EUC]: ABC
+{DIR}/f.txt(1,5)  [JIS]: abc
+{DIR}/f.txt(2,4)  [JIS]: abc
+{DIR}/g.txt(1,5)  [UTF-8]: abc
+{DIR}/g.txt(1,12)  [UTF-8]: abc
+{DIR}/g.txt(2,5)  [UTF-8]: abc
+{DIR}/i.TXT(1,1)  [UTF-8]: ABC
+{DIR}/i.TXT(1,15)  [UTF-8]: abc
+27 個が検索されました。

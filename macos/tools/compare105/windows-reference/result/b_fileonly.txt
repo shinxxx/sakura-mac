@@ -1,0 +1,33 @@
+
+□検索条件  "abc"
+検索対象       *.*
+フォルダー       {DIR}
+除外ファイル   
+除外フォルダー   
+    (サブフォルダーも検索)
+    (英大文字小文字を区別しない)
+    (文字コードセットの自動判別)
+    (一致した箇所のみ出力)
+    (ファイル毎最初のみ検索)
+
+
+{DIR}/a.txt(1,1)  [UTF-8]: abc
+{DIR}/b.c(1,5)  [SJIS]: abc
+{DIR}/c.txt(1,1)  [UTF-16]: abc
+{DIR}/d.txt(1,1)  [U16BE]: abc
+{DIR}/e.txt(1,5)  [EUC]: abc
+{DIR}/eol.txt(1,1)  [UTF-8]: abc
+{DIR}/f.txt(1,5)  [JIS]: abc
+{DIR}/g.txt(1,5)  [UTF-8]: abc
+{DIR}/i.TXT(1,1)  [UTF-8]: ABC
+{DIR}/l1.txt(1,6)  [UTF-8]: abc
+{DIR}/long.txt(1,3002)  [UTF-8]: abc
+{DIR}/many.txt(10,9)  [UTF-8]: abc
+{DIR}/noeol.txt(1,6)  [UTF-8]: abc
+{DIR}/space name.txt(1,1)  [UTF-8]: abc
+{DIR}/zz.txt(1,1)  [UTF-8]: abc
+{DIR}/日本語名.txt(1,1)  [UTF-8]: abc
+{DIR}/sub/s1.txt(1,1)  [UTF-8]: abc
+{DIR}/sub/deep/s2.c(1,4)  [UTF-8]: ABC
+{DIR}/sub2/s3.txt(1,1)  [UTF-8]: abc
+19 個が検索されました。

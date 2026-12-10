@@ -6,6 +6,7 @@ Mac 版は核心库测试 GrepWindowsComparison（SAKURA_GREP_DATA・SAKURA_GREP
 出力:
   summary.txt     ：条件ごとに same / DIFF / Windows なし / Mac なし と数
   diff-<名前>.txt ：違う条件の unified diff（windows → mac）
+違いがあると終了コード 1。
 """
 import difflib, os, sys
 
@@ -16,11 +17,16 @@ def cases():
         return [line.rstrip('\r\n').split('\t') for line in f if line.strip() and not line.startswith('#')]
 
 
-def read(path):
+def read(path, slash=False):
     if not os.path.exists(path):
         return None
     with open(path, 'rb') as f:
-        return f.read().decode('utf-8', 'replace').replace('\r\n', '<CRLF>\n').replace('\r', '<CR>\n')
+        text = f.read().decode('utf-8', 'replace')
+    # windows-grep.ps1 は結果の \ をすべて / にする（フォルダーの区切りをそろえるため。条件の「\t」なども「/t」になる）。
+    # Mac 版も同じにそろえる
+    if slash:
+        text = text.replace('\\', '/')
+    return (text.replace('\r\n', '<CRLF>\n').replace('\r', '<CR>\n'))
 
 
 def main(win, mac, out):
@@ -28,7 +34,7 @@ def main(win, mac, out):
     lines, ng = [], 0
     for c in cases():
         name = c[0]
-        w, m = read(os.path.join(win, name + '.txt')), read(os.path.join(mac, name + '.txt'))
+        w, m = read(os.path.join(win, name + '.txt')), read(os.path.join(mac, name + '.txt'), slash=True)
         if w is None or m is None:
             state = 'Windows なし' if w is None else 'Mac なし'
             ng += 1
@@ -45,7 +51,9 @@ def main(win, mac, out):
     with open(os.path.join(out, 'summary.txt'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines) + '\n')
     print('\n'.join(lines))
+    # 違いがあれば落とす（保存した Windows 原版の結果と同じことを毎回の CI で確かめる）
+    return 1 if ng else 0
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:4])
+    sys.exit(main(*sys.argv[1:4]))
