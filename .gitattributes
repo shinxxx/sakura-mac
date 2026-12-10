@@ -27,3 +27,5 @@ macos/app/Tests/MacroSamples/compare64-data/** -text
 # 第 69 步：保存した Windows 原版 v2.4.3 の出力（バイトそのものを比べるので改行・文字コードを変えない）
 macos/tools/compare64/windows-reference/** -text
 macos/tools/compare69/windows-reference/** -text
+# 第 105 步：Grep の対照のフォルダー（文字コード・改行そのもののテスト）と保存した Windows 原版の結果
+macos/tools/compare105/** -text

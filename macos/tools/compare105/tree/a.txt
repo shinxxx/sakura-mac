@@ -1,0 +1,6 @@
+abc ABC abcdef xabc
+日本語のテキスト abc
+	tab	abc
+
+Abc_abc abc-abc abc.abc
+end abc abc abc

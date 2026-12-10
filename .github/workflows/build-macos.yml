@@ -99,6 +99,11 @@ on:
         description: 'Windows 原版の compare104-windows だけ動かす（第 104 步の対照を変えたとき）'
         type: boolean
         default: false
+      refresh_windows105:
+        # 第 105 步：Windows 原版の compare105-windows（Grep・Grep置換）だけ動かして macos/tools/compare105/windows-reference を作り直す
+        description: 'Windows 原版の compare105-windows だけ動かす（第 105 步の対照を変えたとき）'
+        type: boolean
+        default: false
       mac_macros:
         # 第 69 步：compare69-mac で動かすマクロの名前の始め（Mac 版はマクロが遅いので、やり直すときは一部だけ動かせるように）
         description: 'compare69-mac で動かすマクロの名前の始め'
@@ -205,6 +210,21 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build/mac-core --output-on-failure -j 4
+
+      # 第 105 步：macos/tools/compare105 の条件で Grep・Grep置換をして結果を書く（compare105-report が保存した Windows 原版の結果と比べる）
+      - name: Step 105 grep dump
+        if: always()
+        run: |
+          SAKURA_GREP_DATA="$GITHUB_WORKSPACE/macos/tools/compare105" SAKURA_GREP_OUT="$GITHUB_WORKSPACE/compare105-mac" \
+            build/mac-core/sakura_core_tests --gtest_filter='Cases/GrepWindowsComparison.*' | tail -3
+          ls compare105-mac | wc -l
+
+      - name: Upload step 105 grep result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare105-mac
+          path: compare105-mac/
 
       # 第 69 步：全部のキーを変えた sakura.ini（macos/tools/compare69/perturbed.ini）を読んで書き出す（Windows 版は compare69-windows）
       - name: Step 69 ini round trip
@@ -3687,6 +3707,89 @@ jobs:
           python3 macos/tools/compare104/compare104.py results/compare104-windows/macros results/compare104-mac/macros report104
           tar czf report104.tgz report104
           echo "==BEGIN compare64=="; base64 -w 120 report104.tgz; echo "==END compare64=="
+
+  # 第 105 步：Grep・Grep置換（macos/tools/compare105/cases.txt）を Windows 原版で動かす（refresh_windows105 のときだけ）
+  compare105-windows:
+    needs: check-encoding
+    if: github.event_name == 'workflow_dispatch' && (inputs.refresh_windows || inputs.refresh_windows105)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          New-Item -ItemType Directory -Force -Path compare105-windows | Out-Null
+          "$($rel.tagName) $($asset.name)" | Tee-Object compare105-windows/sakura-version.txt
+
+      - name: Run grep
+        timeout-minutes: 50
+        shell: cmd
+        run: |
+          for /f "delims=" %%i in ('dir /s /b sakura\sakura.exe') do set EXE=%%i
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File macos\tools\grep\windows-grep.ps1 -SakuraExe "%EXE%" -DataDir macos\tools\compare105 -OutDir compare105-windows\result
+
+      - name: Print result
+        if: always()
+        shell: bash
+        run: |
+          tar czf compare105-windows.tgz --exclude=work compare105-windows
+          echo "==BEGIN compare64=="; base64 -w 120 compare105-windows.tgz; echo "==END compare64=="
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare105-windows
+          path: |
+            compare105-windows/*.txt
+            compare105-windows/result/*.txt
+
+  compare105-report:
+    needs: [compare105-windows, core-tests-macos]
+    if: always() && needs.core-tests-macos.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Mac result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare105-mac
+          path: results/compare105-mac
+
+      - name: Download Windows result
+        if: needs.compare105-windows.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compare105-windows
+          path: results/compare105-windows
+
+      - name: Compare
+        run: |
+          ls results
+          # 保存したデータと比べるのは Windows 版を動かさなかったときだけ（動かして失敗したら古いデータと比べない）
+          if [ "${{ needs.compare105-windows.result }}" = "failure" ] || [ "${{ needs.compare105-windows.result }}" = "cancelled" ]; then echo "::error::compare105-windows failed"; exit 1; fi
+          [ -d results/compare105-windows ] || cp -r macos/tools/compare105/windows-reference results/compare105-windows
+          python3 macos/tools/compare105/compare105.py results/compare105-windows/result results/compare105-mac report105
+          tar czf report105.tgz report105
+          echo "==BEGIN compare64=="; base64 -w 120 report105.tgz; echo "==END compare64=="
 
   # 第 46 步：バックアップファイル名を官方发布的 sakura.exe で作り、Mac 版の核心库测试（MacBackupTest.BackupWindowsComparison）と同じ期待値と比べる
 
