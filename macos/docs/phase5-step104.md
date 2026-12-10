@@ -50,6 +50,11 @@ Windows 是 CI 的 `MACRO-TIME`（含启动 sakura.exe，run 48461029403），Ma
 | 1 | 宏 | JScript 宏里对象的键是宏命令的名字（例 `{ SJIStoJIS: "JIStoSJIS" }`） | 普通的对象的键 | 语法错误（`Unexpected token ':'`），宏一行也不执行：Mac 版为了让不加括号的命令名（`Undo;`）也能调用，在名字后面加 `()`，对象的键也加上了 | 第一次 CI 的 compare104-mac（宏只输出了错误） | 低 | **已修**（这一步：`{` 或 `,` 后面、`:` 前面的名字不加 `()`；三项运算符 `a ? Undo : Redo` 和 `case GetCharCode:` 照旧当作调用。`core/api/Macro.cpp` `PrepareJScriptMacro`，测试 `MacMacroTest.PrepareJScriptMacro`） |
 | 2 | 显示 | 含绘文字（😀）的行的选择范围的桁（`GetSelectColmTo`） | 47 等（Windows 的代替字体的像素宽度） | 50 等（彩色绘文字 2 格） | `combo.sur.*`（10） | 低 | 可接受（第 100 步番号 5 同样的原因：变换的结果・光标都相同，只是绘文字的宽度） |
 
+## 测试的结果
+
+- GitHub CI（run 48471104455，提交 b7cd8ea）：全部通过。
+- 用户的 Mac（`macos/tools/run-tests.sh`，b7cd8ea）：核心库 1670 项、App 单元测试和界面测试 1109 项全部通过（跳过 11 项）。
+
 ## 代码审查（/code-review）
 
 没有发现问题（新的规则在三项运算符・`case`・`Editor.` 后面照旧加 `()`，ES3 的写法、CI 任务的名字和依赖、测试的期待值都核对过）。只把工作流里多出来的一行注释（第 46 步的说明出现了两次）删了。
