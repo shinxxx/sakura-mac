@@ -1,0 +1,84 @@
+# 第 105 步：Grep・Grep置換を Windows 原版 v2.4.3 と比べる条件（書き方は macos/core/tests/data/grep/cases.txt と同じ。TAB 区切り：名前、-GKEY、-GFILE、-GOPT、-GCODE（空：指定しない）、-GREPR（この列がない：置換しない））
+b_area	abc	*.*	SK	
+b_line	abc	*.*	SKP	
+b_nohit	abc	*.*	SKN	
+b_case	ABC	*.*	SKL	
+b_word	abc	*.*	SKW	
+b_word_case	abc	*.*	SKWL	
+b_style1	abc	*.txt	SK1	
+b_style2_line	abc	*.txt	SK2P	
+b_style3_nohit	abc	*.txt	SK3N	
+b_fileonly	abc	*.*	SKF	
+b_fileonly_style2	abc	*.*	SKF2	
+b_base	abc	*.*	SKB	
+b_base_sep	abc	*.*	SKBD	
+b_sep_style2	abc	*.*	SKD2	
+b_noheader	abc	*.txt	SKH	
+b_noheader_style3	abc	*.txt	SKH3P	
+b_nosub	abc	*.*	K	
+m_multi	abc	*.c;*.bak	SK	
+m_space	abc	*.txt *.c	SK	
+m_comma	abc	*.txt,*.c	SK	
+m_upper	abc	*.TXT	SK	
+m_excl_file	abc	*.*;!*.txt	SK	
+m_excl_folder	abc	*.*;#sub	SK	
+m_excl_deep	abc	*.*;#deep	SK	
+m_question	abc	?.txt	SK	
+m_name	abc	a.txt	SK	
+m_jpname	abc	日本語*	SK	
+m_spacefile	abc	space*	SK	
+r_anchor_start	^abc	*.txt	SKRP	
+r_anchor_end	abc$	*.*	SKRP	
+r_class	[A-Z]{3}	*.txt	SKRL	
+r_alt	abc|xyz	*.txt	SKR	
+r_empty_line	^$	*.txt	SKRP	
+r_dot_jp	日.語	*.*	SKR	
+r_lookahead	abc(?=_)	*.txt	SKR	
+r_backref	(abc)\1	*.txt	SKR	
+r_fullwidth	ＡＢＣ	*.txt	SKR	
+r_word	abc	*.txt	SKRW	
+r_case	abc	*.txt	SKRL	
+r_tab	\t	*.txt	SKRP	
+r_zero_width	a*	zz.txt	SKR	
+r_surrogate	.野	*.txt	SKR	
+e_eol	abc	eol.txt	SKP	
+e_long	abc	long.txt	SKP	
+e_long_area	abc	long.txt	SK	
+e_many	abc	many.txt	SK	
+e_noeol	abc	noeol.txt	SKP	
+e_bin	abc	bin.dat	SKP	
+e_overlap	abcabc	zz.txt	SK	
+e_halfkana	ｶﾅ	*.txt	SKP	
+e_accent	É	*.*	SKP	
+e_surrogate	𠮷	*.txt	SKP	
+e_fullwidth_case	ａｂｃ	*.txt	SK	
+e_jp_word	日本語	*.*	SKW	
+c_default	日本語	*.*	S	
+c_jis	日本語	*.*	S	1
+c_euc	日本語	*.*	S	2
+c_utf16	abc	*.*	S	3
+c_utf8	日本語	*.*	S	4
+c_utf16be	abc	*.*	S	6
+c_latin1	é	*.*	S	8
+c_auto99	日本語	*.*	S	99
+rp_simple	abc	*.txt	SK		XYZ
+rp_empty	abc	*.txt	SK		
+rp_jp	abc	*.*	SK		漢字
+rp_case	ABC	*.txt	SKL		Q
+rp_word	abc	*.txt	SKW		W
+rp_regex_group	(a)(b)(c)	*.txt	SKR		$3$2$1
+rp_regex_whole	abc	*.txt	SKR		[$&]
+rp_regex_eol	abc$	*.*	SKR		END
+rp_regex_newline	abc	a.txt	SKR		A\nB
+rp_line	abc	*.txt	SKP		Z
+rp_backup	abc	a.txt	SKO		Z
+rp_nohit	zzzz	*.txt	SK		Q
+rp_utf16	abc	c.txt;d.txt	SK		あ
+rp_bin	abc	bin.dat	SK		Q
+rp_long	abc	long.txt	SK		Q
+rp_noeol	abc	noeol.txt	SK		Q
+rp_bom	abc	g.txt	SK		Q
+rp_sjis_forced	日本語	*.*	S		X
+rp_style3	abc	*.txt	SK3		Q
+rp_fileonly	abc	*.txt	SKF		Q
+rp_grow	a	zz.txt	SK		aa

@@ -1,0 +1,52 @@
+
+□検索条件  "abc"
+検索対象       *.*
+フォルダー       {DIR}
+除外ファイル   
+除外フォルダー   
+    (サブフォルダーも検索)
+    (英大文字小文字を区別しない)
+    (文字コードセットの自動判別)
+    (一致した箇所のみ出力)
+    (ファイル毎最初のみ検索)
+
+
+■"{DIR}/a.txt"  [UTF-8]
+・(     1,1    ): abc
+■"{DIR}/b.c"  [SJIS]
+・(     1,5    ): abc
+■"{DIR}/c.txt"  [UTF-16]
+・(     1,1    ): abc
+■"{DIR}/d.txt"  [U16BE]
+・(     1,1    ): abc
+■"{DIR}/e.txt"  [EUC]
+・(     1,5    ): abc
+■"{DIR}/eol.txt"  [UTF-8]
+・(     1,1    ): abc
+■"{DIR}/f.txt"  [JIS]
+・(     1,5    ): abc
+■"{DIR}/g.txt"  [UTF-8]
+・(     1,5    ): abc
+■"{DIR}/i.TXT"  [UTF-8]
+・(     1,1    ): ABC
+■"{DIR}/l1.txt"  [UTF-8]
+・(     1,6    ): abc
+■"{DIR}/long.txt"  [UTF-8]
+・(     1,3002 ): abc
+■"{DIR}/many.txt"  [UTF-8]
+・(    10,9    ): abc
+■"{DIR}/noeol.txt"  [UTF-8]
+・(     1,6    ): abc
+■"{DIR}/space name.txt"  [UTF-8]
+・(     1,1    ): abc
+■"{DIR}/zz.txt"  [UTF-8]
+・(     1,1    ): abc
+■"{DIR}/日本語名.txt"  [UTF-8]
+・(     1,1    ): abc
+■"{DIR}/sub/s1.txt"  [UTF-8]
+・(     1,1    ): abc
+■"{DIR}/sub/deep/s2.c"  [UTF-8]
+・(     1,4    ): ABC
+■"{DIR}/sub2/s3.txt"  [UTF-8]
+・(     1,1    ): abc
+19 個が検索されました。

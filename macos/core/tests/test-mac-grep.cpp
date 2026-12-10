@@ -2165,7 +2165,12 @@ public:
 	static void SetUpTestSuite() { ASSERT_TRUE(Startup()); }
 	static void TearDownTestSuite() { Shutdown(false); }
 
-	static fs::path DataDir() { return fs::path(SAKURA_ROOT_DIR) / "macos" / "core" / "tests" / "data" / "grep"; }
+	//! 条件とフォルダー。第 105 步：環境変数 SAKURA_GREP_DATA があればそのフォルダー（macos/tools/compare105）の cases.txt・tree/ を使う
+	static fs::path DataDir()
+	{
+		if (const char* data = std::getenv("SAKURA_GREP_DATA"); data && *data) return fs::path(data);
+		return fs::path(SAKURA_ROOT_DIR) / "macos" / "core" / "tests" / "data" / "grep";
+	}
 
 	//! cases.txt の各行（TAB で分けた列）
 	static std::vector<std::vector<Text>> Cases()
@@ -2228,7 +2233,10 @@ TEST_P(GrepWindowsComparison, SameAsWindows)
 	if (c.size() >= 6) extra.replace = c[5];
 	GrepSession session(MakeOptions(c[1], c[2], dir, Text(c[3]), extra));
 	const GrepResult result = session.Run();
-	EXPECT_THAT(result.errorMessage, IsEmpty());
+	// 第 105 步：SAKURA_GREP_OUT があれば比べずに結果を <名前>.txt に書く（compare105.py が保存した Windows 原版の結果と比べる）
+	const char* outDir = std::getenv("SAKURA_GREP_OUT");
+	const bool dumpOnly = outDir && *outDir;
+	if (!dumpOnly) EXPECT_THAT(result.errorMessage, IsEmpty());
 	Text output = session.TakeOutput();
 
 	// そろえる：フォルダーの絶対パス、正規表現ライブラリの版
@@ -2243,6 +2251,12 @@ TEST_P(GrepWindowsComparison, SameAsWindows)
 	std::string actual = sakura::u16::to_utf8(std::u16string_view(output));
 	if (c.size() >= 6) actual += DumpTree(tree);
 	fs::remove_all(work, ec);
+	if (dumpOnly) {
+		if (!result.errorMessage.empty()) actual = "error=" + sakura::u16::to_utf8(std::u16string_view(result.errorMessage)) + "\n" + actual;
+		fs::create_directories(outDir);
+		std::ofstream(fs::path(outDir) / (name + ".txt"), std::ios::binary) << actual;
+		return;
+	}
 
 	const fs::path expectedPath = DataDir() / "expected" / (name + ".txt");
 	if (const char* update = std::getenv("SAKURA_GREP_UPDATE"); update && std::string(update) == "1") {

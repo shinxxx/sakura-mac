@@ -1,0 +1,49 @@
+
+□検索条件  "abc$"
+検索対象       *.*
+フォルダー       {DIR}
+除外ファイル   
+除外フォルダー   
+    (サブフォルダーも検索)
+    (英大文字小文字を区別しない)
+    (正規表現:{VERSION})
+    (文字コードセットの自動判別)
+    (一致した行を出力)
+
+
+{DIR}/a.txt(1,17)  [UTF-8]: abc ABC abcdef xabc
+{DIR}/a.txt(2,10)  [UTF-8]: 日本語のテキスト abc
+{DIR}/a.txt(3,6)  [UTF-8]: 	tab	abc
+{DIR}/a.txt(5,21)  [UTF-8]: Abc_abc abc-abc abc.abc
+{DIR}/a.txt(6,13)  [UTF-8]: end abc abc abc
+{DIR}/b.c(1,22)  [SJIS]: int abc = 1; // コメント abc
+{DIR}/c.txt(3,1)  [UTF-16]: ABC
+{DIR}/e.txt(2,4)  [EUC]: かな ABC
+{DIR}/f.txt(2,4)  [JIS]: ｶﾅ abc
+{DIR}/g.txt(1,12)  [UTF-8]: ＡＢＣ abc 𠮷 abc
+{DIR}/g.txt(2,5)  [UTF-8]: é ü abc
+{DIR}/i.TXT(1,15)  [UTF-8]: ABC upper ext abc
+{DIR}/long.txt(2,7)  [UTF-8]: short abc
+{DIR}/many.txt(10,9)  [UTF-8]: line 10 abc
+{DIR}/many.txt(20,9)  [UTF-8]: line 20 abc
+{DIR}/many.txt(30,9)  [UTF-8]: line 30 abc
+{DIR}/many.txt(40,9)  [UTF-8]: line 40 abc
+{DIR}/many.txt(50,9)  [UTF-8]: line 50 abc
+{DIR}/many.txt(60,9)  [UTF-8]: line 60 abc
+{DIR}/many.txt(70,9)  [UTF-8]: line 70 abc
+{DIR}/many.txt(80,9)  [UTF-8]: line 80 abc
+{DIR}/many.txt(90,9)  [UTF-8]: line 90 abc
+{DIR}/many.txt(100,10)  [UTF-8]: line 100 abc
+{DIR}/many.txt(110,10)  [UTF-8]: line 110 abc
+{DIR}/many.txt(120,10)  [UTF-8]: line 120 abc
+{DIR}/many.txt(130,10)  [UTF-8]: line 130 abc
+{DIR}/many.txt(140,10)  [UTF-8]: line 140 abc
+{DIR}/many.txt(150,10)  [UTF-8]: line 150 abc
+{DIR}/many.txt(160,10)  [UTF-8]: line 160 abc
+{DIR}/many.txt(170,10)  [UTF-8]: line 170 abc
+{DIR}/many.txt(180,10)  [UTF-8]: line 180 abc
+{DIR}/many.txt(190,10)  [UTF-8]: line 190 abc
+{DIR}/many.txt(200,10)  [UTF-8]: line 200 abc
+{DIR}/noeol.txt(1,6)  [UTF-8]: last abc
+{DIR}/zz.txt(1,7)  [UTF-8]: abcabcabc
+35 個が検索されました。

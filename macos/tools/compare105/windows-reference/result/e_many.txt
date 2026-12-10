@@ -1,0 +1,33 @@
+
+□検索条件  "abc"
+検索対象       many.txt
+フォルダー       {DIR}
+除外ファイル   
+除外フォルダー   
+    (サブフォルダーも検索)
+    (英大文字小文字を区別しない)
+    (文字コードセットの自動判別)
+    (一致した箇所のみ出力)
+
+
+{DIR}/many.txt(10,9)  [UTF-8]: abc
+{DIR}/many.txt(20,9)  [UTF-8]: abc
+{DIR}/many.txt(30,9)  [UTF-8]: abc
+{DIR}/many.txt(40,9)  [UTF-8]: abc
+{DIR}/many.txt(50,9)  [UTF-8]: abc
+{DIR}/many.txt(60,9)  [UTF-8]: abc
+{DIR}/many.txt(70,9)  [UTF-8]: abc
+{DIR}/many.txt(80,9)  [UTF-8]: abc
+{DIR}/many.txt(90,9)  [UTF-8]: abc
+{DIR}/many.txt(100,10)  [UTF-8]: abc
+{DIR}/many.txt(110,10)  [UTF-8]: abc
+{DIR}/many.txt(120,10)  [UTF-8]: abc
+{DIR}/many.txt(130,10)  [UTF-8]: abc
+{DIR}/many.txt(140,10)  [UTF-8]: abc
+{DIR}/many.txt(150,10)  [UTF-8]: abc
+{DIR}/many.txt(160,10)  [UTF-8]: abc
+{DIR}/many.txt(170,10)  [UTF-8]: abc
+{DIR}/many.txt(180,10)  [UTF-8]: abc
+{DIR}/many.txt(190,10)  [UTF-8]: abc
+{DIR}/many.txt(200,10)  [UTF-8]: abc
+20 個が検索されました。

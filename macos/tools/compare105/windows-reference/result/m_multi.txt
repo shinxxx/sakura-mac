@@ -1,0 +1,21 @@
+
+□検索条件  "abc"
+検索対象       *.c;*.bak
+フォルダー       {DIR}
+除外ファイル   
+除外フォルダー   
+    (サブフォルダーも検索)
+    (英大文字小文字を区別しない)
+    (文字コードセットの自動判別)
+    (一致した箇所のみ出力)
+
+
+{DIR}/b.c(1,5)  [SJIS]: abc
+{DIR}/b.c(1,22)  [SJIS]: abc
+{DIR}/b.c(2,12)  [SJIS]: ABC
+{DIR}/b.c(3,1)  [SJIS]: Abc
+{DIR}/b.c(4,5)  [SJIS]: abc
+{DIR}/b.c(4,9)  [SJIS]: abc
+{DIR}/sub/deep/s2.c(1,4)  [UTF-8]: ABC
+{DIR}/sub/deep/s2.c(2,5)  [UTF-8]: abc
+8 個が検索されました。
