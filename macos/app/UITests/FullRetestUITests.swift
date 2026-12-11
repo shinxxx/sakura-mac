@@ -233,6 +233,10 @@ final class FullRetestUITests: XCTestCase {
             if let dlg = frontDialog(excluding: baseline) {
                 shot(dlg, name)
                 log += "\(path.joined(separator: " > ")): \(dlg.elementType == .sheet ? "sheet" : dlg.elementType == .dialog ? "dialog" : "window") 「\(dlg.title)」\n"
+            } else if let popup = openContextMenu() {
+                shotRegion(mainWindow.frame.union(popup.frame), name + "-popup")
+                log += "\(path.joined(separator: " > ")): 弹出菜单\n" + describe(popup) + "\n"
+                escape()
             } else {
                 shot(mainWindow, name + "-nodialog")
                 log += "\(path.joined(separator: " > ")): 没有出对话框（窗口的截图）\n"
@@ -243,8 +247,12 @@ final class FullRetestUITests: XCTestCase {
         note("dialogs", log)
     }
 
+    /// macOS が足す項目（サービス・自動入力・音声入力）は押さない（システム設定が開く・システムのパネルが落ちる）
+    private static let systemItems: Set<String> = ["サービス設定…", "連絡先…", "パスワード…", "クレジットカード…", "音声入力を開始…"]
+
     private func isDialogItem(_ title: String) -> Bool {
-        (title.hasSuffix("...") || title.hasSuffix("…") || title.contains("...\t") || title.contains("…\t"))
+        !Self.systemItems.contains(title)
+            && (title.hasSuffix("...") || title.hasSuffix("…") || title.contains("...\t") || title.contains("…\t"))
     }
 
     /// メニューの道をたどって押す。灰色なら押さずに false
@@ -391,7 +399,7 @@ final class FullRetestUITests: XCTestCase {
             // 元に戻す（折り返しは「折り返さない」に）
             if t[1].contains("折り返す") {
                 if let back = menuTitle(["設定", "折り返さない"]) { _ = clickMenu(["設定"] + back) }
-            } else if let again = menuTitle(t) {
+            } else if let again = menuTitle(t) ?? (t[1].contains("分割") ? menuTitle([t[0], "分割"]) : nil) {
                 _ = clickMenu([t[0]] + again)
             }
             usleep(300_000)
@@ -434,8 +442,7 @@ final class FullRetestUITests: XCTestCase {
         let tabBar = app.descendants(matching: .any)["tabBar"]
         if tabBar.waitForExistence(timeout: 5) {
             tabBar.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 40, dy: 0)).rightClick()
-            usleep(600_000)
-            if let menu = app.menus.allElementsBoundByIndex.first(where: { $0.isHittable }) {
+            if let menu = openContextMenu() {
                 shotRegion(mainWindow.frame.union(menu.frame), "ctx05-tab")
                 note("ctx05-tab", describe(menu))
             }
@@ -524,10 +531,21 @@ final class FullRetestUITests: XCTestCase {
         return nil
     }
 
+    /// 右クリックで出たメニュー（メニューバーのメニューではなく、画面に出ていて項目のあるもの）
+    private func openContextMenu() -> XCUIElement? {
+        var found: XCUIElement?
+        _ = waitFor(timeout: 4) {
+            found = self.app.descendants(matching: .menu).allElementsBoundByIndex.first { m in
+                !m.frame.isEmpty && m.frame.width > 20 && m.menuItems.count > 0 && m.menuItems.firstMatch.isHittable
+            }
+            return found != nil
+        }
+        return found
+    }
+
     private func rightClickShot(_ element: XCUIElement, _ name: String, offset: CGVector) {
         element.coordinate(withNormalizedOffset: offset).rightClick()
-        usleep(700_000)
-        if let menu = app.menus.allElementsBoundByIndex.first(where: { $0.isHittable && $0.frame.width > 0 }) {
+        if let menu = openContextMenu() {
             shotRegion(mainWindow.frame.union(menu.frame), name)
             note(name, describe(menu))
         } else {
