@@ -3814,12 +3814,14 @@ final class SakuraMacUITests: XCTestCase {
         let ruler = window.descendants(matching: .any)["ruler"].firstMatch
         XCTAssertTrue(ruler.waitForExistence(timeout: 5), "ルーラー")
         ruler.rightClick()
-        // 右クリックメニューは App 直下のメニュー（メニューバーの 編集 の中の同じ項目とは別）
+        // 開いているメニューだけ大きさがある（メニューバーの閉じたメニューは 0）。「元に戻す」はメニューバーの 編集 にもあるので
+        // 右クリックメニューにしかない「CRLF改行でコピー(L)」で見分ける
         let shown = waitFor(timeout: 5) {
-            self.app.children(matching: .menu).allElementsBoundByIndex
-                .contains { $0.frame.width > 20 && $0.menuItems["元に戻す(U)"].exists }
+            self.app.menus.allElementsBoundByIndex.contains { m in
+                m.frame.width > 20 && m.frame.height > 20 && m.menuItems["CRLF改行でコピー(L)"].exists
+            }
         }
-        XCTAssertTrue(shown, "右クリックメニュー（元に戻す(U)…）が出る")
+        XCTAssertTrue(shown, "右クリックメニュー（CRLF改行でコピー(L)…）が出る")
         keepScreenshot(window, "step112-ruler-context-menu")
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
     }
