@@ -32,6 +32,8 @@
 #include "sakura_rc.h"
 
 #include <chrono>
+#include <pwd.h>
+#include <unistd.h>
 #include <fstream>
 #include <future>
 #include <iterator>
@@ -270,25 +272,27 @@ TEST_F(MacEnvTest, InitShareDataDefaults)
 	EXPECT_STREQ(LTEXT("テキスト"), share.m_TypeMini[1].m_szTypeName);
 }
 
-//! 第 112 步（全面重测）：ファイル名の簡易表示の既定は Mac のフォルダー（区切り '/'）。デスクトップのファイルが「デスクトップ/…」になる
+//! 第 112 步（全面重测）：ファイル名の簡易表示の既定は「%Home%/ → ~/」。%Home% は本当のホームフォルダー
+//! （サンドボックスの HOME ではない。テストでは HOME を一時フォルダーにしているので、それとも違う）
 TEST_F(MacEnvTest, Step112DefaultFileNameTransformIsMacStyle)
 {
 	const auto& fileName = GetDllShareData().m_Common.m_sFileName;
-	ASSERT_EQ(2, fileName.m_nTransformFileNameArrNum);
-	EXPECT_STREQ(LTEXT("%DeskTop%/"), fileName.m_szTransformFileNameFrom[0]);
-	EXPECT_STREQ(LTEXT("デスクトップ/"), fileName.m_szTransformFileNameTo[0]);
-	EXPECT_STREQ(LTEXT("%Personal%/"), fileName.m_szTransformFileNameFrom[1]);
-	EXPECT_STREQ(LTEXT("書類/"), fileName.m_szTransformFileNameTo[1]);
+	ASSERT_EQ(1, fileName.m_nTransformFileNameArrNum);
+	EXPECT_STREQ(LTEXT("%Home%/"), fileName.m_szTransformFileNameFrom[0]);
+	EXPECT_STREQ(LTEXT("~/"), fileName.m_szTransformFileNameTo[0]);
 
-	const char* home = ::getenv("HOME");
-	ASSERT_NE(nullptr, home);
+	const passwd* pw = ::getpwuid(::getuid());
+	ASSERT_NE(nullptr, pw);
+	const std::wstring home = sakura::path_to_wstring(std::filesystem::path(pw->pw_dir)) + L"/";
 	WCHAR expanded[_MAX_PATH] = {};
 	ASSERT_TRUE(CFileNameManager::ExpandMetaToFolder(fileName.m_szTransformFileNameFrom[0], expanded, _countof(expanded)));
-	const std::wstring desktop = sakura::path_to_wstring(std::filesystem::path(home) / "Desktop") + L"/";
-	EXPECT_EQ(desktop, std::wstring(expanded));
+	EXPECT_EQ(home, std::wstring(expanded));
+	WCHAR desktop[_MAX_PATH] = {};
+	ASSERT_TRUE(CFileNameManager::ExpandMetaToFolder(LTEXT("%DeskTop%/"), desktop, _countof(desktop)));
+	EXPECT_EQ(home + L"Desktop/", std::wstring(desktop));
 	WCHAR shown[_MAX_PATH] = {};
-	CFileNameManager::GetFilePathFormat(desktop + L"memo.txt", shown, _countof(shown), std::wstring(expanded), std::wstring(fileName.m_szTransformFileNameTo[0]));
-	EXPECT_STREQ(LTEXT("デスクトップ/memo.txt"), shown);
+	CFileNameManager::GetFilePathFormat(home + L"Desktop/memo.txt", shown, _countof(shown), std::wstring(expanded), std::wstring(fileName.m_szTransformFileNameTo[0]));
+	EXPECT_STREQ(LTEXT("~/Desktop/memo.txt"), shown);
 }
 
 TEST_F(MacEnvTest, DocTypeManagerGetSetTypeConfig)
