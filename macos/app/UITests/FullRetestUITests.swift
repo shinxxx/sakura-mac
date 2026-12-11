@@ -39,6 +39,8 @@ final class FullRetestUITests: XCTestCase {
         if extra.contains("sample.cpp") {
             _ = waitFor(timeout: 10) { self.app.windows.matching(NSPredicate(format: "title BEGINSWITH 'sample.cpp'")).firstMatch.exists }
         }
+        // 起動直後は窓口の作り直しでアクセシビリティの要素が変わることがある（run4 の test1 で一度失敗）。押せるようになってから
+        _ = waitFor(timeout: 10) { self.app.textViews["editor"].firstMatch.isHittable }
         app.textViews["editor"].firstMatch.click()
     }
 

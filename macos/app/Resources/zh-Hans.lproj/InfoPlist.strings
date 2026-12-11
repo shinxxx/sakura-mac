@@ -1,0 +1,2 @@
+/* 第 112 步：Info.plist の中国語（日本語は Info.plist そのもの） */
+"NSLocalNetworkUsageDescription" = "打印对话框查找网络上的打印机时使用。";
