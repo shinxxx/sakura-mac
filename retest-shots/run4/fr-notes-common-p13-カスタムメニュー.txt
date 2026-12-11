@@ -1,0 +1,296 @@
+Attributes: Window (Main), 0x7a8774a280, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+Element subtree:
+ →Window (Main), 0x7a8774a280, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+    ScrollView, 0x7a87748d80, {{473.0, 208.0}, {150.0, 384.0}}, Disabled
+      Table, 0x7a8774b000, {{473.0, 208.0}, {160.0, 384.0}}, identifier: 'CommonSettingsPages', Keyboard Focused
+        TableRow, 0x7a87749e00, {{474.0, 209.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87748a80, {{480.0, 209.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a87748c00, {{481.0, 208.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_全般', value: 全般
+        TableRow, 0x7a87748900, {{474.0, 229.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87749200, {{480.0, 229.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a8774a400, {{481.0, 228.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ウィンドウ', value: ウィンドウ
+        TableRow, 0x7a8774a580, {{474.0, 249.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a8774a700, {{480.0, 249.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a8774a880, {{481.0, 248.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_メインメニュー', value: メインメニュー
+        TableRow, 0x7a8774aa00, {{474.0, 269.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a8774ab80, {{480.0, 269.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a8774a100, {{481.0, 268.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ツールバー', value: ツールバー
+        TableRow, 0x7a8774b180, {{474.0, 289.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87748600, {{480.0, 289.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a87748480, {{481.0, 288.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_タブバー', value: タブバー
+        TableRow, 0x7a87748300, {{474.0, 309.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87748180, {{480.0, 309.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a87748000, {{481.0, 308.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ステータスバー', value: ステータスバー
+        TableRow, 0x7a877d4f00, {{474.0, 329.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a8716fa80, {{480.0, 329.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a870f5e00, {{481.0, 328.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_編集', value: 編集
+        TableRow, 0x7a870f5b00, {{474.0, 349.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a870f5980, {{480.0, 349.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a870f4180, {{481.0, 348.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ファイル', value: ファイル
+        TableRow, 0x7a870f4f00, {{474.0, 369.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a870f5080, {{480.0, 369.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a87248d80, {{481.0, 368.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ファイル名表示', value: ファイル名表示
+        TableRow, 0x7a87249080, {{474.0, 389.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87248000, {{480.0, 389.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a87248c00, {{481.0, 388.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_バックアップ', value: バックアップ
+        TableRow, 0x7a87248180, {{474.0, 409.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87248f00, {{480.0, 409.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a87248780, {{481.0, 408.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_書式', value: 書式
+        TableRow, 0x7a87248480, {{474.0, 429.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87248900, {{480.0, 429.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a871ef780, {{481.0, 428.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_検索', value: 検索
+        TableRow, 0x7a86c2de00, {{474.0, 449.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a86c2db00, {{480.0, 449.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a86c2d680, {{481.0, 448.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_キー割り当て', value: キー割り当て
+        TableRow, 0x7a86c2e880, {{474.0, 469.0}, {158.0, 20.0}}, Selected, Disabled
+          Cell, 0x7a86c2dc80, {{480.0, 469.0}, {146.0, 20.0}}, Keyboard Focused, Selected
+            StaticText, 0x7a86c2c480, {{481.0, 468.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_カスタムメニュー', value: カスタムメニュー
+        TableRow, 0x7a86c2e580, {{474.0, 489.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a86c2d800, {{480.0, 489.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a86c2e280, {{481.0, 488.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_強調キーワード', value: 強調キーワード
+        TableRow, 0x7a86c2d200, {{474.0, 509.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a86c2ea00, {{480.0, 509.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a86c2c000, {{481.0, 508.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_支援', value: 支援
+        TableRow, 0x7a86c2e400, {{474.0, 529.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87397300, {{480.0, 529.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a87396880, {{481.0, 528.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_マクロ', value: マクロ
+        TableColumn, 0x7a87396e80, {{474.0, 209.0}, {158.0, 382.0}}, identifier: 'page', Disabled
+      ScrollBar, 0x7a87397180, {{604.0, 208.0}, {19.0, 384.0}}, value: 0, Disabled
+    StaticText, 0x7a87396a00, {{644.0, 213.0}, {99.0, 18.0}}, identifier: 'IDC_LABEL_MENUFUNCKIND', value: 種別(K)
+    PopUpButton, 0x7a87397000, {{751.0, 209.0}, {135.0, 24.0}}, identifier: 'IDC_COMBO_FUNCKIND', value: ファイル操作系
+    StaticText, 0x7a87396d00, {{642.0, 233.0}, {76.0, 18.0}}, identifier: 'IDC_LABEL_MENUFUNC', value: 機能(F)
+    ScrollView, 0x7a87396b80, {{641.0, 251.0}, {242.0, 285.0}}, identifier: 'IDC_LIST_FUNC', Disabled
+      Table, 0x7a87396280, {{641.0, 251.0}, {252.0, 546.0}}, identifier: 'IDC_LIST_FUNC_table'
+        TableRow, 0x7a87396400, {{642.0, 252.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a87397900, {{648.0, 252.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87396580, {{649.0, 251.0}, {236.0, 19.0}}, value: 新規作成
+        TableRow, 0x7a87395f80, {{642.0, 269.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a86ca7c00, {{648.0, 269.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87102b80, {{649.0, 268.0}, {236.0, 19.0}}, value: 新規ウインドウを開く
+        TableRow, 0x7a87103a80, {{642.0, 286.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a87103d80, {{648.0, 286.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87100780, {{649.0, 285.0}, {236.0, 19.0}}, value: 開く...
+        TableRow, 0x7a87103600, {{642.0, 303.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a87100180, {{648.0, 303.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87100900, {{649.0, 302.0}, {236.0, 19.0}}, value: 開く(ドロップダウン)...
+        TableRow, 0x7a87101980, {{642.0, 320.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a87100600, {{648.0, 320.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651c000, {{649.0, 319.0}, {236.0, 19.0}}, value: 上書き保存
+        TableRow, 0x7a8651c180, {{642.0, 337.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651c300, {{648.0, 337.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651c480, {{649.0, 336.0}, {236.0, 19.0}}, value: 名前を付けて保存...
+        TableRow, 0x7a8651c600, {{642.0, 354.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651c780, {{648.0, 354.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651c900, {{649.0, 353.0}, {236.0, 19.0}}, value: すべて上書き保存
+        TableRow, 0x7a8651ca80, {{642.0, 371.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651cc00, {{648.0, 371.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651cd80, {{649.0, 370.0}, {236.0, 19.0}}, value: 閉じて(無題)
+        TableRow, 0x7a8651cf00, {{642.0, 388.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651d080, {{648.0, 388.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651d200, {{649.0, 387.0}, {236.0, 19.0}}, value: 閉じて開く...
+        TableRow, 0x7a8651d380, {{642.0, 405.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651d500, {{648.0, 405.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651d680, {{649.0, 404.0}, {236.0, 19.0}}, value: 閉じる
+        TableRow, 0x7a8651d800, {{642.0, 422.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651d980, {{648.0, 422.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651db00, {{649.0, 421.0}, {236.0, 19.0}}, value: 保存して閉じる
+        TableRow, 0x7a8651dc80, {{642.0, 439.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651de00, {{648.0, 439.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651df80, {{649.0, 438.0}, {236.0, 19.0}}, value: 開き直す
+        TableRow, 0x7a8651e100, {{642.0, 456.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651e280, {{648.0, 456.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651e400, {{649.0, 455.0}, {236.0, 19.0}}, value: SJISで開き直す
+        TableRow, 0x7a8651e580, {{642.0, 473.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651e700, {{648.0, 473.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651e880, {{649.0, 472.0}, {236.0, 19.0}}, value: JISで開き直す
+        TableRow, 0x7a8651ea00, {{642.0, 490.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651eb80, {{648.0, 490.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651ed00, {{649.0, 489.0}, {236.0, 19.0}}, value: EUCで開き直す
+        TableRow, 0x7a8651ee80, {{642.0, 507.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651f000, {{648.0, 507.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651f180, {{649.0, 506.0}, {236.0, 19.0}}, value: Latin1で開き直す
+        TableRow, 0x7a8651f300, {{642.0, 524.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651f480, {{648.0, 524.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651f600, {{649.0, 523.0}, {236.0, 19.0}}, value: UTF-16で開き直す
+        TableRow, 0x7a8651f780, {{642.0, 541.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651f900, {{648.0, 541.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8651fa80, {{649.0, 540.0}, {236.0, 19.0}}, value: UTF-16BEで開き直す
+        TableRow, 0x7a8651fc00, {{642.0, 558.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8651fd80, {{648.0, 558.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775c000, {{649.0, 557.0}, {236.0, 19.0}}, value: UTF-8で開き直す
+        TableRow, 0x7a8775c180, {{642.0, 575.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775c300, {{648.0, 575.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775c480, {{649.0, 574.0}, {236.0, 19.0}}, value: CESU-8で開き直す
+        TableRow, 0x7a8775c600, {{642.0, 592.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775c780, {{648.0, 592.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775c900, {{649.0, 591.0}, {236.0, 19.0}}, value: UTF-7で開き直す
+        TableRow, 0x7a8775ca80, {{642.0, 609.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775cc00, {{648.0, 609.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775cd80, {{649.0, 608.0}, {236.0, 19.0}}, value: 印刷...
+        TableRow, 0x7a8775cf00, {{642.0, 626.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775d080, {{648.0, 626.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775d200, {{649.0, 625.0}, {236.0, 19.0}}, value: 印刷プレビュー
+        TableRow, 0x7a8775d380, {{642.0, 643.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775d500, {{648.0, 643.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775d680, {{649.0, 642.0}, {236.0, 19.0}}, value: 印刷ページ設定...
+        TableRow, 0x7a8775d800, {{642.0, 660.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775d980, {{648.0, 660.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775db00, {{649.0, 659.0}, {236.0, 19.0}}, value: 同名のC/C++ヘッダー(ソース)を開く
+        TableRow, 0x7a8775dc80, {{642.0, 677.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775de00, {{648.0, 677.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775df80, {{649.0, 676.0}, {236.0, 19.0}}, value: ブラウズ
+        TableRow, 0x7a8775e100, {{642.0, 694.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775e280, {{648.0, 694.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775e400, {{649.0, 693.0}, {236.0, 19.0}}, value: ビューモード
+        TableRow, 0x7a8775e580, {{642.0, 711.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775e700, {{648.0, 711.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775e880, {{649.0, 710.0}, {236.0, 19.0}}, value: ファイルのプロパティ
+        TableRow, 0x7a8775ea00, {{642.0, 728.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775eb80, {{648.0, 728.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775ed00, {{649.0, 727.0}, {236.0, 19.0}}, value: ファイルの場所を開く
+        TableRow, 0x7a8775ee80, {{642.0, 745.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775f000, {{648.0, 745.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775f180, {{649.0, 744.0}, {236.0, 19.0}}, value: プロファイルマネージャ
+        TableRow, 0x7a8775f300, {{642.0, 762.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775f480, {{648.0, 762.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775f600, {{649.0, 761.0}, {236.0, 19.0}}, value: 編集の全終了
+        TableRow, 0x7a8775f780, {{642.0, 779.0}, {250.0, 17.0}}, Disabled
+          Cell, 0x7a8775f900, {{648.0, 779.0}, {238.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a8775fa80, {{649.0, 778.0}, {236.0, 19.0}}, value: サクラエディタの全終了
+        TableColumn, 0x7a8775fc00, {{642.0, 252.0}, {250.0, 544.0}}, identifier: '0', Disabled
+      ScrollBar, 0x7a8775fd80, {{864.0, 251.0}, {19.0, 285.0}}, value: 0
+        ValueIndicator, 0x7a87754000, {{873.0, 255.0}, {6.0, 144.0}}, value: 0, Disabled
+        IncrementArrow, 0x7a87754180, {{865.0, 252.0}, {0.0, 0.0}}, Disabled
+        DecrementArrow, 0x7a87754300, {{865.0, 252.0}, {0.0, 0.0}}, Disabled
+        Button, 0x7a87754480, {{873.0, 399.5}, {6.0, 132.5}}, Disabled
+        Button, 0x7a87754600, {{873.0, 255.0}, {6.0, 0.0}}, Disabled
+    StaticText, 0x7a87754780, {{1001.0, 213.0}, {58.0, 18.0}}, identifier: 'IDC_LABEL_MENUCHOICE', value: 選択(C)
+    PopUpButton, 0x7a87754900, {{1065.0, 209.0}, {135.0, 24.0}}, identifier: 'IDC_COMBO_MENU', value: 右クリックメニュー
+    StaticText, 0x7a87754a80, {{913.0, 233.0}, {123.0, 18.0}}, identifier: 'IDC_LABEL_MENUNAME', value: メニュー名(N)
+    TextField, 0x7a87754c00, {{919.0, 250.0}, {215.0, 24.0}}, identifier: 'IDC_EDIT_MENUNAME'
+    Button, 0x7a87754d80, {{1136.5, 250.0}, {65.5, 24.0}}, identifier: 'IDC_BUTTON_MENUNAME', title: '設定(R)'
+    StaticText, 0x7a87754f00, {{913.0, 277.0}, {70.0, 18.0}}, identifier: 'IDC_LABEL_MENU', value: メニュー(M)
+    ScrollView, 0x7a87755080, {{955.0, 294.0}, {240.0, 242.0}}, identifier: 'IDC_LIST_RES', Disabled
+      Table, 0x7a87755200, {{955.0, 294.0}, {250.0, 444.0}}, identifier: 'IDC_LIST_RES_table'
+        TableRow, 0x7a87755380, {{956.0, 295.0}, {248.0, 17.0}}, Selected, Disabled
+          Cell, 0x7a87755500, {{962.0, 295.0}, {236.0, 17.0}}, Keyboard Focused, Selected
+            StaticText, 0x7a87755680, {{963.0, 294.0}, {234.0, 19.0}}, value: 元に戻す(U)
+        TableRow, 0x7a87755800, {{956.0, 312.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87755980, {{962.0, 312.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87755b00, {{963.0, 311.0}, {234.0, 19.0}}, value: やり直し(R)
+        TableRow, 0x7a87755c80, {{956.0, 329.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87755e00, {{962.0, 329.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87755f80, {{963.0, 328.0}, {234.0, 19.0}}, value:  ─────────────
+        TableRow, 0x7a87756100, {{956.0, 346.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87756280, {{962.0, 346.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87756400, {{963.0, 345.0}, {234.0, 19.0}}, value: 切り取り(T)
+        TableRow, 0x7a87756580, {{956.0, 363.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87756700, {{962.0, 363.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87756880, {{963.0, 362.0}, {234.0, 19.0}}, value: コピー(C)
+        TableRow, 0x7a87756a00, {{956.0, 380.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87756b80, {{962.0, 380.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87756d00, {{963.0, 379.0}, {234.0, 19.0}}, value: 貼り付け(P)
+        TableRow, 0x7a87756e80, {{956.0, 397.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87757000, {{962.0, 397.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87757180, {{963.0, 396.0}, {234.0, 19.0}}, value: 削除(D)
+        TableRow, 0x7a87757300, {{956.0, 414.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87757480, {{962.0, 414.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87757600, {{963.0, 413.0}, {234.0, 19.0}}, value:  ─────────────
+        TableRow, 0x7a87757780, {{956.0, 431.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87757900, {{962.0, 431.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87757a80, {{963.0, 430.0}, {234.0, 19.0}}, value: CRLF改行でコピー(L)
+        TableRow, 0x7a87757c00, {{956.0, 448.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87757d80, {{962.0, 448.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88914000, {{963.0, 447.0}, {234.0, 19.0}}, value: 折り返し位置に改行をつけてコピー(H)
+        TableRow, 0x7a88914180, {{956.0, 465.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88914300, {{962.0, 465.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88914480, {{963.0, 464.0}, {234.0, 19.0}}, value: 矩形貼り付け(X)
+        TableRow, 0x7a88914600, {{956.0, 482.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88914780, {{962.0, 482.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88914900, {{963.0, 481.0}, {234.0, 19.0}}, value:  ─────────────
+        TableRow, 0x7a88914a80, {{956.0, 499.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88914c00, {{962.0, 499.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88914d80, {{963.0, 498.0}, {234.0, 19.0}}, value: すべて選択(A)
+        TableRow, 0x7a88914f00, {{956.0, 516.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88915080, {{962.0, 516.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88915200, {{963.0, 515.0}, {234.0, 19.0}}, value:  ─────────────
+        TableRow, 0x7a88915380, {{956.0, 533.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88915500, {{962.0, 533.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88915680, {{963.0, 532.0}, {234.0, 19.0}}, value: タグジャンプ(G)
+        TableRow, 0x7a88915800, {{956.0, 550.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88915980, {{962.0, 550.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88915b00, {{963.0, 549.0}, {234.0, 19.0}}, value: タグジャンプバック(B)
+        TableRow, 0x7a88915c80, {{956.0, 567.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88915e00, {{962.0, 567.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88915f80, {{963.0, 566.0}, {234.0, 19.0}}, value:  ─────────────
+        TableRow, 0x7a88916100, {{956.0, 584.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88916280, {{962.0, 584.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88916400, {{963.0, 583.0}, {234.0, 19.0}}, value: 選択範囲内全行コピー(@)
+        TableRow, 0x7a88916580, {{956.0, 601.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88916700, {{962.0, 601.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88916880, {{963.0, 600.0}, {234.0, 19.0}}, value: 選択範囲内全行引用符付きコピー(.)
+        TableRow, 0x7a88916a00, {{956.0, 618.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88916b80, {{962.0, 618.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88916d00, {{963.0, 617.0}, {234.0, 19.0}}, value:  ─────────────
+        TableRow, 0x7a88916e80, {{956.0, 635.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88917000, {{962.0, 635.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88917180, {{963.0, 634.0}, {234.0, 19.0}}, value: このファイル名をコピー(F)
+        TableRow, 0x7a88917300, {{956.0, 652.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88917480, {{962.0, 652.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88917600, {{963.0, 651.0}, {234.0, 19.0}}, value: このファイルのパス名をコピー(\)
+        TableRow, 0x7a88917780, {{956.0, 669.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88917900, {{962.0, 669.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a88917a80, {{963.0, 668.0}, {234.0, 19.0}}, value: このファイルのフォルダー名をコピー(O)
+        TableRow, 0x7a88917c00, {{956.0, 686.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a88917d80, {{962.0, 686.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87750000, {{963.0, 685.0}, {234.0, 19.0}}, value:  ─────────────
+        TableRow, 0x7a87750180, {{956.0, 703.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87750300, {{962.0, 703.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87750480, {{963.0, 702.0}, {234.0, 19.0}}, value: ファイルの場所を開く(E)
+        TableRow, 0x7a87750600, {{956.0, 720.0}, {248.0, 17.0}}, Disabled
+          Cell, 0x7a87750780, {{962.0, 720.0}, {236.0, 17.0}}, Keyboard Focused
+            StaticText, 0x7a87750900, {{963.0, 719.0}, {234.0, 19.0}}, value: ファイルのプロパティ(F)
+        TableColumn, 0x7a87750a80, {{956.0, 295.0}, {248.0, 442.0}}, identifier: '0', Disabled
+      ScrollBar, 0x7a87750c00, {{1176.0, 294.0}, {19.0, 242.0}}, value: 0
+        ValueIndicator, 0x7a87750d80, {{1185.0, 298.0}, {6.0, 127.0}}, value: 0, Disabled
+        IncrementArrow, 0x7a87750f00, {{1177.0, 295.0}, {0.0, 0.0}}, Disabled
+        DecrementArrow, 0x7a87751080, {{1177.0, 295.0}, {0.0, 0.0}}, Disabled
+        Button, 0x7a87751200, {{1185.0, 425.5}, {6.0, 106.5}}, Disabled
+        Button, 0x7a87751380, {{1185.0, 298.0}, {6.0, 0.0}}, Disabled
+    Button, 0x7a87751500, {{888.0, 306.0}, {62.5, 24.0}}, identifier: 'IDC_BUTTON_DELETE', title: '削除(D)'
+    Button, 0x7a87751680, {{888.0, 337.0}, {62.5, 24.0}}, identifier: 'IDC_BUTTON_INSERTSEPARATOR', title: '---(S)'
+    Button, 0x7a87751800, {{884.0, 369.0}, {68.0, 24.0}}, identifier: 'IDC_BUTTON_INSERT', title: '→(A)', Disabled
+    Button, 0x7a87751980, {{884.0, 391.0}, {68.0, 24.0}}, identifier: 'IDC_BUTTON_ADD', title: '>>(B)', Disabled
+    Button, 0x7a87751b00, {{884.0, 423.0}, {68.0, 24.0}}, identifier: 'IDC_BUTTON_UP', title: '↑(U)', Disabled
+    Button, 0x7a87751c80, {{884.0, 445.0}, {68.0, 24.0}}, identifier: 'IDC_BUTTON_DOWN', title: '↓(O)'
+    StaticText, 0x7a87751e00, {{975.0, 540.0}, {220.0, 18.0}}, identifier: 'IDC_LABEL_MENUKEYCHANGE', value: ↑ダブルクリックでアクセスキー設定可
+    CheckBox, 0x7a87751f80, {{954.0, 559.0}, {151.0, 18.0}}, identifier: 'IDC_CHECK_SUBMENU', title: 'サブメニューとして表示(S)', value: 1
+    Button, 0x7a87752100, {{636.0, 540.0}, {120.0, 24.0}}, identifier: 'IDC_BUTTON_IMPORT', title: 'インポート(I)...'
+    Button, 0x7a87752280, {{758.0, 540.0}, {120.0, 24.0}}, identifier: 'IDC_BUTTON_EXPORT', title: 'エクスポート(X)...'
+    Button, 0x7a87752400, {{1115.0, 607.0}, {92.0, 30.0}}, identifier: 'CommonSettingsOK', title: 'OK'
+    Button, 0x7a87752580, {{1017.0, 607.0}, {92.0, 30.0}}, identifier: 'CommonSettingsCancel', title: 'キャンセル'
+    Button, 0x7a87752700, {{472.0, 608.0}, {27.0, 27.0}}, identifier: 'CommonSettingsHelp', label: 'ヘルプ'
+    StaticText, 0x7a87752880, {{636.0, 603.0}, {373.0, 34.0}}, identifier: 'CommonSettingsNote'
+    Button, 0x7a87752a00, {{469.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:CloseWindow'
+    Button, 0x7a87752b80, {{515.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:ZoomWindow', Disabled
+      Group, 0x7a87752d00, {{516.0, 173.0}, {14.0, 14.0}}, Disabled
+        Group, 0x7a87752e80, {{516.0, 173.0}, {14.0, 14.0}}, Disabled
+    Button, 0x7a87753000, {{492.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:MinimizeWindow', Disabled
+    StaticText, 0x7a87753180, {{543.0, 172.0}, {53.0, 16.0}}, value: 共通設定
+Path to element:
+ →Application, 0x7a8774ad00, pid: 14461, title: 'Sakura Editor for Mac', Disabled
+  ↳Window (Main), 0x7a8774a280, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+Query chain:
+ →Find: Target Application 'com.hanagumo.texteditor'
+  Output: {
+    Application, 0x7a87134c00, pid: 14461, title: 'Sakura Editor for Mac', Disabled
+  }
+  ↪︎Find: Descendants matching type Window
+    Output: {
+      Window (Main), 0x7a87134d80, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+      Window, 0x7a8715e580, {{0.0, 418.0}, {800.0, 632.0}}, title: 'sample.cpp – UTF-8', Disabled
+    }
+    ↪︎Find: Elements matching predicate '"CommonSettings" IN identifiers'
+      Output: {
+        Window (Main), 0x7a87134d80, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+      }

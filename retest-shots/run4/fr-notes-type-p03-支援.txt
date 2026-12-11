@@ -1,0 +1,69 @@
+Attributes: Window (Main), 0x7a87233180, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+Element subtree:
+ →Window (Main), 0x7a87233180, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+    ScrollView, 0x7a87233300, {{464.0, 207.0}, {150.0, 390.0}}, Disabled
+      Table, 0x7a87233480, {{464.0, 207.0}, {160.0, 390.0}}, identifier: 'TypeSettingsPages', Keyboard Focused
+        TableRow, 0x7a87233600, {{465.0, 208.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87233780, {{471.0, 208.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a87233c00, {{472.0, 207.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_スクリーン', value: スクリーン
+        TableRow, 0x7a8717a400, {{465.0, 228.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a87249e00, {{471.0, 228.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a8724b600, {{472.0, 227.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_カラー', value: カラー
+        TableRow, 0x7a8724bd80, {{465.0, 248.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a8724b780, {{471.0, 248.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a8724b900, {{472.0, 247.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_ウィンドウ', value: ウィンドウ
+        TableRow, 0x7a87249f80, {{465.0, 268.0}, {158.0, 20.0}}, Selected, Disabled
+          Cell, 0x7a87248a80, {{471.0, 268.0}, {146.0, 20.0}}, Keyboard Focused, Selected
+            StaticText, 0x7a8724bc00, {{472.0, 267.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_支援', value: 支援
+        TableRow, 0x7a87248c00, {{465.0, 288.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a873e3c00, {{471.0, 288.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a873e1380, {{472.0, 287.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_正規表現キーワード', value: 正規表現キーワード
+        TableRow, 0x7a873e2880, {{465.0, 308.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a873e2700, {{471.0, 308.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a873e2100, {{472.0, 307.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_キーワードヘルプ', value: キーワードヘルプ
+        TableColumn, 0x7a873e2a00, {{465.0, 208.0}, {158.0, 388.0}}, identifier: 'page', Disabled
+      ScrollBar, 0x7a878a5b00, {{595.0, 207.0}, {19.0, 390.0}}, value: 0, Disabled
+    Group, 0x7a8738a400, {{632.0, 212.0}, {575.0, 72.0}}, Disabled
+      StaticText, 0x7a8738b180, {{640.0, 211.0}, {66.9, 16.0}}, value: 入力補完機能
+    Group, 0x7a87389200, {{632.0, 317.0}, {575.0, 64.0}}, Disabled
+      StaticText, 0x7a871c2400, {{640.0, 316.0}, {132.1, 16.0}}, value: C/C++インデント詳細設定
+    StaticText, 0x7a871c1f80, {{643.0, 233.0}, {101.0, 18.0}}, value: 単語ファイル(W)
+    TextField, 0x7a871c3c00, {{748.0, 230.0}, {288.0, 21.0}}, identifier: 'IDC_EDIT_HOKANFILE'
+    Button, 0x7a871c1500, {{1037.0, 228.0}, {46.0, 24.0}}, identifier: 'IDC_BUTTON_HOKANFILE_REF', title: '(1)...'
+    PopUpButton, 0x7a871c1200, {{1085.0, 229.0}, {115.0, 24.0}}, identifier: 'IDC_COMBO_HOKAN_TYPE', value: なし, Disabled
+    CheckBox, 0x7a871c1b00, {{641.0, 256.0}, {147.0, 18.0}}, identifier: 'IDC_CHECK_HOKANLOHICASE', title: '英大文字小文字を同一視(I)', value: 0
+    StaticText, 0x7a871c1e00, {{857.0, 254.0}, {41.0, 18.0}}, value: 候補：
+    CheckBox, 0x7a871c1800, {{902.0, 256.0}, {120.0, 18.0}}, identifier: 'IDC_CHECK_HOKANBYFILE', title: '編集中のファイル(F)', value: 1
+    CheckBox, 0x7a871c2580, {{1048.0, 256.0}, {111.0, 18.0}}, identifier: 'IDC_CHECK_HOKANBYKEYWORD', title: '強調キーワード(K)', value: 0
+    CheckBox, 0x7a8731ee80, {{641.0, 294.0}, {212.0, 18.0}}, identifier: 'IDC_CHECK_CHKENTERATEND', title: '保存時に改行コードの混在を警告する(E)', value: 1
+    CheckBox, 0x7a8731de00, {{641.0, 336.0}, {121.0, 18.0}}, identifier: 'IDC_CHECK_INDENTCPPSTR', title: '文字列を無視する(S)', value: 1
+    CheckBox, 0x7a86c61980, {{933.0, 336.0}, {132.0, 18.0}}, identifier: 'IDC_CHECK_INDENTCPPCMT', title: 'コメントを無視する(C)', value: 1
+    CheckBox, 0x7a86c61800, {{641.0, 355.0}, {151.0, 18.0}}, identifier: 'IDC_CHECK_INDENTCPPUNDO', title: 'Undoバッファを分ける(U)', value: 0
+    CheckBox, 0x7a86c61680, {{641.0, 390.0}, {283.0, 18.0}}, identifier: 'IDC_CHECK_DETECT_INDENTATION_STYLE_ON_FILE_LOAD', title: 'ファイル読み込み時にインデントスタイルを検出する(T)', value: 1
+    Button, 0x7a86c61380, {{1124.0, 612.0}, {92.0, 30.0}}, identifier: 'TypeSettingsOK', title: 'OK'
+    Button, 0x7a86c61500, {{1026.0, 612.0}, {92.0, 30.0}}, identifier: 'TypeSettingsCancel', title: 'キャンセル'
+    Button, 0x7a86c61200, {{463.0, 613.0}, {27.0, 27.0}}, identifier: 'TypeSettingsHelp', label: 'ヘルプ'
+    StaticText, 0x7a86c61080, {{627.0, 608.0}, {391.0, 34.0}}, identifier: 'TypeSettingsNote'
+    Button, 0x7a86c60f00, {{460.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:CloseWindow'
+    Button, 0x7a86c60a80, {{506.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:ZoomWindow', Disabled
+      Group, 0x7a86c60d80, {{507.0, 172.0}, {14.0, 14.0}}, Disabled
+        Group, 0x7a86c60c00, {{507.0, 172.0}, {14.0, 14.0}}, Disabled
+    Button, 0x7a86c60180, {{483.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:MinimizeWindow', Disabled
+    StaticText, 0x7a86c60900, {{534.0, 171.0}, {77.0, 16.0}}, value: タイプ別設定
+Path to element:
+ →Application, 0x7a87233000, pid: 14511, title: 'Sakura Editor for Mac', Disabled
+  ↳Window (Main), 0x7a87233180, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+Query chain:
+ →Find: Target Application 'com.hanagumo.texteditor'
+  Output: {
+    Application, 0x7a87257180, pid: 14511, title: 'Sakura Editor for Mac', Disabled
+  }
+  ↪︎Find: Descendants matching type Window
+    Output: {
+      Window (Main), 0x7a87257300, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+      Window, 0x7a871ef180, {{0.0, 418.0}, {800.0, 632.0}}, title: 'sample.cpp – UTF-8', Disabled
+    }
+    ↪︎Find: Elements matching predicate '"TypeSettings" IN identifiers'
+      Output: {
+        Window (Main), 0x7a87257300, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+      }
