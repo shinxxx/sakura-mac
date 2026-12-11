@@ -7,6 +7,9 @@
 #                                       集中确认用的截图（第 68 步后，用户 2026-12-05 要求全自动）：只跑界面测试 testManualCheck，
 #                                       App 自动操作菜单・对话框・设定画面，截图按名字放进 manual-check/（Claude 逐张查看）。
 #                                       用测试模式（设置在临时目录），不改用户的设置，不需要用户点「允许」
+#   macos/tools/run-tests.sh --full-retest
+#                                       全面重测（第 112 步）：只跑界面测试 FullRetestUITests，全部菜单・子菜单・菜单打开的对话框・
+#                                       设定的每一页和页里的按钮・窗口的显示状态・右键菜单都截图，放进 full-retest/（Claude 逐张查看）
 #
 # 结果放在 macos/app/build/test-results/<时间>/：
 #   summary.txt     结果摘要
@@ -18,10 +21,12 @@ set -u -o pipefail
 
 RUN_UI=1
 MANUAL_CHECK=0
+FULL_RETEST=0
 for arg in "$@"; do
     case "$arg" in
         --no-ui) RUN_UI=0 ;;
         --manual-check) MANUAL_CHECK=1 ;;
+        --full-retest) MANUAL_CHECK=1; FULL_RETEST=1 ;;
         *) echo "未知的参数：$arg" >&2; exit 2 ;;
     esac
 done
@@ -93,7 +98,7 @@ git submodule update --init externals/Onigmo externals/bregonig externals/cmigem
 
 # 1. 核心库（C++）的测试
 if [ "$MANUAL_CHECK" = 1 ]; then
-    say "== 集中确认的截图（只跑 testManualCheck）=="
+    say "== 集中确认・全面重测的截图（只跑指定的界面测试）=="
 elif say "== 核心库测试 =="; cmake -S macos/core -B build/mac-core > "$OUT/core-configure.log" 2>&1 \
     && cmake --build build/mac-core -j8 > "$OUT/core-build.log" 2>&1; then
     if ctest --test-dir build/mac-core -j8 > "$OUT/core-tests.log" 2>&1; then
@@ -172,6 +177,11 @@ if [ "$MANUAL_CHECK" = 1 ]; then
     TITLE="集中确认的截图"
     export TEST_RUNNER_SAKURA_MANUAL_CHECK=1
 fi
+if [ "$FULL_RETEST" = 1 ]; then
+    ONLY=(-only-testing:SakuraMacUITests/FullRetestUITests)
+    TITLE="全面重测的截图"
+    export TEST_RUNNER_SAKURA_FULL_RETEST=1
+fi
 say ""
 say "== $TITLE =="
 RESULT="$OUT/app.xcresult"
@@ -232,7 +242,9 @@ PY
         [ "$SHOTS" != 0 ] && say "界面测试的截图：$OUT/screenshots（$SHOTS 张，manifest.json 里有名字）"
         # 集中确认：按 manifest.json 的名字（「01-about」等）复制到 manual-check/，文字的附件（notes-*）也一起
         if [ "$MANUAL_CHECK" = 1 ]; then
-            python3 - "$OUT/screenshots" "$OUT/manual-check" <<'PY' | tee -a "$SUMMARY"
+            DEST="$OUT/manual-check"
+            [ "$FULL_RETEST" = 1 ] && DEST="$OUT/full-retest"
+            python3 - "$OUT/screenshots" "$DEST" <<'PY' | tee -a "$SUMMARY"
 import json, os, re, shutil, sys
 src, dst = sys.argv[1], sys.argv[2]
 os.makedirs(dst, exist_ok=True)
@@ -242,12 +254,12 @@ for test in json.load(open(os.path.join(src, "manifest.json"))):
         name = a.get("suggestedHumanReadableName") or a.get("exportedFileName")
         base = re.sub(r"_\d+_[0-9A-Fa-f-]{36}", "", os.path.splitext(name)[0])
         # testManualCheck が名前を付けたもの（「01-about」「notes-…」）と失敗時の画面だけ（XCUITest が自動で付ける Screenshot・UI Snapshot は除く）
-        if not (re.match(r"^\d\d[a-z]?-", base) or base.startswith("notes-") or base.startswith("失败")):
+        if not (re.match(r"^\d\d[a-z]?-", base) or base.startswith("notes-") or base.startswith("fr-") or base.startswith("失败")):
             continue
         ext = os.path.splitext(a["exportedFileName"])[1]
         shutil.copy(os.path.join(src, a["exportedFileName"]), os.path.join(dst, base + ext))
         count += 1
-print(f"集中确认的截图・记录：{dst}（{count} 个）")
+print(f"截图・记录：{dst}（{count} 个）")
 PY
         fi
         # 第 53 步：商店用的截图（testStoreScreenshots 的截图加上说明文字，2880×1800），合成时自动检查大小・文字
