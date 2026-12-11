@@ -526,8 +526,9 @@ final class FullRetestUITests: XCTestCase {
     private func openContextMenu() -> XCUIElement? {
         var found: XCUIElement?
         _ = waitFor(timeout: 4) {
-            found = self.app.descendants(matching: .menu).allElementsBoundByIndex.first { m in
-                !m.frame.isEmpty && m.frame.width > 20 && m.menuItems.count > 0 && m.menuItems.firstMatch.isHittable
+            // 開いているメニューだけ大きさがある（メニューバーの閉じたメニューは 0）。isHittable は右クリックメニューで false になることがあるので見ない
+            found = self.app.menus.allElementsBoundByIndex.first { m in
+                m.frame.width > 20 && m.frame.height > 20 && m.menuItems.count > 0
             }
             return found != nil
         }
@@ -535,12 +536,14 @@ final class FullRetestUITests: XCTestCase {
     }
 
     private func rightClickShot(_ element: XCUIElement, _ name: String, offset: CGVector) {
-        element.coordinate(withNormalizedOffset: offset).rightClick()
+        if offset == CGVector(dx: 0.5, dy: 0.5) { element.rightClick() } else { element.coordinate(withNormalizedOffset: offset).rightClick() }
         if let menu = openContextMenu() {
             shotRegion(mainWindow.frame.union(menu.frame), name)
             note(name, describe(menu))
         } else {
-            shot(mainWindow, name + "-nomenu")
+            // メニューが見つからなくても画面のほうには出ていることがある（窓口だけの写真には写らない）
+            shotRegion(mainWindow.frame.insetBy(dx: -200, dy: -200), name + "-nomenu")
+            note(name + "-nomenu", "menus: " + app.menus.allElementsBoundByIndex.map { "\($0.frame)" }.joined(separator: " "))
         }
         escape()
         usleep(300_000)

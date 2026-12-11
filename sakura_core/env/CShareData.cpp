@@ -641,6 +641,15 @@ void CShareData::InitShareData()
 				sFileName.m_szTransformFileNameFrom[i][0] = LCHAR('\0');
 				sFileName.m_szTransformFileNameTo[i][0] = LCHAR('\0');
 			}
+#if !defined(_WIN32)
+			// Mac 版（第 112 步・全面重测）：区切りは '/'。Mac にある「デスクトップ」「書類」だけ
+			// （原版の IE キャッシュ・TEMP・共有フォルダー・AppData は Mac になく、'\\' では一致しなかった）
+			wcscpy( sFileName.m_szTransformFileNameFrom[0], LTEXT("%DeskTop%/") );
+			wcscpy( sFileName.m_szTransformFileNameTo[0],   LTEXT("デスクトップ/") );
+			wcscpy( sFileName.m_szTransformFileNameFrom[1], LTEXT("%Personal%/") );
+			wcscpy( sFileName.m_szTransformFileNameTo[1],   LTEXT("書類/") );
+			sFileName.m_nTransformFileNameArrNum = 2;
+#else
 			wcscpy( sFileName.m_szTransformFileNameFrom[0], LTEXT("%DeskTop%\\") );
 			wcscpy( sFileName.m_szTransformFileNameTo[0],   LTEXT("デスクトップ\\") );
 			wcscpy( sFileName.m_szTransformFileNameFrom[1], LTEXT("%Personal%\\") );
@@ -656,6 +665,7 @@ void CShareData::InitShareData()
 			wcscpy( sFileName.m_szTransformFileNameFrom[6], LTEXT("%AppData%\\") );	// 2007.05.19 ryoji 追加
 			wcscpy( sFileName.m_szTransformFileNameTo[6],   LTEXT("アプリデータ\\") );	// 2007.05.19 ryoji 追加
 			sFileName.m_nTransformFileNameArrNum = 7;
+#endif
 		}
 
 		// [その他]タブ

@@ -21,6 +21,7 @@
 
 #include "_main/CMutex.h"
 #include "env/CDocTypeManager.h"
+#include "env/CFileNameManager.h"
 #include "env/CShareData.h"
 #include "env/CShareData_IO.h"
 #include "env/ShareDataTestSuite.hpp"
@@ -267,6 +268,27 @@ TEST_F(MacEnvTest, InitShareDataDefaults)
 	// 类型别设置
 	EXPECT_LT(1, share.m_nTypesCount);
 	EXPECT_STREQ(LTEXT("テキスト"), share.m_TypeMini[1].m_szTypeName);
+}
+
+//! 第 112 步（全面重测）：ファイル名の簡易表示の既定は Mac のフォルダー（区切り '/'）。デスクトップのファイルが「デスクトップ/…」になる
+TEST_F(MacEnvTest, Step112DefaultFileNameTransformIsMacStyle)
+{
+	const auto& fileName = GetDllShareData().m_Common.m_sFileName;
+	ASSERT_EQ(2, fileName.m_nTransformFileNameArrNum);
+	EXPECT_STREQ(LTEXT("%DeskTop%/"), fileName.m_szTransformFileNameFrom[0]);
+	EXPECT_STREQ(LTEXT("デスクトップ/"), fileName.m_szTransformFileNameTo[0]);
+	EXPECT_STREQ(LTEXT("%Personal%/"), fileName.m_szTransformFileNameFrom[1]);
+	EXPECT_STREQ(LTEXT("書類/"), fileName.m_szTransformFileNameTo[1]);
+
+	const char* home = ::getenv("HOME");
+	ASSERT_NE(nullptr, home);
+	WCHAR expanded[_MAX_PATH] = {};
+	ASSERT_TRUE(CFileNameManager::ExpandMetaToFolder(fileName.m_szTransformFileNameFrom[0], expanded, _countof(expanded)));
+	const std::wstring desktop = sakura::path_to_wstring(std::filesystem::path(home) / "Desktop") + L"/";
+	EXPECT_EQ(desktop, std::wstring(expanded));
+	WCHAR shown[_MAX_PATH] = {};
+	CFileNameManager::GetFilePathFormat(desktop + L"memo.txt", shown, _countof(shown), std::wstring(expanded), std::wstring(fileName.m_szTransformFileNameTo[0]));
+	EXPECT_STREQ(LTEXT("デスクトップ/memo.txt"), shown);
 }
 
 TEST_F(MacEnvTest, DocTypeManagerGetSetTypeConfig)
