@@ -1,0 +1,2 @@
+/* 第 112 步：Info.plist の英語（日本語は Info.plist そのもの） */
+"NSLocalNetworkUsageDescription" = "Used by the Print dialog to find printers on your network.";

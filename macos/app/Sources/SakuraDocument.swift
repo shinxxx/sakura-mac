@@ -307,6 +307,10 @@ final class SakuraDocument: NSDocument {
     /// 保存对话框下面加「文字コードセット」「BOM」「改行コード」（原版 CDlgOpenFile::DoModalSaveDlg）
     override func prepareSavePanel(_ savePanel: NSSavePanel) -> Bool {
         savePanel.allowsOtherFileTypes = true
+        // 全面重测：NSDocument 按 Info.plist 的第一个类型（public.plain-text）把扩展名换成 .txt（sample.cpp → sample.txt）。
+        // 原版是保持原来的文件名，所以不限定类型，名字用现在的文件名
+        savePanel.allowedContentTypes = []
+        if let name = fileURL?.lastPathComponent { savePanel.nameFieldStringValue = name }
         savePanel.isExtensionHidden = false
         // 第 58 步：ビューモードではファイル名を入れない（原版 FileSaveAs：※読み込み専用モードのときはファイル名を指定しない）
         if editor.viewMode { savePanel.nameFieldStringValue = "" }

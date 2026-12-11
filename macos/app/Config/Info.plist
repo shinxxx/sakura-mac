@@ -26,7 +26,49 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>public.plain-text</string>
+				<string>public.text</string>
+				<string>public.source-code</string>
+				<string>public.script</string>
+				<string>public.json</string>
+				<string>public.xml</string>
+				<string>public.html</string>
+				<string>public.yaml</string>
+				<string>com.microsoft.ini</string>
+				<string>public.log</string>
 				<string>public.data</string>
+			</array>
+			<key>NSDocumentClass</key>
+			<string>SakuraDocument</string>
+		</dict>
+		<!-- 全面重测：系统没有登记类型（dyn.～）的扩展名，只靠 LSItemContentTypes 不会出现在 Finder「このアプリケーションで開く」里，所以按扩展名再登记一次 -->
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Text (by extension)</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>bat</string>
+				<string>cmd</string>
+				<string>conf</string>
+				<string>cfg</string>
+				<string>ini</string>
+				<string>inf</string>
+				<string>properties</string>
+				<string>toml</string>
+				<string>yml</string>
+				<string>yaml</string>
+				<string>log</string>
+				<string>kwd</string>
+				<string>col</string>
+				<string>hsrc</string>
+				<string>rc</string>
+				<string>vbs</string>
+				<string>ps1</string>
+				<string>sql</string>
+				<string>tsv</string>
 			</array>
 			<key>NSDocumentClass</key>
 			<string>SakuraDocument</string>
@@ -59,6 +101,9 @@
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<!-- 第 112 步（全面重测）：印刷ダイアログがネットワークのプリンターを探すとき macOS がローカルネットワークの許可を求める。その説明 -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>印刷ダイアログでネットワーク上のプリンターを探すために使います。</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Based on Sakura Editor (zlib License). This is a modified version, not the official release.</string>
 	<key>NSPrincipalClass</key>

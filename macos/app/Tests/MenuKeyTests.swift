@@ -109,7 +109,9 @@ final class MenuKeyTests: XCTestCase {
         XCTAssertEqual(windowMenu.items.first?.title, "しまう")
         XCTAssertEqual(windowMenu.items.first?.keyEquivalent, "m")
         let list = try XCTUnwrap(windowMenu.items.first { $0.title == "ウィンドウ一覧" }?.submenu)
-        XCTAssertTrue(NSApp.windowsMenu === list)
+        // 第 112 步：macOS の窓口の項目はトップの ウィンドウ メニューに入る（ウィンドウ一覧 はファイルの一覧だけ）
+        XCTAssertTrue(NSApp.windowsMenu === windowMenu)
+        XCTAssertFalse(NSApp.windowsMenu === list)
 
         let settings = try XCTUnwrap(topMenu(menu, "設定"))
         // 最后是 Mac 版的「Windows のキー割り当てを使う」和「Windows 版の設定をインポート…」（第 35 步）
@@ -117,6 +119,27 @@ final class MenuKeyTests: XCTestCase {
         XCTAssertGreaterThan(count, 2)
         XCTAssertEqual(settings.items[count - 2].action, #selector(KeySchemeToggle.toggleKeyScheme(_:)))
         XCTAssertEqual(settings.items[count - 1].action, #selector(SettingsImporter.importWindowsSettings(_:)))
+    }
+
+    /// 第 112 步：macOS が足す項目（自動入力・音声入力・最近使った項目を開く）は外し、絵文字と記号は残す
+    func testInjectedSystemItemsRemoved() throws {
+        let menu = MainMenuBuilder.build(installingAppMenus: false)
+        let edit = try XCTUnwrap(topMenu(menu, "編集"))
+        let file = try XCTUnwrap(topMenu(menu, "ファイル"))
+        let editCount = edit.items.count, fileCount = file.items.count
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "自動入力", action: nil, keyEquivalent: "")
+        edit.addItem(withTitle: "音声入力を開始…", action: NSSelectorFromString("startDictation:"), keyEquivalent: "")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "絵文字と記号", action: #selector(NSApplication.orderFrontCharacterPalette(_:)), keyEquivalent: "")
+        file.addItem(withTitle: "最近使った項目を開く", action: nil, keyEquivalent: "")
+        InjectedMenuItemFilter.shared.prune(edit)
+        InjectedMenuItemFilter.shared.prune(file)
+        XCTAssertEqual(file.items.count, fileCount, "ファイル：足された項目は外す")
+        XCTAssertEqual(edit.items.count, editCount + 2, "編集：区切りと 絵文字と記号 だけ残る")
+        XCTAssertEqual(edit.items.last?.action, #selector(NSApplication.orderFrontCharacterPalette(_:)))
+        XCTAssertTrue(edit.items[editCount].isSeparatorItem)
+        XCTAssertFalse(edit.items.contains { $0.title == "自動入力" || $0.title == "音声入力を開始…" })
     }
 
     /// 菜单上的快捷键：Mac 方案（⌘ = Ctrl）

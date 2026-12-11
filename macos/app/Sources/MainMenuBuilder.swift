@@ -66,6 +66,10 @@ enum MainMenuBuilder {
             }
         }
         applyKeyEquivalents(mainMenu)
+        // 第 112 步：macOS が勝手に足す項目（原版にない）を外す
+        for item in mainMenu.items where [MenuCode.file, MenuCode.edit].contains(item.tag) {
+            if let menu = item.submenu { InjectedMenuItemFilter.shared.watch(menu) }
+        }
         for name in [KeyScheme.didChangeNotification, keyBindingsDidChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
                 applyKeyEquivalents(mainMenu)
@@ -81,7 +85,7 @@ enum MainMenuBuilder {
 
     /// 原版的顶层菜单、子菜单的功能编号（Funccode_x.hsrc 的 F_*_TOPMENU 等）
     enum MenuCode {
-        static let file = 34052, settings = 34057, window = 34058, help = 34059
+        static let file = 34052, edit = 34053, settings = 34057, window = 34058, help = 34059
         static let recentFiles = 34006, recentFolders = 34007, windowList = 34060
     }
 
@@ -102,9 +106,7 @@ enum MainMenuBuilder {
         case MenuCode.recentFolders:
             item = RecentMenu(kind: .folders).item
         case MenuCode.windowList:
-            // 窗口（标签也算一个窗口）的一览由 macOS 自动加在 windowsMenu 里
             let menu = NSMenu(title: title)
-            if installing { NSApp.windowsMenu = menu }
             // 第 61 步：編集窓口は原版 WinListMenu と同じ「1 パス」で並べる（まとめて隠れているタブも。TabGroups.swift）
             menu.delegate = WindowListMenuUpdater.shared
             item = submenuItem(menu)
@@ -123,6 +125,9 @@ enum MainMenuBuilder {
         case MenuCode.file:
             menu.delegate = FileMenuUpdater.shared	// 打开时更新历史的子菜单（第 31 步）
         case MenuCode.window:
+            // 第 112 步（全面重测）：macOS が windowsMenu に足す「画面全体に表示」「移動とサイズ変更」・タブの項目は
+            // トップの ウィンドウ メニューの最後に入れる（以前は ウィンドウ一覧 のサブメニューで、ファイルの一覧と混ざっていた）
+            if installing { NSApp.windowsMenu = menu }
             menu.addItem(withTitle: L10n.tr("しまう", comment: "ウィンドウ > しまう（macOS）"),
                          action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
             menu.addItem(.separator())
@@ -221,5 +226,44 @@ final class KeySchemeToggle: NSObject, NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         menuItem.state = KeyScheme.current == .windows ? .on : .off
         return true
+    }
+}
+
+/// 第 112 步（全面重测）：macOS が ファイル・編集 メニューに自分で足す項目を外す。原版になく、サクラの項目と重なるか使えないもの：
+/// - ファイル：「最近使った項目を開く」（NSDocumentController。サクラの「最近使ったファイル」と重なる）・「すべてを閉じる」
+/// - 編集：「自動入力」（連絡先・パスワード・クレジットカード。押すと Touch ID を求められる）・「音声入力を開始…」
+/// 「絵文字と記号」は文字の入力に使えるので残す。サクラが作った項目は作ったときに覚えておき、それ以外を外す
+final class InjectedMenuItemFilter: NSObject {
+    static let shared = InjectedMenuItemFilter()
+    /// 残す macOS の項目
+    static let kept: Set<Selector> = [#selector(NSApplication.orderFrontCharacterPalette(_:))]
+    private var own: [ObjectIdentifier: Set<ObjectIdentifier>] = [:]
+    private var observer: NSObjectProtocol?
+
+    func watch(_ menu: NSMenu) {
+        own[ObjectIdentifier(menu)] = Set(menu.items.map(ObjectIdentifier.init))
+        if observer == nil {
+            observer = NotificationCenter.default.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) { [weak self] note in
+                guard let menu = note.object as? NSMenu else { return }
+                // 足している途中で消さない
+                DispatchQueue.main.async { self?.prune(menu) }
+            }
+        }
+        prune(menu)
+    }
+
+    /// 覚えていない項目を外す。テストからも呼ぶ
+    func prune(_ menu: NSMenu) {
+        guard let mine = own[ObjectIdentifier(menu)] else { return }
+        for item in menu.items where !mine.contains(ObjectIdentifier(item)) {
+            if let action = item.action, Self.kept.contains(action) { continue }
+            if item.isSeparatorItem, let next = menu.items.drop(while: { $0 !== item }).dropFirst().first,
+               let action = next.action, Self.kept.contains(action) { continue }	// 残す項目の前の区切り
+            menu.removeItem(item)
+        }
+        // 最後に残った区切りは外す（サクラの区切りは残す）
+        while let last = menu.items.last, last.isSeparatorItem, !mine.contains(ObjectIdentifier(last)) {
+            menu.removeItem(last)
+        }
     }
 }
