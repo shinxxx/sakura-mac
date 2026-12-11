@@ -151,8 +151,8 @@ protected:
 		// メインメニュー：新規作成 的快捷字母换成 X，「開く」和它换位置
 		EXPECT_TRUE(ReplaceInSection(ini, "MainMenu", "MM[001]=1,1,30101,N,\r\n", "MM[001]=1,1,30102,O,\r\n"));
 		EXPECT_TRUE(ReplaceInSection(ini, "MainMenu", "MM[003]=1,1,30102,O,\r\n", "MM[003]=1,1,30101,X,\r\n"));
-		// 共通設定：Windows 的路径、DLL
-		EXPECT_EQ(1, ReplaceAll(ini, "szBackUpFolder=\\\r\n", U8(u8"szBackUpFolder=C:\\Users\\さくら\\Backup\\\r\n")));
+		// 共通設定：Windows 的路径、DLL（第 113 步：Mac 版のバックアップフォルダーは空のとき「\」を付けない）
+		EXPECT_EQ(1, ReplaceAll(ini, "szBackUpFolder=\r\n", U8(u8"szBackUpFolder=C:\\Users\\さくら\\Backup\\\r\n")));
 		EXPECT_EQ(1, ReplaceAll(ini, "szRegexpLib=\r\n", "szRegexpLib=bregonig.dll\r\n"));
 		EXPECT_EQ(1, ReplaceAll(ini, "szMigemoDll=\r\n", U8(u8"szMigemoDll=C:\\Program Files\\sakura\\migemo.dll\r\n")));
 		// 历史：Windows 的查找历史、マクロ的文件夹
