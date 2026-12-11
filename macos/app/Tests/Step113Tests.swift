@@ -1,4 +1,4 @@
-// Copyright (C) 2026, Sakura Editor Organization
+﻿// Copyright (C) 2026, Sakura Editor Organization
 //
 // SPDX-License-Identifier: Zlib
 
@@ -82,9 +82,10 @@ final class Step113Tests: XCTestCase {
     func testWindowListTruncatesInTheMiddle() throws {
         _ = TestCore.home
         let deep = (1...5).map { "long-folder-name-\($0)" }.joined(separator: "/")
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("s113w-\(UUID().uuidString.prefix(8))").appendingPathComponent(deep)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("s113w-\(UUID().uuidString.prefix(8))")
+        let dir = root.appendingPathComponent(deep)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
+        defer { try? FileManager.default.removeItem(at: root) }
         let url = dir.appendingPathComponent("visible-file-name.txt")
         try "x\n".write(to: url, atomically: true, encoding: .utf8)
         let document = try SakuraDocument(contentsOf: url, ofType: "public.plain-text")
@@ -104,5 +105,16 @@ final class Step113Tests: XCTestCase {
         // テストのパスは一覧の幅（300 点くらい）より長い。どこを省くかは段落の書式（byTruncatingMiddle）で決まり、
         // 実際の表示はユーザーの Mac の截图（全面重测 dlg ウィンドウ一覧）で確かめる（TextKit の truncatedGlyphRange は CI で取れなかった）
         XCTAssertLessThan(300, check.attributedTitle.size().width, "テストのパスは一覧の幅より長い")
+    }
+
+    /// 「指定フォルダー」：%Personal% を展開し、Windows 版から取り込んだ「\」の区切りも使える（第 113 步 code-review）
+    func testOpenDialogSelectedFolderAcceptsWindowsSeparators() {
+        _ = TestCore.home
+        let documents = SakuraDocumentController.openDialogSelectedFolder("%Personal%/")
+        XCTAssertTrue(documents.hasPrefix("/") && documents.hasSuffix("/Documents"), documents)
+        XCTAssertEqual(documents, SakuraDocumentController.openDialogSelectedFolder("%Personal%\\"))
+        XCTAssertEqual(documents + "/Projects/sub", SakuraDocumentController.openDialogSelectedFolder("%Personal%\\Projects\\sub\\"))
+        let long = "/tmp/" + String(repeating: "a", count: 300)
+        XCTAssertEqual(long, SakuraDocumentController.openDialogSelectedFolder(long + "/"), "長いパスも消えない")
     }
 }

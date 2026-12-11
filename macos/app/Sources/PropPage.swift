@@ -469,13 +469,17 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
         guard needed > result.height else { return result }
         var bottom = view.frame.height, top: CGFloat = 0
         if let group = enclosingGroup(original) {
-            bottom = group.maxY
+            bottom = group.maxY - Self.groupMargin
             top = group.minY + Self.points(9)	// 組枠の題名の下
         }
         for other in definition.controls where other.kind != "group" {
             let r = Self.rect(other.frame)
             guard r != original, r.minX < result.maxX - 1, r.maxX > result.minX + 1 else { continue }
-            if r.minY >= original.maxY - 1 { bottom = min(bottom, r.minY) }
+            if r.minY >= original.maxY - 1 {
+                // 広げた・作り直した控件は Mac での本当の枠で（code-review）
+                let minY = controls[other.id].flatMap { $0.superview === view ? $0.frame.minY : nil }.map { min($0, r.minY) } ?? r.minY
+                bottom = min(bottom, minY)
+            }
             if r.maxY <= original.minY + 1 {
                 // チェックボックスの本当の高さ（原版の枠より低いことがある）
                 let maxY = controls[other.id].map { min($0.frame.maxY, r.maxY) } ?? r.maxY

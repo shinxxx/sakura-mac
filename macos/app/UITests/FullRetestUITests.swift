@@ -173,7 +173,7 @@ final class FullRetestUITests: XCTestCase {
         // 第 113 步：第 112 步で直した macOS が足す項目は、どのメニューにも出ない（截图だけでなく自動で）
         let lines = all.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         for bad in ["自動入力", "音声入力を開始…", "最近使った項目を開く", "すべてを閉じる", "連絡先…", "パスワード…", "クレジットカード…"] {
-            XCTAssertFalse(lines.contains { $0 == bad || $0.hasPrefix(bad + " ") }, "メニューに macOS の「\(bad)」が出ている")
+            XCTAssertFalse(lines.contains { $0.hasPrefix(bad) }, "メニューに macOS の「\(bad)」が出ている")
         }
         // ウィンドウ一覧 の子菜单はファイルだけ（macOS の窓口の項目が混ざらない）
         if let range = all.range(of: "== ウィンドウ > ウィンドウ一覧\n") {

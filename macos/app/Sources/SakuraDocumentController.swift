@@ -99,6 +99,9 @@ final class SakuraDocumentController: NSDocumentController {
     /// 第 113 步：原版の既定「%Personal%\」がそのままでは開けなかった。Windows の区切り「\」で終わるものも使えるように
     static func openDialogSelectedFolder(_ setting: String) -> String {
         var path = EditorCore.expandMetaToFolder(setting)
+        if path.isEmpty { path = setting }
+        // Windows 版から取り込んだ「%Personal%\Projects\」のような中の「\」も Mac の区切りに
+        path = path.replacingOccurrences(of: "\\", with: "/")
         while path.count > 1 && (path.hasSuffix("\\") || path.hasSuffix("/")) { path.removeLast() }
         return (path as NSString).expandingTildeInPath
     }

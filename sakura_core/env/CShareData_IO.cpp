@@ -482,7 +482,9 @@ bool ShareData_IO_BackUpFolder(
 		if (!strEntryValue.empty() && !strEntryValue.ends_with(LTEXT("/")) && !strEntryValue.ends_with(LTEXT("\\")) &&
 			strEntryValue.length() + 1 < std::size(tEntryValue))
 		{
-			strEntryValue += LTEXT("/");
+			// Windows 版の値（「\」を使い「/」がない）は原版と同じ「\」を足す（code-review：区切りが混ざらない）
+			const bool windowsStyle = strEntryValue.find(WCHAR('\\')) != sakura::wstring::npos && strEntryValue.find(WCHAR('/')) == sakura::wstring::npos;
+			strEntryValue += windowsStyle ? LTEXT("\\") : LTEXT("/");
 		}
 #else
 		// フォルダーの最後が「半角かつ'\\'」でない場合は、付加する
@@ -511,7 +513,9 @@ bool ShareData_IO_BackUpFolder(
 		if (!strEntryValue.empty() && !strEntryValue.ends_with(LTEXT("/")) && !strEntryValue.ends_with(LTEXT("\\")) &&
 			strEntryValue.length() + 1 < std::size(tEntryValue))
 		{
-			strEntryValue += LTEXT("/");
+			// Windows 版の値（「\」を使い「/」がない）は原版と同じ「\」を足す（code-review：区切りが混ざらない）
+			const bool windowsStyle = strEntryValue.find(WCHAR('\\')) != sakura::wstring::npos && strEntryValue.find(WCHAR('/')) == sakura::wstring::npos;
+			strEntryValue += windowsStyle ? LTEXT("\\") : LTEXT("/");
 		}
 #else
 		// フォルダーの最後が「半角かつ'\\'」でない場合は、付加する

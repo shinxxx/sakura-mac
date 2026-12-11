@@ -560,9 +560,10 @@ void ClearRecentFolders()
 
 Text ExpandMetaToFolder(const Text& path)
 {
-	WCHAR expanded[_MAX_PATH] = {};
-	if (!CFileNameManager::ExpandMetaToFolder(path.c_str(), expanded, int(std::size(expanded)))) return Text();
-	return Text(expanded);
+	// Mac のパスは _MAX_PATH（260）より長くてよい。展開できないときは元のまま返す（第 113 步 code-review）
+	std::vector<WCHAR> expanded(4096, 0);
+	if (!CFileNameManager::ExpandMetaToFolder(path.c_str(), expanded.data(), int(expanded.size()))) return path;
+	return Text(expanded.data());
 }
 
 // 文件对话框的编码列表（第 30 步）
