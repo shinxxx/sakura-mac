@@ -415,6 +415,10 @@ final class FullRetestUITests: XCTestCase {
             find.typeText("return\r")
             usleep(800_000)
             shot(mainWindow, "win21-search-highlight")
+            // 見つからないときのメッセージ（分割の別のペインから探したとき）が残ると、後の右クリックが効かない（run3・run4）
+            for alert in [app.dialogs.firstMatch, app.sheets.firstMatch] where alert.exists && alert.buttons["OK"].exists {
+                alert.buttons["OK"].click()
+            }
             if app.comboBoxes["findText"].exists { escape() }
         }
         editor.typeKey(XCUIKeyboardKey.home.rawValue, modifierFlags: .command)
@@ -543,8 +547,7 @@ final class FullRetestUITests: XCTestCase {
             shotRegion(mainWindow.frame.union(menu.frame), name)
             note(name, describe(menu))
         } else {
-            // メニューが見つからなくても画面のほうには出ていることがある（窓口だけの写真には写らない）
-            shotRegion(mainWindow.frame.insetBy(dx: -200, dy: -200), name + "-nomenu")
+            shot(mainWindow, name + "-nomenu")	// 窓口の外を写すとデスクトップが写るので窓口だけ
             note(name + "-nomenu", "menus: " + app.menus.allElementsBoundByIndex.map { "\($0.frame)" }.joined(separator: " "))
         }
         escape()
