@@ -1,0 +1,17 @@
+CommonSettingsPage_全般
+CommonSettingsPage_ウィンドウ
+CommonSettingsPage_メインメニュー
+CommonSettingsPage_ツールバー
+CommonSettingsPage_タブバー
+CommonSettingsPage_ステータスバー
+CommonSettingsPage_編集
+CommonSettingsPage_ファイル
+CommonSettingsPage_ファイル名表示
+CommonSettingsPage_バックアップ
+CommonSettingsPage_書式
+CommonSettingsPage_検索
+CommonSettingsPage_キー割り当て
+CommonSettingsPage_カスタムメニュー
+CommonSettingsPage_強調キーワード
+CommonSettingsPage_支援
+CommonSettingsPage_マクロ

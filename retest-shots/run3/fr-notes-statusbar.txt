@@ -1,0 +1,8 @@
+statusBar.message	
+statusBar.rowCol	    7 行   25 桁
+statusBar.eol	LF
+statusBar.charCode	U+89D2
+statusBar.encoding	UTF-8
+statusBar.rec	REC
+statusBar.insMode	挿入
+statusBar.zoom	 100 %

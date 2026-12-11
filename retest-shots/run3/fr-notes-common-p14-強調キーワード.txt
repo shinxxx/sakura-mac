@@ -1,0 +1,470 @@
+Attributes: Window (Main), 0x778ecd3900, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+Element subtree:
+ →Window (Main), 0x778ecd3900, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+    ScrollView, 0x778ecd3480, {{473.0, 208.0}, {150.0, 384.0}}, Disabled
+      Table, 0x778ecd3c00, {{473.0, 208.0}, {160.0, 384.0}}, identifier: 'CommonSettingsPages', Keyboard Focused
+        TableRow, 0x778ecd3d80, {{474.0, 209.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778ecd2700, {{480.0, 209.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ecd2580, {{481.0, 208.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_全般', value: 全般
+        TableRow, 0x778ecd2100, {{474.0, 229.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778ecd3300, {{480.0, 229.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ecd2400, {{481.0, 228.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ウィンドウ', value: ウィンドウ
+        TableRow, 0x778ecd2a00, {{474.0, 249.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778ecd1f80, {{480.0, 249.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ecd1e00, {{481.0, 248.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_メインメニュー', value: メインメニュー
+        TableRow, 0x778ecd1c80, {{474.0, 269.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778ecd1b00, {{480.0, 269.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ecd1980, {{481.0, 268.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ツールバー', value: ツールバー
+        TableRow, 0x778ecd1380, {{474.0, 289.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778ecd1680, {{480.0, 289.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ecd1500, {{481.0, 288.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_タブバー', value: タブバー
+        TableRow, 0x778ecd1200, {{474.0, 309.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778ecd0d80, {{480.0, 309.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ecd1080, {{481.0, 308.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ステータスバー', value: ステータスバー
+        TableRow, 0x778ecd0f00, {{474.0, 329.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778ecd0900, {{480.0, 329.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ecd0c00, {{481.0, 328.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_編集', value: 編集
+        TableRow, 0x778ecd0a80, {{474.0, 349.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778ecd0480, {{480.0, 349.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ecd0780, {{481.0, 348.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ファイル', value: ファイル
+        TableRow, 0x778ecd0600, {{474.0, 369.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778ecd0000, {{480.0, 369.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ecd0300, {{481.0, 368.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ファイル名表示', value: ファイル名表示
+        TableRow, 0x778ecd0180, {{474.0, 389.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778dff7480, {{480.0, 389.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778dff7a80, {{481.0, 388.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_バックアップ', value: バックアップ
+        TableRow, 0x778dfb6880, {{474.0, 409.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778dfb6d00, {{480.0, 409.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778dfb5e00, {{481.0, 408.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_書式', value: 書式
+        TableRow, 0x778dfb5980, {{474.0, 429.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778dfb5800, {{480.0, 429.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778dfb6280, {{481.0, 428.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_検索', value: 検索
+        TableRow, 0x778f6a2a00, {{474.0, 449.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778daf6580, {{480.0, 449.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778daf5380, {{481.0, 448.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_キー割り当て', value: キー割り当て
+        TableRow, 0x778daf5f80, {{474.0, 469.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778daf6100, {{480.0, 469.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778fb39800, {{481.0, 468.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_カスタムメニュー', value: カスタムメニュー
+        TableRow, 0x778fb3a700, {{474.0, 489.0}, {158.0, 20.0}}, Selected, Disabled
+          Cell, 0x778fb39500, {{480.0, 489.0}, {146.0, 20.0}}, Keyboard Focused, Selected
+            StaticText, 0x778fb38c00, {{481.0, 488.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_強調キーワード', value: 強調キーワード
+        TableRow, 0x778fb39080, {{474.0, 509.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778fb38f00, {{480.0, 509.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778fb39380, {{481.0, 508.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_支援', value: 支援
+        TableRow, 0x778fb38900, {{474.0, 529.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x778fb3a280, {{480.0, 529.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x778ebc5200, {{481.0, 528.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_マクロ', value: マクロ
+        TableColumn, 0x778ebc4a80, {{474.0, 209.0}, {158.0, 382.0}}, identifier: 'page', Disabled
+      ScrollBar, 0x778ebc5b00, {{604.0, 208.0}, {19.0, 384.0}}, value: 0, Disabled
+    Group, 0x778ebc5980, {{641.0, 243.0}, {556.0, 344.0}}, Disabled
+      StaticText, 0x778ebc5080, {{649.0, 242.0}, {94.3, 16.0}}, value: 強調キーワード(K)
+    StaticText, 0x778ebc4000, {{642.0, 217.0}, {70.0, 18.0}}, value: セット名(N)
+    PopUpButton, 0x778ebc4900, {{716.0, 214.0}, {168.0, 24.0}}, identifier: 'IDC_COMBO_SET', value: C/C++
+    Button, 0x778ebc5680, {{983.0, 215.0}, {109.0, 24.0}}, identifier: 'IDC_BUTTON_ADDSET', title: 'セット追加(M)...'
+    Button, 0x778ebc4300, {{1094.0, 215.0}, {107.0, 24.0}}, identifier: 'IDC_BUTTON_DELSET', title: 'セット削除(R)...'
+    ScrollView, 0x778ebc4d80, {{651.0, 264.0}, {534.0, 264.0}}, identifier: 'IDC_LIST_KEYWORD', Disabled
+      Table, 0x778ebc4c00, {{651.0, 264.0}, {2126.0, 247.0}}, identifier: 'IDC_LIST_KEYWORD_table'
+        TableRow, 0x778ebc4f00, {{652.0, 265.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778ebc5c80, {{660.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ebc4780, {{661.0, 264.0}, {158.0, 19.0}}, value: #define
+          Cell, 0x778ebc4180, {{837.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ebc5500, {{838.0, 264.0}, {158.0, 19.0}}, value: #undef
+          Cell, 0x778ff5a280, {{1014.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ff5a880, {{1015.0, 264.0}, {158.0, 19.0}}, value: __LINE__
+          Cell, 0x778ff5aa00, {{1191.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ff5a580, {{1192.0, 264.0}, {158.0, 19.0}}, value: _Pragma
+          Cell, 0x778ff5a400, {{1368.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ff5ad00, {{1369.0, 264.0}, {158.0, 19.0}}, value: catch
+          Cell, 0x778f792100, {{1545.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ec91380, {{1546.0, 264.0}, {158.0, 19.0}}, value: constexpr
+          Cell, 0x778ec90f00, {{1722.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ec90d80, {{1723.0, 264.0}, {158.0, 19.0}}, value: elifndef
+          Cell, 0x778ec91080, {{1899.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ec91800, {{1900.0, 264.0}, {158.0, 19.0}}, value: goto
+          Cell, 0x778ec91500, {{2076.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ec90600, {{2077.0, 264.0}, {158.0, 19.0}}, value: noexcept
+          Cell, 0x778ec91b00, {{2253.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ec91e00, {{2254.0, 264.0}, {158.0, 19.0}}, value: requires
+          Cell, 0x778ec92580, {{2430.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ec92100, {{2431.0, 264.0}, {158.0, 19.0}}, value: throw
+          Cell, 0x778ec90900, {{2607.0, 265.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ec90780, {{2608.0, 264.0}, {158.0, 19.0}}, value: wchar_t
+        TableRow, 0x778ec90c00, {{652.0, 282.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778ec92880, {{660.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c0000, {{661.0, 281.0}, {158.0, 19.0}}, value: #elif
+          Cell, 0x778f1c0180, {{837.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c0300, {{838.0, 281.0}, {158.0, 19.0}}, value: __cplusplus
+          Cell, 0x778f1c0480, {{1014.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c0600, {{1015.0, 281.0}, {158.0, 19.0}}, value: __PRETTY_FUNCTION__
+          Cell, 0x778f1c0780, {{1191.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c0900, {{1192.0, 281.0}, {158.0, 19.0}}, value: _Static_assert
+          Cell, 0x778f1c0a80, {{1368.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c0c00, {{1369.0, 281.0}, {158.0, 19.0}}, value: char
+          Cell, 0x778f1c0d80, {{1545.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c0f00, {{1546.0, 281.0}, {158.0, 19.0}}, value: constinit
+          Cell, 0x778f1c1080, {{1722.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c1200, {{1723.0, 281.0}, {158.0, 19.0}}, value: else
+          Cell, 0x778f1c1380, {{1899.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c1500, {{1900.0, 281.0}, {158.0, 19.0}}, value: if
+          Cell, 0x778f1c1680, {{2076.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c1800, {{2077.0, 281.0}, {158.0, 19.0}}, value: not
+          Cell, 0x778f1c1980, {{2253.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c1b00, {{2254.0, 281.0}, {158.0, 19.0}}, value: restrict
+          Cell, 0x778f1c1c80, {{2430.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c1e00, {{2431.0, 281.0}, {158.0, 19.0}}, value: true
+          Cell, 0x778f1c1f80, {{2607.0, 282.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c2100, {{2608.0, 281.0}, {158.0, 19.0}}, value: while
+        TableRow, 0x778f1c2280, {{652.0, 299.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f1c2400, {{660.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c2580, {{661.0, 298.0}, {158.0, 19.0}}, value: #elifdef
+          Cell, 0x778f1c2700, {{837.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c2880, {{838.0, 298.0}, {158.0, 19.0}}, value: __DATE__
+          Cell, 0x778f1c2a00, {{1014.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c2b80, {{1015.0, 298.0}, {158.0, 19.0}}, value: __restrict
+          Cell, 0x778f1c2d00, {{1191.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c2e80, {{1192.0, 298.0}, {158.0, 19.0}}, value: _Thread_local
+          Cell, 0x778f1c3000, {{1368.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c3180, {{1369.0, 298.0}, {158.0, 19.0}}, value: char16_t
+          Cell, 0x778f1c3300, {{1545.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c3480, {{1546.0, 298.0}, {158.0, 19.0}}, value: continue
+          Cell, 0x778f1c3600, {{1722.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c3780, {{1723.0, 298.0}, {158.0, 19.0}}, value: embed
+          Cell, 0x778f1c3900, {{1899.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c3a80, {{1900.0, 298.0}, {158.0, 19.0}}, value: ifdef
+          Cell, 0x778f1c3c00, {{2076.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c3d80, {{2077.0, 298.0}, {158.0, 19.0}}, value: not_eq
+          Cell, 0x778ecfc000, {{2253.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfc180, {{2254.0, 298.0}, {158.0, 19.0}}, value: return
+          Cell, 0x778ecfc300, {{2430.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfc480, {{2431.0, 298.0}, {158.0, 19.0}}, value: try
+          Cell, 0x778ecfc600, {{2607.0, 299.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfc780, {{2608.0, 298.0}, {158.0, 19.0}}, value: xor
+        TableRow, 0x778ecfc900, {{652.0, 316.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778ecfca80, {{660.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfcc00, {{661.0, 315.0}, {158.0, 19.0}}, value: #elifndef
+          Cell, 0x778ecfcd80, {{837.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfcf00, {{838.0, 315.0}, {158.0, 19.0}}, value: __declspec
+          Cell, 0x778ecfd080, {{1014.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfd200, {{1015.0, 315.0}, {158.0, 19.0}}, value: __restrict__
+          Cell, 0x778ecfd380, {{1191.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfd500, {{1192.0, 315.0}, {158.0, 19.0}}, value: alignas
+          Cell, 0x778ecfd680, {{1368.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfd800, {{1369.0, 315.0}, {158.0, 19.0}}, value: char32_t
+          Cell, 0x778ecfd980, {{1545.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfdb00, {{1546.0, 315.0}, {158.0, 19.0}}, value: contract_assert
+          Cell, 0x778ecfdc80, {{1722.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfde00, {{1723.0, 315.0}, {158.0, 19.0}}, value: endif
+          Cell, 0x778ecfdf80, {{1899.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfe100, {{1900.0, 315.0}, {158.0, 19.0}}, value: ifndef
+          Cell, 0x778ecfe280, {{2076.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfe400, {{2077.0, 315.0}, {158.0, 19.0}}, value: nullptr
+          Cell, 0x778ecfe580, {{2253.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfe700, {{2254.0, 315.0}, {158.0, 19.0}}, value: short
+          Cell, 0x778ecfe880, {{2430.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfea00, {{2431.0, 315.0}, {158.0, 19.0}}, value: typedef
+          Cell, 0x778ecfeb80, {{2607.0, 316.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecfed00, {{2608.0, 315.0}, {158.0, 19.0}}, value: xor_eq
+        TableRow, 0x778ecfee80, {{652.0, 333.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778ecff000, {{660.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecff180, {{661.0, 332.0}, {158.0, 19.0}}, value: #else
+          Cell, 0x778ecff300, {{837.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecff480, {{838.0, 332.0}, {158.0, 19.0}}, value: __FILE__
+          Cell, 0x778ecff600, {{1014.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecff780, {{1015.0, 332.0}, {158.0, 19.0}}, value: __TIME__
+          Cell, 0x778ecff900, {{1191.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecffa80, {{1192.0, 332.0}, {158.0, 19.0}}, value: alignof
+          Cell, 0x778ecffc00, {{1368.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778ecffd80, {{1369.0, 332.0}, {158.0, 19.0}}, value: char8_t
+          Cell, 0x778f1c8000, {{1545.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c8180, {{1546.0, 332.0}, {158.0, 19.0}}, value: decltype
+          Cell, 0x778f1c8300, {{1722.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c8480, {{1723.0, 332.0}, {158.0, 19.0}}, value: enum
+          Cell, 0x778f1c8600, {{1899.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c8780, {{1900.0, 332.0}, {158.0, 19.0}}, value: import
+          Cell, 0x778f1c8900, {{2076.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c8a80, {{2077.0, 332.0}, {158.0, 19.0}}, value: operator
+          Cell, 0x778f1c8c00, {{2253.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c8d80, {{2254.0, 332.0}, {158.0, 19.0}}, value: signed
+          Cell, 0x778f1c8f00, {{2430.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c9080, {{2431.0, 332.0}, {158.0, 19.0}}, value: typeid
+          Cell, 0x778f1c9200, {{2607.0, 333.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c9380, {{2608.0, 332.0}, {158.0, 19.0}}
+        TableRow, 0x778f1c9500, {{652.0, 350.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f1c9680, {{660.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c9800, {{661.0, 349.0}, {158.0, 19.0}}, value: #embed
+          Cell, 0x778f1c9980, {{837.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c9b00, {{838.0, 349.0}, {158.0, 19.0}}, value: __forceinline
+          Cell, 0x778f1c9c80, {{1014.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1c9e00, {{1015.0, 349.0}, {158.0, 19.0}}, value: __VA_ARGS__
+          Cell, 0x778f1c9f80, {{1191.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1ca100, {{1192.0, 349.0}, {158.0, 19.0}}, value: and
+          Cell, 0x778f1ca280, {{1368.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1ca400, {{1369.0, 349.0}, {158.0, 19.0}}, value: class
+          Cell, 0x778f1ca580, {{1545.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1ca700, {{1546.0, 349.0}, {158.0, 19.0}}, value: default
+          Cell, 0x778f1ca880, {{1722.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1caa00, {{1723.0, 349.0}, {158.0, 19.0}}, value: error
+          Cell, 0x778f1cab80, {{1899.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1cad00, {{1900.0, 349.0}, {158.0, 19.0}}, value: include
+          Cell, 0x778f1cae80, {{2076.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1cb000, {{2077.0, 349.0}, {158.0, 19.0}}, value: or
+          Cell, 0x778f1cb180, {{2253.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1cb300, {{2254.0, 349.0}, {158.0, 19.0}}, value: sizeof
+          Cell, 0x778f1cb480, {{2430.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1cb600, {{2431.0, 349.0}, {158.0, 19.0}}, value: typename
+          Cell, 0x778f1cb780, {{2607.0, 350.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1cb900, {{2608.0, 349.0}, {158.0, 19.0}}
+        TableRow, 0x778f1cba80, {{652.0, 367.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f1cbc00, {{660.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1cbd80, {{661.0, 366.0}, {158.0, 19.0}}, value: #endif
+          Cell, 0x778f734000, {{837.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f734180, {{838.0, 366.0}, {158.0, 19.0}}, value: __func__
+          Cell, 0x778f734300, {{1014.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f734480, {{1015.0, 366.0}, {158.0, 19.0}}, value: _Alignas
+          Cell, 0x778f734600, {{1191.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f734780, {{1192.0, 366.0}, {158.0, 19.0}}, value: and_eq
+          Cell, 0x778f734900, {{1368.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f734a80, {{1369.0, 366.0}, {158.0, 19.0}}, value: co_await
+          Cell, 0x778f734c00, {{1545.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f734d80, {{1546.0, 366.0}, {158.0, 19.0}}, value: define
+          Cell, 0x778f734f00, {{1722.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f735080, {{1723.0, 366.0}, {158.0, 19.0}}, value: explicit
+          Cell, 0x778f735200, {{1899.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f735380, {{1900.0, 366.0}, {158.0, 19.0}}, value: inline
+          Cell, 0x778f735500, {{2076.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f735680, {{2077.0, 366.0}, {158.0, 19.0}}, value: or_eq
+          Cell, 0x778f735800, {{2253.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f735980, {{2254.0, 366.0}, {158.0, 19.0}}, value: static
+          Cell, 0x778f735b00, {{2430.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f735c80, {{2431.0, 366.0}, {158.0, 19.0}}, value: undef
+          Cell, 0x778f735e00, {{2607.0, 367.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f735f80, {{2608.0, 366.0}, {158.0, 19.0}}
+        TableRow, 0x778f736100, {{652.0, 384.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f736280, {{660.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f736400, {{661.0, 383.0}, {158.0, 19.0}}, value: #error
+          Cell, 0x778f736580, {{837.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f736700, {{838.0, 383.0}, {158.0, 19.0}}, value: __FUNCDNAME__
+          Cell, 0x778f736880, {{1014.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f736a00, {{1015.0, 383.0}, {158.0, 19.0}}, value: _Alignof
+          Cell, 0x778f736b80, {{1191.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f736d00, {{1192.0, 383.0}, {158.0, 19.0}}, value: asm
+          Cell, 0x778f736e80, {{1368.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f737000, {{1369.0, 383.0}, {158.0, 19.0}}, value: co_return
+          Cell, 0x778f737180, {{1545.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f737300, {{1546.0, 383.0}, {158.0, 19.0}}, value: defined
+          Cell, 0x778f737480, {{1722.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f737600, {{1723.0, 383.0}, {158.0, 19.0}}, value: export
+          Cell, 0x778f737780, {{1899.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f737900, {{1900.0, 383.0}, {158.0, 19.0}}, value: int
+          Cell, 0x778f737a80, {{2076.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f737c00, {{2077.0, 383.0}, {158.0, 19.0}}, value: override
+          Cell, 0x778f737d80, {{2253.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f200000, {{2254.0, 383.0}, {158.0, 19.0}}, value: static_assert
+          Cell, 0x778f200180, {{2430.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f200300, {{2431.0, 383.0}, {158.0, 19.0}}, value: union
+          Cell, 0x778f200480, {{2607.0, 384.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f200600, {{2608.0, 383.0}, {158.0, 19.0}}
+        TableRow, 0x778f200780, {{652.0, 401.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f200900, {{660.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f200a80, {{661.0, 400.0}, {158.0, 19.0}}, value: #if
+          Cell, 0x778f200c00, {{837.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f200d80, {{838.0, 400.0}, {158.0, 19.0}}, value: __FUNCSIG__
+          Cell, 0x778f200f00, {{1014.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f201080, {{1015.0, 400.0}, {158.0, 19.0}}, value: _Atomic
+          Cell, 0x778f201200, {{1191.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f201380, {{1192.0, 400.0}, {158.0, 19.0}}, value: auto
+          Cell, 0x778f201500, {{1368.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f201680, {{1369.0, 400.0}, {158.0, 19.0}}, value: co_yield
+          Cell, 0x778f201800, {{1545.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f201980, {{1546.0, 400.0}, {158.0, 19.0}}, value: delete
+          Cell, 0x778f201b00, {{1722.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f201c80, {{1723.0, 400.0}, {158.0, 19.0}}, value: extern
+          Cell, 0x778f201e00, {{1899.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f201f80, {{1900.0, 400.0}, {158.0, 19.0}}, value: line
+          Cell, 0x778f202100, {{2076.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f202280, {{2077.0, 400.0}, {158.0, 19.0}}, value: pragma
+          Cell, 0x778f202400, {{2253.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f202580, {{2254.0, 400.0}, {158.0, 19.0}}, value: static_cast
+          Cell, 0x778f202700, {{2430.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f202880, {{2431.0, 400.0}, {158.0, 19.0}}, value: unsigned
+          Cell, 0x778f202a00, {{2607.0, 401.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f202b80, {{2608.0, 400.0}, {158.0, 19.0}}
+        TableRow, 0x778f202d00, {{652.0, 418.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f202e80, {{660.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f203000, {{661.0, 417.0}, {158.0, 19.0}}, value: #ifdef
+          Cell, 0x778f203180, {{837.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f203300, {{838.0, 417.0}, {158.0, 19.0}}, value: __FUNCTION__
+          Cell, 0x778f203480, {{1014.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f203600, {{1015.0, 417.0}, {158.0, 19.0}}, value: _Bool
+          Cell, 0x778f203780, {{1191.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f203900, {{1192.0, 417.0}, {158.0, 19.0}}, value: bitand
+          Cell, 0x778f203a80, {{1368.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f203c00, {{1369.0, 417.0}, {158.0, 19.0}}, value: compl
+          Cell, 0x778f203d80, {{1545.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bc000, {{1546.0, 417.0}, {158.0, 19.0}}, value: do
+          Cell, 0x778f1bc180, {{1722.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bc300, {{1723.0, 417.0}, {158.0, 19.0}}, value: false
+          Cell, 0x778f1bc480, {{1899.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bc600, {{1900.0, 417.0}, {158.0, 19.0}}, value: long
+          Cell, 0x778f1bc780, {{2076.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bc900, {{2077.0, 417.0}, {158.0, 19.0}}, value: private
+          Cell, 0x778f1bca80, {{2253.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bcc00, {{2254.0, 417.0}, {158.0, 19.0}}, value: struct
+          Cell, 0x778f1bcd80, {{2430.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bcf00, {{2431.0, 417.0}, {158.0, 19.0}}, value: using
+          Cell, 0x778f1bd080, {{2607.0, 418.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bd200, {{2608.0, 417.0}, {158.0, 19.0}}
+        TableRow, 0x778f1bd380, {{652.0, 435.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f1bd500, {{660.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bd680, {{661.0, 434.0}, {158.0, 19.0}}, value: #ifndef
+          Cell, 0x778f1bd800, {{837.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bd980, {{838.0, 434.0}, {158.0, 19.0}}, value: __has_cpp_attribute
+          Cell, 0x778f1bdb00, {{1014.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bdc80, {{1015.0, 434.0}, {158.0, 19.0}}, value: _Complex
+          Cell, 0x778f1bde00, {{1191.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bdf80, {{1192.0, 434.0}, {158.0, 19.0}}, value: bitor
+          Cell, 0x778f1be100, {{1368.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1be280, {{1369.0, 434.0}, {158.0, 19.0}}, value: concept
+          Cell, 0x778f1be400, {{1545.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1be580, {{1546.0, 434.0}, {158.0, 19.0}}, value: double
+          Cell, 0x778f1be700, {{1722.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1be880, {{1723.0, 434.0}, {158.0, 19.0}}, value: final
+          Cell, 0x778f1bea00, {{1899.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1beb80, {{1900.0, 434.0}, {158.0, 19.0}}, value: module
+          Cell, 0x778f1bed00, {{2076.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bee80, {{2077.0, 434.0}, {158.0, 19.0}}, value: protected
+          Cell, 0x778f1bf000, {{2253.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bf180, {{2254.0, 434.0}, {158.0, 19.0}}, value: switch
+          Cell, 0x778f1bf300, {{2430.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bf480, {{2431.0, 434.0}, {158.0, 19.0}}, value: virtual
+          Cell, 0x778f1bf600, {{2607.0, 435.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bf780, {{2608.0, 434.0}, {158.0, 19.0}}
+        TableRow, 0x778f1bf900, {{652.0, 452.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f1bfa80, {{660.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f1bfc00, {{661.0, 451.0}, {158.0, 19.0}}, value: #include
+          Cell, 0x778f1bfd80, {{837.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f188000, {{838.0, 451.0}, {158.0, 19.0}}, value: __has_embed
+          Cell, 0x778f188180, {{1014.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f188300, {{1015.0, 451.0}, {158.0, 19.0}}, value: _Generic
+          Cell, 0x778f188480, {{1191.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f188600, {{1192.0, 451.0}, {158.0, 19.0}}, value: bool
+          Cell, 0x778f188780, {{1368.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f188900, {{1369.0, 451.0}, {158.0, 19.0}}, value: const
+          Cell, 0x778f188a80, {{1545.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f188c00, {{1546.0, 451.0}, {158.0, 19.0}}, value: dynamic_cast
+          Cell, 0x778f188d80, {{1722.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f188f00, {{1723.0, 451.0}, {158.0, 19.0}}, value: float
+          Cell, 0x778f189080, {{1899.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f189200, {{1900.0, 451.0}, {158.0, 19.0}}, value: mutable
+          Cell, 0x778f189380, {{2076.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f189500, {{2077.0, 451.0}, {158.0, 19.0}}, value: public
+          Cell, 0x778f189680, {{2253.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f189800, {{2254.0, 451.0}, {158.0, 19.0}}, value: template
+          Cell, 0x778f189980, {{2430.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f189b00, {{2431.0, 451.0}, {158.0, 19.0}}, value: void
+          Cell, 0x778f189c80, {{2607.0, 452.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f189e00, {{2608.0, 451.0}, {158.0, 19.0}}
+        TableRow, 0x778f189f80, {{652.0, 469.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f18a100, {{660.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18a280, {{661.0, 468.0}, {158.0, 19.0}}, value: #line
+          Cell, 0x778f18a400, {{837.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18a580, {{838.0, 468.0}, {158.0, 19.0}}, value: __has_include
+          Cell, 0x778f18a700, {{1014.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18a880, {{1015.0, 468.0}, {158.0, 19.0}}, value: _Imaginary
+          Cell, 0x778f18aa00, {{1191.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18ab80, {{1192.0, 468.0}, {158.0, 19.0}}, value: break
+          Cell, 0x778f18ad00, {{1368.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18ae80, {{1369.0, 468.0}, {158.0, 19.0}}, value: const_cast
+          Cell, 0x778f18b000, {{1545.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18b180, {{1546.0, 468.0}, {158.0, 19.0}}, value: elif
+          Cell, 0x778f18b300, {{1722.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18b480, {{1723.0, 468.0}, {158.0, 19.0}}, value: for
+          Cell, 0x778f18b600, {{1899.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18b780, {{1900.0, 468.0}, {158.0, 19.0}}, value: namespace
+          Cell, 0x778f18b900, {{2076.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18ba80, {{2077.0, 468.0}, {158.0, 19.0}}, value: register
+          Cell, 0x778f18bc00, {{2253.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f18bd80, {{2254.0, 468.0}, {158.0, 19.0}}, value: this
+          Cell, 0x778f120000, {{2430.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f120180, {{2431.0, 468.0}, {158.0, 19.0}}, value: volatile
+          Cell, 0x778f120300, {{2607.0, 469.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f120480, {{2608.0, 468.0}, {158.0, 19.0}}
+        TableRow, 0x778f120600, {{652.0, 486.0}, {2124.0, 17.0}}, Disabled
+          Cell, 0x778f120780, {{660.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f120900, {{661.0, 485.0}, {158.0, 19.0}}, value: #pragma
+          Cell, 0x778f120a80, {{837.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f120c00, {{838.0, 485.0}, {158.0, 19.0}}, value: __inline
+          Cell, 0x778f120d80, {{1014.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f120f00, {{1015.0, 485.0}, {158.0, 19.0}}, value: _Noreturn
+          Cell, 0x778f121080, {{1191.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f121200, {{1192.0, 485.0}, {158.0, 19.0}}, value: case
+          Cell, 0x778f121380, {{1368.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f121500, {{1369.0, 485.0}, {158.0, 19.0}}, value: consteval
+          Cell, 0x778f121680, {{1545.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f121800, {{1546.0, 485.0}, {158.0, 19.0}}, value: elifdef
+          Cell, 0x778f121980, {{1722.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f121b00, {{1723.0, 485.0}, {158.0, 19.0}}, value: friend
+          Cell, 0x778f121c80, {{1899.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f121e00, {{1900.0, 485.0}, {158.0, 19.0}}, value: new
+          Cell, 0x778f121f80, {{2076.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f122100, {{2077.0, 485.0}, {158.0, 19.0}}, value: reinterpret_cast
+          Cell, 0x778f122280, {{2253.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f122400, {{2254.0, 485.0}, {158.0, 19.0}}, value: thread_local
+          Cell, 0x778f122580, {{2430.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f122700, {{2431.0, 485.0}, {158.0, 19.0}}, value: warning
+          Cell, 0x778f122880, {{2607.0, 486.0}, {160.0, 17.0}}, Keyboard Focused
+            StaticText, 0x778f122a00, {{2608.0, 485.0}, {158.0, 19.0}}
+        TableColumn, 0x778f122b80, {{652.0, 265.0}, {177.0, 245.0}}, identifier: '0', Disabled
+        TableColumn, 0x778f122d00, {{829.0, 265.0}, {177.0, 245.0}}, identifier: '1', Disabled
+        TableColumn, 0x778f122e80, {{1006.0, 265.0}, {177.0, 245.0}}, identifier: '2', Disabled
+        TableColumn, 0x778f123000, {{1183.0, 265.0}, {177.0, 245.0}}, identifier: '3', Disabled
+        TableColumn, 0x778f123180, {{1360.0, 265.0}, {177.0, 245.0}}, identifier: '4', Disabled
+        TableColumn, 0x778f123300, {{1537.0, 265.0}, {177.0, 245.0}}, identifier: '5', Disabled
+        TableColumn, 0x778f123480, {{1714.0, 265.0}, {177.0, 245.0}}, identifier: '6', Disabled
+        TableColumn, 0x778f123600, {{1891.0, 265.0}, {177.0, 245.0}}, identifier: '7', Disabled
+        TableColumn, 0x778f123780, {{2068.0, 265.0}, {177.0, 245.0}}, identifier: '8', Disabled
+        TableColumn, 0x778f123900, {{2245.0, 265.0}, {177.0, 245.0}}, identifier: '9', Disabled
+        TableColumn, 0x778f123a80, {{2422.0, 265.0}, {177.0, 245.0}}, identifier: '10', Disabled
+        TableColumn, 0x778f123c00, {{2599.0, 265.0}, {177.0, 245.0}}, identifier: '11', Disabled
+      ScrollBar, 0x778f123d80, {{651.0, 509.0}, {534.0, 19.0}}, value: 0
+        ValueIndicator, 0x778f18c000, {{655.0, 513.0}, {131.5, 11.0}}, value: 0, Disabled
+        IncrementArrow, 0x778f18c180, {{652.0, 510.0}, {0.0, 0.0}}, Disabled
+        DecrementArrow, 0x778f18c300, {{652.0, 510.0}, {0.0, 0.0}}, Disabled
+        Button, 0x778f18c480, {{787.0, 513.0}, {394.0, 11.0}}, Disabled
+        Button, 0x778f18c600, {{655.0, 513.0}, {0.0, 11.0}}, Disabled
+    Button, 0x778f18c780, {{646.0, 532.0}, {84.0, 24.0}}, identifier: 'IDC_BUTTON_ADDKEYWORD', title: '追加(A)...'
+    Button, 0x778f18c900, {{732.0, 532.0}, {80.0, 24.0}}, identifier: 'IDC_BUTTON_EDITKEYWORD', title: '編集(E)...', Disabled
+    Button, 0x778f18ca80, {{814.0, 532.0}, {80.0, 24.0}}, identifier: 'IDC_BUTTON_DELKEYWORD', title: '削除(D)', Disabled
+    CheckBox, 0x778f18cc00, {{650.0, 561.0}, {132.0, 18.0}}, identifier: 'IDC_CHECK_KEYWORDCASE', title: '英大文字小文字区別(C)', value: 1
+    Button, 0x778f18cd80, {{954.0, 559.0}, {120.0, 24.0}}, identifier: 'IDC_BUTTON_IMPORT', title: 'インポート(I)...'
+    Button, 0x778f18cf00, {{1076.0, 559.0}, {116.0, 24.0}}, identifier: 'IDC_BUTTON_EXPORT', title: 'エクスポート(X)...'
+    StaticText, 0x778f18d080, {{899.0, 535.0}, {275.0, 18.0}}, identifier: 'IDC_STATIC_KEYWORD_COUNT', value: (最大 63 文字, 登録数 158...
+    Button, 0x778f18d200, {{887.0, 215.0}, {85.0, 24.0}}, identifier: 'IDC_BUTTON_KEYSETRENAME', title: '変更(H)'
+    Button, 0x778f18d380, {{837.0, 559.0}, {94.0, 24.0}}, identifier: 'IDC_BUTTON_KEYCLEAN', title: '整理(O)'
+    Button, 0x778f18d500, {{1115.0, 607.0}, {92.0, 30.0}}, identifier: 'CommonSettingsOK', title: 'OK'
+    Button, 0x778f18d680, {{1017.0, 607.0}, {92.0, 30.0}}, identifier: 'CommonSettingsCancel', title: 'キャンセル'
+    Button, 0x778f18d800, {{472.0, 608.0}, {27.0, 27.0}}, identifier: 'CommonSettingsHelp', label: 'ヘルプ'
+    StaticText, 0x778f18d980, {{636.0, 603.0}, {373.0, 34.0}}, identifier: 'CommonSettingsNote'
+    Button, 0x778f18db00, {{469.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:CloseWindow'
+    Button, 0x778f18dc80, {{515.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:ZoomWindow', Disabled
+      Group, 0x778f18de00, {{516.0, 173.0}, {14.0, 14.0}}, Disabled
+        Group, 0x778f18df80, {{516.0, 173.0}, {14.0, 14.0}}, Disabled
+    Button, 0x778f18e100, {{492.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:MinimizeWindow', Disabled
+    StaticText, 0x778f18e280, {{543.0, 172.0}, {53.0, 16.0}}, value: 共通設定
+Path to element:
+ →Application, 0x778ecd2280, pid: 11250, title: 'Sakura Editor for Mac', Disabled
+  ↳Window (Main), 0x778ecd3900, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+Query chain:
+ →Find: Target Application 'com.hanagumo.texteditor'
+  Output: {
+    Application, 0x778f6d1380, pid: 11250, title: 'Sakura Editor for Mac', Disabled
+  }
+  ↪︎Find: Descendants matching type Window
+    Output: {
+      Window (Main), 0x778f6d1500, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+      Window, 0x778f4c3600, {{0.0, 418.0}, {800.0, 632.0}}, title: 'sample.cpp – UTF-8', Disabled
+    }
+    ↪︎Find: Elements matching predicate '"CommonSettings" IN identifiers'
+      Output: {
+        Window (Main), 0x778f6d1500, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+      }
