@@ -405,7 +405,12 @@ void CShareData::InitShareData()
 
 			sEdit.m_bOverWriteBoxDelete = false;
 			sEdit.m_eOpenDialogDir = OPENDIALOGDIR_CUR;
+#if !defined(_WIN32)
+			// Mac 版（第 113 步・全面重测）：区切りは「/」（%Personal% は ~/Documents）
+			wcscpy(sEdit.m_OpenDialogSelDir, LTEXT("%Personal%/"));
+#else
 			wcscpy(sEdit.m_OpenDialogSelDir, LTEXT("%Personal%\\"));
+#endif
 			sEdit.m_bAutoColumnPaste = TRUE;			/* 矩形コピーのテキストは常に矩形貼り付け */
 		}
 

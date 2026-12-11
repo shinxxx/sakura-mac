@@ -3791,7 +3791,8 @@ final class SakuraMacUITests: XCTestCase {
         }
         let file = titles("ファイル"), edit = titles("編集")
         XCTAssertFalse(file.contains("最近使った項目を開く"), "ファイル：\(file)")
-        XCTAssertFalse(edit.contains("自動入力"), "編集：\(edit)")
+        XCTAssertFalse(file.contains("すべてを閉じる"), "ファイル：\(file)")	// 第 113 步：問題 5 のもう一つ
+        XCTAssertFalse(edit.contains { $0.hasPrefix("自動入力") || $0 == "連絡先…" || $0 == "パスワード…" || $0 == "クレジットカード…" }, "編集：\(edit)")
         XCTAssertFalse(edit.contains { $0.hasPrefix("音声入力") }, "編集：\(edit)")
         XCTAssertTrue(file.contains("最近使ったファイル"), "サクラの項目は残る：\(file)")
         let window = menuBar.menuBarItems["ウィンドウ"]

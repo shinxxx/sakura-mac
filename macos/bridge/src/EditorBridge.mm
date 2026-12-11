@@ -1023,6 +1023,11 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 	core::ClearRecentFolders();
 }
 
++ (NSString *)expandMetaToFolder:(NSString *)path
+{
+	return ToNSString(core::ExpandMetaToFolder(ToText(path)));
+}
+
 // ----- 第 63 步：プロファイル -----
 
 + (NSString *)profileName { return ToNSString(core::ProfileName()); }

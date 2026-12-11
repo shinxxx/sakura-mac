@@ -170,6 +170,18 @@ final class FullRetestUITests: XCTestCase {
             escape(); escape()
         }
         note("menubar", all)
+        // 第 113 步：第 112 步で直した macOS が足す項目は、どのメニューにも出ない（截图だけでなく自動で）
+        let lines = all.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        for bad in ["自動入力", "音声入力を開始…", "最近使った項目を開く", "すべてを閉じる", "連絡先…", "パスワード…", "クレジットカード…"] {
+            XCTAssertFalse(lines.contains { $0.hasPrefix(bad) }, "メニューに macOS の「\(bad)」が出ている")
+        }
+        // ウィンドウ一覧 の子菜单はファイルだけ（macOS の窓口の項目が混ざらない）
+        if let range = all.range(of: "== ウィンドウ > ウィンドウ一覧\n") {
+            let sub = all[range.upperBound...].split(separator: "\n").prefix { !$0.hasPrefix("==") }
+            for bad in ["画面全体に表示", "移動とサイズ変更", "タブバーを表示", "すべてのタブを表示", "しまう", "すべてを手前に移動"] {
+                XCTAssertFalse(sub.contains { $0.trimmingCharacters(in: .whitespaces).hasPrefix(bad) }, "ウィンドウ一覧 に「\(bad)」")
+            }
+        }
     }
 
     // MARK: - 2. 窓口の中のメニューバー（Windows 版と同じ「ファイル(F) …」）
@@ -393,10 +405,14 @@ final class FullRetestUITests: XCTestCase {
             _ = clickMenu([t[0]] + title)
             usleep(500_000)
             shot(mainWindow, String(format: "win%02d-%@", i + 1, slug(t[1])))
-            // 元に戻す（折り返しは「折り返さない」に）
-            if t[1].contains("折り返す") {
+            // 元に戻す（折り返しは「折り返さない」に）。分割は起動し直す（第 113 步：もう一度選んでも戻らないことがあり、
+            // 後の「縦横に分割」がメニューに見つからず、後の截图も 4 つに分かれたままだった）
+            if t[1].contains("分割") {
+                launch()
+                typeSample()
+            } else if t[1].contains("折り返す") {
                 if let back = menuTitle(["設定", "折り返さない"]) { _ = clickMenu(["設定"] + back) }
-            } else if let again = menuTitle(t) ?? (t[1].contains("分割") ? menuTitle([t[0], "分割"]) : nil) {
+            } else if let again = menuTitle(t) {
                 _ = clickMenu([t[0]] + again)
             }
             usleep(300_000)

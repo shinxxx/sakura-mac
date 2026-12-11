@@ -689,6 +689,9 @@ void RemoveRecentFile(const Text& path);
 void ClearRecentFiles();
 //! 删除全部「最近使ったフォルダー」（原版 CMRUFolder::ClearAll，第 39 步）
 void ClearRecentFolders();
+//! %Personal% などのフォルダー名を展開する（原版 CFileNameManager::ExpandMetaToFolder。第 113 步：
+//! 共通設定 > 編集「ファイルダイアログの初期位置」の「指定フォルダー」。原版 CEditDoc::GetDefaultOpenDir 等）
+Text ExpandMetaToFolder(const Text& path);
 
 //! 打开时从历史恢复的位置（原版 CMruListener::OnAfterLoad）
 struct RestoredView {
