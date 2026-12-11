@@ -503,6 +503,7 @@ final class CustomMenuListUpdater: NSObject, NSMenuDelegate {
         let view = NSApp.keyWindow?.firstResponder as? EditorTextView
         let list = CustomMenus.customMenuListItems(view: nil, editor: editor)
         CustomMenus.validate(items: list, view: view, editor: editor)
+        InjectedMenuItemFilter.shared.adopt(list, in: menu)	// 第 112 步：macOS が足した項目と間違えて外さない
         for (i, item) in list.enumerated() { menu.insertItem(item, at: place + 1 + i) }
         inserted[ObjectIdentifier(menu)] = list
     }

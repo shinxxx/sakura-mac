@@ -140,6 +140,21 @@ final class MenuKeyTests: XCTestCase {
         XCTAssertEqual(edit.items.last?.action, #selector(NSApplication.orderFrontCharacterPalette(_:)))
         XCTAssertTrue(edit.items[editCount].isSeparatorItem)
         XCTAssertFalse(edit.items.contains { $0.title == "自動入力" || $0.title == "音声入力を開始…" })
+        // サクラがあとから足す項目（カスタムメニューリスト）は残す：覚えた項目、機能番号のある項目
+        let adopted = NSMenuItem.separator(), tagged = NSMenuItem(title: "カスタム", action: nil, keyEquivalent: "")
+        tagged.tag = 30000
+        InjectedMenuItemFilter.shared.adopt([adopted], in: file)
+        file.addItem(adopted)
+        file.addItem(tagged)
+        file.addItem(withTitle: "カスタム2", action: nil, keyEquivalent: "")
+        InjectedMenuItemFilter.shared.prune(file)
+        XCTAssertEqual(file.items.count, fileCount + 2, "ファイル：覚えた区切りと機能番号のある項目は残し、ほかは外す")
+        XCTAssertTrue(file.items.contains { $0 === tagged })
+        // 別のメニュー（右クリックメニューなど）は触らない
+        let popup = NSMenu()
+        popup.addItem(withTitle: "x", action: nil, keyEquivalent: "")
+        InjectedMenuItemFilter.shared.prune(popup)
+        XCTAssertEqual(popup.items.count, 1)
     }
 
     /// 菜单上的快捷键：Mac 方案（⌘ = Ctrl）

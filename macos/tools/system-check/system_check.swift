@@ -81,7 +81,6 @@ say("== 各种文件：默认打开方式・「このアプリケーションで
 let samples = ["txt", "cpp", "h", "c", "md", "ini", "log", "csv", "json", "xml", "html", "js", "py", "sh", "bat", "java", "rb", "swift", "yml", "conf", "noext"]
 let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sakura-system-check-\(getpid())")
 try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-defer { try? FileManager.default.removeItem(at: dir) }
 for ext in samples {
     let file = dir.appendingPathComponent(ext == "noext" ? "README" : "sample.\(ext)")
     try? "sample\n".write(to: file, atomically: true, encoding: .utf8)
@@ -98,4 +97,5 @@ for ext in samples {
 say("")
 say(ng == 0 ? "全部 OK" : "NG \(ng) 项")
 try? report.write(to: out.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
+try? FileManager.default.removeItem(at: dir)	// exit の前に消す（トップレベルの defer は exit では走らない）
 exit(ng == 0 ? 0 : 1)

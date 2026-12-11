@@ -237,11 +237,18 @@ final class InjectedMenuItemFilter: NSObject {
     static let shared = InjectedMenuItemFilter()
     /// 残す macOS の項目
     static let kept: Set<Selector> = [#selector(NSApplication.orderFrontCharacterPalette(_:))]
-    private var own: [ObjectIdentifier: Set<ObjectIdentifier>] = [:]
+    /// 見張るメニューとサクラの項目。メニューは弱く持ち、=== で比べる（作り直したメニューの番地が別のメニューに使い回されても取り違えない）
+    private final class Watched {
+        weak var menu: NSMenu?
+        var mine: Set<ObjectIdentifier>
+        init(_ menu: NSMenu) { self.menu = menu; mine = Set(menu.items.map(ObjectIdentifier.init)) }
+    }
+    private var watched: [Watched] = []
     private var observer: NSObjectProtocol?
 
     func watch(_ menu: NSMenu) {
-        own[ObjectIdentifier(menu)] = Set(menu.items.map(ObjectIdentifier.init))
+        watched.removeAll { $0.menu == nil || $0.menu === menu }
+        watched.append(Watched(menu))
         if observer == nil {
             observer = NotificationCenter.default.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) { [weak self] note in
                 guard let menu = note.object as? NSMenu else { return }
@@ -252,11 +259,18 @@ final class InjectedMenuItemFilter: NSObject {
         prune(menu)
     }
 
+    /// サクラがあとから足す項目（カスタムメニューリストなど）を覚える
+    func adopt(_ items: [NSMenuItem], in menu: NSMenu) {
+        guard let entry = watched.first(where: { $0.menu === menu }) else { return }
+        entry.mine.formUnion(items.map(ObjectIdentifier.init))
+    }
+
     /// 覚えていない項目を外す。テストからも呼ぶ
     func prune(_ menu: NSMenu) {
-        guard let mine = own[ObjectIdentifier(menu)] else { return }
+        guard let mine = watched.first(where: { $0.menu === menu })?.mine else { return }
         for item in menu.items where !mine.contains(ObjectIdentifier(item)) {
             if let action = item.action, Self.kept.contains(action) { continue }
+            if item.tag != 0 { continue }	// サクラの機能番号を持つ項目（macOS の項目は 0）
             if item.isSeparatorItem, let next = menu.items.drop(while: { $0 !== item }).dropFirst().first,
                let action = next.action, Self.kept.contains(action) { continue }	// 残す項目の前の区切り
             menu.removeItem(item)

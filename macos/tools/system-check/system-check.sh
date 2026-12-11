@@ -14,17 +14,21 @@ if [ ! -x "$TOOL" ] || [ "$SRC" -nt "$TOOL" ]; then
 fi
 "$TOOL" "$APP" "$OUT"
 RC=$?
+# 管道的左边在子 shell 里跑，RC 不能在里面改：结果先写到文件，最后再看
 {
     echo ""
     echo "== 签名"
     codesign -dv "$APP" 2>&1 | grep -E 'Identifier|Format|Signature|TeamIdentifier'
-    codesign --verify --deep --strict "$APP" > /dev/null 2>&1 && echo "OK  codesign --verify --deep --strict" || { echo "NG  codesign --verify"; RC=1; }
+    codesign --verify --deep --strict "$APP" > /dev/null 2>&1 && echo "OK  codesign --verify --deep --strict" || echo "NG  codesign --verify"
     echo ""
     echo "== 隔离属性（quarantine。有的话第一次打开会弹警告）"
     xattr -p com.apple.quarantine "$APP" 2>/dev/null && echo "NG  有 quarantine" || echo "OK  没有 quarantine"
     echo ""
     echo "== Spotlight 里的副本"
     mdfind "kMDItemCFBundleIdentifier == '$(defaults read "$APP/Contents/Info" CFBundleIdentifier)'" 2>/dev/null | grep -v '/.Trash/' | sed 's/^/  /'
-} | tee -a "$OUT/report.txt"
+} | tee "$OUT/report-extra.txt"
+cat "$OUT/report-extra.txt" >> "$OUT/report.txt"
+grep -q '^NG ' "$OUT/report-extra.txt" && RC=1
+rm -f "$OUT/report-extra.txt"
 echo "结果：$OUT"
 exit $RC
