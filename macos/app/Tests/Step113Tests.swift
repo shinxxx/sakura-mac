@@ -13,12 +13,17 @@ import XCTest
 /// - 6：ウィンドウ一覧：长路径从中间省略（文件名看得见）
 /// - 8：印刷：本地网络的说明文字（日・英・中）
 final class Step113Tests: XCTestCase {
-    /// 做出来的 App（测试在 App 里跑）
-    private var appInfo: [String: Any] { Bundle(for: SakuraDocument.self).infoDictionary ?? [:] }
+    /// App の Info.plist（テストは App の中では走らない（ソースをテストのバンドルに入れている）ので、リポジトリのファイルを読む）
+    private var appInfo: [String: Any] {
+        let url = LicenseTests.root.appendingPathComponent("macos/app/Config/Info.plist")
+        guard let data = try? Data(contentsOf: url) else { return [:] }
+        return (try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]) ?? [:]
+    }
 
     private var documentTypes: [[String: Any]] { appInfo["CFBundleDocumentTypes"] as? [[String: Any]] ?? [] }
 
     func testOpenWithContentTypes() throws {
+        XCTAssertFalse(documentTypes.isEmpty, "Info.plist が読める")
         let types = Set(documentTypes.flatMap { $0["LSItemContentTypes"] as? [String] ?? [] })
         for type in ["public.plain-text", "public.text", "public.source-code", "public.script", "public.json", "public.xml",
                      "public.html", "public.yaml", "com.microsoft.ini", "public.log"] {
@@ -44,9 +49,8 @@ final class Step113Tests: XCTestCase {
     func testLocalNetworkUsageDescription() throws {
         let ja = try XCTUnwrap(appInfo["NSLocalNetworkUsageDescription"] as? String)
         XCTAssertTrue(ja.contains("印刷"), ja)
-        let bundle = Bundle(for: SakuraDocument.self)
         for (lang, word) in [("en", "Print"), ("zh-Hans", "打印")] {
-            let path = try XCTUnwrap(bundle.path(forResource: "InfoPlist", ofType: "strings", inDirectory: nil, forLocalization: lang), lang)
+            let path = LicenseTests.root.appendingPathComponent("macos/app/Resources/\(lang).lproj/InfoPlist.strings").path
             let strings = try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String], lang)
             let text = try XCTUnwrap(strings["NSLocalNetworkUsageDescription"], lang)
             XCTAssertTrue(text.contains(word), "\(lang)：\(text)")
@@ -87,8 +91,12 @@ final class Step113Tests: XCTestCase {
         NSDocumentController.shared.addDocument(document)
         document.makeWindowControllers()
         defer { WindowListDialog.current?.close(); document.close() }
+        let controller = try XCTUnwrap(document.editorWindowController)
+        TabGroup.resetGroups()
+        TabGroup.sync()
         let dialog = try XCTUnwrap(WindowListDialog.show(parent: nil))
-        let row = try XCTUnwrap(dialog.entries.firstIndex { $0.label.contains("visible-file-name.txt") }, "一覧に出る")
+        let row = try XCTUnwrap(dialog.entries.firstIndex { $0.id == ObjectIdentifier(controller) }, "一覧に出る：\(dialog.entries.map(\.label))")
+        XCTAssertTrue(dialog.entries[row].label.hasSuffix("visible-file-name.txt") || dialog.entries[row].label.contains("visible-file-name.txt "), dialog.entries[row].label)
         let list = try XCTUnwrap(dialog.list)
         let check = try XCTUnwrap(list.cellView?(row, 0) as? NSButton)
         let style = check.attributedTitle.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
