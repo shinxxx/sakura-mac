@@ -218,6 +218,11 @@ final class FullRetestUITests: XCTestCase {
         var log = ""
         for (n, path) in paths.enumerated() {
             let name = String(format: "dlg%02d-%@", n, slug(path.last!))
+            // 「印刷...」はプリンタを探すので「ローカルネットワーク」の許可を求めるシステムの対話框が出て、後の画面を覆う。最後の test9Print で
+            if path.last!.hasPrefix("印刷") && !path.last!.hasPrefix("印刷ページ設定") {
+                log += "\(path.joined(separator: " > ")): test9Print で\n"
+                continue
+            }
             guard clickMenu(path) else {
                 log += "\(path.joined(separator: " > ")): 灰色（没有打开）\n"
                 continue
@@ -474,6 +479,22 @@ final class FullRetestUITests: XCTestCase {
                 usleep(2_000_000)
                 shot(app.windows.firstMatch, "res02-grep-result")
             }
+        }
+    }
+
+    // MARK: - 9. 印刷（最後に：プリンタを探すとシステムの「ローカルネットワーク」の許可の対話框が出ることがある）
+
+    func test9Print() throws {
+        launch()
+        typeSample()
+        let baseline = app.windows.count
+        for title in ["印刷プレビュー", "印刷..."] {
+            guard let path = menuTitle(["ファイル", title]) else { note("print-missing-" + slug(title), title); continue }
+            _ = clickMenu(["ファイル"] + path)
+            _ = waitFor(timeout: 4) { self.frontDialog(excluding: baseline) != nil }
+            usleep(1_500_000)
+            shot(frontDialog(excluding: baseline) ?? mainWindow, "print-" + slug(title))
+            closeDialogs(baseline: baseline)
         }
     }
 
