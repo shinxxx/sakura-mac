@@ -49,7 +49,9 @@ final class PropLayoutTests: XCTestCase {
                 result.append("label \(label.stringValue) \(label.fittingSize.width) > \(label.frame.width)")
             }
             // 第 113 步：何行かの説明は全部の行が見える（英語・中国語の語言包の枠は低いことがある）
-            if !singleLine || label.stringValue.contains("\n"), let cell = label.cell {
+            // 読み取り専用の入力欄（Grep実行中のフォルダー等：中身は実行時の値で、原版も枠を超えると切れる）は除く
+            let isEdit = page.definition.controls.contains { $0.kind == "edit" && $0.id == label.identifier?.rawValue }
+            if !isEdit, !singleLine || label.stringValue.contains("\n"), let cell = label.cell {
                 let needed = ceil(cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: label.frame.width, height: 10_000)).height)
                 if needed > label.frame.height + 0.5 {
                     result.append("label 高さ \(label.stringValue) \(needed) > \(label.frame.height)")
