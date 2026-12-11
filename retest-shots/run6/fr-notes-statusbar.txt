@@ -1,0 +1,8 @@
+statusBar.message	
+statusBar.rowCol	    9 行    1 桁
+statusBar.eol	LF
+statusBar.charCode	
+statusBar.encoding	UTF-8
+statusBar.rec	REC
+statusBar.insMode	挿入
+statusBar.zoom	 100 %

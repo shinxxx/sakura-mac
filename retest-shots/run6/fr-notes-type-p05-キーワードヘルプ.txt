@@ -1,0 +1,85 @@
+Attributes: Window (Main), 0x768b532400, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+Element subtree:
+ →Window (Main), 0x768b532400, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+    ScrollView, 0x768b532a00, {{464.0, 207.0}, {150.0, 390.0}}, Disabled
+      Table, 0x768b532100, {{464.0, 207.0}, {160.0, 390.0}}, identifier: 'TypeSettingsPages', Keyboard Focused
+        TableRow, 0x768b533a80, {{465.0, 208.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768b532880, {{471.0, 208.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768b532700, {{472.0, 207.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_スクリーン', value: スクリーン
+        TableRow, 0x768b531500, {{465.0, 228.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768b531c80, {{471.0, 228.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768b531b00, {{472.0, 227.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_カラー', value: カラー
+        TableRow, 0x768b531980, {{465.0, 248.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768b531800, {{471.0, 248.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768b531680, {{472.0, 247.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_ウィンドウ', value: ウィンドウ
+        TableRow, 0x768b531080, {{465.0, 268.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768b531380, {{471.0, 268.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768b531200, {{472.0, 267.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_支援', value: 支援
+        TableRow, 0x768b530f00, {{465.0, 288.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768b530a80, {{471.0, 288.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768b530d80, {{472.0, 287.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_正規表現キーワード', value: 正規表現キーワード
+        TableRow, 0x768b530c00, {{465.0, 308.0}, {158.0, 20.0}}, Selected, Disabled
+          Cell, 0x768b530600, {{471.0, 308.0}, {146.0, 20.0}}, Keyboard Focused, Selected
+            StaticText, 0x768b530900, {{472.0, 307.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_キーワードヘルプ', value: キーワードヘルプ
+        TableColumn, 0x768b530780, {{465.0, 208.0}, {158.0, 388.0}}, identifier: 'page', Disabled
+      ScrollBar, 0x768b530180, {{595.0, 207.0}, {19.0, 390.0}}, value: 0, Disabled
+    Group, 0x768b530480, {{632.0, 241.0}, {575.0, 278.0}}, identifier: 'IDC_FRAME_KEYHELP', Disabled
+      StaticText, 0x768b530300, {{640.0, 240.0}, {103.5, 16.0}}, value: 辞書ファイル一覧(L), Disabled
+    CheckBox, 0x768b530000, {{635.0, 216.0}, {172.0, 18.0}}, identifier: 'IDC_CHECK_KEYHELP', title: 'キーワードヘルプ機能を使う(K)', value: 0
+    ScrollView, 0x768b533600, {{642.0, 260.0}, {464.0, 189.0}}, identifier: 'IDC_LIST_KEYHELP', Disabled
+      Table, 0x768b533c00, {{642.0, 288.0}, {503.0, 161.0}}, identifier: 'IDC_LIST_KEYHELP_table', Disabled
+        TableColumn, 0x768a7af180, {{643.0, 289.0}, {131.0, 159.0}}, identifier: '0', Disabled
+        TableColumn, 0x768a7af600, {{774.0, 289.0}, {272.0, 159.0}}, identifier: '1', Disabled
+        TableColumn, 0x768a7acc00, {{1046.0, 289.0}, {98.0, 159.0}}, identifier: '2', Disabled
+        Group, 0x768a7acf00, {{643.0, 261.0}, {501.0, 28.0}}, Disabled
+          Button, 0x768a7afc00, {{643.0, 261.0}, {131.0, 28.0}}, title: '    辞書ファイル', Disabled
+          Button, 0x768a7acd80, {{774.0, 261.0}, {272.0, 28.0}}, title: '辞書の説明', Disabled
+          Button, 0x768a7ac600, {{1046.0, 261.0}, {98.0, 28.0}}, title: 'パス', Disabled
+      ScrollBar, 0x768a7ac900, {{1087.0, 288.0}, {19.0, 161.0}}, value: 0, Disabled
+    StaticText, 0x768954aa00, {{647.0, 460.0}, {96.0, 18.0}}, identifier: 'IDC_LABEL_KEYHELP_TITLE', value: <辞書の説明>, Disabled
+    StaticText, 0x7689548000, {{746.0, 460.0}, {359.0, 18.0}}, identifier: 'IDC_LABEL_KEYHELP_ABOUT', value: 辞書ファイルの１行目の文字列, Disabled
+    StaticText, 0x7689548300, {{652.0, 483.0}, {78.0, 18.0}}, identifier: 'IDC_LABEL_KEYHELP_KEYWORD', value: 辞書ファイル, Disabled
+    TextField, 0x7689548900, {{744.0, 481.0}, {334.0, 21.0}}, identifier: 'IDC_EDIT_KEYHELP', value: キーワード辞書ファイル パス, Disabled
+    Button, 0x768954a400, {{1080.0, 480.5}, {32.0, 24.0}}, identifier: 'IDC_BUTTON_KEYHELP_REF', title: '...', Disabled
+    StaticText, 0x7689232280, {{1113.0, 259.0}, {84.0, 18.0}}, identifier: 'IDC_LABEL_KEYHELP_PRIOR', value: ↑優先度(高), Disabled
+    Button, 0x7689231b00, {{1111.5, 424.0}, {82.5, 26.0}}, identifier: 'IDC_BUTTON_KEYHELP_INS', title: '挿入(S)', Disabled
+    Button, 0x7689231980, {{1111.5, 452.0}, {82.5, 26.0}}, identifier: 'IDC_BUTTON_KEYHELP_UPD', title: '更新(E)', Disabled
+    Button, 0x7689232400, {{1114.0, 481.0}, {80.0, 26.0}}, identifier: 'IDC_BUTTON_KEYHELP_DEL', title: '削除(D)', Disabled
+    Button, 0x7689231380, {{1111.5, 276.0}, {82.5, 26.0}}, identifier: 'IDC_BUTTON_KEYHELP_TOP', title: '先頭(T)', Disabled
+    Button, 0x7689231c80, {{1111.5, 305.0}, {82.5, 26.0}}, identifier: 'IDC_BUTTON_KEYHELP_UP', title: '上へ(U)', Disabled
+    Button, 0x7689232a00, {{1111.5, 334.0}, {82.5, 26.0}}, identifier: 'IDC_BUTTON_KEYHELP_DOWN', title: '下へ(G)', Disabled
+    Button, 0x768d412e80, {{1111.5, 363.0}, {82.5, 26.0}}, identifier: 'IDC_BUTTON_KEYHELP_LAST', title: '最終(B)', Disabled
+    Button, 0x768d412400, {{958.0, 524.0}, {124.0, 24.0}}, identifier: 'IDC_BUTTON_KEYHELP_IMPORT', title: 'インポート(I)...'
+    Button, 0x768867c600, {{1084.0, 524.0}, {124.0, 24.0}}, identifier: 'IDC_BUTTON_KEYHELP_EXPORT', title: 'エクスポート(X)...'
+    CheckBox, 0x768867db00, {{639.0, 526.0}, {162.0, 18.0}}, identifier: 'IDC_CHECK_KEYHELP_ALLSEARCH', title: 'ヒットした次の辞書も検索(A)', value: 0, Disabled
+    CheckBox, 0x768867cd80, {{639.0, 545.0}, {145.0, 18.0}}, identifier: 'IDC_CHECK_KEYHELP_KEYDISP', title: 'キーワードも表示する(W)', value: 0, Disabled
+    CheckBox, 0x7688000a80, {{639.0, 564.0}, {151.0, 18.0}}, identifier: 'IDC_CHECK_KEYHELP_PREFIX', title: '選択範囲で前方一致検索(P)', value: 0, Disabled
+    StaticText, 0x7688000d80, {{861.0, 566.0}, {135.0, 18.0}}, identifier: 'IDC_STATIC_MENU', value: 右クリックメニュー(R), Disabled
+    PopUpButton, 0x7688001200, {{999.0, 562.0}, {119.0, 24.0}}, identifier: 'IDC_COMBO_MENU', value: 先頭に表示, Disabled
+    Button, 0x7688000900, {{1124.0, 612.0}, {92.0, 30.0}}, identifier: 'TypeSettingsOK', title: 'OK'
+    Button, 0x7688000c00, {{1026.0, 612.0}, {92.0, 30.0}}, identifier: 'TypeSettingsCancel', title: 'キャンセル'
+    Button, 0x7688001e00, {{463.0, 613.0}, {27.0, 27.0}}, identifier: 'TypeSettingsHelp', label: 'ヘルプ'
+    StaticText, 0x7688000780, {{627.0, 608.0}, {391.0, 34.0}}, identifier: 'TypeSettingsNote'
+    Button, 0x7688001080, {{460.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:CloseWindow'
+    Button, 0x7688001380, {{506.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:ZoomWindow', Disabled
+      Group, 0x7688000f00, {{507.0, 172.0}, {14.0, 14.0}}, Disabled
+        Group, 0x7688001500, {{507.0, 172.0}, {14.0, 14.0}}, Disabled
+    Button, 0x7688002280, {{483.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:MinimizeWindow', Disabled
+    StaticText, 0x7688000300, {{534.0, 171.0}, {77.0, 16.0}}, value: タイプ別設定
+Path to element:
+ →Application, 0x768b533d80, pid: 23956, title: 'Sakura Editor for Mac', Disabled
+  ↳Window (Main), 0x768b532400, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+Query chain:
+ →Find: Target Application 'com.hanagumo.texteditor'
+  Output: {
+    Application, 0x768bb3b300, pid: 23956, title: 'Sakura Editor for Mac', Disabled
+  }
+  ↪︎Find: Descendants matching type Window
+    Output: {
+      Window (Main), 0x768bb3b480, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+      Window, 0x768c944c00, {{0.0, 418.0}, {800.0, 632.0}}, title: 'sample.cpp – UTF-8', Disabled
+    }
+    ↪︎Find: Elements matching predicate '"TypeSettings" IN identifiers'
+      Output: {
+        Window (Main), 0x768bb3b480, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+      }

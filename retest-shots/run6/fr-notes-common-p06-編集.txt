@@ -1,0 +1,116 @@
+Attributes: Window (Main), 0x768b63cc00, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+Element subtree:
+ →Window (Main), 0x768b63cc00, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+    ScrollView, 0x76894cdc80, {{473.0, 208.0}, {150.0, 384.0}}, Disabled
+      Table, 0x76894cd080, {{473.0, 208.0}, {160.0, 384.0}}, identifier: 'CommonSettingsPages', Keyboard Focused
+        TableRow, 0x76894cd980, {{474.0, 209.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x76894cc480, {{480.0, 209.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768ca51c80, {{481.0, 208.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_全般', value: 全般
+        TableRow, 0x768ca51f80, {{474.0, 229.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768ca51680, {{480.0, 229.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768ca51b00, {{481.0, 228.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ウィンドウ', value: ウィンドウ
+        TableRow, 0x768ca52400, {{474.0, 249.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768ca51e00, {{480.0, 249.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768a248300, {{481.0, 248.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_メインメニュー', value: メインメニュー
+        TableRow, 0x768a248a80, {{474.0, 269.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768bfb2880, {{480.0, 269.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768bfb3a80, {{481.0, 268.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ツールバー', value: ツールバー
+        TableRow, 0x768bfb1200, {{474.0, 289.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768bfb1980, {{480.0, 289.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768bfb3900, {{481.0, 288.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_タブバー', value: タブバー
+        TableRow, 0x768bfb3780, {{474.0, 309.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768bfb3300, {{480.0, 309.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768bfb3c00, {{481.0, 308.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ステータスバー', value: ステータスバー
+        TableRow, 0x768bfb3480, {{474.0, 329.0}, {158.0, 20.0}}, Selected, Disabled
+          Cell, 0x768bfb3600, {{480.0, 329.0}, {146.0, 20.0}}, Keyboard Focused, Selected
+            StaticText, 0x768bfb3180, {{481.0, 328.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_編集', value: 編集
+        TableRow, 0x768bfb3000, {{474.0, 349.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768bfb2e80, {{480.0, 349.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768bfb2d00, {{481.0, 348.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ファイル', value: ファイル
+        TableRow, 0x768bfb2b80, {{474.0, 369.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768bfb2a00, {{480.0, 369.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768bfb1e00, {{481.0, 368.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ファイル名表示', value: ファイル名表示
+        TableRow, 0x768bfb2580, {{474.0, 389.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768bfb2400, {{480.0, 389.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768bfb1f80, {{481.0, 388.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_バックアップ', value: バックアップ
+        TableRow, 0x768bfb2280, {{474.0, 409.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x768bfb2700, {{480.0, 409.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x768bfb2100, {{481.0, 408.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_書式', value: 書式
+        TableRow, 0x7689bb4180, {{474.0, 429.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7689bb4000, {{480.0, 429.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7689bb4600, {{481.0, 428.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_検索', value: 検索
+        TableRow, 0x7689bb4480, {{474.0, 449.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7689bb4300, {{480.0, 449.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7689bb4a80, {{481.0, 448.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_キー割り当て', value: キー割り当て
+        TableRow, 0x7689bb4900, {{474.0, 469.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7689bb4780, {{480.0, 469.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7689bb4f00, {{481.0, 468.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_カスタムメニュー', value: カスタムメニュー
+        TableRow, 0x7689bb4d80, {{474.0, 489.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7689bb4c00, {{480.0, 489.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7689bb5380, {{481.0, 488.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_強調キーワード', value: 強調キーワード
+        TableRow, 0x7689bb5200, {{474.0, 509.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7689bb5080, {{480.0, 509.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7689bb5800, {{481.0, 508.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_支援', value: 支援
+        TableRow, 0x7689bb5680, {{474.0, 529.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7689bb5500, {{480.0, 529.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7689bb5c80, {{481.0, 528.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_マクロ', value: マクロ
+        TableColumn, 0x7689bb5b00, {{474.0, 209.0}, {158.0, 382.0}}, identifier: 'page', Disabled
+      ScrollBar, 0x7689bb5980, {{604.0, 208.0}, {19.0, 384.0}}, value: 0, Disabled
+    Group, 0x7689bb6100, {{641.0, 213.0}, {267.0, 130.0}}, Disabled
+      StaticText, 0x7689bb5f80, {{649.0, 212.0}, {36.5, 16.0}}, value: コピー
+    Group, 0x7689bb5e00, {{641.0, 354.0}, {267.0, 69.0}}, Disabled
+      StaticText, 0x7689bb6580, {{649.0, 353.0}, {101.5, 16.0}}, value: ドラッグ & ドロップ
+    Group, 0x7689bb6700, {{641.0, 437.0}, {267.0, 93.0}}, Disabled
+      StaticText, 0x7689bb6280, {{649.0, 436.0}, {66.9, 16.0}}, value: 上書きモード
+    Group, 0x7689bb6a00, {{916.0, 213.0}, {277.0, 56.0}}, Disabled
+      StaticText, 0x7689bb6880, {{924.0, 212.0}, {90.1, 16.0}}, value: クリッカブルURL
+    Group, 0x7689bb6400, {{916.0, 274.0}, {277.0, 126.0}}, Disabled
+      StaticText, 0x768d410900, {{924.0, 273.0}, {148.2, 16.0}}, value: ファイルダイアログの初期位置
+    Group, 0x768d411200, {{916.0, 440.0}, {277.0, 67.0}}, Disabled
+      StaticText, 0x768d411380, {{924.0, 439.0}, {36.5, 16.0}}, value: その他
+    CheckBox, 0x768d413a80, {{650.0, 233.0}, {193.0, 18.0}}, identifier: 'IDC_CHECK_ADDCRLFWHENCOPY', title: '折り返し行に改行を付けてコピー(C)', value: 0
+    CheckBox, 0x768d413c00, {{650.0, 253.0}, {141.0, 18.0}}, identifier: 'IDC_CHECK_COPYnDISABLESELECTEDAREA', title: 'コピーしたら選択解除(R)', value: 0
+    CheckBox, 0x768d413d80, {{650.0, 274.0}, {181.0, 18.0}}, identifier: 'IDC_CHECK_bEnableNoSelectCopy', title: '選択なしでコピーを可能にする(E)', value: 1
+    CheckBox, 0x768d410d80, {{650.0, 295.0}, {201.0, 18.0}}, identifier: 'IDC_CHECK_bEnableLineModePaste', title: 'ラインモード貼り付けを可能にする(L)', value: 1
+    CheckBox, 0x768d411680, {{650.0, 316.0}, {192.0, 18.0}}, identifier: 'IDC_CHECK_CONVERTEOLPASTE', title: '改行コードを変換して貼り付ける(P)', value: 0
+    CheckBox, 0x768d413900, {{650.0, 373.0}, {177.0, 18.0}}, identifier: 'IDC_CHECK_DRAGDROP', title: 'ドラッグ & ドロップ編集する(D)', value: 1
+    CheckBox, 0x768d411980, {{650.0, 394.0}, {121.0, 18.0}}, identifier: 'IDC_CHECK_DROPSOURCE', title: 'ドロップ元にする(S)', value: 1
+    CheckBox, 0x768d411080, {{650.0, 457.0}, {163.0, 18.0}}, identifier: 'IDC_CHECK_bNotOverWriteCRLF', title: '改行コードは上書きしない(N)', value: 1
+    CheckBox, 0x768d410f00, {{650.0, 477.0}, {201.0, 18.0}}, identifier: 'IDC_CHECK_bOverWriteFixMode', title: '文字幅に合わせてスペースを詰める(F)', value: 0
+    CheckBox, 0x768d399800, {{650.0, 498.0}, {183.0, 18.0}}, identifier: 'IDC_CHECK_bOverWriteBoxDelete', title: '矩形入力で選択範囲を削除する(G)', value: 0
+    CheckBox, 0x768d398c00, {{925.0, 236.0}, {149.0, 18.0}}, identifier: 'IDC_CHECK_bSelectClickedURL', title: 'クリックでURLを選択する', value: 1
+    TextField, 0x768d39b000, {{925.0, 367.0}, {218.0, 21.0}}, identifier: 'IDC_EDIT_FILEOPENDIR', value: %Personal%\, Disabled
+    Button, 0x768d39b180, {{1143.0, 365.5}, {32.0, 24.0}}, identifier: 'IDC_BUTTON_FILEOPENDIR', title: '...', Disabled
+    CheckBox, 0x768d39bc00, {{925.0, 412.0}, {205.0, 18.0}}, identifier: 'IDC_CHECK_VISTA_STYLE_FILEDIALOG', title: 'Vistaスタイルのファイルダイアログ(I)', value: 1, Disabled
+    CheckBox, 0x768d39ba80, {{925.0, 460.0}, {217.0, 18.0}}, identifier: 'IDC_CHECK_ENABLEEXTEOL', title: '改行コードNEL, PS, LSを有効にする(O)', value: 0
+    CheckBox, 0x768d399380, {{925.0, 481.0}, {192.0, 18.0}}, identifier: 'IDC_CHECK_BOXSELECTLOCK', title: '矩形選択移動で選択をロックする(B)', value: 1
+    RadioButton, 0x768d39b480, {{925.0, 293.0}, {132.0, 18.0}}, identifier: 'IDC_RADIO_CURDIR', title: 'カレントフォルダー(U)', value: 1
+    RadioButton, 0x768ba29500, {{925.0, 317.0}, {144.0, 18.0}}, identifier: 'IDC_RADIO_MRUDIR', title: '最近使ったフォルダー(M)', value: 0
+    RadioButton, 0x768ba28000, {{925.0, 341.0}, {110.0, 18.0}}, identifier: 'IDC_RADIO_SELDIR', title: '指定フォルダー(F)', value: 0
+    Button, 0x768a138180, {{1115.0, 607.0}, {92.0, 30.0}}, identifier: 'CommonSettingsOK', title: 'OK'
+    Button, 0x768a138480, {{1017.0, 607.0}, {92.0, 30.0}}, identifier: 'CommonSettingsCancel', title: 'キャンセル'
+    Button, 0x768a138600, {{472.0, 608.0}, {27.0, 27.0}}, identifier: 'CommonSettingsHelp', label: 'ヘルプ'
+    StaticText, 0x768a138780, {{636.0, 603.0}, {373.0, 34.0}}, identifier: 'CommonSettingsNote'
+    Button, 0x768a138900, {{469.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:CloseWindow'
+    Button, 0x768a13bc00, {{515.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:ZoomWindow', Disabled
+      Group, 0x768a13bd80, {{516.0, 173.0}, {14.0, 14.0}}, Disabled
+        Group, 0x768a13b780, {{516.0, 173.0}, {14.0, 14.0}}, Disabled
+    Button, 0x768a13b900, {{492.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:MinimizeWindow', Disabled
+    StaticText, 0x768a13ba80, {{543.0, 172.0}, {53.0, 16.0}}, value: 共通設定
+Path to element:
+ →Application, 0x768b27d500, pid: 23923, title: 'Sakura Editor for Mac', Disabled
+  ↳Window (Main), 0x768b63cc00, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+Query chain:
+ →Find: Target Application 'com.hanagumo.texteditor'
+  Output: {
+    Application, 0x768ce52a00, pid: 23923, title: 'Sakura Editor for Mac', Disabled
+  }
+  ↪︎Find: Descendants matching type Window
+    Output: {
+      Window (Main), 0x768ce52b80, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+      Window, 0x768b7cf180, {{0.0, 418.0}, {800.0, 632.0}}, title: 'sample.cpp – UTF-8', Disabled
+    }
+    ↪︎Find: Elements matching predicate '"CommonSettings" IN identifiers'
+      Output: {
+        Window (Main), 0x768ce52b80, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+      }
