@@ -283,15 +283,17 @@ TEST_F(MacEnvTest, Step112DefaultFileNameTransformIsMacStyle)
 
 	const passwd* pw = ::getpwuid(::getuid());
 	ASSERT_NE(nullptr, pw);
-	const std::wstring home = sakura::path_to_wstring(std::filesystem::path(pw->pw_dir)) + L"/";
+	const std::u16string home = sakura::path_to_wstring(std::filesystem::path(pw->pw_dir)) + u"/";
 	WCHAR expanded[_MAX_PATH] = {};
 	ASSERT_TRUE(CFileNameManager::ExpandMetaToFolder(fileName.m_szTransformFileNameFrom[0], expanded, _countof(expanded)));
-	EXPECT_EQ(home, std::wstring(expanded));
+	EXPECT_EQ(home, std::u16string(expanded));
 	WCHAR desktop[_MAX_PATH] = {};
 	ASSERT_TRUE(CFileNameManager::ExpandMetaToFolder(LTEXT("%DeskTop%/"), desktop, _countof(desktop)));
-	EXPECT_EQ(home + L"Desktop/", std::wstring(desktop));
+	EXPECT_EQ(home + u"Desktop/", std::u16string(desktop));
 	WCHAR shown[_MAX_PATH] = {};
-	CFileNameManager::GetFilePathFormat(home + L"Desktop/memo.txt", shown, _countof(shown), std::wstring(expanded), std::wstring(fileName.m_szTransformFileNameTo[0]));
+	const std::u16string src = home + u"Desktop/memo.txt";
+	const WCHAR* to = fileName.m_szTransformFileNameTo[0];
+	CFileNameManager::GetFilePathFormat(src.c_str(), shown, _countof(shown), static_cast<const WCHAR*>(expanded), to);
 	EXPECT_STREQ(LTEXT("~/Desktop/memo.txt"), shown);
 }
 
