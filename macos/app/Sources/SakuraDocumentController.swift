@@ -87,13 +87,20 @@ final class SakuraDocumentController: NSDocumentController {
             guard let path = EditorCore.recentFolders.map(\.path).first(where: isFolder) else { return nil }
             return URL(fileURLWithPath: path, isDirectory: true)
         case 2:
-            let path = Ini.common.string("szOpenDialogSelDir", default: "") as NSString
-            let expanded = path.expandingTildeInPath
+            let expanded = Self.openDialogSelectedFolder(Ini.common.string("szOpenDialogSelDir", default: ""))
             guard !expanded.isEmpty, isFolder(expanded) else { return nil }
             return URL(fileURLWithPath: expanded, isDirectory: true)
         default:
             return nil
         }
+    }
+
+    /// 「指定フォルダー」のパス（原版 CEditDoc::GetDefaultOpenDir：ExpandMetaToFolder で %Personal% 等を展開）。
+    /// 第 113 步：原版の既定「%Personal%\」がそのままでは開けなかった。Windows の区切り「\」で終わるものも使えるように
+    static func openDialogSelectedFolder(_ setting: String) -> String {
+        var path = EditorCore.expandMetaToFolder(setting)
+        while path.count > 1 && (path.hasSuffix("\\") || path.hasSuffix("/")) { path.removeLast() }
+        return (path as NSString).expandingTildeInPath
     }
 
     // MARK: - 最近使ったファイル／フォルダー（第 31 步。原版 CEditWnd::OnCommand 的 IDM_SELMRU、IDM_SELOPENFOLDER）

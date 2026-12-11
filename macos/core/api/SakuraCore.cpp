@@ -558,6 +558,13 @@ void ClearRecentFolders()
 	cMRUFolder.ClearAll();
 }
 
+Text ExpandMetaToFolder(const Text& path)
+{
+	WCHAR expanded[_MAX_PATH] = {};
+	if (!CFileNameManager::ExpandMetaToFolder(path.c_str(), expanded, int(std::size(expanded)))) return Text();
+	return Text(expanded);
+}
+
 // 文件对话框的编码列表（第 30 步）
 
 std::vector<EncodingChoice> EncodingChoices()

@@ -217,6 +217,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 label.frame = control.has("right") || control.has("center") ? frame
                     : widened(frame, for: label, multiline: text.contains("\n") || frame.height > Self.points(12))
                 if let titleX = sectionTitleX(control.frame) { label.frame.origin.x = titleX }
+                if text.contains("\n") || frame.height > Self.points(12) { label.frame = heightened(label, original: frame) }
                 view.addSubview(label)
                 register(label, control)
                 if !text.isEmpty { labels[text] = label }
@@ -454,6 +455,38 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
             let move = min(shortage, result.minX - leftLimit)
             result.origin.x -= move
             result.size.width += move
+        }
+        return result
+    }
+
+    /// 第 113 步（全面重测）：何行かの説明が全部見えるように高さを足す。英語・中国語の語言包の枠は日本語より低いことがあり
+    /// （共通設定 > ウィンドウ「NB: Tab-Bar display / is in the tab bar tab」は 17 単位）、Mac の文字では 2 行目が切れていた。
+    /// 下の控件・分组框の枠の手前まで下へ伸ばし、それでも足りないときは上の控件の手前まで上へずらす
+    private func heightened(_ label: NSTextField, original: NSRect) -> NSRect {
+        var result = label.frame
+        guard let cell = label.cell else { return result }
+        let needed = ceil(cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: result.width, height: 10_000)).height)
+        guard needed > result.height else { return result }
+        var bottom = view.frame.height, top: CGFloat = 0
+        if let group = enclosingGroup(original) {
+            bottom = group.maxY
+            top = group.minY + Self.points(9)	// 組枠の題名の下
+        }
+        for other in definition.controls where other.kind != "group" {
+            let r = Self.rect(other.frame)
+            guard r != original, r.minX < result.maxX - 1, r.maxX > result.minX + 1 else { continue }
+            if r.minY >= original.maxY - 1 { bottom = min(bottom, r.minY) }
+            if r.maxY <= original.minY + 1 {
+                // チェックボックスの本当の高さ（原版の枠より低いことがある）
+                let maxY = controls[other.id].map { min($0.frame.maxY, r.maxY) } ?? r.maxY
+                top = max(top, maxY)
+            }
+        }
+        result.size.height = max(result.height, min(needed, bottom - result.minY))
+        if result.height < needed {
+            let move = min(needed - result.height, max(0, result.minY - top))
+            result.origin.y -= move
+            result.size.height += move
         }
         return result
     }

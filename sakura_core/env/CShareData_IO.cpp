@@ -476,12 +476,22 @@ bool ShareData_IO_BackUpFolder(
 	if (cProfile.IsWritingMode()) {
 		strEntryValue = tEntryValue;
 
+#if !defined(_WIN32)
+		// Mac 版（第 113 步）：区切りは「/」。空のときは何も付けない（原版は空でも「\」になり、共通設定 > バックアップの
+		// フォルダー欄に Windows の「\」だけが出た）。Windows から持ってきた「…\」はそのまま
+		if (!strEntryValue.empty() && !strEntryValue.ends_with(LTEXT("/")) && !strEntryValue.ends_with(LTEXT("\\")) &&
+			strEntryValue.length() + 1 < std::size(tEntryValue))
+		{
+			strEntryValue += LTEXT("/");
+		}
+#else
 		// フォルダーの最後が「半角かつ'\\'」でない場合は、付加する
 		if (!strEntryValue.ends_with(LTEXT("\\")) &&
 			strEntryValue.length() + 1 < std::size(tEntryValue))
 		{
 			strEntryValue += LTEXT("\\");
 		}
+#endif
 	}
 
 	// 文字列を介して読み書きする
@@ -493,12 +503,24 @@ bool ShareData_IO_BackUpFolder(
 
 	// 読み込みモード
 	if (cProfile.IsReadingMode()) {
+#if !defined(_WIN32)
+		// Mac 版（第 113 步）：原版が空の代わりに書いた「\」だけのものは空に。区切りは「/」
+		if (strEntryValue == LTEXT("\\")) {
+			strEntryValue.clear();
+		}
+		if (!strEntryValue.empty() && !strEntryValue.ends_with(LTEXT("/")) && !strEntryValue.ends_with(LTEXT("\\")) &&
+			strEntryValue.length() + 1 < std::size(tEntryValue))
+		{
+			strEntryValue += LTEXT("/");
+		}
+#else
 		// フォルダーの最後が「半角かつ'\\'」でない場合は、付加する
 		if (!strEntryValue.ends_with(LTEXT("\\")) &&
 			strEntryValue.length() + 1 < std::size(tEntryValue))
 		{
 			strEntryValue += LTEXT("\\");
 		}
+#endif
 
 		tEntryValue = strEntryValue;
 	}

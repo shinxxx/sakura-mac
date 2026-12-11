@@ -814,6 +814,8 @@ NS_SWIFT_NAME(EditorCore)
 + (void)clearRecentFiles;
 //! 删除全部「最近使ったフォルダー」（第 39 步）
 + (void)clearRecentFolders;
+//! %Personal% などのフォルダー名を展開する（原版 CFileNameManager::ExpandMetaToFolder。第 113 步）
++ (NSString *)expandMetaToFolder:(NSString *)path NS_SWIFT_NAME(expandMetaToFolder(_:));
 
 // ----- 第 63 步：プロファイル（sakura::core::SetProfileName 等。原版 CDlgProfileMgr のデータの部分） -----
 //! 起動するプロファイル（空は (default)）。+startup の前に設定する。設定フォルダーが <名前>/ の下になる

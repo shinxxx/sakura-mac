@@ -290,3 +290,35 @@ TEST_F(MacCommonSettingTest, MacroSection)
 	EXPECT_EQ(u"/tmp/macro/", GetCommonSetting(u"Folders", u"szMACROFOLDER"));
 	EXPECT_STREQ(LTEXT("/tmp/macro/"), m.m_szMACROFOLDER);
 }
+
+//! 第 113 步（全面重测）：共通設定 > バックアップ「フォルダー名」。Mac 版は空のとき空のまま（原版は空でも「\」になり、
+//! Windows の「\」だけが欄に出た）。区切りは「/」。Windows から持ってきた「…\」・原版が書いた「\」だけのものも読める
+TEST_F(MacCommonSettingTest, Step113BackupFolderIsMacStyle)
+{
+	Common().m_sBackup.m_szBackUpFolder = LTEXT("");
+	EXPECT_EQ(u"", GetCommonSetting(u"Common", u"szBackUpFolder"));
+	EXPECT_TRUE(SetCommonSetting(u"Common", u"szBackUpFolder", u""));
+	EXPECT_STREQ(LTEXT(""), Common().m_sBackup.m_szBackUpFolder.c_str());
+	EXPECT_TRUE(SetCommonSetting(u"Common", u"szBackUpFolder", u"\\"));
+	EXPECT_STREQ(LTEXT(""), Common().m_sBackup.m_szBackUpFolder.c_str());
+	EXPECT_TRUE(SetCommonSetting(u"Common", u"szBackUpFolder", u"/Users/test/bk"));
+	EXPECT_STREQ(LTEXT("/Users/test/bk/"), Common().m_sBackup.m_szBackUpFolder.c_str());
+	EXPECT_EQ(u"/Users/test/bk/", GetCommonSetting(u"Common", u"szBackUpFolder"));
+	EXPECT_TRUE(SetCommonSetting(u"Common", u"szBackUpFolder", u"C:\\Backup\\"));
+	EXPECT_STREQ(LTEXT("C:\\Backup\\"), Common().m_sBackup.m_szBackUpFolder.c_str());
+}
+
+//! 第 113 步（全面重测）：共通設定 > 編集「ファイルダイアログの初期位置」の「指定フォルダー」の既定は「%Personal%/」
+//! （原版「%Personal%\」）。展開すると ~/Documents/
+TEST_F(MacCommonSettingTest, Step113OpenDialogFolderIsMacStyle)
+{
+	EXPECT_EQ(u"%Personal%/", GetCommonSetting(u"Common", u"szOpenDialogSelDir"));
+	const Text expanded = ExpandMetaToFolder(u"%Personal%/");
+	ASSERT_FALSE(expanded.empty());
+	EXPECT_EQ(u'/', expanded.front());
+	const Text suffix = u"/Documents/";
+	ASSERT_GE(expanded.size(), suffix.size());
+	EXPECT_EQ(suffix, expanded.substr(expanded.size() - suffix.size()));
+	EXPECT_EQ(expanded.substr(0, expanded.size() - 1), ExpandMetaToFolder(u"%Personal%"));
+	EXPECT_EQ(u"/tmp/x", ExpandMetaToFolder(u"/tmp/x"));
+}

@@ -405,10 +405,14 @@ final class FullRetestUITests: XCTestCase {
             _ = clickMenu([t[0]] + title)
             usleep(500_000)
             shot(mainWindow, String(format: "win%02d-%@", i + 1, slug(t[1])))
-            // 元に戻す（折り返しは「折り返さない」に）
-            if t[1].contains("折り返す") {
+            // 元に戻す（折り返しは「折り返さない」に）。分割は起動し直す（第 113 步：もう一度選んでも戻らないことがあり、
+            // 後の「縦横に分割」がメニューに見つからず、後の截图も 4 つに分かれたままだった）
+            if t[1].contains("分割") {
+                launch()
+                typeSample()
+            } else if t[1].contains("折り返す") {
                 if let back = menuTitle(["設定", "折り返さない"]) { _ = clickMenu(["設定"] + back) }
-            } else if let again = menuTitle(t) ?? (t[1].contains("分割") ? menuTitle([t[0], "分割"]) : nil) {
+            } else if let again = menuTitle(t) {
                 _ = clickMenu([t[0]] + again)
             }
             usleep(300_000)
