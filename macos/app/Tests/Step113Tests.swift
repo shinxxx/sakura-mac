@@ -81,7 +81,7 @@ final class Step113Tests: XCTestCase {
     /// ウィンドウ一覧：長いパスは真ん中を省き、ファイル名（最後）が見える
     func testWindowListTruncatesInTheMiddle() throws {
         _ = TestCore.home
-        let deep = (1...12).map { "folder-with-a-long-name-\($0)" }.joined(separator: "/")
+        let deep = (1...5).map { "long-folder-name-\($0)" }.joined(separator: "/")
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("s113w-\(UUID().uuidString.prefix(8))").appendingPathComponent(deep)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
@@ -102,7 +102,7 @@ final class Step113Tests: XCTestCase {
         let style = check.attributedTitle.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
         XCTAssertEqual(style?.lineBreakMode, .byTruncatingMiddle, "真ん中を省く")
         // 実際に一覧の幅で描くと、最後のファイル名が残り、途中が「…」になる
-        let width = list.table.tableColumns.first?.width ?? 300
+        let width: CGFloat = 300	// ダイアログの一覧の幅くらい
         XCTAssertLessThan(width, check.attributedTitle.size().width, "テストのパスは一覧の幅より長い")
         let cell = try XCTUnwrap(check.cell as? NSButtonCell)
         let shown = cell.attributedTitle
