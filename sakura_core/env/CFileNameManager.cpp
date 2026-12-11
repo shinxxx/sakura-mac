@@ -23,6 +23,8 @@
 #include "CSelectLang.h"
 
 #if !defined(_WIN32)
+#include <pwd.h>
+#include <unistd.h>
 /*!
 	Mac 版：%MYDOC% などのフォルダー名（Windows のレジストリ Shell Folders の値の名前）を
 	ホームフォルダーの下の対応するフォルダーに変換する（移植計画のステップ 21）
@@ -31,17 +33,24 @@
 static bool GetMacSpecialFolder( const WCHAR* pszName, WCHAR* pszPath, int nPathLen )
 {
 	static const struct { const WCHAR* name; const char* sub; } table[] = {
+		{ LTEXT("Home"),        "" },	// 第 112 步：ホームフォルダーそのもの（既定の「%Home%/ → ~/」）
 		{ LTEXT("Personal"),    "Documents" },
 		{ LTEXT("Desktop"),     "Desktop" },
 		{ LTEXT("My Music"),    "Music" },
 		{ LTEXT("Video"),       "Movies" },
 		{ LTEXT("My Pictures"), "Pictures" },
 	};
-	const char* pszHome = ::getenv( "HOME" );
+	// 第 112 步（全面重测）：本当のホームフォルダー（/Users/名前）。サンドボックスの App では環境変数 HOME が
+	// ~/Library/Containers/…/Data になり、デスクトップなどで開いたファイルのパスと一致しなかった
+	const char* pszHome = nullptr;
+	if( const passwd* pw = ::getpwuid( ::getuid() ); pw && pw->pw_dir && *pw->pw_dir ) pszHome = pw->pw_dir;
+	if( !pszHome ) pszHome = ::getenv( "HOME" );
 	if( !pszHome || !*pszHome ) return false;
 	for( const auto& e : table ){
 		if( 0 == _wcsicmp( pszName, e.name ) ){
-			const auto path = sakura::path_to_wstring( std::filesystem::path( pszHome ) / e.sub );
+			auto folder = std::filesystem::path( pszHome );
+			if( *e.sub ) folder /= e.sub;
+			const auto path = sakura::path_to_wstring( folder );
 			if( nPathLen <= int(path.length()) ) return false;
 			wcscpy_s( pszPath, nPathLen, path.c_str() );
 			return true;

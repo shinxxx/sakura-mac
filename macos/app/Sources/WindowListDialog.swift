@@ -67,6 +67,10 @@ final class WindowListDialog: NSObject, NSWindowDelegate {
                 check.controlSize = .small
                 check.tag = row
                 check.state = self.checked.contains(entry.id) ? .on : .off
+                // 第 112 步：長いパスは真ん中を省く（ファイル名が見えるように）。チェックボックスの title は lineBreakMode が効かないので段落の書式で
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.lineBreakMode = .byTruncatingMiddle
+                check.attributedTitle = NSAttributedString(string: entry.label, attributes: [.font: PropPage.font, .paragraphStyle: paragraph, .foregroundColor: NSColor.controlTextColor])
                 check.lineBreakMode = .byTruncatingMiddle
                 check.setAccessibilityIdentifier("WindowList.check.\(row)")
                 return check

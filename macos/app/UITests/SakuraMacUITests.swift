@@ -2370,7 +2370,7 @@ final class SakuraMacUITests: XCTestCase {
         let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.keys"))
         board.clearContents()
         board.setString(keys, forType: .string)
-        XCTAssertTrue(waitFor { board.string(forType: .string)?.hasPrefix("DONE") == true }, "App 按完了「\(keys)」")
+        XCTAssertTrue(waitFor(timeout: 15) { board.string(forType: .string)?.hasPrefix("DONE") == true }, "App 按完了「\(keys)」")
         lastKeysResult = board.string(forType: .string) ?? ""
         print("按键「\(keys)」：\(lastKeysResult)")
     }
@@ -3759,5 +3759,70 @@ final class SakuraMacUITests: XCTestCase {
                 XCTFail("ファイルツリーが開かない")
             }
         }
+    }
+
+    // MARK: - 第 112 步：全面重测で見つかった問題
+
+    /// 名前を付けて保存：今のファイル名（拡張子もそのまま）を出す。sample.cpp が sample.txt にならない
+    func testStep112SaveAsKeepsFileName() {
+        let file = "s112-name.cpp"
+        relaunch(base("s112n-\(UUID().uuidString.prefix(8))") + ["-SakuraUITestingOpenFile", file])
+        let window = documentWindow(app, file)
+        XCTAssertTrue(window.waitForExistence(timeout: 10), "テスト用のファイル")
+        clickMenu(app, ["ファイル", "名前を付けて保存..."])
+        let panel = openPanel(of: app)
+        let named = panel.textFields["saveAsNameTextField"]
+        let name = named.waitForExistence(timeout: 5) ? named : panel.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "保存ダイアログの名前の欄")
+        XCTAssertEqual(name.value as? String, file, "今のファイル名のまま（拡張子を .txt に変えない）")
+        keepScreenshot(app.windows.firstMatch, "step112-saveas-name")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+    }
+
+    /// macOS が足す項目：ファイル・編集 には出ない。窓口の項目は ウィンドウ の最後に入り、ウィンドウ一覧 はファイルだけ
+    func testStep112NoInjectedSystemMenuItems() {
+        let menuBar = app.menuBars.firstMatch
+        func titles(_ top: String) -> [String] {
+            let item = menuBar.menuBarItems[top]
+            item.click()
+            let list = item.menus.firstMatch.children(matching: .menuItem).allElementsBoundByIndex.map(\.title)
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+            return list
+        }
+        let file = titles("ファイル"), edit = titles("編集")
+        XCTAssertFalse(file.contains("最近使った項目を開く"), "ファイル：\(file)")
+        XCTAssertFalse(edit.contains("自動入力"), "編集：\(edit)")
+        XCTAssertFalse(edit.contains { $0.hasPrefix("音声入力") }, "編集：\(edit)")
+        XCTAssertTrue(file.contains("最近使ったファイル"), "サクラの項目は残る：\(file)")
+        let window = menuBar.menuBarItems["ウィンドウ"]
+        window.click()
+        let list = window.menus.firstMatch.menuItems["ウィンドウ一覧"]
+        XCTAssertTrue(list.waitForExistence(timeout: 3), "ウィンドウ一覧")
+        list.hover()
+        let sub = list.menus.firstMatch
+        XCTAssertTrue(sub.waitForExistence(timeout: 3), "ウィンドウ一覧 のサブメニュー")
+        let subTitles = sub.children(matching: .menuItem).allElementsBoundByIndex.map(\.title)
+        XCTAssertFalse(subTitles.contains("画面全体に表示") || subTitles.contains("タブバーを表示"), "ウィンドウ一覧：\(subTitles)")
+        keepScreenshot(app.windows.firstMatch, "step112-window-list-menu")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+    }
+
+    /// ルーラーの右クリックも本文と同じ右クリックメニュー（原版はルーラーも CEditView の中）
+    func testStep112RulerRightClickShowsMenu() {
+        let window = app.windows.firstMatch
+        let ruler = window.descendants(matching: .any)["ruler"].firstMatch
+        XCTAssertTrue(ruler.waitForExistence(timeout: 5), "ルーラー")
+        ruler.rightClick()
+        // 開いているメニューだけ大きさがある（メニューバーの閉じたメニューは 0）。「元に戻す」はメニューバーの 編集 にもあるので
+        // 右クリックメニューにしかない「CRLF改行でコピー(L)」で見分ける
+        let shown = waitFor(timeout: 5) {
+            self.app.menus.allElementsBoundByIndex.contains { m in
+                m.frame.width > 20 && m.frame.height > 20 && m.menuItems["CRLF改行でコピー(L)"].exists
+            }
+        }
+        XCTAssertTrue(shown, "右クリックメニュー（CRLF改行でコピー(L)…）が出る")
+        keepScreenshot(window, "step112-ruler-context-menu")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
     }
 }

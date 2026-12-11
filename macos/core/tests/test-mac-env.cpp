@@ -21,6 +21,7 @@
 
 #include "_main/CMutex.h"
 #include "env/CDocTypeManager.h"
+#include "env/CFileNameManager.h"
 #include "env/CShareData.h"
 #include "env/CShareData_IO.h"
 #include "env/ShareDataTestSuite.hpp"
@@ -31,6 +32,8 @@
 #include "sakura_rc.h"
 
 #include <chrono>
+#include <pwd.h>
+#include <unistd.h>
 #include <fstream>
 #include <future>
 #include <iterator>
@@ -267,6 +270,31 @@ TEST_F(MacEnvTest, InitShareDataDefaults)
 	// 类型别设置
 	EXPECT_LT(1, share.m_nTypesCount);
 	EXPECT_STREQ(LTEXT("テキスト"), share.m_TypeMini[1].m_szTypeName);
+}
+
+//! 第 112 步（全面重测）：ファイル名の簡易表示の既定は「%Home%/ → ~/」。%Home% は本当のホームフォルダー
+//! （サンドボックスの HOME ではない。テストでは HOME を一時フォルダーにしているので、それとも違う）
+TEST_F(MacEnvTest, Step112DefaultFileNameTransformIsMacStyle)
+{
+	const auto& fileName = GetDllShareData().m_Common.m_sFileName;
+	ASSERT_EQ(1, fileName.m_nTransformFileNameArrNum);
+	EXPECT_STREQ(LTEXT("%Home%/"), fileName.m_szTransformFileNameFrom[0]);
+	EXPECT_STREQ(LTEXT("~/"), fileName.m_szTransformFileNameTo[0]);
+
+	const passwd* pw = ::getpwuid(::getuid());
+	ASSERT_NE(nullptr, pw);
+	const std::u16string home = sakura::path_to_wstring(std::filesystem::path(pw->pw_dir)) + u"/";
+	WCHAR expanded[_MAX_PATH] = {};
+	ASSERT_TRUE(CFileNameManager::ExpandMetaToFolder(fileName.m_szTransformFileNameFrom[0], expanded, _countof(expanded)));
+	EXPECT_EQ(home, std::u16string(expanded));
+	WCHAR desktop[_MAX_PATH] = {};
+	ASSERT_TRUE(CFileNameManager::ExpandMetaToFolder(LTEXT("%DeskTop%/"), desktop, _countof(desktop)));
+	EXPECT_EQ(home + u"Desktop/", std::u16string(desktop));
+	WCHAR shown[_MAX_PATH] = {};
+	const std::u16string src = home + u"Desktop/memo.txt";
+	const WCHAR* to = fileName.m_szTransformFileNameTo[0];
+	CFileNameManager::GetFilePathFormat(src.c_str(), shown, _countof(shown), static_cast<const WCHAR*>(expanded), to);
+	EXPECT_STREQ(LTEXT("~/Desktop/memo.txt"), shown);
 }
 
 TEST_F(MacEnvTest, DocTypeManagerGetSetTypeConfig)
