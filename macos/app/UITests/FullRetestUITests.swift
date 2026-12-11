@@ -122,7 +122,7 @@ final class FullRetestUITests: XCTestCase {
         }
         let names = ["キャンセル", "キャンセル(X)", "閉じる(C)", "閉じる(X)", "閉じる", "OK", "Cancel", "完了", "終了"]
         for _ in 0..<3 where !clean() {
-            let top = frontDialog(excluding: baseline) ?? app
+            let top: XCUIElement = frontDialog(excluding: baseline) ?? (app as XCUIElement)
             guard let button = names.lazy.map({ top.buttons[$0] }).first(where: { $0.exists && $0.isHittable }) else { break }
             button.click()
             _ = waitFor(timeout: 1.5, clean)
@@ -299,7 +299,8 @@ final class FullRetestUITests: XCTestCase {
             shot(window, base)
             // コントロールの一覧（灰色・値）
             var controls = ""
-            for e in window.descendants(matching: .any).allElementsBoundByIndex where [.button, .checkBox, .radioButton, .popUpButton, .textField, .comboBox, .staticText].contains(e.elementType) {
+            let kinds: [XCUIElement.ElementType] = [.button, .checkBox, .radioButton, .popUpButton, .textField, .comboBox, .staticText]
+            for e in window.descendants(matching: .any).allElementsBoundByIndex where kinds.contains(e.elementType) {
                 if e.identifier.hasPrefix(prefix) { continue }
                 let label = e.title.isEmpty ? e.label : e.title
                 let value = e.value.map { "\($0)" } ?? ""
@@ -329,12 +330,18 @@ final class FullRetestUITests: XCTestCase {
                 _ = waitFor(timeout: 3) { self.app.sheets.firstMatch.exists || self.app.dialogs.firstMatch.exists || self.app.windows.count > baseline }
                 usleep(600_000)
                 let sheet = app.sheets.firstMatch
-                let target: XCUIScreenshotProviding = sheet.exists ? sheet : app.dialogs.firstMatch.exists ? app.dialogs.firstMatch
-                    : app.windows.count > baseline ? app.windows.firstMatch : XCUIScreen.main
-                if target is XCUIScreen {
-                    shotRegion(window.frame, base + String(format: "-btn%02d-%@-none", k, slug(title)))
-                } else {
+                var target: XCUIElement?
+                if sheet.exists {
+                    target = sheet
+                } else if app.dialogs.firstMatch.exists {
+                    target = app.dialogs.firstMatch
+                } else if app.windows.count > baseline {
+                    target = app.windows.firstMatch
+                }
+                if let target {
                     shot(target, base + String(format: "-btn%02d-%@", k, slug(title)))
+                } else {
+                    shotRegion(window.frame, base + String(format: "-btn%02d-%@-none", k, slug(title)))
                 }
                 closeSubDialogs(window: window, baseline: baseline)
             }
@@ -350,7 +357,8 @@ final class FullRetestUITests: XCTestCase {
         }
         let names = ["キャンセル", "キャンセル(X)", "閉じる(C)", "閉じる", "Cancel"]
         for _ in 0..<3 where !clean() {
-            let top: XCUIElement = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.windows.firstMatch
+            let top: XCUIElement
+            if app.sheets.firstMatch.exists { top = app.sheets.firstMatch } else if app.dialogs.firstMatch.exists { top = app.dialogs.firstMatch } else { top = app.windows.firstMatch }
             guard top.identifier != window.identifier,
                   let button = names.lazy.map({ top.buttons[$0] }).first(where: { $0.exists && $0.isHittable }) else { break }
             button.click()
