@@ -1,0 +1,5 @@
+Query chain:
+ →Find: Target Application 'com.hanagumo.texteditor'
+  ↪︎Find: Descendants matching type TextView
+    ↪︎Find: Elements matching predicate '"editor" IN identifiers'
+      ↪︎Find: First Match
