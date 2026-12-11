@@ -41,6 +41,10 @@ final class FullRetestUITests: XCTestCase {
         }
         // 起動直後は窓口の作り直しでアクセシビリティの要素が変わることがある（run4 の test1 で一度失敗）。押せるようになってから
         _ = waitFor(timeout: 10) { self.app.textViews["editor"].firstMatch.isHittable }
+        // run-tests.sh が入力法を ABC に切り替えた直後は、入力位置の横に macOS の入力法の表示（「A」の小さい丸）が出て、
+        // アクセシビリティでは App の Dialog に見える。消える途中に押すと XCTest の割り込み処理が失敗するので、消えるまで待つ
+        _ = waitFor(timeout: 6) { self.app.dialogs.count == 0 }
+        usleep(500_000)
         app.textViews["editor"].firstMatch.click()
     }
 
