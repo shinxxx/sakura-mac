@@ -3807,4 +3807,20 @@ final class SakuraMacUITests: XCTestCase {
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
     }
+
+    /// ルーラーの右クリックも本文と同じ右クリックメニュー（原版はルーラーも CEditView の中）
+    func testStep112RulerRightClickShowsMenu() {
+        let window = app.windows.firstMatch
+        let ruler = window.descendants(matching: .any)["ruler"].firstMatch
+        XCTAssertTrue(ruler.waitForExistence(timeout: 5), "ルーラー")
+        ruler.rightClick()
+        // 右クリックメニューは App 直下のメニュー（メニューバーの 編集 の中の同じ項目とは別）
+        let shown = waitFor(timeout: 5) {
+            self.app.children(matching: .menu).allElementsBoundByIndex
+                .contains { $0.frame.width > 20 && $0.menuItems["元に戻す(U)"].exists }
+        }
+        XCTAssertTrue(shown, "右クリックメニュー（元に戻す(U)…）が出る")
+        keepScreenshot(window, "step112-ruler-context-menu")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+    }
 }

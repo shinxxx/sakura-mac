@@ -31,6 +31,35 @@ final class EditorRulerView: NSView {
 
     override var isFlipped: Bool { true }
 
+    /// 第 112 步：ルーラーの上の右クリックも本文と同じ右クリックの機能（原版はルーラーも CEditView の中なので
+    /// OnRBUTTONUP が右クリックメニューを出す。左クリックは何もしない：OnLBUTTONDOWN の「ルーラクリック」）
+    private var controlClickAsRight = false
+
+    override func rightMouseDown(with event: NSEvent) {
+        textView?.rightButtonDown()
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        textView?.rightButtonUp(flags: event.modifierFlags)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? { nil }
+
+    override func mouseDown(with event: NSEvent) {
+        // ⌃クリックは右クリック（macOS の決まり）
+        if event.modifierFlags.contains(.control) {
+            controlClickAsRight = true
+            textView?.rightButtonDown()
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if controlClickAsRight {
+            controlClickAsRight = false
+            textView?.rightButtonUp(flags: event.modifierFlags.subtracting(.control))
+        }
+    }
+
     /// ルーラーの高さ（共通設定「ルーラー高さ」。原版の既定 13、範囲 2〜32）
     static var rulerHeight: CGFloat {
         CGFloat(min(32, max(2, Int(Ini.cachedCommon("nRulerHeight") ?? "") ?? 13)))
