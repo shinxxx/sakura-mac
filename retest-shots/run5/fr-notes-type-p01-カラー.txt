@@ -1,0 +1,524 @@
+Attributes: Window (Main), 0x79d0aead00, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+Element subtree:
+ →Window (Main), 0x79d0aead00, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+    ScrollView, 0x79d0aea280, {{464.0, 207.0}, {150.0, 390.0}}, Disabled
+      Table, 0x79d0aea400, {{464.0, 207.0}, {160.0, 390.0}}, identifier: 'TypeSettingsPages', Keyboard Focused
+        TableRow, 0x79d0ae8480, {{465.0, 208.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d0ae9e00, {{471.0, 208.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d0aea880, {{472.0, 207.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_スクリーン', value: スクリーン
+        TableRow, 0x79d0ae9f80, {{465.0, 228.0}, {158.0, 20.0}}, Selected, Disabled
+          Cell, 0x79d0ae8780, {{471.0, 228.0}, {146.0, 20.0}}, Keyboard Focused, Selected
+            StaticText, 0x79d0aeae80, {{472.0, 227.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_カラー', value: カラー
+        TableRow, 0x79d0aeb000, {{465.0, 248.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d0aeb180, {{471.0, 248.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d0aeb300, {{472.0, 247.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_ウィンドウ', value: ウィンドウ
+        TableRow, 0x79d0aeb480, {{465.0, 268.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d0aeb600, {{471.0, 268.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d0aeb780, {{472.0, 267.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_支援', value: 支援
+        TableRow, 0x79d0aeb900, {{465.0, 288.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d0aeba80, {{471.0, 288.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d0aebc00, {{472.0, 287.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_正規表現キーワード', value: 正規表現キーワード
+        TableRow, 0x79d0aebd80, {{465.0, 308.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d0810900, {{471.0, 308.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d0aa5080, {{472.0, 307.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_キーワードヘルプ', value: キーワードヘルプ
+        TableColumn, 0x79d0aa7a80, {{465.0, 208.0}, {158.0, 388.0}}, identifier: 'page', Disabled
+      ScrollBar, 0x79d0d68d80, {{595.0, 207.0}, {19.0, 390.0}}, value: 0, Disabled
+    Group, 0x79d0d6a280, {{632.0, 217.0}, {289.0, 326.0}}, Disabled
+      StaticText, 0x79d0d6a700, {{640.0, 216.0}, {52.7, 16.0}}, value: 色指定(L)
+    Group, 0x79d0d6ae80, {{930.0, 217.0}, {277.0, 96.0}}, Disabled
+      StaticText, 0x79d0d69c80, {{938.0, 216.0}, {77.1, 16.0}}, value: 強調キーワード
+    Group, 0x79d1026280, {{930.0, 316.0}, {277.0, 136.0}}, Disabled
+      StaticText, 0x79d1026100, {{938.0, 315.0}, {87.3, 16.0}}, value: コメントスタイル
+    Group, 0x79d1025e00, {{930.0, 469.0}, {277.0, 74.0}}, Disabled
+      StaticText, 0x79d1027000, {{938.0, 468.0}, {105.7, 16.0}}, value: 文字列エスケープ(Q)
+    ScrollView, 0x79d1027180, {{638.0, 236.0}, {277.0, 237.0}}, identifier: 'IDC_LIST_COLORS', Disabled
+      Table, 0x79d1026580, {{638.0, 236.0}, {277.0, 1028.0}}, identifier: 'IDC_LIST_COLORS_table'
+        TableRow, 0x79d1026700, {{639.0, 237.0}, {275.0, 18.0}}, Selected, Disabled
+          Cell, 0x79d1026880, {{647.0, 237.0}, {18.0, 18.0}}, Keyboard Focused, Selected
+            StaticText, 0x79d101ee80, {{648.0, 236.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d101fa80, {{682.0, 237.0}, {143.0, 18.0}}, Keyboard Focused, Selected
+            StaticText, 0x79d101f300, {{683.0, 236.0}, {141.0, 20.0}}, value: テキスト
+          Cell, 0x79d101c480, {{842.0, 237.0}, {22.0, 18.0}}, Keyboard Focused, Selected
+          Cell, 0x79d101de00, {{881.0, 237.0}, {22.0, 18.0}}, Keyboard Focused, Selected
+        TableRow, 0x79d101fd80, {{639.0, 255.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d101e700, {{647.0, 255.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d101f900, {{648.0, 254.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d101f780, {{682.0, 255.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a0e700, {{683.0, 254.0}, {141.0, 20.0}}, value: ルーラー
+          Cell, 0x79d0a0fc00, {{842.0, 255.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a0e100, {{881.0, 255.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a0e280, {{639.0, 273.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a0fd80, {{647.0, 273.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a0df80, {{648.0, 272.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0a0eb80, {{682.0, 273.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a0f900, {{683.0, 272.0}, {141.0, 20.0}}, value: カーソル
+          Cell, 0x79d0bcc000, {{842.0, 273.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0bcc180, {{881.0, 273.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0bcc300, {{639.0, 291.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0bcc480, {{647.0, 291.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcc600, {{648.0, 290.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0bcc780, {{682.0, 291.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcc900, {{683.0, 290.0}, {141.0, 20.0}}, value: カーソル(IME ON)
+          Cell, 0x79d0bcca80, {{842.0, 291.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0bccc00, {{881.0, 291.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0bccd80, {{639.0, 309.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0bccf00, {{647.0, 309.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcd080, {{648.0, 308.0}, {16.0, 20.0}}
+          Cell, 0x79d0bcd200, {{682.0, 309.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcd380, {{683.0, 308.0}, {141.0, 20.0}}, value: カーソル行の背景色
+          Cell, 0x79d0bcd500, {{842.0, 309.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0bcd680, {{881.0, 309.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0bcd800, {{639.0, 327.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0bcd980, {{647.0, 327.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcdb00, {{648.0, 326.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0bcdc80, {{682.0, 327.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcde00, {{683.0, 326.0}, {141.0, 20.0}}, value: カーソル行アンダーライン
+          Cell, 0x79d0bcdf80, {{842.0, 327.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0bce100, {{881.0, 327.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0bce280, {{639.0, 345.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0bce400, {{647.0, 345.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bce580, {{648.0, 344.0}, {16.0, 20.0}}
+          Cell, 0x79d0bce700, {{682.0, 345.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bce880, {{683.0, 344.0}, {141.0, 20.0}}, value: カーソル位置縦線
+          Cell, 0x79d0bcea00, {{842.0, 345.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0bceb80, {{881.0, 345.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0bced00, {{639.0, 363.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0bcee80, {{647.0, 363.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcf000, {{648.0, 362.0}, {16.0, 20.0}}
+          Cell, 0x79d0bcf180, {{682.0, 363.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcf300, {{683.0, 362.0}, {141.0, 20.0}}, value: ノート線
+          Cell, 0x79d0bcf480, {{842.0, 363.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0bcf600, {{881.0, 363.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0bcf780, {{639.0, 381.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0bcf900, {{647.0, 381.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcfa80, {{648.0, 380.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0bcfc00, {{682.0, 381.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0bcfd80, {{683.0, 380.0}, {141.0, 20.0}}, value: 行番号
+          Cell, 0x79d1f6c000, {{842.0, 381.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d1f6c180, {{881.0, 381.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d1f6c300, {{639.0, 399.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d1f6c480, {{647.0, 399.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6c600, {{648.0, 398.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d1f6c780, {{682.0, 399.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6c900, {{683.0, 398.0}, {141.0, 20.0}}, value: 行番号(変更行)
+          Cell, 0x79d1f6ca80, {{842.0, 399.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d1f6cc00, {{881.0, 399.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d1f6cd80, {{639.0, 417.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d1f6cf00, {{647.0, 417.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6d080, {{648.0, 416.0}, {16.0, 20.0}}
+          Cell, 0x79d1f6d200, {{682.0, 417.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6d380, {{683.0, 416.0}, {141.0, 20.0}}, value: 偶数行の背景色
+          Cell, 0x79d1f6d500, {{842.0, 417.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d1f6d680, {{881.0, 417.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d1f6d800, {{639.0, 435.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d1f6d980, {{647.0, 435.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6db00, {{648.0, 434.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d1f6dc80, {{682.0, 435.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6de00, {{683.0, 434.0}, {141.0, 20.0}}, value: TAB記号
+          Cell, 0x79d1f6df80, {{842.0, 435.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d1f6e100, {{881.0, 435.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d1f6e280, {{639.0, 453.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d1f6e400, {{647.0, 453.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6e580, {{648.0, 452.0}, {16.0, 20.0}}
+          Cell, 0x79d1f6e700, {{682.0, 453.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6e880, {{683.0, 452.0}, {141.0, 20.0}}, value: 半角空白
+          Cell, 0x79d1f6ea00, {{842.0, 453.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d1f6eb80, {{881.0, 453.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d1f6ed00, {{639.0, 471.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d1f6ee80, {{647.0, 471.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6f000, {{648.0, 470.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d1f6f180, {{682.0, 471.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6f300, {{683.0, 470.0}, {141.0, 20.0}}, value: 日本語空白
+          Cell, 0x79d1f6f480, {{842.0, 471.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d1f6f600, {{881.0, 471.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d1f6f780, {{639.0, 489.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d1f6f900, {{647.0, 489.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6fa80, {{648.0, 488.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d1f6fc00, {{682.0, 489.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1f6fd80, {{683.0, 488.0}, {141.0, 20.0}}, value: コントロールコード
+          Cell, 0x79d1688000, {{842.0, 489.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d1688180, {{881.0, 489.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d1688300, {{639.0, 507.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d1688480, {{647.0, 507.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1688600, {{648.0, 506.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d1688780, {{682.0, 507.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1688900, {{683.0, 506.0}, {141.0, 20.0}}, value: 改行記号
+          Cell, 0x79d1688a80, {{842.0, 507.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d1688c00, {{881.0, 507.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d1688d80, {{639.0, 525.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d1688f00, {{647.0, 525.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1689080, {{648.0, 524.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d1689200, {{682.0, 525.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1689380, {{683.0, 524.0}, {141.0, 20.0}}, value: 折り返し記号
+          Cell, 0x79d1689500, {{842.0, 525.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d1689680, {{881.0, 525.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d1689800, {{639.0, 543.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d1689980, {{647.0, 543.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1689b00, {{648.0, 542.0}, {16.0, 20.0}}
+          Cell, 0x79d1689c80, {{682.0, 543.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d1689e00, {{683.0, 542.0}, {141.0, 20.0}}, value: 指定桁縦線
+          Cell, 0x79d1689f80, {{842.0, 543.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d168a100, {{881.0, 543.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d168a280, {{639.0, 561.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d168a400, {{647.0, 561.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d168a580, {{648.0, 560.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d168a700, {{682.0, 561.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d168a880, {{683.0, 560.0}, {141.0, 20.0}}, value: EOF記号
+          Cell, 0x79d168aa00, {{842.0, 561.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d168ab80, {{881.0, 561.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d168ad00, {{639.0, 579.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d168ae80, {{647.0, 579.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d168b000, {{648.0, 578.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d168b180, {{682.0, 579.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d168b300, {{683.0, 578.0}, {141.0, 20.0}}, value: 半角数値
+          Cell, 0x79d168b480, {{842.0, 579.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d168b600, {{881.0, 579.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d168b780, {{639.0, 597.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d168b900, {{647.0, 597.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d168ba80, {{648.0, 596.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d168bc00, {{682.0, 597.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d168bd80, {{683.0, 596.0}, {141.0, 20.0}}, value: 対括弧の強調表示
+          Cell, 0x79d0e6c000, {{842.0, 597.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0e6c180, {{881.0, 597.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0e6c300, {{639.0, 615.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0e6c480, {{647.0, 615.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6c600, {{648.0, 614.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0e6c780, {{682.0, 615.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6c900, {{683.0, 614.0}, {141.0, 20.0}}, value: 選択範囲
+          Cell, 0x79d0e6ca80, {{842.0, 615.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0e6cc00, {{881.0, 615.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0e6cd80, {{639.0, 633.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0e6cf00, {{647.0, 633.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6d080, {{648.0, 632.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0e6d200, {{682.0, 633.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6d380, {{683.0, 632.0}, {141.0, 20.0}}, value: 検索文字列
+          Cell, 0x79d0e6d500, {{842.0, 633.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0e6d680, {{881.0, 633.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0e6d800, {{639.0, 651.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0e6d980, {{647.0, 651.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6db00, {{648.0, 650.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0e6dc80, {{682.0, 651.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6de00, {{683.0, 650.0}, {141.0, 20.0}}, value: 検索文字列2
+          Cell, 0x79d0e6df80, {{842.0, 651.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0e6e100, {{881.0, 651.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0e6e280, {{639.0, 669.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0e6e400, {{647.0, 669.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6e580, {{648.0, 668.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0e6e700, {{682.0, 669.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6e880, {{683.0, 668.0}, {141.0, 20.0}}, value: 検索文字列3
+          Cell, 0x79d0e6ea00, {{842.0, 669.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0e6eb80, {{881.0, 669.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0e6ed00, {{639.0, 687.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0e6ee80, {{647.0, 687.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6f000, {{648.0, 686.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0e6f180, {{682.0, 687.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6f300, {{683.0, 686.0}, {141.0, 20.0}}, value: 検索文字列4
+          Cell, 0x79d0e6f480, {{842.0, 687.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0e6f600, {{881.0, 687.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0e6f780, {{639.0, 705.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0e6f900, {{647.0, 705.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6fa80, {{648.0, 704.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0e6fc00, {{682.0, 705.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0e6fd80, {{683.0, 704.0}, {141.0, 20.0}}, value: 検索文字列5
+          Cell, 0x79d0a44000, {{842.0, 705.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a44180, {{881.0, 705.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a44300, {{639.0, 723.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a44480, {{647.0, 723.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a44600, {{648.0, 722.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0a44780, {{682.0, 723.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a44900, {{683.0, 722.0}, {141.0, 20.0}}, value: コメント
+          Cell, 0x79d0a44a80, {{842.0, 723.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a44c00, {{881.0, 723.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a44d80, {{639.0, 741.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a44f00, {{647.0, 741.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a45080, {{648.0, 740.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0a45200, {{682.0, 741.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a45380, {{683.0, 740.0}, {141.0, 20.0}}, value: シングルクォーテーション文字列
+          Cell, 0x79d0a45500, {{842.0, 741.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a45680, {{881.0, 741.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a45800, {{639.0, 759.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a45980, {{647.0, 759.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a45b00, {{648.0, 758.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0a45c80, {{682.0, 759.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a45e00, {{683.0, 758.0}, {141.0, 20.0}}, value: ダブルクォーテーション文字列
+          Cell, 0x79d0a45f80, {{842.0, 759.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a46100, {{881.0, 759.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a46280, {{639.0, 777.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a46400, {{647.0, 777.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a46580, {{648.0, 776.0}, {16.0, 20.0}}
+          Cell, 0x79d0a46700, {{682.0, 777.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a46880, {{683.0, 776.0}, {141.0, 20.0}}, value: ヒアドキュメント
+          Cell, 0x79d0a46a00, {{842.0, 777.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a46b80, {{881.0, 777.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a46d00, {{639.0, 795.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a46e80, {{647.0, 795.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a47000, {{648.0, 794.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0a47180, {{682.0, 795.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a47300, {{683.0, 794.0}, {141.0, 20.0}}, value: URL
+          Cell, 0x79d0a47480, {{842.0, 795.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a47600, {{881.0, 795.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a47780, {{639.0, 813.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a47900, {{647.0, 813.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a47a80, {{648.0, 812.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0a47c00, {{682.0, 813.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a47d80, {{683.0, 812.0}, {141.0, 20.0}}, value: 強調キーワード1
+          Cell, 0x79d0da0000, {{842.0, 813.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0da0180, {{881.0, 813.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0da0300, {{639.0, 831.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0da0480, {{647.0, 831.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da0600, {{648.0, 830.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0da0780, {{682.0, 831.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da0900, {{683.0, 830.0}, {141.0, 20.0}}, value: 強調キーワード2
+          Cell, 0x79d0da0a80, {{842.0, 831.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0da0c00, {{881.0, 831.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0da0d80, {{639.0, 849.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0da0f00, {{647.0, 849.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da1080, {{648.0, 848.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0da1200, {{682.0, 849.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da1380, {{683.0, 848.0}, {141.0, 20.0}}, value: 強調キーワード3
+          Cell, 0x79d0da1500, {{842.0, 849.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0da1680, {{881.0, 849.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0da1800, {{639.0, 867.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0da1980, {{647.0, 867.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da1b00, {{648.0, 866.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0da1c80, {{682.0, 867.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da1e00, {{683.0, 866.0}, {141.0, 20.0}}, value: 強調キーワード4
+          Cell, 0x79d0da1f80, {{842.0, 867.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0da2100, {{881.0, 867.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0da2280, {{639.0, 885.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0da2400, {{647.0, 885.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da2580, {{648.0, 884.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0da2700, {{682.0, 885.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da2880, {{683.0, 884.0}, {141.0, 20.0}}, value: 強調キーワード5
+          Cell, 0x79d0da2a00, {{842.0, 885.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0da2b80, {{881.0, 885.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0da2d00, {{639.0, 903.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0da2e80, {{647.0, 903.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da3000, {{648.0, 902.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0da3180, {{682.0, 903.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da3300, {{683.0, 902.0}, {141.0, 20.0}}, value: 強調キーワード6
+          Cell, 0x79d0da3480, {{842.0, 903.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0da3600, {{881.0, 903.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0da3780, {{639.0, 921.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0da3900, {{647.0, 921.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da3a80, {{648.0, 920.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0da3c00, {{682.0, 921.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0da3d80, {{683.0, 920.0}, {141.0, 20.0}}, value: 強調キーワード7
+          Cell, 0x79d0488000, {{842.0, 921.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0488180, {{881.0, 921.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0488300, {{639.0, 939.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0488480, {{647.0, 939.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0488600, {{648.0, 938.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0488780, {{682.0, 939.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0488900, {{683.0, 938.0}, {141.0, 20.0}}, value: 強調キーワード8
+          Cell, 0x79d0488a80, {{842.0, 939.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0488c00, {{881.0, 939.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0488d80, {{639.0, 957.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0488f00, {{647.0, 957.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0489080, {{648.0, 956.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0489200, {{682.0, 957.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0489380, {{683.0, 956.0}, {141.0, 20.0}}, value: 強調キーワード9
+          Cell, 0x79d0489500, {{842.0, 957.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0489680, {{881.0, 957.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0489800, {{639.0, 975.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0489980, {{647.0, 975.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0489b00, {{648.0, 974.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0489c80, {{682.0, 975.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0489e00, {{683.0, 974.0}, {141.0, 20.0}}, value: 強調キーワード10
+          Cell, 0x79d0489f80, {{842.0, 975.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d048a100, {{881.0, 975.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d048a280, {{639.0, 993.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d048a400, {{647.0, 993.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d048a580, {{648.0, 992.0}, {16.0, 20.0}}
+          Cell, 0x79d048a700, {{682.0, 993.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d048a880, {{683.0, 992.0}, {141.0, 20.0}}, value: 正規表現キーワード1
+          Cell, 0x79d048aa00, {{842.0, 993.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d048ab80, {{881.0, 993.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d048ad00, {{639.0, 1011.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d048ae80, {{647.0, 1011.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d048b000, {{648.0, 1010.0}, {16.0, 20.0}}
+          Cell, 0x79d048b180, {{682.0, 1011.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d048b300, {{683.0, 1010.0}, {141.0, 20.0}}, value: 正規表現キーワード2
+          Cell, 0x79d048b480, {{842.0, 1011.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d048b600, {{881.0, 1011.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d048b780, {{639.0, 1029.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d048b900, {{647.0, 1029.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d048ba80, {{648.0, 1028.0}, {16.0, 20.0}}
+          Cell, 0x79d048bc00, {{682.0, 1029.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d048bd80, {{683.0, 1028.0}, {141.0, 20.0}}, value: 正規表現キーワード3
+          Cell, 0x79d0a20000, {{842.0, 1029.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a20180, {{881.0, 1029.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a20300, {{639.0, 1047.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a20480, {{647.0, 1047.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a20600, {{648.0, 1046.0}, {16.0, 20.0}}
+          Cell, 0x79d0a20780, {{682.0, 1047.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a20900, {{683.0, 1046.0}, {141.0, 20.0}}, value: 正規表現キーワード4
+          Cell, 0x79d0a20a80, {{842.0, 1047.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a20c00, {{881.0, 1047.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a20d80, {{639.0, 1065.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a20f00, {{647.0, 1065.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a21080, {{648.0, 1064.0}, {16.0, 20.0}}
+          Cell, 0x79d0a21200, {{682.0, 1065.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a21380, {{683.0, 1064.0}, {141.0, 20.0}}, value: 正規表現キーワード5
+          Cell, 0x79d0a21500, {{842.0, 1065.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a21680, {{881.0, 1065.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a21800, {{639.0, 1083.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a21980, {{647.0, 1083.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a21b00, {{648.0, 1082.0}, {16.0, 20.0}}
+          Cell, 0x79d0a21c80, {{682.0, 1083.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a21e00, {{683.0, 1082.0}, {141.0, 20.0}}, value: 正規表現キーワード6
+          Cell, 0x79d0a21f80, {{842.0, 1083.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a22100, {{881.0, 1083.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a22280, {{639.0, 1101.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a22400, {{647.0, 1101.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a22580, {{648.0, 1100.0}, {16.0, 20.0}}
+          Cell, 0x79d0a22700, {{682.0, 1101.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a22880, {{683.0, 1100.0}, {141.0, 20.0}}, value: 正規表現キーワード7
+          Cell, 0x79d0a22a00, {{842.0, 1101.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a22b80, {{881.0, 1101.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a22d00, {{639.0, 1119.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a22e80, {{647.0, 1119.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a23000, {{648.0, 1118.0}, {16.0, 20.0}}
+          Cell, 0x79d0a23180, {{682.0, 1119.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a23300, {{683.0, 1118.0}, {141.0, 20.0}}, value: 正規表現キーワード8
+          Cell, 0x79d0a23480, {{842.0, 1119.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0a23600, {{881.0, 1119.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0a23780, {{639.0, 1137.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0a23900, {{647.0, 1137.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a23a80, {{648.0, 1136.0}, {16.0, 20.0}}
+          Cell, 0x79d0a23c00, {{682.0, 1137.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0a23d80, {{683.0, 1136.0}, {141.0, 20.0}}, value: 正規表現キーワード9
+          Cell, 0x79d0460000, {{842.0, 1137.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0460180, {{881.0, 1137.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0460300, {{639.0, 1155.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0460480, {{647.0, 1155.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0460600, {{648.0, 1154.0}, {16.0, 20.0}}
+          Cell, 0x79d0460780, {{682.0, 1155.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0460900, {{683.0, 1154.0}, {141.0, 20.0}}, value: 正規表現キーワード10
+          Cell, 0x79d0460a80, {{842.0, 1155.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0460c00, {{881.0, 1155.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0460d80, {{639.0, 1173.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0460f00, {{647.0, 1173.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0461080, {{648.0, 1172.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0461200, {{682.0, 1173.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0461380, {{683.0, 1172.0}, {141.0, 20.0}}, value: DIFF差分表示(追加)
+          Cell, 0x79d0461500, {{842.0, 1173.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0461680, {{881.0, 1173.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0461800, {{639.0, 1191.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0461980, {{647.0, 1191.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0461b00, {{648.0, 1190.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0461c80, {{682.0, 1191.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0461e00, {{683.0, 1190.0}, {141.0, 20.0}}, value: DIFF差分表示(変更)
+          Cell, 0x79d0461f80, {{842.0, 1191.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0462100, {{881.0, 1191.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0462280, {{639.0, 1209.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0462400, {{647.0, 1209.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0462580, {{648.0, 1208.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0462700, {{682.0, 1209.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0462880, {{683.0, 1208.0}, {141.0, 20.0}}, value: DIFF差分表示(削除)
+          Cell, 0x79d0462a00, {{842.0, 1209.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0462b80, {{881.0, 1209.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0462d00, {{639.0, 1227.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0462e80, {{647.0, 1227.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0463000, {{648.0, 1226.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0463180, {{682.0, 1227.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0463300, {{683.0, 1226.0}, {141.0, 20.0}}, value: ブックマーク
+          Cell, 0x79d0463480, {{842.0, 1227.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0463600, {{881.0, 1227.0}, {22.0, 18.0}}, Keyboard Focused
+        TableRow, 0x79d0463780, {{639.0, 1245.0}, {275.0, 18.0}}, Disabled
+          Cell, 0x79d0463900, {{647.0, 1245.0}, {18.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0463a80, {{648.0, 1244.0}, {16.0, 20.0}}, value: ✓
+          Cell, 0x79d0463c00, {{682.0, 1245.0}, {143.0, 18.0}}, Keyboard Focused
+            StaticText, 0x79d0463d80, {{683.0, 1244.0}, {141.0, 20.0}}, value: 表示範囲(ミニマップ)
+          Cell, 0x79d0ad4000, {{842.0, 1245.0}, {22.0, 18.0}}, Keyboard Focused
+          Cell, 0x79d0ad4180, {{881.0, 1245.0}, {22.0, 18.0}}, Keyboard Focused
+        TableColumn, 0x79d0ad4300, {{639.0, 237.0}, {35.0, 1026.0}}, identifier: '0', Disabled
+        TableColumn, 0x79d0ad4480, {{674.0, 237.0}, {160.0, 1026.0}}, identifier: '1', Disabled
+        TableColumn, 0x79d0ad4600, {{834.0, 237.0}, {39.0, 1026.0}}, identifier: '2', Disabled
+        TableColumn, 0x79d0ad4780, {{873.0, 237.0}, {39.0, 1026.0}}, identifier: '3', Disabled
+      ScrollBar, 0x79d0ad4900, {{896.0, 236.0}, {19.0, 237.0}}, value: 0
+        ValueIndicator, 0x79d0ad4a80, {{905.0, 240.0}, {6.0, 52.0}}, value: 0, Disabled
+        IncrementArrow, 0x79d0ad4c00, {{897.0, 237.0}, {0.0, 0.0}}, Disabled
+        DecrementArrow, 0x79d0ad4d80, {{897.0, 237.0}, {0.0, 0.0}}, Disabled
+        Button, 0x79d0ad4f00, {{905.0, 292.5}, {6.0, 176.5}}, Disabled
+        Button, 0x79d0ad5080, {{905.0, 240.0}, {6.0, 0.0}}, Disabled
+    CheckBox, 0x79d0ad5200, {{637.0, 470.0}, {97.0, 18.0}}, identifier: 'IDC_CHECK_DISP', title: '色分け/表示(D)', value: 1, Disabled
+    CheckBox, 0x79d0ad5380, {{765.0, 470.0}, {60.0, 18.0}}, identifier: 'IDC_CHECK_BOLD', title: '太字(B)', value: 0, Disabled
+    CheckBox, 0x79d0ad5500, {{843.0, 470.0}, {61.0, 18.0}}, identifier: 'IDC_CHECK_UNDERLINE', title: '下線(U)', value: 0, Disabled
+    StaticText, 0x79d0ad5680, {{658.0, 496.0}, {64.0, 18.0}}, identifier: 'IDC_STATIC_MOZI', value: 文字色(C)
+    Button, 0x79d0ad5800, {{728.0, 491.0}, {56.0, 24.0}}, identifier: 'IDC_BUTTON_TEXTCOLOR'
+    Button, 0x79d0ad5980, {{786.0, 491.0}, {122.0, 24.0}}, identifier: 'IDC_BUTTON_SAMETEXTCOLOR', title: '文字色統一(<)...'
+    StaticText, 0x79d0ad5b00, {{658.0, 520.0}, {62.0, 18.0}}, identifier: 'IDC_STATIC_HAIKEI', value: 背景色(K)
+    Button, 0x79d0ad5c80, {{727.0, 515.0}, {57.0, 24.0}}, identifier: 'IDC_BUTTON_BACKCOLOR'
+    Button, 0x79d0ad5e00, {{786.0, 515.0}, {122.0, 24.0}}, identifier: 'IDC_BUTTON_SAMEBKCOLOR', title: '背景色統一(>)...'
+    Button, 0x79d0ad5f80, {{670.0, 550.0}, {124.0, 24.0}}, identifier: 'IDC_BUTTON_IMPORT', title: 'インポート(I)...'
+    Button, 0x79d0ad6100, {{796.0, 550.0}, {124.0, 24.0}}, identifier: 'IDC_BUTTON_EXPORT', title: 'エクスポート(X)...'
+    StaticText, 0x79d0ad6280, {{943.0, 235.0}, {103.0, 18.0}}, value: 強調キーワード1
+    PopUpButton, 0x79d0ad6400, {{1050.0, 231.0}, {148.0, 24.0}}, identifier: 'IDC_COMBO_SET', value: C/C++
+    Button, 0x79d0ad6580, {{1046.0, 257.0}, {156.0, 24.0}}, identifier: 'IDC_BUTTON_KEYWORD_SELECT', title: '2～10...'
+    Button, 0x79d0ad6700, {{1046.0, 281.0}, {156.0, 24.0}}, identifier: 'IDC_BUTTON_EDITKEYWORD', title: '共通設定(C)...'
+    StaticText, 0x79d0ad6880, {{947.0, 334.0}, {80.0, 18.0}}, value: ブロック型(F)
+    TextField, 0x79d0ad6a00, {{1036.0, 331.0}, {55.0, 21.0}}, identifier: 'IDC_EDIT_BLOCKCOMMENT_FROM', value: /*
+    StaticText, 0x79d0ad6b80, {{1105.0, 334.0}, {33.0, 18.0}}, value: ～(T)
+    TextField, 0x79d0ad6d00, {{1146.0, 331.0}, {53.0, 21.0}}, identifier: 'IDC_EDIT_BLOCKCOMMENT_TO', value: */
+    StaticText, 0x79d0ad6e80, {{947.0, 356.0}, {80.0, 18.0}}, value: ブロック型(A)
+    TextField, 0x79d0ad7000, {{1036.0, 353.0}, {55.0, 21.0}}, identifier: 'IDC_EDIT_BLOCKCOMMENT_FROM2', value: #if 0
+    StaticText, 0x79d0ad7180, {{1105.0, 356.0}, {33.0, 18.0}}, value: ～(Z)
+    TextField, 0x79d0ad7300, {{1146.0, 353.0}, {53.0, 21.0}}, identifier: 'IDC_EDIT_BLOCKCOMMENT_TO2', value: #endif
+    StaticText, 0x79d0ad7480, {{947.0, 382.0}, {51.0, 18.0}}, value: 行型(M)
+    TextField, 0x79d0ad7600, {{1005.0, 379.0}, {49.0, 21.0}}, identifier: 'IDC_EDIT_LINECOMMENT', value: //
+    CheckBox, 0x79d0ad7780, {{1060.0, 380.0}, {50.0, 18.0}}, identifier: 'IDC_CHECK_LCPOS', title: '桁(P)', value: 0
+    StaticText, 0x79d0ad7900, {{1126.0, 382.0}, {14.0, 18.0}}, identifier: 'IDC_LABEL_LCPOS', value: @
+    TextField, 0x79d0ad7a80, {{1146.0, 379.0}, {37.0, 21.0}}, identifier: 'IDC_EDIT_LINECOMMENTPOS', value: 1
+    Stepper, 0x79d0ad7c00, {{1182.0, 377.0}, {17.0, 25.0}}, value: 1
+      IncrementArrow, 0x79d0ad7d80, {{1182.0, 377.0}, {17.0, 12.5}}, Disabled
+      DecrementArrow, 0x79d0910000, {{1182.0, 389.5}, {17.0, 12.5}}, Disabled
+    StaticText, 0x79d0910180, {{947.0, 404.0}, {47.0, 18.0}}, value: 行型(E)
+    TextField, 0x79d0910300, {{1005.0, 401.0}, {49.0, 21.0}}, identifier: 'IDC_EDIT_LINECOMMENT2'
+    CheckBox, 0x79d0910480, {{1060.0, 403.0}, {51.0, 18.0}}, identifier: 'IDC_CHECK_LCPOS2', title: '桁(O)', value: 0
+    StaticText, 0x79d0910600, {{1126.0, 404.0}, {14.0, 18.0}}, identifier: 'IDC_LABEL_LCPOS2', value: [
+    TextField, 0x79d0910780, {{1146.0, 401.0}, {37.0, 21.0}}, identifier: 'IDC_EDIT_LINECOMMENTPOS2', value: 1
+    Stepper, 0x79d0910900, {{1182.0, 399.0}, {17.0, 25.0}}, value: 1
+      IncrementArrow, 0x79d0910a80, {{1182.0, 399.0}, {17.0, 12.5}}, Disabled
+      DecrementArrow, 0x79d0910c00, {{1182.0, 411.5}, {17.0, 12.5}}, Disabled
+    StaticText, 0x79d0910d80, {{947.0, 427.0}, {49.0, 18.0}}, value: 行型(G)
+    TextField, 0x79d0910f00, {{1005.0, 424.0}, {49.0, 21.0}}, identifier: 'IDC_EDIT_LINECOMMENT3'
+    CheckBox, 0x79d0911080, {{1060.0, 425.0}, {49.0, 18.0}}, identifier: 'IDC_CHECK_LCPOS3', title: '桁(J)', value: 0
+    StaticText, 0x79d0911200, {{1126.0, 427.0}, {14.0, 18.0}}, identifier: 'IDC_LABEL_LCPOS3', value: ]
+    TextField, 0x79d0911380, {{1146.0, 424.0}, {37.0, 21.0}}, identifier: 'IDC_EDIT_LINECOMMENTPOS3', value: 1
+    Stepper, 0x79d0911500, {{1182.0, 422.0}, {17.0, 25.0}}, value: 1
+      IncrementArrow, 0x79d0911680, {{1182.0, 422.0}, {17.0, 12.5}}, Disabled
+      DecrementArrow, 0x79d0911800, {{1182.0, 434.5}, {17.0, 12.5}}, Disabled
+    PopUpButton, 0x79d0911980, {{937.0, 490.0}, {136.0, 24.0}}, identifier: 'IDC_COMBO_STRINGLITERAL', value: C/C++言語風 \"
+    CheckBox, 0x79d0911b00, {{1079.0, 491.0}, {76.0, 18.0}}, identifier: 'IDC_CHECK_STRINGLINEONLY', title: '行内のみ(\)', value: 1
+    CheckBox, 0x79d0911c80, {{937.0, 520.0}, {203.0, 18.0}}, identifier: 'IDC_CHECK_STRINGENDLINE', title: '終了文字がない場合行末まで色分け(N)', value: 0
+    StaticText, 0x79d0911e00, {{947.0, 555.0}, {88.0, 18.0}}, value: 縦線桁指定(3)
+    TextField, 0x79d0911f80, {{1035.0, 552.0}, {146.0, 21.0}}, identifier: 'IDC_EDIT_VERTLINE'
+    StaticText, 0x79d0912100, {{949.0, 574.0}, {275.0, 18.0}}, value: *桁またはStep(Begin, E...
+    Button, 0x79d0912280, {{1124.0, 612.0}, {92.0, 30.0}}, identifier: 'TypeSettingsOK', title: 'OK'
+    Button, 0x79d0912400, {{1026.0, 612.0}, {92.0, 30.0}}, identifier: 'TypeSettingsCancel', title: 'キャンセル'
+    Button, 0x79d0912580, {{463.0, 613.0}, {27.0, 27.0}}, identifier: 'TypeSettingsHelp', label: 'ヘルプ'
+    StaticText, 0x79d0912700, {{627.0, 608.0}, {391.0, 34.0}}, identifier: 'TypeSettingsNote'
+    Button, 0x79d0912880, {{460.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:CloseWindow'
+    Button, 0x79d0912a00, {{506.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:ZoomWindow', Disabled
+      Group, 0x79d0912b80, {{507.0, 172.0}, {14.0, 14.0}}, Disabled
+        Group, 0x79d0912d00, {{507.0, 172.0}, {14.0, 14.0}}, Disabled
+    Button, 0x79d0912e80, {{483.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:MinimizeWindow', Disabled
+    StaticText, 0x79d0913000, {{534.0, 171.0}, {77.0, 16.0}}, value: タイプ別設定
+Path to element:
+ →Application, 0x79d0ae9c80, pid: 19248, title: 'Sakura Editor for Mac', Disabled
+  ↳Window (Main), 0x79d0aead00, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+Query chain:
+ →Find: Target Application 'com.hanagumo.texteditor'
+  Output: {
+    Application, 0x79d0970a80, pid: 19248, title: 'Sakura Editor for Mac', Disabled
+  }
+  ↪︎Find: Descendants matching type Window
+    Output: {
+      Window (Main), 0x79d0970c00, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+      Window, 0x79d0a10000, {{0.0, 418.0}, {800.0, 632.0}}, title: 'sample.cpp – UTF-8', Disabled
+    }
+    ↪︎Find: Elements matching predicate '"TypeSettings" IN identifiers'
+      Output: {
+        Window (Main), 0x79d0970c00, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+      }

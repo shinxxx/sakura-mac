@@ -1,0 +1,6 @@
+TypeSettingsPage_スクリーン
+TypeSettingsPage_カラー
+TypeSettingsPage_ウィンドウ
+TypeSettingsPage_支援
+TypeSettingsPage_正規表現キーワード
+TypeSettingsPage_キーワードヘルプ

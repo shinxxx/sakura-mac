@@ -1,0 +1,676 @@
+Attributes: Window (Main), 0x79d09ff300, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+Element subtree:
+ →Window (Main), 0x79d09ff300, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+    ScrollView, 0x79d09ff600, {{473.0, 208.0}, {150.0, 384.0}}, Disabled
+      Table, 0x79d09ff480, {{473.0, 208.0}, {160.0, 384.0}}, identifier: 'CommonSettingsPages', Keyboard Focused
+        TableRow, 0x79d09fe880, {{474.0, 209.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d09ffc00, {{480.0, 209.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d09ff180, {{481.0, 208.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_全般', value: 全般
+        TableRow, 0x79d09ffa80, {{474.0, 229.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d09fc300, {{480.0, 229.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d09fc900, {{481.0, 228.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ウィンドウ', value: ウィンドウ
+        TableRow, 0x79d09fed00, {{474.0, 249.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d09fea00, {{480.0, 249.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d09fde00, {{481.0, 248.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_メインメニュー', value: メインメニュー
+        TableRow, 0x79d09fe100, {{474.0, 269.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d09fdf80, {{480.0, 269.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d09fc780, {{481.0, 268.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ツールバー', value: ツールバー
+        TableRow, 0x79d09fe400, {{474.0, 289.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d09fe700, {{480.0, 289.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d09fe580, {{481.0, 288.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_タブバー', value: タブバー
+        TableRow, 0x79d09fd680, {{474.0, 309.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d09fcf00, {{480.0, 309.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d09fd080, {{481.0, 308.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ステータスバー', value: ステータスバー
+        TableRow, 0x79d09fd200, {{474.0, 329.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d09fca80, {{480.0, 329.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d09fc600, {{481.0, 328.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_編集', value: 編集
+        TableRow, 0x79d09fc480, {{474.0, 349.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d09fcc00, {{480.0, 349.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d09fd500, {{481.0, 348.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ファイル', value: ファイル
+        TableRow, 0x79d09fd380, {{474.0, 369.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d09fcd80, {{480.0, 369.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d09fd800, {{481.0, 368.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_ファイル名表示', value: ファイル名表示
+        TableRow, 0x79d09fdb00, {{474.0, 389.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d0ec0480, {{480.0, 389.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d0ec2e80, {{481.0, 388.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_バックアップ', value: バックアップ
+        TableRow, 0x79d087df80, {{474.0, 409.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d087f180, {{480.0, 409.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d087e700, {{481.0, 408.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_書式', value: 書式
+        TableRow, 0x79d087e400, {{474.0, 429.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d087dc80, {{480.0, 429.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d087fc00, {{481.0, 428.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_検索', value: 検索
+        TableRow, 0x79d087fa80, {{474.0, 449.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d087f780, {{480.0, 449.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d087d680, {{481.0, 448.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_キー割り当て', value: キー割り当て
+        TableRow, 0x79d087cf00, {{474.0, 469.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d087e100, {{480.0, 469.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d087d800, {{481.0, 468.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_カスタムメニュー', value: カスタムメニュー
+        TableRow, 0x79d087eb80, {{474.0, 489.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d087f000, {{480.0, 489.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d087f900, {{481.0, 488.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_強調キーワード', value: 強調キーワード
+        TableRow, 0x79d087ed00, {{474.0, 509.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x79d087e880, {{480.0, 509.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x79d087ea00, {{481.0, 508.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_支援', value: 支援
+        TableRow, 0x79d087db00, {{474.0, 529.0}, {158.0, 20.0}}, Selected, Disabled
+          Cell, 0x79d087d500, {{480.0, 529.0}, {146.0, 20.0}}, Keyboard Focused, Selected
+            StaticText, 0x79d087e280, {{481.0, 528.0}, {144.0, 22.0}}, identifier: 'CommonSettingsPage_マクロ', value: マクロ
+        TableColumn, 0x79d087f480, {{474.0, 209.0}, {158.0, 382.0}}, identifier: 'page', Disabled
+      ScrollBar, 0x79d087d980, {{604.0, 208.0}, {19.0, 384.0}}, value: 0, Disabled
+    StaticText, 0x79d0a72d00, {{644.0, 215.0}, {96.0, 18.0}}, value: マクロフォルダー
+    TextField, 0x79d0a73600, {{751.0, 215.0}, {415.0, 24.0}}, identifier: 'IDC_MACRODIR', value: /Users/shenzhe/Lib...
+    Button, 0x79d0a73300, {{1168.0, 215.0}, {33.0, 24.0}}, identifier: 'IDC_MACRODIRREF', title: '...'
+    StaticText, 0x79d0a73180, {{644.0, 242.0}, {96.0, 18.0}}, value: Pythonフォルダー
+    TextField, 0x79d0a72e80, {{751.0, 242.0}, {415.0, 24.0}}, identifier: 'IDC_PYTHONDIR', Disabled
+    Button, 0x79d0a73d80, {{1168.0, 242.0}, {33.0, 24.0}}, identifier: 'IDC_PYTHONDIRREF', title: '...', Disabled
+    ScrollView, 0x79d0a73780, {{641.0, 272.0}, {556.0, 208.0}}, identifier: 'IDC_MACROLIST', Disabled
+      Table, 0x79d0a73c00, {{641.0, 300.0}, {556.0, 852.0}}, identifier: 'IDC_MACROLIST_table'
+        TableRow, 0x79d0a73480, {{642.0, 301.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d09b0780, {{648.0, 301.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d69980, {{649.0, 300.0}, {36.0, 19.0}}, value: 0
+          Cell, 0x79d0d68d80, {{703.0, 301.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d69e00, {{704.0, 300.0}, {189.0, 19.0}}
+          Cell, 0x79d0d6b600, {{911.0, 301.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d6ba80, {{912.0, 300.0}, {141.0, 19.0}}
+          Cell, 0x79d0d69800, {{1071.0, 301.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d6bc00, {{1072.0, 300.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d6b780, {{1126.0, 301.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d6bd80, {{1127.0, 300.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d68300, {{642.0, 318.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d68600, {{648.0, 318.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d68480, {{649.0, 317.0}, {36.0, 19.0}}, value: 1
+          Cell, 0x79d0d68780, {{703.0, 318.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d68000, {{704.0, 317.0}, {189.0, 19.0}}
+          Cell, 0x79d0d6a100, {{911.0, 318.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d6b900, {{912.0, 317.0}, {141.0, 19.0}}
+          Cell, 0x79d0d6b480, {{1071.0, 318.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d68900, {{1072.0, 317.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d68180, {{1126.0, 318.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d6ad00, {{1127.0, 317.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d6ae80, {{642.0, 335.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d69c80, {{648.0, 335.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d6a880, {{649.0, 334.0}, {36.0, 19.0}}, value: 2
+          Cell, 0x79d0d6aa00, {{703.0, 335.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d6ab80, {{704.0, 334.0}, {189.0, 19.0}}
+          Cell, 0x79d0d69b00, {{911.0, 335.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d69380, {{912.0, 334.0}, {141.0, 19.0}}
+          Cell, 0x79d0d6a700, {{1071.0, 335.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d69500, {{1072.0, 334.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d68f00, {{1126.0, 335.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d69200, {{1127.0, 334.0}, {36.0, 19.0}}
+        TableRow, 0x79d0892700, {{642.0, 352.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0892a00, {{648.0, 352.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0419800, {{649.0, 351.0}, {36.0, 19.0}}, value: 3
+          Cell, 0x79d0419980, {{703.0, 352.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0418300, {{704.0, 351.0}, {189.0, 19.0}}
+          Cell, 0x79d0418480, {{911.0, 352.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0418600, {{912.0, 351.0}, {141.0, 19.0}}
+          Cell, 0x79d0418180, {{1071.0, 352.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0418780, {{1072.0, 351.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d67000, {{1126.0, 352.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e8d080, {{1127.0, 351.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e8d200, {{642.0, 369.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d096c900, {{648.0, 369.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d096c780, {{649.0, 368.0}, {36.0, 19.0}}, value: 4
+          Cell, 0x79d096c300, {{703.0, 369.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d096c480, {{704.0, 368.0}, {189.0, 19.0}}
+          Cell, 0x79d096c600, {{911.0, 369.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d096c180, {{912.0, 368.0}, {141.0, 19.0}}
+          Cell, 0x79d096c000, {{1071.0, 369.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d096f780, {{1072.0, 368.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d096fa80, {{1126.0, 369.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d096f000, {{1127.0, 368.0}, {36.0, 19.0}}
+        TableRow, 0x79d096ca80, {{642.0, 386.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d096f180, {{648.0, 386.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d096ea00, {{649.0, 385.0}, {36.0, 19.0}}, value: 5
+          Cell, 0x79d096eb80, {{703.0, 386.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0896d00, {{704.0, 385.0}, {189.0, 19.0}}
+          Cell, 0x79d0896880, {{911.0, 386.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0897480, {{912.0, 385.0}, {141.0, 19.0}}
+          Cell, 0x79d0897300, {{1071.0, 386.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0896b80, {{1072.0, 385.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0897780, {{1126.0, 386.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0896700, {{1127.0, 385.0}, {36.0, 19.0}}
+        TableRow, 0x79d0897000, {{642.0, 403.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0896e80, {{648.0, 403.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0896580, {{649.0, 402.0}, {36.0, 19.0}}, value: 6
+          Cell, 0x79d0897900, {{703.0, 403.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0897c00, {{704.0, 402.0}, {189.0, 19.0}}
+          Cell, 0x79d0896280, {{911.0, 403.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0896400, {{912.0, 402.0}, {141.0, 19.0}}
+          Cell, 0x79d0895e00, {{1071.0, 403.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0897d80, {{1072.0, 402.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0897a80, {{1126.0, 403.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0897180, {{1127.0, 402.0}, {36.0, 19.0}}
+        TableRow, 0x79d0895680, {{642.0, 420.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0896a00, {{648.0, 420.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0897600, {{649.0, 419.0}, {36.0, 19.0}}, value: 7
+          Cell, 0x79d0e6eb80, {{703.0, 420.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6ea00, {{704.0, 419.0}, {189.0, 19.0}}
+          Cell, 0x79d0e6e880, {{911.0, 420.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6e700, {{912.0, 419.0}, {141.0, 19.0}}
+          Cell, 0x79d0e6e580, {{1071.0, 420.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6e400, {{1072.0, 419.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e6e100, {{1126.0, 420.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6e280, {{1127.0, 419.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e6df80, {{642.0, 437.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e6de00, {{648.0, 437.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6dc80, {{649.0, 436.0}, {36.0, 19.0}}, value: 8
+          Cell, 0x79d0e6d800, {{703.0, 437.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6db00, {{704.0, 436.0}, {189.0, 19.0}}
+          Cell, 0x79d0e6d980, {{911.0, 437.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6cf00, {{912.0, 436.0}, {141.0, 19.0}}
+          Cell, 0x79d0e6d680, {{1071.0, 437.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6d500, {{1072.0, 436.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e6d380, {{1126.0, 437.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6d200, {{1127.0, 436.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e6d080, {{642.0, 454.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e6ca80, {{648.0, 454.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6cd80, {{649.0, 453.0}, {36.0, 19.0}}, value: 9
+          Cell, 0x79d0e6cc00, {{703.0, 454.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6c900, {{704.0, 453.0}, {189.0, 19.0}}
+          Cell, 0x79d0e6c480, {{911.0, 454.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6c780, {{912.0, 453.0}, {141.0, 19.0}}
+          Cell, 0x79d0e6c600, {{1071.0, 454.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6c000, {{1072.0, 453.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e6c300, {{1126.0, 454.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6c180, {{1127.0, 453.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e6f000, {{642.0, 471.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e6f180, {{648.0, 471.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e6fd80, {{649.0, 470.0}, {36.0, 19.0}}, value: 10
+          Cell, 0x79d0e6f780, {{703.0, 471.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0de00, {{704.0, 470.0}, {189.0, 19.0}}
+          Cell, 0x79d0a0c480, {{911.0, 471.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0ca80, {{912.0, 470.0}, {141.0, 19.0}}
+          Cell, 0x79d0a0cc00, {{1071.0, 471.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0d500, {{1072.0, 470.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0a0d200, {{1126.0, 471.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0b2b780, {{1127.0, 470.0}, {36.0, 19.0}}
+        TableRow, 0x79d0b2b900, {{642.0, 488.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0b2bc00, {{648.0, 488.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0b2ba80, {{649.0, 487.0}, {36.0, 19.0}}, value: 11
+          Cell, 0x79d0b2bd80, {{703.0, 488.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d90000, {{704.0, 487.0}, {189.0, 19.0}}
+          Cell, 0x79d0d90180, {{911.0, 488.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d90300, {{912.0, 487.0}, {141.0, 19.0}}
+          Cell, 0x79d0d90480, {{1071.0, 488.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d90600, {{1072.0, 487.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d90780, {{1126.0, 488.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d90900, {{1127.0, 487.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d90a80, {{642.0, 505.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d90c00, {{648.0, 505.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d90d80, {{649.0, 504.0}, {36.0, 19.0}}, value: 12
+          Cell, 0x79d0d90f00, {{703.0, 505.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d91080, {{704.0, 504.0}, {189.0, 19.0}}
+          Cell, 0x79d0d91200, {{911.0, 505.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d91380, {{912.0, 504.0}, {141.0, 19.0}}
+          Cell, 0x79d0d91500, {{1071.0, 505.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d91680, {{1072.0, 504.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d91800, {{1126.0, 505.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d91980, {{1127.0, 504.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d91b00, {{642.0, 522.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d91c80, {{648.0, 522.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d91e00, {{649.0, 521.0}, {36.0, 19.0}}, value: 13
+          Cell, 0x79d0d91f80, {{703.0, 522.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d92100, {{704.0, 521.0}, {189.0, 19.0}}
+          Cell, 0x79d0d92280, {{911.0, 522.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d92400, {{912.0, 521.0}, {141.0, 19.0}}
+          Cell, 0x79d0d92580, {{1071.0, 522.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d92700, {{1072.0, 521.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d92880, {{1126.0, 522.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d92a00, {{1127.0, 521.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d92b80, {{642.0, 539.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d92d00, {{648.0, 539.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d92e80, {{649.0, 538.0}, {36.0, 19.0}}, value: 14
+          Cell, 0x79d0d93000, {{703.0, 539.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d93180, {{704.0, 538.0}, {189.0, 19.0}}
+          Cell, 0x79d0d93300, {{911.0, 539.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d93480, {{912.0, 538.0}, {141.0, 19.0}}
+          Cell, 0x79d0d93600, {{1071.0, 539.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d93780, {{1072.0, 538.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d93900, {{1126.0, 539.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d93a80, {{1127.0, 538.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d93c00, {{642.0, 556.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d93d80, {{648.0, 556.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e64000, {{649.0, 555.0}, {36.0, 19.0}}, value: 15
+          Cell, 0x79d0e64180, {{703.0, 556.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e64300, {{704.0, 555.0}, {189.0, 19.0}}
+          Cell, 0x79d0e64480, {{911.0, 556.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e64600, {{912.0, 555.0}, {141.0, 19.0}}
+          Cell, 0x79d0e64780, {{1071.0, 556.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e64900, {{1072.0, 555.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e64a80, {{1126.0, 556.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e64c00, {{1127.0, 555.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e64d80, {{642.0, 573.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e64f00, {{648.0, 573.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e65080, {{649.0, 572.0}, {36.0, 19.0}}, value: 16
+          Cell, 0x79d0e65200, {{703.0, 573.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e65380, {{704.0, 572.0}, {189.0, 19.0}}
+          Cell, 0x79d0e65500, {{911.0, 573.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e65680, {{912.0, 572.0}, {141.0, 19.0}}
+          Cell, 0x79d0e65800, {{1071.0, 573.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e65980, {{1072.0, 572.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e65b00, {{1126.0, 573.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e65c80, {{1127.0, 572.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e65e00, {{642.0, 590.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e65f80, {{648.0, 590.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e66100, {{649.0, 589.0}, {36.0, 19.0}}, value: 17
+          Cell, 0x79d0e66280, {{703.0, 590.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e66400, {{704.0, 589.0}, {189.0, 19.0}}
+          Cell, 0x79d0e66580, {{911.0, 590.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e66700, {{912.0, 589.0}, {141.0, 19.0}}
+          Cell, 0x79d0e66880, {{1071.0, 590.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e66a00, {{1072.0, 589.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e66b80, {{1126.0, 590.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e66d00, {{1127.0, 589.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e66e80, {{642.0, 607.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e67000, {{648.0, 607.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e67180, {{649.0, 606.0}, {36.0, 19.0}}, value: 18
+          Cell, 0x79d0e67300, {{703.0, 607.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e67480, {{704.0, 606.0}, {189.0, 19.0}}
+          Cell, 0x79d0e67600, {{911.0, 607.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e67780, {{912.0, 606.0}, {141.0, 19.0}}
+          Cell, 0x79d0e67900, {{1071.0, 607.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e67a80, {{1072.0, 606.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e67c00, {{1126.0, 607.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e67d80, {{1127.0, 606.0}, {36.0, 19.0}}
+        TableRow, 0x79d0964000, {{642.0, 624.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0964180, {{648.0, 624.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0964300, {{649.0, 623.0}, {36.0, 19.0}}, value: 19
+          Cell, 0x79d0964480, {{703.0, 624.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0964600, {{704.0, 623.0}, {189.0, 19.0}}
+          Cell, 0x79d0964780, {{911.0, 624.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0964900, {{912.0, 623.0}, {141.0, 19.0}}
+          Cell, 0x79d0964a80, {{1071.0, 624.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0964c00, {{1072.0, 623.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0964d80, {{1126.0, 624.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0964f00, {{1127.0, 623.0}, {36.0, 19.0}}
+        TableRow, 0x79d0965080, {{642.0, 641.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0965200, {{648.0, 641.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0965380, {{649.0, 640.0}, {36.0, 19.0}}, value: 20
+          Cell, 0x79d0965500, {{703.0, 641.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0965680, {{704.0, 640.0}, {189.0, 19.0}}
+          Cell, 0x79d0965800, {{911.0, 641.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0965980, {{912.0, 640.0}, {141.0, 19.0}}
+          Cell, 0x79d0965b00, {{1071.0, 641.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0965c80, {{1072.0, 640.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0965e00, {{1126.0, 641.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0965f80, {{1127.0, 640.0}, {36.0, 19.0}}
+        TableRow, 0x79d0966100, {{642.0, 658.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0966280, {{648.0, 658.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0966400, {{649.0, 657.0}, {36.0, 19.0}}, value: 21
+          Cell, 0x79d0966580, {{703.0, 658.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0966700, {{704.0, 657.0}, {189.0, 19.0}}
+          Cell, 0x79d0966880, {{911.0, 658.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0966a00, {{912.0, 657.0}, {141.0, 19.0}}
+          Cell, 0x79d0966b80, {{1071.0, 658.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0966d00, {{1072.0, 657.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0966e80, {{1126.0, 658.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0967000, {{1127.0, 657.0}, {36.0, 19.0}}
+        TableRow, 0x79d0967180, {{642.0, 675.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0967300, {{648.0, 675.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0967480, {{649.0, 674.0}, {36.0, 19.0}}, value: 22
+          Cell, 0x79d0967600, {{703.0, 675.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0967780, {{704.0, 674.0}, {189.0, 19.0}}
+          Cell, 0x79d0967900, {{911.0, 675.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0967a80, {{912.0, 674.0}, {141.0, 19.0}}
+          Cell, 0x79d0967c00, {{1071.0, 675.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0967d80, {{1072.0, 674.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e5c000, {{1126.0, 675.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5c180, {{1127.0, 674.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e5c300, {{642.0, 692.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e5c480, {{648.0, 692.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5c600, {{649.0, 691.0}, {36.0, 19.0}}, value: 23
+          Cell, 0x79d0e5c780, {{703.0, 692.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5c900, {{704.0, 691.0}, {189.0, 19.0}}
+          Cell, 0x79d0e5ca80, {{911.0, 692.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5cc00, {{912.0, 691.0}, {141.0, 19.0}}
+          Cell, 0x79d0e5cd80, {{1071.0, 692.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5cf00, {{1072.0, 691.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e5d080, {{1126.0, 692.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5d200, {{1127.0, 691.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e5d380, {{642.0, 709.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e5d500, {{648.0, 709.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5d680, {{649.0, 708.0}, {36.0, 19.0}}, value: 24
+          Cell, 0x79d0e5d800, {{703.0, 709.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5d980, {{704.0, 708.0}, {189.0, 19.0}}
+          Cell, 0x79d0e5db00, {{911.0, 709.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5dc80, {{912.0, 708.0}, {141.0, 19.0}}
+          Cell, 0x79d0e5de00, {{1071.0, 709.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5df80, {{1072.0, 708.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e5e100, {{1126.0, 709.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5e280, {{1127.0, 708.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e5e400, {{642.0, 726.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e5e580, {{648.0, 726.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5e700, {{649.0, 725.0}, {36.0, 19.0}}, value: 25
+          Cell, 0x79d0e5e880, {{703.0, 726.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5ea00, {{704.0, 725.0}, {189.0, 19.0}}
+          Cell, 0x79d0e5eb80, {{911.0, 726.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5ed00, {{912.0, 725.0}, {141.0, 19.0}}
+          Cell, 0x79d0e5ee80, {{1071.0, 726.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5f000, {{1072.0, 725.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0e5f180, {{1126.0, 726.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5f300, {{1127.0, 725.0}, {36.0, 19.0}}
+        TableRow, 0x79d0e5f480, {{642.0, 743.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0e5f600, {{648.0, 743.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5f780, {{649.0, 742.0}, {36.0, 19.0}}, value: 26
+          Cell, 0x79d0e5f900, {{703.0, 743.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5fa80, {{704.0, 742.0}, {189.0, 19.0}}
+          Cell, 0x79d0e5fc00, {{911.0, 743.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0e5fd80, {{912.0, 742.0}, {141.0, 19.0}}
+          Cell, 0x79d0a08000, {{1071.0, 743.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a08180, {{1072.0, 742.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0a08300, {{1126.0, 743.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a08480, {{1127.0, 742.0}, {36.0, 19.0}}
+        TableRow, 0x79d0a08600, {{642.0, 760.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0a08780, {{648.0, 760.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a08900, {{649.0, 759.0}, {36.0, 19.0}}, value: 27
+          Cell, 0x79d0a08a80, {{703.0, 760.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a08c00, {{704.0, 759.0}, {189.0, 19.0}}
+          Cell, 0x79d0a08d80, {{911.0, 760.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a08f00, {{912.0, 759.0}, {141.0, 19.0}}
+          Cell, 0x79d0a09080, {{1071.0, 760.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a09200, {{1072.0, 759.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0a09380, {{1126.0, 760.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a09500, {{1127.0, 759.0}, {36.0, 19.0}}
+        TableRow, 0x79d0a09680, {{642.0, 777.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0a09800, {{648.0, 777.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a09980, {{649.0, 776.0}, {36.0, 19.0}}, value: 28
+          Cell, 0x79d0a09b00, {{703.0, 777.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a09c80, {{704.0, 776.0}, {189.0, 19.0}}
+          Cell, 0x79d0a09e00, {{911.0, 777.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a09f80, {{912.0, 776.0}, {141.0, 19.0}}
+          Cell, 0x79d0a0a100, {{1071.0, 777.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0a280, {{1072.0, 776.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0a0a400, {{1126.0, 777.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0a580, {{1127.0, 776.0}, {36.0, 19.0}}
+        TableRow, 0x79d0a0a700, {{642.0, 794.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0a0a880, {{648.0, 794.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0aa00, {{649.0, 793.0}, {36.0, 19.0}}, value: 29
+          Cell, 0x79d0a0ab80, {{703.0, 794.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0ad00, {{704.0, 793.0}, {189.0, 19.0}}
+          Cell, 0x79d0a0ae80, {{911.0, 794.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0b000, {{912.0, 793.0}, {141.0, 19.0}}
+          Cell, 0x79d0a0b180, {{1071.0, 794.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0b300, {{1072.0, 793.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0a0b480, {{1126.0, 794.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0b600, {{1127.0, 793.0}, {36.0, 19.0}}
+        TableRow, 0x79d0a0b780, {{642.0, 811.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0a0b900, {{648.0, 811.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0ba80, {{649.0, 810.0}, {36.0, 19.0}}, value: 30
+          Cell, 0x79d0a0bc00, {{703.0, 811.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a0bd80, {{704.0, 810.0}, {189.0, 19.0}}
+          Cell, 0x79d0d88000, {{911.0, 811.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d88180, {{912.0, 810.0}, {141.0, 19.0}}
+          Cell, 0x79d0d88300, {{1071.0, 811.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d88480, {{1072.0, 810.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d88600, {{1126.0, 811.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d88780, {{1127.0, 810.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d88900, {{642.0, 828.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d88a80, {{648.0, 828.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d88c00, {{649.0, 827.0}, {36.0, 19.0}}, value: 31
+          Cell, 0x79d0d88d80, {{703.0, 828.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d88f00, {{704.0, 827.0}, {189.0, 19.0}}
+          Cell, 0x79d0d89080, {{911.0, 828.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d89200, {{912.0, 827.0}, {141.0, 19.0}}
+          Cell, 0x79d0d89380, {{1071.0, 828.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d89500, {{1072.0, 827.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d89680, {{1126.0, 828.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d89800, {{1127.0, 827.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d89980, {{642.0, 845.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d89b00, {{648.0, 845.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d89c80, {{649.0, 844.0}, {36.0, 19.0}}, value: 32
+          Cell, 0x79d0d89e00, {{703.0, 845.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d89f80, {{704.0, 844.0}, {189.0, 19.0}}
+          Cell, 0x79d0d8a100, {{911.0, 845.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d8a280, {{912.0, 844.0}, {141.0, 19.0}}
+          Cell, 0x79d0d8a400, {{1071.0, 845.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d8a580, {{1072.0, 844.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d8a700, {{1126.0, 845.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d8a880, {{1127.0, 844.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d8aa00, {{642.0, 862.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d8ab80, {{648.0, 862.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d8ad00, {{649.0, 861.0}, {36.0, 19.0}}, value: 33
+          Cell, 0x79d0d8ae80, {{703.0, 862.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d8b000, {{704.0, 861.0}, {189.0, 19.0}}
+          Cell, 0x79d0d8b180, {{911.0, 862.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d8b300, {{912.0, 861.0}, {141.0, 19.0}}
+          Cell, 0x79d0d8b480, {{1071.0, 862.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d8b600, {{1072.0, 861.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d8b780, {{1126.0, 862.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d8b900, {{1127.0, 861.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d8ba80, {{642.0, 879.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d8bc00, {{648.0, 879.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d8bd80, {{649.0, 878.0}, {36.0, 19.0}}, value: 34
+          Cell, 0x79d0470000, {{703.0, 879.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0470180, {{704.0, 878.0}, {189.0, 19.0}}
+          Cell, 0x79d0470300, {{911.0, 879.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0470480, {{912.0, 878.0}, {141.0, 19.0}}
+          Cell, 0x79d0470600, {{1071.0, 879.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0470780, {{1072.0, 878.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0470900, {{1126.0, 879.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0470a80, {{1127.0, 878.0}, {36.0, 19.0}}
+        TableRow, 0x79d0470c00, {{642.0, 896.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0470d80, {{648.0, 896.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0470f00, {{649.0, 895.0}, {36.0, 19.0}}, value: 35
+          Cell, 0x79d0471080, {{703.0, 896.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0471200, {{704.0, 895.0}, {189.0, 19.0}}
+          Cell, 0x79d0471380, {{911.0, 896.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0471500, {{912.0, 895.0}, {141.0, 19.0}}
+          Cell, 0x79d0471680, {{1071.0, 896.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0471800, {{1072.0, 895.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0471980, {{1126.0, 896.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0471b00, {{1127.0, 895.0}, {36.0, 19.0}}
+        TableRow, 0x79d0471c80, {{642.0, 913.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0471e00, {{648.0, 913.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0471f80, {{649.0, 912.0}, {36.0, 19.0}}, value: 36
+          Cell, 0x79d0472100, {{703.0, 913.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0472280, {{704.0, 912.0}, {189.0, 19.0}}
+          Cell, 0x79d0472400, {{911.0, 913.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0472580, {{912.0, 912.0}, {141.0, 19.0}}
+          Cell, 0x79d0472700, {{1071.0, 913.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0472880, {{1072.0, 912.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0472a00, {{1126.0, 913.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0472b80, {{1127.0, 912.0}, {36.0, 19.0}}
+        TableRow, 0x79d0472d00, {{642.0, 930.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0472e80, {{648.0, 930.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0473000, {{649.0, 929.0}, {36.0, 19.0}}, value: 37
+          Cell, 0x79d0473180, {{703.0, 930.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0473300, {{704.0, 929.0}, {189.0, 19.0}}
+          Cell, 0x79d0473480, {{911.0, 930.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0473600, {{912.0, 929.0}, {141.0, 19.0}}
+          Cell, 0x79d0473780, {{1071.0, 930.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0473900, {{1072.0, 929.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0473a80, {{1126.0, 930.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0473c00, {{1127.0, 929.0}, {36.0, 19.0}}
+        TableRow, 0x79d0473d80, {{642.0, 947.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d84000, {{648.0, 947.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d84180, {{649.0, 946.0}, {36.0, 19.0}}, value: 38
+          Cell, 0x79d0d84300, {{703.0, 947.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d84480, {{704.0, 946.0}, {189.0, 19.0}}
+          Cell, 0x79d0d84600, {{911.0, 947.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d84780, {{912.0, 946.0}, {141.0, 19.0}}
+          Cell, 0x79d0d84900, {{1071.0, 947.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d84a80, {{1072.0, 946.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d84c00, {{1126.0, 947.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d84d80, {{1127.0, 946.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d84f00, {{642.0, 964.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d85080, {{648.0, 964.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d85200, {{649.0, 963.0}, {36.0, 19.0}}, value: 39
+          Cell, 0x79d0d85380, {{703.0, 964.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d85500, {{704.0, 963.0}, {189.0, 19.0}}
+          Cell, 0x79d0d85680, {{911.0, 964.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d85800, {{912.0, 963.0}, {141.0, 19.0}}
+          Cell, 0x79d0d85980, {{1071.0, 964.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d85b00, {{1072.0, 963.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d85c80, {{1126.0, 964.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d85e00, {{1127.0, 963.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d85f80, {{642.0, 981.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d86100, {{648.0, 981.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d86280, {{649.0, 980.0}, {36.0, 19.0}}, value: 40
+          Cell, 0x79d0d86400, {{703.0, 981.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d86580, {{704.0, 980.0}, {189.0, 19.0}}
+          Cell, 0x79d0d86700, {{911.0, 981.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d86880, {{912.0, 980.0}, {141.0, 19.0}}
+          Cell, 0x79d0d86a00, {{1071.0, 981.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d86b80, {{1072.0, 980.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d86d00, {{1126.0, 981.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d86e80, {{1127.0, 980.0}, {36.0, 19.0}}
+        TableRow, 0x79d0d87000, {{642.0, 998.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0d87180, {{648.0, 998.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d87300, {{649.0, 997.0}, {36.0, 19.0}}, value: 41
+          Cell, 0x79d0d87480, {{703.0, 998.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d87600, {{704.0, 997.0}, {189.0, 19.0}}
+          Cell, 0x79d0d87780, {{911.0, 998.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d87900, {{912.0, 997.0}, {141.0, 19.0}}
+          Cell, 0x79d0d87a80, {{1071.0, 998.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0d87c00, {{1072.0, 997.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0d87d80, {{1126.0, 998.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a00000, {{1127.0, 997.0}, {36.0, 19.0}}
+        TableRow, 0x79d0a00180, {{642.0, 1015.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0a00300, {{648.0, 1015.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a00480, {{649.0, 1014.0}, {36.0, 19.0}}, value: 42
+          Cell, 0x79d0a00600, {{703.0, 1015.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a00780, {{704.0, 1014.0}, {189.0, 19.0}}
+          Cell, 0x79d0a00900, {{911.0, 1015.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a00a80, {{912.0, 1014.0}, {141.0, 19.0}}
+          Cell, 0x79d0a00c00, {{1071.0, 1015.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a00d80, {{1072.0, 1014.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0a00f00, {{1126.0, 1015.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a01080, {{1127.0, 1014.0}, {36.0, 19.0}}
+        TableRow, 0x79d0a01200, {{642.0, 1032.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0a01380, {{648.0, 1032.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a01500, {{649.0, 1031.0}, {36.0, 19.0}}, value: 43
+          Cell, 0x79d0a01680, {{703.0, 1032.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a01800, {{704.0, 1031.0}, {189.0, 19.0}}
+          Cell, 0x79d0a01980, {{911.0, 1032.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a01b00, {{912.0, 1031.0}, {141.0, 19.0}}
+          Cell, 0x79d0a01c80, {{1071.0, 1032.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a01e00, {{1072.0, 1031.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0a01f80, {{1126.0, 1032.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a02100, {{1127.0, 1031.0}, {36.0, 19.0}}
+        TableRow, 0x79d0a02280, {{642.0, 1049.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0a02400, {{648.0, 1049.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a02580, {{649.0, 1048.0}, {36.0, 19.0}}, value: 44
+          Cell, 0x79d0a02700, {{703.0, 1049.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a02880, {{704.0, 1048.0}, {189.0, 19.0}}
+          Cell, 0x79d0a02a00, {{911.0, 1049.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a02b80, {{912.0, 1048.0}, {141.0, 19.0}}
+          Cell, 0x79d0a02d00, {{1071.0, 1049.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a02e80, {{1072.0, 1048.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d0a03000, {{1126.0, 1049.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a03180, {{1127.0, 1048.0}, {36.0, 19.0}}
+        TableRow, 0x79d0a03300, {{642.0, 1066.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d0a03480, {{648.0, 1066.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a03600, {{649.0, 1065.0}, {36.0, 19.0}}, value: 45
+          Cell, 0x79d0a03780, {{703.0, 1066.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a03900, {{704.0, 1065.0}, {189.0, 19.0}}
+          Cell, 0x79d0a03a80, {{911.0, 1066.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d0a03c00, {{912.0, 1065.0}, {141.0, 19.0}}
+          Cell, 0x79d0a03d80, {{1071.0, 1066.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f4000, {{1072.0, 1065.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d09f4180, {{1126.0, 1066.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f4300, {{1127.0, 1065.0}, {36.0, 19.0}}
+        TableRow, 0x79d09f4480, {{642.0, 1083.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d09f4600, {{648.0, 1083.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f4780, {{649.0, 1082.0}, {36.0, 19.0}}, value: 46
+          Cell, 0x79d09f4900, {{703.0, 1083.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f4a80, {{704.0, 1082.0}, {189.0, 19.0}}
+          Cell, 0x79d09f4c00, {{911.0, 1083.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f4d80, {{912.0, 1082.0}, {141.0, 19.0}}
+          Cell, 0x79d09f4f00, {{1071.0, 1083.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f5080, {{1072.0, 1082.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d09f5200, {{1126.0, 1083.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f5380, {{1127.0, 1082.0}, {36.0, 19.0}}
+        TableRow, 0x79d09f5500, {{642.0, 1100.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d09f5680, {{648.0, 1100.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f5800, {{649.0, 1099.0}, {36.0, 19.0}}, value: 47
+          Cell, 0x79d09f5980, {{703.0, 1100.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f5b00, {{704.0, 1099.0}, {189.0, 19.0}}
+          Cell, 0x79d09f5c80, {{911.0, 1100.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f5e00, {{912.0, 1099.0}, {141.0, 19.0}}
+          Cell, 0x79d09f5f80, {{1071.0, 1100.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f6100, {{1072.0, 1099.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d09f6280, {{1126.0, 1100.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f6400, {{1127.0, 1099.0}, {36.0, 19.0}}
+        TableRow, 0x79d09f6580, {{642.0, 1117.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d09f6700, {{648.0, 1117.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f6880, {{649.0, 1116.0}, {36.0, 19.0}}, value: 48
+          Cell, 0x79d09f6a00, {{703.0, 1117.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f6b80, {{704.0, 1116.0}, {189.0, 19.0}}
+          Cell, 0x79d09f6d00, {{911.0, 1117.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f6e80, {{912.0, 1116.0}, {141.0, 19.0}}
+          Cell, 0x79d09f7000, {{1071.0, 1117.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f7180, {{1072.0, 1116.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d09f7300, {{1126.0, 1117.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f7480, {{1127.0, 1116.0}, {36.0, 19.0}}
+        TableRow, 0x79d09f7600, {{642.0, 1134.0}, {554.0, 17.0}}, Disabled
+          Cell, 0x79d09f7780, {{648.0, 1134.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f7900, {{649.0, 1133.0}, {36.0, 19.0}}, value: 49
+          Cell, 0x79d09f7a80, {{703.0, 1134.0}, {191.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09f7c00, {{704.0, 1133.0}, {189.0, 19.0}}
+          Cell, 0x79d09f7d80, {{911.0, 1134.0}, {143.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09a8000, {{912.0, 1133.0}, {141.0, 19.0}}
+          Cell, 0x79d09a8180, {{1071.0, 1134.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09a8300, {{1072.0, 1133.0}, {36.0, 19.0}}, value: off
+          Cell, 0x79d09a8480, {{1126.0, 1134.0}, {38.0, 17.0}}, Keyboard Focused
+            StaticText, 0x79d09a8600, {{1127.0, 1133.0}, {36.0, 19.0}}
+        TableColumn, 0x79d09a8780, {{642.0, 301.0}, {53.0, 850.0}}, identifier: '0', Disabled
+        TableColumn, 0x79d09a8900, {{695.0, 301.0}, {208.0, 850.0}}, identifier: '1', Disabled
+        TableColumn, 0x79d09a8a80, {{903.0, 301.0}, {160.0, 850.0}}, identifier: '2', Disabled
+        TableColumn, 0x79d09a8c00, {{1063.0, 301.0}, {55.0, 850.0}}, identifier: '3', Disabled
+        TableColumn, 0x79d09a8d80, {{1118.0, 301.0}, {52.0, 850.0}}, identifier: '4', Disabled
+        Group, 0x79d09a8f00, {{642.0, 273.0}, {554.0, 28.0}}, Disabled
+          Button, 0x79d09a9080, {{642.0, 273.0}, {53.0, 28.0}}, title: '番号'
+          Button, 0x79d09a9200, {{695.0, 273.0}, {208.0, 28.0}}, title: 'マクロ名'
+          Button, 0x79d09a9380, {{903.0, 273.0}, {160.0, 28.0}}, title: 'ファイル名'
+          Button, 0x79d09a9500, {{1063.0, 273.0}, {55.0, 28.0}}, title: '実行時に読み込み'
+          Button, 0x79d09a9680, {{1118.0, 273.0}, {52.0, 28.0}}, title: '自動実行'
+      ScrollBar, 0x79d09a9800, {{1178.0, 300.0}, {19.0, 180.0}}, value: 0
+        ValueIndicator, 0x79d09a9980, {{1187.0, 304.0}, {6.0, 40.0}}, value: 0, Disabled
+        IncrementArrow, 0x79d09a9b00, {{1179.0, 301.0}, {0.0, 0.0}}, Disabled
+        DecrementArrow, 0x79d09a9c80, {{1179.0, 301.0}, {0.0, 0.0}}, Disabled
+        Button, 0x79d09a9e00, {{1187.0, 344.5}, {6.0, 131.5}}, Disabled
+        Button, 0x79d09a9f80, {{1187.0, 304.0}, {6.0, 0.0}}, Disabled
+    StaticText, 0x79d09aa100, {{648.0, 493.0}, {60.0, 18.0}}, value: 名前(N)
+    TextField, 0x79d09aa280, {{710.0, 489.0}, {398.0, 24.0}}, identifier: 'IDC_MACRONAME'
+    StaticText, 0x79d09aa400, {{648.0, 517.0}, {21.0, 18.0}}, value: File
+    ComboBox, 0x79d09aa580, {{710.0, 513.0}, {398.0, 24.0}}, identifier: 'IDC_MACROPATH'
+      Button, 0x79d09aa700, {{1084.5, 518.0}, {19.5, 13.5}}, identifier: 'IDC_MACROPATH'
+    CheckBox, 0x79d09aa880, {{646.0, 545.0}, {276.0, 18.0}}, identifier: 'IDC_CHECK_RELOADWHENEXECUTE', title: 'マクロを実行するたびにファイルを読み込みなおす（L）', value: 0
+    StaticText, 0x79d09aaa00, {{997.0, 546.0}, {144.0, 18.0}}, value: キャンセル確認待ち時間
+    TextField, 0x79d09aab80, {{1141.0, 541.0}, {37.0, 24.0}}, identifier: 'IDC_MACROCANCELTIMER', value: 10
+    StaticText, 0x79d09aad00, {{1182.0, 546.0}, {14.0, 18.0}}, value: 秒
+    StaticText, 0x79d09aae80, {{648.0, 567.0}, {64.0, 18.0}}, value: 自動実行:
+    CheckBox, 0x79d09ab000, {{720.0, 565.0}, {132.0, 18.0}}, identifier: 'IDC_CHECK_MacroOnOpened', title: '新規／開ファイル後(O)', value: 0
+    CheckBox, 0x79d09ab180, {{897.0, 565.0}, {100.0, 18.0}}, identifier: 'IDC_CHECK_MacroOnTypeChanged', title: 'タイプ変更後(T)', value: 0
+    CheckBox, 0x79d09ab300, {{1047.0, 565.0}, {111.0, 18.0}}, identifier: 'IDC_CHECK_MacroOnSave', title: 'ファイル保存前(S)', value: 0
+    StaticText, 0x79d09ab480, {{1121.0, 489.0}, {16.0, 18.0}}, value: Id:
+    PopUpButton, 0x79d09ab600, {{1141.0, 484.0}, {57.0, 24.0}}, identifier: 'IDC_COMBO_MACROID', value: 0
+    Button, 0x79d09ab780, {{1118.0, 511.0}, {84.0, 24.0}}, identifier: 'IDC_MACRO_REG', title: '設定(A)'
+    Button, 0x79d09ab900, {{1115.0, 607.0}, {92.0, 30.0}}, identifier: 'CommonSettingsOK', title: 'OK'
+    Button, 0x79d09aba80, {{1017.0, 607.0}, {92.0, 30.0}}, identifier: 'CommonSettingsCancel', title: 'キャンセル'
+    Button, 0x79d09abc00, {{472.0, 608.0}, {27.0, 27.0}}, identifier: 'CommonSettingsHelp', label: 'ヘルプ'
+    StaticText, 0x79d09abd80, {{636.0, 603.0}, {373.0, 34.0}}, identifier: 'CommonSettingsNote'
+    Button, 0x79d0adc000, {{469.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:CloseWindow'
+    Button, 0x79d0adc180, {{515.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:ZoomWindow', Disabled
+      Group, 0x79d0adc300, {{516.0, 173.0}, {14.0, 14.0}}, Disabled
+        Group, 0x79d0adc480, {{516.0, 173.0}, {14.0, 14.0}}, Disabled
+    Button, 0x79d0adc600, {{492.0, 172.0}, {16.0, 16.0}}, identifier: '_XCUI:MinimizeWindow', Disabled
+    StaticText, 0x79d0adc780, {{543.0, 172.0}, {53.0, 16.0}}, value: 共通設定
+Path to element:
+ →Application, 0x79d09feb80, pid: 19206, title: 'Sakura Editor for Mac', Disabled
+  ↳Window (Main), 0x79d09ff300, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+Query chain:
+ →Find: Target Application 'com.hanagumo.texteditor'
+  Output: {
+    Application, 0x79d0a46100, pid: 19206, title: 'Sakura Editor for Mac', Disabled
+  }
+  ↪︎Find: Descendants matching type Window
+    Output: {
+      Window (Main), 0x79d0a46280, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+      Window, 0x79d0f7fd80, {{0.0, 418.0}, {800.0, 632.0}}, title: 'sample.cpp – UTF-8', Disabled
+    }
+    ↪︎Find: Elements matching predicate '"CommonSettings" IN identifiers'
+      Output: {
+        Window (Main), 0x79d0a46280, {{461.0, 164.0}, {757.0, 484.0}}, identifier: 'CommonSettings', title: '共通設定', Disabled
+      }
