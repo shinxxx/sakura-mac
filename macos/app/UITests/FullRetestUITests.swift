@@ -310,17 +310,8 @@ final class FullRetestUITests: XCTestCase {
             usleep(400_000)
             let base = String(format: "%@-p%02d-%@", name, i, slug(page))
             shot(window, base)
-            // コントロールの一覧（灰色・値）
-            var controls = ""
-            let kinds: [XCUIElement.ElementType] = [.button, .checkBox, .radioButton, .popUpButton, .textField, .comboBox, .staticText]
-            for e in window.descendants(matching: .any).allElementsBoundByIndex where kinds.contains(e.elementType) {
-                if e.identifier.hasPrefix(prefix) { continue }
-                let label = e.title.isEmpty ? e.label : e.title
-                let value = e.value.map { "\($0)" } ?? ""
-                guard !(label.isEmpty && value.isEmpty) else { continue }
-                controls += "\(e.elementType.rawValue)\t\(e.isEnabled ? "" : "[灰]")\t\(label)\t\(value)\n"
-            }
-            note(base, controls)
+            // コントロールの一覧（灰色・値）：一回のスナップショットで（要素ごとに問い合わせると 1 ページ数分かかる）
+            note(base, window.debugDescription)
             // ポップアップの選択肢（開いた状態の画面）
             for (j, popup) in window.popUpButtons.allElementsBoundByIndex.enumerated() where popup.isEnabled && popup.isHittable {
                 popup.click()
