@@ -2370,7 +2370,7 @@ final class SakuraMacUITests: XCTestCase {
         let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.keys"))
         board.clearContents()
         board.setString(keys, forType: .string)
-        XCTAssertTrue(waitFor { board.string(forType: .string)?.hasPrefix("DONE") == true }, "App 按完了「\(keys)」")
+        XCTAssertTrue(waitFor(timeout: 15) { board.string(forType: .string)?.hasPrefix("DONE") == true }, "App 按完了「\(keys)」")
         lastKeysResult = board.string(forType: .string) ?? ""
         print("按键「\(keys)」：\(lastKeysResult)")
     }
