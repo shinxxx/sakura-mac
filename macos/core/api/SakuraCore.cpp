@@ -1197,40 +1197,36 @@ Text Document::GetText(const Range& range) const
 	return text;
 }
 
+// 性能第 5 步：以前这三个都是从第一行数到那一行（100 万行时每次打字要数好几遍）。
+// 现在用行的块（CDocLineMgr 的 SDocLineBlock：每块的行数和字数）跳过去，结果相同
+
 std::int64_t Document::TextLength() const
 {
-	std::int64_t length = 0;
-	for (const CDocLine* p = m_impl->lines.GetDocLineTop(); p; p = p->GetNextLine()) {
-		length += p->GetLengthWithEOL();
-	}
-	return length;
+	return m_impl->lines.GetTextLength();
 }
 
 std::int64_t Document::OffsetOf(const Position& position) const
 {
-	std::int64_t offset = 0;
-	int line = 0;
-	for (const CDocLine* p = m_impl->lines.GetDocLineTop(); p; p = p->GetNextLine(), ++line) {
-		if (line == position.line) {
-			return offset + std::clamp<std::int64_t>(position.column, 0, p->GetLengthWithoutEOL());
-		}
-		offset += p->GetLengthWithEOL();
+	if (position.line < 0) {
+		// 和以前一样：没有这一行，数到最后
+		return m_impl->lines.GetTextLength();
 	}
-	return offset;	// 超过最后一行：文档末尾
+	const CDocLine* p = nullptr;
+	const std::int64_t offset = m_impl->lines.GetOffsetOfLine(CLogicInt(position.line), &p);
+	if (!p) return offset;	// 超过最后一行：文档末尾
+	return offset + std::clamp<std::int64_t>(position.column, 0, p->GetLengthWithoutEOL());
 }
 
 Position Document::PositionAtOffset(std::int64_t offset) const
 {
-	std::int64_t rest = std::max<std::int64_t>(0, offset);
-	int line = 0;
-	for (const CDocLine* p = m_impl->lines.GetDocLineTop(); p; p = p->GetNextLine(), ++line) {
-		const int body = p->GetLengthWithoutEOL();
-		if (rest <= body) return Position{ line, static_cast<std::int32_t>(rest) };
-		const int whole = p->GetLengthWithEOL();
-		if (rest < whole) return Position{ line, body };
-		rest -= whole;
-	}
-	return EndPosition();
+	CLogicInt line(0);
+	long long lineOffset = 0;
+	const CDocLine* p = m_impl->lines.GetLineAtOffset(std::max<std::int64_t>(0, offset), &line, &lineOffset);
+	if (!p) return EndPosition();
+	const std::int64_t rest = std::max<std::int64_t>(0, offset) - lineOffset;
+	const int body = p->GetLengthWithoutEOL();
+	if (rest <= body) return Position{ static_cast<std::int32_t>(line), static_cast<std::int32_t>(rest) };
+	return Position{ static_cast<std::int32_t>(line), body };
 }
 
 Position Document::EndPosition() const
@@ -1996,7 +1992,7 @@ bool Document::VerifyLayoutBlocks(std::int32_t* pBlockCount) const
 {
 	const auto& d = *m_impl;
 	if (pBlockCount) *pBlockCount = d.layout.GetLayoutBlockCount();
-	return d.layout.VerifyLayoutBlocks();
+	return d.layout.VerifyLayoutBlocks() && d.lines.VerifyBlocks();
 }
 
 std::int32_t Document::LayoutWidth() const

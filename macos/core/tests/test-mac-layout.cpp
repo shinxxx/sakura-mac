@@ -595,3 +595,125 @@ TEST_F(MacLayoutTest, LayoutBlocksKeepLogicalLineNumbers)
 	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
 	EXPECT_GT(blocks, 4);
 }
+
+// ---------------------------------------------------------------------------
+// 性能第 5 步：全文字数・某位置的偏移・偏移对应的位置，用行的块算（不再从第一行数起）
+// ---------------------------------------------------------------------------
+
+TEST_F(MacLayoutTest, OffsetsFromLineBlocksMatchWalkingAllLines)
+{
+	std::uint32_t seed = 4242;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	Text text;
+	for (int i = 0; i < 7000; i++) {
+		text += Text(rnd(30), u'a' + static_cast<char16_t>(i % 26));
+		text += (i % 7 == 0) ? u"\r\n" : u"\n";
+	}
+	SetText(text);
+
+	// 以前的算法：从第一行数起
+	const auto check = [&](int step) {
+		ASSERT_TRUE(m_doc->VerifyLayoutBlocks()) << "step " << step;
+		const std::int32_t lines = m_doc->LineCount();
+		std::vector<std::int64_t> starts(static_cast<size_t>(lines) + 1, 0);
+		for (std::int32_t i = 0; i < lines; i++) {
+			starts[static_cast<size_t>(i) + 1] = starts[static_cast<size_t>(i)]
+				+ static_cast<std::int64_t>(m_doc->GetLine(i).size()) + (m_doc->GetLineEol(i) == Eol::None ? 0 : m_doc->GetLineEol(i) == Eol::CRLF ? 2 : 1);
+		}
+		const std::int64_t total = starts[static_cast<size_t>(lines)];
+		ASSERT_EQ(total, m_doc->TextLength()) << "step " << step;
+		const auto oldOffsetOf = [&](const Position& pos) -> std::int64_t {
+			if (pos.line < 0 || pos.line >= lines) return total;
+			return starts[static_cast<size_t>(pos.line)]
+				+ std::clamp<std::int64_t>(pos.column, 0, static_cast<std::int64_t>(m_doc->GetLine(pos.line).size()));
+		};
+		const auto oldPositionAt = [&](std::int64_t offset) -> Position {
+			std::int64_t rest = std::max<std::int64_t>(0, offset);
+			for (std::int32_t i = 0; i < lines; i++) {
+				const std::int64_t body = static_cast<std::int64_t>(m_doc->GetLine(i).size());
+				if (rest <= body) return Position{ i, static_cast<std::int32_t>(rest) };
+				const std::int64_t whole = starts[static_cast<size_t>(i) + 1] - starts[static_cast<size_t>(i)];
+				if (rest < whole) return Position{ i, static_cast<std::int32_t>(body) };
+				rest -= whole;
+			}
+			return m_doc->EndPosition();
+		};
+		for (int k = 0; k < 40; k++) {
+			Position pos{ static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines + 3))) - 1,
+				static_cast<std::int32_t>(rnd(40)) - 2 };
+			if (k == 0) pos = Position{ 0, 0 };
+			if (k == 1) pos = m_doc->EndPosition();
+			if (k == 2) pos = Position{ lines - 1, 1000 };
+			ASSERT_EQ(oldOffsetOf(pos), m_doc->OffsetOf(pos)) << "step " << step << " line " << pos.line << " col " << pos.column;
+			std::int64_t offset = static_cast<std::int64_t>(rnd(static_cast<std::uint32_t>(total + 5))) - 2;
+			if (k == 0) offset = 0;
+			if (k == 1) offset = total;
+			if (k == 2) offset = total - 1;
+			if (k == 3) offset = total + 100;
+			const Position expected = oldPositionAt(offset);
+			const Position actual = m_doc->PositionAtOffset(offset);
+			ASSERT_EQ(expected.line, actual.line) << "step " << step << " offset " << offset;
+			ASSERT_EQ(expected.column, actual.column) << "step " << step << " offset " << offset;
+		}
+	};
+	check(-1);
+
+	for (int step = 0; step < 1200; step++) {
+		const std::int32_t lines = m_doc->LineCount();
+		std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines)));
+		if (rnd(8) == 0) line = 0;
+		if (rnd(8) == 0) line = lines - 1;
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		const std::int32_t col = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len + 1)));
+		switch (rnd(10)) {
+		case 0: case 1:
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, u"\n"));
+			break;
+		case 2:
+			if (line + 1 < lines) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, len }, { line + 1, 0 } }, u""));
+			break;
+		case 3:
+			if (line + 1 < lines) {
+				const std::int32_t to = std::min(lines - 1, line + 1 + static_cast<std::int32_t>(rnd(rnd(4) == 0 ? 2500 : 5)));
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { to, 0 } }, u""));
+			}
+			break;
+		case 4:
+			{
+				Text paste;
+				const int n = static_cast<int>(rnd(rnd(4) == 0 ? 2500 : 4));
+				for (int i = 0; i < n; i++) paste += Text(rnd(30), u'p') + u"\n";
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, paste + u"z"));
+			}
+			break;
+		case 5: case 6:
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, Text(1 + rnd(15), u'x')));
+			break;
+		case 7:	// 删掉行里的几个字
+			if (len > 0) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col / 2 }, { line, col } }, u""));
+			break;
+		default:
+			if (m_doc->CanUndo()) {
+				ASSERT_EQ(Result::Ok, m_doc->Undo());
+				if (rnd(2) == 0 && m_doc->CanRedo()) ASSERT_EQ(Result::Ok, m_doc->Redo());
+			}
+			break;
+		}
+		if (m_doc->LineCount() < 500) {
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ m_doc->EndPosition(), m_doc->EndPosition() }, text));
+		}
+		check(step);
+		if (HasFatalFailure()) return;
+	}
+	// 全部替换（一次改很多行）后也一样
+	EXPECT_GT(m_doc->ReplaceAll(u"x", u"yy"), 0);
+	check(9001);
+	// 空文档
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u""));
+	EXPECT_EQ(0, m_doc->TextLength());
+	EXPECT_EQ(0, m_doc->OffsetOf(Position{ 3, 3 }));
+	EXPECT_EQ(0, m_doc->PositionAtOffset(10).line);
+}

@@ -73,6 +73,13 @@ public:
 	//状態
 	CLogicInt GetLineCount() const{ return m_nLines; }	//!< 全行数を返す
 
+	// Mac 版 性能第 5 步：文字数（改行を含む。UTF-16 単位）。全部の行をたどらない（SDocLineBlock）
+	long long GetTextLength() const;								//!< 文書全体の文字数
+	long long GetOffsetOfLine( CLogicInt nLine, const CDocLine** ppDocLine = nullptr ) const;	//!< nLine 行目の先頭までの文字数（行がなければ全体の文字数、*ppDocLine は nullptr）
+	const CDocLine* GetLineAtOffset( long long nOffset, CLogicInt* pnLine, long long* pnLineOffset ) const;	//!< nOffset 文字目を含む行（文書の終わり以降は nullptr）
+	bool VerifyBlocks() const;										//!< 確認用（単体テスト）
+	int GetBlockCount() const;
+
 	//行データへのアクセス
 	const CDocLine* GetLine( CLogicInt nLine ) const;						//!< 指定行を取得
 	CDocLine* GetLine( CLogicInt nLine ){
@@ -139,6 +146,15 @@ private:
 	CDocLine*	m_pDocLineTop = nullptr;	//!< 最初の行
 	CDocLine*	m_pDocLineBot = nullptr;	//!< 最後の行(※1行しかない場合はm_pDocLineTopと等しくなる)
 	CLogicInt	m_nLines{ 0 };				//!< 全行数
+
+	// Mac 版 性能第 5 步：行のブロック
+	SDocLineBlock*	m_pBlockTop = nullptr;
+	SDocLineBlock*	m_pBlockBot = nullptr;
+	static constexpr int DOCLINE_BLOCK_MAX = 2048;	// これを超えたら半分に分ける
+	void BlockLink( CDocLine* pDocLine );
+	void BlockUnlink( CDocLine* pDocLine );
+	void BlockDeleteAll();
+	static void BlockRefresh( SDocLineBlock* pBlock );	// 印の付いたブロックの文字数を数え直す
 	MemHolder	m_docLineMemRes = std::make_shared<CPoolResource<CDocLine>>();
 
 	mutable std::mutex	m_mtxPrevRefer{};

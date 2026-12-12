@@ -90,6 +90,7 @@ void CDocLine::SetDocLineString(
 )
 {
 	// 行データのバッファを更新する
+	MarkBlockDirty();
 	m_cLine.SetString(line.data(), line.length());
 
 	// 現在のバッファから改行コードを設定する
@@ -111,12 +112,15 @@ void CDocLine::SetDocLineString(
 
 void CDocLine::SetDocLineStringMove(CNativeW* pcDataFrom, bool bEnableExtEol)
 {
+	MarkBlockDirty();
 	m_cLine.swap(*pcDataFrom);
 	SetEol(bEnableExtEol);
 }
 
 void CDocLine::SetEol(const CEol& cEol, [[maybe_unused]] COpeBlk* pcOpeBlk)
 {
+	MarkBlockDirty();
+
 	//改行コードを削除
 	for(int i=0;i<(Int)m_cEol.GetLen();i++){
 		m_cLine.Chop();
