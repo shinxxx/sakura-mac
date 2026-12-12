@@ -116,6 +116,8 @@
 "Windows 版の設定をインポートしますか?" = "Import the Windows settings?";
 /* STR_GREP_ERR_FILEOPEN */
 "file open error [%@]\r\n" = "file open error [%@]\r\n";
+/* バージョン情報（Mac 版）：Mac 版の作者 */
+"macOS 版: shin" = "macOS port by shin";
 /* STR_FILETREE_MENU_SAKURA */
 "sakura(S)" = "Sakura";
 /* STR_FILETREE_MENU_SAKURADATA */
@@ -350,6 +352,10 @@
 "ファイルの監視" = "File Monitoring";
 /* STR_IMPEXP_OK_EXPORT */
 "ファイルをエクスポートしました。\n\n" = "Exported to the file\n\n";
+/* 性能第 5 步：大きなファイルを保存するときの進捗 */
+"ファイルを保存しています…" = "Saving file…";
+/* 性能第 5 步：大きなファイルを開くときの進捗 */
+"ファイルを読み込んでいます…" = "Loading file…";
 /* STR_ERR_CEDITVIEW_CMD28 */
 "ファイルを開けませんでした。\n\n%@" = "Could not open the file.\n\n%@";
 /* STR_PROPEDIT_SELECT_DIR（第 67 步：原版と同じ文字） */
@@ -414,6 +420,8 @@
 "ライセンス情報" = "Licenses";
 /* バージョン情報（Mac 版） */
 "ライセンス情報…" = "Licenses…";
+/* 性能第 5 步：大きなファイルを開く・折り返しを変えるときの進捗 */
+"レイアウト情報を作成しています…" = "Building layout…";
 /* STR_CODECHECKER_LOSESOME_ROAD */
 "一部の文字情報が、ロード時の変換により失われました" = "lose some char info by loading encoding conversion.";
 /* STR_PROPCOMTAB_TAB_POS_TOP */
@@ -868,9 +876,3 @@
 "順序(S)" = "Sort";
 /* ライセンス情報 */
 "（%@ が見つかりません）" = "(%@ not found)";
-/* 性能第 5 步：大きなファイルの進捗 */
-"ファイルを読み込んでいます…" = "Loading file…";
-"レイアウト情報を作成しています…" = "Building layout…";
-"ファイルを保存しています…" = "Saving file…";
-/* バージョン情報（Mac 版）：Mac 版の作者 */
-"macOS 版: shin" = "macOS port by shin";
