@@ -248,10 +248,11 @@ final class EditorRulerView: NSView {
             NSRect(x: tick.x, y: top, width: 1, height: max(0, bottom - top + 1)).fill()
         }
         // 数字（左の数字の字が描き直す範囲にかかることがあるので、左は広めに取る）
-        let attributes: [NSAttributedString.Key: Any] = [.font: Self.numberFont(height: Self.rulerHeight), .foregroundColor: fore]
+        let numberFont = Self.numberFont(height: Self.rulerHeight)
         let numberReach = max(64, Self.rulerHeight * 6)
         for number in layout.numbers where number.x + numberReach > dirtyRect.minX && number.x - 2 < dirtyRect.maxX {
-            (number.text as NSString).draw(at: NSPoint(x: number.x, y: -1), withAttributes: attributes)
+            // 性能第 6 步：排好的数字留着重复用（画出来的每个点和 NSString.draw 相同）
+            EditorTextView.drawMarkString(number.text, at: NSPoint(x: number.x, y: -1), font: numberFont, color: fore)
         }
         // キャレットの桁を反転（原版 R2_NOTXORPEN）
         if let caret = layout.caret {

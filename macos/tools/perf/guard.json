@@ -1,0 +1,1470 @@
+{
+ "comment": "回归关卡的上限（make_guard.py 从现状的结果生成，不要手改）。run-perf.sh --guard 用。生成时的提交：c7857913c+",
+ "goals": [
+  {
+   "match": "idle.front.cpu",
+   "limits": {
+    "value": 2.3
+   }
+  },
+  {
+   "match": "idle.front.wakeups_per_sec",
+   "limits": {
+    "value": 12
+   }
+  },
+  {
+   "match": "idle.hidden.cpu",
+   "limits": {
+    "value": 1.0
+   }
+  },
+  {
+   "match": "idle.hidden.wakeups_per_sec",
+   "limits": {
+    "value": 5
+   }
+  },
+  {
+   "match": "idle.memory_after",
+   "limits": {
+    "value": 70
+   }
+  },
+  {
+   "match": "idle.minimized.cpu",
+   "limits": {
+    "value": 1.0
+   }
+  },
+  {
+   "match": "idle.minimized.wakeups_per_sec",
+   "limits": {
+    "value": 4
+   }
+  },
+  {
+   "match": "large1m.close",
+   "limits": {
+    "value": 52
+   }
+  },
+  {
+   "match": "large1m.find_to_end",
+   "limits": {
+    "value": 201
+   }
+  },
+  {
+   "match": "large1m.head.backspace.first",
+   "limits": {
+    "p50": 10,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.head.char.first",
+   "limits": {
+    "p50": 10,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.head.ime_commit.first",
+   "limits": {
+    "p50": 15,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.head.ime_marked.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.head.move_caret",
+   "limits": {
+    "value": 36
+   }
+  },
+  {
+   "match": "large1m.head.newline.first",
+   "limits": {
+    "p50": 16,
+    "p95": 39
+   }
+  },
+  {
+   "match": "large1m.head.undo.first",
+   "limits": {
+    "p50": 17,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.jump_to_line.first",
+   "limits": {
+    "p50": 13,
+    "p95": 61
+   }
+  },
+  {
+   "match": "large1m.malloc_allocated_after_close",
+   "limits": {
+    "value": 524
+   }
+  },
+  {
+   "match": "large1m.malloc_in_use_after_close",
+   "limits": {
+    "value": 45
+   }
+  },
+  {
+   "match": "large1m.memory_after_close",
+   "limits": {
+    "value": 100
+   }
+  },
+  {
+   "match": "large1m.memory_after_replace",
+   "limits": {
+    "value": 757
+   }
+  },
+  {
+   "match": "large1m.memory_after_scroll",
+   "limits": {
+    "value": 493
+   }
+  },
+  {
+   "match": "large1m.memory_before",
+   "limits": {
+    "value": 66
+   }
+  },
+  {
+   "match": "large1m.memory_leftover",
+   "limits": {
+    "value": 58
+   }
+  },
+  {
+   "match": "large1m.memory_open",
+   "limits": {
+    "value": 484
+   }
+  },
+  {
+   "match": "large1m.middle.backspace.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.middle.char.first",
+   "limits": {
+    "p50": 13,
+    "p95": 38
+   }
+  },
+  {
+   "match": "large1m.middle.ime_commit.first",
+   "limits": {
+    "p50": 16,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.middle.ime_marked.first",
+   "limits": {
+    "p50": 14,
+    "p95": 46
+   }
+  },
+  {
+   "match": "large1m.middle.move_caret",
+   "limits": {
+    "value": 57
+   }
+  },
+  {
+   "match": "large1m.middle.newline.first",
+   "limits": {
+    "p50": 16,
+    "p95": 42
+   }
+  },
+  {
+   "match": "large1m.middle.undo.first",
+   "limits": {
+    "p50": 14,
+    "p95": 51
+   }
+  },
+  {
+   "match": "large1m.open",
+   "limits": {
+    "value": 1554
+   }
+  },
+  {
+   "match": "large1m.open_settled_memory",
+   "limits": {
+    "value": 457
+   }
+  },
+  {
+   "match": "large1m.regex_find_to_end",
+   "limits": {
+    "value": 399
+   }
+  },
+  {
+   "match": "large1m.replace_all",
+   "limits": {
+    "value": 5036
+   }
+  },
+  {
+   "match": "large1m.save",
+   "limits": {
+    "value": 796
+   }
+  },
+  {
+   "match": "large1m.scroll.arrow_down.first",
+   "limits": {
+    "p50": 17,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.scroll.arrow_up.first",
+   "limits": {
+    "p50": 16,
+    "p95": 43
+   }
+  },
+  {
+   "match": "large1m.scroll.goto_top_end.first",
+   "limits": {
+    "p50": 19,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.scroll.page_down.first",
+   "limits": {
+    "p50": 28,
+    "p95": 50
+   }
+  },
+  {
+   "match": "large1m.scroll.page_up.first",
+   "limits": {
+    "p50": 21,
+    "p95": 47
+   }
+  },
+  {
+   "match": "large1m.scroll.scroller_jump.first",
+   "limits": {
+    "p50": 30,
+    "p95": 46
+   }
+  },
+  {
+   "match": "large1m.scroll.trackpad_frame",
+   "limits": {
+    "p50": 6,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.scroll.wheel.first",
+   "limits": {
+    "p50": 21,
+    "p95": 45
+   }
+  },
+  {
+   "match": "large1m.tail.backspace.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.tail.char.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.tail.ime_commit.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.tail.ime_marked.first",
+   "limits": {
+    "p50": 14,
+    "p95": 47
+   }
+  },
+  {
+   "match": "large1m.tail.move_caret",
+   "limits": {
+    "value": 52
+   }
+  },
+  {
+   "match": "large1m.tail.newline.first",
+   "limits": {
+    "p50": 16,
+    "p95": 39
+   }
+  },
+  {
+   "match": "large1m.tail.undo.first",
+   "limits": {
+    "p50": 14,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large1m.wrap_back",
+   "limits": {
+    "value": 1096
+   }
+  },
+  {
+   "match": "large1m.wrap_change",
+   "limits": {
+    "value": 1696
+   }
+  },
+  {
+   "match": "large5m.close",
+   "limits": {
+    "value": 66
+   }
+  },
+  {
+   "match": "large5m.find_to_end",
+   "limits": {
+    "value": 712
+   }
+  },
+  {
+   "match": "large5m.head.backspace.first",
+   "limits": {
+    "p50": 11,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.head.char.first",
+   "limits": {
+    "p50": 10,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.head.ime_commit.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.head.ime_marked.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.head.move_caret",
+   "limits": {
+    "value": 35
+   }
+  },
+  {
+   "match": "large5m.head.newline.first",
+   "limits": {
+    "p50": 14,
+    "p95": 90
+   }
+  },
+  {
+   "match": "large5m.head.undo.first",
+   "limits": {
+    "p50": 16,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.jump_to_line.first",
+   "limits": {
+    "p50": 13,
+    "p95": 62
+   }
+  },
+  {
+   "match": "large5m.malloc_allocated_after_close",
+   "limits": {
+    "value": 2209
+   }
+  },
+  {
+   "match": "large5m.malloc_in_use_after_close",
+   "limits": {
+    "value": 45
+   }
+  },
+  {
+   "match": "large5m.memory_after_close",
+   "limits": {
+    "value": 109
+   }
+  },
+  {
+   "match": "large5m.memory_after_replace",
+   "limits": {
+    "value": 2975
+   }
+  },
+  {
+   "match": "large5m.memory_after_scroll",
+   "limits": {
+    "value": 1990
+   }
+  },
+  {
+   "match": "large5m.memory_before",
+   "limits": {
+    "value": 66
+   }
+  },
+  {
+   "match": "large5m.memory_leftover",
+   "limits": {
+    "value": 65
+   }
+  },
+  {
+   "match": "large5m.memory_open",
+   "limits": {
+    "value": 1997
+   }
+  },
+  {
+   "match": "large5m.middle.backspace.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.middle.char.first",
+   "limits": {
+    "p50": 13,
+    "p95": 42
+   }
+  },
+  {
+   "match": "large5m.middle.ime_commit.first",
+   "limits": {
+    "p50": 17,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.middle.ime_marked.first",
+   "limits": {
+    "p50": 13,
+    "p95": 44
+   }
+  },
+  {
+   "match": "large5m.middle.move_caret",
+   "limits": {
+    "value": 56
+   }
+  },
+  {
+   "match": "large5m.middle.newline.first",
+   "limits": {
+    "p50": 16,
+    "p95": 47
+   }
+  },
+  {
+   "match": "large5m.middle.undo.first",
+   "limits": {
+    "p50": 15,
+    "p95": 46
+   }
+  },
+  {
+   "match": "large5m.open",
+   "limits": {
+    "value": 8046
+   }
+  },
+  {
+   "match": "large5m.open_settled_memory",
+   "limits": {
+    "value": 1962
+   }
+  },
+  {
+   "match": "large5m.regex_find_to_end",
+   "limits": {
+    "value": 1931
+   }
+  },
+  {
+   "match": "large5m.replace_all",
+   "limits": {
+    "value": 24456
+   }
+  },
+  {
+   "match": "large5m.save",
+   "limits": {
+    "value": 3858
+   }
+  },
+  {
+   "match": "large5m.scroll.arrow_down.first",
+   "limits": {
+    "p50": 17,
+    "p95": 35
+   }
+  },
+  {
+   "match": "large5m.scroll.arrow_up.first",
+   "limits": {
+    "p50": 16,
+    "p95": 40
+   }
+  },
+  {
+   "match": "large5m.scroll.goto_top_end.first",
+   "limits": {
+    "p50": 19,
+    "p95": 44
+   }
+  },
+  {
+   "match": "large5m.scroll.page_down.first",
+   "limits": {
+    "p50": 27,
+    "p95": 36
+   }
+  },
+  {
+   "match": "large5m.scroll.page_up.first",
+   "limits": {
+    "p50": 21,
+    "p95": 45
+   }
+  },
+  {
+   "match": "large5m.scroll.scroller_jump.first",
+   "limits": {
+    "p50": 28,
+    "p95": 69
+   }
+  },
+  {
+   "match": "large5m.scroll.trackpad_frame",
+   "limits": {
+    "p50": 6,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.scroll.wheel.first",
+   "limits": {
+    "p50": 23,
+    "p95": 45
+   }
+  },
+  {
+   "match": "large5m.tail.backspace.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.tail.char.first",
+   "limits": {
+    "p50": 13,
+    "p95": 39
+   }
+  },
+  {
+   "match": "large5m.tail.ime_commit.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.tail.ime_marked.first",
+   "limits": {
+    "p50": 14,
+    "p95": 46
+   }
+  },
+  {
+   "match": "large5m.tail.move_caret",
+   "limits": {
+    "value": 52
+   }
+  },
+  {
+   "match": "large5m.tail.newline.first",
+   "limits": {
+    "p50": 16,
+    "p95": 33
+   }
+  },
+  {
+   "match": "large5m.tail.undo.first",
+   "limits": {
+    "p50": 15,
+    "p95": 33
+   }
+  },
+  {
+   "match": "long.head.arrow_right.first",
+   "limits": {
+    "p50": 19,
+    "p95": 33
+   }
+  },
+  {
+   "match": "long.head.backspace.first",
+   "limits": {
+    "p50": 68,
+    "p95": 90
+   }
+  },
+  {
+   "match": "long.head.char.first",
+   "limits": {
+    "p50": 69,
+    "p95": 94
+   }
+  },
+  {
+   "match": "long.head.ime_commit.first",
+   "limits": {
+    "p50": 116,
+    "p95": 152
+   }
+  },
+  {
+   "match": "long.head.ime_marked.first",
+   "limits": {
+    "p50": 15,
+    "p95": 89
+   }
+  },
+  {
+   "match": "long.head.newline.first",
+   "limits": {
+    "p50": 69,
+    "p95": 89
+   }
+  },
+  {
+   "match": "long.head.undo.first",
+   "limits": {
+    "p50": 69,
+    "p95": 88
+   }
+  },
+  {
+   "match": "long.hscroll.first",
+   "limits": {
+    "p50": 22,
+    "p95": 45
+   }
+  },
+  {
+   "match": "long.memory_end",
+   "limits": {
+    "value": 123
+   }
+  },
+  {
+   "match": "long.middle.arrow_right.first",
+   "limits": {
+    "p50": 24,
+    "p95": 49
+   }
+  },
+  {
+   "match": "long.middle.backspace.first",
+   "limits": {
+    "p50": 93,
+    "p95": 119
+   }
+  },
+  {
+   "match": "long.middle.char.first",
+   "limits": {
+    "p50": 94,
+    "p95": 122
+   }
+  },
+  {
+   "match": "long.middle.ime_commit.first",
+   "limits": {
+    "p50": 135,
+    "p95": 187
+   }
+  },
+  {
+   "match": "long.middle.ime_marked.first",
+   "limits": {
+    "p50": 21,
+    "p95": 49
+   }
+  },
+  {
+   "match": "long.middle.newline.first",
+   "limits": {
+    "p50": 83,
+    "p95": 104
+   }
+  },
+  {
+   "match": "long.middle.undo.first",
+   "limits": {
+    "p50": 14,
+    "p95": 120
+   }
+  },
+  {
+   "match": "long.open",
+   "limits": {
+    "value": 224
+   }
+  },
+  {
+   "match": "long.open_settled_memory",
+   "limits": {
+    "value": 91
+   }
+  },
+  {
+   "match": "long.scroll.arrow_down.first",
+   "limits": {
+    "p50": 25,
+    "p95": 42
+   }
+  },
+  {
+   "match": "long.scroll.arrow_up.first",
+   "limits": {
+    "p50": 22,
+    "p95": 38
+   }
+  },
+  {
+   "match": "long.scroll.goto_top_end.first",
+   "limits": {
+    "p50": 24,
+    "p95": 98
+   }
+  },
+  {
+   "match": "long.scroll.page_down.first",
+   "limits": {
+    "p50": 6,
+    "p95": 33
+   }
+  },
+  {
+   "match": "long.scroll.page_up.first",
+   "limits": {
+    "p50": 6,
+    "p95": 36
+   }
+  },
+  {
+   "match": "long.scroll.scroller_jump.first",
+   "limits": {
+    "p50": 19,
+    "p95": 36
+   }
+  },
+  {
+   "match": "long.scroll.trackpad_frame",
+   "limits": {
+    "p50": 9,
+    "p95": 33
+   }
+  },
+  {
+   "match": "long.scroll.wheel.first",
+   "limits": {
+    "p50": 22,
+    "p95": 42
+   }
+  },
+  {
+   "match": "long.tail.arrow_right.first",
+   "limits": {
+    "p50": 24,
+    "p95": 48
+   }
+  },
+  {
+   "match": "long.tail.backspace.first",
+   "limits": {
+    "p50": 124,
+    "p95": 156
+   }
+  },
+  {
+   "match": "long.tail.char.first",
+   "limits": {
+    "p50": 124,
+    "p95": 159
+   }
+  },
+  {
+   "match": "long.tail.ime_commit.first",
+   "limits": {
+    "p50": 56,
+    "p95": 235
+   }
+  },
+  {
+   "match": "long.tail.ime_marked.first",
+   "limits": {
+    "p50": 17,
+    "p95": 58
+   }
+  },
+  {
+   "match": "long.tail.newline.first",
+   "limits": {
+    "p50": 102,
+    "p95": 156
+   }
+  },
+  {
+   "match": "long.tail.undo.first",
+   "limits": {
+    "p50": 6,
+    "p95": 160
+   }
+  },
+  {
+   "match": "scroll.arrow_down.first",
+   "limits": {
+    "p50": 16,
+    "p95": 42
+   }
+  },
+  {
+   "match": "scroll.arrow_up.first",
+   "limits": {
+    "p50": 16,
+    "p95": 39
+   }
+  },
+  {
+   "match": "scroll.goto_top_end.first",
+   "limits": {
+    "p50": 17,
+    "p95": 54
+   }
+  },
+  {
+   "match": "scroll.memory_end",
+   "limits": {
+    "value": 124
+   }
+  },
+  {
+   "match": "scroll.minimap.arrow_down.first",
+   "limits": {
+    "p50": 17,
+    "p95": 38
+   }
+  },
+  {
+   "match": "scroll.minimap.arrow_up.first",
+   "limits": {
+    "p50": 16,
+    "p95": 33
+   }
+  },
+  {
+   "match": "scroll.minimap.char.first",
+   "limits": {
+    "p50": 21,
+    "p95": 33
+   }
+  },
+  {
+   "match": "scroll.minimap.goto_top_end.first",
+   "limits": {
+    "p50": 29,
+    "p95": 41
+   }
+  },
+  {
+   "match": "scroll.minimap.page_down.first",
+   "limits": {
+    "p50": 22,
+    "p95": 54
+   }
+  },
+  {
+   "match": "scroll.minimap.page_up.first",
+   "limits": {
+    "p50": 22,
+    "p95": 44
+   }
+  },
+  {
+   "match": "scroll.minimap.scroller_jump.first",
+   "limits": {
+    "p50": 22,
+    "p95": 46
+   }
+  },
+  {
+   "match": "scroll.open",
+   "limits": {
+    "value": 138
+   }
+  },
+  {
+   "match": "scroll.open_settled_memory",
+   "limits": {
+    "value": 90
+   }
+  },
+  {
+   "match": "scroll.page_down.first",
+   "limits": {
+    "p50": 27,
+    "p95": 51
+   }
+  },
+  {
+   "match": "scroll.page_up.first",
+   "limits": {
+    "p50": 20,
+    "p95": 33
+   }
+  },
+  {
+   "match": "scroll.scroller_jump.first",
+   "limits": {
+    "p50": 20,
+    "p95": 45
+   }
+  },
+  {
+   "match": "scroll.trackpad_frame",
+   "limits": {
+    "p50": 6,
+    "p95": 33
+   }
+  },
+  {
+   "match": "scroll.wheel.first",
+   "limits": {
+    "p50": 21,
+    "p95": 44
+   }
+  },
+  {
+   "match": "startup.memory",
+   "limits": {
+    "value": 93
+   }
+  },
+  {
+   "match": "startup.window_ready",
+   "limits": {
+    "value": 527
+   }
+  },
+  {
+   "match": "startup_file.memory",
+   "limits": {
+    "value": 97
+   }
+  },
+  {
+   "match": "startup_file.window_ready",
+   "limits": {
+    "value": 585
+   }
+  },
+  {
+   "match": "typing.brace.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.burst_lag",
+   "limits": {
+    "p50": 7,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.burst_lost_chars",
+   "limits": {
+    "value": 0
+   }
+  },
+  {
+   "match": "typing.burst_total",
+   "limits": {
+    "value": 3312
+   }
+  },
+  {
+   "match": "typing.comment_toggle.first",
+   "limits": {
+    "p50": 13,
+    "p95": 37
+   }
+  },
+  {
+   "match": "typing.cut_500_lines.first",
+   "limits": {
+    "p50": 23,
+    "p95": 35
+   }
+  },
+  {
+   "match": "typing.delete_300_lines.first",
+   "limits": {
+    "p50": 24,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.end.backspace.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.end.char.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.end.delete.first",
+   "limits": {
+    "p50": 6,
+    "p95": 64
+   }
+  },
+  {
+   "match": "typing.end.newline.first",
+   "limits": {
+    "p50": 18,
+    "p95": 36
+   }
+  },
+  {
+   "match": "typing.end.redo.first",
+   "limits": {
+    "p50": 12,
+    "p95": 37
+   }
+  },
+  {
+   "match": "typing.end.tab.first",
+   "limits": {
+    "p50": 11,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.end.undo.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.ime_commit.first",
+   "limits": {
+    "p50": 14,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.ime_marked.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.in_comment.backspace.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.in_comment.char.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.in_comment.delete.first",
+   "limits": {
+    "p50": 13,
+    "p95": 36
+   }
+  },
+  {
+   "match": "typing.in_comment.newline.first",
+   "limits": {
+    "p50": 18,
+    "p95": 34
+   }
+  },
+  {
+   "match": "typing.in_comment.redo.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.in_comment.tab.first",
+   "limits": {
+    "p50": 13,
+    "p95": 42
+   }
+  },
+  {
+   "match": "typing.in_comment.undo.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.memory_end",
+   "limits": {
+    "value": 126
+   }
+  },
+  {
+   "match": "typing.open",
+   "limits": {
+    "value": 136
+   }
+  },
+  {
+   "match": "typing.open_settled_memory",
+   "limits": {
+    "value": 90
+   }
+  },
+  {
+   "match": "typing.paste_300_lines.first",
+   "limits": {
+    "p50": 25,
+    "p95": 52
+   }
+  },
+  {
+   "match": "typing.paste_5_lines.first",
+   "limits": {
+    "p50": 18,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.redo_big.first",
+   "limits": {
+    "p50": 22,
+    "p95": 56
+   }
+  },
+  {
+   "match": "typing.top.backspace.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.top.char.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.top.delete.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.top.newline.first",
+   "limits": {
+    "p50": 15,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.top.redo.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.top.tab.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.top.undo.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "typing.undo_big.first",
+   "limits": {
+    "p50": 22,
+    "p95": 41
+   }
+  },
+  {
+   "match": "windows.after_close.backspace.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "windows.after_close.char.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "windows.after_close.page_down.first",
+   "limits": {
+    "p50": 19,
+    "p95": 38
+   }
+  },
+  {
+   "match": "windows.after_close.page_up.first",
+   "limits": {
+    "p50": 19,
+    "p95": 44
+   }
+  },
+  {
+   "match": "windows.close49",
+   "limits": {
+    "value": 129
+   }
+  },
+  {
+   "match": "windows.fifty.backspace.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "windows.fifty.char.first",
+   "limits": {
+    "p50": 14,
+    "p95": 33
+   }
+  },
+  {
+   "match": "windows.fifty.page_down.first",
+   "limits": {
+    "p50": 18,
+    "p95": 33
+   }
+  },
+  {
+   "match": "windows.fifty.page_up.first",
+   "limits": {
+    "p50": 16,
+    "p95": 33
+   }
+  },
+  {
+   "match": "windows.first.open",
+   "limits": {
+    "value": 144
+   }
+  },
+  {
+   "match": "windows.first.open_settled_memory",
+   "limits": {
+    "value": 87
+   }
+  },
+  {
+   "match": "windows.idle50.cpu",
+   "limits": {
+    "value": 3.5
+   }
+  },
+  {
+   "match": "windows.idle50.wakeups_per_sec",
+   "limits": {
+    "value": 15
+   }
+  },
+  {
+   "match": "windows.malloc_allocated_after_close",
+   "limits": {
+    "value": 634
+   }
+  },
+  {
+   "match": "windows.malloc_in_use_1",
+   "limits": {
+    "value": 43
+   }
+  },
+  {
+   "match": "windows.malloc_in_use_after_close",
+   "limits": {
+    "value": 53
+   }
+  },
+  {
+   "match": "windows.memory_1",
+   "limits": {
+    "value": 114
+   }
+  },
+  {
+   "match": "windows.memory_50",
+   "limits": {
+    "value": 1679
+   }
+  },
+  {
+   "match": "windows.memory_50_after_use",
+   "limits": {
+    "value": 1716
+   }
+  },
+  {
+   "match": "windows.memory_after_close",
+   "limits": {
+    "value": 122
+   }
+  },
+  {
+   "match": "windows.memory_leftover",
+   "limits": {
+    "value": 37
+   }
+  },
+  {
+   "match": "windows.one.backspace.first",
+   "limits": {
+    "p50": 12,
+    "p95": 33
+   }
+  },
+  {
+   "match": "windows.one.char.first",
+   "limits": {
+    "p50": 13,
+    "p95": 33
+   }
+  },
+  {
+   "match": "windows.one.page_down.first",
+   "limits": {
+    "p50": 22,
+    "p95": 50
+   }
+  },
+  {
+   "match": "windows.one.page_up.first",
+   "limits": {
+    "p50": 18,
+    "p95": 38
+   }
+  },
+  {
+   "match": "windows.open49_total",
+   "limits": {
+    "value": 7051
+   }
+  },
+  {
+   "match": "windows.open_each",
+   "limits": {
+    "p50": 89,
+    "p95": 493
+   }
+  },
+  {
+   "match": "windows.open_max_stall",
+   "limits": {
+    "value": 642
+   }
+  },
+  {
+   "match": "windows.switch_and_type.first",
+   "limits": {
+    "p50": 29,
+    "p95": 122
+   }
+  }
+ ]
+}

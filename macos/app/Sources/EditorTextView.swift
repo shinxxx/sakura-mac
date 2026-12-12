@@ -222,9 +222,85 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 画文字用的属性：字体、不用连字、字形的地区（同一个汉字大陆・台湾・日本写法不同，更纱黑体按这个切换）
     static func textAttributes(_ font: NSFont, text: String) -> [NSAttributedString.Key: Any] {
+        textAttributes(font, language: textLanguage(text))
+    }
+
+    /// 同上，地区已经判断过时（性能第 6 步：画一行时不重复判断）
+    static func textAttributes(_ font: NSFont, language: String) -> [NSAttributedString.Key: Any] {
         [.font: font,
          NSAttributedString.Key(kCTLigatureAttributeName as String): 0,
-         NSAttributedString.Key(kCTLanguageAttributeName as String): textLanguage(text)]
+         NSAttributedString.Key(kCTLanguageAttributeName as String): language]
+    }
+
+    // MARK: - 排好的行的缓存（性能第 6 步）
+
+    /// 关掉时每次都重新排、用原来的画法（测试用：确认画出来的每个点都和原来一样）
+    static var typesetCacheEnabled = true
+    /// 排好的行（CTLine）。键是带属性的文字本身（文字、字体、地区、粗体的位置都相同才用），所以结果和每次重新排完全一样。
+    /// 滚动、打字时画面上大部分的行和上一帧相同：以前每帧每行都重新选字形、算间距（整屏重画的四成）
+    private static var typesetCache: [NSAttributedString: CTLine] = [:]
+    private static let typesetCacheLimit = 4096
+    /// 命中・没命中的次数（测试用）
+    private(set) static var typesetCacheHits = 0
+    private(set) static var typesetCacheMisses = 0
+
+    static func typesetLine(_ attributed: NSAttributedString) -> CTLine {
+        guard typesetCacheEnabled else { return CTLineCreateWithAttributedString(attributed) }
+        if let line = typesetCache[attributed] {
+            typesetCacheHits += 1
+            return line
+        }
+        typesetCacheMisses += 1
+        let key = attributed.copy() as! NSAttributedString	// 调用方的是可变的
+        let line = CTLineCreateWithAttributedString(key)
+        if typesetCache.count >= typesetCacheLimit { typesetCache.removeAll(keepingCapacity: true) }
+        typesetCache[key] = line
+        return line
+    }
+
+    static var typesetCacheCountForTesting: Int { typesetCache.count }
+
+    static func clearTypesetCache() {
+        typesetCache.removeAll()
+        baselineOffsets.removeAll()
+    }
+
+    /// NSString.draw(at:) 把基线放在上边往下这么多的地方（NSLayoutManager.defaultBaselineOffset）
+    private static var baselineOffsets: [NSFont: CGFloat] = [:]
+    private static let baselineLayoutManager = NSLayoutManager()
+
+    /// 行号、TAB 記号等短的记号文字。和 `(text as NSString).draw(at:withAttributes:)` 画出来的每个点都相同
+    /// （基线的位置相同，字形和间距都是 Core Text 排的），但是排好的行留着重复用：
+    /// NSString.draw 每次都从头建排版的对象，整屏重画时行号和 TAB 記号占了四分之一。
+    /// 只用于这个字体里有的 ASCII 字符（别的字、带下划线的仍然用 NSString.draw：换字体时行高不一样）
+    static func drawMarkString(_ text: String, at point: NSPoint, font: NSFont, color: NSColor, underline: Bool = false) {
+        var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        guard typesetCacheEnabled, !underline, !text.isEmpty, text.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7F }),
+              let context = NSGraphicsContext.current?.cgContext else {
+            if underline { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+            (text as NSString).draw(at: point, withAttributes: attributes)
+            return
+        }
+        let line = typesetLine(NSAttributedString(string: text, attributes: attributes))
+        // 这个字体里没有的字（Core Text 换了别的字体）：照原来的画法
+        if let runs = CTLineGetGlyphRuns(line) as? [CTRun], runs.count == 1,
+           let runFont = (CTRunGetAttributes(runs[0]) as NSDictionary)[kCTFontAttributeName as String],
+           CFEqual(runFont as CFTypeRef, font as CTFont) {
+            let offset = baselineOffsets[font] ?? {
+                let value = baselineLayoutManager.defaultBaselineOffset(for: font)
+                baselineOffsets[font] = value
+                return value
+            }()
+            context.saveGState()
+            context.translateBy(x: 0, y: point.y + offset)
+            context.scaleBy(x: 1, y: -1)
+            context.textMatrix = .identity
+            context.textPosition = CGPoint(x: point.x, y: 0)
+            CTLineDraw(line, context)
+            context.restoreGState()
+        } else {
+            (text as NSString).draw(at: point, withAttributes: attributes)
+        }
     }
 
     /// 这段文字用哪个地区的字形：有假名（平假名・片假名，不算「・」「ー」）就是日文，否则跟系统的语言
@@ -239,7 +315,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 没有假名的文字用的地区：系统的首选语言是中文时用那个地区的写法，韩文用韩文，其他（日文・英文等）用日文写法
     /// （原版是日本的编辑器）
-    static var defaultTextLanguage: String { textLanguage(preferredLanguages: Locale.preferredLanguages) }
+    /// 性能第 6 步：画每一行都要用，系统的首选语言每次去问很慢（整屏重画的 5%）：记住，系统的语言设置变了再问
+    static var defaultTextLanguage: String {
+        if let cached = cachedDefaultTextLanguage { return cached }
+        if localeObserver == nil {
+            localeObserver = NotificationCenter.default.addObserver(forName: NSLocale.currentLocaleDidChangeNotification, object: nil, queue: nil) { _ in
+                cachedDefaultTextLanguage = nil
+            }
+        }
+        let language = textLanguage(preferredLanguages: Locale.preferredLanguages)
+        cachedDefaultTextLanguage = language
+        return language
+    }
+    private static var cachedDefaultTextLanguage: String?
+    private static var localeObserver: NSObjectProtocol?
     static func textLanguage(preferredLanguages: [String]) -> String {
         guard let first = preferredLanguages.first?.lowercased() else { return "ja" }
         if first.hasPrefix("zh") {
@@ -1060,6 +1149,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 
+    /// 同じ色の CGColor（性能第 6 步：画每一行的每种颜色都要一个，每次新建占了画字时间的一成）
+    static func cgColor(_ rgb: UInt32) -> CGColor {
+        if let cached = cgColors[rgb] { return cached }
+        let color = nsColor(rgb).cgColor
+        if cgColors.count >= 1024 { cgColors.removeAll(keepingCapacity: true) }
+        cgColors[rgb] = color
+        return color
+    }
+    private static var cgColors: [UInt32: CGColor] = [:]
+
     /// 文字的背景色（原版的 m_crBack）
     private var textBack: UInt32 { color(.text).back }
 
@@ -1378,6 +1477,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
         }
         recordDrawnRows(dirtyRect, lineCount: lineCount)
+        LaunchTrace.mark("first_draw")
 
         // 第 70 步（差異表 36〜38）：[EOF] より下の行の背景、ノート線・指定桁縦線・折り返し桁縦線（原版は画面の下まで 1 行ずつ描く）
         fillRowsBelowText(dirtyRect)
@@ -1689,7 +1789,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let first = rowIndex(atY: rect.minY)
         let last = min(displayLineCount, Int((rect.maxY - topMargin) / lineHeight) + 1)
         guard first < last else { return }
-        for r in first..<last {
+        // 上下各多画一行（伸到邻行的字形。画的范围以外的被剪掉：只重画一部分的行时和整个重画时相同。性能第 6 步）
+        for r in max(0, first - 1)..<min(displayLineCount, last + 1) {
             drawRow(r, context: context, minX: rect.minX, maxX: rect.maxX)
         }
     }
@@ -2109,9 +2210,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         let columns = lineNumberDigits + 2
         let x = CGFloat(columns - number.count - 1) * charWidth
-        var attributes: [NSAttributedString.Key: Any] = [.font: info.bold ? boldFont : font, .foregroundColor: fg]
-        if info.underline { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
-        (number as NSString).draw(at: NSPoint(x: x, y: top), withAttributes: attributes)
+        Self.drawMarkString(number, at: NSPoint(x: x, y: top), font: info.bold ? boldFont : font, color: fg, underline: info.underline)
         // 行番号区切り（縦线，原版的默认值）：行号的文字色
         fg.setFill()
         NSRect(x: gutterWidth - 2, y: top, width: 1, height: lineHeight).fill()
@@ -2149,8 +2248,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let part = current.text.substring(with: NSRange(location: base, length: visible.count))
         // 太字（第 33 步：色分けの「太字」。原版 SetCurrentColor：选择范围的文字色和背景色相同时用下面的颜色的设置）
         // 字形的地区按画的这段判断（里面有假名时汉字也用日本写法。很长的排版行只看画的部分）
-        let fonts = fontSet(language: Self.textLanguage(part))
-        let attributed = NSMutableAttributedString(string: part, attributes: Self.textAttributes(text.bold ? fonts.bold : fonts.regular, text: part))
+        let language = Self.textLanguage(part)
+        let fonts = fontSet(language: language)
+        let attributed = NSMutableAttributedString(string: part, attributes: Self.textAttributes(text.bold ? fonts.bold : fonts.regular, language: language))
         for i in visible where i < marks.count {
             if let info = marks[i], info.bold != text.bold {
                 attributed.addAttribute(.font, value: info.bold ? fonts.bold : fonts.regular, range: NSRange(location: i - base, length: 1))
@@ -2173,7 +2273,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let replacement = bold ? fonts.wideBold : fonts.wide
             attributed.addAttribute(.font, value: replacement, range: NSRange(location: i - base, length: 1))
         }
-        let line = CTLineCreateWithAttributedString(attributed)
+        let line = Self.typesetLine(attributed)
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
         context.saveGState()
         // 视图是上下翻转的：以基线为原点再翻回来，字形才是正的
@@ -2220,12 +2320,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 groups[rgb, default: ([], [])].1.append(point)
             }
             for (rgb, group) in groups.sorted(by: { $0.key < $1.key }) {
-                context.setFillColor(Self.nsColor(rgb).cgColor)
+                context.setFillColor(Self.cgColor(rgb))
                 CTFontDrawGlyphs(runFont, group.0, group.1, group.0.count, context)
             }
             for item in squeezed {
                 context.saveGState()
-                context.setFillColor(Self.nsColor(item.rgb).cgColor)
+                context.setFillColor(Self.cgColor(item.rgb))
                 context.translateBy(x: item.x, y: 0)
                 context.scaleBy(x: item.scale, y: 1)
                 var glyph = item.glyph
@@ -2290,13 +2390,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 文字指定：一个字占一桁，只画 TAB 宽度里放得下的部分
             NSGraphicsContext.saveGraphicsState()
             NSBezierPath.clip(NSRect(x: x, y: top, width: width, height: lineHeight))
-            let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
             let string = settings.tabString as NSString
             for i in 0..<string.length {
                 let cx = x + CGFloat(i) * charWidth
                 if cx >= x + width { break }
                 let c = string.substring(with: NSRange(location: i, length: 1))
-                if c != " " { (c as NSString).draw(at: NSPoint(x: cx, y: top), withAttributes: attributes) }
+                if c != " " { Self.drawMarkString(c, at: NSPoint(x: cx, y: top), font: font, color: color) }
             }
             NSGraphicsContext.restoreGraphicsState()
         case .shortArrow:
@@ -2333,7 +2432,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private func drawHalfWidthSpace(x: CGFloat, width: CGFloat, top: CGFloat, color: NSColor) {
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath.clip(NSRect(x: x, y: top + floor(charHeight / 2), width: width, height: lineHeight))
-        ("o" as NSString).draw(at: NSPoint(x: x, y: top), withAttributes: [.font: font, .foregroundColor: color])
+        Self.drawMarkString("o", at: NSPoint(x: x, y: top), font: font, color: color)
         NSGraphicsContext.restoreGraphicsState()
     }
 
@@ -2436,7 +2535,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         defer {
             // 第 60 步：分割したほかのペイン・ミニマップも新しい文書で描き直す（原版 CEditWnd::RedrawAllViews）
-            if cachesCleared { paneController?.paneContentDidChange(self) }
+            if cachesCleared { paneController?.paneContentDidChange(self, rowsOnly: !redrawAll) }
         }
         let oldColors = colors
         reloadColors()
@@ -2757,9 +2856,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             self.caretBlinkOn.toggle()
             self.setNeedsDisplay(self.caretRect.union(self.caretDrawRect).insetBy(dx: -1, dy: 0))
         }
+        // 性能第 6 步：少しのずれは許す（系统がほかのタイマーとまとめて起こせる。目には見えない幅）
+        timer.tolerance = Self.caretBlinkTolerance
         RunLoop.main.add(timer, forMode: .common)
         caretBlinkTimer = timer
     }
+    static let caretBlinkTolerance: TimeInterval = 0.03
 
     // MARK: - 折り返し方法（第 27 步：設定 > 折り返し方法。原版 F_TMPWRAPNOWRAP 等）
 

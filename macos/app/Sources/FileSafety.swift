@@ -227,20 +227,50 @@ final class FileSafetyAgent: NSObject {
             guard agents[id] == nil else { return }
             agents[id] = { [weak agent] in agent }
             order.append(id)
-            guard timer == nil else { return }
+            reschedule()
+        }
+
+        /// 自動保存を使っている文書があるか（あれば 0.5 秒ごと、なければ 3 秒ごとにまとめて）
+        private var wantsFastTick: Bool {
+            agents.values.contains { $0()?.usesAutoSave ?? false }
+        }
+
+        /// タイマーの間隔を今の状態に合わせる（文書が増えた・減った・自動保存の設定が変わったとき）。
+        /// 性能第 6 步：自動保存を使っていないとき（既定）、0.5 秒ごとの仕事は「6 回に 1 回ファイルの更新を調べる」だけなので、
+        /// 3 秒に 1 回起きて 6 回分をまとめて進める（更新を調べるのは今までと同じ 3 秒に 1 回）。
+        /// 放置中に App が起こされる回数が 1 秒に 2 回から 3 秒に 1 回になる。自動保存を使っているときは今までどおり 0.5 秒ごと
+        func reschedule() {
+            guard !agents.isEmpty else {
+                timer?.invalidate()
+                timer = nil
+                return
+            }
+            let interval = wantsFastTick ? Self.fastInterval : Self.slowInterval
+            if let timer, timer.isValid, timer.timeInterval == interval { return }
+            timer?.invalidate()
             // モーダルの間は動かない（.default のみ）
-            let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
+            let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in self?.fire() }
+            // 急がない仕事なので、系统がほかのタイマーと同じときにまとめて起こせるようにする
+            timer.tolerance = interval / 2
             RunLoop.main.add(timer, forMode: .default)
             self.timer = timer
+        }
+
+        static let fastInterval: TimeInterval = 0.5
+        static let slowInterval: TimeInterval = 3
+        /// 3 秒に 1 回のとき、1 回で進める tick の数（0.5 秒 × 6）
+        static let ticksPerSlowFire = 6
+
+        /// タイマーが鳴った
+        func fire() {
+            let slow = (timer?.timeInterval ?? Self.fastInterval) >= Self.slowInterval
+            for _ in 0..<(slow ? Self.ticksPerSlowFire : 1) { tick() }
         }
 
         func remove(_ id: ObjectIdentifier) {
             guard agents.removeValue(forKey: id) != nil else { return }
             order.removeAll { $0 == id }
-            if agents.isEmpty {
-                timer?.invalidate()
-                timer = nil
-            }
+            reschedule()
         }
 
         func tick() {
@@ -282,8 +312,13 @@ final class FileSafetyAgent: NSObject {
     /// 設定変更を自動保存動作に反映する（原版 ReloadAutoSaveParam）
     func reloadAutoSaveParam() {
         autoSaveTimer.setInterval(minutes: Ini.common.int("bBackUpType2_Opt3", default: 0))
-        autoSaveTimer.enable(Ini.common.int("bBackUpType2_Opt1", default: 0) & 64 != 0)	// BKUP_AUTO
+        usesAutoSave = Ini.common.int("bBackUpType2_Opt1", default: 0) & 64 != 0	// BKUP_AUTO
+        autoSaveTimer.enable(usesAutoSave)
+        if isTicking { Self.ticker.reschedule() }
     }
+
+    /// 自動保存を使う設定か（タイマーの間隔を決める。autoSaveTimer.isEnabled は保存中に一時的に切れるので別に持つ）
+    private(set) var usesAutoSave = false
 
     /// 原版 CheckAutoSave：間隔が経ったら、変更があってファイル名があれば上書き保存
     func checkAutoSave() {

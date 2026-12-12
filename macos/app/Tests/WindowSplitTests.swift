@@ -246,7 +246,7 @@ final class WindowSplitTests: XCTestCase {
         XCTAssertFalse(miniMap.hasHorizontalScroller)
         let map = miniMap.mapView
         XCTAssertEqual(map.miniLineHeight, 3, "2 ドットの字（原版の既定 -2）の行")
-        XCTAssertEqual(map.frame.height, max(miniMap.contentSize.height, map.renderer.topMargin * 2 * map.scale + 201 * 3), accuracy: 0.5)
+        XCTAssertEqual(map.frame.height, max(miniMap.contentSize.height, ceil(map.renderer.topMargin * 2 * map.scale + 201 * 3)), accuracy: 0.5)
 
         // 表示範囲
         let view = controller.textView

@@ -5,7 +5,9 @@
 #   macos/tools/perf/run-perf.sh                  全部场面（500 万行除外）
 #   macos/tools/perf/run-perf.sh --5m             加上 500 万行（约 430 MB 的文件，要几分钟）
 #   macos/tools/perf/run-perf.sh typing scroll    只跑指定的场面
-#   macos/tools/perf/run-perf.sh --check          达不到 goals.json 的目标时返回 1（防止以后变慢）
+#   macos/tools/perf/run-perf.sh --check          达不到 goals.json 的目标时返回 1
+#   macos/tools/perf/run-perf.sh --guard          回归关卡：比 guard.json（现在的数字 + 余量）慢时返回 1（防止以后变慢）。
+#                                                 超过的场面会自动再量一次，两次都超过才算变慢
 #   macos/tools/perf/run-perf.sh --baseline 目录  和以前的结果（那次的 results.json）比较
 #   macos/tools/perf/run-perf.sh --no-build       不重新构建（用上次构建的）
 #   macos/tools/perf/run-perf.sh --sample typing  找慢的地方用：运行中每 10 秒用 sample 记一次调用栈（<场面>.sample-<开始后的秒数>.txt）。
@@ -19,6 +21,7 @@ set -u -o pipefail
 
 SCENARIOS=()
 CHECK=0
+GUARD=0
 BUILD=1
 LARGE5M=0
 BASELINE=""
@@ -26,6 +29,7 @@ SAMPLE=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --check) CHECK=1 ;;
+        --guard) GUARD=1 ;;
         --no-build) BUILD=0 ;;
         --5m) LARGE5M=1 ;;
         --sample) SAMPLE=1 ;;
@@ -33,7 +37,7 @@ while [ $# -gt 0 ]; do
             shift; BASELINE="${1:-}"
             # 相对路径按运行脚本时的文件夹算（后面会 cd 到别处）
             case "$BASELINE" in /*|"") ;; *) BASELINE="$PWD/$BASELINE" ;; esac ;;
-        -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
         -*) echo "未知的参数：$1" >&2; exit 2 ;;
         *) SCENARIOS+=("$1") ;;
     esac
@@ -121,9 +125,9 @@ for line in open(sys.argv[1]):
 ' "$OUT/prepare.jsonl")
 echo "测试用的文件：$FILES"
 
-FAILED=0
-for s in "${SCENARIOS[@]}"; do
-    echo "场面 $s …"
+# 运行一个场面（startup 量 6 次、startup-file 量 5 次）
+run_scenario() {
+    local s="$1"
     case "$s" in
         startup)
             # 第一次启动慢（系统的缓存还没有），多量几次，摘要里取中间的值
@@ -137,15 +141,43 @@ for s in "${SCENARIOS[@]}"; do
         large5m) run "$s" "$s" 3000 || FAILED=1 ;;
         *) run "$s" "$s" 1500 || FAILED=1 ;;
     esac
+}
+
+FAILED=0
+for s in "${SCENARIOS[@]}"; do
+    echo "场面 $s …"
+    run_scenario "$s"
 done
 
-rm -rf "$APP"
-
+GUARD_FILE="$ROOT/macos/tools/perf/guard.json"
 SUMMARY_ARGS=("$OUT" --goals "$ROOT/macos/tools/perf/goals.json" --commit "$COMMIT")
 [ -n "$BASELINE" ] && SUMMARY_ARGS+=(--baseline "$BASELINE")
 [ "$CHECK" = 1 ] && SUMMARY_ARGS+=(--check)
+[ "$GUARD" = 1 ] && SUMMARY_ARGS+=(--guard "$GUARD_FILE")
 python3 "$ROOT/macos/tools/perf/summarize.py" "${SUMMARY_ARGS[@]}"
 RESULT=$?
+# 回归关卡：超过上限的场面再量一次（一次偶然的慢不算变慢），只查第一次超过的项目
+if [ "$GUARD" = 1 ] && [ "$FAILED" = 0 ] && [ -s "$OUT/guard-failed.txt" ]; then
+    FIRST_OUT="$OUT"
+    OUT="$FIRST_OUT/retry"
+    mkdir -p "$OUT"
+    cp "$FIRST_OUT/machine.txt" "$OUT/" 2>/dev/null
+    echo "有超过上限的项目，再量一次这些场面：$(cut -d' ' -f1 "$FIRST_OUT/guard-failed.txt" | sort -u | tr '\n' ' ')"
+    for s in $(cut -d' ' -f1 "$FIRST_OUT/guard-failed.txt" | sort -u); do
+        case "$s" in
+            startup|startup-file|typing|typing-long|scroll|windows50|large1m|large5m)
+                echo "场面 $s …"
+                run_scenario "$s" ;;
+        esac
+    done
+    python3 "$ROOT/macos/tools/perf/summarize.py" "$OUT" --goals "$ROOT/macos/tools/perf/goals.json" --commit "$COMMIT" \
+        --guard "$GUARD_FILE" --guard-only "$FIRST_OUT/guard-failed.txt"
+    RESULT=$?
+    echo "再量一次的结果：$OUT/summary.md"
+    OUT="$FIRST_OUT"
+fi
+
+rm -rf "$APP"
 echo "结果：$OUT/summary.md"
 [ "$FAILED" = 0 ] || { echo "有的场面没有做完"; exit 1; }
 exit "$RESULT"
