@@ -88,7 +88,8 @@ run() {
     done
     wait "$pid" 2>/dev/null
     grep -a '^\[PERF\] ' "$OUT/$name.log" | sed 's/^\[PERF\] //' >> "$OUT/$name.jsonl"
-    if ! grep -q '"done":true' "$OUT/$name.jsonl" 2>/dev/null; then
+    # 这一次的输出里有没有做完的记号（.jsonl 是好几次的合计，启动量好几次）
+    if ! grep -a '^\[PERF\] ' "$OUT/$name.log" | grep -q '"done":true'; then
         echo "  $name：没有做完（$OUT/$name.log）"
         return 1
     fi
