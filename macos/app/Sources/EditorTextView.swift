@@ -1548,6 +1548,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
     }
 
+    /// 看得见的范围上下各这么多行以内的行还比摘要，更远的忘掉（invalidateChangedRows）
+    static let awayMargin = 16
+
     /// recordDrawnRows 记不下（一次画的行太多）：下一次整个重画
     private var drawnOverflow = false
 
@@ -1570,20 +1573,30 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             bracketHighlightDirty = false
             updateBracketHighlight()
         }
-        // 记着的行太多（滚动了很远）：整个重画一次，从头记
-        let visibleRows = Int(ceil(visible.height / lineHeight)) + 1
+        // 看得见的行和它上下各 awayMargin 行：比摘要。
+        // 更远的还记着的行（滚动出去的）：不比（算摘要要排版，行多了比重画还慢），直接让它重画并忘掉。
+        // 它们现在看不见，滚动回来时才画。离看得见的范围有一段距离，所以让它重画不会连累看得见的行
+        // （AppKit 把要重画的几块包成一个大范围来画：紧挨着画面上边的行和画面下边变了的行一起重画，就成了整个画面）
+        let visibleFirst = Int(floor((visible.minY - topMargin) / lineHeight))
+        let visibleLast = Int(ceil((visible.maxY - topMargin) / lineHeight))
+        let first = visibleFirst - Self.awayMargin, last = visibleLast + Self.awayMargin
         let recorded = drawnRowSignatures.count + drawnStaleRows.count
-        guard recorded <= max(256, visibleRows * 4) else {
+        guard visibleFirst < visibleLast, visibleLast - visibleFirst <= 1024, recorded <= 8192 else {
             needsDisplay = true
             return
         }
         let lineCount = displayLineCount
         var changed = Array(drawnStaleRows)
-        for (r, signature) in drawnRowSignatures where rowSignature(r, lineCount: lineCount) != signature {
-            changed.append(r)
+        var away: [Int] = []
+        for (r, signature) in drawnRowSignatures {
+            if r < first || r >= last {
+                away.append(r)
+            } else if rowSignature(r, lineCount: lineCount) != signature {
+                changed.append(r)
+            }
         }
         changed.sort()
-        guard changed.count * 2 <= max(recorded, visibleRows) else {
+        guard changed.count * 2 <= visibleLast - visibleFirst else {
             needsDisplay = true
             return
         }
@@ -1591,6 +1604,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 只重画光标那一小块的话，紧挨着光标的字的边缘（抗锯齿的那一列点）被重画范围的边切到，
         // Core Graphics 画出来的浓度和整行一起画时差一点（单元测试里差到 15/255），和整个重画时不完全一样
         var redrawRows = Set(changed)
+        redrawRows.formUnion(away)
         var caretRects: [NSRect] = []	// 行的范围以外的光标（不该有；有的话照以前只重画那一块）
         for rect in [drawnCaretRect, caretRect.union(caretDrawRect)] {
             guard let rect else { continue }
