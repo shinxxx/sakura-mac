@@ -171,6 +171,10 @@ jobs:
           python3 macos/tools/store/test_check_store.py -v
           python3 macos/tools/release/test_store_upload.py -v
 
+      # 性能优化第 1 步：性能测量的摘要工具（macos/tools/perf/summarize.py）。测量本身只在真的 Mac 上跑（run-perf.sh）
+      - name: Test performance summary tool
+        run: python3 macos/tools/perf/test_summarize.py -v
+
   # 第 14 步：UTF-16 字符类型（sakura_core/util/wchar16.h）在两个平台上编译并运行测试
   wchar16-test-macos:
     needs: check-encoding

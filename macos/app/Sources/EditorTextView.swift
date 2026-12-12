@@ -1274,8 +1274,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     // MARK: - 绘制
 
+    /// 画了几次（性能测量 PerfBench：输入之后这一帧真的画了没有）
+    static var drawPasses = 0
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        Self.drawPasses &+= 1
         // 整体是文字的背景色。没有行的地方（[EOF] 的下面）行号区域也是这个颜色（原版 DispLineNumber）
         Self.nsColor(textBack).setFill()
         dirtyRect.fill()
