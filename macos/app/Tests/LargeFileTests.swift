@@ -90,11 +90,12 @@ final class LargeFileTests: XCTestCase {
         return a.indices.first { Self.bytes(a[$0]) != Self.bytes(b[$0]) }
     }
 
-    /// 测试自己定的可见范围（不靠窗口实际显示的情况：CI 的机器上 visibleRect 是整个视图）：上面 400 点
-    private static let visibleHeight: CGFloat = 400
+    /// 测试自己定的可见范围（不靠窗口实际显示的情况：CI 的机器上 visibleRect 是整个视图）：上面 8 行
+    /// （按行数定：别的测试改过字体的大小时行高不一样）
+    private var visibleHeight: CGFloat { view.lineHeight * 8 }
 
     private func visibleRows() -> ClosedRange<Int> {
-        let last = min(view.displayLineCount - 1, Int((Self.visibleHeight / view.lineHeight).rounded(.up)))
+        let last = min(view.displayLineCount - 1, Int((visibleHeight / view.lineHeight).rounded(.up)))
         return 0...max(0, last)
     }
 
@@ -102,7 +103,7 @@ final class LargeFileTests: XCTestCase {
         try open("long.cpp", Self.longLine + "\nint tail = 1;\n")
         let length = document.line(at: 0).utf16.count
         XCTAssertGreaterThan(view.displayLineCount, 30, "一行分成很多排版行（原版：折り返さない也在 10240 桁处折）")
-        view.syntaxScanVisibleMaxY = Self.visibleHeight
+        view.syntaxScanVisibleMaxY = visibleHeight
         XCTAssertLessThan(visibleRows().upperBound, view.displayLineCount - 3, "可见范围里只有这一行的前面一部分")
 
         // 开头：只算到画面上最后一个排版行
