@@ -143,8 +143,13 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
     // MARK: - 並べる（Windows 版：左から順に、入りきらないときは次の段）
 
     static func titleWidth(_ title: String) -> CGFloat {
-        ceil((title as NSString).size(withAttributes: [.font: font]).width)
+        // 性能第 4 步：並べるたび（窓口を開く・大きさを変える）に全部の項目の幅を測っていた。字体は決まっているので覚えておく
+        if let width = titleWidths[title] { return width }
+        let width = ceil((title as NSString).size(withAttributes: [.font: font]).width)
+        titleWidths[title] = width
+        return width
     }
+    private static var titleWidths: [String: CGFloat] = [:]
 
     private func layoutRects(width: CGFloat) -> [NSRect] {
         var rects: [NSRect] = []

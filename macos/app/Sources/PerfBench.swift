@@ -44,6 +44,13 @@ enum PerfBench {
         return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : -1
     }
 
+    /// malloc 里正在用的・已经向系统要来的内存（MB）。两个差得多：放掉的内存还留在 malloc 手里，没有还给系统
+    nonisolated static func mallocMB() -> (inUse: Double, allocated: Double) {
+        var stats = malloc_statistics_t()
+        malloc_zone_statistics(nil, &stats)
+        return (Double(stats.size_in_use) / 1_048_576, Double(stats.size_allocated) / 1_048_576)
+    }
+
     /// 进程用掉的 CPU 时间（用户 + 系统），毫秒
     nonisolated static func cpuTimeMs() -> Double {
         var usage = rusage()
@@ -785,6 +792,7 @@ enum PerfBench {
         guard let first = await openOnly(urls[0], name: "windows.first") else { return }
         let memory1 = memoryMB()
         value("windows.memory_1", memory1, unit: "MB")
+        value("windows.malloc_in_use_1", mallocMB().inUse, unit: "MB")
         await foregroundGroup("windows.one", first)
 
         // 一个接一个打开其余的 49 个：总时间、每个的时间、主线程一次最长卡多久（卡住时已经打开的窗口不能用）
@@ -833,11 +841,24 @@ enum PerfBench {
         // 关掉 49 个：内存回来多少
         step("windows.close49")
         let t1 = now()
+        // 关掉后还活着的对象（性能第 4 步：应该是 0。不是 0 就是有东西抓着没放）
+        var closedViews: [() -> EditorTextView?] = [], closedDocuments: [() -> NSDocument?] = [], closedWindows: [() -> NSWindow?] = []
+        for view in views.dropFirst() {
+            closedViews.append { [weak view] in view }
+            closedWindows.append { [weak window = view.window] in window }
+            closedDocuments.append { [weak document = view.window?.windowController?.document as? NSDocument] in document }
+        }
         for view in views.dropFirst() { closeWithoutSaving(view) }
         value("windows.close49", ms(t1, now()))
         views = [first]
         await settle(quiet: 1000)
         value("windows.memory_after_close", memoryMB(), unit: "MB")
+        emit(["name": "windows.alive_after_close.views", "value": closedViews.filter { $0() != nil }.count, "unit": "count"])
+        emit(["name": "windows.alive_after_close.windows", "value": closedWindows.filter { $0() != nil }.count, "unit": "count"])
+        emit(["name": "windows.alive_after_close.documents", "value": closedDocuments.filter { $0() != nil }.count, "unit": "count"])
+        let malloc = mallocMB()
+        value("windows.malloc_in_use_after_close", malloc.inUse, unit: "MB")
+        value("windows.malloc_allocated_after_close", malloc.allocated, unit: "MB")
         await foregroundGroup("windows.after_close", first)
     }
 

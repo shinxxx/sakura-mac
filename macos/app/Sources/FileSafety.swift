@@ -185,7 +185,8 @@ final class FileSafetyAgent: NSObject {
 
     /// 500 ms ごとの呼び出しの数（原版 CEditWnd::m_nTimerCount）
     private(set) var timerCount = 0
-    private var timer: Timer?
+    /// 全 App で一つの 500 ms タイマーに載っている（性能第 4 步）
+    private(set) var isTicking = false
     private var settingsObserver: NSObjectProtocol?
 
     init(document: SakuraDocument) {
@@ -206,17 +207,62 @@ final class FileSafetyAgent: NSObject {
                 self?.reloadAutoSaveParam()
             }
         }
-        guard timer == nil else { return }
-        // 原版 IDT_EDIT（500 ms）。モーダルの間は動かない（.default のみ）
-        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.onEditTimer() }
-        RunLoop.main.add(timer, forMode: .default)
-        self.timer = timer
+        guard !isTicking else { return }
+        isTicking = true
+        Self.ticker.add(self)
     }
+
+    /// 原版 IDT_EDIT（500 ms）。以前は文書ごとにタイマーを一つずつ持っていた：50 個開くと 1 秒に 100 回 App が起こされていた。
+    /// 全 App で一つにして、載っている文書の onEditTimer を順に呼ぶ（性能第 4 步）。文書がなくなったら止める。
+    /// 文書ごとの数え方（timerCount：6 回に 1 回更新を調べる）と自動保存の間隔（PassiveTimer：時計で計る）は以前と同じ
+    final class Ticker {
+        private var agents: [ObjectIdentifier: () -> FileSafetyAgent?] = [:]
+        private var order: [ObjectIdentifier] = []
+        private(set) var timer: Timer?
+
+        var count: Int { agents.count }
+
+        func add(_ agent: FileSafetyAgent) {
+            let id = ObjectIdentifier(agent)
+            guard agents[id] == nil else { return }
+            agents[id] = { [weak agent] in agent }
+            order.append(id)
+            guard timer == nil else { return }
+            // モーダルの間は動かない（.default のみ）
+            let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
+            RunLoop.main.add(timer, forMode: .default)
+            self.timer = timer
+        }
+
+        func remove(_ id: ObjectIdentifier) {
+            guard agents.removeValue(forKey: id) != nil else { return }
+            order.removeAll { $0 == id }
+            if agents.isEmpty {
+                timer?.invalidate()
+                timer = nil
+            }
+        }
+
+        func tick() {
+            // 呼んでいる間に文書が閉じられる（対話框の答えで閉じる等）ことがあるので、先に写しておく
+            for id in order {
+                guard let agent = agents[id]?() else {
+                    remove(id)
+                    continue
+                }
+                agent.onEditTimer()
+            }
+        }
+    }
+
+    static let ticker = Ticker()
 
     /// タイマーを止める（閉じたとき）
     func stop() {
-        timer?.invalidate()
-        timer = nil
+        if isTicking {
+            isTicking = false
+            Self.ticker.remove(ObjectIdentifier(self))
+        }
         if let settingsObserver { NotificationCenter.default.removeObserver(settingsObserver) }
         settingsObserver = nil
     }
@@ -277,7 +323,7 @@ final class FileSafetyAgent: NSObject {
     /// 調べるか（原版 _ToDoChecking）。原版の「排他制御」（nFileShareMode）は見ない：Mac 版はファイルをロックしない
     func toDoChecking() -> Bool {
         guard let document, !isPausing else { return false }
-        guard Ini.common.bool("bCheckFileTimeStamp") else { return false }	// 更新の監視設定
+        guard Ini.cachedCommon("bCheckFileTimeStamp").flatMap({ Int($0) }) ?? 0 != 0 else { return false }	// 更新の監視設定（3 秒ごとに全部の文書が読むので覚えた値で）
         guard watchUpdate != .none else { return false }
         guard Self.isActiveWindow(document.windowControllers.first?.window) else { return false }	// アクティブ？
         guard document.fileURL != nil else { return false }

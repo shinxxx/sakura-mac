@@ -100,4 +100,17 @@ enum Ini {
         commonCache.values[key] = .some(value)
         return value
     }
+
+    /// 覚えた値で読む数・真偽（性能第 4 步：窓口の更新のたびに読むバーの表示設定など）。直し方は Section.int・bool と同じ
+    static func cachedCommonInt(_ key: String) -> Int? {
+        cachedCommon(key).flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+    }
+
+    static func cachedCommonInt(_ key: String, default fallback: Int) -> Int {
+        cachedCommonInt(key) ?? fallback
+    }
+
+    static func cachedCommonBool(_ key: String, default fallback: Bool = false) -> Bool {
+        cachedCommonInt(key).map { $0 != 0 } ?? fallback
+    }
 }

@@ -257,7 +257,27 @@ final class EditorContainerView: NSView {
         }
     }
 
+    /// 性能第 4 步：バーを幾つも付け外しする間は並べ直さず、終わってから 1 回だけ（窓口を開くときバーごとに並べ直していた）
+    func arrangeOnce(_ changes: () -> Void) {
+        arrangeSuspended += 1
+        changes()
+        arrangeSuspended -= 1
+        if arrangeSuspended == 0 && arrangePending {
+            arrange()
+        }
+    }
+    private var arrangeSuspended = 0
+    private var arrangePending = false
+    /// 並べ直した回数（単元测试用）
+    private(set) var arrangeCount = 0
+
     func arrange() {
+        if arrangeSuspended > 0 {
+            arrangePending = true
+            return
+        }
+        arrangePending = false
+        arrangeCount += 1
         arrangeBars()
         let bounds = editorArea
         guard let dock, dock.side.isDocking else {

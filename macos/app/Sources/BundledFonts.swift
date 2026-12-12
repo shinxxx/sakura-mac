@@ -46,6 +46,7 @@ enum BundledFonts {
                 error?.release()
             }
         }
+        if count > 0 { EditorTextView.installedFontNamesCache = nil }	// 性能第 4 步：记下的字体名字作废
         return count
     }
 }
