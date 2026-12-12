@@ -41,6 +41,7 @@
 #include "env/DLLSHAREDATA.h"
 
 #include <atomic>
+#include <map>
 #include <memory>
 #include <memory_resource>
 #include <mutex>
@@ -445,6 +446,26 @@ protected:
 	// テキスト最大幅を記憶（折り返し位置算出に使用）	// 2009.08.28 nasukoji
 	CLayoutInt				m_nTextWidth{ 0 };				// テキスト最大幅の記憶
 	CLayoutInt				m_nTextWidthMaxLine{ 0 };		// 最大幅のレイアウト行
+
+	// Mac 版 性能第 5 步：つないであるレイアウト行の幅（0 以外）ごとの行数。
+	// 最大幅の行を編集するたびに全行を調べ直していた（100 万行で 1 打鍵 12 ms 以上）のを、
+	// 「最大の幅はいくつか・その幅の行が幾つあるか」から同じ結果を早く出すために使う（CalculateTextWidth）。
+	std::map<int, int>		m_widthCounts;
+	std::map<int, int>::iterator m_widthLast{ m_widthCounts.end() };	// 直前に触った幅（同じ幅の行が続くことが多い）
+	CLayoutInt				m_nWidthHintFrom{ -1 };			// 全行調べ直しを頼まれたときに編集された範囲（新しい行番号）
+	CLayoutInt				m_nWidthHintTo{ -1 };
+	void WidthCountAdd( CLayoutInt nWidth );
+	void WidthCountRemove( CLayoutInt nWidth );
+	void WidthCountClear();
+	bool CalculateTextWidthAllFast( CLayoutInt* pnMaxLen, CLayoutInt* pnMaxLineNum );
+public:
+	// 確認用（単体テスト）：早い方法の結果を全行調べた結果と毎回比べる
+	static std::atomic<bool>	s_bWidthSelfCheck;
+	static std::atomic<int>		s_nWidthSelfCheckMismatch;	// 違った回数
+	static std::atomic<int>		s_nWidthFastScan;			// 早い方法で済んだ回数
+	static std::atomic<int>		s_nWidthFullScan;			// 先頭から最後まで調べた行数の合計（早い方法の中）
+	static std::atomic<int>		s_nWidthFallback;			// 数え違いで全行走査に戻った回数（0 のはず）
+protected:
 
 	DISALLOW_COPY_AND_ASSIGN(CLayoutMgr);
 };

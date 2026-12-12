@@ -81,6 +81,7 @@ void CLayoutMgr::Init()
 	m_pLayoutPrevRefer = nullptr;
 	m_nLines = CLayoutInt(0);			/* 全物理行数 */
 	m_nLineTypeBot = COLORIDX_DEFAULT;
+	WidthCountClear();
 
 	// EOFレイアウト位置記憶	//2006.10.07 Moca
 	m_nEOFLine = CLayoutInt(-1);
@@ -347,6 +348,7 @@ void CLayoutMgr::AddLineBottom( CLayout* pLayout )
 	}
 	pLayout->m_pNext = nullptr;
 	m_nLines++;
+	WidthCountAdd( pLayout->GetLayoutWidth() );
 	return;
 }
 
@@ -383,6 +385,7 @@ CLayout* CLayoutMgr::InsertLineNext( CLayout* pLayoutPrev, CLayout* pLayout )
 		pLayout->m_pNext = pLayoutNext;
 	}
 	m_nLines++;
+	WidthCountAdd( pLayout->GetLayoutWidth() );
 	return pLayout;
 }
 
@@ -623,6 +626,7 @@ CLayout* CLayoutMgr::DeleteLayoutAsLogical(
 
 		}
 
+		WidthCountRemove( pLayout->GetLayoutWidth() );
 		pLayout->~CLayout();
 		m_layoutMemRes->deallocate(pLayout, sizeof(CLayout), alignof(CLayout));
 

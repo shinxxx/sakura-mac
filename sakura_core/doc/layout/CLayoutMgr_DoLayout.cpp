@@ -697,6 +697,12 @@ void CLayoutMgr::CalculateTextWidth_Range( const CalTextWidthArg* pctwArg )
 			// 全ラインを走査する
 			nCalTextWidthLinesFrom = -1;
 			nCalTextWidthLinesTo   = -1;
+			// Mac 版 性能第 5 步：編集された範囲（新しい行番号）を覚えておく。最大幅の行がこの中だけにあるなら全行を調べなくて済む
+			{
+				CLayoutInt nEditLines = nInsLineNum + ((pctwArg->nDelLines > 0) ? pctwArg->nDelLines : CLayoutInt(0));
+				m_nWidthHintFrom = pctwArg->ptLayout.y;
+				m_nWidthHintTo   = pctwArg->ptLayout.y + ((nEditLines > 0) ? nEditLines : CLayoutInt(0));
+			}
 		}else if( Int(nInsLineNum) || Int(pctwArg->bInsData) ){		// 追加削除行 または 追加文字列あり
 			// 追加削除行のみを走査する
 			nCalTextWidthLinesFrom = pctwArg->ptLayout.y;
@@ -793,6 +799,10 @@ void CLayoutMgr::_AppendAsMove( CLayoutMgr& other )
 	m_pLayoutBot = other.GetBottomLayout();
 
 	m_nLines += other.GetLineCount();
+	for( const auto& [nWidth, nCount] : other.m_widthCounts ){
+		m_widthCounts[nWidth] += nCount;
+	}
+	m_widthLast = m_widthCounts.end();
 
 	// 所有権が移ったので空っぽにしておく
 	other.Init();

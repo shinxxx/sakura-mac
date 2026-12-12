@@ -3126,4 +3126,19 @@ private:
 	std::unique_ptr<Impl> m_impl;
 };
 
+// ----- 自检（性能第 5 步，单元测试用） -----
+
+/*!
+	排版的「最大宽度」用按宽度计数的表快速算出时，是否每次都和逐行扫描的结果比较。
+	打开后 LayoutSelfCheck().mismatches 应该一直是 0。
+*/
+struct LayoutSelfCheckResult {
+	int mismatches = 0;		//!< 快速方法和逐行扫描结果不同的次数
+	int fastScans = 0;		//!< 用快速方法算的次数
+	int scannedLines = 0;	//!< 快速方法里从头数过的行数的合计
+	int fallbacks = 0;		//!< 计数表不对、退回逐行扫描的次数（应该是 0）
+};
+void SetLayoutSelfCheck(bool enabled);
+LayoutSelfCheckResult LayoutSelfCheck();
+
 } // namespace sakura::core

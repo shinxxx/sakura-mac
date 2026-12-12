@@ -366,3 +366,129 @@ TEST_F(MacLayoutTest, OpenRelayoutsWithTypeSetting)
 	EXPECT_EQ(WrapMethod::SettingWidth, m_doc->GetViewSettings().wrapMethod);
 	EXPECT_EQ((RowList{ u"0123456789", u"ABC↵" }), Rows());
 }
+
+// ---------------------------------------------------------------------------
+// 性能第 5 步：最大宽度用按宽度计数的表快速算出，结果和逐行扫描相同
+// ---------------------------------------------------------------------------
+
+namespace {
+
+//! 「折り返さない」的新文档里同样的文字的宽度（打开时逐行算出来的）
+std::int32_t FreshNoWrapWidth(const Text& text)
+{
+	auto doc = Document::Create();
+	EXPECT_TRUE(doc->SetWrap(WrapMethod::None, 0));
+	EXPECT_EQ(Result::Ok, doc->Replace(Range{ Position{}, doc->EndPosition() }, text));
+	// 整个重新排版（CalculateTextWidth 逐行重算）
+	doc->SetWrap(WrapMethod::SettingWidth, 80);
+	doc->SetWrap(WrapMethod::None, 0);
+	return doc->LayoutWidth();
+}
+
+} // namespace
+
+TEST_F(MacLayoutTest, MaxWidthFastPathMatchesFullScan)
+{
+	SetLayoutSelfCheck(true);
+	const LayoutSelfCheckResult before = LayoutSelfCheck();
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+
+	// 很多行宽度相同（最宽的行有好几行）、偶尔有更宽的
+	std::uint32_t seed = 12345;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	Text text;
+	for (int i = 0; i < 200; i++) {
+		text += Text(8 + rnd(4) * 4, u'a' + static_cast<char16_t>(i % 26));
+		text += u"\n";
+	}
+	SetText(text);
+	EXPECT_EQ(FreshNoWrapWidth(m_doc->GetText()), m_doc->LayoutWidth());
+
+	int undoable = 0;
+	for (int step = 0; step < 1500; step++) {
+		const std::int32_t lines = m_doc->LineCount();
+		const std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(std::max(1, lines))));
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		const std::int32_t col = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len + 1)));
+		switch (rnd(10)) {
+		case 0: case 1: case 2:	// 打字（有时让这一行变成最宽）
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, Text(1 + rnd(3) * rnd(8), u'x')));
+			break;
+		case 3: case 4:	// 删掉几个字
+			if (len > 0) {
+				const std::int32_t from = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len)));
+				const std::int32_t to = std::min(len, from + 1 + static_cast<std::int32_t>(rnd(6)));
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, from }, { line, to } }, u""));
+			}
+			break;
+		case 5:	// 回车
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, u"\n"));
+			break;
+		case 6:	// 和下一行连起来
+			if (line + 1 < lines) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, len }, { line + 1, 0 } }, u""));
+			break;
+		case 7:	// 删掉几行
+			if (line + 1 < lines) {
+				const std::int32_t to = std::min(lines - 1, line + 1 + static_cast<std::int32_t>(rnd(4)));
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { to, 0 } }, u""));
+			}
+			break;
+		case 8:	// 贴进几行（有的很宽）
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } },
+				Text(rnd(40), u'p') + u"\n" + Text(rnd(3) == 0 ? 60 + rnd(30) : rnd(20), u'q') + u"\nr"));
+			break;
+		default:	// 撤销・重做
+			if (undoable > 0 && m_doc->CanUndo()) {
+				ASSERT_EQ(Result::Ok, m_doc->Undo());
+				if (rnd(2) == 0 && m_doc->CanRedo()) ASSERT_EQ(Result::Ok, m_doc->Redo());
+			}
+			break;
+		}
+		undoable++;
+		if (m_doc->LineCount() < 20) {
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ m_doc->EndPosition(), m_doc->EndPosition() }, text));
+		}
+		if (step % 25 == 0 || step > 1450) {
+			ASSERT_EQ(FreshNoWrapWidth(m_doc->GetText()), m_doc->LayoutWidth()) << "step " << step;
+		}
+	}
+	const LayoutSelfCheckResult after = LayoutSelfCheck();
+	SetLayoutSelfCheck(false);
+	EXPECT_EQ(before.mismatches, after.mismatches);
+	EXPECT_EQ(before.fallbacks, after.fallbacks);
+	EXPECT_GT(after.fastScans, before.fastScans + 50) << "编辑最宽的行时用了快速方法";
+}
+
+TEST_F(MacLayoutTest, MaxWidthAfterWrapChangesAndClear)
+{
+	SetLayoutSelfCheck(true);
+	const LayoutSelfCheckResult before = LayoutSelfCheck();
+	SetText(u"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nbb\ncccccccccccccccccccccccccccccc\n");
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+	const std::int32_t wide = m_doc->LayoutWidth();
+	// 折り返す ↔ 折り返さない 来回切换后，表也跟着重建
+	for (int i = 0; i < 3; i++) {
+		ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 10));
+		ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+		EXPECT_EQ(wide, m_doc->LayoutWidth());
+	}
+	// 最宽的两行里删掉第一行：第二行还在，宽度不变
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { 0, 0 }, { 1, 0 } }, u""));
+	EXPECT_EQ(wide, m_doc->LayoutWidth());
+	// 再把剩下的最宽行缩短：宽度变成新的最宽
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { 1, 5 }, { 1, 30 } }, u""));
+	EXPECT_EQ(FreshNoWrapWidth(m_doc->GetText()), m_doc->LayoutWidth());
+	EXPECT_LT(m_doc->LayoutWidth(), wide);
+	// 全部删掉
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u""));
+	EXPECT_EQ(FreshNoWrapWidth(u""), m_doc->LayoutWidth());
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u"xyz"));
+	EXPECT_EQ(FreshNoWrapWidth(u"xyz"), m_doc->LayoutWidth());
+	const LayoutSelfCheckResult after = LayoutSelfCheck();
+	SetLayoutSelfCheck(false);
+	EXPECT_EQ(before.mismatches, after.mismatches);
+	EXPECT_EQ(before.fallbacks, after.fallbacks);
+}

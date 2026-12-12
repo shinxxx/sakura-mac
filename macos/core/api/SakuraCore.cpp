@@ -1977,6 +1977,21 @@ std::optional<CharCodes> Document::GetCharCodes(const LayoutPosition& caret) con
 	return codes;
 }
 
+void SetLayoutSelfCheck(bool enabled)
+{
+	CLayoutMgr::s_bWidthSelfCheck = enabled;
+}
+
+LayoutSelfCheckResult LayoutSelfCheck()
+{
+	LayoutSelfCheckResult r;
+	r.mismatches = CLayoutMgr::s_nWidthSelfCheckMismatch;
+	r.fastScans = CLayoutMgr::s_nWidthFastScan;
+	r.scannedLines = CLayoutMgr::s_nWidthFullScan;
+	r.fallbacks = CLayoutMgr::s_nWidthFallback;
+	return r;
+}
+
 std::int32_t Document::LayoutWidth() const
 {
 	const auto& d = *m_impl;
