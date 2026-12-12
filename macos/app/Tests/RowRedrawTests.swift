@@ -20,8 +20,11 @@ final class RowRedrawTests: XCTestCase {
 
     /// 当作画面的位图（和视图一样大，第 0 行是上端）
     private var screen: CGContext!
-    private var screenVisible = NSRect.zero
+    private var controller: EditorWindowController?
     private var fullCount = 0
+    private var paintCount = 0
+    /// 视图的大小变了、但只重画了一部分的次数
+    private var resizedWithoutFullRedraw = 0
 
     override func setUpWithError() throws {
         _ = TestCore.home
@@ -31,6 +34,11 @@ final class RowRedrawTests: XCTestCase {
     }
 
     override func tearDown() {
+        if let controller {
+            controller.window?.orderOut(nil)
+            window = nil
+        }
+        controller = nil
         window?.close()
         window = nil
         view = nil
@@ -97,35 +105,128 @@ final class RowRedrawTests: XCTestCase {
         context.restoreGState()
     }
 
+    // 画面的模拟（照最严的情况）：位图是整个视图那么大，画过的东西一直留着（AppKit 把画过的留着，滚动回来时不再画）。
+    // valid 记着哪些点是「画好的」：整个重画（needsDisplay = true）时全部作废；App 让重画的范围（setNeedsDisplay(rect)）作废；
+    // 然后把看得见的范围里作废的・从来没画过的部分画上（真的窗口里 AppKit 做的事）。
+    // 所以滚动出去的行变了而 App 没让它重画的话，滚动回来时留着的旧东西会被比较查出来。
+
+    /// 每个点是不是画好的（1：画好的）。和 screen 一样大
+    private var valid: [UInt8] = []
+
+    private func markValid(_ rect: NSRect, _ value: UInt8) {
+        let width = screen.width, height = screen.height
+        let x0 = max(0, Int(rect.minX.rounded(.down))), x1 = min(width, Int(rect.maxX.rounded(.up)))
+        let y0 = max(0, Int(rect.minY.rounded(.down))), y1 = min(height, Int(rect.maxY.rounded(.up)))
+        guard x0 < x1, y0 < y1 else { return }
+        valid.withUnsafeMutableBufferPointer { buffer in
+            for y in y0..<y1 { memset(buffer.baseAddress! + y * width + x0, Int32(value), x1 - x0) }
+        }
+    }
+
+    /// 看得见的范围里还没画好的部分（几个长方形）
+    private func invalidPieces(in visible: NSRect) -> [NSRect] {
+        let width = screen.width, height = screen.height
+        let x0 = max(0, Int(visible.minX.rounded(.down))), x1 = min(width, Int(visible.maxX.rounded(.up)))
+        let y0 = max(0, Int(visible.minY.rounded(.down))), y1 = min(height, Int(visible.maxY.rounded(.up)))
+        var pieces: [NSRect] = []
+        var open: [(runs: [Int], top: Int)] = []	// 正在往下延伸的一组（runs：x 的起点・终点交替）
+        func close(_ bottom: Int) {
+            for group in open {
+                var i = 0
+                while i + 1 < group.runs.count {
+                    pieces.append(NSRect(x: group.runs[i], y: group.top, width: group.runs[i + 1] - group.runs[i], height: bottom - group.top))
+                    i += 2
+                }
+            }
+            open = []
+        }
+        guard x0 < x1, y0 < y1 else { return [] }
+        valid.withUnsafeBufferPointer { buffer in
+            for y in y0..<y1 {
+                var runs: [Int] = []
+                let row = buffer.baseAddress! + y * width
+                // 整行都画好的最常见：先快速看一遍
+                if memchr(row + x0, 0, x1 - x0) != nil {
+                    var x = x0
+                    while x < x1 {
+                        if row[x] == 0 {
+                            let start = x
+                            while x < x1 && row[x] == 0 { x += 1 }
+                            runs.append(start)
+                            runs.append(x)
+                        } else {
+                            x += 1
+                        }
+                    }
+                }
+                if let last = open.last, last.runs == runs { continue }
+                close(y)
+                if !runs.isEmpty { open = [(runs, y)] }
+            }
+        }
+        close(y1)
+        return pieces
+    }
+
+    /// 把看得见的范围里没画好的部分画上
+    private func display(_ visible: NSRect) {
+        let pieces = invalidPieces(in: visible)
+        guard !pieces.isEmpty else { return }
+        // AppKit 有时一块一块地让画，有时把几块合成一次（dirtyRect 是包起来的范围，画的范围剪成那几块）：轮流试
+        paintCount += 1
+        if paintCount % 2 == 0 || pieces.count < 2 || pieces.count > 32 {
+            for rect in pieces { paint(rect, into: screen) }
+        } else {
+            let box = pieces.dropFirst().reduce(pieces[0]) { $0.union($1) }
+            screen.saveGState()
+            screen.clip(to: pieces)
+            view.drawRectsOverride = pieces
+            view.displayIgnoringOpacity(box, in: NSGraphicsContext(cgContext: screen, flipped: true))
+            view.drawRectsOverride = nil
+            screen.restoreGState()
+        }
+        for rect in pieces { markValid(rect, 1) }
+    }
+
     /// 画面从头画一遍（窗口刚显示、整个重画）
     private func resetScreen() {
         screen = makeContext()
-        screenVisible = view.visibleRect
-        paint(screenVisible, into: screen)
+        valid = [UInt8](repeating: 0, count: screen.width * screen.height)
+        display(view.visibleRect)
         fullCount = view.fullInvalidationCount
     }
 
-    /// 操作之后：照 App 让重画的范围画到画面上（滚动后新露出来的部分也画），再和从头画的比较
+    /// 操作之后：照 App 让重画的范围画到画面上（滚动后露出来的、还没画好的部分也画），再和从头画的比较
     @discardableResult
     private func refreshAndCompare(_ what: String, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let visible = view.visibleRect
         let partial = view.fullInvalidationCount == fullCount ? view.lastRedrawRects : nil
-        if let partial, screen.width == Int(view.bounds.width.rounded(.up)), screen.height == Int(view.bounds.height.rounded(.up)) {
-            // 滚动后新露出来的部分（AppKit 会让它重画）
-            if visible != screenVisible {
-                if visible.minX == screenVisible.minX && visible.width == screenVisible.width && visible.intersects(screenVisible) {
-                    if visible.minY < screenVisible.minY {
-                        paint(NSRect(x: visible.minX, y: visible.minY, width: visible.width, height: screenVisible.minY - visible.minY), into: screen)
+        if let partial {
+            // 视图的大小变了但没有整个重画（性能第 3 步）：已经画好的部分留在左上，新增加的部分还什么都没画。
+            // 新增加的部分要 App 自己让它重画：涂成紫红色并当作「画好的」，App 没让它重画的话，比较时就会发现
+            if screen.width != Int(view.bounds.width.rounded(.up)) || screen.height != Int(view.bounds.height.rounded(.up)) {
+                let old = screen!, oldValid = valid
+                let new = makeContext()
+                var newValid = [UInt8](repeating: 1, count: new.width * new.height)
+                if let from = old.data, let to = new.data {
+                    let pixels = to.bindMemory(to: UInt32.self, capacity: new.bytesPerRow / 4 * new.height)
+                    for i in 0..<(new.bytesPerRow / 4 * new.height) { pixels[i] = 0xFFFF_00FF }
+                    let columns = min(old.width, new.width)
+                    oldValid.withUnsafeBufferPointer { source in
+                        newValid.withUnsafeMutableBufferPointer { target in
+                            for y in 0..<min(old.height, new.height) {
+                                memcpy(to + y * new.bytesPerRow, from + y * old.bytesPerRow, columns * 4)
+                                memcpy(target.baseAddress! + y * new.width, source.baseAddress! + y * old.width, columns)
+                            }
+                        }
                     }
-                    if visible.maxY > screenVisible.maxY {
-                        paint(NSRect(x: visible.minX, y: screenVisible.maxY, width: visible.width, height: visible.maxY - screenVisible.maxY), into: screen)
-                    }
-                } else {
-                    paint(visible, into: screen)
                 }
+                screen = new
+                valid = newValid
+                resizedWithoutFullRedraw += 1
             }
-            for rect in partial { paint(rect.intersection(visible), into: screen) }
-            screenVisible = visible
+            for rect in partial { markValid(rect, 0) }
+            display(visible)
             fullCount = view.fullInvalidationCount
         } else {
             resetScreen()
@@ -256,8 +357,9 @@ final class RowRedrawTests: XCTestCase {
         var random = Random(state: 20261212)
         var partial = 0, total = 0
         let typed = ["a", "x", " ", "(", ")", "{", "}", "\"", "/", "*", ";", "日", "本", "\u{3000}", "0", "'"]
-        for step in 0..<400 {
-            let op = random.next(24)
+        var large = false
+        for step in 0..<500 {
+            let op = random.next(29)
             let name: String
             switch op {
             case 0...6:
@@ -291,15 +393,317 @@ final class RowRedrawTests: XCTestCase {
                 view.setMarkedText("日本", selectedRange: NSRange(location: 0, length: 2), replacementRange: notFound)
                 XCTAssertTrue(refreshAndCompare("第 \(step) 步 输入法：转换"))
                 view.insertText("日本", replacementRange: notFound)
-            default:
+            case 23:
                 name = "ブックマーク"
                 view.bookmarkSet(nil)
+            case 24:
+                name = "删 2 行"
+                view.moveToBeginningOfLine(nil)
+                view.moveDownAndModifySelection(nil)
+                view.moveDownAndModifySelection(nil)
+                view.deleteBackward(nil)
+            case 25, 26:
+                name = "行末加长（最宽的行变长）"
+                view.moveToEndOfLine(nil)
+                XCTAssertTrue(refreshAndCompare("第 \(step) 步 到行末"))
+                view.insertText(String(repeating: "wide 0123 ", count: 1 + random.next(4)), replacementRange: notFound)
+            case 27:
+                name = "行末删 8 个字（最宽的行变短）"
+                view.moveToEndOfLine(nil)
+                XCTAssertTrue(refreshAndCompare("第 \(step) 步 到行末"))
+                for _ in 0..<8 {
+                    view.deleteBackward(nil)
+                    XCTAssertTrue(refreshAndCompare("第 \(step) 步 行末 BackSpace"))
+                }
+            default:
+                name = "改窗口的大小"
+                large.toggle()
+                window.setContentSize(large ? NSSize(width: 760, height: 520) : NSSize(width: 640, height: 420))
+                window.contentView?.layoutSubtreeIfNeeded()
             }
             total += 1
             if view.fullInvalidationCount == fullCount && view.lastRedrawRects != nil { partial += 1 }
             if !refreshAndCompare("第 \(step) 步 \(name)") { break }
         }
         XCTAssertGreaterThan(partial * 2, total, "大部分操作只重画几行（\(partial) / \(total)）")
+        XCTAssertGreaterThan(resizedWithoutFullRedraw, 20, "视图的大小变了（回车・删行・最宽的行变长变短）也只重画一部分")
+    }
+
+    // MARK: - 视图的大小变了（性能第 3 步）
+
+    /// 回车（高度变）・最宽的行变长变短（宽度变）：不整个重画，画面和整个重画时一样
+    func testSizeChangeRedrawsOnlyChangedRows() throws {
+        try open("size.cpp", Self.cppText)
+        // 画面下半部分的行（在上半部分回车的话，下面一大半的行都变了，照规则整个重画）
+        let line = view.topVisibleRow + view.viewRowCount - 5
+        view.setCaret(EditorPosition(line: line, column: 4))
+        refreshAndCompare("移动光标")
+        var height = view.frame.height
+        view.insertNewline(nil)
+        XCTAssertGreaterThan(view.frame.height, height, "多了一行，视图变高")
+        XCTAssertEqual(view.fullInvalidationCount, fullCount, "回车：没有整个重画")
+        XCTAssertNotNil(view.lastRedrawRects)
+        refreshAndCompare("回车")
+        height = view.frame.height
+        view.setCaret(EditorPosition(line: line + 1, column: 0))	// 自动缩进的空白前面：BackSpace 并行
+        refreshAndCompare("到行首")
+        view.deleteBackward(nil)
+        XCTAssertLessThan(view.frame.height, height, "少了一行，视图变矮")
+        XCTAssertEqual(view.fullInvalidationCount, fullCount, "并行：没有整个重画")
+        refreshAndCompare("BackSpace 并行")
+        // 最宽的行
+        view.moveToEndOfLine(nil)
+        refreshAndCompare("到行末")
+        view.insertText(String(repeating: "wide ", count: 30), replacementRange: notFound)
+        refreshAndCompare("加长")
+        var width = view.frame.width
+        XCTAssertGreaterThan(width, view.enclosingScrollView?.contentSize.width ?? 0, "这一行比窗口宽")
+        view.insertText("x", replacementRange: notFound)
+        XCTAssertGreaterThan(view.frame.width, width, "最宽的行变长，视图变宽")
+        XCTAssertEqual(view.fullInvalidationCount, fullCount, "最宽的行打字：没有整个重画")
+        XCTAssertEqual(view.lastRedrawnRows?.count, 1)
+        refreshAndCompare("最宽的行打字")
+        width = view.frame.width
+        view.deleteBackward(nil)
+        XCTAssertLessThan(view.frame.width, width, "最宽的行变短，视图变窄")
+        XCTAssertEqual(view.fullInvalidationCount, fullCount, "最宽的行 BackSpace：没有整个重画")
+        refreshAndCompare("最宽的行 BackSpace")
+        // 文档末尾：回车后新增加的部分（下面）
+        view.setCaret(document.endPosition)
+        refreshAndCompare("文档末尾")
+        for i in 0..<5 {
+            view.insertNewline(nil)
+            refreshAndCompare("文档末尾回车 \(i)")
+        }
+        for i in 0..<5 {
+            view.deleteBackward(nil)
+            refreshAndCompare("文档末尾 BackSpace \(i)")
+        }
+        XCTAssertGreaterThan(resizedWithoutFullRedraw, 4)
+    }
+
+    /// 横向滚动出去再回来（真窗口的截图对照里查出的残影）：行首（光标・下划线画在左边）→ 行末（横向滚动，左边滚出去）
+    /// → 上面的行（滚动回来）。滚出去的左边留着旧的光标和下划线的话，这里查得出来
+    func testHorizontalScrollAwayAndBack() throws {
+        try open("hscroll.cpp", Self.cppText)
+        let line = view.topVisibleRow + 12
+        view.setCaret(EditorPosition(line: line, column: 0))
+        refreshAndCompare("移动光标")
+        view.moveToEndOfLine(nil)
+        refreshAndCompare("行末")
+        view.insertText(String(repeating: "wide line 0123456789 ", count: 12), replacementRange: notFound)
+        refreshAndCompare("加长")
+        XCTAssertGreaterThan(view.visibleRect.minX, 200, "横向滚动了")
+        view.moveToBeginningOfLine(nil)
+        XCTAssertTrue(refreshAndCompare("行首（滚动回左边）"))
+        XCTAssertLessThan(view.visibleRect.minX, 100)
+        view.moveToEndOfLine(nil)
+        XCTAssertTrue(refreshAndCompare("行末（左边滚出去）"))
+        XCTAssertGreaterThan(view.visibleRect.minX, 200)
+        XCTAssertEqual(view.fullInvalidationCount, fullCount, "只重画了几行")
+        for i in 0..<6 {
+            view.moveUp(nil)
+            XCTAssertTrue(refreshAndCompare("↑ \(i)（滚动回左边）"))
+        }
+        XCTAssertLessThan(view.visibleRect.minX, 100)
+        // 纵向也一样：光标行滚出去以后光标跳到远处，再滚动回来
+        view.setCaret(EditorPosition(line: line + 3, column: 2))
+        refreshAndCompare("移动光标")
+        view.scrollRow(toTop: line + 40)
+        refreshAndCompare("滚动（光标行滚出去）")
+        view.suppressCaretScroll = true
+        view.setCaret(EditorPosition(line: line + 50, column: 1))
+        view.suppressCaretScroll = false
+        refreshAndCompare("光标跳到看得见的行")
+        view.scrollRow(toTop: max(0, line - 10))
+        XCTAssertTrue(refreshAndCompare("滚动回来"))
+    }
+
+    /// 连按两次回车：每次都让光标的新位置重画（真窗口的截图对照里有一张「连按两次回车后没有光标」，查清不是漏画）。
+    /// 光标亮着（刚输入）时，画面上光标的位置是光标的颜色
+    func testCaretIsRedrawnAfterReturns() throws {
+        try open("caret-return.cpp", Self.cppText)
+        view.setCaret(EditorPosition(line: view.topVisibleRow + view.viewRowCount - 6, column: 4))
+        refreshAndCompare("移动光标")
+        for i in 0..<3 {
+            view.insertNewline(nil)
+            XCTAssertEqual(view.fullInvalidationCount, fullCount, "回车 \(i)：没有整个重画")
+            let caret = view.caretRect
+            let rects = try XCTUnwrap(view.lastRedrawRects)
+            XCTAssertTrue(rects.contains { $0.contains(caret) }, "回车 \(i)：光标的新位置 \(caret) 在重画的范围里：\(rects)")
+            XCTAssertTrue(view.isCaretBlinkOn, "回车 \(i)：刚输入时光标亮着")
+            XCTAssertTrue(refreshAndCompare("回车 \(i)"))
+            // 画面上光标的位置的点：和文字的背景色不一样（光标画上了）
+            let x = Int(caret.minX.rounded(.down)), y = Int(caret.midY)
+            let pixel = screen.data!.load(fromByteOffset: y * screen.bytesPerRow + x * 4, as: UInt32.self)
+            let back = screen.data!.load(fromByteOffset: y * screen.bytesPerRow + (x + 40) * 4, as: UInt32.self)
+            XCTAssertNotEqual(pixel, back, "回车 \(i)：光标画在 (\(x), \(y))")
+        }
+    }
+
+    /// 真的编辑窗口（ルーラー・分割できるペイン付き）
+    private func openController(_ name: String) throws -> EditorWindowController {
+        let url = workDir.appendingPathComponent(name)
+        try Data(Self.cppText.utf8).write(to: url)
+        let document = try XCTUnwrap(EditorDocument())
+        XCTAssertEqual(document.open(path: url.path), .success)
+        let controller = EditorWindowController(document: document)
+        self.controller = controller
+        controller.window?.setFrame(NSRect(x: 100, y: 100, width: 800, height: 600), display: false)
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        window = controller.window
+        view = controller.textView
+        window.makeFirstResponder(view)
+        view.pasteboard = NSPasteboard(name: NSPasteboard.Name("row-redraw-tests-\(UUID().uuidString)"))
+        view.contentDidChange()
+        resetScreen()
+        return controller
+    }
+
+    // MARK: - ルーラー（性能第 3 步）
+
+    /// ルーラー：光标在同一个画面里动时只重画以前和现在的桁那两小块，画出来和整条重画时一样；横向滚动时整条重画
+    func testRulerRedrawsOnlyCaretColumn() throws {
+        _ = try openController("ruler.cpp")
+        let ruler = try XCTUnwrap(view.rulerView)
+        XCTAssertFalse(ruler.isHidden)
+        func makeRulerContext() -> CGContext {
+            let width = max(1, Int(ruler.bounds.width.rounded(.up))), height = max(1, Int(ruler.bounds.height.rounded(.up)))
+            let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            return context
+        }
+        func paintRuler(_ rect: NSRect, into context: CGContext) {
+            let clipped = rect.intersection(ruler.bounds)
+            guard !clipped.isEmpty else { return }
+            context.saveGState()
+            context.clip(to: clipped)
+            ruler.displayIgnoringOpacity(clipped, in: NSGraphicsContext(cgContext: context, flipped: true))
+            context.restoreGState()
+        }
+        view.setCaret(EditorPosition(line: 7, column: 5))
+        var rulerScreen = makeRulerContext()
+        paintRuler(ruler.bounds, into: rulerScreen)
+        var partialCount = 0, fullCount = 0
+        func check(_ what: String, expectPartial: Bool? = nil, _ action: () -> Void) {
+            let before = ruler.fullInvalidationCount
+            action()
+            let partial = ruler.fullInvalidationCount == before && rulerScreen.width == Int(ruler.bounds.width.rounded(.up))
+            if let expectPartial { XCTAssertEqual(partial, expectPartial, "\(what)：只重画光标的桁") }
+            if partial {
+                partialCount += 1
+                for rect in ruler.lastPartialRects { paintRuler(rect, into: rulerScreen) }
+            } else {
+                fullCount += 1
+                rulerScreen = makeRulerContext()
+                paintRuler(ruler.bounds, into: rulerScreen)
+            }
+            let fresh = makeRulerContext()
+            paintRuler(ruler.bounds, into: fresh)
+            let a = rulerScreen.data!.assumingMemoryBound(to: UInt8.self), b = fresh.data!.assumingMemoryBound(to: UInt8.self)
+            let count = rulerScreen.bytesPerRow * rulerScreen.height
+            if let index = (0..<count).first(where: { abs(Int(a[$0]) - Int(b[$0])) > 3 }) {
+                XCTFail("\(what)：ルーラー的 x = \(index % rulerScreen.bytesPerRow / 4)、y = \(index / rulerScreen.bytesPerRow) 和整条重画时不一样。重画的范围：\(ruler.lastPartialRects)")
+                rulerScreen = fresh
+            }
+        }
+        check("→", expectPartial: true) { view.moveRight(nil) }
+        XCTAssertEqual(ruler.lastPartialRects.count, 2, "以前的桁和现在的桁")
+        check("打字", expectPartial: true) { view.insertText("a", replacementRange: notFound) }
+        check("BackSpace", expectPartial: true) { view.deleteBackward(nil) }
+        check("↓", expectPartial: true) { view.moveDown(nil) }
+        check("同一个位置", expectPartial: true) { view.setCaret(view.caret) }
+        XCTAssertEqual(ruler.lastPartialRects.count, 0, "光标没动：什么都不重画")
+        check("回车", expectPartial: true) { view.insertNewline(nil) }
+        check("跳到 30 桁", expectPartial: true) { view.setCaret(EditorPosition(line: 8, column: 30)) }
+        check("TAB", expectPartial: true) { view.insertTab(nil) }
+        // 行号的位数变了（99 → 100 行以上不会在这里发生）、横向滚动：整条重画
+        check("行末加长到窗口外（横向滚动）") {
+            view.moveToEndOfLine(nil)
+            view.insertText(String(repeating: "wide ", count: 40), replacementRange: notFound)
+        }
+        var random = Random(state: 5)
+        for step in 0..<200 {
+            check("第 \(step) 步") {
+                switch random.next(9) {
+                case 0, 1: view.insertText(["a", "日", " ", ")"][random.next(4)], replacementRange: notFound)
+                case 2: view.deleteBackward(nil)
+                case 3: view.moveLeft(nil)
+                case 4: view.moveRight(nil)
+                case 5: view.moveDown(nil)
+                case 6: view.insertNewline(nil)
+                case 7: view.setCaret(EditorPosition(line: random.next(max(1, view.document.lineCount)), column: random.next(90)))
+                default: view.moveToBeginningOfLine(nil)
+                }
+            }
+        }
+        XCTAssertGreaterThan(partialCount, fullCount, "大部分操作只重画光标的桁（\(partialCount) / \(partialCount + fullCount)）")
+    }
+
+    /// 分割窗口：作業中的ペイン只重画变了的行，别的ペイン整个重画
+    func testSplitPanes() throws {
+        let controller = try openController("split.cpp")
+        let document = controller.textView.document
+        XCTAssertTrue(CommandTable.perform(EditorTextView.splitVCode, from: controller.textView))
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        let top = controller.panes[0], bottom = controller.panes[2]
+        XCTAssertTrue(controller.textView === top)
+        view = top
+        window.makeFirstResponder(top)
+        view.contentDidChange()
+        resetScreen()
+        view.setCaret(EditorPosition(line: 7, column: 5))
+        refreshAndCompare("移动光标")
+        var random = Random(state: 31)
+        let typed = ["a", "(", "}", "/", "*", "日", " "]
+        for step in 0..<120 {
+            let otherBefore = bottom.fullInvalidationCount
+            let changeBefore = document.changeCount
+            switch random.next(8) {
+            case 0...2: view.insertText(typed[random.next(typed.count)], replacementRange: notFound)
+            case 3: view.insertNewline(nil)
+            case 4: view.deleteBackward(nil)
+            case 5: view.moveDown(nil)
+            case 6: view.undo(nil)
+            default:
+                view.moveToEndOfLine(nil)
+                view.insertText(String(repeating: "wide ", count: 12), replacementRange: notFound)
+            }
+            if document.changeCount != changeBefore {
+                XCTAssertGreaterThan(bottom.fullInvalidationCount, otherBefore, "第 \(step) 步：文档变了，下面的ペイン整个重画")
+            }
+            if !refreshAndCompare("第 \(step) 步") { break }
+        }
+        XCTAssertGreaterThan(resizedWithoutFullRedraw, 5)
+    }
+
+    /// 窗口的宽度で折り返す：打字・回车・改窗口的大小（宽度变了行会重排）
+    func testWrapAtWindowWidth() throws {
+        let long = String(repeating: "wrap 折り返し text ", count: 40)
+        try open("wrap-window.txt", "first\r\n\(long)\r\n\(long)\r\nlast\r\n" + String(repeating: "line\r\n", count: 40))
+        view.wrapWindowWidth(nil)
+        XCTAssertEqual(view.settings.wrapMethod, .windowWidth)
+        resetScreen()
+        var random = Random(state: 11)
+        var large = false
+        for step in 0..<200 {
+            switch random.next(10) {
+            case 0...2: view.insertText(["a", "あ", " ", "long words "][random.next(4)], replacementRange: notFound)
+            case 3: view.deleteBackward(nil)
+            case 4: view.insertNewline(nil)
+            case 5: view.moveDown(nil)
+            case 6: view.setCaret(document.endPosition)
+            case 7: view.undo(nil)
+            case 8:
+                large.toggle()
+                window.setContentSize(large ? NSSize(width: 520, height: 300) : NSSize(width: 640, height: 420))
+                window.contentView?.layoutSubtreeIfNeeded()
+            default: view.setCaret(EditorPosition(line: random.next(max(1, document.lineCount)), column: random.next(200)))
+            }
+            if !refreshAndCompare("第 \(step) 步") { break }
+        }
     }
 
     /// 折り返した长行、文档末尾（[EOF]）附近的编辑

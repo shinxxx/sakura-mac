@@ -73,11 +73,16 @@ final class EditorRulerView: NSView {
     /// ルーラーの部分の高さ（原版 GetAreaTop）
     static var thickness: CGFloat { rulerHeight + bottomSpace }
 
-    /// 数字の字体（原版：Arial、高さ = 1 − ルーラー高さ の LOGFONT）
+    /// 数字の字体（原版：Arial、高さ = 1 − ルーラー高さ の LOGFONT）。
+    /// 同じ大きさの間は同じものを使う（性能第 3 步：描くたびに NSFont(name:size:) で作ると時間がかかる）
     static func numberFont(height: CGFloat) -> NSFont {
         let size = max(1, height - 1)
-        return NSFont(name: "ArialMT", size: size) ?? NSFont.systemFont(ofSize: size)
+        if let cached = cachedNumberFont, cached.size == size { return cached.font }
+        let font = NSFont(name: "ArialMT", size: size) ?? NSFont.systemFont(ofSize: size)
+        cachedNumberFont = (size, font)
+        return font
     }
+    private static var cachedNumberFont: (size: CGFloat, font: NSFont)?
 
     /// 描く内容（単体テストで目盛りの位置を確かめる）。x はこのビューの座標
     struct Layout {
@@ -132,27 +137,120 @@ final class EditorRulerView: NSView {
                       baseline: (areaLeft, toX, y + 1), ticks: ticks, numbers: numbers, caret: caret)
     }
 
+    // MARK: - 必要な所だけ描き直す（性能第 3 步）
+    //
+    // 以前はキャレットが動くたび・文書が変わるたびにルーラー全体を描き直していた（1 文字打つ時間の 3 割近く）。
+    // キャレットの桁の反転のほかは、目盛りの位置（横スクロール・行番号の幅）・字の幅・ルーラーの大きさ・色・折り返し桁で決まる
+    // （stateKey）。それが前に描いたときと同じなら、キャレットの前の位置と今の位置だけを描き直す。
+
+    /// キャレットのほかの、描く内容を決めるもの
+    private var stateKey: [CGFloat]? {
+        guard let view = textView else { return nil }
+        let settings = view.document.viewSettings
+        let ruler = view.color(.ruler)
+        return [convert(NSPoint(x: view.textOriginX, y: 0), from: view).x, view.charWidth,
+                bounds.minX, bounds.minY, bounds.width, bounds.height, Self.rulerHeight, Self.bottomSpace,
+                settings.wrapMethod == .none ? -1 : CGFloat(max(1, settings.wrapColumns)),
+                CGFloat(ruler.text), CGFloat(ruler.back), CGFloat(view.color(.text).back)]
+    }
+
+    /// 全体を描いたときの stateKey（nil：まだ描いていない）
+    private var drawnKey: [CGFloat]?
+    /// 描いてあるキャレットの桁の範囲
+    private var drawnCaret: NSRect?
+    /// キャレットが動いた（かもしれない）のに、まだ今の位置を調べていない
+    private var caretCheckPending = false
+    /// 全体を描き直すことにした回数・一部だけ描き直すことにした範囲（単体テスト用）
+    private(set) var fullInvalidationCount = 0
+    private(set) var lastPartialRects: [NSRect] = []
+
+    override var needsDisplay: Bool {
+        get { super.needsDisplay }
+        set {
+            if newValue {
+                fullInvalidationCount &+= 1
+                caretCheckPending = false
+                drawnKey = nil
+            }
+            super.needsDisplay = newValue
+        }
+    }
+
+    /// 反転する範囲を描き直す範囲にする（整数の点に広げる。字の幅が整数でないフォントでも欠けない）
+    private static func redrawRect(_ caret: NSRect) -> NSRect {
+        caret.insetBy(dx: -1, dy: 0).integral
+    }
+
+    /// キャレットが動いた（EditorTextView の caret・caretLayoutOverride が変わった）。
+    /// このときは排版のキャッシュが古いことがあるので今の位置は調べない：前に描いた位置だけ描き直すことにして、
+    /// 今の位置は refresh（contentDidChange → updateRuler、または描く直前の viewWillDraw）で調べる
+    func caretMayHaveMoved() {
+        guard !caretCheckPending else { return }
+        guard EditorTextView.partialRedrawEnabled, drawnKey != nil, let old = drawnCaret else {
+            needsDisplay = true
+            return
+        }
+        caretCheckPending = true
+        setNeedsDisplay(Self.redrawRect(old))
+    }
+
+    /// 文書・設定・キャレットが変わったあと：前に描いたときと目盛りが同じならキャレットの所だけ、違えば全体を描き直す
+    func refresh() {
+        caretCheckPending = false
+        lastPartialRects = []
+        guard EditorTextView.partialRedrawEnabled, let key = stateKey, key == drawnKey, let view = textView else {
+            needsDisplay = true
+            return
+        }
+        let caret = caretRect(of: view)
+        guard caret != drawnCaret else { return }
+        var rects: [NSRect] = []
+        if let old = drawnCaret { rects.append(Self.redrawRect(old)) }
+        if let caret { rects.append(Self.redrawRect(caret)) }
+        for rect in rects { setNeedsDisplay(rect) }
+        lastPartialRects = rects
+    }
+
+    override func viewWillDraw() {
+        // caretMayHaveMoved のあと refresh が呼ばれなかったとき：ここで今の位置も描き直す範囲に入れる
+        if caretCheckPending { refresh() }
+        super.viewWillDraw()
+    }
+
+    /// キャレットの桁の反転する範囲（makeLayout の caret と同じ）
+    private func caretRect(of view: EditorTextView) -> NSRect? {
+        let areaLeft = convert(NSPoint(x: view.textOriginX, y: 0), from: view).x
+        let caretX = convert(NSPoint(x: view.caretRect.minX, y: 0), from: view).x
+        guard caretX >= areaLeft && caretX <= bounds.maxX else { return nil }
+        return NSRect(x: caretX + 1, y: 0, width: max(1, view.charWidth - 1), height: max(1, Self.rulerHeight - 1))
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let view = textView, let layout = makeLayout(), let context = NSGraphicsContext.current?.cgContext else { return }
+        if dirtyRect.contains(bounds) { drawnKey = stateKey }
+        drawnCaret = layout.caret
         let ruler = view.color(.ruler)
         EditorTextView.nsColor(ruler.back).setFill()
-        layout.background.fill()
+        layout.background.intersection(dirtyRect).fill()
         if let gap = layout.gapRect {
             EditorTextView.nsColor(view.color(.text).back).setFill()
-            gap.fill()
+            gap.intersection(dirtyRect).fill()
         }
         let fore = EditorTextView.nsColor(ruler.text)
         fore.setFill()
         // ルーラーと本文の境界の線
-        NSRect(x: layout.baseline.from, y: layout.baseline.y, width: max(0, layout.baseline.to - layout.baseline.from), height: 1).fill()
-        // 目盛り（原版 PolyPolyline：(nX, nY) から上端の点の手前まで）
+        NSRect(x: layout.baseline.from, y: layout.baseline.y, width: max(0, layout.baseline.to - layout.baseline.from), height: 1)
+            .intersection(dirtyRect).fill()
+        // 目盛り（原版 PolyPolyline：(nX, nY) から上端の点の手前まで）。描き直す範囲にかかるものだけ
         let bottom = layout.baseline.y - 1
-        for tick in layout.ticks {
+        for tick in layout.ticks where tick.x + 1 > dirtyRect.minX && tick.x < dirtyRect.maxX {
             let top = tick.top + 1
             NSRect(x: tick.x, y: top, width: 1, height: max(0, bottom - top + 1)).fill()
         }
+        // 数字（左の数字の字が描き直す範囲にかかることがあるので、左は広めに取る）
         let attributes: [NSAttributedString.Key: Any] = [.font: Self.numberFont(height: Self.rulerHeight), .foregroundColor: fore]
-        for number in layout.numbers {
+        let numberReach = max(64, Self.rulerHeight * 6)
+        for number in layout.numbers where number.x + numberReach > dirtyRect.minX && number.x - 2 < dirtyRect.maxX {
             (number.text as NSString).draw(at: NSPoint(x: number.x, y: -1), withAttributes: attributes)
         }
         // キャレットの桁を反転（原版 R2_NOTXORPEN）
@@ -230,6 +328,6 @@ extension EditorTextView {
     func updateRuler() {
         guard let scrollView = enclosingScrollView as? EditorPaneScrollView, let ruler = scrollView.rulerView else { return }
         scrollView.rulerThickness = rulerShouldBeVisible ? EditorRulerView.thickness : 0
-        if scrollView.isRulerVisible { ruler.needsDisplay = true }
+        if scrollView.isRulerVisible { ruler.refresh() }
     }
 }
