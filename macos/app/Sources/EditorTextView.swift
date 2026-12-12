@@ -1006,6 +1006,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
     }
 
+    static func sameColors(_ a: [EditorColorSetting], _ b: [EditorColorSetting]) -> Bool {
+        a.count == b.count && !zip(a, b).contains {
+            $0.text != $1.text || $0.back != $1.back || $0.display != $1.display || $0.bold != $1.bold || $0.underline != $1.underline
+        }
+    }
+
     func color(_ index: EditorColorIndex) -> EditorColorSetting {
         index.rawValue < colors.count ? colors[index.rawValue] : document.color(for: index)
     }
@@ -1295,13 +1301,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             bracketHighlightDirty = false
             updateBracketHighlight()
         }
-        let first = rowIndex(atY: dirtyRect.minY)
-        let last = min(displayLineCount, Int((dirtyRect.maxY - topMargin) / lineHeight) + 1)
+        // 上下各多画一行（只画进 dirtyRect 的部分）：比行高的字形（代わりのフォント的字、叠在一起的记号）伸到邻行的部分，
+        // 只重画几行时也和整个重画时一样（性能第 2 步）
+        let lineCount = displayLineCount
+        let first = max(0, rowIndex(atY: dirtyRect.minY) - 1)
+        let last = min(lineCount, Int((dirtyRect.maxY - topMargin) / lineHeight) + 2)
         if first < last {
             for r in first..<last {
                 drawRow(r, context: context, minX: dirtyRect.minX, maxX: dirtyRect.maxX)
             }
         }
+        recordDrawnRows(dirtyRect, lineCount: lineCount)
 
         // 第 70 步（差異表 36〜38）：[EOF] より下の行の背景、ノート線・指定桁縦線・折り返し桁縦線（原版は画面の下まで 1 行ずつ描く）
         fillRowsBelowText(dirtyRect)
@@ -1324,9 +1334,213 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let color = Self.nsColor(caretColor)
             // 第 72 步（差異表 16）：MS-DOS 風のカーソル形状
             (overwriteCaretWidth == nil && !isDosCaret ? color : color.withAlphaComponent(0.5)).setFill()
-            caretDrawRect.fill()
+            let rect = caretDrawRect
+            rect.fill()
+            if recordsDrawnRows { drawnCaretRect = rect }
         }
         drawTextDropIndicator()	// 第 72 步（差異表 22）
+    }
+
+    // MARK: - 只重画变了的行（性能第 2 步）
+    //
+    // 以前每按一键、每动一次光标都把看得见的行全部重画（约 13 ms，几乎就是一帧）。
+    // 现在：draw 画完一整行时记下那一行「画出来的样子」的摘要（rowSignature：drawRow 用到的全部东西），
+    // 打字・移动光标之后（contentDidChange(redrawAll: false)）把现在的摘要和记下的比，只让不一样的行重画。
+    // 行以外的东西（光标、カーソル位置縦線、背景画像、行的位置・大小）变了时照旧整个重画。
+
+    /// 关掉时和以前一样每次整个重画（单元测试用来对照）
+    static var partialRedrawEnabled = true
+    /// draw 是否记下画了的行。不是画到画面（cacheDisplay 等）时关掉
+    var recordsDrawnRows = true
+    /// 画在画面上的行的摘要（行 → 摘要）。没有记的行每次都重画
+    private var drawnRowSignatures: [Int: Int] = [:]
+    /// 画的时候行的位置・大小（变了就整个重画）
+    private var drawnGeometry: [CGFloat] = []
+    /// 画在画面上的光标的位置
+    private var drawnCaretRect: NSRect?
+    /// 上一次 contentDidChange(redrawAll: false) 让哪些行重画（nil：整个。单元测试・性能测量用）
+    private(set) var lastRedrawnRows: [Int]?
+    /// 同上，让重画的范围（nil：整个）
+    private(set) var lastRedrawRects: [NSRect]?
+
+    /// 整个重画的次数（needsDisplay = true。单元测试用）
+    private(set) var fullInvalidationCount = 0
+    override var needsDisplay: Bool {
+        get { super.needsDisplay }
+        set {
+            if newValue { fullInvalidationCount &+= 1 }
+            super.needsDisplay = newValue
+        }
+    }
+
+    private var rowGeometry: [CGFloat] {
+        [gutterWidth, textOriginX, lineHeight, charWidth, topMargin, bounds.width]
+    }
+
+    /// 已经画好留着的范围（看得见的部分和滚动用预先画好的部分）
+    private var backedRect: NSRect {
+        var rect = visibleRect
+        let prepared = preparedContentRect
+        if prepared.minY.isFinite, prepared.height.isFinite, prepared.minX.isFinite, prepared.width.isFinite, !prepared.isEmpty {
+            rect = rect.union(prepared)
+        }
+        return rect.intersection(bounds)
+    }
+
+    /// 比这个长的排版行、比 rowSignatureMaxLineLength 长的逻辑行的排版行不算摘要，每次都重画
+    /// （一行 200 万字时，算整行的摘要・整个逻辑行的颜色比画看得见的部分慢得多）
+    static let rowSignatureMaxLength = 4096
+    static let rowSignatureMaxLineLength = 65536
+
+    /// 一行画出来的样子的摘要：drawRow（和 fillRowsBelowText）用到的东西全部算进去。两次的摘要相同，画出来就相同。
+    /// nil：不算摘要的行（很长的排版行），每次都重画
+    func rowSignature(_ r: Int, lineCount: Int) -> Int? {
+        var h = Hasher()
+        h.combine(rowBackColor(r))
+        guard r < lineCount else { return h.finalize() }	// 文档的行的下面：只有行的背景色
+        let current = row(r)
+        if current.text.length > Self.rowSignatureMaxLength { return nil }
+        if current.isLayoutLine && lineLength(current.start.line) > Self.rowSignatureMaxLineLength { return nil }
+        h.combine(current.isLayoutLine)
+        h.combine(current.start.line)
+        h.combine(current.start.column)
+        h.combine(current.eol.rawValue)
+        h.combine(isWrapped(r))
+        let length = current.text.length
+        h.combine(length)
+        if length > 0 {
+            var buffer = [unichar](repeating: 0, count: length)
+            current.text.getCharacters(&buffer, range: NSRange(location: 0, length: length))
+            buffer.withUnsafeBytes { h.combine(bytes: $0) }
+        }
+        current.xs.withUnsafeBytes { h.combine(bytes: $0) }
+        // 颜色（色分け・検索文字列・対括弧）
+        let marks = charColors(row: r)
+        h.combine(marks.count)
+        for mark in marks {
+            if let mark {
+                h.combine(mark.text)
+                h.combine(mark.back)
+                h.combine((mark.display ? 1 : 0) | (mark.bold ? 2 : 0) | (mark.underline ? 4 : 0) | 8)
+            } else {
+                h.combine(0)
+            }
+        }
+        // 选择范围
+        if let indices = selectedIndices(row: r) {
+            h.combine(indices.range.lowerBound)
+            h.combine(indices.range.upperBound)
+            h.combine(indices.eol)
+        } else {
+            h.combine(-1)
+        }
+        if let box = boxSelection, r >= box.top && r <= box.bottom {
+            h.combine(box.left)
+            h.combine(box.right)
+        }
+        // 行号
+        if current.isLayoutLine {
+            let (info, markBar) = lineNumberColor(line: current.start.line)
+            h.combine(info.text)
+            h.combine(info.back)
+            h.combine((info.display ? 1 : 0) | (info.bold ? 2 : 0) | (info.underline ? 4 : 0) | (markBar ? 8 : 0))
+            h.combine(document.diffMark(current.start.line))
+        }
+        // 光标所在的行：カーソル行アンダーライン、未确定文字
+        let c = caretRowAndIndex
+        if r == c.row {
+            h.combine(hasSelection)
+            if hasMarkedText() {
+                h.combine(c.index)
+                h.combine(markedText.string)
+                h.combine(markedWidth)
+                h.combine(markedSelection.location)
+                h.combine(markedSelection.length)
+                for segment in markedSegments() {
+                    h.combine(segment.location)
+                    h.combine(segment.length)
+                }
+            }
+        }
+        return h.finalize()
+    }
+
+    /// draw 的最后：记下这次整行都画了的行
+    private func recordDrawnRows(_ dirtyRect: NSRect, lineCount: Int) {
+        guard recordsDrawnRows, !isMiniMapRenderer, lineHeight > 0, dirtyRect.minY.isFinite, dirtyRect.height.isFinite else { return }
+        let geometry = rowGeometry
+        if geometry != drawnGeometry {
+            drawnGeometry = geometry
+            drawnRowSignatures.removeAll()
+        }
+        var rects: UnsafePointer<NSRect>?
+        var count = 0
+        getRectsBeingDrawn(&rects, count: &count)
+        let drawn: [NSRect] = count > 0 && rects != nil ? Array(UnsafeBufferPointer(start: rects, count: count)) : [dirtyRect]
+        let backed = backedRect.union(dirtyRect.intersection(bounds))
+        let first = max(0, Int(floor((dirtyRect.minY - topMargin) / lineHeight)))
+        let last = Int(ceil((dirtyRect.maxY - topMargin) / lineHeight))
+        guard first < last, last - first <= 4096 else { return }
+        for r in first..<last {
+            let rowRect = NSRect(x: backed.minX, y: lineTop(r), width: backed.width, height: lineHeight).intersection(backed)
+            guard !rowRect.isEmpty, drawn.contains(where: { $0.contains(rowRect) }) else { continue }
+            drawnRowSignatures[r] = rowSignature(r, lineCount: lineCount)	// nil 时不记（每次都重画）
+        }
+    }
+
+    /// 打字・移动光标之后：只让画出来会不一样的行重画
+    private func invalidateChangedRows() {
+        lastRedrawnRows = nil
+        lastRedrawRects = nil
+        let backed = backedRect
+        guard Self.partialRedrawEnabled, window != nil, !isMiniMapRenderer, lineHeight > 0,
+              backed.minY.isFinite, backed.height.isFinite, backed.minX.isFinite, backed.width.isFinite, !backed.isEmpty,
+              rowGeometry == drawnGeometry,
+              !color(.cursorColumnLine).display,	// カーソル位置縦線は全部の行にかかる
+              textDropPosition == nil,
+              Self.backgroundImage(settings.backgroundImagePath) == nil else {
+            needsDisplay = true
+            return
+        }
+        if bracketHighlightDirty {
+            bracketHighlightDirty = false
+            updateBracketHighlight()
+        }
+        let lineCount = displayLineCount
+        let first = max(0, Int(floor((backed.minY - topMargin) / lineHeight)))
+        let last = Int(ceil((backed.maxY - topMargin) / lineHeight))
+        guard first < last, last - first <= 1024 else {
+            needsDisplay = true
+            return
+        }
+        var changed: [Int] = []
+        for r in first..<last {
+            if let signature = rowSignature(r, lineCount: lineCount), drawnRowSignatures[r] == signature { continue }
+            changed.append(r)
+        }
+        if drawnRowSignatures.count > (last - first) * 2 {
+            drawnRowSignatures = drawnRowSignatures.filter { $0.key >= first && $0.key < last }
+        }
+        guard changed.count * 2 <= last - first else {
+            needsDisplay = true
+            return
+        }
+        // 变了的行和它上下的行（伸到邻行的字形）
+        var rects: [NSRect] = []
+        var i = 0
+        while i < changed.count {
+            var j = i
+            while j + 1 < changed.count && changed[j + 1] <= changed[j] + 3 { j += 1 }
+            let top = lineTop(changed[i] - 1), bottom = lineTop(changed[j] + 2)
+            rects.append(NSRect(x: backed.minX, y: top, width: backed.width, height: bottom - top))
+            i = j + 1
+        }
+        // 光标：以前画着的地方和现在的地方
+        if let old = drawnCaretRect { rects.append(old.insetBy(dx: -1, dy: -1)) }
+        rects.append(caretRect.union(caretDrawRect).insetBy(dx: -1, dy: -1))
+        for rect in rects { setNeedsDisplay(rect) }
+        lastRedrawnRows = changed
+        lastRedrawRects = rects
     }
 
     /// 第 60 步：ミニマップの絵（MiniMap.swift が縮小した座標系で呼ぶ）。rect はこのビューの座標。
@@ -2036,7 +2250,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 文档的文字、排版、设置变了：清除缓存，重新计算大小。
     /// keepCaches：只是光标、未确定文字变了时，文档没有变（changeCount 相同）就留着缓存
     /// （第 36 步：超长行里每次移动光标都重新计算整行的颜色会很慢）
-    func contentDidChange(keepCaches: Bool = false) {
+    /// redrawAll：false 时只重画变了的行（打字・移动光标・未确定文字。见 invalidateChangedRows）
+    func contentDidChange(keepCaches: Bool = false, redrawAll: Bool = true) {
         let cachesCleared = !keepCaches || cachedChangeCount != document.changeCount
         if cachesCleared {
             rowCache.removeAll()
@@ -2059,15 +2274,24 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 第 60 步：分割したほかのペイン・ミニマップも新しい文書で描き直す（原版 CEditWnd::RedrawAllViews）
             if cachesCleared { paneController?.paneContentDidChange(self) }
         }
+        let oldColors = colors
         reloadColors()
         // 滚动到头时露出的部分也是文字的背景色
-        enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
+        let background = Self.nsColor(textBack)
+        if enclosingScrollView?.backgroundColor != background { enclosingScrollView?.backgroundColor = background }
         updateRuler()	// 第 66 步：ルーラー
         restartCaretBlink()
+        let oldSize = frame.size
         fitFrameToContent()
         if !suppressCaretScroll { scrollCaretToVisible() }
         bracketHighlightDirty = true
-        needsDisplay = true
+        if redrawAll || frame.size != oldSize || !Self.sameColors(oldColors, colors) {
+            lastRedrawnRows = nil
+            lastRedrawRects = nil
+            needsDisplay = true
+        } else {
+            invalidateChangedRows()
+        }
         inputContext?.invalidateCharacterCoordinates()
         // アウトライン解析の選択はキャレットに付いていく（原版 CCaret::ShowCaretPosInfo → NotifyCaretMovement）
         if let outlinePanel {
@@ -2257,7 +2481,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         preferredX = nil
         caretAtLineEnd = false
         clearSelection()
-        contentDidChange()
+        contentDidChange(redrawAll: false)
         if macroBatchDepth > 0 { return }	// 第 72 步：マクロが終わってから
         onChange?()
     }
@@ -2295,7 +2519,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         caretAtLineEnd = atLineEnd
         if !keepPreferredX { preferredX = nil }
         if !extendingSelection { clearSelection() }
-        contentDidChange(keepCaches: true)
+        contentDidChange(keepCaches: true, redrawAll: false)
     }
 
     /// 选择范围扩展中（Shift+方向键等）：移动光标时不取消选择
@@ -3650,7 +3874,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let length = markedText.length
         let location = min(max(0, selectedRange.location), length)
         markedSelection = NSRange(location: location, length: min(selectedRange.length, length - location))
-        contentDidChange(keepCaches: true)
+        contentDidChange(keepCaches: true, redrawAll: false)
     }
 
     /// 再変換的确定（第 57 步）：撤销输入法删掉原来文字的那一步，再把原来的文字换成 text（撤销一次回到原来）。

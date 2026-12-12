@@ -209,6 +209,9 @@ void CLayoutMgr::SetLayoutInfo(
 
 	@param nLineNum [in] 物理行番号 (0～)
 */
+//! 先頭・末尾からこの行数以内の行を探したときは、参照キャッシュ（m_pLayoutPrevRefer）を動かさない
+static const int PREVREFER_KEEP_LINES = 256;
+
 const CLayout* CLayoutMgr::SearchLineByLayoutY(
 	CLayoutInt nLineLayout
 ) const
@@ -269,8 +272,13 @@ const CLayout* CLayoutMgr::SearchLineByLayoutY(
 			pLayout = m_pLayoutTop;
 			while( nullptr != pLayout ){
 				if( nLineNum == nCount ){
-					m_pLayoutPrevRefer = pLayout;
-					m_nPrevReferLine = nLineNum;
+					// 先頭のすぐ近くの行は先頭からたどってもすぐなので、参照キャッシュは動かさない。
+					// （ファイルの途中を編集中に先頭・末尾の行を見るたびにキャッシュが端へ移り、
+					//   次に編集中の行を探すとき端から数十万行たどることになるのを防ぐ）
+					if( m_pLayoutPrevRefer == nullptr || nLineNum >= CLayoutInt(PREVREFER_KEEP_LINES) ){
+						m_pLayoutPrevRefer = pLayout;
+						m_nPrevReferLine = nLineNum;
+					}
 					return pLayout;
 				}
 				pLayout = pLayout->GetNextLayout();
@@ -281,8 +289,11 @@ const CLayout* CLayoutMgr::SearchLineByLayoutY(
 			pLayout = m_pLayoutBot;
 			while( nullptr != pLayout ){
 				if( nLineNum == nCount ){
-					m_pLayoutPrevRefer = pLayout;
-					m_nPrevReferLine = nLineNum;
+					// 末尾のすぐ近くの行も同じ
+					if( m_pLayoutPrevRefer == nullptr || m_nLines - nLineNum > CLayoutInt(PREVREFER_KEEP_LINES) ){
+						m_pLayoutPrevRefer = pLayout;
+						m_nPrevReferLine = nLineNum;
+					}
 					return pLayout;
 				}
 				pLayout = pLayout->GetPrevLayout();
