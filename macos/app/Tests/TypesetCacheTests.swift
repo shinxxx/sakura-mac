@@ -1,0 +1,279 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import EditorBridge
+import XCTest
+
+/// 性能第 6 步：排好的行的缓存、行号和 TAB 記号的新画法。
+/// 画出来的每个点都必须和原来的画法（每次重新排、NSString.draw）相同。
+final class TypesetCacheTests: XCTestCase {
+    private var window: NSWindow!
+    private var view: EditorTextView!
+    private var document: EditorDocument { view.document }
+    private var overrides: [TypeColorOverride] = []
+    private var workDir: URL!
+
+    override func setUpWithError() throws {
+        _ = TestCore.home
+        _ = NSApplication.shared
+        workDir = FileManager.default.temporaryDirectory.appendingPathComponent("typeset-cache-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+        EditorTextView.typesetCacheEnabled = true
+        EditorTextView.clearTypesetCache()
+    }
+
+    override func tearDown() {
+        for override in overrides.reversed() { override.restore(document) }
+        overrides = []
+        window?.close()
+        window = nil
+        view = nil
+        EditorTextView.typesetCacheEnabled = true
+        EditorTextView.clearTypesetCache()
+        try? FileManager.default.removeItem(at: workDir)
+    }
+
+    private func open(_ name: String, _ text: String) throws {
+        let url = workDir.appendingPathComponent(name)
+        try Data(text.utf8).write(to: url)
+        let document = try XCTUnwrap(EditorDocument())
+        XCTAssertEqual(document.open(path: url.path), .success)
+        window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 640, height: 420),
+                          styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 640, height: 420))
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = true
+        view = EditorTextView(document: document)
+        view.pasteboard = NSPasteboard(name: NSPasteboard.Name("typeset-cache-tests-\(UUID().uuidString)"))
+        scrollView.documentView = view
+        window.contentView = scrollView
+        window.makeFirstResponder(view)
+        view.contentDidChange()
+    }
+
+    private static let text: String = {
+        var lines: [String] = ["#include <stdio.h>", "", "/* 最初のコメント", " * 二行目 the quick brown fox", " */"]
+        for i in 0..<150 {
+            lines.append("static int calc\(i)(int value, const char* name)\t// 計算 \(i)")
+            lines.append("{")
+            lines.append("\tint result = value * \(i) + 42;\t/* 結果 */")
+            lines.append("\tif (result > 1000 && name[0] != 'x') { result -= (int)sizeof(name); }")
+            lines.append("\t\tprintf(\"result = %d, 名前 = %s\\n\", result, name);\u{3000}// 全角空白 ｶﾀｶﾅ")
+            lines.append("  \treturn result;   // 汉字 한글 ↔ ▶ × α “ ” ─ 𠮷 é")
+            lines.append("}")
+            lines.append("")
+        }
+        return lines.joined(separator: "\r\n") + "\r\n"
+    }()
+
+    /// 看得见的范围画成位图（scale：1 倍・2 倍的屏幕）
+    private func render(scale: CGFloat) -> [UInt8] {
+        let rect = view.visibleRect
+        let width = Int((rect.width * scale).rounded(.up)), height = Int((rect.height * scale).rounded(.up))
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: 0, y: rect.height)
+        context.scaleBy(x: 1, y: -1)
+        context.translateBy(x: -rect.minX, y: -rect.minY)
+        view.displayIgnoringOpacity(rect, in: NSGraphicsContext(cgContext: context, flipped: true))
+        return Array(UnsafeBufferPointer(start: context.data!.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
+    }
+
+    /// 新画法（缓存：第一次・第二次）和原来的画法比较
+    private func assertSameAsOriginal(_ message: String, file: StaticString = #filePath, line: UInt = #line) {
+        for scale in [CGFloat(1), 2] {
+            EditorTextView.typesetCacheEnabled = false
+            let original = render(scale: scale)
+            EditorTextView.typesetCacheEnabled = true
+            EditorTextView.clearTypesetCache()
+            let first = render(scale: scale)
+            let second = render(scale: scale)
+            XCTAssertTrue(original.contains { $0 != original[0] }, "画了东西", file: file, line: line)
+            XCTAssertTrue(first == original, "\(message)：第一次（\(scale) 倍）和原来的画法不同 \(Self.difference(first, original))", file: file, line: line)
+            XCTAssertTrue(second == original, "\(message)：用缓存（\(scale) 倍）和原来的画法不同 \(Self.difference(second, original))", file: file, line: line)
+        }
+    }
+
+    private static func difference(_ a: [UInt8], _ b: [UInt8]) -> String {
+        guard a.count == b.count else { return "大小不同" }
+        var count = 0
+        for i in stride(from: 0, to: a.count, by: 4) where a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2] { count += 1 }
+        return "\(count) 个点"
+    }
+
+    private func setColor(_ name: String, _ value: String) {
+        overrides.append(TypeColorOverride(document: document, name: name, value: value))
+        view.typeSettingsReloaded()
+    }
+
+    private func scroll(toRow row: Int) {
+        view.scroll(NSPoint(x: 0, y: CGFloat(row) * view.lineHeight))
+        view.enclosingScrollView?.reflectScrolledClipView(view.enclosingScrollView!.contentView)
+    }
+
+    // MARK: - 逐点相同
+
+    /// 默认的设置：各个滚动位置、有选择、打字以后
+    func testPixelsSameAsOriginalDrawing() throws {
+        try open("pixels.cpp", Self.text)
+        assertSameAsOriginal("开头")
+        for row in [3, 40, 41, 200, 777] {
+            scroll(toRow: row)
+            assertSameAsOriginal("第 \(row) 行")
+        }
+        // 半行的位置（滚轮、触控板）
+        view.scroll(NSPoint(x: 0, y: 123.5))
+        assertSameAsOriginal("半行")
+        view.scroll(NSPoint(x: 37, y: 300))
+        assertSameAsOriginal("横向滚动")
+        // 选择、改过的行（行号粗体）
+        scroll(toRow: 0)
+        view.setCaret(EditorPosition(line: 6, column: 3))
+        for _ in 0..<5 { view.moveDownAndModifySelection(nil) }
+        assertSameAsOriginal("选择")
+        view.insertText("abc\tあ x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        view.insertNewline(nil)
+        assertSameAsOriginal("打字以后")
+    }
+
+    /// 记号：半角空白、TAB 的各种表示、行号的下划线・粗体、各种换行符
+    func testPixelsSameWithMarksAndLineNumberStyles() throws {
+        try open("marks.cpp", Self.text + "a\rb\nc\r\n")
+        setColor("SPC", "1,0,808080,fffbf0,0")
+        assertSameAsOriginal("半角空白")
+        setColor("LNO", "1,1,0000ff,efefef,1")
+        assertSameAsOriginal("行号：粗体＋下划线")
+        setColor("LNO", "1,1,0000ff,efefef,0")
+        assertSameAsOriginal("行号：粗体")
+        setColor("TAB", "1,1,ff8000,fffbf0,0")
+        assertSameAsOriginal("TAB：粗体的颜色设置")
+        scroll(toRow: view.displayLineCount)
+        assertSameAsOriginal("末尾（EOF、各种换行符）")
+        // TAB 表示文字列里有这个字体没有的字、非 ASCII 的字：仍然照原来的画法
+        let section = "Types(\(document.typeIndex))"
+        let saved = EditorCore.commonSetting(section: section, key: "szTabViewString")
+        defer {
+            if let saved { _ = EditorCore.setCommonSetting(saved, section: section, key: "szTabViewString") }
+            _ = document.applyTypeSettingChange(document.typeIndex)
+        }
+        for string in ["»→あ>    ", ">-------", "|   .   "] {
+            _ = EditorCore.setCommonSetting(string, section: section, key: "szTabViewString")
+            _ = document.applyTypeSettingChange(document.typeIndex)
+            view.typeSettingsReloaded()
+            XCTAssertEqual(view.settings.tabString, string)
+            scroll(toRow: 5)
+            assertSameAsOriginal("TAB 表示文字列 \(string)")
+        }
+    }
+
+    /// 别的字体、字号
+    func testPixelsSameWithOtherFonts() throws {
+        defer {
+            EditorTextView.resetFont()
+            NotificationCenter.default.post(name: EditorTextView.fontDidChangeNotification, object: nil)
+        }
+        try open("fonts.cpp", Self.text)
+        for (name, size) in [("Menlo", CGFloat(9)), ("Monaco", 13), ("Courier New", 14), ("Hiragino Sans", 12), ("Menlo", 20)] {
+            guard let font = NSFont(name: name, size: size) else { continue }
+            EditorTextView.setFont(font)
+            scroll(toRow: 2)
+            assertSameAsOriginal("\(name) \(size)")
+        }
+    }
+
+    /// ルーラーの数字
+    func testRulerPixelsSameAsOriginalDrawing() throws {
+        let url = workDir.appendingPathComponent("ruler.cpp")
+        try Data(Self.text.utf8).write(to: url)
+        let document = try XCTUnwrap(EditorDocument())
+        XCTAssertEqual(document.open(path: url.path), .success)
+        let controller = EditorWindowController(document: document)
+        defer { controller.window?.orderOut(nil) }
+        controller.window?.setFrame(NSRect(x: 100, y: 100, width: 900, height: 500), display: false)
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        let textView = try XCTUnwrap(controller.textView)
+        let ruler = try XCTUnwrap(textView.rulerView)
+        XCTAssertFalse(ruler.isHidden)
+        func renderRuler(scale: CGFloat) -> [UInt8] {
+            let width = Int((ruler.bounds.width * scale).rounded(.up)), height = Int((ruler.bounds.height * scale).rounded(.up))
+            let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.scaleBy(x: scale, y: scale)
+            context.translateBy(x: 0, y: ruler.bounds.height)
+            context.scaleBy(x: 1, y: -1)
+            ruler.displayIgnoringOpacity(ruler.bounds, in: NSGraphicsContext(cgContext: context, flipped: true))
+            return Array(UnsafeBufferPointer(start: context.data!.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
+        }
+        for (step, x) in [CGFloat(0), 37, 250].enumerated() {
+            textView.scroll(NSPoint(x: x, y: 0))
+            textView.setCaret(EditorPosition(line: 7, column: 3 + step * 4))
+            for scale in [CGFloat(1), 2] {
+                EditorTextView.typesetCacheEnabled = false
+                let original = renderRuler(scale: scale)
+                EditorTextView.typesetCacheEnabled = true
+                EditorTextView.clearTypesetCache()
+                XCTAssertTrue(original.contains { $0 != original[0] })
+                XCTAssertTrue(renderRuler(scale: scale) == original, "横向 \(x)、\(scale) 倍：第一次")
+                XCTAssertTrue(renderRuler(scale: scale) == original, "横向 \(x)、\(scale) 倍：用缓存")
+                XCTAssertGreaterThan(EditorTextView.typesetCacheHits, 0)
+            }
+        }
+    }
+
+    // MARK: - 缓存
+
+    /// 滚动一行：只有新露出来的行重新排，别的行用缓存
+    func testScrollingReusesTypesetLines() throws {
+        try open("reuse.cpp", Self.text)
+        _ = render(scale: 1)
+        let rows = Int((view.visibleRect.height / view.lineHeight).rounded(.up))
+        var hits = EditorTextView.typesetCacheHits, misses = EditorTextView.typesetCacheMisses
+        scroll(toRow: 1)
+        _ = render(scale: 1)
+        XCTAssertGreaterThanOrEqual(EditorTextView.typesetCacheHits - hits, rows / 2, "大部分的行用缓存")
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheMisses - misses, 6, "只有新露出来的行重新排")
+        // 同一个画面再画一次：不再排
+        hits = EditorTextView.typesetCacheHits
+        misses = EditorTextView.typesetCacheMisses
+        _ = render(scale: 1)
+        XCTAssertEqual(EditorTextView.typesetCacheMisses, misses)
+        XCTAssertGreaterThan(EditorTextView.typesetCacheHits, hits)
+    }
+
+    /// 文字相同、颜色设置的粗体不同：不拿错（键里有字体）
+    func testCacheKeyIncludesFontAndLanguage() {
+        let menlo = NSFont(name: "Menlo", size: 12)!, bold = NSFont(name: "Menlo-Bold", size: 12)!
+        let a = EditorTextView.typesetLine(NSAttributedString(string: "abc", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
+        let b = EditorTextView.typesetLine(NSAttributedString(string: "abc", attributes: EditorTextView.textAttributes(bold, language: "ja")))
+        let c = EditorTextView.typesetLine(NSAttributedString(string: "abc", attributes: EditorTextView.textAttributes(menlo, language: "zh-Hans")))
+        let a2 = EditorTextView.typesetLine(NSMutableAttributedString(string: "abc", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
+        XCTAssertFalse(a === b)
+        XCTAssertFalse(a === c)
+        XCTAssertTrue(a === a2)
+        // 一部分是粗体
+        let partial = NSMutableAttributedString(string: "abc", attributes: EditorTextView.textAttributes(menlo, language: "ja"))
+        partial.addAttribute(.font, value: bold, range: NSRange(location: 1, length: 1))
+        XCTAssertFalse(EditorTextView.typesetLine(partial) === a)
+        // 可变的键以后被改了也不影响缓存里的
+        let mutable = NSMutableAttributedString(string: "xyz", attributes: EditorTextView.textAttributes(menlo, language: "ja"))
+        let line = EditorTextView.typesetLine(mutable)
+        mutable.mutableString.setString("changed")
+        XCTAssertTrue(EditorTextView.typesetLine(NSAttributedString(string: "xyz", attributes: EditorTextView.textAttributes(menlo, language: "ja"))) === line)
+        XCTAssertEqual(CTLineGetStringRange(line).length, 3)
+    }
+
+    /// 缓存有上限：很多不同的行以后不会一直变大
+    func testCacheIsBounded() {
+        let menlo = NSFont(name: "Menlo", size: 12)!
+        let before = EditorTextView.typesetCacheMisses
+        for i in 0..<10_000 {
+            _ = EditorTextView.typesetLine(NSAttributedString(string: "line \(i)", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
+        }
+        XCTAssertEqual(EditorTextView.typesetCacheMisses - before, 10_000)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
+    }
+}

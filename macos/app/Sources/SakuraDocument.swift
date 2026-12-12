@@ -624,8 +624,10 @@ final class SakuraDocument: NSDocument {
     // MARK: - 窗口
 
     override func makeWindowControllers() {
+        LaunchTrace.mark("window_begin")
         let controller = EditorWindowController(document: editor)
         addWindowController(controller)
+        LaunchTrace.mark("window_built")
         // 上次的光标位置和表示域（原版 CMruListener::OnAfterLoad。第 31 步）
         if let view = editor.restoredView {
             controller.textView.restoreView(caret: view.caret, topRow: view.viewTopLine, toEnd: view.toEnd)

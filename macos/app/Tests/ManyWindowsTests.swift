@@ -314,7 +314,8 @@ final class ManyWindowsTests: XCTestCase {
         XCTAssertTrue(agents.allSatisfy(\.isTicking))
         let timer = try XCTUnwrap(ticker.timer)
         XCTAssertTrue(timer.isValid)
-        XCTAssertEqual(timer.timeInterval, 0.5, "和原版一样 500 ms")
+        XCTAssertEqual(timer.timeInterval, 3, "不用自动保存时 3 秒一次（一次走 6 跳。性能第 6 步）")
+        XCTAssertEqual(timer.tolerance, 1.5)
         // 再 start 一次不会重复
         agents[0].start()
         XCTAssertEqual(ticker.count, base + 5)
@@ -343,14 +344,61 @@ final class ManyWindowsTests: XCTestCase {
         agents[2].stop()
     }
 
-    /// 定时器真的在跑：0.5 秒一跳
+    /// 定时器真的在跑：用自动保存时 0.5 秒一跳
     func testSharedTimerFires() throws {
+        let saved = EditorCore.commonSetting(section: "Common", key: "bBackUpType2_Opt1")
+        defer {
+            _ = EditorCore.setCommonSetting(saved ?? "0", section: "Common", key: "bBackUpType2_Opt1")
+            NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        }
+        _ = EditorCore.setCommonSetting("64", section: "Common", key: "bBackUpType2_Opt1")
         let agent = try XCTUnwrap(try untitled().document as? SakuraDocument).fileSafety
         XCTAssertTrue(agent.isTicking)
+        XCTAssertTrue(agent.usesAutoSave)
+        XCTAssertEqual(FileSafetyAgent.ticker.timer?.timeInterval, 0.5)
         let start = agent.timerCount
         let limit = Date(timeIntervalSinceNow: 3)
         while agent.timerCount == start && Date() < limit { RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05)) }
         XCTAssertNotEqual(agent.timerCount, start)
+    }
+
+    /// 性能第 6 步：不用自动保存（默认）时 3 秒响一次，一次把 6 跳走完（3 秒查一次文件的更新，和以前一样）；
+    /// 打开自动保存的设置就回到 0.5 秒一跳，关掉又回到 3 秒
+    func testFileSafetyTimerSlowsDownWithoutAutoSave() throws {
+        let saved = EditorCore.commonSetting(section: "Common", key: "bBackUpType2_Opt1")
+        defer {
+            _ = EditorCore.setCommonSetting(saved ?? "0", section: "Common", key: "bBackUpType2_Opt1")
+            NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        }
+        _ = EditorCore.setCommonSetting("0", section: "Common", key: "bBackUpType2_Opt1")
+        NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        let ticker = FileSafetyAgent.ticker
+        let agent = try XCTUnwrap(try untitled().document as? SakuraDocument).fileSafety
+        XCTAssertFalse(agent.usesAutoSave)
+        XCTAssertEqual(ticker.timer?.timeInterval, 3)
+        // 一次响：6 跳（数回到原来的值，中间查了一次文件的更新）
+        let count = agent.timerCount
+        ticker.fire()
+        XCTAssertEqual(agent.timerCount, count, "6 跳")
+        ticker.tick()
+        XCTAssertEqual(agent.timerCount, (count + 1) % 6)
+        // 打开自动保存：0.5 秒一跳，一次响一跳
+        _ = EditorCore.setCommonSetting("64", section: "Common", key: "bBackUpType2_Opt1")
+        NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        XCTAssertTrue(agent.usesAutoSave)
+        XCTAssertEqual(ticker.timer?.timeInterval, 0.5)
+        let before = agent.timerCount
+        ticker.fire()
+        XCTAssertEqual(agent.timerCount, (before + 1) % 6)
+        // 关掉：回到 3 秒
+        _ = EditorCore.setCommonSetting("0", section: "Common", key: "bBackUpType2_Opt1")
+        NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        XCTAssertEqual(ticker.timer?.timeInterval, 3)
+    }
+
+    /// 光标闪烁的定时器允许一点偏差（系统可以和别的定时器一起唤醒）
+    func testCaretBlinkTimerHasTolerance() {
+        XCTAssertEqual(EditorTextView.caretBlinkTolerance, 0.03)
     }
 
     /// 文档关掉（被释放）后从定时器里去掉

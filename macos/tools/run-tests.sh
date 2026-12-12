@@ -3,6 +3,8 @@
 #
 #   macos/tools/run-tests.sh            全部：核心库测试 + App 单元测试 + 界面测试
 #   macos/tools/run-tests.sh --no-ui    不跑界面测试（界面测试会真的打开窗口、操作键盘）
+#   macos/tools/run-tests.sh --perf     全部测试之后再跑性能的回归关卡（macos/tools/perf/run-perf.sh --guard，约 10 分钟）：
+#                                       比现在的数字加余量还慢时算失败（性能第 6 步）。可以和 --no-ui 一起用
 #   macos/tools/run-tests.sh --manual-check
 #                                       集中确认用的截图（第 68 步后，用户 2026-12-05 要求全自动）：只跑界面测试 testManualCheck，
 #                                       App 自动操作菜单・对话框・设定画面，截图按名字放进 manual-check/（Claude 逐张查看）。
@@ -22,9 +24,11 @@ set -u -o pipefail
 RUN_UI=1
 MANUAL_CHECK=0
 FULL_RETEST=0
+RUN_PERF=0
 for arg in "$@"; do
     case "$arg" in
         --no-ui) RUN_UI=0 ;;
+        --perf) RUN_PERF=1 ;;
         --manual-check) MANUAL_CHECK=1 ;;
         --full-retest) MANUAL_CHECK=1; FULL_RETEST=1 ;;
         *) echo "未知的参数：$arg" >&2; exit 2 ;;
@@ -284,6 +288,21 @@ fi
 
 restore_input
 remove_test_apps
+
+# 性能的回归关卡（--perf）：Release 版自己操作自己量时间，和 guard.json 的上限比
+if [ "$RUN_PERF" = 1 ] && [ "$MANUAL_CHECK" = 0 ]; then
+    say ""
+    say "性能的回归关卡…（日志：$OUT/perf.log）"
+    if "$ROOT/macos/tools/perf/run-perf.sh" --guard > "$OUT/perf.log" 2>&1; then
+        say "性能：$(grep '^回归关卡：' "$OUT/perf.log" | tail -1)"
+    else
+        FAILED=1
+        say "性能的回归关卡没有通过："
+        grep -E '^回归关卡：|变慢了：|出错：|没有做完|构建失败' "$OUT/perf.log" | tail -40 | tee -a "$SUMMARY"
+    fi
+    say "$(grep '^结果：' "$OUT/perf.log" | tail -1)"
+fi
+
 say ""
 if [ "$FAILED" = 0 ]; then
     say "全部通过"

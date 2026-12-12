@@ -2119,7 +2119,7 @@ NS_SWIFT_NAME(EditorDocument)
 
 // ----- Touch Bar（2026-12-01） -----
 /*!	不使用 Touch Bar：NSResponder 和它全部子类自己的 touchBar・makeTouchBar 换成返回 nil。
-	类的一览用 Objective-C 运行时的 C 函数（objc_copyClassList、class_getSuperclass）只比较指针，
+	类的一览用 Objective-C 运行时的 C 函数（objc_enumerateClasses。性能第 6 步以前是 objc_copyClassList）只比较指针，
 	不给类发消息。Swift 里把类的一览转成 AnyClass 时会检查每个类，遇到 CloudKit 的代理类等会崩溃
 	（2026-12-01 第一版：EXC_BREAKPOINT），所以放在这里用 Objective-C 写。类也不放进 NSArray：
 	retain 会让类的 +initialize 运行，UIKit 的类在这里会断言失败。
@@ -2130,6 +2130,10 @@ NS_SWIFT_NAME(EditorTouchBar)
 + (NSInteger)disableAll NS_SWIFT_NAME(disableAll());
 //! NSResponder 和它全部子类的类名（测试用）
 + (NSArray<NSString *> *)responderClassNames;
+//! 同上，用以前的做法（全部的类一个一个看）找的（测试用：和现在的做法比较）
++ (NSArray<NSString *> *)responderClassNamesByFullList;
+//! 自己有 touchBar・makeTouchBar 的类（＝换掉的对象）的类名。byFullList：用以前的做法找（测试用）
++ (NSArray<NSString *> *)methodOwnerNamesByFullList:(BOOL)byFullList NS_SWIFT_NAME(methodOwnerNames(byFullList:));
 @end
 
 NS_ASSUME_NONNULL_END

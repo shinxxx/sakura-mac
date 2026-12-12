@@ -272,6 +272,8 @@ targets:
       - path: Sources/PropDialogPanel.swift	# 第 109 步：PropPage のダイアログの決まった書き方
       - path: Sources/LayoutChange.swift	# 第 91 步：レイアウトの変更で位置を保つ
       - path: Sources/LongOperation.swift   # 性能第 5 步：时间长的操作的进度和取消
+      - path: Sources/LaunchTrace.swift     # 性能第 6 步：启动的各个阶段的时刻（只在量启动时记）
+      - path: Sources/LaunchPrewarm.swift   # 性能第 6 步：启动时另一个线程先读字体和工具栏图标
       - path: Sources/MiniMap.swift
       - path: Sources/WindowArrange.swift
       # 第 61 步：タブのグループ・ウィンドウ一覧

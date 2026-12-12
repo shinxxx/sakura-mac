@@ -371,6 +371,8 @@ final class ToolbarIcons {
          ?? Bundle.main.url(forResource: "mytool", withExtension: "bmp")) {
         bitmap = url.flatMap { NSImage(contentsOf: $0) }?.representations.first as? NSBitmapImageRep
             ?? url.flatMap { try? Data(contentsOf: $0) }.flatMap { NSBitmapImageRep(data: $0) }
+        // 性能第 6 步：位图在这里就解开（以前是画第一个图标时）。启动时这个建立在另一个线程先做（LaunchPrewarm）
+        _ = bitmap?.cgImage
     }
 
     /// アイコンの数

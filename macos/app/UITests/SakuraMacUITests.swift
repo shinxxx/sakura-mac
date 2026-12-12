@@ -2715,18 +2715,23 @@ final class SakuraMacUITests: XCTestCase {
         clickMenu(app, ["検索", "同名のC/C++ヘッダー(ソース)を開く"])
         XCTAssertTrue(waitFor { self.app.windows.firstMatch.title.hasPrefix("shape.cpp") }, "ソースの窓口へ：\(app.windows.firstMatch.title)")
         XCTAssertEqual(app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "shape.cpp")).count, 1, "開き直さない")
-        // 前に出たソースの窓口がまだキー窓口になっていないと（実機で時々ある）メニューが効かない。
-        // そのときはタイトルバーを押してキー窓口にしてからもう一度（最大 3 回）
-        var jumpedBack = false
-        for attempt in 0..<3 where !jumpedBack {
-            if attempt > 0 {
-                app.activate()
-                app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", "shape.cpp")).firstMatch
-                    .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).click()
-            }
-            clickMenu(app, ["検索", "タグジャンプバック"])
-            jumpedBack = waitFor(timeout: 3) { self.app.windows.firstMatch.title.hasPrefix("shape.h") }
+        // 前に出たソースの窓口が本当にキー窓口になる（入力先がその窓口の編集区になる）のを待ってからメニューを押す。
+        // 2026-12-13 の失敗の記録：1 回目の「タグジャンプバック」の直後、エラーは出ずソースが手前のまま（ヘッダーは見えない）。
+        // 押し直した 3 回目で「タグジャンプバックできません」＝戻り先は 1・2 回目で取り出されていた。
+        // 推定：ソースの窓口がまだキー窓口になっていないうちに押すと、ヘッダーに戻った直後に、遅れたソースのキー化が
+        // ヘッダーをまた隠す（確かめられてはいない）。だからキー窓口になるまで待ち、押すのは 1 回だけ（押し直すと戻り先を余分に取り出す）
+        let sourceKeyWindow = documentWindow(app, "shape.cpp")
+        let focusedInSource = sourceKeyWindow.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        var sourceIsKey = waitFor(timeout: 5) { focusedInSource.exists && focusedInSource.identifier == "editor" }
+        if !sourceIsKey {
+            // まだなら、タイトルバーを押してキー窓口にする
+            app.activate()
+            sourceKeyWindow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).click()
+            sourceIsKey = waitFor(timeout: 5) { focusedInSource.exists && focusedInSource.identifier == "editor" }
         }
+        XCTAssertTrue(sourceIsKey, "ソースの窓口がキー窓口（入力先が編集区）")
+        clickMenu(app, ["検索", "タグジャンプバック"])
+        let jumpedBack = waitFor(timeout: 10) { self.app.windows.firstMatch.title.hasPrefix("shape.h") }
         XCTAssertTrue(jumpedBack, "タグジャンプバックでヘッダーへ：\(app.windows.firstMatch.title)")
 
         // ブラウズ：テキストエディットでヘッダーが開く。その窓口を閉じる

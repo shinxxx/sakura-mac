@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // 在打开文件、新建无题文档之前启动核心库和建立菜单
     func applicationWillFinishLaunching(_ notification: Notification) {
         // 自动界面测试时用临时的设置和剪贴板（UITesting.swift）
+        LaunchTrace.mark("will_finish")
         UITesting.prepare()
         // Touch Bar を使わない（2026-12-01。原版にない機能）
         TouchBarDisabler.install()
@@ -20,9 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exit(0)	// プロファイルマネージャの「閉じる」：起動しない
         }
         // 核心库：建立共通设置，读入 sakura.ini（第 24 步）
+        LaunchTrace.mark("core_begin")
         if !EditorCore.startup() {
             NSLog("Sakura core startup failed")
         }
+        LaunchTrace.mark("core_end")
         // 排版的文字宽度用 Core Text 测，字体与绘制相同（第 27 步）
         EditorCore.useCoreTextMeasurement()
         // 核心库のエラーメッセージ（コード変換の失敗など）を NSAlert で（第 58 步）
@@ -33,7 +36,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         BundledFonts.register()	// 同梱の更紗黒体（ATSApplicationFontsPath で登録済みなら何もしない）
         EditorTextView.migrateOldDefaultFont()
         EditorCore.setLayoutFont(name: EditorTextView.fontName, size: EditorTextView.fontSize)
+        LaunchTrace.mark("font_end")
         NSApp.mainMenu = MainMenuBuilder.build()
+        LaunchTrace.mark("menu_end")
         // 共通設定 > メインメニュー を OK したら菜单栏を作り直す（第 41 步）
         NotificationCenter.default.addObserver(forName: MainMenuBuilder.mainMenuDidChangeNotification, object: nil, queue: .main) { _ in
             NSApp.mainMenu = MainMenuBuilder.build()
@@ -42,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        LaunchTrace.mark("did_finish")
         NSApp.activate(ignoringOtherApps: true)
         DarkModeSetting.startObserving()	// 第 72 步（差異表 31）
         // 第 49 步：ヘルプメニューの検索欄でヘルプのキーワードも探す
@@ -50,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 第 63 步：引数のファイルを開く・-GREPMODE・-DEBUGMODE・-M など（原版 CNormalProcess::InitializeProcess）
         LaunchOptions.opensTestFile = UITesting.opensTestFile
         LaunchOptions.finishLaunching()
+        LaunchTrace.mark("did_finish_end")
         // 性能测量（`-SakuraUITesting YES -SakuraPerfBench 场面`。PerfBench.swift）。普通启动时什么也不做
         PerfBench.startIfRequested()
     }

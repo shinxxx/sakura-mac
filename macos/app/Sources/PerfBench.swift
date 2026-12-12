@@ -613,11 +613,14 @@ enum PerfBench {
         view.window?.displayIfNeeded()
         CATransaction.flush()
         value("\(label).window_ready", msSinceProcessStart())
+        for mark in LaunchTrace.marks { value("\(label).phase.\(mark.name)", mark.at) }
         let s = await sample { type("a", in: view) }
         value("\(label).first_key", s.first)
         value("\(label).typed_at", msSinceProcessStart())
-        await settle(quiet: 500)
-        value("\(label).settled_at", msSinceProcessStart() - 500)
+        // 安静的时间窗口要比光标闪烁的间隔（约 0.53 秒）短：以前是 500 ms，几乎每个窗口里都有一次闪烁的重画，
+        // 重画超过 2 ms 时一直等不到「安静」，偶尔等满 20 秒（性能第 6 步查明：是量法的问题，不是 App 一直在忙）
+        await settle(quiet: 400)
+        value("\(label).settled_at", msSinceProcessStart() - 400)
         value("\(label).memory", memoryMB(), unit: "MB")
         if UserDefaults.standard.bool(forKey: "SakuraPerfQuick") { return }
         await idle("idle.front", seconds: 10)

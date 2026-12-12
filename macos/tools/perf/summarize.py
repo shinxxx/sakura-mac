@@ -5,8 +5,12 @@
 和 goals.json 的目标比，可以再和以前的结果（--baseline 目录或 results.json）比。
 
     summarize.py 结果目录 [--goals goals.json] [--baseline 以前的目录] [--check] [--commit 提交]
+                 [--guard guard.json [--guard-only 文件]]
 
 同一个名字量了好几次时（启动）取中间的值。--check：有没达到的目标时返回 1。
+--guard：回归关卡（性能第 6 步）。guard.json 是「现在的数字 + 余量」的上限（make_guard.py 生成），超过时返回 1，
+并把超过的项目写进结果目录的 guard-failed.txt（每行「场面 名字 字段」）。--guard-only 文件：只查这个文件里列的项目
+（run-perf.sh --guard 超过时把那些场面再量一次，两次里有一次没超过就算通过：一次偶然的慢不算变慢）。
 """
 import argparse
 import fnmatch
@@ -16,9 +20,14 @@ import statistics
 import sys
 
 
+#: 名字 → 量出它的场面（.jsonl 的文件名）。load 填
+SOURCES = {}
+
+
 def load(directory):
     """名字 → {unit, value} 或 {unit, n, p50, p95, max, over16, over33}。还有 errors"""
     raw, errors = {}, []
+    SOURCES.clear()
     for name in sorted(os.listdir(directory)):
         if not name.endswith(".jsonl"):
             continue
@@ -31,6 +40,7 @@ def load(directory):
                 errors.append(f"{name[:-6]}: {d['error']}")
             if "name" in d and ("value" in d or "p95" in d):
                 raw.setdefault(d["name"], []).append(d)
+                SOURCES[d["name"]] = name[:-6]
     out = {}
     for name, items in raw.items():
         first = items[0]
@@ -79,6 +89,8 @@ def main():
     parser.add_argument("--baseline")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--commit", default="")
+    parser.add_argument("--guard")
+    parser.add_argument("--guard-only")
     args = parser.parse_args()
 
     results, errors = load(args.directory)
@@ -94,6 +106,18 @@ def main():
     rows = check(results, goals)
     failed = [r for r in rows if not r[4]]
 
+    # 回归关卡
+    guard_rows, guard_failed = [], []
+    if args.guard:
+        guard_rows = check(results, json.load(open(args.guard, encoding="utf-8"))["goals"])
+        if args.guard_only:
+            only = {tuple(line.split()[1:3]) for line in open(args.guard_only, encoding="utf-8") if line.strip()}
+            guard_rows = [r for r in guard_rows if (r[0], r[1]) in only]
+        guard_failed = [r for r in guard_rows if not r[4]]
+        with open(os.path.join(args.directory, "guard-failed.txt"), "w", encoding="utf-8") as f:
+            for n, field, _v, _l, _ok, _note in guard_failed:
+                f.write(f"{SOURCES.get(n, n.split('.')[0])} {n} {field}\n")
+
     lines = [f"# 性能测量的结果（提交 {args.commit}）", ""]
     machine = os.path.join(args.directory, "machine.txt")
     if os.path.exists(machine):
@@ -105,6 +129,12 @@ def main():
         lines += ["没达到的：", "", "| 项目 | 字段 | 结果 | 目标 | 说明 |", "|---|---|---:|---:|---|"]
         lines += [f"| {n} | {f} | {fmt(v)} | ≤ {fmt(l)} | {note} |" for n, f, v, l, _, note in failed]
         lines.append("")
+    if args.guard:
+        lines += [f"## 回归关卡：{len(guard_rows) - len(guard_failed)} / {len(guard_rows)} 项没有变慢", ""]
+        if guard_failed:
+            lines += ["超过上限的：", "", "| 项目 | 字段 | 结果 | 上限 |", "|---|---|---:|---:|"]
+            lines += [f"| {n} | {f} | {fmt(v)} | ≤ {fmt(l)} |" for n, f, v, l, _, _note in guard_failed]
+            lines.append("")
     lines += ["## 全部结果", "", "时间是毫秒。first：输入后这一帧画完的时间；busy：输入后 40 ms 里主线程忙的合计。", "",
               "| 项目 | 值 / P50 | P95 | 最差 | 超过 16.7 ms | 以前（值 / P95） |", "|---|---:|---:|---:|---:|---:|"]
     for name in sorted(results):
@@ -124,6 +154,12 @@ def main():
         print(f"  …还有 {len(failed) - 60} 项，见 summary.md")
     for e in errors:
         print(f"  出错：{e}")
+    if args.guard:
+        print(f"回归关卡：{len(guard_rows) - len(guard_failed)} / {len(guard_rows)} 项没有变慢")
+        for n, f, v, l, _, _note in guard_failed[:60]:
+            print(f"  变慢了：{n} {f} = {fmt(v)}（上限 ≤ {fmt(l)}）")
+        if guard_failed or errors:
+            return 1
     return 1 if args.check and (failed or errors) else 0
 
 
