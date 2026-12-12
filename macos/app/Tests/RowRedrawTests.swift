@@ -174,7 +174,7 @@ final class RowRedrawTests: XCTestCase {
         XCTAssertEqual(view.lastRedrawnRows, [7, 8])
         XCTAssertEqual(view.fullInvalidationCount, fullCount)
         refreshAndCompare("↓")
-        view.setCaret(EditorPosition(line: 11, column: 3))	// return result; 的行：旁边没有括号
+        view.setCaret(EditorPosition(line: 10, column: 3))	// return result; 的行：旁边没有括号
         refreshAndCompare("移动光标")
         view.moveRight(nil)
         XCTAssertEqual(view.lastRedrawnRows, [], "同一行里移动：只重画光标")
