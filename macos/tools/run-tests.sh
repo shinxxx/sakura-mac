@@ -119,8 +119,9 @@ if [ "$MANUAL_CHECK" = 1 ]; then
 elif say ""; say "== 商店资料・发布工具 =="; python3 "$ROOT/macos/tools/store/check_store.py" > "$OUT/store-check.log" 2>&1 \
     && python3 "$ROOT/macos/tools/store/test_check_store.py" > "$OUT/store-check-tests.log" 2>&1 \
     && python3 "$ROOT/macos/tools/release/test_store_upload.py" > "$OUT/store-tools.log" 2>&1 \
-    && python3 "$ROOT/macos/tools/release/test_asc.py" >> "$OUT/store-tools.log" 2>&1; then
-    say "商店资料的检查、上传工具的测试：通过"
+    && python3 "$ROOT/macos/tools/release/test_asc.py" >> "$OUT/store-tools.log" 2>&1 \
+    && python3 "$ROOT/macos/tools/perf/test_summarize.py" >> "$OUT/store-tools.log" 2>&1; then
+    say "商店资料的检查、上传工具・性能摘要工具的测试：通过"
 else
     FAILED=1
     say "商店资料的检查或上传工具的测试失败："

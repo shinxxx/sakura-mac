@@ -54,3 +54,6 @@ sonar-cfamily-reproducer.tar.xz
 
 # VSCodeの設定ファイルは除外する
 /.vscode
+
+# 性能测量用的构建（macos/tools/perf/run-perf.sh）
+/macos/app/build-perf

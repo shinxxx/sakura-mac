@@ -12,7 +12,7 @@ import EditorBridge
 /// 每个结果在标准输出打一行 `[PERF] {JSON}`，做完就结束。普通启动时什么也不做。
 ///
 /// 量的是「主线程从收到输入到画完、回到空闲」的时间（实行循环醒来 → 睡下的一段，包括输入的处理、排版、绘制、提交给窗口服务器）：
-/// - first：输入之后第一次回到空闲的时间。这一帧画到屏幕上要的时间（目标：P95 < 16 ms，最差 < 33 ms）
+/// - first：输入之后到画面画完、回到空闲的时间。这一帧画到屏幕上要的时间（目标：P95 < 16 ms，最差 < 33 ms）
 /// - busy ：输入之后 40 ms 里主线程忙的时间的合计（后面慢半拍的更新也算进去）
 /// 窗口服务器合成、显示器刷新的时间在 App 外面，不算在内。
 ///
@@ -82,7 +82,8 @@ enum PerfBench {
     final class CycleMeter {
         private var wake: UInt64 = PerfBench.now()
         private var mark: UInt64 = 0
-        private(set) var cycles: [(start: UInt64, end: UInt64)] = []
+        /// draws：到这一段结束为止编辑画面画了几次（EditorTextView.drawPasses）
+        private(set) var cycles: [(start: UInt64, end: UInt64, draws: Int)] = []
         var recording = false
 
         init() {
@@ -91,7 +92,7 @@ enum PerfBench {
             }
             let before = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, CFIndex.max) { [unowned self] _, _ in
                 let t = PerfBench.now()
-                if self.recording { self.cycles.append((max(self.wake, self.mark), t)) }
+                if self.recording { self.cycles.append((max(self.wake, self.mark), t, MainActor.assumeIsolated { EditorTextView.drawPasses })) }
                 self.wake = t
             }
             CFRunLoopAddObserver(CFRunLoopGetMain(), after, .commonModes)
@@ -105,7 +106,7 @@ enum PerfBench {
             recording = true
         }
 
-        func end() -> [(start: UInt64, end: UInt64)] {
+        func end() -> [(start: UInt64, end: UInt64, draws: Int)] {
             recording = false
             return cycles
         }
@@ -125,6 +126,7 @@ enum PerfBench {
     /// 做一个操作，量 first 和 busy
     static func sample(settle: Double = 40, _ action: () -> Void) async -> Sample {
         await sleep(8)
+        let draws = EditorTextView.drawPasses
         let t0 = now()
         meter.begin(t0)
         action()
@@ -135,7 +137,9 @@ enum PerfBench {
             let t = ms(t0, now())
             return Sample(first: t, busy: t)
         }
-        return Sample(first: ms(t0, head.end), busy: cycles.reduce(0) { $0 + ms($1.start, $1.end) })
+        // 画面真的画了的那一段的结束（画被推到后面的一段时也算到那里）。什么也不用画的操作是第一段的结束
+        let drawn = cycles.first { $0.draws != draws } ?? head
+        return Sample(first: ms(t0, drawn.end), busy: cycles.reduce(0) { $0 + ms($1.start, $1.end) })
     }
 
     /// 等到主线程空闲下来（连续 quiet 毫秒没有 2 毫秒以上的活）。最多等 limit 毫秒
