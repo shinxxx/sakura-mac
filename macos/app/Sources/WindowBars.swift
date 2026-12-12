@@ -258,7 +258,11 @@ extension EditorWindowController {
         case .now:
             updateWindowBars()
         case .later:
-            if !barsNeedUpdate { Self.pendingBars.append { [weak self] in self } }
+            // 並んでいるかは barsNeedUpdate と別に覚える：見えない間にためた更新（.hidden）は並んでいない
+            if !barsQueued {
+                barsQueued = true
+                Self.pendingBars.append { [weak self] in self }
+            }
             barsNeedUpdate = true
             Self.scheduleBackgroundBarRefresh()
         case .hidden:
@@ -293,8 +297,9 @@ extension EditorWindowController {
                 return
             }
             // もう新しくした（手前に来た等）・閉じた・見えなくなった（見えるようになったときに新しくする）ものは飛ばす
-            guard let controller = pendingBars.removeFirst()(), controller.barsNeedUpdate, controller.window != nil,
-                  controller.barRefreshKind != .hidden else { continue }
+            guard let controller = pendingBars.removeFirst()() else { continue }
+            controller.barsQueued = false
+            guard controller.barsNeedUpdate, controller.window != nil, controller.barRefreshKind != .hidden else { continue }
             controller.updateWindowBars()
             done += 1
         }

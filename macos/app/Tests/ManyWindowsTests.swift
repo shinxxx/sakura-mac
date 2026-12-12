@@ -197,6 +197,32 @@ final class ManyWindowsTests: XCTestCase {
         XCTAssertFalse(controller.barsNeedUpdate)
     }
 
+    /// 看不见时攒着的更新：变成看得见但不在手前（.later）时也要更新（代码审查发现：以前不排队，一直不更新）
+    func testHiddenWindowBarsRefreshWhenShownInBackground() throws {
+        var kind = EditorWindowController.BarRefreshKind.hidden
+        EditorWindowController.barRefreshKindOverride = { _ in kind }
+        EditorWindowController.backgroundBarRefreshDelay = 0.02
+        let controller = try untitled()
+        controller.updateWindowBars()
+        let before = try barTexts(controller)
+        type(controller.textView, "hello\nworld")
+        NotificationCenter.default.post(name: NSWindow.didUpdateNotification, object: controller.window)
+        XCTAssertTrue(controller.barsNeedUpdate)
+        // 排队后又看不见了：被跳过，之后再看得见时还要能排上
+        kind = .later
+        NotificationCenter.default.post(name: NSWindow.didUpdateNotification, object: controller.window)
+        kind = .hidden
+        EditorWindowController.refreshBackgroundBars(all: true)
+        XCTAssertEqual(try barTexts(controller), before)
+        XCTAssertTrue(controller.barsNeedUpdate)
+        // 看得见了，但不在手前
+        kind = .later
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: controller.window)
+        spin(0.3)
+        XCTAssertNotEqual(try barTexts(controller), before)
+        XCTAssertFalse(controller.barsNeedUpdate)
+    }
+
     /// 没有东西攒着时，遮挡状态变化不做事（不白白更新）
     func testOcclusionChangeWithoutPendingDoesNothing() throws {
         EditorWindowController.barRefreshKindOverride = { _ in .now }

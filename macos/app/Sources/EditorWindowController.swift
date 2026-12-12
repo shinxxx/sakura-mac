@@ -46,6 +46,8 @@ final class EditorWindowController: NSWindowController {
     var barObservers: [NSObjectProtocol] = []
     /// 性能第 4 步：バーの中身の更新をためている（WindowBars.swift windowBarsMayHaveChanged）
     var barsNeedUpdate = false
+    /// 性能第 4 步：少し後でまとめて新しくする列（pendingBars）に並んでいる
+    var barsQueued = false
 
     init(document: EditorDocument) {
         editorDocument = document
