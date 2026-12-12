@@ -717,3 +717,48 @@ TEST_F(MacLayoutTest, OffsetsFromLineBlocksMatchWalkingAllLines)
 	EXPECT_EQ(0, m_doc->OffsetOf(Position{ 3, 3 }));
 	EXPECT_EQ(0, m_doc->PositionAtOffset(10).line);
 }
+
+// 性能第 5 步：离开头・末尾・上次看的行都很远的行，用块的行数跳过去（结果和一行一行走过去相同）
+TEST_F(MacLayoutTest, FarLineLookupsJumpByBlocks)
+{
+	std::uint32_t seed = 99;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	Text text;
+	for (int i = 0; i < 30000; i++) {
+		text += Text(rnd(25), u'a' + static_cast<char16_t>(i % 26)) + u"#" + Text(1 + i % 3, u'0' + static_cast<char16_t>(i % 10));
+		text += u"\n";
+	}
+	SetText(text);
+	for (int round = 0; round < 4; round++) {
+		// 按顺序走一遍记下来（每次只走一行）
+		const std::int32_t lines = m_doc->LineCount();
+		const std::int32_t rows = m_doc->LayoutLineCount();
+		std::vector<Text> lineTexts;
+		for (std::int32_t i = 0; i < lines; i++) lineTexts.push_back(m_doc->GetLine(i));
+		const auto layoutRows = LayoutLinesOf(*m_doc);
+		ASSERT_EQ(static_cast<size_t>(rows), layoutRows.size());
+		// 乱跳
+		for (int k = 0; k < 3000; k++) {
+			std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines)));
+			std::int32_t row = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(rows)));
+			if (k % 50 == 0) { line = 0; row = rows - 1; }
+			if (k % 50 == 1) { line = lines - 1; row = 0; }
+			if (k % 50 == 2) { line = lines / 2; row = rows / 2; }
+			ASSERT_EQ(lineTexts[static_cast<size_t>(line)], m_doc->GetLine(line)) << "round " << round << " line " << line;
+			const LayoutLine l = m_doc->GetLayoutLine(row);
+			ASSERT_EQ(layoutRows[static_cast<size_t>(row)], std::make_tuple(l.start.line, l.start.column, l.length))
+				<< "round " << round << " row " << row;
+		}
+		// 范围外
+		EXPECT_EQ(Text(), m_doc->GetLine(lines + 5));
+		// 改一改再来：中间加行、删行
+		const std::int32_t at = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines - 6000)));
+		ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { at, 0 }, { at + 5000, 0 } }, u"new\nlines\n"));
+		ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { 3, 0 }, { 3, 0 } }, text.substr(0, 40000)));
+		ASSERT_TRUE(m_doc->VerifyLayoutBlocks());
+		if (round == 1) ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 12));
+	}
+}

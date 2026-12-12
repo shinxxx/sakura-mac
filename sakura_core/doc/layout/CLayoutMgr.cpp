@@ -372,6 +372,42 @@ const CLayout* CLayoutMgr::SearchLineByLayoutY(
 
 	// 2004.03.28 Moca m_pLayoutPrevReferより、Top,Botのほうが近い場合は、そちらを利用する
 	CLayoutInt nPrevToLineNumDiff = t_abs( m_nPrevReferLine - nLineNum );
+
+	// Mac 版 性能第 5 步：先頭・末尾・前回の参照のどれからも遠い行は、ブロックの行数で飛ぶ
+	// （100 万行で行ジャンプやスクロールバーのジャンプのたびに数十万行たどっていた。返す行は同じ）
+	{
+		CLayoutInt nDist = t_min( nLineNum, m_nLines - nLineNum );
+		if( m_pLayoutPrevRefer != nullptr ) nDist = t_min( nDist, nPrevToLineNumDiff );
+		if( nDist > CLayoutInt(LAYOUT_BLOCK_MAX * 2) && m_pBlockTop != nullptr ){
+			CLayout* p = nullptr;
+			if( nLineNum < (m_nLines / 2) ){
+				int nRest = (Int)nLineNum;
+				for( const SLayoutBlock* pBlock = m_pBlockTop; pBlock; pBlock = pBlock->pNext ){
+					if( nRest < pBlock->nCount ){
+						p = pBlock->pFirst;
+						for( int i = 0; i < nRest; i++ ) p = p->m_pNext;
+						break;
+					}
+					nRest -= pBlock->nCount;
+				}
+			}else{
+				int nRest = (Int)(m_nLines - nLineNum) - 1;	// 末尾から数えて何番目か
+				for( const SLayoutBlock* pBlock = m_pBlockBot; pBlock; pBlock = pBlock->pPrev ){
+					if( nRest < pBlock->nCount ){
+						p = pBlock->pFirst;
+						for( int i = pBlock->nCount - 1 - nRest; i > 0; i-- ) p = p->m_pNext;
+						break;
+					}
+					nRest -= pBlock->nCount;
+				}
+			}
+			if( p != nullptr ){
+				m_pLayoutPrevRefer = p;
+				m_nPrevReferLine = nLineNum;
+				return p;
+			}
+		}
+	}
 	if( m_pLayoutPrevRefer == nullptr
 	  || nLineNum < nPrevToLineNumDiff
 	  || m_nLines - nLineNum < nPrevToLineNumDiff

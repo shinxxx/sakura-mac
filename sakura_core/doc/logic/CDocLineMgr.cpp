@@ -365,6 +365,43 @@ const CDocLine* CDocLineMgr::GetLine( CLogicInt nLine ) const
 
 	// 2004.03.28 Moca m_pCodePrevReferより、Top,Botのほうが近い場合は、そちらを利用する
 	CLogicInt nPrevToLineNumDiff = t_abs( m_nPrevReferLine - nLine );
+
+	// Mac 版 性能第 5 步：先頭・末尾・前回の参照のどれからも遠い行は、ブロックの行数で飛ぶ
+	// （100 万行で行ジャンプやスクロールバーのジャンプのたびに数十万行たどっていた。返す行は同じ）
+	{
+		CLogicInt nDist = t_min( nLine, m_nLines - nLine );
+		if( m_pCodePrevRefer != nullptr ) nDist = t_min( nDist, nPrevToLineNumDiff );
+		if( nDist > CLogicInt(DOCLINE_BLOCK_MAX * 2) && m_pBlockTop != nullptr ){
+			CDocLine* p = nullptr;
+			if( nLine < (m_nLines / 2) ){
+				int nRest = (Int)nLine;
+				for( const SDocLineBlock* pBlock = m_pBlockTop; pBlock; pBlock = pBlock->pNext ){
+					if( nRest < pBlock->nCount ){
+						p = pBlock->pFirst;
+						for( int i = 0; i < nRest; i++ ) p = p->m_pNext;
+						break;
+					}
+					nRest -= pBlock->nCount;
+				}
+			}else{
+				int nRest = (Int)(m_nLines - nLine) - 1;	// 末尾から数えて何番目か
+				for( const SDocLineBlock* pBlock = m_pBlockBot; pBlock; pBlock = pBlock->pPrev ){
+					if( nRest < pBlock->nCount ){
+						p = pBlock->pFirst;
+						for( int i = pBlock->nCount - 1 - nRest; i > 0; i-- ) p = p->m_pNext;
+						break;
+					}
+					nRest -= pBlock->nCount;
+				}
+			}
+			if( p != nullptr ){
+				m_nPrevReferLine = nLine;
+				m_pCodePrevRefer = p;
+				m_pDocLineCurrent = p->GetNextLine();
+				return p;
+			}
+		}
+	}
 	if( m_pCodePrevRefer == nullptr
 	  || nLine < nPrevToLineNumDiff
 	  || m_nLines - nLine < nPrevToLineNumDiff
