@@ -2712,6 +2712,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     // MARK: - 光标的闪烁
 
+    /// 光标亮（灭）多少秒。periodOn 是系统的设置 NSTextInsertionPointBlinkPeriodOn（毫秒）。
+    /// 系统平时没有这个设置（读到 0）：用 0.53 秒（Windows 的默认 530 ms，和 macOS 标准的文本框差不多。
+    /// 以前读到 0 时当成了下限 0.2 秒，闪得太快）。设了的值照用，下限 0.2 秒；5 秒以上、无效的值也用 0.53 秒
+    static func caretBlinkInterval(_ periodOn: Double) -> TimeInterval {
+        guard periodOn.isFinite, periodOn > 0, periodOn < 5000 else { return 0.53 }
+        return max(0.2, periodOn / 1000)
+    }
+
+    /// 现在的闪烁间隔（不在闪时 nil。测试用）
+    var caretBlinkIntervalForTesting: TimeInterval? {
+        guard let timer = caretBlinkTimer, timer.isValid else { return nil }
+        return timer.timeInterval
+    }
+
     /// 光标移动、输入后重新开始闪烁（先显示）
     private func restartCaretBlink() {
         caretBlinkOn = true
@@ -2722,8 +2736,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             caretBlinkTimer = nil
             return
         }
-        var interval = max(0.2, UserDefaults.standard.double(forKey: "NSTextInsertionPointBlinkPeriodOn") / 1000)
-        if !interval.isFinite || interval >= 5 { interval = 0.53 }
+        let interval = Self.caretBlinkInterval(UserDefaults.standard.double(forKey: "NSTextInsertionPointBlinkPeriodOn"))
         // 定时器还在走：只把下一次闪烁推到一个间隔之后（和重新建一个的结果一样。性能第 3 步：每按一键都重建定时器要花时间）
         if let timer = caretBlinkTimer, timer.isValid, timer.timeInterval == interval {
             timer.fireDate = Date(timeIntervalSinceNow: interval)
