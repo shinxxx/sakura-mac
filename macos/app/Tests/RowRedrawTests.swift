@@ -78,14 +78,23 @@ final class RowRedrawTests: XCTestCase {
 
     private func makeContext() -> CGContext {
         let width = max(1, Int(view.bounds.width.rounded(.up))), height = max(1, Int(view.bounds.height.rounded(.up)))
-        return CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        // 视图是上下颠倒的坐标（isFlipped）：位图也倒过来，视图的 y 就是位图的第 y 行
+        // （displayIgnoringOpacity(_:in:) 不会自己倒，不这样做的话画出来的是上下颠倒的，比较的也不是看得见的部分）
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
+        return context
     }
 
     private func paint(_ rect: NSRect, into context: CGContext) {
         let clipped = rect.intersection(view.bounds)
         guard !clipped.isEmpty else { return }
-        view.displayIgnoringOpacity(clipped, in: NSGraphicsContext(cgContext: context, flipped: false))
+        // 真的窗口里 AppKit 只让画进要重画的范围：这里也剪掉范围以外的（不剪的话 draw 多画的上下各一行会盖住没重画的行，残影查不出来）
+        context.saveGState()
+        context.clip(to: clipped)
+        view.displayIgnoringOpacity(clipped, in: NSGraphicsContext(cgContext: context, flipped: true))
+        context.restoreGState()
     }
 
     /// 画面从头画一遍（窗口刚显示、整个重画）
@@ -136,6 +145,11 @@ final class RowRedrawTests: XCTestCase {
         for y in y0..<y1 {
             let offset = y * screen.bytesPerRow + x0 * 4
             if memcmp(a + offset, b + offset, (x1 - x0) * 4) != 0 {
+                // 颜色只差一点点（每个成分 3 以内）的点不算：改行記号等带抗锯齿的线，被重画范围的边切到时，
+                // Core Graphics 算出的边上那一点的浓度会差 1〜2（255 级里，肉眼看不出），和光标闪烁时重画光标的范围一样。
+                // 残影（没擦掉的字、光标、下划线）差得远比这个多
+                let pa = (a + offset).assumingMemoryBound(to: UInt8.self), pb = (b + offset).assumingMemoryBound(to: UInt8.self)
+                if !(0..<(x1 - x0) * 4).contains(where: { abs(Int(pa[$0]) - Int(pb[$0])) > 3 }) { continue }
                 let row = Int((CGFloat(y) - view.lineTop(0)) / view.lineHeight)
                 XCTFail("\(what)：画面的第 \(row) 行（y = \(y)）和整个重画时不一样。重画的行：\(String(describing: view.lastRedrawnRows))", file: file, line: line)
                 resetScreen()
@@ -185,7 +199,9 @@ final class RowRedrawTests: XCTestCase {
     /// 输入 /* ：后面的行都变成注释的颜色，全部重画
     func testCommentStartRedrawsFollowingLines() throws {
         try open("comment.cpp", Self.cppText)
-        view.setCaret(EditorPosition(line: 6, column: 0))
+        // if 的行：注释一直到下一个函数的「/* 結果 */」的行才结束（第 8〜15 行变色）。
+        // 第 6 行（{）不行：下一行就有「*/」，只有两行变色
+        view.setCaret(EditorPosition(line: 8, column: 0))
         refreshAndCompare("移动光标")
         view.insertText("/", replacementRange: notFound)
         refreshAndCompare("/")
