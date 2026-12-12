@@ -271,3 +271,72 @@ TEST_F(MacProgressTest, SaveWithProgressCannotBeCanceled)
 	EXPECT_EQ(bytes, ReadBytes(c));
 	EXPECT_FALSE(doc->IsModified());
 }
+
+/*!
+	回调里（界面在处理别的窗口的事件）另一个文档开始带进度的排版：
+	里面的排版结束以后，外面的排版照常通知进度、可以取消，结果和单独排版时一样
+	（以前唯一的全局钩子被里面的排版换掉、清空：外面的闭包在执行中被销毁，之后不再通知进度、不能取消）。
+	外面的文档是有跨行注释的 C++（只用一个线程排版），里面的是别的类型的文本：色分け的对象回来以后要指回外面的文档
+*/
+TEST_F(MacProgressTest, NestedLayoutWithProgressKeepsOuterProgressAndResult)
+{
+	const fs::path outerPath = MakeFile("outer.cpp", 120000, true);
+	const fs::path innerPath = MakeFile("inner.txt", 30000);
+	auto plainOuter = Document::Create();
+	auto plainInner = Document::Create();
+	ASSERT_EQ(Result::Ok, plainOuter->Open(outerPath.u16string(), Options()));
+	ASSERT_EQ(Result::Ok, plainInner->Open(innerPath.u16string(), Options()));
+	ASSERT_TRUE(plainInner->SetWrap(WrapMethod::SettingWidth, 30));
+	const auto colorsOf = [](Document& doc) {
+		std::vector<std::tuple<int, int, int>> all;
+		for (std::int32_t line = 0; line < doc.LineCount(); line += 97) {
+			for (const SyntaxColorRun& run : doc.SyntaxColors(line)) all.emplace_back(line, run.from, static_cast<int>(run.color));
+		}
+		return all;
+	};
+
+	auto inner = Document::Create();
+	ASSERT_EQ(Result::Ok, inner->Open(innerPath.u16string(), Options()));
+	auto outer = Document::Create();
+	int outerLayoutCalls = 0, innerCalls = 0, outerCallsAfterInner = 0;
+	bool innerDone = false;
+	ASSERT_EQ(Result::Ok, outer->Open(outerPath.u16string(), Options([&](ProgressPhase phase, int) {
+		if (phase != ProgressPhase::Layout) return true;
+		outerLayoutCalls++;
+		if (innerDone) outerCallsAfterInner++;
+		if (outerLayoutCalls == 2) {
+			EXPECT_TRUE(inner->SetWrap(WrapMethod::SettingWidth, 30, [&](ProgressPhase, int) { innerCalls++; return true; }));
+			innerDone = true;
+		}
+		return true;
+	})));
+	ASSERT_TRUE(innerDone) << "排版的回调不到 2 次：文件太小";
+	EXPECT_GT(innerCalls, 0);
+	EXPECT_GT(outerCallsAfterInner, 0) << "里面的排版结束以后，外面的排版照常通知进度";
+	EXPECT_EQ(Snapshot(*plainOuter), Snapshot(*outer));
+	EXPECT_EQ(Snapshot(*plainInner), Snapshot(*inner));
+	EXPECT_EQ(colorsOf(*plainOuter), colorsOf(*outer)) << "跨行的注释的颜色";
+	EXPECT_TRUE(outer->VerifyLayoutBlocks());
+	EXPECT_TRUE(inner->VerifyLayoutBlocks());
+
+	// 里面的排版结束以后，外面的还能取消
+	auto outer2 = Document::Create();
+	int calls = 0;
+	bool nested = false;
+	EXPECT_EQ(Result::Canceled, outer2->Open(outerPath.u16string(), Options([&](ProgressPhase phase, int) {
+		if (phase != ProgressPhase::Layout) return true;
+		calls++;
+		if (calls == 2) {
+			EXPECT_TRUE(inner->SetWrap(WrapMethod::None, 0, [](ProgressPhase, int) { return true; }));
+			nested = true;
+			return true;
+		}
+		return !nested;
+	})));
+	EXPECT_TRUE(nested);
+	EXPECT_EQ(0, outer2->LineCount());
+	// 全部结束以后钩子清掉了：不带进度的排版不会调用旧的回调
+	const int before = outerLayoutCalls + innerCalls + calls;
+	EXPECT_TRUE(inner->SetWrap(WrapMethod::SettingWidth, 50));
+	EXPECT_EQ(before, outerLayoutCalls + innerCalls + calls);
+}

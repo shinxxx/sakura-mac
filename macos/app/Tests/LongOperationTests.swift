@@ -30,6 +30,7 @@ final class LongOperationTests: XCTestCase {
     override func tearDown() {
         LongOperationProgress.showDelay = 0.3
         LongOperationProgress.onUpdate = nil
+        LongOperationProgress.onFinish = nil
         LongOperationProgress.last = nil
         LongOperationProgress.terminate = { NSApp.terminate(nil) }
         windows.forEach { $0.close() }
@@ -306,6 +307,99 @@ final class LongOperationTests: XCTestCase {
         XCTAssertTrue(asked)
         XCTAssertEqual((nested as? CocoaError)?.code, .userCancelled)
         XCTAssertEqual(document.editor.lineCount, 150_000)
+        assertIdle()
+    }
+
+    // MARK: - 排版期间留着的事件（代码审查的修正）
+
+    private func key(_ text: String, window: NSWindow, command: Bool = false) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command ? [.command] : [], timestamp: 0,
+                         windowNumber: window.windowNumber, context: nil, characters: text,
+                         charactersIgnoringModifiers: text, isARepeat: false, keyCode: 0)!
+    }
+
+    /// 排版期间给别的窗口打的字：结束后送回原来的窗口（不落到新打开的文档上），先后的顺序不变
+    /// （最后一次处理事件以后才来的字排在后面）；原来的窗口已经关了的丢掉
+    func testKeysTypedDuringLayoutGoToTheirOwnWindowInOrder() throws {
+        let url = try makeFile("keys.txt", lines: 200_000)
+        let other = try makeView(try makeFile("other.txt", lines: 3))
+        let closed = try makeView(try makeFile("closed.txt", lines: 3))
+        let otherWindow = try XCTUnwrap(other.window), closedWindow = try XCTUnwrap(closed.window)
+        otherWindow.orderFront(nil)
+        closedWindow.orderFront(nil)
+        let closedBefore = closed.document.text
+        var posted = false
+        LongOperationProgress.onUpdate = { progress in
+            guard progress.phase == .layout, !posted else { return }
+            posted = true
+            NSApp.postEvent(self.key("a", window: otherWindow), atStart: false)
+            NSApp.postEvent(self.key("x", window: closedWindow), atStart: false)
+            NSApp.postEvent(self.key("b", window: otherWindow), atStart: false)
+        }
+        var late = false
+        LongOperationProgress.onFinish = { _ in
+            // 最后一次处理事件以后才来的
+            late = true
+            NSApp.postEvent(self.key("c", window: otherWindow), atStart: false)
+            closedWindow.orderOut(nil)
+        }
+        let document = SakuraDocument()
+        try document.read(from: url, ofType: "public.plain-text")
+        XCTAssertTrue(posted && late)
+        XCTAssertTrue(other.document.text.hasPrefix("abcline 0"), String(other.document.text.prefix(12)))
+        XCTAssertEqual(closed.document.text, closedBefore, "窗口已经关了：丢掉")
+        XCTAssertTrue(document.editor.text.hasPrefix("line 0"), "新打开的文档没有收到字")
+        XCTAssertEqual(document.editor.lineCount, 200_000)
+        XCTAssertFalse(document.editor.isModified)
+        // 队列里没有剩下按键
+        XCTAssertNil(NSApp.nextEvent(matching: .keyDown, until: nil, inMode: .default, dequeue: true))
+        assertIdle()
+    }
+
+    /// 别的事件（鼠标等）按原来的顺序放回队列
+    func testOtherEventsDeferredDuringLayoutKeepOrder() throws {
+        let url = try makeFile("order.txt", lines: 200_000)
+        func marker(_ n: Int) -> NSEvent {
+            NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                               context: nil, subtype: 78, data1: n, data2: 0)!
+        }
+        var posted = false
+        LongOperationProgress.onUpdate = { progress in
+            guard progress.phase == .layout, !posted else { return }
+            posted = true
+            NSApp.postEvent(marker(1), atStart: false)
+            NSApp.postEvent(marker(2), atStart: false)
+        }
+        LongOperationProgress.onFinish = { _ in NSApp.postEvent(marker(3), atStart: false) }
+        let document = SakuraDocument()
+        try document.read(from: url, ofType: "public.plain-text")
+        var order: [Int] = []
+        while let event = NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) {
+            if event.type == .applicationDefined && event.subtype.rawValue == 78 { order.append(event.data1) }
+        }
+        XCTAssertEqual(order, [1, 2, 3])
+    }
+
+    /// 正在读的文件：「閉じて開く」・拖到无题窗口（replace(with:)）也不重复打开
+    func testReplaceWithDoesNotOpenFileThatIsLoading() throws {
+        let url = try makeFile("replace.txt", lines: 150_000)
+        let untitled = SakuraDocument()
+        var asked = false
+        LongOperationProgress.onUpdate = { progress in
+            guard !asked, progress.phase == .reading else { return }
+            asked = true
+            untitled.replace(with: url)
+        }
+        let document = SakuraDocument()
+        try document.read(from: url, ofType: "public.plain-text")
+        XCTAssertTrue(asked)
+        XCTAssertNil(untitled.fileURL, "没有再读一遍")
+        XCTAssertEqual(untitled.editor.lineCount, 0)
+        XCTAssertEqual(document.editor.lineCount, 150_000)
+        // 读完以后照常能打开（这里没有登记到 NSDocumentController，所以读进来）
+        LongOperationProgress.onUpdate = nil
+        untitled.replace(with: url)
+        XCTAssertEqual(untitled.editor.lineCount, 150_000)
         assertIdle()
     }
 }

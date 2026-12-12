@@ -193,7 +193,8 @@ CLogicInt LineColumnToIndex2(const CLayoutMgr& mgr, const CLayout* pcLayout, CLa
 struct SearchMarkCache;	// 第 32 步：查找文字标记用的条件（定义在后面）
 
 //! 排版中调用排版的线程定期调用的函数（layout_support.cpp 的 BlockingHook。性能第 5 步）
-void SetBlockingHookMac(std::function<bool()> hook);
+//! @return 前一个钩子（调用方在自己的排版结束后用它再调用一次放回去）
+std::function<bool()> SetBlockingHookMac(std::function<bool()> hook);
 
 //! 每隔一段时间才真正调用进度回调（读、写文件的循环里每行问一次）
 class ProgressTicker {
@@ -444,12 +445,21 @@ struct Document::Impl {
 				void OnProgress(int nPer) override { percent = nPer; }
 			} listener;
 			listener.Listen(&layout);
-			SetBlockingHookMac([&] {
+			// 回调里处理界面的事件时，别的文档可能做别的事（取颜色、另一个带进度的排版）：
+			// - 钩子：保存前一个，结束后放回去（嵌套的排版结束后，外面的排版照常通知进度、可以取消）
+			// - 色分け的对象（全局的）：回调回来以后再指回这个文档
+			// 注意：行数多、用工作线程排版的期间，别的文档不能排版、取颜色（工作线程正在用全局的色分け）。
+			// 这一点由界面保证（LongOperation.swift：排版的期间别的窗口的事件留到结束）
+			struct HookScope {
+				std::function<bool()> previous;
+				explicit HookScope(std::function<bool()> hook) : previous(SetBlockingHookMac(std::move(hook))) {}
+				~HookScope() { SetBlockingHookMac(std::move(previous)); }
+			} hookScope([&] {
 				if (!canceled && !(*pProgress)(listener.percent)) canceled = true;
+				if (GetColorTypeConfigMac() != &typeConfig) ActivateColors();
 				return !canceled;
 			});
 			layout.SetLayoutInfo(true, true, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
-			SetBlockingHookMac(nullptr);
 		} else {
 			layout.SetLayoutInfo(true, false, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
 		}

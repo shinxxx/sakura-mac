@@ -90,16 +90,20 @@ final class LargeFileTests: XCTestCase {
         return a.indices.first { Self.bytes(a[$0]) != Self.bytes(b[$0]) }
     }
 
+    /// 测试自己定的可见范围（不靠窗口实际显示的情况：CI 的机器上 visibleRect 是整个视图）：上面 400 点
+    private static let visibleHeight: CGFloat = 400
+
     private func visibleRows() -> ClosedRange<Int> {
-        let first = max(0, Int(view.visibleRect.minY / view.lineHeight))
-        let last = min(view.displayLineCount - 1, Int((view.visibleRect.maxY / view.lineHeight).rounded(.up)))
-        return first...max(first, last)
+        let last = min(view.displayLineCount - 1, Int((Self.visibleHeight / view.lineHeight).rounded(.up)))
+        return 0...max(0, last)
     }
 
     func testLongLineColorsOnlyScannedAsFarAsVisibleAndMatchWholeLine() throws {
         try open("long.cpp", Self.longLine + "\nint tail = 1;\n")
         let length = document.line(at: 0).utf16.count
         XCTAssertGreaterThan(view.displayLineCount, 30, "一行分成很多排版行（原版：折り返さない也在 10240 桁处折）")
+        view.syntaxScanVisibleMaxY = Self.visibleHeight
+        XCTAssertLessThan(visibleRows().upperBound, view.displayLineCount - 3, "可见范围里只有这一行的前面一部分")
 
         // 开头：只算到画面上最后一个排版行
         let rows = visibleRows()
@@ -185,6 +189,27 @@ final class LargeFileTests: XCTestCase {
         let p = document.position(atOffset: starts[19_999] + 9)
         XCTAssertEqual(p.line, 20_000)
         XCTAssertEqual(p.column, 0)
+    }
+
+    /// 可见范围是整个视图时（窗口没有显示出来的机器、视图不在窗口里）：算整行，颜色一样
+    func testLongLineColorsWhenWholeViewIsVisible() throws {
+        try open("whole.cpp", Self.longLine + "\nint tail = 1;\n")
+        for maxY in [view.bounds.maxY, 0, CGFloat.infinity, -5] {
+            view.syntaxScanVisibleMaxY = maxY
+            view.contentDidChange()
+            for r in [0, 1, view.displayLineCount - 3] {
+                XCTAssertNil(firstDifference(view.syntaxColors(row: r), colorsFromWholeLine(row: r)), "maxY \(maxY) row \(r)")
+            }
+            if maxY == view.bounds.maxY || maxY == .infinity {
+                XCTAssertGreaterThanOrEqual(try XCTUnwrap(view.syntaxScannedLimitForTesting(line: 0)), document.line(at: 0).utf16.count, "整行")
+            }
+        }
+        // 不在窗口里的视图
+        let detached = EditorTextView(document: document)
+        detached.contentDidChange()
+        for r in [0, detached.displayLineCount - 3] {
+            XCTAssertNil(firstDifference(detached.syntaxColors(row: r), colorsFromWholeLine(row: r)), "detached row \(r)")
+        }
     }
 
     /// ミニマップを描くための視図（画面に出ていない。大きさがとても大きいこともある）でも语法颜色が取れる：

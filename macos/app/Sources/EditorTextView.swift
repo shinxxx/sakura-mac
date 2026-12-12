@@ -2035,14 +2035,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 行内不到这么多字的部分总是一次算完（普通的行都是整行）
     static let syntaxScanChunk = 65536
 
+    /// 测试用：语法颜色的范围用这个值当作可见范围的下边（平时 nil：visibleRect。
+    /// 窗口没有显示出来的机器上 visibleRect 可能是整个视图，测试自己定）
+    var syntaxScanVisibleMaxY: CGFloat?
+
     /// 语法颜色要算到行内的哪里：画面上（可见范围里）这个逻辑行的最后一个排版行的末尾，至少 syntaxScanChunk
     private func syntaxScanLimit(row r: Int, line: Int, needEnd: Int) -> Int {
         var end = needEnd
         // ミニマップを描くための視図は画面に出ていない（visibleRect は意味がなく、とても大きい値にもなる：
         // Int にできずに落ちた。第 69 步の対照の F_SHOWMINIMAP）。必要なところまでにして、足りなくなったら行全体を数える
-        let bottom = (visibleRect.maxY / max(1, lineHeight)).rounded(.up)
-        guard !isMiniMapRenderer, bottom.isFinite else { return max(end, Self.syntaxScanChunk) }
-        let lastVisible = Int(min(max(bottom, 0), Double(displayLineCount - 1)))
+        let bottom = ((syntaxScanVisibleMaxY ?? visibleRect.maxY) / max(1, lineHeight)).rounded(.up)
+        guard !isMiniMapRenderer, !bottom.isNaN else { return max(end, Self.syntaxScanChunk) }
+        let lastVisible = Int(min(max(bottom, 0), Double(max(0, displayLineCount - 1))))
         var k = r + 1
         while k <= lastVisible {
             let next = row(k)

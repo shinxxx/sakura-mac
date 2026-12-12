@@ -14,7 +14,9 @@ import EditorBridge
 /// - 超过以后才出窗口，并且在每次进度回调里处理界面的事件：
 ///   - `.allWindows`（打开新的文件：文档还没有交给任何窗口）：读文件的期间所有窗口照常使用。
 ///     排版的期间别的文档不能动（色分け的对象是全局的、排版的工作线程正在用：原版一个窗口一个进程，没有这个问题），
-///     所以排版的期间只处理小窗口的输入，别的窗口的事件先留着，排完以后按顺序补上（100 万行大约 0.4 秒）
+///     所以排版的期间只处理小窗口的输入，别的窗口的事件先留着，排完以后按顺序补上（100 万行大约 0.4 秒）。
+///     补的时候：按键送回它原来的窗口（新打开的文档的窗口这时还没有出来；等它出来再处理的话，
+///     给别的窗口打的字、⌘W、⌘S 会落到新文档上），原来的窗口已经关了就丢掉；鼠标等别的事件按顺序放回队列的最前面
 ///   - `.panelOnly`（正在操作的文档已经在窗口里：改折り返し、保存、读进现有的窗口）：只处理这个小窗口的输入，
 ///     别的窗口的输入丢掉（和「置換中」ReplaceRunningPanel 相同。文档在操作的中途，不能画也不能编辑）
 /// - 操作中退出 App：先取消（能取消的），等操作结束后再退出
@@ -28,6 +30,8 @@ final class LongOperationProgress: NSObject {
     static var showDelay: TimeInterval = 0.3
     /// 每次更新之后调用（测试用：按取消等）
     static var onUpdate: ((LongOperationProgress) -> Void)?
+    /// 结束时（补上留着的事件之前）调用（测试用）
+    static var onFinish: ((LongOperationProgress) -> Void)?
     /// 最后一个（测试用）
     static var last: LongOperationProgress?
     /// 正在进行的（嵌套时后面的是里面的）
@@ -106,20 +110,50 @@ final class LongOperationProgress: NSObject {
     func finish() {
         guard !finished else { return }
         finished = true
+        Self.onFinish?(self)
         Self.active.removeAll { $0 === self }
         if let window {
             parent?.removeChildWindow(window)
             window.orderOut(nil)
             if policy == .panelOnly { parent?.makeKey() }
         }
+        let panel = window
         window = nil
-        let events = deferredEvents
-        deferredEvents = []
-        for event in events { NSApp.postEvent(event, atStart: false) }
+        replayDeferredEvents(panel: panel)
         if Self.active.isEmpty && Self.terminatePending {
             Self.terminatePending = false
             DispatchQueue.main.async { Self.terminate() }
         }
+    }
+
+    /// 排版的期间留着的事件补上（见类的说明）
+    private func replayDeferredEvents(panel: NSWindow?) {
+        guard !deferredEvents.isEmpty else { return }
+        // 最后一次处理事件以后才来的还在队列里：也收进来，保持先后的顺序
+        while let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: Self.runLoopMode, dequeue: true) {
+            if panel == nil || event.window !== panel { deferredEvents.append(event) }
+        }
+        let events = deferredEvents
+        deferredEvents = []
+        var others: [NSEvent] = []
+        for event in events {
+            switch event.type {
+            case .keyDown, .keyUp, .flagsChanged:
+                // 原来的窗口（按下的时候的 key 窗口）
+                guard let target = event.window, target.isVisible else { continue }
+                if event.type == .keyDown, event.modifierFlags.contains(.command) {
+                    // 快捷键：和 NSApplication.sendEvent 一样先问窗口，再问菜单（菜单的命令发给现在的 key 窗口：新文档的窗口还没有出来）
+                    if !target.performKeyEquivalent(with: event) { _ = NSApp.mainMenu?.performKeyEquivalent(with: event) }
+                } else {
+                    target.sendEvent(event)
+                }
+            default:
+                // 窗口已经关了的鼠标事件丢掉
+                if event.windowNumber != 0 && event.window == nil { continue }
+                others.append(event)
+            }
+        }
+        for event in others.reversed() { NSApp.postEvent(event, atStart: true) }
     }
 
     /// 按了取消（按钮、Esc、测试）

@@ -36,14 +36,19 @@ std::function<bool()> g_blockingHookMac;
 }
 
 namespace sakura::core {
-void SetBlockingHookMac(std::function<bool()> hook)
+std::function<bool()> SetBlockingHookMac(std::function<bool()> hook)
 {
-	g_blockingHookMac = std::move(hook);
+	// 回调里处理界面的事件时，别的文档可能开始另一个带进度的排版：这里只换不销毁，
+	// 前一个钩子交还给调用方（它可能正在执行），由调用方在自己的排版结束后放回去
+	std::swap(g_blockingHookMac, hook);
+	return hook;
 }
 } // namespace sakura::core
 
 BOOL BlockingHook(HWND /* hwndDlgCancel */)
 {
-	if (g_blockingHookMac) return g_blockingHookMac() ? TRUE : FALSE;
-	return TRUE;
+	if (!g_blockingHookMac) return TRUE;
+	// 拷到局部变量再调用：调用的途中全局的钩子可能被换掉（嵌套的排版）
+	const std::function<bool()> hook = g_blockingHookMac;
+	return hook() ? TRUE : FALSE;
 }
