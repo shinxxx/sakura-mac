@@ -50,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 第 63 步：引数のファイルを開く・-GREPMODE・-DEBUGMODE・-M など（原版 CNormalProcess::InitializeProcess）
         LaunchOptions.opensTestFile = UITesting.opensTestFile
         LaunchOptions.finishLaunching()
+        // 性能测量（`-SakuraUITesting YES -SakuraPerfBench 场面`。PerfBench.swift）。普通启动时什么也不做
+        PerfBench.startIfRequested()
     }
 
     // 界面测试打开测试用的文件时不另外开无题窗口（键盘输入要进那个文件的窗口）
