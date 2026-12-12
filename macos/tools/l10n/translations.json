@@ -402,5 +402,21 @@
   "続行": {
     "en": "Continue",
     "zh": "继续"
+  },
+  "macOS 版: shin": {
+    "en": "macOS port by shin",
+    "zh": "macOS 版：shin"
+  },
+  "ファイルを読み込んでいます…": {
+    "en": "Loading file…",
+    "zh": "正在读取文件…"
+  },
+  "レイアウト情報を作成しています…": {
+    "en": "Building layout…",
+    "zh": "正在生成排版信息…"
+  },
+  "ファイルを保存しています…": {
+    "en": "Saving file…",
+    "zh": "正在保存文件…"
   }
 }

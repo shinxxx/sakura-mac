@@ -1473,14 +1473,21 @@ int WordIndexInKey(const Text& key, const WCHAR* pWord, int wordLength, bool bLo
 
 std::vector<SyntaxColorRun> Document::SyntaxColors(std::int32_t line)
 {
+	return SyntaxColors(line, -1, nullptr);
+}
+
+std::vector<SyntaxColorRun> Document::SyntaxColors(std::int32_t line, std::int32_t limit, std::int32_t* pScannedTo)
+{
 	auto& d = *m_impl;
 	std::vector<SyntaxColorRun> result;
+	if (pScannedTo) *pScannedTo = 0;
 	const CDocLine* pDocLine = d.lines.GetLine(CLogicInt(line));
 	if (!pDocLine) return result;
 
 	d.ActivateColors();
 	CColorStrategyPool* pool = CColorStrategyPool::getInstance();
 	// 色分けしない设置时全部是テキスト（CEditView::GetColorIndex 的 IsSkipBeforeLayout）
+	if (pScannedTo) *pScannedTo = pDocLine->GetLengthWithoutEOL();	// 下面提前返回时：整行都没有颜色
 	if (pool->IsSkipBeforeLayout()) return result;
 
 	// 逻辑行的第一个排版行：排版时记下的行首颜色（CEditView::GetColorIndex 的 pcLayoutLineFirst）
@@ -1504,7 +1511,9 @@ std::vector<SyntaxColorRun> Document::SyntaxColors(std::int32_t line)
 	// SColorStrategyInfo::CheckChangeColor の「色終了」「色開始」と同じ順序で 1 文字ずつ調べる
 	const int nStrategies = pool->GetStrategyCount();
 	int nPos = 0;
-	while (nPos < nLenNoEol) {
+	const int nStop = (limit < 0 || limit > nLenNoEol) ? nLenNoEol : limit;	// 性能第 5 步：只算到这里
+	if (pScannedTo) *pScannedTo = nStop;
+	while (nPos < nStop) {
 		if (pStrategy && pStrategy->EndColor(cLineStr, nPos)) {
 			pStrategy = nullptr;
 		}
@@ -1528,6 +1537,7 @@ std::vector<SyntaxColorRun> Document::SyntaxColors(std::int32_t line)
 		}
 		nPos = nNext;
 	}
+	if (pScannedTo) *pScannedTo = std::min(nPos, nLenNoEol);
 	return result;
 }
 

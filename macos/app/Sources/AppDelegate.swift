@@ -63,12 +63,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // 设置的导入途中（关闭所有窗口以后导入、重新启动）不结束（第 35 步）
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         // 第 63 步：引数のファイルを開いている途中（文字コードの確認の窓口を閉じたときなど、まだ編集の窓口がない）も終わらない
-        !SettingsImporter.shared.isImporting && LaunchOptions.openingCount == 0
+        // 性能第 5 步：大きいファイルを読み込んでいる途中（まだ窓口がない）も終わらない
+        !SettingsImporter.shared.isImporting && LaunchOptions.openingCount == 0 && LongOperationProgress.active.isEmpty
     }
 
     /// 第 72 步（差異表 29）：サクラエディタの全終了（⌘Q・F_EXITALL）の確認（共通設定『全般』の「終了時の確認をする」bExitConfirm。
     /// 原版 CControlTray::TerminateApplication：編集の窓口があるときに STR_TRAY_EXITALL）
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // 性能第 5 步：読み込み・保存などの途中：取り消せるものは取り消して、終わってからもう一度終了する
+        if LongOperationProgress.deferTerminateIfBusy() { return .terminateCancel }
         guard EditorCore.isStarted, Ini.common.bool("bExitConfirm"),
               !EditorTextView.openDocuments().isEmpty else { return .terminateNow }
         return EditorTextView.confirmCloseAll(EditorCore.resourceString(34305)) ? .terminateNow : .terminateCancel

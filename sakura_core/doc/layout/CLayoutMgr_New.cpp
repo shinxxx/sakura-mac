@@ -224,9 +224,37 @@ BOOL CLayoutMgr::CalculateTextWidth( BOOL bCalLineLen, CLayoutInt nStart, CLayou
 
 	CLayout* pLayout;
 
+	// Mac 版 性能第 5 步：全行・幅の再計算なしのときは、幅ごとの行数から同じ結果を出す（結果は下の全行走査と同じ）
+	bool bFast = false;
+	if( !bOnlyExpansion && !bCalLineLen ){
+		bFast = CalculateTextWidthAllFast( &nMaxLen, &nMaxLineNum );
+		if( bFast && s_bWidthSelfCheck ){
+			CLayoutInt nLen2(0), nLine2(0);
+			CLayoutInt i2(0);
+			for( CLayout* p = m_pLayoutTop; p; p = p->GetNextLayout(), i2++ ){
+				if( nLen2 < p->GetLayoutWidth() ){
+					nLen2 = p->GetLayoutWidth();
+					nLine2 = i2;
+					if( nLen2 >= MAXLINEKETAS * GetWidthPerKeta() ) break;
+				}
+			}
+			if( nLen2 != nMaxLen || ( Int(nLen2) && nLine2 != nMaxLineNum ) ){
+				s_nWidthSelfCheckMismatch++;
+				nMaxLen = nLen2;
+				nMaxLineNum = nLine2;
+			}
+		}
+	}
+	m_nWidthHintFrom = m_nWidthHintTo = CLayoutInt(-1);
+	if( bFast ){
+		nEnd = nStart;	// 下の走査はしない
+	}
+
 	// 算出開始レイアウト行を探す
 	// 2013.05.13 SearchLineByLayoutYを使う
-	if( nStart == 0 ){
+	if( bFast ){
+		pLayout = nullptr;
+	}else if( nStart == 0 ){
 		pLayout = m_pLayoutTop;
 	}else{
 		pLayout = SearchLineByLayoutY(nStart);
@@ -265,7 +293,9 @@ BOOL CLayoutMgr::CalculateTextWidth( BOOL bCalLineLen, CLayoutInt nStart, CLayou
 		// レイアウト行の長さを算出する
 		if( bCalLineLen ){
 			CLayoutInt nWidth = pLayout->CalcLayoutWidth(*this) + CLayoutInt(pLayout->GetLayoutEol().GetLen()>0?1+m_nSpacing:0);
+			WidthCountRemove( pLayout->GetLayoutWidth() );
 			pLayout->SetLayoutWidth( nWidth );
+			WidthCountAdd( nWidth );
 		}
 
 		// 最大幅を更新
@@ -322,4 +352,108 @@ void CLayoutMgr::ClearLayoutLineWidth( void )
 		pLayout->m_nLayoutWidth = 0;			// レイアウト行長をクリア
 		pLayout = pLayout->GetNextLayout();		// 次のレイアウト行のデータ
 	}
+	WidthCountClear();
+}
+
+// ---------------------------------------------------------------------------
+// Mac 版 性能第 5 步：幅ごとの行数
+// ---------------------------------------------------------------------------
+
+std::atomic<bool>	CLayoutMgr::s_bWidthSelfCheck{ false };
+std::atomic<int>	CLayoutMgr::s_nWidthSelfCheckMismatch{ 0 };
+std::atomic<int>	CLayoutMgr::s_nWidthFastScan{ 0 };
+std::atomic<int>	CLayoutMgr::s_nWidthFullScan{ 0 };
+std::atomic<int>	CLayoutMgr::s_nWidthFallback{ 0 };
+
+void CLayoutMgr::WidthCountAdd( CLayoutInt nWidth )
+{
+	const int w = (Int)nWidth;
+	if( w == 0 ) return;
+	if( m_widthLast == m_widthCounts.end() || m_widthLast->first != w ){
+		m_widthLast = m_widthCounts.try_emplace( w, 0 ).first;
+	}
+	m_widthLast->second++;
+}
+
+void CLayoutMgr::WidthCountRemove( CLayoutInt nWidth )
+{
+	const int w = (Int)nWidth;
+	if( w == 0 ) return;
+	if( m_widthLast == m_widthCounts.end() || m_widthLast->first != w ){
+		m_widthLast = m_widthCounts.find( w );
+		if( m_widthLast == m_widthCounts.end() ) return;
+	}
+	if( --m_widthLast->second <= 0 ){
+		m_widthCounts.erase( m_widthLast );
+		m_widthLast = m_widthCounts.end();
+	}
+}
+
+void CLayoutMgr::WidthCountClear()
+{
+	m_widthCounts.clear();
+	m_widthLast = m_widthCounts.end();
+}
+
+/*!
+	全行を調べたときと同じ「最大幅・最大幅の行」を出す。
+
+	全行走査（CalculateTextWidth の下の部分）の結果は
+	- アプリケーションの最大幅（MAXLINEKETAS 桁）以上の行があれば、先頭から見て最初のその行（そこで走査をやめる）
+	- なければ、いちばん幅の広い行のうち最初の行
+	なので、いちばん広い幅とその幅の行数が分かっていれば、
+	- 編集された範囲の中にその幅の行が全部あるなら、範囲の中の最初の行
+	- そうでなければ、先頭から見て最初に見つかったところでやめる
+	で同じ結果になる。
+
+	@retval false 幅ごとの行数が使えない（下の全行走査をする）
+*/
+bool CLayoutMgr::CalculateTextWidthAllFast( CLayoutInt* pnMaxLen, CLayoutInt* pnMaxLineNum )
+{
+	if( m_widthCounts.empty() ){
+		// 幅のある行がない：全行走査の結果も 0
+		*pnMaxLen = CLayoutInt(0);
+		*pnMaxLineNum = CLayoutInt(0);
+		s_nWidthFastScan++;
+		return true;
+	}
+	const int nWidest = m_widthCounts.rbegin()->first;
+	const int nLimit = (Int)( MAXLINEKETAS * GetWidthPerKeta() );
+	const bool bOver = nWidest >= nLimit;
+
+	// 編集された範囲の中だけで決まるか
+	if( !bOver && m_nWidthHintFrom >= CLayoutInt(0) && m_nWidthHintTo >= m_nWidthHintFrom && m_nWidthHintFrom < m_nLines ){
+		const int nWant = m_widthCounts.rbegin()->second;
+		int nFound = 0;
+		CLayoutInt nFirst(-1);
+		CLayoutInt i = m_nWidthHintFrom;
+		for( CLayout* p = SearchLineByLayoutY( m_nWidthHintFrom ); p && i <= m_nWidthHintTo && nFound < nWant; p = p->GetNextLayout(), i++ ){
+			if( (Int)p->GetLayoutWidth() == nWidest ){
+				if( nFound == 0 ) nFirst = i;
+				nFound++;
+			}
+		}
+		if( nFound == nWant ){
+			*pnMaxLen = CLayoutInt(nWidest);
+			*pnMaxLineNum = nFirst;
+			s_nWidthFastScan++;
+			return true;
+		}
+	}
+
+	// 先頭から、最初に見つかったところまで
+	CLayoutInt i(0);
+	for( CLayout* p = m_pLayoutTop; p; p = p->GetNextLayout(), i++ ){
+		const int w = (Int)p->GetLayoutWidth();
+		if( bOver ? w >= nLimit : w == nWidest ){
+			*pnMaxLen = CLayoutInt(w);
+			*pnMaxLineNum = i;
+			s_nWidthFastScan++;
+			s_nWidthFullScan += (Int)i + 1;
+			return true;
+		}
+	}
+	// ここには来ないはず（数え違い）：全行走査に任せる
+	s_nWidthFallback++;
+	return false;
 }

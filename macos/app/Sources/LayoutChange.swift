@@ -36,10 +36,20 @@ extension EditorTextView {
 
     /// レイアウトを変える。body がレイアウトを変えたら（true を返したら）全部のペインの位置を戻す。body の値を返す
     @discardableResult
-    func changeLayout(_ body: () -> Bool) -> Bool {
+    /// - Parameter progress: 大きい文書は進捗とキャンセルの小さい窓口を出す（性能第 5 步。メニュー・マクロからの変更。
+    ///   窓口の大きさを変えている途中の折り返しは出さない：ドラッグの途中で入力を取り出せない）。
+    ///   キャンセルすると元の折り返しに戻して false
+    func changeLayout(progress: Bool = false, _ body: () -> Bool) -> Bool {
         let views = layoutChangeViews
         let saved = views.map { $0.saveLayoutPositions() }
-        guard body() else { return false }
+        let changed: Bool
+        if progress {
+            let panel = LongOperationProgress(title: window?.title ?? "", cancellable: true, policy: .panelOnly, parent: window)
+            changed = document.withProgress(panel, body)
+        } else {
+            changed = body()
+        }
+        guard changed else { return false }
         for (view, positions) in zip(views, saved) {
             view.restoreLayoutPositions(positions)
         }

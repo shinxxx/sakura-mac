@@ -465,7 +465,22 @@ enum class Result {
 	InvalidArgument,	//!< 位置超出范围、编码不对等
 	NotFound,			//!< 查找没有找到
 	NotSupported,		//!< 这个功能在 Mac 版还没有移植
+	Canceled,			//!< 中途取消了（性能第 5 步：打开大文件时的进度回调返回了 false）
 };
+
+//! 时间长的操作进行到哪一步（性能第 5 步。原版先读文件、再排版，状态栏的进度条各走一遍）
+enum class ProgressPhase {
+	Reading,	//!< 读文件
+	Layout,		//!< 排版（レイアウト情報の作成）
+	Writing,	//!< 写文件
+};
+
+/*!
+	进度的回调（性能第 5 步）：在调用操作的线程上，大约每 16〜33 ms 调用一次（原版的 NotifyProgress + BlockingHook）。
+	percent 是这一步的 0〜100。返回 false 表示取消。
+	回调里可以处理界面的事件（别的窗口照常使用），但不能碰正在操作的这个文档。
+*/
+using ProgressCallback = std::function<bool(ProgressPhase phase, int percent)>;
 
 // ---------------------------------------------------------------------------
 // 打开、保存
@@ -486,12 +501,21 @@ struct OpenOptions {
 		没有设置时与不问时相同：自动识别时用上次的编码，指定时用指定的编码。
 	*/
 	std::function<bool(Encoding current, Encoding previous)> askUsePreviousEncoding;
+	/*!
+		进度和取消（性能第 5 步）。没有设置时和以前一样一口气读完。
+		取消时 Open 返回 Result::Canceled，文档变成空的无题文档。
+	*/
+	ProgressCallback progress = nullptr;
 };
 
 struct SaveOptions {
 	std::optional<Encoding> encoding;	//!< 不指定时用打开时的编码
 	std::optional<bool> bom;			//!< 不指定时与打开时相同
 	Eol eol = Eol::None;				//!< 统一换行符。None 是不转换（原版“名前を付けて保存”的改行コード）
+	/*!
+		进度（性能第 5 步）。写到一半停下文件会坏，所以不能取消：回调的返回值不用。
+	*/
+	ProgressCallback progress = nullptr;
 };
 
 /*!
@@ -2511,6 +2535,14 @@ public:
 	std::vector<SyntaxColorRun> SyntaxColors(std::int32_t line);
 
 	/*!
+		同上，但只算到行内第 limit 个字为止（性能第 5 步：200 万字的一行，画面只用到前面一部分时不算整行）。
+		颜色是从行首按顺序一个字一个字判断的，所以算到的部分和算整行的结果完全相同。
+		@param limit 算到这个位置为止（负数或超过行长：整行）
+		@param[out] pScannedTo 实际算到的位置（整行都算了时是行长，不含换行符）。返回的段不超过这里太多（最后一个字可能跨过）
+	*/
+	std::vector<SyntaxColorRun> SyntaxColors(std::int32_t line, std::int32_t limit, std::int32_t* pScannedTo);
+
+	/*!
 		光标所在的单词的范围（原版 CSearchAgent::WhereCurrentWord：查找对话框的初始文字、检索マークの切替え用）。
 		没有单词时是 nullopt。
 	*/
@@ -2612,6 +2644,11 @@ public:
 		@return 排版有变化时 true
 	*/
 	bool SetWrap(WrapMethod method, std::int32_t columns);
+	/*!
+		同上，带进度和取消（性能第 5 步：几百万行的文档重新排版要几秒）。
+		取消时恢复原来的折り返し方法再排一次（这一次不能取消，照样通知进度），返回 false。
+	*/
+	bool SetWrap(WrapMethod method, std::int32_t columns, const ProgressCallback& progress);
 
 	//! 第 66 步：現在の TAB 幅（桁。マクロ ChangeTabWidth で一時的に変わる）
 	std::int32_t TabWidth() const;
@@ -2689,6 +2726,21 @@ public:
 		其他时候是折り返し桁数的宽度。横向滚动条用。
 	*/
 	std::int32_t LayoutWidth() const;
+
+	/*!
+		自检（性能第 5 步，单元测试用）：排版行按顺序分成的块（记着逻辑行号的偏移）是否完好，
+		每个排版行的逻辑行号是否和行数据的顺序一致。
+		@param[out] pBlockCount 块的个数
+	*/
+	bool VerifyLayoutBlocks(std::int32_t* pBlockCount = nullptr) const;
+
+	/*!
+		测试用（性能第 5 步）：GetCaretStatus 的桁数是否使用记下的各排版行的桁数（默认用）。
+		关掉后每次都从逻辑行的开头重新量（原版的算法），用来对照两者的结果相同。
+	*/
+	void SetCaretColumnCacheEnabled(bool enabled);
+	//! 测试用：GetCaretStatus 用了记下的值的排版行数（累计）
+	std::int32_t CaretColumnCacheHits() const;
 
 	// ----- 颜色（第 28 步） -----
 
@@ -3125,5 +3177,20 @@ private:
 	struct Impl;
 	std::unique_ptr<Impl> m_impl;
 };
+
+// ----- 自检（性能第 5 步，单元测试用） -----
+
+/*!
+	排版的「最大宽度」用按宽度计数的表快速算出时，是否每次都和逐行扫描的结果比较。
+	打开后 LayoutSelfCheck().mismatches 应该一直是 0。
+*/
+struct LayoutSelfCheckResult {
+	int mismatches = 0;		//!< 快速方法和逐行扫描结果不同的次数
+	int fastScans = 0;		//!< 用快速方法算的次数
+	int scannedLines = 0;	//!< 快速方法里从头数过的行数的合计
+	int fallbacks = 0;		//!< 计数表不对、退回逐行扫描的次数（应该是 0）
+};
+void SetLayoutSelfCheck(bool enabled);
+LayoutSelfCheckResult LayoutSelfCheck();
 
 } // namespace sakura::core

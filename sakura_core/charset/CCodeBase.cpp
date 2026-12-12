@@ -17,7 +17,8 @@
 EConvertResult CCodeBase::UnicodeToHex(const WCHAR* cSrc, const int iSLen, WCHAR* pDst, const CommonSetting_Statusbar* psStatusbar)
 {
 	// IVS
-	if (iSLen >= 3 && IsVariationSelector(cSrc + 1)) {
+	// Mac 版 性能第 5 步：cSrc + 1 をそのまま渡すと終端の NUL まで長さを数える（200 万字の行の先頭で 2 ms）。見るのは 2 文字だけ
+	if (iSLen >= 3 && IsVariationSelector(sakura::wstring_view(cSrc + 1, 2))) {
 		if (psStatusbar->m_bDispSPCodepoint) {
 			auto_sprintf(pDst, LTEXT("%04X, U+%05X"), cSrc[0], ConvertToUtf32(cSrc + 1));
 		}

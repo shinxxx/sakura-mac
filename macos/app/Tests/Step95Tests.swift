@@ -151,7 +151,9 @@ final class Step95Tests: XCTestCase {
         // 閉じると view.outlinePanel は nil になるので、窓口そのものを見る
         let panel = view.outlinePanel
         XCTAssertTrue(panel?.isOpen ?? false, "マクロが終わった直後はまだ開いている")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        // 閉じるのはマクロのあとの実行ループ。遅い機械（CI）では 0.2 秒で足りないことがあるので、閉じるまで待つ（最大 5 秒）
+        let limit = Date().addingTimeInterval(5)
+        repeat { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) } while (panel?.isOpen ?? false) && Date() < limit
         XCTAssertFalse(panel?.isOpen ?? true, "マクロのあとで閉じる")
         XCTAssertNil(view.outlinePanel)
         // 閉じているので、次の Outline(2) は解析し直して開く

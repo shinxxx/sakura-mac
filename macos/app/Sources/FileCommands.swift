@@ -67,7 +67,10 @@ extension SakuraDocument {
         // カーソル位置と表示域を保存して、読み直した後で戻す
         let caret = view.caret
         let top = view.topVisibleRow
-        let result = editor.open(path: url.path, encoding: encoding)
+        // 性能第 5 步：大文件显示进度（读到一半停下的话现在的内容就没有了，所以没有取消）
+        let result = editor.withProgress(progress(url.lastPathComponent, cancellable: false)) {
+            editor.open(path: url.path, encoding: encoding)
+        }
         guard result == .success || result == .lostSome else {
             NSSound.beep()
             return
@@ -212,6 +215,8 @@ extension SakuraDocument {
     func replace(with url: URL) {
         // シンボリックリンク（/var → /private/var 等）を解決した実体のパスにする（NSDocumentController が開くときと同じ）
         let url = Self.realFileURL(url)
+        // 性能第 5 步：别的窗口正在读这个文件（大文件读的期间别的窗口照常可用）：不重复打开（SakuraDocumentController.openDocument 相同）
+        if LongOperationProgress.loadingPaths.contains(Self.encodingKey(url)) { return }
         if NSDocumentController.shared.document(for: url) == nil, !Self.confirmOpenLargeFile(url) { return }	// 第 72 步（差異表 26）
         resetToUntitled()
         if let other = NSDocumentController.shared.document(for: url) {
@@ -221,8 +226,16 @@ extension SakuraDocument {
         let key = Self.encodingKey(url)
         let encoding = Self.requestedEncodings.removeValue(forKey: key) ?? ECEncodingAutoDetect
         let path = url.path
-        let result = editor.open(path: path, encoding: encoding) { current, previous in
-            Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
+        // 性能第 5 步：大文件有进度、可以取消（取消了就留着空的无题文档）
+        let result = editor.withProgress(progress(url.lastPathComponent, cancellable: true)) {
+            editor.open(path: path, encoding: encoding) { current, previous in
+                Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
+            }
+        }
+        if result == .canceled {
+            editor.closeToUntitled()
+            editorWindowController?.textView.textChanged()
+            return
         }
         guard result == .success || result == .lostSome else {
             editor.closeToUntitled()

@@ -2269,6 +2269,8 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 }
 @end
 
+static std::atomic<NSInteger> g_documentAliveCount{0};
+
 @implementation ECDocument {
 	std::unique_ptr<core::Document> _doc;
 }
@@ -2279,7 +2281,18 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 	if (!self) return nil;
 	_doc = core::Document::Create();
 	if (!_doc) return nil;	// 核心库还没有启动
+	++g_documentAliveCount;
 	return self;
+}
+
+- (void)dealloc
+{
+	if (_doc) --g_documentAliveCount;
+}
+
++ (NSInteger)aliveCountForTesting
+{
+	return g_documentAliveCount.load();
 }
 
 // ----- 打开、保存 -----
@@ -2300,6 +2313,7 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 			return ask(current, previous) == YES;
 		};
 	}
+	options.progress = [self coreProgress];
 	return FromCore(_doc->Open(ToText(DocumentPath(path)), options));
 }
 
@@ -2327,12 +2341,25 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 	options.encoding = static_cast<core::Encoding>(encoding);
 	options.bom = (bom == YES);
 	options.eol = static_cast<core::Eol>(eol);
+	options.progress = [self coreProgress];
 	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
 }
 
 - (ECResult)saveToPath:(NSString *)path
 {
-	return FromCore(_doc->SaveAs(ToText(DocumentPath(path))));
+	core::SaveOptions options;
+	options.progress = [self coreProgress];
+	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
+}
+
+//! progressHandler → 核心库的回调（没有设置时是空的）
+- (core::ProgressCallback)coreProgress
+{
+	BOOL (^handler)(ECProgressPhase, NSInteger) = self.progressHandler;
+	if (!handler) return nullptr;
+	return [handler](core::ProgressPhase phase, int percent) {
+		return handler(static_cast<ECProgressPhase>(phase), percent) == YES;
+	};
 }
 
 - (ECResult)save
@@ -2706,6 +2733,20 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	return r;
 }
 
+- (NSArray<ECSyntaxColorRun *> *)syntaxColorsInLine:(NSInteger)line limit:(NSInteger)limit scannedTo:(NSInteger *)scannedTo
+{
+	if (scannedTo) *scannedTo = NSIntegerMax;
+	if (!FitsInt32(line)) return @[];
+	const std::int32_t coreLimit = (limit < 0 || !FitsInt32(limit)) ? -1 : static_cast<std::int32_t>(limit);
+	std::int32_t scanned = 0;
+	const auto runs = _doc->SyntaxColors(static_cast<std::int32_t>(line), coreLimit, &scanned);
+	// 整行都算了（算到的位置不小于要求的位置时可能正好是行尾：再问一次行长太贵，用「没到 limit」判断）
+	if (scannedTo) *scannedTo = (coreLimit < 0 || scanned < coreLimit) ? NSIntegerMax : scanned;
+	NSMutableArray<ECSyntaxColorRun *> *r = [NSMutableArray arrayWithCapacity:runs.size()];
+	for (const auto& run : runs) [r addObject:[[ECSyntaxColorRun alloc] initWithRun:run]];
+	return r;
+}
+
 // ----- 命令 -----
 
 - (ECResult)executeCommand:(ECCommand)command
@@ -2743,7 +2784,7 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 {
 	if (method < ECWrapMethodNone || ECWrapMethodWindowWidth < method) return NO;
 	const auto nColumns = static_cast<std::int32_t>(std::clamp<NSInteger>(columns, 0, INT32_MAX));
-	return _doc->SetWrap(static_cast<core::WrapMethod>(method), nColumns) ? YES : NO;
+	return _doc->SetWrap(static_cast<core::WrapMethod>(method), nColumns, [self coreProgress]) ? YES : NO;
 }
 
 - (NSInteger)tabWidth
@@ -2782,6 +2823,13 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	NSMutableArray<NSNumber *> *result = [NSMutableArray arrayWithCapacity:positions.size()];
 	for (const auto x : positions) [result addObject:@(x)];
 	return result;
+}
+
+- (NSData *)charPositionDataOfLayoutLine:(NSInteger)line
+{
+	std::vector<std::int32_t> positions{ 0 };
+	if (FitsInt32(line)) positions = _doc->GetLayoutCharPositions(static_cast<std::int32_t>(line));
+	return [NSData dataWithBytes:positions.data() length:positions.size() * sizeof(std::int32_t)];
 }
 
 - (ECLayoutPosition)layoutPositionOf:(ECPosition)position

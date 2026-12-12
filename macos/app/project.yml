@@ -271,6 +271,7 @@ targets:
       - path: Sources/IniSettings.swift	# 第 108 步：共通設定・タイプ別設定の読み書きの入口
       - path: Sources/PropDialogPanel.swift	# 第 109 步：PropPage のダイアログの決まった書き方
       - path: Sources/LayoutChange.swift	# 第 91 步：レイアウトの変更で位置を保つ
+      - path: Sources/LongOperation.swift   # 性能第 5 步：时间长的操作的进度和取消
       - path: Sources/MiniMap.swift
       - path: Sources/WindowArrange.swift
       # 第 61 步：タブのグループ・ウィンドウ一覧

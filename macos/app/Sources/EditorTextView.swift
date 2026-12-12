@@ -359,7 +359,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 类型别设置的颜色（第 28 步）。下标是 EditorColorIndex 的数值
     var colors: [EditorColorSetting] = []
     /// 逻辑行的语法颜色（第 33 步）。内容、设置变化时清除（编辑会改变后面各行的颜色，比如块注释）
-    private var syntaxCache: [Int: [EditorSyntaxColorRun]] = [:]
+    /// 逻辑行 → 语法颜色的段，和算到了行内的哪里（upTo。整行都算了时是 Int.max。性能第 5 步）
+    private var syntaxCache: [Int: (runs: [EditorSyntaxColorRun], upTo: Int)] = [:]
+    /// 测试用：语法颜色算到了行内哪里（没算过是 nil）
+    func syntaxScannedLimitForTesting(line: Int) -> Int? { syntaxCache[line]?.upTo }
 
     /// 选择的起点（逻辑位置）。nil 时没有选择。普通选择是起点到光标之间（原版 CViewSelect）
     var selectionAnchor: EditorPosition? {
@@ -808,6 +811,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return document.layoutLine(at: count - 1).eol != .none ? count + 1 : count
     }
 
+    /// 排版行里每个字的左端（性能第 5 步：不经过 NSNumber 的数组）
+    static func charPositions(_ document: EditorDocument, layoutLine index: Int) -> [CGFloat] {
+        document.charPositionData(ofLayoutLine: index).withUnsafeBytes { raw in
+            raw.bindMemory(to: Int32.self).map { CGFloat($0) }
+        }
+    }
+
     func row(_ index: Int) -> Row {
         if let cached = rowCache[index] { return cached }
         let row: Row
@@ -818,7 +828,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             row = Row(start: layout.start,
                       text: document.text(in: EditorRange(from: layout.start, to: end)) as NSString,
                       eol: layout.eol,
-                      xs: document.charPositions(ofLayoutLine: index).map { CGFloat($0.intValue) },
+                      xs: Self.charPositions(document, layoutLine: index),
                       isLayoutLine: true)
         } else {
             row = Row(start: document.endPosition, text: "", eol: .none, xs: [0], isLayoutLine: false)
@@ -1996,11 +2006,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard current.isLayoutLine, current.text.length > 0 else { return [] }
         let line = current.start.line
         let runs: [EditorSyntaxColorRun]
-        if let cached = syntaxCache[line] {
-            runs = cached
+        let needEnd = current.start.column + current.text.length
+        if let cached = syntaxCache[line], cached.upTo >= needEnd {
+            runs = cached.runs
         } else {
-            runs = document.syntaxColors(line: line)
-            syntaxCache[line] = runs
+            // 性能第 5 步：颜色从行首按顺序判断，超长的一行（200 万字）每次打字都算整行要 50 ms。
+            // 只算到画面上这个逻辑行的最后一个排版行为止（算到的部分和算整行相同）。普通的行一次就算完整行
+            // 已经算过一部分还不够（在这一行里往后滚动了）：这次算整行，以后滚动不用再算
+            var scanned = 0
+            let limit = syntaxCache[line] == nil ? syntaxScanLimit(row: r, line: line, needEnd: needEnd) : -1
+            runs = document.syntaxColors(line: line, limit: limit, scannedTo: &scanned)
+            syntaxCache[line] = (runs, scanned)
         }
         guard !runs.isEmpty else { return [] }
         var result = [EditorColorSetting?](repeating: nil, count: current.text.length)
@@ -2014,6 +2030,31 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
         }
         return result
+    }
+
+    /// 行内不到这么多字的部分总是一次算完（普通的行都是整行）
+    static let syntaxScanChunk = 65536
+
+    /// 测试用：语法颜色的范围用这个值当作可见范围的下边（平时 nil：visibleRect。
+    /// 窗口没有显示出来的机器上 visibleRect 可能是整个视图，测试自己定）
+    var syntaxScanVisibleMaxY: CGFloat?
+
+    /// 语法颜色要算到行内的哪里：画面上（可见范围里）这个逻辑行的最后一个排版行的末尾，至少 syntaxScanChunk
+    private func syntaxScanLimit(row r: Int, line: Int, needEnd: Int) -> Int {
+        var end = needEnd
+        // ミニマップを描くための視図は画面に出ていない（visibleRect は意味がなく、とても大きい値にもなる：
+        // Int にできずに落ちた。第 69 步の対照の F_SHOWMINIMAP）。必要なところまでにして、足りなくなったら行全体を数える
+        let bottom = ((syntaxScanVisibleMaxY ?? visibleRect.maxY) / max(1, lineHeight)).rounded(.up)
+        guard !isMiniMapRenderer, !bottom.isNaN else { return max(end, Self.syntaxScanChunk) }
+        let lastVisible = Int(min(max(bottom, 0), Double(max(0, displayLineCount - 1))))
+        var k = r + 1
+        while k <= lastVisible {
+            let next = row(k)
+            guard next.isLayoutLine, next.start.line == line else { break }
+            end = next.start.column + next.text.length
+            k += 1
+        }
+        return max(end, Self.syntaxScanChunk)
     }
 
     /// 这一行的每个字符的検索文字列的颜色（不是查找文字的字符是 nil。第 32 步，原版 CColor_Found）。
@@ -2679,6 +2720,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     // MARK: - 光标的闪烁
 
+    /// 光标亮（灭）多少秒。periodOn 是系统的设置 NSTextInsertionPointBlinkPeriodOn（毫秒）。
+    /// 系统平时没有这个设置（读到 0）：用 0.53 秒（Windows 的默认 530 ms，和 macOS 标准的文本框差不多。
+    /// 以前读到 0 时当成了下限 0.2 秒，闪得太快）。设了的值照用，下限 0.2 秒；5 秒以上、无效的值也用 0.53 秒
+    static func caretBlinkInterval(_ periodOn: Double) -> TimeInterval {
+        guard periodOn.isFinite, periodOn > 0, periodOn < 5000 else { return 0.53 }
+        return max(0.2, periodOn / 1000)
+    }
+
+    /// 现在的闪烁间隔（不在闪时 nil。测试用）
+    var caretBlinkIntervalForTesting: TimeInterval? {
+        guard let timer = caretBlinkTimer, timer.isValid else { return nil }
+        return timer.timeInterval
+    }
+
     /// 光标移动、输入后重新开始闪烁（先显示）
     private func restartCaretBlink() {
         caretBlinkOn = true
@@ -2689,8 +2744,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             caretBlinkTimer = nil
             return
         }
-        var interval = max(0.2, UserDefaults.standard.double(forKey: "NSTextInsertionPointBlinkPeriodOn") / 1000)
-        if !interval.isFinite || interval >= 5 { interval = 0.53 }
+        let interval = Self.caretBlinkInterval(UserDefaults.standard.double(forKey: "NSTextInsertionPointBlinkPeriodOn"))
         // 定时器还在走：只把下一次闪烁推到一个间隔之后（和重新建一个的结果一样。性能第 3 步：每按一键都重建定时器要花时间）
         if let timer = caretBlinkTimer, timer.isValid, timer.timeInterval == interval {
             timer.fireDate = Date(timeIntervalSinceNow: interval)
@@ -2732,7 +2786,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         default: columns = 0
         }
         // 第 91 步：キャレット・選択（矩形も）・表示の先頭は論理の位置で保つ（原版 Command_TEXTWRAPMETHOD → ChangeLayoutParam）
-        changeLayout { document.setWrap(method, columns: columns) }
+        changeLayout(progress: true) { document.setWrap(method, columns: columns) }
     }
 
     /// 「右端で折り返す」的桁数：看得见的宽度减去行号的宽度

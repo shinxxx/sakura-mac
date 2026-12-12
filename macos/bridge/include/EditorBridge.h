@@ -28,7 +28,15 @@ typedef NS_ENUM(NSInteger, ECResult) {
 	ECResultInvalidArgument NS_SWIFT_NAME(invalidArgument),		//!< 位置超出范围、编码不对等
 	ECResultNotFound NS_SWIFT_NAME(notFound),
 	ECResultNotSupported NS_SWIFT_NAME(notSupported),			//!< 这个功能在 Mac 版还没有移植
+	ECResultCanceled NS_SWIFT_NAME(canceled),					//!< 中途取消了（性能第 5 步：progressHandler 返回了 NO）
 } NS_SWIFT_NAME(EditorResult);
+
+//! 时间长的操作进行到哪一步（性能第 5 步，sakura::core::ProgressPhase）
+typedef NS_ENUM(NSInteger, ECProgressPhase) {
+	ECProgressPhaseReading NS_SWIFT_NAME(reading) = 0,	//!< 读文件
+	ECProgressPhaseLayout NS_SWIFT_NAME(layout),		//!< 排版
+	ECProgressPhaseWriting NS_SWIFT_NAME(writing),		//!< 写文件
+} NS_SWIFT_NAME(EditorProgressPhase);
 
 //! 换行符（数值与原版的 EEolType 相同）
 typedef NS_ENUM(NSInteger, ECEol) {
@@ -1664,10 +1672,19 @@ NS_SWIFT_NAME(EditorDocument)
 
 //! 新文档（无题、空）。核心库没有启动时返回 nil
 - (nullable instancetype)init NS_DESIGNATED_INITIALIZER;
+//! 现在还活着的文档的个数（性能第 5 步：确认关掉窗口以后文档真的放掉了。测试、性能测量用）
+@property (class, readonly) NSInteger aliveCountForTesting;
 
 // ----- 打开、保存 -----
 
 //! 打开文件。encoding 用 ECEncodingAutoDetect 时自动识别
+/*!
+	进度和取消（性能第 5 步）。设置以后，打开（open…）、另存为（save…）、改折り返し（setWrap）的时候，
+	大约每 16〜33 ms 在调用的线程上调用一次：phase 是进行到哪一步，percent 是这一步的 0〜100。
+	返回 NO 是取消：打开返回 ECResultCanceled（文档变成空的无题文档），改折り返し恢复原样返回 NO；保存不能取消。
+	回调里可以处理界面的事件，但不能碰这个文档。平时是 nil（一口气做完）。
+*/
+@property (nullable, copy) BOOL (^progressHandler)(ECProgressPhase phase, NSInteger percent);
 - (ECResult)openFileAtPath:(NSString *)path encoding:(ECEncoding)encoding NS_SWIFT_NAME(open(path:encoding:));
 - (ECResult)openFileAtPath:(NSString *)path NS_SWIFT_NAME(open(path:));
 /*!
@@ -1833,6 +1850,9 @@ NS_SWIFT_NAME(EditorDocument)
 	只有不是「テキスト」的部分，按位置排列，不包括换行符。颜色的设置用 color(for:)
 */
 - (NSArray<ECSyntaxColorRun *> *)syntaxColorsInLine:(NSInteger)line NS_SWIFT_NAME(syntaxColors(line:));
+/// 同上，只算到行内第 limit 个字（性能第 5 步：超长的一行只算画面用到的部分。结果和算整行的那一部分相同）。
+/// scannedTo：实际算到的位置；整行都算了时是 NSIntegerMax
+- (NSArray<ECSyntaxColorRun *> *)syntaxColorsInLine:(NSInteger)line limit:(NSInteger)limit scannedTo:(NSInteger *)scannedTo NS_SWIFT_NAME(syntaxColors(line:limit:scannedTo:));
 
 // ----- 命令 -----
 
@@ -1878,6 +1898,8 @@ NS_SWIFT_NAME(EditorDocument)
 	补充平面字符的后一半与前一半相同。
 */
 - (NSArray<NSNumber *> *)charPositionsOfLayoutLine:(NSInteger)line NS_SWIFT_NAME(charPositions(ofLayoutLine:));
+/// 同上，结果是 int32_t 的数组的字节（性能第 5 步：一万字的排版行每个字做一个 NSNumber 太慢）
+- (NSData *)charPositionDataOfLayoutLine:(NSInteger)line NS_SWIFT_NAME(charPositionData(ofLayoutLine:));
 //! 逻辑位置 → 排版位置
 - (ECLayoutPosition)layoutPositionOf:(ECPosition)position NS_SWIFT_NAME(layoutPosition(of:));
 //! 排版位置 → 逻辑位置

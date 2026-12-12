@@ -107,6 +107,37 @@ final class ManyWindowsTests: XCTestCase {
         XCTAssertTrue(b.textView.isCaretBlinking)
     }
 
+    /// 闪烁的间隔：系统没有设置时 0.53 秒（Windows 的默认 530 ms。以前成了 0.2 秒，闪得太快），设了的值照用（下限 0.2 秒）
+    func testCaretBlinkIntervalDefaultsTo530ms() throws {
+        XCTAssertEqual(EditorTextView.caretBlinkInterval(0), 0.53)
+        XCTAssertEqual(EditorTextView.caretBlinkInterval(-1), 0.53)
+        XCTAssertEqual(EditorTextView.caretBlinkInterval(.nan), 0.53)
+        XCTAssertEqual(EditorTextView.caretBlinkInterval(5000), 0.53)
+        XCTAssertEqual(EditorTextView.caretBlinkInterval(560), 0.56)
+        XCTAssertEqual(EditorTextView.caretBlinkInterval(1000), 1.0)
+        XCTAssertEqual(EditorTextView.caretBlinkInterval(50), 0.2)
+        // 实际的定时器
+        EditorTextView.caretBlinks = { _ in true }
+        let key = "NSTextInsertionPointBlinkPeriodOn"
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer {
+            if let saved { UserDefaults.standard.set(saved, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        UserDefaults.standard.removeObject(forKey: key)
+        let controller = try untitled()
+        let view = controller.textView
+        let window = try XCTUnwrap(controller.window)
+        XCTAssertTrue(window.makeFirstResponder(view))
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        if UserDefaults.standard.object(forKey: key) == nil {	// 系统全局没有设置（平时都是这样）
+            XCTAssertEqual(view.caretBlinkIntervalForTesting, 0.53)
+        }
+        UserDefaults.standard.set(800, forKey: key)
+        view.setCaret(EditorPosition(line: 0, column: 0))
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        XCTAssertEqual(view.caretBlinkIntervalForTesting, 0.8)
+    }
+
     /// 停的时候光标正好灭着：让它亮，并且重画光标的地方
     func testCaretIsLitWhenBlinkStops() throws {
         var key = true

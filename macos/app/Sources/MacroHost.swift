@@ -741,7 +741,7 @@ enum MacroHost {
             let settings = document.viewSettings
             let current = settings.wrapMethod == .none ? 10240 : settings.wrapColumns
             if (10...10240).contains(n) {
-                view.changeLayout { document.setWrap(.settingWidth, columns: n) }	// 第 91 步：位置を保つ
+                view.changeLayout(progress: true) { document.setWrap(.settingWidth, columns: n) }	// 第 91 步：位置を保つ
             }
             return .int(current)
         case Code.fileOpenDialog, Code.fileSaveDialog:

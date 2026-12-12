@@ -781,6 +781,14 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 	}
 
 	EConvertResult eRet = RESULT_COMPLETE;
+	bool bCanceled = false;
+	// 取消了：空的无题文档
+	const auto cancelOpen = [&] {
+		d.ClearDocument();
+		d.info = FileInfo{};
+		d.DoLayout();
+		return Result::Canceled;
+	};
 	try {
 		CFileLoad cfl(type->m_encoding);
 		cfl.FileOpen(path.c_str(), true, eCharCode, GetDllShareData().m_Common.m_sFile.GetAutoMIMEdecode(), &bBom);
@@ -788,12 +796,16 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 		CEol cEol;
 		EConvertResult eRead;
 		const bool bExtEol = ExtEolEnabled();
-		while (RESULT_FAILURE != (eRead = cfl.ReadLine(&cUnicodeBuffer, &cEol))) {
+		// 性能第 5 步：进度和取消（原版 CReadManager::ReadFile_To_CDocLineMgr 的 NotifyProgress + BlockingHook）
+		ProgressTicker ticker(options.progress, ProgressPhase::Reading);
+		if (options.progress && !options.progress(ProgressPhase::Reading, 0)) bCanceled = true;
+		while (!bCanceled && RESULT_FAILURE != (eRead = cfl.ReadLine(&cUnicodeBuffer, &cEol))) {
 			if (eRead == RESULT_LOSESOME) {
 				eRet = RESULT_LOSESOME;
 			}
 			// CDocEditAgent::AddLineStrX
 			d.lines.AddNewLine()->SetDocLineString(cUnicodeBuffer.GetStringPtr(), cUnicodeBuffer.GetStringLength(), bExtEol);
+			if (!ticker.Tick([&] { return cfl.GetPercent(); })) bCanceled = true;
 		}
 		cfl.FileClose();
 	}
@@ -808,6 +820,8 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 		return Result::Failed;
 	}
 
+	if (bCanceled) return cancelOpen();
+
 	d.info.path = path;
 	d.info.encoding = eCharCode;
 	d.info.bom = bBom;
@@ -815,7 +829,14 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 	d.loadedBom = bBom;
 	d.ResetNewLineEol();
 	d.DetectIndentOnLoad();	// 第 72 步：CDocEditor::OnAfterLoad のインデントスタイル検出
-	d.DoLayout();	// CLoadAgent::OnLoad
+	// CLoadAgent::OnLoad
+	if (options.progress) {
+		if (!options.progress(ProgressPhase::Reading, 100)) return cancelOpen();
+		const std::function<bool(int)> layoutProgress = [&](int percent) { return options.progress(ProgressPhase::Layout, percent); };
+		if (!d.DoLayout(&layoutProgress)) return cancelOpen();
+	} else {
+		d.DoLayout();
+	}
 
 	// 恢复光标位置，登记到历史（与原版 CMruListener::OnAfterLoad 相同，第 31 步）
 	if (options.useHistory) {
@@ -913,12 +934,18 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 			if (pcDocLine) pcDocLine = pcDocLine->GetNextLine();
 		}
 		CMemory cmemOutputBuffer;
+		// 性能第 5 步：进度（原版 CWriteManager 的 NotifyProgress。写到一半不能停，返回值不用）
+		ProgressTicker ticker(options.progress, ProgressPhase::Writing);
+		const std::int64_t nLineCount = std::max<std::int64_t>(1, (Int)d.lines.GetLineCount());
+		std::int64_t nLineNumber = 0;
 		while (pcDocLine) {
 			const EConvertResult e = pcCodeBase->UnicodeToCode(pcDocLine->_GetDocLineDataWithEOL(), &cmemOutputBuffer);
 			if (e == RESULT_LOSESOME && nRetVal == RESULT_COMPLETE) nRetVal = RESULT_LOSESOME;
 			if (e == RESULT_FAILURE) throw CError_FileWrite();
 			out.Write(cmemOutputBuffer.GetRawPtr(), cmemOutputBuffer.GetRawLength());
 			pcDocLine = pcDocLine->GetNextLine();
+			++nLineNumber;
+			(void)ticker.Tick([&] { return static_cast<int>(nLineNumber * 100 / nLineCount); });
 		}
 		out.Close();
 	}
@@ -1197,40 +1224,36 @@ Text Document::GetText(const Range& range) const
 	return text;
 }
 
+// 性能第 5 步：以前这三个都是从第一行数到那一行（100 万行时每次打字要数好几遍）。
+// 现在用行的块（CDocLineMgr 的 SDocLineBlock：每块的行数和字数）跳过去，结果相同
+
 std::int64_t Document::TextLength() const
 {
-	std::int64_t length = 0;
-	for (const CDocLine* p = m_impl->lines.GetDocLineTop(); p; p = p->GetNextLine()) {
-		length += p->GetLengthWithEOL();
-	}
-	return length;
+	return m_impl->lines.GetTextLength();
 }
 
 std::int64_t Document::OffsetOf(const Position& position) const
 {
-	std::int64_t offset = 0;
-	int line = 0;
-	for (const CDocLine* p = m_impl->lines.GetDocLineTop(); p; p = p->GetNextLine(), ++line) {
-		if (line == position.line) {
-			return offset + std::clamp<std::int64_t>(position.column, 0, p->GetLengthWithoutEOL());
-		}
-		offset += p->GetLengthWithEOL();
+	if (position.line < 0) {
+		// 和以前一样：没有这一行，数到最后
+		return m_impl->lines.GetTextLength();
 	}
-	return offset;	// 超过最后一行：文档末尾
+	const CDocLine* p = nullptr;
+	const std::int64_t offset = m_impl->lines.GetOffsetOfLine(CLogicInt(position.line), &p);
+	if (!p) return offset;	// 超过最后一行：文档末尾
+	return offset + std::clamp<std::int64_t>(position.column, 0, p->GetLengthWithoutEOL());
 }
 
 Position Document::PositionAtOffset(std::int64_t offset) const
 {
-	std::int64_t rest = std::max<std::int64_t>(0, offset);
-	int line = 0;
-	for (const CDocLine* p = m_impl->lines.GetDocLineTop(); p; p = p->GetNextLine(), ++line) {
-		const int body = p->GetLengthWithoutEOL();
-		if (rest <= body) return Position{ line, static_cast<std::int32_t>(rest) };
-		const int whole = p->GetLengthWithEOL();
-		if (rest < whole) return Position{ line, body };
-		rest -= whole;
-	}
-	return EndPosition();
+	CLogicInt line(0);
+	long long lineOffset = 0;
+	const CDocLine* p = m_impl->lines.GetLineAtOffset(std::max<std::int64_t>(0, offset), &line, &lineOffset);
+	if (!p) return EndPosition();
+	const std::int64_t rest = std::max<std::int64_t>(0, offset) - lineOffset;
+	const int body = p->GetLengthWithoutEOL();
+	if (rest <= body) return Position{ static_cast<std::int32_t>(line), static_cast<std::int32_t>(rest) };
+	return Position{ static_cast<std::int32_t>(line), body };
 }
 
 Position Document::EndPosition() const
@@ -1631,6 +1654,11 @@ ViewSettings Document::GetViewSettings() const
 
 bool Document::SetWrap(WrapMethod method, std::int32_t columns)
 {
+	return SetWrap(method, columns, nullptr);
+}
+
+bool Document::SetWrap(WrapMethod method, std::int32_t columns, const ProgressCallback& progress)
+{
 	auto& d = *m_impl;
 	const int nMethod = static_cast<int>(method);
 	if (nMethod < WRAP_NO_TEXT_WRAP || WRAP_WINDOW_WIDTH < nMethod) return false;
@@ -1639,10 +1667,22 @@ bool Document::SetWrap(WrapMethod method, std::int32_t columns)
 	if (nMethod == d.wrapMethodCur && (nMethod == WRAP_NO_TEXT_WRAP || nColumns == d.wrapColumnsCur)) {
 		return false;
 	}
+	const int nOldMethod = d.wrapMethodCur;
+	const CKetaXInt nOldColumns = d.wrapColumnsCur;
 	d.wrapMethodCur = nMethod;
 	if (nMethod != WRAP_NO_TEXT_WRAP) d.wrapColumnsCur = nColumns;
-	d.DoLayout();
-	return true;
+	if (!progress) {
+		d.DoLayout();
+		return true;
+	}
+	const std::function<bool(int)> layoutProgress = [&](int percent) { return progress(ProgressPhase::Layout, percent); };
+	if (d.DoLayout(&layoutProgress)) return true;
+	// 取消了：恢复原来的再排一次（不能取消，进度照样通知）
+	d.wrapMethodCur = nOldMethod;
+	d.wrapColumnsCur = nOldColumns;
+	const std::function<bool(int)> restoreProgress = [&](int percent) { (void)progress(ProgressPhase::Layout, percent); return true; };
+	d.DoLayout(&restoreProgress);
+	return false;
 }
 
 bool Document::ApplyTypeListChange()
@@ -1844,6 +1884,70 @@ EConvertResult CaretCharToHex(ECodeType eCodeType, const WCHAR* pLine, int nLen,
 
 } // namespace
 
+/*!
+	pcLayout より前の、同じ論理行のレイアウト行の桁数の合計（原版 CCaret::ShowCaretPosInfo の「新レイアウト桁数を計算」）。
+	前のレイアウト行が多いとき（長い行）は CaretColumnCache を使う。結果は毎回量り直すのと同じ
+*/
+int Document::Impl::CaretColumnsBefore(const CLayout* pcLayout, int nLayoutXDefault) const
+{
+	// 論理行の最初のレイアウト行まで戻る
+	std::vector<const CLayout*> rows;
+	for (const CLayout* p = pcLayout; p->GetPrevLayout() && p->GetLogicOffset() != 0;) {
+		p = p->GetPrevLayout();
+		rows.push_back(p);
+	}
+	const auto measure = [&](const CLayout* p) {
+		return static_cast<int>(Int((LineIndexToColumn(layout, p, p->GetLengthWithoutEOL()) - p->GetIndent()) / nLayoutXDefault));
+	};
+	int nPosX = 0;
+	if (rows.size() < CARET_COLUMN_CACHE_MIN_ROWS || !caretColumnCacheEnabled) {
+		// 原版と同じ：1 行ずつ量る
+		for (const CLayout* p : rows) nPosX += measure(p);
+		return nPosX;
+	}
+	std::reverse(rows.begin(), rows.end());	// 先頭から
+	const CDocLine* pDocLine = pcLayout->GetDocLineRef();
+	const int nLine = static_cast<int>((Int)pcLayout->GetLogicLineNo());
+	const std::u16string_view text(pDocLine->GetPtr(), static_cast<size_t>(pDocLine->GetLengthWithEOL()));
+	auto& cache = caretColumnCache;
+	// 覚えた文字と今の文字で、先頭から同じ部分の長さ
+	size_t nSame = 0;
+	const bool usable = cache.line == nLine && cache.epoch == layout.GetLayoutEpoch() && cache.layoutXDefault == nLayoutXDefault;
+	if (usable) {
+		const size_t n = std::min(cache.text.size(), text.size());
+		nSame = static_cast<size_t>(std::mismatch(cache.text.begin(), cache.text.begin() + static_cast<std::ptrdiff_t>(n), text.begin()).first - cache.text.begin());
+	}
+	std::vector<CaretColumnCache::RowWidth> newRows;
+	newRows.reserve(rows.size());
+	bool sameSplit = usable;	// ここまでのレイアウト行の分け方が覚えたものと同じ
+	for (size_t i = 0; i < rows.size(); i++) {
+		const CLayout* p = rows[i];
+		CaretColumnCache::RowWidth row{ static_cast<int>((Int)p->GetLogicOffset()), static_cast<int>((Int)p->GetLengthWithoutEOL()),
+			static_cast<int>((Int)p->GetIndent()), 0 };
+		sameSplit = sameSplit && i < cache.rows.size() && cache.rows[i].offset == row.offset
+			&& cache.rows[i].length == row.length && cache.rows[i].indent == row.indent;
+		// 幅は行の中の文字で決まる（次の文字を見る合字・異体字セレクタのために、変わった所から少し離れた行だけ使う）
+		if (sameSplit && static_cast<size_t>(row.offset + row.length) + CARET_COLUMN_CACHE_MARGIN <= nSame) {
+			row.columns = cache.rows[i].columns;
+			caretColumnCacheHits++;
+		} else {
+			row.columns = measure(p);
+		}
+		nPosX += row.columns;
+		newRows.push_back(row);
+	}
+	cache.line = nLine;
+	cache.epoch = layout.GetLayoutEpoch();
+	cache.layoutXDefault = nLayoutXDefault;
+	// 文字を覚え直す（同じ部分はそのまま）
+	if (cache.text.size() != text.size() || nSame < text.size()) {
+		cache.text.resize(text.size());
+		std::copy(text.begin() + static_cast<std::ptrdiff_t>(nSame), text.end(), cache.text.begin() + static_cast<std::ptrdiff_t>(nSame));
+	}
+	cache.rows = std::move(newRows);
+	return nPosX;
+}
+
 CaretStatus Document::GetCaretStatus(const LayoutPosition& caret) const
 {
 	// 原版 CCaret::ShowCaretPosInfo（ステータスバーを表示しているとき）
@@ -1871,15 +1975,7 @@ CaretStatus Document::GetCaretStatus(const LayoutPosition& caret) const
 			y = ptLogic.y;
 			if (pcLayout) {
 				// 新レイアウト桁数を計算(1行のデータが長いと重い)
-				int nPosX = 0;
-				const CLayout* pcLayoutCalc = pcLayout;
-				while (pcLayoutCalc->GetPrevLayout()) {
-					if (pcLayoutCalc->GetLogicOffset() == 0) {
-						break; // 先頭行
-					}
-					pcLayoutCalc = pcLayoutCalc->GetPrevLayout();
-					nPosX += Int((LineIndexToColumn(*pLayoutMgr, pcLayoutCalc, pcLayoutCalc->GetLengthWithoutEOL()) - pcLayoutCalc->GetIndent()) / nLayoutXDefault);
-				}
+				const int nPosX = d.CaretColumnsBefore(pcLayout, nLayoutXDefault);
 				x = nPosX + Int(ptLayout.GetX2() - pcLayout->GetIndent()) / nLayoutXDefault;
 			}
 			else {
@@ -1975,6 +2071,39 @@ std::optional<CharCodes> Document::GetCharCodes(const LayoutPosition& caret) con
 	sStatusbar.m_bDispSPCodepoint = true;
 	codes.codePoint = code(CODE_UNICODE);
 	return codes;
+}
+
+void Document::SetCaretColumnCacheEnabled(bool enabled)
+{
+	m_impl->caretColumnCacheEnabled = enabled;
+	m_impl->caretColumnCache = {};
+}
+
+std::int32_t Document::CaretColumnCacheHits() const
+{
+	return m_impl->caretColumnCacheHits;
+}
+
+void SetLayoutSelfCheck(bool enabled)
+{
+	CLayoutMgr::s_bWidthSelfCheck = enabled;
+}
+
+LayoutSelfCheckResult LayoutSelfCheck()
+{
+	LayoutSelfCheckResult r;
+	r.mismatches = CLayoutMgr::s_nWidthSelfCheckMismatch;
+	r.fastScans = CLayoutMgr::s_nWidthFastScan;
+	r.scannedLines = CLayoutMgr::s_nWidthFullScan;
+	r.fallbacks = CLayoutMgr::s_nWidthFallback;
+	return r;
+}
+
+bool Document::VerifyLayoutBlocks(std::int32_t* pBlockCount) const
+{
+	const auto& d = *m_impl;
+	if (pBlockCount) *pBlockCount = d.layout.GetLayoutBlockCount();
+	return d.layout.VerifyLayoutBlocks() && d.lines.VerifyBlocks();
 }
 
 std::int32_t Document::LayoutWidth() const

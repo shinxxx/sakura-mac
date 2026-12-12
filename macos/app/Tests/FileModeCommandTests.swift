@@ -301,6 +301,52 @@ final class FileModeCommandTests: XCTestCase {
     // MARK: - バージョン情報
 
     /// 原版的内容（名字、原作者、版权、URL、说明）和 zlib 许可证、修改版的声明
+    /// Mac 版的署名（用户 2026-12-12 要求）：原版的版权信息下面一行，三种语言都有，不截断、不和上下重叠
+    func testAboutPanelMacPortCredit() throws {
+        XCTAssertEqual(AboutPanel.macPortCredit, "macOS 版: shin")
+        let expected = ["ja": "macOS 版: shin", "en": "macOS port by shin", "zh-Hans": "macOS 版：shin"]
+        for language in L10n.languages {
+            let saved = L10n.language
+            L10n.language = language
+            defer { L10n.language = saved }
+            AboutPanel.shared.closePanel(nil)
+            AboutPanel.shared.show()
+            let panel = try XCTUnwrap(AboutPanel.shared.window)
+            defer { AboutPanel.shared.closePanel(nil) }
+            panel.contentView?.layoutSubtreeIfNeeded()
+            var labels: [NSTextField] = []
+            func walk(_ v: NSView) {
+                if let field = v as? NSTextField { labels.append(field) }
+                v.subviews.forEach(walk)
+            }
+            walk(try XCTUnwrap(panel.contentView))
+            let credit = try XCTUnwrap(labels.first { $0.identifier?.rawValue == "aboutMacPortCredit" }, language)
+            let copyright = try XCTUnwrap(labels.first { $0.identifier?.rawValue == "aboutCopyright" }, language)
+            XCTAssertEqual(credit.stringValue, expected[language], language)
+            XCTAssertEqual(copyright.stringValue, AboutPanel.copyright, "原版的版权信息不动")
+            let content = try XCTUnwrap(panel.contentView)
+            let creditFrame = credit.convert(credit.bounds, to: content)
+            let copyrightFrame = copyright.convert(copyright.bounds, to: content)
+            XCTAssertGreaterThanOrEqual(creditFrame.width, credit.intrinsicContentSize.width, "\(language)：不截断")
+            XCTAssertGreaterThanOrEqual(creditFrame.height, credit.intrinsicContentSize.height, language)
+            XCTAssertTrue(content.bounds.contains(creditFrame), language)
+            XCTAssertEqual(creditFrame.minX, copyrightFrame.minX, "\(language)：和版权信息左对齐")
+            XCTAssertLessThanOrEqual(creditFrame.maxY, copyrightFrame.minY, "\(language)：在版权信息的下面一行")
+            XCTAssertLessThan(copyrightFrame.minY - creditFrame.maxY, 10, language)
+            // 设了 SAKURA_ABOUT_SNAPSHOT_DIR 时把窗口的内容画成图片存下来（给人看的截图。xcodebuild 用 TEST_RUNNER_ 前缀传）
+            if let dir = ProcessInfo.processInfo.environment["SAKURA_ABOUT_SNAPSHOT_DIR"],
+               let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
+                content.cacheDisplay(in: content.bounds, to: rep)
+                try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appendingPathComponent("about-\(language).png"))
+            }
+            for other in labels where other !== credit && !other.isHidden {
+                let frame = other.convert(other.bounds, to: content)
+                XCTAssertFalse(frame.intersects(creditFrame), "\(language)：和「\(other.stringValue.prefix(20))」重叠")
+            }
+        }
+    }
+
     func testAboutPanel() throws {
         XCTAssertEqual(CommandTable.selector(for: 31455), #selector(NSApplication.showSakuraAbout(_:)))
         XCTAssertTrue(AboutPanel.versionText.hasPrefix("サクラエディタ for Mac Ver. "))

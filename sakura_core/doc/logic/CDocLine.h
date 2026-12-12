@@ -41,6 +41,24 @@ class COpeBlk;
 #pragma pack(push,1)
 
 //!	文書データ1行
+class CDocLine;
+
+/*!
+	Mac 版 性能第 5 步：行データをつないだ順に区切ったブロック。
+
+	文書全体の文字数・ある行までの文字数（入力メソッドとのやりとりで打鍵のたびに要る）を、
+	全部の行をたどらずに出すため（CDocLineMgr::GetTextLength・GetOffsetOfLine・GetLineAtOffset）。
+	ブロックごとに行数と文字数を持つ。行の中身が変わったブロックは印（bDirty）を付けておき、要るときに数え直す。
+*/
+struct SDocLineBlock {
+	SDocLineBlock*	pPrev = nullptr;
+	SDocLineBlock*	pNext = nullptr;
+	CDocLine*		pFirst = nullptr;	//!< このブロックの最初の行
+	int				nCount = 0;			//!< このブロックの行数
+	long long		nChars = 0;			//!< このブロックの文字数（改行を含む。bDirty のときは古い）
+	bool			bDirty = true;
+};
+
 class CDocLine{
 protected:
 	friend class CDocLineMgr; //######仮
@@ -111,7 +129,7 @@ public:
 	void SetEol(bool bEnableExtEol); // 現在のバッファから設定
 
 	const CNativeW& _GetDocLineDataWithEOL() const { return m_cLine; } //###仮
-	CNativeW& _GetDocLineData() { return m_cLine; }
+	CNativeW& _GetDocLineData() { MarkBlockDirty(); return m_cLine; }	// 中身を書き換えるために取る
 
 	//データ設定
 	void SetDocLineString(sakura::wstring_view line, bool bEnableExtEol);
@@ -145,8 +163,11 @@ public:
 	void _SetNextLine(CDocLine* pcDocLine){ m_pNext = pcDocLine; }
 
 private: //####
+	void MarkBlockDirty(){ if( m_pBlock ) m_pBlock->bDirty = true; }
+
 	CDocLine*	m_pPrev = nullptr;	//!< 一つ前の要素
 	CDocLine*	m_pNext = nullptr;	//!< 一つ後の要素
+	SDocLineBlock*	m_pBlock = nullptr;	//!< 属するブロック（CDocLineMgr につないである間）
 
 	CNativeW	m_cLine{};	//!< データ  2007.10.11 kobake ポインタではなく、実体を持つように変更
 

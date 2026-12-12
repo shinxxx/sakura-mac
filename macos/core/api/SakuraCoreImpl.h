@@ -192,6 +192,31 @@ CLogicInt LineColumnToIndex2(const CLayoutMgr& mgr, const CLayout* pcLayout, CLa
 
 struct SearchMarkCache;	// 第 32 步：查找文字标记用的条件（定义在后面）
 
+//! 排版中调用排版的线程定期调用的函数（layout_support.cpp 的 BlockingHook。性能第 5 步）
+//! @return 前一个钩子（调用方在自己的排版结束后用它再调用一次放回去）
+std::function<bool()> SetBlockingHookMac(std::function<bool()> hook);
+
+//! 每隔一段时间才真正调用进度回调（读、写文件的循环里每行问一次）
+class ProgressTicker {
+public:
+	ProgressTicker(const ProgressCallback& callback, ProgressPhase phase)
+		: m_callback(callback), m_phase(phase), m_last(std::chrono::steady_clock::now()) {}
+	//! @return false：取消了
+	template <class PERCENT> bool Tick(PERCENT&& percent)
+	{
+		if (!m_callback || (++m_count & 0x3F) != 0) return true;
+		const auto now = std::chrono::steady_clock::now();
+		if (now - m_last < std::chrono::milliseconds(16)) return true;
+		m_last = now;
+		return m_callback(m_phase, percent());
+	}
+private:
+	const ProgressCallback& m_callback;
+	ProgressPhase m_phase;
+	std::chrono::steady_clock::time_point m_last;
+	unsigned m_count = 0;
+};
+
 struct Document::Impl {
 	CDocLineMgr lines;
 	CLayoutMgr layout;			//!< 排版（第 27 步）。行数据之后析构
@@ -216,6 +241,25 @@ struct Document::Impl {
 	Text lastSearchError;
 	std::optional<RestoredView> restoredView;	//!< 打开时从历史恢复的位置（第 31 步）
 	std::shared_ptr<SearchMarkCache> searchMarkCache;	//!< 查找文字标记用的条件（第 32 步）
+	/*!
+		GetCaretStatus 的「桁」（行番号按逻辑行显示时）：光标所在的排版行之前、同一逻辑行的各排版行的桁数。
+		性能第 5 步：200 万字的一行（约 200 个排版行）每次打字都从行首重新量要 20〜40 ms。
+		记下上次的行的文字和各排版行的桁数；文字的开头部分没变、排版行的分法相同的排版行直接用记下的值。
+	*/
+	struct CaretColumnCache {
+		struct RowWidth { int offset; int length; int indent; int columns; };
+		int line = -1;						//!< 逻辑行
+		unsigned long long epoch = 0;		//!< CLayoutMgr::GetLayoutEpoch
+		int layoutXDefault = 0;
+		std::u16string text;				//!< 那时逻辑行的文字
+		std::vector<RowWidth> rows;			//!< 从逻辑行的第一个排版行起
+	};
+	mutable CaretColumnCache caretColumnCache;
+	mutable int caretColumnCacheHits = 0;	//!< 自检：用了记下的值的排版行数
+	bool caretColumnCacheEnabled = true;	//!< 测试用：false 时每次都重新量（和原版一样）
+	static constexpr size_t CARET_COLUMN_CACHE_MIN_ROWS = 4;	//!< 前面的排版行不到这么多时不用记
+	static constexpr size_t CARET_COLUMN_CACHE_MARGIN = 16;
+	int CaretColumnsBefore(const CLayout* pcLayout, int nLayoutXDefault) const;
 	std::unique_ptr<CRegexKeyword> regexKeyword;	//!< 正規表現キーワード（第 33 步，原版 CEditView::m_cRegexKeyword）
 	bool typeLocked = false;	//!< タイプ別設定一覧の一時適用（原版 CDocType::m_nSettingTypeLocked。第 40 步）
 	bool diffUse = false;		//!< DIFF差分表示実施中（原版 CDiffManager::m_bIsDiffUse。第 44 步）
@@ -375,7 +419,11 @@ struct Document::Impl {
 		「指定桁で折り返す」以外的折り返し桁数：「折り返さない」是 MAXLINEKETAS，
 		「右端で折り返す」是界面层按窗口宽度给的桁数（SetWrap）。
 	*/
-	void DoLayout()
+	/*!
+		@param pProgress 进度和取消（性能第 5 步）。nullptr 时一口气排完
+		@return false：取消了（排版只做了一半，调用方要把文档清空或者再排一次）
+	*/
+	bool DoLayout(const std::function<bool(int)>* pProgress = nullptr)
 	{
 		const STypeConfig& ref = typeConfig;
 		CKetaXInt nMaxLineKetas = wrapColumnsCur;
@@ -389,14 +437,41 @@ struct Document::Impl {
 			layout.m_tsvInfo.CalcTabLength(&lines);
 		}
 		ActivateColors(true);	// 类型别设置可能改了，重新读色分け的设置（第 33 步）
-		layout.SetLayoutInfo(true, false, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+		bool canceled = false;
+		if (pProgress) {
+			// 原版 CLayoutMgr::_DoLayoutSub：调用排版的线程每 33 ms 通知进度（NotifyProgress）并处理界面的事件（BlockingHook）
+			struct Listener final : CProgressListener {
+				int percent = 0;
+				void OnProgress(int nPer) override { percent = nPer; }
+			} listener;
+			listener.Listen(&layout);
+			// 回调里处理界面的事件时，别的文档可能做别的事（取颜色、另一个带进度的排版）：
+			// - 钩子：保存前一个，结束后放回去（嵌套的排版结束后，外面的排版照常通知进度、可以取消）
+			// - 色分け的对象（全局的）：回调回来以后再指回这个文档
+			// 注意：行数多、用工作线程排版的期间，别的文档不能排版、取颜色（工作线程正在用全局的色分け）。
+			// 这一点由界面保证（LongOperation.swift：排版的期间别的窗口的事件留到结束）
+			struct HookScope {
+				std::function<bool()> previous;
+				explicit HookScope(std::function<bool()> hook) : previous(SetBlockingHookMac(std::move(hook))) {}
+				~HookScope() { SetBlockingHookMac(std::move(previous)); }
+			} hookScope([&] {
+				if (!canceled && !(*pProgress)(listener.percent)) canceled = true;
+				if (GetColorTypeConfigMac() != &typeConfig) ActivateColors();
+				return !canceled;
+			});
+			layout.SetLayoutInfo(true, true, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+		} else {
+			layout.SetLayoutInfo(true, false, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+		}
 		++changeCount;
+		if (canceled) return false;
 		// 「折り返さない」时计算文字的最大宽度，其他时候清除
 		if (wrapMethodCur == WRAP_NO_TEXT_WRAP) {
 			layout.CalculateTextWidth(FALSE);
 		} else {
 			layout.ClearLayoutLineWidth();
 		}
+		return true;
 	}
 
 	//! 编辑（记入撤销缓冲）。序号与 ReplaceData_CEditView 相同

@@ -68,7 +68,19 @@ bool SEolDefinition::StartsWith(LPCWSTR pData, size_t nLen) const noexcept
 
 bool SEolDefinition::StartsWith(LPCSTR pData, size_t nLen, ECodeType eCodeType) const
 {
-	const auto eol = GetVal(eCodeType);
+	// Mac 版 性能第 5 步：ファイルを読むとき 1 行ごとに改行コードの定義を何度も文字コード変換していた
+	// （100 万行で 0.2 秒）。変換の結果は定義と文字コードだけで決まるので、スレッドごとに覚えておく
+	struct SCached { const SEolDefinition* pDef; ECodeType eCodeType; std::string eol; };
+	thread_local std::vector<SCached> cache;
+	const std::string* pEol = nullptr;
+	for (const auto& c : cache) {
+		if (c.pDef == this && c.eCodeType == eCodeType) { pEol = &c.eol; break; }
+	}
+	if (!pEol) {
+		cache.push_back(SCached{ this, eCodeType, GetVal(eCodeType) });
+		pEol = &cache.back().eol;
+	}
+	const std::string& eol = *pEol;
 	return nLen && !eol.empty() && std::size(eol) <= nLen && 0 == ::memcmp(pData, std::data(eol), std::size(eol));
 }
 

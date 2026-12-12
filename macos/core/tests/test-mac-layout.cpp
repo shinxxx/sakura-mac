@@ -366,3 +366,518 @@ TEST_F(MacLayoutTest, OpenRelayoutsWithTypeSetting)
 	EXPECT_EQ(WrapMethod::SettingWidth, m_doc->GetViewSettings().wrapMethod);
 	EXPECT_EQ((RowList{ u"0123456789", u"ABC↵" }), Rows());
 }
+
+// ---------------------------------------------------------------------------
+// 性能第 5 步：最大宽度用按宽度计数的表快速算出，结果和逐行扫描相同
+// ---------------------------------------------------------------------------
+
+namespace {
+
+//! 「折り返さない」的新文档里同样的文字的宽度（打开时逐行算出来的）
+std::int32_t FreshNoWrapWidth(const Text& text)
+{
+	auto doc = Document::Create();
+	EXPECT_TRUE(doc->SetWrap(WrapMethod::None, 0));
+	EXPECT_EQ(Result::Ok, doc->Replace(Range{ Position{}, doc->EndPosition() }, text));
+	// 整个重新排版（CalculateTextWidth 逐行重算）
+	doc->SetWrap(WrapMethod::SettingWidth, 80);
+	doc->SetWrap(WrapMethod::None, 0);
+	return doc->LayoutWidth();
+}
+
+} // namespace
+
+TEST_F(MacLayoutTest, MaxWidthFastPathMatchesFullScan)
+{
+	SetLayoutSelfCheck(true);
+	const LayoutSelfCheckResult before = LayoutSelfCheck();
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+
+	// 很多行宽度相同（最宽的行有好几行）、偶尔有更宽的
+	std::uint32_t seed = 12345;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	Text text;
+	for (int i = 0; i < 200; i++) {
+		text += Text(8 + rnd(4) * 4, u'a' + static_cast<char16_t>(i % 26));
+		text += u"\n";
+	}
+	SetText(text);
+	EXPECT_EQ(FreshNoWrapWidth(m_doc->GetText()), m_doc->LayoutWidth());
+
+	int undoable = 0;
+	for (int step = 0; step < 1500; step++) {
+		const std::int32_t lines = m_doc->LineCount();
+		const std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(std::max(1, lines))));
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		const std::int32_t col = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len + 1)));
+		switch (rnd(10)) {
+		case 0: case 1: case 2:	// 打字（有时让这一行变成最宽）
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, Text(1 + rnd(3) * rnd(8), u'x')));
+			break;
+		case 3: case 4:	// 删掉几个字
+			if (len > 0) {
+				const std::int32_t from = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len)));
+				const std::int32_t to = std::min(len, from + 1 + static_cast<std::int32_t>(rnd(6)));
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, from }, { line, to } }, u""));
+			}
+			break;
+		case 5:	// 回车
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, u"\n"));
+			break;
+		case 6:	// 和下一行连起来
+			if (line + 1 < lines) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, len }, { line + 1, 0 } }, u""));
+			break;
+		case 7:	// 删掉几行
+			if (line + 1 < lines) {
+				const std::int32_t to = std::min(lines - 1, line + 1 + static_cast<std::int32_t>(rnd(4)));
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { to, 0 } }, u""));
+			}
+			break;
+		case 8:	// 贴进几行（有的很宽）
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } },
+				Text(rnd(40), u'p') + u"\n" + Text(rnd(3) == 0 ? 60 + rnd(30) : rnd(20), u'q') + u"\nr"));
+			break;
+		default:	// 撤销・重做
+			if (undoable > 0 && m_doc->CanUndo()) {
+				ASSERT_EQ(Result::Ok, m_doc->Undo());
+				if (rnd(2) == 0 && m_doc->CanRedo()) ASSERT_EQ(Result::Ok, m_doc->Redo());
+			}
+			break;
+		}
+		undoable++;
+		if (m_doc->LineCount() < 20) {
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ m_doc->EndPosition(), m_doc->EndPosition() }, text));
+		}
+		if (step % 25 == 0 || step > 1450) {
+			ASSERT_EQ(FreshNoWrapWidth(m_doc->GetText()), m_doc->LayoutWidth()) << "step " << step;
+		}
+	}
+	const LayoutSelfCheckResult after = LayoutSelfCheck();
+	SetLayoutSelfCheck(false);
+	EXPECT_EQ(before.mismatches, after.mismatches);
+	EXPECT_EQ(before.fallbacks, after.fallbacks);
+	EXPECT_GT(after.fastScans, before.fastScans + 50) << "编辑最宽的行时用了快速方法";
+}
+
+TEST_F(MacLayoutTest, MaxWidthAfterWrapChangesAndClear)
+{
+	SetLayoutSelfCheck(true);
+	const LayoutSelfCheckResult before = LayoutSelfCheck();
+	SetText(u"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nbb\ncccccccccccccccccccccccccccccc\n");
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+	const std::int32_t wide = m_doc->LayoutWidth();
+	// 折り返す ↔ 折り返さない 来回切换后，表也跟着重建
+	for (int i = 0; i < 3; i++) {
+		ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 10));
+		ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+		EXPECT_EQ(wide, m_doc->LayoutWidth());
+	}
+	// 最宽的两行里删掉第一行：第二行还在，宽度不变
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { 0, 0 }, { 1, 0 } }, u""));
+	EXPECT_EQ(wide, m_doc->LayoutWidth());
+	// 再把剩下的最宽行缩短：宽度变成新的最宽
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { 1, 5 }, { 1, 30 } }, u""));
+	EXPECT_EQ(FreshNoWrapWidth(m_doc->GetText()), m_doc->LayoutWidth());
+	EXPECT_LT(m_doc->LayoutWidth(), wide);
+	// 全部删掉
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u""));
+	EXPECT_EQ(FreshNoWrapWidth(u""), m_doc->LayoutWidth());
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u"xyz"));
+	EXPECT_EQ(FreshNoWrapWidth(u"xyz"), m_doc->LayoutWidth());
+	const LayoutSelfCheckResult after = LayoutSelfCheck();
+	SetLayoutSelfCheck(false);
+	EXPECT_EQ(before.mismatches, after.mismatches);
+	EXPECT_EQ(before.fallbacks, after.fallbacks);
+}
+
+// ---------------------------------------------------------------------------
+// 性能第 5 步：逻辑行号 = 排版行记着的值 + 所在块的偏移（增删行时不再改写后面所有的排版行）
+// ---------------------------------------------------------------------------
+
+namespace {
+
+//! 从头重新排版的文档的排版行（逻辑行、列、长度）
+std::vector<std::tuple<int, int, int>> LayoutLinesOf(const Document& doc)
+{
+	std::vector<std::tuple<int, int, int>> rows;
+	for (std::int32_t i = 0; i < doc.LayoutLineCount(); i++) {
+		const LayoutLine l = doc.GetLayoutLine(i);
+		rows.emplace_back(l.start.line, l.start.column, l.length);
+	}
+	return rows;
+}
+
+} // namespace
+
+TEST_F(MacLayoutTest, LayoutBlocksKeepLogicalLineNumbers)
+{
+	// 每行 12〜40 字，10 桁折り返し：一个逻辑行有几个排版行。行数多到分成很多块
+	std::uint32_t seed = 777;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	Text text;
+	for (int i = 0; i < 6000; i++) {
+		text += Text(1 + rnd(40), u'a' + static_cast<char16_t>(i % 26));
+		text += u"\n";
+	}
+	SetText(text);
+	std::int32_t blocks = 0;
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	EXPECT_GT(blocks, 4) << "分成了好几块";
+
+	for (int step = 0; step < 3000; step++) {
+		const std::int32_t lines = m_doc->LineCount();
+		// 开头・末尾・中间都改
+		std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines)));
+		if (rnd(8) == 0) line = 0;
+		if (rnd(8) == 0) line = lines - 1;
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		const std::int32_t col = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len + 1)));
+		switch (rnd(9)) {
+		case 0: case 1:	// 回车
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, u"\n"));
+			break;
+		case 2:	// 和下一行连起来
+			if (line + 1 < lines) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, len }, { line + 1, 0 } }, u""));
+			break;
+		case 3:	// 删掉很多行（跨块）
+			if (line + 1 < lines) {
+				const std::int32_t to = std::min(lines - 1, line + 1 + static_cast<std::int32_t>(rnd(rnd(4) == 0 ? 900 : 5)));
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { to, 0 } }, u""));
+			}
+			break;
+		case 4:	// 贴进很多行
+			{
+				Text paste;
+				const int n = static_cast<int>(rnd(rnd(4) == 0 ? 700 : 4));
+				for (int i = 0; i < n; i++) paste += Text(rnd(30), u'p') + u"\n";
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, paste + u"z"));
+			}
+			break;
+		case 5: case 6:	// 打字
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, Text(1 + rnd(15), u'x')));
+			break;
+		default:	// 撤销・重做
+			if (m_doc->CanUndo()) {
+				ASSERT_EQ(Result::Ok, m_doc->Undo());
+				if (rnd(2) == 0 && m_doc->CanRedo()) ASSERT_EQ(Result::Ok, m_doc->Redo());
+			}
+			break;
+		}
+		ASSERT_TRUE(m_doc->VerifyLayoutBlocks()) << "step " << step;
+		if (m_doc->LineCount() < 500) {
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ m_doc->EndPosition(), m_doc->EndPosition() }, text));
+			ASSERT_TRUE(m_doc->VerifyLayoutBlocks()) << "step " << step;
+		}
+		if (step % 300 == 0 || step == 2999) {
+			// 和从头排版的新文档完全一样
+			auto fresh = Document::Create();
+			ASSERT_EQ(Result::Ok, fresh->Replace(Range{ Position{}, fresh->EndPosition() }, m_doc->GetText()));
+			ASSERT_EQ(LayoutLinesOf(*fresh), LayoutLinesOf(*m_doc)) << "step " << step;
+		}
+	}
+	// 全部删掉后没有块；再输入又有
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u""));
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u"a\nb"));
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	EXPECT_EQ(1, blocks);
+	// 改折り返し（整个重新排版，多线程）后也完好
+	SetText(text);
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks());
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 7));
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	EXPECT_GT(blocks, 4);
+}
+
+// ---------------------------------------------------------------------------
+// 性能第 5 步：全文字数・某位置的偏移・偏移对应的位置，用行的块算（不再从第一行数起）
+// ---------------------------------------------------------------------------
+
+TEST_F(MacLayoutTest, OffsetsFromLineBlocksMatchWalkingAllLines)
+{
+	std::uint32_t seed = 4242;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	Text text;
+	for (int i = 0; i < 7000; i++) {
+		text += Text(rnd(30), u'a' + static_cast<char16_t>(i % 26));
+		text += (i % 7 == 0) ? u"\r\n" : u"\n";
+	}
+	SetText(text);
+
+	// 以前的算法：从第一行数起
+	const auto check = [&](int step) {
+		ASSERT_TRUE(m_doc->VerifyLayoutBlocks()) << "step " << step;
+		const std::int32_t lines = m_doc->LineCount();
+		std::vector<std::int64_t> starts(static_cast<size_t>(lines) + 1, 0);
+		for (std::int32_t i = 0; i < lines; i++) {
+			starts[static_cast<size_t>(i) + 1] = starts[static_cast<size_t>(i)]
+				+ static_cast<std::int64_t>(m_doc->GetLine(i).size()) + (m_doc->GetLineEol(i) == Eol::None ? 0 : m_doc->GetLineEol(i) == Eol::CRLF ? 2 : 1);
+		}
+		const std::int64_t total = starts[static_cast<size_t>(lines)];
+		ASSERT_EQ(total, m_doc->TextLength()) << "step " << step;
+		const auto oldOffsetOf = [&](const Position& pos) -> std::int64_t {
+			if (pos.line < 0 || pos.line >= lines) return total;
+			return starts[static_cast<size_t>(pos.line)]
+				+ std::clamp<std::int64_t>(pos.column, 0, static_cast<std::int64_t>(m_doc->GetLine(pos.line).size()));
+		};
+		const auto oldPositionAt = [&](std::int64_t offset) -> Position {
+			std::int64_t rest = std::max<std::int64_t>(0, offset);
+			for (std::int32_t i = 0; i < lines; i++) {
+				const std::int64_t body = static_cast<std::int64_t>(m_doc->GetLine(i).size());
+				if (rest <= body) return Position{ i, static_cast<std::int32_t>(rest) };
+				const std::int64_t whole = starts[static_cast<size_t>(i) + 1] - starts[static_cast<size_t>(i)];
+				if (rest < whole) return Position{ i, static_cast<std::int32_t>(body) };
+				rest -= whole;
+			}
+			return m_doc->EndPosition();
+		};
+		for (int k = 0; k < 40; k++) {
+			Position pos{ static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines + 3))) - 1,
+				static_cast<std::int32_t>(rnd(40)) - 2 };
+			if (k == 0) pos = Position{ 0, 0 };
+			if (k == 1) pos = m_doc->EndPosition();
+			if (k == 2) pos = Position{ lines - 1, 1000 };
+			ASSERT_EQ(oldOffsetOf(pos), m_doc->OffsetOf(pos)) << "step " << step << " line " << pos.line << " col " << pos.column;
+			std::int64_t offset = static_cast<std::int64_t>(rnd(static_cast<std::uint32_t>(total + 5))) - 2;
+			if (k == 0) offset = 0;
+			if (k == 1) offset = total;
+			if (k == 2) offset = total - 1;
+			if (k == 3) offset = total + 100;
+			const Position expected = oldPositionAt(offset);
+			const Position actual = m_doc->PositionAtOffset(offset);
+			ASSERT_EQ(expected.line, actual.line) << "step " << step << " offset " << offset;
+			ASSERT_EQ(expected.column, actual.column) << "step " << step << " offset " << offset;
+		}
+	};
+	check(-1);
+
+	for (int step = 0; step < 1200; step++) {
+		const std::int32_t lines = m_doc->LineCount();
+		std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines)));
+		if (rnd(8) == 0) line = 0;
+		if (rnd(8) == 0) line = lines - 1;
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		const std::int32_t col = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len + 1)));
+		switch (rnd(10)) {
+		case 0: case 1:
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, u"\n"));
+			break;
+		case 2:
+			if (line + 1 < lines) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, len }, { line + 1, 0 } }, u""));
+			break;
+		case 3:
+			if (line + 1 < lines) {
+				const std::int32_t to = std::min(lines - 1, line + 1 + static_cast<std::int32_t>(rnd(rnd(4) == 0 ? 2500 : 5)));
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { to, 0 } }, u""));
+			}
+			break;
+		case 4:
+			{
+				Text paste;
+				const int n = static_cast<int>(rnd(rnd(4) == 0 ? 2500 : 4));
+				for (int i = 0; i < n; i++) paste += Text(rnd(30), u'p') + u"\n";
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, paste + u"z"));
+			}
+			break;
+		case 5: case 6:
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, Text(1 + rnd(15), u'x')));
+			break;
+		case 7:	// 删掉行里的几个字
+			if (len > 0) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col / 2 }, { line, col } }, u""));
+			break;
+		default:
+			if (m_doc->CanUndo()) {
+				ASSERT_EQ(Result::Ok, m_doc->Undo());
+				if (rnd(2) == 0 && m_doc->CanRedo()) ASSERT_EQ(Result::Ok, m_doc->Redo());
+			}
+			break;
+		}
+		if (m_doc->LineCount() < 500) {
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ m_doc->EndPosition(), m_doc->EndPosition() }, text));
+		}
+		check(step);
+		if (HasFatalFailure()) return;
+	}
+	// 全部替换（一次改很多行）后也一样
+	EXPECT_GT(m_doc->ReplaceAll(u"x", u"yy"), 0);
+	check(9001);
+	// 空文档
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u""));
+	EXPECT_EQ(0, m_doc->TextLength());
+	EXPECT_EQ(0, m_doc->OffsetOf(Position{ 3, 3 }));
+	EXPECT_EQ(0, m_doc->PositionAtOffset(10).line);
+}
+
+// 性能第 5 步：离开头・末尾・上次看的行都很远的行，用块的行数跳过去（结果和一行一行走过去相同）
+TEST_F(MacLayoutTest, FarLineLookupsJumpByBlocks)
+{
+	std::uint32_t seed = 99;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	Text text;
+	for (int i = 0; i < 30000; i++) {
+		text += Text(rnd(25), u'a' + static_cast<char16_t>(i % 26)) + u"#" + Text(1 + i % 3, u'0' + static_cast<char16_t>(i % 10));
+		text += u"\n";
+	}
+	SetText(text);
+	for (int round = 0; round < 4; round++) {
+		// 按顺序走一遍记下来（每次只走一行）
+		const std::int32_t lines = m_doc->LineCount();
+		const std::int32_t rows = m_doc->LayoutLineCount();
+		std::vector<Text> lineTexts;
+		for (std::int32_t i = 0; i < lines; i++) lineTexts.push_back(m_doc->GetLine(i));
+		const auto layoutRows = LayoutLinesOf(*m_doc);
+		ASSERT_EQ(static_cast<size_t>(rows), layoutRows.size());
+		// 乱跳
+		for (int k = 0; k < 3000; k++) {
+			std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines)));
+			std::int32_t row = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(rows)));
+			if (k % 50 == 0) { line = 0; row = rows - 1; }
+			if (k % 50 == 1) { line = lines - 1; row = 0; }
+			if (k % 50 == 2) { line = lines / 2; row = rows / 2; }
+			ASSERT_EQ(lineTexts[static_cast<size_t>(line)], m_doc->GetLine(line)) << "round " << round << " line " << line;
+			const LayoutLine l = m_doc->GetLayoutLine(row);
+			ASSERT_EQ(layoutRows[static_cast<size_t>(row)], std::make_tuple(l.start.line, l.start.column, l.length))
+				<< "round " << round << " row " << row;
+		}
+		// 范围外
+		EXPECT_EQ(Text(), m_doc->GetLine(lines + 5));
+		// 改一改再来：中间加行、删行
+		const std::int32_t at = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines - 6000)));
+		ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { at, 0 }, { at + 5000, 0 } }, u"new\nlines\n"));
+		ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { 3, 0 }, { 3, 0 } }, text.substr(0, 40000)));
+		ASSERT_TRUE(m_doc->VerifyLayoutBlocks());
+		if (round == 1) ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 12));
+	}
+}
+
+// 性能第 5 步：GetCaretStatus 的桁数用记下的各排版行的桁数，结果和每次从行首量相同
+TEST_F(MacLayoutTest, CaretColumnCacheMatchesMeasuringFromLineStart)
+{
+	std::uint32_t seed = 2468;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	// 很长的一行：半角、TAB、全角、补充平面的字混在一起；后面再跟几行普通的行
+	const char16_t* const pieces[] = { u"abc ", u"\t", u"日本語", u"x", u"\U0001F600", u"word1234 ", u"ｱｲｳ", u"  ", u"e\u0301" };
+	Text text;
+	for (int i = 0; i < 4000; i++) text += pieces[rnd(static_cast<std::uint32_t>(std::size(pieces)))];
+	text += u"\nshort line\n";
+	for (int i = 0; i < 600; i++) text += pieces[rnd(static_cast<std::uint32_t>(std::size(pieces)))];
+	SetText(text);
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 40));
+	ASSERT_GT(m_doc->LayoutLineCount(), 150);
+
+	const auto statusAt = [&](std::int32_t row, std::int32_t x) {
+		const CaretStatus s = m_doc->GetCaretStatus(LayoutPosition{ row, x });
+		return std::make_tuple(s.line, s.column, s.charCode);
+	};
+	const auto check = [&](int step) {
+		const std::int32_t rows = m_doc->LayoutLineCount();
+		for (int k = 0; k < 12; k++) {
+			std::int32_t row = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(rows)));
+			if (k == 0) row = rows - 1;
+			if (k == 1) row = 0;
+			const std::int32_t x = static_cast<std::int32_t>(rnd(45)) * m_doc->CharWidth();
+			m_doc->SetCaretColumnCacheEnabled(true);
+			// 连着问两次（第二次全部用记下的值），再和不用记下的值的结果比
+			const auto first = statusAt(row, x);
+			const auto second = statusAt(row, x);
+			m_doc->SetCaretColumnCacheEnabled(false);
+			const auto plain = statusAt(row, x);
+			ASSERT_EQ(plain, first) << "step " << step << " row " << row << " x " << x;
+			ASSERT_EQ(plain, second) << "step " << step << " row " << row << " x " << x;
+		}
+		m_doc->SetCaretColumnCacheEnabled(true);
+	};
+	check(-1);
+	EXPECT_GT(m_doc->CaretColumnCacheHits(), 100);
+
+	// 像打字那样：问一次，改一点，再问（记下的值跨过编辑继续用），每次都和重新量的比
+	std::int32_t hitsBefore = m_doc->CaretColumnCacheHits();
+	for (int step = 0; step < 400; step++) {
+		const std::int32_t line = rnd(5) == 0 ? 2 : 0;
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		std::int32_t col = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len + 1)));
+		if (rnd(3) == 0) col = len;
+		if (rnd(6) == 0) col = 0;
+		Position at{ line, col };
+		// 不切在代理对中间
+		if (col > 0 && col < len && (m_doc->GetLine(line)[static_cast<size_t>(col)] & 0xFC00) == 0xDC00) at.column--;
+		// 先问一次（记下各排版行的桁数），再改，再问：记下的值跨过这次编辑继续用
+		m_doc->SetCaretColumnCacheEnabled(true);
+		(void)statusAt(m_doc->LogicToLayout(Position{ line, len }).line, 0);
+		switch (rnd(7)) {
+		case 0: ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, at }, u"\t")); break;
+		case 1: ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, at }, u"漢")); break;
+		case 2:
+			if (at.column + 3 <= len) {
+				Position to{ line, at.column + 3 };
+				if (to.column < len && (m_doc->GetLine(line)[static_cast<size_t>(to.column)] & 0xFC00) == 0xDC00) to.column++;
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, to }, u""));
+			}
+			break;
+		case 3: if (m_doc->CanUndo()) ASSERT_EQ(Result::Ok, m_doc->Undo()); break;
+		case 4: ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, at }, Text(30 + rnd(60), u'W'))); break;	// 很长的一个词：前面的折り返し位置也会变
+		default: ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, at }, Text(1 + rnd(3), u'k'))); break;
+		}
+		// 编辑后的各处：行尾、编辑的地方、随便几处
+		const std::int32_t newLen = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		std::vector<LayoutPosition> carets{
+			m_doc->LogicToLayout(Position{ line, newLen }),
+			m_doc->LogicToLayout(Position{ line, std::min(at.column, newLen) }),
+		};
+		const LayoutPosition last = carets[0];
+		for (int k = 0; k < 3; k++) carets.push_back(LayoutPosition{ static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(last.line + 1))), 0 });
+		std::vector<std::tuple<std::int32_t, std::int32_t, Text>> cached;
+		for (const auto& caret : carets) cached.push_back(statusAt(caret.line, caret.x));
+		m_doc->SetCaretColumnCacheEnabled(false);
+		for (size_t k = 0; k < carets.size(); k++) {
+			ASSERT_EQ(statusAt(carets[k].line, carets[k].x), cached[k]) << "step " << step << " caret " << k << " row " << carets[k].line;
+		}
+		m_doc->SetCaretColumnCacheEnabled(true);
+		check(step);
+		if (HasFatalFailure()) return;
+		if (step == 200) {
+			// 折り返し、TAB 幅变了以后记下的值不能再用
+			ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 33));
+			check(step);
+		}
+	}
+	EXPECT_GT(m_doc->CaretColumnCacheHits(), hitsBefore + 1000);
+}
+
+// 性能第 5 步：光标处文字的代码（状态栏）。异体字选择符的判断只看后面两个字，不再数到行尾；结果不变
+TEST_F(MacLayoutTest, CaretCharCodeWithVariationSelector)
+{
+	// 葛 + 异体字选择符（U+E0100 = DB40 DD00）、普通的字、代理对、行尾前的一两个字
+	SetText(u"\u845B\U000E0100a\U0001F600b\u845B\ncd");
+	const auto codeAt = [&](std::int32_t column) {
+		const LayoutPosition p = m_doc->LogicToLayout(Position{ 0, column });
+		return m_doc->GetCaretStatus(p).charCode;
+	};
+	const Text ivs = codeAt(0);
+	EXPECT_NE(Text::npos, ivs.find(u"845B")) << "异体字：基底字和选择符一起显示";
+	EXPECT_NE(Text::npos, ivs.find(u','));
+	EXPECT_EQ(u"U+0061", codeAt(3));
+	EXPECT_EQ(u"U+1F600", codeAt(4));
+	EXPECT_EQ(u"U+0062", codeAt(6));
+	EXPECT_EQ(u"U+845B", codeAt(7)) << "后面只有换行符：不是异体字";
+	// 文档的最后两个字（后面没有字了）
+	const LayoutPosition last = m_doc->LogicToLayout(Position{ 1, 0 });
+	EXPECT_EQ(u"U+0063", m_doc->GetCaretStatus(last).charCode);
+	EXPECT_EQ(u"U+0064", m_doc->GetCaretStatus(LayoutPosition{ last.line, last.x + m_doc->CharWidth() }).charCode);
+}
