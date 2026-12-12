@@ -1477,6 +1477,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
         }
         recordDrawnRows(dirtyRect, lineCount: lineCount)
+        LaunchTrace.mark("first_draw")
 
         // 第 70 步（差異表 36〜38）：[EOF] より下の行の背景、ノート線・指定桁縦線・折り返し桁縦線（原版は画面の下まで 1 行ずつ描く）
         fillRowsBelowText(dirtyRect)

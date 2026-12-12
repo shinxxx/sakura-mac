@@ -141,3 +141,27 @@ final class MemoryGrowthTests: XCTestCase {
         XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
     }
 }
+
+/// 性能第 6 步「启动快」：启动时提前读的东西（LaunchPrewarm）
+final class LaunchPrewarmTests: XCTestCase {
+    /// 提前读和不提前读，得到的工具栏图标一样；同时从主线程用也没问题
+    func testPrewarmDoesNotChangeToolbarIcons() throws {
+        LaunchPrewarm.start()
+        let shared = ToolbarIcons.shared
+        let fresh = ToolbarIcons()
+        XCTAssertGreaterThan(shared.count, 0)
+        XCTAssertEqual(shared.count, fresh.count)
+        for index in [0, 1, 5, 33, shared.count - 1] {
+            XCTAssertEqual(shared.image(index)?.tiffRepresentation, fresh.image(index)?.tiffRepresentation, "\(index)")
+            XCTAssertEqual(shared.opaquePixelCount(index), fresh.opaquePixelCount(index), "\(index)")
+        }
+    }
+
+    /// 量启动以外的时候，不记启动的阶段
+    func testLaunchTraceIsOffOutsideStartupMeasurement() {
+        XCTAssertFalse(LaunchTrace.isEnabled)
+        LaunchTrace.mark("test")
+        XCTAssertTrue(LaunchTrace.marks.isEmpty)
+        XCTAssertGreaterThan(LaunchTrace.msSinceProcessStart(), 0)
+    }
+}
