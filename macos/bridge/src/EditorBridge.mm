@@ -2269,6 +2269,8 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 }
 @end
 
+static std::atomic<NSInteger> g_documentAliveCount{0};
+
 @implementation ECDocument {
 	std::unique_ptr<core::Document> _doc;
 }
@@ -2279,7 +2281,18 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 	if (!self) return nil;
 	_doc = core::Document::Create();
 	if (!_doc) return nil;	// 核心库还没有启动
+	++g_documentAliveCount;
 	return self;
+}
+
+- (void)dealloc
+{
+	if (_doc) --g_documentAliveCount;
+}
+
++ (NSInteger)aliveCountForTesting
+{
+	return g_documentAliveCount.load();
 }
 
 // ----- 打开、保存 -----

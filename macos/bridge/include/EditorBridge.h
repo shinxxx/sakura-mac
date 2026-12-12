@@ -1672,6 +1672,8 @@ NS_SWIFT_NAME(EditorDocument)
 
 //! 新文档（无题、空）。核心库没有启动时返回 nil
 - (nullable instancetype)init NS_DESIGNATED_INITIALIZER;
+//! 现在还活着的文档的个数（性能第 5 步：确认关掉窗口以后文档真的放掉了。测试、性能测量用）
+@property (class, readonly) NSInteger aliveCountForTesting;
 
 // ----- 打开、保存 -----
 

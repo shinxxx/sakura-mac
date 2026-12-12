@@ -864,10 +864,26 @@ enum PerfBench {
 
     /// 大文件：打开、内存、开头・中间・末尾的打字、滚动、查找、正则查找、跳转、（完整目标）全部替换・改折り返し桁数・保存、关闭
     static func large(_ url: URL, name: String, lines: Int, full: Bool) async {
-        guard FileManager.default.fileExists(atPath: url.path) else { return emit(["error": "no file \(url.lastPathComponent): run prepare"]) }
+        // 关闭以后的内存要在 largeRun 的局部变量（窗口的视图、文档）都没有了以后量：
+        // 还在同一个函数里量的话，局部变量还拿着文档，量到的是「还没有放掉」（性能第 5 步发现的量法的问题）
+        guard await largeRun(url, name: name, lines: lines, full: full) else { return }
+        await settle(quiet: 1500)
+        value("\(name).memory_after_close", memoryMB(), unit: "MB")
+        // 还占着的内存里，malloc 正在用的（没有放掉的东西）和 malloc 手里空着的（放掉了但没有还给系统）
+        let malloc = mallocMB()
+        value("\(name).malloc_in_use_after_close", malloc.inUse, unit: "MB")
+        value("\(name).malloc_allocated_after_close", malloc.allocated, unit: "MB")
+        emit(["name": "\(name).documents_alive_after_close", "value": EditorDocument.aliveCountForTesting, "unit": "count"])
+    }
+
+    private static func largeRun(_ url: URL, name: String, lines: Int, full: Bool) async -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            emit(["error": "no file \(url.lastPathComponent): run prepare"])
+            return false
+        }
         let before = memoryMB()
         value("\(name).memory_before", before, unit: "MB")
-        guard let view = await openOnly(url, name: name) else { return }
+        guard let view = await openOnly(url, name: name) else { return false }
         let document = view.document
         value("\(name).memory_open", memoryMB(), unit: "MB")
         emit(["name": "\(name).lines", "value": document.lineCount, "unit": "lines"])
@@ -935,7 +951,6 @@ enum PerfBench {
         NSDocumentController.shared.newDocument(nil)
         await sleep(300)
         value("\(name).close", (await sample(settle: 60) { closeWithoutSaving(view) }).first)
-        await settle(quiet: 1500)
-        value("\(name).memory_after_close", memoryMB(), unit: "MB")
+        return true
     }
 }
