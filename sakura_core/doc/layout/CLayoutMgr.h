@@ -454,6 +454,17 @@ protected:
 	std::map<int, int>::iterator m_widthLast{ m_widthCounts.end() };	// 直前に触った幅（同じ幅の行が続くことが多い）
 	CLayoutInt				m_nWidthHintFrom{ -1 };			// 全行調べ直しを頼まれたときに編集された範囲（新しい行番号）
 	CLayoutInt				m_nWidthHintTo{ -1 };
+	// Mac 版 性能第 5 步：レイアウト行のブロック（SLayoutBlock。論理行番号のずれ）
+	SLayoutBlock*			m_pBlockTop{ nullptr };
+	SLayoutBlock*			m_pBlockBot{ nullptr };
+	static constexpr int	LAYOUT_BLOCK_MAX = 2048;		// これを超えたら半分に分ける
+	void BlockLink( CLayout* pLayout );						// つないだレイアウト行をブロックに入れる
+	void BlockUnlink( CLayout* pLayout );					// 消すレイアウト行をブロックから外す
+	void BlockDeleteAll();
+public:
+	bool VerifyLayoutBlocks() const;						// 確認用（単体テスト）：ブロックと論理行番号が合っているか
+	int GetLayoutBlockCount() const;
+protected:
 	void WidthCountAdd( CLayoutInt nWidth );
 	void WidthCountRemove( CLayoutInt nWidth );
 	void WidthCountClear();

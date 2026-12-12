@@ -492,3 +492,106 @@ TEST_F(MacLayoutTest, MaxWidthAfterWrapChangesAndClear)
 	EXPECT_EQ(before.mismatches, after.mismatches);
 	EXPECT_EQ(before.fallbacks, after.fallbacks);
 }
+
+// ---------------------------------------------------------------------------
+// 性能第 5 步：逻辑行号 = 排版行记着的值 + 所在块的偏移（增删行时不再改写后面所有的排版行）
+// ---------------------------------------------------------------------------
+
+namespace {
+
+//! 从头重新排版的文档的排版行（逻辑行、列、长度）
+std::vector<std::tuple<int, int, int>> LayoutLinesOf(const Document& doc)
+{
+	std::vector<std::tuple<int, int, int>> rows;
+	for (std::int32_t i = 0; i < doc.LayoutLineCount(); i++) {
+		const LayoutLine l = doc.GetLayoutLine(i);
+		rows.emplace_back(l.start.line, l.start.column, l.length);
+	}
+	return rows;
+}
+
+} // namespace
+
+TEST_F(MacLayoutTest, LayoutBlocksKeepLogicalLineNumbers)
+{
+	// 每行 12〜40 字，10 桁折り返し：一个逻辑行有几个排版行。行数多到分成很多块
+	std::uint32_t seed = 777;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	Text text;
+	for (int i = 0; i < 6000; i++) {
+		text += Text(1 + rnd(40), u'a' + static_cast<char16_t>(i % 26));
+		text += u"\n";
+	}
+	SetText(text);
+	std::int32_t blocks = 0;
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	EXPECT_GT(blocks, 4) << "分成了好几块";
+
+	for (int step = 0; step < 3000; step++) {
+		const std::int32_t lines = m_doc->LineCount();
+		// 开头・末尾・中间都改
+		std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines)));
+		if (rnd(8) == 0) line = 0;
+		if (rnd(8) == 0) line = lines - 1;
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		const std::int32_t col = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len + 1)));
+		switch (rnd(9)) {
+		case 0: case 1:	// 回车
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, u"\n"));
+			break;
+		case 2:	// 和下一行连起来
+			if (line + 1 < lines) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, len }, { line + 1, 0 } }, u""));
+			break;
+		case 3:	// 删掉很多行（跨块）
+			if (line + 1 < lines) {
+				const std::int32_t to = std::min(lines - 1, line + 1 + static_cast<std::int32_t>(rnd(rnd(4) == 0 ? 900 : 5)));
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { to, 0 } }, u""));
+			}
+			break;
+		case 4:	// 贴进很多行
+			{
+				Text paste;
+				const int n = static_cast<int>(rnd(rnd(4) == 0 ? 700 : 4));
+				for (int i = 0; i < n; i++) paste += Text(rnd(30), u'p') + u"\n";
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, paste + u"z"));
+			}
+			break;
+		case 5: case 6:	// 打字
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, col }, { line, col } }, Text(1 + rnd(15), u'x')));
+			break;
+		default:	// 撤销・重做
+			if (m_doc->CanUndo()) {
+				ASSERT_EQ(Result::Ok, m_doc->Undo());
+				if (rnd(2) == 0 && m_doc->CanRedo()) ASSERT_EQ(Result::Ok, m_doc->Redo());
+			}
+			break;
+		}
+		ASSERT_TRUE(m_doc->VerifyLayoutBlocks()) << "step " << step;
+		if (m_doc->LineCount() < 500) {
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ m_doc->EndPosition(), m_doc->EndPosition() }, text));
+			ASSERT_TRUE(m_doc->VerifyLayoutBlocks()) << "step " << step;
+		}
+		if (step % 300 == 0 || step == 2999) {
+			// 和从头排版的新文档完全一样
+			auto fresh = Document::Create();
+			ASSERT_EQ(Result::Ok, fresh->Replace(Range{ Position{}, fresh->EndPosition() }, m_doc->GetText()));
+			ASSERT_EQ(LayoutLinesOf(*fresh), LayoutLinesOf(*m_doc)) << "step " << step;
+		}
+	}
+	// 全部删掉后没有块；再输入又有
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u""));
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ Position{}, m_doc->EndPosition() }, u"a\nb"));
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	EXPECT_EQ(1, blocks);
+	// 改折り返し（整个重新排版，多线程）后也完好
+	SetText(text);
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks());
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 7));
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	EXPECT_GT(blocks, 4);
+}

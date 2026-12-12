@@ -2690,6 +2690,13 @@ public:
 	*/
 	std::int32_t LayoutWidth() const;
 
+	/*!
+		自检（性能第 5 步，单元测试用）：排版行按顺序分成的块（记着逻辑行号的偏移）是否完好，
+		每个排版行的逻辑行号是否和行数据的顺序一致。
+		@param[out] pBlockCount 块的个数
+	*/
+	bool VerifyLayoutBlocks(std::int32_t* pBlockCount = nullptr) const;
+
 	// ----- 颜色（第 28 步） -----
 
 	//! 类型别设置的颜色。种类超出范围时是全 0 的 ColorSetting

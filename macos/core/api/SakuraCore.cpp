@@ -1992,6 +1992,13 @@ LayoutSelfCheckResult LayoutSelfCheck()
 	return r;
 }
 
+bool Document::VerifyLayoutBlocks(std::int32_t* pBlockCount) const
+{
+	const auto& d = *m_impl;
+	if (pBlockCount) *pBlockCount = d.layout.GetLayoutBlockCount();
+	return d.layout.VerifyLayoutBlocks();
+}
+
 std::int32_t Document::LayoutWidth() const
 {
 	const auto& d = *m_impl;

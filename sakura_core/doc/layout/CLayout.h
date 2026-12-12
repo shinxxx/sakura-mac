@@ -31,6 +31,22 @@ class CLayoutMgr;
 /*-----------------------------------------------------------------------
 クラスの宣言
 -----------------------------------------------------------------------*/
+/*!
+	Mac 版 性能第 5 步：レイアウト行をつないだ順に区切ったブロック。
+
+	行を足す・消すたびに、後ろの全部のレイアウト行の論理行番号を書き直していた
+	（CLayoutMgr::ShiftLogicalLineNum。100 万行で 1 回 40 ms）。
+	論理行番号を「レイアウト行が覚えている値 + ブロックのずれ」にして、
+	後ろをずらすときは同じブロックの残りの行とブロックのずれだけを書き直す。
+*/
+struct SLayoutBlock {
+	SLayoutBlock*	pPrev = nullptr;
+	SLayoutBlock*	pNext = nullptr;
+	CLayout*		pFirst = nullptr;		//!< このブロックの最初のレイアウト行
+	int				nCount = 0;				//!< このブロックのレイアウト行の数
+	CLogicInt		nLineOffset{ 0 };		//!< 論理行番号のずれ
+};
+
 class CLayout final
 {
 private:
@@ -61,14 +77,15 @@ public:
 	CLayoutInt GetIndent() const {	return m_nIndent;	}	//!< このレイアウト行のインデントサイズを取得。単位は半角文字。	CMemoryIterator用
 
 	//取得インターフェース
-	CLogicInt GetLogicLineNo() const{ if(this)return m_ptLogicPos.GetY2(); else return CLogicInt(-1); } //$$$高速化 // TODO: Remove "this" check
+	// Mac 版 性能第 5 步：論理行番号は「覚えている値 + 属するブロックのずれ」（SLayoutBlock）
+	CLogicInt GetLogicLineNo() const{ if(this)return m_ptLogicPos.GetY2() + BlockLineOffset(); else return CLogicInt(-1); } //$$$高速化 // TODO: Remove "this" check
 	static CLogicInt GetLogicLineNo_Safe(const CLayout* layout) {
 		if (layout)
-			return layout->m_ptLogicPos.GetY2();
+			return layout->m_ptLogicPos.GetY2() + layout->BlockLineOffset();
 		return CLogicInt(-1);
 	}
 	CLogicInt GetLogicOffset() const{ return m_ptLogicPos.GetX2(); }
-	CLogicPoint GetLogicPos() const{ return m_ptLogicPos; }
+	CLogicPoint GetLogicPos() const{ CLogicPoint pt = m_ptLogicPos; pt.y += BlockLineOffset(); return pt; }
 	EColorIndexType GetColorTypePrev() const{ return m_nTypePrev; } //#########汚っ
 	CLayoutInt GetLayoutWidth() const{ return m_nLayoutWidth; }		// 2009.08.28 nasukoji	このレイアウト行の改行を含むレイアウト長を返す
 
@@ -108,8 +125,11 @@ public:
 	}
 
 private:
+	CLogicInt BlockLineOffset() const{ return m_pBlock ? m_pBlock->nLineOffset : CLogicInt(0); }
+
 	CLayout*			m_pPrev = nullptr;
 	CLayout*			m_pNext = nullptr;
+	SLayoutBlock*		m_pBlock = nullptr;	//!< 属するブロック（CLayoutMgr につないである間）
 
 	//データ参照範囲
 	const CDocLine*		m_pCDocLine;		//!< 実データへの参照

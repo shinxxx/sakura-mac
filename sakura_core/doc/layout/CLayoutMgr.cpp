@@ -82,6 +82,7 @@ void CLayoutMgr::Init()
 	m_nLines = CLayoutInt(0);			/* 全物理行数 */
 	m_nLineTypeBot = COLORIDX_DEFAULT;
 	WidthCountClear();
+	m_pBlockTop = m_pBlockBot = nullptr;	// ブロックは _Empty で消してある（_AppendAsMove の後は相手に移してある）
 
 	// EOFレイアウト位置記憶	//2006.10.07 Moca
 	m_nEOFLine = CLayoutInt(-1);
@@ -97,6 +98,113 @@ void CLayoutMgr::_Empty()
 		m_layoutMemRes->deallocate(pLayout, sizeof(CLayout), alignof(CLayout));
 		pLayout = pLayoutNext;
 	}
+	BlockDeleteAll();
+}
+
+// ---------------------------------------------------------------------------
+// Mac 版 性能第 5 步：レイアウト行のブロック
+// ---------------------------------------------------------------------------
+
+void CLayoutMgr::BlockDeleteAll()
+{
+	SLayoutBlock* pBlock = m_pBlockTop;
+	while( pBlock ){
+		SLayoutBlock* pNext = pBlock->pNext;
+		delete pBlock;
+		pBlock = pNext;
+	}
+	m_pBlockTop = m_pBlockBot = nullptr;
+}
+
+/*! つないだ（m_pPrev・m_pNext が決まった）レイアウト行をブロックに入れる。
+	前の行と同じブロック、前がなければ次の行のブロック、どちらもなければ新しいブロック */
+void CLayoutMgr::BlockLink( CLayout* pLayout )
+{
+	const CLogicInt nLineNo = pLayout->m_ptLogicPos.GetY2();	// まだブロックに入っていないので覚えている値が論理行番号
+	SLayoutBlock* pBlock;
+	if( pLayout->m_pPrev ){
+		pBlock = pLayout->m_pPrev->m_pBlock;
+	}else if( pLayout->m_pNext ){
+		pBlock = pLayout->m_pNext->m_pBlock;
+		pBlock->pFirst = pLayout;
+	}else{
+		pBlock = new SLayoutBlock();
+		pBlock->pFirst = pLayout;
+		m_pBlockTop = m_pBlockBot = pBlock;
+	}
+	pLayout->m_pBlock = pBlock;
+	pLayout->m_ptLogicPos.y = nLineNo - pBlock->nLineOffset;
+	pBlock->nCount++;
+
+	if( pBlock->nCount > LAYOUT_BLOCK_MAX ){
+		// 半分に分ける（後ろ半分を新しいブロックへ。ずれは同じなので覚えている値はそのまま）
+		const int nKeep = pBlock->nCount / 2;
+		CLayout* p = pBlock->pFirst;
+		for( int i = 0; i < nKeep; i++ ) p = p->m_pNext;
+		SLayoutBlock* pNew = new SLayoutBlock();
+		pNew->pFirst = p;
+		pNew->nCount = pBlock->nCount - nKeep;
+		pNew->nLineOffset = pBlock->nLineOffset;
+		pBlock->nCount = nKeep;
+		for( int i = 0; i < pNew->nCount; i++, p = p->m_pNext ) p->m_pBlock = pNew;
+		pNew->pPrev = pBlock;
+		pNew->pNext = pBlock->pNext;
+		if( pBlock->pNext ) pBlock->pNext->pPrev = pNew; else m_pBlockBot = pNew;
+		pBlock->pNext = pNew;
+	}
+}
+
+/*! 消すレイアウト行をブロックから外す（pLayout->m_pNext は消す前の次の行のまま） */
+void CLayoutMgr::BlockUnlink( CLayout* pLayout )
+{
+	SLayoutBlock* pBlock = pLayout->m_pBlock;
+	if( !pBlock ) return;
+	pLayout->m_ptLogicPos.y += pBlock->nLineOffset;
+	pLayout->m_pBlock = nullptr;
+	if( --pBlock->nCount <= 0 ){
+		if( pBlock->pPrev ) pBlock->pPrev->pNext = pBlock->pNext; else m_pBlockTop = pBlock->pNext;
+		if( pBlock->pNext ) pBlock->pNext->pPrev = pBlock->pPrev; else m_pBlockBot = pBlock->pPrev;
+		delete pBlock;
+	}else if( pBlock->pFirst == pLayout ){
+		pBlock->pFirst = pLayout->m_pNext;
+	}
+}
+
+int CLayoutMgr::GetLayoutBlockCount() const
+{
+	int n = 0;
+	for( const SLayoutBlock* p = m_pBlockTop; p; p = p->pNext ) n++;
+	return n;
+}
+
+/*! ブロックのつながり・数・最初の行が合っていて、論理行番号が行データの並びのとおりか */
+bool CLayoutMgr::VerifyLayoutBlocks() const
+{
+	const SLayoutBlock* pBlock = m_pBlockTop;
+	const SLayoutBlock* pBlockPrev = nullptr;
+	int nInBlock = 0;
+	CLayoutInt nLines(0);
+	const CDocLine* pDocLine = m_pcDocLineMgr ? m_pcDocLineMgr->GetDocLineTop() : nullptr;
+	CLogicInt nLineNo(0);
+	for( const CLayout* p = m_pLayoutTop; p; p = p->m_pNext, nLines++ ){
+		if( !pBlock ) return false;
+		if( nInBlock == 0 ){
+			if( pBlock->pFirst != p || pBlock->pPrev != pBlockPrev || pBlock->nCount <= 0 || pBlock->nCount > LAYOUT_BLOCK_MAX ) return false;
+		}
+		if( p->m_pBlock != pBlock ) return false;
+		// 行データの並びと同じ論理行番号か
+		while( pDocLine && pDocLine != p->GetDocLineRef() ){
+			pDocLine = pDocLine->GetNextLine();
+			nLineNo++;
+		}
+		if( !pDocLine || p->GetLogicLineNo() != nLineNo || p->GetLogicPos().y != nLineNo ) return false;
+		if( ++nInBlock == pBlock->nCount ){
+			pBlockPrev = pBlock;
+			pBlock = pBlock->pNext;
+			nInBlock = 0;
+		}
+	}
+	return pBlock == nullptr && nInBlock == 0 && m_pBlockBot == pBlockPrev && nLines == m_nLines;
 }
 
 /*! レイアウト情報の変更
@@ -349,6 +457,7 @@ void CLayoutMgr::AddLineBottom( CLayout* pLayout )
 	pLayout->m_pNext = nullptr;
 	m_nLines++;
 	WidthCountAdd( pLayout->GetLayoutWidth() );
+	BlockLink( pLayout );
 	return;
 }
 
@@ -386,6 +495,7 @@ CLayout* CLayoutMgr::InsertLineNext( CLayout* pLayoutPrev, CLayout* pLayout )
 	}
 	m_nLines++;
 	WidthCountAdd( pLayout->GetLayoutWidth() );
+	BlockLink( pLayout );
 	return pLayout;
 }
 
@@ -627,6 +737,7 @@ CLayout* CLayoutMgr::DeleteLayoutAsLogical(
 		}
 
 		WidthCountRemove( pLayout->GetLayoutWidth() );
+		BlockUnlink( pLayout );
 		pLayout->~CLayout();
 		m_layoutMemRes->deallocate(pLayout, sizeof(CLayout), alignof(CLayout));
 
@@ -657,10 +768,21 @@ void CLayoutMgr::ShiftLogicalLineNum( CLayout* pLayoutPrev, CLogicInt nShiftLine
 	}else{
 		pLayout = pLayoutPrev->GetNextLayout();
 	}
-	/* レイアウト情報全体を更新する(なな、なんと!!!) */
-	while( nullptr != pLayout ){
-		pLayout->OffsetLogicLineNo(nShiftLines);	/* 対応する論理行番号 */
-		pLayout = pLayout->GetNextLayout();
+	// Mac 版 性能第 5 步：以前は後ろの全部のレイアウト行を書き直していた（なな、なんと!!!）。
+	// 同じブロックの残りの行と、後ろのブロックのずれだけを書き直す（GetLogicLineNo の結果は同じ）
+	SLayoutBlock* pBlock;
+	if( nullptr == pLayoutPrev ){
+		pBlock = m_pBlockTop;
+	}else{
+		SLayoutBlock* pBlockPrev = pLayoutPrev->m_pBlock;
+		while( nullptr != pLayout && pLayout->m_pBlock == pBlockPrev ){
+			pLayout->OffsetLogicLineNo(nShiftLines);	/* 対応する論理行番号 */
+			pLayout = pLayout->GetNextLayout();
+		}
+		pBlock = pBlockPrev ? pBlockPrev->pNext : nullptr;
+	}
+	for( ; pBlock; pBlock = pBlock->pNext ){
+		pBlock->nLineOffset += nShiftLines;
 	}
 	return;
 }

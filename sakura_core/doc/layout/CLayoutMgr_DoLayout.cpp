@@ -803,6 +803,12 @@ void CLayoutMgr::_AppendAsMove( CLayoutMgr& other )
 		m_widthCounts[nWidth] += nCount;
 	}
 	m_widthLast = m_widthCounts.end();
+	// ブロックもつなぐ
+	if( other.m_pBlockTop ){
+		other.m_pBlockTop->pPrev = m_pBlockBot;
+		if( m_pBlockBot ) m_pBlockBot->pNext = other.m_pBlockTop; else m_pBlockTop = other.m_pBlockTop;
+		m_pBlockBot = other.m_pBlockBot;
+	}
 
 	// 所有権が移ったので空っぽにしておく
 	other.Init();
