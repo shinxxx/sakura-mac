@@ -1387,12 +1387,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return rect.intersection(bounds)
     }
 
-    /// 一行画出来的样子的摘要：drawRow（和 fillRowsBelowText）用到的东西全部算进去。两次的摘要相同，画出来就相同
-    func rowSignature(_ r: Int, lineCount: Int) -> Int {
+    /// 比这个长的排版行、比 rowSignatureMaxLineLength 长的逻辑行的排版行不算摘要，每次都重画
+    /// （一行 200 万字时，算整行的摘要・整个逻辑行的颜色比画看得见的部分慢得多）
+    static let rowSignatureMaxLength = 4096
+    static let rowSignatureMaxLineLength = 65536
+
+    /// 一行画出来的样子的摘要：drawRow（和 fillRowsBelowText）用到的东西全部算进去。两次的摘要相同，画出来就相同。
+    /// nil：不算摘要的行（很长的排版行），每次都重画
+    func rowSignature(_ r: Int, lineCount: Int) -> Int? {
         var h = Hasher()
         h.combine(rowBackColor(r))
         guard r < lineCount else { return h.finalize() }	// 文档的行的下面：只有行的背景色
         let current = row(r)
+        if current.text.length > Self.rowSignatureMaxLength { return nil }
+        if current.isLayoutLine && lineLength(current.start.line) > Self.rowSignatureMaxLineLength { return nil }
         h.combine(current.isLayoutLine)
         h.combine(current.start.line)
         h.combine(current.start.column)
@@ -1476,7 +1484,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         for r in first..<last {
             let rowRect = NSRect(x: backed.minX, y: lineTop(r), width: backed.width, height: lineHeight).intersection(backed)
             guard !rowRect.isEmpty, drawn.contains(where: { $0.contains(rowRect) }) else { continue }
-            drawnRowSignatures[r] = rowSignature(r, lineCount: lineCount)
+            drawnRowSignatures[r] = rowSignature(r, lineCount: lineCount)	// nil 时不记（每次都重画）
         }
     }
 
@@ -1506,7 +1514,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         var changed: [Int] = []
-        for r in first..<last where drawnRowSignatures[r] != rowSignature(r, lineCount: lineCount) {
+        for r in first..<last {
+            if let signature = rowSignature(r, lineCount: lineCount), drawnRowSignatures[r] == signature { continue }
             changed.append(r)
         }
         if drawnRowSignatures.count > (last - first) * 2 {

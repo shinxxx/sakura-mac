@@ -224,6 +224,22 @@ final class RowRedrawTests: XCTestCase {
         XCTAssertGreaterThan(view.fullInvalidationCount, before)
     }
 
+    /// 很长的逻辑行（折り返して何千行）：不算每行的摘要（要算整个逻辑行的颜色，比画还慢），和以前一样整个重画
+    func testVeryLongLogicalLineRedrawsEverything() throws {
+        let long = String(repeating: "long line 長い行 ", count: EditorTextView.rowSignatureMaxLineLength / 14 + 100)
+        try open("long.txt", "short\r\n\(long)\r\nshort")
+        _ = document.setWrap(.settingWidth, columns: 60)
+        view.contentDidChange()
+        resetScreen()
+        view.setCaret(EditorPosition(line: 1, column: 30))
+        refreshAndCompare("移动光标")
+        XCTAssertNil(view.rowSignature(1, lineCount: view.displayLineCount))
+        XCTAssertNotNil(view.rowSignature(0, lineCount: view.displayLineCount))
+        view.insertText("a", replacementRange: notFound)
+        XCTAssertNil(view.lastRedrawnRows, "整个重画")
+        refreshAndCompare("打字")
+    }
+
     // MARK: - 画面和整个重画时一样
 
     private struct Random {
