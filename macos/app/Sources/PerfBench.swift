@@ -161,6 +161,7 @@ enum PerfBench {
     static func emit(_ fields: [String: Any]) {
         var fields = fields
         fields["scenario"] = scenario ?? ""
+        fields["t"] = Int(msSinceProcessStart())	// 进程开始后的毫秒（run-perf.sh --sample 的调用栈对得上是哪一步）
         guard let data = try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]),
               let json = String(data: data, encoding: .utf8) else { return }
         let line = "[PERF] \(json)\n"

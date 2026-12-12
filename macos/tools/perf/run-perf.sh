@@ -8,6 +8,8 @@
 #   macos/tools/perf/run-perf.sh --check          达不到 goals.json 的目标时返回 1（防止以后变慢）
 #   macos/tools/perf/run-perf.sh --baseline 目录  和以前的结果（那次的 results.json）比较
 #   macos/tools/perf/run-perf.sh --no-build       不重新构建（用上次构建的）
+#   macos/tools/perf/run-perf.sh --sample typing  找慢的地方用：运行中每 10 秒用 sample 记一次调用栈（<场面>.sample-<开始后的秒数>.txt）。
+#                                                 这时的数字比平时慢，不要当结果用
 #
 # 场面：startup startup-file typing typing-long scroll windows50 large1m large5m
 # 结果放在 macos/app/build/perf-results/<时间>/：summary.md（摘要）、results.json、每个场面的 .jsonl 和日志。
@@ -20,13 +22,15 @@ CHECK=0
 BUILD=1
 LARGE5M=0
 BASELINE=""
+SAMPLE=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --check) CHECK=1 ;;
         --no-build) BUILD=0 ;;
         --5m) LARGE5M=1 ;;
+        --sample) SAMPLE=1 ;;
         --baseline) shift; BASELINE="${1:-}" ;;
-        -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
         -*) echo "未知的参数：$1" >&2; exit 2 ;;
         *) SCENARIOS+=("$1") ;;
     esac
@@ -79,8 +83,14 @@ run() {
         > "$OUT/$name.log" 2>&1 &
     local pid=$! waited=0
     while kill -0 "$pid" 2>/dev/null; do
-        sleep 1
-        waited=$((waited + 1))
+        if [ "$SAMPLE" = 1 ] && [ "$scenario" != prepare ]; then
+            # 10 秒的调用栈（[PERF] 行的 t 是开始后的毫秒，对得上是哪一步）
+            sample "$pid" 10 1 -mayDie -file "$OUT/$name.sample-$(printf %04d "$waited").txt" > /dev/null 2>&1 || sleep 1
+            waited=$((waited + 10))
+        else
+            sleep 1
+            waited=$((waited + 1))
+        fi
         if [ "$waited" -gt $((timeout + 30)) ]; then
             kill -9 "$pid" 2>/dev/null
             echo "[PERF] {\"error\":\"killed after ${waited}s\",\"scenario\":\"$scenario\"}" >> "$OUT/$name.log"
