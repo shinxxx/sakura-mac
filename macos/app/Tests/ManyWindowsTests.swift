@@ -264,6 +264,13 @@ final class ManyWindowsTests: XCTestCase {
         XCTAssertTrue(Ini.cachedCommonBool("NoSuchKeyAtAll", default: true))
     }
 
+    /// 导入设置（设置整个换掉）时记住的值作废
+    func testSettingsImportDropsCachedSettings() {
+        let generation = EditorCore.commonSettingsGeneration
+        _ = EditorCore.importSettings("/nonexistent/sakura-no-such-file.ini")
+        XCTAssertNotEqual(EditorCore.commonSettingsGeneration, generation)
+    }
+
     // MARK: - 自动保存・更新监视的定时器
 
     /// 全 App 一个定时器：文档再多也是一个；每一跳每个文档的 onEditTimer 各调一次；全部停掉后定时器也停

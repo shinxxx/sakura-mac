@@ -751,6 +751,7 @@ static NSInteger g_commonSettingsGeneration = 0;
 
 + (ECImportResult)importSettings:(NSString *)path
 {
+	++g_commonSettingsGeneration;	// 設定が全部入れ替わる（覚えた値を捨てる。性能第 4 步：バーの表示設定も覚えた値で読む）
 	return static_cast<ECImportResult>(core::ImportSettings(ToText(path)));
 }
 
