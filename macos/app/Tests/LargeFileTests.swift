@@ -186,4 +186,19 @@ final class LargeFileTests: XCTestCase {
         XCTAssertEqual(p.line, 20_000)
         XCTAssertEqual(p.column, 0)
     }
+
+    /// ミニマップを描くための視図（画面に出ていない。大きさがとても大きいこともある）でも语法颜色が取れる：
+    /// 颜色を数える範囲を visibleRect から決めていて、Int にできない値で落ちた（第 69 步の対照の F_SHOWMINIMAP）
+    func testSyntaxColorsInMiniMapRendererWithHugeFrame() throws {
+        try open("mini.cpp", "int a = 1; // note\nreturn \"text\";\n" + Self.longLine + "\n")
+        let renderer = EditorTextView(document: document)
+        renderer.miniMapPageRows = { 0..<10 }
+        renderer.frame = NSRect(x: 0, y: 0, width: 200, height: 1e300)
+        renderer.contentDidChange()
+        for row in 0..<min(4, renderer.displayLineCount) {
+            let colors = renderer.charColors(row: row)
+            let expected = view.charColors(row: row)
+            XCTAssertEqual(colors.count, expected.count, "row \(row)")
+        }
+    }
 }
