@@ -80,8 +80,14 @@ final class MiniMapRedrawTests: XCTestCase {
 
     // MARK: - 画面の模擬
 
+    /// 位図の高さは決まった値（ミニマップの高さより大きい）：行が増減してミニマップの高さが変わっても、
+    /// 同じ行は位図の同じ所に、同じ変換で描かれる（高さに合わせて位図を作り直すと、上下を返す変換の平行移動が変わり、
+    /// 字形の位置の端数が浮動小数の誤差の分だけ違って、点の途中にかかる字の濃さがわずかに変わることがあった）
+    private static let screenHeight = 2048
+
     private func makeContext() -> CGContext {
-        let width = max(1, Int(map.bounds.width.rounded(.up))), height = max(1, Int(map.bounds.height.rounded(.up)))
+        let width = max(1, Int(map.bounds.width.rounded(.up))), height = Self.screenHeight
+        XCTAssertLessThanOrEqual(map.bounds.height, CGFloat(height))
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         context.translateBy(x: 0, y: CGFloat(height))
@@ -115,6 +121,7 @@ final class MiniMapRedrawTests: XCTestCase {
     private var fullCount = 0
     /// 直前の操作で描き直させた範囲
     private var lastRects: [NSRect] = []
+    private var history: [String] = []
 
     private func resetScreen() {
         screen = makeContext()
@@ -131,40 +138,24 @@ final class MiniMapRedrawTests: XCTestCase {
     @discardableResult
     private func refreshAndCompare(_ what: String, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         var partial = false
-        let sizeChanged = screen.width != Int(map.bounds.width.rounded(.up)) || screen.height != Int(map.bounds.height.rounded(.up))
-        if map.fullInvalidationCount != fullCount || sizeChanged {
-            if sizeChanged {
-                // 大きさが変わった：今までの絵は左上に残る（AppKit と同じ）。全部描き直させたのでなければ、その上に描く
-                let old = screen.makeImage()!
-                let oldHeight = CGFloat(screen.height)
-                let next = makeContext()
-                if map.fullInvalidationCount == fullCount {
-                    next.saveGState()
-                    next.translateBy(x: 0, y: oldHeight)
-                    next.scaleBy(x: 1, y: -1)
-                    next.draw(old, in: CGRect(x: 0, y: 0, width: CGFloat(old.width), height: oldHeight))
-                    next.restoreGState()
-                }
-                screen = next
-            }
-            if map.fullInvalidationCount != fullCount {
-                paint([map.bounds], into: screen)
-            } else {
-                partial = true
-                paint(map.partialRectsLog ?? [map.bounds], into: screen)
-            }
+        if map.fullInvalidationCount != fullCount || screen.width != Int(map.bounds.width.rounded(.up)) {
+            if screen.width != Int(map.bounds.width.rounded(.up)) { screen = makeContext() }
+            paint([map.bounds], into: screen)
             fullCount = map.fullInvalidationCount
         } else {
             partial = true
             paint(map.partialRectsLog ?? [], into: screen)
         }
         lastRects = map.partialRectsLog ?? []
+        history.append("\(what)\(partial ? "" : "(全部)"): " + lastRects.map { "\(Int($0.minY))-\(Int($0.maxY))" }.joined(separator: " "))
         map.partialRectsLog = []
         let reference = makeContext()
         MiniMapView.partialRedrawEnabled = false
         paint([map.bounds], into: reference)
         MiniMapView.partialRedrawEnabled = true
-        let a = bytes(screen), b = bytes(reference)
+        // ミニマップの今の高さの分だけ比べる（位図の上から）
+        let used = screen.bytesPerRow * min(Self.screenHeight, Int(map.bounds.height.rounded(.up)))
+        let a = Array(bytes(screen).prefix(used)), b = Array(bytes(reference).prefix(used))
         var different = 0, firstY = -1
         var points: [String] = []
         if a.count == b.count {
@@ -177,7 +168,7 @@ final class MiniMapRedrawTests: XCTestCase {
         } else {
             different = -1
         }
-        XCTAssertEqual(different, 0, "\(what)：全部描いたものと違う点（最初は y = \(firstY)、高さ \(map.bounds.height)、行 \(map.renderer.displayLineCount)、描き直し \(lastRects.map { "\($0.minY)-\($0.maxY)" })、点 \(points)、見える範囲 \(map.visibleRect.minY)-\(map.visibleRect.maxY)、表示範囲 \(String(describing: map.renderer.miniMapPageRows?()))、キャレット \(view.caretRowAndIndex.row)）", file: file, line: line)
+        XCTAssertEqual(different, 0, "\(what)：全部描いたものと違う点（最初は y = \(firstY)、高さ \(map.bounds.height)、行 \(map.renderer.displayLineCount)、描き直し \(lastRects.map { "\($0.minY)-\($0.maxY)" })、点 \(points)、履歴 \(history.suffix(6))、見える範囲 \(map.visibleRect.minY)-\(map.visibleRect.maxY)、表示範囲 \(String(describing: map.renderer.miniMapPageRows?()))、キャレット \(view.caretRowAndIndex.row)）", file: file, line: line)
         if different != 0 { resetScreen() }
         return partial
     }
