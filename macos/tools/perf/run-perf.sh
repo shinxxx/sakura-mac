@@ -29,7 +29,10 @@ while [ $# -gt 0 ]; do
         --no-build) BUILD=0 ;;
         --5m) LARGE5M=1 ;;
         --sample) SAMPLE=1 ;;
-        --baseline) shift; BASELINE="${1:-}" ;;
+        --baseline)
+            shift; BASELINE="${1:-}"
+            # 相对路径按运行脚本时的文件夹算（后面会 cd 到别处）
+            case "$BASELINE" in /*|"") ;; *) BASELINE="$PWD/$BASELINE" ;; esac ;;
         -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
         -*) echo "未知的参数：$1" >&2; exit 2 ;;
         *) SCENARIOS+=("$1") ;;
