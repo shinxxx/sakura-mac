@@ -273,4 +273,81 @@ final class MiniMapRedrawTests: XCTestCase {
         XCTAssertGreaterThan(map.fullInvalidationCount, before)
         refreshAndCompare("TAB の色")
     }
+
+    // MARK: - 真的窗口（图层）
+
+    /// 高度变了以后，没有重画的行的图留在左上角不被拉伸（代码审查 2026-12-13）
+    func testLayerKeepsOldContentsAtTopLeft() throws {
+        try open()
+        XCTAssertTrue(map.wantsLayer)
+        XCTAssertTrue(map.isFlipped)
+        XCTAssertEqual(map.layerContentsRedrawPolicy, .onSetNeedsDisplay)
+        XCTAssertEqual(map.layerContentsPlacement, .topLeft)
+    }
+
+    /// 屏幕上这个窗口里ミニマップ看得见的部分（系统合成后的图。拿不到时 nil）
+    private func captureMap() -> [UInt8]? {
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let window = controller.window, let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+              let primary = NSScreen.screens.first else { return nil }
+        let capture = unsafeBitCast(symbol, to: Capture.self)
+        let onScreen = window.convertToScreen(map.convert(map.visibleRect, to: nil))
+        let rect = CGRect(x: onScreen.minX, y: primary.frame.maxY - onScreen.maxY, width: onScreen.width, height: onScreen.height)
+        // 只要这个窗口（kCGWindowListOptionIncludingWindow = 8），不带阴影（kCGWindowImageBoundsIgnoreFraming = 1），按点的大小（NominalResolution = 16）
+        guard let image = capture(rect, 8, UInt32(window.windowNumber), 1 | 16)?.takeRetainedValue(), image.width > 1, image.height > 1,
+              let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: image.width * image.height * 4))
+    }
+
+    private func settleOnScreen() {
+        controller.window?.displayIfNeeded()
+        CATransaction.flush()
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.25))
+    }
+
+    /// 真的窗口：回车、删行（ミニマップ的高度变了）以后只重画变了的行，屏幕上的ミニマップ和整个重画的一样。
+    /// 画进位图的测试看不出图层的缩放，所以在屏幕上比
+    func testRealWindowMatchesFullRedrawAfterHeightChange() throws {
+        try open()
+        controller.window?.orderFrontRegardless()
+        settleOnScreen()
+        XCTAssertGreaterThan(map.frame.height, map.visibleRect.height, "文档比ミニマップ看得见的部分高")
+        guard let first = captureMap(), first.contains(where: { $0 != first[0] }) else {
+            throw XCTSkip("拿不到窗口在屏幕上的图（没有画面的环境）")
+        }
+        let notFound = NSRange(location: NSNotFound, length: 0)
+        // 在ミニマップ看得见的部分的下端附近编辑：下面只有几行跟着动（变的行超过一半时本来就整个重画）
+        let near = Int(map.visibleRect.maxY / map.miniLineHeight) - 8
+        XCTAssertGreaterThan(near, 20)
+        var steps: [(String, () -> Void)] = []
+        steps.append(("回车 3 次", { [self] in
+            view.setCaret(EditorPosition(line: near, column: 0))
+            for _ in 0..<3 { view.insertNewline(nil) }
+        }))
+        steps.append(("打字", { [self] in view.insertText("abc", replacementRange: notFound) }))
+        steps.append(("删 5 行", { [self] in
+            view.setCaret(EditorPosition(line: near - 2, column: 0))
+            for _ in 0..<5 { view.moveDownAndModifySelection(nil) }
+            view.deleteBackward(nil)
+        }))
+        steps.append(("撤销", { [self] in view.undo(nil) }))
+        for (name, action) in steps {
+            let fullBefore = map.fullInvalidationCount
+            let height = map.frame.height
+            action()
+            settleOnScreen()
+            if name != "打字" { XCTAssertNotEqual(map.frame.height, height, "\(name)：高度变了") }
+            XCTAssertEqual(map.fullInvalidationCount, fullBefore, "\(name)：没有整个重画")
+            let partial = try XCTUnwrap(captureMap(), name)
+            map.needsDisplay = true	// 整个重画
+            settleOnScreen()
+            let full = try XCTUnwrap(captureMap(), name)
+            XCTAssertEqual(partial.count, full.count, name)
+            let differing = zip(partial, full).filter { $0 != $1 }.count
+            XCTAssertEqual(differing, 0, "\(name)：屏幕上只重画变了的行和整个重画不一样")
+        }
+    }
 }

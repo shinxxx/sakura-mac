@@ -155,6 +155,9 @@ final class MiniMapView: NSView {
         // 大きさが変わっても AppKit に全部を描き直させない（増えた部分・変わった行は自分で描かせる。性能第 6 步）
         wantsLayer = true
         layerContentsRedrawPolicy = .onSetNeedsDisplay
+        // 高さが変わったとき（改行・行の削除）、描き直さない行の絵は左上に置いたまま（上が原点の flipped な視図）。
+        // 既定（scaleAxesIndependently）だと、次に全部描き直すまで古い絵が 新しい高さ/古い高さ に引き伸ばされる
+        layerContentsPlacement = .topLeft
         setAccessibilityIdentifier("miniMapView")
         refresh()
     }
