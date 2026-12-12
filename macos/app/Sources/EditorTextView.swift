@@ -262,7 +262,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         didSet {
             caretLayoutOverride = nil
             staleCaretLogic = nil	// 第 87 步（代码审查）：キャレットが動いたら原版も MoveCursor でロジック位置を作り直す
-            rulerView?.needsDisplay = true
+            rulerView?.caretMayHaveMoved()
             document.setUndoCaret(caret)	// 第 70 步：取り消したあとのカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）
             selectAllEnd = nil
             lockSearchSelection = nil	// 第 89 步
@@ -274,7 +274,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// caret はその位置を文書の中に収めた位置。caret が変わると消える
     var caretLayoutOverride: EditorLayoutPosition? {
         didSet {
-            if caretLayoutOverride != nil || oldValue != nil { rulerView?.needsDisplay = true }
+            if caretLayoutOverride != nil || oldValue != nil { rulerView?.caretMayHaveMoved() }
             staleCaretLogic = nil	// 第 87 步（代码审查）
         }
     }
@@ -288,6 +288,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     private var markedText = NSAttributedString() {
         didSet {
+            // 没有未确定文字 → 没有未确定文字（每次确定的输入都会设一次）：什么都不用做（性能第 3 步）
+            if markedText.length == 0 && oldValue.length == 0 && markedWidth == 0 { return }
             markedLine = CTLineCreateWithAttributedString(NSAttributedString(string: markedText.string,
                                                                                          attributes: Self.textAttributes(fontSet(language: Self.textLanguage(markedText.string)).regular, text: markedText.string)))
             markedWidth = markedText.length > 0 ? CGFloat(CTLineGetTypographicBounds(markedLine, nil, nil, nil)) : 0
@@ -492,6 +494,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 光标的闪烁
     private var caretBlinkTimer: Timer?
     private var caretBlinkOn = true
+    /// 光标现在亮着（单元测试用）
+    var isCaretBlinkOn: Bool { caretBlinkOn }
 
     init(document: EditorDocument, font: NSFont? = nil) {
         self.document = document
@@ -501,6 +505,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         wideBoldFont = Self.wideForm(boldFont)
         settings = document.viewSettings
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        // 大きさが変わったときに整个重画するかどうかは自分で決める（setFrameSize。性能第 3 步）。
+        // すでに画いてある部分は左上に合わせてそのまま残す
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        layerContentsPlacement = .topLeft
         updateFontMetrics()
         reloadColors()
         NotificationCenter.default.addObserver(self, selector: #selector(fontDidChange(_:)),
@@ -1283,6 +1291,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 画了几次（性能测量 PerfBench：输入之后这一帧真的画了没有）
     static var drawPasses = 0
 
+    /// 单元测试用：这一次 draw 要画的几块（代替 getRectsBeingDrawn）
+    var drawRectsOverride: [NSRect]?
+
+    /// 这一次 draw 真正要画的几块（AppKit 把画的范围剪成这几块）。只有一块、块数太多时就是 dirtyRect
+    private func rectsBeingDrawn(_ dirtyRect: NSRect) -> [NSRect] {
+        if let drawRectsOverride { return drawRectsOverride }
+        var rects: UnsafePointer<NSRect>?
+        var count = 0
+        getRectsBeingDrawn(&rects, count: &count)
+        guard let rects, count > 1, count <= 32 else { return [dirtyRect] }
+        return Array(UnsafeBufferPointer(start: rects, count: count))
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         Self.drawPasses &+= 1
@@ -1307,8 +1328,24 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let first = max(0, rowIndex(atY: dirtyRect.minY) - 1)
         let last = min(lineCount, Int((dirtyRect.maxY - topMargin) / lineHeight) + 2)
         if first < last {
+            // AppKit 一次让画几块时（变了的行 + 视图变宽后新增加的右边一条等），dirtyRect 是把它们包起来的大范围，
+            // 真正画得进去的只有那几块：每一行只画碰到的那几块的横向范围，碰不到的行不画（性能第 3 步）
+            let pieces = rectsBeingDrawn(dirtyRect)
             for r in first..<last {
-                drawRow(r, context: context, minX: dirtyRect.minX, maxX: dirtyRect.maxX)
+                if pieces.count <= 1 {
+                    drawRow(r, context: context, minX: dirtyRect.minX, maxX: dirtyRect.maxX)
+                    continue
+                }
+                // 伸到上下邻行的字形：上下各多算一行
+                let top = lineTop(r) - lineHeight, bottom = lineTop(r) + lineHeight * 2
+                var minX = CGFloat.greatestFiniteMagnitude, maxX = -CGFloat.greatestFiniteMagnitude
+                for piece in pieces where piece.maxY > top && piece.minY < bottom {
+                    minX = min(minX, piece.minX)
+                    maxX = max(maxX, piece.maxX)
+                }
+                if minX < maxX {
+                    drawRow(r, context: context, minX: max(minX, dirtyRect.minX), maxX: min(maxX, dirtyRect.maxX))
+                }
             }
         }
         recordDrawnRows(dirtyRect, lineCount: lineCount)
@@ -1352,8 +1389,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     static var partialRedrawEnabled = true
     /// draw 是否记下画了的行。不是画到画面（cacheDisplay 等）时关掉
     var recordsDrawnRows = true
-    /// 画在画面上的行的摘要（行 → 摘要）。没有记的行每次都重画
+    /// 画在画面上的行的摘要（行 → 摘要）。上一次整个重画之后画过的行都记着，看不见的（滚动出去的）也记：
+    /// AppKit 把画过的东西留着，滚动回来时不一定再画（性能第 3 步：以前只管 visibleRect 和 preparedContentRect 里的行，
+    /// 横向滚动后回来时，留着的旧的光标・下划线露了出来）。
+    /// 没有记的行：AppKit 那里也没有画好的东西（露出来时会画）
     private var drawnRowSignatures: [Int: Int] = [:]
+    /// 画过、但下一次一定要重画的行：不算摘要的行（很长的排版行），和画的时候摘要已经和记下的不一样的行
+    /// （样子变了、还没轮到 invalidateChangedRows 就先画了一部分：这一行别的部分还是旧的）
+    private var drawnStaleRows: Set<Int> = []
     /// 画的时候行的位置・大小（变了就整个重画）
     private var drawnGeometry: [CGFloat] = []
     /// 画在画面上的光标的位置
@@ -1368,23 +1411,30 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override var needsDisplay: Bool {
         get { super.needsDisplay }
         set {
-            if newValue { fullInvalidationCount &+= 1 }
+            if newValue {
+                fullInvalidationCount &+= 1
+                // 整个都要重画：以前画的都不算数了
+                drawnRowSignatures.removeAll(keepingCapacity: true)
+                drawnStaleRows.removeAll(keepingCapacity: true)
+            }
             super.needsDisplay = newValue
         }
     }
 
     private var rowGeometry: [CGFloat] {
-        [gutterWidth, textOriginX, lineHeight, charWidth, topMargin, bounds.width]
+        [gutterWidth, textOriginX, lineHeight, charWidth, topMargin]
     }
 
-    /// 已经画好留着的范围（看得见的部分和滚动用预先画好的部分）
-    private var backedRect: NSRect {
-        var rect = visibleRect
-        let prepared = preparedContentRect
-        if prepared.minY.isFinite, prepared.height.isFinite, prepared.minX.isFinite, prepared.width.isFinite, !prepared.isEmpty {
-            rect = rect.union(prepared)
-        }
-        return rect.intersection(bounds)
+    /// contentDidChange(redrawAll: false) が大きさを直している間だけ true：大きさが変わっても整个重画にしない（性能第 3 步）
+    private var keepsContentOnResize = false
+
+    /// 大きさが変わったら整个重画（AppKit は layerContentsRedrawPolicy = .onSetNeedsDisplay なので自分では重画しない）。
+    /// 打字・移动光标で文書の幅・高さが変わったとき（最も宽的行が伸びる、回车で 1 行増える）だけは、
+    /// invalidateChangedRows が変わった行と新しく増えた部分だけを重画する
+    override func setFrameSize(_ newSize: NSSize) {
+        let old = frame.size
+        super.setFrameSize(newSize)
+        if frame.size != old && !keepsContentOnResize { needsDisplay = true }
     }
 
     /// 比这个长的排版行、比 rowSignatureMaxLineLength 长的逻辑行的排版行不算摘要，每次都重画
@@ -1465,40 +1515,57 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return h.finalize()
     }
 
-    /// draw 的最后：记下这次整行都画了的行
+    /// draw 的最后：记下这次画了的行（只画了一部分的行也记）
     private func recordDrawnRows(_ dirtyRect: NSRect, lineCount: Int) {
         guard recordsDrawnRows, !isMiniMapRenderer, lineHeight > 0, dirtyRect.minY.isFinite, dirtyRect.height.isFinite else { return }
         let geometry = rowGeometry
         if geometry != drawnGeometry {
             drawnGeometry = geometry
             drawnRowSignatures.removeAll()
+            drawnStaleRows.removeAll()
         }
-        var rects: UnsafePointer<NSRect>?
-        var count = 0
-        getRectsBeingDrawn(&rects, count: &count)
-        let drawn: [NSRect] = count > 0 && rects != nil ? Array(UnsafeBufferPointer(start: rects, count: count)) : [dirtyRect]
-        let backed = backedRect.union(dirtyRect.intersection(bounds))
         let first = max(0, Int(floor((dirtyRect.minY - topMargin) / lineHeight)))
         let last = Int(ceil((dirtyRect.maxY - topMargin) / lineHeight))
-        guard first < last, last - first <= 4096 else { return }
-        for r in first..<last {
-            let rowRect = NSRect(x: backed.minX, y: lineTop(r), width: backed.width, height: lineHeight).intersection(backed)
-            guard !rowRect.isEmpty, drawn.contains(where: { $0.contains(rowRect) }) else { continue }
-            drawnRowSignatures[r] = rowSignature(r, lineCount: lineCount)	// nil 时不记（每次都重画）
+        guard first < last, last - first <= 4096 else {
+            // 记不下：下一次整个重画
+            drawnOverflow = true
+            return
+        }
+        for r in first..<last where !drawnStaleRows.contains(r) {
+            guard let signature = rowSignature(r, lineCount: lineCount) else {
+                drawnRowSignatures[r] = nil
+                drawnStaleRows.insert(r)
+                continue
+            }
+            if let recorded = drawnRowSignatures[r] {
+                if recorded != signature {
+                    drawnRowSignatures[r] = nil
+                    drawnStaleRows.insert(r)
+                }
+            } else {
+                drawnRowSignatures[r] = signature
+            }
         }
     }
 
+    /// 看得见的范围上下各这么多行以内的行还比摘要，更远的忘掉（invalidateChangedRows）
+    static let awayMargin = 16
+
+    /// recordDrawnRows 记不下（一次画的行太多）：下一次整个重画
+    private var drawnOverflow = false
+
     /// 打字・移动光标之后：只让画出来会不一样的行重画
-    private func invalidateChangedRows() {
+    private func invalidateChangedRows(oldSize: NSSize) {
         lastRedrawnRows = nil
         lastRedrawRects = nil
-        let backed = backedRect
-        guard Self.partialRedrawEnabled, window != nil, !isMiniMapRenderer, lineHeight > 0,
-              backed.minY.isFinite, backed.height.isFinite, backed.minX.isFinite, backed.width.isFinite, !backed.isEmpty,
+        let visible = visibleRect
+        guard Self.partialRedrawEnabled, window != nil, !isMiniMapRenderer, lineHeight > 0, !drawnOverflow,
+              visible.minY.isFinite, visible.height.isFinite, visible.height > 0,
               rowGeometry == drawnGeometry,
               !color(.cursorColumnLine).display,	// カーソル位置縦線は全部の行にかかる
               textDropPosition == nil,
               Self.backgroundImage(settings.backgroundImagePath) == nil else {
+            drawnOverflow = false
             needsDisplay = true
             return
         }
@@ -1506,38 +1573,75 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             bracketHighlightDirty = false
             updateBracketHighlight()
         }
+        // 看得见的行和它上下各 awayMargin 行：比摘要。
+        // 更远的还记着的行（滚动出去的）：不比（算摘要要排版，行多了比重画还慢），直接让它重画并忘掉。
+        // 它们现在看不见，滚动回来时才画。离看得见的范围有一段距离，所以让它重画不会连累看得见的行
+        // （AppKit 把要重画的几块包成一个大范围来画：紧挨着画面上边的行和画面下边变了的行一起重画，就成了整个画面）
+        let visibleFirst = Int(floor((visible.minY - topMargin) / lineHeight))
+        let visibleLast = Int(ceil((visible.maxY - topMargin) / lineHeight))
+        let first = visibleFirst - Self.awayMargin, last = visibleLast + Self.awayMargin
+        let recorded = drawnRowSignatures.count + drawnStaleRows.count
+        guard visibleFirst < visibleLast, visibleLast - visibleFirst <= 1024, recorded <= 8192 else {
+            needsDisplay = true
+            return
+        }
         let lineCount = displayLineCount
-        let first = max(0, Int(floor((backed.minY - topMargin) / lineHeight)))
-        let last = Int(ceil((backed.maxY - topMargin) / lineHeight))
-        guard first < last, last - first <= 1024 else {
+        var changed = Array(drawnStaleRows)
+        var away: [Int] = []
+        for (r, signature) in drawnRowSignatures {
+            if r < first || r >= last {
+                away.append(r)
+            } else if rowSignature(r, lineCount: lineCount) != signature {
+                changed.append(r)
+            }
+        }
+        changed.sort()
+        guard changed.count * 2 <= visibleLast - visibleFirst else {
             needsDisplay = true
             return
         }
-        var changed: [Int] = []
-        for r in first..<last {
-            if let signature = rowSignature(r, lineCount: lineCount), drawnRowSignatures[r] == signature { continue }
-            changed.append(r)
+        // 光标：以前画着的行和现在的行也整行重画（性能第 3 步）。
+        // 只重画光标那一小块的话，紧挨着光标的字的边缘（抗锯齿的那一列点）被重画范围的边切到，
+        // Core Graphics 画出来的浓度和整行一起画时差一点（单元测试里差到 15/255），和整个重画时不完全一样
+        var redrawRows = Set(changed)
+        redrawRows.formUnion(away)
+        var caretRects: [NSRect] = []	// 行的范围以外的光标（不该有；有的话照以前只重画那一块）
+        for rect in [drawnCaretRect, caretRect.union(caretDrawRect)] {
+            guard let rect else { continue }
+            guard rect.minY.isFinite, rect.maxY.isFinite, rect.height <= lineHeight * 4 else {
+                caretRects.append(rect.insetBy(dx: -1, dy: -1))
+                continue
+            }
+            let from = Int(floor((rect.minY - topMargin) / lineHeight)), to = Int(floor((rect.maxY - 1 - topMargin) / lineHeight))
+            for r in from...max(from, to) { redrawRows.insert(r) }
         }
-        if drawnRowSignatures.count > (last - first) * 2 {
-            drawnRowSignatures = drawnRowSignatures.filter { $0.key >= first && $0.key < last }
-        }
-        guard changed.count * 2 <= last - first else {
-            needsDisplay = true
-            return
-        }
-        // 变了的行和它上下的行（伸到邻行的字形）
+        let rows = redrawRows.sorted()
+        // 要重画的行和它上下的行（伸到邻行的字形）。横向是整个视图的宽度：看不见的部分 AppKit 也可能留着以前画的
+        let width = bounds.width
         var rects: [NSRect] = []
         var i = 0
-        while i < changed.count {
+        while i < rows.count {
             var j = i
-            while j + 1 < changed.count && changed[j + 1] <= changed[j] + 3 { j += 1 }
-            let top = lineTop(changed[i] - 1), bottom = lineTop(changed[j] + 2)
-            rects.append(NSRect(x: backed.minX, y: top, width: backed.width, height: bottom - top))
+            while j + 1 < rows.count && rows[j + 1] <= rows[j] + 3 { j += 1 }
+            let top = lineTop(rows[i] - 1), bottom = lineTop(rows[j] + 2)
+            rects.append(NSRect(x: 0, y: top, width: width, height: bottom - top))
+            // 这些行（和上下的行）AppKit 那里没有画好的东西了：画的时候再记
+            for r in (rows[i] - 1)...(rows[j] + 1) {
+                drawnRowSignatures[r] = nil
+                drawnStaleRows.remove(r)
+            }
             i = j + 1
         }
-        // 光标：以前画着的地方和现在的地方
-        if let old = drawnCaretRect { rects.append(old.insetBy(dx: -1, dy: -1)) }
-        rects.append(caretRect.union(caretDrawRect).insetBy(dx: -1, dy: -1))
+        // 大きさが変わった（性能第 3 步）：新しく増えた部分（右・下）はまだ何も画いていない。
+        // 行の位置は上・左から決まるので、すでに画いてある部分は大きさが変わっても同じ（変わった行は上で入れた）
+        let size = frame.size
+        if size.width > oldSize.width {
+            rects.append(NSRect(x: oldSize.width, y: 0, width: size.width - oldSize.width, height: size.height))
+        }
+        if size.height > oldSize.height {
+            rects.append(NSRect(x: 0, y: oldSize.height, width: size.width, height: size.height - oldSize.height))
+        }
+        rects.append(contentsOf: caretRects)
         for rect in rects { setNeedsDisplay(rect) }
         lastRedrawnRows = changed
         lastRedrawRects = rects
@@ -2282,15 +2386,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         updateRuler()	// 第 66 步：ルーラー
         restartCaretBlink()
         let oldSize = frame.size
+        // 打字・移动光标で大きさが変わっても整个重画にしない（性能第 3 步。setFrameSize）
+        let partial = !redrawAll && Self.partialRedrawEnabled
+        keepsContentOnResize = partial
         fitFrameToContent()
         if !suppressCaretScroll { scrollCaretToVisible() }
+        keepsContentOnResize = false
         bracketHighlightDirty = true
-        if redrawAll || frame.size != oldSize || !Self.sameColors(oldColors, colors) {
+        // 窗口の幅で折り返すときに幅が変わったら行が並び直る：整个重画
+        let rewrapped = settings.wrapMethod == .windowWidth && frame.size.width != oldSize.width
+        if !partial || rewrapped || !Self.sameColors(oldColors, colors) {
             lastRedrawnRows = nil
             lastRedrawRects = nil
             needsDisplay = true
         } else {
-            invalidateChangedRows()
+            invalidateChangedRows(oldSize: oldSize)
         }
         inputContext?.invalidateCharacterCoordinates()
         // アウトライン解析の選択はキャレットに付いていく（原版 CCaret::ShowCaretPosInfo → NotifyCaretMovement）
@@ -2553,11 +2663,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 光标移动、输入后重新开始闪烁（先显示）
     private func restartCaretBlink() {
         caretBlinkOn = true
+        guard window?.firstResponder === self else {
+            caretBlinkTimer?.invalidate()
+            caretBlinkTimer = nil
+            return
+        }
+        var interval = max(0.2, UserDefaults.standard.double(forKey: "NSTextInsertionPointBlinkPeriodOn") / 1000)
+        if !interval.isFinite || interval >= 5 { interval = 0.53 }
+        // 定时器还在走：只把下一次闪烁推到一个间隔之后（和重新建一个的结果一样。性能第 3 步：每按一键都重建定时器要花时间）
+        if let timer = caretBlinkTimer, timer.isValid, timer.timeInterval == interval {
+            timer.fireDate = Date(timeIntervalSinceNow: interval)
+            return
+        }
         caretBlinkTimer?.invalidate()
         caretBlinkTimer = nil
-        guard window?.firstResponder === self else { return }
-        let interval = max(0.2, UserDefaults.standard.double(forKey: "NSTextInsertionPointBlinkPeriodOn") / 1000)
-        let timer = Timer(timeInterval: interval.isFinite && interval < 5 ? interval : 0.53, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.caretBlinkOn.toggle()
             self.setNeedsDisplay(self.caretRect.union(self.caretDrawRect).insetBy(dx: -1, dy: 0))
