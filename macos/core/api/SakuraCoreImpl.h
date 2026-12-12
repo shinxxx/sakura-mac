@@ -192,6 +192,30 @@ CLogicInt LineColumnToIndex2(const CLayoutMgr& mgr, const CLayout* pcLayout, CLa
 
 struct SearchMarkCache;	// 第 32 步：查找文字标记用的条件（定义在后面）
 
+//! 排版中调用排版的线程定期调用的函数（layout_support.cpp 的 BlockingHook。性能第 5 步）
+void SetBlockingHookMac(std::function<bool()> hook);
+
+//! 每隔一段时间才真正调用进度回调（读、写文件的循环里每行问一次）
+class ProgressTicker {
+public:
+	ProgressTicker(const ProgressCallback& callback, ProgressPhase phase)
+		: m_callback(callback), m_phase(phase), m_last(std::chrono::steady_clock::now()) {}
+	//! @return false：取消了
+	template <class PERCENT> bool Tick(PERCENT&& percent)
+	{
+		if (!m_callback || (++m_count & 0x3F) != 0) return true;
+		const auto now = std::chrono::steady_clock::now();
+		if (now - m_last < std::chrono::milliseconds(16)) return true;
+		m_last = now;
+		return m_callback(m_phase, percent());
+	}
+private:
+	const ProgressCallback& m_callback;
+	ProgressPhase m_phase;
+	std::chrono::steady_clock::time_point m_last;
+	unsigned m_count = 0;
+};
+
 struct Document::Impl {
 	CDocLineMgr lines;
 	CLayoutMgr layout;			//!< 排版（第 27 步）。行数据之后析构
@@ -394,7 +418,11 @@ struct Document::Impl {
 		「指定桁で折り返す」以外的折り返し桁数：「折り返さない」是 MAXLINEKETAS，
 		「右端で折り返す」是界面层按窗口宽度给的桁数（SetWrap）。
 	*/
-	void DoLayout()
+	/*!
+		@param pProgress 进度和取消（性能第 5 步）。nullptr 时一口气排完
+		@return false：取消了（排版只做了一半，调用方要把文档清空或者再排一次）
+	*/
+	bool DoLayout(const std::function<bool(int)>* pProgress = nullptr)
 	{
 		const STypeConfig& ref = typeConfig;
 		CKetaXInt nMaxLineKetas = wrapColumnsCur;
@@ -408,14 +436,32 @@ struct Document::Impl {
 			layout.m_tsvInfo.CalcTabLength(&lines);
 		}
 		ActivateColors(true);	// 类型别设置可能改了，重新读色分け的设置（第 33 步）
-		layout.SetLayoutInfo(true, false, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+		bool canceled = false;
+		if (pProgress) {
+			// 原版 CLayoutMgr::_DoLayoutSub：调用排版的线程每 33 ms 通知进度（NotifyProgress）并处理界面的事件（BlockingHook）
+			struct Listener final : CProgressListener {
+				int percent = 0;
+				void OnProgress(int nPer) override { percent = nPer; }
+			} listener;
+			listener.Listen(&layout);
+			SetBlockingHookMac([&] {
+				if (!canceled && !(*pProgress)(listener.percent)) canceled = true;
+				return !canceled;
+			});
+			layout.SetLayoutInfo(true, true, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+			SetBlockingHookMac(nullptr);
+		} else {
+			layout.SetLayoutInfo(true, false, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+		}
 		++changeCount;
+		if (canceled) return false;
 		// 「折り返さない」时计算文字的最大宽度，其他时候清除
 		if (wrapMethodCur == WRAP_NO_TEXT_WRAP) {
 			layout.CalculateTextWidth(FALSE);
 		} else {
 			layout.ClearLayoutLineWidth();
 		}
+		return true;
 	}
 
 	//! 编辑（记入撤销缓冲）。序号与 ReplaceData_CEditView 相同

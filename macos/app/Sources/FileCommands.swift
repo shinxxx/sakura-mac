@@ -67,7 +67,10 @@ extension SakuraDocument {
         // カーソル位置と表示域を保存して、読み直した後で戻す
         let caret = view.caret
         let top = view.topVisibleRow
-        let result = editor.open(path: url.path, encoding: encoding)
+        // 性能第 5 步：大文件显示进度（读到一半停下的话现在的内容就没有了，所以没有取消）
+        let result = editor.withProgress(progress(url.lastPathComponent, cancellable: false)) {
+            editor.open(path: url.path, encoding: encoding)
+        }
         guard result == .success || result == .lostSome else {
             NSSound.beep()
             return
@@ -221,8 +224,16 @@ extension SakuraDocument {
         let key = Self.encodingKey(url)
         let encoding = Self.requestedEncodings.removeValue(forKey: key) ?? ECEncodingAutoDetect
         let path = url.path
-        let result = editor.open(path: path, encoding: encoding) { current, previous in
-            Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
+        // 性能第 5 步：大文件有进度、可以取消（取消了就留着空的无题文档）
+        let result = editor.withProgress(progress(url.lastPathComponent, cancellable: true)) {
+            editor.open(path: path, encoding: encoding) { current, previous in
+                Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
+            }
+        }
+        if result == .canceled {
+            editor.closeToUntitled()
+            editorWindowController?.textView.textChanged()
+            return
         }
         guard result == .success || result == .lostSome else {
             editor.closeToUntitled()

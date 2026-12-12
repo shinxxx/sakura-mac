@@ -28,7 +28,15 @@ typedef NS_ENUM(NSInteger, ECResult) {
 	ECResultInvalidArgument NS_SWIFT_NAME(invalidArgument),		//!< 位置超出范围、编码不对等
 	ECResultNotFound NS_SWIFT_NAME(notFound),
 	ECResultNotSupported NS_SWIFT_NAME(notSupported),			//!< 这个功能在 Mac 版还没有移植
+	ECResultCanceled NS_SWIFT_NAME(canceled),					//!< 中途取消了（性能第 5 步：progressHandler 返回了 NO）
 } NS_SWIFT_NAME(EditorResult);
+
+//! 时间长的操作进行到哪一步（性能第 5 步，sakura::core::ProgressPhase）
+typedef NS_ENUM(NSInteger, ECProgressPhase) {
+	ECProgressPhaseReading NS_SWIFT_NAME(reading) = 0,	//!< 读文件
+	ECProgressPhaseLayout NS_SWIFT_NAME(layout),		//!< 排版
+	ECProgressPhaseWriting NS_SWIFT_NAME(writing),		//!< 写文件
+} NS_SWIFT_NAME(EditorProgressPhase);
 
 //! 换行符（数值与原版的 EEolType 相同）
 typedef NS_ENUM(NSInteger, ECEol) {
@@ -1668,6 +1676,13 @@ NS_SWIFT_NAME(EditorDocument)
 // ----- 打开、保存 -----
 
 //! 打开文件。encoding 用 ECEncodingAutoDetect 时自动识别
+/*!
+	进度和取消（性能第 5 步）。设置以后，打开（open…）、另存为（save…）、改折り返し（setWrap）的时候，
+	大约每 16〜33 ms 在调用的线程上调用一次：phase 是进行到哪一步，percent 是这一步的 0〜100。
+	返回 NO 是取消：打开返回 ECResultCanceled（文档变成空的无题文档），改折り返し恢复原样返回 NO；保存不能取消。
+	回调里可以处理界面的事件，但不能碰这个文档。平时是 nil（一口气做完）。
+*/
+@property (nullable, copy) BOOL (^progressHandler)(ECProgressPhase phase, NSInteger percent);
 - (ECResult)openFileAtPath:(NSString *)path encoding:(ECEncoding)encoding NS_SWIFT_NAME(open(path:encoding:));
 - (ECResult)openFileAtPath:(NSString *)path NS_SWIFT_NAME(open(path:));
 /*!

@@ -2765,7 +2765,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         default: columns = 0
         }
         // 第 91 步：キャレット・選択（矩形も）・表示の先頭は論理の位置で保つ（原版 Command_TEXTWRAPMETHOD → ChangeLayoutParam）
-        changeLayout { document.setWrap(method, columns: columns) }
+        changeLayout(progress: true) { document.setWrap(method, columns: columns) }
     }
 
     /// 「右端で折り返す」的桁数：看得见的宽度减去行号的宽度

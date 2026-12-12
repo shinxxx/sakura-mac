@@ -781,6 +781,14 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 	}
 
 	EConvertResult eRet = RESULT_COMPLETE;
+	bool bCanceled = false;
+	// 取消了：空的无题文档
+	const auto cancelOpen = [&] {
+		d.ClearDocument();
+		d.info = FileInfo{};
+		d.DoLayout();
+		return Result::Canceled;
+	};
 	try {
 		CFileLoad cfl(type->m_encoding);
 		cfl.FileOpen(path.c_str(), true, eCharCode, GetDllShareData().m_Common.m_sFile.GetAutoMIMEdecode(), &bBom);
@@ -788,12 +796,16 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 		CEol cEol;
 		EConvertResult eRead;
 		const bool bExtEol = ExtEolEnabled();
-		while (RESULT_FAILURE != (eRead = cfl.ReadLine(&cUnicodeBuffer, &cEol))) {
+		// 性能第 5 步：进度和取消（原版 CReadManager::ReadFile_To_CDocLineMgr 的 NotifyProgress + BlockingHook）
+		ProgressTicker ticker(options.progress, ProgressPhase::Reading);
+		if (options.progress && !options.progress(ProgressPhase::Reading, 0)) bCanceled = true;
+		while (!bCanceled && RESULT_FAILURE != (eRead = cfl.ReadLine(&cUnicodeBuffer, &cEol))) {
 			if (eRead == RESULT_LOSESOME) {
 				eRet = RESULT_LOSESOME;
 			}
 			// CDocEditAgent::AddLineStrX
 			d.lines.AddNewLine()->SetDocLineString(cUnicodeBuffer.GetStringPtr(), cUnicodeBuffer.GetStringLength(), bExtEol);
+			if (!ticker.Tick([&] { return cfl.GetPercent(); })) bCanceled = true;
 		}
 		cfl.FileClose();
 	}
@@ -808,6 +820,8 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 		return Result::Failed;
 	}
 
+	if (bCanceled) return cancelOpen();
+
 	d.info.path = path;
 	d.info.encoding = eCharCode;
 	d.info.bom = bBom;
@@ -815,7 +829,14 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 	d.loadedBom = bBom;
 	d.ResetNewLineEol();
 	d.DetectIndentOnLoad();	// 第 72 步：CDocEditor::OnAfterLoad のインデントスタイル検出
-	d.DoLayout();	// CLoadAgent::OnLoad
+	// CLoadAgent::OnLoad
+	if (options.progress) {
+		if (!options.progress(ProgressPhase::Reading, 100)) return cancelOpen();
+		const std::function<bool(int)> layoutProgress = [&](int percent) { return options.progress(ProgressPhase::Layout, percent); };
+		if (!d.DoLayout(&layoutProgress)) return cancelOpen();
+	} else {
+		d.DoLayout();
+	}
 
 	// 恢复光标位置，登记到历史（与原版 CMruListener::OnAfterLoad 相同，第 31 步）
 	if (options.useHistory) {
@@ -913,12 +934,18 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 			if (pcDocLine) pcDocLine = pcDocLine->GetNextLine();
 		}
 		CMemory cmemOutputBuffer;
+		// 性能第 5 步：进度（原版 CWriteManager 的 NotifyProgress。写到一半不能停，返回值不用）
+		ProgressTicker ticker(options.progress, ProgressPhase::Writing);
+		const std::int64_t nLineCount = std::max<std::int64_t>(1, (Int)d.lines.GetLineCount());
+		std::int64_t nLineNumber = 0;
 		while (pcDocLine) {
 			const EConvertResult e = pcCodeBase->UnicodeToCode(pcDocLine->_GetDocLineDataWithEOL(), &cmemOutputBuffer);
 			if (e == RESULT_LOSESOME && nRetVal == RESULT_COMPLETE) nRetVal = RESULT_LOSESOME;
 			if (e == RESULT_FAILURE) throw CError_FileWrite();
 			out.Write(cmemOutputBuffer.GetRawPtr(), cmemOutputBuffer.GetRawLength());
 			pcDocLine = pcDocLine->GetNextLine();
+			++nLineNumber;
+			(void)ticker.Tick([&] { return static_cast<int>(nLineNumber * 100 / nLineCount); });
 		}
 		out.Close();
 	}
@@ -1627,6 +1654,11 @@ ViewSettings Document::GetViewSettings() const
 
 bool Document::SetWrap(WrapMethod method, std::int32_t columns)
 {
+	return SetWrap(method, columns, nullptr);
+}
+
+bool Document::SetWrap(WrapMethod method, std::int32_t columns, const ProgressCallback& progress)
+{
 	auto& d = *m_impl;
 	const int nMethod = static_cast<int>(method);
 	if (nMethod < WRAP_NO_TEXT_WRAP || WRAP_WINDOW_WIDTH < nMethod) return false;
@@ -1635,10 +1667,22 @@ bool Document::SetWrap(WrapMethod method, std::int32_t columns)
 	if (nMethod == d.wrapMethodCur && (nMethod == WRAP_NO_TEXT_WRAP || nColumns == d.wrapColumnsCur)) {
 		return false;
 	}
+	const int nOldMethod = d.wrapMethodCur;
+	const CKetaXInt nOldColumns = d.wrapColumnsCur;
 	d.wrapMethodCur = nMethod;
 	if (nMethod != WRAP_NO_TEXT_WRAP) d.wrapColumnsCur = nColumns;
-	d.DoLayout();
-	return true;
+	if (!progress) {
+		d.DoLayout();
+		return true;
+	}
+	const std::function<bool(int)> layoutProgress = [&](int percent) { return progress(ProgressPhase::Layout, percent); };
+	if (d.DoLayout(&layoutProgress)) return true;
+	// 取消了：恢复原来的再排一次（不能取消，进度照样通知）
+	d.wrapMethodCur = nOldMethod;
+	d.wrapColumnsCur = nOldColumns;
+	const std::function<bool(int)> restoreProgress = [&](int percent) { (void)progress(ProgressPhase::Layout, percent); return true; };
+	d.DoLayout(&restoreProgress);
+	return false;
 }
 
 bool Document::ApplyTypeListChange()

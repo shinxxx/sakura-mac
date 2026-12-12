@@ -2300,6 +2300,7 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 			return ask(current, previous) == YES;
 		};
 	}
+	options.progress = [self coreProgress];
 	return FromCore(_doc->Open(ToText(DocumentPath(path)), options));
 }
 
@@ -2327,12 +2328,25 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 	options.encoding = static_cast<core::Encoding>(encoding);
 	options.bom = (bom == YES);
 	options.eol = static_cast<core::Eol>(eol);
+	options.progress = [self coreProgress];
 	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
 }
 
 - (ECResult)saveToPath:(NSString *)path
 {
-	return FromCore(_doc->SaveAs(ToText(DocumentPath(path))));
+	core::SaveOptions options;
+	options.progress = [self coreProgress];
+	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
+}
+
+//! progressHandler → 核心库的回调（没有设置时是空的）
+- (core::ProgressCallback)coreProgress
+{
+	BOOL (^handler)(ECProgressPhase, NSInteger) = self.progressHandler;
+	if (!handler) return nullptr;
+	return [handler](core::ProgressPhase phase, int percent) {
+		return handler(static_cast<ECProgressPhase>(phase), percent) == YES;
+	};
 }
 
 - (ECResult)save
@@ -2757,7 +2771,7 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 {
 	if (method < ECWrapMethodNone || ECWrapMethodWindowWidth < method) return NO;
 	const auto nColumns = static_cast<std::int32_t>(std::clamp<NSInteger>(columns, 0, INT32_MAX));
-	return _doc->SetWrap(static_cast<core::WrapMethod>(method), nColumns) ? YES : NO;
+	return _doc->SetWrap(static_cast<core::WrapMethod>(method), nColumns, [self coreProgress]) ? YES : NO;
 }
 
 - (NSInteger)tabWidth

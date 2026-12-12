@@ -81,10 +81,19 @@ final class SakuraDocument: NSDocument {
         }
         let encoding = Self.requestedEncodings[Self.encodingKey(url)] ?? ECEncodingAutoDetect
         let path = url.path
+        // 性能第 5 步：大文件有进度、可以取消，读的期间别的窗口照常使用（LongOperation.swift）
+        let loadingKey = Self.encodingKey(url)
+        LongOperationProgress.loadingPaths.insert(loadingKey)
+        defer { LongOperationProgress.loadingPaths.remove(loadingKey) }
         // 用「最近使ったファイル」的历史：上次的编码、类型，打开后恢复光标（第 31 步。原版 CMruListener）
-        let result = editor.open(path: path, encoding: encoding) { current, previous in
-            Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
+        let open = {
+            editor.open(path: path, encoding: encoding) { current, previous in
+                Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
+            }
         }
+        let result = Thread.isMainThread
+            ? editor.withProgress(LongOperationProgress(title: url.lastPathComponent, cancellable: true, policy: .allWindows), open)
+            : open()
         editor.viewMode = self.editor.viewMode	// 第 58 步：開き直してもビューモードのまま（原版 CAppMode はプロセスごと）
         editor.unwritable = Self.isUnwritable(path)	// 第 72 步（差異表 10）：原版 CDocLocker::CheckWritable
         switch result {
@@ -94,6 +103,8 @@ final class SakuraDocument: NSDocument {
         case .lostSome:
             self.editor = editor
             lostSomeOnLoad = true
+        case .canceled:
+            throw CocoaError(.userCancelled)	// 进度的小窗口里按了取消（不出错误的对话框）
         case .failed:
             throw CocoaError(FileManager.default.fileExists(atPath: url.path) ? .fileReadNoPermission : .fileReadNoSuchFile,
                              userInfo: [NSURLErrorKey: url])
@@ -271,10 +282,18 @@ final class SakuraDocument: NSDocument {
         super.save(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
     }
 
+    /// 这个文档已经在窗口里时的进度（性能第 5 步）：小窗口出在文档的窗口中间，期间只处理小窗口的输入
+    func progress(_ title: String, cancellable: Bool) -> LongOperationProgress {
+        LongOperationProgress(title: title, cancellable: cancellable, policy: .panelOnly,
+                              parent: editorWindowController?.window)
+    }
+
     /// 写出：直接用核心库写到目标文件（与原版相同，不经过临时文件）
     override func writeSafely(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType) throws {
         let settings = nextSaveSettings ?? currentSaveSettings
-        let result = editor.save(to: url.path, encoding: settings.encoding, bom: settings.bom, eol: settings.eol)
+        let save = { self.editor.save(to: url.path, encoding: settings.encoding, bom: settings.bom, eol: settings.eol) }
+        // 性能第 5 步：大文件显示进度（写到一半不能停，没有取消）
+        let result = Thread.isMainThread ? editor.withProgress(progress(url.lastPathComponent, cancellable: false), save) : save()
         if settings.eol != EditorEol.none {
             // 换行符统一了：画面重新排版
             for case let controller as EditorWindowController in windowControllers {

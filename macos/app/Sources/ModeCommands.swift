@@ -110,10 +110,10 @@ extension EditorTextView {
         let columns = document.wrapWindowWidthColumns(forWidth: wrapWindowTextWidth)
         guard columns >= 0 else {
             // 原版も折り返し方法だけ「指定桁で折り返す」にする（桁数は元のまま）
-            changeLayout { document.setWrap(.settingWidth, columns: settings.wrapColumns) }
+            changeLayout(progress: true) { document.setWrap(.settingWidth, columns: settings.wrapColumns) }
             return
         }
-        changeLayout { document.setWrap(.settingWidth, columns: columns) }	// 第 91 步：位置を保つ（原版 ChangeLayoutParam）
+        changeLayout(progress: true) { document.setWrap(.settingWidth, columns: columns) }	// 第 91 步：位置を保つ（原版 ChangeLayoutParam）
     }
 
     /// 折り返しに使える本文の幅（点。原版 m_nViewColNum の幅）

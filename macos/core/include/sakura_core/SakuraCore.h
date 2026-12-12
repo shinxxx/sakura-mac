@@ -465,7 +465,22 @@ enum class Result {
 	InvalidArgument,	//!< 位置超出范围、编码不对等
 	NotFound,			//!< 查找没有找到
 	NotSupported,		//!< 这个功能在 Mac 版还没有移植
+	Canceled,			//!< 中途取消了（性能第 5 步：打开大文件时的进度回调返回了 false）
 };
+
+//! 时间长的操作进行到哪一步（性能第 5 步。原版先读文件、再排版，状态栏的进度条各走一遍）
+enum class ProgressPhase {
+	Reading,	//!< 读文件
+	Layout,		//!< 排版（レイアウト情報の作成）
+	Writing,	//!< 写文件
+};
+
+/*!
+	进度的回调（性能第 5 步）：在调用操作的线程上，大约每 16〜33 ms 调用一次（原版的 NotifyProgress + BlockingHook）。
+	percent 是这一步的 0〜100。返回 false 表示取消。
+	回调里可以处理界面的事件（别的窗口照常使用），但不能碰正在操作的这个文档。
+*/
+using ProgressCallback = std::function<bool(ProgressPhase phase, int percent)>;
 
 // ---------------------------------------------------------------------------
 // 打开、保存
@@ -486,12 +501,21 @@ struct OpenOptions {
 		没有设置时与不问时相同：自动识别时用上次的编码，指定时用指定的编码。
 	*/
 	std::function<bool(Encoding current, Encoding previous)> askUsePreviousEncoding;
+	/*!
+		进度和取消（性能第 5 步）。没有设置时和以前一样一口气读完。
+		取消时 Open 返回 Result::Canceled，文档变成空的无题文档。
+	*/
+	ProgressCallback progress = nullptr;
 };
 
 struct SaveOptions {
 	std::optional<Encoding> encoding;	//!< 不指定时用打开时的编码
 	std::optional<bool> bom;			//!< 不指定时与打开时相同
 	Eol eol = Eol::None;				//!< 统一换行符。None 是不转换（原版“名前を付けて保存”的改行コード）
+	/*!
+		进度（性能第 5 步）。写到一半停下文件会坏，所以不能取消：回调的返回值不用。
+	*/
+	ProgressCallback progress = nullptr;
 };
 
 /*!
@@ -2620,6 +2644,11 @@ public:
 		@return 排版有变化时 true
 	*/
 	bool SetWrap(WrapMethod method, std::int32_t columns);
+	/*!
+		同上，带进度和取消（性能第 5 步：几百万行的文档重新排版要几秒）。
+		取消时恢复原来的折り返し方法再排一次（这一次不能取消，照样通知进度），返回 false。
+	*/
+	bool SetWrap(WrapMethod method, std::int32_t columns, const ProgressCallback& progress);
 
 	//! 第 66 步：現在の TAB 幅（桁。マクロ ChangeTabWidth で一時的に変わる）
 	std::int32_t TabWidth() const;

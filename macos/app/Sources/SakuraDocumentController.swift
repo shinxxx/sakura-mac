@@ -37,6 +37,11 @@ final class SakuraDocumentController: NSDocumentController {
     /// 打开以后（已经打开的文件只是显示出来）去掉指定的编码，之后从别处打开时自动识别
     override func openDocument(withContentsOf url: URL, display displayDocument: Bool,
                                completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {
+        // 性能第 5 步：いま読み込んでいる途中のファイルは重ねて開かない（読み込み中もほかの窓口を使えるようにしたため）
+        if LongOperationProgress.loadingPaths.contains(SakuraDocument.encodingKey(url)) {
+            completionHandler(nil, false, CocoaError(.userCancelled))
+            return
+        }
         // 第 72 步（差異表 26）：大きいファイルの警告（原版 CLoadAgent::OnCheckLoad。既に開いているファイルは聞かない）
         if document(for: url) == nil, !SakuraDocument.confirmOpenLargeFile(url) {
             completionHandler(nil, false, CocoaError(.userCancelled))
