@@ -43,7 +43,7 @@ if [ -z "${DEVELOPER_DIR:-}" ] && ! xcodebuild -version > /dev/null 2>&1; then
     [ -n "$XCODE" ] && export DEVELOPER_DIR="$XCODE/Contents/Developer"
 fi
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 OUT="$ROOT/macos/app/build/perf-results/$STAMP"
 mkdir -p "$OUT"
