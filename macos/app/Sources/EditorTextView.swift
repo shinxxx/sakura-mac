@@ -2855,9 +2855,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             self.caretBlinkOn.toggle()
             self.setNeedsDisplay(self.caretRect.union(self.caretDrawRect).insetBy(dx: -1, dy: 0))
         }
+        // 性能第 6 步：少しのずれは許す（系统がほかのタイマーとまとめて起こせる。目には見えない幅）
+        timer.tolerance = Self.caretBlinkTolerance
         RunLoop.main.add(timer, forMode: .common)
         caretBlinkTimer = timer
     }
+    static let caretBlinkTolerance: TimeInterval = 0.03
 
     // MARK: - 折り返し方法（第 27 步：設定 > 折り返し方法。原版 F_TMPWRAPNOWRAP 等）
 

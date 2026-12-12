@@ -61,10 +61,14 @@ enum UITesting {
         // 第 50 步：`-SakuraUITestingInputSource` 指定时，编辑区用这个输入法（真的日文・中文输入法的测试），否则只用英文
         EditorTextView.romanInputOnly = editorInputSource == nil
         if editorInputSource != nil { watchKeysPasteboard() }
-        watchMousePasteboard()	// 第 55 步：中ボタンのオートスクロール
+        // 性能测量（-SakuraPerfBench）时不看这些测试用的剪贴板：0.1 秒一次的定时器会算进「放着不动时被唤醒的次数」
+        // （性能第 6 步：以前量到的每秒 17 次里有 10 次是它）
+        if UserDefaults.standard.string(forKey: "SakuraPerfBench") == nil {
+            watchMousePasteboard()	// 第 55 步：中ボタンのオートスクロール
 #if DEBUG
-        watchSpacePasteboard()	// 2026-12-03：別のデスクトップにある窓口の保存の確認
+            watchSpacePasteboard()	// 2026-12-03：別のデスクトップにある窓口の保存の確認
 #endif
+        }
         // 第 59 步：ブラウズで開くアプリ（ユーザーのブラウザーのタブに触らない）
         if let id = browserBundleID {
             EditorTextView.browserURL = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) }
