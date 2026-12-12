@@ -42,7 +42,18 @@ final class TabBarView: NSView, WindowBarSizing {
         var minWidth: CGFloat = 60
         var minWidthMulti: CGFloat = 100
 
+        /// 性能第 4 步：窓口の更新・メニューの確認のたびに読むので、設定が変わるまで覚えておく（Ini.cachedCommon と同じ世代）
+        private static var cache: (generation: Int, settings: Settings)?
+
         static var current: Settings {
+            let generation = EditorCore.commonSettingsGeneration
+            if let cache, cache.generation == generation { return cache.settings }
+            let s = read()
+            cache = (generation, s)
+            return s
+        }
+
+        private static func read() -> Settings {
             var s = Settings()
             s.atBottom = Ini.common.int("eTabPosition", default: 0) == 1
             s.sameWidth = Ini.common.bool("bSameTabWidth")

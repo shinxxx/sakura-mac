@@ -19,7 +19,7 @@ enum WindowBarSettings {
     static let didChangeNotification = Notification.Name("SakuraWindowBarsDidChange")
 
     static func isOn(_ key: String) -> Bool {
-        Ini.common.bool(key)
+        Ini.cachedCommonBool(key)	// 性能第 4 步：窓口の更新・メニューの確認のたびに読むので覚えた値で
     }
 
     static var showsToolbar: Bool { isOn(toolbarKey) }
@@ -92,7 +92,12 @@ extension EditorWindowController {
     func setUpWindowBars() {
         let center = NotificationCenter.default
         barObservers.append(center.addObserver(forName: NSWindow.didUpdateNotification, object: window, queue: .main) { [weak self] _ in
-            self?.updateWindowBars()
+            self?.windowBarsMayHaveChanged()
+        })
+        // 性能第 4 步：見えるようになったら、ためておいた更新をする
+        barObservers.append(center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
+            guard let self, self.barsNeedUpdate, self.barRefreshKind != .hidden else { return }
+            self.windowBarsMayHaveChanged()
         })
         // 上部のメニューバーを作り直した（共通設定『メインメニュー』・キー割り当て）：窓口の中のメニューバーも
         barObservers.append(center.addObserver(forName: MainMenuBuilder.mainMenuDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -125,90 +130,93 @@ extension EditorWindowController {
     /// initial：窓口を作ったとき（ほかの窓口のまとめ表示は変えない）
     func applyWindowBarSettings(initial: Bool = false) {
         let container = editorContainer
-        // メニューバー（Windows 版と同じ窓口の中のメニュー。WindowMenuBar.swift）
-        if WindowMenuBarSettings.isOn {
-            if menuBarView == nil {
-                let bar = WindowMenuBarView()
-                bar.textView = textView
-                menuBarView = bar
-                container.menuBar = bar
-            }
-        } else if menuBarView != nil {
-            menuBarView = nil
-            container.menuBar = nil
-        }
-        // ツールバー（並びが変わったら作り直す）
-        if WindowBarSettings.showsToolbar {
-            let current = EditorToolbarView.currentItems()
-            if let toolbar = toolbarView, toolbar.items == current.items, toolbar.isFlat == current.flat {
-                // そのまま
-            } else {
-                let toolbar = EditorToolbarView(items: current.items, flat: current.flat)
-                toolbar.textView = textView
-                toolbarView = toolbar
-                container.toolbar = toolbar
-            }
-        } else if toolbarView != nil {
-            toolbarView = nil
-            container.toolbar = nil
-        }
-        // タブバー
-        if WindowBarSettings.showsTabBar {
-            let settings = TabBarView.Settings.current
-            if let tabBar = tabBarView {
-                tabBar.settings = settings
-            } else {
-                let tabBar = TabBarView(settings: settings)
-                tabBar.onSelect = { id in TabGroup.activate(id) }
-                tabBar.onClose = { id in TabGroup.close(id) }
-                tabBar.onContextMenu = { id in TabGroup.showTabMenu(id) }
-                tabBar.otherGroupTabs = { [weak self] in self.map { TabGroup.otherGroupTabs(for: $0) } ?? [] }
-                tabBarView = tabBar
-                container.tabBar = tabBar
-            }
-            container.tabBarAtBottom = settings.atBottom
-            // macOS の窓口のタブは使わない
-            window?.tabbingMode = .disallowed
-            if let window, (window.tabbedWindows?.count ?? 0) > 1 { window.moveTabToNewWindow(nil) }
-        } else {
-            if tabBarView != nil {
-                tabBarView = nil
-                container.tabBar = nil
-            }
-            window?.tabbingMode = .automatic
-        }
-        // ステータスバー
-        if WindowBarSettings.showsStatusBar {
-            if statusBar == nil {
-                let bar = StatusBarView(frame: .zero)
-                bar.textView = textView
-                statusBar = bar
-                container.statusBar = bar
-                // 編集画面の左下に出していたメッセージはステータスバーへ
-                if let label = textView.statusLabel, !label.isHidden {
-                    label.isHidden = true
-                    bar.setText(.message, label.stringValue.trimmingCharacters(in: .whitespaces))
+        // バーの付け外しの間は並べ直さない（下の container.arrange() で 1 回。性能第 4 步）
+        container.arrangeOnce {
+            // メニューバー（Windows 版と同じ窓口の中のメニュー。WindowMenuBar.swift）
+            if WindowMenuBarSettings.isOn {
+                if menuBarView == nil {
+                    let bar = WindowMenuBarView()
+                    bar.textView = textView
+                    menuBarView = bar
+                    container.menuBar = bar
                 }
+            } else if menuBarView != nil {
+                menuBarView = nil
+                container.menuBar = nil
             }
-        } else if statusBar != nil {
-            let message = statusBar?.text(.message) ?? ""
-            statusBar = nil
-            container.statusBar = nil
-            if !message.isEmpty { textView.sendStatusMessage(message) }
-        }
-        // 第 63 步：ファンクションキー（グループの数が変わったら作り直す）
-        if WindowBarSettings.isOn(FunctionKeyBarView.settingKey) {
-            if functionKeyBarView == nil || functionKeyBarView?.groupNum != FunctionKeyBarView.groupNum {
-                let bar = FunctionKeyBarView(frame: .zero)
-                bar.textView = textView
-                functionKeyBarView = bar
-                container.functionKeyBar = bar
+            // ツールバー（並びが変わったら作り直す）
+            if WindowBarSettings.showsToolbar {
+                let current = EditorToolbarView.currentItems()
+                if let toolbar = toolbarView, toolbar.items == current.items, toolbar.isFlat == current.flat {
+                    // そのまま
+                } else {
+                    let toolbar = EditorToolbarView(items: current.items, flat: current.flat)
+                    toolbar.textView = textView
+                    toolbarView = toolbar
+                    container.toolbar = toolbar
+                }
+            } else if toolbarView != nil {
+                toolbarView = nil
+                container.toolbar = nil
             }
-            container.functionKeyBarAtBottom = FunctionKeyBarView.atBottom
-            functionKeyBarView?.update(force: true)	// キー割り当てが変わったとき
-        } else if functionKeyBarView != nil {
-            functionKeyBarView = nil
-            container.functionKeyBar = nil
+            // タブバー
+            if WindowBarSettings.showsTabBar {
+                let settings = TabBarView.Settings.current
+                if let tabBar = tabBarView {
+                    tabBar.settings = settings
+                } else {
+                    let tabBar = TabBarView(settings: settings)
+                    tabBar.onSelect = { id in TabGroup.activate(id) }
+                    tabBar.onClose = { id in TabGroup.close(id) }
+                    tabBar.onContextMenu = { id in TabGroup.showTabMenu(id) }
+                    tabBar.otherGroupTabs = { [weak self] in self.map { TabGroup.otherGroupTabs(for: $0) } ?? [] }
+                    tabBarView = tabBar
+                    container.tabBar = tabBar
+                }
+                container.tabBarAtBottom = settings.atBottom
+                // macOS の窓口のタブは使わない
+                window?.tabbingMode = .disallowed
+                if let window, (window.tabbedWindows?.count ?? 0) > 1 { window.moveTabToNewWindow(nil) }
+            } else {
+                if tabBarView != nil {
+                    tabBarView = nil
+                    container.tabBar = nil
+                }
+                window?.tabbingMode = .automatic
+            }
+            // ステータスバー
+            if WindowBarSettings.showsStatusBar {
+                if statusBar == nil {
+                    let bar = StatusBarView(frame: .zero)
+                    bar.textView = textView
+                    statusBar = bar
+                    container.statusBar = bar
+                    // 編集画面の左下に出していたメッセージはステータスバーへ
+                    if let label = textView.statusLabel, !label.isHidden {
+                        label.isHidden = true
+                        bar.setText(.message, label.stringValue.trimmingCharacters(in: .whitespaces))
+                    }
+                }
+            } else if statusBar != nil {
+                let message = statusBar?.text(.message) ?? ""
+                statusBar = nil
+                container.statusBar = nil
+                if !message.isEmpty { textView.sendStatusMessage(message) }
+            }
+            // 第 63 步：ファンクションキー（グループの数が変わったら作り直す）
+            if WindowBarSettings.isOn(FunctionKeyBarView.settingKey) {
+                if functionKeyBarView == nil || functionKeyBarView?.groupNum != FunctionKeyBarView.groupNum {
+                    let bar = FunctionKeyBarView(frame: .zero)
+                    bar.textView = textView
+                    functionKeyBarView = bar
+                    container.functionKeyBar = bar
+                }
+                container.functionKeyBarAtBottom = FunctionKeyBarView.atBottom
+                functionKeyBarView?.update(force: true)	// キー割り当てが変わったとき
+            } else if functionKeyBarView != nil {
+                functionKeyBarView = nil
+                container.functionKeyBar = nil
+            }
         }
         applyMiniMapSetting()	// 第 60 步：ミニマップ（MiniMap.swift）
         container.arrange()
@@ -216,8 +224,90 @@ extension EditorWindowController {
         updateWindowBars()
     }
 
+    // MARK: - 更新をまとめる（性能第 4 步）
+
+    /// バーの中身をいつ新しくするか
+    enum BarRefreshKind {
+        case now		//!< 手前の窓口（key・main）：すぐ
+        case later		//!< 見えているが手前でない窓口：少し後でまとめて
+        case hidden		//!< 見えない窓口（隠れている・全部ほかの窓口の下・しまってある）：見えるようになったとき
+    }
+
+    /// 単元测试换える（nil：窓口の状態で決める）
+    static var barRefreshKindOverride: ((EditorWindowController) -> BarRefreshKind)?
+    /// 手前でない窓口をまとめて新しくするまでの時間（秒）
+    static var backgroundBarRefreshDelay: TimeInterval = 0.25
+    /// 一度に新しくする窓口の数（残りは次の回：入力を待たせない）
+    static let backgroundBarRefreshChunk = 6
+
+    var barRefreshKind: BarRefreshKind {
+        if let override = Self.barRefreshKindOverride { return override(self) }
+        guard let window else { return .hidden }
+        if window.isKeyWindow || window.isMainWindow { return .now }
+        if !window.isVisible || window.isMiniaturized || !window.occlusionState.contains(.visible) { return .hidden }
+        // App に手前の窓口がない（別の App が手前・単元测试）ときはすぐ：イベントが来た窓口だけが更新される
+        if NSApp.keyWindow == nil && NSApp.mainWindow == nil { return .now }
+        return .later
+    }
+
+    /// 窓口の更新（NSWindow.didUpdateNotification：イベントを一つ処理するたびに、全部の窓口に来る）・ほかの窓口の変化で
+    /// バーの中身が変わったかもしれない。以前は毎回全部の窓口で updateWindowBars をしていた：50 個開いていると 1 回の打鍵で 50 回。
+    /// 手前の窓口だけすぐ新しくし、ほかは少し後でまとめて（見えない窓口は見えるようになったとき）。落ち着いた後の表示は以前と同じ
+    func windowBarsMayHaveChanged() {
+        switch barRefreshKind {
+        case .now:
+            updateWindowBars()
+        case .later:
+            // 並んでいるかは barsNeedUpdate と別に覚える：見えない間にためた更新（.hidden）は並んでいない
+            if !barsQueued {
+                barsQueued = true
+                Self.pendingBars.append { [weak self] in self }
+            }
+            barsNeedUpdate = true
+            Self.scheduleBackgroundBarRefresh()
+        case .hidden:
+            barsNeedUpdate = true
+        }
+    }
+
+    private static var backgroundBarRefreshTimer: Timer?
+    /// 少し後で新しくする窓口（頼まれた順）
+    private static var pendingBars: [() -> EditorWindowController?] = []
+
+    private static func scheduleBackgroundBarRefresh() {
+        // 最後の変化から backgroundBarRefreshDelay 後（打鍵が続いている間は待つ）
+        if let timer = backgroundBarRefreshTimer, timer.isValid {
+            timer.fireDate = Date(timeIntervalSinceNow: backgroundBarRefreshDelay)
+            return
+        }
+        let timer = Timer(timeInterval: backgroundBarRefreshDelay, repeats: false) { _ in
+            backgroundBarRefreshTimer = nil
+            refreshBackgroundBars()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        backgroundBarRefreshTimer = timer
+    }
+
+    /// ためておいた更新をする（見えている窓口だけ。一度に backgroundBarRefreshChunk 個まで、残りは次の回）
+    static func refreshBackgroundBars(all: Bool = false) {
+        var done = 0
+        while !pendingBars.isEmpty {
+            if !all && done >= backgroundBarRefreshChunk {
+                DispatchQueue.main.async { refreshBackgroundBars() }
+                return
+            }
+            // もう新しくした（手前に来た等）・閉じた・見えなくなった（見えるようになったときに新しくする）ものは飛ばす
+            guard let controller = pendingBars.removeFirst()() else { continue }
+            controller.barsQueued = false
+            guard controller.barsNeedUpdate, controller.window != nil, controller.barRefreshKind != .hidden else { continue }
+            controller.updateWindowBars()
+            done += 1
+        }
+    }
+
     /// 中身を新しくする（行・桁、ボタンの状態、タブ）
     func updateWindowBars() {
+        barsNeedUpdate = false
         if let statusBar {
             let texts = textView.statusBarTexts(encoding: editorDocument.encoding, bom: editorDocument.hasBOM)
             for (part, text) in texts { statusBar.setText(part, text) }
@@ -246,7 +336,7 @@ extension EditorWindowController {
         TabGroup.windowBecameKey(self)	// 第 61 步：タブバーがなくても最近手前に来た順を覚える（原版 AddEditWndList）
         guard tabBarView != nil else { return }
         // ほかの窓口のタブバーの「選んでいるタブ」は変わらないが、並びの更新のため
-        for controller in Self.allControllers where controller !== self { controller.updateWindowBars() }
+        for controller in Self.allControllers where controller !== self { controller.windowBarsMayHaveChanged() }
     }
 
     fileprivate func windowWillCloseForTabs() {

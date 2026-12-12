@@ -99,6 +99,13 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
+	<!-- 性能第 4 步：系统内存分配器的省内存方式（man malloc：MallocSpaceEfficient）。
+	     关掉文档后放掉的内存马上还给系统。不设的话留在分配器手里：开 50 个窗口再关掉 49 个，还多占约 170 MB -->
+	<key>LSEnvironment</key>
+	<dict>
+		<key>MallocSpaceEfficient</key>
+		<string>1</string>
+	</dict>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<!-- 第 112 步（全面重测）：印刷ダイアログがネットワークのプリンターを探すとき macOS がローカルネットワークの許可を求める。その説明 -->

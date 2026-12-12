@@ -46,9 +46,24 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 可下载字体还没下载时不能用 `NSFont(name:)` 试：系统（FontRegistryUIAgent）会弹出“要下载字体吗”的对话框，
     /// 挡住 App 的画面（CI 2026-12-01，界面测试 6 个因此失败）
     static func isFontInstalled(_ name: String) -> Bool {
-        let names = CTFontManagerCopyAvailablePostScriptNames() as? [String] ?? []
-        return names.contains(name)
+        installedFontNames.contains(name)
     }
+
+    /// 已经启用的字体的名字。每开一个窗口都问系统要一遍很慢（性能第 4 步），记下来；字体装了・删了时（系统的通知）作废
+    static var installedFontNames: Set<String> {
+        if let cached = installedFontNamesCache { return cached }
+        if fontsChangedObserver == nil {
+            fontsChangedObserver = NotificationCenter.default.addObserver(
+                forName: kCTFontManagerRegisteredFontsChangedNotification as NSNotification.Name, object: nil, queue: nil) { _ in
+                installedFontNamesCache = nil
+            }
+        }
+        let names = Set(CTFontManagerCopyAvailablePostScriptNames() as? [String] ?? [])
+        installedFontNamesCache = names
+        return names
+    }
+    static var installedFontNamesCache: Set<String>?
+    private static var fontsChangedObserver: NSObjectProtocol?
 
     /// 用户自己选过字体吗（没选过时用默认字体）
     static var hasUserFont: Bool {
@@ -513,6 +528,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         reloadColors()
         NotificationCenter.default.addObserver(self, selector: #selector(fontDidChange(_:)),
                                                name: Self.fontDidChangeNotification, object: nil)
+        // 性能第 4 步：光标只在 key 窗口闪
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowKeyStateChanged(_:)), name: name, object: nil)
+        }
         // 第 39 步：共通設定窗口按了 OK（原版 MYWM_CHANGESETTING 时各窗口的 OnChangeSetting）
         NotificationCenter.default.addObserver(self, selector: #selector(commonSettingsDidChange(_:)),
                                                name: Self.commonSettingsDidChangeNotification, object: nil)
@@ -2663,7 +2682,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 光标移动、输入后重新开始闪烁（先显示）
     private func restartCaretBlink() {
         caretBlinkOn = true
-        guard window?.firstResponder === self else {
+        // 闪烁只在 key 窗口（性能第 4 步）：开着 50 个窗口时每个窗口的光标都在闪，App 放着不动也一直在重画。
+        // 不是 key 的窗口的光标不闪，一直亮着（画法和以前一样：firstResponder 的光标照画）
+        guard window?.firstResponder === self, Self.caretBlinks(window) else {
             caretBlinkTimer?.invalidate()
             caretBlinkTimer = nil
             return
@@ -2802,6 +2823,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     // MARK: - 键盘和鼠标
+
+    /// 这个窗口的光标闪不闪：只有 key 窗口闪（单元测试换成别的判断）
+    static var caretBlinks: (NSWindow?) -> Bool = { $0?.isKeyWindow == true }
+    /// 闪烁的定时器在走吗（单元测试用）
+    var isCaretBlinking: Bool { caretBlinkTimer?.isValid == true }
+
+    /// 窗口成为 key・不再是 key：开始・停止闪烁。停的时候光标正好灭着的话让它亮
+    @objc private func windowKeyStateChanged(_ notification: Notification) {
+        guard let window, notification.object as? NSWindow === window, window.firstResponder === self else { return }
+        let wasOn = caretBlinkOn
+        restartCaretBlink()
+        if !wasOn { setNeedsDisplay(caretRect.union(caretDrawRect).insetBy(dx: -1, dy: 0)) }
+    }
 
     override func becomeFirstResponder() -> Bool {
         needsDisplay = true

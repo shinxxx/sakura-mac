@@ -82,7 +82,8 @@ echo "提交 ${COMMIT}，$(sysctl -n machdep.cpu.brand_string 2>/dev/null)，mac
 run() {
     local name="$1" scenario="$2" timeout="$3"
     shift 3
-    "$BIN" -SakuraUITesting YES -SakuraPerfBench "$scenario" -SakuraPerfTimeout "$timeout" -ApplePersistenceIgnoreState YES "$@" \
+    # 直接运行可执行文件时没有 Info.plist 的 LSEnvironment（从 Finder・Dock 打开时系统会设），这里设成一样的
+    MallocSpaceEfficient=1 "$BIN" -SakuraUITesting YES -SakuraPerfBench "$scenario" -SakuraPerfTimeout "$timeout" -ApplePersistenceIgnoreState YES "$@" \
         > "$OUT/$name.log" 2>&1 &
     local pid=$! waited=0
     while kill -0 "$pid" 2>/dev/null; do
