@@ -216,6 +216,25 @@ struct Document::Impl {
 	Text lastSearchError;
 	std::optional<RestoredView> restoredView;	//!< 打开时从历史恢复的位置（第 31 步）
 	std::shared_ptr<SearchMarkCache> searchMarkCache;	//!< 查找文字标记用的条件（第 32 步）
+	/*!
+		GetCaretStatus 的「桁」（行番号按逻辑行显示时）：光标所在的排版行之前、同一逻辑行的各排版行的桁数。
+		性能第 5 步：200 万字的一行（约 200 个排版行）每次打字都从行首重新量要 20〜40 ms。
+		记下上次的行的文字和各排版行的桁数；文字的开头部分没变、排版行的分法相同的排版行直接用记下的值。
+	*/
+	struct CaretColumnCache {
+		struct RowWidth { int offset; int length; int indent; int columns; };
+		int line = -1;						//!< 逻辑行
+		unsigned long long epoch = 0;		//!< CLayoutMgr::GetLayoutEpoch
+		int layoutXDefault = 0;
+		std::u16string text;				//!< 那时逻辑行的文字
+		std::vector<RowWidth> rows;			//!< 从逻辑行的第一个排版行起
+	};
+	mutable CaretColumnCache caretColumnCache;
+	mutable int caretColumnCacheHits = 0;	//!< 自检：用了记下的值的排版行数
+	bool caretColumnCacheEnabled = true;	//!< 测试用：false 时每次都重新量（和原版一样）
+	static constexpr size_t CARET_COLUMN_CACHE_MIN_ROWS = 4;	//!< 前面的排版行不到这么多时不用记
+	static constexpr size_t CARET_COLUMN_CACHE_MARGIN = 16;
+	int CaretColumnsBefore(const CLayout* pcLayout, int nLayoutXDefault) const;
 	std::unique_ptr<CRegexKeyword> regexKeyword;	//!< 正規表現キーワード（第 33 步，原版 CEditView::m_cRegexKeyword）
 	bool typeLocked = false;	//!< タイプ別設定一覧の一時適用（原版 CDocType::m_nSettingTypeLocked。第 40 步）
 	bool diffUse = false;		//!< DIFF差分表示実施中（原版 CDiffManager::m_bIsDiffUse。第 44 步）

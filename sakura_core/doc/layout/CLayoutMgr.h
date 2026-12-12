@@ -463,6 +463,11 @@ protected:
 	void BlockDeleteAll();
 public:
 	bool VerifyLayoutBlocks() const;						// 確認用（単体テスト）：ブロックと論理行番号が合っているか
+	// Mac 版 性能第 5 步：全体を並べ直した・レイアウトの設定を変えた回数（桁位置などを覚えておく側が、覚えたものがまだ使えるか見る）
+	unsigned long long GetLayoutEpoch() const { return m_nLayoutEpoch; }
+protected:
+	unsigned long long		m_nLayoutEpoch{ 0 };
+public:
 	int GetLayoutBlockCount() const;
 protected:
 	void WidthCountAdd( CLayoutInt nWidth );

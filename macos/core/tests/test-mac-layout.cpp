@@ -762,3 +762,100 @@ TEST_F(MacLayoutTest, FarLineLookupsJumpByBlocks)
 		if (round == 1) ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 12));
 	}
 }
+
+// 性能第 5 步：GetCaretStatus 的桁数用记下的各排版行的桁数，结果和每次从行首量相同
+TEST_F(MacLayoutTest, CaretColumnCacheMatchesMeasuringFromLineStart)
+{
+	std::uint32_t seed = 2468;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	// 很长的一行：半角、TAB、全角、补充平面的字混在一起；后面再跟几行普通的行
+	const char16_t* const pieces[] = { u"abc ", u"\t", u"日本語", u"x", u"\U0001F600", u"word1234 ", u"ｱｲｳ", u"  ", u"e\u0301" };
+	Text text;
+	for (int i = 0; i < 4000; i++) text += pieces[rnd(static_cast<std::uint32_t>(std::size(pieces)))];
+	text += u"\nshort line\n";
+	for (int i = 0; i < 600; i++) text += pieces[rnd(static_cast<std::uint32_t>(std::size(pieces)))];
+	SetText(text);
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 40));
+	ASSERT_GT(m_doc->LayoutLineCount(), 150);
+
+	const auto statusAt = [&](std::int32_t row, std::int32_t x) {
+		const CaretStatus s = m_doc->GetCaretStatus(LayoutPosition{ row, x });
+		return std::make_tuple(s.line, s.column, s.charCode);
+	};
+	const auto check = [&](int step) {
+		const std::int32_t rows = m_doc->LayoutLineCount();
+		for (int k = 0; k < 12; k++) {
+			std::int32_t row = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(rows)));
+			if (k == 0) row = rows - 1;
+			if (k == 1) row = 0;
+			const std::int32_t x = static_cast<std::int32_t>(rnd(45)) * m_doc->CharWidth();
+			m_doc->SetCaretColumnCacheEnabled(true);
+			// 连着问两次（第二次全部用记下的值），再和不用记下的值的结果比
+			const auto first = statusAt(row, x);
+			const auto second = statusAt(row, x);
+			m_doc->SetCaretColumnCacheEnabled(false);
+			const auto plain = statusAt(row, x);
+			ASSERT_EQ(plain, first) << "step " << step << " row " << row << " x " << x;
+			ASSERT_EQ(plain, second) << "step " << step << " row " << row << " x " << x;
+		}
+		m_doc->SetCaretColumnCacheEnabled(true);
+	};
+	check(-1);
+	EXPECT_GT(m_doc->CaretColumnCacheHits(), 100);
+
+	// 像打字那样：问一次，改一点，再问（记下的值跨过编辑继续用），每次都和重新量的比
+	std::int32_t hitsBefore = m_doc->CaretColumnCacheHits();
+	for (int step = 0; step < 400; step++) {
+		const std::int32_t line = rnd(5) == 0 ? 2 : 0;
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		std::int32_t col = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(len + 1)));
+		if (rnd(3) == 0) col = len;
+		if (rnd(6) == 0) col = 0;
+		Position at{ line, col };
+		// 不切在代理对中间
+		if (col > 0 && col < len && (m_doc->GetLine(line)[static_cast<size_t>(col)] & 0xFC00) == 0xDC00) at.column--;
+		// 先问一次（记下各排版行的桁数），再改，再问：记下的值跨过这次编辑继续用
+		m_doc->SetCaretColumnCacheEnabled(true);
+		(void)statusAt(m_doc->LogicToLayout(Position{ line, len }).line, 0);
+		switch (rnd(7)) {
+		case 0: ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, at }, u"\t")); break;
+		case 1: ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, at }, u"漢")); break;
+		case 2:
+			if (at.column + 3 <= len) {
+				Position to{ line, at.column + 3 };
+				if (to.column < len && (m_doc->GetLine(line)[static_cast<size_t>(to.column)] & 0xFC00) == 0xDC00) to.column++;
+				ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, to }, u""));
+			}
+			break;
+		case 3: if (m_doc->CanUndo()) ASSERT_EQ(Result::Ok, m_doc->Undo()); break;
+		case 4: ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, at }, Text(30 + rnd(60), u'W'))); break;	// 很长的一个词：前面的折り返し位置也会变
+		default: ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ at, at }, Text(1 + rnd(3), u'k'))); break;
+		}
+		// 编辑后的各处：行尾、编辑的地方、随便几处
+		const std::int32_t newLen = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		std::vector<LayoutPosition> carets{
+			m_doc->LogicToLayout(Position{ line, newLen }),
+			m_doc->LogicToLayout(Position{ line, std::min(at.column, newLen) }),
+		};
+		const LayoutPosition last = carets[0];
+		for (int k = 0; k < 3; k++) carets.push_back(LayoutPosition{ static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(last.line + 1))), 0 });
+		std::vector<std::tuple<std::int32_t, std::int32_t, Text>> cached;
+		for (const auto& caret : carets) cached.push_back(statusAt(caret.line, caret.x));
+		m_doc->SetCaretColumnCacheEnabled(false);
+		for (size_t k = 0; k < carets.size(); k++) {
+			ASSERT_EQ(statusAt(carets[k].line, carets[k].x), cached[k]) << "step " << step << " caret " << k << " row " << carets[k].line;
+		}
+		m_doc->SetCaretColumnCacheEnabled(true);
+		check(step);
+		if (HasFatalFailure()) return;
+		if (step == 200) {
+			// 折り返し、TAB 幅变了以后记下的值不能再用
+			ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 33));
+			check(step);
+		}
+	}
+	EXPECT_GT(m_doc->CaretColumnCacheHits(), hitsBefore + 1000);
+}

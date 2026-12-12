@@ -2511,6 +2511,14 @@ public:
 	std::vector<SyntaxColorRun> SyntaxColors(std::int32_t line);
 
 	/*!
+		同上，但只算到行内第 limit 个字为止（性能第 5 步：200 万字的一行，画面只用到前面一部分时不算整行）。
+		颜色是从行首按顺序一个字一个字判断的，所以算到的部分和算整行的结果完全相同。
+		@param limit 算到这个位置为止（负数或超过行长：整行）
+		@param[out] pScannedTo 实际算到的位置（整行都算了时是行长，不含换行符）。返回的段不超过这里太多（最后一个字可能跨过）
+	*/
+	std::vector<SyntaxColorRun> SyntaxColors(std::int32_t line, std::int32_t limit, std::int32_t* pScannedTo);
+
+	/*!
 		光标所在的单词的范围（原版 CSearchAgent::WhereCurrentWord：查找对话框的初始文字、检索マークの切替え用）。
 		没有单词时是 nullopt。
 	*/
@@ -2696,6 +2704,14 @@ public:
 		@param[out] pBlockCount 块的个数
 	*/
 	bool VerifyLayoutBlocks(std::int32_t* pBlockCount = nullptr) const;
+
+	/*!
+		测试用（性能第 5 步）：GetCaretStatus 的桁数是否使用记下的各排版行的桁数（默认用）。
+		关掉后每次都从逻辑行的开头重新量（原版的算法），用来对照两者的结果相同。
+	*/
+	void SetCaretColumnCacheEnabled(bool enabled);
+	//! 测试用：GetCaretStatus 用了记下的值的排版行数（累计）
+	std::int32_t CaretColumnCacheHits() const;
 
 	// ----- 颜色（第 28 步） -----
 

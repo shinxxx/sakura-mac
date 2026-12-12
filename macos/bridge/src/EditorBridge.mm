@@ -2706,6 +2706,20 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	return r;
 }
 
+- (NSArray<ECSyntaxColorRun *> *)syntaxColorsInLine:(NSInteger)line limit:(NSInteger)limit scannedTo:(NSInteger *)scannedTo
+{
+	if (scannedTo) *scannedTo = NSIntegerMax;
+	if (!FitsInt32(line)) return @[];
+	const std::int32_t coreLimit = (limit < 0 || !FitsInt32(limit)) ? -1 : static_cast<std::int32_t>(limit);
+	std::int32_t scanned = 0;
+	const auto runs = _doc->SyntaxColors(static_cast<std::int32_t>(line), coreLimit, &scanned);
+	// 整行都算了（算到的位置不小于要求的位置时可能正好是行尾：再问一次行长太贵，用「没到 limit」判断）
+	if (scannedTo) *scannedTo = (coreLimit < 0 || scanned < coreLimit) ? NSIntegerMax : scanned;
+	NSMutableArray<ECSyntaxColorRun *> *r = [NSMutableArray arrayWithCapacity:runs.size()];
+	for (const auto& run : runs) [r addObject:[[ECSyntaxColorRun alloc] initWithRun:run]];
+	return r;
+}
+
 // ----- 命令 -----
 
 - (ECResult)executeCommand:(ECCommand)command
@@ -2782,6 +2796,13 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	NSMutableArray<NSNumber *> *result = [NSMutableArray arrayWithCapacity:positions.size()];
 	for (const auto x : positions) [result addObject:@(x)];
 	return result;
+}
+
+- (NSData *)charPositionDataOfLayoutLine:(NSInteger)line
+{
+	std::vector<std::int32_t> positions{ 0 };
+	if (FitsInt32(line)) positions = _doc->GetLayoutCharPositions(static_cast<std::int32_t>(line));
+	return [NSData dataWithBytes:positions.data() length:positions.size() * sizeof(std::int32_t)];
 }
 
 - (ECLayoutPosition)layoutPositionOf:(ECPosition)position

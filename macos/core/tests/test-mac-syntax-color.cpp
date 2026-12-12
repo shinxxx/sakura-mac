@@ -257,6 +257,69 @@ TEST_F(MacSyntaxColorTest, ColorSettings)
 	EXPECT_FALSE(doc->GetColor(static_cast<ColorIndex>(57)).display);	// 超出范围
 }
 
+// 性能第 5 步：只算到行内某处为止的结果，和算整行的那一部分完全相同
+TEST_F(MacSyntaxColorTest, LimitedScanMatchesWholeLine)
+{
+	std::uint32_t seed = 31337;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	// 注释、字符串、关键字、数字、URL、跨行的块注释混在一起的长行
+	const char* const pieces[] = {
+		"int ", "return ", "/* c */ ", "/* open ", "*/ ", "*/ ", "\"str\" ", "'c' ", "\"un ", "12345 ", "0x1F ",
+		"https://example.com/a?b=1 ", "foo_bar ", "#include ", "\xF0\x9F\x98\x80 ", "\xE6\x97\xA5\xE6\x9C\xAC ", "\t", "x", " ", "while(1){} ",
+	};
+	std::string text;
+	for (int line = 0; line < 6; line++) {
+		const int n = 300 + static_cast<int>(rnd(1500));
+		for (int i = 0; i < n; i++) text += pieces[rnd(static_cast<std::uint32_t>(std::size(pieces)))];
+		if (line % 2 == 1) text += "// tail https://example.com 123";
+		text += "\n";
+	}
+	auto doc = Open("limited.cpp", text);
+	ASSERT_TRUE(doc);
+	ASSERT_TRUE(doc->SetWrap(WrapMethod::SettingWidth, 80));	// 一个逻辑行有很多排版行
+	int colored = 0;
+	for (int line = 0; line < doc->LineCount(); line++) {
+		const int length = static_cast<int>(doc->GetLine(line).size());
+		const auto whole = doc->SyntaxColors(line);
+		colored += static_cast<int>(whole.size());
+		// 负数、超过行长：整行
+		for (const int limit : { -1, length, length + 10 }) {
+			std::int32_t scanned = -5;
+			const auto runs = doc->SyntaxColors(line, limit, &scanned);
+			EXPECT_EQ(length, scanned);
+			ASSERT_EQ(whole.size(), runs.size());
+			for (size_t i = 0; i < runs.size(); i++) {
+				EXPECT_EQ(whole[i].from, runs[i].from);
+				EXPECT_EQ(whole[i].to, runs[i].to);
+				EXPECT_EQ(whole[i].color, runs[i].color);
+			}
+		}
+		for (int k = 0; k < 60 && length > 0; k++) {
+			const int limit = k == 0 ? 0 : k == 1 ? 1 : static_cast<int>(rnd(static_cast<std::uint32_t>(length)));
+			std::int32_t scanned = -5;
+			const auto runs = doc->SyntaxColors(line, limit, &scanned);
+			ASSERT_GE(scanned, limit) << "line " << line << " limit " << limit;
+			ASSERT_LE(scanned, limit + 1) << "最多多算一个字（代理对）";
+			// 每个字的颜色：算到的部分和整行的一样，后面没有
+			std::vector<int> expected(static_cast<size_t>(length), -1), actual(static_cast<size_t>(length), -1);
+			for (const auto& run : whole) for (int i = run.from; i < run.to && i < scanned; i++) expected[static_cast<size_t>(i)] = run.color;
+			for (const auto& run : runs) {
+				ASSERT_LT(run.from, run.to);
+				ASSERT_LE(run.to, scanned) << "line " << line << " limit " << limit;
+				for (int i = run.from; i < run.to; i++) actual[static_cast<size_t>(i)] = run.color;
+			}
+			ASSERT_EQ(expected, actual) << "line " << line << " limit " << limit;
+		}
+	}
+	EXPECT_GT(colored, 500);
+	std::int32_t scanned = -5;
+	EXPECT_TRUE(doc->SyntaxColors(99, 10, &scanned).empty());
+	EXPECT_EQ(0, scanned);
+}
+
 TEST_F(MacSyntaxColorTest, RichTextAndOutOfRange)
 {
 	// リッチテキスト类型：只有半角数字着色（URL、引号都不着色。字母后面的「1」不是数字）

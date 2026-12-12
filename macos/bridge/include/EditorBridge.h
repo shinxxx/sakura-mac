@@ -1833,6 +1833,9 @@ NS_SWIFT_NAME(EditorDocument)
 	只有不是「テキスト」的部分，按位置排列，不包括换行符。颜色的设置用 color(for:)
 */
 - (NSArray<ECSyntaxColorRun *> *)syntaxColorsInLine:(NSInteger)line NS_SWIFT_NAME(syntaxColors(line:));
+/// 同上，只算到行内第 limit 个字（性能第 5 步：超长的一行只算画面用到的部分。结果和算整行的那一部分相同）。
+/// scannedTo：实际算到的位置；整行都算了时是 NSIntegerMax
+- (NSArray<ECSyntaxColorRun *> *)syntaxColorsInLine:(NSInteger)line limit:(NSInteger)limit scannedTo:(NSInteger *)scannedTo NS_SWIFT_NAME(syntaxColors(line:limit:scannedTo:));
 
 // ----- 命令 -----
 
@@ -1878,6 +1881,8 @@ NS_SWIFT_NAME(EditorDocument)
 	补充平面字符的后一半与前一半相同。
 */
 - (NSArray<NSNumber *> *)charPositionsOfLayoutLine:(NSInteger)line NS_SWIFT_NAME(charPositions(ofLayoutLine:));
+/// 同上，结果是 int32_t 的数组的字节（性能第 5 步：一万字的排版行每个字做一个 NSNumber 太慢）
+- (NSData *)charPositionDataOfLayoutLine:(NSInteger)line NS_SWIFT_NAME(charPositionData(ofLayoutLine:));
 //! 逻辑位置 → 排版位置
 - (ECLayoutPosition)layoutPositionOf:(ECPosition)position NS_SWIFT_NAME(layoutPosition(of:));
 //! 排版位置 → 逻辑位置

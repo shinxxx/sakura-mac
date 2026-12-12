@@ -82,6 +82,7 @@ void CLayoutMgr::Init()
 	m_nLines = CLayoutInt(0);			/* 全物理行数 */
 	m_nLineTypeBot = COLORIDX_DEFAULT;
 	WidthCountClear();
+	m_nLayoutEpoch++;
 	m_pBlockTop = m_pBlockBot = nullptr;	// ブロックは _Empty で消してある（_AppendAsMove の後は相手に移してある）
 
 	// EOFレイアウト位置記憶	//2006.10.07 Moca
@@ -227,6 +228,8 @@ void CLayoutMgr::SetLayoutInfo(
 
 	assert_warning( (!bDoLayout && m_nMaxLineKetas == nMaxLineKetas) || bDoLayout );
 	assert_warning( (!bDoLayout && m_nTabSpace == refType.m_nTabSpace) || bDoLayout );
+
+	m_nLayoutEpoch++;
 
 	//タイプ別設定
 	m_pTypeConfig = &refType;

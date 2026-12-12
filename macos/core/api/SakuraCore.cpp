@@ -1840,6 +1840,70 @@ EConvertResult CaretCharToHex(ECodeType eCodeType, const WCHAR* pLine, int nLen,
 
 } // namespace
 
+/*!
+	pcLayout より前の、同じ論理行のレイアウト行の桁数の合計（原版 CCaret::ShowCaretPosInfo の「新レイアウト桁数を計算」）。
+	前のレイアウト行が多いとき（長い行）は CaretColumnCache を使う。結果は毎回量り直すのと同じ
+*/
+int Document::Impl::CaretColumnsBefore(const CLayout* pcLayout, int nLayoutXDefault) const
+{
+	// 論理行の最初のレイアウト行まで戻る
+	std::vector<const CLayout*> rows;
+	for (const CLayout* p = pcLayout; p->GetPrevLayout() && p->GetLogicOffset() != 0;) {
+		p = p->GetPrevLayout();
+		rows.push_back(p);
+	}
+	const auto measure = [&](const CLayout* p) {
+		return static_cast<int>(Int((LineIndexToColumn(layout, p, p->GetLengthWithoutEOL()) - p->GetIndent()) / nLayoutXDefault));
+	};
+	int nPosX = 0;
+	if (rows.size() < CARET_COLUMN_CACHE_MIN_ROWS || !caretColumnCacheEnabled) {
+		// 原版と同じ：1 行ずつ量る
+		for (const CLayout* p : rows) nPosX += measure(p);
+		return nPosX;
+	}
+	std::reverse(rows.begin(), rows.end());	// 先頭から
+	const CDocLine* pDocLine = pcLayout->GetDocLineRef();
+	const int nLine = static_cast<int>((Int)pcLayout->GetLogicLineNo());
+	const std::u16string_view text(pDocLine->GetPtr(), static_cast<size_t>(pDocLine->GetLengthWithEOL()));
+	auto& cache = caretColumnCache;
+	// 覚えた文字と今の文字で、先頭から同じ部分の長さ
+	size_t nSame = 0;
+	const bool usable = cache.line == nLine && cache.epoch == layout.GetLayoutEpoch() && cache.layoutXDefault == nLayoutXDefault;
+	if (usable) {
+		const size_t n = std::min(cache.text.size(), text.size());
+		nSame = static_cast<size_t>(std::mismatch(cache.text.begin(), cache.text.begin() + static_cast<std::ptrdiff_t>(n), text.begin()).first - cache.text.begin());
+	}
+	std::vector<CaretColumnCache::RowWidth> newRows;
+	newRows.reserve(rows.size());
+	bool sameSplit = usable;	// ここまでのレイアウト行の分け方が覚えたものと同じ
+	for (size_t i = 0; i < rows.size(); i++) {
+		const CLayout* p = rows[i];
+		CaretColumnCache::RowWidth row{ static_cast<int>((Int)p->GetLogicOffset()), static_cast<int>((Int)p->GetLengthWithoutEOL()),
+			static_cast<int>((Int)p->GetIndent()), 0 };
+		sameSplit = sameSplit && i < cache.rows.size() && cache.rows[i].offset == row.offset
+			&& cache.rows[i].length == row.length && cache.rows[i].indent == row.indent;
+		// 幅は行の中の文字で決まる（次の文字を見る合字・異体字セレクタのために、変わった所から少し離れた行だけ使う）
+		if (sameSplit && static_cast<size_t>(row.offset + row.length) + CARET_COLUMN_CACHE_MARGIN <= nSame) {
+			row.columns = cache.rows[i].columns;
+			caretColumnCacheHits++;
+		} else {
+			row.columns = measure(p);
+		}
+		nPosX += row.columns;
+		newRows.push_back(row);
+	}
+	cache.line = nLine;
+	cache.epoch = layout.GetLayoutEpoch();
+	cache.layoutXDefault = nLayoutXDefault;
+	// 文字を覚え直す（同じ部分はそのまま）
+	if (cache.text.size() != text.size() || nSame < text.size()) {
+		cache.text.resize(text.size());
+		std::copy(text.begin() + static_cast<std::ptrdiff_t>(nSame), text.end(), cache.text.begin() + static_cast<std::ptrdiff_t>(nSame));
+	}
+	cache.rows = std::move(newRows);
+	return nPosX;
+}
+
 CaretStatus Document::GetCaretStatus(const LayoutPosition& caret) const
 {
 	// 原版 CCaret::ShowCaretPosInfo（ステータスバーを表示しているとき）
@@ -1867,15 +1931,7 @@ CaretStatus Document::GetCaretStatus(const LayoutPosition& caret) const
 			y = ptLogic.y;
 			if (pcLayout) {
 				// 新レイアウト桁数を計算(1行のデータが長いと重い)
-				int nPosX = 0;
-				const CLayout* pcLayoutCalc = pcLayout;
-				while (pcLayoutCalc->GetPrevLayout()) {
-					if (pcLayoutCalc->GetLogicOffset() == 0) {
-						break; // 先頭行
-					}
-					pcLayoutCalc = pcLayoutCalc->GetPrevLayout();
-					nPosX += Int((LineIndexToColumn(*pLayoutMgr, pcLayoutCalc, pcLayoutCalc->GetLengthWithoutEOL()) - pcLayoutCalc->GetIndent()) / nLayoutXDefault);
-				}
+				const int nPosX = d.CaretColumnsBefore(pcLayout, nLayoutXDefault);
 				x = nPosX + Int(ptLayout.GetX2() - pcLayout->GetIndent()) / nLayoutXDefault;
 			}
 			else {
@@ -1971,6 +2027,17 @@ std::optional<CharCodes> Document::GetCharCodes(const LayoutPosition& caret) con
 	sStatusbar.m_bDispSPCodepoint = true;
 	codes.codePoint = code(CODE_UNICODE);
 	return codes;
+}
+
+void Document::SetCaretColumnCacheEnabled(bool enabled)
+{
+	m_impl->caretColumnCacheEnabled = enabled;
+	m_impl->caretColumnCache = {};
+}
+
+std::int32_t Document::CaretColumnCacheHits() const
+{
+	return m_impl->caretColumnCacheHits;
 }
 
 void SetLayoutSelfCheck(bool enabled)
