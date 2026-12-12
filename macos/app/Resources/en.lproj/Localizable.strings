@@ -872,3 +872,5 @@
 "ファイルを読み込んでいます…" = "Loading file…";
 "レイアウト情報を作成しています…" = "Building layout…";
 "ファイルを保存しています…" = "Saving file…";
+/* バージョン情報（Mac 版）：Mac 版の作者 */
+"macOS 版: shin" = "macOS port by shin";

@@ -18,6 +18,8 @@ final class AboutPanel: NSObject, NSWindowDelegate {
     /// 原版 S_COPYRIGHT（sakura_rc.rc2）
     static let copyright = "Copyright (C) 1998-2022  by Norio Nakatani & Collaborators"
     static var originalAuthor: String { L10n.tr("原作者: たけ(竹パンダ) さん", comment: "IDD_ABOUT") }
+    /// Mac 版的署名（用户 2026-12-12 要求。原版的版权信息下面一行）
+    static var macPortCredit: String { L10n.tr("macOS 版: shin", comment: "バージョン情報（Mac 版）：Mac 版の作者") }
     static let projectURL = URL(string: "https://sakura-editor.github.io/")!
 
     /// 版本的部分（原版 IDC_EDIT_VER。「情報をコピー」复制这一段）
@@ -167,6 +169,11 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         version.setAccessibilityIdentifier("version")
         let author = NSTextField(labelWithString: Self.originalAuthor)
         let copyright = NSTextField(labelWithString: Self.copyright)
+        copyright.setAccessibilityIdentifier("aboutCopyright")
+        copyright.identifier = NSUserInterfaceItemIdentifier("aboutCopyright")
+        let credit = NSTextField(labelWithString: Self.macPortCredit)
+        credit.setAccessibilityIdentifier("aboutMacPortCredit")
+        credit.identifier = NSUserInterfaceItemIdentifier("aboutMacPortCredit")
         let urlCaption = NSTextField(labelWithString: "Project URL:")
         let urlButton = NSButton(title: Self.projectURL.absoluteString, target: self, action: #selector(openProjectURL(_:)))
         urlButton.isBordered = false
@@ -191,7 +198,7 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         licenses.setAccessibilityIdentifier("showLicenses")
 
         let urlRow = NSStackView(views: [urlCaption, urlButton])
-        let info = NSStackView(views: [version, author, copyright, urlRow])
+        let info = NSStackView(views: [version, author, copyright, credit, urlRow])
         info.orientation = .vertical
         info.alignment = .leading
         info.spacing = 4
