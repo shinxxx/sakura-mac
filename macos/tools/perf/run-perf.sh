@@ -73,7 +73,7 @@ if [ "$BUILD" = 1 ] || [ ! -x "$BIN" ]; then
 fi
 COMMIT=$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)
 [ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null | head -1)" ] && COMMIT="$COMMIT+"
-echo "提交 $COMMIT，$(sysctl -n machdep.cpu.brand_string 2>/dev/null)，macOS $(sw_vers -productVersion 2>/dev/null)" | tee "$OUT/machine.txt"
+echo "提交 ${COMMIT}，$(sysctl -n machdep.cpu.brand_string 2>/dev/null)，macOS $(sw_vers -productVersion 2>/dev/null)" | tee "$OUT/machine.txt"
 
 # 运行一个场面：run 名字 场面 超时秒 [别的参数…]。输出里的 [PERF] 行收进 名字.jsonl
 run() {
@@ -100,7 +100,7 @@ run() {
     grep -a '^\[PERF\] ' "$OUT/$name.log" | sed 's/^\[PERF\] //' >> "$OUT/$name.jsonl"
     # 这一次的输出里有没有做完的记号（.jsonl 是好几次的合计，启动量好几次）
     if ! grep -a '^\[PERF\] ' "$OUT/$name.log" | grep -q '"done":true'; then
-        echo "  $name：没有做完（$OUT/$name.log）"
+        echo "  ${name}：没有做完（$OUT/${name}.log）"
         return 1
     fi
 }
