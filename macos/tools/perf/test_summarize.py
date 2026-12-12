@@ -64,6 +64,85 @@ class SummarizeTest(unittest.TestCase):
             self.assertEqual(again.returncode, 0)
             self.assertIn("| 18.2 |", open(os.path.join(d, "summary.md"), encoding="utf-8").read().split("## 全部结果")[1])
 
+    def test_guard(self):
+        import make_guard
+        results = {
+            "typing.top.char.first": {"unit": "ms", "p50": 5, "p95": 12, "max": 20, "n": 60},
+            "typing.top.char.busy": {"unit": "ms", "p50": 5, "p95": 50, "max": 60, "n": 60},
+            "typing.burst_lost_chars": {"unit": "chars", "value": 0},
+            "startup.window_ready": {"unit": "ms", "value": 330},
+            "startup.settled_at": {"unit": "ms", "value": 1600},
+            "startup.phase.main": {"unit": "ms", "value": 43},
+            "startup.memory": {"unit": "MB", "value": 62},
+            "windows.memory_leftover": {"unit": "MB", "value": -3},
+            "windows.open_max_stall": {"unit": "ms", "value": 40},
+            "idle.front.cpu": {"unit": "%", "value": 0.8},
+            "idle.front.wakeups_per_sec": {"unit": "/s", "value": 5.4},
+            "large1m.lines": {"unit": "lines", "value": 1000000},
+        }
+        goals = {g["match"]: g["limits"] for g in make_guard.make(results)}
+        self.assertEqual(goals, {
+            "typing.top.char.first": {"p50": 10, "p95": 33},
+            "typing.burst_lost_chars": {"value": 0},
+            "startup.window_ready": {"value": 528},
+            "startup.memory": {"value": 93},
+            "windows.memory_leftover": {"value": 30},
+            "windows.open_max_stall": {"value": 90},
+            "idle.front.cpu": {"value": 2.0},
+            "idle.front.wakeups_per_sec": {"value": 14},
+        })
+        # 现状自己一定通过
+        self.assertTrue(all(r[4] for r in summarize.check(results, make_guard.make(results))))
+
+    def test_guard_command_and_retry(self):
+        import make_guard
+        with tempfile.TemporaryDirectory() as d:
+            guard = os.path.join(d, "guard.json")
+            json.dump({"goals": [{"match": "typing.top.char.first", "limits": {"p50": 10, "p95": 33}},
+                                 {"match": "scroll.wheel.first", "limits": {"p50": 20, "p95": 40}},
+                                 {"match": "startup.window_ready", "limits": {"value": 528}}]}, open(guard, "w"))
+            run1 = os.path.join(d, "run1")
+            os.mkdir(run1)
+            self.write(run1, "typing.jsonl", [{"name": "typing.top.char.first", "unit": "ms", "n": 3, "p50": 12, "p95": 20, "max": 40}])
+            self.write(run1, "scroll.jsonl", [{"name": "scroll.wheel.first", "unit": "ms", "n": 3, "p50": 12, "p95": 20, "max": 40}])
+            self.write(run1, "startup.jsonl", [{"name": "startup.window_ready", "unit": "ms", "value": v} for v in (300, 900, 320)])
+            base = [sys.executable, os.path.join(HERE, "summarize.py")]
+            first = subprocess.run(base + [run1, "--guard", guard], capture_output=True, text=True)
+            self.assertEqual(first.returncode, 1)
+            self.assertIn("变慢了：typing.top.char.first p50 = 12（上限 ≤ 10）", first.stdout)
+            failed = os.path.join(run1, "guard-failed.txt")
+            self.assertEqual(open(failed, encoding="utf-8").read(), "typing typing.top.char.first p50\n")
+            self.assertIn("## 回归关卡：4 / 5 项没有变慢", open(os.path.join(run1, "summary.md"), encoding="utf-8").read())
+            # 没有 --guard 时不管
+            self.assertEqual(subprocess.run(base + [run1], capture_output=True).returncode, 0)
+            # 再量一次：只查第一次超过的项目。这次没超过 → 通过（别的项目这次慢了也不算）
+            run2 = os.path.join(d, "run2")
+            os.mkdir(run2)
+            self.write(run2, "typing.jsonl", [{"name": "typing.top.char.first", "unit": "ms", "n": 3, "p50": 6, "p95": 50, "max": 60}])
+            again = subprocess.run(base + [run2, "--guard", guard, "--guard-only", failed], capture_output=True, text=True)
+            self.assertEqual(again.returncode, 0, again.stdout)
+            self.assertIn("回归关卡：1 / 1 项没有变慢", again.stdout)
+            # 又超过 → 变慢了
+            self.write(run2, "typing.jsonl", [{"name": "typing.top.char.first", "unit": "ms", "n": 3, "p50": 16, "p95": 20, "max": 60}])
+            self.assertEqual(subprocess.run(base + [run2, "--guard", guard, "--guard-only", failed], capture_output=True).returncode, 1)
+            # 场面出错（没做完）也不通过
+            self.write(run2, "typing.jsonl", [{"name": "typing.top.char.first", "unit": "ms", "n": 3, "p50": 6, "p95": 20, "max": 60},
+                                              {"error": "timeout"}])
+            self.assertEqual(subprocess.run(base + [run2, "--guard", guard, "--guard-only", failed], capture_output=True).returncode, 1)
+
+    def test_guard_file(self):
+        """仓库里的 guard.json：每一项都有上限，名字在现状（current.json）里都有"""
+        path = os.path.join(HERE, "guard.json")
+        if not os.path.exists(path):
+            self.skipTest("guard.json 还没有")
+        guard = json.load(open(path, encoding="utf-8"))["goals"]
+        current = json.load(open(os.path.join(HERE, "current.json"), encoding="utf-8"))["results"]
+        self.assertGreater(len(guard), 100)
+        for g in guard:
+            self.assertIn(g["match"], current)
+            self.assertTrue(g["limits"])
+        self.assertTrue(all(r[4] for r in summarize.check(current, guard)), "现状自己通过")
+
 
 if __name__ == "__main__":
     unittest.main()
