@@ -23,6 +23,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include <unistd.h>
 
@@ -142,6 +143,29 @@ TEST_F(MacPerfTest, LargeFile)
 		EXPECT_EQ(kLargeLines, layout.start.line);
 		EXPECT_EQ((Position{ kLargeLines + 1, 0 }), doc->LayoutToLogic(doc->LogicToLayout(Position{ kLargeLines + 1, 0 })));
 	});
+
+	// 在文件的中间打字时的访问：每按一键都看最后一行（画面的行数）、第一行，再看光标的行。
+	// 看两头的行不能让下一次找中间的行又从头数十万行（性能第 2 步：CLayoutMgr::SearchLineByLayoutY 的参照缓存）
+	{
+		const int count = doc->LayoutLineCount();
+		const int mid = count / 2;
+		std::vector<Position> starts;	// 中间 51 行、两头的行的开始位置（先取好，下面确认每次都一样）
+		for (int k = 0; k <= 50; ++k) {
+			starts.push_back(doc->GetLayoutLine(mid + k).start);
+		}
+		const Position nearEnd = doc->GetLayoutLine(count - 200).start;
+		Measure("large: 20000 x (last row, first row, caret row in the middle)", 2000, [&] {
+			for (int i = 0; i < 20000; ++i) {
+				const int k = i % 50;
+				ASSERT_EQ(kLargeLines, doc->GetLayoutLine(count - 1).start.line);
+				ASSERT_EQ(starts[k], doc->GetLayoutLine(mid + k).start);
+				ASSERT_EQ(0, doc->GetLayoutLine(0).start.line);
+				ASSERT_EQ(mid + k, doc->LogicToLayout(starts[k]).line);
+				ASSERT_EQ(nearEnd, doc->GetLayoutLine(count - 200).start);
+				ASSERT_EQ(starts[k + 1], doc->GetLayoutLine(mid + k + 1).start);
+			}
+		});
+	}
 
 	// 输入法：文末的位置和全文的下标（每次按键都问）
 	std::int64_t length = 0;
