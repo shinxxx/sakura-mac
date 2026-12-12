@@ -101,13 +101,13 @@ final class MiniMapScrollView: NSScrollView {
     }
 
     /// 文書・設定が変わった（原版 RedrawAllViews・OnChangeSetting）
-    func refresh() {
-        mapView.refresh()
+    func refresh(rowsOnly: Bool = false) {
+        mapView.refresh(rowsOnly: rowsOnly)
     }
 
     /// 作業中のペインがスクロールした・替わった：表示範囲の色の行を描き直す（原版 MiniMapRedraw）
     func pageRangeDidChange() {
-        mapView.needsDisplay = true
+        mapView.pageRangeDidChange()
     }
 
     override func tile() {
@@ -152,6 +152,9 @@ final class MiniMapView: NSView {
             return top..<(top + view.viewRowCount)
         }
         renderer.windowShared = EditorWindowShared()
+        // 大きさが変わっても AppKit に全部を描き直させない（増えた部分・変わった行は自分で描かせる。性能第 6 步）
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
         setAccessibilityIdentifier("miniMapView")
         refresh()
     }
@@ -171,14 +174,218 @@ final class MiniMapView: NSView {
     var scale: CGFloat { miniLineHeight / mainLineHeight }
 
     /// 文書・設定が変わった：描き直し、高さを直す
-    func refresh() {
+    /// rowsOnly：文書だけ変わった（打字など。設定は同じ）。変わった行だけ描き直す
+    func refresh(rowsOnly: Bool = false) {
         renderer.miniMapGutter = 4 / scale	// 原版：ミニマップの左は 4 ドットの余白
+        let oldColors = renderer.colors
         renderer.otherPaneDidChangeContent()
         fitWidth()
         let rows = CGFloat(renderer.displayLineCount + 1)
-        let height = max(enclosingScrollView?.contentSize.height ?? 0, renderer.topMargin * 2 * scale + rows * miniLineHeight)
+        // 高さは整数の点に（性能第 6 步：下の端が点の途中だと、一部だけ描き直したとき最後の点の行が半端に重ね塗りになる）
+        let height = max(enclosingScrollView?.contentSize.height ?? 0, ceil(renderer.topMargin * 2 * scale + rows * miniLineHeight))
+        let oldSize = frame.size
         if frame.height != height { setFrameSize(NSSize(width: frame.width, height: height)) }
-        needsDisplay = true
+        if rowsOnly && EditorTextView.sameColors(oldColors, renderer.colors) {
+            invalidateChangedRows(candidates: nil, oldSize: oldSize)
+        } else {
+            lastPartialRects = nil
+            needsDisplay = true
+        }
+    }
+
+    /// 作業中のペインがスクロールした・替わった：表示範囲の色が変わる行だけ描き直す
+    func pageRangeDidChange() {
+        let new = renderer.miniMapPageRows?() ?? 0..<0
+        let old = notedPageRows
+        notedPageRows = new
+        guard let old else {
+            lastPartialRects = nil
+            needsDisplay = true
+            return
+        }
+        let low = min(old.lowerBound, new.lowerBound), high = max(old.upperBound, new.upperBound)
+        invalidateChangedRows(candidates: low..<max(low, high), oldSize: frame.size)
+    }
+
+    // MARK: - 変わった行だけ描き直す（性能第 6 步）
+    //
+    // 以前は、編集画面が 1 行スクロールするたび・1 字打つたびに、ミニマップの見えている行（200 行ほど）を全部描き直していた
+    // （1 帧 28〜32 ms）。編集画面（EditorTextView の「只重画变了的行」）と同じく、描いた行の摘要（rowSignature）を覚えておき、
+    // 摘要が変わった行だけ描き直す。描き直す範囲は行の上下 1 行ずつ広げた整数の点の長方形（横は全幅）
+
+    /// 切ると毎回全部描き直す（単体テストの対照用）
+    static var partialRedrawEnabled = true
+    /// 描いてある行の摘要（行 → 摘要）
+    private var drawnSignatures: [Int: Int] = [:]
+    /// 描いたが次は必ず描き直す行（摘要のない行・一部だけ描いた行で摘要が違った行）
+    private var drawnStaleRows: Set<Int> = []
+    /// 描いたときの大きさなど（変わったら全部描き直す）
+    private var drawnGeometry: [CGFloat] = []
+    /// 表示範囲（描いたとき・知らされたときの行の範囲を合わせたもの）
+    private var notedPageRows: Range<Int>?
+    /// 全部描き直した回数・最後に描き直させた範囲（nil：全部。単体テスト用）
+    private(set) var fullInvalidationCount = 0
+    private(set) var lastPartialRects: [NSRect]?
+    /// 単体テスト用：この draw で描く範囲（getRectsBeingDrawn の代わり）
+    var drawRectsOverride: [NSRect]?
+
+    override var needsDisplay: Bool {
+        get { super.needsDisplay }
+        set {
+            if newValue {
+                fullInvalidationCount &+= 1
+                drawnSignatures.removeAll(keepingCapacity: true)
+                drawnStaleRows.removeAll(keepingCapacity: true)
+                if partialRectsLog != nil { partialRectsLog = [] }
+            }
+            super.needsDisplay = newValue
+        }
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        let old = frame.size
+        super.setFrameSize(newSize)
+        // 幅が変わったら全部（高さだけなら、増えた部分は invalidateChangedRows が描かせる）
+        if frame.width != old.width { needsDisplay = true }
+    }
+
+    private var geometry: [CGFloat] {
+        [scale, miniLineHeight, bounds.width, renderer.topMargin, renderer.lineHeight, renderer.charWidth, renderer.textOriginX,
+         CGFloat(MiniMapSettings.quality)]
+    }
+
+    /// ミニマップの座標での行の上端
+    private func rowTop(_ r: Int) -> CGFloat { (renderer.topMargin + CGFloat(r) * renderer.lineHeight) * scale }
+
+    /// candidates：調べる行（nil：描いてある見えている行すべて）
+    private func invalidateChangedRows(candidates: Range<Int>?, oldSize: NSSize) {
+        lastPartialRects = nil
+        let visible = visibleRect
+        let lineHeight = renderer.lineHeight
+        guard Self.partialRedrawEnabled, window != nil, lineHeight > 0, scale > 0, geometry == drawnGeometry,
+              visible.height > 0, visible.minY.isFinite, visible.height.isFinite,
+              EditorTextView.backgroundImage(renderer.settings.backgroundImagePath) == nil else {
+            needsDisplay = true
+            return
+        }
+        let visibleFirst = Int(floor((visible.minY / scale - renderer.topMargin) / lineHeight))
+        let visibleLast = Int(ceil((visible.maxY / scale - renderer.topMargin) / lineHeight))
+        let margin = 8
+        let first = visibleFirst - margin, last = visibleLast + margin
+        guard visibleFirst < visibleLast, visibleLast - visibleFirst <= 4096, drawnSignatures.count + drawnStaleRows.count <= 16384 else {
+            needsDisplay = true
+            return
+        }
+        let lineCount = renderer.displayLineCount
+        var rows = Set(drawnStaleRows)
+        var changed = 0
+        if let candidates {
+            for r in candidates {
+                guard let signature = drawnSignatures[r] else { continue }
+                if r < first || r >= last || renderer.rowSignature(r, lineCount: lineCount) != signature {
+                    rows.insert(r)
+                    if r >= visibleFirst && r < visibleLast { changed += 1 }
+                }
+            }
+        } else {
+            for (r, signature) in drawnSignatures {
+                // 見えていない遠くの行：比べないで描き直させる（戻ってきたときに描く）
+                if r < first || r >= last {
+                    rows.insert(r)
+                } else if renderer.rowSignature(r, lineCount: lineCount) != signature {
+                    rows.insert(r)
+                    changed += 1
+                }
+            }
+        }
+        guard changed * 2 <= visibleLast - visibleFirst else {
+            needsDisplay = true
+            return
+        }
+        let sorted = rows.sorted()
+        var rects: [NSRect] = []
+        var i = 0
+        while i < sorted.count {
+            var j = i
+            while j + 1 < sorted.count && sorted[j + 1] <= sorted[j] + 3 { j += 1 }
+            // 上下の行（はみ出した字形）も。整数の点にそろえる（半端な所で切ると、切り口の字の濃さが全部描いたときと変わる）
+            let top = floor(rowTop(sorted[i] - 1)), bottom = ceil(rowTop(sorted[j] + 2))
+            rects.append(NSRect(x: 0, y: top, width: bounds.width, height: bottom - top))
+            // これらの行は描いたときに覚え直す（端が半端で一部だけかかる隣の行は、覚えたまま）
+            for r in (sorted[i] - 1)...(sorted[j] + 1) {
+                drawnSignatures[r] = nil
+                drawnStaleRows.remove(r)
+            }
+            i = j + 1
+        }
+        if frame.height > oldSize.height {
+            rects.append(NSRect(x: 0, y: floor(oldSize.height), width: bounds.width, height: ceil(frame.height) - floor(oldSize.height)))
+        }
+        for rect in rects { setNeedsDisplay(rect) }
+        lastPartialRects = rects
+        if partialRectsLog != nil { partialRectsLog?.append(contentsOf: rects) }
+    }
+
+    /// 単体テスト用：描き直させた範囲をためておく（nil：ためない。全部描き直させたら空に戻す）
+    var partialRectsLog: [NSRect]?
+
+    /// rect にかかる行の範囲
+    private func rowRange(_ rect: NSRect) -> Range<Int>? {
+        let lineHeight = renderer.lineHeight
+        guard lineHeight > 0, scale > 0, rect.minY.isFinite, rect.height.isFinite else { return nil }
+        let first = Int(floor((rect.minY / scale - renderer.topMargin) / lineHeight))
+        let last = Int(ceil((rect.maxY / scale - renderer.topMargin) / lineHeight))
+        guard first < last, last - first <= 16384 else { return nil }
+        return first..<last
+    }
+
+    /// draw の最後：描いた行を覚える
+    private func recordDrawn(_ rects: [NSRect]) {
+        let key = geometry
+        if key != drawnGeometry {
+            drawnGeometry = key
+            drawnSignatures.removeAll()
+            drawnStaleRows.removeAll()
+        }
+        let lineCount = renderer.displayLineCount
+        for rect in rects {
+            guard let range = rowRange(rect) else {
+                // 覚えきれない：次は全部
+                drawnGeometry = []
+                return
+            }
+            let fullWidth = rect.minX <= 0 && rect.maxX >= bounds.width
+            for r in range {
+                let signature = renderer.rowSignature(r, lineCount: lineCount)
+                let whole = fullWidth && rowTop(r) >= rect.minY - 0.01 && rowTop(r + 1) <= rect.maxY + 0.01
+                if whole, let signature {
+                    drawnSignatures[r] = signature
+                    drawnStaleRows.remove(r)
+                } else if signature == nil || (drawnSignatures[r] != nil && drawnSignatures[r] != signature) {
+                    // 摘要のない行、一部だけ描いた行で覚えているのと違う：残りは古いかもしれない。次は必ず描き直す
+                    drawnSignatures[r] = nil
+                    drawnStaleRows.insert(r)
+                }
+                // 覚えていない行の一部だけ描いた：残りはまだ描いていない（見えたときに AppKit が描かせる）
+            }
+        }
+        // 表示範囲：描いたときの範囲も合わせておく（知らされないまま描いたとき）
+        if let live = renderer.miniMapPageRows?() {
+            if let noted = notedPageRows {
+                notedPageRows = min(noted.lowerBound, live.lowerBound)..<max(noted.upperBound, live.upperBound)
+            } else {
+                notedPageRows = live
+            }
+        }
+    }
+
+    private func rectsBeingDrawn(_ dirtyRect: NSRect) -> [NSRect] {
+        if let drawRectsOverride { return drawRectsOverride }
+        var rects: UnsafePointer<NSRect>?
+        var count = 0
+        getRectsBeingDrawn(&rects, count: &count)
+        guard let rects, count > 1, count <= 32 else { return [dirtyRect] }
+        return Array(UnsafeBufferPointer(start: rects, count: count))
     }
 
     func fitWidth() {
@@ -199,9 +406,21 @@ final class MiniMapView: NSView {
             context.setShouldSmoothFonts(false)
         }
         context.scaleBy(x: s, y: s)
-        let rect = NSRect(x: dirtyRect.minX / s, y: dirtyRect.minY / s, width: dirtyRect.width / s, height: dirtyRect.height / s)
-        renderer.drawMiniMap(rect, context: context)
+        // 描く範囲が何個かに分かれているとき（表示範囲の上の端と下の端など）：それぞれにかかる行だけ描く（性能第 6 步）
+        let pieces = rectsBeingDrawn(dirtyRect)
+        for piece in pieces {
+            let rect = NSRect(x: piece.minX / s, y: piece.minY / s, width: piece.width / s, height: piece.height / s)
+            if pieces.count > 1 {
+                context.saveGState()
+                context.clip(to: rect)
+                renderer.drawMiniMap(rect, context: context)
+                context.restoreGState()
+            } else {
+                renderer.drawMiniMap(rect, context: context)
+            }
+        }
         context.restoreGState()
+        recordDrawn(pieces)
     }
 
     /// ミニマップの点 → 画面上の行

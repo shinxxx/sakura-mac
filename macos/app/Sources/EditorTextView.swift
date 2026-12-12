@@ -1149,6 +1149,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 
+    /// 同じ色の CGColor（性能第 6 步：画每一行的每种颜色都要一个，每次新建占了画字时间的一成）
+    static func cgColor(_ rgb: UInt32) -> CGColor {
+        if let cached = cgColors[rgb] { return cached }
+        let color = nsColor(rgb).cgColor
+        if cgColors.count >= 1024 { cgColors.removeAll(keepingCapacity: true) }
+        cgColors[rgb] = color
+        return color
+    }
+    private static var cgColors: [UInt32: CGColor] = [:]
+
     /// 文字的背景色（原版的 m_crBack）
     private var textBack: UInt32 { color(.text).back }
 
@@ -1778,7 +1788,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let first = rowIndex(atY: rect.minY)
         let last = min(displayLineCount, Int((rect.maxY - topMargin) / lineHeight) + 1)
         guard first < last else { return }
-        for r in first..<last {
+        // 上下各多画一行（伸到邻行的字形。画的范围以外的被剪掉：只重画一部分的行时和整个重画时相同。性能第 6 步）
+        for r in max(0, first - 1)..<min(displayLineCount, last + 1) {
             drawRow(r, context: context, minX: rect.minX, maxX: rect.maxX)
         }
     }
@@ -2308,12 +2319,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 groups[rgb, default: ([], [])].1.append(point)
             }
             for (rgb, group) in groups.sorted(by: { $0.key < $1.key }) {
-                context.setFillColor(Self.nsColor(rgb).cgColor)
+                context.setFillColor(Self.cgColor(rgb))
                 CTFontDrawGlyphs(runFont, group.0, group.1, group.0.count, context)
             }
             for item in squeezed {
                 context.saveGState()
-                context.setFillColor(Self.nsColor(item.rgb).cgColor)
+                context.setFillColor(Self.cgColor(item.rgb))
                 context.translateBy(x: item.x, y: 0)
                 context.scaleBy(x: item.scale, y: 1)
                 var glyph = item.glyph
@@ -2523,7 +2534,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         defer {
             // 第 60 步：分割したほかのペイン・ミニマップも新しい文書で描き直す（原版 CEditWnd::RedrawAllViews）
-            if cachesCleared { paneController?.paneContentDidChange(self) }
+            if cachesCleared { paneController?.paneContentDidChange(self, rowsOnly: !redrawAll) }
         }
         let oldColors = colors
         reloadColors()

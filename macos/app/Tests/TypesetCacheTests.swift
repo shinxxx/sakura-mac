@@ -185,6 +185,45 @@ final class TypesetCacheTests: XCTestCase {
         }
     }
 
+    /// ルーラーの数字
+    func testRulerPixelsSameAsOriginalDrawing() throws {
+        let url = workDir.appendingPathComponent("ruler.cpp")
+        try Data(Self.text.utf8).write(to: url)
+        let document = try XCTUnwrap(EditorDocument())
+        XCTAssertEqual(document.open(path: url.path), .success)
+        let controller = EditorWindowController(document: document)
+        defer { controller.window?.orderOut(nil) }
+        controller.window?.setFrame(NSRect(x: 100, y: 100, width: 900, height: 500), display: false)
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        let textView = try XCTUnwrap(controller.textView)
+        let ruler = try XCTUnwrap(textView.rulerView)
+        XCTAssertFalse(ruler.isHidden)
+        func renderRuler(scale: CGFloat) -> [UInt8] {
+            let width = Int((ruler.bounds.width * scale).rounded(.up)), height = Int((ruler.bounds.height * scale).rounded(.up))
+            let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.scaleBy(x: scale, y: scale)
+            context.translateBy(x: 0, y: ruler.bounds.height)
+            context.scaleBy(x: 1, y: -1)
+            ruler.displayIgnoringOpacity(ruler.bounds, in: NSGraphicsContext(cgContext: context, flipped: true))
+            return Array(UnsafeBufferPointer(start: context.data!.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
+        }
+        for (step, x) in [CGFloat(0), 37, 250].enumerated() {
+            textView.scroll(NSPoint(x: x, y: 0))
+            textView.setCaret(EditorPosition(line: 7, column: 3 + step * 4))
+            for scale in [CGFloat(1), 2] {
+                EditorTextView.typesetCacheEnabled = false
+                let original = renderRuler(scale: scale)
+                EditorTextView.typesetCacheEnabled = true
+                EditorTextView.clearTypesetCache()
+                XCTAssertTrue(original.contains { $0 != original[0] })
+                XCTAssertTrue(renderRuler(scale: scale) == original, "横向 \(x)、\(scale) 倍：第一次")
+                XCTAssertTrue(renderRuler(scale: scale) == original, "横向 \(x)、\(scale) 倍：用缓存")
+                XCTAssertGreaterThan(EditorTextView.typesetCacheHits, 0)
+            }
+        }
+    }
+
     // MARK: - 缓存
 
     /// 滚动一行：只有新露出来的行重新排，别的行用缓存
