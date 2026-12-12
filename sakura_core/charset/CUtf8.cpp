@@ -209,7 +209,7 @@ EConvertResult CUtf8::_UnicodeToHex(const WCHAR* cSrc, const int iSLen, WCHAR* p
 	if (IsUTF16High(cSrc[0]) && iSLen >= 2 && IsUTF16Low(cSrc[1])) {
 		cBuff._GetMemory()->SetRawDataHoldBuffer(cSrc, 4);
 	}
-	else if (iSLen >= 3 && IsVariationSelector(cSrc + 1)) {
+	else if (iSLen >= 3 && IsVariationSelector(sakura::wstring_view(cSrc + 1, 2))) {	// Mac 版 性能第 5 步：長さを数えない（CCodeBase::UnicodeToHex と同じ）
 		cBuff._GetMemory()->SetRawDataHoldBuffer(cSrc, sizeof(WCHAR) * 3);
 	}
 	else {

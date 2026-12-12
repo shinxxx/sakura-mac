@@ -859,3 +859,25 @@ TEST_F(MacLayoutTest, CaretColumnCacheMatchesMeasuringFromLineStart)
 	}
 	EXPECT_GT(m_doc->CaretColumnCacheHits(), hitsBefore + 1000);
 }
+
+// 性能第 5 步：光标处文字的代码（状态栏）。异体字选择符的判断只看后面两个字，不再数到行尾；结果不变
+TEST_F(MacLayoutTest, CaretCharCodeWithVariationSelector)
+{
+	// 葛 + 异体字选择符（U+E0100 = DB40 DD00）、普通的字、代理对、行尾前的一两个字
+	SetText(u"\u845B\U000E0100a\U0001F600b\u845B\ncd");
+	const auto codeAt = [&](std::int32_t column) {
+		const LayoutPosition p = m_doc->LogicToLayout(Position{ 0, column });
+		return m_doc->GetCaretStatus(p).charCode;
+	};
+	const Text ivs = codeAt(0);
+	EXPECT_NE(Text::npos, ivs.find(u"845B")) << "异体字：基底字和选择符一起显示";
+	EXPECT_NE(Text::npos, ivs.find(u','));
+	EXPECT_EQ(u"U+0061", codeAt(3));
+	EXPECT_EQ(u"U+1F600", codeAt(4));
+	EXPECT_EQ(u"U+0062", codeAt(6));
+	EXPECT_EQ(u"U+845B", codeAt(7)) << "后面只有换行符：不是异体字";
+	// 文档的最后两个字（后面没有字了）
+	const LayoutPosition last = m_doc->LogicToLayout(Position{ 1, 0 });
+	EXPECT_EQ(u"U+0063", m_doc->GetCaretStatus(last).charCode);
+	EXPECT_EQ(u"U+0064", m_doc->GetCaretStatus(LayoutPosition{ last.line, last.x + m_doc->CharWidth() }).charCode);
+}
