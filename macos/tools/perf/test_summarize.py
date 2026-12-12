@@ -70,6 +70,7 @@ class SummarizeTest(unittest.TestCase):
             "typing.top.char.first": {"unit": "ms", "p50": 5, "p95": 12, "max": 20, "n": 60},
             "typing.top.char.busy": {"unit": "ms", "p50": 5, "p95": 50, "max": 60, "n": 60},
             "typing.burst_lost_chars": {"unit": "chars", "value": 0},
+            "long.middle.undo.first": {"unit": "ms", "p50": 8.5, "p95": 59.6, "max": 59.6, "n": 3},
             "startup.window_ready": {"unit": "ms", "value": 330},
             "startup.settled_at": {"unit": "ms", "value": 1600},
             "startup.phase.main": {"unit": "ms", "value": 43},
@@ -84,6 +85,7 @@ class SummarizeTest(unittest.TestCase):
         self.assertEqual(goals, {
             "typing.top.char.first": {"p50": 10, "p95": 33},
             "typing.burst_lost_chars": {"value": 0},
+            "long.middle.undo.first": {"max": 96},
             "startup.window_ready": {"value": 528},
             "startup.memory": {"value": 93},
             "windows.memory_leftover": {"value": 30},

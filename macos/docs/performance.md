@@ -118,7 +118,7 @@ macos/tools/perf/run-perf.sh --sample startup   # 找慢的地方：每 10 秒�
 - **App**：`macos/tools/perf/run-perf.sh --guard`（或 `macos/tools/run-tests.sh --perf`，全部测试之后接着跑）。
   量完和 [`macos/tools/perf/guard.json`](../tools/perf/guard.json) 比，有超过上限的项目时返回 1。
   上限是「改后」的数字加余量（`make_guard.py` 从 `current.json` 生成）：时间的中间值 1.6 倍或 +5 ms、P95 2 倍或 +10 ms（至少 33 ms）、
-  一次性的时间 1.6 倍或 +30 ms、内存 1.25 倍 +15 MB、CPU 和唤醒 2.5 倍，连续快速打字不丢字。
+  只量了几次的项目（少于 8 次）只查最差的一次（1.6 倍或 +10 ms）、一次性的时间 1.6 倍或 +30 ms、内存 1.25 倍 +15 MB、CPU 和唤醒 2.5 倍，连续快速打字不丢字。
   余量留得宽，抓的是「明显变慢」；超过的场面会自动再量一次，两次都超过才算变慢（一次偶然的慢不算）。
   要在真的 Mac 上跑（上限是按 Apple M1 定的，GitHub CI 的机器速度不稳定）。改动性能的 PR 合并前跑一次，报告里写结果。
 - **核心库**：CI 的 `core-perf-macos` 用 Release 构建跑 `MacPerfTest`，每一项有时间的上限，超过时 CI 失败。

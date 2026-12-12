@@ -72,8 +72,7 @@
   {
    "match": "large1m.head.ime_commit.first",
    "limits": {
-    "p50": 15,
-    "p95": 33
+    "max": 33
    }
   },
   {
@@ -106,8 +105,7 @@
   {
    "match": "large1m.jump_to_line.first",
    "limits": {
-    "p50": 13,
-    "p95": 61
+    "max": 49
    }
   },
   {
@@ -175,8 +173,7 @@
   {
    "match": "large1m.middle.ime_commit.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "max": 33
    }
   },
   {
@@ -309,8 +306,7 @@
   {
    "match": "large1m.tail.ime_commit.first",
    "limits": {
-    "p50": 13,
-    "p95": 33
+    "max": 33
    }
   },
   {
@@ -381,8 +377,7 @@
   {
    "match": "large5m.head.ime_commit.first",
    "limits": {
-    "p50": 13,
-    "p95": 33
+    "max": 33
    }
   },
   {
@@ -415,8 +410,7 @@
   {
    "match": "large5m.jump_to_line.first",
    "limits": {
-    "p50": 13,
-    "p95": 62
+    "max": 50
    }
   },
   {
@@ -484,8 +478,7 @@
   {
    "match": "large5m.middle.ime_commit.first",
    "limits": {
-    "p50": 17,
-    "p95": 33
+    "max": 33
    }
   },
   {
@@ -618,8 +611,7 @@
   {
    "match": "large5m.tail.ime_commit.first",
    "limits": {
-    "p50": 13,
-    "p95": 33
+    "max": 33
    }
   },
   {
@@ -673,8 +665,7 @@
   {
    "match": "long.head.ime_commit.first",
    "limits": {
-    "p50": 116,
-    "p95": 152
+    "max": 122
    }
   },
   {
@@ -687,15 +678,13 @@
   {
    "match": "long.head.newline.first",
    "limits": {
-    "p50": 69,
-    "p95": 89
+    "max": 72
    }
   },
   {
    "match": "long.head.undo.first",
    "limits": {
-    "p50": 69,
-    "p95": 88
+    "max": 71
    }
   },
   {
@@ -735,8 +724,7 @@
   {
    "match": "long.middle.ime_commit.first",
    "limits": {
-    "p50": 135,
-    "p95": 187
+    "max": 150
    }
   },
   {
@@ -749,15 +737,13 @@
   {
    "match": "long.middle.newline.first",
    "limits": {
-    "p50": 83,
-    "p95": 104
+    "max": 83
    }
   },
   {
    "match": "long.middle.undo.first",
    "limits": {
-    "p50": 14,
-    "p95": 120
+    "max": 96
    }
   },
   {
@@ -852,8 +838,7 @@
   {
    "match": "long.tail.ime_commit.first",
    "limits": {
-    "p50": 56,
-    "p95": 235
+    "max": 188
    }
   },
   {
@@ -866,15 +851,13 @@
   {
    "match": "long.tail.newline.first",
    "limits": {
-    "p50": 102,
-    "p95": 156
+    "max": 125
    }
   },
   {
    "match": "long.tail.undo.first",
    "limits": {
-    "p50": 6,
-    "p95": 160
+    "max": 128
    }
   },
   {
@@ -1060,15 +1043,13 @@
   {
    "match": "typing.cut_500_lines.first",
    "limits": {
-    "p50": 23,
-    "p95": 35
+    "max": 33
    }
   },
   {
    "match": "typing.delete_300_lines.first",
    "limits": {
-    "p50": 24,
-    "p95": 33
+    "max": 33
    }
   },
   {
@@ -1204,8 +1185,7 @@
   {
    "match": "typing.paste_300_lines.first",
    "limits": {
-    "p50": 25,
-    "p95": 52
+    "max": 42
    }
   },
   {

@@ -19,6 +19,10 @@ def limits_for(name, r):
     if "p50" in r:
         if name.endswith(".busy"):
             return None  # busy 是 first 的补充，波动大
+        if r.get("n", 0) < 8:
+            # 只量了几次的项目（一行 200 万字的撤销、输入法的确定等）：几次里有快有慢，中间值两次量出来能差好几倍，
+            # 只查最差的一次（1.6 倍或 +10 ms，至少 33 ms）
+            return {"max": math.ceil(max(r["max"] * 1.6, r["max"] + 10, 33))}
         # 中间值：1.6 倍或 +5 ms；P95：2 倍或 +10 ms（至少 33 ms＝两帧）
         return {"p50": math.ceil(max(r["p50"] * 1.6, r["p50"] + 5)),
                 "p95": math.ceil(max(r["p95"] * 2, r["p95"] + 10, 33))}
