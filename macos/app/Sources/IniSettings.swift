@@ -46,7 +46,8 @@ enum Ini {
         /// 一項を変える（sakura.ini のこの項を変えて読み込んだのと同じ。項目がなければ false で何も変えない）
         @discardableResult
         func set(_ key: String, _ value: String) -> Bool {
-            EditorCore.setCommonSetting(value, section: name, key: key)
+            MiniMapSettings.forget()
+            return EditorCore.setCommonSetting(value, section: name, key: key)
         }
 
         @discardableResult

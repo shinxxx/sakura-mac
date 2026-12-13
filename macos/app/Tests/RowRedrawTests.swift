@@ -671,12 +671,50 @@ final class RowRedrawTests: XCTestCase {
                 view.moveToEndOfLine(nil)
                 view.insertText(String(repeating: "wide ", count: 12), replacementRange: notFound)
             }
-            if document.changeCount != changeBefore {
-                XCTAssertGreaterThan(bottom.fullInvalidationCount, otherBefore, "第 \(step) 步：文档变了，下面的ペイン整个重画")
-            }
+            _ = (otherBefore, changeBefore)
             if !refreshAndCompare("第 \(step) 步") { break }
         }
         XCTAssertGreaterThan(resizedWithoutFullRedraw, 5)
+    }
+
+    /// 性能第 8 步：分割窗口里不是作業中的ペイン也只重画变了的行（以前每按一键整个重画）。
+    /// 在上面的ペイン里打字，看下面的ペイン的画面：和整个重画时逐点相同
+    func testSplitOtherPaneRedrawsOnlyChangedRows() throws {
+        let controller = try openController("split-other.cpp")
+        let document = controller.textView.document
+        XCTAssertTrue(CommandTable.perform(EditorTextView.splitVCode, from: controller.textView))
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        let top = controller.panes[0], bottom = controller.panes[2]
+        window.makeFirstResponder(top)
+        top.setCaret(EditorPosition(line: 7, column: 5))
+        top.contentDidChange()
+        view = bottom	// 画面は下のペインを見る
+        resetScreen()
+        var random = Random(state: 47)
+        let typed = ["a", "(", "}", "/", "*", "日", " "]
+        var partialCount = 0, changes = 0
+        for step in 0..<160 {
+            let otherBefore = bottom.fullInvalidationCount
+            let changeBefore = document.changeCount
+            switch random.next(9) {
+            case 0...2: top.insertText(typed[random.next(typed.count)], replacementRange: notFound)
+            case 3: top.insertNewline(nil)
+            case 4: top.deleteBackward(nil)
+            case 5: top.moveDown(nil)
+            case 6: top.undo(nil)
+            case 7: top.moveUp(nil)
+            default:
+                top.moveToEndOfLine(nil)
+                top.insertText(String(repeating: "wide ", count: 12), replacementRange: notFound)
+            }
+            if document.changeCount != changeBefore {
+                changes += 1
+                if bottom.fullInvalidationCount == otherBefore { partialCount += 1 }
+            }
+            if !refreshAndCompare("第 \(step) 步") { break }
+        }
+        XCTAssertGreaterThan(changes, 60)
+        XCTAssertGreaterThan(partialCount * 10, changes * 6, "大部分编辑下面的ペイン只重画变了的行（\(partialCount) / \(changes)）")
     }
 
     /// 窗口的宽度で折り返す：打字・回车・改窗口的大小（宽度变了行会重排）

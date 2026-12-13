@@ -2574,21 +2574,35 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 第 60 步：ほかのペインで文書・排版が変わった（原版 RedrawAllViews：作業中でないペインは Redraw と AdjustScrollBars）。
     /// キャッシュを捨て、大きさを直し、描き直す。スクロールはしない。キャレット・選択の起点は文書の範囲に収める
-    func otherPaneDidChangeContent() {
+    /// 性能第 8 步：rowsOnly（打字など、作業中のペインが変わった行だけ描き直したとき）は、ここも変わった行だけ描き直す
+    /// （4 つに分割していると 1 回の打鍵で 4 画面を全部描き直していた。画面は全部描き直したときと同じ）
+    func otherPaneDidChangeContent(rowsOnly: Bool = false) {
         rowCache.removeAll()
         searchState.markCache.removeAll()
         syntaxCache.removeAll()
         caretRowCache = nil
         cachedChangeCount = document.changeCount
         settings = document.viewSettings
+        let oldColors = colors
         reloadColors()
         caret = clamped(caret)
         if let anchor = selectionAnchor { selectionAnchor = clamped(anchor) }
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
         updateRuler()
+        let oldSize = frame.size
+        let partial = rowsOnly && Self.partialRedrawEnabled
+        keepsContentOnResize = partial
         fitFrameToContent()
+        keepsContentOnResize = false
         bracketHighlightDirty = true
-        needsDisplay = true
+        let rewrapped = settings.wrapMethod == .windowWidth && frame.size.width != oldSize.width
+        if !partial || rewrapped || !Self.sameColors(oldColors, colors) {
+            lastRedrawnRows = nil
+            lastRedrawRects = nil
+            needsDisplay = true
+        } else {
+            invalidateChangedRows(oldSize: oldSize)
+        }
     }
 
     /// 文書の大きさと見えている大きさから frame を決める（見えている方が大きければ見えている大きさまで広げる）

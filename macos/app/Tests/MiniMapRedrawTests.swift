@@ -28,6 +28,7 @@ final class MiniMapRedrawTests: XCTestCase {
         _ = EditorCore.setCommonSetting("0", section: "Common", key: "bDispMiniMap")
         _ = EditorCore.setCommonSetting("150", section: "Common", key: "nMiniMapWidth")
         _ = EditorCore.setCommonSetting("-2", section: "Common", key: "nMiniMapFontSize")
+        MiniMapSettings.forget()
         workDir = FileManager.default.temporaryDirectory.appendingPathComponent("minimap-redraw-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
         MiniMapView.partialRedrawEnabled = true
@@ -42,6 +43,7 @@ final class MiniMapRedrawTests: XCTestCase {
         for (key, value) in savedSettings {
             _ = EditorCore.setCommonSetting(value, section: "Common", key: key)
         }
+        MiniMapSettings.forget()
         try? FileManager.default.removeItem(at: workDir)
     }
 
@@ -264,6 +266,39 @@ final class MiniMapRedrawTests: XCTestCase {
     }
 
     /// 設定（色）が変わったら全部描き直す
+    /// 性能第 8 步：ミニマップの三つの設定は実行ループの一回りに一度だけ読む（1 行ごとに読まない）。
+    /// 設定を変えたらその場で新しい値になる。次の回りでは読み直す
+    func testSettingsAreReadOncePerRunLoopTurn() throws {
+        try open()
+        MiniMapSettings.forget()
+        let before = MiniMapSettings.readCountForTesting
+        map.setNeedsDisplay(map.bounds)
+        map.displayIfNeeded()
+        refreshAndCompare("設定を覚えたまま")
+        for _ in 0..<100 {
+            XCTAssertEqual(MiniMapSettings.fontSize, 2)
+            XCTAssertEqual(MiniMapSettings.width, 150)
+            XCTAssertEqual(MiniMapSettings.quality, 3)
+        }
+        XCTAssertEqual(MiniMapSettings.readCountForTesting, before + 1)
+        // 変えたらすぐ新しい値
+        XCTAssertTrue(Ini.common.set("nMiniMapFontSize", "-4"))
+        XCTAssertEqual(MiniMapSettings.fontSize, 4)
+        XCTAssertEqual(MiniMapSettings.readCountForTesting, before + 2)
+        XCTAssertTrue(Ini.common.set("nMiniMapFontSize", "-2"))
+        XCTAssertEqual(MiniMapSettings.fontSize, 2)
+        // 共通設定の変更の通知でも忘れる
+        // （通知を受けた画面がその場で読み直すこともあるので、回数は「増えた」で見る）
+        let beforeNotify = MiniMapSettings.readCountForTesting
+        NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        XCTAssertEqual(MiniMapSettings.fontSize, 2)
+        XCTAssertGreaterThan(MiniMapSettings.readCountForTesting, beforeNotify)
+        // 次の回りでは読み直す（Ini を通さずに変えた場合もここで追いつく）
+        _ = EditorCore.setCommonSetting("-3", section: "Common", key: "nMiniMapFontSize")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(MiniMapSettings.fontSize, 3)
+    }
+
     func testSettingChangeRedrawsEverything() throws {
         try open()
         let before = map.fullInvalidationCount
