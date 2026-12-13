@@ -326,6 +326,10 @@ final class FileSafetyAgent: NSObject {
         // シート・モーダルの対話框の間は保存しない（閉じた後で保存する）
         let window = document.windowControllers.first?.window
         if window?.attachedSheet != nil || NSApp.modalWindow != nil { return }
+        // 性能第 10 步：どれかの文書の保存の書き出しが別のスレッドで進んでいる間は、どの文書も自動保存しない
+        // （終わった後の次の機会に確かめる）。保存の中でもう一つの保存を始めない：後に回した入力の順番を守る
+        // 保存の後始末がまだ終わっていない間・後に回した入力を配っている途中も同じ
+        if LongOperationProgress.isWritingInBackground || LongOperationProgress.isHoldingInput { return }
         guard autoSaveTimer.checkAction() else { return }
         guard document.editor.isModified else { return }	// ここでは，「無変更でも保存」は無視する
         guard document.fileURL != nil else { return }		// まだファイル名が設定されていなければ保存しない
@@ -438,10 +442,12 @@ extension SakuraDocument {
     /// 自動保存の上書き保存（「上書き保存」と同じ：NSDocument の保存。保存前の確認・バックアップも同じ）
     func saveForAutoSave(_ completion: @escaping () -> Void) {
         autoSaveCompletions.append(completion)
+        saveAllowsOtherWindowInput = true	// 性能第 10 步：自動保存の書き出しの間、ほかの文書で打っている文字を止めない
         save(withDelegate: self, didSave: #selector(document(_:didAutoSave:contextInfo:)), contextInfo: nil)
     }
 
     @objc private func document(_ document: NSDocument, didAutoSave didSave: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        saveAllowsOtherWindowInput = false
         let completions = autoSaveCompletions
         autoSaveCompletions = []
         completions.forEach { $0() }

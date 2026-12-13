@@ -72,6 +72,11 @@ final class SakuraDocument: NSDocument {
     private var saveAccessory: FileDialogAccessory?
     /// 下一次写出用的设置（保存前的检查之后决定）。没有时沿用现在的编码和 BOM，不转换换行符
     var nextSaveSettings: SaveSettings?
+    /// 性能第 10 步：writeSafely の途中の進捗（書き出しを別のスレッドに渡している間は isWritingInBackground）
+    private var writingProgress: LongOperationProgress?
+    /// 性能第 10 步：次の保存は、書き出しの間ほかの文書の編集画面で文字を打てる（上書き保存の命令・自動保存が立てる。
+    /// 閉じる前の確認・終了・マクロ等から始まった保存では立てない：後ろに別の処理が続く）
+    var saveAllowsOtherWindowInput = false
     /// 第 55 步：宏 FileSaveAs で保存するときの設定（保存のダイアログを出さない。MacroFileCommands.swift）
     var macroSaveSettings: SaveSettings?
 
@@ -200,6 +205,10 @@ final class SakuraDocument: NSDocument {
     /// 保存（对话框关闭后、或者上書き保存时）。先做原版的保存前检查（CCodeChecker::OnCheckSave），用户同意后再写出
     override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
                        completionHandler: @escaping (Error?) -> Void) {
+        // 性能第 10 步：どれかの文書の保存の書き出しが別のスレッドで進んでいる間に保存が始まった（その間のタイマーなどから。
+        // 入力は後に回しているので、ふつうは起きない）：書き終わるのを待ってから始める。
+        // 書いている途中のファイルをバックアップしたり、同じファイルを 2 つの保存が同時に書いたりしない
+        if LongOperationProgress.isWritingInBackground { LongOperationProgress.waitForBackgroundWork() }
         // 第 58 步：ビューモードでは同じファイルに保存しない（原版 CSaveAgent::OnCheckSave → STR_SAVEAGENT_VIEW_FILE）
         if editor.viewMode, let fileURL, Self.encodingKey(fileURL) == Self.encodingKey(url) {
             NSSound.beep()
@@ -231,7 +240,11 @@ final class SakuraDocument: NSDocument {
             let overwrite = fileURL.map { Self.encodingKey($0) == Self.encodingKey(url) } ?? false
             fileSafety.beforeSave()
             syncFileModificationDate()
+            // 性能第 10 步：書き出しの間に後へ回した入力（この文書に打った字・命令など）は、いちばん外側の保存の後始末が
+            // 全部終わってから順番に配る（LongOperationProgress.beginHold / endHold）
+            LongOperationProgress.beginHold()
             writeConfirmed(to: url, ofType: typeName, for: saveOperation) { [self] error in
+                defer { LongOperationProgress.endHold() }
                 nextSaveSettings = nil
                 fileSafety.afterSave(succeeded: error == nil, overwrite: overwrite, url: url)
                 if error == nil {
@@ -282,6 +295,9 @@ final class SakuraDocument: NSDocument {
         super.save(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
     }
 
+    /// 性能第 10 步：保存的写出正在别的线程做（期间这个文档不能编辑：输入留到保存完；自动保存跳过）
+    var isWritingInBackground: Bool { writingProgress?.isRunningInBackground ?? false }
+
     /// 这个文档已经在窗口里时的进度（性能第 5 步）：小窗口出在文档的窗口中间，期间只处理小窗口的输入
     func progress(_ title: String, cancellable: Bool) -> LongOperationProgress {
         LongOperationProgress(title: title, cancellable: cancellable, policy: .panelOnly,
@@ -292,8 +308,28 @@ final class SakuraDocument: NSDocument {
     override func writeSafely(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType) throws {
         let settings = nextSaveSettings ?? currentSaveSettings
         let save = { self.editor.save(to: url.path, encoding: settings.encoding, bom: settings.bom, eol: settings.eol) }
-        // 性能第 5 步：大文件显示进度（写到一半不能停，没有取消）
-        let result = Thread.isMainThread ? editor.withProgress(progress(url.lastPathComponent, cancellable: false), save) : save()
+        // 性能第 5 步：大文件显示进度（写到一半不能停，没有取消）。
+        // 性能第 10 步：写出超过 50 ms 时剩下的在别的线程做，别的窗口照常使用；这个文档的输入留到保存完（LongOperationProgress.runInBackground）。
+        // 已经有保存在别的线程写（不会有：那期间的输入都留着、自动保存推迟）时不再交给别的线程：等它写完，当场写
+        let result: EditorResult
+        if Thread.isMainThread, !LongOperationProgress.isWritingInBackground, !LongOperationProgress.isReplayingHeldInput {
+            let progress = LongOperationProgress(title: url.lastPathComponent, cancellable: false, policy: .otherWindows,
+                                                 parent: editorWindowController?.window)
+            progress.savingDocument = self
+            progress.allowsOtherWindowInput = saveAllowsOtherWindowInput
+            saveAllowsOtherWindowInput = false
+            writingProgress = progress
+            defer { writingProgress = nil }
+            result = editor.withBackgroundSave(progress, save)
+        } else {
+            // どれかの文書の書き出しが別のスレッドで進んでいる（その間のタイマーなどから保存が始まった）：
+            // 書き終わるのを待ってから、その場で書く（2 つの保存を同時に書かない。同じファイルへの保存でも壊れない）
+            LongOperationProgress.waitForBackgroundWork()
+            let handler = editor.backgroundSaveHandler
+            editor.backgroundSaveHandler = nil
+            defer { editor.backgroundSaveHandler = handler }
+            result = save()
+        }
         if settings.eol != EditorEol.none {
             // 换行符统一了：画面重新排版
             for case let controller as EditorWindowController in windowControllers {
@@ -478,6 +514,7 @@ final class SakuraDocument: NSDocument {
 
     /// Grep 中は閉じられない（原版 CGrepAgent::OnBeforeClose「Grepの処理中です。」）
     override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        saveAllowsOtherWindowInput = false	// 性能第 10 步：閉じる前の保存の間はほかの窓口の入力も後に回す
         // 確認・メッセージは窓口の上に出る：別のデスクトップにあっても見えるように、先に今のデスクトップへ（WindowToUser.swift）
         if grepRunner != nil || isDocumentEdited {
             windowControllers.first?.window?.bringToUser()
@@ -515,6 +552,7 @@ final class SakuraDocument: NSDocument {
     /// 第 58 步：ビューモードでは上書き保存は何もしない（原版 HandleCommand → IsFuncEnable の F_FILESAVE）
     override func save(_ sender: Any?) {
         if editor.viewMode { return }
+        saveAllowsOtherWindowInput = true	// 性能第 10 步
         super.save(sender)
     }
 

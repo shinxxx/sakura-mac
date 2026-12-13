@@ -516,6 +516,16 @@ struct SaveOptions {
 		进度（性能第 5 步）。写到一半停下文件会坏，所以不能取消：回调的返回值不用。
 	*/
 	ProgressCallback progress = nullptr;
+	/*!
+		性能第 10 步：写出（编码转换 + 写文件）超过 backgroundAfterMs 毫秒还没做完时，剩下的部分交给它，让它在别的线程做。
+		work 做完以后才可以返回；等的期间调用方可以处理界面的事件（别的窗口照常使用），percent() 随时可以调用（0〜100，哪个线程都可以）。
+		work 只读这个文档的行数据：期间不要改这个文档（万一改了，那次修改会等 work 做完才进行，保存后文档仍然是「已修改」；
+		万一清空了・打开了别的文件，那一步也等 work 做完才进行，SaveAs 返回 Result::Failed，文件信息和修改标记不动）。
+		期间不可以销毁这个文档。work 可以复制；background 返回以后再调用它的复制什么也不做（没等 work 做完就返回时，SaveAs 自己等它做完）。
+		写出的字节和不交出去时完全相同。没有设置时和以前一样在调用的线程一口气写完。交出去以后不再调用 progress。
+	*/
+	std::function<void(const std::function<void()>& work, const std::function<int()>& percent)> background = nullptr;
+	int backgroundAfterMs = 50;
 };
 
 /*!

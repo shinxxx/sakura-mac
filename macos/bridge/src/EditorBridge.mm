@@ -2342,14 +2342,46 @@ static std::atomic<NSInteger> g_documentAliveCount{0};
 	options.bom = (bom == YES);
 	options.eol = static_cast<core::Eol>(eol);
 	options.progress = [self coreProgress];
-	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
+	[self setBackgroundSave:options];
+	// 保存的写出交给别的线程、主线程处理事件的期间，这个对象（和核心库的文档）不能被释放
+	__attribute__((objc_precise_lifetime)) ECDocument *keepAlive = self;
+	return FromCore(keepAlive->_doc->SaveAs(ToText(DocumentPath(path)), options));
 }
 
 - (ECResult)saveToPath:(NSString *)path
 {
 	core::SaveOptions options;
 	options.progress = [self coreProgress];
-	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
+	[self setBackgroundSave:options];
+	// 保存的写出交给别的线程、主线程处理事件的期间，这个对象（和核心库的文档）不能被释放
+	__attribute__((objc_precise_lifetime)) ECDocument *keepAlive = self;
+	return FromCore(keepAlive->_doc->SaveAs(ToText(DocumentPath(path)), options));
+}
+
+static NSInteger g_backgroundSaveAfterMs = 50;
+
++ (NSInteger)backgroundSaveAfterMs
+{
+	return g_backgroundSaveAfterMs;
+}
+
++ (void)setBackgroundSaveAfterMs:(NSInteger)value
+{
+	g_backgroundSaveAfterMs = value;
+}
+
+//! backgroundSaveHandler → 核心库的 SaveOptions::background（没有设置时不交出去）
+- (void)setBackgroundSave:(core::SaveOptions&)options
+{
+	void (^handler)(void (^)(void), NSInteger (^)(void)) = self.backgroundSaveHandler;
+	if (!handler) return;
+	options.backgroundAfterMs = static_cast<int>(g_backgroundSaveAfterMs);
+	options.background = [handler](const std::function<void()>& work, const std::function<int()>& percent) {
+		// 复制一份交给 block：handler 返回以后（例如只排了队还没有跑）再调用也安全（那时什么也不做）
+		const std::function<void()> workCopy = work;
+		const std::function<int()> percentCopy = percent;
+		handler(^{ workCopy(); }, ^NSInteger { return percentCopy(); });
+	};
 }
 
 //! progressHandler → 核心库的回调（没有设置时是空的）
