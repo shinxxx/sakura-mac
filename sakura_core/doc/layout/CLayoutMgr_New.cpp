@@ -349,7 +349,7 @@ void CLayoutMgr::ClearLayoutLineWidth( void )
 	CLayout* pLayout = m_pLayoutTop;
 
 	while( pLayout ){
-		pLayout->m_nLayoutWidth = 0;			// レイアウト行長をクリア
+		pLayout->SetLayoutWidth( CLayoutInt(0) );	// レイアウト行長をクリア（ブロックの最大幅も調べ直しにする）
 		pLayout = pLayout->GetNextLayout();		// 次のレイアウト行のデータ
 	}
 	WidthCountClear();
@@ -439,6 +439,37 @@ bool CLayoutMgr::CalculateTextWidthAllFast( CLayoutInt* pnMaxLen, CLayoutInt* pn
 			s_nWidthFastScan++;
 			return true;
 		}
+	}
+
+	// Mac 版 性能第 8 步：ブロックごとの最大幅を覚えておき、その幅の行がないブロックは飛ばす。
+	// （行番号の入った 100 万行のファイルでは最大幅の行が末尾近くにあり、先頭近くの最大幅の行を編集するたびに
+	//   全部の行を見ていた：100 万行で 20 ms、500 万行で 44 ms。見つける行は下の走査と同じ「先頭から最初の行」）
+	if( m_pBlockTop != nullptr ){
+		CLayoutInt nBlockTop(0);
+		for( SLayoutBlock* pBlock = m_pBlockTop; pBlock; nBlockTop += CLayoutInt(pBlock->nCount), pBlock = pBlock->pNext ){
+			if( pBlock->nMaxWidth < 0 ){
+				int nMax = 0;
+				const CLayout* p = pBlock->pFirst;
+				for( int k = 0; k < pBlock->nCount && p; k++, p = p->GetNextLayout() ){
+					if( nMax < (Int)p->GetLayoutWidth() ) nMax = (Int)p->GetLayoutWidth();
+				}
+				pBlock->nMaxWidth = nMax;
+				s_nWidthFullScan += pBlock->nCount;
+			}
+			if( bOver ? pBlock->nMaxWidth < nLimit : pBlock->nMaxWidth != nWidest ) continue;
+			CLayoutInt i = nBlockTop;
+			const CLayout* p = pBlock->pFirst;
+			for( int k = 0; k < pBlock->nCount && p; k++, p = p->GetNextLayout(), i++ ){
+				const int w = (Int)p->GetLayoutWidth();
+				if( bOver ? w >= nLimit : w == nWidest ){
+					*pnMaxLen = CLayoutInt(w);
+					*pnMaxLineNum = i;
+					s_nWidthFastScan++;
+					return true;
+				}
+			}
+		}
+		// 見つからなかった（ブロックに入っていない行がある等）：下の走査に任せる
 	}
 
 	// 先頭から、最初に見つかったところまで

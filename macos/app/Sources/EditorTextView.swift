@@ -253,7 +253,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         typesetCacheMisses += 1
         let key = attributed.copy() as! NSAttributedString	// 调用方的是可变的
         let line = CTLineCreateWithAttributedString(key)
-        if typesetCache.count >= typesetCacheLimit { typesetCache.removeAll(keepingCapacity: true) }
+        // 满了：丢掉两行再放（性能第 8 步）。以前整个清空，一次要释放 4096 个 CTLine（约 13 ms：
+        // 跳到指定行、翻页的那一帧正好碰上时超过一帧），而且清空后画面上的行全部要重新排
+        while typesetCache.count >= typesetCacheLimit {
+            typesetCache.remove(at: typesetCache.startIndex)
+            guard typesetCache.count > 0 else { break }
+            typesetCache.remove(at: typesetCache.startIndex)
+        }
         typesetCache[key] = line
         return line
     }

@@ -462,6 +462,88 @@ TEST_F(MacLayoutTest, MaxWidthFastPathMatchesFullScan)
 	EXPECT_GT(after.fastScans, before.fastScans + 50) << "编辑最宽的行时用了快速方法";
 }
 
+// 性能第 8 步：最宽的行在文件的后面时（带行号的大文件），编辑前面的最宽的行不再从头看到那一行：
+// 按块记着最宽的宽度，没有那个宽度的块跳过去。结果和全部行都看一遍的相同（自检开着：不一样时 mismatches 增加）
+TEST_F(MacLayoutTest, MaxWidthSkipsBlocksWithoutTheWidestLine)
+{
+	SetLayoutSelfCheck(true);
+	const LayoutSelfCheckResult before = LayoutSelfCheck();
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+	const int kLines = 12000;	// 6 个块以上
+	Text text;
+	for (int i = 0; i < kLines; i++) {
+		// 第 5 行和第 11000 行最宽（一样宽），别的行短
+		text += (i == 5 || i == 11000) ? Text(60, u'w') : Text(10 + i % 7, u'a');
+		text += u"\n";
+	}
+	SetText(text);
+	const std::int32_t wide = m_doc->LayoutWidth();
+	std::int32_t blocks = 0;
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	ASSERT_GE(blocks, 6);
+
+	// 在第 5 行（最宽的行）的中间回车再撤销：最宽的变成第 11000 行，再变回来
+	const LayoutSelfCheckResult warm = LayoutSelfCheck();
+	for (int step = 0; step < 200; step++) {
+		ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { 5, 30 }, { 5, 30 } }, u"\n"));
+		ASSERT_EQ(wide, m_doc->LayoutWidth()) << "step " << step;
+		ASSERT_EQ(Result::Ok, m_doc->Undo());
+		ASSERT_EQ(wide, m_doc->LayoutWidth()) << "step " << step;
+	}
+	const LayoutSelfCheckResult afterHead = LayoutSelfCheck();
+	// 每次只重看编辑过的那个块（第一次要把每个块看一遍）
+	EXPECT_LT(afterHead.scannedLines - warm.scannedLines, kLines + 400 * 2100) << "不是每次都看全部的行";
+	EXPECT_LT(afterHead.scannedLines - warm.scannedLines, 400 * kLines / 4);
+
+	// 到处编辑：打字、回车、删行、把后面那行最宽的缩短・加宽、撤销
+	std::uint32_t seed = 777;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	int edits = 0;	// 这一段里做了的编辑（撤销不撤到这一段以前）
+	for (int step = 0; step < 600; step++) {
+		const std::int32_t lines = m_doc->LineCount();
+		const std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines)));
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		switch (rnd(8)) {
+		case 0: case 1:
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, 0 }, { line, 0 } }, Text(1 + rnd(70), u'x')));
+			break;
+		case 2:
+			if (len > 2) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, 0 }, { line, len / 2 } }, u""));
+			break;
+		case 3:
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, len / 2 }, { line, len / 2 } }, u"\n")) << "step " << step << " line " << line << " len " << len << " lines " << lines;
+			break;
+		case 4:
+			if (line + 40 < lines) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, 0 }, { line + 1 + static_cast<std::int32_t>(rnd(30)), 0 } }, u""));
+			break;
+		case 5: {	// 贴进很多行（块会分开）
+			Text many;
+			for (int k = 0; k < 300; k++) many += Text(rnd(50) == 0 ? 80 + rnd(10) : 5 + rnd(20), u'p') + u"\n";
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, 0 }, { line, 0 } }, many));
+			break;
+		}
+		default:
+			if (edits > 0 && m_doc->CanUndo()) {
+				ASSERT_EQ(Result::Ok, m_doc->Undo());
+				edits -= 2;
+			}
+			break;
+		}
+		edits++;
+		if (step % 40 == 0 || step > 580) {
+			ASSERT_EQ(FreshNoWrapWidth(m_doc->GetText()), m_doc->LayoutWidth()) << "step " << step;
+		}
+	}
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	const LayoutSelfCheckResult after = LayoutSelfCheck();
+	SetLayoutSelfCheck(false);
+	EXPECT_EQ(before.mismatches, after.mismatches);
+	EXPECT_EQ(before.fallbacks, after.fallbacks);
+}
+
 TEST_F(MacLayoutTest, MaxWidthAfterWrapChangesAndClear)
 {
 	SetLayoutSelfCheck(true);

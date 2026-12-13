@@ -136,6 +136,7 @@ void CLayoutMgr::BlockLink( CLayout* pLayout )
 	pLayout->m_pBlock = pBlock;
 	pLayout->m_ptLogicPos.y = nLineNo - pBlock->nLineOffset;
 	pBlock->nCount++;
+	pBlock->nMaxWidth = -1;
 
 	if( pBlock->nCount > LAYOUT_BLOCK_MAX ){
 		// 半分に分ける（後ろ半分を新しいブロックへ。ずれは同じなので覚えている値はそのまま）
@@ -162,6 +163,7 @@ void CLayoutMgr::BlockUnlink( CLayout* pLayout )
 	if( !pBlock ) return;
 	pLayout->m_ptLogicPos.y += pBlock->nLineOffset;
 	pLayout->m_pBlock = nullptr;
+	pBlock->nMaxWidth = -1;
 	if( --pBlock->nCount <= 0 ){
 		if( pBlock->pPrev ) pBlock->pPrev->pNext = pBlock->pNext; else m_pBlockTop = pBlock->pNext;
 		if( pBlock->pNext ) pBlock->pNext->pPrev = pBlock->pPrev; else m_pBlockBot = pBlock->pPrev;

@@ -275,5 +275,18 @@ final class TypesetCacheTests: XCTestCase {
         }
         XCTAssertEqual(EditorTextView.typesetCacheMisses - before, 10_000)
         XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
+        // 性能第 8 步：满了以后只丢掉几行，不整个清空（以前清空的那一帧要释放 4096 个 CTLine）
+        XCTAssertGreaterThan(EditorTextView.typesetCacheCountForTesting, 4000)
+        // 满了以后新放进去的行还能拿到同一个（没有被自己挤掉）
+        let fresh = NSAttributedString(string: "fresh line", attributes: EditorTextView.textAttributes(menlo, language: "ja"))
+        let line = EditorTextView.typesetLine(fresh)
+        XCTAssertTrue(EditorTextView.typesetLine(fresh) === line)
+        // 放进一行的时间不随缓存的大小变长（丢掉的是表里的头几行，不是整个表）
+        let start = CFAbsoluteTimeGetCurrent()
+        for i in 0..<2_000 {
+            _ = EditorTextView.typesetLine(NSAttributedString(string: "more \(i)", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
+        }
+        XCTAssertLessThan(CFAbsoluteTimeGetCurrent() - start, 2.0)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
     }
 }
