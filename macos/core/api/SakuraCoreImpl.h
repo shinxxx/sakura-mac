@@ -92,7 +92,9 @@
 #include <cstring>
 #include <array>
 #include <atomic>
+#include <condition_variable>
 #include <limits>
+#include <mutex>
 #include <type_traits>
 #include <utility>
 
@@ -390,6 +392,7 @@ struct Document::Impl {
 	*/
 	CLogicPoint ReplaceRaw(const CLogicRange& range, COpeLineData* pInsData, COpeLineData* pDeleted, int nDelSeq, int* pnInsSeq)
 	{
+		WaitForBackgroundWrite();
 		// 性能第 9 步：すべて置換の途中は行のデータだけ書き換える（レイアウトは最後に 1 回作り直す）
 		if (bulkTrack && !bulkGaveUp) {
 			// 元の処理は削除範囲と置換後の位置をレイアウト位置にしてから論理位置に戻す（位置が少し動くことがある）。
@@ -443,6 +446,26 @@ struct Document::Impl {
 		CLogicPoint ptNew;
 		layout.LayoutToLogic(arg.ptLayoutNew, &ptNew);
 		return ptNew;
+	}
+
+	// -----------------------------------------------------------------------
+	// 性能第 10 步：保存の書き出しを別のスレッドでする（SaveOptions::background）。
+	// 別のスレッドは行のデータを読むだけ。その間に行のデータを変える処理（ReplaceRaw・ClearDocument・破棄）は
+	// 書き出しが終わるまで待つ（界面層は書き出しの間この文書を編集させないので、ふつうは起きない。念のための守り）
+
+	std::mutex backgroundWriteMutex;
+	std::condition_variable backgroundWriteDone;
+	bool backgroundWriting = false;				//!< 別のスレッドが書き出している（backgroundWriteMutex で守る）
+	bool backgroundSaveActive = false;			//!< SaveAs が書き出しを別のスレッドに渡して待っている（文書を使うスレッドだけが読み書きする）
+	bool changedDuringBackgroundWrite = false;	//!< その間に変更した：保存の後も「変更あり」のまま
+
+	//! @param bChanging 行のデータを変えるために待つ（SaveAs 自身が終わりを待つときは false）
+	void WaitForBackgroundWrite(bool bChanging = true)
+	{
+		if (bChanging && backgroundSaveActive) changedDuringBackgroundWrite = true;
+		std::unique_lock<std::mutex> lock(backgroundWriteMutex);
+		if (!backgroundWriting) return;
+		backgroundWriteDone.wait(lock, [this] { return !backgroundWriting; });
 	}
 
 	// -----------------------------------------------------------------------
@@ -683,6 +706,7 @@ struct Document::Impl {
 
 	void ClearDocument()
 	{
+		WaitForBackgroundWrite();
 		if (pOpeBlk) {
 			delete pOpeBlk;
 			pOpeBlk = nullptr;

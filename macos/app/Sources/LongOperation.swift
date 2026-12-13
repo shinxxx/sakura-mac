@@ -19,11 +19,15 @@ import EditorBridge
 ///     给别的窗口打的字、⌘W、⌘S 会落到新文档上），原来的窗口已经关了就丢掉；鼠标等别的事件按顺序放回队列的最前面
 ///   - `.panelOnly`（正在操作的文档已经在窗口里：改折り返し、保存、读进现有的窗口）：只处理这个小窗口的输入，
 ///     别的窗口的输入丢掉（和「置換中」ReplaceRunningPanel 相同。文档在操作的中途，不能画也不能编辑）
+///   - `.otherWindows`（性能第 10 步：保存。写出在别的线程做，只读这个文档的行数据）：别的窗口照常显示、滚动，
+///     别的文档的编辑画面里可以打字、移动光标、用鼠标选择；这个文档的输入和别的输入（菜单、快捷键的命令、别的种类的窗口等）
+///     留着，保存完以后按顺序补上。见 `runInBackground`
 /// - 操作中退出 App：先取消（能取消的），等操作结束后再退出
 final class LongOperationProgress: NSObject {
     enum EventPolicy {
         case allWindows
         case panelOnly
+        case otherWindows
     }
 
     /// 出窗口之前的秒数（测试里是 0）
@@ -49,33 +53,67 @@ final class LongOperationProgress: NSObject {
     /// 正在读的文件（同一个文件不重复打开）
     static var loadingPaths: Set<String> = []
 
-    private static let userInputTypes: Set<NSEvent.EventType> = [
+    fileprivate static let userInputTypes: Set<NSEvent.EventType> = [
         .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
         .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .mouseMoved, .mouseEntered, .mouseExited,
         .scrollWheel, .keyDown, .keyUp, .flagsChanged, .magnify, .swipe, .rotate, .gesture, .beginGesture, .endGesture,
         .smartMagnify, .pressure, .directTouch, .tabletPoint, .tabletProximity, .cursorUpdate,
     ]
 
+    // 性能第 10 步（runInBackground）
+    /// 别的线程里 work 之前等的秒数（测试用：让保存慢下来）
+    static var backgroundWorkDelay: TimeInterval = 0
+    /// 等别的线程的期间每一轮调用（测试用：往队列里放事件、看状态）。参数：这个进度、第几轮
+    static var onBackgroundPump: ((LongOperationProgress, Int) -> Void)?
+    /// 1 以上的期间别的窗口也不接受输入（一个接一个地保存・关闭全部・退出的途中：SakuraDocument.saveAndWait）
+    static var exclusiveDepth = 0
+    fileprivate static let backgroundQueue = DispatchQueue(label: "jp.sakura-editor.BackgroundSave", qos: .userInitiated, attributes: .concurrent)
+    fileprivate static let wakeSubtype: Int16 = 0x5342
+    /// 保存期间别的文档的编辑画面可以执行的按键的功能：只动那个画面自己的文档和光标的
+    /// （文字输入・撤销・删除・缩进等 F_WCHAR〜F_RECONVERT、光标移动 F_UP〜F_MODIFYLINE_PREV（移动履历除外）、
+    /// 选择 F_SELECTWORD〜F_MODIFYLINE_PREV_SEL、剪切・复制・粘贴、Esc）
+    static func isSafeWhileSaving(command code: Int) -> Bool {
+        switch code {
+        case 30200...30285, 30311...30362, 30380...30394, 30400...30485, 30601...30605, 31099: return true
+        default: return false
+        }
+    }
+
+    /// 正在保存的文档（`.otherWindows`）
+    weak var savingDocument: SakuraDocument?
+    /// 保存期间别的文档的编辑画面接受打字等输入（上書き保存的命令・自动保存开始的保存）。
+    /// false（关闭前的确认・退出・全部关闭・宏等开始的保存：后面还接着别的处理）：输入全部留到保存完
+    var allowsOtherWindowInput = false
+    /// 别的线程正在写（runInBackground 的期间）
+    fileprivate(set) var isRunningInBackground = false
+    /// 这次保存里放行给别的窗口的输入事件、留下的事件的个数（测试用）
+    fileprivate(set) var dispatchedInputCount = 0
+    var deferredEventCount: Int { deferredEvents.count }
+    /// 有输入留下了：之后的输入全部留下（先后的顺序、按键的去向不变）
+    fileprivate var deferringAll = false
+    /// 放行了鼠标按下的窗口（拖动和抬起跟着放行）
+    fileprivate weak var mouseSessionWindow: NSWindow?
+
     let title: String
     let cancellable: Bool
     let policy: EventPolicy
-    private weak var parent: NSWindow?
-    private(set) var window: NSPanel?
+    fileprivate weak var parent: NSWindow?
+    fileprivate(set) var window: NSPanel?
     private(set) var canceled = false
-    private(set) var phase: EditorProgressPhase = .reading
-    private(set) var percent = 0
+    fileprivate(set) var phase: EditorProgressPhase = .reading
+    fileprivate(set) var percent = 0
     /// 回调的次数、处理了事件的次数（测试用）
-    private(set) var updateCount = 0
+    fileprivate(set) var updateCount = 0
     private(set) var pumpCount = 0
     /// 小窗口出来之前处理了事件的次数（测试用）
     private(set) var earlyPumpCount = 0
-    private let start = Date()
-    private var messageLabel: NSTextField?
-    private var bar: NSProgressIndicator?
+    fileprivate let start = Date()
+    fileprivate var messageLabel: NSTextField?
+    fileprivate var bar: NSProgressIndicator?
     private var cancelButton: NSButton?
     private var finished = false
     /// 排版的期间留着的别的窗口的事件（结束后补上）
-    private var deferredEvents: [NSEvent] = []
+    fileprivate var deferredEvents: [NSEvent] = []
 
     var isShown: Bool { window != nil }
     var messageText: String { messageLabel?.stringValue ?? "" }
@@ -131,11 +169,26 @@ final class LongOperationProgress: NSObject {
         }
         let panel = window
         window = nil
-        replayDeferredEvents(panel: panel)
+        if holdsDeferredEvents {
+            // 性能第 10 步：保存的后处理（NSDocument 的收尾、保存后的宏等）做完以后由 SakuraDocument 调用 replayHeldEvents。
+            // 小窗口的事件这里先丢掉（窗口已经关了）
+            if let panel { deferredEvents.removeAll { $0.window === panel } }
+        } else {
+            replayDeferredEvents(panel: panel)
+        }
         if Self.active.isEmpty && Self.terminatePending {
             Self.terminatePending = false
             DispatchQueue.main.async { Self.terminate() }
         }
+    }
+
+    /// 性能第 10 步：结束（finish）时先不补留着的事件，等 replayHeldEvents
+    var holdsDeferredEvents = false
+
+    /// holdsDeferredEvents 时留着的事件补上
+    func replayHeldEvents() {
+        holdsDeferredEvents = false
+        replayDeferredEvents(panel: nil)
     }
 
     /// 排版的期间留着的事件补上（见类的说明）
@@ -193,7 +246,7 @@ final class LongOperationProgress: NSObject {
 
     // MARK: - 窗口
 
-    private func show() {
+    fileprivate func show() {
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: cancellable ? 104 : 72),
                             styleMask: [.titled, .utilityWindow, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.title = title
@@ -236,6 +289,10 @@ final class LongOperationProgress: NSObject {
         if policy == .panelOnly, let parent {
             parent.addChildWindow(panel, ordered: .above)
             panel.makeKeyAndOrderFront(nil)
+        } else if policy == .otherWindows {
+            // 性能第 10 步：出在保存的窗口上，不抢输入（别的窗口正在打字时也不抢）
+            parent?.addChildWindow(panel, ordered: .above)
+            panel.orderFront(nil)
         } else if NSApp.keyWindow == nil {
             panel.makeKeyAndOrderFront(nil)	// 没有别的窗口：Esc 可以取消
         } else {
@@ -296,6 +353,9 @@ final class LongOperationProgress: NSObject {
                 if event.window === window { window.sendEvent(event) } else { deferredEvents.append(event) }
             }
             window.displayIfNeeded()
+        case .otherWindows:
+            // runInBackground 之前（写出还在主线程的最初 50 ms）不处理事件；之后由 runInBackground 处理
+            break
         case .panelOnly:
             while let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: Self.runLoopMode, dequeue: true) {
                 if event.window === window || (cancellable && event.type == .keyDown && event.keyCode == 53) {
@@ -309,7 +369,191 @@ final class LongOperationProgress: NSObject {
     }
 }
 
+// MARK: - 性能第 10 步：保存的写出放到别的线程
+
+extension LongOperationProgress {
+    /// 在别的线程做 work（保存的写出：只读文档的行数据），做完才返回。等的期间主线程照常转：
+    /// 所有窗口的重画・定时器・系统的事件照常；输入的事件按下面的规则。
+    ///
+    /// - 小窗口（超过 showDelay 才出，出在保存的窗口上，不抢输入）的事件：照常
+    /// - 滚轮・鼠标移动等不改变焦点的事件：照常（正在保存的窗口的丢掉，和以前的 `.panelOnly` 相同）
+    /// - 别的文档的编辑画面里的打字、只动那个画面的按键（isSafeWhileSaving）、文字区里的鼠标左键：照常
+    /// - 其余的输入（正在保存的窗口的、菜单和别的命令的快捷键、别的种类的窗口的、右键等）：留着，保存完按顺序补上
+    ///   （`replayDeferredEvents`）。有一个留下以后，后面的输入全部留下：先后的顺序和按键的去向不变
+    /// - 不是上書き保存的命令・自动保存开始的保存（allowsOtherWindowInput 为 false：关闭前的确认、退出、宏等，后面还接着别的处理）、
+    ///   有模态的对话框、一个接一个地保存的途中（exclusiveDepth）：输入全部留下
+    func runInBackground(_ work: @escaping () -> Void, percent: () -> Int) {
+        precondition(Thread.isMainThread)
+        final class Flag {
+            private let lock = NSLock()
+            private var value = false
+            func set() { lock.lock(); value = true; lock.unlock() }
+            func get() -> Bool { lock.lock(); defer { lock.unlock() }; return value }
+        }
+        let done = Flag()
+        let delay = Self.backgroundWorkDelay
+        isRunningInBackground = true
+        Self.backgroundQueue.async {
+            if delay > 0 { Thread.sleep(forTimeInterval: delay) }
+            work()
+            // 先叫醒主线程（它拿到这个事件时 done 可能还没有设置：再等一轮），再设置 done
+            if let wake = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+                                             windowNumber: 0, context: nil, subtype: Self.wakeSubtype, data1: 0, data2: 0) {
+                NSApp.postEvent(wake, atStart: true)
+            }
+            done.set()
+        }
+        var round = 0
+        while !done.get() {
+            round += 1
+            Self.onBackgroundPump?(self, round)
+            updateWhileBackground(percent: percent())
+            // 等事件（最多 20 ms）。等的期间定时器・重画照常
+            var next = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.02), inMode: .default, dequeue: true)
+            var handled = 0
+            while let event = next {
+                handleWhileBackground(event)
+                handled += 1
+                if handled >= 200 { break }
+                next = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: .default, dequeue: true)
+            }
+        }
+        isRunningInBackground = false
+        // 叫醒用的事件还在队列里的话拿掉
+        while let event = NSApp.nextEvent(matching: .applicationDefined, until: .distantPast, inMode: .default, dequeue: true) {
+            if !isWake(event) {
+                NSApp.postEvent(event, atStart: true)
+                break
+            }
+        }
+    }
+
+    private func isWake(_ event: NSEvent) -> Bool {
+        event.type == .applicationDefined && event.subtype.rawValue == Self.wakeSubtype
+    }
+
+    /// 小窗口：超过 showDelay 才出，之后更新进度
+    private func updateWhileBackground(percent: Int) {
+        updateCount += 1
+        phase = .writing
+        self.percent = percent
+        if window == nil {
+            guard Date().timeIntervalSince(start) >= Self.showDelay else { return }
+            show()
+        }
+        messageLabel?.stringValue = Self.message(phase)
+        bar?.doubleValue = Double(min(max(percent, 0), 100))
+        window?.displayIfNeeded()
+        Self.onUpdate?(self)
+    }
+
+    private func handleWhileBackground(_ event: NSEvent) {
+        if isWake(event) { return }
+        if let window, event.window === window {
+            window.sendEvent(event)
+            return
+        }
+        guard Self.userInputTypes.contains(event.type) else {
+            NSApp.sendEvent(event)	// 窗口的激活、系统的通知等照常处理
+            return
+        }
+        let ownWindow = event.window.map { isSavingWindow($0) } ?? false
+        if Self.harmlessTypes.contains(event.type) {
+            if !ownWindow { NSApp.sendEvent(event) }	// 正在保存的窗口的滚轮等丢掉（和 .panelOnly 相同）
+            return
+        }
+        if !deferringAll, canDispatchWhileBackground(event) {
+            dispatchedInputCount += 1
+            switch event.type {
+            case .keyDown where event.modifierFlags.contains(.command):
+                // 快捷键：和 NSApplication.sendEvent 一样先问窗口，再问菜单（canDispatch 确认过是 key 窗口的、只动那个画面的功能）
+                if let target = event.window, !target.performKeyEquivalent(with: event),
+                   NSApp.mainMenu?.performKeyEquivalent(with: event) != true {
+                    target.sendEvent(event)
+                }
+            case .keyDown, .keyUp, .flagsChanged:
+                event.window?.sendEvent(event)	// 按下的时候的 key 窗口
+            default:
+                NSApp.sendEvent(event)
+            }
+        } else {
+            deferringAll = true
+            deferredEvents.append(event)
+        }
+    }
+
+    private static let harmlessTypes: Set<NSEvent.EventType> = [
+        .scrollWheel, .mouseMoved, .mouseEntered, .mouseExited, .cursorUpdate,
+        .gesture, .beginGesture, .endGesture, .magnify, .swipe, .rotate, .smartMagnify, .pressure,
+    ]
+
+    /// 正在保存的文档的窗口（和它的子窗口・sheet）
+    private func isSavingWindow(_ window: NSWindow) -> Bool {
+        var current: NSWindow? = window
+        var depth = 0
+        while let w = current, depth < 8 {
+            if w === parent { return true }
+            if let document = w.windowController?.document as? SakuraDocument, document === savingDocument { return true }
+            if let view = w.firstResponder as? EditorTextView, view.document === savingDocument?.editor { return true }
+            current = w.parent ?? w.sheetParent
+            depth += 1
+        }
+        return false
+    }
+
+    /// 写出正在别的线程进行的文档（嵌套的保存也算）
+    private static func isBeingWritten(_ document: EditorDocument) -> Bool {
+        active.contains { $0.isRunningInBackground && $0.savingDocument?.editor === document }
+    }
+
+    /// 这个输入事件现在可以交给别的窗口（见 runInBackground 的说明）
+    func canDispatchWhileBackground(_ event: NSEvent) -> Bool {
+        guard allowsOtherWindowInput, Self.exclusiveDepth == 0, NSApp.modalWindow == nil,
+              let target = event.window, target.attachedSheet == nil, !isSavingWindow(target) else { return false }
+        switch event.type {
+        case .keyDown, .keyUp, .flagsChanged:
+            // 按键：编辑画面有焦点的窗口
+            guard let view = target.firstResponder as? EditorTextView, !Self.isBeingWritten(view.document) else { return false }
+            guard event.type == .keyDown else { return true }
+            if view.hasMarkedText() || view.passesKeyToInputMethod(event) { return true }	// 输入法的键
+            let code = KeyCommands.command(for: event)
+            if event.modifierFlags.contains(.command) {
+                // 带 ⌘ 的：菜单的快捷键也会接。只有分配了「只动那个画面」的功能、并且那个窗口是 key 窗口时
+                return code != 0 && Self.isSafeWhileSaving(command: code) && target.isKeyWindow
+            }
+            // 没有分配功能的键：打字、macOS 默认的移动・删除
+            return code == 0 || Self.isSafeWhileSaving(command: code)
+        case .leftMouseDown:
+            // 鼠标左键：编辑画面的文字区里的（标题栏、工具栏、标签等不算）
+            guard !event.modifierFlags.contains(.control),
+                  let hit = target.contentView?.hitTest(target.contentView?.superview?.convert(event.locationInWindow, from: nil)
+                                                        ?? event.locationInWindow) else { return false }
+            var view: NSView? = hit
+            while let v = view {
+                if let text = v as? EditorTextView {
+                    guard !Self.isBeingWritten(text.document) else { return false }
+                    mouseSessionWindow = target
+                    return true
+                }
+                view = v.superview
+            }
+            return false
+        case .leftMouseDragged, .leftMouseUp:
+            return target === mouseSessionWindow
+        default:
+            return false
+        }
+    }
+}
+
 extension EditorDocument {
+    /// 带进度地保存（性能第 10 步）：写出超过 50 ms 时，剩下的在别的线程做，主线程照常转（progress.runInBackground）
+    func withBackgroundSave<T>(_ progress: LongOperationProgress, _ body: () -> T) -> T {
+        backgroundSaveHandler = { work, percent in progress.runInBackground(work, percent: { percent() }) }
+        defer { backgroundSaveHandler = nil }
+        return withProgress(progress, body)
+    }
+
     /// 带进度地做 body（性能第 5 步）。body 里调用 open / save / setWrap
     func withProgress<T>(_ progress: LongOperationProgress, _ body: () -> T) -> T {
         progressHandler = { phase, percent in progress.update(phase: phase, percent: percent) }

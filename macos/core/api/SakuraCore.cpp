@@ -709,6 +709,7 @@ Document::Document() : m_impl(std::make_unique<Impl>())
 
 Document::~Document()
 {
+	if (m_impl) m_impl->WaitForBackgroundWrite();
 	if (m_impl && m_impl->pOpeBlk) delete m_impl->pOpeBlk;
 }
 
@@ -938,6 +939,9 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 		ProgressTicker ticker(options.progress, ProgressPhase::Writing);
 		const std::int64_t nLineCount = std::max<std::int64_t>(1, (Int)d.lines.GetLineCount());
 		std::int64_t nLineNumber = 0;
+		// 性能第 10 步：超过 backgroundAfterMs 还没写完时，剩下的行交给 options.background 在别的线程写
+		const auto tStart = std::chrono::steady_clock::now();
+		bool bHandOff = false;
 		while (pcDocLine) {
 			const EConvertResult e = pcCodeBase->UnicodeToCode(pcDocLine->_GetDocLineDataWithEOL(), &cmemOutputBuffer);
 			if (e == RESULT_LOSESOME && nRetVal == RESULT_COMPLETE) nRetVal = RESULT_LOSESOME;
@@ -945,9 +949,57 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 			out.Write(cmemOutputBuffer.GetRawPtr(), cmemOutputBuffer.GetRawLength());
 			pcDocLine = pcDocLine->GetNextLine();
 			++nLineNumber;
+			// （この文書の書き出しを既に別のスレッドに渡している途中の、入れ子の保存は渡さない）
+			if (options.background && !d.backgroundSaveActive && (nLineNumber & 0x3F) == 0
+				&& std::chrono::milliseconds(options.backgroundAfterMs) <= std::chrono::steady_clock::now() - tStart) {
+				bHandOff = true;
+				break;
+			}
 			(void)ticker.Tick([&] { return static_cast<int>(nLineNumber * 100 / nLineCount); });
 		}
-		out.Close();
+		if (bHandOff && pcDocLine) {
+			std::atomic<int> percent{ static_cast<int>(nLineNumber * 100 / nLineCount) };
+			bool bWriteFailed = false;
+			std::atomic<bool> bWorkRan{ false };
+			// 做的事和上面的循环相同（同一个转换对象、同一个输出、同一个缓冲区，接着写）
+			const std::function<void()> work = [&] {
+				if (bWorkRan.exchange(true)) return;	// 一回だけ
+				try {
+					while (pcDocLine) {
+						const EConvertResult e = pcCodeBase->UnicodeToCode(pcDocLine->_GetDocLineDataWithEOL(), &cmemOutputBuffer);
+						if (e == RESULT_LOSESOME && nRetVal == RESULT_COMPLETE) nRetVal = RESULT_LOSESOME;
+						if (e == RESULT_FAILURE) throw CError_FileWrite();
+						out.Write(cmemOutputBuffer.GetRawPtr(), cmemOutputBuffer.GetRawLength());
+						pcDocLine = pcDocLine->GetNextLine();
+						++nLineNumber;
+						if ((nLineNumber & 0x3FF) == 0) percent.store(static_cast<int>(nLineNumber * 100 / nLineCount), std::memory_order_relaxed);
+					}
+					out.Close();
+					percent.store(100, std::memory_order_relaxed);
+				}
+				catch (const CError_FileOpen&) { bWriteFailed = true; }
+				catch (const CError_FileWrite&) { bWriteFailed = true; }
+				{
+					std::lock_guard<std::mutex> lock(d.backgroundWriteMutex);
+					d.backgroundWriting = false;
+				}
+				d.backgroundWriteDone.notify_all();
+			};
+			{
+				std::lock_guard<std::mutex> lock(d.backgroundWriteMutex);
+				d.backgroundWriting = true;
+			}
+			d.changedDuringBackgroundWrite = false;
+			d.backgroundSaveActive = true;
+			const std::function<int()> getPercent = [&percent] { return percent.load(std::memory_order_relaxed); };
+			options.background(work, getPercent);
+			work();	// 没有做就回来了：在这里做完（做过了什么也不做）
+			d.WaitForBackgroundWrite(false);	// 还没做完就回来了：等它做完（work 引用着这里的局部变量）
+			d.backgroundSaveActive = false;
+			if (bWriteFailed) throw CError_FileWrite();
+		} else {
+			out.Close();
+		}
 	}
 	catch (const CError_FileOpen&) {
 		return Result::Failed;
@@ -972,6 +1024,10 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 			d.DoLayout();
 		}
 	}
+	const bool bChangedWhileWriting = d.changedDuringBackgroundWrite;
+	d.changedDuringBackgroundWrite = false;
+	// 性能第 10 步：别的线程写的期间文档被改了（界面层不让改，通常没有）：写出去的是改之前的内容，文档仍然是「已修改」
+	if (bChangedWhileWriting) return FromConvertResult(nRetVal);
 	d.modified = false;
 	// CModifyManager::OnAfterSave：全部の行の変更の印を今の位置に（保存した後は変更行でない）
 	CModifyVisitor().ResetAllModifyFlag(&d.lines, d.opeBuf.GetCurrentPointer());

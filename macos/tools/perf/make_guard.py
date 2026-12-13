@@ -29,8 +29,9 @@ def limits_for(name, r):
     if "value" not in r:
         return None
     v = r["value"]
-    if name == "typing.burst_lost_chars" or name.endswith((".blank_rows", ".documents_leaked", ".replace_draws_inside")):
-        # 不丢字、滚动中没有空白的行、关闭后文档被释放、全部替换的途中不重画编辑区（途中排版是空的）：一个也不行
+    if name == "typing.burst_lost_chars" or name.endswith((".blank_rows", ".documents_leaked", ".replace_draws_inside", ".other_window_keys_not_handled")):
+        # 不丢字、滚动中没有空白的行、关闭后文档被释放、全部替换的途中不重画编辑区（途中排版是空的）、
+        # 保存的期间别的窗口打的字当场进去：一个也不行
         return {"value": 0}
     if name == "soak.memory_growth_per_round":
         return {"value": 0.5}  # 长时间使用内存不一直涨：和目标相同（现在的数字接近 0，乘余量没有意义）

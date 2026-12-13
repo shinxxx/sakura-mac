@@ -2342,6 +2342,7 @@ static std::atomic<NSInteger> g_documentAliveCount{0};
 	options.bom = (bom == YES);
 	options.eol = static_cast<core::Eol>(eol);
 	options.progress = [self coreProgress];
+	[self setBackgroundSave:options];
 	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
 }
 
@@ -2349,7 +2350,34 @@ static std::atomic<NSInteger> g_documentAliveCount{0};
 {
 	core::SaveOptions options;
 	options.progress = [self coreProgress];
+	[self setBackgroundSave:options];
 	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
+}
+
+static NSInteger g_backgroundSaveAfterMs = 50;
+
++ (NSInteger)backgroundSaveAfterMs
+{
+	return g_backgroundSaveAfterMs;
+}
+
++ (void)setBackgroundSaveAfterMs:(NSInteger)value
+{
+	g_backgroundSaveAfterMs = value;
+}
+
+//! backgroundSaveHandler → 核心库的 SaveOptions::background（没有设置时不交出去）
+- (void)setBackgroundSave:(core::SaveOptions&)options
+{
+	void (^handler)(void (^)(void), NSInteger (^)(void)) = self.backgroundSaveHandler;
+	if (!handler) return;
+	options.backgroundAfterMs = static_cast<int>(g_backgroundSaveAfterMs);
+	options.background = [handler](const std::function<void()>& work, const std::function<int()>& percent) {
+		// work・percent 在 handler 返回之前一直有效（核心库等 work 做完才往下走）
+		const std::function<void()>* pWork = &work;
+		const std::function<int()>* pPercent = &percent;
+		handler(^{ (*pWork)(); }, ^NSInteger { return (*pPercent)(); });
+	};
 }
 
 //! progressHandler → 核心库的回调（没有设置时是空的）

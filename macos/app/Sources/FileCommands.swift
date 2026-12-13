@@ -171,6 +171,10 @@ extension SakuraDocument {
             saved = didSave
             finished = true
         }
+        // 性能第 10 步：一个接一个地保存（关闭・退出・全部保存）的途中，别的窗口不接受输入（保存的写出在别的线程做的期间也是）
+        saveAllowsOtherWindowInput = false
+        LongOperationProgress.exclusiveDepth += 1
+        defer { LongOperationProgress.exclusiveDepth -= 1 }
         withExtendedLifetime(callback) {
             save(withDelegate: callback, didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
             while !finished {

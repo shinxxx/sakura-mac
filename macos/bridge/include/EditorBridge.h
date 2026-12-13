@@ -1685,6 +1685,16 @@ NS_SWIFT_NAME(EditorDocument)
 	回调里可以处理界面的事件，但不能碰这个文档。平时是 nil（一口气做完）。
 */
 @property (nullable, copy) BOOL (^progressHandler)(ECProgressPhase phase, NSInteger percent);
+
+/*!
+	保存的写出放到别的线程（性能第 10 步）。设置以后，保存（save…）的写出超过 backgroundSaveAfterMs 毫秒还没做完时，
+	剩下的部分（work）交给这个 block：它要在别的线程调用 work，work 做完以后才可以返回。等的期间可以处理界面的事件
+	（别的窗口照常使用），percent() 随时可以调用（0〜100）。work 只读这个文档的行数据，期间不要改这个文档。
+	写出的字节和不设置时完全相同。交出去以后不再调用 progressHandler。
+*/
+@property (nullable, copy) void (^backgroundSaveHandler)(void (^work)(void), NSInteger (^percent)(void));
+//! 写出多久（毫秒）还没做完才交出去。默认 50
+@property (class) NSInteger backgroundSaveAfterMs;
 - (ECResult)openFileAtPath:(NSString *)path encoding:(ECEncoding)encoding NS_SWIFT_NAME(open(path:encoding:));
 - (ECResult)openFileAtPath:(NSString *)path NS_SWIFT_NAME(open(path:));
 /*!

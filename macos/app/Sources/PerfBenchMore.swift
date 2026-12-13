@@ -16,31 +16,32 @@ extension PerfBench {
     /// 另一个线程每 4 毫秒往主线程排一个小任务，记下相邻两次执行隔了多久。主线程被一个长操作占着时，
     /// 这段时间里别的窗口的输入・重画都轮不到：最长的间隔就是「卡住」的时间
     final class Heartbeat: @unchecked Sendable {
-        private let timer: DispatchSourceTimer
+        private var timer: Timer?
         private var last: UInt64 = 0
         private(set) var maxGap = 0.0
-        private var pending = false
 
+        /// 主线程的实行循环上每 4 ms 响一次的定时器（性能第 10 步：以前是别的线程每 4 ms 往主队列放一个 block。
+        /// 测量自己是在主队列的 block 里跑的，主队列不能重入：操作里面转实行循环（保存的写出放到别的线程以后）时
+        /// 那些 block 进不来，量出来还是整段不应答。定时器在里面的实行循环里也响，和事件・重画能不能进来是一回事）
         @MainActor
         init() {
-            timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .userInteractive))
             last = PerfBench.now()
-            timer.schedule(deadline: .now(), repeating: .milliseconds(4), leeway: .milliseconds(1))
-            timer.setEventHandler { [weak self] in
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    let t = PerfBench.now()
-                    self.maxGap = max(self.maxGap, PerfBench.ms(self.last, t))
-                    self.last = t
-                }
+            let timer = Timer(timeInterval: 0.004, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                let t = PerfBench.now()
+                self.maxGap = max(self.maxGap, PerfBench.ms(self.last, t))
+                self.last = t
             }
-            timer.resume()
+            timer.tolerance = 0.001
+            RunLoop.main.add(timer, forMode: .common)
+            self.timer = timer
         }
 
         /// 停下，返回最长的间隔（毫秒）
         @MainActor
         func stop() -> Double {
-            timer.cancel()
+            timer?.invalidate()
+            timer = nil
             maxGap = max(maxGap, PerfBench.ms(last, PerfBench.now()))
             return maxGap
         }
@@ -468,7 +469,33 @@ extension PerfBench {
             view.contentDidChange()
         }
         let target = FileManager.default.temporaryDirectory.appendingPathComponent("sakura-perf/stall-saved.txt")
-        await stalled("stall.save_1m") { _ = document.save(to: target.path) }
+        // 性能第 10 步：和用户按「上書き保存」相同的路（SakuraDocument.writeSafely：写出超过 50 ms 时剩下的在别的线程做）
+        // 保存的期间给别的窗口（small）打 3 个字：保存还没完就进去（留到保存完才进去的算没处理）
+        let smallBefore = small.document.text.count
+        var keysNotHandled = 3
+        await stalled("stall.save_1m") {
+            if let saving = view.sakuraDocument, let smallWindow = small.window {
+                for _ in 0..<3 {
+                    if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: smallWindow.windowNumber,
+                                                    context: nil, characters: "a", charactersIgnoringModifiers: "a",
+                                                    isARepeat: false, keyCode: 0) {
+                        NSApp.postEvent(event, atStart: false)
+                    }
+                }
+                saving.saveAllowsOtherWindowInput = true
+                try? saving.writeSafely(to: target, ofType: "public.plain-text", for: .saveToOperation)
+                keysNotHandled = 3 - (LongOperationProgress.last?.dispatchedInputCount ?? 0)
+            } else {
+                _ = document.save(to: target.path)
+            }
+        }
+        await settle()
+        emit(["name": "stall.save_1m.other_window_keys_not_handled", "value": keysNotHandled, "unit": "count"])
+        emit(["name": "stall.save_1m.other_window_typed", "value": small.document.text.count - smallBefore, "unit": "count"])
+        for _ in 0..<3 { _ = small.runKeyCommand(30210) }	// F_UNDO
+        emit(["name": "stall.save_1m.saved_bytes", "unit": "count",
+              "value": ((try? FileManager.default.attributesOfItem(atPath: target.path))?[.size] as? Int) ?? -1])
         try? FileManager.default.removeItem(at: target)
         await stalled("stall.replace_all_1m") {
             _ = view.runKeyCommand(30350)
