@@ -30,6 +30,9 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <set>
+#include <thread>
+#include "mem/CPoolResource.h"
 
 using namespace sakura::core;
 
@@ -962,4 +965,72 @@ TEST_F(MacLayoutTest, CaretCharCodeWithVariationSelector)
 	const LayoutPosition last = m_doc->LogicToLayout(Position{ 1, 0 });
 	EXPECT_EQ(u"U+0063", m_doc->GetCaretStatus(last).charCode);
 	EXPECT_EQ(u"U+0064", m_doc->GetCaretStatus(LayoutPosition{ last.line, last.x + m_doc->CharWidth() }).charCode);
+}
+
+/*!
+	性能第 8 步：CPoolResource::CBulkScope（排版的并行处理里每个线程成批地取）。
+	取到的地址互不相同、可以写；出了范围多取的还给池子（下次从池子里取到的是还回来的）；
+	范围以外、别的池子不受影响
+*/
+TEST(MacPoolResourceTest, BulkScopeGivesDistinctNodesAndReturnsTheRest)
+{
+	struct Item { std::uint64_t a[5]; };
+	CPoolResource<Item> pool, other;
+	std::pmr::memory_resource& res = pool;
+	std::pmr::memory_resource& otherRes = other;
+	std::set<void*> all;
+	// 范围以外
+	for (int i = 0; i < 10; i++) EXPECT_TRUE(all.insert(res.allocate(sizeof(Item), alignof(Item))).second);
+	// 8 个线程，各取 5000 个（跨过很多个块）
+	std::vector<std::vector<void*>> taken(8);
+	{
+		std::vector<std::thread> threads;
+		for (int t = 0; t < 8; t++) {
+			threads.emplace_back([&, t] {
+				CPoolResource<Item>::CBulkScope scope(pool);
+				for (int i = 0; i < 5000 + t; i++) {
+					auto* p = static_cast<Item*>(res.allocate(sizeof(Item), alignof(Item)));
+					for (auto& v : p->a) v = static_cast<std::uint64_t>(t) * 1000000 + i;
+					taken[t].push_back(p);
+					// 别的池子不走这个范围
+					if (i == 3) otherRes.deallocate(otherRes.allocate(sizeof(Item), alignof(Item)), sizeof(Item), alignof(Item));
+					// 中途还回去再取
+					if (i % 97 == 0) {
+						res.deallocate(p, sizeof(Item), alignof(Item));
+						taken[t].pop_back();
+					}
+				}
+			});
+		}
+		for (auto& th : threads) th.join();
+	}
+	for (int t = 0; t < 8; t++) {
+		for (void* p : taken[t]) {
+			EXPECT_TRUE(all.insert(p).second) << "同一个地址给了两次";
+			EXPECT_EQ(static_cast<std::uint64_t>(t), static_cast<Item*>(p)->a[4] / 1000000);
+		}
+	}
+	// 出了范围：多取的（每个线程最多 127 个）还给了池子，接下来取到的不和正在用的重复
+	std::set<void*> later;
+	for (int i = 0; i < 2000; i++) {
+		void* p = res.allocate(sizeof(Item), alignof(Item));
+		EXPECT_TRUE(all.count(p) == 0);
+		EXPECT_TRUE(later.insert(p).second);
+	}
+	// 嵌套（同一个线程）：里面的范围结束后外面的照常
+	{
+		CPoolResource<Item>::CBulkScope outer(pool);
+		void* a = res.allocate(sizeof(Item), alignof(Item));
+		{
+			CPoolResource<Item>::CBulkScope inner(other);
+			void* b = res.allocate(sizeof(Item), alignof(Item));
+			void* c = otherRes.allocate(sizeof(Item), alignof(Item));
+			EXPECT_NE(a, b);
+			EXPECT_NE(b, c);
+			EXPECT_TRUE(all.count(b) == 0 && later.count(b) == 0);
+		}
+		void* d = res.allocate(sizeof(Item), alignof(Item));
+		EXPECT_NE(a, d);
+		EXPECT_TRUE(all.count(d) == 0 && later.count(d) == 0);
+	}
 }

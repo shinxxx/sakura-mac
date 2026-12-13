@@ -855,17 +855,30 @@ enum PerfBench {
         var opens: [Double] = []
         let t0 = now()
         meter.begin(t0)
-        for url in urls.dropFirst() {
+        // 性能第 8 步：--trace-item 'windows.open_source' 时记下打开头 12 个普通源码窗口时主线程的调用栈
+        // 性能第 8 步：open_max_stall 以前是实行循环一轮的长度，读文件的期间在里面处理别的窗口的事件也算成卡住。
+        // 加一个按主线程真的不应答的时间量的（和 stall.* 相同的量法）
+        let beat = Heartbeat()
+        let tracingOpen = traced("windows.open_source")
+        if tracingOpen { tracer?.begin() }
+        for (index, url) in urls.dropFirst().enumerated() {
             if let opened = await open(url) {
                 views.append(opened.view)
                 opens.append(opened.ms)
             }
+            if tracingOpen && index == 11 { emitTrace("windows.open_source", total: ms(t0, now())) }
+            // 'windows.open_big'：最后 5 个大文件里的头两个（20 万行）；'windows.open_long'：一行 200 万字的
+            if index == 43 && traced("windows.open_big") { tracer?.begin() }
+            if index == 45 && traced("windows.open_big") { emitTrace("windows.open_big", total: opens.suffix(2).reduce(0, +)) }
+            if index == 45 && traced("windows.open_long") { tracer?.begin() }
+            if index == 46 && traced("windows.open_long") { emitTrace("windows.open_long", total: opens.last ?? 0) }
             await sleep(1)
         }
         let stalls = meter.end().map { ms($0.start, $0.end) }
         value("windows.open49_total", ms(t0, now()))
         report("windows.open_each", opens)
         value("windows.open_max_stall", stalls.max() ?? 0)
+        value("windows.open_max_unresponsive", beat.stop())
         emit(["name": "windows.count", "value": views.count, "unit": "windows"])
         // 有的最小化，有的被挡住
         for (i, view) in views.enumerated() where i % 5 == 4 { view.window?.miniaturize(nil) }
@@ -879,7 +892,7 @@ enum PerfBench {
         step("windows.switch")
         // 性能第 8 步：一行 200 万字的窗口分开记（windows.switch_and_type_long）。在那种文件里打一个字本来就要
         // 40〜80 毫秒（long.*.char），混在一起时 P95 说的是那两个窗口，不是切换
-        func isLongLine(_ view: EditorTextView) -> Bool { view.document.lineCount <= 2 && view.document.layoutLineCount > 1000 }
+        func isLongLine(_ view: EditorTextView) -> Bool { view.document.lineCount <= 2 && view.document.layoutLineCount >= 100 }
         var switches: [Sample] = [], longSwitches: [Sample] = []
         for i in 0..<30 {
             let view = views[(i * 7 + 1) % views.count]

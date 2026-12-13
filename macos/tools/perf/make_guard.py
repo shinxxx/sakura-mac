@@ -36,7 +36,7 @@ def limits_for(name, r):
     if unit == "ms":
         if name in ("prepare",) or name.endswith((".settled_at", ".typed_at", ".first_key")) or ".phase." in name:
             return None  # 准备文件的时间、量法上波动大的、启动各阶段的时刻（合计由 window_ready 查）
-        if name.endswith((".open_max_stall", ".max_stall")):
+        if name.endswith((".open_max_stall", ".open_max_unresponsive", ".max_stall")):
             return {"value": math.ceil(max(v * 2, v + 50))}
         return {"value": math.ceil(max(v * 1.6, v + 30))}
     if unit == "MB":

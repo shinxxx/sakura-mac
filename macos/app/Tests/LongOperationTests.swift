@@ -29,6 +29,7 @@ final class LongOperationTests: XCTestCase {
 
     override func tearDown() {
         LongOperationProgress.showDelay = 0.3
+        LongOperationProgress.pumpDelay = 0.05
         LongOperationProgress.onUpdate = nil
         LongOperationProgress.onFinish = nil
         LongOperationProgress.last = nil
@@ -108,8 +109,45 @@ final class LongOperationTests: XCTestCase {
         try document.read(from: url, ofType: "public.plain-text")
         XCTAssertEqual(updates, 0, "0.3 秒以内做完：不出窗口、不处理事件")
         XCTAssertEqual(LongOperationProgress.last?.pumpCount, 0)
+        XCTAssertEqual(LongOperationProgress.last?.earlyPumpCount, 0)
         XCTAssertEqual(document.editor.lineCount, 50)
         assertIdle()
+    }
+
+    /// 性能第 8 步：小窗口出来之前（showDelay 以内），读新文件超过 pumpDelay 就处理别的窗口的事件。
+    /// 小窗口不出，读出来的内容相同
+    func testOtherWorkRunsBeforePanelWhileReading() throws {
+        LongOperationProgress.showDelay = 60
+        LongOperationProgress.pumpDelay = 0.02
+        defer { LongOperationProgress.pumpDelay = 0.05 }
+        let url = try makeFile("early.txt", lines: 200_000)
+        var updates = 0
+        LongOperationProgress.onUpdate = { _ in updates += 1 }
+        var ran = false
+        DispatchQueue.main.async { ran = true }
+        var ranBeforeFinish = false
+        LongOperationProgress.onFinish = { _ in ranBeforeFinish = ran }
+        let document = SakuraDocument()
+        try document.read(from: url, ofType: "public.plain-text")
+        XCTAssertTrue(ranBeforeFinish, "读文件的期间处理了别的事情")
+        XCTAssertGreaterThan(LongOperationProgress.last?.earlyPumpCount ?? 0, 0)
+        XCTAssertEqual(updates, 0, "小窗口没有出")
+        XCTAssertEqual(LongOperationProgress.last?.pumpCount, 0)
+        let expected = try plain(url)
+        XCTAssertEqual(document.editor.lineCount, 200_000)
+        XCTAssertEqual(document.editor.text, expected.text)
+        assertIdle()
+        // 保存、改折り返し（.panelOnly）不提前处理
+        LongOperationProgress.pumpDelay = 0
+        let progress = LongOperationProgress(title: "x", cancellable: false, policy: .panelOnly)
+        _ = progress.update(phase: .reading, percent: 10)
+        XCTAssertEqual(progress.earlyPumpCount, 0)
+        progress.finish()
+        // 排版的期间不提前处理（别的文档不能动）
+        let layout = LongOperationProgress(title: "x", cancellable: true, policy: .allWindows)
+        _ = layout.update(phase: .layout, percent: 10)
+        XCTAssertEqual(layout.earlyPumpCount, 0)
+        layout.finish()
     }
 
     func testCancelOpenWhileReadingAndWhileLayout() throws {

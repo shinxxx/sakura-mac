@@ -18,6 +18,7 @@ template <typename T>
 class CPoolResource : public std::pmr::memory_resource
 {
 	using Me = CPoolResource;
+	union Node;
 
 public:
 	CPoolResource()
@@ -42,17 +43,74 @@ public:
 		}
 	}
 
+	/*!
+		Mac 版 性能第 8 步：このスレッドがこのスコープの間、要素の領域を BatchCount 個ずつまとめて取っておく。
+
+		レイアウトの並列処理（CLayoutMgr::_DoLayoutSub）では全部のスレッドが同じプールから 1 行ごとに
+		do_allocate を呼ぶので、ロックの取り合いで待つ時間が長かった（100 万行を開く時間の 3 割）。
+		スコープの間はロックを BatchCount 個に 1 回しか取らない。スコープを出るとき余りをプールに返す。
+		スコープの外の動作は変わらない。
+	*/
+	class CBulkScope
+	{
+	public:
+		explicit CBulkScope(Me& pool) : m_pool(pool), m_pPrev(t_pBulk) { t_pBulk = this; }
+		~CBulkScope()
+		{
+			t_pBulk = m_pPrev;
+			if (m_pList) {
+				std::lock_guard lock(m_pool.m_mtx);
+				while (m_pList) {
+					Node* next = m_pList->next;
+					m_pList->next = m_pool.m_unassignedNode;
+					m_pool.m_unassignedNode = m_pList;
+					m_pList = next;
+				}
+			}
+		}
+		CBulkScope(const CBulkScope&) = delete;
+		CBulkScope& operator = (const CBulkScope&) = delete;
+
+	private:
+		friend class CPoolResource;
+		Me&			m_pool;
+		CBulkScope*	m_pPrev;
+		Node*		m_pList = nullptr;	// 取っておいた領域（next でつないである）
+	};
+
 protected:
 	// 要素のメモリ確保処理、要素の領域のポインタを返す
 	// bytes と alignment 引数は使用しない、template 引数の型で静的に決定する
  	void* do_allocate([[maybe_unused]] std::size_t bytes,
  					  [[maybe_unused]] std::size_t alignment) override
 	{
+		// まとめて取っておくスコープの中（このプールのスコープのときだけ）
+		for (CBulkScope* pBulk = t_pBulk; pBulk; pBulk = pBulk->m_pPrev) {
+			if (&pBulk->m_pool != this) continue;
+			if (!pBulk->m_pList) {
+				std::lock_guard lock(m_mtx);
+				for (int i = 0; i < BatchCount; i++) {
+					Node* node = AllocateNodeLocked();
+					node->next = pBulk->m_pList;
+					pBulk->m_pList = node;
+				}
+			}
+			Node* node = pBulk->m_pList;
+			pBulk->m_pList = node->next;
+			return reinterpret_cast<T*>(node);
+		}
+
 		std::lock_guard lock(m_mtx);
+		return reinterpret_cast<T*>(AllocateNodeLocked());
+	}
+
+	// ロックを取った状態で要素の領域を 1 つ取る
+	Node* AllocateNodeLocked()
+	{
 
 		// メモリ確保時には未割当領域から使用していく
 		if (m_unassignedNode) {
-			T* ret = reinterpret_cast<T*>(m_unassignedNode);
+			Node* ret = m_unassignedNode;
 			m_unassignedNode = m_unassignedNode->next;
 			return ret;
 		}
@@ -64,7 +122,7 @@ protected:
 				AllocateBlock();
 			}
 			// 要素の領域のポインタを返すと同時にポインタを次に進めて切り出す位置を更新する
-			return reinterpret_cast<T*>(m_currentNode++);
+			return m_currentNode++;
 		}
 	}
 
@@ -93,6 +151,8 @@ protected:
 
 private:
 	static constexpr size_t BlockSize = 1024 * 64; // VirtualAlloc を使用する為このサイズ
+	static constexpr int BatchCount = 128;	// CBulkScope が一度に取っておく数
+	static inline thread_local CBulkScope* t_pBulk = nullptr;	// このスレッドのいちばん内側のスコープ
 
 	// 共用体を使う事で要素型と自己参照用のポインタを同じ領域に割り当てる
 	// 共用体のサイズは各メンバを格納できるサイズになる事を利用する
