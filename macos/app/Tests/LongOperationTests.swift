@@ -32,6 +32,7 @@ final class LongOperationTests: XCTestCase {
         LongOperationProgress.pumpDelay = 0.05
         LongOperationProgress.onUpdate = nil
         LongOperationProgress.onFinish = nil
+        LongOperationProgress.onEarlyPump = nil
         LongOperationProgress.last = nil
         LongOperationProgress.terminate = { NSApp.terminate(nil) }
         windows.forEach { $0.close() }
@@ -354,6 +355,73 @@ final class LongOperationTests: XCTestCase {
         NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command ? [.command] : [], timestamp: 0,
                          windowNumber: window.windowNumber, context: nil, characters: text,
                          charactersIgnoringModifiers: text, isARepeat: false, keyCode: 0)!
+    }
+
+    /// 性能第 8 步：小窗口出来之前提前处理事件时，按键的去向和以前完全一样。
+    /// 读文件期间按的键留在队列里（原来的窗口收不到），文件开完以后照原来的顺序落在新开的窗口里；
+    /// 按键之前来的别的事件提前处理了，按键之后来的留在按键后面
+    func testKeysTypedBeforePanelStayQueuedForTheNewWindow() throws {
+        LongOperationProgress.showDelay = 60
+        LongOperationProgress.pumpDelay = 0.02
+        defer { LongOperationProgress.onEarlyPump = nil }
+        let url = try makeFile("early-keys.txt", lines: 200_000)
+        let other = try makeView(try makeFile("old.txt", lines: 3))
+        let otherWindow = try XCTUnwrap(other.window)
+        otherWindow.makeKeyAndOrderFront(nil)
+        let otherBefore = other.document.text
+        func marker(_ n: Int) -> NSEvent {
+            NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                               context: nil, subtype: 79, data1: n, data2: 0)!
+        }
+        while NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) != nil {}
+        var calls = 0, firstMarkerGone = false
+        LongOperationProgress.onEarlyPump = { _ in
+            calls += 1
+            if calls == 1 {
+                NSApp.postEvent(marker(1), atStart: false)	// 按键之前：提前处理
+            } else if calls == 2 {
+                firstMarkerGone = NSApp.nextEvent(matching: .applicationDefined, until: nil, inMode: .default, dequeue: false) == nil
+                NSApp.postEvent(self.key("a", window: otherWindow), atStart: false)
+                NSApp.postEvent(self.key("b", window: otherWindow), atStart: false)
+                NSApp.postEvent(marker(2), atStart: false)	// 按键之后：留在按键后面
+            }
+        }
+        let document = SakuraDocument()
+        try document.read(from: url, ofType: "public.plain-text")
+        XCTAssertGreaterThan(calls, 3, "读的时间够长")
+        XCTAssertTrue(firstMarkerGone, "按键之前的别的事件提前处理了")
+        XCTAssertNil(LongOperationProgress.last?.window)
+        XCTAssertEqual(LongOperationProgress.last?.earlyPumpCount, 1, "有按键等着以后不再处理")
+        XCTAssertEqual(other.document.text, otherBefore, "原来的窗口没有收到字")
+        XCTAssertFalse(document.editor.isModified)
+        // 新文档的窗口出来（NSDocument 的 showWindows 相当），然后照队列的顺序处理：a、b、别的事件
+        let window = NSWindow(contentRect: NSRect(x: 240, y: 240, width: 640, height: 420),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        windows.append(window)
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 640, height: 420))
+        let view = EditorTextView(document: document.editor)
+        scrollView.documentView = view
+        window.contentView = scrollView
+        window.makeFirstResponder(view)
+        view.contentDidChange()
+        window.makeKeyAndOrderFront(nil)
+        var order: [String] = []
+        while let event = NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) {
+            if event.type == .keyDown {
+                order.append(event.characters ?? "?")
+                // NSApplication.sendEvent 把按键交给现在的 key 窗口（测试的进程不在最前面时没有 key 窗口：直接交给新窗口）
+                if NSApp.keyWindow === window { NSApp.sendEvent(event) } else { window.sendEvent(event) }
+            } else if event.type == .applicationDefined && event.subtype.rawValue == 79 {
+                order.append("m\(event.data1)")
+            } else {
+                NSApp.sendEvent(event)
+            }
+        }
+        XCTAssertEqual(order, ["a", "b", "m2"], "按键和它后面的事件的顺序不变")
+        XCTAssertTrue(document.editor.text.hasPrefix("abline 0"), String(document.editor.text.prefix(12)))
+        XCTAssertEqual(other.document.text, otherBefore)
+        assertIdle()
     }
 
     /// 排版期间给别的窗口打的字：结束后送回原来的窗口（不落到新打开的文档上），先后的顺序不变
