@@ -69,6 +69,7 @@ final class LongOperationProgress: NSObject {
     static var exclusiveDepth = 0
     fileprivate static let backgroundQueue = DispatchQueue(label: "jp.sakura-editor.BackgroundSave", qos: .userInitiated, attributes: .concurrent)
     fileprivate static let wakeSubtype: Int16 = 0x5342
+    fileprivate static let backgroundGroup = DispatchGroup()
     /// 保存期间别的文档的编辑画面可以执行的按键的功能：只动那个画面自己的文档和光标的
     /// （文字输入・撤销・删除・缩进等 F_WCHAR〜F_RECONVERT、光标移动 F_UP〜F_MODIFYLINE_PREV（移动履历除外）、
     /// 选择 F_SELECTWORD〜F_MODIFYLINE_PREV_SEL、剪切・复制・粘贴、Esc）
@@ -88,9 +89,7 @@ final class LongOperationProgress: NSObject {
     fileprivate(set) var isRunningInBackground = false
     /// 这次保存里放行给别的窗口的输入事件、留下的事件的个数（测试用）
     fileprivate(set) var dispatchedInputCount = 0
-    var deferredEventCount: Int { deferredEvents.count }
-    /// 有输入留下了：之后的输入全部留下（先后的顺序、按键的去向不变）
-    fileprivate var deferringAll = false
+    var deferredEventCount: Int { Self.heldEvents.count }
     /// 放行了鼠标按下的窗口（拖动和抬起跟着放行）
     fileprivate weak var mouseSessionWindow: NSWindow?
 
@@ -112,8 +111,6 @@ final class LongOperationProgress: NSObject {
     fileprivate var bar: NSProgressIndicator?
     private var cancelButton: NSButton?
     private var finished = false
-    /// 排版的期间留着的别的窗口的事件（结束后补上）
-    fileprivate var deferredEvents: [NSEvent] = []
 
     var isShown: Bool { window != nil }
     var messageText: String { messageLabel?.stringValue ?? "" }
@@ -169,56 +166,101 @@ final class LongOperationProgress: NSObject {
         }
         let panel = window
         window = nil
-        if holdsDeferredEvents {
-            // 性能第 10 步：保存的后处理（NSDocument 的收尾、保存后的宏等）做完以后由 SakuraDocument 调用 replayHeldEvents。
-            // 小窗口的事件这里先丢掉（窗口已经关了）
-            if let panel { deferredEvents.removeAll { $0.window === panel } }
-        } else {
-            replayDeferredEvents(panel: panel)
-        }
+        // 小窗口的事件丢掉（窗口已经关了）。留着的事件补上（保存的后处理还没做完・还有文档在写时，等那之后）
+        if let panel { Self.heldEvents.removeAll { $0.window === panel } }
+        Self.replayHeldEventsIfIdle()
         if Self.active.isEmpty && Self.terminatePending {
             Self.terminatePending = false
             DispatchQueue.main.async { Self.terminate() }
         }
     }
 
-    /// 性能第 10 步：结束（finish）时先不补留着的事件，等 replayHeldEvents
-    var holdsDeferredEvents = false
+    // MARK: 留着的输入
 
-    /// holdsDeferredEvents 时留着的事件补上
-    func replayHeldEvents() {
-        holdsDeferredEvents = false
-        replayDeferredEvents(panel: nil)
+    /// 留着的事件：全 App 一个列表，按来的先后（排版的期间别的窗口的事件、保存的写出在别的线程做的期间留下的输入）
+    fileprivate static var heldEvents: [NSEvent] = []
+    /// 保存的流程（NSDocument 的收尾、保存后的宏等）还没有做完的个数：做完以前不补
+    private static var holdCount = 0
+    private static var replaying = false
+    /// 现在的 key 窗口（测试里 App 不在前面时换掉）
+    static var currentKeyWindow: () -> NSWindow? = { NSApp.keyWindow ?? NSApp.mainWindow }
+    static var heldEventCount: Int { heldEvents.count }
+
+    /// 保存的流程开始・结束（SakuraDocument.save(to:ofType:for:completionHandler:)）：
+    /// 留着的输入等最外层的保存的后处理全部做完才补上
+    static func beginHold() { holdCount += 1 }
+    static func endHold() {
+        holdCount = max(0, holdCount - 1)
+        replayHeldEventsIfIdle()
     }
 
-    /// 排版的期间留着的事件补上（见类的说明）
-    private func replayDeferredEvents(panel: NSWindow?) {
-        guard !deferredEvents.isEmpty else { return }
+    /// 有文档的保存的写出正在别的线程做（runInBackground 的期间）。同时只有一个
+    static var isWritingInBackground: Bool { active.contains { $0.isRunningInBackground } }
+
+    /// 留着的事件补上：严格按来的先后。保存的流程还没有做完、还有文档在别的线程写、正在补的途中（补的事件里又开始了保存等）时不做
+    /// （那些结束的时候再来）。
+    ///
+    /// - 按键：直接交给窗口，前一个处理完才轮到下一个。交给按下的时候的 key 窗口（操作的途中新出来的窗口抢不走）；
+    ///   但前面补的事件换了 key 窗口（点了别的窗口、关了窗口等）以后，交给那时的 key 窗口（和没有卡住时相同）
+    /// - 鼠标等：放回事件队列，当场处理掉以后才轮到后面的按键（拖动的循环要从队列里拿后续的事件）。
+    ///   后面没有按键时放回队列就结束（由主循环照常处理）
+    static func replayHeldEventsIfIdle() {
+        guard !replaying, holdCount == 0, !isWritingInBackground, !heldEvents.isEmpty else { return }
+        replaying = true
+        defer { replaying = false }
         // 最后一次处理事件以后才来的还在队列里：也收进来，保持先后的顺序
-        while let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: Self.runLoopMode, dequeue: true) {
-            if panel == nil || event.window !== panel { deferredEvents.append(event) }
+        while let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: runLoopMode, dequeue: true) {
+            heldEvents.append(event)
         }
-        let events = deferredEvents
-        deferredEvents = []
-        var others: [NSEvent] = []
-        for event in events {
-            switch event.type {
-            case .keyDown, .keyUp, .flagsChanged:
-                // 原来的窗口（按下的时候的 key 窗口）
-                guard let target = event.window, target.isVisible else { continue }
-                if event.type == .keyDown, event.modifierFlags.contains(.command) {
-                    // 快捷键：和 NSApplication.sendEvent 一样先问窗口，再问菜单（菜单的命令发给现在的 key 窗口：新文档的窗口还没有出来）
-                    if !target.performKeyEquivalent(with: event) { _ = NSApp.mainMenu?.performKeyEquivalent(with: event) }
-                } else {
-                    target.sendEvent(event)
+        var followKeyWindow = false
+        while !heldEvents.isEmpty, holdCount == 0, !isWritingInBackground {
+            let before = currentKeyWindow()
+            let event = heldEvents.removeFirst()
+            if isKeyEvent(event) {
+                dispatchHeldKey(event, toCurrentKeyWindow: followKeyWindow)
+            } else {
+                var run = [event]
+                while let next = heldEvents.first, !isKeyEvent(next) { run.append(heldEvents.removeFirst()) }
+                run.removeAll { $0.windowNumber != 0 && $0.window == nil }	// 窗口已经关了的鼠标事件丢掉
+                for posted in run.reversed() { NSApp.postEvent(posted, atStart: true) }
+                if heldEvents.isEmpty { return }
+                // 后面还有按键：这一段先处理掉。这期间新来的输入排到最后
+                while !run.isEmpty, let next = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: .default, dequeue: true) {
+                    if let index = run.firstIndex(where: { isSame($0, next) }) {
+                        run.remove(at: index)
+                        NSApp.sendEvent(next)
+                    } else if userInputTypes.contains(next.type) {
+                        heldEvents.append(next)
+                    } else {
+                        NSApp.sendEvent(next)
+                    }
                 }
-            default:
-                // 窗口已经关了的鼠标事件丢掉
-                if event.windowNumber != 0 && event.window == nil { continue }
-                others.append(event)
             }
+            if currentKeyWindow() !== before { followKeyWindow = true }
         }
-        for event in others.reversed() { NSApp.postEvent(event, atStart: true) }
+    }
+
+    private static func isKeyEvent(_ event: NSEvent) -> Bool {
+        event.type == .keyDown || event.type == .keyUp || event.type == .flagsChanged
+    }
+
+    private static func isSame(_ a: NSEvent, _ b: NSEvent) -> Bool {
+        a === b || (a.type == b.type && a.timestamp == b.timestamp && a.windowNumber == b.windowNumber)
+    }
+
+    private static func dispatchHeldKey(_ event: NSEvent, toCurrentKeyWindow: Bool) {
+        let isShortcut = event.type == .keyDown && event.modifierFlags.contains(.command)
+        guard let target = toCurrentKeyWindow ? currentKeyWindow() : event.window, target.isVisible else {
+            // 没有 key 窗口了：菜单的快捷键还是有效
+            if toCurrentKeyWindow, isShortcut { _ = NSApp.mainMenu?.performKeyEquivalent(with: event) }
+            return
+        }
+        if isShortcut {
+            // 快捷键：和 NSApplication.sendEvent 一样先问窗口，再问菜单（菜单的命令发给现在的 key 窗口：新文档的窗口还没有出来）
+            if !target.performKeyEquivalent(with: event) { _ = NSApp.mainMenu?.performKeyEquivalent(with: event) }
+        } else {
+            target.sendEvent(event)
+        }
     }
 
     /// 按了取消（按钮、Esc、测试）
@@ -335,7 +377,12 @@ final class LongOperationProgress: NSObject {
     private func pumpAllWindows() {
         var handled = 0
         while handled < 200, let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: .default, dequeue: true) {
-            NSApp.sendEvent(event)
+            // 性能第 10 步：有文档的保存正在别的线程写（它的循环里开始读新文件）：输入照它的规则（正在写的文档的输入留着）
+            if let writer = Self.active.first(where: { $0.isRunningInBackground }) {
+                writer.handleWhileBackground(event)
+            } else {
+                NSApp.sendEvent(event)
+            }
             handled += 1
         }
     }
@@ -350,7 +397,7 @@ final class LongOperationProgress: NSObject {
         case .allWindows:
             // 排版中：别的文档不能动。小窗口的输入照常，别的事件留到结束
             while let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: Self.runLoopMode, dequeue: true) {
-                if event.window === window { window.sendEvent(event) } else { deferredEvents.append(event) }
+                if event.window === window { window.sendEvent(event) } else { Self.heldEvents.append(event) }
             }
             window.displayIfNeeded()
         case .otherWindows:
@@ -379,7 +426,7 @@ extension LongOperationProgress {
     /// - 滚轮・鼠标移动等不改变焦点的事件：照常（正在保存的窗口的丢掉，和以前的 `.panelOnly` 相同）
     /// - 别的文档的编辑画面里的打字、只动那个画面的按键（isSafeWhileSaving）、文字区里的鼠标左键：照常
     /// - 其余的输入（正在保存的窗口的、菜单和别的命令的快捷键、别的种类的窗口的、右键等）：留着，保存完按顺序补上
-    ///   （`replayDeferredEvents`）。有一个留下以后，后面的输入全部留下：先后的顺序和按键的去向不变
+    ///   （`replayHeldEventsIfIdle`）。有一个留下以后，后面的输入全部留下：先后的顺序和按键的去向不变
     /// - 不是上書き保存的命令・自动保存开始的保存（allowsOtherWindowInput 为 false：关闭前的确认、退出、宏等，后面还接着别的处理）、
     ///   有模态的对话框、一个接一个地保存的途中（exclusiveDepth）：输入全部留下
     func runInBackground(_ work: @escaping () -> Void, percent: () -> Int) {
@@ -390,12 +437,20 @@ extension LongOperationProgress {
             func set() { lock.lock(); value = true; lock.unlock() }
             func get() -> Bool { lock.lock(); defer { lock.unlock() }; return value }
         }
+        // 同时只让一个保存在别的线程写（留着的输入只有一个列表、一个循环在分）：已经有的话等它写完，这一个当场写
+        if Self.isWritingInBackground {
+            Self.waitForBackgroundWork()
+            work()
+            return
+        }
         let done = Flag()
         let delay = Self.backgroundWorkDelay
         isRunningInBackground = true
+        Self.backgroundGroup.enter()
         Self.backgroundQueue.async {
             if delay > 0 { Thread.sleep(forTimeInterval: delay) }
             work()
+            Self.backgroundGroup.leave()
             // 先叫醒主线程（它拿到这个事件时 done 可能还没有设置：再等一轮），再设置 done
             if let wake = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
                                              windowNumber: 0, context: nil, subtype: Self.wakeSubtype, data1: 0, data2: 0) {
@@ -428,6 +483,11 @@ extension LongOperationProgress {
         }
     }
 
+    /// 别的线程的写出做完为止等着（主线程不处理事件）。保存的途中又开始保存时用：两个保存不同时写
+    static func waitForBackgroundWork() {
+        backgroundGroup.wait()
+    }
+
     private func isWake(_ event: NSEvent) -> Bool {
         event.type == .applicationDefined && event.subtype.rawValue == Self.wakeSubtype
     }
@@ -447,7 +507,7 @@ extension LongOperationProgress {
         Self.onUpdate?(self)
     }
 
-    private func handleWhileBackground(_ event: NSEvent) {
+    fileprivate func handleWhileBackground(_ event: NSEvent) {
         if isWake(event) { return }
         if let window, event.window === window {
             window.sendEvent(event)
@@ -462,7 +522,8 @@ extension LongOperationProgress {
             if !ownWindow { NSApp.sendEvent(event) }	// 正在保存的窗口的滚轮等丢掉（和 .panelOnly 相同）
             return
         }
-        if !deferringAll, canDispatchWhileBackground(event) {
+        // 有输入留下了：之后的输入全部留下（先后的顺序、按键的去向不变）
+        if Self.heldEvents.isEmpty, canDispatchWhileBackground(event) {
             dispatchedInputCount += 1
             switch event.type {
             case .keyDown where event.modifierFlags.contains(.command):
@@ -477,8 +538,7 @@ extension LongOperationProgress {
                 NSApp.sendEvent(event)
             }
         } else {
-            deferringAll = true
-            deferredEvents.append(event)
+            Self.heldEvents.append(event)
         }
     }
 

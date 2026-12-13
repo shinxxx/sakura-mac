@@ -326,8 +326,9 @@ final class FileSafetyAgent: NSObject {
         // シート・モーダルの対話框の間は保存しない（閉じた後で保存する）
         let window = document.windowControllers.first?.window
         if window?.attachedSheet != nil || NSApp.modalWindow != nil { return }
-        // 性能第 10 步：この文書の保存の書き出しが別のスレッドで進んでいる間は保存しない（終わった後の次の機会に確かめる）
-        if document.isWritingInBackground { return }
+        // 性能第 10 步：どれかの文書の保存の書き出しが別のスレッドで進んでいる間は、どの文書も自動保存しない
+        // （終わった後の次の機会に確かめる）。保存の中でもう一つの保存を始めない：後に回した入力の順番を守る
+        if LongOperationProgress.isWritingInBackground { return }
         guard autoSaveTimer.checkAction() else { return }
         guard document.editor.isModified else { return }	// ここでは，「無変更でも保存」は無視する
         guard document.fileURL != nil else { return }		// まだファイル名が設定されていなければ保存しない

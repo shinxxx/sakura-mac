@@ -13,6 +13,7 @@
 #include "sakura_core/SakuraCore.h"
 
 #include <atomic>
+#include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -20,6 +21,8 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#include <sys/resource.h>
 
 using namespace sakura::core;
 namespace fs = std::filesystem;
@@ -310,47 +313,148 @@ TEST_F(MacSaveBackgroundTest, EditDuringTheWriteWaitsAndKeepsTheDocumentModified
 	}
 }
 
-// 書き出しの途中でもう一度同じ文書を保存する：入れ子の保存は渡さずにその場で書く。どちらのファイルも同じ
-TEST_F(MacSaveBackgroundTest, NestedSaveOfTheSameDocumentIsNotHandedOff)
+// 書き出しの途中でもう一度同じ文書を保存する（別のファイルへ・同じファイルへ）：入れ子の保存は、先に進んでいる書き出しが
+// 終わるのを待ってからその場で書く（同じファイルを 2 つのスレッドが同時に書かない）。どのファイルも同じ内容
+TEST_F(MacSaveBackgroundTest, NestedSaveOfTheSameDocumentWaitsForTheWriter)
 {
 	const Text text = MakeText(30000);
 	const fs::path path = m_dir / "outer.txt";
-	const fs::path nested = m_dir / "nested.txt";
 	const Outcome direct = Save(Mode::Direct, text, encoding::UTF8, false, Eol::None, path);
-	auto doc = MakeDocument(text);
-	int nHandedOff = 0;
-	Result nestedResult = Result::Failed;
-	SaveOptions options = Options(Mode::Direct, encoding::UTF8, false, Eol::None);
-	options.background = [&](const std::function<void()>& work, const std::function<int()>&) {
-		++nHandedOff;
-		std::thread t(work);
-		nestedResult = doc->SaveAs(ToText(nested), options);
-		t.join();
-	};
-	EXPECT_EQ(Result::Ok, doc->SaveAs(ToText(path), options));
-	EXPECT_EQ(Result::Ok, nestedResult);
-	EXPECT_EQ(1, nHandedOff);
-	EXPECT_EQ(direct.bytes, ReadBytes(path));
-	EXPECT_EQ(direct.bytes, ReadBytes(nested));
-	EXPECT_FALSE(doc->IsModified());
-	EXPECT_EQ(ToText(path), doc->GetFileInfo().path);	// 後から終わった外側の保存のパス
+	for (const bool bSamePath : { false, true }) {
+		const fs::path nested = bSamePath ? path : m_dir / "nested.txt";
+		auto doc = MakeDocument(text);
+		int nHandedOff = 0;
+		Result nestedResult = Result::Failed;
+		std::atomic<bool> bWorkDone{ false };
+		bool bDoneWhenNestedStartedWriting = false;
+		SaveOptions options = Options(Mode::Direct, encoding::UTF8, false, Eol::None);
+		SaveOptions nestedOptions = options;
+		nestedOptions.progress = [&](ProgressPhase, int) { return true; };
+		options.background = [&](const std::function<void()>& work, const std::function<int()>&) {
+			++nHandedOff;
+			std::thread t([&] { work(); bWorkDone = true; });
+			nestedResult = doc->SaveAs(ToText(nested), nestedOptions);
+			// 入れ子の保存が戻ったとき、外側の書き出しは終わっている（待ってから書いた）
+			bDoneWhenNestedStartedWriting = bWorkDone || doc->IsModified() == false;
+			t.join();
+		};
+		nestedOptions.background = options.background;
+		EXPECT_EQ(Result::Ok, doc->SaveAs(ToText(path), options));
+		EXPECT_EQ(Result::Ok, nestedResult);
+		EXPECT_EQ(1, nHandedOff) << "入れ子の保存は渡さない";
+		EXPECT_TRUE(bDoneWhenNestedStartedWriting);
+		EXPECT_EQ(direct.bytes, ReadBytes(path)) << bSamePath;
+		EXPECT_EQ(direct.bytes, ReadBytes(nested)) << bSamePath;
+		EXPECT_FALSE(doc->IsModified());
+		EXPECT_EQ(ToText(path), doc->GetFileInfo().path);	// 後から終わった外側の保存のパス
+	}
 }
 
-// 書き出しの途中で文書を捨てても、書き出しが終わるまで待つ
-TEST_F(MacSaveBackgroundTest, ClosingDuringTheWriteWaits)
+// 書き出しの途中で文書を空にする・別のファイルを開く：書き出しが終わるまで待ってから進む。
+// ファイルは空にする前の内容で書き終わるが、今の文書はもうそれではないので、保存は数えない（Failed）：
+// ファイル情報（パス・文字コード）と変更の印は、空にした・開いた後のまま（古いパスが付いて次の保存で上書きすることがない）
+TEST_F(MacSaveBackgroundTest, ClearingOrReopeningDuringTheWriteDoesNotCountAsSaved)
 {
 	const Text text = MakeText(30000);
 	const fs::path path = m_dir / "close.txt";
+	const fs::path other = m_dir / "other.txt";
+	{
+		std::ofstream out(other, std::ios::binary);
+		out << "other file\n";
+	}
+	const Outcome direct = Save(Mode::Direct, text, encoding::UTF8, false, Eol::None, path);
+	for (const bool bReopen : { false, true }) {
+		auto doc = MakeDocument(text);
+		SaveOptions options = Options(Mode::Direct, encoding::UTF16LE, true, Eol::None);
+		options.background = [&](const std::function<void()>& work, const std::function<int()>&) {
+			std::thread t(work);
+			if (bReopen) {
+				EXPECT_EQ(Result::Ok, doc->Open(ToText(other)));	// 行のデータを捨てる：書き出しが終わるまで待つ
+			} else {
+				doc->CloseToUntitled();
+			}
+			t.join();
+		};
+		EXPECT_EQ(Result::Failed, doc->SaveAs(ToText(path), options)) << bReopen;
+		EXPECT_EQ(Save(Mode::Direct, text, encoding::UTF16LE, true, Eol::None, m_dir / "expect.txt").bytes, ReadBytes(path)) << bReopen;
+		EXPECT_FALSE(doc->IsModified());
+		if (bReopen) {
+			EXPECT_EQ(ToText(other), doc->GetFileInfo().path);
+			EXPECT_EQ(u"other file\n", doc->GetText());
+			EXPECT_NE(encoding::UTF16LE, doc->GetFileInfo().encoding);
+		} else {
+			EXPECT_TRUE(doc->GetFileInfo().path.empty());
+			EXPECT_TRUE(doc->GetText().empty());
+		}
+		// その後の保存はふつうにできる
+		const fs::path next = m_dir / "next.txt";
+		EXPECT_EQ(Result::Ok, doc->SaveAs(ToText(next), Options(Mode::Thread, encoding::UTF8, false, Eol::None)));
+		EXPECT_EQ(bReopen ? std::string("other file\n") : std::string(), ReadBytes(next));
+	}
+}
+
+// 渡された側が work を取っておくだけで戻る（まだ走らせていない）：核心库が自分で書く。
+// 取っておいた work を保存が終わった後で呼んでも何もしない（保存の途中の変数に触らない）
+TEST_F(MacSaveBackgroundTest, QueuedWorkCalledAfterTheSaveDoesNothing)
+{
+	const Text text = MakeText(30000);
+	const fs::path path = m_dir / "queued.txt";
 	const Outcome direct = Save(Mode::Direct, text, encoding::UTF8, false, Eol::None, path);
 	auto doc = MakeDocument(text);
+	std::function<void()> queued;
+	std::function<int()> queuedPercent;
 	SaveOptions options = Options(Mode::Direct, encoding::UTF8, false, Eol::None);
-	options.background = [&](const std::function<void()>& work, const std::function<int()>&) {
-		std::thread t(work);
-		doc->CloseToUntitled();	// 行のデータを捨てる：書き出しが終わるまで待つ
-		t.join();
+	options.background = [&](const std::function<void()>& work, const std::function<int()>& percent) {
+		queued = work;
+		queuedPercent = percent;
 	};
-	(void)doc->SaveAs(ToText(path), options);
+	EXPECT_EQ(Result::Ok, doc->SaveAs(ToText(path), options));
 	EXPECT_EQ(direct.bytes, ReadBytes(path));
+	EXPECT_FALSE(doc->IsModified());
+	ASSERT_TRUE(queued);
+	std::thread late(queued);
+	late.join();
+	queued();
+	EXPECT_EQ(100, queuedPercent());
+	EXPECT_EQ(direct.bytes, ReadBytes(path));
+	EXPECT_FALSE(doc->IsModified());
+}
+
+// 別のスレッドでの書き出しが途中で失敗する（ファイルの大きさの上限）：Failed、文書は変更ありのまま。
+// その間に編集していても「途中で変更した」の印は残らない：次の保存（渡さない保存）が成功すれば変更なしになる
+TEST_F(MacSaveBackgroundTest, FailureInTheWriterLeavesNothingBehind)
+{
+	const Text text = MakeText(30000);
+	const fs::path path = m_dir / "limit.txt";
+	struct rlimit old{};
+	ASSERT_EQ(0, getrlimit(RLIMIT_FSIZE, &old));
+	const auto oldHandler = std::signal(SIGXFSZ, SIG_IGN);
+	for (const bool bEdit : { false, true }) {
+		auto doc = MakeDocument(text);
+		SaveOptions options = Options(Mode::Direct, encoding::UTF8, false, Eol::None);
+		bool bHanded = false;
+		options.background = [&](const std::function<void()>& work, const std::function<int()>&) {
+			bHanded = true;
+			std::thread t(work);
+			if (bEdit) EXPECT_EQ(Result::Ok, doc->Replace(Range{ Position{}, Position{} }, u"EDITED "));
+			t.join();
+		};
+		struct rlimit small = old;
+		small.rlim_cur = 200 * 1024;	// 全部で 1 MB を超える：別のスレッドに渡した後で書けなくなる
+		ASSERT_EQ(0, setrlimit(RLIMIT_FSIZE, &small));
+		const Result result = doc->SaveAs(ToText(path), options);
+		ASSERT_EQ(0, setrlimit(RLIMIT_FSIZE, &old));
+		EXPECT_TRUE(bHanded);
+		EXPECT_EQ(Result::Failed, result) << bEdit;
+		EXPECT_TRUE(doc->IsModified());
+		EXPECT_TRUE(doc->GetFileInfo().path.empty()) << "保存できていないのでパスは付かない";
+		// 渡さない保存が成功すれば、変更なしになる
+		EXPECT_EQ(Result::Ok, doc->SaveAs(ToText(path), Options(Mode::Direct, encoding::UTF8, false, Eol::None)));
+		EXPECT_FALSE(doc->IsModified()) << bEdit;
+		EXPECT_FALSE(doc->IsLineModified(0)) << bEdit;
+		EXPECT_EQ(bEdit ? std::string("EDITED ") : std::string("The qui"), ReadBytes(path).substr(0, 7));
+	}
+	std::signal(SIGXFSZ, oldHandler);
 }
 
 } // namespace

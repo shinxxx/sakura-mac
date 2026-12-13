@@ -77,10 +77,6 @@ final class SakuraDocument: NSDocument {
     /// 性能第 10 步：次の保存は、書き出しの間ほかの文書の編集画面で文字を打てる（上書き保存の命令・自動保存が立てる。
     /// 閉じる前の確認・終了・マクロ等から始まった保存では立てない：後ろに別の処理が続く）
     var saveAllowsOtherWindowInput = false
-    /// 性能第 10 步：save(to:ofType:for:completionHandler:) の書き出しの途中
-    private var inSaveFlow = false
-    /// 性能第 10 步：書き出しの間に後へ回した入力を持っている進捗（保存の後始末が終わったら配る）
-    private var heldInputProgress: [LongOperationProgress] = []
     /// 第 55 步：宏 FileSaveAs で保存するときの設定（保存のダイアログを出さない。MacroFileCommands.swift）
     var macroSaveSettings: SaveSettings?
 
@@ -209,6 +205,10 @@ final class SakuraDocument: NSDocument {
     /// 保存（对话框关闭后、或者上書き保存时）。先做原版的保存前检查（CCodeChecker::OnCheckSave），用户同意后再写出
     override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
                        completionHandler: @escaping (Error?) -> Void) {
+        // 性能第 10 步：どれかの文書の保存の書き出しが別のスレッドで進んでいる間に保存が始まった（その間のタイマーなどから。
+        // 入力は後に回しているので、ふつうは起きない）：書き終わるのを待ってから始める。
+        // 書いている途中のファイルをバックアップしたり、同じファイルを 2 つの保存が同時に書いたりしない
+        if LongOperationProgress.isWritingInBackground { LongOperationProgress.waitForBackgroundWork() }
         // 第 58 步：ビューモードでは同じファイルに保存しない（原版 CSaveAgent::OnCheckSave → STR_SAVEAGENT_VIEW_FILE）
         if editor.viewMode, let fileURL, Self.encodingKey(fileURL) == Self.encodingKey(url) {
             NSSound.beep()
@@ -240,15 +240,11 @@ final class SakuraDocument: NSDocument {
             let overwrite = fileURL.map { Self.encodingKey($0) == Self.encodingKey(url) } ?? false
             fileSafety.beforeSave()
             syncFileModificationDate()
-            inSaveFlow = true
+            // 性能第 10 步：書き出しの間に後へ回した入力（この文書に打った字・命令など）は、いちばん外側の保存の後始末が
+            // 全部終わってから順番に配る（LongOperationProgress.beginHold / endHold）
+            LongOperationProgress.beginHold()
             writeConfirmed(to: url, ofType: typeName, for: saveOperation) { [self] error in
-                inSaveFlow = false
-                // 性能第 10 步：書き出しの間に後へ回した入力（この文書に打った字・命令など）は、後始末が全部終わってから順番に配る
-                defer {
-                    let held = heldInputProgress
-                    heldInputProgress = []
-                    held.forEach { $0.replayHeldEvents() }
-                }
+                defer { LongOperationProgress.endHold() }
                 nextSaveSettings = nil
                 fileSafety.afterSave(succeeded: error == nil, overwrite: overwrite, url: url)
                 if error == nil {
@@ -314,23 +310,21 @@ final class SakuraDocument: NSDocument {
         let save = { self.editor.save(to: url.path, encoding: settings.encoding, bom: settings.bom, eol: settings.eol) }
         // 性能第 5 步：大文件显示进度（写到一半不能停，没有取消）。
         // 性能第 10 步：写出超过 50 ms 时剩下的在别的线程做，别的窗口照常使用；这个文档的输入留到保存完（LongOperationProgress.runInBackground）。
-        // 已经在保存的途中（不会有：保存的期间这个文档的命令都留着）时不再交给别的线程
+        // 已经有保存在别的线程写（不会有：那期间的输入都留着、自动保存推迟）时不再交给别的线程：等它写完，当场写
         let result: EditorResult
-        if Thread.isMainThread, !isWritingInBackground {
+        if Thread.isMainThread, !LongOperationProgress.isWritingInBackground {
             let progress = LongOperationProgress(title: url.lastPathComponent, cancellable: false, policy: .otherWindows,
                                                  parent: editorWindowController?.window)
             progress.savingDocument = self
             progress.allowsOtherWindowInput = saveAllowsOtherWindowInput
             saveAllowsOtherWindowInput = false
-            // 保存の流れ（save(to:ofType:for:completionHandler:)）の中：後に回した入力は保存の後始末が全部終わってから配る
-            if inSaveFlow {
-                progress.holdsDeferredEvents = true
-                heldInputProgress.append(progress)
-            }
             writingProgress = progress
             defer { writingProgress = nil }
             result = editor.withBackgroundSave(progress, save)
         } else {
+            // どれかの文書の書き出しが別のスレッドで進んでいる（その間のタイマーなどから保存が始まった）：
+            // 書き終わるのを待ってから、その場で書く（2 つの保存を同時に書かない。同じファイルへの保存でも壊れない）
+            LongOperationProgress.waitForBackgroundWork()
             let handler = editor.backgroundSaveHandler
             editor.backgroundSaveHandler = nil
             defer { editor.backgroundSaveHandler = handler }

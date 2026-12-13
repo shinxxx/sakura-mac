@@ -13,6 +13,15 @@ import XCTest
 /// - 写的期间：别的文档的编辑画面里打的字马上进去；正在保存的文档的输入、命令的快捷键等留到保存完，顺序不变
 /// - 不是上書き保存的命令・自动保存开始的保存：输入全部留到保存完
 /// - 写的期间：再保存一次、保存别的文档、关闭文档、退出 App 都不出错，文件完整
+/// 收到的快捷键记下来的窗口
+private final class ShortcutRecordingWindow: NSWindow {
+    var shortcuts: [String] = []
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        shortcuts.append(event.charactersIgnoringModifiers ?? "")
+        return true
+    }
+}
+
 final class BackgroundSaveTests: XCTestCase {
     private var workDir: URL!
     private var windows: [NSWindow] = []
@@ -65,8 +74,8 @@ final class BackgroundSaveTests: XCTestCase {
     /// 文档的编辑画面放进一个窗口
     @discardableResult
     private func show(_ editor: EditorDocument) -> EditorTextView {
-        let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 640, height: 420),
-                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        let window = ShortcutRecordingWindow(contentRect: NSRect(x: 200, y: 200, width: 640, height: 420),
+                                             styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         windows.append(window)
         let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 640, height: 420))
@@ -354,18 +363,21 @@ final class BackgroundSaveTests: XCTestCase {
         let otherURL = try makeFile("nested-other.txt", lines: 80_000)
         let document = try open(url)
         let other = try open(otherURL)
-        var again: URL?, another: URL?
+        var again: URL?, another: URL?, samePath: URL?
         var nestedRounds = 0
         LongOperationProgress.onBackgroundPump = { progress, round in
             if progress.savingDocument === other { nestedRounds += 1 }
             guard progress.savingDocument === document, round == 1 else { return }
-            // 同一个文档再保存一次：不再交给别的线程，当场写完
+            // 同一个文档再保存一次（存到别的文件、存到同一个文件）：等别的线程写完，当场写（两个保存不同时写一个文件）
             again = try? self.write(document, to: "nested-again.txt")
-            // 别的文档的保存：照样交给别的线程，嵌套着等
+            samePath = try? self.write(document, to: "nested-out.txt")
+            // 别的文档的保存：也不再交给别的线程（同时只有一个），当场写完
             another = try? self.write(other, to: "nested-another.txt")
+            XCTAssertTrue(document.isWritingInBackground, "外面的保存还没有收尾")
         }
         let target = try write(document, to: "nested-out.txt")
-        XCTAssertGreaterThan(nestedRounds, 0)
+        XCTAssertEqual(nestedRounds, 0, "保存的途中不再开始第二个在别的线程写的保存")
+        XCTAssertEqual(samePath, target)
         XCTAssertEqual(try Data(contentsOf: target), try Data(contentsOf: url))
         XCTAssertEqual(try Data(contentsOf: try XCTUnwrap(again)), try Data(contentsOf: url))
         XCTAssertEqual(try Data(contentsOf: try XCTUnwrap(another)), try Data(contentsOf: otherURL))
@@ -384,9 +396,11 @@ final class BackgroundSaveTests: XCTestCase {
             document.close()
             document.editor.closeToUntitled()	// 行的数据丢掉：核心库等写完才丢
         }
-        let target = try write(document, to: "close-out.txt")
+        // 文件按清空之前的内容写完；但文档已经不是它了：这次保存不算数（报失败，不把旧的文件名和「没有修改」安到空文档上）
+        XCTAssertThrowsError(try write(document, to: "close-out.txt"))
         XCTAssertTrue(closed)
-        XCTAssertEqual(try Data(contentsOf: target), try Data(contentsOf: url))
+        XCTAssertEqual(try Data(contentsOf: workDir.appendingPathComponent("close-out.txt")), try Data(contentsOf: url))
+        XCTAssertEqual(document.editor.text, "")
         assertIdle()
     }
 
@@ -410,25 +424,150 @@ final class BackgroundSaveTests: XCTestCase {
         assertIdle()
     }
 
-    func testAutoSaveSkipsTheDocumentBeingWritten() throws {
+    /// 有文档在别的线程写的期间，所有文档的自动保存都推迟（保存里不再开始第二个保存），写完以后的下一次检查才保存
+    func testAutoSaveOfEveryDocumentWaitsWhileOneIsBeingWritten() throws {
         let url = try makeFile("auto.txt", lines: 120_000)
         let document = try open(url)
-        let saved = FileSafetyAgent.performAutoSave
-        defer { FileSafetyAgent.performAutoSave = saved }
-        var autoSaves = 0
-        FileSafetyAgent.performAutoSave = { _, completion in
-            autoSaves += 1
+        let other = try open(try makeFile("auto-other.txt", lines: 100))
+        other.fileURL = workDir.appendingPathComponent("auto-other.txt")
+        other.editor.insert("Z", at: EditorPosition(line: 0, column: 0))
+        document.fileURL = url
+        document.editor.insert("Z", at: EditorPosition(line: 0, column: 0))
+        let saved = FileSafetyAgent.performAutoSave, savedClock = FileSafetyAgent.clock
+        defer { FileSafetyAgent.performAutoSave = saved; FileSafetyAgent.clock = savedClock }
+        var autoSaved: [SakuraDocument] = []
+        FileSafetyAgent.performAutoSave = { document, completion in
+            autoSaved.append(document)
             completion()
         }
+        var now: TimeInterval = 1000
+        FileSafetyAgent.clock = { now }
+        for agent in [document.fileSafety, other.fileSafety] {
+            agent.autoSaveTimer.setInterval(minutes: 1)
+            agent.autoSaveTimer.enable(true)
+            agent.autoSaveTimer.reset()
+        }
+        now += 3600	// 两个文档的自动保存都到时间了
         var sawWriting = false
         LongOperationProgress.onBackgroundPump = { _, round in
             guard round == 2 else { return }
-            sawWriting = document.isWritingInBackground
+            sawWriting = document.isWritingInBackground && LongOperationProgress.isWritingInBackground
             document.fileSafety.checkAutoSave()
+            other.fileSafety.checkAutoSave()
         }
         _ = try write(document, to: "auto-out.txt")
         XCTAssertTrue(sawWriting)
-        XCTAssertEqual(autoSaves, 0)
+        XCTAssertTrue(autoSaved.isEmpty, "写的期间哪个文档都不自动保存")
+        XCTAssertFalse(LongOperationProgress.isWritingInBackground)
+        other.fileSafety.checkAutoSave()
+        XCTAssertEqual(autoSaved.count, 1, "写完以后的下一次检查：保存")
+        XCTAssertTrue(autoSaved.first === other)
+        assertIdle()
+    }
+
+    /// 保存的途中开始的另一个保存（当场写完）结束时，留着的输入还不补：等最外面的保存全部做完
+    func testHeldInputWaitsForTheOutermostSave() throws {
+        let document = try open(try makeFile("outer.txt", lines: 120_000))
+        let other = try open(try makeFile("outer-other.txt", lines: 2000))
+        let own = show(document.editor)
+        let ownWindow = try XCTUnwrap(own.window)
+        var afterNested = "?", heldAfterNested = -1
+        LongOperationProgress.onBackgroundPump = { progress, round in
+            guard progress.savingDocument === document else { return }
+            if round == 1 {
+                NSApp.postEvent(self.key("x", window: ownWindow), atStart: false)
+                NSApp.postEvent(self.key("y", window: ownWindow), atStart: false)
+            } else if round == 3 {
+                _ = try? self.write(other, to: "outer-nested.txt")
+                afterNested = String(own.document.text.prefix(6))
+                heldAfterNested = LongOperationProgress.heldEventCount
+                XCTAssertTrue(document.isWritingInBackground)
+            }
+        }
+        _ = try write(document, to: "outer-out.txt")
+        XCTAssertEqual(afterNested, "line 0", "里面的保存结束时字还没有进去（外面的还在写）")
+        XCTAssertEqual(heldAfterNested, 2)
+        XCTAssertTrue(own.document.text.hasPrefix("xyline 0"), String(own.document.text.prefix(10)))
+        XCTAssertEqual(LongOperationProgress.heldEventCount, 0)
+        assertIdle()
+    }
+
+    /// 保存的期间在这个文档的窗口里先点别的位置再打字：补的时候也是先点再打（字打在点的位置，不是原来的光标）
+    func testClickThenTypingIsReplayedInOrder() throws {
+        let document = try open(try makeFile("click.txt", lines: 120_000))
+        let own = show(document.editor)
+        let ownWindow = try XCTUnwrap(own.window)
+        ownWindow.makeKeyAndOrderFront(nil)
+        // 点的位置：先直接点一次，记下光标到了哪里，再回到文件的开头
+        let point = NSPoint(x: 200, y: 200)
+        ownWindow.sendEvent(mouse(.leftMouseDown, window: ownWindow, at: point))
+        ownWindow.sendEvent(mouse(.leftMouseUp, window: ownWindow, at: point))
+        let clicked = own.caret
+        XCTAssertGreaterThan(clicked.line, 2)
+        _ = own.runKeyCommand(30350)	// F_GOFILETOP
+        XCTAssertEqual(own.caret.line, 0)
+        LongOperationProgress.onBackgroundPump = { _, round in
+            guard round == 1 else { return }
+            NSApp.postEvent(self.mouse(.leftMouseDown, window: ownWindow, at: point), atStart: false)
+            NSApp.postEvent(self.mouse(.leftMouseUp, window: ownWindow, at: point), atStart: false)
+            for text in ["a", "b", "c"] { NSApp.postEvent(self.key(text, window: ownWindow), atStart: false) }
+            // 再点回去一次、再打：鼠标和按键交替也按顺序
+            NSApp.postEvent(self.mouse(.leftMouseDown, window: ownWindow, at: point), atStart: false)
+            NSApp.postEvent(self.mouse(.leftMouseUp, window: ownWindow, at: point), atStart: false)
+            NSApp.postEvent(self.key("d", window: ownWindow), atStart: false)
+        }
+        document.saveAllowsOtherWindowInput = true
+        _ = try write(document, to: "click-out.txt")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertFalse(own.document.text.hasPrefix("a"), "字没有打在原来的光标（文件的开头）")
+        let line = own.document.text.split(separator: "\n", omittingEmptySubsequences: false)[clicked.line]
+        let column = line.index(line.startIndex, offsetBy: clicked.column)
+        XCTAssertTrue(line[column...].hasPrefix("dabc"), "点的位置：先 abc，再点回同一个位置打 d。实际 \(line)")
+        XCTAssertEqual(LongOperationProgress.heldEventCount, 0)
+        assertIdle()
+    }
+
+    /// 输入全部留下的保存（关闭前的确认等）的期间，点了别的窗口再按键：补的时候键交给点过的那个窗口
+    /// （按下的时候 key 窗口还是原来的：不能交给原来的窗口。⌘W 会关错窗口）
+    func testKeysAfterClickingAnotherWindowGoToThatWindow() throws {
+        let document = try open(try makeFile("other-click.txt", lines: 120_000))
+        let own = show(document.editor)
+        let other = show(try XCTUnwrap(EditorDocument()))
+        let ownWindow = try XCTUnwrap(own.window), otherWindow = try XCTUnwrap(other.window)
+        // 测试的 App 不一定在前面（那时 key 窗口换不了）：key 窗口照「鼠标按在哪个窗口上」来算
+        var keyWindow: NSWindow? = ownWindow
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            keyWindow = event.window
+            return event
+        }
+        let savedKeyWindow = LongOperationProgress.currentKeyWindow
+        LongOperationProgress.currentKeyWindow = { keyWindow }
+        defer {
+            LongOperationProgress.currentKeyWindow = savedKeyWindow
+            monitor.map { NSEvent.removeMonitor($0) }
+        }
+        let point = NSPoint(x: 200, y: 200)
+        var keyDuring: NSWindow?
+        LongOperationProgress.onBackgroundPump = { _, round in
+            if round == 1 {
+                NSApp.postEvent(self.key("p", window: ownWindow), atStart: false)	// 点之前的键：原来的窗口
+                NSApp.postEvent(self.mouse(.leftMouseDown, window: otherWindow, at: point), atStart: false)
+                NSApp.postEvent(self.mouse(.leftMouseUp, window: otherWindow, at: point), atStart: false)
+                // 这时 key 窗口还没有换（点击留着）：系统给的按键事件的窗口还是原来的
+                NSApp.postEvent(self.key("q", window: ownWindow), atStart: false)
+                NSApp.postEvent(self.key("w", window: ownWindow, command: true, keyCode: 13), atStart: false)
+            } else if round == 3 {
+                keyDuring = keyWindow
+            }
+        }
+        _ = try write(document, to: "other-click-out.txt")	// 没有立 saveAllowsOtherWindowInput：输入全部留下
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertTrue(keyDuring === ownWindow)
+        XCTAssertTrue(own.document.text.hasPrefix("pline 0"), String(own.document.text.prefix(10)))
+        XCTAssertEqual(other.document.text, "q", "点了别的窗口以后的键进那个窗口")
+        XCTAssertEqual((ownWindow as? ShortcutRecordingWindow)?.shortcuts, [], "⌘W 没有交给原来的窗口（不会关错窗口）")
+        XCTAssertEqual((otherWindow as? ShortcutRecordingWindow)?.shortcuts, ["w"], "⌘W 交给点过的窗口")
+        XCTAssertEqual(LongOperationProgress.heldEventCount, 0)
         assertIdle()
     }
 }

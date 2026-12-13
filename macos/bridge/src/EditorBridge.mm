@@ -2343,7 +2343,9 @@ static std::atomic<NSInteger> g_documentAliveCount{0};
 	options.eol = static_cast<core::Eol>(eol);
 	options.progress = [self coreProgress];
 	[self setBackgroundSave:options];
-	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
+	// 保存的写出交给别的线程、主线程处理事件的期间，这个对象（和核心库的文档）不能被释放
+	__attribute__((objc_precise_lifetime)) ECDocument *keepAlive = self;
+	return FromCore(keepAlive->_doc->SaveAs(ToText(DocumentPath(path)), options));
 }
 
 - (ECResult)saveToPath:(NSString *)path
@@ -2351,7 +2353,9 @@ static std::atomic<NSInteger> g_documentAliveCount{0};
 	core::SaveOptions options;
 	options.progress = [self coreProgress];
 	[self setBackgroundSave:options];
-	return FromCore(_doc->SaveAs(ToText(DocumentPath(path)), options));
+	// 保存的写出交给别的线程、主线程处理事件的期间，这个对象（和核心库的文档）不能被释放
+	__attribute__((objc_precise_lifetime)) ECDocument *keepAlive = self;
+	return FromCore(keepAlive->_doc->SaveAs(ToText(DocumentPath(path)), options));
 }
 
 static NSInteger g_backgroundSaveAfterMs = 50;
@@ -2373,10 +2377,10 @@ static NSInteger g_backgroundSaveAfterMs = 50;
 	if (!handler) return;
 	options.backgroundAfterMs = static_cast<int>(g_backgroundSaveAfterMs);
 	options.background = [handler](const std::function<void()>& work, const std::function<int()>& percent) {
-		// work・percent 在 handler 返回之前一直有效（核心库等 work 做完才往下走）
-		const std::function<void()>* pWork = &work;
-		const std::function<int()>* pPercent = &percent;
-		handler(^{ (*pWork)(); }, ^NSInteger { return (*pPercent)(); });
+		// 复制一份交给 block：handler 返回以后（例如只排了队还没有跑）再调用也安全（那时什么也不做）
+		const std::function<void()> workCopy = work;
+		const std::function<int()> percentCopy = percent;
+		handler(^{ workCopy(); }, ^NSInteger { return percentCopy(); });
 	};
 }
 

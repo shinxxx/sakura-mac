@@ -92,6 +92,7 @@
 #include <cstring>
 #include <array>
 #include <atomic>
+#include <cassert>
 #include <condition_variable>
 #include <limits>
 #include <mutex>
@@ -458,6 +459,7 @@ struct Document::Impl {
 	bool backgroundWriting = false;				//!< 別のスレッドが書き出している（backgroundWriteMutex で守る）
 	bool backgroundSaveActive = false;			//!< SaveAs が書き出しを別のスレッドに渡して待っている（文書を使うスレッドだけが読み書きする）
 	bool changedDuringBackgroundWrite = false;	//!< その間に変更した：保存の後も「変更あり」のまま
+	std::uint64_t clearCount = 0;				//!< ClearDocument の回数（その間に文書が空に・別のファイルになったら、保存は数えない）
 
 	//! @param bChanging 行のデータを変えるために待つ（SaveAs 自身が終わりを待つときは false）
 	void WaitForBackgroundWrite(bool bChanging = true)
@@ -707,6 +709,7 @@ struct Document::Impl {
 	void ClearDocument()
 	{
 		WaitForBackgroundWrite();
+		++clearCount;
 		if (pOpeBlk) {
 			delete pOpeBlk;
 			pOpeBlk = nullptr;
