@@ -103,7 +103,7 @@ final class LongOperationProgress: NSObject {
             // 还没到出窗口的时候：和以前一样一口气做，不处理事件
             let elapsed = Date().timeIntervalSince(start)
             guard elapsed >= Self.showDelay else {
-                // 性能第 8 步：小窗口出来之前，读新文件超过 pumpDelay 就开始处理键盘以外的事件
+                // 性能第 8 步：小窗口出来之前，读新文件超过 pumpDelay 就开始处理滚轮等不改变焦点的事件
                 // （以前到 showDelay 为止完全不处理：连着打开中等大小的文件时已经打开的窗口每次卡 0.1–0.3 秒）
                 if policy == .allWindows, phase == .reading, elapsed >= Self.pumpDelay { pumpBeforePanel() }
                 return !canceled || !cancellable
@@ -247,23 +247,30 @@ final class LongOperationProgress: NSObject {
         cancel()
     }
 
-    private static let keyboardEvents: NSEvent.EventTypeMask = [.keyDown, .keyUp, .flagsChanged]
+    /// 小窗口出来之前可以提前处理的事件：不会改变 key 窗口・焦点的（滚轮、触控板的手势、鼠标的移动）。
+    /// 除此以外的（按键、鼠标的按下・抬起・拖动、窗口的激活等系统的事件、App 自己的事件）都不提前处理
+    private static let harmlessEvents: NSEvent.EventTypeMask = [
+        .scrollWheel, .mouseMoved, .mouseEntered, .mouseExited, .cursorUpdate, .periodic,
+        .gesture, .beginGesture, .endGesture, .magnify, .swipe, .rotate, .smartMagnify, .pressure,
+    ]
 
-    /// 小窗口出来之前（读新文件超过 pumpDelay、不到 showDelay）：只处理键盘以外的事件（鼠标、重画、定时器等：
-    /// 别的窗口能滚动、能刷新）。按键的去向和以前完全一样：按键留在队列里不动，文件开完以后照原来的顺序处理
-    /// （落在新开的窗口里）。队列里已经有按键等着时什么也不处理（按键和它后面的鼠标等的先后也不变）
+    /// 小窗口出来之前（读新文件超过 pumpDelay、不到 showDelay）：只处理不会改变 key 窗口・焦点的事件
+    /// （滚轮、鼠标的移动；重画和定时器跟着实行循环走：别的窗口能滚动、能刷新）。
+    /// 按键的去向和以前完全一样：按键、鼠标的按下・抬起等别的事件都留在队列里不动，文件开完以后照原来的顺序处理
+    /// （例：读的期间先点了别的窗口再打字 → 开完后新窗口先成为 key，然后点击让那个窗口成为 key，字进那个窗口）。
+    /// 队列里已经有这样的事件等着时什么也不提前处理（它和它后面的事件的先后也不变）
     private func pumpBeforePanel() {
         Self.onEarlyPump?(self)
-        guard NSApp.nextEvent(matching: Self.keyboardEvents, until: .distantPast, inMode: .default, dequeue: false) == nil else { return }
+        let others = NSEvent.EventTypeMask.any.subtracting(Self.harmlessEvents)
+        guard NSApp.nextEvent(matching: others, until: .distantPast, inMode: .default, dequeue: false) == nil else { return }
         earlyPumpCount += 1
         var handled = 0
         while handled < 200,
-              let event = NSApp.nextEvent(matching: NSEvent.EventTypeMask.any.subtracting(Self.keyboardEvents), until: .distantPast,
-                                          inMode: .default, dequeue: true) {
+              let event = NSApp.nextEvent(matching: Self.harmlessEvents, until: .distantPast, inMode: .default, dequeue: true) {
             NSApp.sendEvent(event)
             handled += 1
-            // 处理的中途来了按键：到此为止
-            if NSApp.nextEvent(matching: Self.keyboardEvents, until: .distantPast, inMode: .default, dequeue: false) != nil { break }
+            // 处理的中途来了别的事件：到此为止
+            if NSApp.nextEvent(matching: others, until: .distantPast, inMode: .default, dequeue: false) != nil { break }
         }
     }
 
