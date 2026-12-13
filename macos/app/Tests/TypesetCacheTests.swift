@@ -281,13 +281,29 @@ final class TypesetCacheTests: XCTestCase {
         _ = render(scale: 1)
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before, "看得见的范围没变时不做")
+        // 连着跳得很远（拖着滚动条快速移动）：不做
+        scroll(toRow: 300)
+        _ = render(scale: 1)
+        scroll(toRow: 150)
+        _ = render(scale: 1)
+        scroll(toRow: 320)
+        _ = render(scale: 1)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before, "连着跳得很远时不做")
+        assertSameAsOriginal("跳了以后")
+        // 停下来以后跳一次（跳到指定行、查找）：做
+        scroll(toRow: 60)
+        _ = render(scale: 1)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertGreaterThan(EditorTextView.typesetPrewarmedRows, before)
+        let after = EditorTextView.typesetPrewarmedRows
         // 关掉时不做
         EditorTextView.typesetPrewarmEnabled = false
         defer { EditorTextView.typesetPrewarmEnabled = true }
         scroll(toRow: 200)
         _ = render(scale: 1)
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before)
+        XCTAssertEqual(EditorTextView.typesetPrewarmedRows, after)
     }
 
     /// 文字相同、颜色设置的粗体不同：不拿错（键里有字体）
@@ -321,18 +337,33 @@ final class TypesetCacheTests: XCTestCase {
         }
         XCTAssertEqual(EditorTextView.typesetCacheMisses - before, 10_000)
         XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
-        // 性能第 8 步：满了以后只丢掉几行，不整个清空（以前清空的那一帧要释放 4096 个 CTLine）
-        XCTAssertGreaterThan(EditorTextView.typesetCacheCountForTesting, 4000)
+        // 性能第 8 步：满了以后丢掉旧的一半，不整个清空（以前清空的那一帧要释放 4096 个 CTLine，画面上的行全部重新排）
+        XCTAssertGreaterThanOrEqual(EditorTextView.typesetCacheCountForTesting, 2048)
         // 满了以后新放进去的行还能拿到同一个（没有被自己挤掉）
         let fresh = NSAttributedString(string: "fresh line", attributes: EditorTextView.textAttributes(menlo, language: "ja"))
         let line = EditorTextView.typesetLine(fresh)
         XCTAssertTrue(EditorTextView.typesetLine(fresh) === line)
-        // 放进一行的时间不随缓存的大小变长（丢掉的是表里的头几行，不是整个表）
-        let start = CFAbsoluteTimeGetCurrent()
-        for i in 0..<2_000 {
-            _ = EditorTextView.typesetLine(NSAttributedString(string: "more \(i)", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
+        // 一直在用的行不会被丢掉：再放 6000 行，中间每放 500 行用它一次
+        var misses = EditorTextView.typesetCacheMisses
+        for i in 0..<6_000 {
+            _ = EditorTextView.typesetLine(NSAttributedString(string: "other \(i)", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
+            if i % 500 == 0 { XCTAssertTrue(EditorTextView.typesetLine(fresh) === line) }
         }
-        XCTAssertLessThan(CFAbsoluteTimeGetCurrent() - start, 2.0)
+        XCTAssertEqual(EditorTextView.typesetCacheMisses - misses, 6_000, "用着的行没有重新排")
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
+        // 满的时候放进一行的时间和空的时候差不多（一条一条地丢的做法满的时候慢几十倍：带着ミニマップ改窗口大小时一帧 65 ms）
+        func insert(_ prefix: String) -> Double {
+            let start = CFAbsoluteTimeGetCurrent()
+            for i in 0..<3_000 {
+                _ = EditorTextView.typesetLine(NSAttributedString(string: "\(prefix) \(i)", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
+            }
+            return CFAbsoluteTimeGetCurrent() - start
+        }
+        let full = min(insert("full a"), insert("full b"))
+        EditorTextView.clearTypesetCache()
+        let empty = insert("empty")
+        XCTAssertLessThan(full, empty * 2.5 + 0.02, "满的时候 \(full) 秒，空的时候 \(empty) 秒")
+        misses = EditorTextView.typesetCacheMisses
         XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
     }
 }

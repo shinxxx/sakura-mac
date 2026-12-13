@@ -239,7 +239,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 排好的行（CTLine）。键是带属性的文字本身（文字、字体、地区、粗体的位置都相同才用），所以结果和每次重新排完全一样。
     /// 滚动、打字时画面上大部分的行和上一帧相同：以前每帧每行都重新选字形、算间距（整屏重画的四成）
     private static var typesetCache: [NSAttributedString: CTLine] = [:]
+    /// 上一代（性能第 8 步）。新的一代放满一半时把上一代整个丢掉、新的一代变成上一代：
+    /// 最近用过的行总是留着（命中上一代的搬到新的一代），合计不超过 typesetCacheLimit。
+    /// 丢掉的一代交给别的线程释放（一次释放两千个 CTLine 要几毫秒，不放在画的那一帧里）。
+    /// 以前满了整个清空：清空的那一帧约 13 ms，而且画面上的行全部要重新排；
+    /// 一条一条地丢（Dictionary.remove(at: startIndex)）在表满的时候每次都很慢，带着ミニマップ改窗口大小时一帧 65 ms
+    private static var typesetCacheOld: [NSAttributedString: CTLine] = [:]
     private static let typesetCacheLimit = 4096
+    private static let typesetCacheReleaseQueue = DispatchQueue(label: "jp.sakura-editor.typeset-cache-release", qos: .utility)
     /// 命中・没命中的次数（测试用）
     private(set) static var typesetCacheHits = 0
     private(set) static var typesetCacheMisses = 0
@@ -250,24 +257,31 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             typesetCacheHits += 1
             return line
         }
-        typesetCacheMisses += 1
         let key = attributed.copy() as! NSAttributedString	// 调用方的是可变的
-        let line = CTLineCreateWithAttributedString(key)
-        // 满了：丢掉两行再放（性能第 8 步）。以前整个清空，一次要释放 4096 个 CTLine（约 13 ms：
-        // 跳到指定行、翻页的那一帧正好碰上时超过一帧），而且清空后画面上的行全部要重新排
-        while typesetCache.count >= typesetCacheLimit {
-            typesetCache.remove(at: typesetCache.startIndex)
-            guard typesetCache.count > 0 else { break }
-            typesetCache.remove(at: typesetCache.startIndex)
+        let line: CTLine
+        if let old = typesetCacheOld[key] {
+            typesetCacheHits += 1
+            line = old
+        } else {
+            typesetCacheMisses += 1
+            line = CTLineCreateWithAttributedString(key)
+        }
+        if typesetCache.count >= typesetCacheLimit / 2 {
+            let dropped = typesetCacheOld
+            typesetCacheOld = typesetCache
+            typesetCache = [:]
+            typesetCache.reserveCapacity(typesetCacheLimit / 2)
+            typesetCacheReleaseQueue.async { _ = dropped.count }
         }
         typesetCache[key] = line
         return line
     }
 
-    static var typesetCacheCountForTesting: Int { typesetCache.count }
+    static var typesetCacheCountForTesting: Int { typesetCache.count + typesetCacheOld.count }
 
     static func clearTypesetCache() {
         typesetCache.removeAll()
+        typesetCacheOld.removeAll()
         baselineOffsets.removeAll()
     }
 
@@ -1457,6 +1471,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private var prewarmedTop = Int.min
     private var prewarmGeneration = 0
     private var prewarmX: (min: CGFloat, max: CGFloat) = (0, 0)
+    private var prewarmLastFarJump: CFTimeInterval = 0
 
     private func schedulePrewarmTypeset(_ dirtyRect: NSRect) {
         guard Self.typesetPrewarmEnabled, Self.typesetCacheEnabled, !isMiniMapRenderer, window != nil, lineHeight > 0 else { return }
@@ -1465,10 +1480,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if dirtyRect.minY <= visible.minY && dirtyRect.maxY >= visible.maxY { prewarmX = (dirtyRect.minX, dirtyRect.maxX) }
         let top = topVisibleRow
         guard top != prewarmedTop, prewarmX.max > prewarmX.min else { return }
+        let previousTop = prewarmedTop
         prewarmedTop = top
         prewarmGeneration &+= 1
         let generation = prewarmGeneration
         let page = max(1, Int(ceil(visible.height / lineHeight)) + 1)
+        // 连着跳得很远（拖着滚动条快速移动）：下一次去哪儿不知道，预先排的用不上，还和下一帧抢时间。不做
+        if previousTop != Int.min, abs(top - previousTop) > page {
+            let now = CACurrentMediaTime()
+            defer { prewarmLastFarJump = now }
+            if now - prewarmLastFarJump < 0.1 { return }
+        }
         let lineCount = displayLineCount
         // 下一页（从近到远），然后上一页
         var rows: [Int] = []
