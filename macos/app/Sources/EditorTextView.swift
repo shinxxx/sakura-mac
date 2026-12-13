@@ -1477,7 +1477,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         rows.append(contentsOf: stride(from: top - 1, to: top - 1 - page, by: -1).filter { $0 >= 0 })
         guard !rows.isEmpty else { return }
         let changeCount = cachedChangeCount
-        DispatchQueue.main.async { [weak self] in
+        // 稍后再开始：不挤在刚画完的这一帧送去显示之前
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
             self?.prewarmTypeset(rows[...], generation: generation, changeCount: changeCount)
         }
     }
