@@ -1806,6 +1806,14 @@ NS_SWIFT_NAME(EditorDocument)
 - (ECSearchResult *)replaceAll:(NSString *)key with:(NSString *)replacement options:(ECReplaceOptions)options view:(ECSearchView)view
 					  progress:(BOOL (NS_NOESCAPE ^)(NSInteger count, NSInteger line, NSInteger lineCount))progress NS_SWIFT_NAME(replaceAll(_:with:options:view:progress:));
 /*!
+	性能第 9 步（テスト用）：すべて置換の進め方。0：自動（置換が多いと分かったら、行のデータだけ書き換えて最後に全体の
+	レイアウトを 1 回作り直す）、1：いつも 1 つずつレイアウトも直す（第 8 步までの処理）、2：最初からレイアウトを直さない。
+	結果はどれでも同じ。App は 0 のまま使う
+*/
++ (void)setReplaceAllPathForTest:(NSInteger)path;
+//! 性能第 9 步（テスト用）：最後のすべて置換でレイアウトを直さずに置き換えた回数
++ (NSInteger)lastReplaceAllFastCountForTest;
+/*!
 	第 87 步：すべて置換をレイアウト位置で（原版 Command_REPLACE_ALL の bFastMode でない処理）。
 	「選択範囲」（矩形・幅 0 の選択も）と「クリップボードから貼り付ける」のときに使う。結果は layoutView
 */

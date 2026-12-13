@@ -64,6 +64,10 @@ public:
 	//デバッグ
 	void DUMP();								//!< 編集操作要素ブロックのダンプ
 
+	// Mac 版 性能第 9 步：中身を見る（テストで取り消しバッファを比べる）
+	int GetBlkCount() const { return static_cast<int>(m_vCOpeBlkArr.size()); }
+	COpeBlk* GetBlk( int nIndex ) const { return m_vCOpeBlkArr[nIndex].get(); }
+
 private:
 	std::vector<COpeBlkHolder>	m_vCOpeBlkArr{};		//!< 操作ブロックの配列
 	int							m_nCurrentPointer = 0;	//!< 現在位置

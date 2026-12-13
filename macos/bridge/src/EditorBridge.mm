@@ -2580,6 +2580,17 @@ static ECSearchResult *InvalidViewResult()
 	return MakeResult(_doc->ReplaceAll(ToText(key), ToText(replacement), o, ToCore(view)));
 }
 
++ (void)setReplaceAllPathForTest:(NSInteger)path
+{
+	core::Document::SetReplaceAllPathForTest(path == 1 ? core::Document::ReplaceAllPath::Slow
+											 : path == 2 ? core::Document::ReplaceAllPath::Fast : core::Document::ReplaceAllPath::Auto);
+}
+
++ (NSInteger)lastReplaceAllFastCountForTest
+{
+	return core::Document::LastReplaceAllFastCountForTest();
+}
+
 static core::ReplaceLayoutView ToCore(const ECReplaceLayoutView& v)
 {
 	core::ReplaceLayoutView r;

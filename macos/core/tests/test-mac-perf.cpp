@@ -242,6 +242,15 @@ TEST_F(MacPerfTest, LargeFile)
 	Measure("large: replace all (200000)", 20000, [&] {
 		EXPECT_EQ(kLargeLines, doc->ReplaceAll(u"fox", u"cat"));
 	});
+	// 性能第 9 步：置換が多いと分かったら、行のデータだけ書き換えて最後に全体のレイアウトを 1 回作り直す
+	EXPECT_EQ(kLargeLines - 50, Document::LastReplaceAllFastCountForTest());
+	// 正規表現（行単位の置換）も同じ
+	Measure("large: regex replace all (200000)", 20000, [&] {
+		ReplaceOptions options;
+		options.search.regularExpression = true;
+		EXPECT_EQ(kLargeLines, doc->ReplaceAll(u"c(a)t", u"f$1x", options, SearchView{}).count);
+	});
+	EXPECT_EQ(kLargeLines - 50, Document::LastReplaceAllFastCountForTest());
 }
 
 // 超长行：打开、查找、画面的数据（行中间的排版行）、行末的编辑
