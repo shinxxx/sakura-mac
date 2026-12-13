@@ -32,6 +32,34 @@ class SummarizeTest(unittest.TestCase):
             self.assertEqual(results["windows.memory_leftover"]["value"], 30.5)
             self.assertEqual(errors, ["windows50: boom"])
 
+    def test_series_and_traces(self):
+        """每一次的数值（series.json）、慢的一次的调用栈（traces.json），slow_frames.py 能读"""
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, "typing.jsonl", [
+                {"name": "typing.top.tab.first", "n": 3, "p50": 6, "p95": 19, "max": 19, "unit": "ms"},
+                {"series": "typing.top.tab.first", "values": [6, 19, 5], "at": [100, 150, 200], "draws": [1, 1, 1],
+                 "rows": [3, 3, 3], "cycles": [[1.5, 4.5], [1.8, 5.0], [5.0]]},
+                {"trace": "typing.top.tab.first", "index": 1, "first": 19, "stacks": 20,
+                 "inclusive": [[18, "main [Sakura Editor for Mac]"], [2, "draw [Sakura Editor for Mac]"]],
+                 "leaf": [[16, "mach_msg2_trap [libsystem_kernel.dylib]"]]},
+            ])
+            out = subprocess.run([sys.executable, os.path.join(HERE, "summarize.py"), d], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            series = json.load(open(os.path.join(d, "series.json"), encoding="utf-8"))
+            self.assertEqual(series["typing.top.tab.first"]["values"], [6, 19, 5])
+            traces = json.load(open(os.path.join(d, "traces.json"), encoding="utf-8"))
+            self.assertEqual(traces[0]["index"], 1)
+            self.assertNotIn("series", json.load(open(os.path.join(d, "results.json"), encoding="utf-8"))["results"])
+            shown = subprocess.run([sys.executable, os.path.join(HERE, "slow_frames.py"), d], capture_output=True, text=True)
+            self.assertEqual(shown.returncode, 0, shown.stderr)
+            self.assertIn("typing.top.tab.first（3 次，超过 16 ms 的 1 次）", shown.stdout)
+            self.assertIn("6 19* 5", shown.stdout)
+            self.assertIn("第 2 次：19 ms，开始后 150 ms，画 1 次 3 行，主线程忙的各段：1.8 + 5", shown.stdout)
+            self.assertIn("mach_msg2_trap", shown.stdout)
+            # 没有慢的一次的项目：不写名字就不打
+            quiet = subprocess.run([sys.executable, os.path.join(HERE, "slow_frames.py"), d, "--limit", "30"], capture_output=True, text=True)
+            self.assertEqual(quiet.stdout.strip(), "")
+
     def test_check_goals(self):
         results = {
             "typing.top.char.first": {"p50": 5, "p95": 18.2, "max": 20, "n": 60},
