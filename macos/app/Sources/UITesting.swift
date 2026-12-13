@@ -148,9 +148,7 @@ enum UITesting {
         board.clearContents()
         keysChangeCount = board.changeCount
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-            guard !feeding, board.changeCount != keysChangeCount else { return }
-            keysChangeCount = board.changeCount
-            guard let keys = board.string(forType: .string), !keys.hasPrefix("DONE"),
+            guard !feeding, let keys = TestCommandBoard.nextCommand(board, seen: &keysChangeCount),
                   let view = NSApp.keyWindow?.firstResponder as? EditorTextView else { return }
             feedKeys(Array(keys), to: view, board: board)
         }
@@ -163,9 +161,7 @@ enum UITesting {
             guard index < keys.count else {
                 // 按完：把每个键的结果写回去（测试那边等「DONE」，失败时把这一行放进信息里）
                 let source = view.inputContext?.selectedKeyboardInputSource ?? "?"
-                board.clearContents()
-                board.setString("DONE source=\(source) handled=\(log)", forType: .string)
-                keysChangeCount = board.changeCount
+                TestCommandBoard.reply(board, "DONE source=\(source) handled=\(log)")
                 feeding = false
                 return
             }
@@ -232,26 +228,25 @@ enum UITesting {
         return unsafeBitCast(symbol, to: type)
     }
 
+    /// 0.1 秒ごとに呼ぶ：命令が書かれていたら実行して返事を書く（見落とさない読み方は TestCommandBoard）
+    private static func pollSpacePasteboard(_ board: NSPasteboard) {
+        guard let command = TestCommandBoard.nextCommand(board, seen: &spaceChangeCount) else { return }
+        var result = ""
+        switch command {
+        case "away": result = moveWindowsAway()
+        case "terminate": DispatchQueue.main.async { NSApp.terminate(nil) }
+        case "close": DispatchQueue.main.async { (AppDelegate.editorWindows().first { $0.isKeyWindow || $0.isMainWindow } ?? AppDelegate.editorWindows().first)?.performClose(nil) }
+        case "status": break
+        default: result = "error=unknown "
+        }
+        TestCommandBoard.reply(board, "DONE " + result + spaceStatus())
+    }
+
     private static func watchSpacePasteboard() {
         let board = NSPasteboard(name: spacePasteboardName)
         board.clearContents()
         spaceChangeCount = board.changeCount
-        let timer = Timer(timeInterval: 0.1, repeats: true) { _ in
-            guard board.changeCount != spaceChangeCount else { return }
-            spaceChangeCount = board.changeCount
-            guard let command = board.string(forType: .string), !command.hasPrefix("DONE") else { return }
-            var result = ""
-            switch command {
-            case "away": result = moveWindowsAway()
-            case "terminate": DispatchQueue.main.async { NSApp.terminate(nil) }
-            case "close": DispatchQueue.main.async { (AppDelegate.editorWindows().first { $0.isKeyWindow || $0.isMainWindow } ?? AppDelegate.editorWindows().first)?.performClose(nil) }
-            case "status": break
-            default: result = "error=unknown "
-            }
-            board.clearContents()
-            board.setString("DONE " + result + spaceStatus(), forType: .string)
-            spaceChangeCount = board.changeCount
-        }
+        let timer = Timer(timeInterval: 0.1, repeats: true) { _ in pollSpacePasteboard(board) }
         RunLoop.main.add(timer, forMode: .common)
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
             if let space = otherSpace, let connection = cgs("CGSMainConnectionID", MainConnection.self),
@@ -315,11 +310,8 @@ enum UITesting {
         // 5 秒たってもできなければ、できなかった理由（手前の窓口・入力先）を返す（以前は黙って捨て、測試が時間切れで偶に失敗した）
         var pending: (command: String, since: Date)?
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-            if board.changeCount != mouseChangeCount {
-                mouseChangeCount = board.changeCount
-                if let command = board.string(forType: .string), !command.hasPrefix("DONE") {
-                    pending = (command, Date())
-                }
+            if let command = TestCommandBoard.nextCommand(board, seen: &mouseChangeCount) {
+                pending = (command, Date())
             }
             guard let current = pending else { return }
             let result: String
@@ -331,9 +323,7 @@ enum UITesting {
                 return	// 0.1 秒後にもう一度
             }
             pending = nil
-            board.clearContents()
-            board.setString("DONE " + result, forType: .string)
-            mouseChangeCount = board.changeCount
+            TestCommandBoard.reply(board, "DONE " + result)
         }
     }
 

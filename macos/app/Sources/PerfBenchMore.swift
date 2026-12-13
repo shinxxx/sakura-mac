@@ -52,11 +52,22 @@ extension PerfBench {
         let beat = Heartbeat()
         await sleep(30)
         let t0 = now()
+        let tracing = traced(name)
+        if tracing { tracer?.begin() }
         await action()
         let total = ms(t0, now())
+        if tracing { emitTrace(name, total: total) }
         await sleep(30)
         value("\(name).max_stall", beat.stop())
         value("\(name).total", total)
+    }
+
+    /// 性能第 8 步：长操作整个过程里主线程的调用栈（--trace-item 的名字对得上时。最多约 3.6 秒）
+    static func emitTrace(_ name: String, total: Double) {
+        guard let stacks = tracer?.end(keep: true), !stacks.isEmpty else { return }
+        let summary = PerfStackTracer.summarize(stacks, top: 150)
+        emit(["trace": name, "index": 0, "first": (total * 100).rounded() / 100, "stacks": stacks.count,
+              "inclusive": summary.inclusive, "leaf": summary.leaf])
     }
 
     // MARK: - 分割 + ミニマップ

@@ -45,6 +45,9 @@ struct SLayoutBlock {
 	CLayout*		pFirst = nullptr;		//!< このブロックの最初のレイアウト行
 	int				nCount = 0;				//!< このブロックのレイアウト行の数
 	CLogicInt		nLineOffset{ 0 };		//!< 論理行番号のずれ
+	//! Mac 版 性能第 8 步：このブロックの行のレイアウト幅の最大（-1：まだ調べていない・行や幅が変わった）。
+	//! 最大幅の行を先頭から探すとき、その幅の行がないブロックは飛ばす（CLayoutMgr::CalculateTextWidthAllFast）
+	int				nMaxWidth = -1;
 };
 
 class CLayout final
@@ -95,7 +98,7 @@ public:
 	{
 		m_nTypePrev=n;
 	}
-	void SetLayoutWidth(CLayoutInt nWidth){ m_nLayoutWidth = nWidth; }
+	void SetLayoutWidth(CLayoutInt nWidth){ m_nLayoutWidth = nWidth; if( m_pBlock ) m_pBlock->nMaxWidth = -1; }
 
 	//!レイアウト幅を計算。改行は含まない。2007.10.11 kobake
 	CLayoutInt CalcLayoutWidth(const CLayoutMgr& cLayoutMgr) const;

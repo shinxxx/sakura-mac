@@ -30,6 +30,9 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <set>
+#include <thread>
+#include "mem/CPoolResource.h"
 
 using namespace sakura::core;
 
@@ -462,6 +465,88 @@ TEST_F(MacLayoutTest, MaxWidthFastPathMatchesFullScan)
 	EXPECT_GT(after.fastScans, before.fastScans + 50) << "编辑最宽的行时用了快速方法";
 }
 
+// 性能第 8 步：最宽的行在文件的后面时（带行号的大文件），编辑前面的最宽的行不再从头看到那一行：
+// 按块记着最宽的宽度，没有那个宽度的块跳过去。结果和全部行都看一遍的相同（自检开着：不一样时 mismatches 增加）
+TEST_F(MacLayoutTest, MaxWidthSkipsBlocksWithoutTheWidestLine)
+{
+	SetLayoutSelfCheck(true);
+	const LayoutSelfCheckResult before = LayoutSelfCheck();
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+	const int kLines = 12000;	// 6 个块以上
+	Text text;
+	for (int i = 0; i < kLines; i++) {
+		// 第 5 行和第 11000 行最宽（一样宽），别的行短
+		text += (i == 5 || i == 11000) ? Text(60, u'w') : Text(10 + i % 7, u'a');
+		text += u"\n";
+	}
+	SetText(text);
+	const std::int32_t wide = m_doc->LayoutWidth();
+	std::int32_t blocks = 0;
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	ASSERT_GE(blocks, 6);
+
+	// 在第 5 行（最宽的行）的中间回车再撤销：最宽的变成第 11000 行，再变回来
+	const LayoutSelfCheckResult warm = LayoutSelfCheck();
+	for (int step = 0; step < 200; step++) {
+		ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { 5, 30 }, { 5, 30 } }, u"\n"));
+		ASSERT_EQ(wide, m_doc->LayoutWidth()) << "step " << step;
+		ASSERT_EQ(Result::Ok, m_doc->Undo());
+		ASSERT_EQ(wide, m_doc->LayoutWidth()) << "step " << step;
+	}
+	const LayoutSelfCheckResult afterHead = LayoutSelfCheck();
+	// 每次只重看编辑过的那个块（第一次要把每个块看一遍）
+	EXPECT_LT(afterHead.scannedLines - warm.scannedLines, kLines + 400 * 2100) << "不是每次都看全部的行";
+	EXPECT_LT(afterHead.scannedLines - warm.scannedLines, 400 * kLines / 4);
+
+	// 到处编辑：打字、回车、删行、把后面那行最宽的缩短・加宽、撤销
+	std::uint32_t seed = 777;
+	const auto rnd = [&seed](std::uint32_t n) {
+		seed = seed * 1664525u + 1013904223u;
+		return (seed >> 8) % n;
+	};
+	int edits = 0;	// 这一段里做了的编辑（撤销不撤到这一段以前）
+	for (int step = 0; step < 600; step++) {
+		const std::int32_t lines = m_doc->LineCount();
+		const std::int32_t line = static_cast<std::int32_t>(rnd(static_cast<std::uint32_t>(lines)));
+		const std::int32_t len = static_cast<std::int32_t>(m_doc->GetLine(line).size());
+		switch (rnd(8)) {
+		case 0: case 1:
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, 0 }, { line, 0 } }, Text(1 + rnd(70), u'x')));
+			break;
+		case 2:
+			if (len > 2) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, 0 }, { line, len / 2 } }, u""));
+			break;
+		case 3:
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, len / 2 }, { line, len / 2 } }, u"\n")) << "step " << step << " line " << line << " len " << len << " lines " << lines;
+			break;
+		case 4:
+			if (line + 40 < lines) ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, 0 }, { line + 1 + static_cast<std::int32_t>(rnd(30)), 0 } }, u""));
+			break;
+		case 5: {	// 贴进很多行（块会分开）
+			Text many;
+			for (int k = 0; k < 300; k++) many += Text(rnd(50) == 0 ? 80 + rnd(10) : 5 + rnd(20), u'p') + u"\n";
+			ASSERT_EQ(Result::Ok, m_doc->Replace(Range{ { line, 0 }, { line, 0 } }, many));
+			break;
+		}
+		default:
+			if (edits > 0 && m_doc->CanUndo()) {
+				ASSERT_EQ(Result::Ok, m_doc->Undo());
+				edits -= 2;
+			}
+			break;
+		}
+		edits++;
+		if (step % 40 == 0 || step > 580) {
+			ASSERT_EQ(FreshNoWrapWidth(m_doc->GetText()), m_doc->LayoutWidth()) << "step " << step;
+		}
+	}
+	ASSERT_TRUE(m_doc->VerifyLayoutBlocks(&blocks));
+	const LayoutSelfCheckResult after = LayoutSelfCheck();
+	SetLayoutSelfCheck(false);
+	EXPECT_EQ(before.mismatches, after.mismatches);
+	EXPECT_EQ(before.fallbacks, after.fallbacks);
+}
+
 TEST_F(MacLayoutTest, MaxWidthAfterWrapChangesAndClear)
 {
 	SetLayoutSelfCheck(true);
@@ -880,4 +965,72 @@ TEST_F(MacLayoutTest, CaretCharCodeWithVariationSelector)
 	const LayoutPosition last = m_doc->LogicToLayout(Position{ 1, 0 });
 	EXPECT_EQ(u"U+0063", m_doc->GetCaretStatus(last).charCode);
 	EXPECT_EQ(u"U+0064", m_doc->GetCaretStatus(LayoutPosition{ last.line, last.x + m_doc->CharWidth() }).charCode);
+}
+
+/*!
+	性能第 8 步：CPoolResource::CBulkScope（排版的并行处理里每个线程成批地取）。
+	取到的地址互不相同、可以写；出了范围多取的还给池子（下次从池子里取到的是还回来的）；
+	范围以外、别的池子不受影响
+*/
+TEST(MacPoolResourceTest, BulkScopeGivesDistinctNodesAndReturnsTheRest)
+{
+	struct Item { std::uint64_t a[5]; };
+	CPoolResource<Item> pool, other;
+	std::pmr::memory_resource& res = pool;
+	std::pmr::memory_resource& otherRes = other;
+	std::set<void*> all;
+	// 范围以外
+	for (int i = 0; i < 10; i++) EXPECT_TRUE(all.insert(res.allocate(sizeof(Item), alignof(Item))).second);
+	// 8 个线程，各取 5000 个（跨过很多个块）
+	std::vector<std::vector<void*>> taken(8);
+	{
+		std::vector<std::thread> threads;
+		for (int t = 0; t < 8; t++) {
+			threads.emplace_back([&, t] {
+				CPoolResource<Item>::CBulkScope scope(pool);
+				for (int i = 0; i < 5000 + t; i++) {
+					auto* p = static_cast<Item*>(res.allocate(sizeof(Item), alignof(Item)));
+					for (auto& v : p->a) v = static_cast<std::uint64_t>(t) * 1000000 + i;
+					taken[t].push_back(p);
+					// 别的池子不走这个范围
+					if (i == 3) otherRes.deallocate(otherRes.allocate(sizeof(Item), alignof(Item)), sizeof(Item), alignof(Item));
+					// 中途还回去再取
+					if (i % 97 == 0) {
+						res.deallocate(p, sizeof(Item), alignof(Item));
+						taken[t].pop_back();
+					}
+				}
+			});
+		}
+		for (auto& th : threads) th.join();
+	}
+	for (int t = 0; t < 8; t++) {
+		for (void* p : taken[t]) {
+			EXPECT_TRUE(all.insert(p).second) << "同一个地址给了两次";
+			EXPECT_EQ(static_cast<std::uint64_t>(t), static_cast<Item*>(p)->a[4] / 1000000);
+		}
+	}
+	// 出了范围：多取的（每个线程最多 127 个）还给了池子，接下来取到的不和正在用的重复
+	std::set<void*> later;
+	for (int i = 0; i < 2000; i++) {
+		void* p = res.allocate(sizeof(Item), alignof(Item));
+		EXPECT_TRUE(all.count(p) == 0);
+		EXPECT_TRUE(later.insert(p).second);
+	}
+	// 嵌套（同一个线程）：里面的范围结束后外面的照常
+	{
+		CPoolResource<Item>::CBulkScope outer(pool);
+		void* a = res.allocate(sizeof(Item), alignof(Item));
+		{
+			CPoolResource<Item>::CBulkScope inner(other);
+			void* b = res.allocate(sizeof(Item), alignof(Item));
+			void* c = otherRes.allocate(sizeof(Item), alignof(Item));
+			EXPECT_NE(a, b);
+			EXPECT_NE(b, c);
+			EXPECT_TRUE(all.count(b) == 0 && later.count(b) == 0);
+		}
+		void* d = res.allocate(sizeof(Item), alignof(Item));
+		EXPECT_NE(a, d);
+		EXPECT_TRUE(all.count(d) == 0 && later.count(d) == 0);
+	}
 }

@@ -239,7 +239,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 排好的行（CTLine）。键是带属性的文字本身（文字、字体、地区、粗体的位置都相同才用），所以结果和每次重新排完全一样。
     /// 滚动、打字时画面上大部分的行和上一帧相同：以前每帧每行都重新选字形、算间距（整屏重画的四成）
     private static var typesetCache: [NSAttributedString: CTLine] = [:]
+    /// 上一代（性能第 8 步）。新的一代放满一半时把上一代整个丢掉、新的一代变成上一代：
+    /// 最近用过的行总是留着（命中上一代的搬到新的一代），合计不超过 typesetCacheLimit。
+    /// 丢掉的一代交给别的线程释放（一次释放两千个 CTLine 要几毫秒，不放在画的那一帧里）。
+    /// 以前满了整个清空：清空的那一帧约 13 ms，而且画面上的行全部要重新排；
+    /// 一条一条地丢（Dictionary.remove(at: startIndex)）在表满的时候每次都很慢，带着ミニマップ改窗口大小时一帧 65 ms
+    private static var typesetCacheOld: [NSAttributedString: CTLine] = [:]
     private static let typesetCacheLimit = 4096
+    private static let typesetCacheReleaseQueue = DispatchQueue(label: "jp.sakura-editor.typeset-cache-release", qos: .utility)
     /// 命中・没命中的次数（测试用）
     private(set) static var typesetCacheHits = 0
     private(set) static var typesetCacheMisses = 0
@@ -250,24 +257,43 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             typesetCacheHits += 1
             return line
         }
-        typesetCacheMisses += 1
         let key = attributed.copy() as! NSAttributedString	// 调用方的是可变的
-        let line = CTLineCreateWithAttributedString(key)
-        if typesetCache.count >= typesetCacheLimit { typesetCache.removeAll(keepingCapacity: true) }
+        let line: CTLine
+        if let old = typesetCacheOld[key] {
+            typesetCacheHits += 1
+            line = old
+        } else {
+            typesetCacheMisses += 1
+            line = CTLineCreateWithAttributedString(key)
+        }
+        if typesetCache.count >= typesetCacheLimit / 2 {
+            let dropped = typesetCacheOld
+            typesetCacheOld = typesetCache
+            typesetCache = [:]
+            typesetCache.reserveCapacity(typesetCacheLimit / 2)
+            typesetCacheReleaseQueue.async { _ = dropped.count }
+        }
         typesetCache[key] = line
         return line
     }
 
-    static var typesetCacheCountForTesting: Int { typesetCache.count }
+    static var typesetCacheCountForTesting: Int { typesetCache.count + typesetCacheOld.count }
 
     static func clearTypesetCache() {
         typesetCache.removeAll()
+        typesetCacheOld.removeAll()
         baselineOffsets.removeAll()
     }
 
     /// NSString.draw(at:) 把基线放在上边往下这么多的地方（NSLayoutManager.defaultBaselineOffset）
     private static var baselineOffsets: [NSFont: CGFloat] = [:]
     private static let baselineLayoutManager = NSLayoutManager()
+
+    /// 性能第 8 步：drawMarkString が排版する行を先に排版しておく（同じ键。条件も同じ：ASCII だけ）
+    static func prewarmMarkString(_ text: String, font: NSFont, color: NSColor) {
+        guard typesetCacheEnabled, !text.isEmpty, text.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7F }) else { return }
+        _ = typesetLine(NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color]))
+    }
 
     /// 行号、TAB 記号等短的记号文字。和 `(text as NSString).draw(at:withAttributes:)` 画出来的每个点都相同
     /// （基线的位置相同，字形和间距都是 Core Text 排的），但是排好的行留着重复用：
@@ -1434,6 +1460,95 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return Array(UnsafeBufferPointer(start: rects, count: count))
     }
 
+    // MARK: - 性能第 8 步：上下各一页预先排版
+
+    /// 翻页、拖滚动条跳一页时整屏都是新的行，一半的时间花在排版（选字形、算间距）上。
+    /// 画完以后，趁空闲把下一页和上一页的行先排好放进排版缓存（typesetCache）：真的翻过去时只剩下画。
+    /// 缓存的键是带属性的文字本身，所以预先排的和画的时候排的完全一样（对不上时只是没用上，画面不会不同）。
+    /// 只在看得见的范围变了（滚动了）以后做；每一轮事件处理只做几行，有输入时先处理输入
+    static var typesetPrewarmEnabled = true
+    private(set) static var typesetPrewarmedRows = 0
+    /// 安排了还没有做完（或者还没有发现不用做了）的次数（测试用：等到 0 再看结果）
+    private(set) static var typesetPrewarmPending = 0
+    /// 这么短的时间里又跳得很远就算「连着跳」（测试里改）
+    static var typesetPrewarmFarJumpInterval: CFTimeInterval = 0.1
+    private var prewarmedTop = Int.min
+    private var prewarmGeneration = 0
+    private var prewarmX: (min: CGFloat, max: CGFloat) = (0, 0)
+    private var prewarmLastFarJump: CFTimeInterval = 0
+
+    private func schedulePrewarmTypeset(_ dirtyRect: NSRect) {
+        guard Self.typesetPrewarmEnabled, Self.typesetCacheEnabled, !isMiniMapRenderer, window != nil, lineHeight > 0 else { return }
+        let visible = visibleRect
+        // 整屏重画时的横向范围（预先排的行用同一个范围，键才相同）
+        if dirtyRect.minY <= visible.minY && dirtyRect.maxY >= visible.maxY { prewarmX = (dirtyRect.minX, dirtyRect.maxX) }
+        let top = topVisibleRow
+        guard top != prewarmedTop, prewarmX.max > prewarmX.min else { return }
+        let previousTop = prewarmedTop
+        prewarmedTop = top
+        prewarmGeneration &+= 1
+        let generation = prewarmGeneration
+        let page = max(1, Int(ceil(visible.height / lineHeight)) + 1)
+        // 连着跳得很远（拖着滚动条快速移动）：下一次去哪儿不知道，预先排的用不上，还和下一帧抢时间。不做
+        if previousTop != Int.min, abs(top - previousTop) > page {
+            let now = CACurrentMediaTime()
+            defer { prewarmLastFarJump = now }
+            if now - prewarmLastFarJump < Self.typesetPrewarmFarJumpInterval { return }
+        }
+        let lineCount = displayLineCount
+        // 下一页（从近到远），然后上一页
+        var rows: [Int] = []
+        let below = top + page
+        rows.append(contentsOf: (below..<below + page).filter { $0 < lineCount })
+        rows.append(contentsOf: stride(from: top - 1, to: top - 1 - page, by: -1).filter { $0 >= 0 })
+        guard !rows.isEmpty else { return }
+        let changeCount = cachedChangeCount
+        // 稍后再开始：不挤在刚画完的这一帧送去显示之前
+        Self.typesetPrewarmPending += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
+            guard let self else {
+                Self.typesetPrewarmPending -= 1
+                return
+            }
+            self.prewarmTypeset(rows[...], generation: generation, changeCount: changeCount)
+        }
+    }
+
+    private func prewarmTypeset(_ rows: ArraySlice<Int>, generation: Int, changeCount: UInt) {
+        // 又滚动了・内容变了・窗口关了：不做了（新的一次会重新安排）
+        guard generation == prewarmGeneration, changeCount == cachedChangeCount, changeCount == document.changeCount,
+              window != nil, !rows.isEmpty else {
+            Self.typesetPrewarmPending -= 1
+            return
+        }
+        let lineCount = displayLineCount
+        for r in rows.prefix(6) where r < lineCount {
+            let current = row(r)
+            Self.typesetPrewarmedRows &+= 1
+            // 行号（drawLineNumber 相同的文字・字体・颜色）
+            if settings.showLineNumbers, current.isLayoutLine {
+                let (info, _) = lineNumberColor(line: current.start.line)
+                let number = settings.lineNumberPerLogicalLine ? (current.start.column == 0 ? String(current.start.line + 1) : "") : String(r + 1)
+                if !info.underline { Self.prewarmMarkString(number, font: info.bold ? boldFont : font, color: Self.nsColor(info.text)) }
+            }
+            let visible = visibleIndices(row: r, minX: prewarmX.min, maxX: prewarmX.max)
+            guard !visible.isEmpty else { continue }
+            _ = Self.typesetLine(attributedText(current, row: r, visible: visible, marks: charColors(row: r)))
+        }
+        let rest = rows.dropFirst(6)
+        guard !rest.isEmpty else {
+            Self.typesetPrewarmPending -= 1
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else {
+                Self.typesetPrewarmPending -= 1
+                return
+            }
+            self.prewarmTypeset(rest, generation: generation, changeCount: changeCount)
+        }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         Self.drawPasses &+= 1
@@ -1481,6 +1596,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         recordDrawnRows(dirtyRect, lineCount: lineCount)
         LaunchTrace.mark("first_draw")
+        schedulePrewarmTypeset(dirtyRect)
 
         // 第 70 步（差異表 36〜38）：[EOF] より下の行の背景、ノート線・指定桁縦線・折り返し桁縦線（原版は画面の下まで 1 行ずつ描く）
         fillRowsBelowText(dirtyRect)
@@ -2239,14 +2355,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         string.draw(at: NSPoint(x: x, y: top), withAttributes: attributes)
     }
 
-    /// 文字：Core Text 选字形（没有的字由系统换成其他字体），位置用核心库的排版结果。
-    /// 选中的字用选择范围的颜色
-    /// 画字形。只排、只画 visible 的部分（第 36 步：很长的排版行）
-    private func drawGlyphs(_ current: Row, row r: Int, visible: Range<Int>, baseline: CGFloat, rowBack: UInt32,
-                            indices: (range: Range<Int>, eol: Bool)?, marks: [EditorColorSetting?], context: CGContext) {
-        guard !visible.isEmpty else { return }
+    /// 一行里看得见的那一段的带属性的文字（字体・粗体・全角字形的替换）。drawGlyphs 用它排版；
+    /// 性能第 8 步：滚动停下来以后先把上下各一页排好（prewarmTypeset）也用它，所以两边的键完全相同
+    private func attributedText(_ current: Row, row r: Int, visible: Range<Int>, marks: [EditorColorSetting?]) -> NSMutableAttributedString {
         let text = color(.text)
-        let select = color(.select)
         let base = visible.lowerBound
         let part = current.text.substring(with: NSRange(location: base, length: visible.count))
         // 太字（第 33 步：色分けの「太字」。原版 SetCurrentColor：选择范围的文字色和背景色相同时用下面的颜色的设置）
@@ -2276,6 +2388,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let replacement = bold ? fonts.wideBold : fonts.wide
             attributed.addAttribute(.font, value: replacement, range: NSRange(location: i - base, length: 1))
         }
+        return attributed
+    }
+
+    /// 文字：Core Text 选字形（没有的字由系统换成其他字体），位置用核心库的排版结果。
+    /// 选中的字用选择范围的颜色
+    /// 画字形。只排、只画 visible 的部分（第 36 步：很长的排版行）
+    private func drawGlyphs(_ current: Row, row r: Int, visible: Range<Int>, baseline: CGFloat, rowBack: UInt32,
+                            indices: (range: Range<Int>, eol: Bool)?, marks: [EditorColorSetting?], context: CGContext) {
+        guard !visible.isEmpty else { return }
+        let text = color(.text)
+        let select = color(.select)
+        let base = visible.lowerBound
+        let attributed = attributedText(current, row: r, visible: visible, marks: marks)
         let line = Self.typesetLine(attributed)
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
         context.saveGState()
@@ -2574,21 +2699,35 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 第 60 步：ほかのペインで文書・排版が変わった（原版 RedrawAllViews：作業中でないペインは Redraw と AdjustScrollBars）。
     /// キャッシュを捨て、大きさを直し、描き直す。スクロールはしない。キャレット・選択の起点は文書の範囲に収める
-    func otherPaneDidChangeContent() {
+    /// 性能第 8 步：rowsOnly（打字など、作業中のペインが変わった行だけ描き直したとき）は、ここも変わった行だけ描き直す
+    /// （4 つに分割していると 1 回の打鍵で 4 画面を全部描き直していた。画面は全部描き直したときと同じ）
+    func otherPaneDidChangeContent(rowsOnly: Bool = false) {
         rowCache.removeAll()
         searchState.markCache.removeAll()
         syntaxCache.removeAll()
         caretRowCache = nil
         cachedChangeCount = document.changeCount
         settings = document.viewSettings
+        let oldColors = colors
         reloadColors()
         caret = clamped(caret)
         if let anchor = selectionAnchor { selectionAnchor = clamped(anchor) }
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
         updateRuler()
+        let oldSize = frame.size
+        let partial = rowsOnly && Self.partialRedrawEnabled
+        keepsContentOnResize = partial
         fitFrameToContent()
+        keepsContentOnResize = false
         bracketHighlightDirty = true
-        needsDisplay = true
+        let rewrapped = settings.wrapMethod == .windowWidth && frame.size.width != oldSize.width
+        if !partial || rewrapped || !Self.sameColors(oldColors, colors) {
+            lastRedrawnRows = nil
+            lastRedrawRects = nil
+            needsDisplay = true
+        } else {
+            invalidateChangedRows(oldSize: oldSize)
+        }
     }
 
     /// 文書の大きさと見えている大きさから frame を決める（見えている方が大きければ見えている大きさまで広げる）

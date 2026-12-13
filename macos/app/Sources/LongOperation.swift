@@ -28,10 +28,14 @@ final class LongOperationProgress: NSObject {
 
     /// 出窗口之前的秒数（测试里是 0）
     static var showDelay: TimeInterval = 0.3
+    /// 读新文件时开始处理别的窗口的事件之前的秒数（比 showDelay 短。很快读完的文件和以前完全一样）
+    static var pumpDelay: TimeInterval = 0.05
     /// 每次更新之后调用（测试用：按取消等）
     static var onUpdate: ((LongOperationProgress) -> Void)?
     /// 结束时（补上留着的事件之前）调用（测试用）
     static var onFinish: ((LongOperationProgress) -> Void)?
+    /// 小窗口出来之前处理事件的时候调用（测试用）
+    static var onEarlyPump: ((LongOperationProgress) -> Void)?
     /// 最后一个（测试用）
     static var last: LongOperationProgress?
     /// 正在进行的（嵌套时后面的是里面的）
@@ -63,6 +67,8 @@ final class LongOperationProgress: NSObject {
     /// 回调的次数、处理了事件的次数（测试用）
     private(set) var updateCount = 0
     private(set) var pumpCount = 0
+    /// 小窗口出来之前处理了事件的次数（测试用）
+    private(set) var earlyPumpCount = 0
     private let start = Date()
     private var messageLabel: NSTextField?
     private var bar: NSProgressIndicator?
@@ -95,7 +101,13 @@ final class LongOperationProgress: NSObject {
         self.percent = percent
         if window == nil {
             // 还没到出窗口的时候：和以前一样一口气做，不处理事件
-            guard Date().timeIntervalSince(start) >= Self.showDelay else { return !canceled || !cancellable }
+            let elapsed = Date().timeIntervalSince(start)
+            guard elapsed >= Self.showDelay else {
+                // 性能第 8 步：小窗口出来之前，读新文件超过 pumpDelay 就开始处理滚轮等不改变焦点的事件
+                // （以前到 showDelay 为止完全不处理：连着打开中等大小的文件时已经打开的窗口每次卡 0.1–0.3 秒）
+                if policy == .allWindows, phase == .reading, elapsed >= Self.pumpDelay { pumpBeforePanel() }
+                return !canceled || !cancellable
+            }
             show()
         }
         messageLabel?.stringValue = Self.message(phase)
@@ -235,17 +247,49 @@ final class LongOperationProgress: NSObject {
         cancel()
     }
 
+    /// 小窗口出来之前可以提前处理的事件：不会改变 key 窗口・焦点的（滚轮、触控板的手势、鼠标的移动）。
+    /// 除此以外的（按键、鼠标的按下・抬起・拖动、窗口的激活等系统的事件、App 自己的事件）都不提前处理
+    private static let harmlessEvents: NSEvent.EventTypeMask = [
+        .scrollWheel, .mouseMoved, .mouseEntered, .mouseExited, .cursorUpdate, .periodic,
+        .gesture, .beginGesture, .endGesture, .magnify, .swipe, .rotate, .smartMagnify, .pressure,
+    ]
+
+    /// 小窗口出来之前（读新文件超过 pumpDelay、不到 showDelay）：只处理不会改变 key 窗口・焦点的事件
+    /// （滚轮、鼠标的移动；重画和定时器跟着实行循环走：别的窗口能滚动、能刷新）。
+    /// 按键的去向和以前完全一样：按键、鼠标的按下・抬起等别的事件都留在队列里不动，文件开完以后照原来的顺序处理
+    /// （例：读的期间先点了别的窗口再打字 → 开完后新窗口先成为 key，然后点击让那个窗口成为 key，字进那个窗口）。
+    /// 队列里已经有这样的事件等着时什么也不提前处理（它和它后面的事件的先后也不变）
+    private func pumpBeforePanel() {
+        Self.onEarlyPump?(self)
+        let others = NSEvent.EventTypeMask.any.subtracting(Self.harmlessEvents)
+        guard NSApp.nextEvent(matching: others, until: .distantPast, inMode: .default, dequeue: false) == nil else { return }
+        earlyPumpCount += 1
+        var handled = 0
+        while handled < 200,
+              let event = NSApp.nextEvent(matching: Self.harmlessEvents, until: .distantPast, inMode: .default, dequeue: true) {
+            NSApp.sendEvent(event)
+            handled += 1
+            // 处理的中途来了别的事件：到此为止
+            if NSApp.nextEvent(matching: others, until: .distantPast, inMode: .default, dequeue: false) != nil { break }
+        }
+    }
+
+    /// 读新文件的期间（小窗口出来以后）：等着的事件都处理掉（一次最多 200 个）
+    private func pumpAllWindows() {
+        var handled = 0
+        while handled < 200, let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: .default, dequeue: true) {
+            NSApp.sendEvent(event)
+            handled += 1
+        }
+    }
+
     private func processEvents() {
         pumpCount += 1
         guard let window else { return }
         switch policy {
         case .allWindows where phase == .reading:
             // 别的窗口照常使用（原版 BlockingHook：把等着的消息都处理掉）。正在读的文档还没有交给任何窗口
-            var handled = 0
-            while handled < 200, let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: .default, dequeue: true) {
-                NSApp.sendEvent(event)
-                handled += 1
-            }
+            pumpAllWindows()
         case .allWindows:
             // 排版中：别的文档不能动。小窗口的输入照常，别的事件留到结束
             while let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: Self.runLoopMode, dequeue: true) {

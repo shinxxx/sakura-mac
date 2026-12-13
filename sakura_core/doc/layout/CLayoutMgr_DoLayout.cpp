@@ -409,6 +409,9 @@ void CLayoutMgr::_DoLayout(bool bBlockingHook)
 */
 void CLayoutMgr::_DoLayoutSub(CDocLine* pDocLineBegin, const CDocLine* pDocLineEnd, int nLineIndex, int nLineCount, std::atomic<bool>* pbCanceled)
 {
+	// Mac 版 性能第 8 步：このスレッドはレイアウト行の領域をまとめて取る（ロックの取り合いを減らす）
+	CPoolResource<CLayout>::CBulkScope cBulkScope( static_cast<CPoolResource<CLayout>&>(*m_layoutMemRes) );
+
 	const int nListenerCount = GetListenerCount();
 
 	if( nListenerCount != 0 ){

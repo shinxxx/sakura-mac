@@ -37,6 +37,7 @@ final class CoreCommonSettingsStore: CommonSettingsStore {
 
     func setValues(_ values: [String: String], section: String) -> Bool {
         if section == WindowMenuBarSettings.section { return WindowMenuBarSettings.setValues(values) }
+        MiniMapSettings.forget()
         return EditorCore.setCommonSettings(values, section: section)
     }
 

@@ -556,7 +556,7 @@ extension EditorWindowController {
     /// rowsOnly：打字・移动光标（設定は変わっていない）。ミニマップは変わった行だけ描き直す（性能第 6 步）
     func paneContentDidChange(_ source: EditorTextView, rowsOnly: Bool = false) {
         for (index, pane) in panes.enumerated() where pane !== source && splitState.isVisible(index) {
-            pane.otherPaneDidChangeContent()
+            pane.otherPaneDidChangeContent(rowsOnly: rowsOnly)
         }
         paneArea.miniMap?.refresh(rowsOnly: rowsOnly)
     }

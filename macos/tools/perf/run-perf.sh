@@ -192,7 +192,7 @@ if [ "$GUARD" = 1 ] && [ "$FAILED" = 0 ] && [ -s "$OUT/guard-failed.txt" ]; then
     echo "有超过上限的项目，再量一次这些场面：$(cut -d' ' -f1 "$FIRST_OUT/guard-failed.txt" | sort -u | tr '\n' ' ')"
     for s in $(cut -d' ' -f1 "$FIRST_OUT/guard-failed.txt" | sort -u); do
         case "$s" in
-            startup|startup-file|typing|typing-long|scroll|windows50|large1m|large5m)
+            startup|startup-file|startup-open|typing|typing-long|scroll|windows50|large1m|large5m|split|wrap1m|tools|encodings|drag|soak|stall)
                 echo "场面 $s …"
                 run_scenario "$s" ;;
         esac

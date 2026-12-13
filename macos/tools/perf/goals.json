@@ -28,6 +28,7 @@
     {"match": "windows.after_close.*.first", "limits": {"p95": 16, "max": 33}, "note": "关掉以后也一样"},
     {"match": "windows.switch_and_type.first", "limits": {"p95": 16, "max": 33}, "note": "切换窗口马上能打字"},
     {"match": "windows.open_max_stall", "limits": {"value": 100}, "note": "打开过程中已经打开的窗口可以使用（自定：主线程一次最多卡 0.1 秒）"},
+    {"match": "windows.open_max_unresponsive", "limits": {"value": 100}, "note": "同上，按主线程真的不应答的时间量（性能第 8 步加。读文件期间处理别的窗口的事件不算卡住）"},
     {"match": "windows.idle50.cpu", "limits": {"value": 1}, "note": "50 个窗口放着不动 CPU 接近 0（自定：1% 以内）"},
     {"match": "windows.memory_leftover", "limits": {"value": 30}, "note": "关闭窗口后内存被释放（自定：比 1 个窗口时多 30 MB 以内）"},
     {"match": "idle.*.cpu", "limits": {"value": 0.5}, "note": "不操作时 CPU 接近 0（自定：0.5% 以内）"},

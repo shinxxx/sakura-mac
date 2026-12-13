@@ -31,6 +31,8 @@ final class TypesetCacheTests: XCTestCase {
         window = nil
         view = nil
         EditorTextView.typesetCacheEnabled = true
+        EditorTextView.typesetPrewarmFarJumpInterval = 0.1
+        EditorTextView.typesetPrewarmEnabled = true
         EditorTextView.clearTypesetCache()
         try? FileManager.default.removeItem(at: workDir)
     }
@@ -244,6 +246,80 @@ final class TypesetCacheTests: XCTestCase {
         XCTAssertGreaterThan(EditorTextView.typesetCacheHits, hits)
     }
 
+    /// 安排了的预先排版都做完（或者发现不用做）为止等（最长 10 秒。不用固定的时间：CI 的机器慢）
+    private func waitForPrewarm(file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(10)
+        repeat {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        } while EditorTextView.typesetPrewarmPending > 0 && Date() < deadline
+        XCTAssertEqual(EditorTextView.typesetPrewarmPending, 0, file: file, line: line)
+    }
+
+    /// 性能第 8 步：画完以后空闲时把下一页・上一页先排好。翻一页时整屏的行都用缓存（以前整屏重新排，占翻页的一半时间）。
+    /// 画面和原来的画法逐点相同
+    func testNextAndPreviousPagesAreTypesetAhead() throws {
+        var text = ""
+        for i in 0..<400 { text += "\tint value_\(i) = \(i * 7);\t// 第 \(i) 行 comment \(i % 13)\r\n" }
+        try open("ahead.cpp", text)
+        let rows = Int((view.visibleRect.height / view.lineHeight).rounded(.up))
+        scroll(toRow: 100)
+        _ = render(scale: 1)
+        let warmed = EditorTextView.typesetPrewarmedRows
+        waitForPrewarm()
+        XCTAssertGreaterThanOrEqual(EditorTextView.typesetPrewarmedRows - warmed, rows, "上下各一页")
+        // 下一页
+        var misses = EditorTextView.typesetCacheMisses
+        scroll(toRow: 100 + rows)
+        _ = render(scale: 1)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheMisses - misses, 2, "下一页的行已经排好")
+        assertSameAsOriginal("下一页")
+        // 回到原来的地方再往上一页
+        scroll(toRow: 100)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        misses = EditorTextView.typesetCacheMisses
+        scroll(toRow: 100 - rows)
+        _ = render(scale: 1)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheMisses - misses, 2, "上一页的行已经排好")
+        assertSameAsOriginal("上一页")
+        // 打字（没有滚动）不再预先排
+        view.setCaret(EditorPosition(line: 100 - rows + 3, column: 2))
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertEqual(view.topVisibleRow, 100 - rows)
+        let before = EditorTextView.typesetPrewarmedRows
+        view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before, "看得见的范围没变时不做")
+        // 连着跳得很远（拖着滚动条快速移动）：不做
+        EditorTextView.typesetPrewarmFarJumpInterval = 600	// 机器慢、画一次超过 0.1 秒时也算连着
+        scroll(toRow: 300)
+        _ = render(scale: 1)
+        scroll(toRow: 150)
+        _ = render(scale: 1)
+        scroll(toRow: 320)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before, "连着跳得很远时不做")
+        assertSameAsOriginal("跳了以后")
+        // 停下来以后跳一次（跳到指定行、查找）：做
+        EditorTextView.typesetPrewarmFarJumpInterval = 0
+        scroll(toRow: 60)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertGreaterThan(EditorTextView.typesetPrewarmedRows, before)
+        let after = EditorTextView.typesetPrewarmedRows
+        // 关掉时不做
+        EditorTextView.typesetPrewarmFarJumpInterval = 0.1
+        EditorTextView.typesetPrewarmEnabled = false
+        defer { EditorTextView.typesetPrewarmEnabled = true }
+        scroll(toRow: 200)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertEqual(EditorTextView.typesetPrewarmedRows, after)
+    }
+
     /// 文字相同、颜色设置的粗体不同：不拿错（键里有字体）
     func testCacheKeyIncludesFontAndLanguage() {
         let menlo = NSFont(name: "Menlo", size: 12)!, bold = NSFont(name: "Menlo-Bold", size: 12)!
@@ -274,6 +350,34 @@ final class TypesetCacheTests: XCTestCase {
             _ = EditorTextView.typesetLine(NSAttributedString(string: "line \(i)", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
         }
         XCTAssertEqual(EditorTextView.typesetCacheMisses - before, 10_000)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
+        // 性能第 8 步：满了以后丢掉旧的一半，不整个清空（以前清空的那一帧要释放 4096 个 CTLine，画面上的行全部重新排）
+        XCTAssertGreaterThanOrEqual(EditorTextView.typesetCacheCountForTesting, 2048)
+        // 满了以后新放进去的行还能拿到同一个（没有被自己挤掉）
+        let fresh = NSAttributedString(string: "fresh line", attributes: EditorTextView.textAttributes(menlo, language: "ja"))
+        let line = EditorTextView.typesetLine(fresh)
+        XCTAssertTrue(EditorTextView.typesetLine(fresh) === line)
+        // 一直在用的行不会被丢掉：再放 6000 行，中间每放 500 行用它一次
+        var misses = EditorTextView.typesetCacheMisses
+        for i in 0..<6_000 {
+            _ = EditorTextView.typesetLine(NSAttributedString(string: "other \(i)", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
+            if i % 500 == 0 { XCTAssertTrue(EditorTextView.typesetLine(fresh) === line) }
+        }
+        XCTAssertEqual(EditorTextView.typesetCacheMisses - misses, 6_000, "用着的行没有重新排")
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
+        // 满的时候放进一行的时间和空的时候差不多（一条一条地丢的做法满的时候慢几十倍：带着ミニマップ改窗口大小时一帧 65 ms）
+        func insert(_ prefix: String) -> Double {
+            let start = CFAbsoluteTimeGetCurrent()
+            for i in 0..<3_000 {
+                _ = EditorTextView.typesetLine(NSAttributedString(string: "\(prefix) \(i)", attributes: EditorTextView.textAttributes(menlo, language: "ja")))
+            }
+            return CFAbsoluteTimeGetCurrent() - start
+        }
+        let full = min(insert("full a"), insert("full b"))
+        EditorTextView.clearTypesetCache()
+        let empty = insert("empty")
+        XCTAssertLessThan(full, empty * 2.5 + 0.02, "满的时候 \(full) 秒，空的时候 \(empty) 秒")
+        misses = EditorTextView.typesetCacheMisses
         XCTAssertLessThanOrEqual(EditorTextView.typesetCacheCountForTesting, 4096)
     }
 }

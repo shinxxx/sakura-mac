@@ -12,17 +12,52 @@ enum MiniMapSettings {
     static var isOn: Bool { WindowBarSettings.isOn(key) }
 
     /// 幅（原版 m_nMiniMapWidth、既定 150）
-    static var width: CGFloat {
-        CGFloat(max(1, Ini.common.int("nMiniMapWidth") ?? 150))
-    }
+    static var width: CGFloat { values.width }
 
     /// 字の高さ（原版 m_nMiniMapFontSize：LOGFONT の lfHeight、既定 -2 = 2 ドット）
-    static var fontSize: CGFloat {
-        CGFloat(max(1, abs(Ini.common.int("nMiniMapFontSize") ?? -2)))
-    }
+    static var fontSize: CGFloat { values.fontSize }
 
     /// 字の描き方（原版 m_nMiniMapQuality：LOGFONT の lfQuality、既定 NONANTIALIASED_QUALITY = 3）
-    static var quality: Int { Ini.common.int("nMiniMapQuality") ?? 3 }
+    static var quality: Int { values.quality }
+
+    /// 性能第 8 步：三つの設定を実行ループの一回りの間だけ覚えておく。
+    /// 共通設定の一項を読むたびに核心库は共通設定を全部書き出すので（約 0.5 ms）、ミニマップが 1 行ごとに
+    /// 行の位置（scale → 字の高さ）を計算するたびに読んでいると、分割した 4 画面で 1 回の打鍵に 20 ms 以上かかっていた。
+    /// 次の実行ループの回では読み直す。設定を変えたとき（Ini の set、共通設定の変更の通知）はその場で忘れる
+    private struct Values {
+        let width: CGFloat
+        let fontSize: CGFloat
+        let quality: Int
+    }
+    private static var cached: Values?
+    private static var observer: NSObjectProtocol?
+    static var readCountForTesting = 0
+
+    private static var values: Values {
+        if let cached { return cached }
+        guard Thread.isMainThread else { return read() }
+        let fresh = read()
+        cached = fresh
+        if observer == nil {
+            observer = NotificationCenter.default.addObserver(forName: EditorTextView.commonSettingsDidChangeNotification, object: nil, queue: nil) { _ in
+                forget()
+            }
+        }
+        DispatchQueue.main.async { cached = nil }
+        return fresh
+    }
+
+    private static func read() -> Values {
+        readCountForTesting += 1
+        return Values(width: CGFloat(max(1, Ini.common.int("nMiniMapWidth") ?? 150)),
+                      fontSize: CGFloat(max(1, abs(Ini.common.int("nMiniMapFontSize") ?? -2))),
+                      quality: Ini.common.int("nMiniMapQuality") ?? 3)
+    }
+
+    /// 設定が変わった：覚えているのを忘れる
+    static func forget() {
+        if Thread.isMainThread { cached = nil } else { DispatchQueue.main.async { cached = nil } }
+    }
 
     /// 1 行の高さ（原版：ミニマップのフォントの高さ。行間なし）。字の高さの 1.2 倍を切り上げ（2 ドットなら 3）
     static func lineHeight(fontSize: CGFloat) -> CGFloat {

@@ -29,8 +29,10 @@ final class LongOperationTests: XCTestCase {
 
     override func tearDown() {
         LongOperationProgress.showDelay = 0.3
+        LongOperationProgress.pumpDelay = 0.05
         LongOperationProgress.onUpdate = nil
         LongOperationProgress.onFinish = nil
+        LongOperationProgress.onEarlyPump = nil
         LongOperationProgress.last = nil
         LongOperationProgress.terminate = { NSApp.terminate(nil) }
         windows.forEach { $0.close() }
@@ -108,8 +110,45 @@ final class LongOperationTests: XCTestCase {
         try document.read(from: url, ofType: "public.plain-text")
         XCTAssertEqual(updates, 0, "0.3 秒以内做完：不出窗口、不处理事件")
         XCTAssertEqual(LongOperationProgress.last?.pumpCount, 0)
+        XCTAssertEqual(LongOperationProgress.last?.earlyPumpCount, 0)
         XCTAssertEqual(document.editor.lineCount, 50)
         assertIdle()
+    }
+
+    /// 性能第 8 步：小窗口出来之前（showDelay 以内），读新文件超过 pumpDelay 就处理别的窗口的事件。
+    /// 小窗口不出，读出来的内容相同
+    func testOtherWorkRunsBeforePanelWhileReading() throws {
+        LongOperationProgress.showDelay = 60
+        LongOperationProgress.pumpDelay = 0.02
+        defer { LongOperationProgress.pumpDelay = 0.05 }
+        let url = try makeFile("early.txt", lines: 200_000)
+        var updates = 0
+        LongOperationProgress.onUpdate = { _ in updates += 1 }
+        var ran = false
+        DispatchQueue.main.async { ran = true }
+        var ranBeforeFinish = false
+        LongOperationProgress.onFinish = { _ in ranBeforeFinish = ran }
+        let document = SakuraDocument()
+        try document.read(from: url, ofType: "public.plain-text")
+        XCTAssertTrue(ranBeforeFinish, "读文件的期间处理了别的事情")
+        XCTAssertGreaterThan(LongOperationProgress.last?.earlyPumpCount ?? 0, 0)
+        XCTAssertEqual(updates, 0, "小窗口没有出")
+        XCTAssertEqual(LongOperationProgress.last?.pumpCount, 0)
+        let expected = try plain(url)
+        XCTAssertEqual(document.editor.lineCount, 200_000)
+        XCTAssertEqual(document.editor.text, expected.text)
+        assertIdle()
+        // 保存、改折り返し（.panelOnly）不提前处理
+        LongOperationProgress.pumpDelay = 0
+        let progress = LongOperationProgress(title: "x", cancellable: false, policy: .panelOnly)
+        _ = progress.update(phase: .reading, percent: 10)
+        XCTAssertEqual(progress.earlyPumpCount, 0)
+        progress.finish()
+        // 排版的期间不提前处理（别的文档不能动）
+        let layout = LongOperationProgress(title: "x", cancellable: true, policy: .allWindows)
+        _ = layout.update(phase: .layout, percent: 10)
+        XCTAssertEqual(layout.earlyPumpCount, 0)
+        layout.finish()
     }
 
     func testCancelOpenWhileReadingAndWhileLayout() throws {
@@ -316,6 +355,131 @@ final class LongOperationTests: XCTestCase {
         NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: command ? [.command] : [], timestamp: 0,
                          windowNumber: window.windowNumber, context: nil, characters: text,
                          charactersIgnoringModifiers: text, isARepeat: false, keyCode: 0)!
+    }
+
+    private func mouse(_ type: NSEvent.EventType, window: NSWindow) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: NSPoint(x: 100, y: 100), modifierFlags: [], timestamp: 0,
+                           windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: type == .mouseMoved ? 0 : 1,
+                           pressure: type == .leftMouseDown ? 1 : 0)!
+    }
+
+    private func marker(_ n: Int) -> NSEvent {
+        NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                           context: nil, subtype: 79, data1: n, data2: 0)!
+    }
+
+    /// 文件开完以后的事情（NSDocument 的 showWindows 相当）：新文档的窗口出来成为 key，然后照队列的顺序处理。
+    /// 按键交给那时的 key 窗口，点击让被点的窗口成为 key（NSApplication.sendEvent 的做法。测试的进程不在最前面时
+    /// 系统不给 key 窗口，所以这里自己记着）。返回处理的顺序
+    private func showAndDrain(_ document: SakuraDocument) -> (order: [String], window: NSWindow) {
+        let window = NSWindow(contentRect: NSRect(x: 240, y: 240, width: 640, height: 420),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        windows.append(window)
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 640, height: 420))
+        let view = EditorTextView(document: document.editor)
+        scrollView.documentView = view
+        window.contentView = scrollView
+        window.makeFirstResponder(view)
+        view.contentDidChange()
+        window.makeKeyAndOrderFront(nil)
+        var key: NSWindow = window
+        var order: [String] = []
+        while let event = NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) {
+            switch event.type {
+            case .keyDown:
+                order.append(event.characters ?? "?")
+                key.sendEvent(event)
+            case .leftMouseDown:
+                order.append("down")
+                if let target = event.window { key = target }
+            case .leftMouseUp:
+                order.append("up")
+            case .applicationDefined where event.subtype.rawValue == 79:
+                order.append("m\(event.data1)")
+            default:
+                NSApp.sendEvent(event)
+            }
+        }
+        return (order, window)
+    }
+
+    /// 性能第 8 步：小窗口出来之前提前处理事件时，按键的去向和以前完全一样。
+    /// 读文件期间按的键留在队列里（原来的窗口收不到），文件开完以后照原来的顺序落在新开的窗口里；
+    /// 按键之前来的鼠标的移动提前处理了，按键之后来的留在按键后面
+    func testKeysTypedBeforePanelStayQueuedForTheNewWindow() throws {
+        LongOperationProgress.showDelay = 60
+        LongOperationProgress.pumpDelay = 0.02
+        let url = try makeFile("early-keys.txt", lines: 200_000)
+        let other = try makeView(try makeFile("old.txt", lines: 3))
+        let otherWindow = try XCTUnwrap(other.window)
+        otherWindow.makeKeyAndOrderFront(nil)
+        let otherBefore = other.document.text
+        while NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) != nil {}
+        var calls = 0, movedGone = false
+        LongOperationProgress.onEarlyPump = { _ in
+            calls += 1
+            if calls == 1 {
+                NSApp.postEvent(self.mouse(.mouseMoved, window: otherWindow), atStart: false)	// 按键之前：提前处理
+            } else if calls == 2 {
+                movedGone = NSApp.nextEvent(matching: .mouseMoved, until: nil, inMode: .default, dequeue: false) == nil
+                NSApp.postEvent(self.key("a", window: otherWindow), atStart: false)
+                NSApp.postEvent(self.key("b", window: otherWindow), atStart: false)
+                NSApp.postEvent(self.mouse(.mouseMoved, window: otherWindow), atStart: false)	// 按键之后：留在按键后面
+                NSApp.postEvent(self.marker(2), atStart: false)
+            }
+        }
+        let document = SakuraDocument()
+        try document.read(from: url, ofType: "public.plain-text")
+        XCTAssertGreaterThan(calls, 3, "读的时间够长")
+        XCTAssertTrue(movedGone, "按键之前的鼠标的移动提前处理了")
+        XCTAssertNil(LongOperationProgress.last?.window)
+        XCTAssertEqual(LongOperationProgress.last?.earlyPumpCount, 1, "有按键等着以后不再处理")
+        XCTAssertEqual(other.document.text, otherBefore, "原来的窗口没有收到字")
+        XCTAssertFalse(document.editor.isModified)
+        XCTAssertNotNil(NSApp.nextEvent(matching: .mouseMoved, until: nil, inMode: .default, dequeue: false), "按键之后的没有提前处理")
+        let (order, _) = showAndDrain(document)
+        XCTAssertEqual(order, ["a", "b", "m2"], "按键和它后面的事件的顺序不变")
+        XCTAssertTrue(document.editor.text.hasPrefix("abline 0"), String(document.editor.text.prefix(12)))
+        XCTAssertEqual(other.document.text, otherBefore)
+        assertIdle()
+    }
+
+    /// 读文件期间先点了别的窗口 B 再打字：点击不提前处理（提前处理的话开完后新窗口成为 key，字会进新文档）。
+    /// 点击、按键都照原来的顺序留着，开完以后：新窗口成为 key → 点击让 B 成为 key → 字进 B。和改之前一样
+    func testClickThenKeysBeforePanelGoToTheClickedWindow() throws {
+        LongOperationProgress.showDelay = 60
+        LongOperationProgress.pumpDelay = 0.02
+        let url = try makeFile("early-click.txt", lines: 200_000)
+        let other = try makeView(try makeFile("b.txt", lines: 3))
+        let otherWindow = try XCTUnwrap(other.window)
+        otherWindow.orderFront(nil)
+        let otherBefore = other.document.text
+        while NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) != nil {}
+        var calls = 0
+        LongOperationProgress.onEarlyPump = { _ in
+            calls += 1
+            if calls == 1 {
+                NSApp.postEvent(self.mouse(.leftMouseDown, window: otherWindow), atStart: false)
+                NSApp.postEvent(self.mouse(.leftMouseUp, window: otherWindow), atStart: false)
+            } else if calls == 3 {
+                NSApp.postEvent(self.mouse(.mouseMoved, window: otherWindow), atStart: false)	// 点击后面的也不提前处理
+                NSApp.postEvent(self.key("a", window: otherWindow), atStart: false)
+                NSApp.postEvent(self.key("b", window: otherWindow), atStart: false)
+            }
+        }
+        let document = SakuraDocument()
+        try document.read(from: url, ofType: "public.plain-text")
+        XCTAssertGreaterThan(calls, 4, "读的时间够长")
+        XCTAssertEqual(LongOperationProgress.last?.earlyPumpCount, 0, "点击等着：一次也没有提前处理")
+        XCTAssertNotNil(NSApp.nextEvent(matching: .mouseMoved, until: nil, inMode: .default, dequeue: false))
+        XCTAssertEqual(other.document.text, otherBefore)
+        let (order, _) = showAndDrain(document)
+        XCTAssertEqual(order, ["down", "up", "a", "b"], "点击和按键的顺序不变")
+        XCTAssertTrue(other.document.text.hasPrefix("ab"), "字进了被点的窗口：" + String(other.document.text.prefix(12)))
+        XCTAssertTrue(document.editor.text.hasPrefix("line 0"), "新打开的文档没有收到字")
+        XCTAssertFalse(document.editor.isModified)
+        assertIdle()
     }
 
     /// 排版期间给别的窗口打的字：结束后送回原来的窗口（不落到新打开的文档上），先后的顺序不变

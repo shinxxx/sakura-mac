@@ -16,10 +16,6 @@ import sys
 def limits_for(name, r):
     """这个项目要查的字段和上限。不查的返回 None"""
     unit = r.get("unit", "")
-    if name.startswith(("wrap1m.middle.", "wrap1m.tail.", "wrap1m.scroll.scroller_jump.")):
-        # 折り返し开着的大文件的中部・末尾（性能第 7 步量出来的问题，还没修）：每次要从头数排版行，
-        # 两次量出来能差几倍（63 ms 和 416 ms）。修好以后把这一条去掉，让关卡管起来
-        return None
     if "p50" in r:
         if name.endswith(".busy"):
             return None  # busy 是 first 的补充，波动大
@@ -40,7 +36,7 @@ def limits_for(name, r):
     if unit == "ms":
         if name in ("prepare",) or name.endswith((".settled_at", ".typed_at", ".first_key")) or ".phase." in name:
             return None  # 准备文件的时间、量法上波动大的、启动各阶段的时刻（合计由 window_ready 查）
-        if name.endswith((".open_max_stall", ".max_stall")):
+        if name.endswith((".open_max_stall", ".open_max_unresponsive", ".max_stall")):
             return {"value": math.ceil(max(v * 2, v + 50))}
         return {"value": math.ceil(max(v * 1.6, v + 30))}
     if unit == "MB":

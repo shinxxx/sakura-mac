@@ -28,6 +28,7 @@ final class WindowSplitTests: XCTestCase {
         _ = EditorCore.setCommonSetting("0", section: "Common", key: "bDispMiniMap")
         _ = EditorCore.setCommonSetting("150", section: "Common", key: "nMiniMapWidth")
         _ = EditorCore.setCommonSetting("-2", section: "Common", key: "nMiniMapFontSize")
+        MiniMapSettings.forget()
     }
 
     override func tearDown() {
@@ -39,6 +40,7 @@ final class WindowSplitTests: XCTestCase {
         for (key, value) in savedSettings {
             _ = EditorCore.setCommonSetting(value, section: "Common", key: key)
         }
+        MiniMapSettings.forget()
     }
 
     private func makeController(lines: Int = 200) throws -> EditorWindowController {
