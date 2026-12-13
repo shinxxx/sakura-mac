@@ -390,6 +390,46 @@ struct Document::Impl {
 	*/
 	CLogicPoint ReplaceRaw(const CLogicRange& range, COpeLineData* pInsData, COpeLineData* pDeleted, int nDelSeq, int* pnInsSeq)
 	{
+		// 性能第 9 步：すべて置換の途中は行のデータだけ書き換える（レイアウトは最後に 1 回作り直す）
+		if (bulkTrack && !bulkGaveUp) {
+			// 元の処理は削除範囲と置換後の位置をレイアウト位置にしてから論理位置に戻す（位置が少し動くことがある）。
+			// 戻した位置がレイアウトを見なくても分かるときだけ、レイアウトを通さずに置き換える。
+			// 分からない位置（改行の途中・文字の途中等）が 1 つでもあったら、このすべて置換は最後まで元の処理で進める：
+			// 元の処理は改行の途中の編集で「テキストの最大幅」を直しそこねることがあり、後で全体のレイアウトを
+			// 作り直すとそこが変わってしまう（結果を元の処理と 1 つも変えないため）
+			CLogicPoint ptFrom, ptTo;
+			if (!LayoutRoundTrip(range.GetFrom(), &ptFrom) || !LayoutRoundTrip(range.GetTo(), &ptTo)
+				|| LeavesTextWidthStale(range, pInsData)) {
+				bulkGaveUp = true;
+				EndBulkNoLayout(nullptr);
+			} else if (bulkNoLayout) {
+				if (!bulkLayoutStale) {
+					// レイアウト行は行のデータを指している。古いまま残さず、空にしておく
+					layout._Empty();
+					layout.Init();
+					bulkLayoutStale = true;
+				}
+				DocLineReplaceArg arg;
+				arg.sDelRange.SetFrom(ptFrom);
+				arg.sDelRange.SetTo(ptTo);
+				arg.pcmemDeleted = pDeleted;
+				arg.pInsData = pInsData;
+				arg.nDelSeq = nDelSeq;
+				CSearchAgent(&lines).ReplaceData(&arg, GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol);
+				++changeCount;
+				++bulkReplaceCount;
+				if (pnInsSeq) *pnInsSeq = arg.nInsSeq;
+				CLogicPoint ptNew;
+				if (LayoutRoundTrip(arg.ptNewPos, &ptNew)) return ptNew;
+				// 置換後の位置が分からない：ここでレイアウトを作り直して、元の処理と同じ位置にする。以後は元の処理
+				bulkGaveUp = true;
+				EndBulkNoLayout(nullptr);
+				CLayoutPoint ptLayoutNew;
+				layout.LogicToLayout(arg.ptNewPos, &ptLayoutNew);
+				layout.LayoutToLogic(ptLayoutNew, &ptNew);
+				return ptNew;
+			}
+		}
 		// 经过排版来替换（CLayoutMgr::ReplaceData_CLayoutMgr 里调用 CSearchAgent::ReplaceData），排版随着更新
 		ActivateColors();	// 排版时记下每行开头的色分け状态（第 33 步）
 		LayoutReplaceArg arg;
@@ -403,6 +443,107 @@ struct Document::Impl {
 		CLogicPoint ptNew;
 		layout.LayoutToLogic(arg.ptLayoutNew, &ptNew);
 		return ptNew;
+	}
+
+	// -----------------------------------------------------------------------
+	// 性能第 9 步：すべて置換を速くする（原版 Command_REPLACE_ALL の bFastMode：
+	// 置換のたびにレイアウトを直さず、行のデータだけ書き換えて、最後に全体のレイアウトを 1 回作り直す）
+
+	bool bulkTrack = false;			//!< すべて置換の途中（ReplaceRaw が位置を調べる）
+	bool bulkGaveUp = false;		//!< レイアウトを見ないと分からない位置があった：最後まで元の処理
+	bool bulkNoLayout = false;		//!< ReplaceRaw がレイアウトを通さない
+	bool bulkLayoutStale = false;	//!< レイアウトを空にしてある（EndBulkNoLayout で作り直す）
+	int bulkReplaceCount = 0;		//!< レイアウトを通さずに置き換えた回数（テスト用）
+
+	void BeginBulkNoLayout() { if (bulkTrack && !bulkGaveUp) bulkNoLayout = true; }
+
+	/*!
+		レイアウトを通さない置換を終わる。レイアウトを空にしてあれば作り直す（原版：_DoLayout と CalculateTextWidth）。
+		@param pProgress レイアウトの途中で呼ぶ（「置換中」の窓口の入力を処理する。中止はできない）
+	*/
+	void EndBulkNoLayout(const std::function<void()>* pProgress)
+	{
+		bulkNoLayout = false;
+		if (!bulkLayoutStale) return;
+		bulkLayoutStale = false;
+		if (pProgress) {
+			const std::function<bool(int)> progress = [pProgress](int) { (*pProgress)(); return true; };
+			DoLayout(&progress);
+		} else {
+			DoLayout();
+		}
+	}
+
+	/*!
+		元の処理が「テキストの最大幅」（折り返さないときの横スクロールの範囲）を直しそこねる形の置換。
+		元の処理（CLayoutMgr::CalculateTextWidth_Range）は、編集の始めの行から「消したレイアウト行の数＋増えた行の数」
+		だけ後ろまでの行の幅を数え直す。範囲の終わりが行の改行の中・後ろ（同じ行のまま改行を消す：正規表現の行単位の
+		置換）で、入れる文字に改行があって改行で終わらないと、最後の切れ端が次の行につながるのに、その行が数え直す
+		範囲から外れる。全体のレイアウトを作り直すとそこが正しい値に変わってしまうので、この形が出たら元の処理で進める
+	*/
+	bool LeavesTextWidthStale(const CLogicRange& range, const COpeLineData* pInsData) const
+	{
+		const CDocLine* pLine = lines.GetLine(range.GetTo().GetY2());
+		if (!pLine || range.GetTo().GetX2() <= pLine->GetLengthWithoutEOL()) return false;	// 行末の改行は消さない
+		if (!pInsData || pInsData->empty()) return false;	// 入れる文字がない：行がつながるだけ（始めの行を数え直す）
+		const bool bExtEol = GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol;
+		const auto endsWithEol = [bExtEol](const CNativeW& line) {
+			const int nLen = line.GetStringLength();
+			return 0 < nLen && WCODE::IsLineDelimiter(line.GetStringPtr()[nLen - 1], bExtEol);
+		};
+		if (endsWithEol(pInsData->back().cmemLine)) return false;	// 次の行はそのまま
+		return 2 <= pInsData->size() || endsWithEol(pInsData->front().cmemLine);	// 入れる文字に改行がある
+	}
+
+	/*!
+		論理位置をレイアウト位置にして論理位置に戻した位置（LogicToLayout → LayoutToLogic）を、レイアウトを見ずに求める。
+		元の処理（ReplaceRaw → ReplaceData_CLayoutMgr）は削除範囲と置換後の位置をこの往復に通す。たいていは同じ位置に
+		戻るが、文字の途中（サロゲートペア・異体字セレクタの間）や幅 0 の文字の前では後ろへ動き、CRLF の後ろは CR と LF の
+		間になる。
+		@return false：レイアウトを見ないと分からない（元の処理で置き換える。結果を 1 文字も変えないため）
+	*/
+	bool LayoutRoundTrip(const CLogicPoint& pt, CLogicPoint* pOut) const
+	{
+		*pOut = pt;
+		const int nLines = lines.GetLineCount();
+		const int y = pt.GetY2();
+		const int x = pt.GetX2();
+		if (y < 0 || x < 0) return false;
+		if (y >= nLines) {
+			// 文書の末尾（最後の行が改行で終わっているときの次の行の頭、または空の文書）
+			if (y != nLines || x != 0) return false;
+			if (nLines == 0) return true;
+			const CDocLine* pLast = lines.GetLine(CLogicInt(nLines - 1));
+			return pLast && pLast->GetEol().IsValid();
+		}
+		const CDocLine* pLine = lines.GetLine(CLogicInt(y));
+		if (!pLine) return false;
+		const WCHAR* p = pLine->GetPtr();
+		const int nLenAll = pLine->GetLengthWithEOL();
+		const int nLenText = pLine->GetLengthWithoutEOL();
+		if (x >= nLenAll) {
+			// レイアウト行の終わり（改行の後ろ＝正規表現の行単位の置換の範囲の終わり、または改行のない最後の行の行末）。
+			// 元の変換はここだけ行の幅を別の数え方（CLayout::CalcLayoutWidth）で求める。TAB の直後に異体字セレクタが
+			// あると数え方が食い違って手前に戻るので、異体字セレクタのある行はレイアウトに任せる
+			if (x != nLenAll) return false;
+			if (std::find(p, p + nLenAll, WCHAR(0xDB40)) != p + nLenAll) return false;
+			if (nLenAll == nLenText) return true;	// 改行のない最後の行の行末（文書の末尾）
+			// 改行の後ろ：改行が 1 文字ならそのまま、CRLF なら CR と LF の間。
+			// 文字の間隔があるときは改行の幅の数え方で変わるので、レイアウトに任せる
+			if (layout.GetCharSpacing() != 0) return false;
+			if (nLenAll - nLenText == 2) pOut->x = CLogicInt(nLenAll - 1);
+			return true;
+		}
+		if (x == nLenText) return true;	// 行末（改行の前）
+		if (x > nLenText) return false;	// 改行の途中
+		const WCHAR c = p[x];
+		if (0x20 <= c && c < 0x7F) {
+			return c != L',' || layout.m_tsvInfo.m_nTsvMode == TSV_MODE_NONE;	// 普通の半角文字（幅がある・文字の頭）
+		}
+		if (c == WCODE::TAB) return layout.m_tsvInfo.m_nTsvMode == TSV_MODE_NONE;
+		if (IsUTF16Low(c) && 0 < x && IsUTF16High(p[x - 1])) return false;	// サロゲートペアの間
+		if (0 < x && IsVariationSelector(sakura::wstring_view(p + x, nLenAll - x))) return false;	// 正字と異体字セレクタの間
+		return CLayoutXInt(0) < layout.GetLayoutXOfChar(p, nLenAll, x);	// 幅 0 の文字の前は後ろへ動く
 	}
 
 	//! 折り返し方法回到类型别设置（CLoadAgent::OnAfterLoad：解除临时设置）

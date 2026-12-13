@@ -1033,8 +1033,15 @@ enum PerfBench {
         _ = view.runKeyCommand(30350)
         view.setSearchKey("lazy dog", options: [])
         var replaced = 0
-        value("\(name).replace_all", (await sample(settle: 60) { replaced = view.replaceAllCommand("LAZY CAT", options: EditorReplaceOptions()) ?? -1 }).first)
+        var drawsInside = 0
+        value("\(name).replace_all", (await sample(settle: 60) {
+            let draws = EditorTextView.drawPasses
+            replaced = view.replaceAllCommand("LAZY CAT", options: EditorReplaceOptions()) ?? -1
+            drawsInside = EditorTextView.drawPasses &- draws
+        }).first)
         emit(["name": "\(name).replace_count", "value": replaced, "unit": "count"])
+        // 性能第 9 步：置換の途中（レイアウトを作り直す前）に編集画面を描いた回数。0 のはず（「置換中」は自分の窓口の入力だけ処理する）
+        emit(["name": "\(name).replace_draws_inside", "value": drawsInside, "unit": "count"])
         value("\(name).memory_after_replace", memoryMB(), unit: "MB")
 
         // 关闭：先开一个无题窗口（最后一个窗口关掉 App 会结束）

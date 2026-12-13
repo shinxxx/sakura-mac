@@ -408,6 +408,165 @@ ReplaceResult Document::ReplaceNext(const Text& key, const Text& replacement, co
 	return r;
 }
 
+// ---------------------------------------------------------------------------
+// 性能第 9 步：すべて置換を速くする
+
+namespace {
+
+Document::ReplaceAllPath g_replaceAllPath = Document::ReplaceAllPath::Auto;
+std::int32_t g_lastReplaceAllFastCount = 0;
+
+/*!
+	全体のレイアウトの作り直し 1 回と釣り合う置換の数：論理行の数 ÷ この数。
+	1 つずつレイアウトを直す置換は 1 回およそ 3 µs（位置の変換と、その行のレイアウトのやり直し。行が長いほどかかる）、
+	全体のレイアウトは 1 行およそ 0.3 µs（複数のスレッド）。行をまたぐ色分け（ブロックコメント等）のある種類は
+	1 つのスレッドで作るので 1 行およそ 1.5 µs
+*/
+constexpr int kLinesPerReplaceParallel = 10;
+constexpr int kLinesPerReplaceSingle = 2;
+//! この数だけ置換したら、先を数えて決める（原版はこの数で bFastMode に切り替える）
+constexpr int kLookaheadAt = 50;
+
+//! pt から後ろの一致を limit 個まで数える（置換はしない。進め方を決めるためだけ）
+int CountMatchesAhead(CDocLineMgr& lines, const CSearchStringPattern& pattern, CLogicPoint pt, int limit)
+{
+	CSearchAgent agent(&lines);
+	int n = 0;
+	while (n < limit) {
+		CLogicRange match;
+		if (!agent.SearchWord(pt, SEARCH_FORWARD, &match, pattern)) break;
+		++n;
+		pt = match.GetTo();
+		if (match.GetFrom() == match.GetTo()) {
+			// 長さ０の一致：1 文字進める。行末なら次の行へ
+			const CDocLine* pLine = lines.GetLine(pt.GetY2());
+			if (!pLine) break;
+			if (pt.GetX2() < pLine->GetLengthWithoutEOL()) {
+				pt.x += 1;
+			} else {
+				pt = CLogicPoint(CLogicInt(0), pt.GetY2() + CLogicInt(1));
+				if (!lines.GetLine(pt.GetY2())) break;
+			}
+		}
+	}
+	return n;
+}
+
+} // namespace
+
+void Document::SetReplaceAllPathForTest(ReplaceAllPath path) { g_replaceAllPath = path; }
+std::int32_t Document::LastReplaceAllFastCountForTest() { return g_lastReplaceAllFastCount; }
+
+Text Document::DebugDumpLayout() const
+{
+	auto& d = *m_impl;
+	std::u16string s;
+	auto num = [&s](long long v) {
+		const std::string t = std::to_string(v);
+		s.append(t.begin(), t.end());
+		s += u' ';
+	};
+	for (const CLayout* p = d.layout.GetTopLayout(); p != nullptr; p = p->GetNextLayout()) {
+		num(p->GetLogicLineNo());
+		num(p->GetLogicOffset());
+		num(p->GetLengthWithEOL());
+		num(p->GetIndent());
+		num(static_cast<int>(p->GetLayoutEol().GetType()));
+		num(static_cast<int>(p->GetColorTypePrev()));
+		num(p->GetColorInfo() != nullptr ? 1 : 0);
+		num(p->GetLayoutWidth());
+		s += u'\n';
+	}
+	s += u"lines ";
+	num(d.layout.GetLineCount());
+	s += u"maxwidth ";
+	num(d.layout.GetMaxTextWidth());
+	return s;
+}
+
+Text Document::DebugDumpUndo() const
+{
+	auto& d = *m_impl;
+	std::u16string s;
+	auto num = [&s](long long v) {
+		const std::string t = std::to_string(v);
+		s.append(t.begin(), t.end());
+		s += u' ';
+	};
+	auto point = [&](const CLogicPoint& pt) { num(pt.GetY2()); num(pt.GetX2()); };
+	auto data = [&](const COpeLineData& lines) {
+		s += u'[';
+		for (const CLineData& line : lines) {
+			num(line.nSeq);
+			s += u'"';
+			for (int i = 0; i < line.cmemLine.GetStringLength(); ++i) {
+				const WCHAR c = line.cmemLine.GetStringPtr()[i];
+				if (c == u'\r') s += u"\\r"; else if (c == u'\n') s += u"\\n"; else s += static_cast<char16_t>(c);
+			}
+			s += u"\" ";
+		}
+		s += u"] ";
+	};
+	s += u"pointer ";
+	num(d.opeBuf.GetCurrentPointer());
+	s += u"nomodified ";
+	num(d.opeBuf.GetNoModifiedSeq());
+	s += u'\n';
+	for (int i = 0; i < d.opeBuf.GetBlkCount(); ++i) {
+		COpeBlk* pBlk = d.opeBuf.GetBlk(i);
+		s += u"block ";
+		num(pBlk->GetNum());
+		s += u'\n';
+		for (int j = 0; j < pBlk->GetNum(); ++j) {
+			COpe* pOpe = pBlk->GetOpe(j);
+			num(static_cast<int>(pOpe->GetCode()));
+			point(pOpe->m_ptCaretPos_PHY_Before);
+			point(pOpe->m_ptCaretPos_PHY_After);
+			switch (pOpe->GetCode()) {
+			case OPE_REPLACE: {
+				auto* p = static_cast<CReplaceOpe*>(pOpe);
+				point(p->m_ptCaretPos_PHY_To);
+				num(p->m_nOrgInsSeq);
+				data(p->m_pcmemDataIns);
+				data(p->m_pcmemDataDel);
+				break;
+			}
+			case OPE_DELETE: {
+				auto* p = static_cast<CDeleteOpe*>(pOpe);
+				point(p->m_ptCaretPos_PHY_To);
+				data(p->m_cOpeLineData);
+				break;
+			}
+			case OPE_INSERT:
+				data(static_cast<CInsertOpe*>(pOpe)->m_cOpeLineData);
+				break;
+			default:
+				break;
+			}
+			s += u'\n';
+		}
+	}
+	return s;
+}
+
+Document::RoundTripForTest Document::DebugLayoutRoundTrip(std::int32_t line, std::int32_t column) const
+{
+	auto& d = *m_impl;
+	const CLogicPoint pt{ CLogicInt(column), CLogicInt(line) };
+	CLayoutPoint ptLayout;
+	d.layout.LogicToLayout(pt, &ptLayout);
+	CLogicPoint ptBack;
+	d.layout.LayoutToLogic(ptLayout, &ptBack);
+	RoundTripForTest r;
+	r.line = static_cast<std::int32_t>(ptBack.GetY2());
+	r.column = static_cast<std::int32_t>(ptBack.GetX2());
+	CLogicPoint ptKnown;
+	r.known = d.LayoutRoundTrip(pt, &ptKnown);
+	r.knownLine = static_cast<std::int32_t>(ptKnown.GetY2());
+	r.knownColumn = static_cast<std::int32_t>(ptKnown.GetX2());
+	return r;
+}
+
 ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, const ReplaceOptions& options, const SearchView& view)
 {
 	auto& d = *m_impl;
@@ -471,10 +630,45 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	int linOldLen = 0;				// 検査後の行の長さ
 	CLogicPoint ptOld(CLogicInt(0), CLogicInt(-1));
 	std::optional<CLogicPoint> ptPrevEnd;	// 前回の置換の後ろ（長さ０の一致の無限置換を止めるため）
+
+	// 性能第 9 步：置換が多いときは、行のデータだけ書き換えて、最後に全体のレイアウトを 1 回作り直す
+	// （原版 bFastMode：選択範囲・貼り付けでなく、50 個置換したら切り替える。ここでは「全体のレイアウト 1 回より
+	//   1 つずつ直すほうが高くつく」と分かったときに切り替える。どちらで進めても結果は同じ）
+	struct BulkScope {
+		Impl& d;
+		const std::function<void()>* pProgress = nullptr;
+		~BulkScope()
+		{
+			g_lastReplaceAllFastCount = d.bulkReplaceCount;
+			d.EndBulkNoLayout(pProgress);
+			d.bulkTrack = false;
+		}
+	} bulkScope{ d };
+	d.bulkReplaceCount = 0;
+	d.bulkGaveUp = false;
+	const bool bFastAllowed = !bSelectedArea && !bPaste && g_replaceAllPath != ReplaceAllPath::Slow
+		&& d.layout.m_tsvInfo.m_nTsvMode == TSV_MODE_NONE;
+	d.bulkTrack = bFastAllowed;
+	bool bLookedAhead = false;
+	int nLinesPerReplace = kLinesPerReplaceParallel;
+	if (bFastAllowed && bFound) {
+		d.ActivateColors();
+		if (CColorStrategyPool::getInstance()->HasRangeBasedColorStrategies()) nLinesPerReplace = kLinesPerReplaceSingle;
+	}
+	std::int32_t nProgressCount = 0, nProgressLine = 0, nProgressLines = 0;	// 最後に知らせた進み具合
+	const std::function<void()> layoutProgress = [&] {
+		// 最後のレイアウトの途中：「置換中」の窓口が固まらないように入力を処理する。置換は終わっているので中止はしない。
+		// 表示は最後に知らせたまま（1 つずつ直す進め方で最後に出る数と同じ）
+		if (options.progress) options.progress(nProgressCount, nProgressLine, nProgressLines);
+	};
+	if (options.progress) bulkScope.pProgress = &layoutProgress;
+
 	while (bFound) {
 		// 第 76 步：進捗表示・中止（原版は 16 ms ごとに BlockingHook、キャンセルなら止める）
-		if (options.progress && !options.progress(r.count, static_cast<std::int32_t>(cSelectLogic.GetFrom().y),
-												  static_cast<std::int32_t>(d.lines.GetLineCount()))) {
+		nProgressCount = r.count;
+		nProgressLine = static_cast<std::int32_t>(cSelectLogic.GetFrom().y);
+		nProgressLines = static_cast<std::int32_t>(d.lines.GetLineCount());
+		if (options.progress && !options.progress(nProgressCount, nProgressLine, nProgressLines)) {
 			r.canceled = true;
 			break;
 		}
@@ -513,6 +707,19 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		if (target == ReplaceTarget::DeleteLine) {
 			cSelectLogic = LineRange(d.lines, cSelectLogic.GetFrom().GetY2());
 			ptCaret = cSelectLogic.GetFrom();
+		}
+
+		// 性能第 9 步：進め方を決める
+		// （レイアウトを見ないと分からない位置があったら bulkGaveUp：最後まで 1 つずつレイアウトを直す）
+		if (bFastAllowed && !d.bulkNoLayout && !d.bulkGaveUp) {
+			const int nBreakEven = d.lines.GetLineCount() / nLinesPerReplace;
+			bool bFast = g_replaceAllPath == ReplaceAllPath::Fast || nBreakEven <= r.count;
+			if (!bFast && !bLookedAhead && kLookaheadAt <= r.count) {
+				// 残りの一致が全体のレイアウト 1 回と釣り合う数より多いか、先を数えて決める
+				bLookedAhead = true;
+				bFast = nBreakEven <= CountMatchesAhead(d.lines, prepared.pattern, found.GetFrom(), nBreakEven);
+			}
+			if (bFast) d.BeginBulkNoLayout();
 		}
 
 		bool bReplaced = true;
@@ -604,6 +811,10 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		bFound = d.lines.GetLine(ptNext.GetY2()) != nullptr
 			&& SearchNextLogic(d.lines, prepared.pattern, cur, false, true, &cSelectLogic) != SearchStatus::NotFound;
 	}
+	// 性能第 9 步：レイアウトを通さずに置き換えていたら、ここで全体のレイアウトを作り直す
+	g_lastReplaceAllFastCount = d.bulkReplaceCount;
+	d.EndBulkNoLayout(bulkScope.pProgress);
+	d.bulkTrack = false;
 	EndEdit();
 
 	/* カーソル・選択範囲復元 */

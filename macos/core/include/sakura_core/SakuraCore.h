@@ -2497,6 +2497,38 @@ public:
 	ReplaceResult ReplaceAll(const Text& key, const Text& replacement, const ReplaceOptions& options, const SearchView& view);
 
 	/*!
+		性能第 9 步：すべて置換（上の ReplaceAll）の進め方。結果（文書・取り消し・キャレット・行の印）はどれでも同じ。
+		- Auto：置換が多いと分かったら、行のデータだけ書き換えて、最後に全体のレイアウトを 1 回作り直す
+		  （原版 Command_REPLACE_ALL の bFastMode。置換が少ないうちは 1 つずつレイアウトも直す）
+		- Slow：いつも 1 つずつレイアウトも直す（第 8 步までの処理）
+		- Fast：最初からレイアウトを直さない
+		テストで同じ入力を両方の進め方に通して比べるためのもの。App は Auto のまま使う
+	*/
+	enum class ReplaceAllPath { Auto, Slow, Fast };
+	static void SetReplaceAllPathForTest(ReplaceAllPath path);
+	//! 最後の ReplaceAll でレイアウトを直さずに置き換えた回数（テスト用）
+	static std::int32_t LastReplaceAllFastCountForTest();
+	/*!
+		テスト用：レイアウトの全部の行（論理行・位置・長さ・字下げ・改行・行頭の色分けの状態・幅）と
+		テキストの最大幅を文字列にする
+	*/
+	Text DebugDumpLayout() const;
+	//! テスト用：取り消しバッファの中身（まとまりごとの操作・位置・削除した文字・通し番号）を文字列にする
+	Text DebugDumpUndo() const;
+	/*!
+		テスト用：論理位置（改行の中の位置もそのまま）をレイアウト位置にして戻した位置（LogicToLayout → LayoutToLogic）と、
+		その位置をレイアウトを見ずに求めた結果（すべて置換の速い進め方が使う。known が false なら「分からない」）
+	*/
+	struct RoundTripForTest {
+		std::int32_t line = 0;
+		std::int32_t column = 0;
+		bool known = false;
+		std::int32_t knownLine = 0;
+		std::int32_t knownColumn = 0;
+	};
+	RoundTripForTest DebugLayoutRoundTrip(std::int32_t line, std::int32_t column) const;
+
+	/*!
 		第 87 步：すべて置換を原版と同じくレイアウト位置で行う（原版 Command_REPLACE_ALL の bFastMode でない処理）。
 		「選択範囲」（矩形選択・幅 0 の選択も）と「クリップボードから貼り付ける」（矩形・行モードの貼り付けも）のときに使う。
 		view は置換前の画面の状態（キャレット・選択。矩形の選択は左上〜右下）、clip は貼り付けるテキストの種類。

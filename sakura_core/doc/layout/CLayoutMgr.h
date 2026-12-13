@@ -338,6 +338,9 @@ protected:
 		EColorIndexType	colorPrev;
 		CLayoutExInfo	exInfoPrev;
 		CLogicInt		nCurLine;
+		// Mac 版 性能第 9 步：色分けの集まり。getInstance は呼ぶたびに排他するので、1 行ごとに呼ぶと
+		// 複数のスレッドのレイアウトで取り合いになる（100 万行で主スレッドの 1 割）。最初の行で取っておく
+		class CColorStrategyPool*	pcColorPool = nullptr;
 
 		//ループ外 (DoLayoutのみ)
 //		CLogicInt		nLineNum;

@@ -17,7 +17,7 @@
     {"match": "large1m.regex_find_to_end", "limits": {"value": 1000}, "note": "正则查找到末尾 1 秒以内"},
     {"match": "large1m.close", "limits": {"value": 100}, "note": "关闭立刻"},
     {"match": "large1m.memory_leftover", "limits": {"value": 50}, "note": "关闭后内存被释放（自定：比打开前多 50 MB 以内）"},
-    {"match": "large1m.replace_all", "limits": {"value": 5000}, "note": "全部替换 100 万处（自定：5 秒以内，显示进度）"},
+    {"match": "large1m.replace_all", "limits": {"value": 1000}, "note": "全部替换 100 万处（第 9 步：1 秒以内，显示进度）"},
     {"match": "large1m.wrap_change", "limits": {"value": 3000}, "note": "改折り返し桁数（自定：3 秒以内）"},
     {"match": "large1m.save", "limits": {"value": 3000}, "note": "保存（自定：3 秒以内）"},
     {"match": "large5m.*.first", "limits": {"p95": 16, "max": 33}, "note": "500 万行：打开以后和普通文件相同"},

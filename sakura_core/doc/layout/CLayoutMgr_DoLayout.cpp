@@ -244,7 +244,8 @@ void CLayoutMgr::_MakeOneLine(SLayoutWork* pWork, PF_OnLine pfOnLine)
 	CLogicInt nLength = pWork->cLineStr.GetLength() - CLogicInt(nEol_1);
 
 	if(pWork->pcColorStrategy)pWork->pcColorStrategy->InitStrategyStatus();
-	CColorStrategyPool& color = *CColorStrategyPool::getInstance();
+	if( pWork->pcColorPool == nullptr ) pWork->pcColorPool = CColorStrategyPool::getInstance();
+	CColorStrategyPool& color = *pWork->pcColorPool;
 
 	const bool bCheckColorEnabled = color.HasRangeBasedColorStrategies();
 	const bool bKinsokuEnabled = m_pTypeConfig->m_bWordWrap
