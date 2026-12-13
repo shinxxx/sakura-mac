@@ -16,10 +16,6 @@ import sys
 def limits_for(name, r):
     """这个项目要查的字段和上限。不查的返回 None"""
     unit = r.get("unit", "")
-    if name.startswith(("wrap1m.middle.", "wrap1m.tail.", "wrap1m.scroll.scroller_jump.")):
-        # 折り返し开着的大文件的中部・末尾（性能第 7 步量出来的问题，还没修）：每次要从头数排版行，
-        # 两次量出来能差几倍（63 ms 和 416 ms）。修好以后把这一条去掉，让关卡管起来
-        return None
     if "p50" in r:
         if name.endswith(".busy"):
             return None  # busy 是 first 的补充，波动大

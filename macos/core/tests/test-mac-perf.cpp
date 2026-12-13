@@ -192,6 +192,53 @@ TEST_F(MacPerfTest, LargeFile)
 	});
 	EXPECT_GT(doc->LayoutLineCount(), kLargeLines * 2);
 
+	// 性能第 8 步：折り返した大文件的中部・末尾，逻辑位置 → 排版位置和上色不从头数排版行
+	// （以前每次要走几十万个排版行：100 万行时每按一键 0.2〜0.4 秒）。结果和一行一行数的相同
+	{
+		const int rows = doc->LayoutLineCount();
+		std::vector<Position> starts(rows);
+		for (int row = 0; row < rows; ++row) starts[row] = doc->GetLayoutLine(row).start;	// 顺着读，快
+		// 跳着查（每次都离上一次很远），再加上块的边界附近的每一行
+		int checked = 0;
+		for (int k = 0; k < rows; ++k) {
+			const int row = static_cast<int>((static_cast<long long>(k) * 7919) % rows);
+			if (k >= 3000 && !(row % 2048 < 3 || row % 2048 > 2045)) continue;
+			const auto at = doc->LogicToLayout(starts[row]);
+			ASSERT_EQ(row, at.line) << "row " << row;
+			ASSERT_EQ(0, at.x) << "row " << row;
+			// 行的中间的字也在同一个排版行
+			if (doc->GetLayoutLine(row).length > 1) {
+				ASSERT_EQ(row, doc->LogicToLayout(Position{ starts[row].line, starts[row].column + 1 }).line) << "row " << row;
+			}
+			++checked;
+		}
+		EXPECT_GT(checked, 3000);
+		Measure("large wrapped: 2000 far lookups (logic to layout)", 500, [&] {
+			for (int k = 0; k < 2000; ++k) {
+				const int row = static_cast<int>((static_cast<long long>(k) * 104729 + rows / 2) % rows);
+				ASSERT_EQ(row, doc->LogicToLayout(starts[row]).line);
+			}
+		});
+		Measure("large wrapped: colors of 50 lines in the middle, then at the end", 200, [&] {
+			size_t runs = 0;
+			for (int i = 0; i < 50; ++i) runs += doc->SyntaxColors(kLargeLines / 2 + i).size();
+			for (int i = 0; i < 50; ++i) runs += doc->SyntaxColors(kLargeLines - 60 + i).size();
+			(void)runs;	// 纯文本没有颜色的段也可以：这里看的是时间
+		});
+		// 中部编辑以后（块分开・行号的偏移变了）也相同
+		const Position mid{ kLargeLines / 2, 0 };
+		ASSERT_EQ(Result::Ok, doc->Insert(mid, u"one\r\ntwo two two two two two two two two two two two two two two two\r\n"));
+		const int rows2 = doc->LayoutLineCount();
+		ASSERT_GT(rows2, rows);
+		for (int k = 0; k < 2000; ++k) {
+			const int row = static_cast<int>((static_cast<long long>(k) * 7919 + rows2 / 3) % rows2);
+			const Position start = doc->GetLayoutLine(row).start;
+			ASSERT_EQ(row, doc->LogicToLayout(start).line) << "row " << row;
+		}
+		ASSERT_EQ(Result::Ok, doc->Undo());
+		ASSERT_EQ(rows, doc->LayoutLineCount());
+	}
+
 	Measure("large: replace all (200000)", 20000, [&] {
 		EXPECT_EQ(kLargeLines, doc->ReplaceAll(u"fox", u"cat"));
 	});

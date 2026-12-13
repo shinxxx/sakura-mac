@@ -1031,6 +1031,30 @@ void CLayoutMgr::LogicToLayout(
 		}
 	}
 
+	// Mac 版 性能第 8 步：探す物理行がずっと先のとき（折り返しで物理行よりレイアウト行がずっと多いとき）、
+	// ブロックの先頭の物理行番号を見て、その物理行より手前で始まる最後のブロックの先頭まで飛ぶ。
+	// （折り返した 100 万行の途中で、色分けのたびにレイアウト行を 100 万行たどっていた。
+	//   この先のループは同じ物理行の最初のレイアウト行に着くので、返す位置は同じ）
+	if( pLayout->m_pBlock != nullptr && ptLogic.GetY2() - pLayout->GetLogicLineNo() > CLogicInt(LAYOUT_BLOCK_MAX) ){
+		// pLayout のブロックの先頭のレイアウト行番号
+		CLayoutInt nBlockTopY = nCaretPosY;
+		for( const CLayout* p = pLayout->m_pBlock->pFirst; p != pLayout; p = p->GetNextLayout() ) nBlockTopY--;
+		const SLayoutBlock* pBlock = pLayout->m_pBlock;
+		const SLayoutBlock* pJump = nullptr;
+		CLayoutInt nJumpY = nBlockTopY;
+		CLayoutInt nY = nBlockTopY + CLayoutInt(pBlock->nCount);
+		for( pBlock = pBlock->pNext; pBlock != nullptr; pBlock = pBlock->pNext ){
+			if( pBlock->pFirst->GetLogicLineNo() >= ptLogic.GetY2() ) break;
+			pJump = pBlock;
+			nJumpY = nY;
+			nY += CLayoutInt(pBlock->nCount);
+		}
+		if( pJump != nullptr ){
+			pLayout = pJump->pFirst;
+			nCaretPosY = nJumpY;
+		}
+	}
+
 	//	Layoutを１つずつ先に進めながらptLogic.yが物理行に一致するLayoutを探す
 	while( pLayout ){
 		if( ptLogic.GetY2() == pLayout->GetLogicLineNo() ){
