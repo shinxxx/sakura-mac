@@ -275,6 +275,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private static var baselineOffsets: [NSFont: CGFloat] = [:]
     private static let baselineLayoutManager = NSLayoutManager()
 
+    /// 性能第 8 步：drawMarkString が排版する行を先に排版しておく（同じ键。条件も同じ：ASCII だけ）
+    static func prewarmMarkString(_ text: String, font: NSFont, color: NSColor) {
+        guard typesetCacheEnabled, !text.isEmpty, text.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7F }) else { return }
+        _ = typesetLine(NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color]))
+    }
+
     /// 行号、TAB 記号等短的记号文字。和 `(text as NSString).draw(at:withAttributes:)` 画出来的每个点都相同
     /// （基线的位置相同，字形和间距都是 Core Text 排的），但是排好的行留着重复用：
     /// NSString.draw 每次都从头建排版的对象，整屏重画时行号和 TAB 記号占了四分之一。
@@ -1440,6 +1446,67 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return Array(UnsafeBufferPointer(start: rects, count: count))
     }
 
+    // MARK: - 性能第 8 步：上下各一页预先排版
+
+    /// 翻页、拖滚动条跳一页时整屏都是新的行，一半的时间花在排版（选字形、算间距）上。
+    /// 画完以后，趁空闲把下一页和上一页的行先排好放进排版缓存（typesetCache）：真的翻过去时只剩下画。
+    /// 缓存的键是带属性的文字本身，所以预先排的和画的时候排的完全一样（对不上时只是没用上，画面不会不同）。
+    /// 只在看得见的范围变了（滚动了）以后做；每一轮事件处理只做几行，有输入时先处理输入
+    static var typesetPrewarmEnabled = true
+    private(set) static var typesetPrewarmedRows = 0
+    private var prewarmedTop = Int.min
+    private var prewarmGeneration = 0
+    private var prewarmX: (min: CGFloat, max: CGFloat) = (0, 0)
+
+    private func schedulePrewarmTypeset(_ dirtyRect: NSRect) {
+        guard Self.typesetPrewarmEnabled, Self.typesetCacheEnabled, !isMiniMapRenderer, window != nil, lineHeight > 0 else { return }
+        let visible = visibleRect
+        // 整屏重画时的横向范围（预先排的行用同一个范围，键才相同）
+        if dirtyRect.minY <= visible.minY && dirtyRect.maxY >= visible.maxY { prewarmX = (dirtyRect.minX, dirtyRect.maxX) }
+        let top = topVisibleRow
+        guard top != prewarmedTop, prewarmX.max > prewarmX.min else { return }
+        prewarmedTop = top
+        prewarmGeneration &+= 1
+        let generation = prewarmGeneration
+        let page = max(1, Int(ceil(visible.height / lineHeight)) + 1)
+        let lineCount = displayLineCount
+        // 下一页（从近到远），然后上一页
+        var rows: [Int] = []
+        let below = top + page
+        rows.append(contentsOf: (below..<below + page).filter { $0 < lineCount })
+        rows.append(contentsOf: stride(from: top - 1, to: top - 1 - page, by: -1).filter { $0 >= 0 })
+        guard !rows.isEmpty else { return }
+        let changeCount = cachedChangeCount
+        DispatchQueue.main.async { [weak self] in
+            self?.prewarmTypeset(rows[...], generation: generation, changeCount: changeCount)
+        }
+    }
+
+    private func prewarmTypeset(_ rows: ArraySlice<Int>, generation: Int, changeCount: UInt) {
+        // 又滚动了・内容变了・窗口关了：不做了（新的一次会重新安排）
+        guard generation == prewarmGeneration, changeCount == cachedChangeCount, changeCount == document.changeCount,
+              window != nil, !rows.isEmpty else { return }
+        let lineCount = displayLineCount
+        for r in rows.prefix(6) where r < lineCount {
+            let current = row(r)
+            Self.typesetPrewarmedRows &+= 1
+            // 行号（drawLineNumber 相同的文字・字体・颜色）
+            if settings.showLineNumbers, current.isLayoutLine {
+                let (info, _) = lineNumberColor(line: current.start.line)
+                let number = settings.lineNumberPerLogicalLine ? (current.start.column == 0 ? String(current.start.line + 1) : "") : String(r + 1)
+                if !info.underline { Self.prewarmMarkString(number, font: info.bold ? boldFont : font, color: Self.nsColor(info.text)) }
+            }
+            let visible = visibleIndices(row: r, minX: prewarmX.min, maxX: prewarmX.max)
+            guard !visible.isEmpty else { continue }
+            _ = Self.typesetLine(attributedText(current, row: r, visible: visible, marks: charColors(row: r)))
+        }
+        let rest = rows.dropFirst(6)
+        guard !rest.isEmpty else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.prewarmTypeset(rest, generation: generation, changeCount: changeCount)
+        }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         Self.drawPasses &+= 1
@@ -1487,6 +1554,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         recordDrawnRows(dirtyRect, lineCount: lineCount)
         LaunchTrace.mark("first_draw")
+        schedulePrewarmTypeset(dirtyRect)
 
         // 第 70 步（差異表 36〜38）：[EOF] より下の行の背景、ノート線・指定桁縦線・折り返し桁縦線（原版は画面の下まで 1 行ずつ描く）
         fillRowsBelowText(dirtyRect)
@@ -2245,14 +2313,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         string.draw(at: NSPoint(x: x, y: top), withAttributes: attributes)
     }
 
-    /// 文字：Core Text 选字形（没有的字由系统换成其他字体），位置用核心库的排版结果。
-    /// 选中的字用选择范围的颜色
-    /// 画字形。只排、只画 visible 的部分（第 36 步：很长的排版行）
-    private func drawGlyphs(_ current: Row, row r: Int, visible: Range<Int>, baseline: CGFloat, rowBack: UInt32,
-                            indices: (range: Range<Int>, eol: Bool)?, marks: [EditorColorSetting?], context: CGContext) {
-        guard !visible.isEmpty else { return }
+    /// 一行里看得见的那一段的带属性的文字（字体・粗体・全角字形的替换）。drawGlyphs 用它排版；
+    /// 性能第 8 步：滚动停下来以后先把上下各一页排好（prewarmTypeset）也用它，所以两边的键完全相同
+    private func attributedText(_ current: Row, row r: Int, visible: Range<Int>, marks: [EditorColorSetting?]) -> NSMutableAttributedString {
         let text = color(.text)
-        let select = color(.select)
         let base = visible.lowerBound
         let part = current.text.substring(with: NSRange(location: base, length: visible.count))
         // 太字（第 33 步：色分けの「太字」。原版 SetCurrentColor：选择范围的文字色和背景色相同时用下面的颜色的设置）
@@ -2282,6 +2346,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let replacement = bold ? fonts.wideBold : fonts.wide
             attributed.addAttribute(.font, value: replacement, range: NSRange(location: i - base, length: 1))
         }
+        return attributed
+    }
+
+    /// 文字：Core Text 选字形（没有的字由系统换成其他字体），位置用核心库的排版结果。
+    /// 选中的字用选择范围的颜色
+    /// 画字形。只排、只画 visible 的部分（第 36 步：很长的排版行）
+    private func drawGlyphs(_ current: Row, row r: Int, visible: Range<Int>, baseline: CGFloat, rowBack: UInt32,
+                            indices: (range: Range<Int>, eol: Bool)?, marks: [EditorColorSetting?], context: CGContext) {
+        guard !visible.isEmpty else { return }
+        let text = color(.text)
+        let select = color(.select)
+        let base = visible.lowerBound
+        let attributed = attributedText(current, row: r, visible: visible, marks: marks)
         let line = Self.typesetLine(attributed)
         guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
         context.saveGState()

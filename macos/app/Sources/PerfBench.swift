@@ -877,17 +877,22 @@ enum PerfBench {
 
         // 切换窗口：切过去马上打一个字
         step("windows.switch")
-        var switches: [Sample] = []
+        // 性能第 8 步：一行 200 万字的窗口分开记（windows.switch_and_type_long）。在那种文件里打一个字本来就要
+        // 40〜80 毫秒（long.*.char），混在一起时 P95 说的是那两个窗口，不是切换
+        func isLongLine(_ view: EditorTextView) -> Bool { view.document.lineCount <= 2 && view.document.layoutLineCount > 1000 }
+        var switches: [Sample] = [], longSwitches: [Sample] = []
         for i in 0..<30 {
             let view = views[(i * 7 + 1) % views.count]
             if view.window?.isMiniaturized == true { continue }
-            switches.append(await sample {
+            let t = await sample {
                 view.window?.makeKeyAndOrderFront(nil)
                 view.window?.makeFirstResponder(view)
                 type("a", in: view)
-            })
+            }
+            if isLongLine(view) { longSwitches.append(t) } else { switches.append(t) }
         }
         report("windows.switch_and_type", switches)
+        if !longSwitches.isEmpty { report("windows.switch_and_type_long", longSwitches) }
         // 性能第 7 步：分开量。只切换（不打字）；切换以后过 150 毫秒（人按下一个键最快也要这么久）再打字
         var only: [Sample] = [], after: [Sample] = []
         for i in 0..<30 {
@@ -898,7 +903,8 @@ enum PerfBench {
                 view.window?.makeFirstResponder(view)
             })
             await sleep(150)
-            after.append(await sample { type("a", in: view) })
+            let t = await sample { type("a", in: view) }
+            if !isLongLine(view) { after.append(t) }
         }
         report("windows.switch_only", only)
         report("windows.type_after_switch", after)

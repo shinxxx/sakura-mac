@@ -244,6 +244,52 @@ final class TypesetCacheTests: XCTestCase {
         XCTAssertGreaterThan(EditorTextView.typesetCacheHits, hits)
     }
 
+    /// 性能第 8 步：画完以后空闲时把下一页・上一页先排好。翻一页时整屏的行都用缓存（以前整屏重新排，占翻页的一半时间）。
+    /// 画面和原来的画法逐点相同
+    func testNextAndPreviousPagesAreTypesetAhead() throws {
+        var text = ""
+        for i in 0..<400 { text += "\tint value_\(i) = \(i * 7);\t// 第 \(i) 行 comment \(i % 13)\r\n" }
+        try open("ahead.cpp", text)
+        let rows = Int((view.visibleRect.height / view.lineHeight).rounded(.up))
+        scroll(toRow: 100)
+        _ = render(scale: 1)
+        let warmed = EditorTextView.typesetPrewarmedRows
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertGreaterThanOrEqual(EditorTextView.typesetPrewarmedRows - warmed, rows, "上下各一页")
+        // 下一页
+        var misses = EditorTextView.typesetCacheMisses
+        scroll(toRow: 100 + rows)
+        _ = render(scale: 1)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheMisses - misses, 2, "下一页的行已经排好")
+        assertSameAsOriginal("下一页")
+        // 回到原来的地方再往上一页
+        scroll(toRow: 100)
+        _ = render(scale: 1)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        misses = EditorTextView.typesetCacheMisses
+        scroll(toRow: 100 - rows)
+        _ = render(scale: 1)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheMisses - misses, 2, "上一页的行已经排好")
+        assertSameAsOriginal("上一页")
+        // 打字（没有滚动）不再预先排
+        view.setCaret(EditorPosition(line: 100 - rows + 3, column: 2))
+        _ = render(scale: 1)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertEqual(view.topVisibleRow, 100 - rows)
+        let before = EditorTextView.typesetPrewarmedRows
+        view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        _ = render(scale: 1)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before, "看得见的范围没变时不做")
+        // 关掉时不做
+        EditorTextView.typesetPrewarmEnabled = false
+        defer { EditorTextView.typesetPrewarmEnabled = true }
+        scroll(toRow: 200)
+        _ = render(scale: 1)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before)
+    }
+
     /// 文字相同、颜色设置的粗体不同：不拿错（键里有字体）
     func testCacheKeyIncludesFontAndLanguage() {
         let menlo = NSFont(name: "Menlo", size: 12)!, bold = NSFont(name: "Menlo-Bold", size: 12)!
