@@ -22,12 +22,18 @@ import sys
 
 #: 名字 → 量出它的场面（.jsonl 的文件名）。load 填
 SOURCES = {}
+#: 名字 → 每一次的数值和线索（values、at、draws、rows、cycles）。load 填，写进 series.json
+SERIES = {}
+#: 慢的那几次的主线程调用栈的合计（run-perf.sh --trace-item）。load 填，写进 traces.json
+TRACES = []
 
 
 def load(directory):
     """名字 → {unit, value} 或 {unit, n, p50, p95, max, over16, over33}。还有 errors"""
     raw, errors = {}, []
     SOURCES.clear()
+    SERIES.clear()
+    TRACES.clear()
     for name in sorted(os.listdir(directory)):
         if not name.endswith(".jsonl"):
             continue
@@ -38,6 +44,10 @@ def load(directory):
                 continue
             if "error" in d:
                 errors.append(f"{name[:-6]}: {d['error']}")
+            if "series" in d:
+                SERIES[d["series"]] = {k: d[k] for k in ("values", "at", "draws", "rows", "cycles") if k in d}
+            if "trace" in d:
+                TRACES.append({k: d[k] for k in ("trace", "index", "first", "stacks", "inclusive", "leaf") if k in d})
             if "name" in d and ("value" in d or "p95" in d):
                 raw.setdefault(d["name"], []).append(d)
                 SOURCES[d["name"]] = name[:-6]
@@ -96,6 +106,10 @@ def main():
     results, errors = load(args.directory)
     json.dump({"commit": args.commit, "results": results, "errors": errors},
               open(os.path.join(args.directory, "results.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
+    if SERIES:
+        json.dump(SERIES, open(os.path.join(args.directory, "series.json"), "w", encoding="utf-8"), ensure_ascii=False, sort_keys=True)
+    if TRACES:
+        json.dump(TRACES, open(os.path.join(args.directory, "traces.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     baseline = {}
     if args.baseline:

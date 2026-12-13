@@ -12,8 +12,15 @@
 #   macos/tools/perf/run-perf.sh --no-build       不重新构建（用上次构建的）
 #   macos/tools/perf/run-perf.sh --sample typing  找慢的地方用：运行中每 10 秒用 sample 记一次调用栈（<场面>.sample-<开始后的秒数>.txt）。
 #                                                 这时的数字比平时慢，不要当结果用
+#   macos/tools/perf/run-perf.sh --trace-item 'typing.*.tab.first' typing
+#                                                 查某个项目慢的那几次在做什么：名字对得上通配符（可以用逗号隔开写几个）的项目，
+#                                                 超过 16 ms 的每一次记下主线程的调用栈。看结果：slow_frames.py 结果目录 [项目名]。
+#                                                 这时的数字也比平时慢一点，不要当结果用
 #
-# 场面：startup startup-file typing typing-long scroll windows50 large1m large5m
+# 场面：startup startup-file startup-open typing typing-long scroll windows50 large1m large5m
+#       split（分割 + ミニマップ）wrap1m（折り返し开着的 100 万行）tools（Grep・アウトライン解析・矩形选择・宏）
+#       encodings（各种编码的打开和保存）drag（连续拖滚动条・改窗口大小・滚动中的空白）soak（长时间使用的缩短版）
+#       stall（长操作进行中主线程最长多久不应答）
 # 结果放在 macos/app/build/perf-results/<时间>/：summary.md（摘要）、results.json、每个场面的 .jsonl 和日志。
 # 测量时 App 的窗口会自己打开、打字、滚动，请不要碰键盘和鼠标（大约 10 分钟）。
 # 用测试模式（设置在临时目录），不碰用户的设置和剪贴板。测试用的文件做在 App 沙盒的临时目录，不删（下次接着用）。
@@ -26,6 +33,7 @@ BUILD=1
 LARGE5M=0
 BASELINE=""
 SAMPLE=0
+TRACE=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --check) CHECK=1 ;;
@@ -33,6 +41,7 @@ while [ $# -gt 0 ]; do
         --no-build) BUILD=0 ;;
         --5m) LARGE5M=1 ;;
         --sample) SAMPLE=1 ;;
+        --trace-item) shift; TRACE="${1:-}" ;;
         --baseline)
             shift; BASELINE="${1:-}"
             # 相对路径按运行脚本时的文件夹算（后面会 cd 到别处）
@@ -44,7 +53,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 if [ ${#SCENARIOS[@]} = 0 ]; then
-    SCENARIOS=(startup startup-file typing typing-long scroll windows50 large1m)
+    SCENARIOS=(startup startup-file startup-open typing typing-long scroll windows50 large1m split wrap1m tools encodings drag soak stall)
     [ "$LARGE5M" = 1 ] && SCENARIOS+=(large5m)
 fi
 for s in "${SCENARIOS[@]}"; do [ "$s" = large5m ] && LARGE5M=1; done
@@ -87,7 +96,10 @@ run() {
     local name="$1" scenario="$2" timeout="$3"
     shift 3
     # 直接运行可执行文件时没有 Info.plist 的 LSEnvironment（从 Finder・Dock 打开时系统会设），这里设成一样的
-    MallocSpaceEfficient=1 "$BIN" -SakuraUITesting YES -SakuraPerfBench "$scenario" -SakuraPerfTimeout "$timeout" -ApplePersistenceIgnoreState YES "$@" \
+    local trace=()
+    [ -n "$TRACE" ] && trace=(-SakuraPerfTrace "$TRACE")
+    MallocSpaceEfficient=1 "$BIN" -SakuraUITesting YES -SakuraPerfBench "$scenario" -SakuraPerfTimeout "$timeout" -ApplePersistenceIgnoreState YES \
+        ${trace[@]+"${trace[@]}"} "$@" \
         > "$OUT/$name.log" 2>&1 &
     local pid=$! waited=0
     while kill -0 "$pid" 2>/dev/null; do
@@ -137,6 +149,21 @@ run_scenario() {
             for i in 1 2 3 4 5; do
                 run "startup-file" startup 120 -SakuraPerfQuick YES -SakuraPerfLabel startup_file \
                     -SakuraUITestingOpenPath "$FILES/source.cpp" || FAILED=1
+            done ;;
+        startup-open)
+            # 用 open 命令启动（和从 Finder・Dock 打开走同一条路：LaunchServices）。从运行 open 前的时刻量到窗口画完。
+            # 系统的缓存是热的（真正的冷启动要重启或清缓存，自动量不了）。第一次不算（LaunchServices 第一次登记这个 App）
+            for i in 0 1 2 3 4 5; do
+                local log="$OUT/startup-open-$i.log"
+                local epoch
+                epoch=$(perl -MTime::HiRes=time -e 'printf "%d", time * 1000')
+                open -n -W --stdout "$log" --stderr "$log" "$APP" --args -SakuraUITesting YES -SakuraPerfBench startup \
+                    -SakuraPerfTimeout 120 -ApplePersistenceIgnoreState YES -SakuraPerfQuick YES -SakuraPerfLabel startup_open \
+                    -SakuraPerfEpochMs "$epoch" -SakuraUITestingOpenPath "$FILES/source.cpp" || FAILED=1
+                if [ "$i" != 0 ]; then
+                    grep -a '^\[PERF\] ' "$log" | sed 's/^\[PERF\] //' >> "$OUT/startup-open.jsonl"
+                    grep -a '^\[PERF\] ' "$log" | grep -q '"done":true' || { echo "  startup-open：没有做完（${log}）"; FAILED=1; }
+                fi
             done ;;
         large5m) run "$s" "$s" 3000 || FAILED=1 ;;
         *) run "$s" "$s" 1500 || FAILED=1 ;;

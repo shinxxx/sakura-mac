@@ -16,7 +16,8 @@ import EditorBridge
 /// - busy ：输入之后 40 ms 里主线程忙的时间的合计（后面慢半拍的更新也算进去）
 /// 窗口服务器合成、显示器刷新的时间在 App 外面，不算在内。
 ///
-/// 场面：prepare（做测试用的文件）、startup、typing、typing-long、scroll、windows50、large1m、large5m。
+/// 场面：prepare（做测试用的文件）、startup、typing、typing-long、scroll、windows50、large1m、large5m，
+/// 和性能第 7 步加的 split、wrap1m、tools、encodings、drag、soak、stall（PerfBenchMore.swift）。
 /// 文件做在沙盒的临时目录 `sakura-perf-files/`（large.txt、long.txt 与 make_perf_files.py 相同的内容）。
 @MainActor
 enum PerfBench {
@@ -128,25 +129,53 @@ enum PerfBench {
     struct Sample {
         var first: Double
         var busy: Double
+        /// 性能第 7 步：每一次的线索。at：开始的时刻（进程开始后的毫秒）；draws・rows：这一次里编辑画面画了几次、一共几行；
+        /// cycles：这一次里主线程忙的每一段（毫秒）；stacks：慢的一次的主线程调用栈（-SakuraPerfTrace 时）
+        var at: Double = 0
+        var draws = 0
+        var rows = 0
+        var cycles: [Double] = []
+        var stacks: [[UInt]] = []
+    }
+
+    /// `-SakuraPerfTrace "通配符[,…]"`：名字对得上的项目，慢的那几次记下主线程的调用栈（PerfTrace.swift）
+    static let tracePatterns: [String] = (UserDefaults.standard.string(forKey: "SakuraPerfTrace") ?? "")
+        .split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    static let tracer: PerfStackTracer? = tracePatterns.isEmpty ? nil : PerfStackTracer()
+    /// 比这个慢的一次留下调用栈（毫秒）
+    static let traceThreshold = 16.0
+    private static let processStartOffset: Double = msSinceProcessStart() - Double(now()) / 1_000_000
+
+    static func traced(_ name: String) -> Bool {
+        tracePatterns.contains { fnmatch($0, name, 0) == 0 }
     }
 
     /// 做一个操作，量 first 和 busy
     static func sample(settle: Double = 40, _ action: () -> Void) async -> Sample {
         await sleep(8)
-        let draws = EditorTextView.drawPasses
+        let draws = EditorTextView.drawPasses, rows = EditorTextView.drawnRowsForPerf
         let t0 = now()
         meter.begin(t0)
+        tracer?.begin()
         action()
         await sleep(settle)
         let cycles = meter.end()
-        guard let head = cycles.first else {
+        var result: Sample
+        if let head = cycles.first {
+            // 画面真的画了的那一段的结束（画被推到后面的一段时也算到那里）。什么也不用画的操作是第一段的结束
+            let drawn = cycles.first { $0.draws != draws } ?? head
+            result = Sample(first: ms(t0, drawn.end), busy: cycles.reduce(0) { $0 + ms($1.start, $1.end) })
+        } else {
             // 操作本身比 settle 还长时，这一段还没有结束：到现在为止
             let t = ms(t0, now())
-            return Sample(first: t, busy: t)
+            result = Sample(first: t, busy: t)
         }
-        // 画面真的画了的那一段的结束（画被推到后面的一段时也算到那里）。什么也不用画的操作是第一段的结束
-        let drawn = cycles.first { $0.draws != draws } ?? head
-        return Sample(first: ms(t0, drawn.end), busy: cycles.reduce(0) { $0 + ms($1.start, $1.end) })
+        result.stacks = tracer?.end(keep: result.first > traceThreshold) ?? []
+        result.at = processStartOffset + Double(t0) / 1_000_000
+        result.draws = EditorTextView.drawPasses &- draws
+        result.rows = EditorTextView.drawnRowsForPerf &- rows
+        result.cycles = cycles.map { ms($0.start, $0.end) }.filter { $0 > 0.5 }
+        return result
     }
 
     /// 等到主线程空闲下来（连续 quiet 毫秒没有 2 毫秒以上的活）。最多等 limit 毫秒
@@ -198,6 +227,17 @@ enum PerfBench {
     static func report(_ name: String, _ samples: [Sample]) {
         report(name + ".first", samples.map(\.first))
         report(name + ".busy", samples.map(\.busy))
+        guard !samples.isEmpty else { return }
+        // 性能第 7 步：每一次的数值和线索（summarize.py 收进 series.json，slow_frames.py 看慢的是哪几次）
+        func r(_ v: Double) -> Double { (v * 100).rounded() / 100 }
+        emit(["series": name + ".first", "values": samples.map { r($0.first) }, "at": samples.map { Int($0.at) },
+              "draws": samples.map(\.draws), "rows": samples.map(\.rows), "cycles": samples.map { $0.cycles.map(r) }])
+        guard traced(name + ".first") else { return }
+        for (index, s) in samples.enumerated() where !s.stacks.isEmpty {
+            let summary = PerfStackTracer.summarize(s.stacks)
+            emit(["trace": name + ".first", "index": index, "first": r(s.first), "stacks": s.stacks.count,
+                  "inclusive": summary.inclusive, "leaf": summary.leaf])
+        }
     }
 
     static func step(_ name: String) {
@@ -323,6 +363,7 @@ enum PerfBench {
         makeLongLineFile(file("many/long2.txt"), chars: 2_000_000)
         makeLinesFile(file("1m.txt"), lines: 1_000_000)
         if large5m { makeLinesFile(file("5m.txt"), lines: 5_000_000) }
+        makeEncodingFiles()
     }
 
     // MARK: - 操作
@@ -588,6 +629,13 @@ enum PerfBench {
         case "windows50": await windows50()
         case "large1m": await large(file("1m.txt"), name: "large1m", lines: 1_000_000, full: true)
         case "large5m": await large(file("5m.txt"), name: "large5m", lines: 5_000_000, full: false)
+        case "split": await split()
+        case "wrap1m": await wrap1m()
+        case "tools": await tools()
+        case "encodings": await encodings()
+        case "drag": await drag()
+        case "soak": await soak()
+        case "stall": await stall()
         default:
             emit(["error": "unknown scenario"])
         }
@@ -613,6 +661,9 @@ enum PerfBench {
         view.window?.displayIfNeeded()
         CATransaction.flush()
         value("\(label).window_ready", msSinceProcessStart())
+        // `-SakuraPerfEpochMs 毫秒`：run-perf.sh 运行 open 命令前的时刻（1970 年起的毫秒）。从 open 命令到窗口画完的时间
+        let epoch = UserDefaults.standard.double(forKey: "SakuraPerfEpochMs")
+        if epoch > 0 { value("\(label).from_open", Date().timeIntervalSince1970 * 1000 - epoch) }
         for mark in LaunchTrace.marks { value("\(label).phase.\(mark.name)", mark.at) }
         let s = await sample { type("a", in: view) }
         value("\(label).first_key", s.first)
@@ -837,6 +888,20 @@ enum PerfBench {
             })
         }
         report("windows.switch_and_type", switches)
+        // 性能第 7 步：分开量。只切换（不打字）；切换以后过 150 毫秒（人按下一个键最快也要这么久）再打字
+        var only: [Sample] = [], after: [Sample] = []
+        for i in 0..<30 {
+            let view = views[(i * 11 + 3) % views.count]
+            if view.window?.isMiniaturized == true { continue }
+            only.append(await sample {
+                view.window?.makeKeyAndOrderFront(nil)
+                view.window?.makeFirstResponder(view)
+            })
+            await sleep(150)
+            after.append(await sample { type("a", in: view) })
+        }
+        report("windows.switch_only", only)
+        report("windows.type_after_switch", after)
 
         await idle("windows.idle50", seconds: 10)
         value("windows.memory_50_after_use", memoryMB(), unit: "MB")
@@ -877,6 +942,10 @@ enum PerfBench {
         value("\(name).malloc_in_use_after_close", malloc.inUse, unit: "MB")
         value("\(name).malloc_allocated_after_close", malloc.allocated, unit: "MB")
         emit(["name": "\(name).documents_alive_after_close", "value": EditorDocument.aliveCountForTesting, "unit": "count"])
+        // 性能第 7 步：这时还开着的文档（关大文件前开的无题窗口）。活着的比开着的多，才是有文档没有放掉
+        let open = NSDocumentController.shared.documents.count
+        emit(["name": "\(name).documents_open_after_close", "value": open, "unit": "count"])
+        emit(["name": "\(name).documents_leaked", "value": EditorDocument.aliveCountForTesting - open, "unit": "count"])
     }
 
     private static func largeRun(_ url: URL, name: String, lines: Int, full: Bool) async -> Bool {

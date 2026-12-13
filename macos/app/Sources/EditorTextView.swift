@@ -1418,6 +1418,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 画了几次（性能测量 PerfBench：输入之后这一帧真的画了没有）
     static var drawPasses = 0
+    /// 画了几行的合计（性能测量 PerfBench：慢的一帧是不是整屏重画）
+    static var drawnRowsForPerf = 0
 
     /// 单元测试用：这一次 draw 要画的几块（代替 getRectsBeingDrawn）
     var drawRectsOverride: [NSRect]?
@@ -1456,6 +1458,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let first = max(0, rowIndex(atY: dirtyRect.minY) - 1)
         let last = min(lineCount, Int((dirtyRect.maxY - topMargin) / lineHeight) + 2)
         if first < last {
+            Self.drawnRowsForPerf &+= last - first
             // AppKit 一次让画几块时（变了的行 + 视图变宽后新增加的右边一条等），dirtyRect 是把它们包起来的大范围，
             // 真正画得进去的只有那几块：每一行只画碰到的那几块的横向范围，碰不到的行不画（性能第 3 步）
             let pieces = rectsBeingDrawn(dirtyRect)
