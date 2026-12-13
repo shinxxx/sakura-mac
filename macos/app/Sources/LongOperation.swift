@@ -185,6 +185,10 @@ final class LongOperationProgress: NSObject {
     /// 现在的 key 窗口（测试里 App 不在前面时换掉）
     static var currentKeyWindow: () -> NSWindow? = { NSApp.keyWindow ?? NSApp.mainWindow }
     static var heldEventCount: Int { heldEvents.count }
+    /// 保存的流程还没有做完，或者正在补留着的输入：这期间不开始自动保存，开始的保存也不交给别的线程
+    /// （再转一个事件循环的话，放回队列还没有处理的事件会被收到列表的最后，顺序就乱了）
+    static var isHoldingInput: Bool { replaying || holdCount > 0 }
+    static var isReplayingHeldInput: Bool { replaying }
 
     /// 保存的流程开始・结束（SakuraDocument.save(to:ofType:for:completionHandler:)）：
     /// 留着的输入等最外层的保存的后处理全部做完才补上
@@ -201,7 +205,8 @@ final class LongOperationProgress: NSObject {
     /// （那些结束的时候再来）。
     ///
     /// - 按键：直接交给窗口，前一个处理完才轮到下一个。交给按下的时候的 key 窗口（操作的途中新出来的窗口抢不走）；
-    ///   但前面补的事件换了 key 窗口（点了别的窗口、关了窗口等）以后，交给那时的 key 窗口（和没有卡住时相同）
+    ///   但前面补了鼠标按下（点了哪个窗口）・换了 key 窗口（关了窗口等）以后，还有那个窗口已经关了・看不见时，
+    ///   交给那时的 key 窗口（和没有卡住时相同）
     /// - 鼠标等：放回事件队列，当场处理掉以后才轮到后面的按键（拖动的循环要从队列里拿后续的事件）。
     ///   后面没有按键时放回队列就结束（由主循环照常处理）
     static func replayHeldEventsIfIdle() {
@@ -213,15 +218,21 @@ final class LongOperationProgress: NSObject {
             heldEvents.append(event)
         }
         var followKeyWindow = false
+        var clickedWindow: NSWindow?
         while !heldEvents.isEmpty, holdCount == 0, !isWritingInBackground {
             let before = currentKeyWindow()
             let event = heldEvents.removeFirst()
             if isKeyEvent(event) {
-                dispatchHeldKey(event, toCurrentKeyWindow: followKeyWindow)
+                dispatchHeldKey(event, toCurrentKeyWindow: followKeyWindow, clicked: clickedWindow)
             } else {
                 var run = [event]
                 while let next = heldEvents.first, !isKeyEvent(next) { run.append(heldEvents.removeFirst()) }
                 run.removeAll { $0.windowNumber != 0 && $0.window == nil }	// 窗口已经关了的鼠标事件丢掉
+                // 点了窗口：后面的键是打给点过以后的 key 窗口的（按下的时候点击还留着，事件里记的是原来的窗口）
+                if let down = run.last(where: { mouseDownTypes.contains($0.type) && $0.window != nil }) {
+                    followKeyWindow = true
+                    clickedWindow = down.window
+                }
                 for posted in run.reversed() { NSApp.postEvent(posted, atStart: true) }
                 if heldEvents.isEmpty { return }
                 // 后面还有按键：这一段先处理掉。这期间新来的输入排到最后
@@ -240,6 +251,8 @@ final class LongOperationProgress: NSObject {
         }
     }
 
+    private static let mouseDownTypes: Set<NSEvent.EventType> = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+
     private static func isKeyEvent(_ event: NSEvent) -> Bool {
         event.type == .keyDown || event.type == .keyUp || event.type == .flagsChanged
     }
@@ -248,11 +261,15 @@ final class LongOperationProgress: NSObject {
         a === b || (a.type == b.type && a.timestamp == b.timestamp && a.windowNumber == b.windowNumber)
     }
 
-    private static func dispatchHeldKey(_ event: NSEvent, toCurrentKeyWindow: Bool) {
+    private static func dispatchHeldKey(_ event: NSEvent, toCurrentKeyWindow: Bool, clicked: NSWindow?) {
         let isShortcut = event.type == .keyDown && event.modifierFlags.contains(.command)
-        guard let target = toCurrentKeyWindow ? currentKeyWindow() : event.window, target.isVisible else {
+        // 按下的时候的窗口已经关了・看不见了（保存完关掉的文档等）：也交给现在的 key 窗口
+        // （App 不在前面等、没有 key 窗口时：点过的窗口，再没有就是按下的时候的窗口）
+        var target = toCurrentKeyWindow ? (currentKeyWindow() ?? clicked ?? event.window) : event.window
+        if !toCurrentKeyWindow, target?.isVisible != true { target = currentKeyWindow() }
+        guard let target, target.isVisible else {
             // 没有 key 窗口了：菜单的快捷键还是有效
-            if toCurrentKeyWindow, isShortcut { _ = NSApp.mainMenu?.performKeyEquivalent(with: event) }
+            if isShortcut { _ = NSApp.mainMenu?.performKeyEquivalent(with: event) }
             return
         }
         if isShortcut {
@@ -440,6 +457,11 @@ extension LongOperationProgress {
         // 同时只让一个保存在别的线程写（留着的输入只有一个列表、一个循环在分）：已经有的话等它写完，这一个当场写
         if Self.isWritingInBackground {
             Self.waitForBackgroundWork()
+            work()
+            return
+        }
+        // 正在补留着的输入的途中开始的保存：当场写（这里不再转事件循环）
+        if Self.isReplayingHeldInput {
             work()
             return
         }

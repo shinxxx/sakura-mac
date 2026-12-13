@@ -312,7 +312,7 @@ final class SakuraDocument: NSDocument {
         // 性能第 10 步：写出超过 50 ms 时剩下的在别的线程做，别的窗口照常使用；这个文档的输入留到保存完（LongOperationProgress.runInBackground）。
         // 已经有保存在别的线程写（不会有：那期间的输入都留着、自动保存推迟）时不再交给别的线程：等它写完，当场写
         let result: EditorResult
-        if Thread.isMainThread, !LongOperationProgress.isWritingInBackground {
+        if Thread.isMainThread, !LongOperationProgress.isWritingInBackground, !LongOperationProgress.isReplayingHeldInput {
             let progress = LongOperationProgress(title: url.lastPathComponent, cancellable: false, policy: .otherWindows,
                                                  parent: editorWindowController?.window)
             progress.savingDocument = self

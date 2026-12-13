@@ -570,4 +570,97 @@ final class BackgroundSaveTests: XCTestCase {
         XCTAssertEqual(LongOperationProgress.heldEventCount, 0)
         assertIdle()
     }
+
+    /// 补留着的输入的途中（鼠标事件放回队列处理的时候）：自动保存不开始，开始的保存也不交给别的线程
+    /// （不然还没处理的点击会被收到列表的最后，后面的键先进去）
+    func testNoSaveGoesToTheBackgroundWhileReplaying() throws {
+        let document = try open(try makeFile("replay.txt", lines: 120_000))
+        let big = try open(try makeFile("replay-big.txt", lines: 120_000))
+        let auto = try open(try makeFile("replay-auto.txt", lines: 100))
+        auto.fileURL = workDir.appendingPathComponent("replay-auto.txt")
+        auto.editor.insert("Z", at: EditorPosition(line: 0, column: 0))
+        let saved = FileSafetyAgent.performAutoSave, savedClock = FileSafetyAgent.clock
+        defer { FileSafetyAgent.performAutoSave = saved; FileSafetyAgent.clock = savedClock }
+        var autoSaves = 0
+        FileSafetyAgent.performAutoSave = { _, completion in autoSaves += 1; completion() }
+        var now: TimeInterval = 1000
+        FileSafetyAgent.clock = { now }
+        auto.fileSafety.autoSaveTimer.setInterval(minutes: 1)
+        auto.fileSafety.autoSaveTimer.enable(true)
+        auto.fileSafety.autoSaveTimer.reset()
+        now += 3600
+        let own = show(document.editor)
+        let ownWindow = try XCTUnwrap(own.window)
+        let point = NSPoint(x: 200, y: 200)
+        ownWindow.sendEvent(mouse(.leftMouseDown, window: ownWindow, at: point))
+        ownWindow.sendEvent(mouse(.leftMouseUp, window: ownWindow, at: point))
+        let clicked = own.caret
+        _ = own.runKeyCommand(30350)	// F_GOFILETOP
+        var bigRounds = 0, replayingSeen = false, bigWritten: URL?
+        LongOperationProgress.onBackgroundPump = { progress, round in
+            if progress.savingDocument === big { bigRounds += 1 }
+            guard progress.savingDocument === document, round == 1 else { return }
+            NSApp.postEvent(self.mouse(.leftMouseDown, window: ownWindow, at: point), atStart: false)
+            NSApp.postEvent(self.mouse(.leftMouseUp, window: ownWindow, at: point), atStart: false)
+            NSApp.postEvent(self.key("a", window: ownWindow), atStart: false)
+        }
+        // 补的途中处理到鼠标按下的时候：定时器的自动保存、别的大文档的保存
+        var monitor: Any?
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            guard LongOperationProgress.isReplayingHeldInput, bigWritten == nil else { return event }
+            replayingSeen = true
+            auto.fileSafety.checkAutoSave()
+            bigWritten = try? self.write(big, to: "replay-big-out.txt")
+            return event
+        }
+        defer { monitor.map { NSEvent.removeMonitor($0) } }
+        _ = try write(document, to: "replay-out.txt")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertTrue(replayingSeen)
+        XCTAssertEqual(autoSaves, 0, "补的途中不自动保存")
+        XCTAssertEqual(bigRounds, 0, "补的途中开始的保存当场写")
+        XCTAssertEqual(try Data(contentsOf: try XCTUnwrap(bigWritten)), try Data(contentsOf: workDir.appendingPathComponent("replay-big.txt")))
+        let line = own.document.text.split(separator: "\n", omittingEmptySubsequences: false)[clicked.line]
+        XCTAssertTrue(line[line.index(line.startIndex, offsetBy: clicked.column)...].hasPrefix("a"), "字打在点的位置。实际 \(line)")
+        auto.fileSafety.checkAutoSave()
+        XCTAssertEqual(autoSaves, 1, "补完以后的下一次检查：保存")
+        assertIdle()
+    }
+
+    /// 输入全部留下的保存（关闭时选了保存）的期间点进别的窗口打字，保存完原来的窗口关了、别的窗口已经是 key：
+    /// 字交给现在的 key 窗口（事件里记的是已经关了的窗口：不能丢）
+    func testKeysForAClosedWindowGoToTheKeyWindow() throws {
+        for withClick in [true, false] {
+            let document = try open(try makeFile("closed-\(withClick).txt", lines: 120_000))
+            let own = show(document.editor)
+            let other = show(try XCTUnwrap(EditorDocument()))
+            let ownWindow = try XCTUnwrap(own.window), otherWindow = try XCTUnwrap(other.window)
+            var keyWindow: NSWindow? = ownWindow
+            let savedKeyWindow = LongOperationProgress.currentKeyWindow
+            LongOperationProgress.currentKeyWindow = { keyWindow }
+            defer { LongOperationProgress.currentKeyWindow = savedKeyWindow }
+            let point = NSPoint(x: 200, y: 200)
+            LongOperationProgress.onBackgroundPump = { _, round in
+                guard round == 1 else { return }
+                if withClick {
+                    NSApp.postEvent(self.mouse(.leftMouseDown, window: otherWindow, at: point), atStart: false)
+                    NSApp.postEvent(self.mouse(.leftMouseUp, window: otherWindow, at: point), atStart: false)
+                }
+                NSApp.postEvent(self.key("q", window: ownWindow), atStart: false)
+                NSApp.postEvent(self.key("r", window: ownWindow), atStart: false)
+            }
+            // 保存完（补之前）：原来的窗口关了，别的窗口成了 key
+            LongOperationProgress.onFinish = { _ in
+                ownWindow.orderOut(nil)
+                keyWindow = otherWindow
+            }
+            _ = try write(document, to: "closed-out-\(withClick).txt")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            LongOperationProgress.onFinish = nil
+            XCTAssertEqual(other.document.text, "qr", "有点击：\(withClick)")
+            XCTAssertTrue(own.document.text.hasPrefix("line 0"))
+            XCTAssertEqual(LongOperationProgress.heldEventCount, 0)
+            assertIdle()
+        }
+    }
 }
