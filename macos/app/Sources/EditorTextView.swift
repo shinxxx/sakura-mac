@@ -1468,6 +1468,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 只在看得见的范围变了（滚动了）以后做；每一轮事件处理只做几行，有输入时先处理输入
     static var typesetPrewarmEnabled = true
     private(set) static var typesetPrewarmedRows = 0
+    /// 安排了还没有做完（或者还没有发现不用做了）的次数（测试用：等到 0 再看结果）
+    private(set) static var typesetPrewarmPending = 0
+    /// 这么短的时间里又跳得很远就算「连着跳」（测试里改）
+    static var typesetPrewarmFarJumpInterval: CFTimeInterval = 0.1
     private var prewarmedTop = Int.min
     private var prewarmGeneration = 0
     private var prewarmX: (min: CGFloat, max: CGFloat) = (0, 0)
@@ -1489,7 +1493,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if previousTop != Int.min, abs(top - previousTop) > page {
             let now = CACurrentMediaTime()
             defer { prewarmLastFarJump = now }
-            if now - prewarmLastFarJump < 0.1 { return }
+            if now - prewarmLastFarJump < Self.typesetPrewarmFarJumpInterval { return }
         }
         let lineCount = displayLineCount
         // 下一页（从近到远），然后上一页
@@ -1500,15 +1504,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard !rows.isEmpty else { return }
         let changeCount = cachedChangeCount
         // 稍后再开始：不挤在刚画完的这一帧送去显示之前
+        Self.typesetPrewarmPending += 1
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
-            self?.prewarmTypeset(rows[...], generation: generation, changeCount: changeCount)
+            guard let self else {
+                Self.typesetPrewarmPending -= 1
+                return
+            }
+            self.prewarmTypeset(rows[...], generation: generation, changeCount: changeCount)
         }
     }
 
     private func prewarmTypeset(_ rows: ArraySlice<Int>, generation: Int, changeCount: UInt) {
         // 又滚动了・内容变了・窗口关了：不做了（新的一次会重新安排）
         guard generation == prewarmGeneration, changeCount == cachedChangeCount, changeCount == document.changeCount,
-              window != nil, !rows.isEmpty else { return }
+              window != nil, !rows.isEmpty else {
+            Self.typesetPrewarmPending -= 1
+            return
+        }
         let lineCount = displayLineCount
         for r in rows.prefix(6) where r < lineCount {
             let current = row(r)
@@ -1524,9 +1536,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             _ = Self.typesetLine(attributedText(current, row: r, visible: visible, marks: charColors(row: r)))
         }
         let rest = rows.dropFirst(6)
-        guard !rest.isEmpty else { return }
+        guard !rest.isEmpty else {
+            Self.typesetPrewarmPending -= 1
+            return
+        }
         DispatchQueue.main.async { [weak self] in
-            self?.prewarmTypeset(rest, generation: generation, changeCount: changeCount)
+            guard let self else {
+                Self.typesetPrewarmPending -= 1
+                return
+            }
+            self.prewarmTypeset(rest, generation: generation, changeCount: changeCount)
         }
     }
 

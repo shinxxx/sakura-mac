@@ -295,7 +295,12 @@ final class MiniMapRedrawTests: XCTestCase {
         XCTAssertGreaterThan(MiniMapSettings.readCountForTesting, beforeNotify)
         // 次の回りでは読み直す（Ini を通さずに変えた場合もここで追いつく）
         _ = EditorCore.setCommonSetting("-3", section: "Common", key: "nMiniMapFontSize")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        // 覚えた値を忘れるのは主キューの次の番（CI の遅い機械では 0.05 秒では回ってこないことがあった）：
+        // 新しい値になるまで待つ（最長 10 秒）
+        let deadline = Date().addingTimeInterval(10)
+        while MiniMapSettings.fontSize != 3 && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
         XCTAssertEqual(MiniMapSettings.fontSize, 3)
     }
 

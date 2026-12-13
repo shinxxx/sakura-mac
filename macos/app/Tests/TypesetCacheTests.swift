@@ -31,6 +31,8 @@ final class TypesetCacheTests: XCTestCase {
         window = nil
         view = nil
         EditorTextView.typesetCacheEnabled = true
+        EditorTextView.typesetPrewarmFarJumpInterval = 0.1
+        EditorTextView.typesetPrewarmEnabled = true
         EditorTextView.clearTypesetCache()
         try? FileManager.default.removeItem(at: workDir)
     }
@@ -244,6 +246,15 @@ final class TypesetCacheTests: XCTestCase {
         XCTAssertGreaterThan(EditorTextView.typesetCacheHits, hits)
     }
 
+    /// 安排了的预先排版都做完（或者发现不用做）为止等（最长 10 秒。不用固定的时间：CI 的机器慢）
+    private func waitForPrewarm(file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(10)
+        repeat {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        } while EditorTextView.typesetPrewarmPending > 0 && Date() < deadline
+        XCTAssertEqual(EditorTextView.typesetPrewarmPending, 0, file: file, line: line)
+    }
+
     /// 性能第 8 步：画完以后空闲时把下一页・上一页先排好。翻一页时整屏的行都用缓存（以前整屏重新排，占翻页的一半时间）。
     /// 画面和原来的画法逐点相同
     func testNextAndPreviousPagesAreTypesetAhead() throws {
@@ -254,7 +265,7 @@ final class TypesetCacheTests: XCTestCase {
         scroll(toRow: 100)
         _ = render(scale: 1)
         let warmed = EditorTextView.typesetPrewarmedRows
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        waitForPrewarm()
         XCTAssertGreaterThanOrEqual(EditorTextView.typesetPrewarmedRows - warmed, rows, "上下各一页")
         // 下一页
         var misses = EditorTextView.typesetCacheMisses
@@ -265,7 +276,7 @@ final class TypesetCacheTests: XCTestCase {
         // 回到原来的地方再往上一页
         scroll(toRow: 100)
         _ = render(scale: 1)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        waitForPrewarm()
         misses = EditorTextView.typesetCacheMisses
         scroll(toRow: 100 - rows)
         _ = render(scale: 1)
@@ -274,35 +285,38 @@ final class TypesetCacheTests: XCTestCase {
         // 打字（没有滚动）不再预先排
         view.setCaret(EditorPosition(line: 100 - rows + 3, column: 2))
         _ = render(scale: 1)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        waitForPrewarm()
         XCTAssertEqual(view.topVisibleRow, 100 - rows)
         let before = EditorTextView.typesetPrewarmedRows
         view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
         _ = render(scale: 1)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        waitForPrewarm()
         XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before, "看得见的范围没变时不做")
         // 连着跳得很远（拖着滚动条快速移动）：不做
+        EditorTextView.typesetPrewarmFarJumpInterval = 600	// 机器慢、画一次超过 0.1 秒时也算连着
         scroll(toRow: 300)
         _ = render(scale: 1)
         scroll(toRow: 150)
         _ = render(scale: 1)
         scroll(toRow: 320)
         _ = render(scale: 1)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        waitForPrewarm()
         XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before, "连着跳得很远时不做")
         assertSameAsOriginal("跳了以后")
         // 停下来以后跳一次（跳到指定行、查找）：做
+        EditorTextView.typesetPrewarmFarJumpInterval = 0
         scroll(toRow: 60)
         _ = render(scale: 1)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        waitForPrewarm()
         XCTAssertGreaterThan(EditorTextView.typesetPrewarmedRows, before)
         let after = EditorTextView.typesetPrewarmedRows
         // 关掉时不做
+        EditorTextView.typesetPrewarmFarJumpInterval = 0.1
         EditorTextView.typesetPrewarmEnabled = false
         defer { EditorTextView.typesetPrewarmEnabled = true }
         scroll(toRow: 200)
         _ = render(scale: 1)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        waitForPrewarm()
         XCTAssertEqual(EditorTextView.typesetPrewarmedRows, after)
     }
 
