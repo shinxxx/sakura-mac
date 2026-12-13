@@ -146,7 +146,7 @@ P95 只告诉我们「有慢的」，不告诉是第几次、为什么。所以�
 | 100 万行开头回车 21 ms（500 万行 44 ms） | `CLayoutMgr::CalculateTextWidthAllFast`：每次重算全文件最长的行宽，和行数成正比 | 调用栈：ReplaceData_CLayoutMgr → DoLayout_Range → CalculateTextWidth | 最长行宽增量维护，或者推迟到空闲时 |
 | 跳到指定行的第一帧 28〜33 ms | 排版缓存满了整个清空（`Dictionary.removeAll`，释放几千个 CTLine） | 24 个调用栈里 13 个在 `typesetLine → removeAll` 的 CFRelease | 满了只丢一部分（按最近使用），或分几帧释放 |
 | 切换窗口后打字 P50 17、P95 60 | 两件事叠在一起：窗口激活本身（`makeKeyAndOrderFront`，约 20 ms）；新到前面的窗口第一次整屏画时逐行上色（`charColors → syntaxColors`）。大文件窗口还有一次 79 ms 的重新排版（`ReplaceData_CLayoutMgr → _MakeOneLine`） | 分开量：只切换 P50 20 / P95 25；切换后过 150 ms 再打字 P50 11 / P95 21 / 最差 80 | 不在前面的窗口保留颜色缓存；激活后的第一帧只画变了的行 |
-| 文件尾按 Delete 偶尔 30〜40 ms | 不是 Delete 慢：文件尾的 Delete 什么都不做（0 ms、不重画），量的窗口里碰上了光标闪烁的重画（每 10 次一次，只画 2 行，主线程忙 5 ms） | 4 次测量都是第 10 或第 20 次；调用栈 86% 在 `mach_msg` | 量法的问题：这一项改成「没有重画就记 0」 |
+| 文件尾按 Delete 偶尔 30〜40 ms | 不是 Delete 慢：文件尾的 Delete 什么都不做（0 ms、不重画），量的窗口里碰上了光标闪烁的重画（每 10 次一次，只画 2 行，主线程忙 5 ms） | 3 次测量里慢的都是第 10 或第 20 次；调用栈 86% 在 `mach_msg` | 量法的问题：这一项改成「没有重画就记 0」 |
 | 100 万行按方向键 120 次里 1 次约 50 ms | 没查清：一段 46 ms、画了 8 行；带调用栈又量了 4 次没再出现（最差 22） | 只有 `cycles` = [1.6, 46.3]、`rows` = 8 | 以后的测量里再出现时会自动留下调用栈（加 `--trace-item 'large1m.scroll.arrow_down*'`） |
 | 关闭大文件后还剩 1 个文档对象 | 不是泄漏：是测量在关闭前新开的那个空白文档 | `documents_open_after_close` = 1，`documents_leaked` = 0（100 万行、500 万行都是） | 不用修 |
 

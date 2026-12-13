@@ -162,7 +162,7 @@ run_scenario() {
                     -SakuraPerfEpochMs "$epoch" -SakuraUITestingOpenPath "$FILES/source.cpp" || FAILED=1
                 if [ "$i" != 0 ]; then
                     grep -a '^\[PERF\] ' "$log" | sed 's/^\[PERF\] //' >> "$OUT/startup-open.jsonl"
-                    grep -a '^\[PERF\] ' "$log" | grep -q '"done":true' || { echo "  startup-open：没有做完（$log）"; FAILED=1; }
+                    grep -a '^\[PERF\] ' "$log" | grep -q '"done":true' || { echo "  startup-open：没有做完（${log}）"; FAILED=1; }
                 fi
             done ;;
         large5m) run "$s" "$s" 3000 || FAILED=1 ;;
