@@ -55,8 +55,22 @@ final class EditorDrawingTests: XCTestCase {
         let eof = view.color(.eof), textBack = view.color(.text).back
         XCTAssertNotEqual(eof.back, textBack, "默认的 [EOF] 有自己的背景色")
         XCTAssertTrue(view.isCaretOnEofMark, "空文档：光标在 [EOF] 上")
-        XCTAssertEqual(view.caretDrawColor, (view.caretColor ^ textBack ^ eof.back) & 0xFFFFFF)
+        // XOR の色（黒い光标 → 本文の背景色）は左隣の背景と同じで見えないので、[EOF] の文字色になる
+        XCTAssertEqual(view.caretDrawColor, EditorTextView.eofCaretColor(
+            caret: view.caretColor, textBack: textBack, rowBack: view.rowBackColor(0), eofBack: eof.back, eofText: eof.text, overwrite: false))
+        // 既定の配色（黒い光标・本文の背景 0xFFFBF0・[EOF] は黒地に水色）：XOR は本文の背景と同じなので [EOF] の文字色
+        XCTAssertEqual(EditorTextView.eofCaretColor(caret: 0x000000, textBack: 0xFFFBF0, rowBack: 0xFFFBF0, eofBack: 0x000000, eofText: 0x00FFFF, overwrite: false), 0x00FFFF)
+        // XOR の色が行の背景と見分けられるときは XOR のまま（IME の赤い光标）
+        XCTAssertEqual(EditorTextView.eofCaretColor(caret: 0xFF0000, textBack: 0xFFFBF0, rowBack: 0xFFFBF0, eofBack: 0x000000, eofText: 0x00FFFF, overwrite: false), 0x00FBF0)
+        // 上書きモードは XOR のまま
+        XCTAssertEqual(EditorTextView.eofCaretColor(caret: 0x000000, textBack: 0xFFFBF0, rowBack: 0xFFFBF0, eofBack: 0x000000, eofText: 0x00FFFF, overwrite: true), 0xFFFBF0)
+        // [EOF] の文字色も行の背景に近い配色：行の背景を反転した色
+        XCTAssertEqual(EditorTextView.eofCaretColor(caret: 0x000000, textBack: 0xFFFBF0, rowBack: 0xFFFBF0, eofBack: 0x000000, eofText: 0xFFFFFF, overwrite: false), 0x00040F)
         XCTAssertNotEqual(view.caretDrawColor, eof.back, "和 [EOF] 的背景色不同")
+        XCTAssertFalse(EditorTextView.colorsAreClose(view.caretDrawColor, textBack), "和左边的本文背景也分得清")
+        XCTAssertFalse(EditorTextView.colorsAreClose(view.caretDrawColor, eof.back))
+        XCTAssertTrue(EditorTextView.colorsAreClose(0xFFFBF0, 0xFFFBF1))
+        XCTAssertFalse(EditorTextView.colorsAreClose(0x00FFFF, 0x000000))
         // 本文的背景色上是光标色本身
         XCTAssertEqual(EditorTextView.xorCaretColor(caret: 0x000000, textBack: 0xFFFBF0, under: 0xFFFBF0), 0x000000)
         XCTAssertEqual(EditorTextView.xorCaretColor(caret: 0x000000, textBack: 0xFFFBF0, under: 0x000000), 0xFFFBF0)
@@ -69,6 +83,12 @@ final class EditorDrawingTests: XCTestCase {
         let endX = Int(view.caretRect.minX - view.textOriginX)
         view.setCaretLayout(EditorLayoutPosition(line: 1, x: endX + Int(view.charWidth) * 20))
         XCTAssertNotNil(view.caretLayoutOverride)
+        // 全面重测第 3 次：ステータスバーの桁は行末（4 桁）ではなく、キャレットのあるレイアウト位置
+        XCTAssertEqual(view.caretLayoutPositionForStatus.x, endX + Int(view.charWidth) * 20)
+        let rowCol = view.statusBarTexts(encoding: view.document.encoding, bom: false)[.rowCol] ?? ""
+        let numbers = rowCol.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        let column = numbers.last ?? -1
+        XCTAssertGreaterThan(column, 4, "行末より右の桁：\(rowCol)")
         XCTAssertFalse(view.isCaretOnEofMark, "[EOF] より右")
         XCTAssertEqual(view.caretDrawColor, view.caretColor)
         view.setCaret(EditorPosition(line: 0, column: 3))

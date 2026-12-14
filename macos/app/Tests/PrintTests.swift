@@ -347,7 +347,9 @@ final class PrintTests: XCTestCase {
         XCTAssertNil(controller.printPreview)
         XCTAssertTrue(window.contentView === editorContent, "編集画面に戻る")
         XCTAssertTrue(window.firstResponder === controller.textView)
-        XCTAssertTrue(document.validateUserInterfaceItem(save))
+        // 上書き保存は変更があるときだけ（原版 IsFuncEnable）なので、いつも使える「名前を付けて保存」で確かめる
+        let saveAs = NSMenuItem(title: "saveAs", action: #selector(NSDocument.saveAs(_:)), keyEquivalent: "")
+        XCTAssertTrue(document.validateUserInterfaceItem(saveAs))
     }
 
     /// プレビュー中に窓を閉じる操作はプレビューを閉じる（原版 SC_CLOSE）

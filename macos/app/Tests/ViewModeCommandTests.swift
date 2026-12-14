@@ -357,6 +357,27 @@ final class ViewModeCommandTests: XCTestCase {
         XCTAssertEqual(view.document.text, "a\u{01}bc")
     }
 
+    /// 全面重测第 3 次：上書き保存は変更があるときだけ使える（原版 IsFuncEnable の F_FILESAVE。ツールバーのボタンも同じ判定）
+    func testSaveEnabledOnlyWhenModified() throws {
+        let document = try open("unmodified.txt", "abc")
+        let view = try view(document)
+        let save = NSMenuItem(title: "", action: #selector(NSDocument.save(_:)), keyEquivalent: "")
+        save.tag = 30103
+        XCTAssertFalse(document.validateUserInterfaceItem(save), "変更なし：灰色")
+        XCTAssertFalse(CommandTable.validate(30103, from: view).enabled, "ツールバーのボタンも灰色")
+        view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(document.validateUserInterfaceItem(save), "変更あり：使える")
+        XCTAssertTrue(CommandTable.validate(30103, from: view).enabled)
+        // 無題の文書：何も入れていないときは灰色、入力したら使える（⌘S で「名前を付けて保存」）
+        let blank = untitled()
+        let blankView = try self.view(blank)
+        XCTAssertFalse(blank.validateUserInterfaceItem(save), "無題・変更なし：灰色")
+        XCTAssertFalse(CommandTable.validate(30103, from: blankView).enabled)
+        blankView.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(blank.validateUserInterfaceItem(save), "無題・変更あり：使える")
+        XCTAssertTrue(CommandTable.validate(30103, from: blankView).enabled)
+    }
+
     func testViewModeSaving() throws {
         let document = try open("keep.txt", "abc")
         let view = try view(document)

@@ -305,6 +305,8 @@ final class FindPanelController: SearchPanelBase {
             "findCancel": "IDCANCEL", "findHelp": "IDC_BUTTON_HELP",
         ])
         window?.initialFirstResponder = combo
+        // 全面重测第 3 次：Tab で次の欄へ（initialFirstResponder を決めると AppKit は Tab の順番を自分では作らない）
+        window?.recalculateKeyViewLoop()
     }
 
     @available(*, unavailable)
@@ -495,6 +497,8 @@ final class ReplacePanelController: SearchPanelBase {
             "replaceAll": "IDC_BUTTON_REPALCEALL", "replaceCancel": "IDCANCEL", "replaceHelp": "IDC_BUTTON_HELP",
         ])
         window?.initialFirstResponder = combo
+        // 全面重测第 3 次：Tab で次の欄へ（initialFirstResponder を決めると AppKit は Tab の順番を自分では作らない）
+        window?.recalculateKeyViewLoop()
     }
 
     @available(*, unavailable)
@@ -760,6 +764,7 @@ final class JumpDialogController: NSObject {
         panel.contentView = b.content
         content = b.content
         panel.initialFirstResponder = lineField
+        panel.recalculateKeyViewLoop()	// Tab で次の欄へ（検索・置換と同じ。全面重测第 3 次）
         sheet = panel
         window.beginSheet(panel) { [weak self] _ in self?.sheet = nil }
         panel.makeFirstResponder(lineField)
