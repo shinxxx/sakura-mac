@@ -1,0 +1,121 @@
+Attributes: Window (Main), 0x7a5edbb000, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+Element subtree:
+ →Window (Main), 0x7a5edbb000, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+    ScrollView, 0x7a5edb9b00, {{464.0, 207.0}, {150.0, 390.0}}, Disabled
+      Table, 0x7a5edba580, {{464.0, 207.0}, {160.0, 390.0}}, identifier: 'TypeSettingsPages', Keyboard Focused
+        TableRow, 0x7a5edb9f80, {{465.0, 208.0}, {158.0, 20.0}}, Selected, Disabled
+          Cell, 0x7a5edba280, {{471.0, 208.0}, {146.0, 20.0}}, Keyboard Focused, Selected
+            StaticText, 0x7a5edba700, {{472.0, 207.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_スクリーン', value: スクリーン
+        TableRow, 0x7a5edba880, {{465.0, 228.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a5edba100, {{471.0, 228.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a5edbb180, {{472.0, 227.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_カラー', value: カラー
+        TableRow, 0x7a5edbb300, {{465.0, 248.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a5edbb480, {{471.0, 248.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a5edbb600, {{472.0, 247.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_ウィンドウ', value: ウィンドウ
+        TableRow, 0x7a5edbb780, {{465.0, 268.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a5edbb900, {{471.0, 268.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a5edbba80, {{472.0, 267.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_支援', value: 支援
+        TableRow, 0x7a5edbbc00, {{465.0, 288.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a5edbbd80, {{471.0, 288.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a5df88180, {{472.0, 287.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_正規表現キーワード', value: 正規表現キーワード
+        TableRow, 0x7a5df89c80, {{465.0, 308.0}, {158.0, 20.0}}, Disabled
+          Cell, 0x7a5df89200, {{471.0, 308.0}, {146.0, 20.0}}, Keyboard Focused
+            StaticText, 0x7a5df89b00, {{472.0, 307.0}, {144.0, 22.0}}, identifier: 'TypeSettingsPage_キーワードヘルプ', value: キーワードヘルプ
+        TableColumn, 0x7a5df8a400, {{465.0, 208.0}, {158.0, 388.0}}, identifier: 'page', Disabled
+      ScrollBar, 0x7a5df89680, {{595.0, 207.0}, {19.0, 390.0}}, value: 0, Disabled
+    Group, 0x7a64ba4000, {{632.0, 242.0}, {283.0, 187.0}}, Disabled
+      StaticText, 0x7a64ba4180, {{640.0, 241.0}, {56.8, 16.0}}, value: レイアウト
+    Group, 0x7a64ba4300, {{632.0, 436.0}, {283.0, 155.0}}, Disabled
+      StaticText, 0x7a64ba4480, {{640.0, 435.0}, {56.8, 16.0}}, value: インデント
+    Group, 0x7a64ba4600, {{924.0, 242.0}, {283.0, 114.0}}, Disabled
+      StaticText, 0x7a64ba4780, {{932.0, 241.0}, {107.6, 16.0}}, value: アウトライン解析方法
+    Group, 0x7a64ba4900, {{924.0, 362.0}, {283.0, 67.0}}, Disabled
+      StaticText, 0x7a64ba4a80, {{932.0, 361.0}, {87.3, 16.0}}, value: タイプ別フォント
+    Group, 0x7a64ba4c00, {{924.0, 436.0}, {283.0, 155.0}}, Disabled
+      StaticText, 0x7a64ba4d80, {{932.0, 435.0}, {46.6, 16.0}}, value: 禁則処理
+    StaticText, 0x7a64ba4f00, {{637.0, 216.0}, {94.0, 18.0}}, value: 設定の名前(N)
+    TextField, 0x7a64ba5080, {{732.0, 212.0}, {117.0, 21.0}}, identifier: 'IDC_EDIT_TYPENAME', value: C/C++
+    StaticText, 0x7a64ba5200, {{869.0, 216.0}, {111.0, 18.0}}, value: ファイル拡張子(X)
+    TextField, 0x7a64ba5380, {{984.0, 212.0}, {222.0, 21.0}}, identifier: 'IDC_EDIT_TYPEEXTS', value: c,cpp,cxx,cc,cp,c+...
+    StaticText, 0x7a64ba5500, {{643.0, 260.0}, {107.0, 18.0}}, value: 折り返し方法(<)
+    PopUpButton, 0x7a64ba5680, {{762.0, 256.0}, {142.0, 24.0}}, identifier: 'IDC_COMBO_WRAPMETHOD', value: 折り返さない
+    StaticText, 0x7a64ba5800, {{643.0, 284.0}, {107.0, 18.0}}, value: 折り返し桁数(R)
+    TextField, 0x7a64ba5980, {{762.0, 283.0}, {64.0, 21.0}}, identifier: 'IDC_EDIT_MAXLINELEN', value: 10240
+    Stepper, 0x7a64ba5b00, {{825.0, 281.0}, {17.0, 25.0}}, value: 10240
+      IncrementArrow, 0x7a64ba5c80, {{825.0, 281.0}, {17.0, 12.5}}, Disabled
+      DecrementArrow, 0x7a64ba5e00, {{825.0, 293.5}, {17.0, 12.5}}, Disabled
+    StaticText, 0x7a64ba5f80, {{643.0, 307.0}, {107.0, 18.0}}, value: 文字の間隔(C)
+    TextField, 0x7a64ba6100, {{762.0, 305.0}, {64.0, 21.0}}, identifier: 'IDC_EDIT_CHARSPACE', value: 0
+    Stepper, 0x7a64ba6280, {{825.0, 303.0}, {17.0, 25.0}}, value: 0
+      IncrementArrow, 0x7a64ba6400, {{825.0, 303.0}, {17.0, 12.5}}, Disabled
+      DecrementArrow, 0x7a64ba6580, {{825.0, 315.5}, {17.0, 12.5}}, Disabled
+    StaticText, 0x7a64ba6700, {{849.0, 307.0}, {33.0, 18.0}}, value: ドット
+    StaticText, 0x7a64ba6880, {{643.0, 329.0}, {107.0, 18.0}}, value: 行の間隔(L)
+    TextField, 0x7a64ba6a00, {{762.0, 328.0}, {64.0, 21.0}}, identifier: 'IDC_EDIT_LINESPACE', value: 1
+    Stepper, 0x7a64ba6b80, {{825.0, 326.0}, {17.0, 25.0}}, value: 1
+      IncrementArrow, 0x7a64ba6d00, {{825.0, 326.0}, {17.0, 12.5}}, Disabled
+      DecrementArrow, 0x7a64ba6e80, {{825.0, 338.5}, {17.0, 12.5}}, Disabled
+    StaticText, 0x7a64ba7000, {{849.0, 329.0}, {33.0, 18.0}}, value: ドット
+    StaticText, 0x7a64ba7180, {{643.0, 352.0}, {107.0, 18.0}}, value: TAB幅(T)
+    TextField, 0x7a64ba7300, {{762.0, 350.0}, {64.0, 21.0}}, identifier: 'IDC_EDIT_TABSPACE', value: 4
+    Stepper, 0x7a64ba7480, {{825.0, 348.0}, {17.0, 25.0}}, value: 4
+      IncrementArrow, 0x7a64ba7600, {{825.0, 348.0}, {17.0, 12.5}}, Disabled
+      DecrementArrow, 0x7a64ba7780, {{825.0, 360.5}, {17.0, 12.5}}, Disabled
+    StaticText, 0x7a64ba7900, {{658.0, 372.0}, {107.0, 18.0}}, value: TAB表示
+    PopUpButton, 0x7a64ba7a80, {{719.0, 371.0}, {92.0, 24.0}}, identifier: 'IDC_CHECK_TAB_ARROW', value: 文字指定
+    TextField, 0x7a64ba7c00, {{824.0, 372.0}, {80.0, 21.0}}, identifier: 'IDC_EDIT_TABVIEWSTRING', value: ^       
+    CheckBox, 0x7a64ba7d80, {{762.0, 403.0}, {90.0, 18.0}}, identifier: 'IDC_CHECK_INS_SPACE', title: 'SPACEの挿入', value: 0
+    PopUpButton, 0x7a5d880000, {{656.0, 399.0}, {92.0, 24.0}}, identifier: 'IDC_COMBO_TSV_MODE', value: 通常
+    CheckBox, 0x7a5d880180, {{641.0, 452.0}, {112.0, 18.0}}, identifier: 'IDC_CHECK_INDENT', title: '自動インデント(U)', value: 1
+    CheckBox, 0x7a5d880300, {{787.0, 452.0}, {91.0, 18.0}}, identifier: 'IDC_CHECK_INDENT_WSPACE', title: '全角空白も(Z)', value: 1
+    StaticText, 0x7a5d880480, {{643.0, 476.0}, {131.0, 18.0}}, value: スマートインデント(S)
+    PopUpButton, 0x7a5d880600, {{785.0, 472.0}, {119.0, 24.0}}, identifier: 'IDC_COMBO_SMARTINDENT', value: C/C++
+    StaticText, 0x7a5d880780, {{643.0, 499.0}, {232.0, 18.0}}, value: その他のインデント対象文字(I)
+    TextField, 0x7a5d880900, {{699.0, 518.0}, {203.0, 21.0}}, identifier: 'IDC_EDIT_INDENTCHARS'
+    StaticText, 0x7a5d880a80, {{643.0, 544.0}, {144.0, 18.0}}, value: 折り返し行インデント(2)
+    PopUpButton, 0x7a5d880c00, {{795.0, 539.0}, {107.0, 24.0}}, identifier: 'IDC_COMBO_INDENTLAYOUT', value: なし
+    CheckBox, 0x7a5d880d80, {{641.0, 564.0}, {161.0, 18.0}}, identifier: 'IDC_CHECK_RTRIM_PREVLINE', title: '改行時に末尾の空白を削除(E)', value: 0
+    PopUpButton, 0x7a5d880f00, {{962.0, 279.0}, {160.0, 24.0}}, identifier: 'IDC_COMBO_OUTLINES', value: C/C++
+    TextField, 0x7a5d881080, {{962.0, 324.0}, {181.0, 24.0}}, identifier: 'IDC_EDIT_OUTLINERULEFILE', Disabled
+    Button, 0x7a5d881200, {{1146.5, 324.0}, {46.5, 24.0}}, identifier: 'IDC_BUTTON_RULEFILE_REF', title: '(1)...', Disabled
+    CheckBox, 0x7a5d881380, {{941.0, 379.0}, {81.0, 18.0}}, identifier: 'IDC_CHECK_USETYPEFONT', title: '使用する(G)', value: 0, Disabled
+    StaticText, 0x7a5d881500, {{1037.0, 374.0}, {164.0, 28.0}}, identifier: 'IDC_STATIC_TYPEFONT'
+    Button, 0x7a5d881680, {{958.0, 400.0}, {166.0, 24.0}}, identifier: 'IDC_BUTTON_TYPEFONT', title: 'フォント(F)...'
+    CheckBox, 0x7a5d881800, {{941.0, 452.0}, {124.0, 18.0}}, identifier: 'IDC_CHECK_WORDWRAP', title: '英文ワードラップ(W)', value: 0
+    CheckBox, 0x7a5d881980, {{941.0, 475.0}, {100.0, 18.0}}, identifier: 'IDC_CHECK_KINSOKURET', title: '改行ぶら下げ(^)', value: 0
+    CheckBox, 0x7a5d881b00, {{960.0, 497.0}, {109.0, 18.0}}, identifier: 'IDC_CHECK_KINSOKUHIDE', title: 'ぶら下げを隠す(-)', value: 0, Disabled
+    CheckBox, 0x7a5d881c80, {{941.0, 520.0}, {107.0, 18.0}}, identifier: 'IDC_CHECK_KINSOKUKUTO', title: '句読点ぶら下げ(\)', value: 0
+    TextField, 0x7a5d881e00, {{1128.0, 518.0}, {61.0, 21.0}}, identifier: 'IDC_EDIT_KINSOKUKUTO', value: 、。，．､｡,.
+    CheckBox, 0x7a5d881f80, {{941.0, 542.0}, {77.0, 18.0}}, identifier: 'IDC_CHECK_KINSOKUHEAD', title: '行頭禁則([)', value: 0
+    TextField, 0x7a5d882100, {{1050.0, 540.0}, {139.0, 21.0}}, identifier: 'IDC_EDIT_KINSOKUHEAD'
+    CheckBox, 0x7a5d882280, {{941.0, 564.0}, {77.0, 18.0}}, identifier: 'IDC_CHECK_KINSOKUTAIL', title: '行末禁則(])', value: 0
+    TextField, 0x7a5d882400, {{1050.0, 563.0}, {139.0, 21.0}}, identifier: 'IDC_EDIT_KINSOKUTAIL'
+    RadioButton, 0x7a5d882580, {{941.0, 259.0}, {90.0, 18.0}}, identifier: 'IDC_RADIO_OUTLINEDEFAULT', title: '標準ルール(B)', value: 1
+    RadioButton, 0x7a5d882700, {{941.0, 307.0}, {112.0, 18.0}}, identifier: 'IDC_RADIO_OUTLINERULEFILE', title: 'ルールファイル(D)', value: 0
+    Button, 0x7a5d882880, {{1124.0, 612.0}, {92.0, 30.0}}, identifier: 'TypeSettingsOK', title: 'OK'
+    Button, 0x7a5d882a00, {{1026.0, 612.0}, {92.0, 30.0}}, identifier: 'TypeSettingsCancel', title: 'キャンセル'
+    Button, 0x7a5d882b80, {{463.0, 613.0}, {27.0, 27.0}}, identifier: 'TypeSettingsHelp', label: 'ヘルプ'
+    StaticText, 0x7a5d882d00, {{627.0, 608.0}, {391.0, 34.0}}, identifier: 'TypeSettingsNote'
+    Button, 0x7a5d882e80, {{460.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:CloseWindow'
+    Button, 0x7a5d883000, {{506.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:ZoomWindow', Disabled
+      Group, 0x7a5d883180, {{507.0, 172.0}, {14.0, 14.0}}, Disabled
+        Group, 0x7a5d883300, {{507.0, 172.0}, {14.0, 14.0}}, Disabled
+    Button, 0x7a5d883480, {{483.0, 171.0}, {16.0, 16.0}}, identifier: '_XCUI:MinimizeWindow', Disabled
+    StaticText, 0x7a5d883600, {{534.0, 171.0}, {77.0, 16.0}}, value: タイプ別設定
+Path to element:
+ →Application, 0x7a5edb9980, pid: 55096, title: 'Sakura Editor for Mac', Disabled
+  ↳Window (Main), 0x7a5edbb000, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+Query chain:
+ →Find: Target Application 'com.hanagumo.texteditor'
+  Output: {
+    Application, 0x7a5ed65080, pid: 55096, title: 'Sakura Editor for Mac', Disabled
+  }
+  ↪︎Find: Descendants matching type Window
+    Output: {
+      Window (Main), 0x7a5ed65200, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+      Window, 0x7a5d741f80, {{0.0, 418.0}, {800.0, 632.0}}, title: 'sample.cpp – UTF-8', Disabled
+    }
+    ↪︎Find: Elements matching predicate '"TypeSettings" IN identifiers'
+      Output: {
+        Window (Main), 0x7a5ed65200, {{452.0, 163.0}, {775.0, 490.0}}, identifier: 'TypeSettings', title: 'タイプ別設定', Disabled
+      }
