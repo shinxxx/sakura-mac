@@ -3847,7 +3847,8 @@ final class SakuraMacUITests: XCTestCase {
         app.typeKey(XCUIKeyboardKey.tab.rawValue, modifierFlags: [.shift])
         app.typeText("dog")
         XCTAssertTrue(waitFor { (before.value as? String) == "dog" }, "⇧Tab で置換前へ戻る：\(before.value ?? "")")
-        keepScreenshot(app.windows["置換"].firstMatch, "retest3-replace-tab")
-        closePanel("置換", cancel: "replaceCancel")
+        keepScreenshot(app.windows.containing(.comboBox, identifier: "replaceText").firstMatch, "retest3-replace-tab")
+        let cancel = app.buttons["replaceCancel"]
+        if cancel.exists { cancel.click() }
     }
 }
