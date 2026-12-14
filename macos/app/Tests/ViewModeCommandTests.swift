@@ -368,6 +368,14 @@ final class ViewModeCommandTests: XCTestCase {
         view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
         XCTAssertTrue(document.validateUserInterfaceItem(save), "変更あり：使える")
         XCTAssertTrue(CommandTable.validate(30103, from: view).enabled)
+        // 無題の文書：何も入れていないときは灰色、入力したら使える（⌘S で「名前を付けて保存」）
+        let blank = untitled()
+        let blankView = try self.view(blank)
+        XCTAssertFalse(blank.validateUserInterfaceItem(save), "無題・変更なし：灰色")
+        XCTAssertFalse(CommandTable.validate(30103, from: blankView).enabled)
+        blankView.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(blank.validateUserInterfaceItem(save), "無題・変更あり：使える")
+        XCTAssertTrue(CommandTable.validate(30103, from: blankView).enabled)
     }
 
     func testViewModeSaving() throws {

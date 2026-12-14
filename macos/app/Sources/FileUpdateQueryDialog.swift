@@ -73,6 +73,7 @@ final class FileUpdateQueryDialog: NSObject {
         panel.setAccessibilityIdentifier("FileUpdateQueryDialog")
         panel.contentView = page.view
         panel.initialFirstResponder = page.control("IDC_BTN_CLOSE")
+        panel.recalculateKeyViewLoop()	// Tab で次の欄へ（検索・置換と同じ。全面重测第 3 次）
         panel.onCancel = { [weak self] in
             self?.result = .close
             self?.onClose?()

@@ -307,7 +307,8 @@ extension SakuraDocument {
         case #selector(save(_:)):
             // 原版 IsFuncEnable の F_FILESAVE：ビューモードでは不可。変更あり・文字コードセットの変更・「無変更でも上書きする」のときだけ
             // （全面重测第 3 次：変更がないのにツールバーの「上書き保存」が灰色にならなかった）
-            return !editor.viewMode && (editor.isEnabled(30103) || editor.isEncodingChanged)
+            // 無題の文書は isEnabled(30103) が false（パスなし）なので isModified も見る：変更があれば ⌘S で「名前を付けて保存」
+            return !editor.viewMode && (editor.isModified || editor.isEncodingChanged || editor.isEnabled(30103))
         default:
             return nil
         }

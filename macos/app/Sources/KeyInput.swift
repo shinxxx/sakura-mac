@@ -59,7 +59,7 @@ extension EditorTextView {
     func handleKeyBeforeInputMethod(_ event: NSEvent) -> Bool {
         // 全面重测第 3 次：⌃⌘F はフルスクリーンの切り替え（macOS の決まり。今の macOS のメニューは 🌐F だけを表示するので、メニューのキーとしては届かない）
         if Self.isFullScreenShortcut(event) {
-            window?.toggleFullScreen(nil)
+            if !event.isARepeat { window?.toggleFullScreen(nil) }	// 押しっぱなしで何度も切り替えない
             return true
         }
         if hasMarkedText() || passesKeyToInputMethod(event) { return false }
@@ -69,9 +69,11 @@ extension EditorTextView {
     }
 
     static func isFullScreenShortcut(_ event: NSEvent) -> Bool {
-        event.type == .keyDown
-            && event.modifierFlags.intersection([.control, .command, .option, .shift]) == [.control, .command]
-            && event.charactersIgnoringModifiers?.lowercased() == "f"
+        guard event.type == .keyDown,
+              event.modifierFlags.intersection([.control, .command, .option, .shift]) == [.control, .command] else { return false }
+        let chars = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        // ロシア語・ギリシャ語などラテン文字の出ない配列では、文字ではなく F の位置のキー（keyCode 3）で見る
+        return chars == "f" || (event.keyCode == 3 && !(chars.unicodeScalars.first?.isASCII ?? false))
     }
 
     /// キーから来た機能の入口（キー割り当て・macOS の既定の動き。原版 CEditView::HandleCommand の前処理）：

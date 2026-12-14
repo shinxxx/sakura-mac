@@ -2086,11 +2086,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let rowBack = rowBackColor(caretRowAndIndex.row)
         guard isCaretOnEofMark else { return Self.xorCaretColor(caret: caretColor, textBack: textBack, under: rowBack) }
         let eof = color(.eof)
-        let xor = Self.xorCaretColor(caret: caretColor, textBack: textBack, under: backColor(eof, rowBack: rowBack))
-        // [EOF] の左端の光标は、左隣が行の背景色、下が [EOF] の背景色。XOR の色が行の背景色に近いと（既定の配色：黒い光标 →
-        // 本文の背景色そのもの）黒い枠が 2 点狭くなっただけに見えて、光标がないのと同じ（shin 2026-12-14）。
-        // そのときは [EOF] の文字色にする（[EOF] の背景とも行の背景とも見分けられる色のはず）
-        return Self.colorsAreClose(xor, rowBack) ? eof.text : xor
+        return Self.eofCaretColor(caret: caretColor, textBack: textBack, rowBack: rowBack,
+                                  eofBack: backColor(eof, rowBack: rowBack), eofText: eof.text, overwrite: !document.insertMode)
+    }
+
+    /// [EOF] の左端の光标の色。左隣が行の背景色、下が [EOF] の背景色。XOR の色が行の背景色に近いと（既定の配色：黒い光标 →
+    /// 本文の背景色そのもの）黒い枠が 2 点狭くなっただけに見えて、光标がないのと同じ（shin 2026-12-14）。
+    /// そのときは [EOF] の文字色にする。それも行の背景・[EOF] の背景に近い配色なら、行の背景を反転した色。
+    /// 上書きモードの光标は 1 文字ぶんの幅で [EOF] の背景の上に見えるので XOR のまま（文字色にすると「[」が隠れる）
+    static func eofCaretColor(caret: UInt32, textBack: UInt32, rowBack: UInt32, eofBack: UInt32, eofText: UInt32, overwrite: Bool) -> UInt32 {
+        let xor = xorCaretColor(caret: caret, textBack: textBack, under: eofBack)
+        if overwrite || !colorsAreClose(xor, rowBack) { return xor }
+        if !colorsAreClose(eofText, rowBack) && !colorsAreClose(eofText, eofBack) { return eofText }
+        return ~rowBack & 0xFFFFFF
     }
 
     /// 2 つの色（0xRRGGBB）が見分けにくいほど近いか（各成分の差の合計）

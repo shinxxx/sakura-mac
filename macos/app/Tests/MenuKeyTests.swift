@@ -266,6 +266,9 @@ final class MenuKeyTests: XCTestCase {
         XCTAssertFalse(EditorTextView.isFullScreenShortcut(keyEvent(3, "f", [.command])))
         XCTAssertFalse(EditorTextView.isFullScreenShortcut(keyEvent(3, "f", [.control, .command, .shift])))
         XCTAssertFalse(EditorTextView.isFullScreenShortcut(keyEvent(5, "g", [.control, .command])))
+        // ラテン文字の出ない配列（ロシア語）：F の位置のキー
+        XCTAssertTrue(EditorTextView.isFullScreenShortcut(keyEvent(3, "а", [.control, .command])))
+        XCTAssertFalse(EditorTextView.isFullScreenShortcut(keyEvent(3, "u", [.control, .command])), "Dvorak の F の位置は u")
     }
 
     private func keyEvent(_ keyCode: Int, _ chars: String, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {

@@ -317,6 +317,7 @@ final class PrintSettingDialog: NSObject {
         panel.setAccessibilityIdentifier("PrintSettingDialog")
         panel.contentView = page.view
         panel.initialFirstResponder = page.control("IDC_COMBO_SETTINGNAME")
+        panel.recalculateKeyViewLoop()	// Tab で次の欄へ（検索・置換と同じ。全面重测第 3 次）
         panel.onCancel = { [weak self] in
             self?.result = false
             self?.onClose?()

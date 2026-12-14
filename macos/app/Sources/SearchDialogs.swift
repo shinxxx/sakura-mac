@@ -764,6 +764,7 @@ final class JumpDialogController: NSObject {
         panel.contentView = b.content
         content = b.content
         panel.initialFirstResponder = lineField
+        panel.recalculateKeyViewLoop()	// Tab で次の欄へ（検索・置換と同じ。全面重测第 3 次）
         sheet = panel
         window.beginSheet(panel) { [weak self] _ in self?.sheet = nil }
         panel.makeFirstResponder(lineField)

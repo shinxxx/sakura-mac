@@ -56,9 +56,16 @@ final class EditorDrawingTests: XCTestCase {
         XCTAssertNotEqual(eof.back, textBack, "默认的 [EOF] 有自己的背景色")
         XCTAssertTrue(view.isCaretOnEofMark, "空文档：光标在 [EOF] 上")
         // XOR の色（黒い光标 → 本文の背景色）は左隣の背景と同じで見えないので、[EOF] の文字色になる
-        if view.caretColor == 0x000000 {
-            XCTAssertEqual(view.caretDrawColor, eof.text)
-        }
+        XCTAssertEqual(view.caretDrawColor, EditorTextView.eofCaretColor(
+            caret: view.caretColor, textBack: textBack, rowBack: view.rowBackColor(0), eofBack: eof.back, eofText: eof.text, overwrite: false))
+        // 既定の配色（黒い光标・本文の背景 0xFFFBF0・[EOF] は黒地に水色）：XOR は本文の背景と同じなので [EOF] の文字色
+        XCTAssertEqual(EditorTextView.eofCaretColor(caret: 0x000000, textBack: 0xFFFBF0, rowBack: 0xFFFBF0, eofBack: 0x000000, eofText: 0x00FFFF, overwrite: false), 0x00FFFF)
+        // XOR の色が行の背景と見分けられるときは XOR のまま（IME の赤い光标）
+        XCTAssertEqual(EditorTextView.eofCaretColor(caret: 0xFF0000, textBack: 0xFFFBF0, rowBack: 0xFFFBF0, eofBack: 0x000000, eofText: 0x00FFFF, overwrite: false), 0x00FBF0)
+        // 上書きモードは XOR のまま
+        XCTAssertEqual(EditorTextView.eofCaretColor(caret: 0x000000, textBack: 0xFFFBF0, rowBack: 0xFFFBF0, eofBack: 0x000000, eofText: 0x00FFFF, overwrite: true), 0xFFFBF0)
+        // [EOF] の文字色も行の背景に近い配色：行の背景を反転した色
+        XCTAssertEqual(EditorTextView.eofCaretColor(caret: 0x000000, textBack: 0xFFFBF0, rowBack: 0xFFFBF0, eofBack: 0x000000, eofText: 0xFFFFFF, overwrite: false), 0x00040F)
         XCTAssertNotEqual(view.caretDrawColor, eof.back, "和 [EOF] 的背景色不同")
         XCTAssertFalse(EditorTextView.colorsAreClose(view.caretDrawColor, textBack), "和左边的本文背景也分得清")
         XCTAssertFalse(EditorTextView.colorsAreClose(view.caretDrawColor, eof.back))
