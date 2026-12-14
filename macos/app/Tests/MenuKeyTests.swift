@@ -260,6 +260,14 @@ final class MenuKeyTests: XCTestCase {
 
     // MARK: - 编辑画面的按键
 
+    /// 全面重测第 3 次：⌃⌘F はフルスクリーンの切り替え（ほかの組み合わせは違う）
+    func testFullScreenShortcut() {
+        XCTAssertTrue(EditorTextView.isFullScreenShortcut(keyEvent(3, "f", [.control, .command])))
+        XCTAssertFalse(EditorTextView.isFullScreenShortcut(keyEvent(3, "f", [.command])))
+        XCTAssertFalse(EditorTextView.isFullScreenShortcut(keyEvent(3, "f", [.control, .command, .shift])))
+        XCTAssertFalse(EditorTextView.isFullScreenShortcut(keyEvent(5, "g", [.control, .command])))
+    }
+
     private func keyEvent(_ keyCode: Int, _ chars: String, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
         NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
                          windowNumber: window.windowNumber, context: nil, characters: chars,

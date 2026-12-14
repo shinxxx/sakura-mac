@@ -3831,4 +3831,23 @@ final class SakuraMacUITests: XCTestCase {
         keepScreenshot(window, "step112-ruler-context-menu")
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
     }
+
+    /// 全面重测第 3 次：置換ダイアログの Tab で「置換前」から「置換後」へ移る（⇧Tab で戻る）
+    func testReplaceDialogTabMovesBetweenFields() {
+        editor.typeText("cat")
+        key(XCUIKeyboardKey.upArrow.rawValue, .command)
+        key("r", .command)
+        let before = app.comboBoxes["replaceText"], after = app.comboBoxes["replaceText2"]
+        XCTAssertTrue(before.waitForExistence(timeout: 5), "置換ダイアログが開いた")
+        before.click()
+        app.typeKey(XCUIKeyboardKey.tab.rawValue, modifierFlags: [])
+        app.typeText("cow")
+        XCTAssertTrue(waitFor { (after.value as? String) == "cow" }, "Tab で置換後へ：前=\(before.value ?? "") 後=\(after.value ?? "")")
+        XCTAssertEqual(before.value as? String, "cat", "置換前は変わらない")
+        app.typeKey(XCUIKeyboardKey.tab.rawValue, modifierFlags: [.shift])
+        app.typeText("dog")
+        XCTAssertTrue(waitFor { (before.value as? String) == "dog" }, "⇧Tab で置換前へ戻る：\(before.value ?? "")")
+        keepScreenshot(app.windows["置換"].firstMatch, "retest3-replace-tab")
+        closePanel("置換", cancel: "replaceCancel")
+    }
 }

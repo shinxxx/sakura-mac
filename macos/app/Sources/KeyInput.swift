@@ -57,10 +57,21 @@ extension EditorTextView {
     /// 3. キー割り当て（KeyCommands）の機能 → runKeyCommand（インクリメンタルサーチ中の扱いを含む）
     /// 処理したら true。false のキーは interpretKeyEvents で入力メソッド・macOS の既定の動き（insertText・doCommand(by:)）へ
     func handleKeyBeforeInputMethod(_ event: NSEvent) -> Bool {
+        // 全面重测第 3 次：⌃⌘F はフルスクリーンの切り替え（macOS の決まり。今の macOS のメニューは 🌐F だけを表示するので、メニューのキーとしては届かない）
+        if Self.isFullScreenShortcut(event) {
+            window?.toggleFullScreen(nil)
+            return true
+        }
         if hasMarkedText() || passesKeyToInputMethod(event) { return false }
         if hokanHandleKey(event) { return true }	// 第 44 步：補完ウィンドウの一覧の移動・決定
         let code = KeyCommands.command(for: event)
         return code != 0 && runKeyCommand(code)
+    }
+
+    static func isFullScreenShortcut(_ event: NSEvent) -> Bool {
+        event.type == .keyDown
+            && event.modifierFlags.intersection([.control, .command, .option, .shift]) == [.control, .command]
+            && event.charactersIgnoringModifiers?.lowercased() == "f"
     }
 
     /// キーから来た機能の入口（キー割り当て・macOS の既定の動き。原版 CEditView::HandleCommand の前処理）：

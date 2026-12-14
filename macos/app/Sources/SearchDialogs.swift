@@ -305,6 +305,8 @@ final class FindPanelController: SearchPanelBase {
             "findCancel": "IDCANCEL", "findHelp": "IDC_BUTTON_HELP",
         ])
         window?.initialFirstResponder = combo
+        // 全面重测第 3 次：Tab で次の欄へ（initialFirstResponder を決めると AppKit は Tab の順番を自分では作らない）
+        window?.recalculateKeyViewLoop()
     }
 
     @available(*, unavailable)
@@ -495,6 +497,8 @@ final class ReplacePanelController: SearchPanelBase {
             "replaceAll": "IDC_BUTTON_REPALCEALL", "replaceCancel": "IDCANCEL", "replaceHelp": "IDC_BUTTON_HELP",
         ])
         window?.initialFirstResponder = combo
+        // 全面重测第 3 次：Tab で次の欄へ（initialFirstResponder を決めると AppKit は Tab の順番を自分では作らない）
+        window?.recalculateKeyViewLoop()
     }
 
     @available(*, unavailable)

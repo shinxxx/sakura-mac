@@ -291,6 +291,8 @@ enum StatusBarText {
 extension EditorTextView {
     /// カーソル位置の排版位置（ステータスバー用。折り返し位置で行末にいるときは上の行の末尾）
     var caretLayoutPositionForStatus: EditorLayoutPosition {
+        // 全面重测第 3 次：行末より右・文字の途中のキャレット（フリーカーソル等）はそのレイアウト位置（原版は GetCaretLayoutPos をそのまま表示）
+        if let o = caretLayoutOverride, !hasMarkedText() { return o }
         let c = caretRowAndIndex
         let xs = row(c.row).xs
         guard !xs.isEmpty else { return EditorLayoutPosition(line: c.row, x: 0) }
