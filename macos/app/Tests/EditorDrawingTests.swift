@@ -65,6 +65,12 @@ final class EditorDrawingTests: XCTestCase {
         XCTAssertEqual(view.caretDrawColor, view.caretColor)
         view.setCaret(EditorPosition(line: 1, column: 3))
         XCTAssertTrue(view.isCaretOnEofMark, "最后一行的末尾")
+        // 行末より右に置いたキャレット：記号より右は本文の背景なので光标色のまま
+        let endX = Int(view.caretRect.minX - view.textOriginX)
+        view.setCaretLayout(EditorLayoutPosition(line: 1, x: endX + Int(view.charWidth) * 20))
+        XCTAssertNotNil(view.caretLayoutOverride)
+        XCTAssertFalse(view.isCaretOnEofMark, "[EOF] より右")
+        XCTAssertEqual(view.caretDrawColor, view.caretColor)
         view.setCaret(EditorPosition(line: 0, column: 3))
         XCTAssertFalse(view.isCaretOnEofMark, "有换行的行末不是")
     }
@@ -79,7 +85,7 @@ final class EditorDrawingTests: XCTestCase {
         // 运行测试的 Mac 当时的输入方式决定是哪一个（运行者用中文、日文输入法时是红），两种都确认
         XCTAssertEqual(view.color(.caret).text, 0x000000)
         XCTAssertEqual(view.color(.caretIme).text, 0xFF0000)
-        XCTAssertEqual(view.caretColor, view.isInputMethodOn ? 0xFF0000 : 0x000000, "光标颜色跟着输入法的状态")
+        XCTAssertEqual(view.caretColor, view.isInputMethodOn && view.color(.caretIme).display ? 0xFF0000 : 0x000000, "光标颜色跟着输入法的状态")
         let background = view.enclosingScrollView?.backgroundColor.usingColorSpace(.sRGB)
         XCTAssertEqual(background?.redComponent ?? 0, 1.0, accuracy: 0.01)
         XCTAssertEqual(background?.blueComponent ?? 0, 240.0 / 255, accuracy: 0.01)

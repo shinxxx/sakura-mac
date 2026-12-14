@@ -2064,7 +2064,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 光标的颜色：输入法打开时用「IMEキャレット」的颜色（原版 CCaret::ShowEditCaret）
     var caretColor: UInt32 {
-        isInputMethodOn ? color(.caretIme).text : color(.caret).text
+        // 原版 CCaret::ShowEditCaret：IME が開いていて、かつ「IMEキャレット」の色を表示する設定のとき
+        isInputMethodOn && color(.caretIme).display ? color(.caretIme).text : color(.caret).text
     }
 
     /// 光标是不是在 [EOF] 的记号上（文档最后一行的末尾，显示 EOF 时）
@@ -2072,7 +2073,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard settings.showEof, !hasMarkedText() else { return false }
         let c = caretRowAndIndex
         let current = row(c.row)
-        return current.eol == .none && !isWrapped(c.row) && c.index == current.text.length
+        guard current.eol == .none, !isWrapped(c.row), c.index == current.text.length else { return false }
+        // 行末より右に置いたキャレット（caretLayoutOverride）は記号の幅の中にあるときだけ
+        let rect = caretRect, endX = displayX(row: c.row, index: current.text.length)
+        return rect.minY == lineTop(c.row) && rect.minX >= endX && rect.minX < endX + CGFloat("[EOF]".count) * charWidth
     }
 
     /// 画光标用的颜色。原版的光标是和画面 XOR（CCaret::CreateEditCaret：光标色 XOR 本文的背景色 的位图），
