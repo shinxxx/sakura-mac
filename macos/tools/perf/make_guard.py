@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """回归关卡的上限（guard.json）的生成（性能第 6 步）。
 
-    make_guard.py 现状的results.json [输出的guard.json]
+    make_guard.py 现状的results.json [输出的guard.json [同一个版本再量的results.json…]]
 
-把一次测量的结果（run-perf.sh 的 results.json，例如 current.json）加上余量，写成 guard.json。
+把测量的结果（run-perf.sh 的 results.json，例如 current.json）加上余量，写成 guard.json。
+给了几次的结果时，每个数字取几次里最大的再加余量（性能第 11 步）：有的项目的数字在两档之间跳
+（大的重做的中间值 5 ms 或 11 ms），只量一次碰巧量到低的那一档，上限就定紧了，没有变慢也会超。
+所以上限至少用 3 次完整的测量来定。
 `run-perf.sh --guard` 量完后和它比，超过上限就是变慢了（返回 1）。
 余量留得宽：同一台 Mac 两次量的数字本来就有波动，这里要抓的是「明显变慢」，不是几个百分点的差。
 性能改好了以后重新量一次、重新生成，上限就跟着收紧。上限是按 Apple M1 上的数字定的，换了机器要重新生成。
@@ -52,6 +55,26 @@ def limits_for(name, r):
     return None  # 行数、个数、滚动的距离：不是快慢
 
 
+FIELDS = ("value", "p50", "p95", "max")
+
+
+def merge(runs):
+    """几次的结果合成一份：每个数字取最大的，次数（n）取最小的。只在一部分里有的项目也留下"""
+    merged = {}
+    for results in runs:
+        for name, r in results.items():
+            m = merged.get(name)
+            if m is None:
+                merged[name] = dict(r)
+                continue
+            for field in FIELDS:
+                if field in r:
+                    m[field] = max(m[field], r[field]) if field in m else r[field]
+            if "n" in r:
+                m["n"] = min(m["n"], r["n"]) if "n" in m else r["n"]
+    return merged
+
+
 def make(results):
     goals = []
     for name in sorted(results):
@@ -64,10 +87,11 @@ def make(results):
 def main():
     source = json.load(open(sys.argv[1], encoding="utf-8"))
     out = sys.argv[2] if len(sys.argv) > 2 else "guard.json"
+    runs = [source["results"]] + [json.load(open(path, encoding="utf-8"))["results"] for path in sys.argv[3:]]
     data = {
         "comment": "回归关卡的上限（make_guard.py 从现状的结果生成，不要手改）。run-perf.sh --guard 用。"
-                   f"生成时的提交：{source.get('commit', '')}",
-        "goals": make(source["results"]),
+                   f"生成时的提交：{source.get('commit', '')}。{len(runs)} 次测量里最大的数字加余量",
+        "goals": make(merge(runs)),
     }
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)

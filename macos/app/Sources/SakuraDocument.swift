@@ -184,6 +184,7 @@ final class SakuraDocument: NSDocument {
         addToRecent()
         fileSafety.stop()
         super.close()
+        EditorTextView.releaseTypesetCache()	// 性能第 11 步：关掉的文档的行不留在排版缓存里
         securityScopedURL?.stopAccessingSecurityScopedResource()
         securityScopedURL = nil
     }

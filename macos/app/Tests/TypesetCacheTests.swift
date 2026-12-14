@@ -287,11 +287,66 @@ final class TypesetCacheTests: XCTestCase {
         _ = render(scale: 1)
         waitForPrewarm()
         XCTAssertEqual(view.topVisibleRow, 100 - rows)
-        let before = EditorTextView.typesetPrewarmedRows
+        var before = EditorTextView.typesetPrewarmedRows
         view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
         _ = render(scale: 1)
         waitForPrewarm()
         XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before, "看得见的范围没变时不做")
+        // 性能第 11 步：编辑带来的滚动（回车・撤销等）不做；之后真的滚动了才做
+        view.setCaret(EditorPosition(line: 100 - rows + 3, column: 2))
+        view.typeNewline()
+        scroll(toRow: 100 - rows + 1)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertEqual(EditorTextView.typesetPrewarmedRows, before, "内容变了的那一次滚动不做")
+        assertSameAsOriginal("编辑以后")
+        scroll(toRow: 100 - rows + 2)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        let afterEdit = EditorTextView.typesetPrewarmedRows
+        XCTAssertGreaterThanOrEqual(afterEdit - before, rows, "内容没有再变的滚动：做（编辑以后以前排的不算数，上下各一页）")
+        // 性能第 11 步：再滚 3 行：只排新进来的行（不是每次上下两页）
+        scroll(toRow: 100 - rows + 5)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertLessThanOrEqual(EditorTextView.typesetPrewarmedRows - afterEdit, 4, "排过的行不再排")
+        XCTAssertGreaterThanOrEqual(EditorTextView.typesetPrewarmedRows - afterEdit, 3)
+        misses = EditorTextView.typesetCacheMisses
+        scroll(toRow: 100 + 5)
+        _ = render(scale: 1)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheMisses - misses, 2, "下一页的行还是排好的")
+        assertSameAsOriginal("滚了几行再翻页")
+        waitForPrewarm()
+        // 文字・排版没有变（changeCount 相同）但行的缓存被清掉时（contentDidChange()：显示的设置、检索的高亮等变了）：
+        // 排过的行的记录也作废，回到同一个地方时上下两页重新排；再翻页时下一页是排好的
+        // （contentDidChange 会滚到光标处：算不算「连着跳得很远」和这里要看的无关，先关掉那条规则）
+        EditorTextView.typesetPrewarmFarJumpInterval = 0
+        scroll(toRow: 150)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        let changeBefore = document.changeCount
+        view.contentDidChange()
+        XCTAssertEqual(document.changeCount, changeBefore, "文字・排版没有变")
+        _ = render(scale: 1)
+        waitForPrewarm()
+        let afterSetting = EditorTextView.typesetPrewarmedRows
+        scroll(toRow: 150)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertGreaterThanOrEqual(EditorTextView.typesetPrewarmedRows - afterSetting, rows, "缓存清掉以后：重新排上下各一页（以前排的不算数）")
+        let afterJump = EditorTextView.typesetPrewarmedRows
+        scroll(toRow: 153)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertLessThanOrEqual(EditorTextView.typesetPrewarmedRows - afterJump, 4, "之后滚 3 行：只排新进来的行")
+        misses = EditorTextView.typesetCacheMisses
+        scroll(toRow: 153 + rows)
+        _ = render(scale: 1)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheMisses - misses, 2, "缓存清掉以后翻页：下一页的行已经排好")
+        assertSameAsOriginal("缓存清掉以后翻页")
+        waitForPrewarm()
+        EditorTextView.typesetPrewarmFarJumpInterval = 0.1
+        before = EditorTextView.typesetPrewarmedRows
         // 连着跳得很远（拖着滚动条快速移动）：不做
         EditorTextView.typesetPrewarmFarJumpInterval = 600	// 机器慢、画一次超过 0.1 秒时也算连着
         scroll(toRow: 300)
@@ -318,6 +373,18 @@ final class TypesetCacheTests: XCTestCase {
         _ = render(scale: 1)
         waitForPrewarm()
         XCTAssertEqual(EditorTextView.typesetPrewarmedRows, after)
+    }
+
+    /// 性能第 11 步：文档关闭时排版缓存放掉（关掉的大文件的行不留着占内存）；还开着的窗口画出来不变
+    func testClosingADocumentReleasesTheTypesetCache() throws {
+        try open("keep.txt", "abc def\r\n\t第二行 xyz\r\n")
+        _ = render(scale: 1)
+        XCTAssertGreaterThan(EditorTextView.typesetCacheCountForTesting, 0)
+        let other = SakuraDocument()
+        other.close()
+        XCTAssertEqual(EditorTextView.typesetCacheCountForTesting, 0)
+        assertSameAsOriginal("别的文档关闭以后")
+        XCTAssertGreaterThan(EditorTextView.typesetCacheCountForTesting, 0)
     }
 
     /// 文字相同、颜色设置的粗体不同：不拿错（键里有字体）
