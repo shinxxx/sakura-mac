@@ -317,6 +317,35 @@ final class TypesetCacheTests: XCTestCase {
         XCTAssertLessThanOrEqual(EditorTextView.typesetCacheMisses - misses, 2, "下一页的行还是排好的")
         assertSameAsOriginal("滚了几行再翻页")
         waitForPrewarm()
+        // 文字・排版没有变（changeCount 相同）但行的缓存被清掉时（contentDidChange()：显示的设置、检索的高亮等变了）：
+        // 排过的行的记录也作废，回到同一个地方时上下两页重新排；再翻页时下一页是排好的
+        // （contentDidChange 会滚到光标处：算不算「连着跳得很远」和这里要看的无关，先关掉那条规则）
+        EditorTextView.typesetPrewarmFarJumpInterval = 0
+        scroll(toRow: 150)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        let changeBefore = document.changeCount
+        view.contentDidChange()
+        XCTAssertEqual(document.changeCount, changeBefore, "文字・排版没有变")
+        _ = render(scale: 1)
+        waitForPrewarm()
+        let afterSetting = EditorTextView.typesetPrewarmedRows
+        scroll(toRow: 150)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertGreaterThanOrEqual(EditorTextView.typesetPrewarmedRows - afterSetting, rows, "缓存清掉以后：重新排上下各一页（以前排的不算数）")
+        let afterJump = EditorTextView.typesetPrewarmedRows
+        scroll(toRow: 153)
+        _ = render(scale: 1)
+        waitForPrewarm()
+        XCTAssertLessThanOrEqual(EditorTextView.typesetPrewarmedRows - afterJump, 4, "之后滚 3 行：只排新进来的行")
+        misses = EditorTextView.typesetCacheMisses
+        scroll(toRow: 153 + rows)
+        _ = render(scale: 1)
+        XCTAssertLessThanOrEqual(EditorTextView.typesetCacheMisses - misses, 2, "缓存清掉以后翻页：下一页的行已经排好")
+        assertSameAsOriginal("缓存清掉以后翻页")
+        waitForPrewarm()
+        EditorTextView.typesetPrewarmFarJumpInterval = 0.1
         before = EditorTextView.typesetPrewarmedRows
         // 连着跳得很远（拖着滚动条快速移动）：不做
         EditorTextView.typesetPrewarmFarJumpInterval = 600	// 机器慢、画一次超过 0.1 秒时也算连着

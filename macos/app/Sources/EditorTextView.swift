@@ -2682,6 +2682,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     func contentDidChange(keepCaches: Bool = false, redrawAll: Bool = true) {
         let cachesCleared = !keepCaches || cachedChangeCount != document.changeCount
         if cachesCleared {
+            // 性能第 11 步：「预先排过的行」的记录也作废。只改显示的设置（字体・折り返し・行号・颜色等）时文字没有变
+            // （changeCount 相同），但行的内容・带属性的文字变了：留着记录的话，之后滚动时那些行被当成排过而跳过
+            prewarmDoneRows.removeAll()
             rowCache.removeAll()
             searchState.markCache.removeAll()
             syntaxCache.removeAll()
