@@ -124,6 +124,44 @@ class SummarizeTest(unittest.TestCase):
         # 现状自己一定通过
         self.assertTrue(all(r[4] for r in summarize.check(results, make_guard.make(results))))
 
+    def test_guard_from_several_runs(self):
+        """性能第 11 步：几次的结果取最大的再加余量（在两档之间跳的项目不会碰巧定紧）"""
+        import make_guard
+        runs = [
+            {"typing.redo_big.first": {"unit": "ms", "p50": 4.9, "p95": 14.4, "max": 15, "n": 8},
+             "startup.memory": {"unit": "MB", "value": 62},
+             "only.first": {"unit": "ms", "value": 100}},
+            {"typing.redo_big.first": {"unit": "ms", "p50": 11.6, "p95": 12.8, "max": 13, "n": 9},
+             "startup.memory": {"unit": "MB", "value": 60},
+             "only.second": {"unit": "ms", "value": 10}},
+            {"typing.redo_big.first": {"unit": "ms", "p50": 11.0, "p95": 15.6, "max": 16, "n": 8},
+             "startup.memory": {"unit": "MB", "value": 64}},
+        ]
+        merged = make_guard.merge(runs)
+        self.assertEqual(merged["typing.redo_big.first"], {"unit": "ms", "p50": 11.6, "p95": 15.6, "max": 16, "n": 8})
+        goals = {g["match"]: g["limits"] for g in make_guard.make(merged)}
+        self.assertEqual(goals, {
+            "typing.redo_big.first": {"p50": 19, "p95": 33},
+            "startup.memory": {"value": 95},
+            "only.first": {"value": 160},
+            "only.second": {"value": 40},
+        })
+        # 每一次自己都通过
+        for results in runs:
+            self.assertTrue(all(r[4] for r in summarize.check(results, make_guard.make(merged))))
+        # 命令：第 3 个以后的参数是再量的结果
+        with tempfile.TemporaryDirectory() as d:
+            paths = []
+            for i, results in enumerate(runs):
+                paths.append(os.path.join(d, f"r{i}.json"))
+                json.dump({"commit": "abc", "results": results}, open(paths[-1], "w"))
+            out = os.path.join(d, "guard.json")
+            tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_guard.py")
+            subprocess.run([sys.executable, tool, paths[0], out] + paths[1:], check=True, capture_output=True)
+            data = json.load(open(out, encoding="utf-8"))
+            self.assertIn("3 次测量", data["comment"])
+            self.assertEqual({g["match"]: g["limits"] for g in data["goals"]}, goals)
+
     def test_guard_command_and_retry(self):
         import make_guard
         with tempfile.TemporaryDirectory() as d:

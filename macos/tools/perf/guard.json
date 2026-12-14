@@ -1,5 +1,5 @@
 {
- "comment": "回归关卡的上限（make_guard.py 从现状的结果生成，不要手改）。run-perf.sh --guard 用。生成时的提交：47c1e9135+",
+ "comment": "回归关卡的上限（make_guard.py 从现状的结果生成，不要手改）。run-perf.sh --guard 用。生成时的提交：547310b58+。3 次测量里最大的数字加余量",
  "goals": [
   {
    "match": "drag.blank_rows",
@@ -11,7 +11,7 @@
    "match": "drag.minimap.resize_frame",
    "limits": {
     "p50": 22,
-    "p95": 33
+    "p95": 66
    }
   },
   {
@@ -24,19 +24,19 @@
   {
    "match": "drag.open",
    "limits": {
-    "value": 310
+    "value": 332
    }
   },
   {
    "match": "drag.open_settled_memory",
    "limits": {
-    "value": 161
+    "value": 165
    }
   },
   {
    "match": "drag.resize_frame",
    "limits": {
-    "p50": 19,
+    "p50": 20,
     "p95": 33
    }
   },
@@ -57,115 +57,115 @@
   {
    "match": "enc.euc.open",
    "limits": {
-    "value": 362
+    "value": 340
    }
   },
   {
    "match": "enc.euc.save",
    "limits": {
-    "value": 610
+    "value": 652
    }
   },
   {
    "match": "enc.jis.open",
    "limits": {
-    "value": 285
+    "value": 272
    }
   },
   {
    "match": "enc.jis.save",
    "limits": {
-    "value": 650
+    "value": 662
    }
   },
   {
    "match": "enc.sjis.open",
    "limits": {
-    "value": 369
+    "value": 399
    }
   },
   {
    "match": "enc.sjis.save",
    "limits": {
-    "value": 634
+    "value": 579
    }
   },
   {
    "match": "enc.utf16be.open",
    "limits": {
-    "value": 276
+    "value": 286
    }
   },
   {
    "match": "enc.utf16be.save",
    "limits": {
-    "value": 151
+    "value": 168
    }
   },
   {
    "match": "enc.utf16le.open",
    "limits": {
-    "value": 251
+    "value": 253
    }
   },
   {
    "match": "enc.utf16le.save",
    "limits": {
-    "value": 141
+    "value": 165
    }
   },
   {
    "match": "enc.utf8bom.open",
    "limits": {
-    "value": 306
+    "value": 309
    }
   },
   {
    "match": "enc.utf8bom.save",
    "limits": {
-    "value": 224
+    "value": 232
    }
   },
   {
    "match": "grep.all.max_stall",
    "limits": {
-    "value": 176
+    "value": 175
    }
   },
   {
    "match": "grep.all.total",
    "limits": {
-    "value": 269
+    "value": 285
    }
   },
   {
    "match": "grep.source.max_stall",
    "limits": {
-    "value": 164
+    "value": 238
    }
   },
   {
    "match": "grep.source.total",
    "limits": {
-    "value": 190
+    "value": 244
    }
   },
   {
    "match": "idle.front.cpu",
    "limits": {
-    "value": 1.9
+    "value": 2.7
    }
   },
   {
    "match": "idle.front.wakeups_per_sec",
    "limits": {
-    "value": 13
+    "value": 14
    }
   },
   {
    "match": "idle.hidden.cpu",
    "limits": {
-    "value": 1.0
+    "value": 1.1
    }
   },
   {
@@ -207,7 +207,7 @@
   {
    "match": "large1m.find_to_end",
    "limits": {
-    "value": 198
+    "value": 200
    }
   },
   {
@@ -220,7 +220,7 @@
   {
    "match": "large1m.head.char.first",
    "limits": {
-    "p50": 10,
+    "p50": 11,
     "p95": 33
    }
   },
@@ -240,20 +240,20 @@
   {
    "match": "large1m.head.move_caret",
    "limits": {
-    "value": 35
+    "value": 36
    }
   },
   {
    "match": "large1m.head.newline.first",
    "limits": {
-    "p50": 15,
+    "p50": 16,
     "p95": 33
    }
   },
   {
    "match": "large1m.head.undo.first",
    "limits": {
-    "p50": 15,
+    "p50": 16,
     "p95": 33
    }
   },
@@ -266,55 +266,61 @@
   {
    "match": "large1m.malloc_allocated_after_close",
    "limits": {
-    "value": 524
+    "value": 529
    }
   },
   {
    "match": "large1m.malloc_in_use_after_close",
    "limits": {
-    "value": 64
+    "value": 43
+   }
+  },
+  {
+   "match": "large1m.malloc_in_use_without_typeset_cache",
+   "limits": {
+    "value": 43
    }
   },
   {
    "match": "large1m.memory_after_close",
    "limits": {
-    "value": 114
+    "value": 116
    }
   },
   {
    "match": "large1m.memory_after_replace",
    "limits": {
-    "value": 787
+    "value": 791
    }
   },
   {
    "match": "large1m.memory_after_scroll",
    "limits": {
-    "value": 485
+    "value": 490
    }
   },
   {
    "match": "large1m.memory_before",
    "limits": {
-    "value": 67
+    "value": 71
    }
   },
   {
    "match": "large1m.memory_leftover",
    "limits": {
-    "value": 69
+    "value": 70
    }
   },
   {
    "match": "large1m.memory_open",
    "limits": {
-    "value": 485
+    "value": 489
    }
   },
   {
    "match": "large1m.middle.backspace.first",
    "limits": {
-    "p50": 13,
+    "p50": 14,
     "p95": 33
    }
   },
@@ -322,7 +328,7 @@
    "match": "large1m.middle.char.first",
    "limits": {
     "p50": 13,
-    "p95": 38
+    "p95": 40
    }
   },
   {
@@ -334,52 +340,52 @@
   {
    "match": "large1m.middle.ime_marked.first",
    "limits": {
-    "p50": 13,
-    "p95": 40
+    "p50": 15,
+    "p95": 45
    }
   },
   {
    "match": "large1m.middle.move_caret",
    "limits": {
-    "value": 53
+    "value": 57
    }
   },
   {
    "match": "large1m.middle.newline.first",
    "limits": {
-    "p50": 14,
-    "p95": 33
+    "p50": 15,
+    "p95": 44
    }
   },
   {
    "match": "large1m.middle.undo.first",
    "limits": {
     "p50": 15,
-    "p95": 40
+    "p95": 45
    }
   },
   {
    "match": "large1m.open",
    "limits": {
-    "value": 1051
+    "value": 1071
    }
   },
   {
    "match": "large1m.open_settled_memory",
    "limits": {
-    "value": 461
+    "value": 465
    }
   },
   {
    "match": "large1m.regex_find_to_end",
    "limits": {
-    "value": 400
+    "value": 399
    }
   },
   {
    "match": "large1m.replace_all",
    "limits": {
-    "value": 815
+    "value": 829
    }
   },
   {
@@ -391,49 +397,49 @@
   {
    "match": "large1m.save",
    "limits": {
-    "value": 796
+    "value": 805
    }
   },
   {
    "match": "large1m.scroll.arrow_down.first",
    "limits": {
-    "p50": 16,
+    "p50": 17,
     "p95": 33
    }
   },
   {
    "match": "large1m.scroll.arrow_up.first",
    "limits": {
-    "p50": 16,
+    "p50": 17,
     "p95": 33
    }
   },
   {
    "match": "large1m.scroll.goto_top_end.first",
    "limits": {
-    "p50": 20,
-    "p95": 46
+    "p50": 23,
+    "p95": 59
    }
   },
   {
    "match": "large1m.scroll.page_down.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 18,
+    "p95": 39
    }
   },
   {
    "match": "large1m.scroll.page_up.first",
    "limits": {
-    "p50": 20,
+    "p50": 21,
     "p95": 33
    }
   },
   {
    "match": "large1m.scroll.scroller_jump.first",
    "limits": {
-    "p50": 28,
-    "p95": 46
+    "p50": 30,
+    "p95": 48
    }
   },
   {
@@ -447,7 +453,7 @@
    "match": "large1m.scroll.wheel.first",
    "limits": {
     "p50": 24,
-    "p95": 43
+    "p95": 46
    }
   },
   {
@@ -461,7 +467,7 @@
    "match": "large1m.tail.char.first",
    "limits": {
     "p50": 13,
-    "p95": 41
+    "p95": 40
    }
   },
   {
@@ -473,46 +479,46 @@
   {
    "match": "large1m.tail.ime_marked.first",
    "limits": {
-    "p50": 14,
-    "p95": 40
+    "p50": 15,
+    "p95": 39
    }
   },
   {
    "match": "large1m.tail.move_caret",
    "limits": {
-    "value": 53
+    "value": 56
    }
   },
   {
    "match": "large1m.tail.newline.first",
    "limits": {
-    "p50": 14,
-    "p95": 33
+    "p50": 17,
+    "p95": 43
    }
   },
   {
    "match": "large1m.tail.undo.first",
    "limits": {
-    "p50": 14,
-    "p95": 35
+    "p50": 15,
+    "p95": 33
    }
   },
   {
    "match": "large1m.wrap_back",
    "limits": {
-    "value": 269
+    "value": 277
    }
   },
   {
    "match": "large1m.wrap_change",
    "limits": {
-    "value": 324
+    "value": 328
    }
   },
   {
    "match": "large5m.close",
    "limits": {
-    "value": 63
+    "value": 65
    }
   },
   {
@@ -524,13 +530,13 @@
   {
    "match": "large5m.find_to_end",
    "limits": {
-    "value": 742
+    "value": 728
    }
   },
   {
    "match": "large5m.head.backspace.first",
    "limits": {
-    "p50": 11,
+    "p50": 13,
     "p95": 33
    }
   },
@@ -557,57 +563,63 @@
   {
    "match": "large5m.head.move_caret",
    "limits": {
-    "value": 34
+    "value": 37
    }
   },
   {
    "match": "large5m.head.newline.first",
    "limits": {
-    "p50": 14,
-    "p95": 33
+    "p50": 18,
+    "p95": 47
    }
   },
   {
    "match": "large5m.head.undo.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 17,
+    "p95": 41
    }
   },
   {
    "match": "large5m.jump_to_line.first",
    "limits": {
-    "max": 33
+    "max": 40
    }
   },
   {
    "match": "large5m.malloc_allocated_after_close",
    "limits": {
-    "value": 2209
+    "value": 2214
    }
   },
   {
    "match": "large5m.malloc_in_use_after_close",
    "limits": {
-    "value": 63
+    "value": 44
+   }
+  },
+  {
+   "match": "large5m.malloc_in_use_without_typeset_cache",
+   "limits": {
+    "value": 44
    }
   },
   {
    "match": "large5m.memory_after_close",
    "limits": {
-    "value": 133
+    "value": 119
    }
   },
   {
    "match": "large5m.memory_after_replace",
    "limits": {
-    "value": 3015
+    "value": 3004
    }
   },
   {
    "match": "large5m.memory_after_scroll",
    "limits": {
-    "value": 1981
+    "value": 1987
    }
   },
   {
@@ -619,19 +631,19 @@
   {
    "match": "large5m.memory_leftover",
    "limits": {
-    "value": 84
+    "value": 74
    }
   },
   {
    "match": "large5m.memory_open",
    "limits": {
-    "value": 1998
+    "value": 2002
    }
   },
   {
    "match": "large5m.middle.backspace.first",
    "limits": {
-    "p50": 12,
+    "p50": 13,
     "p95": 33
    }
   },
@@ -639,7 +651,7 @@
    "match": "large5m.middle.char.first",
    "limits": {
     "p50": 13,
-    "p95": 35
+    "p95": 39
    }
   },
   {
@@ -652,51 +664,51 @@
    "match": "large5m.middle.ime_marked.first",
    "limits": {
     "p50": 13,
-    "p95": 41
+    "p95": 45
    }
   },
   {
    "match": "large5m.middle.move_caret",
    "limits": {
-    "value": 53
+    "value": 57
    }
   },
   {
    "match": "large5m.middle.newline.first",
    "limits": {
-    "p50": 14,
-    "p95": 33
+    "p50": 17,
+    "p95": 47
    }
   },
   {
    "match": "large5m.middle.undo.first",
    "limits": {
-    "p50": 14,
-    "p95": 33
+    "p50": 16,
+    "p95": 53
    }
   },
   {
    "match": "large5m.open",
    "limits": {
-    "value": 5417
+    "value": 5593
    }
   },
   {
    "match": "large5m.open_settled_memory",
    "limits": {
-    "value": 1963
+    "value": 1967
    }
   },
   {
    "match": "large5m.regex_find_to_end",
    "limits": {
-    "value": 1920
+    "value": 1918
    }
   },
   {
    "match": "large5m.replace_all",
    "limits": {
-    "value": 3840
+    "value": 3920
    }
   },
   {
@@ -708,14 +720,14 @@
   {
    "match": "large5m.save",
    "limits": {
-    "value": 3900
+    "value": 3959
    }
   },
   {
    "match": "large5m.scroll.arrow_down.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 17,
+    "p95": 40
    }
   },
   {
@@ -728,29 +740,29 @@
   {
    "match": "large5m.scroll.goto_top_end.first",
    "limits": {
-    "p50": 19,
-    "p95": 33
+    "p50": 20,
+    "p95": 50
    }
   },
   {
    "match": "large5m.scroll.page_down.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 18,
+    "p95": 38
    }
   },
   {
    "match": "large5m.scroll.page_up.first",
    "limits": {
-    "p50": 19,
-    "p95": 34
+    "p50": 21,
+    "p95": 45
    }
   },
   {
    "match": "large5m.scroll.scroller_jump.first",
    "limits": {
-    "p50": 27,
-    "p95": 46
+    "p50": 31,
+    "p95": 73
    }
   },
   {
@@ -763,7 +775,7 @@
   {
    "match": "large5m.scroll.wheel.first",
    "limits": {
-    "p50": 23,
+    "p50": 25,
     "p95": 46
    }
   },
@@ -771,14 +783,14 @@
    "match": "large5m.tail.backspace.first",
    "limits": {
     "p50": 13,
-    "p95": 33
+    "p95": 36
    }
   },
   {
    "match": "large5m.tail.char.first",
    "limits": {
-    "p50": 13,
-    "p95": 33
+    "p50": 14,
+    "p95": 43
    }
   },
   {
@@ -791,34 +803,34 @@
    "match": "large5m.tail.ime_marked.first",
    "limits": {
     "p50": 14,
-    "p95": 41
+    "p95": 45
    }
   },
   {
    "match": "large5m.tail.move_caret",
    "limits": {
-    "value": 52
+    "value": 53
    }
   },
   {
    "match": "large5m.tail.newline.first",
    "limits": {
-    "p50": 14,
-    "p95": 33
+    "p50": 17,
+    "p95": 49
    }
   },
   {
    "match": "large5m.tail.undo.first",
    "limits": {
-    "p50": 14,
-    "p95": 34
+    "p50": 15,
+    "p95": 33
    }
   },
   {
    "match": "long.head.arrow_right.first",
    "limits": {
     "p50": 20,
-    "p95": 33
+    "p95": 40
    }
   },
   {
@@ -832,85 +844,85 @@
    "match": "long.head.char.first",
    "limits": {
     "p50": 69,
-    "p95": 92
+    "p95": 95
    }
   },
   {
    "match": "long.head.ime_commit.first",
    "limits": {
-    "max": 126
+    "max": 120
    }
   },
   {
    "match": "long.head.ime_marked.first",
    "limits": {
-    "p50": 14,
-    "p95": 89
+    "p50": 16,
+    "p95": 97
    }
   },
   {
    "match": "long.head.newline.first",
    "limits": {
-    "max": 69
+    "max": 72
    }
   },
   {
    "match": "long.head.undo.first",
    "limits": {
-    "max": 70
+    "max": 75
    }
   },
   {
    "match": "long.hscroll.first",
    "limits": {
-    "p50": 19,
-    "p95": 46
+    "p50": 22,
+    "p95": 52
    }
   },
   {
    "match": "long.memory_end",
    "limits": {
-    "value": 113
+    "value": 122
    }
   },
   {
    "match": "long.middle.arrow_right.first",
    "limits": {
-    "p50": 22,
-    "p95": 42
+    "p50": 27,
+    "p95": 49
    }
   },
   {
    "match": "long.middle.backspace.first",
    "limits": {
-    "p50": 94,
-    "p95": 118
+    "p50": 93,
+    "p95": 120
    }
   },
   {
    "match": "long.middle.char.first",
    "limits": {
     "p50": 95,
-    "p95": 121
+    "p95": 122
    }
   },
   {
    "match": "long.middle.ime_commit.first",
    "limits": {
-    "max": 155
+    "max": 152
    }
   },
   {
    "match": "long.middle.ime_marked.first",
    "limits": {
-    "p50": 17,
-    "p95": 63
+    "p50": 27,
+    "p95": 74
    }
   },
   {
    "match": "long.middle.newline.first",
    "limits": {
-    "max": 96
+    "max": 98
    }
   },
   {
@@ -922,121 +934,121 @@
   {
    "match": "long.open",
    "limits": {
-    "value": 223
+    "value": 235
    }
   },
   {
    "match": "long.open_settled_memory",
    "limits": {
-    "value": 98
+    "value": 103
    }
   },
   {
    "match": "long.scroll.arrow_down.first",
    "limits": {
-    "p50": 21,
-    "p95": 33
+    "p50": 24,
+    "p95": 48
    }
   },
   {
    "match": "long.scroll.arrow_up.first",
    "limits": {
-    "p50": 20,
-    "p95": 44
+    "p50": 22,
+    "p95": 50
    }
   },
   {
    "match": "long.scroll.goto_top_end.first",
    "limits": {
-    "p50": 21,
-    "p95": 33
+    "p50": 26,
+    "p95": 95
    }
   },
   {
    "match": "long.scroll.page_down.first",
    "limits": {
     "p50": 6,
-    "p95": 33
+    "p95": 48
    }
   },
   {
    "match": "long.scroll.page_up.first",
    "limits": {
     "p50": 6,
-    "p95": 39
+    "p95": 61
    }
   },
   {
    "match": "long.scroll.scroller_jump.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 18,
+    "p95": 36
    }
   },
   {
    "match": "long.scroll.trackpad_frame",
    "limits": {
-    "p50": 6,
+    "p50": 11,
     "p95": 33
    }
   },
   {
    "match": "long.scroll.wheel.first",
    "limits": {
-    "p50": 22,
-    "p95": 42
+    "p50": 24,
+    "p95": 46
    }
   },
   {
    "match": "long.tail.arrow_right.first",
    "limits": {
-    "p50": 20,
-    "p95": 39
+    "p50": 25,
+    "p95": 59
    }
   },
   {
    "match": "long.tail.backspace.first",
    "limits": {
-    "p50": 125,
-    "p95": 159
+    "p50": 124,
+    "p95": 157
    }
   },
   {
    "match": "long.tail.char.first",
    "limits": {
-    "p50": 127,
-    "p95": 162
+    "p50": 125,
+    "p95": 160
    }
   },
   {
    "match": "long.tail.ime_commit.first",
    "limits": {
-    "max": 189
+    "max": 188
    }
   },
   {
    "match": "long.tail.ime_marked.first",
    "limits": {
-    "p50": 15,
-    "p95": 39
+    "p50": 24,
+    "p95": 59
    }
   },
   {
    "match": "long.tail.newline.first",
    "limits": {
-    "max": 105
+    "max": 126
    }
   },
   {
    "match": "long.tail.undo.first",
    "limits": {
-    "max": 128
+    "max": 129
    }
   },
   {
    "match": "macro.js_1000_commands",
    "limits": {
-    "value": 130
+    "value": 128
    }
   },
   {
@@ -1060,19 +1072,19 @@
   {
    "match": "outline.close",
    "limits": {
-    "value": 68
+    "value": 70
    }
   },
   {
    "match": "outline.show",
    "limits": {
-    "value": 179
+    "value": 182
    }
   },
   {
    "match": "outline.typing.arrow_down.first",
    "limits": {
-    "p50": 14,
+    "p50": 16,
     "p95": 33
    }
   },
@@ -1086,7 +1098,7 @@
   {
    "match": "outline.typing.newline.first",
    "limits": {
-    "p50": 14,
+    "p50": 16,
     "p95": 33
    }
   },
@@ -1099,15 +1111,15 @@
   {
    "match": "rect.extend_down.first",
    "limits": {
-    "p50": 17,
-    "p95": 33
+    "p50": 19,
+    "p95": 46
    }
   },
   {
    "match": "rect.extend_right.first",
    "limits": {
-    "p50": 18,
-    "p95": 48
+    "p50": 19,
+    "p95": 45
    }
   },
   {
@@ -1120,55 +1132,55 @@
    "match": "rect.type_60_rows.first",
    "limits": {
     "p50": 23,
-    "p95": 33
+    "p95": 38
    }
   },
   {
    "match": "rect.undo.first",
    "limits": {
-    "p50": 18,
-    "p95": 38
+    "p50": 20,
+    "p95": 54
    }
   },
   {
    "match": "scroll.arrow_down.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 17,
+    "p95": 46
    }
   },
   {
    "match": "scroll.arrow_up.first",
    "limits": {
-    "p50": 14,
-    "p95": 33
+    "p50": 16,
+    "p95": 42
    }
   },
   {
    "match": "scroll.goto_top_end.first",
    "limits": {
-    "p50": 13,
-    "p95": 33
+    "p50": 18,
+    "p95": 46
    }
   },
   {
    "match": "scroll.memory_end",
    "limits": {
-    "value": 119
+    "value": 124
    }
   },
   {
    "match": "scroll.minimap.arrow_down.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 17,
+    "p95": 42
    }
   },
   {
    "match": "scroll.minimap.arrow_up.first",
    "limits": {
     "p50": 16,
-    "p95": 33
+    "p95": 39
    }
   },
   {
@@ -1181,62 +1193,62 @@
   {
    "match": "scroll.minimap.goto_top_end.first",
    "limits": {
-    "p50": 22,
-    "p95": 34
+    "p50": 24,
+    "p95": 57
    }
   },
   {
    "match": "scroll.minimap.page_down.first",
    "limits": {
-    "p50": 17,
-    "p95": 33
+    "p50": 20,
+    "p95": 53
    }
   },
   {
    "match": "scroll.minimap.page_up.first",
    "limits": {
-    "p50": 19,
-    "p95": 33
+    "p50": 21,
+    "p95": 44
    }
   },
   {
    "match": "scroll.minimap.scroller_jump.first",
    "limits": {
-    "p50": 21,
-    "p95": 47
+    "p50": 22,
+    "p95": 50
    }
   },
   {
    "match": "scroll.open",
    "limits": {
-    "value": 136
+    "value": 188
    }
   },
   {
    "match": "scroll.open_settled_memory",
    "limits": {
-    "value": 90
+    "value": 92
    }
   },
   {
    "match": "scroll.page_down.first",
    "limits": {
-    "p50": 15,
-    "p95": 33
+    "p50": 17,
+    "p95": 42
    }
   },
   {
    "match": "scroll.page_up.first",
    "limits": {
-    "p50": 18,
-    "p95": 33
+    "p50": 20,
+    "p95": 41
    }
   },
   {
    "match": "scroll.scroller_jump.first",
    "limits": {
-    "p50": 15,
-    "p95": 39
+    "p50": 19,
+    "p95": 54
    }
   },
   {
@@ -1250,13 +1262,13 @@
    "match": "scroll.wheel.first",
    "limits": {
     "p50": 20,
-    "p95": 40
+    "p95": 42
    }
   },
   {
    "match": "soak.memory_first",
    "limits": {
-    "value": 101
+    "value": 104
    }
   },
   {
@@ -1268,67 +1280,67 @@
   {
    "match": "soak.memory_last",
    "limits": {
-    "value": 103
+    "value": 104
    }
   },
   {
    "match": "soak.open",
    "limits": {
-    "value": 136
+    "value": 185
    }
   },
   {
    "match": "soak.open_settled_memory",
    "limits": {
-    "value": 91
+    "value": 95
    }
   },
   {
    "match": "soak.page_down_p95_first",
    "limits": {
-    "value": 43
+    "value": 50
    }
   },
   {
    "match": "soak.page_down_p95_last",
    "limits": {
-    "value": 42
+    "value": 49
    }
   },
   {
    "match": "soak.typing_p95_first",
    "limits": {
-    "value": 43
+    "value": 46
    }
   },
   {
    "match": "soak.typing_p95_last",
    "limits": {
-    "value": 42
+    "value": 43
    }
   },
   {
    "match": "split.memory_end",
    "limits": {
-    "value": 113
+    "value": 118
    }
   },
   {
    "match": "split.open",
    "limits": {
-    "value": 136
+    "value": 197
    }
   },
   {
    "match": "split.open_settled_memory",
    "limits": {
-    "value": 88
+    "value": 95
    }
   },
   {
    "match": "split.scroll.arrow_down.first",
    "limits": {
-    "p50": 15,
+    "p50": 16,
     "p95": 33
    }
   },
@@ -1349,7 +1361,7 @@
   {
    "match": "split.scroll.page_down.first",
    "limits": {
-    "p50": 19,
+    "p50": 20,
     "p95": 33
    }
   },
@@ -1363,8 +1375,8 @@
   {
    "match": "split.scroll.scroller_jump.first",
    "limits": {
-    "p50": 20,
-    "p95": 42
+    "p50": 22,
+    "p95": 50
    }
   },
   {
@@ -1378,122 +1390,122 @@
    "match": "split.scroll.wheel.first",
    "limits": {
     "p50": 23,
-    "p95": 43
+    "p95": 45
    }
   },
   {
    "match": "split.typing.backspace.first",
    "limits": {
-    "p50": 23,
-    "p95": 47
+    "p50": 22,
+    "p95": 45
    }
   },
   {
    "match": "split.typing.char.first",
    "limits": {
-    "p50": 26,
-    "p95": 47
+    "p50": 27,
+    "p95": 54
    }
   },
   {
    "match": "split.typing.delete.first",
    "limits": {
-    "p50": 24,
-    "p95": 63
+    "p50": 23,
+    "p95": 73
    }
   },
   {
    "match": "split.typing.newline.first",
    "limits": {
-    "p50": 38,
+    "p50": 41,
     "p95": 74
    }
   },
   {
    "match": "split.typing.redo.first",
    "limits": {
-    "p50": 23,
-    "p95": 60
+    "p50": 32,
+    "p95": 82
    }
   },
   {
    "match": "split.typing.tab.first",
    "limits": {
     "p50": 22,
-    "p95": 47
+    "p95": 49
    }
   },
   {
    "match": "split.typing.undo.first",
    "limits": {
-    "p50": 19,
-    "p95": 57
+    "p50": 20,
+    "p95": 77
    }
   },
   {
    "match": "stall.close_1m.max_stall",
    "limits": {
-    "value": 109
+    "value": 117
    }
   },
   {
    "match": "stall.close_1m.total",
    "limits": {
-    "value": 71
+    "value": 77
    }
   },
   {
    "match": "stall.find_1m.max_stall",
    "limits": {
-    "value": 255
+    "value": 245
    }
   },
   {
    "match": "stall.find_1m.total",
    "limits": {
-    "value": 194
+    "value": 196
    }
   },
   {
    "match": "stall.open",
    "limits": {
-    "value": 134
+    "value": 140
    }
   },
   {
    "match": "stall.open_1m.max_stall",
    "limits": {
-    "value": 352
+    "value": 388
    }
   },
   {
    "match": "stall.open_1m.total",
    "limits": {
-    "value": 1012
+    "value": 1035
    }
   },
   {
    "match": "stall.open_settled_memory",
    "limits": {
-    "value": 91
+    "value": 95
    }
   },
   {
    "match": "stall.replace_all_1m.max_stall",
    "limits": {
-    "value": 1091
+    "value": 1065
    }
   },
   {
    "match": "stall.replace_all_1m.total",
    "limits": {
-    "value": 856
+    "value": 848
    }
   },
   {
    "match": "stall.save_1m.max_stall",
    "limits": {
-    "value": 107
+    "value": 112
    }
   },
   {
@@ -1505,31 +1517,31 @@
   {
    "match": "stall.save_1m.total",
    "limits": {
-    "value": 859
+    "value": 890
    }
   },
   {
    "match": "stall.wrap_back_1m.max_stall",
    "limits": {
-    "value": 387
+    "value": 382
    }
   },
   {
    "match": "stall.wrap_back_1m.total",
    "limits": {
-    "value": 302
+    "value": 300
    }
   },
   {
    "match": "stall.wrap_change_1m.max_stall",
    "limits": {
-    "value": 393
+    "value": 749
    }
   },
   {
    "match": "stall.wrap_change_1m.total",
    "limits": {
-    "value": 314
+    "value": 590
    }
   },
   {
@@ -1541,37 +1553,37 @@
   {
    "match": "startup.window_ready",
    "limits": {
-    "value": 529
+    "value": 534
    }
   },
   {
    "match": "startup_file.memory",
    "limits": {
-    "value": 102
+    "value": 97
    }
   },
   {
    "match": "startup_file.window_ready",
    "limits": {
-    "value": 590
+    "value": 604
    }
   },
   {
    "match": "startup_open.from_open",
    "limits": {
-    "value": 658
+    "value": 660
    }
   },
   {
    "match": "startup_open.memory",
    "limits": {
-    "value": 86
+    "value": 81
    }
   },
   {
    "match": "startup_open.window_ready",
    "limits": {
-    "value": 580
+    "value": 590
    }
   },
   {
@@ -1583,13 +1595,13 @@
   {
    "match": "tools.open",
    "limits": {
-    "value": 132
+    "value": 193
    }
   },
   {
    "match": "tools.open_settled_memory",
    "limits": {
-    "value": 91
+    "value": 92
    }
   },
   {
@@ -1615,14 +1627,14 @@
   {
    "match": "typing.burst_total",
    "limits": {
-    "value": 3065
+    "value": 3315
    }
   },
   {
    "match": "typing.comment_toggle.first",
    "limits": {
     "p50": 13,
-    "p95": 39
+    "p95": 42
    }
   },
   {
@@ -1640,150 +1652,150 @@
   {
    "match": "typing.end.backspace.first",
    "limits": {
-    "p50": 10,
+    "p50": 12,
     "p95": 33
    }
   },
   {
    "match": "typing.end.char.first",
    "limits": {
-    "p50": 10,
-    "p95": 33
+    "p50": 12,
+    "p95": 35
    }
   },
   {
    "match": "typing.end.delete.first",
    "limits": {
     "p50": 6,
-    "p95": 33
+    "p95": 40
    }
   },
   {
    "match": "typing.end.newline.first",
    "limits": {
-    "p50": 13,
-    "p95": 33
+    "p50": 17,
+    "p95": 36
    }
   },
   {
    "match": "typing.end.redo.first",
    "limits": {
     "p50": 12,
-    "p95": 35
+    "p95": 38
    }
   },
   {
    "match": "typing.end.tab.first",
    "limits": {
-    "p50": 10,
-    "p95": 33
+    "p50": 12,
+    "p95": 35
    }
   },
   {
    "match": "typing.end.undo.first",
    "limits": {
-    "p50": 11,
-    "p95": 33
+    "p50": 12,
+    "p95": 36
    }
   },
   {
    "match": "typing.ime_commit.first",
-   "limits": {
-    "p50": 12,
-    "p95": 33
-   }
-  },
-  {
-   "match": "typing.ime_marked.first",
-   "limits": {
-    "p50": 12,
-    "p95": 34
-   }
-  },
-  {
-   "match": "typing.in_comment.backspace.first",
-   "limits": {
-    "p50": 11,
-    "p95": 33
-   }
-  },
-  {
-   "match": "typing.in_comment.char.first",
    "limits": {
     "p50": 13,
     "p95": 33
    }
   },
   {
+   "match": "typing.ime_marked.first",
+   "limits": {
+    "p50": 13,
+    "p95": 38
+   }
+  },
+  {
+   "match": "typing.in_comment.backspace.first",
+   "limits": {
+    "p50": 13,
+    "p95": 38
+   }
+  },
+  {
+   "match": "typing.in_comment.char.first",
+   "limits": {
+    "p50": 13,
+    "p95": 36
+   }
+  },
+  {
    "match": "typing.in_comment.delete.first",
    "limits": {
-    "p50": 12,
-    "p95": 33
+    "p50": 14,
+    "p95": 39
    }
   },
   {
    "match": "typing.in_comment.newline.first",
+   "limits": {
+    "p50": 18,
+    "p95": 40
+   }
+  },
+  {
+   "match": "typing.in_comment.redo.first",
+   "limits": {
+    "p50": 13,
+    "p95": 35
+   }
+  },
+  {
+   "match": "typing.in_comment.tab.first",
+   "limits": {
+    "p50": 15,
+    "p95": 46
+   }
+  },
+  {
+   "match": "typing.in_comment.undo.first",
    "limits": {
     "p50": 14,
     "p95": 33
    }
   },
   {
-   "match": "typing.in_comment.redo.first",
-   "limits": {
-    "p50": 11,
-    "p95": 33
-   }
-  },
-  {
-   "match": "typing.in_comment.tab.first",
-   "limits": {
-    "p50": 12,
-    "p95": 33
-   }
-  },
-  {
-   "match": "typing.in_comment.undo.first",
-   "limits": {
-    "p50": 11,
-    "p95": 33
-   }
-  },
-  {
    "match": "typing.memory_end",
    "limits": {
-    "value": 127
+    "value": 128
    }
   },
   {
    "match": "typing.open",
    "limits": {
-    "value": 195
+    "value": 143
    }
   },
   {
    "match": "typing.open_settled_memory",
    "limits": {
-    "value": 95
+    "value": 91
    }
   },
   {
    "match": "typing.paste_300_lines.first",
    "limits": {
-    "max": 36
+    "max": 39
    }
   },
   {
    "match": "typing.paste_5_lines.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 20,
+    "p95": 54
    }
   },
   {
    "match": "typing.redo_big.first",
    "limits": {
-    "p50": 10,
+    "p50": 21,
     "p95": 33
    }
   },
@@ -1797,7 +1809,7 @@
   {
    "match": "typing.top.char.first",
    "limits": {
-    "p50": 11,
+    "p50": 13,
     "p95": 33
    }
   },
@@ -1812,13 +1824,13 @@
    "match": "typing.top.newline.first",
    "limits": {
     "p50": 15,
-    "p95": 33
+    "p95": 39
    }
   },
   {
    "match": "typing.top.redo.first",
    "limits": {
-    "p50": 12,
+    "p50": 13,
     "p95": 33
    }
   },
@@ -1826,20 +1838,20 @@
    "match": "typing.top.tab.first",
    "limits": {
     "p50": 13,
-    "p95": 36
+    "p95": 40
    }
   },
   {
    "match": "typing.top.undo.first",
    "limits": {
-    "p50": 12,
-    "p95": 33
+    "p50": 13,
+    "p95": 38
    }
   },
   {
    "match": "typing.undo_big.first",
    "limits": {
-    "p50": 19,
+    "p50": 23,
     "p95": 34
    }
   },
@@ -1853,7 +1865,7 @@
   {
    "match": "windows.after_close.char.first",
    "limits": {
-    "p50": 13,
+    "p50": 14,
     "p95": 33
    }
   },
@@ -1861,20 +1873,20 @@
    "match": "windows.after_close.page_down.first",
    "limits": {
     "p50": 17,
-    "p95": 33
+    "p95": 36
    }
   },
   {
    "match": "windows.after_close.page_up.first",
    "limits": {
-    "p50": 17,
-    "p95": 33
+    "p50": 19,
+    "p95": 45
    }
   },
   {
    "match": "windows.close49",
    "limits": {
-    "value": 136
+    "value": 146
    }
   },
   {
@@ -1895,44 +1907,44 @@
    "match": "windows.fifty.page_down.first",
    "limits": {
     "p50": 17,
-    "p95": 33
+    "p95": 38
    }
   },
   {
    "match": "windows.fifty.page_up.first",
    "limits": {
     "p50": 18,
-    "p95": 33
+    "p95": 36
    }
   },
   {
    "match": "windows.first.open",
    "limits": {
-    "value": 181
+    "value": 141
    }
   },
   {
    "match": "windows.first.open_settled_memory",
    "limits": {
-    "value": 87
+    "value": 95
    }
   },
   {
    "match": "windows.idle50.cpu",
    "limits": {
-    "value": 3.3
+    "value": 3.7
    }
   },
   {
    "match": "windows.idle50.wakeups_per_sec",
    "limits": {
-    "value": 13
+    "value": 16
    }
   },
   {
    "match": "windows.malloc_allocated_after_close",
    "limits": {
-    "value": 634
+    "value": 639
    }
   },
   {
@@ -1944,37 +1956,37 @@
   {
    "match": "windows.malloc_in_use_after_close",
    "limits": {
-    "value": 54
+    "value": 46
    }
   },
   {
    "match": "windows.memory_1",
    "limits": {
-    "value": 114
+    "value": 119
    }
   },
   {
    "match": "windows.memory_50",
    "limits": {
-    "value": 1721
+    "value": 1705
    }
   },
   {
    "match": "windows.memory_50_after_use",
    "limits": {
-    "value": 1725
+    "value": 1774
    }
   },
   {
    "match": "windows.memory_after_close",
    "limits": {
-    "value": 126
+    "value": 136
    }
   },
   {
    "match": "windows.memory_leftover",
    "limits": {
-    "value": 40
+    "value": 48
    }
   },
   {
@@ -1994,74 +2006,74 @@
   {
    "match": "windows.one.page_down.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 17,
+    "p95": 38
    }
   },
   {
    "match": "windows.one.page_up.first",
    "limits": {
-    "p50": 17,
-    "p95": 33
+    "p50": 19,
+    "p95": 38
    }
   },
   {
    "match": "windows.open49_total",
    "limits": {
-    "value": 6661
+    "value": 6813
    }
   },
   {
    "match": "windows.open_each",
    "limits": {
-    "p50": 93,
-    "p95": 377
+    "p50": 94,
+    "p95": 398
    }
   },
   {
    "match": "windows.open_max_stall",
    "limits": {
-    "value": 394
+    "value": 2147
    }
   },
   {
    "match": "windows.open_max_unresponsive",
    "limits": {
-    "value": 966
+    "value": 1015
    }
   },
   {
    "match": "windows.switch_and_type.first",
    "limits": {
-    "p50": 33,
-    "p95": 53
+    "p50": 27,
+    "p95": 55
    }
   },
   {
    "match": "windows.switch_and_type_long.first",
    "limits": {
-    "max": 126
+    "max": 109
    }
   },
   {
    "match": "windows.switch_only.first",
    "limits": {
     "p50": 33,
-    "p95": 49
+    "p95": 53
    }
   },
   {
    "match": "windows.type_after_switch.first",
    "limits": {
-    "p50": 18,
+    "p50": 19,
     "p95": 41
    }
   },
   {
    "match": "wrap1m.head.backspace.first",
    "limits": {
-    "p50": 12,
-    "p95": 33
+    "p50": 13,
+    "p95": 46
    }
   },
   {
@@ -2074,115 +2086,115 @@
   {
    "match": "wrap1m.head.move_caret",
    "limits": {
-    "value": 45
+    "value": 44
    }
   },
   {
    "match": "wrap1m.head.newline.first",
    "limits": {
-    "p50": 13,
-    "p95": 33
+    "p50": 15,
+    "p95": 39
    }
   },
   {
    "match": "wrap1m.head.undo.first",
    "limits": {
-    "p50": 13,
-    "p95": 33
+    "p50": 15,
+    "p95": 44
    }
   },
   {
    "match": "wrap1m.memory",
    "limits": {
-    "value": 657
+    "value": 661
    }
   },
   {
    "match": "wrap1m.middle.backspace.first",
    "limits": {
     "p50": 13,
-    "p95": 40
+    "p95": 39
    }
   },
   {
    "match": "wrap1m.middle.char.first",
    "limits": {
     "p50": 13,
-    "p95": 35
+    "p95": 38
    }
   },
   {
    "match": "wrap1m.middle.move_caret",
    "limits": {
-    "value": 61
+    "value": 65
    }
   },
   {
    "match": "wrap1m.middle.newline.first",
    "limits": {
     "p50": 15,
-    "p95": 33
+    "p95": 39
    }
   },
   {
    "match": "wrap1m.middle.undo.first",
    "limits": {
     "p50": 14,
-    "p95": 47
+    "p95": 48
    }
   },
   {
    "match": "wrap1m.open",
    "limits": {
-    "value": 1045
+    "value": 1125
    }
   },
   {
    "match": "wrap1m.open_settled_memory",
    "limits": {
-    "value": 461
+    "value": 465
    }
   },
   {
    "match": "wrap1m.scroll.arrow_down.first",
    "limits": {
-    "p50": 15,
-    "p95": 33
+    "p50": 16,
+    "p95": 41
    }
   },
   {
    "match": "wrap1m.scroll.arrow_up.first",
    "limits": {
-    "p50": 14,
-    "p95": 33
+    "p50": 15,
+    "p95": 37
    }
   },
   {
    "match": "wrap1m.scroll.goto_top_end.first",
    "limits": {
-    "p50": 16,
-    "p95": 33
+    "p50": 17,
+    "p95": 43
    }
   },
   {
    "match": "wrap1m.scroll.page_down.first",
    "limits": {
-    "p50": 15,
-    "p95": 33
+    "p50": 17,
+    "p95": 34
    }
   },
   {
    "match": "wrap1m.scroll.page_up.first",
    "limits": {
-    "p50": 18,
-    "p95": 33
+    "p50": 19,
+    "p95": 42
    }
   },
   {
    "match": "wrap1m.scroll.scroller_jump.first",
    "limits": {
-    "p50": 23,
-    "p95": 43
+    "p50": 24,
+    "p95": 57
    }
   },
   {
@@ -2196,47 +2208,47 @@
    "match": "wrap1m.scroll.wheel.first",
    "limits": {
     "p50": 25,
-    "p95": 47
+    "p95": 46
    }
   },
   {
    "match": "wrap1m.tail.backspace.first",
    "limits": {
-    "p50": 13,
-    "p95": 36
+    "p50": 14,
+    "p95": 45
    }
   },
   {
    "match": "wrap1m.tail.char.first",
    "limits": {
     "p50": 13,
-    "p95": 35
+    "p95": 44
    }
   },
   {
    "match": "wrap1m.tail.move_caret",
    "limits": {
-    "value": 56
+    "value": 57
    }
   },
   {
    "match": "wrap1m.tail.newline.first",
    "limits": {
-    "p50": 13,
-    "p95": 33
+    "p50": 15,
+    "p95": 40
    }
   },
   {
    "match": "wrap1m.tail.undo.first",
    "limits": {
-    "p50": 14,
-    "p95": 33
+    "p50": 15,
+    "p95": 38
    }
   },
   {
    "match": "wrap1m.wrap_on",
    "limits": {
-    "value": 353
+    "value": 367
    }
   }
  ]

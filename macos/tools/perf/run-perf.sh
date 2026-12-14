@@ -99,7 +99,7 @@ run() {
     local trace=()
     [ -n "$TRACE" ] && trace=(-SakuraPerfTrace "$TRACE")
     MallocSpaceEfficient=1 "$BIN" -SakuraUITesting YES -SakuraPerfBench "$scenario" -SakuraPerfTimeout "$timeout" -ApplePersistenceIgnoreState YES \
-        ${trace[@]+"${trace[@]}"} "$@" \
+        ${trace[@]+"${trace[@]}"} ${PERF_EXTRA_ARGS:-} "$@" \
         > "$OUT/$name.log" 2>&1 &
     local pid=$! waited=0
     while kill -0 "$pid" 2>/dev/null; do

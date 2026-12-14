@@ -592,6 +592,8 @@ enum PerfBench {
     static func startIfRequested() {
         guard let scenario else { return }
         _ = meter
+        // 性能第 11 步：查原因用的开关（run-perf.sh 的 PERF_EXTRA_ARGS="-SakuraPerfNoPrewarm YES" 等）
+        if UserDefaults.standard.bool(forKey: "SakuraPerfNoPrewarm") { EditorTextView.typesetPrewarmEnabled = false }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("sakura-perf")
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let out = directory.appendingPathComponent("\(scenario).jsonl")
@@ -958,6 +960,11 @@ enum PerfBench {
         value("\(name).memory_after_close", memoryMB(), unit: "MB")
         // 还占着的内存里，malloc 正在用的（没有放掉的东西）和 malloc 手里空着的（放掉了但没有还给系统）
         let malloc = mallocMB()
+        // 性能第 11 步：其中排版缓存（EditorTextView.typesetCache：全 App 共用，有上限）占的
+        let typesetCached = EditorTextView.typesetCacheCountForTesting
+        EditorTextView.clearTypesetCache()
+        emit(["name": "\(name).typeset_cache_lines_after_close", "value": typesetCached, "unit": "count"])
+        value("\(name).malloc_in_use_without_typeset_cache", mallocMB().inUse, unit: "MB")
         value("\(name).malloc_in_use_after_close", malloc.inUse, unit: "MB")
         value("\(name).malloc_allocated_after_close", malloc.allocated, unit: "MB")
         emit(["name": "\(name).documents_alive_after_close", "value": EditorDocument.aliveCountForTesting, "unit": "count"])

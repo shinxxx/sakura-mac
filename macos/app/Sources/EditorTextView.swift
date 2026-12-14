@@ -271,6 +271,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             typesetCacheOld = typesetCache
             typesetCache = [:]
             typesetCache.reserveCapacity(typesetCacheLimit / 2)
+            typesetCacheEpoch &+= 1
             typesetCacheReleaseQueue.async { _ = dropped.count }
         }
         typesetCache[key] = line
@@ -279,7 +280,22 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     static var typesetCacheCountForTesting: Int { typesetCache.count + typesetCacheOld.count }
 
+    /// 性能第 11 步：文档关闭时把排版缓存放掉（里面多半是刚关的文档的行：100 万行的文件翻过以后约 16 MB，
+    /// 以前要等别的文档的行把它们挤出去）。放掉的交给别的线程释放。画面不变（还开着的窗口下次画的时候重新排）
+    static func releaseTypesetCache() {
+        guard !typesetCache.isEmpty || !typesetCacheOld.isEmpty else { return }
+        let dropped = (typesetCache, typesetCacheOld)
+        typesetCache = [:]
+        typesetCacheOld = [:]
+        typesetCacheEpoch &+= 1
+        typesetCacheReleaseQueue.async { _ = dropped.0.count + dropped.1.count }
+    }
+
+    /// 缓存里的行被丢掉过的次数（性能第 11 步：「已经排好的行」的记录跟着作废）
+    private(set) static var typesetCacheEpoch = 0
+
     static func clearTypesetCache() {
+        typesetCacheEpoch &+= 1
         typesetCache.removeAll()
         typesetCacheOld.removeAll()
         baselineOffsets.removeAll()
@@ -1476,6 +1492,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private var prewarmGeneration = 0
     private var prewarmX: (min: CGFloat, max: CGFloat) = (0, 0)
     private var prewarmLastFarJump: CFTimeInterval = 0
+    /// 性能第 11 步：上一次画的时候的内容（changeCount）、已经排好的行（内容・横向的范围没变的期间有效）
+    private var prewarmDrawnChangeCount: UInt = .max
+    private var prewarmDoneRows = IndexSet()
+    private var prewarmDoneX: (min: CGFloat, max: CGFloat) = (0, 0)
+    private var prewarmDoneEpoch = 0
 
     private func schedulePrewarmTypeset(_ dirtyRect: NSRect) {
         guard Self.typesetPrewarmEnabled, Self.typesetCacheEnabled, !isMiniMapRenderer, window != nil, lineHeight > 0 else { return }
@@ -1483,12 +1504,26 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 整屏重画时的横向范围（预先排的行用同一个范围，键才相同）
         if dirtyRect.minY <= visible.minY && dirtyRect.maxY >= visible.maxY { prewarmX = (dirtyRect.minX, dirtyRect.maxX) }
         let top = topVisibleRow
+        // 性能第 11 步：内容变了（打字・撤销等）以后的这一次画：以前排好的行不算数
+        let edited = cachedChangeCount != prewarmDrawnChangeCount
+        prewarmDrawnChangeCount = cachedChangeCount
+        if edited || prewarmDoneX != prewarmX || prewarmDoneEpoch != Self.typesetCacheEpoch || prewarmDoneRows.count > 20_000 {
+            prewarmDoneRows.removeAll()
+            prewarmDoneX = prewarmX
+            prewarmDoneEpoch = Self.typesetCacheEpoch
+        }
         guard top != prewarmedTop, prewarmX.max > prewarmX.min else { return }
         let previousTop = prewarmedTop
         prewarmedTop = top
         prewarmGeneration &+= 1
         let generation = prewarmGeneration
         let page = max(1, Int(ceil(visible.height / lineHeight)) + 1)
+        // 性能第 11 步：预先排是为翻页・滚动准备的。编辑带来的滚动（回车到了最下面一行、撤销跳到别处等）不做：
+        // 每次编辑都把上下两页重新过一遍，打字・撤销的时候白占主线程（回车 +2 ms、大的撤销 +7 ms）。
+        // 之后真的滚动了（内容没有再变）才做
+        if edited, previousTop != Int.min { return }
+        // 看得见的行刚画过（已经在缓存里）
+        prewarmDoneRows.insert(integersIn: top..<top + page)
         // 连着跳得很远（拖着滚动条快速移动）：下一次去哪儿不知道，预先排的用不上，还和下一帧抢时间。不做
         if previousTop != Int.min, abs(top - previousTop) > page {
             let now = CACurrentMediaTime()
@@ -1499,8 +1534,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 下一页（从近到远），然后上一页
         var rows: [Int] = []
         let below = top + page
-        rows.append(contentsOf: (below..<below + page).filter { $0 < lineCount })
-        rows.append(contentsOf: stride(from: top - 1, to: top - 1 - page, by: -1).filter { $0 >= 0 })
+        // （性能第 11 步：内容没变的期间排过的行不再排。滚轮一次动 3 行时只排新进来的 3 行，不是每次两页）
+        rows.append(contentsOf: (below..<below + page).filter { $0 < lineCount && !prewarmDoneRows.contains($0) })
+        rows.append(contentsOf: stride(from: top - 1, to: top - 1 - page, by: -1).filter { $0 >= 0 && !prewarmDoneRows.contains($0) })
         guard !rows.isEmpty else { return }
         let changeCount = cachedChangeCount
         // 稍后再开始：不挤在刚画完的这一帧送去显示之前
@@ -1523,6 +1559,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         let lineCount = displayLineCount
         for r in rows.prefix(6) where r < lineCount {
+            prewarmDoneRows.insert(r)
             let current = row(r)
             Self.typesetPrewarmedRows &+= 1
             // 行号（drawLineNumber 相同的文字・字体・颜色）
