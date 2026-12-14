@@ -1653,7 +1653,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
         if window?.firstResponder === self && caretBlinkOn {
             // 上書きモードの光标盖住一个字：半透明，下面的字也看得见（原版的光标是反转显示）
-            let color = Self.nsColor(caretColor)
+            let color = Self.nsColor(caretDrawColor)
             // 第 72 步（差異表 16）：MS-DOS 風のカーソル形状
             (overwriteCaretWidth == nil && !isDosCaret ? color : color.withAlphaComponent(0.5)).setFill()
             let rect = caretDrawRect
@@ -2065,6 +2065,27 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 光标的颜色：输入法打开时用「IMEキャレット」的颜色（原版 CCaret::ShowEditCaret）
     var caretColor: UInt32 {
         isInputMethodOn ? color(.caretIme).text : color(.caret).text
+    }
+
+    /// 光标是不是在 [EOF] 的记号上（文档最后一行的末尾，显示 EOF 时）
+    var isCaretOnEofMark: Bool {
+        guard settings.showEof, !hasMarkedText() else { return false }
+        let c = caretRowAndIndex
+        let current = row(c.row)
+        return current.eol == .none && !isWrapped(c.row) && c.index == current.text.length
+    }
+
+    /// 画光标用的颜色。原版的光标是和画面 XOR（CCaret::CreateEditCaret：光标色 XOR 本文的背景色 的位图），
+    /// 本文的背景色上是光标色，别的背景色上变成别的颜色。Mac 版以前一律用光标色，空文档里黑色的光标落在 [EOF] 的黑色背景上看不见
+    /// （全面重测第 2 次）。光标下面的背景色（カーソル行背景・奇数行背景・[EOF] 的背景）不是本文的背景色时，照 XOR 算
+    var caretDrawColor: UInt32 {
+        let rowBack = rowBackColor(caretRowAndIndex.row)
+        let under = isCaretOnEofMark ? backColor(color(.eof), rowBack: rowBack) : rowBack
+        return Self.xorCaretColor(caret: caretColor, textBack: textBack, under: under)
+    }
+
+    static func xorCaretColor(caret: UInt32, textBack: UInt32, under: UInt32) -> UInt32 {
+        (caret ^ textBack ^ under) & 0xFFFFFF
     }
 
     /// 输入法是否打开（日文、中文等的输入方式，罗马字输入的「英字」不算）

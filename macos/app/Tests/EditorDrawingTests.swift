@@ -50,6 +50,25 @@ final class EditorDrawingTests: XCTestCase {
 
     // MARK: - 颜色
 
+    /// 全面重测第 2 次：空文档里光标在 [EOF] 的黑色背景上也看得见（原版的光标和画面 XOR）
+    func testCaretOnEofMarkIsVisible() {
+        let eof = view.color(.eof), textBack = view.color(.text).back
+        XCTAssertNotEqual(eof.back, textBack, "默认的 [EOF] 有自己的背景色")
+        XCTAssertTrue(view.isCaretOnEofMark, "空文档：光标在 [EOF] 上")
+        XCTAssertEqual(view.caretDrawColor, (view.caretColor ^ textBack ^ eof.back) & 0xFFFFFF)
+        XCTAssertNotEqual(view.caretDrawColor, eof.back, "和 [EOF] 的背景色不同")
+        // 本文的背景色上是光标色本身
+        XCTAssertEqual(EditorTextView.xorCaretColor(caret: 0x000000, textBack: 0xFFFBF0, under: 0xFFFBF0), 0x000000)
+        XCTAssertEqual(EditorTextView.xorCaretColor(caret: 0x000000, textBack: 0xFFFBF0, under: 0x000000), 0xFFFBF0)
+        load("abc\ndef")
+        XCTAssertFalse(view.isCaretOnEofMark, "第 1 行的开头不在 [EOF] 上")
+        XCTAssertEqual(view.caretDrawColor, view.caretColor)
+        view.setCaret(EditorPosition(line: 1, column: 3))
+        XCTAssertTrue(view.isCaretOnEofMark, "最后一行的末尾")
+        view.setCaret(EditorPosition(line: 0, column: 3))
+        XCTAssertFalse(view.isCaretOnEofMark, "有换行的行末不是")
+    }
+
     /// 默认颜色与原版相同，深色模式下编辑区也不变（shin 选择的方案：照原版用设置里的颜色）
     func testDefaultColorsFromTypeSettings() {
         XCTAssertEqual(view.color(.text).back, 0xFFFBF0)
