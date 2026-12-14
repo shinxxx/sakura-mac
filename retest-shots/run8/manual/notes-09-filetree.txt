@@ -1,4 +1,0 @@
-horizontal scroller: 0.0 → 1.0
-first row: /Users/shenzhe/Library/Containers/com.hanagumo.texteditor/Data/tmp/sakura-uitest-manual-A1E4A8CA/very_long_folder_name_for_horizontal_scroll_check_1/very_long_folder_name_for_horizontal_scroll_check_2
-row frame: (-543.0, 552.5, 1154.0, 16.0)
-panel frame: (166.0, 487.0, 468.0, 494.0)
