@@ -1,0 +1,19 @@
+サクラエディタ for Mac Ver. 0.1.0 (1)
+ビルド: 2026-12-14 18:58
+コミット: 04dd7123c
+
+      macOS 27.0.1 (26A434)
+      Architecture: arm64
+
+原作者: たけ(竹パンダ) さん
+Copyright (C) 1998-2022  by Norio Nakatani & Collaborators
+macOS 版: shin
+Project URL:
+バージョン情報
+(無題)1
+    1 行    1 桁
+CRLF
+UTF-8
+REC
+挿入
+ 100 %
