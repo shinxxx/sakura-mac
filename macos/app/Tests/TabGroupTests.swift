@@ -444,45 +444,92 @@ final class TabGroupTests: XCTestCase {
         XCTAssertFalse(controller.opensInNewGroup(url), "App の中（開くダイアログ等）から開くときは設定を見ない")
     }
 
-    /// タブバーの閉じるボタン（原版 CTabWnd：まとめて表示で m_bTab_CloseOneWin が偽なら「タブを閉じる」（F_WINCLOSE）、真なら「グループを閉じる」）
+    /// タブバーの右端の閉じるボタン（原版 CTabWnd::OnLButtonUp・OnMouseMove：まとめて表示で m_bTab_CloseOneWin が偽なら
+    /// 「タブを閉じる」（F_WINCLOSE）、真なら「グループを閉じる」（F_GROUPCLOSE）。まとめないときは「編集の全終了」（F_EXITALLEDITORS））
     func testTabBarCloseButtonFollowsCloseOneWin() throws {
-        func closeButton() -> NSButton? {
-            TabBarView(settings: TabBarView.Settings.current).subviews.compactMap { $0 as? NSButton }
-                .first { $0.accessibilityIdentifier() == "tabBar.close" }
+        func bar() -> (TabBarView, NSButton?) {
+            let bar = TabBarView(settings: TabBarView.Settings.current)
+            return (bar, bar.subviews.compactMap { $0 as? NSButton }.first { $0.accessibilityIdentifier() == "tabBar.close" })
+        }
+        func press() throws -> Int? {
+            let (tabBar, button) = bar()
+            var run: Int?
+            tabBar.onCloseButton = { run = $0 }
+            try XCTUnwrap(button).performClick(nil)
+            return run
         }
         _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "0"], section: "Common")
-        XCTAssertEqual(closeButton()?.toolTip, "タブを閉じる")
+        XCTAssertEqual(bar().1?.toolTip, "タブを閉じる")
+        XCTAssertEqual(try press(), 31320, "F_WINCLOSE")
         _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "1"], section: "Common")
-        XCTExpectFailure("全面重测 4 で見つけた差：Mac 版は「タブモードでもウィンドウの閉じるボタンで現在のファイルのみ閉じる」を使っていない（TabBar.swift の閉じるボタンはいつも「タブを閉じる」）")
-        XCTAssertEqual(closeButton()?.toolTip, "グループを閉じる")
+        XCTAssertEqual(bar().1?.toolTip, "グループを閉じる")
+        XCTAssertEqual(try press(), 31380, "F_GROUPCLOSE")
+        _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "1"], section: "Common")
+        XCTAssertEqual(bar().1?.toolTip, "編集の全終了")
+        XCTAssertEqual(try press(), 30194, "F_EXITALLEDITORS")
+        // 設定が変わると今あるタブバーのツールチップも変わる
+        let (live, button) = bar()
+        _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "0", "bTab_CloseOneWin": "0"], section: "Common")
+        live.settings = TabBarView.Settings.current
+        XCTAssertEqual(button?.toolTip, "タブを閉じる")
     }
 
     /// タイトルバーの閉じるボタン（原版 CEditWnd の SC_CLOSE → CKeyBind::GetDefFuncCode(VK_F4, ALT)：
-    /// まとめて表示で m_bTab_CloseOneWin が偽なら F_GROUPCLOSE（グループを全部閉じる）、真なら F_WINCLOSE（このタブだけ））
+    /// まとめて表示で m_bTab_CloseOneWin が偽なら F_GROUPCLOSE（グループを全部閉じる。変更のある文書は 1 つずつ確認）、真なら F_WINCLOSE（このタブだけ））
     func testTitleBarCloseFollowsCloseOneWin() throws {
         var closed: [ObjectIdentifier] = []
         TabGroup.closeControllers = { controllers, done in
             closed += controllers.map(ObjectIdentifier.init)
             done(true)
         }
-        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "1"], section: "Common")
+        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "1", "bCloseAllConfirm": "0"], section: "Common")
         let a = try untitled(), b = try untitled()
         TabGroup.sync()
         b.window?.makeKeyAndOrderFront(nil)
         TabGroup.windowBecameKey(b)
-        b.window?.performClose(nil)
+        let button = try XCTUnwrap(b.window?.standardWindowButton(.closeButton))
+        XCTAssertTrue(button.target === b && button.action == #selector(EditorWindowController.closeButtonPressed(_:)))
+        XCTAssertEqual(EditorWindowController.titleBarCloseCommand, 31320)
+        b.titleBarClose(button)
         XCTAssertFalse(EditorWindowController.allControllers.contains { $0 === b }, "このタブだけ閉じる")
         XCTAssertTrue(EditorWindowController.allControllers.contains { $0 === a })
+        XCTAssertTrue(closed.isEmpty)
 
         _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "0"], section: "Common")
         let c = try untitled()
         TabGroup.sync()
         c.window?.makeKeyAndOrderFront(nil)
         TabGroup.windowBecameKey(c)
-        c.window?.performClose(nil)
-        XCTExpectFailure("全面重测 4 で見つけた差：Mac 版のタイトルバーの閉じるボタンはいつもこのタブだけ閉じる（グループを閉じない）")
-        XCTAssertTrue(closed.contains(ObjectIdentifier(a)) || !EditorWindowController.allControllers.contains { $0 === a },
-                      "グループを全部閉じる（a も）")
+        XCTAssertEqual(EditorWindowController.titleBarCloseCommand, 31380)
+        c.titleBarClose(nil)
+        XCTAssertEqual(Set(closed), [ObjectIdentifier(a), ObjectIdentifier(c)], "グループを全部閉じる（a も）")
+
+        // performClose（⌘W の「閉じる」など）はボタンを押す形になるが、タイトルバーの閉じるとは扱わない（グループを閉じない）
+        closed = []
+        let d = try untitled(), e = try untitled()
+        TabGroup.sync()
+        e.window?.makeKeyAndOrderFront(nil)
+        TabGroup.windowBecameKey(e)
+        XCTAssertTrue(CommandTable.perform(31320, from: e.textView), "F_WINCLOSE")
+        XCTAssertFalse(EditorWindowController.allControllers.contains { $0 === e }, "このタブだけ閉じる")
+        XCTAssertTrue(EditorWindowController.allControllers.contains { $0 === d })
+        XCTAssertTrue(closed.isEmpty, "グループは閉じない")
+
+        // まとめないときは設定に関係なくこの窓口だけ（F_WINCLOSE）
+        _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "1"], section: "Common")
+        XCTAssertEqual(EditorWindowController.titleBarCloseCommand, 31320)
+    }
+
+    /// ⌘W（Mac 方案の 閉じる）はいつも F_WINCLOSE（このタブだけ）。⌥F4 などのデフォルト機能はメニューにも出る（原版 GetMenuLabel）
+    func testCloseShortcutsFollowTheOriginal() {
+        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "0"], section: "Common")
+        XCTAssertEqual(KeyCommands.command(for: KeyStroke(0x57, .ctrl), scheme: .mac), 31320, "⌘W は 閉じる")
+        XCTAssertEqual(KeyCommands.command(for: KeyStroke(115, .alt), scheme: .windows), 31380, "⌥F4 はグループを閉じる")
+        XCTAssertEqual(KeyCommands.command(for: KeyStroke(115, .ctrl), scheme: .windows), 31320, "⌃F4 は 閉じる")
+        XCTAssertEqual(KeyCommands.menuStroke(for: 31380, scheme: .windows), KeyStroke(115, .alt))
+        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "1"], section: "Common")
+        XCTAssertEqual(KeyCommands.command(for: KeyStroke(115, .alt), scheme: .windows), 31320, "⌥F4 は 閉じる")
+        XCTAssertNil(KeyCommands.menuStroke(for: 31380, scheme: .windows), "グループを閉じる にキーはない")
     }
 
     /// マウスホイールでウィンドウ切替（原版 CEditWnd::DoMouseWheel：m_bChgWndByWheel のときタブの上のホイールで前後の窓口）

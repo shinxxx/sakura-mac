@@ -79,6 +79,57 @@ final class EditorWindowController: NSWindowController {
         setUpWindowBars()	// 第 38 步
         applyRememberedWindowSize()	// 第 70 步：ウィンドウサイズ継承
         observeWindowSizeForMemory()
+        // 全面重测 4 の差 ④：タイトルバーの閉じるボタン（原版 WM_SYSCOMMAND SC_CLOSE → Alt+F4 のデフォルト機能）
+        // NSWindow.performClose（「閉じる」の命令・タブの閉じるボタンなど）もこのボタンを押すので、元の動作を覚えておき、
+        // マウスで押したときだけ横取りする
+        if let button = window.standardWindowButton(.closeButton) {
+            originalCloseAction = (button.target, button.action)
+            button.target = self
+            button.action = #selector(closeButtonPressed(_:))
+        }
+    }
+
+    /// タイトルバーの閉じるボタンの機能を実行中
+    private var inTitleBarClose = false
+
+    /// タイトルバーの閉じるボタンの元の動作（窓口を閉じる）
+    private var originalCloseAction: (target: AnyObject?, action: Selector?) = (nil, nil)
+
+    /// タイトルバーの閉じるボタンが押された：マウスで押したならタイトルバーの閉じる（titleBarClose）、
+    /// performClose からならそのまま閉じる
+    @objc func closeButtonPressed(_ sender: Any?) {
+        // titleBarClose の「閉じる」（F_WINCLOSE）が performClose でまたこのボタンを押す。そのときは閉じるだけ
+        if !inTitleBarClose, let event = NSApp.currentEvent, [.leftMouseUp, .leftMouseDown].contains(event.type), event.window === window,
+           let button = sender as? NSButton, button.bounds.contains(button.convert(event.locationInWindow, from: nil)) {
+            titleBarClose(sender)
+            return
+        }
+        closeWithoutCommand(sender)
+    }
+
+    /// 閉じるボタンの元の動作で閉じる（保存の確認など、ふつうに閉じるときと同じ）
+    private func closeWithoutCommand(_ sender: Any?) {
+        if let action = originalCloseAction.action, NSApp.sendAction(action, to: originalCloseAction.target, from: sender) { return }
+        guard let window, window.delegate?.windowShouldClose?(window) ?? true else { return }
+        window.close()
+    }
+
+    /// タイトルバーの閉じるボタンで実行する機能（原版 CKeyBind::GetDefFuncCode(VK_F4, _ALT)：まとめて表示で
+    /// 「タブモードでもウィンドウの閉じるボタンで現在のファイルのみ閉じる」でなければ グループを閉じる、ほかは 閉じる）
+    static var titleBarCloseCommand: Int {
+        EditorCore.defaultCommand(forKeyCode: 115, modifiers: .alt)
+    }
+
+    /// タイトルバーの閉じるボタン（原版 CEditWnd の SC_CLOSE。印刷プレビュー中はプレビューを閉じる）
+    @objc func titleBarClose(_ sender: Any?) {
+        if printPreview != nil {
+            togglePrintPreview()
+            return
+        }
+        let code = Self.titleBarCloseCommand
+        inTitleBarClose = true
+        defer { inTitleBarClose = false }
+        if code == 0 || !CommandTable.perform(code, from: textView) { closeWithoutCommand(sender) }
     }
 
     /// 第 70 步：表示したときの大きさも覚える（原版は作ったときの WM_SIZE で書く）

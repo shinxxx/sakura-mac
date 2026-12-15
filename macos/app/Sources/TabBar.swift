@@ -38,6 +38,7 @@ final class TabBarView: NSView, WindowBarSizing {
         var multiLine = false
         var wheelSwitch = false
         var group = true		// ウィンドウをまとめてグループ化する
+        var closeOneWin = false	// タブモードでもウィンドウの閉じるボタンで現在のファイルのみ閉じる（m_bTab_CloseOneWin）
         var maxWidth: CGFloat = 200
         var minWidth: CGFloat = 60
         var minWidthMulti: CGFloat = 100
@@ -62,6 +63,7 @@ final class TabBarView: NSView, WindowBarSizing {
             s.multiLine = Ini.common.bool("bTabMultiLine")
             s.wheelSwitch = Ini.common.bool("bChgWndByWheel")
             s.group = Ini.common.int("bDispTabWndMultiWin", default: 0) == 0
+            s.closeOneWin = Ini.common.bool("bTab_CloseOneWin")
             s.maxWidth = CGFloat(max(1, Ini.common.int("nTabMaxWidth", default: 200)))
             s.minWidth = CGFloat(max(1, Ini.common.int("nTabMinWidth", default: 60)))
             s.minWidthMulti = CGFloat(max(1, Ini.common.int("nTabMinWidthOnMulti", default: 100)))
@@ -86,7 +88,11 @@ final class TabBarView: NSView, WindowBarSizing {
     }
 
     var settings: Settings {
-        didSet { if oldValue != settings { relayout() } }
+        didSet {
+            guard oldValue != settings else { return }
+            closeButton.toolTip = Self.closeButtonToolTip(settings)
+            relayout()
+        }
     }
     private(set) var tabs: [Tab] = []
     /// 選んでいるタブ（この窓口）
@@ -99,6 +105,8 @@ final class TabBarView: NSView, WindowBarSizing {
     var onSelect: ((ObjectIdentifier) -> Void)?
     /// タブの閉じるボタン（このタブの窓口を閉じる）
     var onClose: ((ObjectIdentifier) -> Void)?
+    /// タブバーの右端の閉じるボタン：機能（closeButtonCommand）を実行する
+    var onCloseButton: ((Int) -> Void)?
     /// 第 62 步：タブを右クリックした（原版 OnTabRButtonUp → ExecTabCommand：その窓口を手前にしてタブメニュー）
     var onContextMenu: ((ObjectIdentifier) -> Void)?
     private let listButton = NSButton()
@@ -121,7 +129,23 @@ final class TabBarView: NSView, WindowBarSizing {
             addSubview(button)
         }
         listButton.toolTip = L10n.tr("左クリック: タブ名一覧\n右クリック: パス名一覧", comment: "STR_TABWND_LR_INFO")
-        closeButton.toolTip = L10n.tr("タブを閉じる", comment: "STR_TABWND_CLOSETAB")
+        closeButton.toolTip = Self.closeButtonToolTip(settings)
+    }
+
+    /// 全面重测 4 の差 ④：タブバーの右端の閉じるボタンの機能（原版 CTabWnd::OnLButtonUp の CAPT_CLOSE）。
+    /// まとめて表示：「…現在のファイルのみ閉じる」でなければ 閉じる（F_WINCLOSE。タイトルバーの閉じるボタンはグループを閉じる）、
+    /// そうなら グループを閉じる（F_GROUPCLOSE）。まとめないとき：編集の全終了（F_EXITALLEDITORS）
+    static func closeButtonCommand(_ settings: Settings) -> Int {
+        guard settings.group else { return 30194 }	// F_EXITALLEDITORS
+        return settings.closeOneWin ? 31380 : 31320	// F_GROUPCLOSE : F_WINCLOSE
+    }
+
+    /// 閉じるボタンのツールチップ（原版 CTabWnd::OnMouseMove：STR_TABWND_CLOSETAB、F_GROUPCLOSE・F_EXITALLEDITORS の名前）
+    static func closeButtonToolTip(_ settings: Settings) -> String {
+        switch closeButtonCommand(settings) {
+        case 31320: return L10n.tr("タブを閉じる", comment: "STR_TABWND_CLOSETAB")
+        default: return EditorCore.name(ofCommand: closeButtonCommand(settings))
+        }
     }
 
     @available(*, unavailable)
@@ -455,7 +479,7 @@ final class TabBarView: NSView, WindowBarSizing {
     }
 
     @objc private func closeCurrent(_ sender: Any?) {
-        if let selectedID { onClose?(selectedID) }
+        onCloseButton?(Self.closeButtonCommand(settings))
     }
 
     // MARK: - アクセシビリティ（UI テスト：タブ 1 つずつをボタンとして）

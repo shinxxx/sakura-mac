@@ -88,8 +88,26 @@ final class FullRetest4BehaviorTests: XCTestCase {
         let (_, view) = try open(write("ruler-hidden.txt", "abc\n"))
         let scrollView = try XCTUnwrap(view.enclosingScrollView as? EditorPaneScrollView)
         XCTAssertFalse(view.color(.ruler).display)
-        XCTExpectFailure("全面重测 4 で見つけた差：Mac 版はルーラーを隠すと隙間もなくなる（RulerView.swift の rulerThickness が 0）")
+        XCTAssertFalse(scrollView.isRulerVisible)
         XCTAssertEqual(scrollView.rulerThickness, 10, "ルーラーなしでも上に 10 点の隙間")
+        XCTAssertEqual(try XCTUnwrap(scrollView.rulerView).frame.height, 10, "本文の上に 10 点")
+        // 隙間は本文の背景色、行番号の幅は行番号の背景色（原版 OnPaint）
+        let window = try XCTUnwrap(view.window)
+        window.setContentSize(NSSize(width: 400, height: 200))
+        window.displayIfNeeded()
+        let rulerView = try XCTUnwrap(scrollView.rulerView)
+        XCTAssertFalse(rulerView.isHidden)
+        let rep = try XCTUnwrap(rulerView.bitmapImageRepForCachingDisplay(in: rulerView.bounds))
+        rulerView.cacheDisplay(in: rulerView.bounds, to: rep)
+        func color(_ x: CGFloat) -> NSColor? { rep.colorAt(x: Int(x * rep.size.width > 0 ? x * CGFloat(rep.pixelsWide) / rep.size.width : 0), y: rep.pixelsHigh / 2)?.usingColorSpace(.sRGB) }
+        let textBack = EditorTextView.nsColor(view.color(.text).back).usingColorSpace(.sRGB)
+        let gutterBack = EditorTextView.nsColor(view.color(.lineNumber).back).usingColorSpace(.sRGB)
+        func near(_ a: NSColor?, _ b: NSColor?) -> Bool {
+            guard let a, let b else { return false }
+            return abs(a.redComponent - b.redComponent) < 0.05 && abs(a.greenComponent - b.greenComponent) < 0.05 && abs(a.blueComponent - b.blueComponent) < 0.05
+        }
+        XCTAssertTrue(near(color(view.gutterWidth + 40), textBack), "本文の背景色 \(String(describing: color(view.gutterWidth + 40)))")
+        XCTAssertTrue(near(color(view.gutterWidth / 2), gutterBack), "行番号の背景色 \(String(describing: color(view.gutterWidth / 2)))")
     }
 
     // MARK: - P0083 編集「矩形選択の移動で選択をロックする」
@@ -141,17 +159,32 @@ final class FullRetest4BehaviorTests: XCTestCase {
 
     /// 原版 CDocFileOperation::SaveFileDialog：ファイルの種類はタイプ別設定の拡張子（ConvertTypesExtToDlgExt）。
     /// 設定が ON のときだけ「;*.*」を足して全部のファイルを表示する
+    /// 名前は縛らない（allowedContentTypes は空、拡張子を変えない）。一覧だけ delegate で絞る
     func testSaveDialogFilterFollowsTheSettings() throws {
-        let (document, _) = try open(write("filter.cpp", "int x;\n"))
+        let workCpp = try write("filter.cpp", "int x;\n")
+        let (document, _) = try open(workCpp)
         set("1", key: "bNoFilterSaveFile")
+        XCTAssertNil(document.saveFilterPatterns, "全ファイル表示")
         let all = NSSavePanel()
         XCTAssertTrue(document.prepareSavePanel(all))
-        XCTAssertTrue(all.allowedContentTypes.isEmpty, "全ファイル表示")
+        XCTAssertTrue(all.allowedContentTypes.isEmpty)
+        let allFilter = try XCTUnwrap(all.delegate as? SaveFileFilter)
+        XCTAssertTrue(allFilter.accepts(try write("other.xyz", "")))
         set("0", key: "bNoFilterSaveFile")
+        let patterns = try XCTUnwrap(document.saveFilterPatterns)
+        XCTAssertEqual(patterns.first, "*.cpp", "今の拡張子が先頭")
+        XCTAssertTrue(patterns.contains("*.h"), "\(patterns)")
         let filtered = NSSavePanel()
         XCTAssertTrue(document.prepareSavePanel(filtered))
-        XCTExpectFailure("全面重测 4 で見つけた差：Mac 版の保存パネルはいつも全ファイル（SakuraDocument.prepareSavePanel の allowedContentTypes = []）")
-        XCTAssertTrue(filtered.allowedContentTypes.contains { $0.preferredFilenameExtension == "cpp" }, "タイプ別設定の拡張子だけ")
+        XCTAssertTrue(filtered.allowedContentTypes.isEmpty, "名前の拡張子は縛らない")
+        XCTAssertTrue(filtered.allowsOtherFileTypes)
+        XCTAssertEqual(filtered.nameFieldStringValue, "filter.cpp")
+        let filter = try XCTUnwrap(filtered.delegate as? SaveFileFilter)
+        XCTAssertTrue(filter.accepts(workCpp))
+        XCTAssertTrue(filter.accepts(try write("UPPER.H", "")), "大文字小文字は区別しない")
+        XCTAssertFalse(filter.accepts(try write("other.xyz", "")), "タイプ別設定の拡張子だけ")
+        XCTAssertTrue(filter.accepts(workDir), "フォルダはいつも")
+        XCTAssertNil(document.fileNameExtension(forType: "public.plain-text", saveOperation: .saveAsOperation), "拡張子を付け足さない")
     }
 
     func testSaveDialogFilterForNewDocument() throws {
@@ -159,14 +192,21 @@ final class FullRetest4BehaviorTests: XCTestCase {
         document.makeWindowControllers()
         documents.append(document)
         set("1", key: "bNoFilterSaveNew")
-        let all = NSSavePanel()
-        XCTAssertTrue(document.prepareSavePanel(all))
-        XCTAssertTrue(all.allowedContentTypes.isEmpty, "全ファイル表示")
+        XCTAssertNil(document.saveFilterPatterns, "全ファイル表示")
         set("0", key: "bNoFilterSaveNew")
+        XCTAssertEqual(document.saveFilterPatterns, ["*.txt"], "無題は基本タイプ：*.txt だけ")
         let filtered = NSSavePanel()
         XCTAssertTrue(document.prepareSavePanel(filtered))
-        XCTExpectFailure("全面重测 4 で見つけた差：Mac 版の保存パネルはいつも全ファイル（SakuraDocument.prepareSavePanel の allowedContentTypes = []）")
-        XCTAssertFalse(filtered.allowedContentTypes.isEmpty, "無題はタイプの拡張子（基本なら *.txt）だけ")
+        let filter = try XCTUnwrap(filtered.delegate as? SaveFileFilter)
+        XCTAssertTrue(filter.accepts(try write("a.TXT", "")))
+        XCTAssertFalse(filter.accepts(try write("a.cpp", "")))
+    }
+
+    /// 原版 ConvertTypesExtToDlgExt
+    func testDialogPatternsFollowTheOriginal() {
+        XCTAssertEqual(SakuraDocument.dialogPatterns(typeExts: "c,cpp;h .hpp", ext: "cpp"), ["*.cpp", "*.c", "*.h", "*.hpp"])
+        XCTAssertEqual(SakuraDocument.dialogPatterns(typeExts: "c,CPP", ext: "cpp"), ["*.cpp", "*.c"], "今の拡張子は 2 度出さない")
+        XCTAssertEqual(SakuraDocument.dialogPatterns(typeExts: "Makefile*,mk", ext: ""), ["Makefile*", "*.mk"], "ワイルドカード入りはそのまま")
     }
 
     // MARK: - P0230 タイプ別 ウィンドウ「文書アイコンを使う」
@@ -266,7 +306,7 @@ final class FullRetest4BehaviorTests: XCTestCase {
 
     // MARK: - P0236 タイプ別 ウィンドウ「行番号区切り」
 
-    /// 行番号の右端の縦線の所（x = 行番号の幅 − 2）が、そのすぐ左（行番号の背景）と違う色か
+    /// 行番号の右端の縦線の所（x = 行番号の幅 − 2）が、行番号の背景と違う色か
     private func separatorIsDrawn(_ view: EditorTextView) throws -> Bool {
         view.window?.setContentSize(NSSize(width: 400, height: 200))
         view.layoutSubtreeIfNeeded()
@@ -279,7 +319,8 @@ final class FullRetest4BehaviorTests: XCTestCase {
             let c = rep.colorAt(x: Int(x * scale), y: y) ?? .clear
             return c.usingColorSpace(.sRGB) ?? c
         }
-        let line = color(view.gutterWidth - 1.5), back = color(view.gutterWidth - 3.5)
+        // 比べる背景は行番号の左端（番号・区切り文字の字形がかからない所）
+        let line = color(view.gutterWidth - 1.5), back = color(1.5)
         return abs(line.redComponent - back.redComponent) + abs(line.greenComponent - back.greenComponent)
             + abs(line.blueComponent - back.blueComponent) > 0.1
     }
@@ -297,9 +338,21 @@ final class FullRetest4BehaviorTests: XCTestCase {
         setTermType(1)
         let (_, line) = try open(write("term1.txt", "a\n"))
         XCTAssertTrue(try separatorIsDrawn(line), "縦線を描く")
+        XCTAssertEqual(line.lineNumberText(line.row(0), row: 0).text, "1")
+        let width1 = line.gutterWidth
         setTermType(0)
         let (_, none) = try open(write("term0.txt", "a\n"))
-        XCTExpectFailure("全面重测 4 で見つけた差：Mac 版は行番号区切りの設定を見ず、いつも縦線を描く（EditorTextView.drawLineNumber）")
         XCTAssertFalse(try separatorIsDrawn(none), "区切りなしは縦線を描かない")
+        XCTAssertEqual(none.lineNumberText(none.row(0), row: 0).text, "1")
+        setTermType(2)
+        set("|", section: section, key: "cLineTermChar")
+        let (_, char) = try open(write("term2.txt", "a\n"))
+        XCTAssertEqual(char.settings.lineTermType, 2)
+        let text = char.lineNumberText(char.row(0), row: 0)
+        XCTAssertEqual(text.text, "1|", "番号の後ろに区切り文字")
+        XCTAssertEqual(text.columns, 1, "位置は区切りを含めない桁数で決める（右端の空き 1 桁に区切り文字が入る）")
+        XCTAssertFalse(try separatorIsDrawn(char), "任意の文字のときは縦線を描かない")
+        XCTAssertEqual(char.gutterWidth, width1, "行番号の幅は区切りで変わらない（原版 DetectWidthOfLineNumberArea も区切りを見ない）")
+        XCTAssertEqual(none.gutterWidth, width1)
     }
 }

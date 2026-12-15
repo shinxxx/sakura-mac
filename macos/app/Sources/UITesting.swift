@@ -400,6 +400,29 @@ enum UITesting {
         SettingsImporter.relaunch = { NSApp.terminate(nil) }
     }
 
+    /// 全面重测 4 の差の確認：`-SakuraUITestingSettings "節/キー=値;…"` で起動時に設定を変える（测试用の設定フォルダーの中だけ）。
+    /// 節は `Types(.拡張子)` でその拡張子のタイプ別設定。`キー#n=値` はカンマ区切りの n 番目だけ（nInts・C[RUL] など）
+    static func applyTestSettings() {
+        guard isEnabled, let spec = UserDefaults.standard.string(forKey: "SakuraUITestingSettings") else { return }
+        for item in spec.split(separator: ";") {
+            guard let slash = item.firstIndex(of: "/"), let equal = item.firstIndex(of: "=") else { continue }
+            var section = String(item[..<slash])
+            var key = String(item[item.index(after: slash)..<equal])
+            var value = String(item[item.index(after: equal)...])
+            if section.hasPrefix("Types(."), section.hasSuffix(")") {
+                section = "Types(\(EditorCore.typeIndex(ofExtension: String(section.dropFirst(7).dropLast()))))"
+            }
+            if let hash = key.firstIndex(of: "#"), let n = Int(key[key.index(after: hash)...]) {
+                key = String(key[..<hash])
+                var fields = (Ini.Section(name: section).string(key) ?? "").split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+                while fields.count <= n { fields.append("") }
+                fields[n] = value
+                value = fields.joined(separator: ",")
+            }
+            _ = Ini.Section(name: section).set(key, value)
+        }
+    }
+
     /// 启动时打开测试用的文件
     static var opensTestFile: Bool {
         isEnabled && (UserDefaults.standard.string(forKey: "SakuraUITestingOpenFile") != nil

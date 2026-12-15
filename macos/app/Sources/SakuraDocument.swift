@@ -370,10 +370,45 @@ final class SakuraDocument: NSDocument {
         savePanel.isExtensionHidden = false
         // 第 58 步：ビューモードではファイル名を入れない（原版 FileSaveAs：※読み込み専用モードのときはファイル名を指定しない）
         if editor.viewMode { savePanel.nameFieldStringValue = "" }
+        // 全面重测 4 の差 ②：ファイルの一覧はタイプ別設定の拡張子だけ（原版 CDocFileOperation::SaveFileDialog）。
+        // 名前は縛らない（allowedContentTypes は空のまま。原版も絞るのは一覧だけ）。合わないファイルを delegate で選べなくする。
+        // ただし macOS 27 の保存パネルは今あるファイルをいつも全部灰色で並べるので、見た目は変わらない（allowedContentTypes でも同じ。2026-12-16 実機で確認）
+        let filter = SaveFileFilter(patterns: saveFilterPatterns)
+        savePanel.delegate = filter
+        saveFilter = filter
         let accessory = FileDialogAccessory(mode: .save, encoding: editor.encoding, bom: editor.hasBOM)
         savePanel.accessoryView = accessory.view
         saveAccessory = accessory
         return true
+    }
+
+    /// 保存パネルの一覧の絞り込み（パネルの delegate は弱い参照なので持っておく）
+    private var saveFilter: SaveFileFilter?
+
+    /// 保存パネルの一覧に出すファイル（原版 CDocFileOperation::SaveFileDialog の strDefaultWildCard）。nil は全部。
+    /// 基本タイプ：拡張子がなければ *.txt、あれば *.拡張子。ほかのタイプ：今の拡張子を先頭にタイプ別設定の拡張子（ConvertTypesExtToDlgExt）。
+    /// 共通設定『ファイル』の「新規から保存時は全ファイル表示」「新規以外から保存時は全ファイル表示」が ON なら ;*.* を足す＝全部
+    var saveFilterPatterns: [String]? {
+        let isNew = fileURL == nil
+        if Ini.common.bool(isNew ? "bNoFilterSaveNew" : "bNoFilterSaveFile") { return nil }
+        let ext = fileURL.map { $0.pathExtension } ?? ""
+        let index = editor.typeIndex
+        if index == 0 { return [ext.isEmpty ? "*.txt" : "*.\(ext)"] }
+        return Self.dialogPatterns(typeExts: Ini.type(index).string("szTypeExts") ?? "", ext: ext)
+    }
+
+    /// 原版 CDocTypeManager::ConvertTypesExtToDlgExt（区切りは m_typeExtSeps＝" ;,"、ワイルドカード「*?」入りはそのまま）
+    static func dialogPatterns(typeExts: String, ext: String) -> [String] {
+        var patterns: [String] = ext.isEmpty ? [] : ["*.\(ext)"]
+        for token in typeExts.split(whereSeparator: { " ;,".contains($0) }).map(String.init) {
+            if !ext.isEmpty && token.caseInsensitiveCompare(ext) == .orderedSame { continue }
+            if token.contains(where: { "*?".contains($0) }) {
+                patterns.append(token)
+            } else {
+                patterns.append(token.hasPrefix(".") ? "*" + token : "*." + token)
+            }
+        }
+        return patterns
     }
 
     // MARK: - 保存前的检查（原版 CCodeChecker::OnCheckSave）

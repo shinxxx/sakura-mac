@@ -132,3 +132,40 @@ TEST_F(MacRetest4Test, PriorCesu8ChangesAutoDetection)
 	EXPECT_EQ(Text(u"日本語のテキスト"), Open(path, encoding::AutoDetect)->GetLine(0));
 	ASSERT_TRUE(SetCommonSetting(section, u"bPriorCesu8", before));
 }
+
+// 全面重测 4 の差 ④（P0047 タブバー「タブモードでもウィンドウの閉じるボタンで現在のファイルのみ閉じる」）：
+// 割り当てのない Ctrl+F4・Alt+F4 はデフォルト機能（原版 CKeyBind::GetDefFuncCode）。メニューのキーの表示も同じ（GetMenuLabel の bGetDefFuncCode）
+TEST_F(MacRetest4Test, CloseOneWinChangesDefaultCloseKeys)
+{
+	constexpr std::uint16_t kF4 = 0x73;
+	constexpr std::uint8_t kCtrl = 2, kAlt = 4;
+	constexpr FunctionCode kFileClose = 30105, kWinClose = 31320, kGroupClose = 31380;
+	auto& tab = GetDllShareData().m_Common.m_sTabBar;
+	auto label = [](FunctionCode code) { return CommandSettingsEditor::Create()->MenuLabel(code, u"", 0, true); };
+
+	// まとめて表示
+	tab.m_bDispTabWnd = TRUE;
+	tab.m_bDispTabWndMultiWin = FALSE;
+	tab.m_bTab_CloseOneWin = FALSE;
+	EXPECT_EQ(kWinClose, FunctionForKey(kF4, kCtrl));
+	EXPECT_EQ(kGroupClose, FunctionForKey(kF4, kAlt)) << "タイトルバーの閉じるボタンと Alt+F4 はグループを閉じる";
+	EXPECT_EQ(kGroupClose, DefaultFunctionForKey(kF4, kAlt));
+	EXPECT_EQ(Text(u"グループを閉じる\tAlt+F4"), label(kGroupClose));
+	EXPECT_EQ(Text(u"閉じる\tCtrl+F4"), label(kWinClose));
+	tab.m_bTab_CloseOneWin = TRUE;
+	EXPECT_EQ(kWinClose, FunctionForKey(kF4, kAlt)) << "現在のファイルのみ閉じる";
+	EXPECT_EQ(kWinClose, DefaultFunctionForKey(kF4, kAlt));
+	EXPECT_EQ(Text(u"グループを閉じる"), label(kGroupClose));
+	EXPECT_EQ(Text(u"閉じる\tCtrl+F4"), label(kWinClose)) << "最初に見つかるキー";
+
+	// まとめないとき：設定は関係ない
+	tab.m_bDispTabWndMultiWin = TRUE;
+	tab.m_bTab_CloseOneWin = FALSE;
+	EXPECT_EQ(kFileClose, FunctionForKey(kF4, kCtrl));
+	EXPECT_EQ(kWinClose, FunctionForKey(kF4, kAlt));
+	EXPECT_EQ(kWinClose, DefaultFunctionForKey(kF4, kAlt));
+
+	// 割り当てたキーは割り当てのほう（F4 単独は F_SPLIT_V）
+	EXPECT_NE(0, FunctionForKey(kF4, 0));
+	EXPECT_EQ(0, DefaultFunctionForKey(kF4, 0));
+}
