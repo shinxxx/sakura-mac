@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 /// 第 4 次全面重测で「保存しか確かめていない」設定の補测：設定を変えると App の動きが変わること。
-/// 期待値は原版 sakura_core の実装から取る（各テストのコメントに原版の場所）。原版と違う動きは XCTExpectFailure で記録する（直さない）。
+/// 期待値は原版 sakura_core の実装から取る（各テストのコメントに原版の場所）。見つけた原版との差 4 つは a8c0501 で直した（Retest4FixUITests も）。
 /// 核心库側の補测は macos/core/tests/test-mac-retest4.cpp ほか。
 final class FullRetest4BehaviorTests: XCTestCase {
     private var workDir: URL!
