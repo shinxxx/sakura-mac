@@ -153,6 +153,23 @@ final class FullRetest4Tests: XCTestCase {
         XCTAssertEqual(view.document.text, "abc")
     }
 
+    /// ダイアログの入力欄（フィールドエディター）では入力欄の方を取り消す（後ろの文書を取り消さない）
+    func testUndoCommandInTextFieldUndoesTheField() throws {
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 200, height: 60), styleMask: [.titled],
+                            backing: .buffered, defer: true)
+        panel.isReleasedWhenClosed = false
+        let text = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 60))
+        text.allowsUndo = true
+        panel.contentView?.addSubview(text)
+        XCTAssertTrue(text.responds(to: #selector(EditorTextView.undoCommand(_:))), "入力欄が受ける（編集ウィンドウまで届かない）")
+        XCTAssertTrue(text.responds(to: #selector(EditorTextView.redoCommand(_:))))
+        text.insertText("abc", replacementRange: NSRange(location: 0, length: 0))
+        text.undoCommand(nil)
+        XCTAssertEqual(text.string, "")
+        text.redoCommand(nil)
+        XCTAssertEqual(text.string, "abc")
+    }
+
     // MARK: - NG-4〜6 ダイアログの Return・Esc
 
     func testComboBoxReturnPressesDefaultButton() throws {

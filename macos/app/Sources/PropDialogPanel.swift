@@ -64,6 +64,19 @@ final class DialogTextView: NSTextView {
     }
 }
 
+/// 編集メニューの「元に戻す」「やり直し」（undoCommand・redoCommand）をダイアログの入力欄でも使えるようにする。
+/// 入力欄（フィールドエディター・NSTextView）が受けないと、動作は後ろの編集ウィンドウまで届いて文書の方を取り消してしまう
+/// （メニューの動作を undo:・redo: から変えたため。EditorTextView は NSTextView ではないので重ならない）
+extension NSTextView {
+    @objc func undoCommand(_ sender: Any?) {
+        if undoManager?.canUndo == true { undoManager?.undo() }
+    }
+
+    @objc func redoCommand(_ sender: Any?) {
+        if undoManager?.canRedo == true { undoManager?.redo() }
+    }
+}
+
 extension NSWindow {
     /// この窓口のモーダルなら終えて、窓口を隠す
     func endModalAndHide() {
