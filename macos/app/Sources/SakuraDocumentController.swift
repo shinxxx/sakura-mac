@@ -82,7 +82,7 @@ final class SakuraDocumentController: NSDocumentController {
         }
         // 第 72 步（差異表 28）：Finder・open コマンドから開くファイルは、設定により新しいウインドウ（新しいグループ）で開く
         // （原版 CControlTray の OpenNewEditor(..., m_bNewWindow)）
-        let external = Self.isExternalOpen && document(for: url) == nil && TabGroup.isGrouping && Ini.common.bool("bNewWindow")
+        let external = opensInNewGroup(url)
         if external { TabGroup.model.newGroupForNextWindow = true }
         let key = SakuraDocument.encodingKey(url)
         // 第 63 步：起動のときに Finder・open から開いたファイルにもコマンドライン引数の指定を使う（引数のファイルは LaunchOptions が使う）
@@ -101,6 +101,12 @@ final class SakuraDocumentController: NSDocumentController {
             }
             completionHandler(document, alreadyOpen, error)
         }
+    }
+
+    /// 第 72 步（差異表 28）：このファイルを新しいウインドウ（新しいグループ）で開くか（原版 CControlTray の OpenNewEditor(..., m_bNewWindow)）。
+    /// 外から開く、まだ開いていない、まとめて表示、共通設定『タブバー』の「外部から起動するときは新しいウインドウで開く」
+    func opensInNewGroup(_ url: URL) -> Bool {
+        Self.isExternalOpen && document(for: url) == nil && TabGroup.isGrouping && Ini.common.bool("bNewWindow")
     }
 
     /// 外（Finder・open コマンド・ほかの App）からの「書類を開く」の Apple イベントを処理中か。単体テストで差し替える
