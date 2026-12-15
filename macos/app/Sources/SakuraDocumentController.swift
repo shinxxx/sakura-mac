@@ -44,6 +44,9 @@ final class SakuraDocumentController: NSDocumentController {
         }
     }
 
+    /// 単体テスト用：新しい窓口に開く代わりに呼ぶ
+    var openInNewWindowHook: ((URL) -> Void)?
+
     /// 「開く」で選んだファイルを開く。origin は「開く」を選んだときの窓口の文書
     func openChosenFiles(_ urls: [URL], from origin: SakuraDocument?) {
         var reusable = origin
@@ -55,6 +58,7 @@ final class SakuraDocumentController: NSDocumentController {
                 document.showWindows()
                 continue
             }
+            if let hook = openInNewWindowHook { hook(url); continue }
             openDocument(withContentsOf: url, display: true) { [weak self] _, _, error in
                 guard let error else { return }
                 if (error as? CocoaError)?.code == .userCancelled { return }

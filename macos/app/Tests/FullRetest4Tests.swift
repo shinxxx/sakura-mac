@@ -7,7 +7,7 @@ import EditorBridge
 import XCTest
 
 /// 第 4 次全面重测で見つけた問題の単体テスト：
-/// 無題・未変更の窓口からの「開く」は同じ窓口に読む、「絵文字と記号」で選択した文字が消えない、
+/// 無題・未変更の窓口からの「開く」は同じ窓口に読む、「絵文字と記号」は選択した文字を未確定文字にして戻せる（消えていない）、
 /// 編集メニューの「元に戻す」「やり直し」の名前、ダイアログの Return（入力できるコンボボックス・読むだけの文字の表示）、
 /// ライセンス情報の Esc、長い行のあと行の先頭へ戻ると行番号が見える。
 final class FullRetest4Tests: XCTestCase {
@@ -50,8 +50,20 @@ final class FullRetest4Tests: XCTestCase {
 
     // MARK: - NG-1 開く
 
+    /// 単体テストの中では NSDocumentController.shared が SakuraDocumentController ではないことがある（LongOperationTests と同じく作る）
+    private func makeController() -> SakuraDocumentController {
+        let controller = (NSDocumentController.shared as? SakuraDocumentController) ?? SakuraDocumentController()
+        addTeardownBlock {
+            for document in controller.documents {
+                controller.removeDocument(document)
+                document.close()
+            }
+        }
+        return controller
+    }
+
     func testOpenLoadsIntoUnmodifiedUntitledWindow() throws {
-        let controller = try XCTUnwrap(NSDocumentController.shared as? SakuraDocumentController)
+        let controller = makeController()
         let url = workDir.appendingPathComponent("reuse.txt")
         try Data("reuse me\r\n".utf8).write(to: url)
         let blank = untitled()
@@ -65,40 +77,45 @@ final class FullRetest4Tests: XCTestCase {
     }
 
     func testOpenFromModifiedUntitledWindowKeepsIt() throws {
-        let controller = try XCTUnwrap(NSDocumentController.shared as? SakuraDocumentController)
+        let controller = makeController()
         let url = workDir.appendingPathComponent("other.txt")
         try Data("other\r\n".utf8).write(to: url)
         let edited = untitled()
         controller.addDocument(edited)
         try view(edited).insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
         XCTAssertFalse(edited.isAcceptLoad)
+        var newWindow: [URL] = []
+        controller.openInNewWindowHook = { newWindow.append($0) }
+        defer { controller.openInNewWindowHook = nil }
         controller.openChosenFiles([url], from: edited)
         XCTAssertNil(edited.fileURL, "変更した無題はそのまま")
         XCTAssertEqual(try view(edited).document.text, "x")
-        // 新しい窓口に開く（開き終わるのを待って閉じる）
-        let real = SakuraDocument.realFileURL(url)
-        let opened = expectation(for: NSPredicate { _, _ in controller.document(for: real) != nil }, evaluatedWith: nil)
-        wait(for: [opened], timeout: 10)
-        if let other = controller.document(for: real) as? SakuraDocument { documents.append(other) }
+        XCTAssertEqual(newWindow, [url], "新しい窓口に開く")
     }
 
     // MARK: - NG-2 絵文字と記号
 
-    func testEmptyReplacementOfSelectionKeepsText() throws {
+    /// 「絵文字と記号」（macOS の絵文字の候補）を開くと、選択した文字が未確定文字になる（setMarkedText で置き換え範囲＝選択範囲）。
+    /// 未確定文字は accessibilityValue（文書の文字）に入らないので、開いている間は界面测试から「消えた」ように見えた（NG-2 の原因）。
+    /// Esc・本文のクリックで閉じると同じ文字で確定して元どおり、絵文字を選ぶとその文字に置き換わる（TextEdit と同じ）
+    func testEmojiPaletteMarksSelectionAndRestoresIt() throws {
         let view = try view(untitled())
         view.insertText("Apple apple", replacementRange: NSRange(location: NSNotFound, length: 0))
         view.setSelection(from: EditorPosition(line: 0, column: 0), to: EditorPosition(line: 0, column: 5))
         let selected = view.selectedRange()
-        XCTAssertEqual(selected.length, 5)
-        // 「絵文字と記号」を開いたとき：空の文字で選択範囲を置き換える依頼
-        view.insertText("", replacementRange: selected)
-        XCTAssertEqual(view.document.text, "Apple apple", "空の確定で選択した文字は消えない")
-        view.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: selected)
-        XCTAssertEqual(view.document.text, "Apple apple", "空の未確定文字でも消えない")
+        XCTAssertEqual(selected, NSRange(location: 0, length: 5))
+        // 開いたとき（実際の呼び出しを記録して確かめた）
+        view.setMarkedText(NSAttributedString(string: "Apple"), selectedRange: NSRange(location: 0, length: 0), replacementRange: selected)
+        XCTAssertTrue(view.hasMarkedText())
+        XCTAssertEqual(view.markedRange(), NSRange(location: 0, length: 5))
+        // Esc・クリックで閉じたとき
+        view.insertText("Apple", replacementRange: NSRange(location: NSNotFound, length: 0))
         XCTAssertFalse(view.hasMarkedText())
-        XCTAssertEqual(view.selectedRange(), selected, "選択範囲もそのまま")
-        // 文字のある置き換えは今までどおり（絵文字を選んだとき）
-        view.insertText("🍎", replacementRange: selected)
+        XCTAssertEqual(view.document.text, "Apple apple", "閉じると元どおり")
+        // 絵文字を選んだとき
+        view.setSelection(from: EditorPosition(line: 0, column: 0), to: EditorPosition(line: 0, column: 5))
+        view.setMarkedText(NSAttributedString(string: "Apple"), selectedRange: NSRange(location: 0, length: 0), replacementRange: view.selectedRange())
+        view.insertText("🍎", replacementRange: NSRange(location: NSNotFound, length: 0))
         XCTAssertEqual(view.document.text, "🍎 apple")
     }
 

@@ -1490,6 +1490,47 @@ final class SakuraMacUITests: XCTestCase {
         }
     }
 
+    /// 第 4 次全面重测：キーワードを指定してタグジャンプ。キーワードを入力すると一覧が更新され（以前は更新されなかった）、
+    /// キーワードの欄で Return を押すと「ジャンプ」（原版 DEFPUSHBUTTON）。1 回だけ開く
+    func testKeywordTagJumpTypingAndReturn() throws {
+        let dir = try makeGrepFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try "!_TAG_FILE_SORTED\t1\t/sorted/\nTagTarget\tarea.txt\t3;\"\tf\nalpha\tarea.txt\t2;\"\tf\n".write(to: dir.appendingPathComponent("tags"), atomically: true, encoding: .utf8)
+        try "one\ntwo\nthree\n".write(to: dir.appendingPathComponent("area.txt"), atomically: true, encoding: .utf8)
+        // testDirectTagJump と同じく Grep の結果から a.txt を開き、ダイレクトタグジャンプで tags のフォルダーを読めるようにする
+        grep(in: app, key: "alpha", folder: dir.path)
+        XCTAssertTrue(waitFor(timeout: 10) { self.text.contains("\(dir.path)/a.txt(1,1)") }, "Grep の結果：\(text)")
+        let lines = normalizedText.components(separatedBy: "\n")
+        let target = try XCTUnwrap(lines.firstIndex { $0.hasPrefix("\(dir.path)/a.txt") })
+        key(XCUIKeyboardKey.upArrow.rawValue, .command)
+        for _ in 0..<target { key(XCUIKeyboardKey.downArrow.rawValue) }
+        key(XCUIKeyboardKey.return.rawValue)
+        let source = documentWindow(app, "a.txt")
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "a.txt")
+        let search = app.menuBars.menuBarItems["検索"]
+        search.click()
+        search.menuItems["ダイレクトタグジャンプ"].click()
+        let area = documentWindow(app, "area.txt")
+        XCTAssertTrue(area.waitForExistence(timeout: 10), "ダイレクトタグジャンプ")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(waitFor { !area.exists })
+        source.click()
+
+        search.click()
+        search.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'キーワードを指定してタグジャンプ'")).firstMatch.click()
+        let keyword = app.comboBoxes["IDC_KEYWORD"]
+        XCTAssertTrue(keyword.waitForExistence(timeout: 5), "タグジャンプの対話框")
+        keyword.click()
+        keyword.typeKey("a", modifierFlags: .command)
+        keyword.typeText("TagTarget")
+        let found = app.tables["IDC_LIST_TAGJUMP_table"].staticTexts["area.txt"]
+        XCTAssertTrue(found.waitForExistence(timeout: 5), "入力すると一覧が更新される")
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        XCTAssertTrue(area.waitForExistence(timeout: 10), "Return でジャンプ")
+        sleep(2)
+        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title BEGINSWITH 'area.txt'")).count, 1, "1 回だけ開く")
+    }
+
     /// 第 4 次全面重测：Grep の条件の欄で Return を押すと「検索」（原版 DEFPUSHBUTTON）
     func testGrepReturnRunsSearch() throws {
         let dir = try makeGrepFolder()

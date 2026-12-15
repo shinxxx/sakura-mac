@@ -4295,9 +4295,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         // 没有未确定文字时的空确定（例：日文输入法把「かな」键当作确定空文字）不删除选择范围（也不算命令）
         if text.isEmpty && !hasMarkedText() && replacementRange.location == NSNotFound && reconvertDeletion == nil { return }
-        // 第 4 次全面重测：「絵文字と記号」を開くと、選択範囲を空の文字で置き換える依頼が来て選択した文字が消えた。
-        // 空の文字で選択範囲そのものを置き換える依頼は何もしない（何も入力していない）
-        if text.isEmpty && isEmptyReplacementOfSelection(replacementRange) { return }
         // 第 65 步：選択範囲があるときの変換を空で確定（取り消し）：選択範囲はそのまま（原版は確定まで選択範囲を残す）
         if text.isEmpty && hasMarkedText() && selection != nil && replacementRange.location == NSNotFound && reconvertDeletion == nil {
             clearMarkedText()
@@ -4390,9 +4387,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             selectionAnchor = selection.from
             caret = selection.to
         }
-        // 第 4 次全面重测：空の未確定文字で選択範囲そのものを置き換える依頼（「絵文字と記号」を開いたとき）は何もしない
-        let markedLength = (string as? NSAttributedString)?.length ?? (Self.plainString(string) as NSString).length
-        if markedLength == 0 && isEmptyReplacementOfSelection(replacementRange) { return }
         // 重新转换等：输入法要求把文档里的一段换成未确定文字
         if replacementRange.location != NSNotFound {
             let from = position(ofOffset: documentOffset(fromVirtual: replacementRange.location))
@@ -4455,13 +4449,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 输入法要求确定：未确定文字照原样写进文档
-    /// 未確定文字も再変換もないときに、今の選択範囲（長さあり）と同じ範囲を置き換える依頼か
-    func isEmptyReplacementOfSelection(_ replacementRange: NSRange) -> Bool {
-        guard !hasMarkedText(), reconvertDeletion == nil,
-              replacementRange.location != NSNotFound, replacementRange.length > 0 else { return false }
-        return replacementRange == selectedRange()
-    }
-
     func unmarkText() {
         guard hasMarkedText() else { return }
         let text = markedText.string

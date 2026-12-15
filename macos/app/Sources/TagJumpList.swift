@@ -159,6 +159,21 @@ final class TagJumpListDialogController: NSObject, NSWindowDelegate, NSComboBoxD
         startTimer(Self.timerDelay)	// 原版 OnCbnSelChange
     }
 
+    // 第 4 次全面重测：キーワードのコンボボックスの delegate をここにしているので、PropPage が受けるはずの通知を渡す。
+    // 渡していなかったため、キーワードを入力しても一覧が更新されなかった（原版 OnCbnEditChange → タイマー）、
+    // 一覧を開いているときの Return の見分け（PropPage.comboListOpen）もできなかった
+    func controlTextDidChange(_ notification: Notification) {
+        page.controlTextDidChange(notification)
+    }
+
+    func comboBoxWillPopUp(_ notification: Notification) {
+        page.comboBoxWillPopUp(notification)
+    }
+
+    func comboBoxWillDismiss(_ notification: Notification) {
+        page.comboBoxWillDismiss(notification)
+    }
+
     /// 一覧の更新（原版 OnTimer → FindNext(true)）
     func findNow() {
         stopTimer()
