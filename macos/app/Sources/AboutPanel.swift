@@ -179,7 +179,7 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         urlButton.isBordered = false
         urlButton.contentTintColor = .linkColor
 
-        let scroll = NSTextView.scrollableTextView()
+        let scroll = DialogTextView.makeScrollable()	// Return で OK（原版 DEFPUSHBUTTON）
         if let text = scroll.documentView as? NSTextView {
             text.string = Self.descriptionText
             text.isEditable = false

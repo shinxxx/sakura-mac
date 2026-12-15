@@ -34,6 +34,39 @@ final class SakuraDocumentController: NSDocumentController {
         }
     }
 
+    /// 第 4 次全面重测：「開く」（F_FILEOPEN）。今の窓口が無題で未変更なら、選んだファイル（最初の 1 つ）をその窓口に読む
+    /// （原版 CLoadAgent::OnCheckLoad・CEditDoc::IsAcceptLoad。ドロップ・マクロ FileOpen と同じ）。ほかは新しい窓口
+    override func openDocument(_ sender: Any?) {
+        let origin = currentDocument as? SakuraDocument
+        beginOpenPanel { [weak self] urls in
+            guard let self, let urls else { return }
+            self.openChosenFiles(urls, from: origin)
+        }
+    }
+
+    /// 単体テスト用：新しい窓口に開く代わりに呼ぶ
+    var openInNewWindowHook: ((URL) -> Void)?
+
+    /// 「開く」で選んだファイルを開く。origin は「開く」を選んだときの窓口の文書
+    func openChosenFiles(_ urls: [URL], from origin: SakuraDocument?) {
+        var reusable = origin
+        for url in urls {
+            if let document = reusable, documents.contains(document), document.isAcceptLoad,
+               self.document(for: SakuraDocument.realFileURL(url)) == nil {
+                reusable = nil
+                document.replace(with: url)
+                document.showWindows()
+                continue
+            }
+            if let hook = openInNewWindowHook { hook(url); continue }
+            openDocument(withContentsOf: url, display: true) { [weak self] _, _, error in
+                guard let error else { return }
+                if (error as? CocoaError)?.code == .userCancelled { return }
+                self?.presentError(error)
+            }
+        }
+    }
+
     /// 打开以后（已经打开的文件只是显示出来）去掉指定的编码，之后从别处打开时自动识别
     override func openDocument(withContentsOf url: URL, display displayDocument: Bool,
                                completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {

@@ -1448,7 +1448,8 @@ final class SakuraMacUITests: XCTestCase {
     }
 
     /// 検索 > Grep… の対話框に入れて「検索」
-    private func grep(in app: XCUIApplication, key: String, folder: String) {
+    /// byReturn：「検索」を押す代わりに条件の欄で Return（原版 DEFPUSHBUTTON）
+    private func grep(in app: XCUIApplication, key: String, folder: String, byReturn: Bool = false) {
         let menu = app.menuBars.menuBarItems["検索"]
         menu.click()
         menu.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'Grep' AND NOT (title CONTAINS '置換')")).firstMatch.click()
@@ -1481,7 +1482,106 @@ final class SakuraMacUITests: XCTestCase {
         }
         let sub = dialog.checkBoxes["IDC_CHK_SUBFOLDER"]
         if (sub.value as? Int) != 1 { sub.click() }
-        dialog.buttons["IDOK"].click()
+        if byReturn {
+            dialog.comboBoxes["IDC_COMBO_TEXT"].click()
+            app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        } else {
+            dialog.buttons["IDOK"].click()
+        }
+    }
+
+    /// 第 4 次全面重测：キーワードを指定してタグジャンプ。キーワードを入力すると一覧が更新され（以前は更新されなかった）、
+    /// キーワードの欄で Return を押すと「ジャンプ」（原版 DEFPUSHBUTTON）。1 回だけ開く
+    func testKeywordTagJumpTypingAndReturn() throws {
+        let dir = try makeGrepFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try "!_TAG_FILE_SORTED\t1\t/sorted/\nTagTarget\tarea.txt\t3;\"\tf\nalpha\tarea.txt\t2;\"\tf\n".write(to: dir.appendingPathComponent("tags"), atomically: true, encoding: .utf8)
+        try "one\ntwo\nthree\n".write(to: dir.appendingPathComponent("area.txt"), atomically: true, encoding: .utf8)
+        // testDirectTagJump と同じく Grep の結果から a.txt を開き、ダイレクトタグジャンプで tags のフォルダーを読めるようにする
+        grep(in: app, key: "alpha", folder: dir.path)
+        XCTAssertTrue(waitFor(timeout: 10) { self.text.contains("\(dir.path)/a.txt(1,1)") }, "Grep の結果：\(text)")
+        let lines = normalizedText.components(separatedBy: "\n")
+        let target = try XCTUnwrap(lines.firstIndex { $0.hasPrefix("\(dir.path)/a.txt") })
+        key(XCUIKeyboardKey.upArrow.rawValue, .command)
+        for _ in 0..<target { key(XCUIKeyboardKey.downArrow.rawValue) }
+        key(XCUIKeyboardKey.return.rawValue)
+        let source = documentWindow(app, "a.txt")
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "a.txt")
+        let search = app.menuBars.menuBarItems["検索"]
+        search.click()
+        search.menuItems["ダイレクトタグジャンプ"].click()
+        let area = documentWindow(app, "area.txt")
+        XCTAssertTrue(area.waitForExistence(timeout: 10), "ダイレクトタグジャンプ")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(waitFor { !area.exists })
+        source.click()
+
+        search.click()
+        search.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'キーワードを指定してタグジャンプ'")).firstMatch.click()
+        let keyword = app.comboBoxes["IDC_KEYWORD"]
+        XCTAssertTrue(keyword.waitForExistence(timeout: 5), "タグジャンプの対話框")
+        keyword.click()
+        keyword.typeKey("a", modifierFlags: .command)
+        keyword.typeText("TagTarget")
+        let found = app.tables["IDC_LIST_TAGJUMP_table"].staticTexts["area.txt"]
+        XCTAssertTrue(found.waitForExistence(timeout: 5), "入力すると一覧が更新される")
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        XCTAssertTrue(area.waitForExistence(timeout: 10), "Return でジャンプ")
+        sleep(2)
+        XCTAssertEqual(app.windows.matching(NSPredicate(format: "title BEGINSWITH 'area.txt'")).count, 1, "1 回だけ開く")
+    }
+
+    /// 第 4 次全面重测：Grep の条件の欄で Return を押すと「検索」（原版 DEFPUSHBUTTON）
+    func testGrepReturnRunsSearch() throws {
+        let dir = try makeGrepFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        grep(in: app, key: "HIT", folder: dir.path, byReturn: true)
+        XCTAssertTrue(waitFor(timeout: 10) { self.text.contains("個が検索されました。") }, "Return で Grep：\(text)")
+        XCTAssertFalse(app.dialogs["Grep"].exists, "対話框は閉じる")
+    }
+
+    /// 第 4 次全面重测：バージョン情報・ファイルのプロパティは開いてすぐ Return で閉じる（原版 DEFPUSHBUTTON OK・閉じる）、
+    /// ライセンス情報は Esc でも閉じる
+    func testReturnAndEscCloseInfoDialogs() {
+        let help = app.menuBars.menuBarItems["ヘルプ"]
+        help.click()
+        help.menuItems["バージョン情報"].click()
+        let author = app.staticTexts["原作者: たけ(竹パンダ) さん"]
+        XCTAssertTrue(author.waitForExistence(timeout: 5))
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        XCTAssertTrue(waitFor { !author.exists }, "バージョン情報：Return で閉じる")
+
+        help.click()
+        help.menuItems["バージョン情報"].click()
+        XCTAssertTrue(app.buttons["showLicenses"].waitForExistence(timeout: 5))
+        app.buttons["showLicenses"].click()
+        let licenses = app.windows["licenses"]
+        XCTAssertTrue(licenses.waitForExistence(timeout: 5))
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        XCTAssertTrue(waitFor { !licenses.exists }, "ライセンス情報：Esc で閉じる")
+        if app.buttons["aboutOK"].exists { app.buttons["aboutOK"].click() }
+
+        let file = app.menuBars.menuBarItems["ファイル"]
+        file.click()
+        file.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'ファイルのプロパティ'")).firstMatch.click()
+        let property = app.textViews["FilePropertyText"]
+        XCTAssertTrue(property.waitForExistence(timeout: 5), "ファイルのプロパティ")
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        XCTAssertTrue(waitFor { !property.exists }, "ファイルのプロパティ：Return で閉じる")
+    }
+
+    /// 第 4 次全面重测：編集メニューは「元に戻す」「やり直し」（macOS が「取り消す」「やり直す」に書き換えない）、
+    /// 長い行のあと Enter で行の先頭へ戻ると行番号が見える（截图で確かめる）
+    func testUndoMenuNamesAndLineNumbersAfterLongLine() {
+        editor.typeText(String(repeating: "abcdefghij", count: 30))
+        let edit = app.menuBars.menuBarItems["編集"]
+        edit.click()
+        let titles = edit.menuItems.allElementsBoundByIndex.prefix(3).map(\.title)
+        XCTAssertTrue(titles.first?.hasPrefix("元に戻す") == true, "編集メニューの先頭：\(titles)")
+        XCTAssertTrue(titles.dropFirst().first?.hasPrefix("やり直し") == true, "\(titles)")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        editor.typeText("\rshort")
+        keepScreenshot(app.windows.firstMatch, "retest4-long-line-then-newline")
     }
 
     /// Grep：結果が編集窓口に出て、タイトルは条件。結果の行で Enter（タグジャンプ）するとそのファイルのその行に移る。
