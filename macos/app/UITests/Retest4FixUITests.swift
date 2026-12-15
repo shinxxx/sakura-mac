@@ -66,6 +66,49 @@ final class Retest4FixUITests: XCTestCase {
         XCTAssertGreaterThan(shownTop, hiddenTop, "ルーラーを表示するとその分さらに下がる")
     }
 
+    /// 色だけ変えたとき（タイプ別設定 カラー で背景色を変えて OK）：隙間・行番号の帯が古い色のまま残らない。
+    /// 「選択範囲」の背景色で「背景色統一」（全部チェック）→ OK。隙間の色が本文・行番号の新しい背景色と同じになる
+    func testRulerGapFollowsColorChange() {
+        for shown in [true, false] {
+            launch(["Common/nRulerBottomSpace=20", "Types(.txt)/C[RUL]#0=\(shown ? 1 : 0)"])
+            let editor = app.textViews["editor"].firstMatch
+            let settings = app.menuBars.menuBarItems["設定"]
+            settings.click()
+            settings.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'タイプ別設定' AND NOT (title CONTAINS '一覧')")).firstMatch.click()
+            let dialog = app.windows["TypeSettings"]
+            XCTAssertTrue(dialog.waitForExistence(timeout: 5))
+            dialog.staticTexts["TypeSettingsPage_カラー"].click()
+            let table = dialog.tables["IDC_LIST_COLORS_table"]
+            XCTAssertTrue(table.waitForExistence(timeout: 2))
+            table.staticTexts["選択範囲"].click()
+            dialog.buttons["IDC_BUTTON_SAMEBKCOLOR"].click()
+            let selectAll = app.buttons["IDC_BUTTON_SELALL"].firstMatch
+            XCTAssertTrue(selectAll.waitForExistence(timeout: 3), "背景色統一")
+            selectAll.click()
+            app.buttons["IDOK"].firstMatch.click()
+            dialog.buttons["TypeSettingsOK"].click()
+            XCTAssertFalse(dialog.waitForExistence(timeout: 1))
+            sleep(1)
+            let name = "1-gap-after-color-change-ruler-\(shown ? "shown" : "hidden")"
+            shot(window, name)
+            // 隙間（本文の上 5 点）と、本文の下の空き（下から 5 点）を、行番号の帯・本文の所で比べる
+            let screen = XCUIScreen.main.screenshot()
+            guard let cg = screen.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                  let rep = Optional(NSBitmapImageRep(cgImage: cg)) else { return XCTFail("截图") }
+            let scale = CGFloat(cg.width) / (NSScreen.screens.first?.frame.width ?? screen.image.size.width)
+            func color(_ x: CGFloat, _ y: CGFloat) -> NSColor? { rep.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB) }
+            func same(_ a: NSColor?, _ b: NSColor?) -> Bool {
+                guard let a, let b else { return false }
+                return abs(a.redComponent - b.redComponent) < 0.03 && abs(a.greenComponent - b.greenComponent) < 0.03 && abs(a.blueComponent - b.blueComponent) < 0.03
+            }
+            let gapY = editor.frame.minY - 5, bottomY = editor.frame.maxY - 5
+            for x in [editor.frame.minX + 4, editor.frame.minX + 300] {
+                XCTAssertTrue(same(color(x, gapY), color(x, bottomY)),
+                              "\(name) x=\(x)：隙間 \(String(describing: color(x, gapY))) ／ 下 \(String(describing: color(x, bottomY)))")
+            }
+        }
+    }
+
     // MARK: - ③ 行番号区切り 0 なし・1 縦線・2 任意の文字（原版 CTextDrawer.cpp:481-510）
 
     func testLineNumberSeparator() {

@@ -110,6 +110,50 @@ final class FullRetest4BehaviorTests: XCTestCase {
         XCTAssertTrue(near(color(view.gutterWidth / 2), gutterBack), "行番号の背景色 \(String(describing: color(view.gutterWidth / 2)))")
     }
 
+    /// 色だけ変えたとき（タイプ別設定 カラー で行番号・テキストの背景色を変えて OK）：ルーラーの行番号の帯・隙間も描き直す。
+    /// 原版は PM_CHANGESETTING_TYPE で全体を再描画する（CEditWnd::OnChangeSetting → RedrawAllViews）
+    func testRulerGapRedrawsWhenColorsChange() throws {
+        set("10", key: "nRulerBottomSpace")
+        let section = typeSection("txt")
+        let original = EditorCore.commonSetting(section: section, key: "C[RUL]") ?? "1,0,000000,ffffff,0"
+        for shown in [true, false] {
+            set((shown ? "1" : "0") + original.drop(while: { $0 != "," }), section: section, key: "C[RUL]")
+            let (_, view) = try open(write("ruler-color-\(shown).txt", "abc\n"))
+            let scrollView = try XCTUnwrap(view.enclosingScrollView as? EditorPaneScrollView)
+            XCTAssertEqual(scrollView.isRulerVisible, shown)
+            let ruler = try XCTUnwrap(view.rulerView)
+            view.window?.displayIfNeeded()
+            for key in ["C[LNO]", "C[TXT]"] {
+                let value = EditorCore.commonSetting(section: section, key: key) ?? "1,0,000000,ffffff,0"
+                var fields = value.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+                fields[3] = fields[3] == "00ff00" ? "ff00ff" : "00ff00"
+                set(fields.joined(separator: ","), section: section, key: key)
+                let before = ruler.fullInvalidationCount
+                NotificationCenter.default.post(name: TypeSettingsWindowController.didChangeNotification, object: nil,
+                                                userInfo: ["index": view.document.typeIndex])
+                XCTAssertGreaterThan(ruler.fullInvalidationCount, before, "\(key) の背景色を変えたら描き直す（ルーラー\(shown ? "あり" : "なし")）")
+                view.window?.displayIfNeeded()
+            }
+        }
+    }
+
+    /// ルーラーなし（隙間だけ）でも、行番号の桁が増えて行番号の帯が広がったら隙間を描き直す（999 行 → 1000 行）
+    func testRulerGapFollowsLineNumberWidth() throws {
+        set("10", key: "nRulerBottomSpace")
+        let section = typeSection("txt")
+        let original = EditorCore.commonSetting(section: section, key: "C[RUL]") ?? "1,0,000000,ffffff,0"
+        set("0" + original.drop(while: { $0 != "," }), section: section, key: "C[RUL]")
+        let (_, view) = try open(write("ruler-width.txt", String(repeating: "x\n", count: 998) + "x"))
+        let ruler = try XCTUnwrap(view.rulerView)
+        view.window?.displayIfNeeded()
+        let width = view.gutterWidth, before = ruler.fullInvalidationCount
+        view.setCaret(EditorPosition(line: 998, column: 1))
+        view.window?.makeFirstResponder(view)
+        for _ in 0..<3 { view.insertNewline(nil) }
+        XCTAssertGreaterThan(view.gutterWidth, width, "1000 行で行番号の帯が広がる")
+        XCTAssertGreaterThan(ruler.fullInvalidationCount, before, "隙間の行番号の帯も描き直す")
+    }
+
     // MARK: - P0083 編集「矩形選択の移動で選択をロックする」
 
     /// 原版 CViewCommander::Sub_BoxSelectLock：(矩形選択)カーソル移動の始めに Command_BEGIN_BOXSELECT(m_bBoxSelectLock)。
