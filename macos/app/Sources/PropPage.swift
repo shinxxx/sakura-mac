@@ -557,6 +557,30 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
         guard let id = sender.identifier?.rawValue else { return }
         if let button = sender as? NSButton, isRadio(button), button.state == .on { uncheckSiblings(of: button) }
         onChange?(id)
+        // 第 4 次全面重测：入力できるコンボボックスで Return を押すと動作（ここ）が呼ばれるだけで、既定のボタンに届かない。
+        // 原版は Return で DEFPUSHBUTTON（Grep の「検索」等）。一覧を開いているときの Return は項目を選ぶだけ（原版も同じ）
+        if let box = sender as? NSComboBox, Self.returnPressesDefault(event: NSApp.currentEvent, listWasOpen: comboListOpen.contains(id)) {
+            if let cell = box.window?.defaultButtonCell {
+                cell.performClick(box)
+            } else if let ok = controls["IDOK"] as? NSButton, ok.keyEquivalent == "\r" {
+                ok.performClick(box)
+            }
+        }
+    }
+
+    /// 一覧を開いているコンボボックス（Return が項目を選ぶだけのときを見分ける）
+    private var comboListOpen: Set<String> = []
+
+    /// コンボボックスの動作が Return・Enter で呼ばれ、一覧を開いていなければ既定のボタンを押す
+    static func returnPressesDefault(event: NSEvent?, listWasOpen: Bool) -> Bool {
+        guard let event, event.type == .keyDown, !listWasOpen else { return false }
+        return event.keyCode == 36 || event.keyCode == 76
+    }
+
+    func comboBoxWillDismiss(_ notification: Notification) {
+        guard let box = notification.object as? NSComboBox, let id = box.identifier?.rawValue else { return }
+        // 閉じた直後の動作（同じ Return）まで「開いていた」とする
+        DispatchQueue.main.async { [weak self] in self?.comboListOpen.remove(id) }
     }
 
     @objc private func pushButtonClicked(_ sender: NSView) {
@@ -893,6 +917,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
 
     func comboBoxWillPopUp(_ notification: Notification) {
         guard let box = notification.object as? NSComboBox, let id = box.identifier?.rawValue else { return }
+        comboListOpen.insert(id)
         onDropDown?(id)
     }
 }

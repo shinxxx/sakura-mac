@@ -2855,7 +2855,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         // 横は今までどおり
-        var target = Self.lineAlignedOrigin(for: rect, visible: visibleRect, bounds: bounds.size, lineHeight: lineHeight)
+        var target = Self.lineAlignedOrigin(for: rect, visible: visibleRect, bounds: bounds.size, lineHeight: lineHeight,
+                                            leftSnap: textOriginX)
         let top = topVisibleRow
         let newTop = Self.caretScrollTop(caretRow: caretLayout.line, top: top, viewRows: viewRowCount,
                                          lineCount: document.layoutLineCount, marginRate: caretMarginRate)
@@ -2920,16 +2921,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             scrollToVisible(rect)
             return
         }
-        let target = Self.lineAlignedOrigin(for: rect, visible: visible, bounds: bounds.size, lineHeight: lineHeight)
+        let target = Self.lineAlignedOrigin(for: rect, visible: visible, bounds: bounds.size, lineHeight: lineHeight, leftSnap: textOriginX)
         if target != visible.origin { scroll(target) }
     }
 
     /// rect が見える表示の左上（単体テスト用に分けた）。縦は rect の上が見えていなければ rect の上の行が先頭、
     /// 下が見えていなければ rect の下が入るいちばん上の行が先頭。行 k の先頭の位置は k × 行の高さ
-    static func lineAlignedOrigin(for rect: NSRect, visible: NSRect, bounds: NSSize, lineHeight: CGFloat) -> NSPoint {
+    /// 第 4 次全面重测：左へ戻るとき、本文の左端（leftSnap＝行番号の右）が見えるところまで戻るなら行番号も見えるように 0 まで戻る
+    /// （長い行を入力して Enter・Home を押すと行番号が隠れたままだった。原版は行番号が横スクロールしないのでいつも見える）
+    static func lineAlignedOrigin(for rect: NSRect, visible: NSRect, bounds: NSSize, lineHeight: CGFloat,
+                                  leftSnap: CGFloat = 0) -> NSPoint {
         var x = visible.minX, y = visible.minY
         if rect.width > visible.width || rect.minX < visible.minX {
-            x = rect.minX
+            x = rect.minX <= leftSnap ? 0 : rect.minX
         } else if rect.maxX > visible.maxX {
             x = rect.maxX - visible.width
         }
@@ -4189,6 +4193,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     // 編集 > 元に戻す / やり直し（F_UNDO / F_REDO）
+    // 第 4 次全面重测：メニューの動作は undoCommand・redoCommand。動作が undo:・redo: の項目は AppKit が名前を
+    // 「取り消す」「やり直す」に書き換えてしまう（原版は「元に戻す(U)」「やり直し(R)」）。undo:・redo: はキーの既定の動き用に残す
+    @objc func undoCommand(_ sender: Any?) { undo(sender) }
+    @objc func redoCommand(_ sender: Any?) { redo(sender) }
+
     @objc func undo(_ sender: Any?) {
         guard !hasMarkedText(), document.canUndo else { return }
         var moved = EditorPosition()
@@ -4244,8 +4253,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return !hasMarkedText()
         // 第 70 步（差異表 32）：ファイル名がない（無題）ときは使えない（原版 IsFuncEnable F_COPYPATH・F_COPYFNAME・F_COPYDIRPATH：IsValidPath）
         case #selector(copyPathCommand(_:)): return !document.path.isEmpty
-        case #selector(undo(_:)): return !hasMarkedText() && document.canUndo
-        case #selector(redo(_:)): return !hasMarkedText() && document.canRedo
+        case #selector(undo(_:)), #selector(undoCommand(_:)): return !hasMarkedText() && document.canUndo
+        case #selector(redo(_:)), #selector(redoCommand(_:)): return !hasMarkedText() && document.canRedo
         // 折り返し方法：现在的方法打勾（原版 IsFuncChecked）
         case #selector(wrapNone(_:)):
             menuItem.state = settings.wrapMethod == .none ? .on : .off
@@ -4286,6 +4295,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         // 没有未确定文字时的空确定（例：日文输入法把「かな」键当作确定空文字）不删除选择范围（也不算命令）
         if text.isEmpty && !hasMarkedText() && replacementRange.location == NSNotFound && reconvertDeletion == nil { return }
+        // 第 4 次全面重测：「絵文字と記号」を開くと、選択範囲を空の文字で置き換える依頼が来て選択した文字が消えた。
+        // 空の文字で選択範囲そのものを置き換える依頼は何もしない（何も入力していない）
+        if text.isEmpty && isEmptyReplacementOfSelection(replacementRange) { return }
         // 第 65 步：選択範囲があるときの変換を空で確定（取り消し）：選択範囲はそのまま（原版は確定まで選択範囲を残す）
         if text.isEmpty && hasMarkedText() && selection != nil && replacementRange.location == NSNotFound && reconvertDeletion == nil {
             clearMarkedText()
@@ -4378,6 +4390,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             selectionAnchor = selection.from
             caret = selection.to
         }
+        // 第 4 次全面重测：空の未確定文字で選択範囲そのものを置き換える依頼（「絵文字と記号」を開いたとき）は何もしない
+        let markedLength = (string as? NSAttributedString)?.length ?? (Self.plainString(string) as NSString).length
+        if markedLength == 0 && isEmptyReplacementOfSelection(replacementRange) { return }
         // 重新转换等：输入法要求把文档里的一段换成未确定文字
         if replacementRange.location != NSNotFound {
             let from = position(ofOffset: documentOffset(fromVirtual: replacementRange.location))
@@ -4440,6 +4455,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 输入法要求确定：未确定文字照原样写进文档
+    /// 未確定文字も再変換もないときに、今の選択範囲（長さあり）と同じ範囲を置き換える依頼か
+    func isEmptyReplacementOfSelection(_ replacementRange: NSRange) -> Bool {
+        guard !hasMarkedText(), reconvertDeletion == nil,
+              replacementRange.location != NSNotFound, replacementRange.length > 0 else { return false }
+        return replacementRange == selectedRange()
+    }
+
     func unmarkText() {
         guard hasMarkedText() else { return }
         let text = markedText.string

@@ -226,7 +226,7 @@ final class FilePropertyDialog: NSObject, NSWindowDelegate {
         let scroll = NSScrollView(frame: frame)
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
-        textView = NSTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))
+        textView = DialogTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))	// Return で 閉じる（原版 IDOK）
         textView.isEditable = false
         textView.isSelectable = true
         textView.font = PropPage.font

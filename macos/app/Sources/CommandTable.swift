@@ -42,8 +42,8 @@ enum CommandTable {
         30195: #selector(NSApplication.terminate(_:)),				// F_EXITALL サクラエディタの全終了
 
         // 編集（第 25、28、29 步）
-        30210: #selector(EditorTextView.undo(_:)),					// F_UNDO
-        30211: #selector(EditorTextView.redo(_:)),					// F_REDO
+        30210: #selector(EditorTextView.undoCommand(_:)),					// F_UNDO
+        30211: #selector(EditorTextView.redoCommand(_:)),					// F_REDO
         30601: #selector(EditorTextView.cut(_:)),					// F_CUT
         30602: #selector(EditorTextView.copy(_:)),					// F_COPY
         30604: #selector(EditorTextView.paste(_:)),					// F_PASTE

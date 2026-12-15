@@ -31,6 +31,39 @@ extension PropPage {
     }
 }
 
+/// ダイアログの中の読むだけの文字の表示（バージョン情報・ライセンス情報・ファイルのプロパティ）。
+/// 第 4 次全面重测：NSTextView は Return・Esc を自分で受けてしまい、既定のボタン（原版 DEFPUSHBUTTON）・取消に届かない。
+/// 窓口のボタンのキー（Return・Esc）に先に渡す
+final class DialogTextView: NSTextView {
+    /// Return・Enter・Esc（修飾キーなし）
+    static func isDialogKey(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown,
+              event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        return event.keyCode == 36 || event.keyCode == 76 || event.keyCode == 53
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if Self.isDialogKey(event), !isEditable, window?.performKeyEquivalent(with: event) == true { return }
+        super.keyDown(with: event)
+    }
+
+    /// NSTextView.scrollableTextView() と同じ形（縦スクロール、幅は表示に合わせる）
+    static func makeScrollable() -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = true
+        let text = DialogTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))
+        text.minSize = .zero
+        text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        text.isVerticallyResizable = true
+        text.isHorizontallyResizable = false
+        text.autoresizingMask = [.width]
+        text.textContainer?.widthTracksTextView = true
+        scroll.documentView = text
+        return scroll
+    }
+}
+
 extension NSWindow {
     /// この窓口のモーダルなら終えて、窓口を隠す
     func endModalAndHide() {

@@ -220,7 +220,7 @@ final class LicenseWindowController: NSObject, NSWindowDelegate, NSTableViewData
         listScroll.borderType = .bezelBorder
         listScroll.translatesAutoresizingMaskIntoConstraints = false
 
-        let textScroll = NSTextView.scrollableTextView()
+        let textScroll = DialogTextView.makeScrollable()
         textScroll.borderType = .bezelBorder
         textScroll.translatesAutoresizingMaskIntoConstraints = false
         let text = textScroll.documentView as? NSTextView
@@ -235,7 +235,17 @@ final class LicenseWindowController: NSObject, NSWindowDelegate, NSTableViewData
         ok.setAccessibilityIdentifier("licensesOK")
         ok.translatesAutoresizingMaskIntoConstraints = false
 
+        // 第 4 次全面重测：Esc でも閉じる（ほかのダイアログと同じ）。見えない大きさ 0 のボタンに Esc を割り当てる
+        let escape = NSButton(title: "", target: self, action: #selector(closeWindow(_:)))
+        escape.keyEquivalent = "\u{1b}"
+        escape.isBordered = false
+        escape.refusesFirstResponder = true
+        escape.frame = .zero
+        escape.setAccessibilityElement(false)
+        escape.identifier = NSUserInterfaceItemIdentifier("licensesEscape")
+
         let content = NSView()
+        content.addSubview(escape)
         content.addSubview(listScroll)
         content.addSubview(textScroll)
         content.addSubview(ok)
