@@ -2390,18 +2390,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 44 步：ブックマーク（DIFF）の行は「ブックマーク」の色（Bookmark.swift の lineNumberColor）。
     /// 行番号を表示しないときも左の 8 点をその背景色で塗る（原版 DispLineNumber の「行番号エリアの背景描画」）
     /// 行番号の文字と、位置を決める桁数（原版 CTextDrawer::DispLineNumber の szLineNum・nLineNumCols）。
-    /// 全面重测 4 の差 ③：行番号区切り 0=なし 1=縦線 2=任意。任意の文字は番号のすぐ後ろに付け、位置は区切りを含めない桁数で決める
-    /// （2010.08.17 Moca）。改行単位のとき折り返し行は " "。行番号の幅は区切りで変わらない（原版も同じ）
+    /// 全面重测 4 の差 ③：行番号区切り 0=なし 1=縦線 2=任意。
+    /// 任意の文字は、原版 v2.4.3 では画面に出ない：szLineNum の後ろに付けるが、ExtTextOut に渡す文字数 nLineCols は
+    /// 付ける前の番号の桁数のまま（2010.08.17 Moca の「位置決定に行番号区切りは含めない」）。だから「任意」は縦線も文字もない。
+    /// Mac 版も原版に合わせて描かない。改行単位のとき折り返し行は " "。行番号の幅は区切りで変わらない（原版も同じ）
     func lineNumberText(_ current: Row, row r: Int) -> (text: String, columns: Int) {
-        var number: String
+        let number: String
         if settings.lineNumberPerLogicalLine {
             number = current.start.column == 0 ? String(current.start.line + 1) : " "
         } else {
             number = String(r + 1)
         }
-        let columns = number.count
-        if settings.lineTermType == 2, let scalar = UnicodeScalar(settings.lineTermChar) { number.append(Character(scalar)) }
-        return (number, columns)
+        return (number, number.count)
     }
 
     private func drawLineNumber(_ current: Row, row r: Int, top: CGFloat, rowBack: UInt32) {
