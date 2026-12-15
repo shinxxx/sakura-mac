@@ -1034,3 +1034,29 @@ TEST(MacPoolResourceTest, BulkScopeGivesDistinctNodesAndReturnsTheRest)
 		EXPECT_TRUE(all.count(d) == 0 && later.count(d) == 0);
 	}
 }
+
+// 第 4 次全面重测の補测（P0192 タイプ別 スクリーン「折り返し行インデント」）：原版 CLayoutMgr::SetLayoutInfo の m_nIndentLayout
+// 0 なし（getIndentOffset_Normal）、1 tx2x（getIndentOffset_Tx2x：前の行の最後の TAB の後ろ）、2 論理行先頭（getIndentOffset_LeftSpace：行頭の空白の後ろ）
+TEST_F(MacLayoutTest, WrapIndentFollowsIndentLayout)
+{
+	const auto indents = [&](const Text& text) {
+		SetText(text);
+		std::vector<std::int32_t> v;
+		for (std::int32_t i = 0; i < m_doc->LayoutLineCount(); i++) v.push_back(m_doc->GetLayoutLine(i).indent);
+		return v;
+	};
+	m_type.m_nIndentLayout = 0;
+	ApplyType();
+	EXPECT_EQ(0, indents(u"a\tbcdefghijkl")[1]);
+	EXPECT_EQ(0, indents(u"  abcdefghijklmn")[1]);
+
+	m_type.m_nIndentLayout = 1;
+	ApplyType();
+	EXPECT_EQ(4 * kHan, indents(u"a\tbcdefghijkl")[1]) << "TAB の後ろ（4 桁）";
+	EXPECT_EQ(0, indents(u"  abcdefghijklmn")[1]) << "TAB がなければ字下げしない";
+
+	m_type.m_nIndentLayout = 2;
+	ApplyType();
+	EXPECT_EQ(2 * kHan, indents(u"  abcdefghijklmn")[1]) << "行頭の空白の後ろ（2 桁）";
+	EXPECT_EQ(0, indents(u"a\tbcdefghijkl")[1]) << "行頭に空白がなければ字下げしない";
+}
