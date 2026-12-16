@@ -145,8 +145,11 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         LicenseWindowController.shared.show()
     }
 
+    /// URL を開く（既定のブラウザー。測試モードではブラウザーを開かずに記録する：UITesting.prepare）
+    static var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
     @objc private func openProjectURL(_ sender: Any?) {
-        NSWorkspace.shared.open(Self.projectURL)
+        Self.openURL(Self.projectURL)
     }
 
     func windowWillClose(_ notification: Notification) {

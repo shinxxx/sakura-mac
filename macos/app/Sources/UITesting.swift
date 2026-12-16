@@ -48,6 +48,8 @@ enum UITesting {
 
     /// 测试专用剪贴板的名字（测试那边也用这个名字读写）
     static let pasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting")
+    /// 測試モードで「開こうとした URL」を書く剪贴板の名字（AboutPanel.openURL）
+    static let openedURLPasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting.openedURL")
 
     /// 启动核心库之前调用
     static func prepare() {
@@ -58,6 +60,18 @@ enum UITesting {
         setenv("HOME", home.path, 1)
         Self.home = home
         EditorTextView.defaultPasteboard = NSPasteboard(name: pasteboardName)
+        // アウトライン・ブックマークの一覧の「コピー」、バージョン情報の「情報をコピー」もユーザーのクリップボードを使わない
+        OutlineWindowController.pasteboard = NSPasteboard(name: pasteboardName)
+        AboutPanel.pasteboard = NSPasteboard(name: pasteboardName)
+        // 設定のインポートのあとの再起動：測試モードでは新しい App を起動せずに終わるだけ（測試側が同じ設定フォルダーで起動し直す。
+        // 起動し直すと測試モードの引数がなく、ユーザーの設定で動いてしまう）
+        SettingsImporter.relaunch = { NSApp.terminate(nil) }
+        // バージョン情報の URL：ブラウザーを開かず、開こうとした URL を測試用の剪贴板に書く（測試がそれを読む）
+        AboutPanel.openURL = { url in
+            let board = NSPasteboard(name: openedURLPasteboardName)
+            board.clearContents()
+            board.setString(url.absoluteString, forType: .string)
+        }
         // 第 50 步：`-SakuraUITestingInputSource` 指定时，编辑区用这个输入法（真的日文・中文输入法的测试），否则只用英文
         EditorTextView.romanInputOnly = editorInputSource == nil
         if editorInputSource != nil { watchKeysPasteboard() }
