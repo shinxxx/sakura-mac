@@ -225,17 +225,33 @@ final class EditorRulerView: NSView {
         return NSRect(x: caretX + 1, y: 0, width: max(1, view.charWidth - 1), height: max(1, Self.rulerHeight - 1))
     }
 
+    /// ルーラーと本文の隙間を塗る（原版 CEditView::OnPaint：本文の背景色で塗り、行番号の幅の分は行番号の背景色）
+    private func drawGap(_ gap: NSRect, dirtyRect: NSRect, view: EditorTextView) {
+        guard gap.height > 0 else { return }
+        EditorTextView.nsColor(view.color(.text).back).setFill()
+        gap.intersection(dirtyRect).fill()
+        let left = convert(NSPoint(x: 0, y: 0), from: view).x
+        let right = convert(NSPoint(x: view.gutterWidth, y: 0), from: view).x
+        if right > left {
+            EditorTextView.nsColor(view.color(.lineNumber).back).setFill()
+            NSRect(x: left, y: gap.minY, width: right - left, height: gap.height).intersection(gap).intersection(dirtyRect).fill()
+        }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
-        guard let view = textView, let layout = makeLayout(), let context = NSGraphicsContext.current?.cgContext else { return }
+        guard let view = textView, let context = NSGraphicsContext.current?.cgContext else { return }
+        if let scrollView = superview as? EditorPaneScrollView, !scrollView.showsRulerBar {
+            // ルーラーを隠しているとき：隙間だけ（原版 OnPaint の「ルーラーとテキストの間の余白」と行番号の帯）
+            drawGap(NSRect(x: bounds.minX, y: 0, width: bounds.width, height: bounds.height), dirtyRect: dirtyRect, view: view)
+            return
+        }
+        guard let layout = makeLayout() else { return }
         if dirtyRect.contains(bounds) { drawnKey = stateKey }
         drawnCaret = layout.caret
         let ruler = view.color(.ruler)
         EditorTextView.nsColor(ruler.back).setFill()
         layout.background.intersection(dirtyRect).fill()
-        if let gap = layout.gapRect {
-            EditorTextView.nsColor(view.color(.text).back).setFill()
-            gap.intersection(dirtyRect).fill()
-        }
+        if let gap = layout.gapRect { drawGap(gap, dirtyRect: dirtyRect, view: view) }
         let fore = EditorTextView.nsColor(ruler.text)
         fore.setFill()
         // ルーラーと本文の境界の線
@@ -274,15 +290,28 @@ final class EditorPaneScrollView: NSScrollView {
         let ruler = EditorRulerView(textView: textView)
         addSubview(ruler)
         rulerView = ruler
-        rulerThickness = textView.rulerShouldBeVisible ? EditorRulerView.thickness : 0
+        setRuler(visible: textView.rulerShouldBeVisible)
     }
+
+    /// ルーラーを表示するかを決め、上端の高さを合わせる。原版 CEditView::Create・OnChangeSetting：
+    /// 上端 = 「ルーラーとテキストの隙間」（SetTopYohaku）、ルーラーを表示するときだけルーラーの高さを足す。
+    /// ルーラーを隠しても隙間は残る（全面重测 4 の差 ①）
+    func setRuler(visible: Bool) {
+        let changed = showsRulerBar != visible
+        showsRulerBar = visible
+        rulerThickness = visible ? EditorRulerView.thickness : EditorRulerView.bottomSpace
+        if changed { rulerView?.needsDisplay = true }
+    }
+
+    /// ルーラー（目盛り）を表示しているか。隠しているときも 隙間 だけは rulerView が本文の背景色で塗る
+    private(set) var showsRulerBar = false
 
     /// ルーラーの部分の高さ（表示しないとき 0）
     var rulerThickness: CGFloat = 0 {
         didSet { if oldValue != rulerThickness { tile() } }
     }
 
-    var isRulerVisible: Bool { rulerThickness > 0 }
+    var isRulerVisible: Bool { showsRulerBar && rulerThickness > 0 }
 
     /// 本文の見える大きさ（fitFrameToContent など）：ルーラーの分を除く。
     /// 除かないと、窓の幅で折り返すときなどに CI の単体テストが落ちた（2026-12-04、3 件。tile とビューの大きさの直し合い）
@@ -328,7 +357,7 @@ extension EditorTextView {
     /// ルーラーの表示・高さを設定に合わせ、描き直す
     func updateRuler() {
         guard let scrollView = enclosingScrollView as? EditorPaneScrollView, let ruler = scrollView.rulerView else { return }
-        scrollView.rulerThickness = rulerShouldBeVisible ? EditorRulerView.thickness : 0
+        scrollView.setRuler(visible: rulerShouldBeVisible)
         if scrollView.isRulerVisible { ruler.refresh() }
     }
 }

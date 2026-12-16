@@ -70,7 +70,9 @@ enum MainMenuBuilder {
         for item in mainMenu.items where [MenuCode.file, MenuCode.edit].contains(item.tag) {
             if let menu = item.submenu { InjectedMenuItemFilter.shared.watch(menu) }
         }
-        for name in [KeyScheme.didChangeNotification, keyBindingsDidChangeNotification] {
+        // 全面重测 4 の差 ④：Ctrl+F4・Alt+F4 のデフォルト機能はタブバーの設定で変わる（原版 GetDefFuncCode）ので、共通設定・まとめて表示が変わったときも
+        for name in [KeyScheme.didChangeNotification, keyBindingsDidChangeNotification, WindowBarSettings.didChangeNotification,
+                     EditorTextView.commonSettingsDidChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
                 applyKeyEquivalents(mainMenu)
             }

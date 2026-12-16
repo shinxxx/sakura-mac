@@ -185,3 +185,30 @@ TEST_F(MacStatusBarTest, CharCodesForCodeBox)
 	EXPECT_FALSE(m_doc->GetCharCodes(LayoutPosition{ 0, 2 * kHan }).has_value());
 	EXPECT_FALSE(m_doc->GetCharCodes(LayoutPosition{ 1, 0 }).has_value());
 }
+
+// 第 4 次全面重测の補测（P0061・P0062・P0064）：ステータスバーの「JIS・EUC で文字コード値を Unicode で表示」
+// 「サロゲートペアをコードポイントで表示」（原版 CJis::UnicodeToHex・CEuc::UnicodeToHex の m_bDispUniInJis・m_bDispUniInEuc、
+// CCodeBase::UnicodeToHex の m_bDispSPCodepoint）
+TEST_F(MacStatusBarTest, UnicodeDisplayInJisEucAndSurrogatePairSettings)
+{
+	auto& sb = GetDllShareData().m_Common.m_sStatusbar;
+	SetText(u"あ\U0001F600");
+	m_doc->SetEncoding(encoding::JIS, false);
+	sb.m_bDispUniInJis = FALSE;
+	EXPECT_EQ(Text(u"2422"), At(0, 0).charCode) << "JIS の文字コード値";
+	sb.m_bDispUniInJis = TRUE;
+	EXPECT_EQ(Text(u"U+3042"), At(0, 0).charCode);
+
+	m_doc->SetEncoding(encoding::EUC, false);
+	sb.m_bDispUniInEuc = FALSE;
+	EXPECT_EQ(Text(u"A4A2"), At(0, 0).charCode);
+	sb.m_bDispUniInEuc = TRUE;
+	EXPECT_EQ(Text(u"U+3042"), At(0, 0).charCode);
+
+	// サロゲートペア：コードポイントか、UTF-16 の 2 つの値か（UTF-16 で開いた文書）
+	m_doc->SetEncoding(encoding::UTF16LE, false);
+	sb.m_bDispSPCodepoint = TRUE;
+	EXPECT_EQ(Text(u"U+1F600"), At(0, 2).charCode);
+	sb.m_bDispSPCodepoint = FALSE;
+	EXPECT_EQ(Text(u"D83DDE00"), At(0, 2).charCode);
+}

@@ -281,6 +281,14 @@ final class CommonSettingsTests: XCTestCase {
         XCTAssertEqual(store.values["Common/szWinCaptionActive"], "${w?$h$:アウトプット$:${I?$f$n$:$N$n$}$}${U?(更新)$}")
     }
 
+    /// 第 4 次全面重测の補测（P0022 ウィンドウ「言語」）：原版は言語 DLL（sakura_lang_*.dll）を選び、次の起動から表示が変わる
+    /// （CSelectLang::ChangeLang）。Mac 版は言語 DLL がなく、表示は macOS の言語設定に従う（L10n）。選べないので日本語だけを灰色で出す
+    func testLanguageComboIsUnavailable() throws {
+        let (_, page) = try open("ウィンドウ")
+        XCTAssertEqual(page.itemTitles("IDC_COMBO_LANGUAGE"), ["日本語"])
+        XCTAssertFalse(page.isEnabled("IDC_COMBO_LANGUAGE"), "Mac 版では選べない")
+    }
+
     /// タブバー：「グループ化する」は m_bDispTabWndMultiWin の反対。タブバーを表示する のときだけ他の項目
     func testTabPage() throws {
         store.values["Common/bDispTabWnd"] = "0"

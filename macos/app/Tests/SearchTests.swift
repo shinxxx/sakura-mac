@@ -187,6 +187,20 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(view.searchState.key, "xyz")
     }
 
+    /// 全面重测 4 补测（P0132 INHERIT_KEY_OTHER_VIEW）：「他のビューの検索条件を引き継ぐ」を外すと、自分の検索キーのまま
+    /// （原版 CEditView::ChangeCurRegexp：m_bInheritKeyOtherView が偽なら履歴のキーに更新しない）
+    func testOtherViewSearchKeyIsNotInheritedWhenSettingIsOff() {
+        setSettings { $0.inheritKeyOtherView = false }
+        load("abc xyz abc\n")
+        setKey("abc")
+        view.searchNextCommand()
+        assertSelection(pos(0, 0), pos(0, 3), caret: pos(0, 0))
+        EditorCore.addSearchKey("xyz")
+        view.searchNextCommand()
+        assertSelection(pos(0, 8), pos(0, 11), caret: pos(0, 8))
+        XCTAssertEqual(view.searchState.key, "abc", "引き継がない")
+    }
+
     // MARK: - 対話框的初始文字
 
     func testCurrentTextForSearchDialog() {

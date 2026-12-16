@@ -785,6 +785,12 @@ TEST_F(MacEditSupportTest, KeywordHelp)
 		EXPECT_EQ(u"[ pri ]\n--------------------\n■help1\nprintf >>\nprint formatted\nline2\n--------------------\n■help2\nprintf >>\nsecond dictionary", r.info);
 		EXPECT_EQ(0, r.dictionary);
 	}
+	{
+		// 第 4 次全面重测の補测（P0270 キーワードヘルプ「使用する」）：外すと使わない（原版は呼ぶ側（CEditView::OnTimer のキーワードヘルプ・右クリックメニュー）が
+		// m_bUseKeyWordHelp を見る。App 側は HokanTests.testKeywordTipNeedsKeywordHelpSetting）
+		TypeSetting t(*m_doc, { { u"bUseKeyWordHelp", u"0" }, { u"KDct[00]", u"1,one," + dict1.u16string() } });
+		EXPECT_FALSE(m_doc->UsesKeywordHelp());
+	}
 	fs::remove(dict1);
 	fs::remove(dict2);
 }

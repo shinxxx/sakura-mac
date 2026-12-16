@@ -682,7 +682,16 @@ FunctionCode FunctionForKey(std::uint16_t keyCode, std::uint8_t modifiers)
 	if (idx < 0 || bind.m_nKeyNameArrNum < idx || int(std::size(bind.m_pKeyNameArr)) <= idx) return 0;
 	const KEYDATA& key = bind.m_pKeyNameArr[idx];
 	if (key.m_nKeyCode != keyCode) return 0;
+	// 全面重测 4 の差 ④：割り当てがない（F_DEFAULT）キーはデフォルト機能（原版 CKeyBind::GetFuncCodeAt → GetDefFuncCode：
+	// Ctrl+F4 は 閉じて(無題)／まとめて表示なら 閉じる、Alt+F4 は 閉じる／まとめて表示で「…現在のファイルのみ閉じる」でなければ グループを閉じる）
+	if (key.m_nFuncCodeArr[modifiers] == F_DEFAULT) return CKeyBind::GetDefFuncCode(keyCode, modifiers);
 	return key.m_nFuncCodeArr[modifiers];
+}
+
+FunctionCode DefaultFunctionForKey(std::uint16_t keyCode, std::uint8_t modifiers)
+{
+	if (!IsStarted() || 8 <= modifiers) return 0;
+	return CKeyBind::GetDefFuncCode(keyCode, modifiers);
 }
 
 FunctionCode FunctionForMouse(std::int32_t button, std::uint8_t modifiers)
@@ -1696,6 +1705,8 @@ ViewSettings Document::GetViewSettings() const
 	v.lineSpacing = t.m_nLineSpace;
 	v.showLineNumbers = t.m_ColorInfoArr[COLORIDX_GYOU].m_bDisp;
 	v.lineNumberPerLogicalLine = t.m_bLineNumIsCRLF;
+	v.lineTermType = t.m_nLineTermType;
+	v.lineTermChar = static_cast<char16_t>(t.m_cLineTermChar);
 	v.lineNumberMinDigits = t.m_nLineNumWidth;
 	v.showTab = t.m_ColorInfoArr[COLORIDX_TAB].m_bDisp;
 	v.tabMark = static_cast<TabMark>(t.m_bTabArrow);

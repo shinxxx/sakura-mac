@@ -983,6 +983,12 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 	return core::FunctionForKey(static_cast<std::uint16_t>(keyCode), static_cast<std::uint8_t>(modifiers & 7));
 }
 
++ (ECCommand)defaultCommandForKeyCode:(NSInteger)keyCode modifiers:(ECKeyModifiers)modifiers
+{
+	if (keyCode < 0 || keyCode > 0xFFFF) return 0;
+	return core::DefaultFunctionForKey(static_cast<std::uint16_t>(keyCode), static_cast<std::uint8_t>(modifiers & 7));
+}
+
 + (ECCommand)commandForMouseButton:(NSInteger)button modifiers:(ECKeyModifiers)modifiers
 {
 	if (!FitsInt32(button)) return 0;
@@ -1226,6 +1232,8 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 - (NSInteger)lineSpacing { return _v.lineSpacing; }
 - (BOOL)showLineNumbers { return _v.showLineNumbers ? YES : NO; }
 - (BOOL)lineNumberPerLogicalLine { return _v.lineNumberPerLogicalLine ? YES : NO; }
+- (NSInteger)lineTermType { return _v.lineTermType; }
+- (unichar)lineTermChar { return _v.lineTermChar; }
 - (NSInteger)lineNumberMinDigits { return _v.lineNumberMinDigits; }
 - (BOOL)showTab { return _v.showTab ? YES : NO; }
 - (ECTabMark)tabMark { return static_cast<ECTabMark>(_v.tabMark); }

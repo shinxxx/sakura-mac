@@ -210,8 +210,13 @@ enum KeyCommands {
         if scheme == .mac, let override = macOverrides.first(where: { $0.value == code })?.key {
             return override
         }
-        let candidates = bindings(scheme: scheme).filter { $0.command == code }
-            .map { KeyStroke($0.keyCode, $0.modifiers) }
+        var strokes = bindings(scheme: scheme).filter { $0.command == code }.map { KeyStroke($0.keyCode, $0.modifiers) }
+        // 割り当てのないキーのデフォルト機能（原版 GetMenuLabel → GetKeyStr の bGetDefFuncCode。タブバーの設定で変わるので毎回見る）
+        for stroke in defaultFunctionStrokes where !strokes.contains(stroke)
+            && EditorCore.command(forKeyCode: stroke.keyCode, modifiers: stroke.modifiers) == code {
+            strokes.append(stroke)
+        }
+        let candidates = strokes
             .filter { stroke in
                 guard keyEquivalent(stroke, scheme: scheme) != nil else { return false }
                 // Mac 方案里被 macOS 和上面的覆盖用掉的键不显示
@@ -221,6 +226,9 @@ enum KeyCommands {
         // Ctrl 组合优先于 F 键（⌘C 比 F8 更像 Mac）
         return candidates.first { $0.modifiers.contains(.ctrl) } ?? candidates.first
     }
+
+    /// デフォルト機能のあるキー（原版 CKeyBind::GetDefFuncCode：Ctrl+F4・Alt+F4）
+    static let defaultFunctionStrokes = [KeyStroke(115, .ctrl), KeyStroke(115, .alt)]
 
     /// 按键表在两种方案之间不变，只读一次（共通設定 > キー割り当て 改了时 reloadBindings，第 41 步）
     private static var cachedBindings: [EditorKeyBinding]?

@@ -443,3 +443,37 @@ TEST_F(MacSyntaxColorIniTest, NoColorWhenAllOff)
 	auto doc = Open("noext", "http://example.com 123 \"a\"\n");
 	EXPECT_TRUE(doc->SyntaxColors(0).empty());
 }
+
+// 第 4 次全面重测の補测（P0208 LCPOS3）：行コメント 3 の「桁指定」。指定すると、その桁から始まるときだけ行コメント
+// （原版 CLineComment::Match：m_nLineCommentPos[i] < 0 || nPos == m_nLineCommentPos[i]。ini は nLineCommentColumn3、指定なしは ~桁）
+TEST_F(MacSyntaxColorIniTest, LineComment3Column)
+{
+	EditTypeSection(m_ini, 0, { { "szLineComment3", "#" }, { "nLineCommentColumn3", "0" } });
+	Start();
+	{
+		auto doc = Open("noext", "#a\n #b\n");
+		EXPECT_EQ((std::vector<std::string>{ "CC", "..." }), PaintAll(*doc)) << "1 桁目だけ";
+	}
+	Shutdown(false);
+	EditTypeSection(m_ini, 0, { { "szLineComment3", "#" }, { "nLineCommentColumn3", "-1" } });
+	MacSyntaxColorTest::SetUp();
+	auto doc = Open("noext", "#a\n #b\n");
+	EXPECT_EQ((std::vector<std::string>{ "CC", ".CC" }), PaintAll(*doc)) << "桁指定なしはどこでも";
+}
+
+// 第 4 次全面重测の補测（P0261〜P0263）：正規表現キーワードを「使用する」を外すと色を付けない。色の指定（RK3）でその色になる
+// （原版 CColor_RegexKeyword::BeginColor：m_pTypeData->m_bUseRegexKeyword が偽なら何もしない。RxKey の色名が色番号）
+TEST_F(MacSyntaxColorIniTest, RegexKeywordUseAndColor)
+{
+	EditTypeSection(m_ini, 0, { { "bUseRegexKeyword", "0" }, { "RxKey[000]", "RK3,/TODO/k" }, { "C[RK3]", "1,0,0000ff,f0fbff,0" } });
+	Start();
+	{
+		auto doc = Open("noext", "a TODO\n");
+		EXPECT_EQ((std::vector<std::string>{ "......" }), PaintAll(*doc)) << "使用しない";
+	}
+	Shutdown(false);
+	EditTypeSection(m_ini, 0, { { "bUseRegexKeyword", "1" }, { "RxKey[000]", "RK3,/TODO/k" }, { "C[RK3]", "1,0,0000ff,f0fbff,0" } });
+	MacSyntaxColorTest::SetUp();
+	auto doc = Open("noext", "a TODO\n");
+	EXPECT_EQ((std::vector<std::string>{ "..cccc" }), PaintAll(*doc)) << "正規表現キーワード3 の色";
+}

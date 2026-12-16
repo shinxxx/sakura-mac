@@ -370,6 +370,8 @@ NS_SWIFT_NAME(EditorViewSettings)
 @property (readonly) NSInteger lineSpacing;				//!< 行間のすきま（点）
 @property (readonly) BOOL showLineNumbers;
 @property (readonly) BOOL lineNumberPerLogicalLine;		//!< 行番号を改行単位で数える
+@property (readonly) NSInteger lineTermType;			//!< 行番号区切り 0=なし 1=縦線 2=任意
+@property (readonly) unichar lineTermChar;				//!< 行番号区切り文字
 @property (readonly) NSInteger lineNumberMinDigits;		//!< 行番号の最小桁数
 @property (readonly) BOOL showTab;
 @property (readonly) ECTabMark tabMark;
@@ -790,6 +792,8 @@ NS_SWIFT_NAME(EditorCore)
 @property (class, readonly, copy) NSArray<ECKeyBinding *> *keyBindings;
 //! 这个按键（Windows 虚拟键码）和修饰键分配的功能。没有分配时是 0
 + (ECCommand)commandForKeyCode:(NSInteger)keyCode modifiers:(ECKeyModifiers)modifiers NS_SWIFT_NAME(command(forKeyCode:modifiers:));
+//! キーのデフォルト機能（原版 CKeyBind::GetDefFuncCode）
++ (ECCommand)defaultCommandForKeyCode:(NSInteger)keyCode modifiers:(ECKeyModifiers)modifiers NS_SWIFT_NAME(defaultCommand(forKeyCode:modifiers:));
 //! 鼠标按钮分配的功能（第 55 步。button 是原版 MOUSEFUNCTION_*：2 中クリック、3・4 サイドボタン）。没有分配时是 0
 + (ECCommand)commandForMouseButton:(NSInteger)button modifiers:(ECKeyModifiers)modifiers NS_SWIFT_NAME(command(forMouseButton:modifiers:));
 //! 拡張子 → タイプ別設定的编号（第 55 步。原版 GetDocumentTypeOfExt：宏 IsCurTypeExt・IsSameTypeExt）

@@ -44,6 +44,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.mainMenu = MainMenuBuilder.build()
         }
         UITesting.prepareSettingsImport()
+        UITesting.applyTestSettings()
+        if UserDefaults.standard.string(forKey: "SakuraUITestingSettings") != nil {
+            NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

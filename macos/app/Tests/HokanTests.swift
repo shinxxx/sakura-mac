@@ -234,6 +234,19 @@ final class HokanTests: XCTestCase {
         XCTAssertEqual(view.keywordHelpKey(), "here")
     }
 
+    /// 第 4 次全面重测の補测（P0270 キーワードヘルプ「使用する」）：外すとマウスが止まっても辞書を引かない
+    /// （原版 CEditView::KeyWordHelpSearchDict：m_bUseKeyWordHelp が偽なら何もしない）
+    func testKeywordTipNeedsKeywordHelpSetting() throws {
+        _ = try makeDictionary()
+        load("call printf here", caret: EditorPosition(line: 0, column: 6))
+        view.restartKeywordTipTimer()
+        XCTAssertEqual(view.keywordTipTimer?.isValid, true, "使うときは待ってから辞書を引く")
+        setType(["bUseKeyWordHelp": "0"])
+        XCTAssertFalse(view.document.usesKeywordHelp)
+        view.restartKeywordTipTimer()
+        XCTAssertNotEqual(view.keywordTipTimer?.isValid, true, "使わないときは引かない")
+    }
+
     /// 補完ウィンドウで選んでいる単語のキーワードヘルプを右に出す（原版 CHokanMgr::ShowTip）
     func testHokanShowsTip() throws {
         _ = try makeDictionary()

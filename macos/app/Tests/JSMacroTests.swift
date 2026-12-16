@@ -526,6 +526,20 @@ final class JSMacroTests: XCTestCase {
         XCTAssertEqual("/tmp/saved.txt|", text)
     }
 
+    /// 全面重测 4 補测（P0162 マクロ「タイプ変更後」）：タイプが変わると登録マクロを実行する。未設定（-1）なら実行しない
+    /// （原版 CEditDoc::OnChangeType → RunAutoMacro(m_nMacroOnTypeChanged)。ChangeType は Command_CHANGETYPE）
+    func testAutoMacroOnTypeChanged() throws {
+        let file = tempDir.appendingPathComponent("type.js")
+        try "InsText('T');".write(to: file, atomically: true, encoding: .utf8)
+        setSettings("Macro", ["Name[009]": "", "File[009]": file.path, "ReloadWhenExecute[009]": "1", "nMacroOnTypeChanged": "-1"])
+        let start = view.document.typeIndex
+        XCTAssertTrue(runJS("ChangeType(\((start + 1) % 3 + 1));"))
+        XCTAssertEqual("", text, "未設定なら実行しない")
+        setSetting("Macro", "nMacroOnTypeChanged", "9")
+        XCTAssertTrue(runJS("ChangeType(\((start + 2) % 3 + 1));"))
+        XCTAssertEqual("T", text, "タイプが変わったので 1 回実行")
+    }
+
     // MARK: - キャンセル・記録
 
     func testCancelLongRunningMacro() {

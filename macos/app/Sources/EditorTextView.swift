@@ -1565,7 +1565,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 行号（drawLineNumber 相同的文字・字体・颜色）
             if settings.showLineNumbers, current.isLayoutLine {
                 let (info, _) = lineNumberColor(line: current.start.line)
-                let number = settings.lineNumberPerLogicalLine ? (current.start.column == 0 ? String(current.start.line + 1) : "") : String(r + 1)
+                let number = lineNumberText(current, row: r).text
                 if !info.underline { Self.prewarmMarkString(number, font: info.bold ? boldFont : font, color: Self.nsColor(info.text)) }
             }
             let visible = visibleIndices(row: r, minX: prewarmX.min, maxX: prewarmX.max)
@@ -2389,6 +2389,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 行号（原版 CTextDrawer::DispLineNumber）。改过的行用「行番号（変更行）」的颜色、粗体
     /// 第 44 步：ブックマーク（DIFF）の行は「ブックマーク」の色（Bookmark.swift の lineNumberColor）。
     /// 行番号を表示しないときも左の 8 点をその背景色で塗る（原版 DispLineNumber の「行番号エリアの背景描画」）
+    /// 行番号の文字と、位置を決める桁数（原版 CTextDrawer::DispLineNumber の szLineNum・nLineNumCols）。
+    /// 全面重测 4 の差 ③：行番号区切り 0=なし 1=縦線 2=任意。
+    /// 任意の文字は、原版 v2.4.3 では画面に出ない：szLineNum の後ろに付けるが、ExtTextOut に渡す文字数 nLineCols は
+    /// 付ける前の番号の桁数のまま（2010.08.17 Moca の「位置決定に行番号区切りは含めない」）。だから「任意」は縦線も文字もない。
+    /// Mac 版も原版に合わせて描かない。改行単位のとき折り返し行は " "。行番号の幅は区切りで変わらない（原版も同じ）
+    func lineNumberText(_ current: Row, row r: Int) -> (text: String, columns: Int) {
+        let number: String
+        if settings.lineNumberPerLogicalLine {
+            number = current.start.column == 0 ? String(current.start.line + 1) : " "
+        } else {
+            number = String(r + 1)
+        }
+        return (number, number.count)
+    }
+
     private func drawLineNumber(_ current: Row, row r: Int, top: CGFloat, rowBack: UInt32) {
         let (info, markBar) = lineNumberColor(line: current.start.line)
         let fg = Self.nsColor(info.text)
@@ -2403,18 +2418,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             if !isMiniMapRenderer { drawDiffMark(line: current.start.line, top: top, color: fg) }	// DIFFマーク描画（第 44 步。ミニマップにはない）
         }
         guard settings.showLineNumbers && !isMiniMapRenderer else { return }
-        let number: String
-        if settings.lineNumberPerLogicalLine {
-            number = current.start.column == 0 ? String(current.start.line + 1) : ""
-        } else {
-            number = String(r + 1)
-        }
-        let columns = lineNumberDigits + 2
-        let x = CGFloat(columns - number.count - 1) * charWidth
+        let (number, numberColumns) = lineNumberText(current, row: r)
+        let x = CGFloat(lineNumberDigits + 2 - numberColumns - 1) * charWidth
         Self.drawMarkString(number, at: NSPoint(x: x, y: top), font: info.bold ? boldFont : font, color: fg, underline: info.underline)
-        // 行番号区切り（縦线，原版的默认值）：行号的文字色
-        fg.setFill()
-        NSRect(x: gutterWidth - 2, y: top, width: 1, height: lineHeight).fill()
+        if settings.lineTermType == 1 {
+            // 縦線：行番号の文字色（原版 rc.left = nLineNumAreaWidth − 2、幅 1）
+            fg.setFill()
+            NSRect(x: gutterWidth - 2, y: top, width: 1, height: lineHeight).fill()
+        }
     }
 
     /// 记号的颜色：选中时叠上选择范围的颜色

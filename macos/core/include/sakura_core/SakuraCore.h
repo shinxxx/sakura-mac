@@ -960,6 +960,8 @@ struct ViewSettings {
 	std::int32_t lineSpacing = 1;		//!< 行間のすきま（点）
 	bool showLineNumbers = true;		//!< 行番号
 	bool lineNumberPerLogicalLine = true;	//!< 行番号を改行単位で数える（false は折り返し単位）
+	std::int32_t lineTermType = 1;			//!< 行番号区切り 0=なし 1=縦線 2=任意（原版 m_nLineTermType）
+	char16_t lineTermChar = u':';			//!< 行番号区切り文字（原版 m_cLineTermChar）
 	std::int32_t lineNumberMinDigits = 3;	//!< 行番号の最小桁数
 	bool showTab = true;				//!< TAB 記号
 	TabMark tabMark = TabMark::String;
@@ -1256,6 +1258,8 @@ std::vector<KeyBinding> KeyBindings();
 
 //! 这个键（keyCode + modifiers）分配的功能（原版 CKeyBind::GetFuncCode）。没有分配时是 0
 FunctionCode FunctionForKey(std::uint16_t keyCode, std::uint8_t modifiers);
+//! キーのデフォルト機能（原版 CKeyBind::GetDefFuncCode。割り当てに関係なく。タイトルバーの閉じるボタンは Alt+F4 のもの）
+FunctionCode DefaultFunctionForKey(std::uint16_t keyCode, std::uint8_t modifiers);
 
 /*!
 	鼠标按钮分配的功能（第 55 步。原版 m_pKeyNameArr 的 VKEX_DBL_CLICK 以后，CEditView::OnMBUTTONDOWN 等）。

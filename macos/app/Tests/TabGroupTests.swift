@@ -18,7 +18,8 @@ import XCTest
 final class TabGroupTests: XCTestCase {
     private var documents: [SakuraDocument] = []
     private var saved: [String: String] = [:]
-    private static let keys = ["bDispTabWnd", "bDispTabWndMultiWin", "bCloseAllConfirm", "bTab_ListFull", "bSortTabList", "bTab_RetainEmptyWin"]
+    private static let keys = ["bDispTabWnd", "bDispTabWndMultiWin", "bCloseAllConfirm", "bTab_ListFull", "bSortTabList", "bTab_RetainEmptyWin",
+                                "bNewWindow", "bTab_CloseOneWin", "bChgWndByWheel"]
     private var savedConfirm: ((String) -> Bool)!
     private var savedClose: (([EditorWindowController], @escaping (Bool) -> Void) -> Void)!
     private var savedSave: ((EditorWindowController) -> Void)!
@@ -419,5 +420,140 @@ final class TabGroupTests: XCTestCase {
         dialog.buttonClicked("IDOK")
         XCTAssertNil(WindowListDialog.current)
         XCTAssertFalse(dialog.window.isVisible)
+    }
+
+    // MARK: - 第 4 次全面重测の補测（タブバー：OpenNewWin・CloseOneWin・ChgWndByWheel）
+
+    /// 外から開くときは新しいウインドウ（原版 CControlTray::OpenNewEditor(…, m_bNewWindow)：設定があれば新しいグループ）。
+    /// 単体テストの xctest は文書の種類を持たず openDocument を最後まで通せないので、判断（opensInNewGroup）と
+    /// その後の新しいグループ（TabGroupModel.newGroupForNextWindow：Step72Tests.testModelNewGroupForNextWindow）を分けて確かめる
+    func testOpenFromOutsideFollowsNewWindowSetting() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("outside-\(UUID().uuidString).txt")
+        let controller = SakuraDocumentController()
+        defer { SakuraDocumentController.externalOpenOverride = nil }
+        _ = try untitled()
+        TabGroup.sync()
+        XCTAssertTrue(TabGroup.isGrouping)
+        SakuraDocumentController.externalOpenOverride = true
+        _ = EditorCore.setCommonSettings(["bNewWindow": "1"], section: "Common")
+        XCTAssertTrue(controller.opensInNewGroup(url), "外から開くと新しいグループ")
+        _ = EditorCore.setCommonSettings(["bNewWindow": "0"], section: "Common")
+        XCTAssertFalse(controller.opensInNewGroup(url), "設定がなければ同じグループのタブ")
+        _ = EditorCore.setCommonSettings(["bNewWindow": "1"], section: "Common")
+        SakuraDocumentController.externalOpenOverride = false
+        XCTAssertFalse(controller.opensInNewGroup(url), "App の中（開くダイアログ等）から開くときは設定を見ない")
+    }
+
+    /// タブバーの右端の閉じるボタン（原版 CTabWnd::OnLButtonUp・OnMouseMove：まとめて表示で m_bTab_CloseOneWin が偽なら
+    /// 「タブを閉じる」（F_WINCLOSE）、真なら「グループを閉じる」（F_GROUPCLOSE）。まとめないときは「編集の全終了」（F_EXITALLEDITORS））
+    func testTabBarCloseButtonFollowsCloseOneWin() throws {
+        func bar() -> (TabBarView, NSButton?) {
+            let bar = TabBarView(settings: TabBarView.Settings.current)
+            return (bar, bar.subviews.compactMap { $0 as? NSButton }.first { $0.accessibilityIdentifier() == "tabBar.close" })
+        }
+        func press() throws -> Int? {
+            let (tabBar, button) = bar()
+            var run: Int?
+            tabBar.onCloseButton = { run = $0 }
+            try XCTUnwrap(button).performClick(nil)
+            return run
+        }
+        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "0"], section: "Common")
+        XCTAssertEqual(bar().1?.toolTip, "タブを閉じる")
+        XCTAssertEqual(try press(), 31320, "F_WINCLOSE")
+        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "1"], section: "Common")
+        XCTAssertEqual(bar().1?.toolTip, "グループを閉じる")
+        XCTAssertEqual(try press(), 31380, "F_GROUPCLOSE")
+        _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "1"], section: "Common")
+        XCTAssertEqual(bar().1?.toolTip, "編集の全終了")
+        XCTAssertEqual(try press(), 30194, "F_EXITALLEDITORS")
+        // 設定が変わると今あるタブバーのツールチップも変わる
+        let (live, button) = bar()
+        _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "0", "bTab_CloseOneWin": "0"], section: "Common")
+        live.settings = TabBarView.Settings.current
+        XCTAssertEqual(button?.toolTip, "タブを閉じる")
+    }
+
+    /// タイトルバーの閉じるボタン（原版 CEditWnd の SC_CLOSE → CKeyBind::GetDefFuncCode(VK_F4, ALT)：
+    /// まとめて表示で m_bTab_CloseOneWin が偽なら F_GROUPCLOSE（グループを全部閉じる。変更のある文書は 1 つずつ確認）、真なら F_WINCLOSE（このタブだけ））
+    func testTitleBarCloseFollowsCloseOneWin() throws {
+        var closed: [ObjectIdentifier] = []
+        TabGroup.closeControllers = { controllers, done in
+            closed += controllers.map(ObjectIdentifier.init)
+            done(true)
+        }
+        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "1", "bCloseAllConfirm": "0"], section: "Common")
+        let a = try untitled(), b = try untitled()
+        TabGroup.sync()
+        b.window?.makeKeyAndOrderFront(nil)
+        TabGroup.windowBecameKey(b)
+        let button = try XCTUnwrap(b.window?.standardWindowButton(.closeButton))
+        XCTAssertTrue(button.target === b && button.action == #selector(EditorWindowController.closeButtonPressed(_:)))
+        XCTAssertEqual(EditorWindowController.titleBarCloseCommand, 31320)
+        b.titleBarClose(button)
+        XCTAssertFalse(EditorWindowController.allControllers.contains { $0 === b }, "このタブだけ閉じる")
+        XCTAssertTrue(EditorWindowController.allControllers.contains { $0 === a })
+        XCTAssertTrue(closed.isEmpty)
+
+        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "0"], section: "Common")
+        let c = try untitled()
+        TabGroup.sync()
+        c.window?.makeKeyAndOrderFront(nil)
+        TabGroup.windowBecameKey(c)
+        XCTAssertEqual(EditorWindowController.titleBarCloseCommand, 31380)
+        c.titleBarClose(nil)
+        XCTAssertEqual(Set(closed), [ObjectIdentifier(a), ObjectIdentifier(c)], "グループを全部閉じる（a も）")
+
+        // performClose（⌘W の「閉じる」など）はボタンを押す形になるが、タイトルバーの閉じるとは扱わない（グループを閉じない）
+        closed = []
+        let d = try untitled(), e = try untitled()
+        TabGroup.sync()
+        e.window?.makeKeyAndOrderFront(nil)
+        TabGroup.windowBecameKey(e)
+        XCTAssertTrue(CommandTable.perform(31320, from: e.textView), "F_WINCLOSE")
+        XCTAssertFalse(EditorWindowController.allControllers.contains { $0 === e }, "このタブだけ閉じる")
+        XCTAssertTrue(EditorWindowController.allControllers.contains { $0 === d })
+        XCTAssertTrue(closed.isEmpty, "グループは閉じない")
+
+        // まとめないときは設定に関係なくこの窓口だけ（F_WINCLOSE）
+        _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "1"], section: "Common")
+        XCTAssertEqual(EditorWindowController.titleBarCloseCommand, 31320)
+    }
+
+    /// ⌘W（Mac 方案の 閉じる）はいつも F_WINCLOSE（このタブだけ）。⌥F4 などのデフォルト機能はメニューにも出る（原版 GetMenuLabel）
+    func testCloseShortcutsFollowTheOriginal() {
+        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "0"], section: "Common")
+        XCTAssertEqual(KeyCommands.command(for: KeyStroke(0x57, .ctrl), scheme: .mac), 31320, "⌘W は 閉じる")
+        XCTAssertEqual(KeyCommands.command(for: KeyStroke(115, .alt), scheme: .windows), 31380, "⌥F4 はグループを閉じる")
+        XCTAssertEqual(KeyCommands.command(for: KeyStroke(115, .ctrl), scheme: .windows), 31320, "⌃F4 は 閉じる")
+        XCTAssertEqual(KeyCommands.menuStroke(for: 31380, scheme: .windows), KeyStroke(115, .alt))
+        _ = EditorCore.setCommonSettings(["bTab_CloseOneWin": "1"], section: "Common")
+        XCTAssertEqual(KeyCommands.command(for: KeyStroke(115, .alt), scheme: .windows), 31320, "⌥F4 は 閉じる")
+        XCTAssertNil(KeyCommands.menuStroke(for: 31380, scheme: .windows), "グループを閉じる にキーはない")
+    }
+
+    /// マウスホイールでウィンドウ切替（原版 CEditWnd::DoMouseWheel：m_bChgWndByWheel のときタブの上のホイールで前後の窓口）
+    func testWheelOnTabBarFollowsSetting() throws {
+        let objects = (0..<3).map { _ in NSObject() }
+        let tabs = objects.map { TabBarView.Tab(id: ObjectIdentifier($0), title: "t", toolTip: "", path: "") }
+        func wheel(_ on: Bool, delta: Int32) -> ObjectIdentifier? {
+            var settings = TabBarView.Settings()
+            settings.wheelSwitch = on
+            let bar = TabBarView(settings: settings)
+            bar.setTabs(tabs, selected: tabs[1].id)
+            var selected: ObjectIdentifier?
+            bar.onSelect = { selected = $0 }
+            let cg = try? XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: delta, wheel2: 0, wheel3: 0))
+            if let cg, let event = NSEvent(cgEvent: cg) { bar.scrollWheel(with: event) }
+            return selected
+        }
+        XCTAssertNil(wheel(false, delta: -1), "設定がなければ切り替えない")
+        XCTAssertEqual(wheel(true, delta: -1), tabs[2].id, "下に回すと次")
+        XCTAssertEqual(wheel(true, delta: 1), tabs[0].id, "上に回すと前")
+        // 設定が現在の設定から読まれる
+        _ = EditorCore.setCommonSettings(["bChgWndByWheel": "1"], section: "Common")
+        XCTAssertTrue(TabBarView.Settings.current.wheelSwitch)
+        _ = EditorCore.setCommonSettings(["bChgWndByWheel": "0"], section: "Common")
+        XCTAssertFalse(TabBarView.Settings.current.wheelSwitch)
     }
 }
