@@ -55,7 +55,8 @@ final class SettingsResetter: NSObject {
         let reset = alert.addButton(withTitle: L10n.tr("初期設定に戻して再起動", comment: "すべて初期設定に戻す（Mac 版）"))
         reset.hasDestructiveAction = true
         reset.keyEquivalent = ""
-        alert.addButton(withTitle: L10n.tr("キャンセル", comment: "メッセージボックス"))
+        // NSAlert が Esc を割り当てるのは題が「Cancel」のボタンだけなので、自分で割り当てる
+        alert.addButton(withTitle: L10n.tr("キャンセル", comment: "メッセージボックス")).keyEquivalent = "\u{1b}"
         return alert.runModal() == .alertFirstButtonReturn
     }
 
