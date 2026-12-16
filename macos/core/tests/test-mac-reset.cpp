@@ -118,7 +118,7 @@ protected:
 
 	/*!
 		改过设置的 sakura.ini：
-		- 每一节里名字是 b 开头（真假）的项全部反过来
+		- 每一节里名字是 b 开头（真假）的项全部反过来（只有 bIniReadOnly 不动）
 		- キー割り当て、タイプ別設定（扩展名、颜色）、メインメニュー、查找历史各改一处
 		flipped：反过来的项的个数（节 → 个数）
 	*/
@@ -133,6 +133,7 @@ protected:
 			if (line.size() > 2 && line.front() == '[' && line.back() == ']') {
 				section = line.substr(1, line.size() - 2);
 			} else if (!section.empty() && line.size() > 2 && line.front() == 'b'
+				&& !line.starts_with("bIniReadOnly=")	// 这一项选上时设置不写出（原版相同），后面要确认还没写出的改动也进备份
 				&& (line.ends_with("=0") || line.ends_with("=1"))) {
 				line.back() = line.back() == '0' ? '1' : '0';
 				++flipped[section];
