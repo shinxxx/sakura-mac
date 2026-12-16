@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         // 第 63 步：引数のファイルを開いている途中（文字コードの確認の窓口を閉じたときなど、まだ編集の窓口がない）も終わらない
         // 性能第 5 步：大きいファイルを読み込んでいる途中（まだ窓口がない）も終わらない
-        !SettingsImporter.shared.isImporting && LaunchOptions.openingCount == 0 && LongOperationProgress.active.isEmpty
+        !SettingsImporter.shared.isImporting && !SettingsResetter.shared.isResetting && LaunchOptions.openingCount == 0 && LongOperationProgress.active.isEmpty
     }
 
     /// 第 72 步（差異表 29）：サクラエディタの全終了（⌘Q・F_EXITALL）の確認（共通設定『全般』の「終了時の確認をする」bExitConfirm。
@@ -92,10 +92,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         if EditorCore.isStarted {
             // 结束时还开着的文件也登记到「最近使ったファイル」（原版是每个窗口关闭时，第 31 步）
-            for case let document as SakuraDocument in NSDocumentController.shared.documents {
-                document.addToRecent()
+            // 設定をインポートした・初期設定に戻したあと（再起動の前）は履歴も書かない
+            if !EditorCore.isSettingsImportPending {
+                for case let document as SakuraDocument in NSDocumentController.shared.documents {
+                    document.addToRecent()
+                }
+                BookmarkStore.shared.pruneToRecentFiles()
             }
-            BookmarkStore.shared.pruneToRecentFiles()
             EditorCore.shutdown(savingSettings: UITesting.savesSettings)
         }
     }

@@ -148,6 +148,16 @@ bool IsSettingsImportPending();
 //! 导入前的设置的备份（sakura.ini.before-import）
 Text SettingsBackupPath();
 
+/*!
+	全部的设置恢复默认（Mac 版独有：共通設定窗口的「すべて初期設定に戻す…」。原版的做法是删掉 sakura.ini）。
+	- 现在的设置先写出，复制到 backupPath（备份），然后删掉 sakura.ini。
+	  共通設定、キー割り当て、メインメニュー、ツールバー、カスタムメニュー、タイプ別設定、強調キーワード、
+	  マクロ、印刷設定、历史等 sakura.ini 里的全部回到第一次启动时的值。
+	- 与原版删掉 sakura.ini 后重新启动相同：下一次 Startup 时生效。在那之前 Shutdown 不写出设置（IsSettingsImportPending）。
+	备份做不了、sakura.ini 删不掉时什么也不改（备份做了、删不掉时备份留着），返回 false。
+*/
+bool ResetAllSettings(const Text& backupPath);
+
 // ---------------------------------------------------------------------------
 // 共通設定的读写（第 39 步：共通設定窗口）
 // ---------------------------------------------------------------------------

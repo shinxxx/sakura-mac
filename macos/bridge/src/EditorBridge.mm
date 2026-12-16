@@ -765,6 +765,12 @@ static NSInteger g_commonSettingsGeneration = 0;
 	return ToNSString(core::SettingsBackupPath());
 }
 
++ (BOOL)resetAllSettingsWithBackupPath:(NSString *)backupPath
+{
+	++g_commonSettingsGeneration;
+	return core::ResetAllSettings(ToText(backupPath)) ? YES : NO;
+}
+
 + (NSString *)commonSettingInSection:(NSString *)section key:(NSString *)key
 {
 	const auto value = core::GetCommonSetting(ToText(section), ToText(key));
