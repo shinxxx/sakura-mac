@@ -85,4 +85,5 @@ list(APPEND SAKURA_CORE_TEST_SOURCES
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-step72.cpp"          # 第 72 步：インデントスタイル検出・スマートインデント・改行時の末尾空白削除
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-statusbar.cpp"       # 第 38 步：ステータスバー（行・桁、カーソル位置の文字コード、ShowCodeBox）
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-retest4.cpp"         # 第 4 次全面重测の補测：フォルダーの履歴MAX・MIME デコード・CESU-8 優先
+  "${CMAKE_CURRENT_LIST_DIR}/test-mac-reset.cpp"           # 共通設定の「すべて初期設定に戻す…」：設定を全部初期値に戻す
 )

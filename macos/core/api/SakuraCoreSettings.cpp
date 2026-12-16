@@ -96,6 +96,25 @@ ImportResult ImportSettings(const Text& path)
 
 bool IsSettingsImportPending() { return g_settingsImportPending; }
 
+bool ResetAllSettings(const Text& backupPath)
+{
+	if (!IsStarted() || g_settingsImportPending || backupPath.empty()) return false;
+	const auto iniPath = GetIniFileName();
+	const std::filesystem::path backup(backupPath);
+	std::error_code ec;
+	// 现在的设置（还没写出的改动也算）写出，留一份备份
+	CShareData_IO::SaveShareData();
+	if (std::filesystem::exists(iniPath, ec)) {
+		if (std::filesystem::exists(backup, ec)) return false;	// 不盖掉以前的备份
+		if (!std::filesystem::copy_file(iniPath, backup, ec) || ec) return false;
+		// 删掉 sakura.ini：下一次启动时没有设置文件，全部是默认值（与原版相同）
+		if (!std::filesystem::remove(iniPath, ec) || ec) return false;
+	}
+	// 重新启动之前不写出设置（内存里还是恢复前的值）
+	g_settingsImportPending = true;
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // 共通設定的读写（第 39 步）
 // ---------------------------------------------------------------------------

@@ -736,6 +736,8 @@ NS_SWIFT_NAME(EditorCore)
 @property (class, readonly) BOOL isSettingsImportPending;
 //! 导入前的设置的备份（sakura.ini.before-import）
 @property (class, readonly, copy) NSString *settingsBackupPath;
+//! 全部的设置恢复默认（Mac 版独有）：现在的 sakura.ini 复制到 backupPath 后删掉。重新启动以后生效，在那之前结束时不写出设置（isSettingsImportPending）
++ (BOOL)resetAllSettingsWithBackupPath:(NSString *)backupPath NS_SWIFT_NAME(resetAllSettings(backupPath:));
 
 //! 共通設定的一项（第 39 步）。节和项目与 sakura.ini 相同（Common、Nickname、Statusbar、タイプ別設定的 Types(N)），值是 ini 里的写法。没有这一项时 nil
 + (nullable NSString *)commonSettingInSection:(NSString *)section key:(NSString *)key NS_SWIFT_NAME(commonSetting(section:key:));

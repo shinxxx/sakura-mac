@@ -1101,6 +1101,98 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertEqual(text, "X", "导入后 F8 是すべて選択（Windows 版的设置）")
     }
 
+    // MARK: - 共通設定の「すべて初期設定に戻す…」（Mac 版独有）
+
+    /// 共通設定窗口左下的「すべて初期設定に戻す…」→ 确认 →（窗口关闭）→ 重新启动后，改过的设置回到默认。
+    /// 改的设置：共通設定『全般』的「フリーカーソル」（默认不选）；
+    /// 全部的值恢复默认由核心库的测试（test-mac-reset.cpp）逐字节确认。重新启动由测试这边做
+    func testResetAllSettings() {
+        let home = "reset-\(UUID().uuidString)"
+
+        /// 共通設定『全般』打开，返回窗口和「フリーカーソル」
+        func openGeneral() -> (window: XCUIElement, freeCaret: XCUIElement) {
+            XCTAssertTrue(editor.waitForExistence(timeout: 10))
+            editor.click()
+            key(",", .command)
+            let window = app.windows["CommonSettings"]
+            XCTAssertTrue(window.waitForExistence(timeout: 5), "共通設定窗口")
+            window.staticTexts["CommonSettingsPage_全般"].click()
+            let freeCaret = window.checkBoxes["IDC_CHECK_FREECARET"]
+            XCTAssertTrue(freeCaret.waitForExistence(timeout: 2))
+            return (window, freeCaret)
+        }
+
+        // 1 回目：「フリーカーソル」を選んで OK、⌘Q（sakura.ini に書く）
+        relaunch(base(home))
+        var (window, freeCaret) = openGeneral()
+        XCTAssertEqual(freeCaret.value as? Int, 0, "默认不选")
+        freeCaret.click()
+        window.buttons["CommonSettingsOK"].click()
+        XCTAssertFalse(window.waitForExistence(timeout: 1), "OK で閉じる")
+
+        // 2 回目：改过的设置留着。按钮在左下，キャンセル 时什么也不变
+        relaunch(base(home))
+        (window, freeCaret) = openGeneral()
+        XCTAssertEqual(freeCaret.value as? Int, 1, "改过的设置重新启动后留着")
+        let reset = window.buttons["CommonSettingsResetAll"]
+        XCTAssertTrue(reset.exists, "「すべて初期設定に戻す…」")
+        XCTAssertTrue([reset.title, reset.label].contains("すべて初期設定に戻す…"), "\(reset.title)／\(reset.label)")
+        XCTAssertLessThan(reset.frame.maxX, window.buttons["CommonSettingsCancel"].frame.minX - 100, "离 キャンセル・OK 远")
+        XCTAssertGreaterThan(reset.frame.minX, window.buttons["CommonSettingsHelp"].frame.maxX, "「?」的右边")
+        keepScreenshot(window, "reset-01-button-ja")
+        reset.click()
+        let confirm = app.buttons["初期設定に戻して再起動"].firstMatch	// NSAlert 的按钮在可访问性树里有两个（对话框和窗口）
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "恢复前的确认")
+        XCTAssertTrue(app.staticTexts["すべての設定を初期設定に戻しますか?"].firstMatch.exists)
+        keepScreenshot(app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.windows.firstMatch, "reset-02-confirm-ja")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])	// キャンセル
+        sleep(1)
+        XCTAssertFalse(confirm.exists, "キャンセル で閉じる")
+        XCTAssertTrue(window.exists, "キャンセル：设置窗口留着")
+        XCTAssertEqual(freeCaret.value as? Int, 1)
+        XCTAssertTrue(editor.exists, "キャンセル：编辑窗口留着")
+
+        // Return 不会执行（要点按钮）；确认后窗口关闭、结束（重新启动）
+        reset.click()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        app.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        sleep(1)
+        XCTAssertTrue(confirm.exists, "Return 不执行")
+        XCTAssertEqual(app.state, .runningForeground)
+        confirm.click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "窗口关闭、恢复以后结束（重新启动）")
+
+        // 3 回目：默认的设置
+        app = XCUIApplication()
+        app.launchArguments = base(home)
+        app.launch()
+        (window, freeCaret) = openGeneral()
+        XCTAssertEqual(freeCaret.value as? Int, 0, "恢复后「フリーカーソル」是默认（不选）")
+        window.buttons["CommonSettingsCancel"].click()
+
+        // 英文・简体中文的按钮和确认（截图由 Claude 查看：文字不截断、不重叠）
+        for (language, title, confirmTitle) in [("en", "Restore All Defaults…", "Restore Defaults and Restart"),
+                                                ("zh-Hans", "全部恢复默认…", "恢复默认并重新启动")] {
+            relaunch(["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(\(language))"])
+            XCTAssertTrue(editor.waitForExistence(timeout: 10))
+            editor.click()
+            key(",", .command)
+            let window = app.windows["CommonSettings"]
+            XCTAssertTrue(window.waitForExistence(timeout: 5), language)
+            let reset = window.buttons["CommonSettingsResetAll"]
+            XCTAssertTrue([reset.title, reset.label].contains(title), "\(reset.title)／\(reset.label)")
+            keepScreenshot(window, "reset-03-button-\(language)")
+            reset.click()
+            let confirm = app.buttons[confirmTitle].firstMatch
+            XCTAssertTrue(confirm.waitForExistence(timeout: 5), language)
+            keepScreenshot(app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.windows.firstMatch, "reset-04-confirm-\(language)")
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+            sleep(1)
+            XCTAssertFalse(confirm.exists, language)
+            window.buttons["CommonSettingsCancel"].click()
+        }
+    }
+
     // MARK: - 第 31 步：重启后从「最近使ったファイル」打开
 
     /// 完成标志：重启 App 后最近文件仍能直接打开，光标回到上次的位置。

@@ -184,8 +184,12 @@
 "しない" = "No Exclusive Mode";
 /* ウィンドウ > しまう（macOS） */
 "しまう" = "Minimize";
+/* すべて初期設定に戻す（Mac 版） */
+"すべての設定を初期設定に戻しますか?" = "Restore all settings to their defaults?";
 /* App 菜单（macOS） */
 "すべてを表示" = "Show All";
+/* 共通設定窗口左下的按钮（Mac 版） */
+"すべて初期設定に戻す…" = "Restore All Defaults…";
 /* STR_DLGFNCLST_MENU_EXPAND */
 "すべて展開(E)" = "Expand all";
 /* STR_DLGFNCLST_MENU_COLLAPSE */
@@ -480,6 +484,8 @@
 "共通設定" = "Common Setting";
 /* 設定のインポート（Mac 版） */
 "共通設定、キー割り当て、タイプ別設定、メインメニューなどを次のファイルの内容に置き換えます。\n%@\n\n履歴（最近使ったファイルなど）はこの Mac のものを残します。現在の設定は次のファイルに保存します。\n%@\n\nインポートした設定はサクラエディタの再起動後に有効になります。開いているファイルはすべて閉じます。" = "Common settings, key assignments, type settings, the main menu and so on will be replaced with the contents of this file:\n%@\n\nThe history (recent files and so on) of this Mac is kept. The current settings are saved to this file:\n%@\n\nThe imported settings take effect after Sakura Editor restarts. All open files will be closed.";
+/* すべて初期設定に戻す（Mac 版） */
+"共通設定、キー割り当て、メインメニュー、ツールバー、カスタムメニュー、タイプ別設定、強調キーワード、マクロの登録、フォント、履歴（最近使ったファイルなど）を、すべてインストール直後の状態に戻します。\n\n現在の設定は次のファイルに保存します。\n%@\n\nサクラエディタを再起動します。開いているファイルはすべて閉じます。" = "Common settings, key assignments, the main menu, the toolbar, custom menus, type settings, highlight keywords, registered macros, the font and the history (recent files and so on) will all return to the state right after installation.\n\nThe current settings are saved to this file:\n%@\n\nSakura Editor will restart. All open files will be closed.";
 /* STR_ERR_DLGUPQRY2 */
 "再ロードしますか?" = "Reload?";
 /* STR_ERR_DLGUPQRY1 */
@@ -488,6 +494,8 @@
 "再実行" = "Try Again";
 /* MB_ABORTRETRYIGNORE */
 "再試行" = "Retry";
+/* すべて初期設定に戻す（Mac 版） */
+"初期設定に戻して再起動" = "Restore Defaults and Restart";
 /* STR_BOOKMARK_NEXT_NOT_FOUND */
 "前方(↓) にブックマークが見つかりません。" = "Forward (↓) bookmark wasn't found.";
 /* STR_MODLINE_NEXT_NOT_FOUND */
@@ -824,6 +832,8 @@
 "設定…" = "Settings…";
 /* STR_DLGPRNST2 */
 "設定の名称を入力してください。" = "Please input the profile name";
+/* すべて初期設定に戻す（Mac 版） */
+"設定を初期設定に戻せませんでした。\n%@" = "Could not restore the default settings.\n%@";
 /* 設定のインポート（Mac 版） */
 "設定ファイルに書き込めませんでした。\n%@" = "Could not write the settings file.\n%@";
 /* STR_DLGPRNST1 */

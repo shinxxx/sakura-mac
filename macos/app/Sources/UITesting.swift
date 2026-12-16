@@ -66,6 +66,8 @@ enum UITesting {
         // 設定のインポートのあとの再起動：測試モードでは新しい App を起動せずに終わるだけ（測試側が同じ設定フォルダーで起動し直す。
         // 起動し直すと測試モードの引数がなく、ユーザーの設定で動いてしまう）
         SettingsImporter.relaunch = { NSApp.terminate(nil) }
+        // 「すべて初期設定に戻す…」：用户の App の設定（フォント等）を消さない（測試用の別の UserDefaults）
+        SettingsResetter.defaults = UserDefaults(suiteName: "jp.sakura-editor.uitesting.reset") ?? UserDefaults()
         // バージョン情報の URL：ブラウザーを開かず、開こうとした URL を測試用の剪贴板に書く（測試がそれを読む）
         AboutPanel.openURL = { url in
             let board = NSPasteboard(name: openedURLPasteboardName)

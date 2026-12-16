@@ -160,7 +160,7 @@ class PropSheetWindowController: NSWindowController, NSWindowDelegate, NSTableVi
     private(set) var currentIndex = -1
     private let sidebar = NSTableView()
     private let pageContainer = PropFlippedView()
-    private let noteLabel = NSTextField(wrappingLabelWithString: "")
+    fileprivate let noteLabel = NSTextField(wrappingLabelWithString: "")
 
     init?(dialogs: PropDialogs?, values: CommonSettingsValues, title: String, identifierPrefix: String,
           logic: (String) -> CommonSettingsPageLogic?, page: Int) {
@@ -420,6 +420,29 @@ final class CommonSettingsWindowController: PropSheetWindowController {
         super.init(dialogs: PropDialogs.load().map(Self.withoutHiddenPages), values: CommonSettingsValues(store: store),
                    title: L10n.tr("共通設定", comment: "共通設定窗口的标题（原版 STR_PROPCOMMON）"),
                    identifierPrefix: "CommonSettings", logic: CommonSettingsPages.logic(for:), page: page)
+        addResetAllButton()
+    }
+
+    /// 左下、ヘルプの「?」の右の「すべて初期設定に戻す…」（Mac 版独有。SettingsReset.swift）。
+    /// OK・キャンセルから離して置く（押し間違えにくい）。押すと確認が出る
+    private(set) lazy var resetAllButton: NSButton = {
+        let button = NSButton(title: L10n.tr("すべて初期設定に戻す…", comment: "共通設定窗口左下的按钮（Mac 版）"),
+                              target: SettingsResetter.shared, action: #selector(SettingsResetter.resetAllSettings(_:)))
+        button.bezelStyle = .rounded
+        button.setAccessibilityIdentifier("CommonSettingsResetAll")
+        return button
+    }()
+
+    private func addResetAllButton() {
+        guard let content = window?.contentView,
+              let help = content.subviews.first(where: { ($0 as? NSButton)?.bezelStyle == .helpButton }) else { return }
+        let button = resetAllButton
+        button.sizeToFit()
+        button.frame = NSRect(x: help.frame.maxX + 8, y: 12, width: button.frame.width, height: 28)
+        content.addSubview(button)
+        // 下の説明（今後対応のページの注記）はボタンの右から
+        let left = max(noteLabel.frame.minX, button.frame.maxX + 8)
+        noteLabel.frame = NSRect(x: left, y: noteLabel.frame.minY, width: max(0, noteLabel.frame.maxX - left), height: noteLabel.frame.height)
     }
 
     @available(*, unavailable)
