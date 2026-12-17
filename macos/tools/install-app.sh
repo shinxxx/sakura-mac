@@ -114,7 +114,7 @@ if [ -e "$OLD_DEST" ]; then
         echo "没能把改名前的旧版移到废纸篓：$LOG_DIR/trash-old-name.log" >&2
         exit 1
     fi
-    echo "改名前的旧版（$OLD_APP_NAME）已移到废纸篓"
+    echo "改名前的旧版（${OLD_APP_NAME}）已移到废纸篓"
 fi
 if [ -e "$DEST" ]; then
     # 别的用户（root 等）的旧版：移到废纸篓要管理员密码。不弹密码框，请用户自己处理一次
