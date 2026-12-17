@@ -288,8 +288,6 @@
 "コピー(C)" = "Copy";
 /* バージョン情報（Mac 版） */
 "コミット" = "Commit";
-/* STR_DLGABOUT_APPNAME */
-"サクラエディタ" = "Sakura Editor";
 /* ヘルプ窗口的标题（sakura.hhp の Title） */
 "サクラエディタ ヘルプ" = "Sakura Editor Help";
 /* App 菜单（macOS） */
