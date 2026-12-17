@@ -293,6 +293,34 @@ TEST_F(MacLayoutTest, WindowWidthWrap)
 	EXPECT_EQ(12, m_doc->WrapColumnsForWidth(16 * kHan));
 }
 
+// 第 5 次全面重测 NG-2：横スクロールの右端（原版 CEditView::GetRightEdgeForScrollBar・GetWrapOverhang）
+TEST_F(MacLayoutTest, RightEdgeForScrollBar)
+{
+	SetText(u"0123456789ABCDEFGHIJ0123456789\nab");	// 30 桁の行
+	EXPECT_EQ(kHan, m_doc->WrapOverhang()) << "折り返し記号 1 桁";
+
+	// 折り返さない：テキストの最大幅＋3 桁
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::None, 0));
+	EXPECT_EQ(m_doc->LayoutWidth() + 3 * kHan, m_doc->RightEdgeForScrollBar(0));
+	EXPECT_EQ(43 * kHan, m_doc->RightEdgeForScrollBar(40 * kHan)) << "選択の右端・フリーカーソルのキャレットがテキストより右";
+
+	// 指定桁で折り返す（20 桁）：最も長いレイアウト行＋ぶら下げ余白
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 20));
+	EXPECT_EQ(21 * kHan, m_doc->RightEdgeForScrollBar(0));
+	EXPECT_EQ(21 * kHan, m_doc->RightEdgeForScrollBar(40 * kHan)) << "折り返すときはキャレットは関係ない";
+
+	// ぶら下げがあるとその分広い
+	m_type.m_bKinsokuRet = true;
+	m_type.m_bKinsokuKuto = true;
+	ApplyType();
+	EXPECT_EQ(4 * kHan, m_doc->WrapOverhang());
+	ASSERT_TRUE(m_doc->SetWrap(WrapMethod::SettingWidth, 20) || m_doc->GetViewSettings().wrapMethod == WrapMethod::SettingWidth);
+	EXPECT_EQ(24 * kHan, m_doc->RightEdgeForScrollBar(0));
+	m_type.m_bKinsokuHide = true;
+	ApplyType();
+	EXPECT_EQ(kHan, m_doc->WrapOverhang()) << "ぶら下げを隠すときは記号だけ";
+}
+
 // ---------------------------------------------------------------------------
 // 位置的换算
 // ---------------------------------------------------------------------------

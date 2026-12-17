@@ -77,6 +77,9 @@ final class RecentMenu: NSObject, NSMenuDelegate {
         } else if item.submenu !== menu {
             item.submenu = menu
         }
+        // 第 5 次全面重测 NG-1：自动可否（autoenablesItems）在没有动作时把这一项设成灰，可是对挂着子菜单的项不再检查，
+        // 之后挂上子菜单也一直是灰（历史是空的时启动，打开文件后还是灰）。按现在的历史自己设（原版 InitMenu 每次按当时的历史）
+        item.isEnabled = !entries.isEmpty
     }
 
     /// Windows 菜单的快捷字母记号：「&x」→「x」，「&&」→「&」
