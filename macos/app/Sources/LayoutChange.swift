@@ -115,7 +115,38 @@ extension EditorTextView {
         }
         selectingLock = saved.selectingLock
         contentDidChange(keepCaches: true)
-        if window != nil { scrollRow(toTop: topRow) }	// 窓口に入っていないビュー（隠れたペイン等）はスクロールしない
+        if window != nil {	// 窓口に入っていないビュー（隠れたペイン等）はスクロールしない
+            scrollRow(toTop: topRow)
+            adjustHorizontalScroll()	// 原版 ChangeLayoutParam の最後の AdjustScrollBars
+        }
         needsDisplay = true
+    }
+
+    /// 第 5 次全面重测 NG-2：横スクロールの位置を原版 CEditView::AdjustScrollBars・ScrollAtH の決まりに合わせる。
+    /// 本文の幅（表示域の幅 − 行番号）に右端（GetRightEdgeForScrollBar）が収まるなら横スクロールは要らないので左端（0）へ。
+    /// 収まらないときは、右端＋ぶら下げ余白が表示域の右に来るところより右へは行かない
+    func adjustHorizontalScroll() {
+        guard window != nil, !isMiniMapRenderer, enclosingScrollView != nil else { return }
+        let visible = visibleRect
+        guard visible.width.isFinite, visible.width > 0 else { return }
+        let right = CGFloat(document.rightEdgeForScrollBar(extraRight: horizontalScrollExtraRight))
+        let viewWidth = visible.width - textOriginX
+        let limit = viewWidth >= right ? 0 : max(0, textOriginX + right + CGFloat(document.wrapOverhang) - visible.width)
+        if visible.minX > limit {
+            scroll(NSPoint(x: limit, y: visible.minY))
+            needsDisplay = true
+        }
+    }
+
+    /// 折り返さないときの右端に足すもの（原版 GetRightEdgeForScrollBar：選択範囲の右端、フリーカーソルモードのキャレット）
+    private var horizontalScrollExtraRight: Int {
+        var extra = 0
+        if isBoxSelection {
+            extra = max(Int(boxAnchor.x), Int(boxEnd.x))
+        } else if let anchor = selectionAnchorLayoutPosition, hasSelection {
+            extra = max(anchor.x, caretLayout.x)
+        }
+        if isFreeCursorMode { extra = max(extra, caretLayout.x) }
+        return extra
     }
 }

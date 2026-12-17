@@ -3146,7 +3146,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 第 91 步：位置は changeLayout が保つ（原版 CEditWnd::WrapWindowWidth → ChangeLayoutParam）
         } else {
             // 窓口が広がったときも右端まで描く（キャレット行の下線など。frame が前の幅のままだと途中で切れる）
-            if !isMiniMapRenderer { fitFrameToContent() }
+            if !isMiniMapRenderer {
+                fitFrameToContent()
+                adjustHorizontalScroll()	// 第 5 次全面重测 NG-2：広げて横スクロールが要らなくなったら左端へ（原版 OnSize → AdjustScrollBars）
+            }
             needsDisplay = true
         }
     }

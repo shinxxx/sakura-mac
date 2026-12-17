@@ -1803,19 +1803,36 @@ bool Document::ChangeTypeTemporarily(std::int32_t typeIndex)
 	return true;
 }
 
-std::int32_t Document::WrapColumnsForWidth(std::int32_t width) const
+std::int32_t Document::WrapOverhang() const
 {
-	// CEditView::GetWrapOverhang：减去折り返し記号和ぶら下げ的宽度
-	const auto& d = *m_impl;
-	const STypeConfig& t = d.typeConfig;
+	// CEditView::GetWrapOverhang：折り返し記号和ぶら下げ的宽度
+	const STypeConfig& t = m_impl->typeConfig;
 	const std::int32_t nCharWidth = CharWidth();
 	std::int32_t nMargin = nCharWidth;	// 折り返し記号
 	if (!t.m_bKinsokuHide) {
 		if (t.m_bKinsokuRet) nMargin += nCharWidth;		// 改行ぶら下げ
 		if (t.m_bKinsokuKuto) nMargin += nCharWidth * 2;	// 句読点ぶら下げ
 	}
-	// CEditView::ViewColNumToWrapColNum：少于 MINLINEKETAS 时按 MINLINEKETAS
-	return std::max<std::int32_t>(MINLINEKETAS, (width - nMargin) / std::max<std::int32_t>(1, nCharWidth));
+	return nMargin;
+}
+
+std::int32_t Document::WrapColumnsForWidth(std::int32_t width) const
+{
+	// CEditView::ViewColNumToWrapColNum：减去折り返し記号和ぶら下げ的宽度，少于 MINLINEKETAS 时按 MINLINEKETAS
+	const std::int32_t nCharWidth = CharWidth();
+	return std::max<std::int32_t>(MINLINEKETAS, (width - WrapOverhang()) / std::max<std::int32_t>(1, nCharWidth));
+}
+
+std::int32_t Document::RightEdgeForScrollBar(std::int32_t extraRight) const
+{
+	// 原版 CEditView::GetRightEdgeForScrollBar
+	const auto& d = *m_impl;
+	std::int32_t nWidth = static_cast<std::int32_t>(d.layout.GetMaxLineLayout()) + WrapOverhang();
+	if (d.wrapMethodCur == WRAP_NO_TEXT_WRAP) {
+		const std::int32_t nRightEdge = std::max(static_cast<std::int32_t>(d.layout.GetMaxTextWidth()), extraRight);
+		nWidth = std::min(nRightEdge + CharWidth() * 3, nWidth);	// 右マージン分（3桁）
+	}
+	return nWidth;
 }
 
 void Document::Relayout()

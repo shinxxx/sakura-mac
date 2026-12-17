@@ -272,6 +272,48 @@ final class RecentFilesTests: XCTestCase {
         XCTAssertIdentical(files.item.submenu, files.menu, "有了历史就有子菜单")
     }
 
+    /// 第 5 次全面重测 NG-1：历史是空的时启动，打开文件以后「ファイル」菜单里的「最近使ったファイル」「最近使ったフォルダー」
+    /// 要变成可用（原版 CMruListener::OnAfterLoad で登録、CEditWnd::InitMenu で毎回その時の履歴で可否を決める）。
+    /// 再把历史清空，又要变灰
+    func testMainMenuRecentItemsFollowHistory() throws {
+        clearHistory()
+        let mainMenu = MainMenuBuilder.build(installingAppMenus: false)
+        let fileMenu = try XCTUnwrap(mainMenu.items.first { $0.tag == MainMenuBuilder.MenuCode.file }?.submenu)
+        let files = try XCTUnwrap(fileMenu.items.first { $0.tag == MainMenuBuilder.MenuCode.recentFiles })
+        let folders = try XCTUnwrap(fileMenu.items.first { $0.tag == MainMenuBuilder.MenuCode.recentFolders })
+        openMenu(fileMenu)
+        XCTAssertFalse(files.isEnabled, "历史是空的：灰")
+        XCTAssertFalse(folders.isEnabled, "历史是空的：灰")
+
+        let file = try write("ng1.txt", Data("a\n".utf8))
+        _ = try open(file)
+        for round in 1...2 {
+            openMenu(fileMenu)
+            XCTAssertTrue(files.isEnabled, "打开文件后可用（第 \(round) 次）")
+            XCTAssertTrue(folders.isEnabled, "打开文件后可用（第 \(round) 次）")
+            let submenu = try XCTUnwrap(files.submenu)
+            XCTAssertTrue(submenu.items.contains { ($0.representedObject as? String) == file.path }, "子菜单里有刚打开的文件")
+        }
+
+        clearHistory()
+        openMenu(fileMenu)
+        XCTAssertFalse(files.isEnabled, "历史清空后又变灰")
+        XCTAssertFalse(folders.isEnabled, "历史清空后又变灰")
+    }
+
+    /// 像 AppKit 打开菜单时那样：先 delegate 的 menuNeedsUpdate，再按 validate 决定可否
+    private func openMenu(_ menu: NSMenu) {
+        menu.delegate?.menuNeedsUpdate?(menu)
+        menu.update()
+    }
+
+    private func clearHistory() {
+        EditorCore.clearRecentFiles()
+        EditorCore.clearRecentFolders()
+        XCTAssertTrue(EditorCore.recentFiles.isEmpty)
+        XCTAssertTrue(EditorCore.recentFolders.isEmpty)
+    }
+
     func testLabelWithoutMnemonic() {
         XCTAssertEqual(RecentMenu.labelWithoutMnemonic("&1 /a/b.txt  [UTF-8]"), "1 /a/b.txt  [UTF-8]")
         XCTAssertEqual(RecentMenu.labelWithoutMnemonic("&A /R&&D/x"), "A /R&D/x")

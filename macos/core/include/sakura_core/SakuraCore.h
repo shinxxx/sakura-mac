@@ -2784,6 +2784,16 @@ public:
 	std::int32_t LayoutWidth() const;
 
 	/*!
+		第 5 次全面重测 NG-2：横スクロールに使う右端（点。原版 CEditView::GetRightEdgeForScrollBar）。
+		折り返すときは最も長いレイアウト行＋ぶら下げ余白（GetWrapOverhang）。折り返さないときは
+		テキストの最大幅と extraRight（選択範囲の右端・フリーカーソルのキャレット）の大きい方に 3 桁足した幅（ただし前者を超えない）。
+	*/
+	std::int32_t RightEdgeForScrollBar(std::int32_t extraRight) const;
+
+	//! 折り返し記号とぶら下げの余白（点。原版 CEditView::GetWrapOverhang）
+	std::int32_t WrapOverhang() const;
+
+	/*!
 		自检（性能第 5 步，单元测试用）：排版行按顺序分成的块（记着逻辑行号的偏移）是否完好，
 		每个排版行的逻辑行号是否和行数据的顺序一致。
 		@param[out] pBlockCount 块的个数

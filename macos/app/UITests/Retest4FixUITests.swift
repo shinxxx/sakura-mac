@@ -53,15 +53,17 @@ final class Retest4FixUITests: XCTestCase {
     // MARK: - ① ルーラーを隠しても「ルーラーとテキストの隙間」は残る（原版 CEditView.cpp:248-253）
 
     func testRulerGapIsKeptWhenRulerIsHidden() {
+        // 本文の上端は窓口の上端からの距離で比べる（起動のたびに窓口の位置が 1 点ずれることがあり、画面上の位置で比べると 21 になる）
+        func editorTop() -> CGFloat { app.textViews["editor"].firstMatch.frame.minY - window.frame.minY }
         launch(["Common/nRulerBottomSpace=20"])
         shot(window, "1-ruler-shown-gap20")
-        let shownTop = app.textViews["editor"].firstMatch.frame.minY
+        let shownTop = editorTop()
         launch(["Common/nRulerBottomSpace=20", "Types(.txt)/C[RUL]#0=0"])
         shot(window, "1-ruler-hidden-gap20")
-        let hiddenTop = app.textViews["editor"].firstMatch.frame.minY
+        let hiddenTop = editorTop()
         launch(["Common/nRulerBottomSpace=0", "Types(.txt)/C[RUL]#0=0"])
         shot(window, "1-ruler-hidden-gap0")
-        let noGapTop = app.textViews["editor"].firstMatch.frame.minY
+        let noGapTop = editorTop()
         XCTAssertEqual(hiddenTop - noGapTop, 20, accuracy: 0.5, "ルーラーを隠しても隙間 20 点だけ本文が下がる")
         XCTAssertGreaterThan(shownTop, hiddenTop, "ルーラーを表示するとその分さらに下がる")
     }

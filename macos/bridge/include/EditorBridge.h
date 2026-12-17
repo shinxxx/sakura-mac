@@ -1940,6 +1940,10 @@ NS_SWIFT_NAME(EditorDocument)
 - (nullable ECCharCodes *)charCodesAt:(ECLayoutPosition)caret NS_SWIFT_NAME(charCodes(at:));
 //! 文字部分的宽度（点）：折り返さない时是最长的行，其他时候是折り返し桁数的宽度
 @property (readonly) NSInteger layoutWidth;
+//! 第 5 次全面重测 NG-2：横スクロールの右端（点。原版 GetRightEdgeForScrollBar）。extraRight は選択の右端・フリーカーソルのキャレット
+- (NSInteger)rightEdgeForScrollBarWithExtraRight:(NSInteger)extraRight NS_SWIFT_NAME(rightEdgeForScrollBar(extraRight:));
+//! 折り返し記号とぶら下げの余白（点。原版 GetWrapOverhang）
+@property (readonly) NSInteger wrapOverhang;
 
 // ----- 颜色（第 28 步） -----
 

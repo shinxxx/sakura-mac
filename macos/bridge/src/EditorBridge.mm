@@ -2935,6 +2935,11 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	return codes ? [[ECCharCodes alloc] initWithCodes:*codes] : nil;
 }
 - (NSInteger)layoutWidth { return _doc->LayoutWidth(); }
+- (NSInteger)rightEdgeForScrollBarWithExtraRight:(NSInteger)extraRight
+{
+	return _doc->RightEdgeForScrollBar(static_cast<std::int32_t>(std::clamp<NSInteger>(extraRight, 0, INT32_MAX)));
+}
+- (NSInteger)wrapOverhang { return _doc->WrapOverhang(); }
 
 - (ECColorSetting)colorFor:(ECColorIndex)index
 {

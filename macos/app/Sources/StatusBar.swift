@@ -321,14 +321,69 @@ extension EditorTextView {
 
     /// 各種コードの表示（原版 ShowCodeBox）。単元テストではダイアログを出さない
     static var presentCodeBox: (EditorTextView, String) -> Void = { view, message in
-        let alert = NSAlert()
-        alert.messageText = AboutPanel.appName
-        alert.informativeText = message
+        let alert = makeCodeBox(message)
         if let window = view.window {
             alert.beginSheetModal(for: window)
         } else {
             alert.runModal()
         }
+    }
+
+    /// 第 5 次全面重测 NG-3：各種コードの窓口。原版の MessageBox は「名前:\t\t値」の \t\t で値が同じ列に並ぶが、
+    /// NSAlert の既定のタブ位置（28 点ごと）では短い名前（JIS: など）だけ値が左にずれる。
+    /// NSAlert は layout のたびに説明の文字のタブ位置を既定に戻すので、説明の文字欄と同じ字体・色・寄せの文字欄を
+    /// accessoryView にし、いちばん長い名前の右にタブ位置を 1 つだけ置いた文字を入れる（説明の文字欄は空にする）
+    static func makeCodeBox(_ message: String) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = AboutPanel.appName
+        alert.informativeText = message
+        alert.layout()
+        let original = codeBoxTextField(in: alert.window.contentView, message: message)
+        let font = original?.font ?? .systemFont(ofSize: NSFont.systemFontSize)
+        let label = NSTextField(labelWithAttributedString: alignedCodeBoxText(message, font: font,
+                                                                             color: original?.textColor ?? .labelColor,
+                                                                             alignment: original?.alignment ?? .natural))
+        label.identifier = codeBoxTextIdentifier
+        // 説明の文字欄と同じ幅にする（NSAlert は accessoryView を真ん中に置くので、狭いと文字が右に寄る）
+        let fitting = label.fittingSize
+        label.frame.size = NSSize(width: max(fitting.width, original?.frame.width ?? 0), height: fitting.height)
+        alert.informativeText = ""
+        alert.accessoryView = label
+        alert.layout()
+        return alert
+    }
+
+    /// そろえた説明の文字欄の identifier（テストで探す）
+    static let codeBoxTextIdentifier = NSUserInterfaceItemIdentifier("codeBox.text")
+
+    /// NSAlert の説明の文字欄（文字が message のもの）
+    static func codeBoxTextField(in view: NSView?, message: String) -> NSTextField? {
+        guard let view else { return nil }
+        if let field = view as? NSTextField, field.stringValue == message { return field }
+        for subview in view.subviews {
+            if let field = codeBoxTextField(in: subview, message: message) { return field }
+        }
+        return nil
+    }
+
+    /// 「名前:\t\t値」の行の値を同じ列にそろえた文字。タブが続くところは 1 つにし、タブ位置はいちばん広い名前＋1.5 文字分
+    static func alignedCodeBoxText(_ message: String, font: NSFont, color: NSColor = .labelColor,
+                                   alignment: NSTextAlignment = .natural) -> NSAttributedString {
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        var labelWidth: CGFloat = 0
+        let lines = message.components(separatedBy: "\n").map { line -> String in
+            guard let tab = line.firstIndex(of: "\t") else { return line }
+            let label = String(line[..<tab])
+            labelWidth = max(labelWidth, ceil((label as NSString).size(withAttributes: attributes).width))
+            return label + "\t" + line[tab...].drop(while: { $0 == "\t" })
+        }
+        let style = NSMutableParagraphStyle()
+        style.alignment = alignment
+        let location = labelWidth + ceil(font.pointSize * 1.5)
+        style.tabStops = [NSTextTab(textAlignment: .left, location: location)]
+        style.defaultTabInterval = location
+        return NSAttributedString(string: lines.joined(separator: "\n"),
+                                  attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
     }
 
     /// カーソル位置の文字の各種コード（原版 ShowCodeBox、STR_ERR_DLGEDITWND13）。文字がないときは何もしない
