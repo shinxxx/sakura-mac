@@ -344,7 +344,9 @@ extension EditorTextView {
                                                                              color: original?.textColor ?? .labelColor,
                                                                              alignment: original?.alignment ?? .natural))
         label.identifier = codeBoxTextIdentifier
-        label.sizeToFit()
+        // 説明の文字欄と同じ幅にする（NSAlert は accessoryView を真ん中に置くので、狭いと文字が右に寄る）
+        let fitting = label.fittingSize
+        label.frame.size = NSSize(width: max(fitting.width, original?.frame.width ?? 0), height: fitting.height)
         alert.informativeText = ""
         alert.accessoryView = label
         alert.layout()
