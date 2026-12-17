@@ -4,7 +4,7 @@
 # 結果は macos/app/build/test-results/<时间>-system/（report.txt・icon-*.png）。設定は何も変えない（読むだけ）
 set -u -o pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-APP="${1:-/Applications/Sakura Editor for Mac.app}"
+APP="${1:-/Applications/Sakura Note.app}"
 OUT="$ROOT/macos/app/build/test-results/$(date +%Y%m%d-%H%M%S)-system"
 mkdir -p "$OUT" "$ROOT/build"
 TOOL="$ROOT/build/system_check"

@@ -13,8 +13,9 @@ import AppKit
 final class AboutPanel: NSObject, NSWindowDelegate {
     static let shared = AboutPanel()
 
-    /// 原版 STR_DLGABOUT_APPNAME
-    static var appName: String { L10n.tr("サクラエディタ", comment: "STR_DLGABOUT_APPNAME") }
+    /// App 的名字（原版 STR_DLGABOUT_APPNAME 的位置：バージョン情報の 1 行目、メッセージの題）。
+    /// 2026-12-17：自己的名字「Sakura Note」（Config/App.xcconfig 的 APP_DISPLAY_NAME）。原版的名字不用在 App 的名字里（App 审核指南 4.1(c)）
+    static var appName: String { CommonSettingsPages.appName }
     /// 原版 S_COPYRIGHT（sakura_rc.rc2）
     static let copyright = "Copyright (C) 1998-2022  by Norio Nakatani & Collaborators"
     static var originalAuthor: String { L10n.tr("原作者: たけ(竹パンダ) さん", comment: "IDD_ABOUT") }
@@ -28,7 +29,7 @@ final class AboutPanel: NSObject, NSWindowDelegate {
     static func versionText(info: [String: Any], timeZone: TimeZone = .current) -> String {
         let version = info["CFBundleShortVersionString"] as? String ?? "0"
         let build = info["CFBundleVersion"] as? String ?? "0"
-        var lines = ["\(appName) for Mac Ver. \(version) (\(build))"]
+        var lines = ["\(appName) Ver. \(version) (\(build))"]
         // 第 66 步（用户 2026-12-04 要求）：构建的日期时间和提交编号，一眼看出装的是不是最新版
         // （原版の Last Modified・GitHash の行にあたる。Scripts/stamp-build-info.sh が Info.plist に書く）
         lines.append(L10n.tr("ビルド", comment: "バージョン情報（Mac 版）") + ": " + buildDateText(info: info, timeZone: timeZone))
@@ -59,7 +60,7 @@ final class AboutPanel: NSObject, NSWindowDelegate {
         return formatter.string(from: date)
     }
 
-    /// App の图标（原版 IDI_ICON_STD から作った AppIcon）。NSApp.applicationIconImage は界面测试などで
+    /// App の图标（AppIcon。2026-12-17 から自分で描いた图标：tools/icon/make_app_icon.py）。NSApp.applicationIconImage は界面测试などで
     /// 灰色の占位图标を返すことがある（同じ Bundle ID の App が LaunchServices に複数登録されているとき）ので、
     /// App の中の AppIcon を先に使う
     static var appIcon: NSImage {

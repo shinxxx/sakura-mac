@@ -145,9 +145,9 @@ xcodegen generate --quiet
 # 用它测不出沙盒的限制。所以复制一份，去掉这个例外重新签名（别的 bundle ID，用自己的容器），告诉测试它的位置。
 # xcodebuild 把 TEST_RUNNER_ 开头的环境变量去掉前缀传给测试
 prepare_sandbox_app() {
-    local src="$ROOT/macos/app/build/Build/Products/Debug/Sakura Editor for Mac.app"
+    local src="$ROOT/macos/app/build/Build/Products/Debug/Sakura Note.app"
     local dir="$ROOT/macos/app/build/sandbox-test"
-    local app="$dir/Sakura Editor for Mac.app"
+    local app="$dir/Sakura Note.app"
     local ent="$dir/entitlements.plist"
     rm -rf "$dir" && mkdir -p "$dir"
     if [ ! -d "$src" ]; then
@@ -166,9 +166,11 @@ prepare_sandbox_app() {
 }
 
 # 测完删掉测试用的 App（Debug 版、沙盒测试用的复制品。每次运行都重新生成）：留着的话 Spotlight 收录，
-# 启动台・App 搜索里会多出几个「Sakura Editor for Mac」（2026-12-02 shin 的 Mac）。正式版用 install-app.sh 装到 /Applications
+# 启动台・App 搜索里会多出几个「Sakura Note」（2026-12-02 shin 的 Mac）。正式版用 install-app.sh 装到 /Applications
 remove_test_apps() {
-    rm -rf "$ROOT/macos/app/build/Build/Products/Debug/Sakura Editor for Mac.app" "$ROOT/macos/app/build/sandbox-test"
+    # 「Sakura Editor for Mac.app」是 2026-12-17 改名前的测试用 App（留在 build 里的话也删掉）
+    rm -rf "$ROOT/macos/app/build/Build/Products/Debug/Sakura Note.app" \
+           "$ROOT/macos/app/build/Build/Products/Debug/Sakura Editor for Mac.app" "$ROOT/macos/app/build/sandbox-test"
 }
 
 ONLY=(-only-testing:SakuraMacTests)
@@ -199,8 +201,8 @@ XCODEBUILD=(xcodebuild
     CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
 if "${XCODEBUILD[@]}" build-for-testing > "$OUT/app-build.log" 2>&1; then
     # 只含 arm64（Mac 版只支持 Apple 芯片）：App、桥接层框架、核心库
-    DEBUG_APP="$ROOT/macos/app/build/Build/Products/Debug/Sakura Editor for Mac.app"
-    if ! "$ROOT/macos/tools/check-arch.sh" "$DEBUG_APP/Contents/MacOS/Sakura Editor for Mac" \
+    DEBUG_APP="$ROOT/macos/app/build/Build/Products/Debug/Sakura Note.app"
+    if ! "$ROOT/macos/tools/check-arch.sh" "$DEBUG_APP/Contents/MacOS/Sakura Note" \
         "$DEBUG_APP/Contents/Frameworks/EditorBridge.framework/EditorBridge" \
         "$ROOT"/build/xcode-core/Debug/*.a "$ROOT"/build/mac-core/*.a > "$OUT/arch.log" 2>&1; then
         FAILED=1

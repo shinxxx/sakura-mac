@@ -34,5 +34,5 @@
 #define SIZEOF_VOIDP 8
 
 #if !defined(__LP64__)
-#error "Sakura Editor for Mac supports 64-bit targets only"
+#error "Sakura Note supports 64-bit targets only"
 #endif

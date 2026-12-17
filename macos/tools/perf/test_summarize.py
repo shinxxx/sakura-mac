@@ -40,7 +40,7 @@ class SummarizeTest(unittest.TestCase):
                 {"series": "typing.top.tab.first", "values": [6, 19, 5], "at": [100, 150, 200], "draws": [1, 1, 1],
                  "rows": [3, 3, 3], "cycles": [[1.5, 4.5], [1.8, 5.0], [5.0]]},
                 {"trace": "typing.top.tab.first", "index": 1, "first": 19, "stacks": 20,
-                 "inclusive": [[18, "main [Sakura Editor for Mac]"], [2, "draw [Sakura Editor for Mac]"]],
+                 "inclusive": [[18, "main [Sakura Note]"], [2, "draw [Sakura Note]"]],
                  "leaf": [[16, "mach_msg2_trap [libsystem_kernel.dylib]"]]},
             ])
             out = subprocess.run([sys.executable, os.path.join(HERE, "summarize.py"), d], capture_output=True, text=True)

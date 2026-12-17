@@ -4,7 +4,7 @@
 
 - **バージョン情報**（第 34 步已做：原版的内容、zlib 许可证全文、「这是修改过的版本，不是官方版」的声明）加了按钮「ライセンス情報…」。
 - 新的 **ライセンス情報** 窗口（`macos/app/Sources/LicenseWindow.swift`）：左边是 App 里包含的软件的一览，右边是选中的那一项的名字、版本、许可证、网址、说明和许可证原文（等宽字体）。
-  App 菜单（「Sakura Editor for Mac について」的下一项）也能打开。日文、英文、简体中文。
+  App 菜单（「Sakura Note について」的下一项）也能打开。日文、英文、简体中文。
 - 许可证原文放在 `macos/app/Resources/Licenses/`，原样放进 App 的 `Contents/Resources/Licenses/`。
 
 | 一览 | 版本 | 许可证 | 原文（仓库里的原文件） |

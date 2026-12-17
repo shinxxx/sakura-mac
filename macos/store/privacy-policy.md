@@ -1,10 +1,10 @@
-# Sakura Editor for Mac — プライバシーポリシー / Privacy Policy / 隐私政策
+# Sakura Note — プライバシーポリシー / Privacy Policy / 隐私政策
 
 最終更新 / Last updated / 最后更新：2026-11-29
 
 ## 日本語
 
-Sakura Editor for Mac（以下「本アプリ」）は、利用者の個人情報やその他のデータを収集しません。
+Sakura Note（以下「本アプリ」）は、利用者の個人情報やその他のデータを収集しません。
 
 - 本アプリはインターネットに接続しません。データを送信するサーバーはありません。
 - 利用状況の統計、クラッシュレポート、広告、トラッキングの仕組みは入っていません。アカウントもありません。
@@ -15,7 +15,7 @@ Sakura Editor for Mac（以下「本アプリ」）は、利用者の個人情�
 
 ## English
 
-Sakura Editor for Mac ("the app") does not collect personal information or any other data from its users.
+Sakura Note ("the app") does not collect personal information or any other data from its users.
 
 - The app does not connect to the internet. There is no server that receives data.
 - The app contains no usage analytics, crash reporting, advertising or tracking. There are no accounts.
@@ -26,7 +26,7 @@ If this policy changes, this page will be updated. For questions, please contact
 
 ## 简体中文
 
-Sakura Editor for Mac（以下简称「本 App」）不收集用户的个人信息或其他任何数据。
+Sakura Note（以下简称「本 App」）不收集用户的个人信息或其他任何数据。
 
 - 本 App 不连接互联网，没有接收数据的服务器。
 - 本 App 不含使用统计、崩溃报告、广告或跟踪功能，也没有帐号。

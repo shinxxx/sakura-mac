@@ -20,7 +20,8 @@ for arg in "$@"; do
 done
 
 BUNDLE_ID="com.hanagumo.texteditor"
-APP_NAME="Sakura Editor for Mac.app"
+APP_NAME="Sakura Note.app"
+OLD_APP_NAME="Sakura Editor for Mac.app"   # 2026-12-17 改名前的名字（装新版时把它也移到废纸篓）
 DEST="${INSTALL_DIR:-/Applications}/$APP_NAME"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
@@ -51,7 +52,7 @@ APP="$ROOT/macos/app/build/Build/Products/Release/$APP_NAME"
 
 # 检查
 NG=0
-if "$ROOT/macos/tools/check-arch.sh" "$APP/Contents/MacOS/Sakura Editor for Mac" \
+if "$ROOT/macos/tools/check-arch.sh" "$APP/Contents/MacOS/Sakura Note" \
     "$APP/Contents/Frameworks/EditorBridge.framework/EditorBridge" > "$LOG_DIR/arch.log" 2>&1; then
     echo "OK  只含 arm64"
 else
@@ -80,7 +81,7 @@ else
     echo "OK  没有 Hardened Runtime（本机签名）"
 fi
 # 真的能启动：直接运行主程序 5 秒，没有退出就算能启动（dyld 加载不了框架时马上退出）
-"$APP/Contents/MacOS/Sakura Editor for Mac" > "$LOG_DIR/launch.log" 2>&1 &
+"$APP/Contents/MacOS/Sakura Note" > "$LOG_DIR/launch.log" 2>&1 &
 PID=$!
 sleep 5
 if kill -0 "$PID" 2>/dev/null; then
@@ -96,9 +97,24 @@ echo "    版本 ${VERSION} (${BUILD})，提交 ${COMMIT}，大小 $(du -sh "$AP
 [ "$NG" = 0 ] || exit 1
 [ "$DRY_RUN" = 0 ] || { echo "（--dry-run：不装）"; exit 0; }
 
-if pgrep -f "/$APP_NAME/Contents/MacOS/" > /dev/null; then
-    echo "Sakura Editor for Mac 正在运行。请先退出（保存需要的内容），再运行这个脚本。" >&2
+if pgrep -f "/$APP_NAME/Contents/MacOS/" > /dev/null || pgrep -f "/$OLD_APP_NAME/Contents/MacOS/" > /dev/null; then
+    echo "Sakura Note 正在运行。请先退出（保存需要的内容），再运行这个脚本。" >&2
     exit 1
+fi
+# 2026-12-17 改名前的旧版（Sakura Editor for Mac.app）：同一个 Bundle ID 留两份的话，Finder 的「打开方式」和 LaunchServices 会选错。
+# 也移到废纸篓（设置按 Bundle ID 存，不受影响）
+OLD_DEST="$(dirname "$DEST")/$OLD_APP_NAME"
+if [ -e "$OLD_DEST" ]; then
+    if [ ! -O "$OLD_DEST" ] || [ -n "$(find "$OLD_DEST" ! -user "$(id -un)" -print -quit 2>/dev/null)" ]; then
+        echo "$OLD_DEST 是别的用户（$(stat -f %Su "$OLD_DEST")）的，移动它需要管理员密码，所以没有装。" >&2
+        echo "请在 Finder 里把它拖到废纸篓（需要时自己输入一次密码），然后再运行这个脚本。" >&2
+        exit 1
+    fi
+    if ! osascript -e "tell application \"Finder\" to delete (POSIX file \"$OLD_DEST\" as alias)" > "$LOG_DIR/trash-old-name.log" 2>&1; then
+        echo "没能把改名前的旧版移到废纸篓：$LOG_DIR/trash-old-name.log" >&2
+        exit 1
+    fi
+    echo "改名前的旧版（$OLD_APP_NAME）已移到废纸篓"
 fi
 if [ -e "$DEST" ]; then
     # 别的用户（root 等）的旧版：移到废纸篓要管理员密码。不弹密码框，请用户自己处理一次

@@ -31,5 +31,5 @@ App Store 审核员看的备注（App Store Connect 的「App 审核信息 > 备
 
 ## 只能在网页上做的
 
-- 审核信息的联系人（姓名・电话・邮件）：App Store Connect →「App」→ Sakura Editor for Mac →「macOS App」的 0.1.0 →
+- 审核信息的联系人（姓名・电话・邮件）：App Store Connect →「App」→ Sakura Note →「macOS App」的 0.1.0 →
   「App 审核信息」→ 填「联系信息」→ 存储。`store.sh` 不发送、也不把它们放进仓库，没填时 `store.sh` 会提醒。

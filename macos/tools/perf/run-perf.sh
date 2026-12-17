@@ -67,10 +67,10 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 OUT="$ROOT/macos/app/build/perf-results/$STAMP"
 mkdir -p "$OUT"
-APP_NAME="Sakura Editor for Mac.app"
+APP_NAME="Sakura Note.app"
 # 和安装用・测试用的构建分开（build-perf），量完删掉 App（留着的话启动台里会多出一个）
 APP="$ROOT/macos/app/build-perf/Build/Products/Release/$APP_NAME"
-BIN="$APP/Contents/MacOS/Sakura Editor for Mac"
+BIN="$APP/Contents/MacOS/Sakura Note"
 
 cd "$ROOT/macos/app" || exit 1
 if [ "$BUILD" = 1 ] || [ ! -x "$BIN" ]; then
