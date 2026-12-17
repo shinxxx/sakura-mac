@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
-"""第 37 步：从原版的图标（src/main/resources/images/icon_std.ico，32×32）生成 Mac 版 App 的图标。
+"""Sakura Note 的 App 图标（2026-12-17：自己画的图标。原版的图标不用在 App 的图标里：App 审核指南 4.1(c)）。
 
-Mac App Store 要求 App 带 1024×1024 的图标。原版只有 32×32 和 16×16 的点阵图标，
-所以把 32×32 的图案按整数倍放大（不模糊，保持点阵的样子），放在 macOS 图标规格的圆角方块上
-（1024 画布里 824×824、四周留 100 的透明边，和 Apple 的图标模板相同），再缩小出各个尺寸。
+图案（ART）：32×32 的点阵画，樱花粉的底上一张折了角的纸（灰色的字的行、第一行是深粉色），
+是这个文件里一格一格画的，不取自原版的图标（用户 2026-12-17：要点阵的颗粒感、不要花）。
+和以前一样按整数倍（20 倍）放大，不模糊，保持点阵的样子，
+放在 macOS 图标规格的圆角方块上（1024 画布里 824×824、四周留 100 的透明边，和 Apple 的图标模板相同），再缩小出各个尺寸。
 
   python3 macos/tools/icon/make_app_icon.py           生成 macos/app/Resources/Assets.xcassets/AppIcon.appiconset
   python3 macos/tools/icon/make_app_icon.py --check   只检查仓库里的图标和生成结果相同（CI 用）
 
-只用 Python 标准库（CI 的 macOS 上没有 Pillow）。
+只用 Python 标准库（CI 的 macOS 上没有 Pillow）。圆角的顶点先取整到 1/16 像素再画：
+sin・cos 在不同的系统上可能差最后一位，取整以后画出来的像素相同（--check 在 CI 的 macOS 和 Linux 上结果一样）。
 """
 import json
+import math
 import os
 import struct
 import sys
 import zlib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-ICO = os.path.join(ROOT, "src", "main", "resources", "images", "icon_std.ico")
 OUT = os.path.join(ROOT, "macos", "app", "Resources", "Assets.xcassets", "AppIcon.appiconset")
 
 CANVAS = 1024
@@ -25,8 +27,55 @@ BODY = 824            # 圆角方块的边长（Apple 的 macOS 图标模板）
 MARGIN = (CANVAS - BODY) // 2
 RADIUS = 185          # 圆角半径（同上）
 SCALE = 20            # 32×32 的图案放大 20 倍 = 640×640，放在方块中央
-TOP = (255, 255, 255)
-BOTTOM = (226, 230, 236)
+SS = 4                # 圆角的竖方向的次采样（横方向按覆盖的宽度算，是精确的）
+TOP = (255, 214, 226)       # 底色：上（樱花的粉色）
+BOTTOM = (240, 128, 166)    # 底色：下
+
+# 点阵画的颜色
+PALETTE = {
+    "K": (40, 40, 48),       # 纸的轮廓
+    "W": (255, 255, 255),    # 纸
+    "g": (188, 192, 200),    # 字的行
+    "s": (120, 124, 134),    # 纸的影子
+    "o": (176, 24, 84),      # 第一行（深粉色）
+    "p": (255, 190, 210),    # 折角的背面（粉色）
+}
+
+# 32×32 的点阵画（"." 是透明）
+ART = [
+    "................................",
+    "................................",
+    "......KKKKKKKKKKKKKKK...........",
+    "......KWWWWWWWWWWWWWKK..........",
+    "......KWWWWWWWWWWWWWKpK.........",
+    "......KWWWWWWWWWWWWWKppK........",
+    "......KWWWWWWWWWWWWWKpppK.......",
+    "......KWWWWWWWWWWWWWKKKKKKs.....",
+    "......KWWooooooooWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWggggggggggggggWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWggggggggggggggWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWggggggggggggWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWggggggggggggggWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWgggggggWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KWWWWWWWWWWWWWWWWWWKs.....",
+    "......KKKKKKKKKKKKKKKKKKKKs.....",
+    ".......ssssssssssssssssssss.....",
+    "................................",
+]
 
 # (文件名, 像素, 在 Contents.json 里的 size, scale)
 SIZES = [
@@ -43,96 +92,83 @@ SIZES = [
 ]
 
 
-def read_ico(path, want=32):
-    """ICO 里指定大小的图像 → [[(r,g,b,a)]]（行从上到下）。只处理原版用的 BMP 格式（1/4/8/24/32 位）。"""
-    data = open(path, "rb").read()
-    count = struct.unpack_from("<H", data, 4)[0]
-    for i in range(count):
-        w, h, _, _, _, _, size, off = struct.unpack_from("<BBBBHHII", data, 6 + 16 * i)
-        if (w or 256) == want:
-            break
-    else:
-        raise SystemExit(f"{path} 里没有 {want}×{want} 的图像")
-    hdr = struct.unpack_from("<IiiHHIIiiII", data, off)
-    hsize, width, height2, _, bpp, _, _, _, _, used, _ = hdr
-    height = height2 // 2
-    pos = off + hsize
-    palette = []
-    if bpp <= 8:
-        n = used or (1 << bpp)
-        for k in range(n):
-            b, g, r, _ = struct.unpack_from("<BBBB", data, pos + 4 * k)
-            palette.append((r, g, b))
-        pos += 4 * n
-    stride = ((width * bpp + 31) // 32) * 4
-    mask_stride = ((width + 31) // 32) * 4
-    xor = pos
-    andm = xor + stride * height
-    rows = []
-    for y in range(height):
-        src = height - 1 - y           # BMP 是从下往上
-        row = []
-        for x in range(width):
-            if bpp == 32:
-                b, g, r, a = struct.unpack_from("<BBBB", data, xor + src * stride + 4 * x)
-                row.append((r, g, b, a))
-                continue
-            if bpp == 24:
-                b, g, r = struct.unpack_from("<BBB", data, xor + src * stride + 3 * x)
-                rgb = (r, g, b)
-            else:
-                bit = x * bpp
-                byte = data[xor + src * stride + bit // 8]
-                idx = (byte >> (8 - bpp - bit % 8)) & ((1 << bpp) - 1)
-                rgb = palette[idx]
-            m = (data[andm + src * mask_stride + x // 8] >> (7 - x % 8)) & 1
-            row.append(rgb + (0 if m else 255,))
-        rows.append(row)
-    return rows
+def q(v):
+    """取整到 1/16 像素（见文件开头的说明）。"""
+    return round(v * 16) / 16
 
 
-def coverage(px, py):
-    """像素 (px,py) 被圆角方块覆盖的比例（4×4 次采样）。"""
-    lo, hi = MARGIN, MARGIN + BODY
-    if px + 1 <= lo or px >= hi or py + 1 <= lo or py >= hi:
-        return 0.0
-    inner_lo, inner_hi = lo + RADIUS, hi - RADIUS
-    if inner_lo <= px and px + 1 <= inner_hi or inner_lo <= py and py + 1 <= inner_hi:
-        if lo <= px and px + 1 <= hi and lo <= py and py + 1 <= hi:
-            return 1.0
-    hit = 0
-    for sy in range(4):
-        for sx in range(4):
-            x = px + (sx + 0.5) / 4
-            y = py + (sy + 0.5) / 4
-            if not (lo <= x <= hi and lo <= y <= hi):
-                continue
-            cx = min(max(x, inner_lo), inner_hi)
-            cy = min(max(y, inner_lo), inner_hi)
-            if (x - cx) ** 2 + (y - cy) ** 2 <= RADIUS * RADIUS:
-                hit += 1
-    return hit / 16
+def rounded_rect(lo, hi, radius, steps=48):
+    """圆角方块的多边形。"""
+    pts = []
+    for cx, cy, start in ((hi - radius, lo + radius, -90), (hi - radius, hi - radius, 0),
+                          (lo + radius, hi - radius, 90), (lo + radius, lo + radius, 180)):
+        for i in range(steps + 1):
+            a = math.radians(start + 90 * i / steps)
+            pts.append((q(cx + radius * math.cos(a)), q(cy + radius * math.sin(a))))
+    return pts
 
 
-def render_master(art):
-    """1024×1024 的 RGBA（预乘之前的普通 RGBA，浮点）。"""
-    n = len(art)
-    off = (CANVAS - n * SCALE) // 2
+def coverage(polygon):
+    """多边形盖住每个像素的比例（CANVAS×CANVAS 的 list，0〜1）。扫描线：竖方向 SS 条，横方向按盖住的宽度。"""
+    cov = [[0.0] * CANVAS for _ in range(CANVAS)]
+    n = len(polygon)
+    edges = []
+    for i in range(n):
+        (x0, y0), (x1, y1) = polygon[i], polygon[(i + 1) % n]
+        if y0 == y1:
+            continue
+        if y0 > y1:
+            x0, y0, x1, y1 = x1, y1, x0, y0
+        edges.append((y0, y1, x0, (x1 - x0) / (y1 - y0)))
+    if not edges:
+        return cov
+    top = max(0, int(min(e[0] for e in edges)))
+    bottom = min(CANVAS, int(max(e[1] for e in edges)) + 1)
+    weight = 1.0 / SS
+    for py in range(top, bottom):
+        row = cov[py]
+        for k in range(SS):
+            y = py + (k + 0.5) / SS
+            xs = sorted(x0 + (y - y0) * slope for y0, y1, x0, slope in edges if y0 <= y < y1)
+            for j in range(0, len(xs) - 1, 2):
+                a, b = max(xs[j], 0.0), min(xs[j + 1], float(CANVAS))
+                if b <= a:
+                    continue
+                ia, ib = int(a), int(b)
+                if ia == ib:
+                    row[ia] += (b - a) * weight
+                    continue
+                row[ia] += (ia + 1 - a) * weight
+                for px in range(ia + 1, ib):
+                    row[px] += weight
+                if ib < CANVAS:
+                    row[ib] += (b - ib) * weight
+    return cov
+
+
+def render_master():
+    """1024×1024 的 RGBA（普通的 RGBA，浮点）。"""
+    assert len(ART) == 32 and all(len(r) == 32 for r in ART), "ART 应该是 32×32"
+    body = coverage(rounded_rect(MARGIN, MARGIN + BODY, RADIUS))
+    off = (CANVAS - 32 * SCALE) // 2
     img = []
     for y in range(CANVAS):
-        t = (y - MARGIN) / BODY
-        t = min(max(t, 0.0), 1.0)
+        t = min(max((y - MARGIN) / BODY, 0.0), 1.0)
         bg = tuple(TOP[i] + (BOTTOM[i] - TOP[i]) * t for i in range(3))
+        brow = body[y]
+        ay = (y - off) // SCALE
+        art_row = ART[ay] if 0 <= ay < 32 else None
         row = []
         for x in range(CANVAS):
-            a = coverage(x, y)
-            r, g, b = bg
-            ax, ay = (x - off) // SCALE, (y - off) // SCALE
-            if a > 0 and 0 <= ax < n and 0 <= ay < n:
-                pr, pg, pb, pa = art[ay][ax]
-                if pa:
-                    r, g, b = pr, pg, pb
-            row.append((r, g, b, a * 255))
+            a = brow[x]
+            if a <= 0:
+                row.append((0.0, 0.0, 0.0, 0.0))
+                continue
+            rgb = bg
+            ax = (x - off) // SCALE
+            if art_row is not None and 0 <= ax < 32 and art_row[ax] != ".":
+                rgb = PALETTE[art_row[ax]]
+            row.append(rgb + (min(a, 1.0) * 255,))
         img.append(row)
     return img
 
@@ -185,8 +221,7 @@ def contents_json():
 
 
 def build():
-    art = read_ico(ICO, 32)
-    master = render_master(art)
+    master = render_master()
     files = {}
     cache = {}
     for name, px, _, _ in SIZES:

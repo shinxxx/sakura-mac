@@ -149,8 +149,8 @@ final class Retest5FixUITests: XCTestCase {
         let value = (text.value as? String) ?? text.label
         XCTAssertTrue(value.contains("JIS:\t"), value)
         XCTAssertFalse(value.contains("\t\t"), "タブは 1 つ（列はタブ位置で決める）：\(value)")
-        // 説明の文字は題（サクラエディタ）と同じ左端から（右に寄らない）
-        let title = app.staticTexts["サクラエディタ"].firstMatch
+        // 説明の文字は題（App の名前）と同じ左端から（右に寄らない）
+        let title = app.staticTexts["Sakura Note"].firstMatch
         if title.exists {
             XCTAssertEqual(text.frame.minX, title.frame.minX, accuracy: 4, "題と同じ左端")
         }

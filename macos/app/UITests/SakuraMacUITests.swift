@@ -683,17 +683,19 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertFalse(author.waitForExistence(timeout: 1))
     }
 
-    /// 彩度の高い画素（品红・青など）がある：灰色の占位图标では false
-    static func hasColorfulPixels(_ image: NSImage) -> Bool {
+    /// 樱花粉色の画素（图标の底色）がある：灰色の占位图标では false。
+    /// 2026-12-17 改名：图标は自己画的（粉色の底・折角の纸）。底色は淡い粉色（彩度 0.16〜0.47）なので、色相も見る
+    static func hasPinkPixels(_ image: NSImage) -> Bool {
         guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return false }
-        var colorful = 0
+        var pink = 0
         for y in stride(from: 0, to: rep.pixelsHigh, by: 2) {
             for x in stride(from: 0, to: rep.pixelsWide, by: 2) {
                 guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-                if c.saturationComponent > 0.5 && c.brightnessComponent > 0.3 { colorful += 1 }
+                let hue = c.hueComponent
+                if (hue > 0.85 || hue < 0.02) && c.saturationComponent > 0.12 && c.brightnessComponent > 0.6 { pink += 1 }
             }
         }
-        return colorful >= 10
+        return pink >= 30
     }
 
     /// 第 51 步：バージョン情報の「ライセンス情報…」と App 菜单の「ライセンス情報…」：一覧、選ぶと原文、OK で閉じる。截图を残す
@@ -717,10 +719,10 @@ final class SakuraMacUITests: XCTestCase {
             XCTAssertNotNil(built, String(line))
             if let built { XCTAssertLessThan(abs(built.timeIntervalSinceNow), 24 * 3600, "構建から 1 日以内：\(line)") }
         }
-        // 图标是原版の图标（品红・青の点がある）で、灰色の占位图标ではない
+        // 图标是自己画的图标（樱花粉色の底）で、灰色の占位图标ではない
         let icon = app.images["aboutIcon"]
         XCTAssertTrue(icon.exists, "バージョン情報の图标")
-        XCTAssertTrue(Self.hasColorfulPixels(icon.screenshot().image), "图标が灰色（占位图标）")
+        XCTAssertTrue(Self.hasPinkPixels(icon.screenshot().image), "图标が灰色（占位图标）")
         open.click()
         let window = app.windows["licenses"]
         XCTAssertTrue(window.waitForExistence(timeout: 5), "ライセンス情報の窓")

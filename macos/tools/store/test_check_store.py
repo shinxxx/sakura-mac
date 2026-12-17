@@ -6,6 +6,7 @@
 import shutil
 import sys
 import tempfile
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -59,6 +60,54 @@ class ReviewNotesTests(unittest.TestCase):
     def test_english_only_and_no_other_platforms(self):
         self.assertTrue(any("英文" in p for p in self.problems_with(self.original + "\nテスト")))
         self.assertTrue(any("windows" in p for p in self.problems_with(self.original + "\nUnlike the Windows version")))
+
+
+class AppNameTests(unittest.TestCase):
+    """2026-12-17 改名：App 的名字・图标不用原版的（App 审核指南 4.1(c)）。"""
+
+    def test_repository_name_passes(self):
+        name = check_store.xcconfig_value("APP_DISPLAY_NAME")
+        self.assertEqual(name, "Sakura Note")
+        self.assertEqual(check_store.check_app_name(name), [])
+
+    def test_original_product_name_is_rejected(self):
+        for name in ["Sakura Editor for Mac", "SakuraEditor", "Sakura-Editor Pro", "sakura  editor", "サクラエディタ Mac", "樱花编辑器"]:
+            self.assertTrue(check_store.check_app_name(name), name)
+
+    def test_names_with_sakura_alone_pass(self):
+        for name in ["Sakura Note", "Sakura Port", "Sakurairo"]:
+            self.assertEqual(check_store.check_app_name(name), [], name)
+
+    def test_icon_is_not_made_from_the_original_icon(self):
+        root = Path(__file__).resolve().parents[3]
+        source = (root / "macos" / "tools" / "icon" / "make_app_icon.py").read_text(encoding="utf-8")
+        self.assertNotIn("icon_std", source, "图标不从原版的图标（icon_std.ico）生成")
+        self.assertNotIn(".ico", source)
+
+    def test_old_name_is_gone(self):
+        """旧的名字只留在改名的说明・历史的记录・安装脚本（删旧版）里。"""
+        root = Path(__file__).resolve().parents[3]
+        allowed = {"macos/tools/install-app.sh", "macos/tools/run-tests.sh", "macos/tools/store/test_check_store.py",
+                   "macos/docs/phase6-rename.md", "macos/docs/phase4-store.md", "macos/docs/phase2-release.md",
+                   "macos/docs/phase5-step64.md", "macos/docs/phase5-step64-diff.csv"}
+        # 只看 git 管理的文件（Mac 上的构建产物文件夹里留着旧的名字，不算）
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "macos", ".github/workflows"],
+                                capture_output=True, check=True).stdout.decode("utf-8").split("\0")
+        self.assertGreater(len(listed), 100)
+        found = []
+        for rel in listed:
+            path = root / rel
+            if not rel or rel in allowed or not path.is_file():
+                continue
+            if path.suffix.lower() in {".png", ".ttf", ".bmp", ".ico", ".jpg", ".car", ".bin", ".dat"}:
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            if "Sakura Editor for Mac" in text:
+                found.append(rel)
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

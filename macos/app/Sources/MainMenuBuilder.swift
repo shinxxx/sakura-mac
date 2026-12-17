@@ -183,7 +183,7 @@ enum MainMenuBuilder {
 
     /// App 菜单：macOS 必备，原版没有（已确认的偏离项 1）。
     private static func appMenu() -> NSMenu {
-        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Sakura Editor for Mac"
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Sakura Note"
         let menu = NSMenu(title: name)
         menu.addItem(withTitle: String(format: L10n.tr("%@ について", comment: "App 菜单（macOS）"), name), action: #selector(NSApplication.showSakuraAbout(_:)), keyEquivalent: "")	// 原版のバージョン情報
         menu.addItem(withTitle: L10n.tr("ライセンス情報…", comment: "バージョン情報（Mac 版）"), action: #selector(NSApplication.showSakuraLicenses(_:)), keyEquivalent: "")	// 第 51 步：第三方库的许可证

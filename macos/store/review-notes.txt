@@ -1,4 +1,4 @@
-Sakura Editor for Mac is a port of Sakura Editor, an open-source text editor for programmers (zlib License). It is not the official release of Sakura Editor; the original copyright notices and licenses are shown in the About window and in "Licenses…" (app menu). No account or sign-in is needed, and the app does not connect to the internet.
+Sakura Note is a port of Sakura Editor, an open-source text editor for programmers (zlib License). It is not the official release of Sakura Editor; the original copyright notices and licenses are shown in the About window and in "Licenses…" (app menu). No account or sign-in is needed, and the app does not connect to the internet.
 
 HOW TO TRY IT
 - File > "Open..." (or drag a file onto the window) to open a text file. Encoding and line endings are detected automatically.

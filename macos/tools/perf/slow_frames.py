@@ -19,7 +19,7 @@ import os
 import re
 import subprocess
 
-APP_IMAGES = ("Sakura Editor for Mac", "EditorBridge")
+APP_IMAGES = ("Sakura Note", "EditorBridge")
 
 
 def demangle(names):

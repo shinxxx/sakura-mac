@@ -1,4 +1,4 @@
-# 功能对照表（Sakura Editor for Mac）
+# 功能对照表（Sakura Note）
 
 本表是阶段 0 第 6、7 步的产物：列出原版的全部命令和主要的非命令功能，标注在 Mac 版中的处理方式和优先级。完整数据见 [feature-matrix.csv](feature-matrix.csv)（UTF-8，可用 Excel 或 Numbers 打开）。
 

@@ -49,10 +49,10 @@ ExportOptions.plist 的格式、输入法工具能编译。
 
 ## 图标
 
-Mac App Store 要求 1024×1024 的图标。原版只有 32×32、16×16 的点阵图标（`src/main/resources/images/icon_std.ico`），
-所以 `macos/tools/icon/make_app_icon.py` 把 32×32 的图案按整数倍（20 倍）放大，保持点阵的样子，
-放在 macOS 图标规格的圆角方块（1024 里 824×824）上，生成 `macos/app/Resources/Assets.xcassets/AppIcon.appiconset`。
-名字和图标是否沿用原版，在第 53 步之前联系上游时一起确认（第 3 步）；要换的话只改这个脚本的输入。
+Mac App Store 要求 1024×1024 的图标。`macos/tools/icon/make_app_icon.py` 把脚本里的 32×32 点阵图案
+（一张折角的纸，第一行深粉色；自己画的，不用原版的图标）按整数倍（20 倍）放大，保持点阵的样子，
+放在 macOS 图标规格的圆角方块（1024 里 824×824，樱花粉色的渐变）上，生成 `macos/app/Resources/Assets.xcassets/AppIcon.appiconset`。
+2026-12-17 之前是把原版的 `icon_std.ico` 放大；App 审核指南 4.1(c) 不允许未经同意用别人的图标，所以换成自己画的（见 [phase6-rename.md](phase6-rename.md)）。
 
 ## 不放进 CI 的部分
 

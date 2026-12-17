@@ -88,7 +88,7 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<!-- 第 37 步：App 的图标（Resources/Assets.xcassets/AppIcon，macos/tools/icon/make_app_icon.py 从原版图标生成） -->
+	<!-- 第 37 步：App 的图标（Resources/Assets.xcassets/AppIcon，macos/tools/icon/make_app_icon.py 生成。2026-12-17 起是自己画的图标） -->
 	<!-- 2026-12-01：同梱フォント（Contents/Resources/Fonts/。BundledFonts.swift）を起動時に登録 -->
 	<key>ATSApplicationFontsPath</key>
 	<string>Fonts</string>

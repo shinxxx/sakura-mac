@@ -140,6 +140,22 @@ def check_review_notes():
     return problems
 
 
+# 原版的产品名（App 的名字里不能用：App 审核指南 4.1(c)「未经对方同意，不能在 App 的名字・图标里用别的开发者的产品名」。
+# 2026-12-17 用户决定用自己的名字 Sakura Note。说明的正文里照实写「移植自サクラエディタ」不受影响）
+ORIGINAL_PRODUCT_NAMES = ["sakura editor", "sakuraeditor", "サクラエディタ", "さくらエディタ", "樱花编辑器"]
+
+
+def check_app_name(name):
+    """App 的名字的问题（空就是没有问题）"""
+    problems = []
+    squeezed = re.sub(r"[\s\-_]+", " ", name.lower())
+    for original in ORIGINAL_PRODUCT_NAMES:
+        if original in squeezed or original.replace(" ", "") in squeezed.replace(" ", ""):
+            problems.append(f"App 的名字（APP_DISPLAY_NAME）里不能用原版的产品名（{original}）：{name!r}")
+            break
+    return problems
+
+
 def check(store_dir=None):
     """问题的一览（空就是没有问题）"""
     problems = []
@@ -148,6 +164,7 @@ def check(store_dir=None):
     name = xcconfig_value("APP_DISPLAY_NAME") or ""
     if not name or len(name) > 30:
         problems.append(f"App 的名字（APP_DISPLAY_NAME）应该是 1〜30 个字：{name!r}")
+    problems += check_app_name(name)
     name_words = {w.lower() for w in re.split(r"\W+", name) if w}
     if config.get("primaryLocale") not in locales:
         problems.append("primaryLocale 不在 locales 里")

@@ -7,15 +7,15 @@ Mac App Store 的商店页面用的资料（说明、关键词、截图、分类
 
 | 项目 | 内容 | 说明 |
 | --- | --- | --- |
-| 名字 | Sakura Editor for Mac | `macos/app/Config/App.xcconfig` 的 `APP_DISPLAY_NAME`（名字只放在一处，三个语言相同）。上游的答复要改名时只改这里 |
+| 名字 | Sakura Note | `macos/app/Config/App.xcconfig` 的 `APP_DISPLAY_NAME`（名字只放在一处，三个语言相同）。2026-12-17 从「Sakura Editor for Mac」改名（见 [phase6-rename.md](phase6-rename.md)） |
 | 语言 | 日文（主要）、英文（en-US）、简体中文（zh-Hans） | 与 App 的界面相同（第 48 步） |
 | 主分类 / 副分类 | 开发者工具（DEVELOPER_TOOLS）/ 效率（PRODUCTIVITY） | 主分类与 Info.plist 的 `LSApplicationCategoryType`（developer-tools）相同 |
 | 价格 | 免费 | 原版是免费的开源软件 |
 | 销售范围 | 所有国家和地区，新的国家和地区也自动加上 | |
 | 年龄分级 | 全部「无」→ 4+ | 文本编辑器，没有暴力、赌博、网页浏览、用户之间的交流等内容 |
 | 内容版权 | 不使用第三方的内容 | 打开的文件是用户自己的 |
-| 版权 | 1998-2026 Norio Nakatani & Collaborators, Sakura Editor Organization | 与「バージョン情報」相同的原作者 |
-| 版本号 | App.xcconfig 的 `MARKETING_VERSION`（现在 0.1.0） | App Store Connect 的准备提交的版本号对齐这个 |
+| 版权 | 2026 shin. Based on Sakura Editor, 1998-2026 Norio Nakatani & Collaborators, Sakura Editor Organization | Mac 版的作者 + 原版的作者（2026-12-17 改：只写原作者的话看起来像原版团队自己发布） |
+| 版本号 | App.xcconfig 的 `MARKETING_VERSION`（2026-12-17 起 1.0.0） | App Store Connect 的准备提交的版本号对齐这个 |
 | 隐私政策网址 | https://github.com/shinxxx/sakura-mac/blob/macos/macos/store/privacy-policy.md | 本仓库是公开的，GitHub 的文件页面就能用，不用另外的网站 |
 | 支持网址 | https://github.com/shinxxx/sakura-mac/blob/macos/macos/store/support.md | 问题反馈用 GitHub Issues |
 | 营销网址 | https://github.com/shinxxx/sakura-mac | |
@@ -76,7 +76,7 @@ macos/tools/release/store.sh status    # 只读：和仓库比较（相同时返
 
 ## 只能在网页上做的
 
-- **App 隐私标签**：App Store Connect →「App」→ Sakura Editor for Mac →「App 隐私」→「开始」→
+- **App 隐私标签**：App Store Connect →「App」→ Sakura Note →「App 隐私」→「开始」→
   「否，我们不从此 App 中收集数据」→ 存储 →「发布」（第 52 步，没有 API）。隐私政策网址由 `store.sh upload` 填好。
 - 审核信息的联系人（姓名、电话、邮件）：个人信息，不放进仓库（第 54 步的备注由工具填）。
 
