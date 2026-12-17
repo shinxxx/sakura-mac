@@ -155,6 +155,9 @@ final class Retest5FixUITests: XCTestCase {
             XCTAssertEqual(text.frame.minX, title.frame.minX, accuracy: 4, "題と同じ左端")
         }
         shot(app.sheets.count > 0 ? app.sheets.firstMatch : window, "3-char-code-box")
-        app.buttons["OK"].firstMatch.click()
+        // 窓口の中の OK だけを押す（app.buttons["OK"] だと Touch Bar の OK に当たることがあり、それは押せない）
+        let box = app.sheets.count > 0 ? app.sheets.firstMatch : app.dialogs.firstMatch
+        let ok = box.buttons["OK"].firstMatch
+        if ok.exists { ok.click() } else { app.typeKey(.return, modifierFlags: []) }
     }
 }
