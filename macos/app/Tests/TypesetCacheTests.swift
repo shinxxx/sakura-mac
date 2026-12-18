@@ -56,6 +56,148 @@ final class TypesetCacheTests: XCTestCase {
         view.contentDidChange()
     }
 
+    // MARK: - 对不上的代用对的半边（用不对的文字コード读进来的字节）
+
+    private func open(_ name: String, data: Data, encoding: EditorEncoding) throws {
+        let url = workDir.appendingPathComponent(name)
+        try data.write(to: url)
+        let document = try XCTUnwrap(EditorDocument())
+        _ = document.open(path: url.path, encoding: encoding)	// 解不出来的字节有时返回「有的字丢了」
+        window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 640, height: 420),
+                          styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 640, height: 420))
+        view = EditorTextView(document: document)
+        scrollView.documentView = view
+        window.contentView = scrollView
+        view.contentDidChange()
+    }
+
+    /// 排出来的每一段：字体（名字・大小・变形）、字形、间距、位置、对应的文字的下标
+    private func describe(_ line: CTLine) -> [String] {
+        ((CTLineGetGlyphRuns(line) as? [CTRun]) ?? []).map { run in
+            let font = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName as String] as! CTFont
+            let n = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: n)
+            var advances = [CGSize](repeating: .zero, count: n)
+            var positions = [CGPoint](repeating: .zero, count: n)
+            var indices = [CFIndex](repeating: 0, count: n)
+            CTRunGetGlyphs(run, CFRange(location: 0, length: n), &glyphs)
+            CTRunGetAdvances(run, CFRange(location: 0, length: n), &advances)
+            CTRunGetPositions(run, CFRange(location: 0, length: n), &positions)
+            CTRunGetStringIndices(run, CFRange(location: 0, length: n), &indices)
+            return "\(CTFontCopyPostScriptName(font)) \(CTFontGetSize(font)) \(CTFontGetMatrix(font)) \(glyphs) \(advances) \(positions) \(indices) "
+                + "\(CTRunGetStatus(run).rawValue) \(CTRunGetTextMatrix(run))"
+        }
+    }
+
+    /// UTF-8 的日文当成 EUC・SJIS 读、UTF-16 里对不上的代用对：解不出来的字节是代用对的半边
+    private static let garbled: [(name: String, data: Data, encoding: EditorEncoding)] = {
+        var utf8 = ""
+        for i in 0..<12 {
+            utf8 += "// 関数 \(i)：値を計算して返す\r\n\tint result = value * \(i) + 42;\t// 計算する ｶﾅ \"quoted\"\r\n * 長いコメントの \(i) 行目 the quick brown fox\r\n"
+        }
+        // UTF-16LE：前半だけ・後半だけ・逆さま・前半が二つ続いた後の対・対・行末の前半
+        let units: [UInt16] = [0x61, 0xD83D, 0x62, 0xDE00, 0x63, 0xDE00, 0xD83D, 0x64, 0xD83D, 0xD83D, 0xDE00, 0x65, 0xD83D, 0xDE00,
+                               0x3042, 0xDC80, 0xDCFF, 0x6F22, 0xDBFF, 0x0D, 0x0A, 0xDFFF, 0x66, 0xD800, 0x0D, 0x0A, 0xD83D]
+        var utf16 = Data()
+        for u in units { utf16.append(UInt8(u & 0xFF)); utf16.append(UInt8(u >> 8)) }
+        return [("euc.txt", Data(utf8.utf8), ECEncodingEUC), ("sjis.txt", Data(utf8.utf8), ECEncodingSJIS),
+                ("utf16.txt", utf16, ECEncodingUTF16LE)]
+    }()
+
+    private func isLone(_ text: NSString, _ i: Int) -> Bool {
+        let c = text.character(at: i)
+        if UTF16.isLeadSurrogate(c) { return !(i + 1 < text.length && UTF16.isTrailSurrogate(text.character(at: i + 1))) }
+        if UTF16.isTrailSurrogate(c) { return !(i > 0 && UTF16.isLeadSurrogate(text.character(at: i - 1))) }
+        return false
+    }
+
+    /// 卡死测试后的修正：对不上的代用对的半边先指好 LastResort 字体。
+    /// 排出来的每一段（字体・字形・间距・位置）和让 Core Text 自己找时完全相同；别的字的属性不变
+    func testLoneSurrogatesAreTypesetExactlyAsCoreTextFallsBack() throws {
+        defer { EditorTextView.loneSurrogateFontEnabled = true }
+        var loneTotal = 0
+        for sample in Self.garbled {
+            try open(sample.name, data: sample.data, encoding: sample.encoding)
+            XCTAssertGreaterThan(document.layoutLineCount, 2, sample.name)
+            for r in 0..<document.layoutLineCount {
+                EditorTextView.loneSurrogateFontEnabled = false
+                let plain = view.attributedTextForTesting(row: r)
+                EditorTextView.loneSurrogateFontEnabled = true
+                let pinned = view.attributedTextForTesting(row: r)
+                XCTAssertEqual(plain.string, pinned.string)
+                let text = plain.string as NSString
+                var lone = 0
+                for i in 0..<text.length {
+                    let before = plain.attributes(at: i, effectiveRange: nil) as NSDictionary
+                    let after = pinned.attributes(at: i, effectiveRange: nil) as NSDictionary
+                    if isLone(text, i) {
+                        lone += 1
+                        let font = try XCTUnwrap(after[NSAttributedString.Key.font]) as! CTFont
+                        XCTAssertEqual(CTFontCopyPostScriptName(font) as String, "LastResort", "\(sample.name) 行 \(r) 第 \(i) 个")
+                        XCTAssertEqual(CTFontGetSize(font), (before[NSAttributedString.Key.font] as! NSFont).pointSize)
+                        let rest = NSMutableDictionary(dictionary: after), restBefore = NSMutableDictionary(dictionary: before)
+                        rest.removeObject(forKey: NSAttributedString.Key.font)
+                        restBefore.removeObject(forKey: NSAttributedString.Key.font)
+                        XCTAssertEqual(rest, restBefore, "字体以外的属性不变")
+                    } else {
+                        XCTAssertEqual(after, before, "\(sample.name) 行 \(r) 第 \(i) 个：别的字不变")
+                    }
+                }
+                loneTotal += lone
+                guard lone > 0 else { continue }
+                XCTAssertEqual(describe(CTLineCreateWithAttributedString(pinned)), describe(CTLineCreateWithAttributedString(plain)),
+                               "\(sample.name) 行 \(r)")
+            }
+            window.close()
+        }
+        XCTAssertGreaterThan(loneTotal, 100, "样本里确实有解不出来的字节")
+    }
+
+    /// 同上：画出来的每个点相同（先指字体・让 Core Text 自己找）
+    func testLoneSurrogatePixelsAreTheSame() throws {
+        defer { EditorTextView.loneSurrogateFontEnabled = true }
+        for sample in Self.garbled {
+            try open(sample.name, data: sample.data.prefix(sample.encoding == ECEncodingUTF16LE ? 1000 : 330), encoding: sample.encoding)
+            for scale in [CGFloat(1), 2] {
+                EditorTextView.loneSurrogateFontEnabled = false
+                EditorTextView.clearTypesetCache()
+                view.contentDidChange()
+                let plain = render(scale: scale)
+                EditorTextView.loneSurrogateFontEnabled = true
+                EditorTextView.clearTypesetCache()
+                view.contentDidChange()
+                let pinned = render(scale: scale)
+                XCTAssertTrue(plain == pinned, "\(sample.name) ×\(scale)")
+                XCTAssertTrue(plain.contains { $0 != plain[0] }, "画了东西")
+            }
+            window.close()
+        }
+    }
+
+    /// 同上：一屏都是解不出来的字节时也很快排完（以前每一个约 9 ms：这里的 4000 个要 36 秒）
+    func testScreenOfUndecodableBytesIsTypesetQuickly() throws {
+        var bytes = Data()
+        for _ in 0..<50 {
+            for k in 0..<80 { bytes.append(UInt8(0x80 + k % 0x20)) }	// EUC で読めないバイト
+            bytes.append(contentsOf: [0x0D, 0x0A])
+        }
+        try open("bytes.txt", data: bytes, encoding: ECEncodingEUC)
+        var lone = 0
+        let start = Date()
+        for r in 0..<document.layoutLineCount {
+            let attributed = view.attributedTextForTesting(row: r)
+            let text = attributed.string as NSString
+            for i in 0..<text.length where isLone(text, i) { lone += 1 }
+            _ = EditorTextView.typesetLine(attributed)
+        }
+        let elapsed = Date().timeIntervalSince(start)
+        XCTAssertGreaterThanOrEqual(lone, 3000, "解不出来的字节是代用对的半边")
+        XCTAssertLessThan(elapsed, 3, "\(lone) 个，\(elapsed) 秒")
+        print("LONE-SURROGATE typeset \(lone) units in \(Int(elapsed * 1000)) ms")
+    }
+
     private static let text: String = {
         var lines: [String] = ["#include <stdio.h>", "", "/* 最初のコメント", " * 二行目 the quick brown fox", " */"]
         for i in 0..<150 {

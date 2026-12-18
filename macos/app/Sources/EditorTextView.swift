@@ -232,6 +232,33 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
          NSAttributedString.Key(kCTLanguageAttributeName as String): language]
     }
 
+    // MARK: - 对不上的代用对的半边（用不对的文字コード读进来的字节）
+
+    /// 关掉时不先指字体、让 Core Text 自己找（测试用：确认排出来的字体・字形・间距完全相同）
+    static var loneSurrogateFontEnabled = true
+    private static var lastResortFonts: [CGFloat: CTFont] = [:]
+    private static var lastResortMissing = false
+
+    /// 系统的 LastResort 字体（哪个字体都没有的字，Core Text 最后用它画）。
+    ///
+    /// 用不对的文字コード读文件时，解不出来的字节在文字里是对不上的代用对的半边（U+DC80–DCFF，原版相同）。
+    /// 哪个字体都没有这种字：Core Text 每排一个（不是每种，是每一个，结果也不记）都把登记的字体挨个查一遍，
+    /// 约 9 ms，最后用 LastResort。一行里有 80 个就是 0.7 秒，一屏几秒（卡死测试后的补测，2026-12-18）。
+    /// 所以先把这些字的字体指成 LastResort：Core Text 不用找了，排出来的字体・字形・间距和它自己找到的完全相同
+    /// （`TypesetCacheTests` 逐项对比）。别的字（对得上的代用对、没有分配的码位等）照旧由 Core Text 找。
+    static func lastResortFont(size: CGFloat) -> CTFont? {
+        if let font = lastResortFonts[size] { return font }
+        guard !lastResortMissing else { return nil }
+        let font = CTFontCreateWithName("LastResort" as CFString, size, nil)
+        // 系统里没有这个名字时 Core Text 给别的字体：那就不指，照旧
+        guard CTFontCopyPostScriptName(font) as String == "LastResort" else {
+            lastResortMissing = true
+            return nil
+        }
+        lastResortFonts[size] = font
+        return font
+    }
+
     // MARK: - 排好的行的缓存（性能第 6 步）
 
     /// 关掉时每次都重新排、用原来的画法（测试用：确认画出来的每个点都和原来一样）
@@ -2468,7 +2495,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 字形が桁より窄い字（更紗黒体で半角、原版ＭＳ ゴシックで全角の罫線など）：全角の字形に換える
         for i in visible {
             let c = current.text.character(at: i)
-            guard c >= 0x80, !UTF16.isLeadSurrogate(c), !UTF16.isTrailSurrogate(c) else { continue }
+            if c >= 0xD800, c <= 0xDFFF {
+                // 对不上的代用对的半边（用不对的文字コード读进来的字节 U+DC80–DCFF 等）：先指好 LastResort（见 lastResortFont）
+                let paired = UTF16.isLeadSurrogate(c)
+                    ? i + 1 < visible.upperBound && UTF16.isTrailSurrogate(current.text.character(at: i + 1))
+                    : i > base && UTF16.isLeadSurrogate(current.text.character(at: i - 1))
+                if !paired, Self.loneSurrogateFontEnabled,
+                   let size = (attributed.attribute(.font, at: i - base, effectiveRange: nil) as? NSFont)?.pointSize,
+                   let lastResort = Self.lastResortFont(size: size) {
+                    attributed.addAttribute(.font, value: lastResort, range: NSRange(location: i - base, length: 1))
+                }
+                continue
+            }
+            guard c >= 0x80 else { continue }
             let cell = cellWidth(row: r, index: i, next: i + 1)
             guard cell > 0 else { continue }
             let key = Int(c) << 16 | Int((cell * 4).rounded())
@@ -2483,6 +2522,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             attributed.addAttribute(.font, value: replacement, range: NSRange(location: i - base, length: 1))
         }
         return attributed
+    }
+
+    /// 测试用：这一行（整行）交给 Core Text 排版的带属性的文字
+    func attributedTextForTesting(row r: Int) -> NSAttributedString {
+        let current = row(r)
+        return attributedText(current, row: r, visible: 0..<current.text.length, marks: charColors(row: r))
     }
 
     /// 文字：Core Text 选字形（没有的字由系统换成其他字体），位置用核心库的排版结果。
