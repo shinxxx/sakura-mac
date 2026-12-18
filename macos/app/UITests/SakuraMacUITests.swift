@@ -1395,16 +1395,20 @@ final class SakuraMacUITests: XCTestCase {
         if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() {
             TISSelectInputSource(ascii)
         }
+        // 界面测试开始时系统已经把输入法换成英文，这里存下的多半已是英文；用户原来的输入法由 run-tests.sh 在最后切回
         addTeardownBlock { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
 
         // 1. 用「開く」对话框打开（这时 App 给文件建可读写的安全书签、登记到系统的最近使用的项目）
+        // 沙盒版的「開く」对话框在辅助功能里是窗口（标识符 open-panel），不是 Dialog・Sheet：openPanel(of:) 要找满 20 轮。
+        // 按钮在对话框里找（OKButton）：在整个 App 里按标题找，会取到 Touch Bar 上同名的按钮而失败（2026-12-18 shin 的 Mac）
         target.typeKey("o", modifierFlags: .command)
-        let panel = openPanel(of: target)
+        let panel = target.windows["open-panel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "「開く」对话框")
         panel.typeKey("g", modifierFlags: [.command, .shift])
         sleep(1)
         panel.typeText(file.path + "\n")
         sleep(1)
-        let openButton = target.buttons.matching(NSPredicate(format: "title IN %@ OR label IN %@", ["開く", "Open"], ["開く", "Open"])).firstMatch
+        let openButton = panel.buttons["OKButton"]
         if openButton.waitForExistence(timeout: 5) {
             openButton.click()
         } else {
