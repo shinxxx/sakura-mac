@@ -1287,11 +1287,23 @@ Eol Document::GetLineEol(std::int32_t line) const
 
 Text Document::GetText() const
 {
+	// 先算好长度一次申请：边加边长大的话，大文件时会留下好几份中途的内存（500 万行时多出 1 GB 以上）
 	Text text;
-	for (const CDocLine* p = m_impl->lines.GetDocLineTop(); p; p = p->GetNextLine()) {
-		text.append(p->GetPtr(), p->GetLengthWithEOL());
-	}
+	text.resize(static_cast<std::size_t>(TextLength()));
+	CopyText(text.data(), text.size());
 	return text;
+}
+
+std::size_t Document::CopyText(char16_t* dst, std::size_t capacity) const
+{
+	std::size_t written = 0;
+	for (const CDocLine* p = m_impl->lines.GetDocLineTop(); p; p = p->GetNextLine()) {
+		const auto n = static_cast<std::size_t>(p->GetLengthWithEOL());
+		if (written + n > capacity) break;
+		std::memcpy(dst + written, p->GetPtr(), n * sizeof(char16_t));
+		written += n;
+	}
+	return written;
 }
 
 Text Document::GetText(const Range& range) const

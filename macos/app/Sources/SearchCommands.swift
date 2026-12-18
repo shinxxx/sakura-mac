@@ -211,11 +211,22 @@ extension EditorTextView {
         return Self.firstLine(text)
     }
 
+    /// 带进对话框（検索・置換・Grep）的文字的上限（UTF-16 的数）。
+    /// 原版不限长度（GetCurrentTextForSearchDlg 的 bStripMaxPath = false，CDlgFind 的 Combo_LimitText 也注释掉了），
+    /// 但 Mac 的输入框（NSComboBox）放进几十万字以上的一行会卡几秒（卡死测试：一行 200 万字时 2 秒）。
+    /// 上限取 Windows 的组合框能输入的字数的默认值 30,000，截取的办法和原版 LimitStringLengthW 一样（不切开代用对）
+    static let searchDialogTextLimit = 30_000
+
+    /// 带进对话框的文字（选择范围或光标位置的单词，到第一个换行为止，不超过 searchDialogTextLimit）
+    func currentTextForSearchDialogField() -> String {
+        Self.limitStringLength(currentTextForSearch(), Self.searchDialogTextLimit)
+    }
+
     /// 对话框的初始查找文字（原版 GetCurrentTextForSearchDlg）
     func currentTextForSearchDialog() -> String {
-        if hasSelection { return currentTextForSearch() }
+        if hasSelection { return currentTextForSearchDialogField() }
         if EditorCore.searchSettings.caretTextForSearch {
-            let text = currentTextForSearch()
+            let text = currentTextForSearchDialogField()
             if !text.isEmpty { return text }
         }
         // 历史里有别的视图登记的新的查找文字时用它，否则用这个视图的查找文字

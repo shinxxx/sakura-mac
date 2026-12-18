@@ -2434,7 +2434,16 @@ static NSInteger g_backgroundSaveAfterMs = 50;
 // ----- 内容 -----
 
 - (NSInteger)lineCount { return _doc->LineCount(); }
-- (NSString *)text { return ToNSString(_doc->GetText()); }
+- (NSString *)text
+{
+	// 全文只复制一份：直接写进 NSString 自己拿走的内存（经过 core::Text 再转的话是两份，500 万行时多 0.9 GB）
+	const std::size_t length = static_cast<std::size_t>(_doc->TextLength());
+	if (length == 0) return @"";
+	unichar *buffer = static_cast<unichar *>(malloc(length * sizeof(unichar)));
+	if (!buffer) return @"";
+	const std::size_t written = _doc->CopyText(reinterpret_cast<char16_t *>(buffer), length);
+	return [[NSString alloc] initWithCharactersNoCopy:buffer length:written freeWhenDone:YES];
+}
 
 - (NSString *)lineAtIndex:(NSInteger)line
 {

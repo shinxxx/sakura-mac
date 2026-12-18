@@ -2391,6 +2391,10 @@ public:
 	//! 全文（包括换行符）
 	Text GetText() const;
 
+	//! 把全文写到 dst（要有 TextLength() 个单位的位置）。返回写了几个单位。
+	//! 大文件时不经过 Text，调用方只要一份内存（辅助功能读全文用）
+	std::size_t CopyText(char16_t* dst, std::size_t capacity) const;
+
 	//! 范围内的文字
 	Text GetText(const Range& range) const;
 

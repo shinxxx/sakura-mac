@@ -327,6 +327,45 @@ final class LongOperationTests: XCTestCase {
         assertIdle()
     }
 
+    /// 卡死测试后的补测：改折り返し的途中退出 App。先取消（折り返し恢复原样、光标不动），结束后再退出一次
+    func testQuitWhileChangingWrapCancelsRestoresThenTerminates() throws {
+        let url = try makeFile("quit-wrap.txt", lines: 150_000)
+        let view = try makeView(url)
+        let document = view.document
+        XCTAssertTrue(document.setWrap(.settingWidth, columns: 80))
+        let rows = document.layoutLineCount
+        view.setCaret(EditorPosition(line: 100_000, column: 3))
+        var terminated = 0
+        LongOperationProgress.terminate = { terminated += 1 }
+        var asked = 0
+        LongOperationProgress.onUpdate = { _ in
+            asked += 1
+            // 途中来了两次退出的请求（⌘Q 连按）：都不马上退出
+            if asked <= 2 {
+                XCTAssertTrue(LongOperationProgress.deferTerminateIfBusy(), "操作中：这一次不退出")
+                XCTAssertEqual(terminated, 0)
+            }
+        }
+        XCTAssertFalse(view.changeLayout(progress: true) { document.setWrap(.settingWidth, columns: 30) }, "被取消")
+        XCTAssertGreaterThan(asked, 0)
+        XCTAssertEqual(document.viewSettings.wrapColumns, 80, "恢复原样")
+        XCTAssertEqual(document.layoutLineCount, rows)
+        XCTAssertEqual(view.caret.line, 100_000)
+        XCTAssertEqual(view.caret.column, 3)
+        XCTAssertEqual(terminated, 0)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(terminated, 1, "操作结束后只退出一次")
+        XCTAssertFalse(LongOperationProgress.terminatePending)
+        assertIdle()
+
+        // 退出被用户取消（保存的确认等）之后，同一个窗口还能照常改折り返し
+        LongOperationProgress.onUpdate = nil
+        XCTAssertTrue(view.changeLayout(progress: true) { document.setWrap(.settingWidth, columns: 30) })
+        XCTAssertEqual(document.viewSettings.wrapColumns, 30)
+        XCTAssertGreaterThan(document.layoutLineCount, rows)
+        assertIdle()
+    }
+
     /// 正在读的文件不重复打开
     func testSameFileIsNotOpenedTwiceWhileLoading() throws {
         let url = try makeFile("twice.txt", lines: 150_000)

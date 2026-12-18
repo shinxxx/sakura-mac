@@ -336,6 +336,36 @@ TEST_F(CoreApiTest, OpenDetectsEncodingAndSaveKeepsBytes)
 	}
 }
 
+// 卡死测试后的修正：全文一次申请（不留中途长大的内存）、CopyText 直接写到调用方的内存
+TEST_F(CoreApiTest, GetTextAllocatesOnceAndCopyTextMatches)
+{
+	Text source;
+	for (int i = 0; i < 2000; i++) source += u"line " + Text(1 + i % 7, u'x') + (i % 3 == 0 ? u"\r\n" : u"\n");
+	source += u"last line without eol";
+	SetText(source);
+	const Text all = m_doc->GetText();
+	EXPECT_EQ(source, all);
+	EXPECT_EQ(static_cast<std::int64_t>(source.size()), m_doc->TextLength());
+	// 边加边长大的话容量会比长度大很多（libc++ 每次翻倍）
+	EXPECT_LT(all.capacity(), all.size() + 64);
+
+	std::vector<char16_t> buffer(source.size() + 4, u'#');
+	EXPECT_EQ(source.size(), m_doc->CopyText(buffer.data(), source.size()));
+	EXPECT_EQ(source, Text(buffer.data(), source.size()));
+	EXPECT_EQ(u'#', buffer[source.size()]);	// 不写过头
+
+	// 位置不够时只写放得下的整行，不越界
+	std::vector<char16_t> small(10, u'#');
+	const std::size_t written = m_doc->CopyText(small.data(), 8);
+	EXPECT_LE(written, 8u);
+	EXPECT_EQ(source.substr(0, written), Text(small.data(), written));
+	EXPECT_EQ(u'#', small[8]);
+
+	SetText(u"");
+	EXPECT_EQ(0, m_doc->TextLength());
+	EXPECT_EQ(0u, m_doc->CopyText(buffer.data(), buffer.size()));
+}
+
 TEST_F(CoreApiTest, OpenWithSpecifiedEncoding)
 {
 	const fs::path path = m_dir / "a.txt";
