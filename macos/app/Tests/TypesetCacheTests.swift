@@ -176,6 +176,90 @@ final class TypesetCacheTests: XCTestCase {
         }
     }
 
+    /// 现在开着的画面：每一行逐段对比（先指字体・让 Core Text 自己找），再逐点对比。
+    /// 返回这种字的个数、其中原来的字体是粗体的个数
+    private func assertLoneSurrogatesSame(_ label: String, file: StaticString = #filePath, line: UInt = #line) -> (lone: Int, bold: Int) {
+        defer { EditorTextView.loneSurrogateFontEnabled = true }
+        var lone = 0, bold = 0
+        for r in 0..<document.layoutLineCount {
+            EditorTextView.loneSurrogateFontEnabled = false
+            let plain = view.attributedTextForTesting(row: r)
+            EditorTextView.loneSurrogateFontEnabled = true
+            let pinned = view.attributedTextForTesting(row: r)
+            let text = plain.string as NSString
+            var count = 0
+            for i in 0..<text.length where isLone(text, i) {
+                count += 1
+                let before = plain.attribute(.font, at: i, effectiveRange: nil) as! NSFont
+                let after = pinned.attribute(.font, at: i, effectiveRange: nil) as! CTFont
+                XCTAssertEqual(CTFontCopyPostScriptName(after) as String, "LastResort", "\(label) 行 \(r)", file: file, line: line)
+                XCTAssertEqual(CTFontGetSize(after), before.pointSize, "\(label) 行 \(r)", file: file, line: line)
+                if NSFontManager.shared.traits(of: before).contains(.boldFontMask) { bold += 1 }
+            }
+            lone += count
+            guard count > 0 else { continue }
+            XCTAssertEqual(describe(CTLineCreateWithAttributedString(pinned)), describe(CTLineCreateWithAttributedString(plain)),
+                           "\(label) 行 \(r)", file: file, line: line)
+        }
+        for scale in [CGFloat(1), 2] {
+            EditorTextView.loneSurrogateFontEnabled = false
+            EditorTextView.clearTypesetCache()
+            view.contentDidChange()
+            let plain = render(scale: scale)
+            EditorTextView.loneSurrogateFontEnabled = true
+            EditorTextView.clearTypesetCache()
+            view.contentDidChange()
+            XCTAssertTrue(plain == render(scale: scale), "\(label) ×\(scale)", file: file, line: line)
+        }
+        return (lone, bold)
+    }
+
+    /// 同上：这种字在粗体・带下划线的色分け里、别的字体・字号（小数的字号）、别的地区的行里时也完全相同。
+    /// （斜体在编辑画面里没有；下划线是另外画的线，不是文字的属性）
+    func testLoneSurrogatesSameInBoldOtherFontsSizesAndLanguages() throws {
+        defer {
+            EditorTextView.resetFont()
+            NotificationCenter.default.post(name: EditorTextView.fontDidChangeNotification, object: nil)
+        }
+        // C++ 的色分け：// 的注释、"…" 的字符串、数字里夹着解不出来的字节。
+        // 各行的地区不同：假名（日文）、只有汉字、谚文、只有 ASCII；旁边有换成全角字形的字（罫线）
+        var data = Data()
+        func add(_ text: String, _ bytes: [UInt8]) {
+            data.append(contentsOf: Array(text.utf8))
+            data.append(contentsOf: bytes)
+            data.append(contentsOf: [0x0D, 0x0A])
+        }
+        add("// comment かな ", [0x80, 0xFF, 0x41, 0x90])
+        add("// 汉字 ", [0xFE, 0x42, 0x81, 0x81])
+        add("// 한글 ", [0x85, 0x43, 0xC0])
+        add("int value = 42; \"str ", [0x88, 0x22, 0x3B, 0x20, 0x99])
+        add("─│┌ × α ", [0xF8, 0xF9, 0x20, 0xE3, 0x81])
+        add("/* block ", [0x9A, 0x20, 0x2A, 0x2F, 0x20, 0x9B])
+        try open("lone.cpp", data: data, encoding: ECEncodingUTF8)
+        let base = assertLoneSurrogatesSame("普通")
+        XCTAssertGreaterThanOrEqual(base.lone, 14, "解不出来的字节是代用对的半边")
+        XCTAssertEqual(base.bold, 0)
+
+        // 粗体・下划线：注释、字符串、普通的文字
+        setColor("CMT", "1,1,008000,ffffff,1")
+        setColor("WQT", "1,1,800000,ffffff,0")
+        let bold = assertLoneSurrogatesSame("注释・字符串：粗体＋下划线")
+        XCTAssertGreaterThan(bold.bold, 0, "有的在粗体的范围里")
+        XCTAssertLessThan(bold.bold, bold.lone, "有的不在")
+        setColor("TXT", "1,1,000000,ffffff,1")
+        let allBold = assertLoneSurrogatesSame("普通的文字也粗体＋下划线")
+        XCTAssertGreaterThan(allBold.bold, 0, "普通的文字是粗体时（别的色分け的范围里的不一定）")
+
+        // 别的字体・字号（小数、很小、很大）。粗体的设置还开着
+        for (name, size) in [("Menlo", CGFloat(9)), ("Menlo", 11.5), ("Monaco", 13.3), ("Courier New", 14), ("Hiragino Sans", 12),
+                             ("Menlo", 27.25), ("Menlo", 4)] {
+            guard let font = NSFont(name: name, size: size) else { continue }
+            EditorTextView.setFont(font)
+            let result = assertLoneSurrogatesSame("\(name) \(size)")
+            XCTAssertEqual(result.lone, base.lone, "\(name) \(size)")
+        }
+    }
+
     /// 同上：一屏都是解不出来的字节时也很快排完（以前每一个约 9 ms：这里的 4000 个要 36 秒）
     func testScreenOfUndecodableBytesIsTypesetQuickly() throws {
         var bytes = Data()
