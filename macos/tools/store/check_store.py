@@ -86,6 +86,7 @@ REVIEW_NOTES_REQUIRED = {
     "not the official release": "不是官方版",
     "sandbox": "沙盒",
     "security-scoped bookmark": "沙盒下的文件访问",
+    "edit and save shell scripts": "user-selected.executable 权限的理由（1.0.1，phase6-quarantine.md）",
     "network client": "网络权限的理由",
     "WKWebView": "网络权限的理由（帮助）",
     "makes no network connections": "App 不联网",

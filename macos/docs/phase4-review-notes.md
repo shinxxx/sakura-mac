@@ -17,7 +17,7 @@ App Store 审核员看的备注（App Store Connect 的「App 审核信息 > 备
 2. 怎么试：英文界面里的菜单项目（`File > "Open..."` 那样把名字放在引号里）。
 3. 沙盒：文件只在用户选了以后读写（security-scoped bookmark 记住）；Grep・文件树只搜用户选的文件夹；
    启动别的程序的命令（外部命令、命令提示符、SQL*Plus、外部帮助、ctags、DLL 插件）Mac 版没有，菜单里是灰的。
-   权限：用户选的文件（读写）、App 的 bookmark、打印、network client（只因为帮助窗口用 WKWebView）。
+   权限：用户选的文件（读写；1.0.1 起加上 executable，理由见 [phase6-quarantine.md](phase6-quarantine.md)）、App 的 bookmark、打印、network client（只因为帮助窗口用 WKWebView）。
 4. 宏：键盘宏是用户自己的操作；JavaScript 宏是用户自己写、自己选的文件，在沙盒里的 JavaScriptCore 运行，只能调用编辑器的命令。
    不下载・不安装・不更新代码。
 5. 隐私：不收集数据（隐私清单）。
