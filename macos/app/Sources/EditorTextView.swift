@@ -976,6 +976,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 逻辑位置 → 画面上的行和行内下标。preferLineEnd 时，折り返し的位置算上一行的末尾
     func rowAndIndex(of position: EditorPosition, preferLineEnd: Bool = false) -> (row: Int, index: Int) {
+        Self.layoutPositionQueriesForTesting &+= 1
         let layout = document.layoutPosition(of: position)
         var r = min(max(0, layout.line), displayLineCount - 1)
         if preferLineEnd && r > 0 && isWrapped(r - 1) && Self.same(row(r).start, position) {
@@ -4533,10 +4534,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 return (c.row, textOriginX + row(c.row).xs[c.index] + CTLineGetOffsetForStringIndex(markedLine, v - start, nil))
             }
         }
-        let p = position(ofOffset: documentOffset(fromVirtual: v))
-        let ri = Self.same(p, caret) ? caretRowAndIndex : rowAndIndex(of: p, preferLineEnd: preferLineEnd)
+        let ri = rowAndIndex(ofVirtual: v, preferLineEnd: preferLineEnd)
         return (ri.row, displayX(row: ri.row, index: ri.index))
     }
+
+    /// 虚拟文字的下标（不在未确定文字里的）→ 画面上的行和行内下标
+    private func rowAndIndex(ofVirtual v: Int, preferLineEnd: Bool) -> (row: Int, index: Int) {
+        let p = position(ofOffset: documentOffset(fromVirtual: v))
+        return Self.same(p, caret) ? caretRowAndIndex : rowAndIndex(of: p, preferLineEnd: preferLineEnd)
+    }
+
+    /// firstRect 的终点一个字一个字找（原来的做法）。只在测试里用来和新的做法对比
+    static var firstRectStepsEveryCharacterForTesting = false
+    /// 问了几次排版位置（逻辑位置 → 排版位置。很长的一行里每次都要从行头数）。测试用
+    static var layoutPositionQueriesForTesting = 0
 
     /// 输入法问一段文字在屏幕上的位置（候选窗口放在它下面）。跨行时只回答第一行的部分
     func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
@@ -4546,7 +4557,26 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         var endLocation = location
         var endX = start.x
         let limit = min(location + max(0, range.length), virtualLength)
-        if location < limit {
+        if location < limit && !hasMarkedText() && !Self.firstRectStepsEveryCharacterForTesting {
+            // 卡死测试后的修正：同一行里的字是连着的，终点直接算，不一个字一个字问排版。
+            // 系统的输入法界面（光标旁边的输入法标记）会问很长的范围，一行 200 万字时原来每问一次 0.3 秒、连问 5 次
+            let s = rowAndIndex(ofVirtual: location, preferLineEnd: false)
+            var count = min(limit - location, row(s.row).text.length - s.index)
+            // 只有最后一个位置（行的末尾）可能算到下一行（折り返し的位置・光标在那里而不算行末时）
+            if count > 0 && displayPoint(ofVirtual: location + count, preferLineEnd: true).row != start.row {
+                count -= 1
+            } else {
+                // 行末之后：换行符中间的位置（CR 和 LF 之间）也算在这一行的末尾，最多再走 2 个
+                for _ in 0..<2 where location + count < limit {
+                    if displayPoint(ofVirtual: location + count + 1, preferLineEnd: true).row != start.row { break }
+                    count += 1
+                }
+            }
+            if count > 0 {
+                endLocation = location + count
+                endX = displayX(row: s.row, index: s.index + count)
+            }
+        } else if location < limit {
             for v in (location + 1)...limit {
                 let p = displayPoint(ofVirtual: v, preferLineEnd: true)
                 if p.row != start.row { break }

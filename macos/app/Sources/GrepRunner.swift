@@ -179,10 +179,10 @@ extension EditorTextView {
 
     /// 対話框の初期の検索文字列（原版 GetCurrentTextForSearchDlg(cmem, bGetHistory)）。設定しないときは nil
     func currentTextForGrepDialog(getHistory: Bool) -> String? {
-        if hasSelection { return currentTextForSearch() }
+        if hasSelection { return currentTextForSearchDialogField() }
         var get = false
         if EditorCore.searchSettings.caretTextForSearch {
-            let text = currentTextForSearch()
+            let text = currentTextForSearchDialogField()
             if !text.isEmpty { return text }
             get = getHistory
         } else {

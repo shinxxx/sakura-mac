@@ -215,6 +215,33 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(view.currentTextForSearchDialog(), "from history")
     }
 
+    /// 卡死测试后的修正：带进对话框的文字不超过 30,000（一行 200 万字时输入框会卡 2 秒）。
+    /// 不超过上限的照旧；超过时从头截取，不切开代用对
+    func testCurrentTextForSearchDialogIsLimited() {
+        let limit = EditorTextView.searchDialogTextLimit
+        XCTAssertEqual(limit, 30_000)
+        // 刚好到上限：不变
+        let exact = String(repeating: "a", count: limit)
+        load(exact + "\nnext\n", caret: pos(0, 0))
+        view.setSelection(from: pos(0, 0), to: pos(0, limit))
+        XCTAssertEqual(view.currentTextForSearchDialog(), exact)
+        // 很长的一行全选中：只带前 30,000
+        let long = String(repeating: "abcdefghi ", count: 200_000)	// 200 万字
+        load(long, caret: pos(0, 0))
+        view.setSelection(from: pos(0, 0), to: pos(0, (long as NSString).length))
+        let carried = view.currentTextForSearchDialog()
+        XCTAssertEqual((carried as NSString).length, limit)
+        XCTAssertTrue(long.hasPrefix(carried))
+        XCTAssertEqual(view.currentTextForGrepDialog(getHistory: false), carried, "Grep 的对话框也一样")
+        // 上限正好落在代用对中间：整个字不要（少 1）
+        let pair = String(repeating: "a", count: limit - 1) + "😀" + "tail"
+        load(pair, caret: pos(0, 0))
+        view.setSelection(from: pos(0, 0), to: pos(0, (pair as NSString).length))
+        XCTAssertEqual(view.currentTextForSearchDialog(), String(repeating: "a", count: limit - 1))
+        // 不经过对话框的（検索マークの切替え等）不受影响
+        XCTAssertEqual((view.currentTextForSearch() as NSString).length, (pair as NSString).length)
+    }
+
     // MARK: - 置換
 
     private func replaceOptions(_ target: EditorReplaceTarget = .selection, paste: Bool = false,

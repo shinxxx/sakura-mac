@@ -177,6 +177,58 @@ final class EditorLayoutTests: XCTestCase {
         XCTAssertEqual(actual, NSRange(location: 8, length: 2))
     }
 
+    /// 卡死测试后的修正：全文只复制一份（桥接层直接写进 NSString 的内存）。内容和原来一样
+    func testFullTextIsExact() {
+        XCTAssertEqual(document.text, "", "空文档")
+        let text = "0123456789\r\nあいう\tえお😀\n\rlast line without eol"
+        XCTAssertEqual(document.insert(text, at: EditorPosition(line: 0, column: 0)), .success)
+        XCTAssertEqual(document.text, text)
+        XCTAssertEqual((document.text as NSString).length, document.textLength)
+        XCTAssertEqual(view.accessibilityValue() as? String, text, "辅助功能读到的也是全文")
+    }
+
+    /// 卡死测试后的修正：firstRect 的终点直接算。各种范围的结果和原来一个字一个字找的做法完全一样
+    func testFirstRectMatchesSteppingEveryCharacter() {
+        defer { EditorTextView.firstRectStepsEveryCharacterForTesting = false }
+        let text = "0123456789ABCDEFGHIJKL\r\nあいう\tえお😀かきくけこさしすせそ\n\nlast"
+        load(text)
+        let length = (text as NSString).length
+        // 光标放在各种位置（折り返し的位置、行末、文末），行末的算法两种都试
+        for caret in [EditorPosition(line: 0, column: 0), EditorPosition(line: 0, column: 10), EditorPosition(line: 0, column: 22),
+                      EditorPosition(line: 1, column: 5), EditorPosition(line: 3, column: 4)] {
+            for atLineEnd in [false, true] {
+                view.setCaret(caret)
+                view.caretAtLineEnd = atLineEnd
+                for location in 0...length {
+                    for count in [0, 1, 2, 5, 9, 10, 11, 30, 1000] {
+                        let range = NSRange(location: location, length: count)
+                        var fast = NSRange(), slow = NSRange()
+                        EditorTextView.firstRectStepsEveryCharacterForTesting = false
+                        let a = view.firstRect(forCharacterRange: range, actualRange: &fast)
+                        EditorTextView.firstRectStepsEveryCharacterForTesting = true
+                        let b = view.firstRect(forCharacterRange: range, actualRange: &slow)
+                        XCTAssertEqual(fast, slow, "range \(range) caret \(caret.line):\(caret.column) atLineEnd \(atLineEnd)")
+                        XCTAssertEqual(a, b, "range \(range) caret \(caret.line):\(caret.column) atLineEnd \(atLineEnd)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// 很长的一行：问很长的范围也只问两三次排版位置（原来是范围里每个字问一次，一行 200 万字时卡 1.6 秒）
+    func testFirstRectOnVeryLongLineAsksLayoutOnlyAFewTimes() {
+        let line = String(repeating: "abcdefghi ", count: 20_000)	// 20 万字的一行
+        load(line, wrapColumns: 10240)
+        view.setCaret(EditorPosition(line: 0, column: 150_000))
+        EditorTextView.layoutPositionQueriesForTesting = 0
+        var actual = NSRange()
+        let rect = view.firstRect(forCharacterRange: NSRange(location: 100_000, length: 5_000), actualRange: &actual)
+        XCTAssertLessThanOrEqual(EditorTextView.layoutPositionQueriesForTesting, 6)
+        XCTAssertEqual(actual.location, 100_000)
+        XCTAssertGreaterThan(actual.length, 0)
+        XCTAssertGreaterThan(rect.width, 0)
+    }
+
     /// 設定 > 折り返し方法
     func testWrapMethodMenu() {
         load("0123456789ABCDEFGHIJKL\n")
