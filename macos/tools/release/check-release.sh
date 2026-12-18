@@ -122,6 +122,7 @@ fi
 codesign -d --entitlements :- "$APP" > "$WORK/ent.plist" 2>/dev/null
 ent() { /usr/libexec/PlistBuddy -c "Print :$1" "$WORK/ent.plist" 2>/dev/null; }
 [ "$(ent com.apple.security.app-sandbox)" = "true" ] && ok "沙盒：开启" || ng "沙盒没有开启（com.apple.security.app-sandbox）"
+[ "$(ent com.apple.security.files.user-selected.executable)" = "true" ] && ok "权限：保存的文件不带隔离标记（user-selected.executable）" || ng "没有 com.apple.security.files.user-selected.executable：打开・保存的文件会被贴上隔离标记（phase6-quarantine.md）"
 if grep -q "temporary-exception" "$WORK/ent.plist"; then ng "权限里有临时例外（temporary-exception），App Store 审核不通过"; else ok "权限里没有临时例外"; fi
 if [ "$(ent com.apple.security.get-task-allow)" = "true" ]; then ng "权限里有 get-task-allow（调试用，不能上传）"; else ok "没有调试用的 get-task-allow"; fi
 codesign -dvv "$APP" > "$WORK/sign.txt" 2>&1

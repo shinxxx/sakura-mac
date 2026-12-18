@@ -1341,6 +1341,104 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertEqual(window.textViews["editor"].value as? String, content)
     }
 
+    // MARK: - 1.0.1：打开・保存的文件不带隔离标记（只在自己的 Mac 上）
+
+    /// 文件的隔离标记（com.apple.quarantine 的值。没有时 nil）
+    private func quarantine(of url: URL) -> String? {
+        let size = getxattr(url.path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW)
+        guard size >= 0 else { return nil }
+        var buffer = [UInt8](repeating: 0, count: size)
+        let read = getxattr(url.path, "com.apple.quarantine", &buffer, size, 0, XATTR_NOFOLLOW)
+        guard read >= 0 else { return nil }
+        return String(decoding: buffer.prefix(read), as: UTF8.self)
+    }
+
+    /// 沙盒里的 App 打开、上書き保存、名前を付けて保存 的文件都不带隔离标记（com.apple.quarantine）。
+    ///
+    /// 没有 com.apple.security.files.user-selected.executable 权限时，沙盒给 App 打开（建可读写的安全书签时）・保存的
+    /// 每个文件贴上「0082;…;Sakura Note;」，带着单个文件的「打开方式」绑定的文件之后在 Finder 双击被系统拦住
+    /// （2026-12-18 shin 的 Mac，1.0.0。macos/docs/phase6-quarantine.md）。
+    /// 只看文件的属性，不从 Finder 打开（不会弹出系统的提示框）。只在 macos/tools/run-tests.sh 里运行（理由同上一个测试）
+    func testSandboxedOpenAndSaveLeaveNoQuarantine() throws {
+        guard let appPath = ProcessInfo.processInfo.environment["SAKURA_SANDBOX_APP"] else {
+            throw XCTSkip("只在 macos/tools/run-tests.sh 里运行")
+        }
+        app.terminate()
+        let appURL = URL(fileURLWithPath: appPath)
+        let dir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("SakuraMacUITestQuarantine")
+        try? FileManager.default.removeItem(at: dir)
+        let id = UUID().uuidString.prefix(8)
+        let name = "quarantine-\(id).txt"
+        let savedAsName = "quarantine-\(id)-saved.txt"
+        let file = dir.appendingPathComponent(name)
+        let savedAs = dir.appendingPathComponent(savedAsName)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try "outside\n".write(to: file, atomically: true, encoding: .utf8)
+        } catch {
+            throw XCTSkip("测试程序写不了 \(dir.path)：\(error)")
+        }
+        defer { try? FileManager.default.removeItem(at: dir) }
+        // 测试程序自己也在沙盒里：它写的文件可能已经带着测试程序的标记（那样的话原文件看不出 App 有没有贴，
+        // 只能确认值没有变；新建的另存文件一定看得出）
+        let before = quarantine(of: file)
+
+        let target = XCUIApplication(url: appURL)
+        target.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)",
+                                  "-SakuraUITestingHome", "quarantine-\(UUID().uuidString)"]
+        target.launch()
+        XCTAssertTrue(target.textViews["editor"].waitForExistence(timeout: 10), "无题窗口")
+        let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
+        if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() {
+            TISSelectInputSource(ascii)
+        }
+        defer { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
+
+        // 1. 用「開く」对话框打开（这时 App 给文件建可读写的安全书签、登记到系统的最近使用的项目）
+        target.typeKey("o", modifierFlags: .command)
+        let panel = openPanel(of: target)
+        panel.typeKey("g", modifierFlags: [.command, .shift])
+        sleep(1)
+        panel.typeText(file.path + "\n")
+        sleep(1)
+        let openButton = target.buttons.matching(NSPredicate(format: "title IN %@ OR label IN %@", ["開く", "Open"], ["開く", "Open"])).firstMatch
+        if openButton.waitForExistence(timeout: 5) {
+            openButton.click()
+        } else {
+            panel.typeKey(XCUIKeyboardKey.return.rawValue, modifierFlags: [])
+        }
+        let window = target.windows.matching(NSPredicate(format: "title CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 10), "从对话框打开了文件")
+        sleep(5)	// 系统的最近使用的项目在别的队列上登记
+        XCTAssertEqual(quarantine(of: file), before, "只是打开，文件就被贴上了隔离标记")
+
+        // 2. 上書き保存
+        window.textViews["editor"].typeText("x")
+        target.typeKey("s", modifierFlags: .command)
+        XCTAssertTrue(waitFor(timeout: 10) { (try? String(contentsOf: file, encoding: .utf8))?.hasPrefix("x") ?? false }, "上書き保存した")
+        XCTAssertEqual(quarantine(of: file), before, "上書き保存で文件被贴上了隔离标记")
+
+        // 3. 名前を付けて保存（App 新建的文件：测试程序没有碰过，一定不带标记）
+        clickMenu(target, ["ファイル", "名前を付けて保存..."])
+        let savePanel = openPanel(of: target)
+        let named = savePanel.textFields["saveAsNameTextField"]
+        let nameField = named.waitForExistence(timeout: 5) ? named : savePanel.textFields.firstMatch
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5), "保存对话框的名字栏")
+        nameField.click()
+        nameField.typeKey("a", modifierFlags: .command)
+        nameField.typeText(savedAsName + "\n")
+        XCTAssertTrue(waitFor(timeout: 10) { FileManager.default.fileExists(atPath: savedAs.path) },
+                      "另存到了原文件的文件夹：\((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])")
+        sleep(5)
+        XCTAssertNil(quarantine(of: savedAs), "名前を付けて保存 的文件被贴上了隔离标记")
+        XCTAssertEqual(quarantine(of: file), before)
+
+        target.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(target.wait(for: .notRunning, timeout: 10), "Cmd+Q 结束了")
+        XCTAssertNil(quarantine(of: savedAs), "退出后另存的文件带着隔离标记")
+        XCTAssertEqual(quarantine(of: file), before, "退出后原文件的隔离标记变了")
+    }
+
     /// 第 42 步：沙盒の外のルールファイル（タイプ別設定の「参照」で選ぶ）は、再起動後もアウトライン解析で読める（設定ファイルの書签）
     func testSandboxedRuleFileAfterRestart() throws {
         guard let appPath = ProcessInfo.processInfo.environment["SAKURA_SANDBOX_APP"] else {

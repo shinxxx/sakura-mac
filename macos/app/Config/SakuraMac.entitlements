@@ -8,6 +8,11 @@
 	<!-- 读写用户通过文件面板或拖放选择的文件 -->
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
+	<!-- 1.0.1：脚本等可执行的文件也能保存到用户选的位置（文本编辑器要编辑 .sh、.command 等）。
+	     没有这项权限时，沙盒给 App 打开・保存的每个文件贴上隔离标记（com.apple.quarantine），
+	     带着单个文件的「打开方式」绑定的文件之后在 Finder 双击会被系统拦住（macos/docs/phase6-quarantine.md） -->
+	<key>com.apple.security.files.user-selected.executable</key>
+	<true/>
 	<!-- 用安全书签记住“最近打开的文件”的访问权限 -->
 	<key>com.apple.security.files.bookmarks.app-scope</key>
 	<true/>

@@ -269,6 +269,17 @@ final class HelpTests: XCTestCase {
         XCTAssertNil(plist["com.apple.security.network.server"], "接続を受ける権限は要らない")
     }
 
+    /// 1.0.1：開く・保存したファイルに隔離の印（com.apple.quarantine）を付けない権限。
+    /// ないと、沙盒が App の開いた・保存したファイルすべてに印を付け、「このアプリケーションで開く」を個別に指定したファイルを
+    /// Finder でダブルクリックすると「開けません」になる（phase6-quarantine.md。実際の動作は界面测试 testSandboxedOpenAndSaveLeaveNoQuarantine）
+    func testEntitlementForUnquarantinedDocuments() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Config/SakuraMac.entitlements")
+        let plist = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: Any], url.path)
+        XCTAssertEqual(plist["com.apple.security.files.user-selected.read-write"] as? Bool, true)
+        XCTAssertEqual(plist["com.apple.security.files.user-selected.executable"] as? Bool, true)
+    }
+
     // MARK: - ヘルプ窗口
 
     private func waitForPage(_ help: HelpWindowController, _ action: () -> Void) {
