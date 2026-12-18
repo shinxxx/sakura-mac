@@ -1378,21 +1378,24 @@ final class SakuraMacUITests: XCTestCase {
         } catch {
             throw XCTSkip("测试程序写不了 \(dir.path)：\(error)")
         }
-        defer { try? FileManager.default.removeItem(at: dir) }
-        // 测试程序自己也在沙盒里：它写的文件可能已经带着测试程序的标记（那样的话原文件看不出 App 有没有贴，
-        // 只能确认值没有变；新建的另存文件一定看得出）
+        // 收尾用 addTeardownBlock：这个类 continueAfterFailure = false，断言失败时 defer 不执行
+        // （2026-12-18 去掉权限确认测试会失败时，留下了运行中的 App、测试文件夹、切到英文的输入法）
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        // 测试程序自己也在沙盒里：它写的文件已经带着测试程序的标记（0086;…;SakuraMacUITests-Runner;），
+        // 所以原文件只能确认值没有变；App 有没有贴由新建的另存文件确认（去掉权限时那里是 0082;…;Sakura Note;，测试失败）
         let before = quarantine(of: file)
 
         let target = XCUIApplication(url: appURL)
         target.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)",
                                   "-SakuraUITestingHome", "quarantine-\(UUID().uuidString)"]
+        addTeardownBlock { if target.state != .notRunning { target.terminate() } }
         target.launch()
         XCTAssertTrue(target.textViews["editor"].waitForExistence(timeout: 10), "无题窗口")
         let savedInputSource = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
         if let ascii = TISCopyCurrentASCIICapableKeyboardInputSource()?.takeRetainedValue() {
             TISSelectInputSource(ascii)
         }
-        defer { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
+        addTeardownBlock { if let savedInputSource { TISSelectInputSource(savedInputSource) } }
 
         // 1. 用「開く」对话框打开（这时 App 给文件建可读写的安全书签、登记到系统的最近使用的项目）
         target.typeKey("o", modifierFlags: .command)
