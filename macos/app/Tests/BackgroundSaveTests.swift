@@ -419,7 +419,12 @@ final class BackgroundSaveTests: XCTestCase {
         XCTAssertTrue(asked)
         XCTAssertEqual(terminated, 0)
         XCTAssertEqual(try Data(contentsOf: target), try Data(contentsOf: url), "保存做完了")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        // 延后的退出排在主队列里：等到它前面的都做完（固定等 0.05 秒时，机器慢、第一轮实行循环忙着重画就轮不到）
+        var drained = false
+        DispatchQueue.main.async { drained = true }
+        let limit = Date().addingTimeInterval(5)
+        while !drained, Date() < limit { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+        XCTAssertTrue(drained)
         XCTAssertEqual(terminated, 1, "保存结束后退出")
         assertIdle()
     }
