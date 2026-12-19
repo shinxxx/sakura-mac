@@ -138,7 +138,21 @@ def kind_of(word, cls, style):
     }.get(word, "unknown")
 
 
-def controls(lines, dialog):
+# Mac 版で文字を変える控件（原版の名前「サクラエディタ」が App 自身を指している所：App の名前は Sakura Note。
+# 第 6 次全面重测、用户 2026-12-19。機能名 F_EXITALL は macos/tools/l10n/rc_supplement.json）：(对话框, 控件的 ID) → 语言 → 文字
+MAC_TEXT = {
+    ("IDD_PROP_GENERAL", "IDC_CHECK_EXITCONFIRM"): {
+        "ja": "Sakura Note の全終了で編集用\nウィンドウを閉じるとき確認(V)",
+        "en": "When quitting Sakura Note,\nconfirm closing editor windows(V)",
+        "zh": "完全退出 Sakura Note 时\n确认退出(V)",
+    },
+}
+
+
+SOURCE_LANG = {"sakura_core/sakura_rc.rc": "ja", "sakura_lang/sakura_rc_en-US.rc": "en", "sakura_lang/sakura_rc_zh-CN.rc": "zh"}
+
+
+def controls(lines, dialog, lang="ja"):
     start = next(i for i, l in enumerate(lines) if re.match(rf"^{dialog}\s+DIALOG(?:EX)?\b", l))
     size = [int(v) for v in re.findall(r"\d+", lines[start])[-2:]]
     i = start
@@ -179,7 +193,7 @@ def controls(lines, dialog):
             continue
         c = {"id": cid, "kind": kind, "frame": [x, y, w, h]}
         if raw:
-            c["text"] = text_of(raw)
+            c["text"] = MAC_TEXT.get((dialog, cid), {}).get(lang, text_of(raw))
         flags = []
         if word == "RTEXT" or "SS_RIGHT" in style or "ES_RIGHT" in style:
             flags.append("right")
@@ -325,13 +339,13 @@ def write(lines, pages_def, dialog_names, out, source="sakura_core/sakura_rc.rc"
     table = strings(lines)
     pages = []
     for name, dialog, _ in pages_def:
-        size, items = controls(lines, dialog)
+        size, items = controls(lines, dialog, SOURCE_LANG.get(source, "ja"))
         items = add_mac_controls(source, dialog, add_keys(source, dialog, fill_missing(source, dialog, items)))
         title = table.get(PAGE_TITLES.get(dialog, ""), name)
         pages.append({"name": name, "title": title, "dialog": dialog, "size": size, "controls": items})
     dialogs = []
     for dialog in dialog_names:
-        size, items = controls(lines, dialog)
+        size, items = controls(lines, dialog, SOURCE_LANG.get(source, "ja"))
         items = add_keys(source, dialog, fill_missing(source, dialog, items))
         dialogs.append({"name": caption(lines, dialog), "dialog": dialog, "size": size, "controls": items})
     out_lines = ['{"source": "' + source + '", "pages": [']

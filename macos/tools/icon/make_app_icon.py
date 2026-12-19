@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sakura Note 的 App 图标（2026-12-17：自己画的图标。原版的图标不用在 App 的图标里：App 审核指南 4.1(c)）。
 
-图案（ART）：32×32 的点阵画，樱花粉的底上一张折了角的纸（灰色的字的行、第一行是深粉色），
+图案（ART）：32×32 的点阵画，樱花粉的底（一种颜色，没有渐变）上一张折了角的纸（灰色的字的行、第一行是深粉色），
 是这个文件里一格一格画的，不取自原版的图标（用户 2026-12-17：要点阵的颗粒感、不要花）。
 和以前一样按整数倍（20 倍）放大，不模糊，保持点阵的样子，
 放在 macOS 图标规格的圆角方块上（1024 画布里 824×824、四周留 100 的透明边，和 Apple 的图标模板相同），再缩小出各个尺寸。
@@ -28,8 +28,7 @@ MARGIN = (CANVAS - BODY) // 2
 RADIUS = 185          # 圆角半径（同上）
 SCALE = 20            # 32×32 的图案放大 20 倍 = 640×640，放在方块中央
 SS = 4                # 圆角的竖方向的次采样（横方向按覆盖的宽度算，是精确的）
-TOP = (255, 214, 226)       # 底色：上（樱花的粉色）
-BOTTOM = (240, 128, 166)    # 底色：下
+BACKGROUND = (255, 183, 197)    # 底色：一种樱花粉 #FFB7C5（用户 2026-12-19：不要渐变，只用一种粉色）
 
 # 点阵画的颜色
 PALETTE = {
@@ -153,8 +152,7 @@ def render_master():
     off = (CANVAS - 32 * SCALE) // 2
     img = []
     for y in range(CANVAS):
-        t = min(max((y - MARGIN) / BODY, 0.0), 1.0)
-        bg = tuple(TOP[i] + (BOTTOM[i] - TOP[i]) * t for i in range(3))
+        bg = tuple(float(c) for c in BACKGROUND)
         brow = body[y]
         ay = (y - off) // SCALE
         art_row = ART[ay] if 0 <= ay < 32 else None

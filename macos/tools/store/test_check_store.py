@@ -84,6 +84,57 @@ class AppNameTests(unittest.TestCase):
         self.assertNotIn("icon_std", source, "图标不从原版的图标（icon_std.ico）生成")
         self.assertNotIn(".ico", source)
 
+    def test_icon_background_is_one_pink(self):
+        """图标的底是一种粉色，没有渐变（用户 2026-12-19）：1024 像素的图标里，图案以外不透明的像素都是同一种颜色。"""
+        root = Path(__file__).resolve().parents[3]
+        sys.path.insert(0, str(root / "macos" / "tools" / "icon"))
+        try:
+            import make_app_icon
+        finally:
+            sys.path.pop(0)
+        icon = root / "macos" / "app" / "Resources" / "Assets.xcassets" / "AppIcon.appiconset" / "icon_512x512@2x.png"
+        data = make_app_icon.png_pixels(icon.read_bytes())
+        size = make_app_icon.CANVAS
+        raw = data[13:]                      # IHDR 13 字节，后面每行 1 字节的 filter + RGBA
+        stride = 1 + size * 4
+        self.assertEqual(len(raw), stride * size)
+        off = (size - 32 * make_app_icon.SCALE) // 2
+        art = range(off, off + 32 * make_app_icon.SCALE)
+        colors = set()
+        for y in range(size):
+            self.assertEqual(raw[y * stride], 0, "生成的 PNG 每行都不用 filter")
+            for x in range(size):
+                if y in art and x in art:
+                    continue
+                i = y * stride + 1 + x * 4
+                if raw[i + 3] == 255:
+                    colors.add(bytes(raw[i:i + 3]))
+        self.assertEqual(colors, {bytes(make_app_icon.BACKGROUND)})
+        r, g, b = make_app_icon.BACKGROUND
+        self.assertTrue(r > g and r > b and b >= g, "底色是粉色")
+
+    def test_restart_messages_use_the_app_name(self):
+        """说「本 App 要重新启动」的确认框（すべて初期設定に戻す・Windows 版の設定をインポート：Mac 版自己的文字）用 App 自己的名字，
+        不用原版的名字（第 6 次全面重测 问题 31）。"""
+        root = Path(__file__).resolve().parents[3]
+        files = ["macos/app/Sources/SettingsReset.swift", "macos/app/Sources/SettingsImport.swift",
+                 "macos/tools/l10n/translations.json",
+                 "macos/app/Resources/en.lproj/Localizable.strings", "macos/app/Resources/zh-Hans.lproj/Localizable.strings"]
+        old = ["サクラエディタを再起動", "サクラエディタの再起動", "Sakura Editor will restart", "Sakura Editor restarts",
+               "樱花编辑器将重新启动", "樱花编辑器重新启动"]
+        new = ["Sakura Note を再起動します。", "Sakura Note の再起動後に有効になります。"]
+        for rel in files:
+            text = (root / rel).read_text(encoding="utf-8")
+            for word in old:
+                self.assertNotIn(word, text, rel)
+        for rel, word in zip(files[:2], new):
+            self.assertIn(word, (root / rel).read_text(encoding="utf-8"), rel)
+        for rel, words in ((files[3], ["Sakura Note will restart.", "after Sakura Note restarts."]),
+                           (files[4], ["Sakura Note 将重新启动。", "在 Sakura Note 重新启动后生效。"])):
+            text = (root / rel).read_text(encoding="utf-8")
+            for word in words + new:
+                self.assertIn(word, text, rel)
+
     def test_old_name_is_gone(self):
         """旧的名字只留在改名的说明・历史的记录・安装脚本（删旧版）里。"""
         root = Path(__file__).resolve().parents[3]

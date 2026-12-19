@@ -481,9 +481,9 @@
 /* 共通設定窗口的标题（原版 STR_PROPCOMMON） */
 "共通設定" = "Common Setting";
 /* 設定のインポート（Mac 版） */
-"共通設定、キー割り当て、タイプ別設定、メインメニューなどを次のファイルの内容に置き換えます。\n%@\n\n履歴（最近使ったファイルなど）はこの Mac のものを残します。現在の設定は次のファイルに保存します。\n%@\n\nインポートした設定はサクラエディタの再起動後に有効になります。開いているファイルはすべて閉じます。" = "Common settings, key assignments, type settings, the main menu and so on will be replaced with the contents of this file:\n%@\n\nThe history (recent files and so on) of this Mac is kept. The current settings are saved to this file:\n%@\n\nThe imported settings take effect after Sakura Editor restarts. All open files will be closed.";
+"共通設定、キー割り当て、タイプ別設定、メインメニューなどを次のファイルの内容に置き換えます。\n%@\n\n履歴（最近使ったファイルなど）はこの Mac のものを残します。現在の設定は次のファイルに保存します。\n%@\n\nインポートした設定は Sakura Note の再起動後に有効になります。開いているファイルはすべて閉じます。" = "Common settings, key assignments, type settings, the main menu and so on will be replaced with the contents of this file:\n%@\n\nThe history (recent files and so on) of this Mac is kept. The current settings are saved to this file:\n%@\n\nThe imported settings take effect after Sakura Note restarts. All open files will be closed.";
 /* すべて初期設定に戻す（Mac 版） */
-"共通設定、キー割り当て、メインメニュー、ツールバー、カスタムメニュー、タイプ別設定、強調キーワード、マクロの登録、フォント、履歴（最近使ったファイルなど）を、すべてインストール直後の状態に戻します。\n\n現在の設定は次のファイルに保存します。\n%@\n\nサクラエディタを再起動します。開いているファイルはすべて閉じます。" = "Common settings, key assignments, the main menu, the toolbar, custom menus, type settings, highlight keywords, registered macros, the font and the history (recent files and so on) will all return to the state right after installation.\n\nThe current settings are saved to this file:\n%@\n\nSakura Editor will restart. All open files will be closed.";
+"共通設定、キー割り当て、メインメニュー、ツールバー、カスタムメニュー、タイプ別設定、強調キーワード、マクロの登録、フォント、履歴（最近使ったファイルなど）を、すべてインストール直後の状態に戻します。\n\n現在の設定は次のファイルに保存します。\n%@\n\nSakura Note を再起動します。開いているファイルはすべて閉じます。" = "Common settings, key assignments, the main menu, the toolbar, custom menus, type settings, highlight keywords, registered macros, the font and the history (recent files and so on) will all return to the state right after installation.\n\nThe current settings are saved to this file:\n%@\n\nSakura Note will restart. All open files will be closed.";
 /* STR_ERR_DLGUPQRY2 */
 "再ロードしますか?" = "Reload?";
 /* STR_ERR_DLGUPQRY1 */
