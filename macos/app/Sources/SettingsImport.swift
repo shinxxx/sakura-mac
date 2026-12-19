@@ -38,7 +38,7 @@ final class SettingsImporter: NSObject, NSMenuItemValidation {
         let alert = NSAlert()
         alert.messageText = L10n.tr("Windows 版の設定をインポートしますか?", comment: "設定のインポート（Mac 版）")
         alert.informativeText = String(format: L10n.tr(
-            "共通設定、キー割り当て、タイプ別設定、メインメニューなどを次のファイルの内容に置き換えます。\n%@\n\n履歴（最近使ったファイルなど）はこの Mac のものを残します。現在の設定は次のファイルに保存します。\n%@\n\nインポートした設定はサクラエディタの再起動後に有効になります。開いているファイルはすべて閉じます。",
+            "共通設定、キー割り当て、タイプ別設定、メインメニューなどを次のファイルの内容に置き換えます。\n%@\n\n履歴（最近使ったファイルなど）はこの Mac のものを残します。現在の設定は次のファイルに保存します。\n%@\n\nインポートした設定は Sakura Note の再起動後に有効になります。開いているファイルはすべて閉じます。",
             comment: "設定のインポート（Mac 版）"), source, backup)
         alert.addButton(withTitle: L10n.tr("インポートして再起動", comment: "設定のインポート（Mac 版）"))
         alert.addButton(withTitle: L10n.tr("キャンセル", comment: "メッセージボックス"))

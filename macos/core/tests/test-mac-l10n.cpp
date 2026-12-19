@@ -137,6 +137,30 @@ TEST_F(MacL10nTest, SupplementFillsMissingStrings)
 	EXPECT_EQ(u"Truncated because the maximum number (%d) was exceeded", Load(LanguageIndex("en"), STR_FILETREE_MAXCOUNT));
 }
 
+//! 原版の名前「サクラエディタ」が App 自身を指している機能名は App の名前（Sakura Note）にする（第 6 次全面重测、用户 2026-12-19。
+//! rc_supplement.json の "ja"・"en"・"zh"）。機能名なので主菜单・キー割り当て・ツールバーの説明も同じになる
+TEST_F(MacL10nTest, ExitAllUsesTheAppName)
+{
+	EXPECT_EQ(u"Sakura Note の全終了", Load(0, F_EXITALL));
+	EXPECT_EQ(u"Exit Sakura Note completely", Load(LanguageIndex("en"), F_EXITALL));
+	EXPECT_EQ(u"完全退出 Sakura Note", Load(LanguageIndex("zh"), F_EXITALL));
+	// 「編集の全終了」は原版のまま
+	EXPECT_EQ(u"編集の全終了", Load(0, F_EXITALLEDITORS));
+
+	SetUILanguage(UILanguage::Japanese);
+	ASSERT_TRUE(Startup());
+	EXPECT_EQ(u"Sakura Note の全終了", CommandName(F_EXITALL));
+	bool found = false;
+	for (const auto& m : MainMenu()) {
+		if (m.code == F_EXITALL) {
+			found = true;
+			EXPECT_EQ(std::u16string::npos, std::u16string(m.name).find(u"サクラエディタ"));
+			EXPECT_NE(std::u16string::npos, std::u16string(m.name).find(u"Sakura Note の全終了"));
+		}
+	}
+	EXPECT_TRUE(found);
+}
+
 TEST_F(MacL10nTest, CommandNamesFollowLanguage)
 {
 	SetUILanguage(UILanguage::English);

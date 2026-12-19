@@ -14,7 +14,7 @@
   {"id": "IDC_STATIC", "kind": "label", "frame": [8, 157, 131, 8], "text": "添加快捷方式到右键菜单(C)", "key": "左クリックメニューのショートカットキー(K)"},
   {"id": "IDC_HOTKEY_TRAYMENU", "kind": "hotkey", "frame": [8, 167, 95, 12], "text": "HotKey1"},
   {"id": "IDC_CHECK_CLOSEALLCONFIRM", "kind": "check", "frame": [8, 193, 124, 19], "text": "关闭多个编辑器窗口时\n需要确认(C)", "flags": ["multiline"]},
-  {"id": "IDC_CHECK_EXITCONFIRM", "kind": "check", "frame": [8, 212, 124, 19], "text": "关闭所有Sakura编辑器时\n确认退出(V)", "flags": ["multiline"]},
+  {"id": "IDC_CHECK_EXITCONFIRM", "kind": "check", "frame": [8, 212, 124, 19], "text": "完全退出 Sakura Note 时\n确认退出(V)", "flags": ["multiline"]},
   {"id": "IDC_STATIC", "kind": "group", "frame": [158, 3, 130, 125], "text": "滚动设置", "flags": ["group"], "key": "スクロール"},
   {"id": "IDC_STATIC", "kind": "label", "frame": [163, 19, 29, 8], "text": "滚动行数(N)", "key": "行数(N)"},
   {"id": "IDC_EDIT_REPEATEDSCROLLLINENUM", "kind": "edit", "frame": [196, 17, 40, 12], "flags": ["right", "number"]},

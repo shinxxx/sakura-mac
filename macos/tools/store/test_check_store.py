@@ -113,6 +113,28 @@ class AppNameTests(unittest.TestCase):
         r, g, b = make_app_icon.BACKGROUND
         self.assertTrue(r > g and r > b and b >= g, "底色是粉色")
 
+    def test_restart_messages_use_the_app_name(self):
+        """说「本 App 要重新启动」的确认框（すべて初期設定に戻す・Windows 版の設定をインポート：Mac 版自己的文字）用 App 自己的名字，
+        不用原版的名字（第 6 次全面重测 问题 31）。"""
+        root = Path(__file__).resolve().parents[3]
+        files = ["macos/app/Sources/SettingsReset.swift", "macos/app/Sources/SettingsImport.swift",
+                 "macos/tools/l10n/translations.json",
+                 "macos/app/Resources/en.lproj/Localizable.strings", "macos/app/Resources/zh-Hans.lproj/Localizable.strings"]
+        old = ["サクラエディタを再起動", "サクラエディタの再起動", "Sakura Editor will restart", "Sakura Editor restarts",
+               "樱花编辑器将重新启动", "樱花编辑器重新启动"]
+        new = ["Sakura Note を再起動します。", "Sakura Note の再起動後に有効になります。"]
+        for rel in files:
+            text = (root / rel).read_text(encoding="utf-8")
+            for word in old:
+                self.assertNotIn(word, text, rel)
+        for rel, word in zip(files[:2], new):
+            self.assertIn(word, (root / rel).read_text(encoding="utf-8"), rel)
+        for rel, words in ((files[3], ["Sakura Note will restart.", "after Sakura Note restarts."]),
+                           (files[4], ["Sakura Note 将重新启动。", "在 Sakura Note 重新启动后生效。"])):
+            text = (root / rel).read_text(encoding="utf-8")
+            for word in words + new:
+                self.assertIn(word, text, rel)
+
     def test_old_name_is_gone(self):
         """旧的名字只留在改名的说明・历史的记录・安装脚本（删旧版）里。"""
         root = Path(__file__).resolve().parents[3]

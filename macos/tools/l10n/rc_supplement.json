@@ -1,6 +1,10 @@
 {
   "_comment": "第 48 步：原版语言包（sakura_lang/sakura_rc_en-US.rc、sakura_rc_zh-CN.rc）里缺少或没有翻译的字符串的 Mac 版翻译。rc_strings.py 生成字符串表时补上。中文的アウトライン的追加文字列（STR_DLGFNCLST_APND_*）前面要有半角空格：C++ 的树按「名字 + 空格」找已经有的类・名前空間（原版语言包没有空格，同一个类分成好几个）",
+  "ja": {
+    "F_EXITALL": "Sakura Note の全終了"
+  },
   "en": {
+    "F_EXITALL": "Exit Sakura Note completely",
     "STR_MAXWINDOW": "The maximum number of editor windows is %d.\nNo more windows can be opened at the same time.",
     "STR_DLGGREP_THISDOC_ERROR": ":HWND: cannot be specified as a target file.",
     "STR_PROPCOMMACR_SEL_PYTHONDIR": "Select the Python directory",
@@ -13,6 +17,7 @@
     "STR_FILETREE_MAXCOUNT": "Truncated because the maximum number (%d) was exceeded"
   },
   "zh": {
+    "F_EXITALL": "完全退出 Sakura Note",
     "STR_MAXWINDOW": "编辑窗口数的上限是 %d。\n无法同时打开更多窗口。",
     "STR_DLGGREP_THISDOC_ERROR": "目标文件中不能指定 :HWND:",
     "STR_PROPCOMMACR_SEL_PYTHONDIR": "选择 Python 目录",
