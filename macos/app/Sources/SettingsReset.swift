@@ -49,7 +49,7 @@ final class SettingsResetter: NSObject {
         alert.alertStyle = .warning
         alert.messageText = L10n.tr("すべての設定を初期設定に戻しますか?", comment: "すべて初期設定に戻す（Mac 版）")
         alert.informativeText = String(format: L10n.tr(
-            "共通設定、キー割り当て、メインメニュー、ツールバー、カスタムメニュー、タイプ別設定、強調キーワード、マクロの登録、フォント、履歴（最近使ったファイルなど）を、すべてインストール直後の状態に戻します。\n\n現在の設定は次のファイルに保存します。\n%@\n\nサクラエディタを再起動します。開いているファイルはすべて閉じます。",
+            "共通設定、キー割り当て、メインメニュー、ツールバー、カスタムメニュー、タイプ別設定、強調キーワード、マクロの登録、フォント、履歴（最近使ったファイルなど）を、すべてインストール直後の状態に戻します。\n\n現在の設定は次のファイルに保存します。\n%@\n\nSakura Note を再起動します。開いているファイルはすべて閉じます。",
             comment: "すべて初期設定に戻す（Mac 版）"), backup)
         // 取り消せない操作：Return では実行しない（キャンセルは Esc）
         let reset = alert.addButton(withTitle: L10n.tr("初期設定に戻して再起動", comment: "すべて初期設定に戻す（Mac 版）"))

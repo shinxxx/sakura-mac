@@ -342,7 +342,13 @@ final class JSMacroTests: XCTestCase {
             XCTFail("期待値（Windows 版の結果）がない。Mac 版の結果：\n\(actual)")
             return
         }
-        let expectedLines = try String(contentsOfFile: expectedPath, encoding: .utf8).components(separatedBy: "\n")
+        var expectedLines = try String(contentsOfFile: expectedPath, encoding: .utf8).components(separatedBy: "\n")
+        // 故意不同（用户 2026-12-19）：機能名 F_EXITALL は Windows 版「サクラエディタの全終了」（11 字）、Mac 版「Sakura Note の全終了」（16 字）。
+        // キー割り当て一覧（Ctrl+Alt+F4 の行）が 5 字長くなり、hash も変わる。ほかの行は Windows 版の結果のまま
+        let windowsKeybind = "keybind.count=304 len=12091 hash=959479098"
+        let macKeybind = "keybind.count=304 len=12096 hash=855551626"
+        let keybindRow = try XCTUnwrap(expectedLines.firstIndex(of: windowsKeybind), "Windows 版の結果に keybind.count の行がない")
+        expectedLines[keybindRow] = macKeybind
         let actualLines = actual.components(separatedBy: "\n")
         for i in 0..<max(expectedLines.count, actualLines.count) {
             let e = i < expectedLines.count ? expectedLines[i] : "<なし>"

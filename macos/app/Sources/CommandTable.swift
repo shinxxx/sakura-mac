@@ -39,7 +39,7 @@ enum CommandTable {
         30150: #selector(SakuraDocument.printCommand(_:)),			// F_PRINT 印刷
         30151: #selector(SakuraDocument.printPreviewCommand(_:)),	// F_PRINT_PREVIEW 印刷プレビュー
         30152: #selector(SakuraDocument.printPageSetupCommand(_:)),	// F_PRINT_PAGESETUP 印刷ページ設定
-        30195: #selector(NSApplication.terminate(_:)),				// F_EXITALL サクラエディタの全終了
+        30195: #selector(NSApplication.terminate(_:)),				// F_EXITALL サクラエディタの全終了（Mac 版の機能名は「Sakura Note の全終了」：rc_supplement.json）
 
         // 編集（第 25、28、29 步）
         30210: #selector(EditorTextView.undoCommand(_:)),					// F_UNDO

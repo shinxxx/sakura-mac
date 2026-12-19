@@ -14,7 +14,7 @@
   {"id": "IDC_STATIC", "kind": "label", "frame": [8, 157, 131, 8], "text": "Put short cut in Right-Click(Context) Menu", "key": "左クリックメニューのショートカットキー(K)"},
   {"id": "IDC_HOTKEY_TRAYMENU", "kind": "hotkey", "frame": [8, 167, 95, 12], "text": "HotKey1"},
   {"id": "IDC_CHECK_CLOSEALLCONFIRM", "kind": "check", "frame": [8, 193, 124, 19], "text": "Confirm when closing\nmultiple editor windows", "flags": ["multiline"]},
-  {"id": "IDC_CHECK_EXITCONFIRM", "kind": "check", "frame": [8, 212, 124, 19], "text": "When closing all Sakura Editors,\nconfirm closing editor windows(V)", "flags": ["multiline"]},
+  {"id": "IDC_CHECK_EXITCONFIRM", "kind": "check", "frame": [8, 212, 124, 19], "text": "When quitting Sakura Note,\nconfirm closing editor windows(V)", "flags": ["multiline"]},
   {"id": "IDC_STATIC", "kind": "group", "frame": [158, 3, 130, 125], "text": "Scroll", "flags": ["group"], "key": "スクロール"},
   {"id": "IDC_STATIC", "kind": "label", "frame": [163, 19, 29, 8], "text": "Line Numbers", "key": "行数(N)"},
   {"id": "IDC_EDIT_REPEATEDSCROLLLINENUM", "kind": "edit", "frame": [196, 17, 40, 12], "flags": ["right", "number"]},

@@ -12,6 +12,7 @@ Mac 版在没有注册其他语言的读取函数时，用这里生成的日文�
 第 48 步（界面本地化）：再用 --lang 指定英文、中文的资源文件（原版语言 DLL 的 sakura_lang/sakura_rc_en-US.rc、
 sakura_rc_zh-CN.rc），生成各语言的字符串表。语言包里缺少的、没翻译的字符串用 --supplement 的 JSON 补上
 （macos/tools/l10n/rc_supplement.json，Mac 版自己的翻译）。仍然没有的编号与原版相同，读日文。
+JSON 的 "ja" 是日文里 Mac 版换掉的字符串（原版的名字「サクラエディタ」指 App 自己的地方换成 Sakura Note）。
 
 用法: rc_strings.py <sakura_rc.rc> <输出.cpp> <定义 ID 的头文件>... [--lang en=<rc>] [--lang zh=<rc>] [--supplement <json>]
 """
@@ -131,6 +132,9 @@ def main():
             import json
             with open(supplement, encoding='utf-8') as sf:
                 supp = json.load(sf)
+        # "ja"：日文（sakura.exe 内置）里 Mac 版换掉的字符串（原版的名字指 App 自己的地方：F_EXITALL。用户 2026-12-19）
+        for key, value in supp.get('ja', {}).items():
+            entries[resolve_id(key, defines)] = value
         for name, path in langs:
             table = string_table(read_rc_text(path), defines)
             for key, value in supp.get(name, {}).items():
