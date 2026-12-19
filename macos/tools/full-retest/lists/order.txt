@@ -1,0 +1,6 @@
+builtin
+new
+menus
+dialogs
+settings
+system

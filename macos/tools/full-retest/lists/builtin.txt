@@ -1,0 +1,1 @@
+# 特别的一组：先跑 run-tests.sh --full-retest 和 --manual-check（设定画面・对话框的截图）
