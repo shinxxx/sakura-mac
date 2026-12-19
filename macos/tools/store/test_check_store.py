@@ -84,6 +84,35 @@ class AppNameTests(unittest.TestCase):
         self.assertNotIn("icon_std", source, "图标不从原版的图标（icon_std.ico）生成")
         self.assertNotIn(".ico", source)
 
+    def test_icon_background_is_one_pink(self):
+        """图标的底是一种粉色，没有渐变（用户 2026-12-19）：1024 像素的图标里，图案以外不透明的像素都是同一种颜色。"""
+        root = Path(__file__).resolve().parents[3]
+        sys.path.insert(0, str(root / "macos" / "tools" / "icon"))
+        try:
+            import make_app_icon
+        finally:
+            sys.path.pop(0)
+        icon = root / "macos" / "app" / "Resources" / "Assets.xcassets" / "AppIcon.appiconset" / "icon_512x512@2x.png"
+        data = make_app_icon.png_pixels(icon.read_bytes())
+        size = make_app_icon.CANVAS
+        raw = data[13:]                      # IHDR 13 字节，后面每行 1 字节的 filter + RGBA
+        stride = 1 + size * 4
+        self.assertEqual(len(raw), stride * size)
+        off = (size - 32 * make_app_icon.SCALE) // 2
+        art = range(off, off + 32 * make_app_icon.SCALE)
+        colors = set()
+        for y in range(size):
+            self.assertEqual(raw[y * stride], 0, "生成的 PNG 每行都不用 filter")
+            for x in range(size):
+                if y in art and x in art:
+                    continue
+                i = y * stride + 1 + x * 4
+                if raw[i + 3] == 255:
+                    colors.add(bytes(raw[i:i + 3]))
+        self.assertEqual(colors, {bytes(make_app_icon.BACKGROUND)})
+        r, g, b = make_app_icon.BACKGROUND
+        self.assertTrue(r > g and r > b and b >= g, "底色是粉色")
+
     def test_old_name_is_gone(self):
         """旧的名字只留在改名的说明・历史的记录・安装脚本（删旧版）里。"""
         root = Path(__file__).resolve().parents[3]
