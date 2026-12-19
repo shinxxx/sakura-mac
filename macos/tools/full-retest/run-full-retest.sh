@@ -1,0 +1,148 @@
+#!/bin/bash
+# 全面重测的入口（第 6 次全面重测 run11 的工具整理而成）。平时的 CI 和 run-tests.sh 不用这些测试。
+#
+#   macos/tools/full-retest/run-full-retest.sh                 全部分组（lists/order.txt 的顺序），约 21 小时
+#   macos/tools/full-retest/run-full-retest.sh --groups new,menus   只跑这几组
+#   macos/tools/full-retest/run-full-retest.sh --tests testV1_AutoSaveOnly testD01   只跑这几个测试
+#   macos/tools/full-retest/run-full-retest.sh --resume        接着上次没跑完的（progress.log 里 rc=0 的跳过）
+#   macos/tools/full-retest/run-full-retest.sh --no-build      用上次编好的（只改了列表时）
+#   macos/tools/full-retest/run-full-retest.sh --report-only   不跑测试，只用已有结果出清单和遮截图
+#
+# 结果：macos/app/build/test-results/full-retest-<时间>/（progress.log、logs/、inventory-*.tsv、masked/、flags.tsv）
+# 截图和逐项结果先写在测试程序的容器里（${DATA}），跑完由 tools/ 的脚本读取。
+# 做的事：编测试（把 src/*.swift 临时接到 UITests/SakuraMacUITests.swift 后面，结束时还原）→ 做沙盒测试用的副本
+# （bundle ID com.hanagumo.texteditor.sandboxtest）→ 按组逐个跑 → 删掉测试用的 App → 出清单 → 遮截图里的用户名。
+# 不改系统设置；输入法开始时记下，结束或被打断时切回。整个过程用 caffeinate 防止睡眠。
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../../.." && pwd)"
+APP="$ROOT/macos/app"
+DD="$APP/build/full-retest-dd"
+UIT="$APP/UITests/SakuraMacUITests.swift"
+DATA="$HOME/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6"
+
+GROUPS_ARG=""; TESTS=(); RESUME=0; BUILD=1; RUN=1; BUILTIN=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --groups) GROUPS_ARG="$2"; shift ;;
+        --tests) shift; while [ $# -gt 0 ] && [[ "$1" != --* ]]; do TESTS+=("$1"); shift; done; continue ;;
+        --resume) RESUME=1 ;;
+        --no-build) BUILD=0 ;;
+        --report-only) RUN=0; BUILD=0 ;;
+        -h|--help) sed -n 2,16p "$0"; exit 0 ;;
+        *) echo "不认识的参数：$1"; exit 2 ;;
+    esac
+    shift
+done
+
+# 防睡眠：自己用 caffeinate 重新启动一次
+if [ -z "${FULL_RETEST_CAFFEINATED:-}" ]; then
+    export FULL_RETEST_CAFFEINATED=1
+    exec caffeinate -dimsu "$0" "$@"
+fi
+
+if [ "$RESUME" = 1 ] || [ "$RUN" = 0 ]; then
+    OUT="$(ls -d "$APP"/build/test-results/full-retest-* 2>/dev/null | tail -1)"
+    [ -n "$OUT" ] || { echo "没有上次的结果文件夹"; exit 2; }
+else
+    OUT="$APP/build/test-results/full-retest-$(date +%Y%m%d-%H%M%S)"
+fi
+mkdir -p "$OUT/logs" "$OUT/xc"
+LOG="$OUT/progress.log"
+say() { echo "$(date +%H:%M:%S) $*" | tee -a "$LOG"; }
+
+# 要跑的测试
+if [ ${#TESTS[@]} = 0 ]; then
+    if [ -n "$GROUPS_ARG" ]; then G="${GROUPS_ARG//,/ }"; else G="$(cat "$HERE/lists/order.txt")"; fi
+    for g in $G; do
+        [ -f "$HERE/lists/$g.txt" ] || { echo "没有这个分组：${g}（lists/ 里的 .txt）"; exit 2; }
+        if [ "$g" = builtin ]; then BUILTIN=1; continue; fi
+        while read -r t; do [ -n "$t" ] && TESTS+=("$t"); done < "$HERE/lists/$g.txt"
+    done
+fi
+
+# 输入法（和 run-tests.sh 相同）
+INPUT_TOOL="$ROOT/build/inputsource"; SAVED_INPUT=""
+mkdir -p "$ROOT/build"
+if [ ! -x "$INPUT_TOOL" ] || [ "$ROOT/macos/tools/inputsource.swift" -nt "$INPUT_TOOL" ]; then
+    xcrun swiftc -O -o "$INPUT_TOOL" "$ROOT/macos/tools/inputsource.swift" > "$OUT/inputsource.log" 2>&1
+fi
+SAVED_INPUT="$("$INPUT_TOOL" get 2>> "$OUT/inputsource.log")" || SAVED_INPUT=""
+[ "$SAVED_INPUT" = "com.apple.keylayout.UnicodeHexInput" ] && SAVED_INPUT="com.apple.keylayout.ABC" && "$INPUT_TOOL" set "$SAVED_INPUT"
+say "开始：${OUT}（输入法 ${SAVED_INPUT:-不明}，测试 ${#TESTS[@]} 个）"
+
+cleanup() {
+    if [ -f "$OUT/SakuraMacUITests.swift.orig" ]; then
+        cp "$OUT/SakuraMacUITests.swift.orig" "$UIT" && rm -f "$OUT/SakuraMacUITests.swift.orig"
+        say "UITests/SakuraMacUITests.swift 已还原"
+    fi
+    pkill -TERM -f "$DD/Build/Products/Debug/Sakura Note.app/Contents/MacOS" 2>/dev/null
+    pkill -TERM -f "$DD/sandbox-test/Sakura Note.app/Contents/MacOS" 2>/dev/null
+    rm -rf "$DD/Build/Products/Debug/Sakura Note.app" "$DD/sandbox-test"
+    if [ -n "$SAVED_INPUT" ]; then
+        now="$("$INPUT_TOOL" get 2>/dev/null)"
+        [ "$now" != "$SAVED_INPUT" ] && "$INPUT_TOOL" set "$SAVED_INPUT"
+        say "输入法：结束时 ${now}，切回 ${SAVED_INPUT}"
+    fi
+}
+trap cleanup EXIT
+trap 'say "（被打断）"; exit 130' INT TERM HUP
+
+X=(xcodebuild -project "$APP/SakuraMac.xcodeproj" -scheme SakuraMac -configuration Debug -derivedDataPath "$DD"
+   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+
+do_build() {
+    cp "$UIT" "$OUT/SakuraMacUITests.swift.orig"
+    cat "$HERE"/src/*.swift >> "$UIT"
+    "${X[@]}" build-for-testing > "$OUT/build.log" 2>&1; local rc=$?
+    cp "$OUT/SakuraMacUITests.swift.orig" "$UIT" && rm -f "$OUT/SakuraMacUITests.swift.orig"
+    say "编译 rc=${rc}（UITests 文件已还原）"
+    [ $rc = 0 ] || { say "编译失败：$OUT/build.log"; exit 1; }
+}
+src="$DD/Build/Products/Debug/Sakura Note.app"; dir="$DD/sandbox-test"; sb="$dir/Sakura Note.app"
+# 结束时会删掉测试用的 App，所以 --no-build／--resume 时 App 不在就重新编
+if [ "$BUILD" = 1 ] || { [ "$RUN" = 1 ] && [ ! -d "$src" ]; }; then do_build; fi
+
+if [ "$RUN" = 1 ]; then
+    # 沙盒测试用的副本：去掉调试用的读取例外，换 bundle ID，重新签名
+    rm -rf "$dir"; mkdir -p "$dir"; ditto "$src" "$sb"
+    codesign -d --entitlements :- "$sb" > "$dir/ent.plist" 2>/dev/null
+    /usr/libexec/PlistBuddy -c "Delete :com.apple.security.temporary-exception.files.absolute-path.read-only" "$dir/ent.plist" > /dev/null 2>&1
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.hanagumo.texteditor.sandboxtest" "$sb/Contents/Info.plist"
+    codesign --force --sign - --entitlements "$dir/ent.plist" "$sb" > "$OUT/sandbox-sign.log" 2>&1 || { say "沙盒副本签名失败"; exit 1; }
+    export TEST_RUNNER_SAKURA_SANDBOX_APP="$sb"
+
+    # builtin 组：run-tests.sh 自带的全面重测截图（它自己管输入法，结果在它自己的 test-results 文件夹）
+    if [ "$BUILTIN" = 1 ] && ! { [ "$RESUME" = 1 ] && grep -q " END builtin-manual-check rc=0" "$LOG"; }; then
+        say "START builtin-full-retest"; "$ROOT/macos/tools/run-tests.sh" --full-retest > "$OUT/logs/builtin-full-retest.log" 2>&1
+        say "END builtin-full-retest rc=$?"
+        say "START builtin-manual-check"; "$ROOT/macos/tools/run-tests.sh" --manual-check > "$OUT/logs/builtin-manual-check.log" 2>&1
+        say "END builtin-manual-check rc=$?"
+    fi
+
+    # 新开始时把上次的数据移到旁边（不删）
+    if [ "$RESUME" = 0 ] && [ -d "$DATA" ]; then mv "$DATA" "$DATA.prev-$(date +%Y%m%d-%H%M%S)"; fi
+
+    for t in "${TESTS[@]}"; do
+        if [ "$RESUME" = 1 ] && grep -q " END $t rc=0" "$LOG"; then continue; fi
+        say "START $t"
+        "${X[@]}" test-without-building -only-testing:"SakuraMacUITests/R6UITests/$t" \
+            -resultBundlePath "$OUT/xc/$t-$(date +%H%M%S).xcresult" > "$OUT/logs/$t.log" 2>&1
+        rc=$?
+        pkill -TERM -f "$DD/Build/Products/Debug/Sakura Note.app/Contents/MacOS" 2>/dev/null
+        pkill -TERM -f "$DD/sandbox-test/Sakura Note.app/Contents/MacOS" 2>/dev/null
+        say "END $t rc=$rc $(grep -E 'Executed [0-9]+ test' "$OUT/logs/$t.log" | tail -1)"
+        sleep 3
+    done
+    say "测试跑完：失败 $(grep ' END ' "$LOG" | grep -vc 'rc=0') 个"
+fi
+
+# 出清单（inventory-*.tsv）和遮截图
+if [ -f "$DATA/results.tsv" ]; then
+    export RETEST_DATA="$DATA" RETEST_OUT="$OUT"
+    python3 "$HERE/tools/behmap.py" > "$OUT/behmap.log" 2>&1
+    python3 "$HERE/tools/build_inventory.py" > "$OUT/inventory.log" 2>&1 && say "清单：$(cat "$OUT/inventory.log" | tail -1)"
+    python3 "$HERE/tools/build_new.py" >> "$OUT/inventory.log" 2>&1
+    "$HERE/mask/mask-all.sh" "$DATA/shots" "$OUT" && say "截图：$(cut -f2 "$OUT/flags.tsv" | grep -c 'PANEL\|FULLSCREEN') 张不上传（PANEL・FULLSCREEN），其余遮好的在 $OUT/masked/"
+fi
+say "完成"

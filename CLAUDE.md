@@ -182,3 +182,7 @@ GitHub Actions workflows are in `.github/workflows/`. The main build workflow (`
 ## Mac 版：Windows 原版との対照（第 69 步〜）
 
 Windows 原版 v2.4.3 の出力は `macos/tools/compare64/windows-reference/` と `macos/tools/compare69/windows-reference/` に保存してある。原版は変わらないので、ふだんは Windows 版のジョブ（compare64-windows・compare69-windows）を動かさず、Mac 版だけ動かしてこの保存データと比べる。比べる項目やマクロを変えたときだけ、`macOS Build` を Run workflow で `refresh_windows` にチェックを入れて動かし、保存データを作り直す。
+
+## Mac 版：全面重測
+
+全面重測（メニュー・ダイアログ・設定画面・システム関連をすべて確認するテスト）には、必ず `macos/tools/full-retest/` のツール（入口は `run-full-retest.sh`）を使う。作り直さない。使い方・所要時間・手動でしか確認できない項目・スクリーンショットを上げる前の注意（`mask/mask-all.sh` を通す。PANEL・FULLSCREEN のものは上げない）は同じフォルダの README.md にある。
