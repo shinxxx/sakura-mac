@@ -211,7 +211,7 @@ extension R6UITests {
         t.launch(); app = t
         _ = t.textViews["editor"].waitForExistence(timeout: 10)
         let v = aboutCheck(t, "安装版（/Applications）", version: R6Expect.installedVersion, commit: R6Expect.installedCommit)
-        rec("安装版构建日期", "2026-12-19 07:01（安装时 Info.plist 的 22:01:58Z）", v.components(separatedBy: "\n").first { $0.hasPrefix("ビルド") } ?? "?", v.contains("2026-12-19 07:01"))
+        rec("安装版构建日期", "\(R6Expect.installedBuildDate)（/Applications 的 Info.plist 的 SakuraBuildDate，本地时间）", v.components(separatedBy: "\n").first { $0.hasPrefix("ビルド") } ?? "?", v.contains(R6Expect.installedBuildDate))
         t.terminate()
     }
 }
@@ -248,4 +248,5 @@ enum R6Expect {
     static var devCommit: String { env["SAKURA_EXPECT_DEV_COMMIT"] ?? "?" }
     static var installedVersion: String { env["SAKURA_EXPECT_INSTALLED_VERSION"] ?? "?" }
     static var installedCommit: String { env["SAKURA_EXPECT_INSTALLED_COMMIT"] ?? "?" }
+    static var installedBuildDate: String { env["SAKURA_EXPECT_INSTALLED_BUILD_DATE"] ?? "?" }
 }

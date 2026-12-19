@@ -17,7 +17,7 @@ macos/tools/full-retest/run-full-retest.sh --report-only      # 只出清单和�
 
 - 自己用 `caffeinate` 防睡眠。长时间运行时放到后台（`nohup … &`）。
 - 开始时记下输入法，结束或被打断时切回（和 `run-tests.sh` 相同）。不改任何系统设置，不需要密码，不需要点「允许」。
-- 结束时删掉测试用的 App（`macos/app/build/full-retest-dd` 里的 `Sakura Note.app` 和沙盒副本）。
+- 结束时（被打断时也一样）删掉测试用的 App（`macos/app/build/full-retest-dd` 里的 `Sakura Note.app` 和沙盒副本；跑了 builtin 组时还有 `macos/app/build/Build/Products/Debug/Sakura Note.app`），并从系统的登记里去掉，不和 /Applications 的并存。跑完可用 `macos/tools/system-check/system-check.sh` 确认登记的副本只有 /Applications 的一个。
 
 ### 分组（`lists/`，顺序在 `order.txt`）
 
@@ -50,6 +50,14 @@ macos/tools/full-retest/run-full-retest.sh --report-only      # 只出清单和�
   - `flags.tsv`、`masked/`：遮好用户名的截图（见下）
 - `data/`：原始截图和逐项记录的副本（含用户名，不上传）。跑测试时写在测试程序的容器里：`~/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6/`（新开始时上次的移到旁边的 `r6.prev-<时间>`，不删）。**平时的界面测试（`run-tests.sh`）会把容器里的 `SakuraMacUITest/` 整个删掉**，所以跑完一定以 `data/` 为准，全面重测进行中也不要同时跑 `run-tests.sh`。
 - 整理用的脚本（`tools/`）：`behmap.py`（菜单逐项行为对照）、`build_inventory.py`（清单和计数；判定规则在脚本里的 OVERRIDE・COVER 表）、`build_new.py`（新加检查的清单）、`cmpmenu.py`（和仓库里保存的 Windows 原版菜单对照）、`sheet.py`（截图拼图：源文件夹 输出文件夹 [前缀]）。
+
+## 名字的检查（PR 163 以后）
+
+App 里的名字都应是 Sakura Note：菜单（含「Sakura Note の全終了」）、全般页的勾选框、「すべて初期設定に戻す」「Windows 版の設定をインポート」的确认框。
+`testN1_RenameNames`（菜单・窗口・关于・保存确认框）和 `testN1e_RenameDialogs`（全般的勾选框、すべて初期設定に戻す 的确认框 日・英・中）检查，出现旧名（サクラエディタ・Sakura Editor・樱花编辑器）判 NG。
+有意保留旧名的只有帮助内容的标题「サクラエディタ ヘルプ」和关于窗口里说明原版・版权的文字。
+和 Windows 原版的菜单对照（`tools/cmpmenu.py`）时，「Sakura Note の全終了」当作原版的「サクラエディタの全終了」比较。
+「Windows 版の設定をインポート」的确认框要先在文件面板里选文件，界面测试不做；它的文字由 `macos/tools/store/test_check_store.py`（test_restart_messages_use_the_app_name，查源代码和日英中的字符串）检查。
 
 ## 只能手动确认的项目
 

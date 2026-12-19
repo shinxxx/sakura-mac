@@ -91,7 +91,18 @@ cleanup() {
     fi
     pkill -TERM -f "$DD/Build/Products/Debug/Sakura Note.app/Contents/MacOS" 2>/dev/null
     pkill -TERM -f "$DD/sandbox-test/Sakura Note.app/Contents/MacOS" 2>/dev/null
-    rm -rf "$DD/Build/Products/Debug/Sakura Note.app" "$DD/sandbox-test"
+    # 测试用的 App 删掉，并从系统的登记（LaunchServices）里去掉：留着会和 /Applications 的同一个 bundle ID 并存（图标也可能是旧的）。
+    # 正常结束和被打断（Ctrl+C 等）都会走到这里
+    local lsr=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+    local apps=("$DD/Build/Products/Debug/Sakura Note.app" "$DD/sandbox-test/Sakura Note.app")
+    # builtin 组的 run-tests.sh 编的 App 也一样
+    [ "$BUILTIN" = 1 ] && apps+=("$APP/build/Build/Products/Debug/Sakura Note.app")
+    for a in "${apps[@]}"; do
+        [ -e "$a" ] || continue
+        rm -rf "$a"
+        "$lsr" -u "$a" > /dev/null 2>&1
+    done
+    rm -rf "$DD/sandbox-test"
     if [ -n "$SAVED_INPUT" ]; then
         now="$("$INPUT_TOOL" get 2>/dev/null)"
         [ "$now" != "$SAVED_INPUT" ] && "$INPUT_TOOL" set "$SAVED_INPUT"
@@ -99,7 +110,10 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-trap 'say "（被打断）"; exit 130' INT TERM HUP
+# 子进程（xcodebuild・run-tests.sh）放到后台再 wait：被打断时 trap 马上执行，先停子进程再清理
+CHILD=""
+run_child() { "$@" & CHILD=$!; wait "$CHILD"; local rc=$?; CHILD=""; return $rc; }
+trap 'say "（被打断）"; [ -n "$CHILD" ] && kill -TERM "$CHILD" 2>/dev/null && wait "$CHILD" 2>/dev/null; exit 130' INT TERM HUP
 
 X=(xcodebuild -project "$APP/SakuraMac.xcodeproj" -scheme SakuraMac -configuration Debug -derivedDataPath "$DD"
    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
@@ -112,7 +126,7 @@ do_build() {
     (cd "$APP" && xcodegen generate --quiet) || { say "xcodegen generate 失败"; exit 1; }
     cp "$UIT" "$OUT/SakuraMacUITests.swift.orig"
     cat "$HERE"/src/*.swift >> "$UIT"
-    "${X[@]}" build-for-testing > "$OUT/build.log" 2>&1; local rc=$?
+    run_child "${X[@]}" build-for-testing > "$OUT/build.log" 2>&1; local rc=$?
     cp "$OUT/SakuraMacUITests.swift.orig" "$UIT" && rm -f "$OUT/SakuraMacUITests.swift.orig"
     say "编译 rc=${rc}（UITests 文件已还原）"
     [ $rc = 0 ] || { say "编译失败：$OUT/build.log"; exit 1; }
@@ -135,13 +149,15 @@ if [ "$RUN" = 1 ]; then
     inst="/Applications/Sakura Note.app/Contents/Info.plist"
     export TEST_RUNNER_SAKURA_EXPECT_INSTALLED_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$inst" 2>/dev/null)"
     export TEST_RUNNER_SAKURA_EXPECT_INSTALLED_COMMIT="$(/usr/libexec/PlistBuddy -c 'Print :SakuraCommit' "$inst" 2>/dev/null)"
-    say "关于窗口的预期：开发版 ${TEST_RUNNER_SAKURA_EXPECT_VERSION} ${TEST_RUNNER_SAKURA_EXPECT_DEV_COMMIT}，安装版 ${TEST_RUNNER_SAKURA_EXPECT_INSTALLED_VERSION} ${TEST_RUNNER_SAKURA_EXPECT_INSTALLED_COMMIT}"
+    bd="$(/usr/libexec/PlistBuddy -c 'Print :SakuraBuildDate' "$inst" 2>/dev/null)"   # UTC（2026-12-18T22:01:58Z）→ 关于窗口显示的本地时间
+    export TEST_RUNNER_SAKURA_EXPECT_INSTALLED_BUILD_DATE="$(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$bd" +%s 2>/dev/null | xargs -I{} date -r {} '+%Y-%m-%d %H:%M')"
+    say "关于窗口的预期：开发版 ${TEST_RUNNER_SAKURA_EXPECT_VERSION} ${TEST_RUNNER_SAKURA_EXPECT_DEV_COMMIT}，安装版 ${TEST_RUNNER_SAKURA_EXPECT_INSTALLED_VERSION} ${TEST_RUNNER_SAKURA_EXPECT_INSTALLED_COMMIT} ${TEST_RUNNER_SAKURA_EXPECT_INSTALLED_BUILD_DATE}"
 
     # builtin 组：run-tests.sh 自带的全面重测截图（它自己管输入法，结果在它自己的 test-results 文件夹）
     if [ "$BUILTIN" = 1 ] && ! { [ "$RESUME" = 1 ] && grep -q " END builtin-manual-check rc=0" "$LOG"; }; then
-        say "START builtin-full-retest"; "$ROOT/macos/tools/run-tests.sh" --full-retest > "$OUT/logs/builtin-full-retest.log" 2>&1
+        say "START builtin-full-retest"; run_child "$ROOT/macos/tools/run-tests.sh" --full-retest > "$OUT/logs/builtin-full-retest.log" 2>&1
         say "END builtin-full-retest rc=$?"
-        say "START builtin-manual-check"; "$ROOT/macos/tools/run-tests.sh" --manual-check > "$OUT/logs/builtin-manual-check.log" 2>&1
+        say "START builtin-manual-check"; run_child "$ROOT/macos/tools/run-tests.sh" --manual-check > "$OUT/logs/builtin-manual-check.log" 2>&1
         say "END builtin-manual-check rc=$?"
     fi
 
@@ -151,7 +167,7 @@ if [ "$RUN" = 1 ]; then
     for t in ${TESTS[@]+"${TESTS[@]}"}; do
         if [ "$RESUME" = 1 ] && grep -q " END $t rc=0" "$LOG"; then continue; fi
         say "START $t"
-        "${X[@]}" test-without-building -only-testing:"SakuraMacUITests/R6UITests/$t" \
+        run_child "${X[@]}" test-without-building -only-testing:"SakuraMacUITests/R6UITests/$t" \
             -resultBundlePath "$OUT/xc/$t-$(date +%H%M%S).xcresult" > "$OUT/logs/$t.log" 2>&1
         rc=$?
         pkill -TERM -f "$DD/Build/Products/Debug/Sakura Note.app/Contents/MacOS" 2>/dev/null

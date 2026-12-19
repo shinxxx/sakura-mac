@@ -26,7 +26,8 @@ extension R6UITests {
             let p = e.path.joined(separator: " > ")
             if p.contains("Sakura Editor") || p.contains("サクラエディタ") || p.contains("樱花编辑器") { olds.append(p) }
         }
-        rec("菜单里含旧名的项目（\(all.count) 项中）", "只有有意保留的（原版的功能名・帮助）", olds.isEmpty ? "无" : olds.joined(separator: " | "), nil, shot: false)
+        // PR 163 起菜单里不应再有旧名（「サクラエディタの全終了」→「Sakura Note の全終了」，帮助菜单是「Sakura Note ヘルプ」）
+        rec("菜单里含旧名的项目（\(all.count) 项中）", "无", olds.isEmpty ? "无" : olds.joined(separator: " | "), olds.isEmpty, shot: false)
         let appMenu = bar.first(where: { $0 != "Apple" }) ?? "Sakura Note"
         let names = all.filter { $0.path.first == appMenu }.map { $0.path.joined(separator: " > ") }
         rec("App 菜单的项目", "「Sakura Note について」「Sakura Note を隠す」「Sakura Note を終了」", names.joined(separator: " | "),
@@ -64,6 +65,36 @@ extension R6UITests {
         // ヘルプ菜单的 App 名项目
         _ = menu(["ヘルプ", "Sakura Note ヘルプ"]); sleep(1)
         rec("ヘルプ > Sakura Note ヘルプ", "打开帮助窗口", app.windows.allElementsBoundByIndex.map { $0.title }.joined(separator: " | "), nil, shot: true)
+    }
+
+    /// 改名（PR 163）：「すべて初期設定に戻す」的确认框（日・英・中）用新名，不含旧名；
+    /// 全般页的「…の全終了で…確認」勾选框也用新名
+    func testN1e_RenameDialogs() {
+        area = "new-改名c"
+        for (lang, confirmTitle) in [("ja", "初期設定に戻して再起動"), ("en", "Restore Defaults and Restart"), ("zh-Hans", "恢复默认并重新启动")] {
+            app?.terminate()
+            app = XCUIApplication()
+            app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(\(lang))", "-SakuraUITestingHome", "r6name-\(lang)-\(UUID().uuidString.prefix(4))"]
+            app.launch(); _ = editor.waitForExistence(timeout: 10); editor.click()
+            key(",", .command)
+            let w = app.windows["CommonSettings"]; _ = w.waitForExistence(timeout: 5)
+            if lang == "ja" {
+                let cb = w.checkBoxes["IDC_CHECK_EXITCONFIRM"].firstMatch
+                let labels = cb.exists ? [cb.title.isEmpty ? cb.label : cb.title] : w.checkBoxes.allElementsBoundByIndex.map { $0.title }.filter { $0.contains("全終了") }
+                rec("全般 的全終了勾选框", "「Sakura Note の全終了…」，不含旧名", labels.joined(separator: " | "),
+                    !labels.isEmpty && labels.allSatisfy { $0.contains("Sakura Note") && !$0.contains("サクラエディタ") })
+            }
+            w.buttons["CommonSettingsResetAll"].click()
+            let cf = app.buttons[confirmTitle].firstMatch
+            _ = cf.waitForExistence(timeout: 5)
+            let texts = alertTexts().joined(separator: " ¶ ")
+            let old = ["サクラエディタ", "Sakura Editor", "樱花编辑器"].filter { texts.contains($0) }
+            // 截图里有个人路径（备份位置），只记文字不截图
+            rec("\(lang) すべて初期設定に戻す 确认框", "说明里是 Sakura Note，没有旧名", old.isEmpty ? "有 Sakura Note=\(texts.contains("Sakura Note"))" : "旧名：\(old.joined(separator: ","))",
+                cf.exists && texts.contains("Sakura Note") && old.isEmpty)
+            esc(); sleep(1)
+            app.terminate()
+        }
     }
 
     /// #160：打开・保存・另存・备份的文件不带隔离标记（沙盒签名的 App）

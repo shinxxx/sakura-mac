@@ -1,4 +1,5 @@
 # 第 6 次新加的检查（改名・隔离标记・卡顿・回归・补测）整理成 inventory-new.tsv
+# 有意保留旧名的只有帮助内容的标题「サクラエディタ ヘルプ」和关于窗口里说明原版・版权的文字。
 # 表 J 是第 6 次人工核对过的判定（测试读法的问题、测试环境、和原版相同等），以后同样的结果照这个判；结果变了要重新核对
 import csv,sys,os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../..'))
@@ -6,7 +7,6 @@ D = os.environ.get('RETEST_DATA', os.path.expanduser('~/Library/Containers/com.h
 OUT = os.environ.get('RETEST_OUT', os.path.join(ROOT, 'macos/app/build/test-results/full-retest'))
 rows=[r for r in csv.reader(open(f'{D}/results.tsv'),delimiter='\t') if r and (r[0].startswith('new') or r[0] in('remain','sweep-ファイル-閉じる'))]
 J={
- ('new-改名','菜单里含旧名的项目（328 项中）'):'要你决定（「ファイル > サクラエディタの全終了」和 全般 的勾选「サクラエディタの全終了で…確認」是原版的功能名，没改；要不要改成 Sakura Note 请你决定）',
  ('new-改名','关于窗口第一行'):'OK（补测 改名b：测试第一版读错了窗口；开发版和安装版的关于窗口都正确）',
  ('new-改名','关于窗口有构建日期和提交'):'OK（同上，补测 改名b 确认有构建日期和提交）',
  ('new-改名','关于窗口里的旧名'):'OK（只有说明原版和版权的文字里有サクラエディタ，是有意保留）',
@@ -34,9 +34,7 @@ out=[]
 for i,((a,it),r) in enumerate(last.items(),1):
     res=J.get((a,it),r[4])
     out.append([f'N{i:04d}',f'{a} {it}',it,r[2],r[3][:400],res,r[5] if len(r)>5 else ''])
-out.append([f'N{len(out)+1:04d}','new-改名 设定的「すべて初期設定に戻す」「Windows 版の設定をインポート」确认框','打开确认框看文字（日・英・中三种语言）','用新名 Sakura Note',
-  '日文「サクラエディタを再起動します」「サクラエディタの再起動後に有効」、英文「Sakura Editor will restart.」、中文「樱花编辑器将重新启动」（SettingsReset.swift:52、SettingsImport.swift:41 和 en/zh-Hans Localizable.strings）',
-  'NG（改名时漏改：这是 Mac 版自己加的确认框，说的是本 App 要重启，应改成 Sakura Note）','reset-02-confirm-ja.png（含个人路径，遮挡后上传）'])
+# 第 6 次的 NG-1（确认框旧名）和待决定项（「サクラエディタの全終了」）已由 PR 163 改成 Sakura Note；现在由 testN1_RenameNames（菜单）和 testN1e_RenameDialogs（全般勾选框、すべて初期設定に戻す 确认框 日英中）自动检查，再出现旧名判 NG
 w=csv.writer(open(f'{OUT}/inventory-new.tsv','w',newline=''),delimiter='\t',lineterminator='\n')
 w.writerow(['编号','位置','做了什么','预期','实际','结果','截图']); w.writerows(out)
 import collections; print(len(out),collections.Counter(x[5].split('（')[0] for x in out))

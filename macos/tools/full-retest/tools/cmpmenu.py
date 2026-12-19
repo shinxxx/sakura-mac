@@ -1,11 +1,13 @@
 import sys, re, os, collections
 REF = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
+# Mac 版改名后的菜单项 → 原版的名字（PR 163：功能名 F_EXITALL）
+RENAMED = {'Sakura Note の全終了': 'サクラエディタの全終了'}
 def norm(t):
     t = t.split('\\t')[0]
     t = re.sub(r'\(&.\)', '', t).replace('&', '')
     t = re.sub(r'\s*\((?:[A-Z0-9@\\.,]|\\\\)\)$', '', t)
     t = t.replace('...', '').replace('…', '').strip()
-    return t
+    return RENAMED.get(t, t)
 def parse(path, section=None):
     out = {}; cur = None; stack = []
     for line in open(path, encoding='utf-8'):

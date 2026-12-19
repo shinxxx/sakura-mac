@@ -326,7 +326,7 @@ final class R6UITests: XCTestCase {
     func sweep(_ tops: [String], from start: Int = 0) {
         launch(newHome: true)
         let tree = menuTree().filter { !$0.sub && $0.path.count >= 2 && tops.contains($0.path[0]) }
-        let skip: [String] = ["終了", "Sakura Note を終了", "サクラエディタの全終了", "編集の全終了", "印刷...", "しまう", "最小化", "ズーム", "終了（ほかのウインドウは保持）"]
+        let skip: [String] = ["終了", "Sakura Note を終了", "Sakura Note の全終了", "編集の全終了", "印刷...", "しまう", "最小化", "ズーム", "終了（ほかのウインドウは保持）"]
         for (i, e) in tree.enumerated() where i >= start {
             let name = e.path.joined(separator: " > ")
             if skip.contains(e.path.last!) && !name.contains("印刷プレビュー") {
@@ -839,8 +839,8 @@ extension R6UITests {
         _ = menu(["ファイル", "編集の全終了"]); sleep(2); _ = clickButton(["保存しない", "いいえ", "削除"]); sleep(2)
         line(["ファイル > 編集の全終了", "窗口全关，App 结束（原版：编辑窗口全部关闭）", "状态=\(app.state.rawValue) 窗口=\(app.state == .runningForeground ? app.windows.count : 0)", ""])
         setState("plain")
-        _ = menu(["ファイル", "サクラエディタの全終了"]); sleep(2); _ = clickButton(["保存しない", "いいえ", "削除"]); sleep(2)
-        line(["ファイル > サクラエディタの全終了", "App 结束", "状态=\(app.state.rawValue)", app.state == .notRunning ? "OK" : "NG"])
+        _ = menu(["ファイル", "Sakura Note の全終了"]); sleep(2); _ = clickButton(["保存しない", "いいえ", "削除"]); sleep(2)
+        line(["ファイル > Sakura Note の全終了", "App 结束", "状态=\(app.state.rawValue)", app.state == .notRunning ? "OK" : "NG"])
         // Option の代わり項目：終了（ほかのウインドウは保持）
         setState("plain")
         let q = app.menuBars.menuBarItems[app0]; q.click(); usleep(300_000)
@@ -1596,7 +1596,7 @@ extension R6UITests {
         }
         quitCheck("\(app0) を終了") { _ = self.menu([app0, "\(app0) を終了"]) }
         quitCheck("ファイル > 編集の全終了") { _ = self.menu(["ファイル", "編集の全終了"]) }
-        quitCheck("ファイル > サクラエディタの全終了") { _ = self.menu(["ファイル", "サクラエディタの全終了"]) }
+        quitCheck("ファイル > Sakura Note の全終了") { _ = self.menu(["ファイル", "Sakura Note の全終了"]) }
         quitCheck("終了（ほかのウインドウは保持）（⌥）") {
             let q = self.app.menuBars.menuBarItems[app0]; q.click(); usleep(400_000)
             XCUIElement.perform(withKeyModifiers: .option) {
@@ -2045,7 +2045,7 @@ extension R6UITests {
         }
         quitCheck("\(app0) を終了") { _ = self.menu([app0, "\(app0) を終了"]) }
         quitCheck("ファイル > 編集の全終了") { _ = self.menu(["ファイル", "編集の全終了"]) }
-        quitCheck("ファイル > サクラエディタの全終了") { _ = self.menu(["ファイル", "サクラエディタの全終了"]) }
+        quitCheck("ファイル > Sakura Note の全終了") { _ = self.menu(["ファイル", "Sakura Note の全終了"]) }
         quitCheck("終了（ほかのウインドウは保持）（⌥）") {
             let q = self.app.menuBars.menuBarItems[app0]; q.click(); usleep(400_000)
             XCUIElement.perform(withKeyModifiers: .option) {
