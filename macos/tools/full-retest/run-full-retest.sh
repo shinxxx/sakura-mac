@@ -4,12 +4,12 @@
 #   macos/tools/full-retest/run-full-retest.sh                 全部分组（lists/order.txt 的顺序），约 21 小时
 #   macos/tools/full-retest/run-full-retest.sh --groups new,menus   只跑这几组
 #   macos/tools/full-retest/run-full-retest.sh --tests testV1_AutoSaveOnly testD01   只跑这几个测试
-#   macos/tools/full-retest/run-full-retest.sh --resume        接着上次没跑完的（progress.log 里 rc=0 的跳过）
+#   macos/tools/full-retest/run-full-retest.sh --resume        接着上次没跑完的（只跑上次选的测试；progress.log 里 rc=0 的跳过）
 #   macos/tools/full-retest/run-full-retest.sh --no-build      用上次编好的（只改了列表时）
 #   macos/tools/full-retest/run-full-retest.sh --report-only   不跑测试，只用已有结果出清单和遮截图
 #
 # 结果：macos/app/build/test-results/full-retest-<时间>/（progress.log、logs/、inventory-*.tsv、masked/、flags.tsv）
-# 截图和逐项结果先写在测试程序的容器里（${DATA}），跑完由 tools/ 的脚本读取。
+# 截图和逐项结果先写在测试程序的容器里（${DATA}），跑完复制到结果文件夹的 data/（容器里的会被平时的界面测试删掉）。
 # 做的事：编测试（把 src/*.swift 临时接到 UITests/SakuraMacUITests.swift 后面，结束时还原）→ 做沙盒测试用的副本
 # （bundle ID com.hanagumo.texteditor.sandboxtest）→ 按组逐个跑 → 删掉测试用的 App → 出清单 → 遮截图里的用户名。
 # 不改系统设置；输入法开始时记下，结束或被打断时切回。整个过程用 caffeinate 防止睡眠。
@@ -54,14 +54,24 @@ mkdir -p "$OUT/logs" "$OUT/xc"
 LOG="$OUT/progress.log"
 say() { echo "$(date +%H:%M:%S) $*" | tee -a "$LOG"; }
 
-# 要跑的测试
-if [ ${#TESTS[@]} = 0 ]; then
+# 要跑的测试。--resume 没指定 --groups／--tests 时，用上次记下的（不然会变成全部重跑）
+if [ "$RESUME" = 1 ] && [ ${#TESTS[@]} = 0 ] && [ -z "$GROUPS_ARG" ] && [ -f "$OUT/selection.txt" ]; then
+    while read -r t; do
+        if [ "$t" = builtin ]; then BUILTIN=1; elif [ -n "$t" ]; then TESTS+=("$t"); fi
+    done < "$OUT/selection.txt"
+fi
+if [ ${#TESTS[@]} = 0 ] && [ "$BUILTIN" = 0 ]; then
     if [ -n "$GROUPS_ARG" ]; then G="${GROUPS_ARG//,/ }"; else G="$(cat "$HERE/lists/order.txt")"; fi
     for g in $G; do
         [ -f "$HERE/lists/$g.txt" ] || { echo "没有这个分组：${g}（lists/ 里的 .txt）"; exit 2; }
         if [ "$g" = builtin ]; then BUILTIN=1; continue; fi
         while read -r t; do [ -n "$t" ] && TESTS+=("$t"); done < "$HERE/lists/$g.txt"
     done
+fi
+
+# 这次选的测试记下来（--resume 用）
+if [ "$RESUME" = 0 ] && [ "$RUN" = 1 ]; then
+    { [ "$BUILTIN" = 1 ] && echo builtin; printf '%s\n' ${TESTS[@]+"${TESTS[@]}"}; } > "$OUT/selection.txt"
 fi
 
 # 输入法（和 run-tests.sh 相同）
@@ -119,6 +129,13 @@ if [ "$RUN" = 1 ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.hanagumo.texteditor.sandboxtest" "$sb/Contents/Info.plist"
     codesign --force --sign - --entitlements "$dir/ent.plist" "$sb" > "$OUT/sandbox-sign.log" 2>&1 || { say "沙盒副本签名失败"; exit 1; }
     export TEST_RUNNER_SAKURA_SANDBOX_APP="$sb"
+    # 关于窗口的预期值（开发版：刚编的 App 和仓库的提交；安装版：/Applications 里的）
+    export TEST_RUNNER_SAKURA_EXPECT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$src/Contents/Info.plist")"
+    export TEST_RUNNER_SAKURA_EXPECT_DEV_COMMIT="$(git -C "$ROOT" rev-parse --short=9 HEAD)"
+    inst="/Applications/Sakura Note.app/Contents/Info.plist"
+    export TEST_RUNNER_SAKURA_EXPECT_INSTALLED_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$inst" 2>/dev/null)"
+    export TEST_RUNNER_SAKURA_EXPECT_INSTALLED_COMMIT="$(/usr/libexec/PlistBuddy -c 'Print :SakuraCommit' "$inst" 2>/dev/null)"
+    say "关于窗口的预期：开发版 ${TEST_RUNNER_SAKURA_EXPECT_VERSION} ${TEST_RUNNER_SAKURA_EXPECT_DEV_COMMIT}，安装版 ${TEST_RUNNER_SAKURA_EXPECT_INSTALLED_VERSION} ${TEST_RUNNER_SAKURA_EXPECT_INSTALLED_COMMIT}"
 
     # builtin 组：run-tests.sh 自带的全面重测截图（它自己管输入法，结果在它自己的 test-results 文件夹）
     if [ "$BUILTIN" = 1 ] && ! { [ "$RESUME" = 1 ] && grep -q " END builtin-manual-check rc=0" "$LOG"; }; then
@@ -131,7 +148,7 @@ if [ "$RUN" = 1 ]; then
     # 新开始时把上次的数据移到旁边（不删）
     if [ "$RESUME" = 0 ] && [ -d "$DATA" ]; then mv "$DATA" "$DATA.prev-$(date +%Y%m%d-%H%M%S)"; fi
 
-    for t in "${TESTS[@]}"; do
+    for t in ${TESTS[@]+"${TESTS[@]}"}; do
         if [ "$RESUME" = 1 ] && grep -q " END $t rc=0" "$LOG"; then continue; fi
         say "START $t"
         "${X[@]}" test-without-building -only-testing:"SakuraMacUITests/R6UITests/$t" \
@@ -143,6 +160,11 @@ if [ "$RUN" = 1 ]; then
         sleep 3
     done
     say "测试跑完：失败 $(grep ' END ' "$LOG" | grep -vc 'rc=0') 个"
+fi
+
+# 测试数据复制到结果文件夹：容器里的 SakuraMacUITest/ 会被平时的界面测试（run-tests.sh）整个删掉（第 6 次就这样丢了原始截图）
+if [ -d "$DATA" ]; then
+    mkdir -p "$OUT/data" && ditto "$DATA" "$OUT/data" && say "测试数据已复制到 $OUT/data"
 fi
 
 # 出清单（inventory-*.tsv）和遮截图

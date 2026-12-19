@@ -1,4 +1,5 @@
 # 第 6 次新加的检查（改名・隔离标记・卡顿・回归・补测）整理成 inventory-new.tsv
+# 表 J 是第 6 次人工核对过的判定（测试读法的问题、测试环境、和原版相同等），以后同样的结果照这个判；结果变了要重新核对
 import csv,sys,os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../..'))
 D = os.environ.get('RETEST_DATA', os.path.expanduser('~/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6'))
@@ -12,6 +13,7 @@ J={
  ('new-改名','ヘルプ > Sakura Note ヘルプ'):'OK（帮助内容的标题「サクラエディタ ヘルプ」是原版帮助，有意保留）',
  ('new-隔离标记','保存时的备份文件'):'OK（复测 verify-备份：许可→確認「はい」后有备份。测试文件本身已带测试程序的隔离标记，备份继承同样的标记位 0086，属测试环境；干净文件的备份不带标记由 #160 时的对比确认）',
  ('new-隔离标记b','保存时的备份文件'):'OK（测试没回答「作成前に確認する」的确认框，所以还没保存；复测 verify-备份 有备份，标记同上属测试环境）',
+ ('new-隔离标记b','名前を付けて保存'):'OK（测试没找到保存面板的文件名框，没存成，是测试的问题；另存的新文件不带标记由 App 测试 testSandboxedOpenAndSaveLeaveNoQuarantine 确认，要看同时跑的 run-tests.sh 结果）',
  ('new-卡顿','SJIS で開き直す（含测试开销）'):'OK（卡顿b 对照：和同编码重开只差 0.20 秒，6～7 秒是 XCUI 读界面的开销）',
  ('new-卡顿','错编码时 PageDown ×10'):'OK（卡顿b 对照：差 0.52 秒）',
  ('new-卡顿','UTF-8 で開き直す（恢复）'):'OK（卡顿b 对照：差 0.16 秒）',

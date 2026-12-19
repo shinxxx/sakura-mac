@@ -169,7 +169,7 @@ bp = os.path.join(OUT, 'behmap.tsv')
 if os.path.exists(bp):
     for l in open(bp, encoding='utf-8'):
         c = l.rstrip('\n').split('\t')
-        behmap[c[3]] = (c[4], c[5], c[6])
+        if len(c) >= 7: behmap[c[3]] = (c[4], c[5], c[6])  # 只跑了几组时有的行不全
 BYDESIGN = {'IDC_RADIO_MRUDIR': '与 SELDIR 同一组单选', 'IDC_COMBO_FUNCKIND': '只是筛选列表，不是设定', 'IDC_COMBO_KEY_SHIFT': '键选择器', 'IDC_CHECK_SHIFT': '键选择器', 'IDC_CHECK_CTRL': '键选择器', 'IDC_CHECK_ALT': '键选择器',
             'IDC_EDIT_FNAME_FROM': '要按 追加/更新 才保存', 'IDC_EDIT_FNAME_TO': '要按 追加/更新 才保存', 'IDC_COMBO_MENU': '选择器', 'IDC_EDIT_MENUNAME': '要按按钮才保存', 'IDC_CHECK_DispMENUBAR': '测试模式不保存（设计如此）',
             'IDC_CHECK_KEY_PARENTHESES': '和其他项一起改时的测试干扰；单独测试重启后保持（见 B 行）', 'IDC_EDIT_MAXLINELEN': '超过上限 10240 被截断（与原版相同）', 'IDC_EDIT_VERTLINE': '只接受数字（与原版相同）',

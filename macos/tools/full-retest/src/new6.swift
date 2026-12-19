@@ -39,7 +39,7 @@ extension R6UITests {
             w.staticTexts.allElementsBoundByIndex.contains { (($0.value as? String) ?? "").contains("Ver.") } } ?? app.windows.firstMatch
         let texts = about.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String }.filter { !$0.isEmpty }
         let joined = texts.joined(separator: " / ")
-        rec("关于窗口第一行", "Sakura Note Ver. 1.0.1 …", texts.first ?? "?", (texts.first ?? "").hasPrefix("Sakura Note Ver. 1.0.1"), shot: true)
+        rec("关于窗口第一行", "Sakura Note Ver. \(R6Expect.version) …", texts.first ?? "?", (texts.first ?? "").hasPrefix("Sakura Note Ver. \(R6Expect.version)"), shot: true)
         rec("关于窗口有构建日期和提交", "构建：…  提交 …", joined.prefix(400).description, joined.contains("20") && (joined.contains("构建") || joined.contains("ビルド") || joined.contains("Build")))
         rec("关于窗口标题", "不含旧名", about.title, !about.title.contains("Sakura Editor"))
         rec("关于窗口里的旧名", "只在说明原版的地方", texts.filter { $0.contains("サクラエディタ") || $0.contains("Sakura Editor") }.joined(separator: " | "), nil)

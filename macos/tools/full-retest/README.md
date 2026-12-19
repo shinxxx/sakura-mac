@@ -48,7 +48,7 @@ macos/tools/full-retest/run-full-retest.sh --report-only      # 只出清单和�
   - `logs/`、`xc/`：每个测试的日志和 xcresult
   - `inventory-menus/dialogs/settings/system/new.tsv`：逐项清单（编号・位置・做了什么・预期・实际・结果・截图）
   - `flags.tsv`、`masked/`：遮好用户名的截图（见下）
-- 原始截图和逐项记录在测试程序的容器里：`~/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6/`（新开始时上次的移到旁边的 `r6.prev-<时间>`，不删）。
+- `data/`：原始截图和逐项记录的副本（含用户名，不上传）。跑测试时写在测试程序的容器里：`~/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6/`（新开始时上次的移到旁边的 `r6.prev-<时间>`，不删）。**平时的界面测试（`run-tests.sh`）会把容器里的 `SakuraMacUITest/` 整个删掉**，所以跑完一定以 `data/` 为准，全面重测进行中也不要同时跑 `run-tests.sh`。
 - 整理用的脚本（`tools/`）：`behmap.py`（菜单逐项行为对照）、`build_inventory.py`（清单和计数；判定规则在脚本里的 OVERRIDE・COVER 表）、`build_new.py`（新加检查的清单）、`cmpmenu.py`（和仓库里保存的 Windows 原版菜单对照）、`sheet.py`（截图拼图：源文件夹 输出文件夹 [前缀]）。
 
 ## 只能手动确认的项目
@@ -67,4 +67,4 @@ macos/tools/full-retest/run-full-retest.sh --report-only      # 只出清单和�
    - 含用户名或像主目录路径（`/Users/…`、`~/…`、`…/Library/…`）的整行涂黑到行尾。文字识别会认错（第 6 次英文界面的路径被认成「/sers/…」，第一版只认精确用户名而漏遮），所以用户名也按编辑距离 2 以内匹配。
    - **标 PANEL（文件面板，侧栏有个人文件夹）或 FULLSCREEN（整个屏幕，可能拍到桌面和别的 App）的不上传**，不会复制到 `masked/`。
 2. 标 MASKEDn 的图上传前人工看一遍。
-3. 改了 `mask/mask.swift` 后跑 `mask/selftest.sh`（合成图；本机有第 6 次截图时也用当时漏过的原图验证）。
+3. 改了 `mask/mask.swift` 后跑 `mask/selftest.sh [截图文件夹]`（合成图；给了含第 6 次那几张原图的文件夹时也用它们验证）。

@@ -12,8 +12,8 @@ extension R6UITests {
         let tvs = about.textViews.allElementsBoundByIndex.compactMap { $0.value as? String }
         let joined = texts.joined(separator: " / ")
         rec("关于窗口（标题 バージョン情報）", "能打开", "exists=\(about.exists) 标题=\(about.title)", about.exists, shot: true)
-        rec("关于窗口第一行", "Sakura Note Ver. 1.0.1 …", texts.first ?? "?", texts.contains { $0.hasPrefix("Sakura Note Ver. 1.0.1") })
-        rec("关于窗口有构建日期和提交", "ビルド：… コミット：fe3da3cf5", joined.prefix(300).description, joined.contains("ビルド") && joined.contains("fe3da3cf5"))
+        rec("关于窗口第一行", "Sakura Note Ver. \(R6Expect.version) …", texts.first ?? "?", texts.contains { $0.hasPrefix("Sakura Note Ver. \(R6Expect.version)") })
+        rec("关于窗口有构建日期和提交", "ビルド：… コミット：\(R6Expect.devCommit)", joined.prefix(300).description, joined.contains("ビルド") && joined.contains(R6Expect.devCommit))
         rec("关于窗口里的旧名", "只在说明原版的地方", (texts + tvs).flatMap { $0.components(separatedBy: "\n") }.filter { $0.contains("サクラエディタ") || $0.contains("Sakura Editor") }.joined(separator: " | "), nil)
         quit()
     }
@@ -32,8 +32,8 @@ extension R6UITests {
         _ = about.waitForExistence(timeout: 5)
         let texts = about.staticTexts.allElementsBoundByIndex.compactMap { ($0.value as? String) ?? $0.label }.filter { !$0.isEmpty }
         let joined = texts.joined(separator: " / ")
-        rec("安装版 关于窗口", "Sakura Note Ver. 1.0.1、ビルド 2026-12-19 07:01、コミット fe3da3cf5", joined.prefix(300).description,
-            joined.contains("Sakura Note Ver. 1.0.1") && joined.contains("fe3da3cf5"), shot: true)
+        rec("安装版 关于窗口", "Sakura Note Ver. \(R6Expect.installedVersion)、ビルド日時、コミット \(R6Expect.installedCommit)", joined.prefix(300).description,
+            joined.contains("Sakura Note Ver. \(R6Expect.installedVersion)") && joined.contains(R6Expect.installedCommit), shot: true)
         esc(); quit()
     }
 
@@ -184,7 +184,7 @@ extension R6UITests {
 
 extension R6UITests {
     /// 关于窗口：按 App 自己的标识（about・version）读，开发版和安装版各一次
-    @discardableResult func aboutCheck(_ t: XCUIApplication, _ label: String, commit: String) -> String {
+    @discardableResult func aboutCheck(_ t: XCUIApplication, _ label: String, version: String, commit: String) -> String {
         let help = t.menuBars.menuBarItems["ヘルプ"]; help.click()
         help.menuItems["バージョン情報"].click()
         let v = t.staticTexts["version"]
@@ -192,8 +192,8 @@ extension R6UITests {
         let text = (v.value as? String) ?? ""
         let about = t.descendants(matching: .any).matching(identifier: "about").firstMatch
         app = t
-        rec("\(label) 关于窗口", "Sakura Note Ver. 1.0.1、ビルド日時、コミット \(commit)", text.replacingOccurrences(of: "\n", with: " / "),
-            text.hasPrefix("Sakura Note Ver. 1.0.1") && text.contains("ビルド: ") && text.contains(commit), shot: true)
+        rec("\(label) 关于窗口", "Sakura Note Ver. \(version)、ビルド日時、コミット \(commit)", text.replacingOccurrences(of: "\n", with: " / "),
+            text.hasPrefix("Sakura Note Ver. \(version)") && text.contains("ビルド: ") && text.contains(commit), shot: true)
         let all = t.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String } + t.textViews.allElementsBoundByIndex.compactMap { $0.value as? String }
         let old = all.flatMap { $0.components(separatedBy: "\n") }.filter { $0.contains("サクラエディタ") || $0.contains("Sakura Editor") }
         rec("\(label) 关于窗口里的旧名", "只在说明原版・版权的地方", old.joined(separator: " | "), nil)
@@ -204,13 +204,13 @@ extension R6UITests {
     func testN1d_About() {
         area = "new-改名b"
         launch(newHome: true)
-        aboutCheck(app, "开发版", commit: "fe3da3cf5")
+        aboutCheck(app, "开发版", version: R6Expect.version, commit: R6Expect.devCommit)
         quit()
         let t = XCUIApplication(url: URL(fileURLWithPath: "/Applications/Sakura Note.app"))
         t.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "r6inst-\(UUID().uuidString.prefix(6))"]
         t.launch(); app = t
         _ = t.textViews["editor"].waitForExistence(timeout: 10)
-        let v = aboutCheck(t, "安装版（/Applications）", commit: "fe3da3cf5")
+        let v = aboutCheck(t, "安装版（/Applications）", version: R6Expect.installedVersion, commit: R6Expect.installedCommit)
         rec("安装版构建日期", "2026-12-19 07:01（安装时 Info.plist 的 22:01:58Z）", v.components(separatedBy: "\n").first { $0.hasPrefix("ビルド") } ?? "?", v.contains("2026-12-19 07:01"))
         t.terminate()
     }
@@ -239,4 +239,13 @@ extension R6UITests {
             if app.state == .runningForeground { app.terminate() }
         }
     }
+}
+
+/// 关于窗口的预期值：run-full-retest.sh 从仓库（开发版）和 /Applications 的 Info.plist（安装版）读出来传进来
+enum R6Expect {
+    static let env = ProcessInfo.processInfo.environment
+    static var version: String { env["SAKURA_EXPECT_VERSION"] ?? "?" }
+    static var devCommit: String { env["SAKURA_EXPECT_DEV_COMMIT"] ?? "?" }
+    static var installedVersion: String { env["SAKURA_EXPECT_INSTALLED_VERSION"] ?? "?" }
+    static var installedCommit: String { env["SAKURA_EXPECT_INSTALLED_COMMIT"] ?? "?" }
 }
