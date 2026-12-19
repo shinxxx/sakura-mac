@@ -27,7 +27,7 @@ func lev(_ a: String, _ b: String) -> Int {
 func looksPrivate(_ s: String) -> Bool {
     let l = s.lowercased()
     if l.contains(user) { return true }
-    let tokens = l.split(whereSeparator: { "/ \\:　.,;'\"()[]「」".contains($0) }).map(String.init)
+    let tokens = l.split(whereSeparator: { "/ \\:　.,;'\"()[]「」…‥>~".contains($0) }).map(String.init)  // 被切掉的名字会读成「shen…」
     if tokens.contains(where: { abs($0.count - user.count) <= 2 && lev($0, user) <= 2 }) { return true }
     // 被窗口边缘切掉一半的用户名（第 6 次：文件面板侧栏的「shen…」）：4 个字以上、是用户名的一段
     if tokens.contains(where: { $0.count >= 4 && user.contains($0) }) { return true }
@@ -126,6 +126,8 @@ func selftest(_ shots: String?) -> Int32 {
     // 5) 半截的用户名（窗口边缘切掉的侧栏）
     r = process(render(["場所", "iCloud Drive", String(NSUserName().prefix(4))], size: CGSize(width: 600, height: 400), font: 18), out: tmp)
     check("半截的用户名", r.masked > 0, flags(r))
+    r = process(render(["場所", "iCloud Drive", String(NSUserName().prefix(4)) + "…"], size: CGSize(width: 600, height: 400), font: 18), out: tmp)
+    check("半截的用户名＋…", r.masked > 0, flags(r))
     // 6) 普通的编辑画面不误判
     r = process(render(["#include \"tag4.h\"", "int main() {", "    return 0;", "}"]), out: tmp)
     check("普通文字不遮", r.masked == 0 && !r.panel && !r.fullscreen, flags(r))

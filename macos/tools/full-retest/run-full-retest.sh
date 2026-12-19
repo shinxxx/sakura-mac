@@ -21,6 +21,7 @@ DD="$APP/build/full-retest-dd"
 UIT="$APP/UITests/SakuraMacUITests.swift"
 DATA="$HOME/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6"
 
+ARGS=("$@")  # 下面的循环会 shift 掉参数，caffeinate 重启时用这份
 GROUPS_ARG=""; TESTS=(); RESUME=0; BUILD=1; RUN=1; BUILTIN=0
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -38,9 +39,11 @@ done
 # 防睡眠：自己用 caffeinate 重新启动一次
 if [ -z "${FULL_RETEST_CAFFEINATED:-}" ]; then
     export FULL_RETEST_CAFFEINATED=1
-    exec caffeinate -dimsu "$0" "$@"
+    exec caffeinate -dimsu "$0" ${ARGS[@]+"${ARGS[@]}"}  # 空数组在 bash 3.2 + set -u 下要这样写
 fi
 
+# 检查参数是否在 caffeinate 重启后还在（自测用）
+[ -n "${FULL_RETEST_PRINT_ARGS:-}" ] && { echo "args(caffeinated=${FULL_RETEST_CAFFEINATED}): GROUPS=${GROUPS_ARG} RESUME=${RESUME} BUILD=${BUILD} RUN=${RUN} TESTS=${TESTS[*]:-}"; exit 0; }
 if [ "$RESUME" = 1 ] || [ "$RUN" = 0 ]; then
     OUT="$(ls -d "$APP"/build/test-results/full-retest-* 2>/dev/null | tail -1)"
     [ -n "$OUT" ] || { echo "没有上次的结果文件夹"; exit 2; }
@@ -92,6 +95,11 @@ X=(xcodebuild -project "$APP/SakuraMac.xcodeproj" -scheme SakuraMac -configurati
    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
 
 do_build() {
+    # 和 run-tests.sh 相同：子模块和 Xcode 工程（xcodegen 生成，不在 git 里）先准备好
+    (cd "$ROOT" && git submodule update --init externals/Onigmo externals/bregonig externals/cmigemo > /dev/null) \
+        || { say "子模块准备失败"; exit 1; }
+    command -v xcodegen > /dev/null || { say "没有 xcodegen，请先运行：brew install xcodegen"; exit 1; }
+    (cd "$APP" && xcodegen generate --quiet) || { say "xcodegen generate 失败"; exit 1; }
     cp "$UIT" "$OUT/SakuraMacUITests.swift.orig"
     cat "$HERE"/src/*.swift >> "$UIT"
     "${X[@]}" build-for-testing > "$OUT/build.log" 2>&1; local rc=$?
