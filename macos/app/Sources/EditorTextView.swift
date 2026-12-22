@@ -3687,8 +3687,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
     }
 
-    /// これより大きい内容（バイト）は、先に別の剪贴板で入るか試す（試さずに消すと、入らなかったとき前の内容もなくなる）
-    static let clipboardProbeSize = 64 << 20
+    /// これより大きい内容（バイト。200 MB までは入る）は、先に別の剪贴板で入るか試す（試さずに消すと、入らなかったとき前の内容もなくなる）
+    static let clipboardProbeSize = 192 << 20
     /// 単体テスト用：これより大きい内容は入らないことにする
     static var clipboardSizeLimitForTesting: Int?
 

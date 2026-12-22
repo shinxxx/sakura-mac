@@ -408,7 +408,7 @@ final class CopyCommandTests: XCTestCase {
         XCTAssertTrue(errors.isEmpty)
     }
 
-    /// 本当の剪贴板でも：macOS が断る大きさ（300 MB）は失敗と分かり、前の内容が残る。70 MB（先に試す大きさ）は入る
+    /// 本当の剪贴板でも：macOS が断る大きさ（300 MB）は失敗と分かり、前の内容が残る。200 MB（先に試す大きさ）は入る
     func testRealClipboardLimit() {
         pasteboard.clearContents()
         pasteboard.setString("前の内容", forType: .string)
@@ -418,7 +418,7 @@ final class CopyCommandTests: XCTestCase {
         }
         XCTAssertEqual(clipboard, "前の内容")
         autoreleasepool {
-            let large = String(repeating: "0123456789abcde\n", count: 70 << 16)
+            let large = String(repeating: "0123456789abcde\n", count: 200 << 16)
             XCTAssertTrue(EditorTextView.writeText(large, column: true, line: false, on: pasteboard))
             XCTAssertEqual(clipboard?.utf8.count, large.utf8.count)
         }

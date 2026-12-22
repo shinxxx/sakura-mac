@@ -15,7 +15,7 @@ Mac App Store 的商店页面用的资料（说明、关键词、截图、分类
 | 年龄分级 | 全部「无」→ 4+ | 文本编辑器，没有暴力、赌博、网页浏览、用户之间的交流等内容 |
 | 内容版权 | 不使用第三方的内容 | 打开的文件是用户自己的 |
 | 版权 | 2026 shin. Based on Sakura Editor, 1998-2026 Norio Nakatani & Collaborators, Sakura Editor Organization | Mac 版的作者 + 原版的作者（2026-12-17 改：只写原作者的话看起来像原版团队自己发布） |
-| 版本号 | App.xcconfig 的 `MARKETING_VERSION`（2026-12-17 起 1.0.0，2026-12-18 起 1.0.1） | App Store Connect 的准备提交的版本号对齐这个 |
+| 版本号 | App.xcconfig 的 `MARKETING_VERSION`（2026-12-17 起 1.0.0，2026-12-18 起 1.0.1，2026-12-22 起 1.0.2） | App Store Connect 的准备提交的版本号对齐这个 |
 | 隐私政策网址 | https://github.com/shinxxx/sakura-mac/blob/macos/macos/store/privacy-policy.md | 本仓库是公开的，GitHub 的文件页面就能用，不用另外的网站 |
 | 支持网址 | https://github.com/shinxxx/sakura-mac/blob/macos/macos/store/support.md | 问题反馈用 GitHub Issues |
 | 营销网址 | https://github.com/shinxxx/sakura-mac | |
