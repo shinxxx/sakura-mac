@@ -70,6 +70,12 @@ final class SakuraDocumentController: NSDocumentController {
     /// 打开以后（已经打开的文件只是显示出来）去掉指定的编码，之后从别处打开时自动识别
     override func openDocument(withContentsOf url: URL, display displayDocument: Bool,
                                completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {
+        // 1.0.2：窓口が出るまで（completionHandler の中の処理も）は「最後の窓口が閉じた」で App を終わらせない
+        LastWindowCheck.beginOpening()
+        let completionHandler: (NSDocument?, Bool, Error?) -> Void = { document, alreadyOpen, error in
+            defer { LastWindowCheck.endOpening() }
+            completionHandler(document, alreadyOpen, error)
+        }
         // 性能第 5 步：いま読み込んでいる途中のファイルは重ねて開かない（読み込み中もほかの窓口を使えるようにしたため）
         if LongOperationProgress.loadingPaths.contains(SakuraDocument.encodingKey(url)) {
             completionHandler(nil, false, CocoaError(.userCancelled))
@@ -99,6 +105,16 @@ final class SakuraDocumentController: NSDocumentController {
             if launchFile, let view = (document as? SakuraDocument)?.editorWindowController?.textView {
                 LaunchOptions.apply(to: view, isNew: !alreadyOpen)
             }
+            completionHandler(document, alreadyOpen, error)
+        }
+    }
+
+    /// 前回の窓口の復元（システム設定で「App を終了するときにウインドウを閉じる」がオフのとき）も同じ（1.0.2）
+    override func reopenDocument(for urlOrNil: URL?, withContentsOf contentsURL: URL, display displayDocument: Bool,
+                                 completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {
+        LastWindowCheck.beginOpening()
+        super.reopenDocument(for: urlOrNil, withContentsOf: contentsURL, display: displayDocument) { document, alreadyOpen, error in
+            defer { LastWindowCheck.endOpening() }
             completionHandler(document, alreadyOpen, error)
         }
     }

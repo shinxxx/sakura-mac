@@ -489,9 +489,12 @@ first 中间值 +0.5〜2%、first P95 −0.5〜−4%、busy −3〜−5%）。
 - **太大的复制**：不是性能，是同一次测试发现的。macOS 的剪贴板放不下约 256 MB 以上的内容（`setString` 返回 false），
   以前不看返回值：剪贴板变空，切り取り 还会删掉原文。现在放不下时出提示，文档和剪贴板原来的内容都不变（`EditorTextView.writeClipboard`）。
 
-- **已知、还没有改**：打开大文件（出现进度小窗口）而且没有别的窗口时，App 有时自己退出。进度的小窗口关掉以后、文件的窗口出来以前，
-  AppKit 的「最后一个窗口关了」的检查（`_checkForTerminateAfterLastWindowClosed`）刚好来到，
-  `applicationShouldTerminateAfterLastWindowClosed` 返回 true。用界面测试反复打开 100 万行的文件，多的时候 15 次里 5 次，也有 15 次都没有的。
+- **打开大文件时 App 自己退出**（没有别的窗口、出现进度小窗口时偶尔发生）：小窗口关掉时 AppKit 设一个很短的定时器，
+  时间到了检查「最后一个窗口关了」（`_checkForTerminateAfterLastWindowClosed`）。刚好在文件的窗口出来以前来到时，
+  `applicationShouldTerminateAfterLastWindowClosed` 返回了 true。以前反复打开 100 万行的文件，多的时候 15 次里 5 次，也有 15 次都没有的。
+  现在从 `openDocument` 开始到窗口出来为止都回答「不退出」（`LastWindowCheck.swift`）。AppKit 问过一次就不再问，
+  所以途中问过、打开又取消・失败、没有窗口留下时，结束的时候自己再判断一次：真的关掉最后一个窗口・取消・出错以后的退出和以前一样。
+  测试：`LastWindowUITests`（`-SakuraUITestingOpenGap` 把没有窗口的时间拉长，改之前每次都退出）、`LastWindowCheckTests`。
 
 ## 以后也不变慢（回归关卡）
 

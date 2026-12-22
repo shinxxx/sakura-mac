@@ -25,6 +25,12 @@ import EditorBridge
 /// - `-SakuraUITestingImportFile 名字`：「Windows 版の設定をインポート…」不出文件对话框，用设置文件夹里这个名字的 ini
 ///   （没有时做一个：现在的设置的 F8 换成「すべて選択」，相当于在 Windows 版改过的设置）。
 ///   重新启动换成只结束（测试那边再启动）
+///
+/// 1.0.2（没有别的窗口时打开大文件，App 自己退出）的测试另外用：
+/// - `-SakuraUITestingOpenGap 秒数`：进度的小窗口关掉以后、文件的窗口出来以前多等这么久（实行循环照常转）
+/// - `-SakuraUITestingOpenWhenExists 路径`：这个文件出现以后才打开 `-SakuraUITestingOpenPath` 的文件
+///   （等测试那边的启动处理做完再开始。启动的途中 App 就退出的话，XCUITest 会一直等）
+/// - `-SakuraUITestingCancelOpen YES`：读文件的途中取消（和上面的一起用）
 enum UITesting {
     static var isEnabled: Bool {
         UserDefaults.standard.bool(forKey: "SakuraUITesting")
@@ -105,6 +111,20 @@ enum UITesting {
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
             guard let window = note.object as? NSWindow else { return }
             firstResponderObservations[ObjectIdentifier(window)] = nil
+        }
+        // 1.0.2：打开文件时每次都出进度的小窗口；小窗口关掉以后、文件的窗口出来以前，让实行循环多转一会儿
+        // （没有别的窗口时 AppKit 在这期间来问「最后一个窗口关了，要不要退出」。平时这段时间很短，偶尔才碰上）
+        let gap = UserDefaults.standard.double(forKey: "SakuraUITestingOpenGap")
+        if gap > 0 {
+            LongOperationProgress.showDelay = 0
+            SakuraDocument.afterReadHook = {
+                let end = Date().addingTimeInterval(gap)
+                while Date() < end { RunLoop.main.run(mode: .default, before: min(end, Date().addingTimeInterval(0.05))) }
+            }
+            // 读到一半按了取消（和按「キャンセル」相同）
+            if UserDefaults.standard.bool(forKey: "SakuraUITestingCancelOpen") {
+                LongOperationProgress.onUpdate = { $0.cancel() }
+            }
         }
         // 第 34 步：键位方案每次从默认（Mac 方案）开始（测试里切换过也不留到下一次）
         UserDefaults.standard.removeObject(forKey: KeyScheme.defaultsKey)
@@ -448,6 +468,11 @@ enum UITesting {
     /// `-SakuraUITestingOpenFile` 指定时，做测试用的文件（已经有时不改）并打开
     static func openTestFileIfRequested() {
         guard isEnabled else { return }
+        if let trigger = UserDefaults.standard.string(forKey: "SakuraUITestingOpenWhenExists"),
+           !FileManager.default.fileExists(atPath: trigger) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { openTestFileIfRequested() }
+            return
+        }
         if let path = UserDefaults.standard.string(forKey: "SakuraUITestingOpenPath") {
             NSDocumentController.shared.openDocument(withContentsOf: URL(fileURLWithPath: path), display: true) { document, _, error in
                 if let error { NSApp.presentError(error) }

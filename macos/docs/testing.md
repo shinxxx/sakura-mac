@@ -38,6 +38,11 @@ Claude 用 `macos/tools/compare64/fetch.sh <run> build <文件夹>` 取出来查
 需要 Xcode、CMake、XcodeGen（`brew install xcodegen cmake`）。不需要开发者账号：测试用本机签名（ad-hoc）。
 `xcode-select` 指向 Command Line Tools 时，脚本自动改用 `/Applications` 里的 Xcode（只在这次运行里，不改系统设置）。
 界面测试运行时会真的打开窗口、操作键盘，这期间不要动鼠标和键盘。
+
+run-tests.sh 编译的测试版用自己的 Bundle ID `com.hanagumo.texteditor.autotest`（xcodebuild 的 `SAKURA_APP_ID`，见 project.yml），
+设置・容器和用户自己用的 App 分开，启动・结束测试版时不碰用户开着的 App（2026-12-22 用户要求）。测试完删掉测试版。
+自己用 xcodebuild 编译测试版时也要加 `SAKURA_APP_ID=…`；打开容器外的测试文件要用 `build-for-testing` 编的
+（只用 `build` 编的没有下面说的读取的例外，会弹出「没有权限」）。
 输入法（第 37 步加，2026-11-28 项目负责人同意）：开始时记下当前的输入法，结束或中途被打断（Ctrl+C 等）时自动切回；
 开始时已经停在「Unicode 十六进制输入」（XCUITest 打字时临时切换、中断时留下来的）时先切回 ABC。不动别的输入法的设置。
 切换用 `macos/tools/inputsource.swift`（第一次运行时编译到 `build/inputsource`），结果里的「输入法：…」一行就是确认。

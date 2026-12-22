@@ -402,7 +402,7 @@ final class Final25UITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         launch()
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        guard let appURL = NSRunningApplication.runningApplications(withBundleIdentifier: "com.hanagumo.texteditor")
+        guard let appURL = NSRunningApplication.runningApplications(withBundleIdentifier: testAppBundleID)
             .first(where: { $0.bundleURL?.path.contains("/Debug/") == true })?.bundleURL else {
             throw XCTSkip("測試の App が見つからない")
         }

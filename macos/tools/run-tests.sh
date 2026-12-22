@@ -192,13 +192,18 @@ fi
 say ""
 say "== $TITLE =="
 RESULT="$OUT/app.xcresult"
+# 测试用的 App 和用户自己用的（/Applications 的 TestFlight 版等）用不同的 Bundle ID：设置・容器分开，
+# 界面测试启动・结束 App 时也不会碰到用户开着的那一个（2026-12-22 用户要求）
+TEST_APP_ID="com.hanagumo.texteditor.autotest"
+export TEST_RUNNER_SAKURA_APP_ID="$TEST_APP_ID"
 # 不需要开发者账号：在本机签名（ad-hoc）就能运行
 XCODEBUILD=(xcodebuild
     -project SakuraMac.xcodeproj
     -scheme SakuraMac
     -configuration Debug
     -derivedDataPath build
-    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+    "SAKURA_APP_ID=$TEST_APP_ID")
 if "${XCODEBUILD[@]}" build-for-testing > "$OUT/app-build.log" 2>&1; then
     # 只含 arm64（Mac 版只支持 Apple 芯片）：App、桥接层框架、核心库
     DEBUG_APP="$ROOT/macos/app/build/Build/Products/Debug/Sakura Note.app"
