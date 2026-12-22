@@ -297,7 +297,7 @@ final class TabGroupTests: XCTestCase {
         XCTAssertFalse(HiddenTabImages.releaseNext())
         for (index, controller) in controllers.enumerated() {
             let window = try XCTUnwrap(controller.window as? EditorWindow)
-            XCTAssertEqual(window.hasReleasedImages, index < 2, "\(index)")
+            XCTAssertEqual(window.holdsImages, index >= 2, "\(index)")
             XCTAssertEqual(window.isVisible, index == 5, "\(index)")
             XCTAssertEqual(window.alphaValue, 1, "\(index)")
         }
@@ -307,7 +307,7 @@ final class TabGroupTests: XCTestCase {
 
         // 見せると描き直す。見た目は同じ
         show(first)
-        XCTAssertFalse(try XCTUnwrap(first.window as? EditorWindow).hasReleasedImages)
+        XCTAssertTrue(try XCTUnwrap(first.window as? EditorWindow).holdsImages)
         XCTAssertTrue(hasImage(first))
         first.window?.makeFirstResponder(nil)	// カーソルを消す
         let after = try layerImage(first)
@@ -323,7 +323,7 @@ final class TabGroupTests: XCTestCase {
         for controller in controllers { show(controller) }
         while HiddenTabImages.releaseNext() {}
         let first = controllers[0]
-        XCTAssertTrue(try XCTUnwrap(first.window as? EditorWindow).hasReleasedImages)
+        XCTAssertFalse(try XCTUnwrap(first.window as? EditorWindow).holdsImages)
         first.textView.insertText("new text", replacementRange: NSRange(location: NSNotFound, length: 0))
         show(first)
         first.window?.makeFirstResponder(nil)	// カーソルを消す
@@ -331,6 +331,47 @@ final class TabGroupTests: XCTestCase {
         first.textView.needsDisplay = true
         let redrawn = try layerImage(first)
         XCTAssertEqual(zip(shown, redrawn).filter { $0 != $1 }.count, 0)
+    }
+
+    /// 隠れたまま描き直された窓口（入力ソースの切り替え等）は、また手放す
+    func testHiddenTabRedrawnWhileHiddenIsReleasedAgain() throws {
+        HiddenTabImages.delay = 1000
+        defer { HiddenTabImages.delay = 2 }
+        let controllers = try (0..<5).map { try untitled("tab \($0)\n") }
+        for controller in controllers { show(controller) }
+        while HiddenTabImages.releaseNext() {}
+        let window = try XCTUnwrap(controllers[0].window as? EditorWindow)
+        XCTAssertFalse(window.holdsImages)
+        XCTAssertTrue(HiddenTabImages.targets().isEmpty)
+        controllers[0].textView.needsDisplay = true
+        controllers[0].textView.displayIfNeeded()
+        CATransaction.flush()
+        XCTAssertTrue(window.holdsImages)
+        XCTAssertEqual(HiddenTabImages.targets().map { ObjectIdentifier($0.window) }, [ObjectIdentifier(window)])
+        while HiddenTabImages.releaseNext() {}
+        XCTAssertFalse(window.holdsImages)
+    }
+
+    /// シートのある窓口は手放さず、ほかの窓口はそのまま続ける。画面の外の窓口も動かない（グループの位置が変わらない）
+    func testReleaseSkipsSheetsAndDoesNotMoveWindows() throws {
+        HiddenTabImages.delay = 1000
+        defer { HiddenTabImages.delay = 2 }
+        let controllers = try (0..<6).map { try untitled("tab \($0)\n") }
+        for controller in controllers { show(controller) }
+        let withSheet = try XCTUnwrap(controllers[1].window as? EditorWindow), other = try XCTUnwrap(controllers[0].window as? EditorWindow)
+        let child = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60), styleMask: [.titled], backing: .buffered, defer: true)
+        child.isReleasedWhenClosed = false
+        withSheet.addChildWindow(child, ordered: .above)
+        defer { withSheet.removeChildWindow(child); child.orderOut(nil) }
+        withSheet.orderOut(nil)
+        let far = NSRect(x: -20000, y: -20000, width: other.frame.width, height: other.frame.height)
+        other.setFrame(far, display: false)
+        let shown = try XCTUnwrap(controllers[5].window).frame
+        while HiddenTabImages.releaseNext() {}
+        XCTAssertTrue(withSheet.holdsImages)
+        XCTAssertFalse(other.holdsImages)
+        XCTAssertEqual(other.frame, far)
+        XCTAssertEqual(TabGroup.group(of: controllers[5]).flatMap { TabGroup.frames[$0] }, shown)
     }
 
     /// まとめて表示しないときは何も手放さない

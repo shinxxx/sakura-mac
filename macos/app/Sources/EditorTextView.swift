@@ -1617,6 +1617,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         Self.drawPasses &+= 1
+        HiddenTabImages.viewWasDrawn(in: window)
         // 整体是文字的背景色。没有行的地方（[EOF] 的下面）行号区域也是这个颜色（原版 DispLineNumber）
         Self.nsColor(textBack).setFill()
         dirtyRect.fill()
@@ -3693,6 +3694,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let string = text as NSString
         let length = string.length
         var size = 0, index = 0
+        var previous: unichar = 0
         var buffer = [unichar](repeating: 0, count: min(length, 1 << 16))
         // 残りが全部 3 バイトでも limit に届かないなら、もう数えなくていい
         while index < length, size + (length - index) * 3 >= limit {
@@ -3700,8 +3702,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             string.getCharacters(&buffer, range: NSRange(location: index, length: count))
             var bytes = count
             for c in buffer[..<count] {
-                // 代用対は 2 つで 4 バイト
-                bytes &+= (c >= 0x80 ? 1 : 0) &+ (c >= 0x800 ? 1 : 0) &- (c & 0xF800 == 0xD800 ? 1 : 0)
+                // 代用対は 2 つで 4 バイト。片方だけ（文字コードで解けなかったバイト）は 3 バイト
+                bytes &+= (c >= 0x80 ? 1 : 0) &+ (c >= 0x800 ? 1 : 0)
+                    &- (previous & 0xFC00 == 0xD800 && c & 0xFC00 == 0xDC00 ? 2 : 0)
+                previous = c
             }
             size += bytes
             index += count

@@ -20,43 +20,59 @@ final class EditorWindow: NSWindow {
     private struct WeakView { weak var view: NSView? }
     /// 絵を手放した視図（出すときに描き直す）
     private var releasedViews: [WeakView] = []
-    var hasReleasedImages: Bool { !releasedViews.isEmpty }
+    /// releaseImages の途中（透明にして一度出している間）
+    private(set) var isReleasingImages = false
+
+    /// 大きな絵を持っているか。手放した後でも、隠れたまま描き直された（入力ソース・フォント・設定の変更）ら true
+    var holdsImages: Bool { contentView.map { root in largeViews(root).contains { Self.hasContents($0.layer) } } ?? false }
 
     /// 隠れている窓口の絵を手放す。cover：同じグループの見えている窓口。
     ///
     /// 隠れている窓口では、絵を手放したことが画面側（Core Animation）に届かず、メモリが返らない。
     /// そこで透明にして cover の後ろに出し、手放してすぐ隠す（この関数の中だけ。目に見えず、作業中の窓口も変わらない）
     func releaseImages(behind cover: NSWindow) {
-        guard !isVisible, !isMiniaturized, releasedViews.isEmpty, let contentView else { return }
+        guard canReleaseImages, let contentView else { return }
+        isReleasingImages = true
+        defer { isReleasingImages = false }
         let alpha = alphaValue
         alphaValue = 0
         super.order(.below, relativeTo: cover.windowNumber)
-        collectImages(contentView)
+        for view in largeViews(contentView) {
+            guard let layer = view.layer, Self.hasContents(layer) else { continue }
+            Self.dropContents(layer)
+            if !releasedViews.contains(where: { $0.view === view }) { releasedViews.append(WeakView(view: view)) }
+        }
         CATransaction.flush()
         super.orderOut(nil)
         alphaValue = alpha
     }
 
-    private func collectImages(_ view: NSView) {
-        // macOS 14 から visibleRect は視図の外も含む（clipsToBounds が false のとき）
-        let visible = view.visibleRect.intersection(view.bounds)
-        if visible.width * visible.height >= Self.releasedImageArea, let layer = view.layer, Self.dropContents(layer) {
-            releasedViews.append(WeakView(view: view))
-        }
-        for child in view.subviews { collectImages(child) }
+    /// タブで隠れていて、一度出しても目に見えるものがない（シート・子の窓口は透明にならないので、あれば手放さない）
+    var canReleaseImages: Bool {
+        !isVisible && !isMiniaturized && attachedSheet == nil && (childWindows ?? []).isEmpty
     }
 
-    /// 層と、その下の視図のものではない層（AppKit は draw で描いた絵をそこに持つ）の絵を手放す
-    private static func dropContents(_ layer: CALayer) -> Bool {
-        var dropped = false
-        if layer.contents != nil {
-            layer.contents = nil
-            dropped = true
-        }
-        for child in layer.sublayers ?? [] where !(child.delegate is NSView) {
-            if dropContents(child) { dropped = true }
-        }
-        return dropped
+    /// 出している間に AppKit が画面の中へ動かさないように（動くと、グループの位置として覚えてしまう）
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        isReleasingImages ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+    }
+
+    private func largeViews(_ view: NSView) -> [NSView] {
+        // macOS 14 から visibleRect は視図の外も含む（clipsToBounds が false のとき）
+        let visible = view.visibleRect.intersection(view.bounds)
+        let mine = visible.width * visible.height >= Self.releasedImageArea ? [view] : []
+        return mine + view.subviews.flatMap(largeViews)
+    }
+
+    /// 層と、その下の視図のものではない層（AppKit は draw で描いた絵をそこに持つ）
+    private static func hasContents(_ layer: CALayer?) -> Bool {
+        guard let layer else { return false }
+        return layer.contents != nil || (layer.sublayers ?? []).contains { !($0.delegate is NSView) && hasContents($0) }
+    }
+
+    private static func dropContents(_ layer: CALayer) {
+        if layer.contents != nil { layer.contents = nil }
+        for child in layer.sublayers ?? [] where !(child.delegate is NSView) { dropContents(child) }
     }
 
     /// 窓口を出す前：手放した絵を描き直させる（AppKit は出す前に描く）。
@@ -103,9 +119,20 @@ enum HiddenTabImages {
     static var delay: TimeInterval = 2
     static let interval: TimeInterval = 0.1
     private static var timer: Timer?
+    /// 今回もう手放した窓口（手放しても絵が残る窓口で止まったり、繰り返したりしないように）
+    private static var done: Set<ObjectIdentifier> = []
 
     /// タブを切り替えた：delay 秒の間切り替えがなければ手放し始める
-    static func tabWasHidden() { schedule(after: delay) }
+    static func tabWasHidden() {
+        done = []
+        schedule(after: delay)
+    }
+
+    /// 編集画面が描かれた：隠れている窓口なら（入力ソース・フォント・設定の変更）、後でまた手放す
+    static func viewWasDrawn(in window: NSWindow?) {
+        guard let window = window as? EditorWindow, !window.isVisible, !window.isReleasingImages, TabGroup.isGrouping else { return }
+        tabWasHidden()
+    }
 
     private static func schedule(after seconds: TimeInterval) {
         timer?.invalidate()
@@ -129,7 +156,7 @@ enum HiddenTabImages {
         for controller in TabGroup.controllers(TabGroup.model.entries.map(\.id)) {
             guard let window = controller.window as? EditorWindow, !window.isVisible, !window.isMiniaturized else { continue }
             seen += 1
-            guard seen > keepRecent, !window.hasReleasedImages, let group = TabGroup.group(of: controller),
+            guard seen > keepRecent, !done.contains(ObjectIdentifier(window)), window.canReleaseImages, window.holdsImages, let group = TabGroup.group(of: controller),
                   let cover = TabGroup.controllers(TabGroup.model.recent(inGroup: group)).compactMap(\.window).first(where: \.isVisible),
                   cover.isOnActiveSpace, !cover.styleMask.contains(.fullScreen), cover.attachedSheet == nil else { continue }
             hidden.append((window, cover))
@@ -142,7 +169,8 @@ enum HiddenTabImages {
     static func releaseNext() -> Bool {
         let list = targets()
         guard let first = list.first else { return false }
+        done.insert(ObjectIdentifier(first.window))
         first.window.releaseImages(behind: first.cover)
-        return list.count > 1 && first.window.hasReleasedImages
+        return list.count > 1
     }
 }

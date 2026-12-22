@@ -437,6 +437,7 @@ final class MiniMapView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        HiddenTabImages.viewWasDrawn(in: window)
         let s = scale
         context.saveGState()
         if MiniMapSettings.quality == 3 {
