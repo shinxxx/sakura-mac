@@ -179,6 +179,10 @@ void CCharWidthCache::Init(const LOGFONT &lf, const LOGFONT &lfFull, HDC /* hdcO
 	m_bMultiFont = &lf != &lfFull && 0 != memcmp(&lf, &lfFull, sizeof(lf));
 
 	WCODE::s_MultiFont = m_bMultiFont;
+	{
+		std::lock_guard lock(m_mtx);
+		m_surrogateWidths.clear();
+	}
 
 	// -- -- 半角基準（Windows 版と同じ計算） -- -- //
 	const std::array<const LOGFONT*, 2> fonts = { &m_lf, &m_lfFull };
@@ -206,6 +210,10 @@ void CCharWidthCache::Clear()
 	if (!m_pCache) return;
 
 	// キャッシュのクリア
+	{
+		std::lock_guard lock(m_mtx);
+		m_surrogateWidths.clear();
+	}
 	m_pCache->m_lfFaceName1 = m_lf.lfFaceName;
 	m_pCache->m_lfFaceName2 = m_bMultiFont ? m_lfFull.lfFaceName : LTEXT("");
 	m_pCache->m_nCharPxWidthCache.fill(0);
@@ -301,8 +309,12 @@ int CCharWidthCache::CalcPxWidthByFont2(const WCHAR* pc2) const
 int CCharWidthCache::CalcPxWidthByFont2(const WCHAR* pc2) const
 {
 	std::lock_guard lock(m_mtx);
-	// サロゲートは全角フォント
-	return t_max<int>(1, sakura::platform::MeasureTextWidth(m_bMultiFont ? m_lfFull : m_lf, pc2, 2));
+	const auto [it, inserted] = m_surrogateWidths.try_emplace(uint32_t(uint16_t(pc2[0])) << 16 | uint16_t(pc2[1]), 0);
+	if (inserted) {
+		// サロゲートは全角フォント
+		it->second = t_max<int>(1, sakura::platform::MeasureTextWidth(m_bMultiFont ? m_lfFull : m_lf, pc2, 2));
+	}
+	return it->second;
 }
 #endif
 

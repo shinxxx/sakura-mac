@@ -1753,6 +1753,10 @@ static_assert(ECGrepHistoryExcludeFolder == static_cast<NSInteger>(core::GrepHis
 - (instancetype)initWithResult:(const core::GrepResult&)result;
 @end
 
+@interface ECGrepSession ()
+- (core::Text)takeCoreOutput;
+@end
+
 @interface ECGrepDialogCheck ()
 - (instancetype)initWithCheck:(const core::GrepDialogCheck&)check;
 @end
@@ -1895,6 +1899,7 @@ static_assert(ECGrepHistoryExcludeFolder == static_cast<NSInteger>(core::GrepHis
 - (void)setRealTimeView:(BOOL)realTimeView { _session->SetRealTimeView(realTimeView == YES); }
 - (BOOL)isRunning { return _session->IsRunning() ? YES : NO; }
 - (NSString *)takeOutput { return ToNSString(_session->TakeOutput()); }
+- (core::Text)takeCoreOutput { return _session->TakeOutput(); }
 - (NSInteger)progressHitCount { return _session->Progress().hitCount; }
 - (NSString *)progressFile { return ToNSString(_session->Progress().file); }
 - (NSString *)progressFolder { return ToNSString(_session->Progress().folder); }
@@ -3118,6 +3123,15 @@ static void StoreLineBlock(const std::optional<core::Document::LineBlock>& b, EC
 {
 	const auto p = _doc->AppendWithoutUndo(ToText(text));
 	return ECPosition{ p.line, p.column };
+}
+
+- (BOOL)appendGrepOutput:(ECGrepSession *)session end:(ECPosition *)outEnd
+{
+	const core::Text text = [session takeCoreOutput];
+	if (text.empty()) return NO;
+	const auto p = _doc->AppendWithoutUndo(text);
+	if (outEnd) *outEnd = ECPosition{ p.line, p.column };
+	return YES;
 }
 
 - (void)setUnmodified { _doc->SetUnmodified(); }

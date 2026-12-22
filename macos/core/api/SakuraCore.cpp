@@ -1477,6 +1477,8 @@ Result Document::Undo(Position* pCaret)
 	COpeBlk* pcOpeBlk = d.opeBuf.DoUndo(&bIsModified);
 	if (!pcOpeBlk) return Result::InvalidArgument;
 	CLogicPoint ptCaret;
+	// 1.0.2：すべて置換の取り消し等、置換が多いまとまりはレイアウトを最後に 1 回だけ作り直す
+	const Impl::BulkScope bulk(d, d.WantsBulkForUndo(pcOpeBlk->GetNum()));
 	// Command_UNDO：从后面的操作开始撤销
 	for (int i = pcOpeBlk->GetNum() - 1; i >= 0; i--) {
 		COpe* pcOpe = pcOpeBlk->GetOpe(i);
@@ -1508,6 +1510,7 @@ Result Document::Redo(Position* pCaret)
 	COpeBlk* pcOpeBlk = d.opeBuf.DoRedo(&bIsModified);
 	if (!pcOpeBlk) return Result::InvalidArgument;
 	CLogicPoint ptCaret;
+	const Impl::BulkScope bulk(d, d.WantsBulkForUndo(pcOpeBlk->GetNum()));	// 1.0.2
 	// Command_REDO：从前面的操作开始重做
 	for (int i = 0; i < pcOpeBlk->GetNum(); i++) {
 		COpe* pcOpe = pcOpeBlk->GetOpe(i);

@@ -2032,6 +2032,11 @@ NS_SWIFT_NAME(EditorDocument)
 - (nullable ECTagJumpTarget *)tagJumpAtLine:(NSInteger)line baseFolder:(NSString *)baseFolder NS_SWIFT_NAME(tagJump(at:baseFolder:));
 //! 加到最后，不记入撤销（Grep 的结果，原版 Command_ADDTAIL）。返回加入之后的位置
 - (ECPosition)appendWithoutUndo:(NSString *)text NS_SWIFT_NAME(appendWithoutUndo(_:));
+/*!
+	1.0.2：把 Grep 到现在为止的结果取出来，像 appendWithoutUndo 一样加到最后（不经过 NSString：结果有几十万条时快很多）。
+	@return NO：没有新的结果（文档不变）
+*/
+- (BOOL)appendGrepOutput:(ECGrepSession *)session end:(ECPosition *)outEnd NS_SWIFT_NAME(appendGrepOutput(_:end:));
 //! 当作没有修改（Grep 结束时，原版 SetModified(false,false)）
 - (void)setUnmodified;
 

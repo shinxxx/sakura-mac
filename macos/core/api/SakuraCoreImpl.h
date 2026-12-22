@@ -394,6 +394,12 @@ struct Document::Impl {
 	CLogicPoint ReplaceRaw(const CLogicRange& range, COpeLineData* pInsData, COpeLineData* pDeleted, int nDelSeq, int* pnInsSeq)
 	{
 		WaitForBackgroundWrite();
+		// 1.0.2：一度に文書の大部分を入れ替える・足す編集（全文の変換・ソート・大きな貼り付け・Grep の結果等とその取り消し）も、
+		// 行のデータだけ書き換えて全体のレイアウトを 1 回作り直す（1 つのスレッドで 1 行ずつ直すより速い）
+		if (!bulkTrack && WantsBulkForOneReplace(range, pInsData)) {
+			const BulkScope scope(*this, true);
+			return ReplaceRaw(range, pInsData, pDeleted, nDelSeq, pnInsSeq);
+		}
 		// 性能第 9 步：すべて置換の途中は行のデータだけ書き換える（レイアウトは最後に 1 回作り直す）
 		if (bulkTrack && !bulkGaveUp) {
 			// 元の処理は削除範囲と置換後の位置をレイアウト位置にしてから論理位置に戻す（位置が少し動くことがある）。
@@ -481,6 +487,34 @@ struct Document::Impl {
 	int bulkReplaceCount = 0;		//!< レイアウトを通さずに置き換えた回数（テスト用）
 
 	void BeginBulkNoLayout() { if (bulkTrack && !bulkGaveUp) bulkNoLayout = true; }
+
+	//! 1.0.2：この間の ReplaceRaw はレイアウトを通さない（use が false なら何もしない）。終わりに全体のレイアウトを 1 回作り直す
+	struct BulkScope {
+		Impl& d;
+		const bool use;
+		BulkScope(Impl& impl, bool bUse) : d(impl), use(bUse)
+		{
+			if (!use) return;
+			d.bulkReplaceCount = 0;
+			d.bulkGaveUp = false;
+			d.bulkTrack = true;
+			d.BeginBulkNoLayout();
+		}
+		~BulkScope()
+		{
+			if (!use) return;
+			d.EndBulkNoLayout(nullptr);
+			d.bulkTrack = false;
+		}
+		BulkScope(const BulkScope&) = delete;
+		BulkScope& operator=(const BulkScope&) = delete;
+	};
+	//! 置換 1 つと釣り合う全体のレイアウトの行数（SakuraCoreSearch.cpp の kLinesPerReplace…）
+	int LinesPerReplace();
+	//! 1.0.2：nReplaces 個の置換を続けて取り消す・やり直すとき、レイアウトを最後に 1 回作り直すほうがよいか
+	bool WantsBulkForUndo(int nReplaces);
+	//! 1.0.2：この 1 回の置換で、レイアウトを全体で作り直すほうがよいか
+	bool WantsBulkForOneReplace(const CLogicRange& range, const COpeLineData* pInsData);
 
 	/*!
 		レイアウトを通さない置換を終わる。レイアウトを空にしてあれば作り直す（原版：_DoLayout と CalculateTextWidth）。

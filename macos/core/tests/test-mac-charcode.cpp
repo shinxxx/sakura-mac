@@ -33,6 +33,14 @@ int FakeMeasure(const LOGFONT& font, const WCHAR* text, size_t length)
 	return w;
 }
 
+int g_measureCalls = 0;
+int g_wide = 24;
+int CountingMeasure(const LOGFONT& font, const WCHAR* text, size_t length)
+{
+	++g_measureCalls;
+	return length == 2 && 0xD800 <= text[0] ? g_wide + (text[1] & 1) : FakeMeasure(font, text, length);
+}
+
 class MacCharWidthCache : public testing::Test {
 protected:
 	void SetUp() override {
@@ -83,6 +91,26 @@ TEST_F(MacCharWidthCache, CalcPxWidthByFont2)
 	InitCharWidthCache(lf1);
 	CCharWidthCache& cache = GetCharWidthCache();
 	EXPECT_EQ(cache.CalcPxWidthByFont2(LTEXT("\xd83c\xdf38")), 24);
+}
+
+//! 1.0.2：サロゲートペアの幅は 1 度だけ測る。フォントを変えたら測り直す
+TEST_F(MacCharWidthCache, CalcPxWidthByFont2IsCached)
+{
+	sakura::platform::SetTextMeasureFunction(&CountingMeasure);
+	g_wide = 24;
+	SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
+	InitCharWidthCache(lf1);
+	CCharWidthCache& cache = GetCharWidthCache();
+	g_measureCalls = 0;
+	for (int i = 0; i < 100; ++i) {
+		EXPECT_EQ(cache.CalcPxWidthByFont2(LTEXT("\xd83c\xdf38")), 24);
+		EXPECT_EQ(cache.CalcPxWidthByFont2(LTEXT("\xd83c\xdf39")), 25);	// 下位だけ違う
+		EXPECT_EQ(cache.CalcPxWidthByFont2(LTEXT("\xd83d\xdf38")), 24);	// 上位だけ違う
+	}
+	EXPECT_EQ(3, g_measureCalls);
+	g_wide = 30;
+	InitCharWidthCache(lf2);
+	EXPECT_EQ(cache.CalcPxWidthByFont2(LTEXT("\xd83c\xdf38")), 30);
 }
 
 TEST_F(MacCharWidthCache, CalcPxWidthByFont3)

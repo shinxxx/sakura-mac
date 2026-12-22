@@ -2534,6 +2534,10 @@ public:
 	*/
 	enum class ReplaceAllPath { Auto, Slow, Fast };
 	static void SetReplaceAllPathForTest(ReplaceAllPath path);
+	//! 1.0.2：1 回の置換で何行以上入れるとき全体のレイアウトを作り直すか（テスト用。0：いつも、INT32_MAX：しない）
+	static void SetBulkReplaceMinLinesForTest(std::int32_t lines);
+	//! 1.0.2：最後にレイアウトをまとめて作り直したとき、レイアウトを通さずに置き換えた回数（テスト用）
+	std::int32_t LastBulkReplaceCountForTest() const;
 	//! 最後の ReplaceAll でレイアウトを直さずに置き換えた回数（テスト用）
 	static std::int32_t LastReplaceAllFastCountForTest();
 	/*!

@@ -114,6 +114,7 @@ public:
 	void TearDown() override
 	{
 		Document::SetReplaceAllPathForTest(Document::ReplaceAllPath::Auto);
+		Document::SetBulkReplaceMinLinesForTest(5000);
 		Shutdown(false);
 	}
 	void Apply(const Variant& v)
@@ -221,7 +222,6 @@ public:
 		}
 		Document::SetReplaceAllPathForTest(path);
 		const ReplaceResult r = doc->ReplaceAll(c.key, c.rep, opt, view);
-		Document::SetReplaceAllPathForTest(Document::ReplaceAllPath::Auto);
 		o.count = r.count;
 		o.fastCount = Document::LastReplaceAllFastCountForTest();
 		o.result = "status " + std::to_string(static_cast<int>(r.status)) + " count " + std::to_string(r.count)
@@ -244,6 +244,7 @@ public:
 			EXPECT_EQ(Result::Ok, doc->Undo(&caret));
 			++o.undoSteps;
 		}
+		Document::SetReplaceAllPathForTest(Document::ReplaceAllPath::Auto);
 		return o;
 	}
 
@@ -561,6 +562,110 @@ TEST_F(MacReplaceFastTest, AutoSwitchesOnlyWhenWorthIt)
 	o = Run(Document::ReplaceAllPath::Fast, kVariants[0], { "pair", u"a b c d \xDE00 e f g" }, { "make-pair", u" ", Text(1, char16_t(0xD83D)), 0 });
 	EXPECT_EQ(7, o.count);
 	EXPECT_EQ(4, o.fastCount);
+}
+
+// 1.0.2：取り消し・やり直しも、置換が多ければレイアウトを最後に 1 回だけ作り直す（結果が同じことは上のテストの afterUndo・afterRedo）
+TEST_F(MacReplaceFastTest, UndoAndRedoOfManyReplacesSkipTheLayout)
+{
+	Apply(kVariants[0]);
+	const auto doc = Make(kVariants[0], ManyLines(1100, false));
+	const Text before = doc->GetText();
+	const ReplaceResult r = doc->ReplaceAll(u"abc", u"xy", ReplaceOptions{}, SearchView{});
+	ASSERT_LT(2000, r.count);
+	const Text after = doc->GetText();
+	ASSERT_EQ(Result::Ok, doc->Undo());
+	EXPECT_EQ(r.count, doc->LastBulkReplaceCountForTest());
+	EXPECT_EQ(before, doc->GetText());
+	ASSERT_EQ(Result::Ok, doc->Redo());
+	EXPECT_EQ(r.count, doc->LastBulkReplaceCountForTest());
+	EXPECT_EQ(after, doc->GetText());
+	// 1 回の小さい編集の取り消しは、いつもどおりその行だけ直す
+	ASSERT_EQ(Result::Ok, doc->Replace(Range{ Position{ 3, 0 }, Position{ 3, 1 } }, u"q"));
+	const auto last = doc->LastBulkReplaceCountForTest();
+	ASSERT_EQ(Result::Ok, doc->Undo());
+	EXPECT_EQ(last, doc->LastBulkReplaceCountForTest());
+}
+
+// 1.0.2：文書の大部分を入れ替える 1 回の置換（全文の変換・ソート・大きな貼り付け等）とその取り消し・やり直し：
+// その行だけ直すときと、全体のレイアウトを作り直すときで、何も違わない
+TEST_F(MacReplaceFastTest, SameResultOnOneBigReplace)
+{
+	std::mt19937 rng(20261222);
+	const auto pick = [&rng](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };
+	std::vector<Text> pieces = kLines;
+	for (const Text& t : { Text(u"a"), Text(u"\r"), Text(u"\n"), Text(u"/*"), Text(u"*/ x\r\n"), Text(u"\t\t"), Text(u"\xDE00") }) pieces.push_back(t);
+	int nBulk = 0;
+	for (int i = 0; i < 400; ++i) {
+		const Variant& v = kVariants[pick(static_cast<int>(std::size(kVariants)))];
+		Apply(v);
+		const bool cpp = pick(4) == 0;
+		const auto random = [&](int n) {
+			Text t;
+			for (int k = 0; k < n; ++k) t += pieces[pick(static_cast<int>(pieces.size()))];
+			return t;
+		};
+		const Text text = random(1 + pick(i % 20 == 0 ? 1500 : 30));
+		const Text insert = random(pick(i % 20 == 0 ? 1500 : 30));
+		const unsigned a = rng(), b = rng(), c = rng(), e = rng();
+		const auto run = [&](bool bulk) {
+			Document::SetBulkReplaceMinLinesForTest(INT32_MAX);
+			auto doc = Document::Create();
+			EXPECT_EQ(Result::Ok, doc->Replace(Range{ Position{}, doc->EndPosition() }, text));
+			if (cpp) EXPECT_TRUE(doc->ChangeTypeTemporarily(TypeIndexOfExtension(u"cpp")));
+			doc->SetWrap(v.wrap, v.columns);
+			for (std::int32_t k = 0; k < doc->LineCount(); k += 3) doc->SetBookmark(k, true);
+			const auto position = [&](unsigned y, unsigned x) {
+				const std::int32_t line = static_cast<std::int32_t>(y % static_cast<unsigned>(std::max(1, doc->LineCount())));
+				const std::int32_t length = static_cast<std::int32_t>(doc->GetLine(line).size());
+				return Position{ line, static_cast<std::int32_t>(x % static_cast<unsigned>(length + 1)) };
+			};
+			// 半分は文書の全部、半分は途中の範囲
+			Range range{ Position{}, doc->EndPosition() };
+			if (a % 2) {
+				range = Range{ position(a / 2, b), position(c, e) };
+				if (range.to < range.from) std::swap(range.from, range.to);
+			}
+			Document::SetBulkReplaceMinLinesForTest(bulk ? 0 : INT32_MAX);
+			std::string s;
+			Position caret;
+			const Result result = doc->Replace(range, insert);
+			s += "result " + std::to_string(static_cast<int>(result)) + "\n" + Snapshot(*doc, Position{});
+			if (result == Result::Ok) {
+				if (!bulk) EXPECT_EQ(0, doc->LastBulkReplaceCountForTest());
+				if (bulk && doc->LastBulkReplaceCountForTest() > 0) ++nBulk;
+				EXPECT_EQ(Result::Ok, doc->Undo(&caret));
+				s += "\nundo\n" + Snapshot(*doc, caret);
+				EXPECT_EQ(Result::Ok, doc->Redo(&caret));
+				s += "\nredo\n" + Snapshot(*doc, caret);
+			}
+			const Position end = doc->AppendWithoutUndo(insert);
+			s += "\nappend\n" + Snapshot(*doc, end);
+			return s;
+		};
+		const std::string slow = run(false), fast = run(true);
+		ASSERT_EQ(slow, fast) << i << " " << v.name << " cpp " << cpp << "\ntext: " << ShowOneLine(text) << "\ninsert: " << ShowOneLine(insert);
+	}
+	EXPECT_LT(200, nBulk);
+	std::printf("bulk %d\n", nBulk);
+}
+
+// 1.0.2：いつ全体のレイアウトを作り直すか
+TEST_F(MacReplaceFastTest, OneBigReplaceUsesBulkOnlyWhenWorthIt)
+{
+	Apply(kVariants[0]);
+	const Text big = ManyLines(6000, false);
+	auto doc = Document::Create();
+	EXPECT_EQ(Position({ 5999 + 1, 8 }), doc->AppendWithoutUndo(big));
+	EXPECT_EQ(1, doc->LastBulkReplaceCountForTest());	// 大きな追加（Grep の結果等）
+	// 5000 行より少ない：いつもどおり
+	auto small = Document::Create();
+	small->AppendWithoutUndo(ManyLines(1100, false));
+	EXPECT_EQ(0, small->LastBulkReplaceCountForTest());
+	// 行をまたぐ色分けのある種類：全体のレイアウトが 1 つのスレッドなので、いつもどおり
+	auto cpp = Document::Create();
+	EXPECT_TRUE(cpp->ChangeTypeTemporarily(TypeIndexOfExtension(u"cpp")));
+	cpp->AppendWithoutUndo(big);
+	EXPECT_EQ(0, cpp->LastBulkReplaceCountForTest());
 }
 
 // でたらめな文書・検索文字列・置換後・選択肢（種は固定）でも同じ
