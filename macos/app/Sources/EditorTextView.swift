@@ -3666,15 +3666,68 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 写进剪贴板（原版 MySetClipboardData）
-    func setClipboard(_ text: String, column: Bool = false, line: Bool = false) {
-        pasteboard.clearContents()
+    /// 1.0.2：大きすぎて入らないとき（macOS は 256 MB ほどで断る）は知らせて false。クリップボードは元のまま
+    @discardableResult
+    func setClipboard(_ text: String, column: Bool = false, line: Bool = false, cut: Bool = false) -> Bool {
+        let ok = Self.writeText(text, column: column, line: line, on: pasteboard)
+        if !ok { Self.showClipboardError(cut: cut) }
+        return ok
+    }
+
+    /// 文字と、矩形・行のコピーの目印を剪贴板に書く（入らなければ false で、中身は元のまま）
+    static func writeText(_ text: String, column: Bool, line: Bool, on pasteboard: NSPasteboard) -> Bool {
         var types: [NSPasteboard.PasteboardType] = [.string]
-        if column { types.append(Self.columnSelectType) }
-        if line { types.append(Self.lineSelectType) }
+        if column { types.append(columnSelectType) }
+        if line { types.append(lineSelectType) }
+        return writeClipboard(types: types, size: text.utf8.count, on: pasteboard) { board in
+            var ok = board.setString(text, forType: .string)
+            if column { ok = board.setData(Data(), forType: columnSelectType) && ok }
+            if line { ok = board.setData(Data(), forType: lineSelectType) && ok }
+            return ok
+        }
+    }
+
+    /// これより大きい内容（バイト）は、先に別の剪贴板で入るか試す（試さずに消すと、入らなかったとき前の内容もなくなる）
+    static let clipboardProbeSize = 64 << 20
+    /// 単体テスト用：これより大きい内容は入らないことにする
+    static var clipboardSizeLimitForTesting: Int?
+
+    /// 1.0.2：剪贴板に書く共通の部分。大きすぎて入らないときは、剪贴板の中身を変えずに false
+    static func writeClipboard(types: [NSPasteboard.PasteboardType], size: Int, on pasteboard: NSPasteboard,
+                               fill: (NSPasteboard) -> Bool) -> Bool {
+        if let limit = clipboardSizeLimitForTesting, size > limit { return false }
+        if size >= clipboardProbeSize {
+            let probe = NSPasteboard.withUniqueName()
+            probe.declareTypes(types, owner: nil)
+            let fits = fill(probe)
+            probe.releaseGlobally()
+            guard fits else { return false }
+        }
+        pasteboard.clearContents()
         pasteboard.declareTypes(types, owner: nil)
-        pasteboard.setString(text, forType: .string)
-        if column { pasteboard.setData(Data(), forType: Self.columnSelectType) }
-        if line { pasteboard.setData(Data(), forType: Self.lineSelectType) }
+        return fill(pasteboard)
+    }
+
+    static func showClipboardError(cut: Bool) {
+        MacroHost.showError(AboutPanel.appName, cut
+            ? L10n.tr("切り取る内容が大きすぎるため、クリップボードに入れられませんでした。\n文書は変更していません。", comment: "切り取り（Mac 版）")
+            : L10n.tr("コピーする内容が大きすぎるため、クリップボードに入れられませんでした。", comment: "コピー（Mac 版）"))
+    }
+
+    /// 選択範囲（矩形も）を切り取る前に剪贴板へ。入らなければ false（呼ぶ側は何も消さない）
+    func copySelectionForCut() -> Bool {
+        if let box = validBoxRange { return setClipboard(document.boxText(box), column: true, cut: true) }
+        if let selection { return setClipboard(document.copyText(in: selection), cut: true) }
+        return false
+    }
+
+    /// 切り取りの削除の部分
+    func deleteSelectionForCut() {
+        if let box = validBoxRange {
+            deleteBoxSelection(box)	// 第 83 步
+        } else if let selection {
+            deleteSelected(selection)
+        }
     }
 
     /// 剪贴板里的文字
@@ -3688,9 +3741,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard !hasMarkedText() else { return }
         let settings = document.editSettings
         if let box = validBoxRange {	// 第 83 步：点の矩形選択（解除されていない）も選択あり
-            setClipboard(document.boxText(box), column: true)
+            guard setClipboard(document.boxText(box), column: true) else { return }
         } else if let selection {
-            setClipboard(document.copyText(in: selection))
+            guard setClipboard(document.copyText(in: selection)) else { return }
         } else {
             guard settings.copyWithoutSelection else { return }
             let text = document.copyText(ofLayoutLine: caretRowAndIndex.row)
@@ -3704,12 +3757,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     @objc func cut(_ sender: Any?) {
         guard !hasMarkedText() else { return }
         let settings = document.editSettings
-        if let box = validBoxRange {
-            setClipboard(document.boxText(box), column: true)
-            deleteBoxSelection(box)	// 第 83 步
-        } else if let selection {
-            setClipboard(document.copyText(in: selection))
-            deleteSelected(selection)
+        if validBoxRange != nil || selection != nil {
+            guard copySelectionForCut() else { return }	// 1.0.2：剪贴板に入らなかったら消さない
+            deleteSelectionForCut()
         } else if deleteEmptyLayoutSelection(cut: true) {
             return	// 第 80 步：行末より右だけの選択（code-review）
         } else {
@@ -3720,7 +3770,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 NSSound.beep()
                 return
             }
-            setClipboard(text, line: settings.lineModePaste)
+            guard setClipboard(text, line: settings.lineModePaste, cut: true) else { return }
             deleteLayoutLineKeepingCaret(position)
         }
     }

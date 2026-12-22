@@ -4,6 +4,7 @@
     "F_EXITALL": "Sakura Note の全終了"
   },
   "en": {
+    "F_ABOUT": "About Sakura Note",
     "F_EXITALL": "Exit Sakura Note completely",
     "STR_MAXWINDOW": "The maximum number of editor windows is %d.\nNo more windows can be opened at the same time.",
     "STR_DLGGREP_THISDOC_ERROR": ":HWND: cannot be specified as a target file.",
@@ -17,6 +18,7 @@
     "STR_FILETREE_MAXCOUNT": "Truncated because the maximum number (%d) was exceeded"
   },
   "zh": {
+    "F_ABOUT": "关于 Sakura Note",
     "F_EXITALL": "完全退出 Sakura Note",
     "STR_MAXWINDOW": "编辑窗口数的上限是 %d。\n无法同时打开更多窗口。",
     "STR_DLGGREP_THISDOC_ERROR": "目标文件中不能指定 :HWND:",

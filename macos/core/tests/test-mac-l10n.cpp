@@ -161,6 +161,14 @@ TEST_F(MacL10nTest, ExitAllUsesTheAppName)
 	EXPECT_TRUE(found);
 }
 
+//! 1.0.2：英語・中国語の F_ABOUT も App の名前（用户 2026-12-22）。日本語は原版の「バージョン情報」のまま
+TEST_F(MacL10nTest, AboutUsesTheAppName)
+{
+	EXPECT_EQ(u"バージョン情報", Load(0, F_ABOUT));
+	EXPECT_EQ(u"About Sakura Note", Load(LanguageIndex("en"), F_ABOUT));
+	EXPECT_EQ(u"关于 Sakura Note", Load(LanguageIndex("zh"), F_ABOUT));
+}
+
 TEST_F(MacL10nTest, CommandNamesFollowLanguage)
 {
 	SetUILanguage(UILanguage::English);
