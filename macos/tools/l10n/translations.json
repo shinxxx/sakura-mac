@@ -438,5 +438,17 @@
   "設定を初期設定に戻せませんでした。\n%@": {
     "en": "Could not restore the default settings.\n%@",
     "zh": "无法恢复默认设置。\n%@"
+  },
+  "バージョン情報": {
+    "en": "About Sakura Note",
+    "zh": "关于 Sakura Note"
+  },
+  "切り取る内容が大きすぎるため、クリップボードに入れられませんでした。\n文書は変更していません。": {
+    "en": "The text to cut is too large for the clipboard.\nThe document was not changed.",
+    "zh": "要剪切的内容太大，无法放进剪贴板。\n文档没有改动。"
+  },
+  "コピーする内容が大きすぎるため、クリップボードに入れられませんでした。": {
+    "en": "The text to copy is too large for the clipboard.",
+    "zh": "要复制的内容太大，无法放进剪贴板。"
   }
 }

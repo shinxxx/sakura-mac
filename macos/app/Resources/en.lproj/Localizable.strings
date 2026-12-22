@@ -286,6 +286,8 @@
 "グループ化を解除" = "Tab group delete";
 /* STR_DLGFNCLST_MENU_COPY */
 "コピー(C)" = "Copy";
+/* コピー（Mac 版） */
+"コピーする内容が大きすぎるため、クリップボードに入れられませんでした。" = "The text to copy is too large for the clipboard.";
 /* バージョン情報（Mac 版） */
 "コミット" = "Commit";
 /* ヘルプ窗口的标题（sakura.hhp の Title） */
@@ -341,7 +343,7 @@
 /* STR_PROPCOMBK_SEL_FOLDER */
 "バックアップを作成するフォルダーを選んでください" = "Please choose the file to be created for backup";
 /* IDD_ABOUT */
-"バージョン情報" = "About Sakura";
+"バージョン情報" = "About Sakura Note";
 /* STR_PROPTYPKEYHELP_PATH */
 "パス" = "Path";
 /* STR_TAGJUMP_1 */
@@ -492,6 +494,8 @@
 "再実行" = "Try Again";
 /* MB_ABORTRETRYIGNORE */
 "再試行" = "Retry";
+/* 切り取り（Mac 版） */
+"切り取る内容が大きすぎるため、クリップボードに入れられませんでした。\n文書は変更していません。" = "The text to cut is too large for the clipboard.\nThe document was not changed.";
 /* すべて初期設定に戻す（Mac 版） */
 "初期設定に戻して再起動" = "Restore Defaults and Restart";
 /* STR_BOOKMARK_NEXT_NOT_FOUND */

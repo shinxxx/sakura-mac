@@ -1127,15 +1127,7 @@ extension EditorTextView {
 
     /// クリップボードに設定（原版 MySetClipboardData）
     func macroSetClipboard(_ text: String, column: Bool, line: Bool) -> Bool {
-        pasteboard.clearContents()
-        var types: [NSPasteboard.PasteboardType] = [.string]
-        if column { types.append(Self.columnSelectType) }
-        if line { types.append(Self.lineSelectType) }
-        pasteboard.declareTypes(types, owner: nil)
-        var ok = pasteboard.setString(text, forType: .string)
-        if column { ok = pasteboard.setString("", forType: Self.columnSelectType) && ok }
-        if line { ok = pasteboard.setString("", forType: Self.lineSelectType) && ok }
-        return ok
+        Self.writeText(text, column: column, line: line, on: pasteboard)	// 1.0.2：入らなければ false（元の内容は残る）
     }
 
     /// 再描画スイッチ（原版 SetDrawSwitch。Mac 版は値を覚えるだけ）

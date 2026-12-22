@@ -348,6 +348,83 @@ final class CopyCommandTests: XCTestCase {
         XCTAssertTrue(view.validateMenuItem(menuItem(Code.createKeyBindList)))
     }
 
+    // MARK: - 1.0.2：大きすぎて剪贴板に入らないとき
+
+    /// 知らせを出し、剪贴板の前の内容・文書・選択・取り消しの履歴はそのまま
+    func testTooLargeForClipboardKeepsDocumentAndClipboard() {
+        var errors: [(String, String)] = []
+        let saved = MacroHost.showError
+        MacroHost.showError = { errors.append(($0, $1)) }
+        EditorTextView.clipboardSizeLimitForTesting = 8
+        defer {
+            MacroHost.showError = saved
+            EditorTextView.clipboardSizeLimitForTesting = nil
+        }
+        _ = EditorCore.setCommonSetting("1", section: "Common", key: "bCopyAndDisablSelection")
+        let source = "0123456789\nabcdefghij\n"
+        let whole = { [unowned self] in view.setSelection(from: pos(0, 0), to: pos(2, 0)) }
+        let box = { [unowned self] in
+            view.setBoxSelection(EditorBoxRange(top: 0, bottom: 1, left: 0, right: 9 * w))
+        }
+        let cases: [(name: String, prepare: () -> Void, action: () -> Void, cut: Bool)] = [
+            ("コピー", whole, { [unowned self] in view.copy(nil) }, false),
+            ("CRLF改行でコピー", whole, { [unowned self] in view.copyCRLF(nil) }, false),
+            ("色付きHTMLコピー", whole, { [unowned self] in view.copyColorHtml(nil) }, false),
+            ("切り取り", whole, { [unowned self] in view.cut(nil) }, true),
+            ("矩形の切り取り", box, { [unowned self] in view.cut(nil) }, true),
+            ("選択なしの切り取り", {}, { [unowned self] in view.cut(nil) }, true),
+            ("行切り取り", {}, { [unowned self] in view.cutLine(nil) }, true),
+            ("行末まで切り取り", {}, { [unowned self] in view.lineCutToEnd(nil) }, true),
+        ]
+        for c in cases {
+            load(source)
+            c.prepare()
+            let selected = view.hasSelection
+            pasteboard.clearContents()
+            pasteboard.setString("前の内容", forType: .string)
+            errors = []
+            let undoBefore = view.document.canUndo
+            let revision = view.document.text
+            c.action()
+            XCTAssertEqual(errors.count, 1, c.name)
+            XCTAssertEqual(errors.first?.1.contains(c.cut ? "切り取る内容が大きすぎる" : "コピーする内容が大きすぎる"), true, c.name)
+            XCTAssertEqual(clipboard, "前の内容", c.name)
+            XCTAssertEqual(text, revision, c.name)
+            XCTAssertEqual(view.document.canUndo, undoBefore, c.name)
+            if selected { XCTAssertTrue(view.hasSelection, "\(c.name)：選択は残る") }
+            // 取り消しの 1 歩を作っていない：1 回の取り消しで load の挿入が取り消される
+            view.undo(nil)
+            XCTAssertEqual(text, "", "\(c.name)：取り消し")
+        }
+        XCTAssertFalse(view.macroSetClipboard("0123456789", column: false, line: false), "マクロ SetClipboard は失敗を返す")
+        XCTAssertEqual(clipboard, "前の内容")
+        // 入る大きさなら今までどおり
+        load("abc\n")
+        view.setSelection(from: pos(0, 0), to: pos(0, 3))
+        errors = []
+        view.cut(nil)
+        XCTAssertEqual(clipboard, "abc")
+        XCTAssertEqual(text, "\n")
+        XCTAssertTrue(errors.isEmpty)
+    }
+
+    /// 本当の剪贴板でも：macOS が断る大きさ（300 MB）は失敗と分かり、前の内容が残る。200 MB（先に試す大きさ）は入る
+    func testRealClipboardLimit() {
+        pasteboard.clearContents()
+        pasteboard.setString("前の内容", forType: .string)
+        autoreleasepool {
+            let huge = String(repeating: "0123456789abcde\n", count: 300 << 16)
+            XCTAssertFalse(EditorTextView.writeText(huge, column: false, line: false, on: pasteboard))
+        }
+        XCTAssertEqual(clipboard, "前の内容")
+        autoreleasepool {
+            let large = String(repeating: "0123456789abcde\n", count: 200 << 16)
+            XCTAssertTrue(EditorTextView.writeText(large, column: true, line: false, on: pasteboard))
+            XCTAssertEqual(clipboard?.utf8.count, large.utf8.count)
+        }
+        XCTAssertTrue(pasteboard.types?.contains(EditorTextView.columnSelectType) ?? false)
+    }
+
     func testCopyCommandsDoNotChangeDocumentOrUndo() {
         for code in [Code.copyAddCRLF, Code.copyCRLF, Code.copyLines, Code.copyLinesAsPassage, Code.copyLinesWithLineNumber,
                      Code.copyColorHtml, Code.copyColorHtmlLineNumber, Code.createKeyBindList] {

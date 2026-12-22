@@ -40,9 +40,9 @@ extension EditorTextView {
         guard !hasMarkedText() else { return }
         let settings = document.editSettings
         if let box = validBoxRange {	// 第 83 步：切り取りと同じく、点の矩形選択（解除されていない）もコピー（各行 CRLF）
-            setClipboard(document.boxText(box), column: true)	// 矩形は各行 CRLF（改行コードの指定は効かない）
+            guard setClipboard(document.boxText(box), column: true) else { return }	// 矩形は各行 CRLF（改行コードの指定は効かない）
         } else if let selection {
-            setClipboard(document.copyText(in: selection, addEolAtWrap: addEolAtWrap, newEol: newEol, quote: nil, lineNumber: false))
+            guard setClipboard(document.copyText(in: selection, addEolAtWrap: addEolAtWrap, newEol: newEol, quote: nil, lineNumber: false)) else { return }
         } else {
             // 非選択時は、カーソル行をコピーする（CopyCurLine）
             guard settings.copyWithoutSelection else { return }	// 何もしない（音も鳴らさない）
@@ -130,7 +130,7 @@ extension EditorTextView {
         let marking = searchState.markOn && !searchState.key.isEmpty	// 画面に検索文字列のマークを出しているとき
         let html = document.colorHtml(from: ends.from, to: ends.to, box: ends.box, lineNumber: lineNumber,
                                       searchKey: marking ? searchState.key : nil, searchOptions: searchState.options)
-        Self.setHtmlClipboard(html, on: pasteboard)
+        if !Self.setHtmlClipboard(html, on: pasteboard) { Self.showClipboardError(cut: false) }
     }
 
     /// Mac 的 public.html 的内容（原版 CF_HTML 的 <html><body> 和目印的注释 + 文字编码的指定）
@@ -140,11 +140,12 @@ extension EditorTextView {
     }
 
     /// HTML（原版 SetHtmlText）と文字（SetText）
-    static func setHtmlClipboard(_ html: String, on pasteboard: NSPasteboard) {
-        pasteboard.clearContents()
-        pasteboard.declareTypes([htmlType, .string], owner: nil)
-        pasteboard.setData(Data(htmlDocument(fragment: html).utf8), forType: htmlType)
-        pasteboard.setString(html, forType: .string)
+    static func setHtmlClipboard(_ html: String, on pasteboard: NSPasteboard) -> Bool {
+        let data = Data(htmlDocument(fragment: html).utf8)
+        return writeClipboard(types: [htmlType, .string], size: data.count + html.utf8.count, on: pasteboard) { board in
+            let ok = board.setData(data, forType: htmlType)
+            return board.setString(html, forType: .string) && ok
+        }
     }
 
     // MARK: - パス名とカーソル位置・キー割り当て一覧

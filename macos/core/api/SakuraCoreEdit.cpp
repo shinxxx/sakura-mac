@@ -1448,8 +1448,11 @@ Position Document::ConvertRange(const Range& range, FunctionCode code)
 	// ConvSelectedArea の通常選択：選択範囲のテキスト（GetSelectedDataSimple）を変換して ReplaceData_CEditView
 	auto& d = *m_impl;
 	if (!d.IsValidPosition(range.from) || !d.IsValidPosition(range.to) || range.to < range.from) return range.to;
-	const Text text = GetText(range);
-	CNativeW cmemBuf(text.data(), text.size());
+	CNativeW cmemBuf;
+	{
+		const Text text = GetText(range);
+		cmemBuf.SetString(text.data(), text.size());
+	}
 	const int nLayoutXDefault = std::max<int>(1, static_cast<int>(d.layout.GetWidthPerKeta()));
 	const int nStartColumn = LogicToLayout(range.from).x / nLayoutXDefault;
 	ConvertText(d.layout, d.typeConfig, static_cast<EFunctionCode>(code), nStartColumn, cmemBuf);

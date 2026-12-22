@@ -426,6 +426,11 @@ constexpr int kLinesPerReplaceParallel = 10;
 constexpr int kLinesPerReplaceSingle = 2;
 //! この数だけ置換したら、先を数えて決める（原版はこの数で bFastMode に切り替える）
 constexpr int kLookaheadAt = 50;
+//! 1.0.2：1 回の置換で入れる行がこれより少なければ、いつもどおりその行だけ直す
+constexpr int kBulkReplaceMinLines = 5000;
+//! 1.0.2：取り消す置換 1 つにつき、文書の文字がこれより多ければ全体のレイアウトは作り直さない
+constexpr int kCharsPerReplace = 2000;
+std::int32_t g_bulkReplaceMinLines = kBulkReplaceMinLines;
 
 //! pt から後ろの一致を limit 個まで数える（置換はしない。進め方を決めるためだけ）
 int CountMatchesAhead(CDocLineMgr& lines, const CSearchStringPattern& pattern, CLogicPoint pt, int limit)
@@ -455,6 +460,50 @@ int CountMatchesAhead(CDocLineMgr& lines, const CSearchStringPattern& pattern, C
 } // namespace
 
 void Document::SetReplaceAllPathForTest(ReplaceAllPath path) { g_replaceAllPath = path; }
+void Document::SetBulkReplaceMinLinesForTest(std::int32_t lines) { g_bulkReplaceMinLines = lines; }
+
+std::int32_t Document::LastBulkReplaceCountForTest() const { return m_impl->bulkReplaceCount; }
+
+int Document::Impl::LinesPerReplace()
+{
+	ActivateColors();
+	return CColorStrategyPool::getInstance()->HasRangeBasedColorStrategies() ? kLinesPerReplaceSingle : kLinesPerReplaceParallel;
+}
+
+bool Document::Impl::WantsBulkForUndo(int nReplaces)
+{
+	if (g_replaceAllPath == ReplaceAllPath::Slow || layout.m_tsvInfo.m_nTsvMode != TSV_MODE_NONE) return false;
+	if (g_replaceAllPath == ReplaceAllPath::Fast) return true;
+	if (nReplaces < kLookaheadAt || nReplaces < lines.GetLineCount() / LinesPerReplace()) return false;
+	// 全体のレイアウトの時間は文字数でも決まる：長い行がある文書で、短い行だけ直した編集の取り消しが遅くならないように
+	return TextLengthOutside(0, 0) <= static_cast<long long>(nReplaces) * kCharsPerReplace;
+}
+
+bool Document::Impl::WantsBulkForOneReplace(const CLogicRange& range, const COpeLineData* pInsData)
+{
+	const int nInserted = pInsData ? static_cast<int>(pInsData->size()) : 0;
+	if (nInserted < g_bulkReplaceMinLines) return false;
+	if (g_bulkReplaceMinLines <= 0) return layout.m_tsvInfo.m_nTsvMode == TSV_MODE_NONE;	// テスト：いつも
+	if (layout.m_tsvInfo.m_nTsvMode != TSV_MODE_NONE) return false;
+	// 直す行の数が、置換した後の全部の行の 1/3 以上のとき。全体のレイアウトが 1 つのスレッドになる種類では速くならない
+	const int nDeleted = range.GetTo().GetY2() - range.GetFrom().GetY2();
+	const long long nAfter = static_cast<long long>(lines.GetLineCount()) - nDeleted + nInserted;
+	if (3LL * nInserted < nAfter || LinesPerReplace() != kLinesPerReplaceParallel) return false;
+	// 残る行の文字が、入れる文字より多すぎない（長い行がある文書）
+	long long nInsertedLength = 0;
+	for (const CLineData& line : *pInsData) nInsertedLength += line.cmemLine.GetStringLength();
+	return TextLengthOutside(range.GetFrom().GetY2(), range.GetTo().GetY2()) <= 2 * nInsertedLength;
+}
+
+long long Document::Impl::TextLengthOutside(int nFrom, int nTo) const
+{
+	long long nLength = 0;
+	int y = 0;
+	for (const CDocLine* p = lines.GetDocLineTop(); p; p = p->GetNextLine(), ++y) {
+		if (y < nFrom || nTo <= y) nLength += p->GetLengthWithEOL();
+	}
+	return nLength;
+}
 std::int32_t Document::LastReplaceAllFastCountForTest() { return g_lastReplaceAllFastCount; }
 
 Text Document::DebugDumpLayout() const
@@ -634,10 +683,10 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	// 性能第 9 步：置換が多いときは、行のデータだけ書き換えて、最後に全体のレイアウトを 1 回作り直す
 	// （原版 bFastMode：選択範囲・貼り付けでなく、50 個置換したら切り替える。ここでは「全体のレイアウト 1 回より
 	//   1 つずつ直すほうが高くつく」と分かったときに切り替える。どちらで進めても結果は同じ）
-	struct BulkScope {
+	struct ReplaceAllBulkScope {
 		Impl& d;
 		const std::function<void()>* pProgress = nullptr;
-		~BulkScope()
+		~ReplaceAllBulkScope()
 		{
 			g_lastReplaceAllFastCount = d.bulkReplaceCount;
 			d.EndBulkNoLayout(pProgress);
@@ -652,8 +701,7 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	bool bLookedAhead = false;
 	int nLinesPerReplace = kLinesPerReplaceParallel;
 	if (bFastAllowed && bFound) {
-		d.ActivateColors();
-		if (CColorStrategyPool::getInstance()->HasRangeBasedColorStrategies()) nLinesPerReplace = kLinesPerReplaceSingle;
+		nLinesPerReplace = d.LinesPerReplace();
 	}
 	std::int32_t nProgressCount = 0, nProgressLine = 0, nProgressLines = 0;	// 最後に知らせた進み具合
 	const std::function<void()> layoutProgress = [&] {

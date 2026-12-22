@@ -87,9 +87,11 @@ extension EditorTextView {
 
     /// 第 70 步：取り消したときのカーソル位置を先に入れてから削除（または切り取り）する
     private func deleteKeepingUndoCaret(_ undoCaret: EditorPosition, cut isCut: Bool = false) {
+        let cutsSelection = isCut && (validBoxRange != nil || selection != nil)
+        if cutsSelection, !copySelectionForCut() { return }	// 1.0.2：剪贴板に入らなかったら消さない・取り消しの 1 歩も作らない
         document.beginEdit()
         document.appendMoveCaret(undoCaret)
-        if isCut { cut(nil) } else { deleteData() }
+        if cutsSelection { deleteSelectionForCut() } else if isCut { cut(nil) } else { deleteData() }
         document.endEdit()
     }
 
@@ -173,7 +175,7 @@ extension EditorTextView {
         }
         // 原版 CopyCurLine（共通設定「折り返し行に改行を付けてコピー」「ラインモード貼り付けを可能にする」）
         let text = document.copyText(ofLayoutLine: position.line)
-        setClipboard(text, line: document.editSettings.lineModePaste)
+        guard setClipboard(text, line: document.editSettings.lineModePaste, cut: true) else { return }	// 1.0.2
         deleteLayoutLineKeepingCaret(position)
     }
 

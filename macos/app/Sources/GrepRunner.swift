@@ -24,7 +24,6 @@ final class GrepRunner: NSObject {
     let options: GrepOptions
     private var timer: Timer?
     private var panel: GrepRunningPanel?
-    private var pending = ""
     private var startLine = 0
     private(set) var finished = false
     /// 结束后（单元测试）
@@ -70,17 +69,15 @@ final class GrepRunner: NSObject {
 
     /// 結果を取り出して足す（リアルタイム表示のときだけ文書に足す）、進み具合を表示する
     private func poll() {
-        pending += session.takeOutput()
-        if session.realTimeView {
-            flush()
-        }
+        // リアルタイム表示でないときは、結果は核心库（GrepSession）にためておき、最後に一度だけ取り出す
+        if session.realTimeView { flush() }
         panel?.update(hitCount: session.progressHitCount, file: session.progressFile, folder: session.progressFolder)
     }
 
     private func flush() {
-        guard !pending.isEmpty, let view else { return }
-        let end = view.document.appendWithoutUndo(pending)
-        pending = ""
+        guard let view else { return }
+        var end = EditorPosition()
+        guard view.document.appendGrepOutput(session, end: &end) else { return }
         view.textChanged()
         view.setCaret(end)	// 原版 Command_GOFILEEND
     }
@@ -92,7 +89,6 @@ final class GrepRunner: NSObject {
     private func finish(_ result: GrepResult) {
         timer?.invalidate()
         timer = nil
-        pending += session.takeOutput()
         flush()
         finished = true
         panel?.close()

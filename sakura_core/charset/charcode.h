@@ -12,6 +12,10 @@
 //2007.09.13 kobake 作成
 #include <array>
 #include <mutex>
+#if !defined(_WIN32)
+#include <cstdint>
+#include <unordered_map>
+#endif
 #include "cxx/ResourceHolder.hpp"
 #include "parse/CWordParse.h"
 #include "util/StaticType.h"
@@ -269,6 +273,8 @@ private:
 	// Mac 版：文字幅は Core Text で測る（第 26・27 步で実装）
 	LOGFONT m_lf{};
 	LOGFONT m_lfFull{};
+	// Mac 版 1.0.2：サロゲートペアの幅も覚えておく（Core Text で測ると 1 文字数 µs かかる）。m_mtx で守る
+	mutable std::unordered_map<uint32_t, int> m_surrogateWidths{};
 #endif
 	bool m_bMultiFont = false;
 	SIZE m_han_size{};
