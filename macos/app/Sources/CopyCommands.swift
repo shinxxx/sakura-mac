@@ -142,7 +142,7 @@ extension EditorTextView {
     /// HTML（原版 SetHtmlText）と文字（SetText）
     static func setHtmlClipboard(_ html: String, on pasteboard: NSPasteboard) -> Bool {
         let data = Data(htmlDocument(fragment: html).utf8)
-        return writeClipboard(types: [htmlType, .string], size: data.count, on: pasteboard) { board in
+        return writeClipboard(types: [htmlType, .string], size: data.count + html.utf8.count, on: pasteboard) { board in
             let ok = board.setData(data, forType: htmlType)
             return board.setString(html, forType: .string) && ok
         }

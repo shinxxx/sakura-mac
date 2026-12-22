@@ -428,6 +428,8 @@ constexpr int kLinesPerReplaceSingle = 2;
 constexpr int kLookaheadAt = 50;
 //! 1.0.2：1 回の置換で入れる行がこれより少なければ、いつもどおりその行だけ直す
 constexpr int kBulkReplaceMinLines = 5000;
+//! 1.0.2：取り消す置換 1 つにつき、文書の文字がこれより多ければ全体のレイアウトは作り直さない
+constexpr int kCharsPerReplace = 2000;
 std::int32_t g_bulkReplaceMinLines = kBulkReplaceMinLines;
 
 //! pt から後ろの一致を limit 個まで数える（置換はしない。進め方を決めるためだけ）
@@ -472,7 +474,9 @@ bool Document::Impl::WantsBulkForUndo(int nReplaces)
 {
 	if (g_replaceAllPath == ReplaceAllPath::Slow || layout.m_tsvInfo.m_nTsvMode != TSV_MODE_NONE) return false;
 	if (g_replaceAllPath == ReplaceAllPath::Fast) return true;
-	return kLookaheadAt <= nReplaces && lines.GetLineCount() / LinesPerReplace() <= nReplaces;
+	if (nReplaces < kLookaheadAt || nReplaces < lines.GetLineCount() / LinesPerReplace()) return false;
+	// 全体のレイアウトの時間は文字数でも決まる：長い行がある文書で、短い行だけ直した編集の取り消しが遅くならないように
+	return TextLengthOutside(0, 0) <= static_cast<long long>(nReplaces) * kCharsPerReplace;
 }
 
 bool Document::Impl::WantsBulkForOneReplace(const CLogicRange& range, const COpeLineData* pInsData)
@@ -484,7 +488,21 @@ bool Document::Impl::WantsBulkForOneReplace(const CLogicRange& range, const COpe
 	// 直す行の数が、置換した後の全部の行の 1/3 以上のとき。全体のレイアウトが 1 つのスレッドになる種類では速くならない
 	const int nDeleted = range.GetTo().GetY2() - range.GetFrom().GetY2();
 	const long long nAfter = static_cast<long long>(lines.GetLineCount()) - nDeleted + nInserted;
-	return nAfter <= 3LL * nInserted && LinesPerReplace() == kLinesPerReplaceParallel;
+	if (3LL * nInserted < nAfter || LinesPerReplace() != kLinesPerReplaceParallel) return false;
+	// 残る行の文字が、入れる文字より多すぎない（長い行がある文書）
+	long long nInsertedLength = 0;
+	for (const CLineData& line : *pInsData) nInsertedLength += line.cmemLine.GetStringLength();
+	return TextLengthOutside(range.GetFrom().GetY2(), range.GetTo().GetY2()) <= 2 * nInsertedLength;
+}
+
+long long Document::Impl::TextLengthOutside(int nFrom, int nTo) const
+{
+	long long nLength = 0;
+	int y = 0;
+	for (const CDocLine* p = lines.GetDocLineTop(); p; p = p->GetNextLine(), ++y) {
+		if (y < nFrom || nTo <= y) nLength += p->GetLengthWithEOL();
+	}
+	return nLength;
 }
 std::int32_t Document::LastReplaceAllFastCountForTest() { return g_lastReplaceAllFastCount; }
 

@@ -515,6 +515,8 @@ struct Document::Impl {
 	bool WantsBulkForUndo(int nReplaces);
 	//! 1.0.2：この 1 回の置換で、レイアウトを全体で作り直すほうがよいか
 	bool WantsBulkForOneReplace(const CLogicRange& range, const COpeLineData* pInsData);
+	//! nFrom 行目から nTo 行目の前まで以外の行の文字数
+	long long TextLengthOutside(int nFrom, int nTo) const;
 
 	/*!
 		レイアウトを通さない置換を終わる。レイアウトを空にしてあれば作り直す（原版：_DoLayout と CalculateTextWidth）。

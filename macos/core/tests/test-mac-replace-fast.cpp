@@ -668,6 +668,25 @@ TEST_F(MacReplaceFastTest, OneBigReplaceUsesBulkOnlyWhenWorthIt)
 	EXPECT_EQ(0, cpp->LastBulkReplaceCountForTest());
 }
 
+// 1.0.2：行は少なくても長い行がある文書：短い行だけ直した編集の取り消しで、全体のレイアウトを作り直さない
+TEST_F(MacReplaceFastTest, LongLinesKeepTheLocalLayout)
+{
+	Apply(kVariants[0]);
+	Text text;
+	for (int i = 0; i < 60; ++i) text += u"short\r\n";
+	for (int i = 0; i < 20; ++i) text += Text(20000, u'x') + u"\r\n";
+	const auto doc = Make(kVariants[0], text);
+	EXPECT_EQ(60, doc->IndentLines(0, 60, u"\t"));
+	ASSERT_EQ(Result::Ok, doc->Undo());
+	EXPECT_EQ(0, doc->LastBulkReplaceCountForTest());
+	EXPECT_EQ(text, doc->GetText());
+	// 短い行を 5000 行足しても、残りの行の文字のほうがずっと多ければその行だけ
+	Text many;
+	for (int i = 0; i < 6000; ++i) many += u"s\n";
+	doc->AppendWithoutUndo(many);
+	EXPECT_EQ(0, doc->LastBulkReplaceCountForTest());
+}
+
 // でたらめな文書・検索文字列・置換後・選択肢（種は固定）でも同じ
 TEST_F(MacReplaceFastTest, SameResultOnRandomInputs)
 {
