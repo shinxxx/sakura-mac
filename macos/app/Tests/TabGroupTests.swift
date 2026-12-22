@@ -243,6 +243,149 @@ final class TabGroupTests: XCTestCase {
         XCTAssertTrue(a.window?.isVisible == true)	// 非同期の activate を待たずに
     }
 
+    // MARK: - 隠れているタブの窓口の絵を手放す（1.0.2。EditorWindow.swift）
+
+    private func show(_ controller: EditorWindowController) {
+        controller.window?.makeKeyAndOrderFront(nil)
+        TabGroup.windowBecameKey(controller)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+    }
+
+    /// 層に描いてある絵（画面に出ているもの）
+    private func layerImage(_ controller: EditorWindowController) throws -> [UInt8] {
+        controller.textView.displayIfNeeded()
+        CATransaction.flush()
+        let layer = try XCTUnwrap(controller.window?.contentView?.layer)
+        let width = Int(layer.bounds.width), height = Int(layer.bounds.height)
+        var buffer = [UInt8](repeating: 0, count: width * height * 4)
+        try buffer.withUnsafeMutableBytes { bytes in
+            let context = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            layer.render(in: context)
+        }
+        return buffer
+    }
+
+    /// 編集画面の層と、その下の AppKit の層に絵があるか
+    private func hasImage(_ controller: EditorWindowController) -> Bool {
+        func has(_ layer: CALayer) -> Bool {
+            layer.contents != nil || (layer.sublayers ?? []).contains { !($0.delegate is NSView) && has($0) }
+        }
+        return controller.textView.layer.map(has) ?? false
+    }
+
+    /// 古いタブの窓口だけ手放し、見せると同じ絵に戻る。手放している間も見えている窓口・作業中の窓口は変わらない
+    func testHiddenTabsReleaseImagesAndRedrawWhenShown() throws {
+        HiddenTabImages.delay = 1000	// 自分で手放す
+        defer { HiddenTabImages.delay = 2 }
+        let controllers = try (0..<6).map { try untitled("tab \($0)\nあいう 漢字\n") }
+        for controller in controllers { show(controller) }
+        let first = controllers[0], last = controllers[5]
+        show(first)
+        first.window?.makeFirstResponder(nil)	// カーソルを消す
+        let before = try layerImage(first)
+        XCTAssertTrue(hasImage(first))
+        XCTAssertGreaterThan(Set(before).count, 2)	// 何か描いてある
+        for controller in controllers.dropFirst() { show(controller) }
+
+        // 隠れているのは 5 つ。最近の 3 つ（4・3・2）は残し、古い 2 つ（1・0）
+        XCTAssertEqual(HiddenTabImages.targets().map { ObjectIdentifier($0.window) },
+                       [controllers[1], controllers[0]].map { ObjectIdentifier($0.window!) })
+        let key = NSApp.keyWindow
+        XCTAssertTrue(HiddenTabImages.releaseNext())
+        XCTAssertFalse(HiddenTabImages.releaseNext())
+        XCTAssertFalse(HiddenTabImages.releaseNext())
+        for (index, controller) in controllers.enumerated() {
+            let window = try XCTUnwrap(controller.window as? EditorWindow)
+            XCTAssertEqual(window.holdsImages, index >= 2, "\(index)")
+            XCTAssertEqual(window.isVisible, index == 5, "\(index)")
+            XCTAssertEqual(window.alphaValue, 1, "\(index)")
+        }
+        XCTAssertTrue(NSApp.keyWindow === key)
+        XCTAssertFalse(hasImage(first))
+        XCTAssertTrue(hasImage(last))
+
+        // 見せると描き直す。見た目は同じ
+        show(first)
+        XCTAssertTrue(try XCTUnwrap(first.window as? EditorWindow).holdsImages)
+        XCTAssertTrue(hasImage(first))
+        first.window?.makeFirstResponder(nil)	// カーソルを消す
+        let after = try layerImage(first)
+        XCTAssertEqual(before.count, after.count)
+        XCTAssertEqual(zip(before, after).filter { $0 != $1 }.count, 0)
+    }
+
+    /// 手放した後に隠れたまま中身が変わっても、見せると新しい中身
+    func testReleasedTabShowsNewText() throws {
+        HiddenTabImages.delay = 1000
+        defer { HiddenTabImages.delay = 2 }
+        let controllers = try (0..<5).map { try untitled("tab \($0)\n") }
+        for controller in controllers { show(controller) }
+        while HiddenTabImages.releaseNext() {}
+        let first = controllers[0]
+        XCTAssertFalse(try XCTUnwrap(first.window as? EditorWindow).holdsImages)
+        first.textView.insertText("new text", replacementRange: NSRange(location: NSNotFound, length: 0))
+        show(first)
+        first.window?.makeFirstResponder(nil)	// カーソルを消す
+        let shown = try layerImage(first)
+        first.textView.needsDisplay = true
+        let redrawn = try layerImage(first)
+        XCTAssertEqual(zip(shown, redrawn).filter { $0 != $1 }.count, 0)
+    }
+
+    /// 隠れたまま描き直された窓口（入力ソースの切り替え等）は、また手放す
+    func testHiddenTabRedrawnWhileHiddenIsReleasedAgain() throws {
+        HiddenTabImages.delay = 1000
+        defer { HiddenTabImages.delay = 2 }
+        let controllers = try (0..<5).map { try untitled("tab \($0)\n") }
+        for controller in controllers { show(controller) }
+        while HiddenTabImages.releaseNext() {}
+        let window = try XCTUnwrap(controllers[0].window as? EditorWindow)
+        XCTAssertFalse(window.holdsImages)
+        XCTAssertTrue(HiddenTabImages.targets().isEmpty)
+        controllers[0].textView.needsDisplay = true
+        controllers[0].textView.displayIfNeeded()
+        CATransaction.flush()
+        XCTAssertTrue(window.holdsImages)
+        XCTAssertEqual(HiddenTabImages.targets().map { ObjectIdentifier($0.window) }, [ObjectIdentifier(window)])
+        while HiddenTabImages.releaseNext() {}
+        XCTAssertFalse(window.holdsImages)
+    }
+
+    /// シートのある窓口は手放さず、ほかの窓口はそのまま続ける。画面の外の窓口も動かない（グループの位置が変わらない）
+    func testReleaseSkipsSheetsAndDoesNotMoveWindows() throws {
+        HiddenTabImages.delay = 1000
+        defer { HiddenTabImages.delay = 2 }
+        let controllers = try (0..<6).map { try untitled("tab \($0)\n") }
+        for controller in controllers { show(controller) }
+        let withSheet = try XCTUnwrap(controllers[1].window as? EditorWindow), other = try XCTUnwrap(controllers[0].window as? EditorWindow)
+        let child = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 60), styleMask: [.titled], backing: .buffered, defer: true)
+        child.isReleasedWhenClosed = false
+        withSheet.addChildWindow(child, ordered: .above)
+        defer { withSheet.removeChildWindow(child); child.orderOut(nil) }
+        withSheet.orderOut(nil)
+        let far = NSRect(x: -20000, y: -20000, width: other.frame.width, height: other.frame.height)
+        other.setFrame(far, display: false)
+        let shown = try XCTUnwrap(controllers[5].window).frame
+        while HiddenTabImages.releaseNext() {}
+        XCTAssertTrue(withSheet.holdsImages)
+        XCTAssertFalse(other.holdsImages)
+        XCTAssertEqual(other.frame, far)
+        XCTAssertEqual(TabGroup.group(of: controllers[5]).flatMap { TabGroup.frames[$0] }, shown)
+    }
+
+    /// まとめて表示しないときは何も手放さない
+    func testImagesStayWithoutGrouping() throws {
+        _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "1"], section: "Common")
+        for controller in try (0..<6).map({ try untitled("tab \($0)") }) { show(controller) }
+        XCTAssertTrue(HiddenTabImages.targets().isEmpty)
+    }
+
+    /// 編集の窓口の絵は 1 色 8 ビット（既定は 16 ビットで、メモリが 2 倍）
+    func testEditorWindowUses8BitImages() throws {
+        XCTAssertEqual(try untitled().window?.depthLimit, .twentyfourBitRGB)
+    }
+
     /// 第 72 步（差異表 28）：まとめて表示で最後のタブを閉じるボタン・「閉じる」で閉じると(無題)を残す（原版 MYWM_CLOSE）。
     /// 窓口そのものを閉じる（WM_CLOSE 相当）ときは残さない
     func testRetainEmptyWindowOnLastTabClose() throws {

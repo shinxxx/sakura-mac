@@ -281,6 +281,7 @@ targets:
       - path: Sources/WindowArrange.swift
       # 第 61 步：タブのグループ・ウィンドウ一覧
       - path: Sources/TabGroups.swift
+      - path: Sources/EditorWindow.swift   # 1.0.2：編集の窓口（隠れているタブの絵を手放す）
       - path: Sources/WindowListDialog.swift
       # 第 62 步：右クリックメニュー・カスタムメニュー・CreateMenu
       - path: Sources/CustomMenus.swift

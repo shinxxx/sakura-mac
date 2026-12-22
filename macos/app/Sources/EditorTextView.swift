@@ -1617,6 +1617,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         Self.drawPasses &+= 1
+        HiddenTabImages.viewWasDrawn(in: window)
         // 整体是文字的背景色。没有行的地方（[EOF] 的下面）行号区域也是这个颜色（原版 DispLineNumber）
         Self.nsColor(textBack).setFill()
         dirtyRect.fill()
@@ -3679,12 +3680,37 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         var types: [NSPasteboard.PasteboardType] = [.string]
         if column { types.append(columnSelectType) }
         if line { types.append(lineSelectType) }
-        return writeClipboard(types: types, size: text.utf8.count, on: pasteboard) { board in
+        return writeClipboard(types: types, size: clipboardSize(text), on: pasteboard) { board in
             var ok = board.setString(text, forType: .string)
             if column { ok = board.setData(Data(), forType: columnSelectType) && ok }
             if line { ok = board.setData(Data(), forType: lineSelectType) && ok }
             return ok
         }
+    }
+
+    /// UTF-8 のバイト数。limit より小さいと分かったら途中でやめて、そこまでの数＋残りの文字数を返す（limit より小さい）。
+    /// 全部数えると 100 万行のコピーが 0.1 秒遅くなる
+    static func clipboardSize(_ text: String, limit: Int = clipboardProbeSize) -> Int {
+        let string = text as NSString
+        let length = string.length
+        var size = 0, index = 0
+        var previous: unichar = 0
+        var buffer = [unichar](repeating: 0, count: min(length, 1 << 16))
+        // 残りが全部 3 バイトでも limit に届かないなら、もう数えなくていい
+        while index < length, size + (length - index) * 3 >= limit {
+            let count = min(buffer.count, length - index)
+            string.getCharacters(&buffer, range: NSRange(location: index, length: count))
+            var bytes = count
+            for c in buffer[..<count] {
+                // 代用対は 2 つで 4 バイト。片方だけ（文字コードで解けなかったバイト）は 3 バイト
+                bytes &+= (c >= 0x80 ? 1 : 0) &+ (c >= 0x800 ? 1 : 0)
+                    &- (previous & 0xFC00 == 0xD800 && c & 0xFC00 == 0xDC00 ? 2 : 0)
+                previous = c
+            }
+            size += bytes
+            index += count
+        }
+        return size + (length - index)
     }
 
     /// これより大きい内容（バイト。200 MB までは入る）は、先に別の剪贴板で入るか試す（試さずに消すと、入らなかったとき前の内容もなくなる）

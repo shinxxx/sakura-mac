@@ -51,7 +51,7 @@ final class EditorWindowController: NSWindowController {
 
     init(document: EditorDocument) {
         editorDocument = document
-        let window = NSWindow(
+        let window = EditorWindow(
             contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,

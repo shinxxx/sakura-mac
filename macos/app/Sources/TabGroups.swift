@@ -272,8 +272,14 @@ enum TabGroup {
             frames[group] = window.frame
         }
         for other in controllers(model.recent(inGroup: group)) where other !== controller {
-            if other.window?.isVisible == true { other.window?.orderOut(nil) }
+            hide(other)
         }
+    }
+
+    private static func hide(_ controller: EditorWindowController) {
+        guard let window = controller.window, window.isVisible else { return }
+        window.orderOut(nil)
+        HiddenTabImages.tabWasHidden()	// 1.0.2：手が空いたら隠れた窓口の絵を手放す
     }
 
     /// 見えている窓口が動いた・大きさが変わった：そのグループの位置
@@ -352,7 +358,7 @@ enum TabGroup {
         frames[group] = window.frame
         if !window.isVisible && !window.isMiniaturized { window.orderFront(nil) }
         for other in controllers(model.recent(inGroup: group)) where other !== controller {
-            if other.window?.isVisible == true { other.window?.orderOut(nil) }
+            hide(other)
         }
     }
 

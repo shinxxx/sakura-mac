@@ -350,6 +350,20 @@ final class CopyCommandTests: XCTestCase {
 
     // MARK: - 1.0.2：大きすぎて剪贴板に入らないとき
 
+    /// 剪贴板に入るか試すかどうかを決める大きさ：limit 以上なら UTF-8 のバイト数、小さければ limit より小さい数
+    func testClipboardSize() {
+        // 文字コードで解けなかったバイトは代用対の片方だけ（U+DC80〜）。65536 文字ごとの区切りをまたぐ対も
+        let lone = NSString(characters: [0xDC80, 0xDCFF, 0x41, 0xD83D, 0xDE00, 0xD83D], length: 6) as String
+        for text in ["", "abc", "あいう漢字", "a😀é\r\nあ", String(repeating: "aあ😀é", count: 30000), lone,
+                     "a" + String(repeating: "😀", count: 40000)] {
+            let bytes = text.utf8.count
+            XCTAssertEqual(EditorTextView.clipboardSize(text, limit: 0), bytes)
+            XCTAssertEqual(EditorTextView.clipboardSize(text, limit: bytes), bytes)
+            XCTAssertLessThan(EditorTextView.clipboardSize(text, limit: bytes + 1), bytes + 1)
+            XCTAssertLessThan(EditorTextView.clipboardSize(text, limit: bytes * 4 + 1), bytes * 4 + 1)
+        }
+    }
+
     /// 知らせを出し、剪贴板の前の内容・文書・選択・取り消しの履歴はそのまま
     func testTooLargeForClipboardKeepsDocumentAndClipboard() {
         var errors: [(String, String)] = []

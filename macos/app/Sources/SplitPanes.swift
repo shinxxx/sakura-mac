@@ -310,6 +310,16 @@ final class EditorPaneArea: NSView {
 
     // MARK: 分割バー（原版 CSplitterWnd::OnPaint：3DFACE の色）
 
+    // 1.0.2：draw で塗ると、一色なのに窓口の大きさの絵（800×632 の 2 倍で約 8 MB）を窓口ごとに持つ。層の背景色なら要らない
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        }
+    }
+
+    /// 層を使わずに描くとき（cacheDisplay 等）
     override func draw(_ dirtyRect: NSRect) {
         NSColor.windowBackgroundColor.setFill()
         dirtyRect.fill()
