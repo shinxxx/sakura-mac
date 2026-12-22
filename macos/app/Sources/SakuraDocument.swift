@@ -80,6 +80,9 @@ final class SakuraDocument: NSDocument {
     /// 第 55 步：宏 FileSaveAs で保存するときの設定（保存のダイアログを出さない。MacroFileCommands.swift）
     var macroSaveSettings: SaveSettings?
 
+    /// 1.0.2：読み終わって進捗の小窗口が閉じた直後に呼ぶ（界面测试用：編集の窓口が出るまでの間を長くする。UITesting.swift）
+    static var afterReadHook: (() -> Void)?
+
     override func read(from url: URL, ofType typeName: String) throws {
         guard let editor = EditorDocument() else {
             throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: url])
@@ -99,6 +102,7 @@ final class SakuraDocument: NSDocument {
         let result = Thread.isMainThread
             ? editor.withProgress(LongOperationProgress(title: url.lastPathComponent, cancellable: true, policy: .allWindows), open)
             : open()
+        Self.afterReadHook?()
         editor.viewMode = self.editor.viewMode	// 第 58 步：開き直してもビューモードのまま（原版 CAppMode はプロセスごと）
         editor.unwritable = Self.isUnwritable(path)	// 第 72 步（差異表 10）：原版 CDocLocker::CheckWritable
         switch result {

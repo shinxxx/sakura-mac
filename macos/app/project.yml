@@ -53,6 +53,8 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Automatic
         PRODUCT_MODULE_NAME: SakuraMac
+        # 在用户的 Mac 上测试时用和正式版不同的 Bundle ID（run-tests.sh 给 SAKURA_APP_ID。设置・容器也就分开）。没有给时和 App.xcconfig 相同
+        PRODUCT_BUNDLE_IDENTIFIER: $(SAKURA_APP_ID:default=$(inherited))
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: NO
         # 第 37 步：App 的图标（Resources/Assets.xcassets。macos/tools/icon/make_app_icon.py 生成。2026-12-17 起是自己画的图标）
@@ -142,6 +144,7 @@ targets:
       - path: Sources/SecurityScopedBookmarks.swift
       - path: Sources/RecentMenu.swift
       - path: Sources/SakuraDocumentController.swift
+      - path: Sources/LastWindowCheck.swift   # 1.0.2：打开文件的途中不退出
       # 第 32 步：查找、置换、指定行へジャンプ
       - path: Sources/SearchCommands.swift
       - path: Sources/SearchDialogs.swift

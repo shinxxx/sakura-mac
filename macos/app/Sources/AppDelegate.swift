@@ -10,6 +10,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // 自动界面测试时用临时的设置和剪贴板（UITesting.swift）
         LaunchTrace.mark("will_finish")
+        LastWindowCheck.isBusy = {
+            // 第 63 步：引数のファイルを開いている途中（文字コードの確認の窓口を閉じたときなど、まだ編集の窓口がない）も終わらない
+            // 性能第 5 步：大きいファイルを読み込んでいる途中（まだ窓口がない）も終わらない
+            SettingsImporter.shared.isImporting || SettingsResetter.shared.isResetting
+                || LaunchOptions.openingCount != 0 || !LongOperationProgress.active.isEmpty
+        }
         UITesting.prepare()
         // Touch Bar を使わない（2026-12-01。原版にない機能）
         TouchBarDisabler.install()
@@ -73,9 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // 原版在最后一个编辑窗口关闭时退出（不常驻任务托盘），这里保持一致。
     // 设置的导入途中（关闭所有窗口以后导入、重新启动）不结束（第 35 步）
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // 第 63 步：引数のファイルを開いている途中（文字コードの確認の窓口を閉じたときなど、まだ編集の窓口がない）も終わらない
-        // 性能第 5 步：大きいファイルを読み込んでいる途中（まだ窓口がない）も終わらない
-        !SettingsImporter.shared.isImporting && !SettingsResetter.shared.isResetting && LaunchOptions.openingCount == 0 && LongOperationProgress.active.isEmpty
+        // 1.0.2：ファイルを開いている途中（進捗の小窗口が閉じてから編集の窓口が出るまでなど）も終わらない（LastWindowCheck.swift）
+        LastWindowCheck.shouldTerminate()
     }
 
     /// 第 72 步（差異表 29）：サクラエディタの全終了（⌘Q・F_EXITALL）の確認（共通設定『全般』の「終了時の確認をする」bExitConfirm。

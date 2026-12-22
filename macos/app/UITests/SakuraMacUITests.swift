@@ -6,6 +6,9 @@ import AppKit
 import Carbon
 import XCTest
 
+/// 測試する App の Bundle ID。用户の Mac では run-tests.sh が正式版と違う ID で構築して、その ID を渡す（SAKURA_APP_ID）
+let testAppBundleID = ProcessInfo.processInfo.environment["SAKURA_APP_ID"] ?? "com.hanagumo.texteditor"
+
 /// 自动界面测试：真的启动 App，用键盘和菜单操作，确认已经完成的步骤的主要功能。
 ///
 /// 每一步的细节由单元测试（Tests/、macos/core/tests）确认，这里只走一遍用户实际的操作，
@@ -1968,8 +1971,8 @@ final class SakuraMacUITests: XCTestCase {
         guard let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir else { return nil }
         let realHome = String(cString: dir)
         let candidates = [
-            "\(realHome)/Library/Containers/com.hanagumo.texteditor/Data/tmp",
-            (NSTemporaryDirectory() as NSString).deletingLastPathComponent + "/com.hanagumo.texteditor",
+            "\(realHome)/Library/Containers/\(testAppBundleID)/Data/tmp",
+            (NSTemporaryDirectory() as NSString).deletingLastPathComponent + "/\(testAppBundleID)",
         ]
         for base in candidates {
             let url = URL(fileURLWithPath: base).appendingPathComponent("sakura-uitest-\(home)").appendingPathComponent(name)
