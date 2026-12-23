@@ -1845,6 +1845,8 @@ NS_SWIFT_NAME(EditorDocument)
 - (BOOL)jumpPosition:(ECJumpOptions)options position:(ECPosition *)outPosition NS_SWIFT_NAME(jumpPosition(_:position:));
 //! 这个位置的单词的范围（原版 WhereCurrentWord）。没有单词时返回 NO
 - (BOOL)wordRangeAt:(ECPosition)position range:(ECRange *)outRange NS_SWIFT_NAME(wordRange(at:range:));
+//! 这个位置的 URL：要打开的地址（mailto: 等已经补上）。没有时返回 nil（原版 IsCurrentPositionURL、OnLBUTTONDBLCLK）
+- (nullable NSString *)urlAt:(ECPosition)position range:(nullable ECRange *)outRange NS_SWIFT_NAME(url(at:range:));
 
 // ----- 光标移动的目标（第 34 步） -----
 

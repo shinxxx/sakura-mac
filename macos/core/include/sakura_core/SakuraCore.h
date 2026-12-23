@@ -2612,6 +2612,12 @@ public:
 	*/
 	std::optional<Range> WordRangeAt(const Position& position) const;
 
+	/*!
+		这个位置的 URL 的范围（原版 CEditView::IsCurrentPositionURL：注释、字符串里的也算；URL 不强调显示的类型没有）。
+		@param[out] pOpen 要打开的地址（原版 OnLBUTTONDBLCLK：邮件地址前面加 mailto:，ttp:// → http://，tp:// → http://）
+	*/
+	std::optional<Range> UrlRangeAt(const Position& position, Text* pOpen = nullptr);
+
 	// ----- 光标移动的目标（第 34 步） -----
 	//
 	// 光标、选择属于编辑画面，这里只算出原版的命令要移到的逻辑位置。

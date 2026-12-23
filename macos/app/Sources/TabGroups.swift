@@ -128,6 +128,16 @@ struct TabGroupModel {
         return true
     }
 
+    /// 第 7 次全面重测（S39）：タブを target の位置へ（原版 CAppNodeManager::ReorderTab：間のタブを 1 つずつずらす）。
+    /// 動かさなかったら false
+    @discardableResult
+    mutating func reorder(_ id: ObjectIdentifier, to target: ObjectIdentifier) -> Bool {
+        let tabs = tabs(inGroupOf: id)
+        guard let from = tabs.firstIndex(of: id), let to = tabs.firstIndex(of: target), from != to else { return false }
+        for _ in 0..<abs(to - from) { moveTab(id, by: from < to ? 1 : -1) }
+        return true
+    }
+
     /// 新規グループ（原版 CAppNodeManager::SeparateGroup の hwndDst = NULL）：新しいグループの番号を返す。タブは並びの最後
     @discardableResult
     mutating func separate(_ id: ObjectIdentifier) -> Int? {
@@ -383,36 +393,111 @@ enum TabGroup {
         return r
     }
 
-    /// 新規グループ：この窓口だけ新しいグループにして、少しずらした位置に出す。元のグループは一つ前に見ていたタブを後ろに見せる
-    static func separate(_ controller: EditorWindowController) {
+    /// タブを外に落としたときの位置（原版 CTabWnd::SeparateGroup）：ドラッグした分だけ動かし、落とした画面の上から出たら戻す。
+    /// 最大化しているときは、落とした画面で最大化。Mac 版はタイトルバーが下（Dock の後ろ）に隠れないようにもする
+    static func droppedFrame(_ frame: NSRect, start: NSPoint, end: NSPoint, titleBar: CGFloat, work: NSRect, maximized: Bool) -> NSRect {
+        if maximized { return work }
+        var r = frame.offsetBy(dx: end.x - start.x, dy: end.y - start.y)
+        if r.maxY < work.minY + titleBar { r.origin.y = work.minY + titleBar - r.height }
+        if r.maxY > work.maxY { r.origin.y = work.maxY - r.height }
+        return r
+    }
+
+    /// グループの見えている窓口（なければいちばん最近の窓口）
+    private static func front(inGroup group: Int) -> EditorWindowController? {
+        let members = controllers(model.recent(inGroup: group))
+        return members.first { $0.window?.isVisible == true } ?? members.first
+    }
+
+    /// 新規グループ：この窓口だけ新しいグループにして、少しずらした位置に出す。元のグループは一つ前に見ていたタブを後ろに見せる。
+    /// drag：タブをドラッグして外に落としたときの、手前の窓口と、押した位置・離した位置（第 7 次全面重测 S39）
+    static func separate(_ controller: EditorWindowController, drag: (front: EditorWindowController, start: NSPoint, end: NSPoint)? = nil) {
         guard isGrouping, let window = controller.window else { return }
         sync()
         let id = ObjectIdentifier(controller)
         guard let oldGroup = model.group(of: id) else { return }
         let rest = model.recent(inGroup: oldGroup).filter { $0 != id }
         let oldFrame = frames[oldGroup] ?? window.frame
-        let titleBar = window.frame.height - window.contentLayoutRect.height
-        let newFrame = separatedFrame(oldFrame, titleBar: titleBar > 0 ? titleBar : 28,
-                                      work: WindowArrange.workArea(for: window), maximized: controller.isMaximized)
+        let height = window.frame.height - window.contentLayoutRect.height, titleBar = height > 0 ? height : 28
+        let front = drag?.front ?? controller
+        let newFrame: NSRect
+        if let drag {
+            let maximized = front.isMaximized, work = WindowArrange.workArea(at: drag.end)
+            newFrame = droppedFrame(oldFrame, start: drag.start, end: drag.end, titleBar: titleBar, work: work, maximized: maximized)
+            // 元に戻す大きさは、画面の中の同じ位置（原版 rcNormalPosition）
+            if maximized, let normal = front.frameBeforeMaximize {
+                controller.frameBeforeMaximize = separatedFrame(normal.offsetBy(dx: work.minX - oldFrame.minX, dy: work.maxY - oldFrame.maxY),
+                                                                titleBar: 0, work: work, maximized: false)
+            }
+        } else {
+            newFrame = separatedFrame(oldFrame, titleBar: titleBar, work: WindowArrange.workArea(for: window), maximized: controller.isMaximized)
+        }
         guard let newGroup = model.separate(id) else { return }
         frames[newGroup] = newFrame
-        showBehind(rest.first, in: oldGroup, frame: oldFrame, below: controller)
-        window.setFrame(newFrame, display: true)
-        window.makeKeyAndOrderFront(nil)
+        if front === controller {
+            showBehind(rest.first, in: oldGroup, frame: oldFrame, below: controller)
+            window.setFrame(newFrame, display: true)
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            // 後ろのタブを外に落とした：元の窓口は手前のまま、そのすぐ後ろに出す（原版 bSrcIsTop が偽のとき）
+            model.activate(ObjectIdentifier(front))
+            window.setFrame(newFrame, display: true)
+            window.order(.below, relativeTo: front.window?.windowNumber ?? 0)
+        }
         refreshAll()
     }
 
     /// 次のグループに移動（forward）・前のグループに移動：そのグループのタブの最後に入り、そのグループの位置で見せる
     static func join(_ controller: EditorWindowController, forward: Bool) {
+        guard isGrouping else { return }
+        sync()
+        guard let target = model.neighborGroupTop(of: ObjectIdentifier(controller), forward: forward) else { return }
+        join(controller, to: target)
+    }
+
+    /// 第 7 次全面重测（S39）：タブを並べ替える
+    static func reorder(_ id: ObjectIdentifier, to target: ObjectIdentifier) -> Bool {
+        sync()
+        return model.reorder(id, to: target)
+    }
+
+    /// 画面のその位置にある窓口（単体テストで差し替える）
+    static var windowAt: (NSPoint) -> NSWindow? = { point in
+        NSApp.window(withWindowNumber: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0))
+    }
+
+    /// 第 7 次全面重测（S39）：タブを外に落とした（原版 CTabWnd::OnTabLButtonUp → SeparateGroup）。
+    /// 別のグループの窓口の上ならそのグループへ、ほかの所なら新しいグループにする。同じ窓口の中なら何もしない
+    static func drop(_ id: ObjectIdentifier, from owner: EditorWindowController, start: NSPoint, end: NSPoint) {
+        guard isGrouping, let source = controller(id) else { return }
+        let window = windowAt(end)
+        if let window, window === owner.window || window.sheetParent === owner.window { return }
+        if let target = window?.windowController as? EditorWindowController {
+            join(source, to: ObjectIdentifier(target), from: owner)
+        } else {
+            separate(source, drag: (owner, start, end))
+        }
+    }
+
+    /// target のグループへ。owner：タブをドラッグして落としたときの手前の窓口
+    static func join(_ controller: EditorWindowController, to target: ObjectIdentifier, from owner: EditorWindowController? = nil) {
         guard isGrouping, let window = controller.window else { return }
         sync()
         let id = ObjectIdentifier(controller)
-        guard let oldGroup = model.group(of: id), let target = model.neighborGroupTop(of: id, forward: forward),
-              let newGroup = model.group(of: target) else { return }
+        guard let oldGroup = model.group(of: id), let newGroup = model.group(of: target), oldGroup != newGroup else { return }
         let rest = model.recent(inGroup: oldGroup).filter { $0 != id }
         let oldFrame = frames[oldGroup] ?? window.frame
+        let newFront = front(inGroup: newGroup)
         model.join(id, toGroupOf: target)
         if rest.isEmpty { frames[oldGroup] = nil }
+        if let level = newFront?.window?.level { window.level = level }	// 「常に手前に表示」は移動先と同じ（原版 WS_EX_TOPMOST）
+        if let owner, owner !== controller {
+            // 後ろのタブを別のグループに落とした：タブだけ移す（どちらの窓口も見えているタブはそのまま。原版 bSrcIsTop が偽のとき）
+            if let newFront { model.activate(ObjectIdentifier(newFront)) }
+            model.activate(ObjectIdentifier(owner))
+            refreshAll()
+            return
+        }
         showBehind(rest.first, in: oldGroup, frame: oldFrame, below: controller)
         if let frame = frames[newGroup] ?? controllerFrame(target) { window.setFrame(frame, display: true) }
         window.makeKeyAndOrderFront(nil)

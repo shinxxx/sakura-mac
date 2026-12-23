@@ -173,6 +173,18 @@ extension EditorWindowController {
                         CommandTable.perform(code, from: textView)
                     }
                     tabBar.onContextMenu = { id in TabGroup.showTabMenu(id) }
+                    // 第 7 次全面重测（S39）
+                    tabBar.onReorder = { [weak self] id, target in
+                        if TabGroup.reorder(id, to: target) { self?.updateWindowBars() }
+                    }
+                    tabBar.onReorderEnd = { TabGroup.refreshAll() }
+                    tabBar.onDropOutside = { [weak self] id, start, end in
+                        self.map { TabGroup.drop(id, from: $0, start: start, end: end) }
+                    }
+                    tabBar.onNewFile = { [weak self] in
+                        guard let self else { return }
+                        CommandTable.perform(30101, from: textView)	// F_FILENEW
+                    }
                     tabBar.otherGroupTabs = { [weak self] in self.map { TabGroup.otherGroupTabs(for: $0) } ?? [] }
                     tabBarView = tabBar
                     container.tabBar = tabBar

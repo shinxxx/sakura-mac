@@ -31,7 +31,7 @@ final class WindowListDialog: NSObject, NSWindowDelegate {
         }
         guard let dialog = WindowListDialog() else { return nil }
         current = dialog
-        DialogRectMemory.place(dialog.window, key: "rcWindowListDialog", parent: parent)	// 第 72 步（差異表 32）
+        DialogRectMemory.place(dialog.window, key: "rcWindowListDialog", parent: parent, saveOnClose: false)	// 第 72 步（差異表 32）
         dialog.window.makeKeyAndOrderFront(nil)
         return dialog
     }
@@ -137,6 +137,8 @@ final class WindowListDialog: NSObject, NSWindowDelegate {
     }
 
     func close() {
+        // 第 7 次全面重测（S34・S65）：orderOut では willClose の通知が来ないので、ここで位置と大きさを覚える（原版 OnDestroy）
+        if window.isVisible { DialogRectMemory.save(window, key: "rcWindowListDialog") }
         window.orderOut(nil)
         if Self.current === self { Self.current = nil }
     }

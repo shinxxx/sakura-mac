@@ -2967,6 +2967,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// マウスのボタンを押している間（原版 IsMouseSelecting）：キャレットのスクロールは見えるところまで
     var mouseTracking = false
+    /// 第 7 次全面重测（S28・S29）：マウスで選ぶ単位（原版 m_bBeginWordSelect・m_bBeginLineSelect。MouseSelection.swift）
+    var mouseSelectUnit = MouseSelectUnit.character
+    /// 最初に選んだ単語・行（原版 m_sSelectBgn。ドラッグしてもここは選んだまま）
+    var mouseSelectBase = EditorRange()
     /// 第 91 步：レイアウトを変えた後の位置の復元中（原版 RestorePhysPosOfAllView の MoveCursor(…, false)）：キャレットへスクロールしない
     var suppressCaretScroll = false
 
@@ -3387,26 +3391,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if inputContext?.handleEvent(event) == true { return }
         // 第 72 步（差異表 22）：選択範囲の中を押したらドラッグ＆ドロップの元（原版 OnLBUTTONDOWN の DragSelection）
         if beginTextDragIfNeeded(event) { return }
+        let point = convert(event.locationInWindow, from: nil)
         mouseTracking = true
-        beginMouseSelection(at: convert(event.locationInWindow, from: nil), flags: event.modifierFlags)
-        mouseTracking = false
-        // 第 43 步：Grep の窓口でダブルクリックしたらタグジャンプ（共通設定「ダブルクリックでタグジャンプ」。原版 OnLBUTTONDBLCLK）
-        if event.clickCount == 2 && (isGrepMode || isOutputMode) && Ini.common.bool("bGTJW_LDBLCLK") {	// 第 63 步：アウトプットも（原版 OnLBUTTONDBLCLK）
-            selectionAnchor = nil
-            tagJump(close: false)
-        }
+        defer { mouseTracking = false }
+        // 第 7 次全面重测（S28）：ダブルクリック・トリプルクリック・クアドラプルクリック
+        if multiClick(event.clickCount, at: point, flags: event.modifierFlags) { return }
+        beginMouseSelection(at: point, flags: event.modifierFlags)
     }
 
-    /// マウスのボタンを押した位置からの選択（原版 OnLBUTTONDOWN）
-    func beginMouseSelection(at point: NSPoint, flags: NSEvent.ModifierFlags) {
-        isearchExit()	// 第 44 步：クリックでインクリメンタルサーチを抜ける（原版 OnLBUTTONDOWN）
-        if autoScroll.mode != 0 { autoScrollExit() }	// 第 55 步（原版 OnLBUTTONDOWN）
-        if hokanActive { hokanHide() }
-        window?.makeFirstResponder(self)
-        if hasMarkedText() {
-            unmarkText()
-            inputContext?.discardMarkedText()
-        }
+    /// マウスのボタンを押した位置からの選択（原版 OnLBUTTONDOWN）。selectsRow：行番号の所なら 1 行選択する
+    func beginMouseSelection(at point: NSPoint, flags: NSEvent.ModifierFlags, selectsRow: Bool = true) {
+        mouseSelectUnit = .character
+        prepareMouseDown()
         if flags.contains(.option) {
             // 矩形选择（原版 Alt+拖动）
             clearSelection()
@@ -3422,22 +3418,36 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             moveCaret(to: point)
             selectionAnchor = caret		// 拖动时从这里开始选择
             selectionAnchorLayout = caretLayoutOverride	// 第 78 步：行末より右をクリックしたら起点もそこ（選択にはならない）
-            selectClickedURL()
+            if selectsRow && point.x < textOriginX {
+                selectClickedRow(at: point)	// 第 7 次全面重测（S29）：行番号をクリックした
+            } else {
+                selectClickedURL()
+            }
         }
         needsDisplay = true
     }
 
+    /// マウスのボタンを押したときの後始末（インクリメンタルサーチ・オートスクロール・補完・変換中の文字）
+    func prepareMouseDown() {
+        isearchExit()	// 第 44 步：クリックでインクリメンタルサーチを抜ける（原版 OnLBUTTONDOWN）
+        if autoScroll.mode != 0 { autoScrollExit() }	// 第 55 步（原版 OnLBUTTONDOWN）
+        if hokanActive { hokanHide() }
+        window?.makeFirstResponder(self)
+        if hasMarkedText() {
+            unmarkText()
+            inputContext?.discardMarkedText()
+        }
+    }
+
     /// 第 72 步（差異表 24）：共通設定『編集』の「クリックでURLを選択する」（原版 OnLBUTTONDOWN の m_bSelectClickedURL）：
-    /// クリックした所が URL（URL の色の部分）なら URL 全体を選択する
+    /// クリックした所が URL なら URL 全体を選択する（第 7 次全面重测：コメント・文字列の中の URL も。原版 IsCurrentPositionURL）
     func selectClickedURL() {
         let clicks = NSApp.currentEvent.map { [.leftMouseDown, .leftMouseUp].contains($0.type) ? $0.clickCount : 1 } ?? 1
         guard clicks <= 1, Ini.common.bool("bSelectClickedURL"),
               caretLayoutOverride == nil, caret.line < document.lineCount else { return }
-        let column = caret.column
-        guard let run = document.syntaxColors(line: caret.line).first(where: { $0.color == .url && $0.from <= column && column < $0.to }) else { return }
-        selectionAnchor = EditorPosition(line: caret.line, column: run.from)
-        setCaret(EditorPosition(line: caret.line, column: run.to))
-        selectionAnchor = EditorPosition(line: caret.line, column: run.from)
+        var range = EditorRange()
+        guard document.url(at: caret, range: &range) != nil else { return }
+        setSelection(from: range.from, to: range.to)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -3448,7 +3458,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         defer { mouseTracking = false }
         autoscroll(with: event)
         let point = convert(event.locationInWindow, from: nil)
-        if isBoxSelection {
+        if mouseSelectUnit != .character {
+            extendMouseSelection(to: point)	// 第 7 次全面重测（S28・S29）：単語・行の単位で選ぶ
+        } else if isBoxSelection {
             extendingSelection = true
             moveCaret(to: point)
             extendingSelection = false
@@ -3464,7 +3476,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 视图坐标里的一点 → 光标。点在折り返した行的右边时，光标在这一行的末尾（不是下一行的开头）
-    private func moveCaret(to point: NSPoint) {
+    func moveCaret(to point: NSPoint) {
         let r = rowIndex(atY: point.y)
         let i = index(row: r, x: point.x)
         // 第 72 步（差異表 11）：フリーカーソルモードでは行末より右にも置ける（原版 MoveCursorToClientPoint。桁に合わせる）

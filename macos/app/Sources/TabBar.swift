@@ -109,6 +109,28 @@ final class TabBarView: NSView, WindowBarSizing {
     var onCloseButton: ((Int) -> Void)?
     /// 第 62 步：タブを右クリックした（原版 OnTabRButtonUp → ExecTabCommand：その窓口を手前にしてタブメニュー）
     var onContextMenu: ((ObjectIdentifier) -> Void)?
+    /// 第 7 次全面重测（S39）：タブをドラッグして並べ替えた（動かすタブ・移動先のタブ。原版 ReorderTab）
+    var onReorder: ((ObjectIdentifier, ObjectIdentifier) -> Void)?
+    /// 並べ替えのドラッグが終わった（ほかの窓口のタブバーも合わせる。原版 BroadcastRefreshToGroup）
+    var onReorderEnd: (() -> Void)?
+    /// タブを窓口の外に落とした（タブ・押した位置・離した位置。画面の座標。原版 SeparateGroup）
+    var onDropOutside: ((ObjectIdentifier, NSPoint, NSPoint) -> Void)?
+    /// タブのない所をダブルクリックした（原版 OnLButtonDblClk：新規作成）
+    var onNewFile: (() -> Void)?
+
+    /// 押しているタブ（原版 m_eDragState・m_nSrcTab・m_ptSrcCursor）
+    private struct Press {
+        let id: ObjectIdentifier
+        let start: NSPoint		// 画面の座標
+        var closing = false		// 閉じるボタンを押した
+        var dragging = false
+        var reordered = false
+        /// ドラッグを始めたときのタブの位置（幅の違うタブを入れ替えても行き来しないように。原版 m_nTabBorderArray）
+        var rects: [NSRect] = []
+    }
+    private var press: Press?
+    /// 前に押したのがタブのない所（ダブルクリックは 2 回ともタブのない所のときだけ）
+    private var pressedEmpty = false
     private let listButton = NSButton()
     private let closeButton = NSButton()
 
@@ -328,16 +350,73 @@ final class TabBarView: NSView, WindowBarSizing {
             if let index = tabIndex(at: point), index < tabs.count { onContextMenu?(tabs[index].id) }
             return
         }
+        press = nil
+        let wasEmpty = pressedEmpty
+        pressedEmpty = false
         guard let index = tabIndex(at: point), index < tabs.count else {
-            super.mouseDown(with: event)
+            pressedEmpty = true
+            if event.clickCount == 2 && wasEmpty { onNewFile?() }
             return
         }
+        // 窓口の切り替え・閉じるのは離したとき（原版 OnTabLButtonUp。ドラッグなら並べ替え）
         let tab = tabs[index]
-        if showsCloseButton(selected: tab.id == selectedID, hover: true), closeRect(in: tabRects[index]).contains(point) {
-            onClose?(tab.id)
-            return
+        press = Press(id: tab.id, start: screenPoint(event),
+                      closing: showsCloseButton(selected: tab.id == selectedID, hover: true) && closeRect(in: tabRects[index]).contains(point))
+    }
+
+    private func screenPoint(_ event: NSEvent) -> NSPoint {
+        window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+    }
+
+    /// ドラッグ：タブの上なら、その位置へすぐに動かす（原版 OnTabMouseMove の DRAG_DRAG）
+    override func mouseDragged(with event: NSEvent) {
+        guard var press, !press.closing else { return }
+        let screen = screenPoint(event)
+        if !press.dragging {
+            guard abs(screen.x - press.start.x) >= 4 || abs(screen.y - press.start.y) >= 4 else { return }
+            press.dragging = true
+            press.rects = tabRects
         }
-        onSelect?(tab.id)
+        let point = convert(event.locationInWindow, from: nil)
+        if let source = tabs.firstIndex(where: { $0.id == press.id }), let target = dropIndex(at: point, rects: press.rects) {
+            NSCursor.arrow.set()
+            if source != target {
+                press.reordered = true
+                onReorder?(press.id, tabs[target].id)
+            }
+        } else {
+            NSCursor.operationNotAllowed.set()
+        }
+        self.press = press
+    }
+
+    /// ドラッグの移動先（最後のタブより右は最後のタブ）。タブバーの外は nil
+    private func dropIndex(at point: NSPoint, rects: [NSRect]) -> Int? {
+        guard !tabs.isEmpty, bounds.contains(point) else { return nil }
+        if settings.multiLine {
+            if let index = rects.firstIndex(where: { $0.contains(point) }), index < tabs.count { return index }
+            guard let last = rects.last, point.y >= last.minY, point.x >= last.maxX else { return nil }
+            return tabs.count - 1
+        }
+        return min(rects.firstIndex { point.x < $0.maxX } ?? tabs.count - 1, tabs.count - 1)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let press else { return super.mouseUp(with: event) }
+        self.press = nil
+        let point = convert(event.locationInWindow, from: nil)
+        let index = tabIndex(at: point).flatMap { $0 < tabs.count ? $0 : nil }
+        if press.dragging {
+            NSCursor.arrow.set()
+            if press.reordered { onReorderEnd?() }
+            if !bounds.contains(point) { onDropOutside?(press.id, press.start, screenPoint(event)) }
+        } else if let index, tabs[index].id == press.id {
+            if !press.closing {
+                onSelect?(press.id)
+            } else if closeRect(in: tabRects[index]).contains(point) {
+                onClose?(press.id)
+            }
+        }
     }
 
     override func otherMouseDown(with event: NSEvent) {

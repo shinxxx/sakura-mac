@@ -283,6 +283,10 @@ final class FileTreeTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(view.outlinePanel).outlineType, .fileTree)
         XCTAssertEqual(OutlineWindowController.redrawType(.fileTree), .fileTree)
         XCTAssertEqual(OutlineWindowController.redrawType(.cpp), .default)
+        // 第 7 次全面重测（S52）：ファイルを開いた・開き直した後の再解析でもファイルツリーのまま（原版 Refresh）
+        view.refreshOutline()
+        XCTAssertEqual(try XCTUnwrap(view.outlinePanel).outlineType, .fileTree)
+        XCTAssertEqual(labels(try XCTUnwrap(view.outlinePanel).treeView), ["New"])
     }
 
     // MARK: - ファイルツリー設定（原版 CDlgFileTree）

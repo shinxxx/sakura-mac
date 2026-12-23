@@ -202,6 +202,29 @@ TEST_F(MacSearchTest, WordAtCaret)
 	EXPECT_FALSE(m_doc->WordRangeAt(Position{ 5, 0 }));
 }
 
+// 第 7 次全面重测（S28）：ダブルクリックで開く URL（原版 IsCurrentPositionURL・OnLBUTTONDBLCLK）
+TEST_F(MacSearchTest, UrlAtCaret)
+{
+	SetText(u"see https://example.com/a now\n"
+			u"// ttp://example.com/b, tp://example.com/c\n"
+			u"mail to someone@example.com\n"
+			u"xhttp://example.com/\n");
+	Text open;
+	EXPECT_EQ(R(0, 4, 0, 25), m_doc->UrlRangeAt(Position{ 0, 4 }, &open));
+	EXPECT_EQ(u"https://example.com/a", open);
+	EXPECT_EQ(R(0, 4, 0, 25), m_doc->UrlRangeAt(Position{ 0, 24 }));
+	EXPECT_FALSE(m_doc->UrlRangeAt(Position{ 0, 25 })) << "URL のすぐ後ろ";
+	EXPECT_FALSE(m_doc->UrlRangeAt(Position{ 0, 3 }));
+	EXPECT_TRUE(m_doc->UrlRangeAt(Position{ 1, 5 }, &open));
+	EXPECT_EQ(0u, open.find(u"http://example.com/b"));
+	EXPECT_TRUE(m_doc->UrlRangeAt(Position{ 1, 30 }, &open));
+	EXPECT_EQ(u"http://example.com/c", open);
+	EXPECT_EQ(R(2, 8, 2, 27), m_doc->UrlRangeAt(Position{ 2, 12 }, &open));
+	EXPECT_EQ(u"mailto:someone@example.com", open);
+	EXPECT_FALSE(m_doc->UrlRangeAt(Position{ 3, 3 })) << "単語の途中からは URL ではない";
+	EXPECT_FALSE(m_doc->UrlRangeAt(Position{ 9, 0 }));
+}
+
 // ---------------------------------------------------------------------------
 // 置換
 // ---------------------------------------------------------------------------

@@ -274,6 +274,9 @@ final class SakuraDocument: NSDocument {
                     BookmarkStore.shared.pruneToRecentFiles()
                 }
                 completionHandler(error)
+                // 第 7 次全面重测（S17）：名前を付けて保存した後も「開いた後」の自動実行マクロ（原版 CDocFileOperation::FileSaveAs。
+                // 上書き保存では実行しない）。保存してから閉じたときは、もう窓口がないので実行しない
+                if error == nil && saveOperation == .saveAsOperation { runOpenedMacro() }
             }
         }
     }
@@ -719,6 +722,7 @@ final class SakuraDocument: NSDocument {
     private var ranOpenedMacro = false
 
     override func showWindows() {
+        if !ranOpenedMacro { editorWindowController?.inheritTopMost() }	// 第 7 次全面重测（S37）
         super.showWindows()
         // 第 45 步：新規／開いた後の自動実行マクロ（原版 CNormalProcess・CDocFileOperation → RunAutoMacro(nMacroOnOpened)）
         if !ranOpenedMacro, let view = (windowControllers.first as? EditorWindowController)?.textView {

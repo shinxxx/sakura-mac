@@ -93,6 +93,7 @@ extension SakuraDocument {
             return
         }
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        editor.unwritable = Self.isUnwritable(url.path)	// 第 7 次全面重测（S7）：権限が変わっていたら
         // 第 46 步：更新の監視。読み込むと更新監視方法は既定に戻る（原版 CLoadAgent::OnLoad → CEditDoc::InitDoc）
         fileSafety.watchUpdate = .query
         fileSafety.storeFileTime(url)
@@ -103,6 +104,7 @@ extension SakuraDocument {
         if result == .lostSome {
             showLostSomeMessage()
         }
+        runOpenedMacro()
     }
 
     // MARK: - 閉じて(無題)、閉じて開く
@@ -220,6 +222,10 @@ extension SakuraDocument {
         addToRecent()		// ファイルを閉じるときのMRU登録
         editor.closeToUntitled()
         isOutputMode = false	// 第 63 步：アウトプットウィンドウで「閉じて(無題)」すると普通の窓口（原版 CEditDoc::InitDoc）
+        // 第 7 次全面重测（S8）：Grep の結果の窓口も（原版 CEditDoc::InitDoc の m_bGrepMode = false）。以前はタイトルが検索した語のままだった
+        isGrepMode = false
+        grepKey = ""
+        editor.unwritable = false	// 第 7 次全面重测（S7）：原版 CDocLocker（ファイルがない）
         fileURL = nil
         loadedInPlaceURL = nil
         fileModificationDate = nil
@@ -277,6 +283,7 @@ extension SakuraDocument {
         }
         fileURL = url
         loadedInPlaceURL = url
+        editor.unwritable = Self.isUnwritable(path)	// 第 7 次全面重测（S7）：タイトルの「(上書き禁止)」（原版 CDocLocker::CheckWritable）
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
         fileSafety.storeFileTime(url)	// 第 46 步：更新の監視
         BookmarkStore.shared.remember(url)
@@ -292,6 +299,14 @@ extension SakuraDocument {
         }
         contentDidChange()
         if result == .lostSome { showLostSomeMessage() }
+        runOpenedMacro()
+    }
+
+    /// 開いた後の自動実行マクロ（原版 CDocFileOperation::FileLoad・ReloadCurrentFile・FileSaveAs → RunAutoMacro(nMacroOnOpened)）。
+    /// 第 7 次全面重测（S17）：同じ窓口に読んだとき・開き直したとき・名前を付けて保存したときも実行する（以前は窓口を作ったときだけだった）
+    func runOpenedMacro() {
+        guard let view = editorWindowController?.textView, view.window != nil else { return }
+        MacroCommands.runAuto("nMacroOnOpened", view: view)
     }
 
     // MARK: - 保存

@@ -896,9 +896,10 @@ enum OutlineLayoutMode {
 }
 
 extension EditorTextView {
-    /// 再解析の種別（原版 GetOutlineTypeRedraw：ブックマーク一覧か、アウトライン解析か）
+    /// 再解析の種別（原版 GetOutlineTypeRedraw：ブックマーク一覧・ファイルツリーはそのまま、ほかはアウトライン解析。
+    /// 第 7 次全面重测（S52）：以前はファイルツリーがアウトライン解析に変わってしまっていた）
     private func redrawType(_ type: Int) -> OutlineType {
-        type == OutlineType.bookmark.rawValue ? .bookmark : .default
+        OutlineWindowController.redrawType(OutlineType(rawValue: type) ?? .default)
     }
 
     /// 今の設定に合わせてアウトラインを配置し直す（原版 ChangeLayout）。解析したら true

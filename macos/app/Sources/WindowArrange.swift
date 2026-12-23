@@ -101,6 +101,11 @@ enum WindowArrange {
     static func workArea(for window: NSWindow?) -> NSRect {
         (window?.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
     }
+
+    /// その点のある画面の作業領域（原版 GetMonitorWorkRect）
+    static func workArea(at point: NSPoint) -> NSRect {
+        NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) }?.visibleFrame ?? workArea(for: nil)
+    }
 }
 
 extension EditorWindowController {
@@ -149,6 +154,14 @@ extension EditorWindowController {
     // MARK: - 常に手前に表示（原版 CEditWnd::WindowTopMost）
 
     var isTopMost: Bool { window?.level == .floating }
+
+    /// 第 7 次全面重测（S37）：新しい窓口は、同じグループの今の先頭の窓口の「常に手前に表示」を引き継ぐ
+    /// （原版 CEditWnd::Create：m_bDispTabWnd && !m_bDispTabWndMultiWin のとき）
+    func inheritTopMost() {
+        guard TabGroup.isGrouping, let window, let group = TabGroup.group(of: self),
+              let top = TabGroup.controllers(TabGroup.model.recent(inGroup: group)).first(where: { $0 !== self }) else { return }
+        window.level = top.isTopMost ? .floating : .normal
+    }
 
     /// top：0 切り替え、1 手前に表示、2 解除、ほかは何もしない
     func setTopMost(_ top: Int) {

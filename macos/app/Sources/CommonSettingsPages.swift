@@ -657,6 +657,10 @@ final class FileNamePage: CommonSettingsPageLogic {
             rows.remove(at: index)
             listView.setRows(rows)
             listView.select(index)
+            // 第 7 次全面重测（S61）：入力欄を次に選んだ項目の内容にする（行の番号が同じなので selectionChanged は写さない。
+            // 写さないと、続けて「更新」を押したとき、次の項目が削除した項目の内容になってしまう）
+            lastPosition = -1
+            selectionChanged(page)
         case idc("BUTTON_FNAME_TOP"):	// 先頭
             move(page, listView, index, 0)
         case idc("BUTTON_FNAME_UP"):	// 上へ

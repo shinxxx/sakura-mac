@@ -126,7 +126,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func activateWindow(offset: Int) {
         let windows = Self.editorWindows()
         guard windows.count > 1 else { return }
-        let current = windows.firstIndex { $0 === NSApp.mainWindow } ?? 0
+        // ヘルプなどが手前のときは、いちばん手前の編集の窓口から数える
+        let front = NSApp.mainWindow.flatMap { main in windows.first { $0 === main } }
+            ?? NSApp.orderedWindows.first { window in windows.contains { $0 === window } }
+        let current = windows.firstIndex { $0 === front } ?? 0
         let next = (current + offset + windows.count) % windows.count
         windows[next].makeKeyAndOrderFront(nil)
     }
