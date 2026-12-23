@@ -962,7 +962,8 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     /// 第 7 次全面重测（S60）：LVS_LIST の一覧で矢印・Home・End・Page Up・Page Down の選択の移動
     /// （ほかの一覧は NSTableView が動かす）。処理したら true
     private func moveSelection(_ key: NSEvent.SpecialKey) -> Bool {
-        guard isMultiColumn else { return false }
+        let moves: [NSEvent.SpecialKey] = [.upArrow, .downArrow, .leftArrow, .rightArrow, .home, .end, .pageUp, .pageDown]
+        guard isMultiColumn, moves.contains(key) else { return false }
         guard !rows.isEmpty else { return true }
         let last = rows.count - 1
         guard multiSelected >= 0 else {

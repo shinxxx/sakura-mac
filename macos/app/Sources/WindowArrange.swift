@@ -438,6 +438,13 @@ enum DialogRectMemory {
         return true
     }
 
+    /// 「ウィンドウ一覧」「履歴の管理」を出したまま終了するとき（原版は終了のときも OnDestroy で覚える）
+    static func saveOpenDialogs() {
+        for (window, key) in [(WindowListDialog.current?.window, "rcWindowListDialog"), (FavoriteDialog.current?.window, "rcFavoriteDialog")] {
+            if let window, window.isVisible { save(window, key: key) }
+        }
+    }
+
     static func save(_ window: NSWindow, key: String) {
         let frame = window.frame
         let p = WindowPosMemory.windowsPoint(of: NSPoint(x: frame.minX, y: frame.maxY))

@@ -402,6 +402,9 @@ TEST_F(GrepCommandLineTest, DecomposedFileName)
 	EXPECT_EQ(1u, Grep(u"hit", u"か\u3099*.txt", u"X"));
 	EXPECT_EQ(0u, Grep(u"hit", u"かく*.txt", u"X"));
 	EXPECT_EQ(0u, Grep(u"hit", u"*.txt;!*が*", u"X")) << "除外のパターンも";
+	EXPECT_EQ(u"\uFA19が.txt", ComposeFileName(u"\uFA19か\u3099.txt")) << "CJK 互換漢字はそのまま";
+	EXPECT_TRUE(PathMatchSpecW(u"\uFA19か\u3099.txt", u"\uFA19*.txt"));
+	EXPECT_EQ(u"가각", ComposeFileName(u"\u1100\u1161\u1100\u1161\u11A8")) << "ハングル";
 }
 
 //! P: 行単位で数える

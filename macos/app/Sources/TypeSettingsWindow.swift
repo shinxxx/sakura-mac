@@ -77,6 +77,26 @@ final class TypeSettingsWindowController: PropSheetWindowController {
         controller.showWindow(nil)
     }
 
+    /// 強調キーワードのセットを変えた（共通設定か、except のタイプの窓口から）：sakura.ini の各タイプの番号はもう直してあるので、
+    /// 開いているほかのタイプの窓口が読んである番号も同じように直す（直さないと OK で古い番号を書き戻す）
+    static func keywordSetsDidChange(removed: [Int], except typeIndex: Int?) {
+        func adjust(_ value: Int) -> Int { removed.reduce(value) { KeywordSettingsPage.renumber($0, removing: $1) } }
+        for controller in open where controller.typeIndex != typeIndex {
+            controller.values.rebase("nInts") { text in
+                var ints = text.split(separator: ",").map { Int($0.trimmingCharacters(in: .whitespaces)) ?? 0 }
+                guard ints.count == 12 else { return text }
+                for item in [TypeInts.keywordSet1, .keywordSet2] { ints[item.rawValue] = adjust(ints[item.rawValue]) }
+                return ints.map(String.init).joined(separator: ",")
+            }
+            for i in 3...10 {
+                controller.values.rebase("nKeywordSelect\(i)") { Int($0.trimmingCharacters(in: .whitespaces)).map { String(adjust($0)) } ?? $0 }
+            }
+            for (page, logic) in controller.loadedPages {
+                (logic as? TypeColorPage)?.keywordSetsDidChange(removed: removed, page)
+            }
+        }
+    }
+
     override func pageDidShow(_ index: Int) {
         Self.lastPage = index
     }

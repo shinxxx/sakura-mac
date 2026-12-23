@@ -31,7 +31,8 @@ extension EditorTextView {
 
     /// 画像を置く枠（原版 DrawBackImage）。area は文字の領域（画面に見えている部分）、scroll は横・縦のスクロール量（点）
     static func backgroundImageOrigins(area: NSRect, imageSize: NSSize, position: Int, offset: NSPoint,
-                                       repeatX: Bool, repeatY: Bool, scrollX: Bool, scrollY: Bool, scroll: NSPoint) -> [NSPoint] {
+                                       repeatX: Bool, repeatY: Bool, scrollX: Bool, scrollY: Bool, scroll: NSPoint,
+                                       tileX: Int = 1, tileY: Int = 1) -> [NSPoint] {
         let w = max(1, imageSize.width), h = max(1, imageSize.height)
         var left: CGFloat, top: CGFloat
         switch position {
@@ -52,17 +53,43 @@ extension EditorTextView {
         // 繰り返すときは領域の左上より前から並べる
         if repeatX && left > area.minX { left = area.minX + (left - area.minX).truncatingRemainder(dividingBy: w) - w }
         if repeatY && top > area.minY { top = area.minY + (top - area.minY).truncatingRemainder(dividingBy: h) - h }
+        let stepX = w * CGFloat(tileX), stepY = h * CGFloat(tileY)
         var result: [NSPoint] = []
         var y = top
         repeat {
             var x = left
             repeat {
-                if x + w > area.minX && y + h > area.minY { result.append(NSPoint(x: x, y: y)) }
-                x += w
+                if x + stepX > area.minX && y + stepY > area.minY { result.append(NSPoint(x: x, y: y)) }
+                x += stepX
             } while repeatX && x < area.maxX
-            y += h
+            y += stepY
         } while repeatY && y < area.maxY
         return result
+    }
+
+    /// 小さい画像を繰り返すときの枚数：256 点くらいまでまとめた 1 枚にして、描く回数を減らす
+    /// （1×1 の画像では 1 回描くのに数十万枚になり、キーを押すたびに数秒止まった）
+    static func backgroundTileCount(_ length: CGFloat, repeats: Bool) -> Int {
+        repeats && length > 0 && length < 128 ? Int((256 / max(1, length)).rounded(.up)) : 1
+    }
+
+    private static var tileCache: (image: NSImage, x: Int, y: Int, tile: NSImage)?
+
+    static func backgroundTile(_ image: NSImage, x: Int, y: Int) -> NSImage {
+        if x == 1 && y == 1 { return image }
+        if let cache = tileCache, cache.image === image, cache.x == x, cache.y == y { return cache.tile }
+        let w = max(1, image.size.width), h = max(1, image.size.height), size = image.size
+        let tile = NSImage(size: NSSize(width: w * CGFloat(x), height: h * CGFloat(y)), flipped: true) { _ in
+            for row in 0..<y {
+                for column in 0..<x {
+                    image.draw(in: NSRect(origin: NSPoint(x: CGFloat(column) * w, y: CGFloat(row) * h), size: size),
+                               from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
+                }
+            }
+            return true
+        }
+        tileCache = (image, x, y, tile)
+        return tile
     }
 
     /// 背景画像を描く（文字の背景色で塗った後）
@@ -71,20 +98,22 @@ extension EditorTextView {
         let visible = visibleRect
         let area = NSRect(x: visible.minX + textOriginX, y: visible.minY, width: max(0, visible.width - textOriginX), height: visible.height)
         guard area.width > 0, area.height > 0 else { return }
-        let size = image.size
+        let tileX = Self.backgroundTileCount(image.size.width, repeats: settings.backgroundImageRepeatX)
+        let tileY = Self.backgroundTileCount(image.size.height, repeats: settings.backgroundImageRepeatY)
+        let tile = Self.backgroundTile(image, x: tileX, y: tileY), size = tile.size
         let origins = Self.backgroundImageOrigins(
-            area: area, imageSize: size, position: settings.backgroundImagePosition,
+            area: area, imageSize: image.size, position: settings.backgroundImagePosition,
             offset: NSPoint(x: settings.backgroundImageOffsetX, y: settings.backgroundImageOffsetY),
             repeatX: settings.backgroundImageRepeatX, repeatY: settings.backgroundImageRepeatY,
             scrollX: settings.backgroundImageScrollX, scrollY: settings.backgroundImageScrollY,
-            scroll: NSPoint(x: visible.minX, y: visible.minY))
+            scroll: NSPoint(x: visible.minX, y: visible.minY), tileX: tileX, tileY: tileY)
         let fraction = CGFloat(max(0, min(255, settings.backgroundImageOpacity))) / 255
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect: area.intersection(dirtyRect)).addClip()
         for origin in origins {
             let rect = NSRect(origin: origin, size: size)
             guard rect.intersects(dirtyRect) else { continue }
-            image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: fraction, respectFlipped: true, hints: nil)
+            tile.draw(in: rect, from: .zero, operation: .sourceOver, fraction: fraction, respectFlipped: true, hints: nil)
         }
         NSGraphicsContext.restoreGraphicsState()
     }

@@ -273,6 +273,11 @@ final class TabGroupTests: XCTestCase {
             close()
             let again = try show()
             XCTAssertEqual(again.frame, moved, key)
+            // 出したまま終了しても覚える
+            again.setFrameOrigin(NSPoint(x: visible.minX + 70, y: visible.minY + 90))
+            let last = DialogRectMemory.rect(key)
+            DialogRectMemory.saveOpenDialogs()
+            XCTAssertEqual(DialogRectMemory.rect(key)?.left, (last?.left ?? 0) + 30, key)
             close()
         }
     }

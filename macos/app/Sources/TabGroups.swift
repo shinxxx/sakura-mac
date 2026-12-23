@@ -254,6 +254,11 @@ enum TabGroup {
         guard let controller = controller(id), let window = controller.window else { return }
         if isGrouping, let group = group(of: controller), let frame = frames[group] ?? NSApp.keyWindow?.frame {
             window.setFrame(frame, display: false)
+            // 今見えている窓口のタブバーと同じ位置に
+            if let front = NSApp.orderedWindows.lazy.compactMap({ $0.windowController as? EditorWindowController })
+                .first(where: { self.group(of: $0) == group }), let bar = front.tabBarView {
+                controller.tabBarView?.adoptScroll(from: bar)
+            }
         }
         window.makeKeyAndOrderFront(nil)
     }

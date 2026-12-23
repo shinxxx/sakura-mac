@@ -58,6 +58,8 @@ final class CommonSettingsValues {
     let defaultSection: String
     /// 上次 apply 写的节（第 40 步：強調キーワード・タイプ別設定变了时各文档重新排版）
     private(set) var appliedSections: Set<String> = []
+    /// 強調キーワードのページで削除したセットの番号（削除した順。その時点での番号）
+    var removedKeywordSets: [Int] = []
     private var original: [Item: String] = [:]
     private var current: [Item: String] = [:]
     private var order: [Item] = []
@@ -103,6 +105,13 @@ final class CommonSettingsValues {
 
     func set(_ value: Bool, _ key: String, section: String? = nil) {
         set(value ? 1 : 0, key, section: section)
+    }
+
+    /// ほかの窓口が sakura.ini の値を書き換えたとき：読んである値（元の値と編集中の値）も同じように直す
+    func rebase(_ key: String, _ transform: (String) -> String) {
+        let item = Item(section: defaultSection, key: key)
+        if let value = original[item] { original[item] = transform(value) }
+        if let value = current[item] { current[item] = transform(value) }
     }
 
     /// 与打开时不同的项，按改的顺序
@@ -289,6 +298,14 @@ class PropSheetWindowController: NSWindowController, NSWindowDelegate, NSTableVi
         }
         pages[index] = page
         return page
+    }
+
+    /// もう作ってあるページとその処理
+    var loadedPages: [(page: PropPage, logic: CommonSettingsPageLogic)] {
+        zip(pages, logics).compactMap { page, logic in
+            guard let page, let logic else { return nil }
+            return (page, logic)
+        }
     }
 
     /// 页的名字（原版的标签）
@@ -486,6 +503,7 @@ final class CommonSettingsWindowController: PropSheetWindowController {
         }
         // 強調キーワード（とそれを使うタイプ別設定）が変わった：全部の文書を新しい設定で（原版 F_REDRAW）
         if values.appliedSections.contains(where: { $0 == "KeyWords" || $0.hasPrefix("Types(") }) {
+            TypeSettingsWindowController.keywordSetsDidChange(removed: values.removedKeywordSets, except: nil)
             NotificationCenter.default.post(name: TypeSettingsWindowController.didChangeNotification, object: nil, userInfo: ["index": -1])
         }
     }

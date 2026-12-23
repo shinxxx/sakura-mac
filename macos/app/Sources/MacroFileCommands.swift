@@ -237,7 +237,10 @@ extension SakuraDocument {
             // 第 7 次全面重测（S46）：確認に答えるまで・大きいファイルを書いている間はいつまでも待つ
             // （以前は 60 秒で失敗とみなして、保存のダイアログがもう一つ出た）
             if isWaitingForAnswer { deadline = Date().addingTimeInterval(timeout) }
+            // 「マクロ実行中・・・」の窓口がモーダルで出ていると、確認のシートを押せない
+            if hasSheet { JSMacroRunner.suspendCancelPanel() }
         }
+        JSMacroRunner.resumeCancelPanel()
         macroSaveSettings = nil
         return saveError
     }
@@ -249,8 +252,11 @@ extension SakuraDocument {
 
     /// この文書の確認のシートかダイアログが出ている・長い処理の途中
     var isWaitingForAnswer: Bool {
-        NSApp.modalWindow != nil || windowControllers.contains { $0.window?.attachedSheet != nil } || !LongOperationProgress.active.isEmpty
+        let modal = NSApp.modalWindow
+        return (modal != nil && modal !== JSMacroRunner.cancelPanelWindow) || hasSheet || !LongOperationProgress.active.isEmpty
     }
+
+    private var hasSheet: Bool { windowControllers.contains { $0.window?.attachedSheet != nil } }
 }
 
 extension MacroHost {

@@ -253,6 +253,13 @@ final class TabBarView: NSView, WindowBarSizing {
     /// 第 7 次全面重测（S55）：一段で入りきらないとき、左へずらした量（原版 SysTabControl32 は選んだタブが見えるまでずらす）
     private(set) var scrollOffset: CGFloat = 0
 
+    /// まとめているほかの窓口のタブバーと同じだけずらす（タブを押して窓口が替わったとき、タブが動いて見えないように）
+    func adoptScroll(from other: TabBarView) {
+        guard other !== self, scrollOffset != other.scrollOffset else { return }
+        scrollOffset = other.scrollOffset
+        relayout()
+    }
+
     /// 選んでいるタブが見えるだけずらす。並べ替えのドラッグの間は動かさない
     private func scrollRects(_ rects: [NSRect]) -> [NSRect] {
         guard !settings.multiLine, let last = rects.last else {
@@ -408,6 +415,7 @@ final class TabBarView: NSView, WindowBarSizing {
             NSCursor.arrow.set()
             if source != target {
                 press.reordered = true
+                self.press = press	// 並べ替えで配置し直すときに、ドラッグ中だとわかるように先に入れる
                 onReorder?(press.id, tabs[target].id)
             }
         } else {
@@ -435,6 +443,7 @@ final class TabBarView: NSView, WindowBarSizing {
         if press.dragging {
             NSCursor.arrow.set()
             if press.reordered { onReorderEnd?() }
+            relayout()	// ドラッグの間はずらさなかったので、選んでいるタブが見えるように
             if !bounds.contains(point) { onDropOutside?(press.id, press.start, screenPoint(event)) }
         } else if let index, tabs[index].id == press.id {
             if !press.closing {

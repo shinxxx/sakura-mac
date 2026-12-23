@@ -391,17 +391,36 @@ std::u16string ComposeFileName(std::u16string_view name)
 {
 	std::u16string result(name);
 #if defined(__APPLE__)
-	const bool combining = std::any_of(name.begin(), name.end(), [](char16_t c) {
+	const auto combining = [](char16_t c) {
 		return (0x0300 <= c && c <= 0x036F) || c == 0x3099 || c == 0x309A || (0x1100 <= c && c <= 0x11FF);
-	});
-	if (!combining) return result;
-	CFMutableStringRef s = CFStringCreateMutable(nullptr, 0);
-	if (!s) return result;
-	CFStringAppendCharacters(s, reinterpret_cast<const UniChar*>(name.data()), CFIndex(name.size()));
-	CFStringNormalize(s, kCFStringNormalizationFormC);
-	result.resize(size_t(CFStringGetLength(s)));
-	CFStringGetCharacters(s, CFRangeMake(0, CFIndex(result.size())), reinterpret_cast<UniChar*>(result.data()));
-	CFRelease(s);
+	};
+	if (std::none_of(name.begin(), name.end(), combining)) return result;
+	// 只合成「基本字符＋组合字符」的部分：NFC 还会把 CJK 兼容汉字（U+FA19 等）换成别的字，不能整个名字一起做
+	result.clear();
+	for (size_t i = 0; i < name.size();) {
+		if (!combining(name[i])) {
+			result += name[i++];
+			continue;
+		}
+		size_t end = i;
+		while (end < name.size() && combining(name[end])) ++end;
+		std::u16string part;
+		if (!result.empty()) {	// 前面的基本字符（可能是代理对）
+			const size_t n = result.size() >= 2 && (result.back() & 0xFC00) == 0xDC00 ? 2 : 1;
+			part = result.substr(result.size() - n);
+			result.resize(result.size() - n);
+		}
+		part += name.substr(i, end - i);
+		if (CFMutableStringRef s = CFStringCreateMutable(nullptr, 0)) {
+			CFStringAppendCharacters(s, reinterpret_cast<const UniChar*>(part.data()), CFIndex(part.size()));
+			CFStringNormalize(s, kCFStringNormalizationFormC);
+			part.resize(size_t(CFStringGetLength(s)));
+			CFStringGetCharacters(s, CFRangeMake(0, CFIndex(part.size())), reinterpret_cast<UniChar*>(part.data()));
+			CFRelease(s);
+		}
+		result += part;
+		i = end;
+	}
 #endif
 	return result;
 }

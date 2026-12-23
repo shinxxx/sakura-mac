@@ -434,6 +434,100 @@ final class FullRetest7Tests: XCTestCase {
         XCTAssertEqual(bar.tabRects[0].minX, TabBarView.marginLeft)
     }
 
+    /// 押したタブの窓口に替わっても、タブは同じ所にある。ドラッグの間は動かさず、放したら選んだタブが見える
+    func testTabScrollIsKept() throws {
+        let objects = (0..<20).map { _ in NSObject() }
+        let tabs = objects.enumerated().map { TabBarView.Tab(id: ObjectIdentifier($1), title: "document\($0).txt", toolTip: "", path: "") }
+        func bar(_ selected: Int) -> TabBarView {
+            let bar = TabBarView(settings: TabBarView.Settings())
+            bar.frame = NSRect(x: 0, y: 0, width: 600, height: 24)
+            bar.setTabs(tabs, selected: tabs[selected].id)
+            return bar
+        }
+        let front = bar(19)
+        let visible = try XCTUnwrap(front.tabRects.firstIndex { $0.minX >= TabBarView.marginLeft })
+        let other = bar(visible)
+        XCTAssertNotEqual(other.tabRects[visible].minX, front.tabRects[visible].minX)
+        other.adoptScroll(from: front)
+        XCTAssertEqual(other.tabRects[visible], front.tabRects[visible])
+
+        // 右端で切れているタブの上へ、最初の 1 回の mouseDragged で動かす
+        let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 600, height: 24), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let drag = bar(0)
+        window.contentView?.addSubview(drag)
+        let area = TabBarView.marginLeft...(drag.bounds.width - TabBarView.marginRight)
+        let clipped = try XCTUnwrap(drag.tabRects.firstIndex { $0.maxX > area.upperBound })
+        try XCTSkipIf(drag.tabRects[clipped].minX + 2 > area.upperBound)
+        var order = tabs
+        drag.setTabs(order, selected: tabs[clipped - 1].id)
+        XCTAssertEqual(drag.scrollOffset, 0)
+        drag.onReorder = { source, target in
+            let from = order.firstIndex { $0.id == source }!, to = order.firstIndex { $0.id == target }!
+            order.insert(order.remove(at: from), at: to)
+            drag.setTabs(order, selected: source)
+        }
+        func event(_ type: NSEvent.EventType, _ x: CGFloat) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: drag.convert(NSPoint(x: x, y: 12), to: nil), modifierFlags: [], timestamp: 0,
+                                             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        drag.mouseDown(with: try event(.leftMouseDown, drag.tabRects[clipped - 1].midX))
+        drag.mouseDragged(with: try event(.leftMouseDragged, drag.tabRects[clipped].minX + 1))
+        XCTAssertEqual(order[clipped].id, tabs[clipped - 1].id, "1 つ右へ")
+        XCTAssertEqual(drag.scrollOffset, 0, "ドラッグの間は動かさない")
+        drag.mouseUp(with: try event(.leftMouseUp, drag.tabRects[clipped].minX + 1))
+        XCTAssertGreaterThan(drag.scrollOffset, 0, "放したら選んだタブが見える")
+        XCTAssertLessThanOrEqual(drag.tabRects[clipped].maxX, area.upperBound)
+    }
+
+    // MARK: - S77：小さい背景画像の繰り返し
+
+    /// まとめて描いても、並べる位置は 1 枚ずつのときと同じ。描く回数は少ない
+    func testSmallBackgroundImageTiles() throws {
+        let area = NSRect(x: 30, y: 10, width: 1500, height: 900)
+        XCTAssertEqual(EditorTextView.backgroundTileCount(1, repeats: true), 256)
+        XCTAssertEqual(EditorTextView.backgroundTileCount(7, repeats: false), 1)
+        XCTAssertEqual(EditorTextView.backgroundTileCount(200, repeats: true), 1)
+        for size in [NSSize(width: 1, height: 1), NSSize(width: 7, height: 13)] {
+            let x = EditorTextView.backgroundTileCount(size.width, repeats: true), y = EditorTextView.backgroundTileCount(size.height, repeats: true)
+            for position in 0...8 {
+                func origins(_ x: Int, _ y: Int) -> [NSPoint] {
+                    EditorTextView.backgroundImageOrigins(area: area, imageSize: size, position: position, offset: NSPoint(x: 3, y: 2), repeatX: true, repeatY: true,
+                                                          scrollX: true, scrollY: true, scroll: NSPoint(x: 5, y: 40), tileX: x, tileY: y)
+                }
+                let tiles = origins(x, y), first = try XCTUnwrap(origins(1, 1).first), tile = try XCTUnwrap(tiles.first)
+                XCTAssertLessThan(tiles.count, 60)
+                XCTAssertEqual((first.x - tile.x).truncatingRemainder(dividingBy: size.width), 0, "\(size) \(position)")
+                XCTAssertEqual((first.y - tile.y).truncatingRemainder(dividingBy: size.height), 0, "\(size) \(position)")
+                XCTAssertLessThanOrEqual(tile.x, area.minX)
+                XCTAssertLessThanOrEqual(tile.y, area.minY)
+                XCTAssertGreaterThanOrEqual(tiles.map(\.x).max()! + size.width * CGFloat(x), area.maxX)
+                XCTAssertGreaterThanOrEqual(tiles.map(\.y).max()! + size.height * CGFloat(y), area.maxY)
+            }
+        }
+        // 上が赤・下が青の 2×2 の画像：まとめた 1 枚も同じ向き
+        func bitmap(_ image: NSImage) throws -> NSBitmapImageRep {
+            let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(image.size.width), pixelsHigh: Int(image.size.height), bitsPerSample: 8,
+                                                     samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            image.draw(in: NSRect(origin: .zero, size: image.size))
+            NSGraphicsContext.restoreGraphicsState()
+            return rep
+        }
+        let image = NSImage(size: NSSize(width: 2, height: 2), flipped: true) { _ in
+            NSColor.red.setFill(); NSRect(x: 0, y: 0, width: 2, height: 1).fill()
+            NSColor.blue.setFill(); NSRect(x: 0, y: 1, width: 2, height: 1).fill()
+            return true
+        }
+        let one = try bitmap(image), many = try bitmap(EditorTextView.backgroundTile(image, x: 3, y: 3))
+        for y in 0..<6 {
+            for x in 0..<6 { XCTAssertEqual(many.colorAt(x: x, y: y), one.colorAt(x: x % 2, y: y % 2), "\(x),\(y)") }
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(one.colorAt(x: 0, y: 0)).redComponent, 0.9)
+    }
+
     // MARK: - S60・S64：一覧のキーと右クリック
 
     private func key(_ code: UInt16, _ character: Int) throws -> NSEvent {
@@ -466,6 +560,14 @@ final class FullRetest7Tests: XCTestCase {
         XCTAssertEqual(try press(125, NSDownArrowFunctionKey), 19)
         XCTAssertEqual(try press(115, NSHomeFunctionKey), 0)
         XCTAssertEqual(notified, 7, "選択が変わったときだけ知らせる")
+        // Tab・Return などは一覧で止めない（空の一覧・何も選んでいないときも）
+        for rows in [[], ["a"]] {
+            list.setRows(rows.map { [$0] })
+            for (code, character) in [(UInt16(48), 9), (36, 13), (117, NSDeleteFunctionKey)] {
+                XCTAssertFalse(try XCTUnwrap(list.table.onMoveKey)(try XCTUnwrap(key(code, character).specialKey)), "\(rows) \(code)")
+            }
+            XCTAssertLessThan(list.selectedRow, 0)
+        }
     }
 
     func testRightClickKeepsMultipleSelection() throws {
@@ -576,7 +678,69 @@ final class FullRetest7Tests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: target.path))
     }
 
+    /// 「マクロ実行中・・・」の窓口が出ているときの保存の確認：窓口をしまって答えられるようにし、終わったらまた出す
+    func testMacroSaveWithCancelPanel() throws {
+        let saved = (SakuraDocument.macroSaveTimeout, EditorCore.commonSetting(section: "Macro", key: "nMacroCancelTimer") ?? "10", MacroHost.showError)
+        defer {
+            (SakuraDocument.macroSaveTimeout, MacroHost.showError) = (saved.0, saved.2)
+            EditorCore.setCommonSetting(saved.1, section: "Macro", key: "nMacroCancelTimer")
+            JSMacroRunner.cancelPanelDidShow = nil
+        }
+        var errors: [String] = []
+        MacroHost.showError = { errors.append("\($0) \($1)") }
+        EditorCore.setCommonSetting("1", section: "Macro", key: "nMacroCancelTimer")
+        let (document, view) = try open(write("emoji.txt", "a😀\n"))
+        let window = try XCTUnwrap(document.windowControllers.first?.window)
+        var shown = false, modalAtAnswer: NSWindow?, answered = false
+        JSMacroRunner.cancelPanelDidShow = { _ in shown = true }
+        let timer = Timer(timeInterval: 0.2, repeats: true) { timer in
+            guard let sheet = window.attachedSheet, NSApp.modalWindow == nil else { return }
+            modalAtAnswer = NSApp.modalWindow
+            answered = true
+            timer.invalidate()
+            window.endSheet(sheet, returnCode: .alertFirstButtonReturn)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        // 直らないときに止まったままにしない
+        let limit = Timer(timeInterval: 20, repeats: false) { _ in
+            if let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }
+        }
+        RunLoop.main.add(limit, forMode: .common)
+        defer { timer.invalidate(); limit.invalidate() }
+        let target = workDir.appendingPathComponent("macro.txt")
+        let source = "var t = new Date().getTime(); while (new Date().getTime() - t < 1500) { GetLineCount(0); }\n"
+            + "FileSaveAs('\(target.path)', 0, 0);\nGetLineCount(0);"
+        XCTAssertTrue(JSMacroRunner(view: view, source: source, path: workDir.appendingPathComponent("t.js").path).run(), "\(errors)")
+        XCTAssertTrue(shown)
+        XCTAssertTrue(answered, "確認のシートが出て、押せる（モーダルの窓口がない）")
+        XCTAssertNil(modalAtAnswer)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.path))
+        XCTAssertNil(NSApp.modalWindow)
+        XCTAssertNil(JSMacroRunner.cancelPanelWindow)
+    }
+
     // MARK: - S68：ほかのタイプのタイプ別設定
+
+    /// 片方の窓口で強調キーワードのセットを削除したら、開いているほかの窓口の番号も直す
+    func testKeywordSetRemovedWhileOtherTypeIsOpen() throws {
+        let cpp = EditorCore.typeIndex(ofExtension: "cpp"), html = EditorCore.typeIndex(ofExtension: "html")
+        TypeSettingsWindowController.show(typeIndex: cpp, page: 1)
+        TypeSettingsWindowController.show(typeIndex: html, page: 0)
+        defer { TypeSettingsWindowController.open.forEach { $0.cancel(nil) } }
+        let controllers = [cpp, html].map { type in TypeSettingsWindowController.open.first { $0.typeIndex == type }! }
+        for controller in controllers {
+            controller.values.set("0,120,0,4,5,2,0,1,0,0,0,0", "nInts")
+            controller.values.set(7, "nKeywordSelect3")
+        }
+        let color = try XCTUnwrap(controllers[0].loadedPages.compactMap { $0.logic as? TypeColorPage }.first)
+        color.keywordSets = [5, 2, 7] + Array(repeating: -1, count: 7)
+        TypeSettingsWindowController.keywordSetsDidChange(removed: [2, 6], except: html)
+        XCTAssertEqual(TypeInts.keywordSet1.get(controllers[0].values), 4)
+        XCTAssertEqual(TypeInts.keywordSet2.get(controllers[0].values), -1)
+        XCTAssertEqual(controllers[0].values.int("nKeywordSelect3"), -1, "7 → 6 → 削除")
+        XCTAssertEqual(Array(color.keywordSets[1...2]), [-1, -1])
+        XCTAssertEqual(TypeInts.keywordSet1.get(controllers[1].values), 5, "変えた窓口は自分で直す")
+    }
 
     func testTypeSettingsForEachType() throws {
         let cpp = EditorCore.typeIndex(ofExtension: "cpp"), html = EditorCore.typeIndex(ofExtension: "html")
