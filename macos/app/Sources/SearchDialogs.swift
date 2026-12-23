@@ -687,9 +687,21 @@ final class JumpDialogController: NSObject {
     static let shared = JumpDialogController()
 
     /// 前回の行番号（0 は空欄）と PL/SQL の設定（原版 m_nLineNum、m_bPLSQL、m_nPLSQL_E1）
-    private(set) var lineNumber = 0
-    private(set) var plsql = false
-    private(set) var plsqlFirstLine = 1
+    private(set) var lineNumber: Int {
+        get { Self.last.lineNumber }
+        set { Self.last.lineNumber = newValue }
+    }
+    private(set) var plsql: Bool {
+        get { Self.last.plsql }
+        set { Self.last.plsql = newValue }
+    }
+    private(set) var plsqlFirstLine: Int {
+        get { Self.last.plsqlFirstLine }
+        set { Self.last.plsqlFirstLine = newValue }
+    }
+    private static var last = (lineNumber: 0, plsql: false, plsqlFirstLine: 1)
+    /// 第 7 次全面重测（S32）：ほかの窓口で開いているシート（原版の CDlgJump は窓口ごとにあるので、同時に開ける）
+    private(set) static var others: [JumpDialogController] = []
 
     private var sheet: NSWindow?
     /// 表单的内容（布局的测试用）
@@ -708,7 +720,14 @@ final class JumpDialogController: NSObject {
 
     /// 表单を開く（原版 Command_JUMP_DIALOG → DoModal）
     func begin(for view: EditorTextView, in window: NSWindow) {
-        guard sheet == nil else { return }
+        // この窓口のシートがもう開いていれば何もしない。ほかの窓口のなら、この窓口にも開く
+        if ([Self.shared] + Self.others).contains(where: { $0.sheet?.sheetParent === window }) { return }
+        if sheet != nil {
+            let other = JumpDialogController()
+            Self.others.append(other)
+            other.begin(for: view, in: window)
+            return
+        }
         self.view = view
         let b = DialogBuilder()
         let size = DialogBuilder.size(258, 121)	// 第 68 步：原版 252。「キャンセル(X)」が幅 50 に入らないのでボタンを 58（検索・置換と同じ）にした分
@@ -766,7 +785,11 @@ final class JumpDialogController: NSObject {
         panel.initialFirstResponder = lineField
         panel.recalculateKeyViewLoop()	// Tab で次の欄へ（検索・置換と同じ。全面重测第 3 次）
         sheet = panel
-        window.beginSheet(panel) { [weak self] _ in self?.sheet = nil }
+        window.beginSheet(panel) { [weak self] _ in
+            guard let self else { return }
+            sheet = nil
+            DispatchQueue.main.async { Self.others.removeAll { $0 === self } }
+        }
         panel.makeFirstResponder(lineField)
     }
 

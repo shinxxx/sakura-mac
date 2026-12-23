@@ -317,6 +317,9 @@ TEST_F(MacMacroTest, PrepareJScriptMacro)
 	// スクリプトで宣言した名前（原版でもスクリプトの名前が先）
 	EXPECT_EQ(Text(u"var Left = 1, Right = 2; function Up(Down) { return Down + Left; }\ntry {} catch (Copy) { Copy; }\nPaste();"),
 		PrepareJScriptMacro(u"var Left = 1, Right = 2; function Up(Down) { return Down + Left; }\ntry {} catch (Copy) { Copy; }\nPaste;"));
+	// 第 7 次全面重测（S86）：同じ名前の変数があっても「Editor.」の後ろは機能
+	EXPECT_EQ(Text(u"var GetFilename = Editor.GetFilename(); InsText(GetFilename);"),
+		PrepareJScriptMacro(u"var GetFilename = Editor.GetFilename; InsText(GetFilename);"));
 	// 代入の左辺は変えない、比較は変える
 	EXPECT_EQ(Text(u"if (GetCharCode() == 4) x = 1;"), PrepareJScriptMacro(u"if (GetCharCode == 4) x = 1;"));
 	// 第 104 步：オブジェクトのキーは変えない、三項演算子・case の値は変える

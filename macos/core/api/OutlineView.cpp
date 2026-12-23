@@ -91,22 +91,6 @@ struct TreeBuilder {
 		return index;
 	}
 
-	//! TreeView_GetChild。没有时 -1
-	int FirstChild(int node) const
-	{
-		const auto& children = nodes[node].children;
-		return children.empty() ? -1 : children.front();
-	}
-
-	//! TreeView_GetNextSibling。parent 是 node 的父项目
-	int NextSibling(int parent, int node) const
-	{
-		const auto& children = nodes[parent].children;
-		auto it = std::find(children.begin(), children.end(), node);
-		if (it == children.end() || ++it == children.end()) return -1;
-		return *it;
-	}
-
 	OutlineNode Convert(int index) const
 	{
 		const Node& node = nodes[index];
@@ -197,19 +181,19 @@ void SetTreeJava(CFuncInfoArr& arr, TreeBuilder& tree, bool bAddClass, Text& cli
 			pWork = pWork + m;
 			/* クラス名のアイテムが登録されているか */
 			int htiParent = 0;
-			htiClass = tree.FirstChild(0);	// TreeView_GetFirstVisible
 			for (int k = 0; k < nClassNest; ++k) {
 				// 既存の項目は「(クラス名)(半角スペース一個)(追加文字列)」となっているとみなし、
 				// クラス名が一致すれば親ノードにする（複数あれば最初の項目）
+				// 第 7 次全面重测（S49）：兄弟を順に見る（以前は次の兄弟を探すたびに先頭から数え直し、クラスが多いと終わらなかった）
 				const size_t nClassNameLen = vStrClasses[k].size();
-				for (; htiClass != -1; htiClass = tree.NextSibling(htiParent, htiClass)) {
-					const Text& label = tree.nodes[htiClass].label;
+				htiClass = -1;
+				for (const int child : tree.nodes[htiParent].children) {
+					const Text& label = tree.nodes[child].label;
 					if (0 == wcsncmp(vStrClasses[k].c_str(), label.c_str(), nClassNameLen)) {
 						const WCHAR next = nClassNameLen < label.size() ? label[nClassNameLen] : LCHAR('\0');
-						if (bAddClass) {
-							if (next == LCHAR(' ')) break;
-						} else {
-							if (next == LCHAR('\0')) break;
+						if (next == (bAddClass ? LCHAR(' ') : LCHAR('\0'))) {
+							htiClass = child;
+							break;
 						}
 					}
 				}
@@ -227,7 +211,6 @@ void SetTreeJava(CFuncInfoArr& arr, TreeBuilder& tree, bool bAddClass, Text& cli
 					nlParamCount++;
 				}
 				htiParent = htiClass;
-				htiClass = tree.FirstChild(htiClass);
 			}
 			htiClass = htiParent;
 		} else {

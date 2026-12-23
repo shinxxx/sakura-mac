@@ -79,6 +79,209 @@ final class TabGroupTests: XCTestCase {
         XCTAssertEqual(model.allByTabOrder, [id(0), id(2)])
     }
 
+    /// 第 7 次全面重测（S39）：ドラッグの並べ替え（原版 CAppNodeManager::ReorderTab：間のタブを 1 つずつずらす）
+    func testModelReorder() {
+        var model = TabGroupModel()
+        for i in 0..<4 { model.add(id(i)) }
+        XCTAssertTrue(model.reorder(id(0), to: id(2)))
+        XCTAssertEqual(model.tabs(inGroupOf: id(0)), [id(1), id(2), id(0), id(3)])
+        XCTAssertTrue(model.reorder(id(3), to: id(1)))
+        XCTAssertEqual(model.tabs(inGroupOf: id(0)), [id(3), id(1), id(2), id(0)])
+        XCTAssertFalse(model.reorder(id(3), to: id(3)))
+        model.separate(id(1))
+        XCTAssertFalse(model.reorder(id(3), to: id(1)), "別のグループのタブとは入れ替えない")
+    }
+
+    /// タブバーのマウス
+    private func mouse(_ bar: TabBarView, _ type: NSEvent.EventType, _ point: NSPoint, clicks: Int = 1) throws {
+        let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: bar.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+                                                     windowNumber: bar.window?.windowNumber ?? 0, context: nil, eventNumber: 0,
+                                                     clickCount: clicks, pressure: 1))
+        switch type {
+        case .leftMouseDown: bar.mouseDown(with: event)
+        case .leftMouseDragged: bar.mouseDragged(with: event)
+        default: bar.mouseUp(with: event)
+        }
+    }
+
+    /// 第 7 次全面重测（S39）：タブをドラッグすると並べ替え、離すと終わり。動かさずに離せば切り替え。
+    /// 外に落とすと分ける。タブのない所のダブルクリックは新規作成
+    func testTabBarDragAndDoubleClick() throws {
+        let bar = TabBarView(settings: TabBarView.Settings())
+        let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 700, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        bar.frame = NSRect(x: 0, y: 150, width: 700, height: 24)
+        window.contentView?.addSubview(bar)
+        var order = [0, 1, 2]
+        let titles = ["a.txt", "とても長い名前のファイル.txt", "c.txt"]
+        func refresh() {
+            bar.setTabs(order.map { TabBarView.Tab(id: id($0), title: titles[$0], toolTip: "", path: "") }, selected: id(0))
+        }
+        refresh()
+        var selected: [ObjectIdentifier] = [], ends = 0, dropped: [ObjectIdentifier] = [], created = 0
+        bar.onSelect = { selected.append($0) }
+        bar.onReorder = { [unowned self] source, target in
+            let from = order.firstIndex { self.id($0) == source }!, to = order.firstIndex { self.id($0) == target }!
+            order.insert(order.remove(at: from), at: to)
+            refresh()
+        }
+        bar.onReorderEnd = { ends += 1 }
+        bar.onDropOutside = { source, _, _ in dropped.append(source) }
+        bar.onNewFile = { created += 1 }
+        func center(_ i: Int) -> NSPoint { NSPoint(x: bar.tabRects[i].midX, y: bar.tabRects[i].midY) }
+
+        // クリック：離したときに切り替える
+        try mouse(bar, .leftMouseDown, center(1))
+        XCTAssertTrue(selected.isEmpty)
+        try mouse(bar, .leftMouseUp, center(1))
+        XCTAssertEqual(selected, [id(1)])
+        // 先頭のタブを 2 番目（長いタブ）へ。少し動いても行き来しない
+        let target = center(1)
+        try mouse(bar, .leftMouseDown, center(0))
+        try mouse(bar, .leftMouseDragged, target)
+        XCTAssertEqual(order, [1, 0, 2])
+        try mouse(bar, .leftMouseDragged, NSPoint(x: target.x - 2, y: target.y))
+        XCTAssertEqual(order, [1, 0, 2])
+        // 最後のタブより右は最後
+        try mouse(bar, .leftMouseDragged, NSPoint(x: 600, y: target.y))
+        XCTAssertEqual(order, [1, 2, 0])
+        XCTAssertEqual(ends, 0)
+        try mouse(bar, .leftMouseUp, NSPoint(x: 600, y: target.y))
+        XCTAssertEqual(ends, 1)
+        XCTAssertEqual(selected, [id(1)], "ドラッグでは切り替えない")
+        XCTAssertTrue(dropped.isEmpty)
+        // 外に落とす
+        try mouse(bar, .leftMouseDown, center(0))
+        try mouse(bar, .leftMouseDragged, NSPoint(x: 50, y: 300))
+        try mouse(bar, .leftMouseUp, NSPoint(x: 50, y: 300))
+        XCTAssertEqual(dropped, [id(1)])
+        XCTAssertEqual(order, [1, 2, 0])
+        // タブのない所のダブルクリック
+        try mouse(bar, .leftMouseDown, NSPoint(x: 600, y: target.y))
+        XCTAssertEqual(created, 0)
+        try mouse(bar, .leftMouseDown, NSPoint(x: 600, y: target.y), clicks: 2)
+        XCTAssertEqual(created, 1)
+        // 1 回目がタブの上（閉じるボタンなど）なら新規作成しない
+        try mouse(bar, .leftMouseDown, center(1))
+        try mouse(bar, .leftMouseUp, center(1))
+        try mouse(bar, .leftMouseDown, NSPoint(x: 600, y: target.y), clicks: 2)
+        XCTAssertEqual(created, 1)
+        // 多段でも、幅の違うタブを入れ替えて行き来しない
+        var settings = TabBarView.Settings()
+        settings.multiLine = true
+        bar.settings = settings
+        order = [0, 1, 2]
+        refresh()
+        let wide = center(1)
+        try mouse(bar, .leftMouseDown, center(0))
+        for dx in 0..<4 {
+            try mouse(bar, .leftMouseDragged, NSPoint(x: wide.x + CGFloat(dx), y: wide.y))
+            XCTAssertEqual(order, [1, 0, 2])
+        }
+        try mouse(bar, .leftMouseUp, wide)
+        window.close()
+    }
+
+    /// 落とした位置（原版 SeparateGroup）：動かした分だけずらす。別の画面ならその画面の中、最大化していればその画面いっぱい
+    func testDroppedFrame() {
+        let right = NSRect(x: 1000, y: 0, width: 1000, height: 800), frame = NSRect(x: 100, y: 300, width: 400, height: 300)
+        func dropped(_ dx: CGFloat, _ dy: CGFloat, maximized: Bool = false) -> NSRect {
+            TabGroup.droppedFrame(frame, start: NSPoint(x: 150, y: 590), end: NSPoint(x: 150 + dx, y: 590 + dy), titleBar: 28, work: right, maximized: maximized)
+        }
+        XCTAssertEqual(dropped(1100, -50), NSRect(x: 1200, y: 250, width: 400, height: 300), "別の画面へ")
+        XCTAssertEqual(dropped(1100, 400).maxY, 800, "上から出ない")
+        XCTAssertEqual(dropped(1100, -900).maxY, 28, "タイトルバーは見える")
+        XCTAssertEqual(dropped(1100, -50, maximized: true), right)
+    }
+
+    /// 第 7 次全面重测（S39）：タブを窓口の外に落とすと新しいグループ、別のグループの窓口の上ならそのグループへ、同じ窓口の中なら何もしない
+    func testDropTabOutside() throws {
+        let saved = TabGroup.windowAt
+        defer { TabGroup.windowAt = saved }
+        let a = try untitled("a"), b = try untitled("b")
+        TabGroup.sync()
+        b.window?.makeKeyAndOrderFront(nil)
+        TabGroup.windowBecameKey(b)
+        let old = try XCTUnwrap(TabGroup.group(of: a))
+        TabGroup.windowAt = { _ in b.window }
+        TabGroup.drop(ObjectIdentifier(a), from: b, start: .zero, end: NSPoint(x: 40, y: -30))
+        XCTAssertEqual(TabGroup.group(of: a), old, "同じ窓口の中")
+        TabGroup.windowAt = { _ in nil }
+        TabGroup.drop(ObjectIdentifier(a), from: b, start: .zero, end: NSPoint(x: 40, y: -30))
+        XCTAssertNotEqual(TabGroup.group(of: a), old, "新しいグループ")
+        XCTAssertEqual(TabGroup.group(of: b), old)
+        XCTAssertTrue(a.window?.isVisible == true && b.window?.isVisible == true, "両方見える")
+        // 「常に手前に表示」の窓口に落とすと、それを引き継ぐ
+        b.window?.level = .floating
+        TabGroup.windowAt = { _ in b.window }
+        TabGroup.drop(ObjectIdentifier(a), from: a, start: .zero, end: .zero)
+        XCTAssertEqual(TabGroup.group(of: a), old, "落とした窓口のグループへ")
+        XCTAssertTrue(a.isTopMost)
+        XCTAssertTrue(a.window?.isVisible == true && b.window?.isVisible == false)
+        // 後ろのタブ（b）を別のグループの窓口（c）へ：タブだけ移り、見えている窓口は変わらない
+        let c = try untitled("c")
+        TabGroup.sync()
+        TabGroup.separate(c)
+        let other = try XCTUnwrap(TabGroup.group(of: c))
+        XCTAssertNotEqual(other, old)
+        TabGroup.windowAt = { _ in c.window }
+        TabGroup.drop(ObjectIdentifier(b), from: a, start: .zero, end: .zero)
+        XCTAssertEqual(TabGroup.group(of: b), other)
+        XCTAssertEqual([a, b, c].map { $0.window?.isVisible }, [true, false, true])
+        XCTAssertEqual(TabGroup.model.recent(inGroup: other).first, ObjectIdentifier(c))
+    }
+
+    /// 第 7 次全面重测（S37）：まとめて表示なら、新しい窓口は今の先頭の窓口の「常に手前に表示」を引き継ぐ（原版 CEditWnd::Create）
+    func testNewWindowInheritsTopMost() throws {
+        let a = try untitled()
+        documents.last?.showWindows()
+        TabGroup.windowBecameKey(a)
+        a.setTopMost(1)
+        let b = try untitled()
+        documents.last?.showWindows()
+        XCTAssertTrue(b.isTopMost)
+        TabGroup.windowBecameKey(b)
+        b.setTopMost(2)
+        XCTAssertFalse(a.isTopMost, "同じグループは同じ")
+        let c = try untitled()
+        documents.last?.showWindows()
+        XCTAssertFalse(c.isTopMost)
+        // まとめないときは引き継がない
+        _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "1"], section: "Common")
+        c.window?.level = .floating
+        TabGroup.windowBecameKey(c)
+        let d = try untitled()
+        documents.last?.showWindows()
+        XCTAssertFalse(d.isTopMost)
+    }
+
+    /// 第 7 次全面重测（S34・S65）：ウィンドウ一覧・履歴の管理を動かして閉じると、位置を覚えて次もそこに出る
+    func testListDialogsRememberPosition() throws {
+        for key in ["rcWindowListDialog", "rcFavoriteDialog"] {
+            let before = EditorCore.commonSetting(section: "Common", key: key) ?? ""
+            defer { _ = EditorCore.setCommonSettings([key: before], section: "Common") }
+            _ = EditorCore.setCommonSettings([key: "0,0,0,0"], section: "Common")
+            let isList = key == "rcWindowListDialog"
+            func show() throws -> NSWindow {
+                isList ? try XCTUnwrap(WindowListDialog.show(parent: nil)).window : try XCTUnwrap(FavoriteDialog.show(parent: nil)).window
+            }
+            func close() { if isList { WindowListDialog.current?.close() } else { FavoriteDialog.current?.close() } }
+            let window = try show()
+            let visible = try XCTUnwrap(window.screen ?? NSScreen.main).visibleFrame
+            window.setFrameOrigin(NSPoint(x: visible.minX + 40, y: visible.minY + 50))
+            let moved = window.frame
+            close()
+            let again = try show()
+            XCTAssertEqual(again.frame, moved, key)
+            // 出したまま終了しても覚える
+            again.setFrameOrigin(NSPoint(x: visible.minX + 70, y: visible.minY + 90))
+            let last = DialogRectMemory.rect(key)
+            DialogRectMemory.saveOpenDialogs()
+            XCTAssertEqual(DialogRectMemory.rect(key)?.left, (last?.left ?? 0) + 30, key)
+            close()
+        }
+    }
+
     /// タブを右へ・左へ（端なら何もしない）
     func testModelMoveTab() {
         var model = TabGroupModel()

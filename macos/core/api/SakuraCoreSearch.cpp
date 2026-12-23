@@ -1853,4 +1853,59 @@ std::optional<Range> Document::WordRangeAt(const Position& position) const
 	return Range{ Position{ position.line, nFrom }, Position{ position.line, nTo } };
 }
 
+std::optional<Range> Document::UrlRangeAt(const Position& position, Text* pOpen)
+{
+	auto& d = *m_impl;
+	if (!d.IsValidPosition(position)) return std::nullopt;
+	const CDocLine* pDocLine = d.lines.GetLine(CLogicInt(position.line));
+	if (!pDocLine) return std::nullopt;
+	d.ActivateColors();	// 正規表現キーワードの準備
+	const auto& type = d.typeConfig;
+	const bool bDispUrl = type.m_ColorInfoArr[COLORIDX_URL].m_bDisp;
+	bool bUseRegexKeyword = false;	// URL色指定の正規表現キーワードがある
+	if (type.m_bUseRegexKeyword && d.regexKeyword) {
+		const WCHAR* pKeyword = type.m_RegexKeywordList;
+		for (int i = 0; i < MAX_REGEX_KEYWORD && *pKeyword; i++) {
+			if (type.m_RegexKeywordArr[i].m_nColorIndex == COLORIDX_URL) bUseRegexKeyword = true;
+			pKeyword += wcslen(pKeyword) + 1;
+		}
+	}
+	if (!bDispUrl && !bUseRegexKeyword) return std::nullopt;
+	if (bUseRegexKeyword) d.regexKeyword->RegexKeyLineStart();
+
+	const WCHAR* pLine = pDocLine->GetPtr();
+	const int nLineLen = pDocLine->GetLengthWithEOL();
+	int nUrlLen = 0;
+	for (int i = std::max(0, position.column - _MAX_PATH); i <= position.column && i < nLineLen; ) {
+		int nMatchColor = 0;
+		bool bMatch = bUseRegexKeyword
+			&& d.regexKeyword->RegexIsKeyword(CStringRef(pLine, nLineLen), i, &nUrlLen, &nMatchColor)
+			&& nMatchColor == COLORIDX_URL;
+		if (!bMatch) {
+			bMatch = bDispUrl && (i == 0 || !IS_KEYWORD_CHAR(pLine[i - 1]))
+				&& IsURL(&pLine[i], static_cast<size_t>(nLineLen - i), &nUrlLen);
+		}
+		if (!bMatch || nUrlLen <= 0) {
+			++i;
+			continue;
+		}
+		if (i + nUrlLen <= position.column) {
+			i += nUrlLen;
+			continue;
+		}
+		if (pOpen) {
+			const Text url(&pLine[i], nUrlLen);
+			const auto startsWith = [&](const WCHAR* prefix, size_t length) {
+				return url.length() >= length && _wcsnicmp(url.c_str(), prefix, length) == 0;
+			};
+			if (IsMailAddress(url.c_str(), url.length(), nullptr)) *pOpen = u"mailto:" + url;
+			else if (startsWith(LTEXT("ttp://"), 6)) *pOpen = u"h" + url;	//抑止URL
+			else if (startsWith(LTEXT("tp://"), 5)) *pOpen = u"ht" + url;	//抑止URL
+			else *pOpen = url;
+		}
+		return Range{ Position{ position.line, i }, Position{ position.line, i + nUrlLen } };
+	}
+	return std::nullopt;
+}
+
 } // namespace sakura::core

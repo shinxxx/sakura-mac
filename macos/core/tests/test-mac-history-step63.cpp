@@ -225,6 +225,20 @@ TEST_F(MacHistoryStep63Test, HistoryIsSavedToIni)
 	EXPECT_EQ(0, list.FindItem(u"*.step63"));
 }
 
+//! 第 7 次全面重测（S34）：ダイアログの位置は終了して起動し直しても残る
+TEST_F(MacHistoryStep63Test, DialogRectIsSavedToIni)
+{
+	for (const auto* key : { u"rcWindowListDialog", u"rcFavoriteDialog" }) {
+		ASSERT_TRUE(SetCommonSetting(u"Common", key, u"177,11,860,443"));
+	}
+	Shutdown(true);
+	ASSERT_TRUE(Startup());
+	for (const auto* key : { u"rcWindowListDialog", u"rcFavoriteDialog" }) {
+		EXPECT_EQ(Text(u"177,11,860,443"), *GetCommonSetting(u"Common", key));
+		EXPECT_TRUE(SetCommonSetting(u"Common", key, u"0,0,0,0"));
+	}
+}
+
 // ----- プロファイル -----
 
 TEST_F(MacProfileStep63Test, SettingsFileIsPerProfile)

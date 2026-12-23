@@ -956,6 +956,36 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         table.action = #selector(clicked(_:))
         table.doubleAction = #selector(doubleClicked(_:))
         table.onRightClick = { [weak self] row, column in self?.onRightClick?(row, column) }
+        table.onMoveKey = { [weak self] key in self?.moveSelection(key) ?? false }
+    }
+
+    /// 第 7 次全面重测（S60）：LVS_LIST の一覧で矢印・Home・End・Page Up・Page Down の選択の移動
+    /// （ほかの一覧は NSTableView が動かす）。処理したら true
+    private func moveSelection(_ key: NSEvent.SpecialKey) -> Bool {
+        let moves: [NSEvent.SpecialKey] = [.upArrow, .downArrow, .leftArrow, .rightArrow, .home, .end, .pageUp, .pageDown]
+        guard isMultiColumn, moves.contains(key) else { return false }
+        guard !rows.isEmpty else { return true }
+        let last = rows.count - 1
+        guard multiSelected >= 0 else {
+            select(key == .end ? last : 0)
+            return true
+        }
+        let target: Int
+        switch key {
+        case .upArrow: target = multiSelected - 1
+        case .downArrow: target = multiSelected + 1
+        case .leftArrow, .pageUp: target = multiSelected - rowsPerColumn
+        case .rightArrow, .pageDown: target = multiSelected + rowsPerColumn
+        case .home: target = 0
+        case .end: target = last
+        default: return false
+        }
+        // 左右で外に出るときは動かない（原版 LVS_LIST）。Page Up・Page Down は端まで
+        let page = key == .pageUp || key == .pageDown
+        guard page || rows.indices.contains(target) else { return true }
+        let index = min(max(0, target), last)
+        if index != multiSelected { select(index) }
+        return true
     }
 
     @objc private func clicked(_ sender: Any?) {
@@ -1330,8 +1360,12 @@ final class PropTableView: NSTableView {
     var onCharacter: ((String) -> Bool)?
     /// Delete キー（第 63 步：履歴とお気に入りの管理の「選択項目削除」。原版 LVN_KEYDOWN の VK_DELETE）。処理したら true
     var onDeleteKey: (() -> Bool)?
+    /// 矢印・Home・End・Page Up・Page Down（第 7 次全面重测 S60：LVS_LIST の一覧）。処理したら true
+    var onMoveKey: ((NSEvent.SpecialKey) -> Bool)?
 
     override func keyDown(with event: NSEvent) {
+        if isEnabled, event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]),
+           let key = event.specialKey, let onMoveKey, onMoveKey(key) { return }
         // ⌫（51）・⌦（117）
         if event.keyCode == 51 || event.keyCode == 117, let onDeleteKey, onDeleteKey() { return }
         let flags = event.modifierFlags.intersection([.command, .control, .option])
@@ -1346,7 +1380,8 @@ final class PropTableView: NSTableView {
         let point = convert(event.locationInWindow, from: nil)
         let row = self.row(at: point), column = self.column(at: point)
         if row >= 0, let onRightClick {
-            selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            // 第 7 次全面重测（S64）：選んでいる項目の上なら、複数の選択はそのまま（原版の ListView）
+            if !selectedRowIndexes.contains(row) { selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
             onRightClick(row, column)
         } else {
             super.rightMouseDown(with: event)

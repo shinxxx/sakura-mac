@@ -500,6 +500,11 @@ FILE* _wfopen(const WCHAR* filename, const WCHAR* mode);
 	与 Windows 相同，"*.*" 匹配所有文件名，"xxx.*" 也匹配没有扩展名的 "xxx"。
 */
 BOOL PathMatchSpecW(const WCHAR* pszFile, const WCHAR* pszSpec);
+/*!
+	第 7 次全面重测（S90）：Mac 的文件名可能是拆开的形式（が＝か＋゛）。比较名字和模式以前，统一成合在一起的形式（NFC）。
+	没有结合字符时原样返回。PathMatchSpecW、FindFirstFileW 用。
+*/
+std::u16string ComposeFileName(std::u16string_view name);
 #define PathMatchSpec PathMatchSpecW
 /*!
 	文件的查找（第 43 步：Grep、ファイルツリー 的文件枚举 grep/CGrepEnumFileBase.h）。实现在 file_api.cpp。
@@ -508,6 +513,8 @@ BOOL PathMatchSpecW(const WCHAR* pszFile, const WCHAR* pszSpec);
 	所以 Grep 的结果的顺序与 Windows 版相同。
 	属性：目录、只读（没有写的权限）、隐藏（名字以 . 开头，或 Finder 的隐藏标志 UF_HIDDEN）。没有系统属性。
 	符号链接按链接到的东西（与 Windows 的快捷方式不同，Windows 的符号链接也是这样）。
+	第 7 次全面重测：模式里有 '*'、'?' 时（枚举），不返回指向自己或上层文件夹的链接（S89：不然递归没有尽头），
+	也不返回命名管道等不是普通文件的东西（S88：打开时会一直等）。
 */
 typedef struct _WIN32_FIND_DATAW {
 	DWORD dwFileAttributes;

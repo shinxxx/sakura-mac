@@ -430,6 +430,15 @@ extension EditorTextView {
         let different = document.compare(with: target.document, from: caret, otherFrom: target.view.caret, mine: &mine, theirs: &theirs)
         // 比較後、左右に並べて表示
         if dialog.tileHorizontally, let left = window, let right = target.view.window, let screen = left.screen ?? NSScreen.main {
+            // 第 7 次全面重测（S43）：同じ窓口のタブどうしなら、相手を別の窓口に出してから並べる（隠れたままだった。
+            // 原版はタブをまとめているとき並べられない）
+            if let other = right.windowController as? EditorWindowController, let mine = left.windowController as? EditorWindowController,
+               TabGroup.isGrouping, TabGroup.group(of: other) == TabGroup.group(of: mine) {
+                TabGroup.separate(other)
+            } else if right.tabbedWindows?.contains(left) == true {
+                right.moveTabToNewWindow(nil)
+            }
+            if !right.isVisible { right.makeKeyAndOrderFront(nil) }
             let area = screen.visibleFrame
             let width = area.width / 2
             for w in [left, right] where w.isZoomed { w.zoom(nil) }

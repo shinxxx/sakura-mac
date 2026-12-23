@@ -749,7 +749,7 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 {
 	auto& d = *m_impl;
 	if (path.empty()) return Result::InvalidArgument;
-	if (options.encoding != encoding::AutoDetect && !IsValidCodeOrCPType(options.encoding)) return Result::InvalidArgument;
+	// 第 7 次全面重测（S74）：没有的编码编号（-CODE=12345）不算错，用类型的默认编码打开（下面，与原版 CReadManager 相同）
 
 	// 第 7 次全面重测（S5）：先把文件读出来，读得了再清空现在的内容。读不了时文档原样留着（「開き直す」失败后不会变成空的）
 	d.WaitForBackgroundWrite(false);	// 正在写出的可能就是这个文件

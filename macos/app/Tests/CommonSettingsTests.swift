@@ -535,6 +535,11 @@ final class CommonSettingsTests: XCTestCase {
         press("DEL")
         XCTAssertEqual(sources(), ["%USERPROFILE%\\", "C:\\Work\\", "D:\\Data\\"])
         XCTAssertEqual(list.selectedRow, 2)
+        // 第 7 次全面重测（S61）：入力欄も次の項目になり、続けて「更新」を押しても変わらない
+        XCTAssertEqual(page.text(from), "D:\\Data\\")
+        XCTAssertEqual(page.text(to), "D:")
+        press("UPD")
+        XCTAssertEqual(list.rows[2], ["D:\\Data\\", "D:"])
 
         // OK：ArrNum と From%02d、To%02d（変わった項目だけ）
         controller.ok(nil)

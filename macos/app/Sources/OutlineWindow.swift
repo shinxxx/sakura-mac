@@ -695,7 +695,7 @@ final class OutlineTreeData: NSObject, NSOutlineViewDataSource, NSOutlineViewDel
                 walk(item.children)
             }
         }
-        walk(roots)
+        OutlineTreeView.batch(outline) { walk(roots) }
     }
 
     /// パスの項目
@@ -721,7 +721,7 @@ final class OutlineTreeData: NSObject, NSOutlineViewDataSource, NSOutlineViewDel
         }
         var target = found
         if allowExpand {
-            for ancestor in ancestors { outline.expandItem(ancestor) }
+            OutlineTreeView.batch(outline) { for ancestor in ancestors { outline.expandItem(ancestor) } }
         } else {
             // 未展開のアイテムは勝手に開けないよう、見えている一番近い項目を選ぶ
             for ancestor in ancestors where !outline.isItemExpanded(ancestor) {
@@ -767,7 +767,7 @@ final class OutlineTreeData: NSObject, NSOutlineViewDataSource, NSOutlineViewDel
                 walk(item.children)
             }
         }
-        walk(roots)
+        OutlineTreeView.batch(outline) { walk(roots) }
         if let selectedItem {
             let row = outline.row(forItem: selectedItem)
             if row >= 0 {
@@ -835,17 +835,38 @@ final class OutlineTreeView: NSOutlineView {
     /// fitColumn の中（列・一覧の幅を変えると tile が呼ばれる）
     private var fitting = false
 
+    /// 第 7 次全面重测（S49）：続けて展開・縮小する間は列の幅を測らず、終わったら 1 回だけ測る
+    /// （以前は 1 つ展開するたびに全部の項目を測り直し、クラスが多いと何分もかかった）
+    private var batchDepth = 0
+
+    static func batch(_ outline: NSOutlineView, _ body: () -> Void) {
+        guard let tree = outline as? OutlineTreeView else { return body() }
+        tree.batchDepth += 1
+        body()
+        tree.batchDepth -= 1
+        tree.fitColumn()
+    }
+
+    /// 測った文字の幅（読み直すと捨てる）
+    private var labelWidths: [String: CGFloat] = [:]
+
+    private func labelWidth(_ label: String) -> CGFloat {
+        if let width = labelWidths[label] { return width }
+        let width = ceil((label as NSString).size(withAttributes: [.font: PropPage.font]).width)
+        labelWidths[label] = width
+        return width
+    }
+
     /// 列の幅を見えている項目の文字が全部入る幅にする（原版の TreeView は横にスクロールして全部見える）
     func fitColumn() {
-        guard !fitting, let column = outlineTableColumn else { return }
+        guard !fitting, batchDepth == 0, let column = outlineTableColumn else { return }
         fitting = true
         defer { fitting = false }
         var width: CGFloat = 0
         for row in 0..<numberOfRows {
             guard let label = (item(atRow: row) as? OutlineTreeItem)?.node.label ?? (item(atRow: row) as? FileTreeNode)?.label else { continue }
-            let text = label as NSString
             let indent = CGFloat(level(forRow: row) + 1) * indentationPerLevel + 16
-            width = max(width, indent + ceil(text.size(withAttributes: [.font: PropPage.font]).width) + 8)
+            width = max(width, indent + labelWidth(label) + 8)
         }
         let visible = enclosingScrollView?.contentSize.width ?? 0
         column.width = max(width, visible - 4)
@@ -864,6 +885,7 @@ final class OutlineTreeView: NSOutlineView {
     }
 
     override func reloadData() {
+        labelWidths = [:]
         super.reloadData()
         fitColumn()
     }
@@ -886,13 +908,11 @@ final class OutlineTreeView: NSOutlineView {
     }
 
     override func expandItem(_ item: Any?, expandChildren: Bool) {
-        super.expandItem(item, expandChildren: expandChildren)
-        fitColumn()
+        Self.batch(self) { super.expandItem(item, expandChildren: expandChildren) }
     }
 
     override func collapseItem(_ item: Any?, collapseChildren: Bool) {
-        super.collapseItem(item, collapseChildren: collapseChildren)
-        fitColumn()
+        Self.batch(self) { super.collapseItem(item, collapseChildren: collapseChildren) }
     }
 
     /// ダブルクリック（原版 NM_DBLCLK）：ジャンプ。ツリーの展開／縮小はしない

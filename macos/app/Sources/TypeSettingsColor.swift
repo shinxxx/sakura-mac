@@ -181,7 +181,7 @@ final class TypeColorPage: CommonSettingsPageLogic {
     /// 各行の色（ページの中の値。GetData で sakura.ini の値に戻す）
     private(set) var colors: [ColorSettingValue] = []
     /// 強調キーワード 1～10 のセット（原版 m_nSet。-1 は指定なし）
-    private(set) var keywordSets: [Int] = Array(repeating: -1, count: 10)
+    var keywordSets: [Int] = Array(repeating: -1, count: 10)
     /// 選んでいる行（原版 m_nCurrentColorType）
     private(set) var current = 0
     private weak var page: PropPage?
@@ -321,6 +321,14 @@ final class TypeColorPage: CommonSettingsPageLogic {
         let names = EditorCore.keywordSetNames
         page.setTaggedItems(idc("COMBO_SET"), [(-1, " ")] + names.enumerated().map { ($0.offset, $0.element) },
                             selectedValue: keywordSets[0])
+    }
+
+    /// ほかの窓口で強調キーワードのセットが変わった（追加・名前・削除）：編集中のセットの番号と一覧を合わせる
+    func keywordSetsDidChange(removed: [Int], _ page: PropPage) {
+        let combo = page.selectedIndex(idc("COMBO_SET"))
+        keywordSets[0] = combo <= 0 ? -1 : combo - 1
+        keywordSets = keywordSets.map { removed.reduce($0) { KeywordSettingsPage.renumber($0, removing: $1) } }
+        loadKeywordCombo(page)
     }
 
     /// キーワードセットの再配列（原版 RearrangeKeywordSet）：途中の「指定なし」を詰め、色の設定も一緒に動かす
@@ -485,6 +493,7 @@ final class TypeColorPage: CommonSettingsPageLogic {
                                                      typeName: values.string("szTypeName"), typeExts: values.string("szTypeExts")),
                   TypeSettingsPages.runKeywordSettingsDialog(dialog, window) else { return }
             if dialog.apply() {
+                TypeSettingsWindowController.keywordSetsDidChange(removed: dialog.values.removedKeywordSets, except: typeIndex)
                 NotificationCenter.default.post(name: TypeSettingsWindowController.didChangeNotification, object: nil, userInfo: ["index": -1])
             }
             if let sets = dialog.logic.tempSets { keywordSets = sets }

@@ -300,6 +300,8 @@ targets:
       - path: Sources/BackgroundImage.swift
       - path: Sources/OpenWarnings.swift
       - path: Sources/TextDragDrop.swift
+      - path: Sources/MouseSelection.swift
+      - path: Sources/AlertEscape.swift
       - path: Sources/DarkMode.swift
       # 第 30 步：第 18 步的编码样本（在 App 里打开再保存，字节不变）
       - path: ../core/tests/data/roundtrip

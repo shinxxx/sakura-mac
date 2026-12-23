@@ -219,6 +219,7 @@ extension SakuraDocument {
     /// 宏 FileSaveAs：保存のダイアログを出さずに、指定の文字コード・BOM・改行コードで保存する（保存前の確認・バックアップ・自動実行マクロは普通の保存と同じ）。
     /// 保存が終わるまで待つ。保存できなかったらそのエラー（保存前の確認で中断したときは userCancelled）
     func macroSave(to url: URL, settings: SaveSettings) -> Error? {
+        let timeout = Self.macroSaveTimeout
         macroSaveSettings = settings
         var finished = false
         var saveError: Error? = CocoaError(.fileWriteUnknown)
@@ -226,17 +227,36 @@ extension SakuraDocument {
             saveError = error
             finished = true
         }
-        let deadline = Date().addingTimeInterval(60)
+        var deadline = Date().addingTimeInterval(timeout)
         // 第 65 步：保存前の確認（文字が失われる・改行コードの混在）のシートを押せるように、イベントも配る
         // （RunLoop.run だけではクリック・キーが窓口に届かず、確認が閉じられないまま待ち続けた）
         while !finished && Date() < deadline {
             if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
                 NSApp.sendEvent(event)
             }
+            // 第 7 次全面重测（S46）：確認に答えるまで・大きいファイルを書いている間はいつまでも待つ
+            // （以前は 60 秒で失敗とみなして、保存のダイアログがもう一つ出た）
+            if isWaitingForAnswer { deadline = Date().addingTimeInterval(timeout) }
+            // 「マクロ実行中・・・」の窓口がモーダルで出ていると、確認のシートを押せない
+            if hasSheet { JSMacroRunner.suspendCancelPanel() }
         }
+        JSMacroRunner.resumeCancelPanel()
         macroSaveSettings = nil
         return saveError
     }
+}
+
+extension SakuraDocument {
+    /// macroSave で返事がないとき失敗とみなすまでの秒数（単体テストで短くする）
+    static var macroSaveTimeout: TimeInterval = 60
+
+    /// この文書の確認のシートかダイアログが出ている・長い処理の途中
+    var isWaitingForAnswer: Bool {
+        let modal = NSApp.modalWindow
+        return (modal != nil && modal !== JSMacroRunner.cancelPanelWindow) || hasSheet || !LongOperationProgress.active.isEmpty
+    }
+
+    private var hasSheet: Bool { windowControllers.contains { $0.window?.attachedSheet != nil } }
 }
 
 extension MacroHost {

@@ -65,7 +65,7 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         // 原版 sakura.hhp の XHP ウィンドウ：[50,50,850,550]（800×500）、ナビゲーションの幅 200
         // 模态的对话框（runModal）的「ヘルプ」で開いたときも操作できるように NSPanel（worksWhenModal）。
         // 原版の HTML Help もダイアログとは別のウィンドウで、ダイアログを開いたまま読める
-        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 900, height: 620),
+        let window = HelpPanel(contentRect: NSRect(x: 0, y: 0, width: 900, height: 620),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.worksWhenModal = true
         window.hidesOnDeactivate = false
@@ -785,4 +785,11 @@ extension EditorTextView {
         }
         return menu
     }
+}
+
+/// 第 7 次全面重测（S78）：ヘルプが手前のときはメインウィンドウにもなる。NSPanel のままだと後ろの編集の窓口が
+/// メインウィンドウで、⌘Z・⌘V・Delete などのメニューの命令がヘルプを通り抜けて後ろの文書に届いてしまう
+/// （原版の HTML Help は別のウィンドウなので届かない）
+final class HelpPanel: NSPanel {
+    override var canBecomeMain: Bool { true }
 }

@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 || LaunchOptions.openingCount != 0 || !LongOperationProgress.active.isEmpty
         }
         UITesting.prepare()
+        AlertEscape.install()	// 第 7 次全面重测（S93）
         // Touch Bar を使わない（2026-12-01。原版にない機能）
         TouchBarDisabler.install()
         // 界面的语言：系统的语言设置里日文、英文、简体中文中最合适的（第 48 步）。核心库的字符串表也用这个语言
@@ -96,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // 原版在控制进程结束时写出 sakura.ini（导入了设置、重新启动之前不写出：核心库判断）
     func applicationWillTerminate(_ notification: Notification) {
         if EditorCore.isStarted {
+            DialogRectMemory.saveOpenDialogs()
             // 结束时还开着的文件也登记到「最近使ったファイル」（原版是每个窗口关闭时，第 31 步）
             // 設定をインポートした・初期設定に戻したあと（再起動の前）は履歴も書かない
             if !EditorCore.isSettingsImportPending {
@@ -126,7 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func activateWindow(offset: Int) {
         let windows = Self.editorWindows()
         guard windows.count > 1 else { return }
-        let current = windows.firstIndex { $0 === NSApp.mainWindow } ?? 0
+        // ヘルプなどが手前のときは、いちばん手前の編集の窓口から数える
+        let front = NSApp.mainWindow.flatMap { main in windows.first { $0 === main } }
+            ?? NSApp.orderedWindows.first { window in windows.contains { $0 === window } }
+        let current = windows.firstIndex { $0 === front } ?? 0
         let next = (current + offset + windows.count) % windows.count
         windows[next].makeKeyAndOrderFront(nil)
     }

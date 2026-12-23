@@ -80,6 +80,10 @@ enum UITesting {
             board.clearContents()
             board.setString(url.absoluteString, forType: .string)
         }
+        EditorTextView.openURL = { url in	// 本文の URL のダブルクリック（第 7 次全面重测 S28）
+            AboutPanel.openURL(url)
+            return true
+        }
         // 第 50 步：`-SakuraUITestingInputSource` 指定时，编辑区用这个输入法（真的日文・中文输入法的测试），否则只用英文
         EditorTextView.romanInputOnly = editorInputSource == nil
         if editorInputSource != nil { watchKeysPasteboard() }

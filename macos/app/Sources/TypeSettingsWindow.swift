@@ -12,11 +12,13 @@ import EditorBridge
 ///   值按 sakura.ini 的 [Types(N)] 的项目读写（核心库 GetCommonSetting / SetCommonSettings，用原版 ShareData_IO_TypeConfig）。
 /// - 原版打开时复制这个类型的设置（CPropTypes::SetTypeData），OK 时写回（CDocTypeManager::SetTypeConfig），
 ///   然后通知所有窗口（MYWM_CHANGESETTING、PM_CHANGESETTING_TYPE）：这个类型的文档按新的设置重新排版。キャンセル 什么也不改。
-/// - 原版是模态的属性表。Mac 版与共通設定相同，是一次只开一个的窗口（OK・キャンセル 的意思相同）。
+/// - 原版是模态的属性表（每个编辑窗口各自打开）。Mac 版是普通的窗口，一个タイプ一个（第 7 次全面重测 S68：别的タイプ的可以同时打开）。
 /// - 各页的 SetData / GetData 移植在 TypeSettingsPages.swift。
 final class TypeSettingsWindowController: PropSheetWindowController {
-    /// 打开着的窗口
-    private(set) static var shared: TypeSettingsWindowController?
+    /// 打开着的窗口（一个タイプ一个，最后是最近打开的）
+    private(set) static var open: [TypeSettingsWindowController] = []
+    /// 最近打开的窗口
+    static var shared: TypeSettingsWindowController? { open.last }
     /// 上次的页（原版 CPropertyManager::m_nPropTypePageNum：下次从这页开始）
     static var lastPage = 0
 
@@ -51,20 +53,48 @@ final class TypeSettingsWindowController: PropSheetWindowController {
         fatalError("init(coder:) is not supported")
     }
 
-    /// 打开（已经打开时到前面；同じタイプなら このページに換える）。page 是 nil 时是上次的页
+    /// 打开（这个タイプ的已经打开时到前面，换成这一页）。page 是 nil 时是上次的页
     static func show(typeIndex: Int, page: Int? = nil) {
-        if let shared {
-            if let page, shared.typeIndex == typeIndex { shared.showPage(page) }
-            shared.showWindow(nil)
+        if let index = open.firstIndex(where: { $0.typeIndex == typeIndex }) {
+            let controller = open.remove(at: index)
+            open.append(controller)
+            if let page { controller.showPage(page) }
+            controller.showWindow(nil)
             return
         }
         guard let controller = TypeSettingsWindowController(typeIndex: typeIndex, page: page ?? lastPage) else {
             NSSound.beep()
             return
         }
-        shared = controller
-        controller.window?.center()
+        let previous = open.last?.window
+        open.append(controller)
+        if let previous, let window = controller.window {
+            // ほかのタイプの窓口に重ならないように少しずらす
+            window.setFrameTopLeftPoint(NSPoint(x: previous.frame.minX + 24, y: previous.frame.maxY - 24))
+        } else {
+            controller.window?.center()
+        }
         controller.showWindow(nil)
+    }
+
+    /// 強調キーワードのセットを変えた（共通設定か、except のタイプの窓口から）：sakura.ini の各タイプの番号はもう直してあるので、
+    /// 開いているほかのタイプの窓口が読んである番号も同じように直す（直さないと OK で古い番号を書き戻す）
+    static func keywordSetsDidChange(removed: [Int], except typeIndex: Int?) {
+        func adjust(_ value: Int) -> Int { removed.reduce(value) { KeywordSettingsPage.renumber($0, removing: $1) } }
+        for controller in open where controller.typeIndex != typeIndex {
+            controller.values.rebase("nInts") { text in
+                var ints = text.split(separator: ",").map { Int($0.trimmingCharacters(in: .whitespaces)) ?? 0 }
+                guard ints.count == 12 else { return text }
+                for item in [TypeInts.keywordSet1, .keywordSet2] { ints[item.rawValue] = adjust(ints[item.rawValue]) }
+                return ints.map(String.init).joined(separator: ",")
+            }
+            for i in 3...10 {
+                controller.values.rebase("nKeywordSelect\(i)") { Int($0.trimmingCharacters(in: .whitespaces)).map { String(adjust($0)) } ?? $0 }
+            }
+            for (page, logic) in controller.loadedPages {
+                (logic as? TypeColorPage)?.keywordSetsDidChange(removed: removed, page)
+            }
+        }
     }
 
     override func pageDidShow(_ index: Int) {
@@ -79,7 +109,7 @@ final class TypeSettingsWindowController: PropSheetWindowController {
     }
 
     override func didClose() {
-        if Self.shared === self { Self.shared = nil }
+        Self.open.removeAll { $0 === self }
     }
 }
 

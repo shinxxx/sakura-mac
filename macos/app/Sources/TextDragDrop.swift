@@ -13,6 +13,11 @@ extension EditorTextView: NSDraggingSource {
     static var usesTextDragDrop: Bool { Ini.common.bool("bUseOLE_DragDrop") }
     static var usesTextDragSource: Bool { usesTextDragDrop && Ini.common.bool("bUseOLE_DropSource") }
 
+    /// ドラッグを始める。単体テストで差し替える（作ったイベントではボタンを離したことにならず、ドラッグの絵が画面に残ったままになる）
+    static var startDrag: (EditorTextView, NSDraggingItem, NSEvent) -> Void = { view, item, event in
+        view.beginDraggingSession(with: [item], event: event, source: view)
+    }
+
     /// 位置が選択範囲の中か（原版 IsCurrentPositionSelected）
     func isInsideSelection(_ position: EditorPosition) -> Bool {
         guard let selection else { return false }
@@ -43,7 +48,7 @@ extension EditorTextView: NSDraggingSource {
         let top = lineTop(rows.lowerBound)
         let frame = NSRect(x: textOriginX, y: top, width: max(1, visibleRect.maxX - textOriginX), height: lineHeight * CGFloat(rows.count))
         item.setDraggingFrame(frame, contents: dragImage(frame))
-        beginDraggingSession(with: [item], event: event, source: self)
+        Self.startDrag(self, item, event)
         return true
     }
 
@@ -53,7 +58,7 @@ extension EditorTextView: NSDraggingSource {
         pendingTextDrag = nil
         clearSelection()
         mouseTracking = true
-        beginMouseSelection(at: point, flags: [])
+        beginMouseSelection(at: point, flags: [], selectsRow: false)
         mouseTracking = false
         selectionAnchor = nil
         return true

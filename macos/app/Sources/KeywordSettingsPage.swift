@@ -31,6 +31,11 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
         }
     }
     private var originalTypeSets: [Int: [Int]] = [:]
+    /// 削除したセットの番号（削除した順）
+    private var removedSets: [Int] = []
+
+    /// セット set を削除した後の番号：そのセットは「なし」（-1）、後ろのセットは 1 つ前
+    static func renumber(_ value: Int, removing set: Int) -> Int { value == set ? -1 : value > set ? value - 1 : value }
     /// タイプ別設定から開いたとき、編集中のタイプの強調キーワード 1～10（原版 InitData の第 1 引数）
     var tempSets: [Int]?
     /// タイプ別設定から開いたとき、編集中のタイプの名前と拡張子（削除の確認に「(Temp)」として出す）
@@ -81,6 +86,7 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
 
     func getData(_ page: PropPage, _ values: CommonSettingsValues) {
         guard let editor else { return }
+        values.removedKeywordSets = removedSets
         for (key, value) in editor.iniValues.sorted(by: { $0.key < $1.key }) where values.string(key, section: "KeyWords") != value {
             values.set(value, key, section: "KeyWords")
         }
@@ -251,7 +257,8 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
         let message = String(format: L10n.tr("「%@」のセットを削除します。\nよろしいですか？\n削除しようとするセットは、以下のファイルタイプに割り当てられています。\n削除したセットは無効になります。\n\n%@", comment: "STR_PROPCOMKEYWORD_SETDEL"),
                              editor.name(ofSet: set), label)
         guard CommonSettingsPages.confirm(message) else { return }
-        func adjust(_ sets: [Int]) -> [Int] { sets.map { $0 == set ? -1 : $0 > set ? $0 - 1 : $0 } }
+        func adjust(_ sets: [Int]) -> [Int] { sets.map { Self.renumber($0, removing: set) } }
+        removedSets.append(set)
         typeSets = typeSets.map { ($0.index, adjust($0.sets)) }
         if let sets = tempSets { tempSets = adjust(sets) }
         _ = editor.deleteSet(set)

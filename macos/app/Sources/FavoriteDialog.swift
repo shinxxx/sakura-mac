@@ -77,7 +77,7 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
         }
         guard let dialog = FavoriteDialog() else { return nil }
         current = dialog
-        DialogRectMemory.place(dialog.window, key: "rcFavoriteDialog", parent: parent)	// 第 72 步（差異表 32）
+        DialogRectMemory.place(dialog.window, key: "rcFavoriteDialog", parent: parent, saveOnClose: false)	// 第 72 步（差異表 32）
         dialog.window.makeKeyAndOrderFront(nil)
         return dialog
     }
@@ -532,6 +532,8 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
 
     func close() {
         getData()
+        // 第 7 次全面重测（S34・S65）：orderOut では willClose の通知が来ないので、ここで位置と大きさを覚える（原版 OnDestroy）
+        if window.isVisible { DialogRectMemory.save(window, key: "rcFavoriteDialog") }
         window.orderOut(nil)
         if Self.current === self { Self.current = nil }
     }

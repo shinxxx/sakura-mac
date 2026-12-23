@@ -76,6 +76,27 @@ final class JSMacroRunner {
     private(set) var canceled = false
     private var error: (title: String, message: String)?
     private var cancelPanel: MacroCancelPanel?
+    /// キャンセルの窓口のモーダルのセッション
+    private var cancelSession: NSApplication.ModalSession?
+    /// 今スクリプトの終わりを待っているもの（いちばん内側）
+    private static weak var waiting: JSMacroRunner?
+
+    /// 今出ているキャンセルの窓口
+    static var cancelPanelWindow: NSWindow? { waiting?.cancelSession == nil ? nil : waiting?.cancelPanel?.window }
+
+    /// スクリプトの頼んだ操作が文書のシートで返事を待つとき：キャンセルの窓口がモーダルのままだとシートを押せないので、しまう
+    static func suspendCancelPanel() {
+        guard let runner = waiting, let session = runner.cancelSession else { return }
+        NSApp.endModalSession(session)
+        runner.cancelSession = nil
+        runner.cancelPanel?.close()
+    }
+
+    /// しまったキャンセルの窓口をまた出す
+    static func resumeCancelPanel() {
+        guard let runner = waiting, runner.cancelSession == nil, let panel = runner.cancelPanel, !runner.isCanceled else { return }
+        runner.cancelSession = NSApp.beginModalSession(for: panel.window)
+    }
     /// 第 70 步：スクリプトの頼みでメインスレッドの実行ループをすぐ戻らせる入力元（version 0 の source）。
     /// 以前は CFRunLoopPerformBlock＋CFRunLoopWakeUp で起こしていたが、ブロックは「入力元を処理した」に数えられないので
     /// RunLoop.run(mode:before:) が締め切り（0.05 秒）まで戻らず、命令・関数 1 回に 60 ms 以上かかっていた（差異表 13）
@@ -154,14 +175,16 @@ final class JSMacroRunner {
         let start = Date()
         var lastModalRun = Date.distantPast
         let timer = max(0, Ini.macro.int("nMacroCancelTimer", default: 0))
-        var session: NSApplication.ModalSession?
+        let outer = Self.waiting
+        Self.waiting = self
+        defer { Self.waiting = outer }
         var canceledAt: Date?
         // 実行ループは入力元がないとすぐ戻るので、何もしないタイマーを置く
         let keepAlive = Timer(timeInterval: 1, repeats: true) { _ in }
         RunLoop.current.add(keepAlive, forMode: Self.waitMode)
         defer { keepAlive.invalidate() }
         while true {
-            RunLoop.current.run(mode: session == nil ? Self.waitMode : .modalPanel, before: Date().addingTimeInterval(0.05))
+            RunLoop.current.run(mode: cancelSession == nil ? Self.waitMode : .modalPanel, before: Date().addingTimeInterval(0.05))
             drainRequests()
             lock.lock()
             let done = finished
@@ -173,11 +196,11 @@ final class JSMacroRunner {
             if timer > 0 && cancelPanel == nil && Date().timeIntervalSince(start) >= TimeInterval(timer) {
                 let panel = MacroCancelPanel(documentPath: view.document.path)
                 cancelPanel = panel
-                session = NSApp.beginModalSession(for: panel.window)
+                cancelSession = NSApp.beginModalSession(for: panel.window)
                 Self.cancelPanelDidShow?(self)
             }
             // 窓口の処理は 0.05 秒に一度で足りる（毎回回すと命令・関数ごとに時間がかかる）
-            if let s = session, let panel = cancelPanel, Date().timeIntervalSince(lastModalRun) >= 0.05 {
+            if let s = cancelSession, let panel = cancelPanel, Date().timeIntervalSince(lastModalRun) >= 0.05 {
                 lastModalRun = Date()
                 inModalSessionRun = true
                 _ = NSApp.runModalSession(s)
@@ -199,7 +222,8 @@ final class JSMacroRunner {
                 }
             }
         }
-        if let s = session { NSApp.endModalSession(s) }
+        if let s = cancelSession { NSApp.endModalSession(s) }
+        cancelSession = nil
         cancelPanel?.close()
         cancelPanel = nil
     }

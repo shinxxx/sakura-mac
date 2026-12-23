@@ -42,6 +42,12 @@ final class HelpTests: XCTestCase {
         nodes.flatMap { [$0] + allNodes($0.children) }
     }
 
+    /// 第 7 次全面重测（S78）：ヘルプが手前ならメインウィンドウにもなる（後ろの編集の窓口に ⌘Z などの命令が届かない）
+    func testHelpWindowTakesMenuCommands() throws {
+        let window = try XCTUnwrap(HelpWindowController.shared(book: book)?.window)
+        XCTAssertTrue(window.canBecomeMain)
+    }
+
     // MARK: - 内容
 
     /// 目次：先頭は Mac 版のページ、続いて原版の sakura.hhc、Merge されていた macro.hhc（原版と同じ位置）

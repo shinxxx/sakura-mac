@@ -375,7 +375,9 @@ TEST_F(CoreApiTest, OpenWithSpecifiedEncoding)
 	EXPECT_TEXT(u"‚ ", m_doc->GetText());
 	ASSERT_EQ(Result::Ok, m_doc->Open(ToText(path), OpenOptions{ encoding::SJIS }));
 	EXPECT_TEXT(u"あ", m_doc->GetText());
-	EXPECT_EQ(Result::InvalidArgument, m_doc->Open(ToText(path), OpenOptions{ 12345678 }));
+	// 第 7 次全面重测（S74）：ない文字コードの番号はタイプの既定の文字コードで開く（原版 CReadManager）
+	EXPECT_EQ(Result::Ok, m_doc->Open(ToText(path), OpenOptions{ 12345678 }));
+	EXPECT_NE(12345678, m_doc->GetFileInfo().encoding);
 	// 读不了时，现在的内容・编码・路径都不变（第 7 次全面重测 S5）
 	EXPECT_EQ(Result::Failed, m_doc->Open(ToText(m_dir / "no-such-file.txt")));
 	EXPECT_TEXT(u"あ", m_doc->GetText());

@@ -2727,6 +2727,16 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	return YES;
 }
 
+- (nullable NSString *)urlAt:(ECPosition)position range:(nullable ECRange *)outRange
+{
+	if (!FitsInt32(position.line) || !FitsInt32(position.column)) return nil;
+	core::Text open;
+	const auto r = _doc->UrlRangeAt(ToCore(position), &open);
+	if (!r) return nil;
+	if (outRange) *outRange = FromCore(*r);
+	return ToNSString(open);
+}
+
 - (BOOL)wordMoveTargetFrom:(ECPosition)position left:(BOOL)left position:(ECPosition *)outPosition
 {
 	if (!FitsInt32(position.line) || !FitsInt32(position.column)) return NO;
