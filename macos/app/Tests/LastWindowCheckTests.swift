@@ -11,9 +11,11 @@ import XCTest
 final class LastWindowCheckTests: XCTestCase {
     private var terminated = 0
     private var windows = false
+    private var documents = false
     private var busy = false
     private let savedTerminate = LastWindowCheck.terminate
     private let savedHasWindows = LastWindowCheck.hasWindows
+    private let savedHasDocuments = LastWindowCheck.hasDocuments
     private let savedIsBusy = LastWindowCheck.isBusy
 
     override func setUpWithError() throws {
@@ -24,6 +26,7 @@ final class LastWindowCheckTests: XCTestCase {
         try XCTSkipIf(LastWindowCheck.openingCount != 0, "别的测试的打开还没有结束")
         LastWindowCheck.terminate = { [unowned self] in terminated += 1 }
         LastWindowCheck.hasWindows = { [unowned self] in windows }
+        LastWindowCheck.hasDocuments = { [unowned self] in documents }
         LastWindowCheck.isBusy = { [unowned self] in busy }
     }
 
@@ -32,6 +35,7 @@ final class LastWindowCheckTests: XCTestCase {
         drain()
         LastWindowCheck.terminate = savedTerminate
         LastWindowCheck.hasWindows = savedHasWindows
+        LastWindowCheck.hasDocuments = savedHasDocuments
         LastWindowCheck.isBusy = savedIsBusy
     }
 
@@ -49,6 +53,25 @@ final class LastWindowCheckTests: XCTestCase {
         XCTAssertFalse(LastWindowCheck.shouldTerminate(), "设置的导入途中等：不退出")
         drain()
         XCTAssertEqual(terminated, 0)
+    }
+
+    /// 标签页成组时关掉一个：别的标签页的窗口隐藏着，看得见的窗口一瞬间没有了，也不退出
+    func testDoesNotTerminateWhileDocumentsRemain() {
+        documents = true
+        windows = true
+        XCTAssertFalse(LastWindowCheck.shouldTerminate(), "还有别的标签页")
+        drain()
+        XCTAssertEqual(terminated, 0)
+    }
+
+    /// 来问的时候最后的文档还没从列表里去掉：做完以后退出（不会留下没有窗口的 App）
+    func testTerminatesOnceTheClosingDocumentIsGone() {
+        documents = true
+        windows = false
+        XCTAssertFalse(LastWindowCheck.shouldTerminate())
+        documents = false
+        drain()
+        XCTAssertEqual(terminated, 1)
     }
 
     func testDoesNotTerminateWhileOpening() {

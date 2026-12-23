@@ -12,6 +12,9 @@ import AppKit
 ///
 /// 从 openDocument 开始、到窗口出来（completionHandler 也做完）为止算「打开的途中」，这期间回答「不退出」。
 /// AppKit 问过一次就不再问，所以途中问过、打开又失败或取消了、一个窗口也没有留下时，结束的时候自己再判断一次。
+///
+/// 还有文档的时候也不退出（1.0.2）：标签页成组时，没选中的标签页的窗口是隐藏的。关掉看得见的那个、下一个还没出来的
+/// 一瞬间，一个看得见的窗口也没有，AppKit 也会来问。以前回答「退出」，剩下的标签页也跟着 App 一起关了。
 enum LastWindowCheck {
     /// 正在打开的文件的数
     private(set) static var openingCount = 0
@@ -24,6 +27,8 @@ enum LastWindowCheck {
     static var hasWindows: () -> Bool = {
         !NSDocumentController.shared.documents.isEmpty || NSApp.windows.contains { $0.isVisible && $0.canBecomeKey }
     }
+    /// 还有打开着的文档（窗口隐藏着也算）
+    static var hasDocuments: () -> Bool = { !NSDocumentController.shared.documents.isEmpty }
     /// 别的不能退出的理由（AppDelegate 设置：设置的导入途中等）
     static var isBusy: () -> Bool = { false }
 
@@ -33,7 +38,13 @@ enum LastWindowCheck {
             askedWhileOpening = true
             return false
         }
-        return !isBusy()
+        if isBusy() { return false }
+        guard hasDocuments() else { return true }
+        // 正在关的那个文档可能还在列表里：现在的处理做完以后再看，真的什么都没有了就退出
+        DispatchQueue.main.async {
+            if openingCount == 0, !isBusy(), !hasWindows() { terminate() }
+        }
+        return false
     }
 
     static func beginOpening() { openingCount += 1 }
