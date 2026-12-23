@@ -434,7 +434,7 @@ final class EditorPaneArea: NSView {
 
 extension EditorWindowController {
     /// ペインのスクロールビュー（作り方は最初のペインと同じ）
-    static func makePaneScrollView(_ view: EditorTextView) -> NSScrollView {
+    static func makePaneScrollView(_ view: EditorTextView) -> EditorPaneScrollView {
         let scrollView = EditorPaneScrollView()	// 第 66 步：上端にルーラー
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = Ini.common.bool("bScrollBarHorz", default: true)	// 第 72 步（差異表 20）
@@ -467,7 +467,9 @@ extension EditorWindowController {
             let view = EditorTextView(document: editorDocument)
             view.windowShared = shared
             panes.append(view)
-            paneArea.addPane(Self.makePaneScrollView(view))
+            let scrollView = Self.makePaneScrollView(view)
+            paneArea.addPane(scrollView)
+            scrollView.setZoom(pinchZoom.zoom)	// 拡大しているときは新しいペインも同じ倍率
             setUpPane(view)
             view.contentDidChange()
         }
@@ -596,7 +598,7 @@ extension EditorWindowController {
     }
 
     /// 同期スクロール中（相手のスクロールでまた同期しない）
-    private var isSyncingScroll: Bool {
+    var isSyncingScroll: Bool {
         get { paneArea.isSyncingScroll }
         set { paneArea.isSyncingScroll = newValue }
     }

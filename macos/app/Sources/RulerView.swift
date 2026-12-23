@@ -229,17 +229,19 @@ final class EditorRulerView: NSView {
     private func drawGap(_ gap: NSRect, dirtyRect: NSRect, view: EditorTextView) {
         guard gap.height > 0 else { return }
         EditorTextView.nsColor(view.color(.text).back).setFill()
-        gap.intersection(dirtyRect).fill()
+        gap.intersection(dirtyRect).fillPixels()
         let left = convert(NSPoint(x: 0, y: 0), from: view).x
         let right = convert(NSPoint(x: view.gutterWidth, y: 0), from: view).x
         if right > left {
             EditorTextView.nsColor(view.color(.lineNumber).back).setFill()
-            NSRect(x: left, y: gap.minY, width: right - left, height: gap.height).intersection(gap).intersection(dirtyRect).fill()
+            NSRect(x: left, y: gap.minY, width: right - left, height: gap.height).intersection(gap).intersection(dirtyRect).fillPixels()
         }
     }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let view = textView, let context = NSGraphicsContext.current?.cgContext else { return }
+        EditorTextView.isDrawingZoomed = view.paneZoom != 1
+        defer { EditorTextView.isDrawingZoomed = false }
         if let scrollView = superview as? EditorPaneScrollView, !scrollView.showsRulerBar {
             // ルーラーを隠しているとき：隙間だけ（原版 OnPaint の「ルーラーとテキストの間の余白」と行番号の帯）
             drawGap(NSRect(x: bounds.minX, y: 0, width: bounds.width, height: bounds.height), dirtyRect: dirtyRect, view: view)
@@ -250,18 +252,18 @@ final class EditorRulerView: NSView {
         drawnCaret = layout.caret
         let ruler = view.color(.ruler)
         EditorTextView.nsColor(ruler.back).setFill()
-        layout.background.intersection(dirtyRect).fill()
+        layout.background.intersection(dirtyRect).fillPixels()
         if let gap = layout.gapRect { drawGap(gap, dirtyRect: dirtyRect, view: view) }
         let fore = EditorTextView.nsColor(ruler.text)
         fore.setFill()
         // ルーラーと本文の境界の線
         NSRect(x: layout.baseline.from, y: layout.baseline.y, width: max(0, layout.baseline.to - layout.baseline.from), height: 1)
-            .intersection(dirtyRect).fill()
+            .intersection(dirtyRect).fillPixels()
         // 目盛り（原版 PolyPolyline：(nX, nY) から上端の点の手前まで）。描き直す範囲にかかるものだけ
         let bottom = layout.baseline.y - 1
         for tick in layout.ticks where tick.x + 1 > dirtyRect.minX && tick.x < dirtyRect.maxX {
             let top = tick.top + 1
-            NSRect(x: tick.x, y: top, width: 1, height: max(0, bottom - top + 1)).fill()
+            NSRect(x: tick.x, y: top, width: 1, height: max(0, bottom - top + 1)).fillPixels()
         }
         // 数字（左の数字の字が描き直す範囲にかかることがあるので、左は広めに取る）
         let numberFont = Self.numberFont(height: Self.rulerHeight)
@@ -273,6 +275,7 @@ final class EditorRulerView: NSView {
         // キャレットの桁を反転（原版 R2_NOTXORPEN）
         if let caret = layout.caret {
             context.saveGState()
+            if EditorTextView.isDrawingZoomed { context.setShouldAntialias(false) }	// 端を画面の点に揃える（fillPixels と同じ）
             context.setBlendMode(.difference)
             context.setFillColor(NSColor.white.cgColor)
             context.fill(caret)
@@ -311,19 +314,48 @@ final class EditorPaneScrollView: NSScrollView {
         didSet { if oldValue != rulerThickness { tile() } }
     }
 
+    // MARK: ピンチの拡大（PinchZoom.swift）
+
+    /// 倍率（100 % は 1）
+    private(set) var zoom: CGFloat = 1
+    /// ピンチの途中：大きさが変わっても折り返し直さない
+    var isPinching = false
+
+    /// 倍率を変える。本文・行番号はクリップビューの倍率で、ルーラーは高さと座標の倍率で同じだけ大きくなる
+    func setZoom(_ value: CGFloat) {
+        guard value != zoom else { return }
+        zoom = value
+        minMagnification = PinchZoom.minimum
+        maxMagnification = PinchZoom.maximum
+        magnification = value
+        tile()
+    }
+
+    /// 2 本指のピンチ（本文・行番号・ルーラーの上）。allowsMagnification は false のまま：
+    /// 標準の拡大は速さ・下限・折り返しが決まりと違い、2 本指のダブルタップでも拡大してしまう
+    override func magnify(with event: NSEvent) {
+        guard let view = documentView as? EditorTextView, let controller = view.paneController else { return super.magnify(with: event) }
+        controller.pinch(in: view, by: event.magnification, phase: event.phase, at: event.locationInWindow)
+    }
+
+    /// 画面でのルーラーの高さ（倍率をかけて、画面の点に収まるように切り捨てる）
+    private var shownRulerThickness: CGFloat {
+        zoom == 1 ? rulerThickness : floor(rulerThickness * zoom * 2) / 2
+    }
+
     var isRulerVisible: Bool { showsRulerBar && rulerThickness > 0 }
 
     /// 本文の見える大きさ（fitFrameToContent など）：ルーラーの分を除く。
     /// 除かないと、窓の幅で折り返すときなどに CI の単体テストが落ちた（2026-12-04、3 件。tile とビューの大きさの直し合い）
     override var contentSize: NSSize {
         let size = super.contentSize
-        return NSSize(width: size.width, height: max(0, size.height - rulerThickness))
+        return NSSize(width: size.width, height: max(0, size.height - shownRulerThickness))
     }
 
     override func tile() {
         super.tile()
         guard let ruler = rulerView else { return }
-        let t = rulerThickness
+        let t = shownRulerThickness
         ruler.isHidden = t <= 0
         guard t > 0 else { return }
         // クリップビューと縦のスクロールバーを ルーラーの高さ だけ下げる
@@ -339,6 +371,9 @@ final class EditorPaneScrollView: NSScrollView {
         if let scroller = verticalScroller, !scroller.isHidden, scroller.superview === self { pushDown(scroller) }
         let top = isFlipped ? clip.minY : clip.maxY - t
         ruler.frame = NSRect(x: clip.minX, y: top, width: max(0, bounds.width - clip.minX), height: t)
+        // ルーラーの中の座標は本文と同じ（倍率で大きくなるだけ）
+        let unit = NSSize(width: ruler.frame.width / zoom, height: ruler.frame.height / zoom)
+        if ruler.bounds.size != unit { ruler.setBoundsSize(unit) }
         ruler.needsDisplay = true
     }
 }

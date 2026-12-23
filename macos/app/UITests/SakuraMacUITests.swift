@@ -2624,6 +2624,69 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertEqual(middleButton("move 0 0")["mode"], "0", "キーを押すと終わる")
     }
 
+    // MARK: - 1.0.2：トラックパッドのピンチで拡大・縮小
+
+    /// 右下の倍率（ステータスバーに見えている文字）
+    private var zoomText: String {
+        (app.windows.firstMatch.staticTexts["statusBar.zoom"].value as? String ?? "").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// 編集区をピンチで拡大・縮小する：右下の倍率が（指を動かしている間も）変わる、行番号・ルーラーも一緒に大きくなる、
+    /// 拡大したまま入力できる、つまむと 100 % に戻る。截图「pinch-」は見え方の確認用
+    func testPinchZoom() {
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting"))
+        board.clearContents()
+        board.setString((1...200).map { "\($0)行目：拡大の確認 The quick brown fox jumps over the lazy dog. 吾輩は猫である。名前はまだ無い。" }
+            .joined(separator: "\n"), forType: .string)
+        key("v", .command)
+        XCTAssertTrue(waitFor { self.normalizedText.hasSuffix("名前はまだ無い。") }, "200 行")
+        key(XCUIKeyboardKey.upArrow.rawValue, .command)	// ファイルの先頭
+        let window = app.windows.firstMatch
+        XCTAssertTrue(waitFor { self.zoomText == "100 %" }, "始めは 100 %：\(zoomText)")
+        keepScreenshot(window, "pinch-1-100")
+
+        // スクロール中の小さな揺れでは変わらない
+        XCTAssertEqual(middleButton("pinch 0.03 -0.02 0.04 -0.01")["zoom"], "100")
+
+        // 指を離す前：倍率はもう変わっている
+        let grow = Array(repeating: "0.05", count: 16).joined(separator: " ")
+        let holding = middleButton("hold \(grow)")
+        XCTAssertEqual(holding["zoom"], "198", "1.05^16 ÷ 1.1")
+        XCTAssertEqual(holding["status"], "198%")
+        XCTAssertTrue(waitFor { self.zoomText == "198 %" }, "見えている倍率：\(zoomText)")
+        Thread.sleep(forTimeInterval: 0.3)
+        keepScreenshot(window, "pinch-2-holding-198")
+        let released = middleButton("pinch 0.01")
+        XCTAssertEqual(released["zoom"], "200")
+        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertEqual(zoomText, "200 %")
+        keepScreenshot(window, "pinch-3-released-200")
+
+        // すべて選択：行の間に線が見えない
+        key("a", .command)
+        Thread.sleep(forTimeInterval: 0.3)
+        keepScreenshot(window, "pinch-4-selected")
+
+        // 拡大したまま入力
+        key(XCUIKeyboardKey.upArrow.rawValue, .command)
+        app.typeText("ZOOM")
+        XCTAssertTrue(waitFor { self.normalizedText.hasPrefix("ZOOM1行目") }, "拡大したまま入力")
+        XCTAssertEqual(zoomText, "200 %", "入力しても倍率は変わらない")
+        keepScreenshot(window, "pinch-5-typed")
+
+        // 500 % で止まる
+        XCTAssertEqual(middleButton("pinch " + Array(repeating: "0.05", count: 40).joined(separator: " "))["zoom"], "500")
+        XCTAssertTrue(waitFor { self.zoomText == "500 %" }, zoomText)
+        Thread.sleep(forTimeInterval: 0.3)
+        keepScreenshot(window, "pinch-6-500")
+
+        // つまむと 100 % で止まる
+        XCTAssertEqual(middleButton("pinch " + Array(repeating: "-0.05", count: 60).joined(separator: " "))["zoom"], "100")
+        XCTAssertTrue(waitFor { self.zoomText == "100 %" }, zoomText)
+        Thread.sleep(forTimeInterval: 0.3)
+        keepScreenshot(window, "pinch-7-back-100")
+    }
+
     // MARK: - 第 50 步：真的日文・中文输入法（只在用户的 Mac 上）
 
     private static let japaneseInputSource = "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"

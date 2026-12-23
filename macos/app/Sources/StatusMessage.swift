@@ -80,9 +80,10 @@ extension EditorTextView {
         label.sizeToFit()
         // スクロールバーにかからない、編集画面の左下（行番号の右）
         let bottom = host.horizontalScroller.map { host.hasHorizontalScroller && !$0.isHidden ? $0.frame.height : 0 } ?? 0
-        let width = min(label.frame.width, max(40, host.bounds.width - gutterWidth - 24))
+        let gutter = gutterWidth * paneZoom
+        let width = min(label.frame.width, max(40, host.bounds.width - gutter - 24))
         let y = host.isFlipped ? host.bounds.height - bottom - label.frame.height - 4 : bottom + 4
-        label.frame = NSRect(x: gutterWidth + 4, y: y, width: width, height: label.frame.height)
+        label.frame = NSRect(x: gutter + 4, y: y, width: width, height: label.frame.height)
         label.autoresizingMask = host.isFlipped ? [.minYMargin, .maxXMargin] : [.maxYMargin, .maxXMargin]
         label.isHidden = false
         if !persistent {

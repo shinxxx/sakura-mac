@@ -633,6 +633,7 @@ enum PerfBench {
         case "large5m": await large(file("5m.txt"), name: "large5m", lines: 5_000_000, full: false)
         case "split": await split()
         case "wrap1m": await wrap1m()
+        case "pinch": await pinch()
         case "tools": await tools()
         case "encodings": await encodings()
         case "drag": await drag()

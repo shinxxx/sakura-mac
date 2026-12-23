@@ -232,6 +232,7 @@ extension SakuraDocument {
         fileSafety.watchUpdate = .query	// 第 46 步（原版 CEditDoc::InitDoc）
         fileSafety.storeFileTime(nil)
         updateChangeCount(.changeCleared)
+        editorWindowController?.resetPinchZoom()	// ピンチの拡大はファイルを閉じるまで
         if let view = editorWindowController?.textView {
             view.textChanged()
             view.setCaret(EditorPosition(line: 0, column: 0))

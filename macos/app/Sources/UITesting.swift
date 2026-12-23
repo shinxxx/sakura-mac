@@ -335,6 +335,8 @@ enum UITesting {
     /// - `click`：中ボタンを押して放す（動かさない）
     /// - `move <dx> <dy>`：真ん中から (dx, dy) 点の位置にマウスを動かす（ボタンは押さない）
     /// - `up`：中ボタンを放す
+    /// - `pinch <量>…`：編集区の真ん中で 2 本指のピンチ（触る → 量ずつ動かす → 離す）。`hold <量>…` は離さない
+    ///   （XCUITest は Mac のピンチを作れない）。答えに `zoom=…` が付く
     /// 終わったら「DONE mode=… drag=… ticks=… top=… cursor=… marker=…」を書く（ticks はその操作までの 0.2 秒ごとのスクロールの回数）
     static let mousePasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting.mouse")
     private static var mouseChangeCount = 0
@@ -409,6 +411,15 @@ enum UITesting {
             _ = view.autoScrollMouseMoved()
         case "up":
             if let e = middleEvent(.otherMouseUp) { view.otherMouseUp(with: e) }
+        case "pinch", "hold":
+            guard let controller = view.paneController else { return "error=nopane" }
+            let rect = view.convert(view.visibleRect, to: nil), point = NSPoint(x: rect.midX, y: rect.midY)
+            controller.pinch(in: view, by: 0, phase: .began, at: point)
+            for word in words.dropFirst() { controller.pinch(in: view, by: CGFloat(Double(word) ?? 0), phase: .changed, at: point) }
+            if words.first == "pinch" { controller.pinch(in: view, by: 0, phase: .ended, at: point) }
+            view.window?.update()
+            return "zoom=\(Int((controller.pinchZoom.zoom * 100).rounded())) top=\(view.topVisibleRow)"
+                + " columns=\(view.settings.wrapColumns) status=\(controller.statusBar?.text(.zoom).replacingOccurrences(of: " ", with: "") ?? "-")"
         default:
             return "unknown"
         }

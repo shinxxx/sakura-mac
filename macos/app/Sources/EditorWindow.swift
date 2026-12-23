@@ -60,7 +60,8 @@ final class EditorWindow: NSWindow {
     private func largeViews(_ view: NSView) -> [NSView] {
         // macOS 14 から visibleRect は視図の外も含む（clipsToBounds が false のとき）
         let visible = view.visibleRect.intersection(view.bounds)
-        let mine = visible.width * visible.height >= Self.releasedImageArea ? [view] : []
+        let shown = view.convert(visible, to: nil)	// 画面での大きさ（ピンチで拡大しているとき）
+        let mine = shown.width * shown.height >= Self.releasedImageArea ? [view] : []
         return mine + view.subviews.flatMap(largeViews)
     }
 

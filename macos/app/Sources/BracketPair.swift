@@ -20,7 +20,7 @@ extension EditorTextView {
     /// 表示領域の排版行（原版 GetViewTopLine ～ GetBottomLine）
     var visibleRowRange: (top: Int, bottom: Int) {
         let top = topVisibleRow
-        let rows = lineHeight > 0 ? Int(((enclosingScrollView?.contentSize.height ?? visibleRect.height) / lineHeight).rounded(.down)) : 0
+        let rows = lineHeight > 0 ? Int(((enclosingScrollView == nil ? visibleRect.height : visibleContentSize.height) / lineHeight).rounded(.down)) : 0
         return (top, top + rows)
     }
 
