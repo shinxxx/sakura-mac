@@ -793,8 +793,8 @@ extension R6UITests {
         _ = openPathLaunch(c); let t0 = Date()
         _ = menu(["検索", "アウトライン解析..."])
         // 出来窗口就停表：数 6000 行本身要十几秒（测试工具慢），不算进去
-        let win = app.windows.matching(NSPredicate(format: "title CONTAINS 'メソッドツリー'")).firstMatch
-        let came = win.waitForExistence(timeout: 300); let t1 = Date(); let shown = came && outlineRows > 0
+        let named = NSPredicate(format: "title CONTAINS 'メソッドツリー'")	// 浮着的面板在 dialogs 里，不在 windows 里
+        let came = waitFor(timeout: 300) { self.app.dialogs.matching(named).firstMatch.exists || self.app.windows.matching(named).firstMatch.exists }; let t1 = Date(); let shown = came && outlineRows > 0
         rec("S49 6000 个类的アウトライン解析", "几秒内", "显示=\(shown) \(String(format: "%.1f", t1.timeIntervalSince(t0))) 秒 行=\(outlineRows)", shown && t1.timeIntervalSince(t0) < 15, shot: true)
         for n in ["すべて縮小", "すべて展開"] {
             let o = app.outlines.firstMatch; guard o.exists else { break }

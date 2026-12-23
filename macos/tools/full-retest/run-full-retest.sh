@@ -21,7 +21,13 @@ DD="$APP/build/full-retest-dd"
 UIT="$APP/UITests/SakuraMacUITests.swift"
 DATA="$HOME/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6"
 
-RESTORE_DATA=0; DATA_READY=0  # DATA_READY：容器里的数据已经是这次的
+DATA_READY=0  # 1＝容器里的数据已经是这次的
+# 容器里的数据是哪一次的（结果文件夹的路径）。没有记录时（以前的版本跑的），当作最新那次的
+OWNER_FILE="$APP/build/test-results/.full-retest-data-owner"
+owns_data() {
+    [ -d "$DATA" ] || return 1
+    if [ -f "$OWNER_FILE" ]; then [ "$(cat "$OWNER_FILE")" = "$OUT" ]; else [ -z "${FULL_RETEST_DIR:-}" ]; fi
+}
 ARGS=("$@")  # 下面的循环会 shift 掉参数，caffeinate 重启时用这份
 GROUPS_ARG=""; TESTS=(); RESUME=0; BUILD=1; RUN=1; BUILTIN=0
 while [ $# -gt 0 ]; do
@@ -51,10 +57,10 @@ if [ "$RESUME" = 1 ] || [ "$RUN" = 0 ]; then
     [ -n "$OUT" ] || { echo "没有上次的结果文件夹"; exit 2; }
     [ -d "$OUT" ] || { echo "没有这个结果文件夹：$OUT"; exit 2; }
     OUT="$(cd "$OUT" && pwd)"
-    if [ -n "${FULL_RETEST_DIR:-}" ]; then
-        # 容器里的数据可能是别的那次的：用这次自己的副本（没有的话停下，不然会混进别的结果）
+    # 只出清单时，容器里的数据是别的那次的话，用这次自己的副本
+    if [ "$RUN" = 0 ] && ! owns_data; then
         [ -f "$OUT/data/results.tsv" ] || { echo "没有这次的数据副本：$OUT/data"; exit 2; }
-        if [ "$RUN" = 0 ]; then DATA="$OUT/data"; else RESTORE_DATA=1; fi
+        DATA="$OUT/data"
     fi
 else
     OUT="$APP/build/test-results/full-retest-$(date +%Y%m%d-%H%M%S)"
@@ -177,10 +183,19 @@ if [ "$RUN" = 1 ]; then
         say "END builtin-manual-check rc=$?"
     fi
 
-    # 新开始时把上次的数据移到旁边（不删）
-    if { [ "$RESUME" = 0 ] || [ "$RESTORE_DATA" = 1 ]; } && [ -d "$DATA" ]; then mv "$DATA" "$DATA.prev-$(date +%Y%m%d-%H%M%S)" || { say "上次的数据移不开"; exit 1; }; fi
-    if [ "$RESTORE_DATA" = 1 ]; then ditto "$OUT/data" "$DATA" || { say "数据副本放不回去"; exit 1; }; fi
-    DATA_READY=1
+    # 新开始，或者容器里的数据是别的那次的：先存回那次的结果文件夹，再移到旁边（不删）。接着跑时把这次的副本放回去
+    if [ "$RESUME" = 0 ] || ! owns_data; then
+        if [ -d "$DATA" ]; then
+            prev="$(cat "$OWNER_FILE" 2>/dev/null)"
+            if [ -n "$prev" ] && [ -d "$prev" ]; then mkdir -p "$prev/data" && ditto "$DATA" "$prev/data"; fi
+            mv "$DATA" "$DATA.prev-$(date +%Y%m%d-%H%M%S)" || { say "上次的数据移不开"; exit 1; }
+        fi
+        if [ "$RESUME" = 1 ]; then
+            if [ -d "$OUT/data" ]; then ditto "$OUT/data" "$DATA" || { say "数据副本放不回去"; exit 1; }
+            elif grep ' END test' "$LOG" | grep -q ' rc=0'; then say "注意：以前跑完的测试没有数据副本，清单里会少"; fi
+        fi
+    fi
+    echo "$OUT" > "$OWNER_FILE"; DATA_READY=1
 
     for t in ${TESTS[@]+"${TESTS[@]}"}; do
         if [ "$RESUME" = 1 ] && grep -q " END $t rc=0" "$LOG"; then continue; fi
