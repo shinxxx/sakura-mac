@@ -15,6 +15,7 @@ rm -rf "$OUT/masked"; mkdir -p "$OUT/masked"
 for f in "$SRC"/*.png; do
     n="$(basename "$f")"
     r="$("$BIN" "$f" "$OUT/masked/$n")"
+    case "$n" in *-SCREEN.png) case "$r" in *FULLSCREEN*) ;; *) r="FULLSCREEN${r:+,$r}" ;; esac ;; esac	# 拍到窗口外面的（screenShotCropped）
     printf '%s\t%s\n' "$n" "$r" >> "$OUT/flags.tsv"
     case "$r" in PANEL*|*PANEL*|FULLSCREEN*) rm -f "$OUT/masked/$n" ;; esac
 done

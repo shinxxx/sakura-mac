@@ -180,12 +180,13 @@ extension R6UITests {
         rec("S5 之后打字", "不闪退，正文正常", "状态=\(app.state.rawValue) 正文=\(text)", app.state == .runningForeground, shot: true)
         chmod(c.path, 0o644)
         // S2
-        let big = write("s7cancel.txt", Data("x\n".utf8))
+        let big = write("s7cancel.txt", Data(String(repeating: "0123456789 abcdefghij\n", count: 200_000).utf8))
         launch(newHome: true); _ = openViaPanel(big); sleep(1); app.terminate()
-        launch(["-SakuraUITestingCancelOpen", "YES"]); let rf = recentFiles()
+        launch(["-SakuraUITestingOpenGap", "0.5", "-SakuraUITestingCancelOpen", "YES"])	// CancelOpen 只在有 OpenGap 时起作用
+        let rf = recentFiles()
         rec("S2 准备：最近的文件", "有 s7cancel.txt", "\(rf.prefix(3))", rf.contains { $0.contains("s7cancel") })
         if let n = rf.first(where: { $0.contains("s7cancel") }) { _ = menu(["ファイル", "最近使ったファイル", n]); sleep(2) }
-        rec("S2 从最近的文件打开、途中取消", "没有错误提示", message() ?? "无", message() == nil, shot: true)
+        rec("S2 从最近的文件打开、途中取消", "没有打开，也没有错误提示", "提示=\(message() ?? "无") 窗口=\(titles)", message() == nil && !titles.contains { $0.contains("s7cancel") }, shot: true)
     }
 
     /// 宏：打开文件后执行（启动选项 -M=）
@@ -247,7 +248,8 @@ extension R6UITests {
         run("无限递归", "function f(){return f();} f();", "有错误提示，不闪退")
         run("超长字符串", "var s='x'; for(var i=0;i<22;i++) s+=s; Editor.InsText(s);", "不闪退（400 万字）", wait: 10)
         run("GoLineTop 等参数异常", "Editor.Jump(-5,1); Editor.Jump(999999999,1); Editor.MoveCursor(-1,-1,0); Editor.MoveCursorLayout(0,0,0); Editor.MoveCursor(2147483647,2147483647,1); Editor.InsText('END');", "不闪退")
-        run("Char・SetFontSize 等的奇怪参数", "Editor.Char(0); Editor.Char(-1); Editor.Char(1114112); Editor.SetFontSize(-100,1); Editor.SetFontSize(99999,2); Editor.ChgTabWidth(0); Editor.ChgTabWidth(-3); Editor.ChgTabWidth(1000); Editor.ChgWrapColumn(0); Editor.ChgWrapColumn(-1); Editor.InsText('\\tEND');", "不闪退")
+        // SetFontSize 第 3 个参数 2＝临时的大小。省略（0）时会存进测试版的设置，之后的测试全变成 72 pt
+        run("Char・SetFontSize 等的奇怪参数", "Editor.Char(0); Editor.Char(-1); Editor.Char(1114112); Editor.SetFontSize(-100,1,2); Editor.SetFontSize(99999,2,2); Editor.ChgTabWidth(0); Editor.ChgTabWidth(-3); Editor.ChgTabWidth(1000); Editor.ChgWrapColumn(0); Editor.ChgWrapColumn(-1); Editor.InsText('\\tEND');", "不闪退")
         run("GetLineStr・GetSelected 边界", "Editor.InsText('[' + Editor.GetLineStr(-1) + Editor.GetLineStr(99999) + Editor.GetSelectedString(0) + Editor.ExpandParameter('$') + Editor.ExpandParameter('${') + ']');", "不闪退")
         run("Replace 特殊", "Editor.ReplaceAll('','x',0); Editor.ReplaceAll('(','x',4); Editor.SearchNext('[',4); Editor.ReplaceAll('.*','$0$0$9',4);", "不闪退")
         // S48：Sleep 中能不能动
@@ -369,7 +371,7 @@ extension R6UITests {
         launch(["-SakuraUITestingSettings", tabs], newHome: true)
         _ = menu(["ウィンドウ", "常に手前に表示"]); usleep(500_000); let l0 = cgWindows()
         key("n", .command); sleep(1); let l1 = cgWindows()
-        rec("S37 常に手前に表示 后新开标签", "新标签也在最前（layer 3）", "前=\(l0.map(\.layer)) 后=\(l1.map(\.layer))", l1.first?.layer == l0.first?.layer, shot: true)
+        rec("S37 常に手前に表示 后新开标签", "新标签也在最前（layer 3）", "前=\(l0.map(\.layer)) 后=\(l1.map(\.layer))", l0.first?.layer == 3 && l1.first?.layer == 3, shot: true)
         app.terminate()
         // S35
         launch(["-SakuraUITestingSettings", tabs], newHome: true)
@@ -414,9 +416,9 @@ extension R6UITests {
         _ = menu(["ウィンドウ", "ウィンドウ一覧表示..."]); sleep(1)
         let dlg = dlgEl("WindowListDialog"); let f = dlg.frame
         rec("S57 ウィンドウ一覧", "-", "\(controls(dlg).map(\.id))", dlg.exists, shot: true); _ = shot("s57-list", dlg)
-        for i in 0..<3 { let c = app.checkBoxes["WindowList.check.\(i)"]; if c.exists { toggle(c, to: true) } }
+        var ticked = 0; for i in 0..<3 { let c = app.checkBoxes["WindowList.check.\(i)"]; if c.exists { toggle(c, to: true); if (c.value as? Int) == 1 { ticked += 1 } } }
         dlg.buttons["IDC_BUTTON_SAVE"].click(); sleep(3)
-        rec("S57 3 个无题窗口一起「上書き保存」", "保存面板一个一个出", "表单=\(app.sheets.count) 对话框=\(app.dialogs.count) \(titles)", app.sheets.count + app.dialogs.count <= 1, shot: true)
+        rec("S57 3 个无题窗口一起「上書き保存」", "保存面板一个一个出", "勾选=\(ticked) 表单=\(app.sheets.count) 对话框=\(app.dialogs.count) \(titles)", ticked == 3 && app.sheets.count == 1, shot: true)
         _ = screenShotCropped("s57-全部", app.windows.firstMatch.frame.insetBy(dx: -150, dy: -150))
         for _ in 0..<4 { esc(); usleep(600_000) }; app.terminate()
         // S34
@@ -424,15 +426,22 @@ extension R6UITests {
         let d2 = dlgEl("WindowListDialog"); let g0 = d2.frame
         let tb = d2.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 10)); tb.click(forDuration: 0.3, thenDragTo: tb.withOffset(CGVector(dx: 120, dy: 90))); sleep(1)
         let g1 = d2.frame; esc(); sleep(1); if d2.exists { d2.buttons[XCUIIdentifierCloseWindow].click(); sleep(1) }; rec("S34 关掉了", "没有了", "\(d2.exists)", !d2.exists); _ = menu(["ウィンドウ", "ウィンドウ一覧表示..."]); sleep(1); let g2 = dlgEl("WindowListDialog").frame
-        rec("S34 ウィンドウ一覧 移动后关掉再开", "位置记住", "初=\(f)/\(g0) 移后=\(g1) 再开=\(g2)", abs(g1.minX - g2.minX) < 3 && abs(g1.minY - g2.minY) < 3)
+        rec("S34 ウィンドウ一覧 移动后关掉再开", "位置记住", "初=\(f)/\(g0) 移后=\(g1) 再开=\(g2)", moved(g0, g1) && abs(g1.minX - g2.minX) < 3 && abs(g1.minY - g2.minY) < 3)
         quit(); launch(); _ = menu(["ウィンドウ", "ウィンドウ一覧表示..."]); sleep(1); let g3 = dlgEl("WindowListDialog").frame
-        rec("S34 重启后", "位置记住", "\(g3)", abs(g1.minX - g3.minX) < 3 && abs(g1.minY - g3.minY) < 3)
+        rec("S34 重启后", "位置记住", "\(g3)", moved(g0, g1) && abs(g1.minX - g3.minX) < 3 && abs(g1.minY - g3.minY) < 3)
         app.terminate()
         // S38
         launch(["-SakuraUITestingSettings", "Common/nSaveWindowPos=2;Common/nWinPosX=9000;Common/nWinPosY=7000"], newHome: true)
-        let on = NSScreen.screens.contains { s in window.frame.midX < s.frame.maxX && window.frame.minX >= s.frame.minX - 1 }
+        // 标题栏（上面 28 点）在某个屏幕的可用范围里露出 100 点以上（NSScreen 的原点在左下，换成和 XCUI 一样的左上）
+        let wf = window.frame, bar38 = CGRect(x: wf.minX, y: wf.minY, width: wf.width, height: 28), top = NSScreen.screens.first?.frame.maxY ?? 0
+        let on = NSScreen.screens.contains { s in
+            let v = s.visibleFrame, r = CGRect(x: v.minX, y: top - v.maxY, width: v.width, height: v.height).intersection(bar38)
+            return r.width >= 100 && r.height >= 20
+        }
         rec("S38 窗口位置设在画面外", "收回到画面里", "\(window.frame) 屏幕=\(NSScreen.main?.frame ?? .zero)", on, shot: true)
     }
+    /// 真的拖动了（没拖动的话，「位置记住」什么也证明不了）
+    func moved(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) > 20 || abs(a.minY - b.minY) > 20 }
     func tabNames() -> [String] { (0..<30).compactMap { let e = app.descendants(matching: .any)["tabBar.tab.\($0)"].firstMatch; return e.exists ? (e.label.isEmpty ? e.title : e.label) : nil } }
     func tabCount() -> String { "标签=\(tabNames().count) 窗口=\(app.windows.count)" }
 
@@ -550,7 +559,7 @@ extension R6UITests {
         _ = menu(["設定", "履歴の管理..."]); sleep(1); let fd = dlgEl("FavoriteDialog"); let f0 = fd.frame
         let bar = fd.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 10)); bar.click(forDuration: 0.3, thenDragTo: bar.withOffset(CGVector(dx: -120, dy: 80))); sleep(1); let f1 = fd.frame
         _ = shot("s63-fav", fd); esc(); sleep(1); _ = menu(["設定", "履歴の管理..."]); sleep(1); let f2 = dlgEl("FavoriteDialog").frame
-        rec("S65 履歴の管理 移动后关掉再开", "位置记住（原版会记住）", "\(f0) → \(f1) → 再开 \(f2)", abs(f1.minX - f2.minX) < 3 && abs(f1.minY - f2.minY) < 3)
+        rec("S65 履歴の管理 移动后关掉再开", "位置记住（原版会记住）", "\(f0) → \(f1) → 再开 \(f2)", moved(f0, f1) && abs(f1.minX - f2.minX) < 3 && abs(f1.minY - f2.minY) < 3)
     }
 
     /// S70・S71・S73・S83・S4
@@ -560,8 +569,9 @@ extension R6UITests {
         let d = dlgEl("ProfileManagerDialog").exists ? dlgEl("ProfileManagerDialog") : app.dialogs.firstMatch
         rec("-PROFMGR", "出プロファイルマネージャ", "\(d.exists) \(titles)", nil); _ = shot("s71-prof", d)
         esc(); sleep(1); rec("S71 按 Esc", "关掉", "还在=\(d.exists) 状态=\(app.state.rawValue)", !d.exists); app.terminate()
-        // S83：小磁盘（外面的脚本先挂好 /Volumes/S7SMALL 并放好 s7full.txt，测完在外面看文件大小）
+        // S83：小磁盘（先按 README 挂好 /Volumes/S7SMALL 并放好 s7full.txt，测完在外面看文件大小）
         let f = URL(fileURLWithPath: "/Volumes/S7SMALL/s7full.txt")
+        guard FileManager.default.fileExists(atPath: f.path) else { rec("S83 磁盘满时上書き保存", "-", "跳过：没有准备 \(f.path)（见 README）", nil); return }
         launch(newHome: true); let op = openViaPanel(f); editor.click(); let n0 = text.count; key("a", .command); setClipboard(String(repeating: "0123456789abcdefghijklmnopqrstuvwxyz\n", count: 200_000)); key("v", .command); sleep(3); key("s", .command); sleep(4)
         rec("S83 磁盘满时上書き保存", "报错，原来的内容还在", "开=\(op) 原字数=\(n0) 提示=\(message() ?? "无")", nil, shot: true); _ = shot("s83-msg", app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.sheets.firstMatch)
         _ = clickButton(["OK"]); sleep(1); rec("S83 之后正文", "编辑中的内容还在、还是未保存状态", "长度=\(text.count) \(titles)", nil, shot: true)
@@ -739,9 +749,11 @@ extension R6UITests {
     /// S20（保存先を変えて）・S5（どの操作でファイルが空になるか）
     func testT22_NewFileAndReopen() {
         area = "s22-新文件"
-        // 外面的脚本准备 /private/tmp/s7new 文件夹，测完从外面看文件
-        launch(["/private/tmp/s7new/created.txt"], newHome: true); sleep(1); editor.typeText("new text"); key("s", .command); sleep(2)
-        rec("S20 /private/tmp 下的新文件：打字后 ⌘S", "保存成功", "\(titles) 提示=\(message() ?? "无")", message() == nil, shot: true); _ = clickButton(["OK"]); app.terminate()
+        // 先按 README 准备 /private/tmp/s7new 文件夹。启动参数的文件沙盒里没有写入许可，存不下是已知的限制，只记录
+        if FileManager.default.fileExists(atPath: "/private/tmp/s7new") {
+            launch(["/private/tmp/s7new/created.txt"], newHome: true); sleep(1); editor.typeText("new text"); key("s", .command); sleep(2)
+            rec("S20 /private/tmp 下的新文件：打字后 ⌘S", "有提示（沙盒的限制）或保存成功", "\(titles) 提示=\(message() ?? "无")", nil, shot: true); _ = clickButton(["OK"]); app.terminate()
+        } else { app = XCUIApplication(); rec("S20 /private/tmp 下的新文件：打字后 ⌘S", "-", "跳过：没有准备 /private/tmp/s7new（见 README）", nil) }
         let c = write("s7perm3.txt", "content of file\nline 2\n".data(using: .utf8)!)
         func disk() -> String { "\((try? Data(contentsOf: c))?.count ?? -1) 字节" }
         launch(newHome: true); _ = openViaPanel(c); editor.click(); chmod(c.path, 0); _ = menu(["ファイル", "開き直す", "開き直す"]); sleep(2); chmod(c.path, 0o644)
@@ -779,8 +791,10 @@ extension R6UITests {
         var big = ""; for i in 0..<6000 { big += "class C\(i) {\npublic:\n\tvoid m\(i)() {\n\t}\n};\n" }
         let c = write("s7big.cpp", big.data(using: .utf8)!)
         _ = openPathLaunch(c); let t0 = Date()
-        _ = menu(["検索", "アウトライン解析..."]); sleep(20); let shown = waitFor(timeout: 120) { self.outlineRows > 0 }
-        let t1 = Date()
+        _ = menu(["検索", "アウトライン解析..."])
+        // 出来窗口就停表：数 6000 行本身要十几秒（测试工具慢），不算进去
+        let win = app.windows.matching(NSPredicate(format: "title CONTAINS 'メソッドツリー'")).firstMatch
+        let came = win.waitForExistence(timeout: 300); let t1 = Date(); let shown = came && outlineRows > 0
         rec("S49 6000 个类的アウトライン解析", "几秒内", "显示=\(shown) \(String(format: "%.1f", t1.timeIntervalSince(t0))) 秒 行=\(outlineRows)", shown && t1.timeIntervalSince(t0) < 15, shot: true)
         for n in ["すべて縮小", "すべて展開"] {
             let o = app.outlines.firstMatch; guard o.exists else { break }
@@ -855,7 +869,8 @@ extension R6UITests {
         area = "s28-路径・编号・类型"
         var u = Self.dir.appendingPathComponent("files"); for i in 0..<4 { u = u.appendingPathComponent(String(repeating: "あいうえおかきくけこ", count: 5) + "\(i)") }
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); let f = u.appendingPathComponent("long.txt"); try? "long1\nlong2\nlong3\n".write(to: f, atomically: true, encoding: .utf8)
-        launch(["-SakuraUITestingOpenPath", f.path], newHome: true); sleep(1); let t = text; goLine(3); editor.typeText("Z"); key("s", .command); sleep(2); let m = message() ?? "无"
+        // 启动参数打开的文件没有写入许可（沙盒），所以用「開く」打开
+        launch(newHome: true); _ = openViaPanel(f); sleep(1); let t = text; goLine(3); editor.typeText("Z"); key("s", .command); sleep(2); let m = message() ?? "无"
         rec("S82 路径 \(f.path.utf16.count) 字的文件：打开、改、保存", "正常", "正文=\(t) 提示=\(m) 磁盘=\((try? String(contentsOf: f, encoding: .utf8)) ?? "?")", ((try? String(contentsOf: f, encoding: .utf8)) ?? "").contains("Z"), shot: true)
         quit(); launch(); rec("S82 重启后的最近的文件", "有 long.txt", "\(recentFiles())", recentFiles().contains { $0.contains("long.txt") }); app.terminate()
         // S45
@@ -902,7 +917,7 @@ extension R6UITests {
         // S82 对照：短一点的路径
         var u = Self.dir.appendingPathComponent("files"); u = u.appendingPathComponent(String(repeating: "あいうえおかきくけこ", count: 5)); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         for n in [259, 260, 261] { let f = u.appendingPathComponent(String(repeating: "n", count: max(1, n - u.path.utf16.count - 5)) + ".txt"); try? "long1\n".write(to: f, atomically: true, encoding: .utf8)
-            launch(["-SakuraUITestingOpenPath", f.path], newHome: true); sleep(1); editor.typeText("Z"); key("s", .command); sleep(2)
+            launch(newHome: true); _ = openViaPanel(f); sleep(1); editor.typeText("Z"); key("s", .command); sleep(2)
             rec("S82 路径 \(f.path.utf16.count) 字：保存", "能保存", "提示=\(message() ?? "无")", ((try? String(contentsOf: f, encoding: .utf8)) ?? "").contains("Z")); app.terminate() }
     }
 }
@@ -1001,7 +1016,7 @@ extension R6UITests {
             try? "long1\n".write(to: f, atomically: true, encoding: .utf8)
             if panel { launch(newHome: true); _ = openViaPanel(f) } else { launch(["-SakuraUITestingOpenPath", f.path], newHome: true) }
             sleep(1); editor.typeText("Z"); key("s", .command); sleep(2)
-            rec("S82 \(label) 路径 \(f.path.utf16.count) 字 \(panel ? "开くパネル" : "启动参数")", "能保存", "提示=\(message() ?? "无")", ((try? String(contentsOf: f, encoding: .utf8)) ?? "").contains("Z")); app.terminate()
+            rec("S82 \(label) 路径 \(f.path.utf16.count) 字 \(panel ? "开くパネル" : "启动参数")", "能保存", "提示=\(message() ?? "无")", panel ? ((try? String(contentsOf: f, encoding: .utf8)) ?? "").contains("Z") : nil); app.terminate()	// 启动参数的没有写入许可，只记录
         }
         one("短", base.appendingPathComponent("s7t36.txt"), panel: false)
         one("短", base.appendingPathComponent("s7t36p.txt"), panel: true)

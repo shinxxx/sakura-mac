@@ -124,7 +124,9 @@ final class R6UITests: XCTestCase {
             guard item.waitForExistence(timeout: 3) else { closeMenu(top); return false }
             if i + 2 < path.count { item.hover(); usleep(300_000) }
             else {
-                guard item.isEnabled, item.isHittable else { closeMenu(top); return false }
+                // 子菜单可能还在展开：等它能点
+                guard item.isEnabled else { closeMenu(top); return false }
+                guard waitFor(timeout: 3, { item.isHittable }) else { print("MENU-NOT-HITTABLE \(path)"); closeMenu(top); return false }
                 item.click()
             }
             cur = item
@@ -1985,7 +1987,9 @@ extension R6UITests {
         let r = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
         guard let c = cg.cropping(to: r) else { return "" }
         let rep = NSBitmapImageRep(cgImage: c)
-        let n = name + ".png"
+        // 超出测试 App 的窗口的部分可能拍到桌面和别的 App：名字加 -SCREEN，mask-all.sh 不复制到 masked/
+        let inApp = app.state == .runningForeground && (app.windows.allElementsBoundByIndex + app.dialogs.allElementsBoundByIndex).contains { $0.frame.insetBy(dx: -1, dy: -1).contains(rect) }
+        let n = name + (inApp ? "" : "-SCREEN") + ".png"
         try? rep.representation(using: .png, properties: [:])?.write(to: Self.shotDir.appendingPathComponent(n))
         return n
     }

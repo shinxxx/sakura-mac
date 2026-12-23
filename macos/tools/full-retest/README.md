@@ -22,7 +22,7 @@ macos/tools/full-retest/run-full-retest.sh --report-only      # 只出清单和�
 - 测试版的 bundle ID 是 `com.hanagumo.texteditor.autotest`（和 `run-tests.sh` 相同，环境变量 `SAKURA_APP_ID` 可改），设置和容器与用户自己用的 App 分开。
 - 默认不启动 `/Applications` 里的 Sakura Note。要连它的关于窗口一起测时，给 `TEST_RUNNER_SAKURA_TEST_INSTALLED=1`。
 - 打印测试可能弹出系统的「查找本地网络中的设备」提示。确认是测试版的提示时，自动按「不允许」（不会按「允许」）。
-- `FULL_RETEST_DIR=<结果文件夹>`：`--resume`・`--report-only` 时指定接着哪一次。
+- `FULL_RETEST_DIR=<结果文件夹>`：`--resume`・`--report-only` 时指定接着哪一次。用那次自己的数据副本（`data/`），不会和后来跑过的别的测试混在一起。
 - `--tests` 也可以写「类/测试」（例如 `Retest7FixUITests/testXxx`），后面加 `@2` 可以重复跑。
 
 ### 分组（`lists/`，顺序在 `order.txt`）
@@ -37,7 +37,14 @@ macos/tools/full-retest/run-full-retest.sh --report-only      # 只出清单和�
 | system | 编码、另存、大文件、外部修改、自动保存、备份、打印成 PDF、深色、标签、最近文件、重启 | 0.9 小时 |
 
 `--groups suspects`（第 7 次全面重测时，看代码找出的可疑点的实测，大约 1〜2 小时）不在上面的「全部」里，要单独指定。多数项目只记下实际情况（结果是「?」），要看记录和截图判断。
-其中 testT06_Macros 会把测试版的字体留在 72 pt，让后面的测试看不准，所以排在最后。
+testT16（磁盘写满）和 testT22 的 S20 要先准备，没准备时自动跳过并写进记录：
+
+```bash
+hdiutil create -size 1m -fs HFS+ -volname S7SMALL /tmp/s7small.dmg && hdiutil attach -nobrowse /tmp/s7small.dmg
+yes 0123456789abcdefghijklmnop | head -c 280000 > /Volumes/S7SMALL/s7full.txt
+mkdir -p /private/tmp/s7new
+# 测完：hdiutil detach /Volumes/S7SMALL; rm -r /tmp/s7small.dmg /private/tmp/s7new
+```
 
 时间是第 6 次实测的（每组各个测试最后一次的用时之和）。第 6 次连同之前的基线（`run-tests.sh` 全部，约 1.3 小时）、出问题后的重跑和补测，一共用了约 21 小时，安排时按一天算。
 
@@ -83,6 +90,7 @@ App 里的名字都应是 Sakura Note：菜单（含「Sakura Note の全終了�
 
 1. 用 `mask/mask-all.sh <截图文件夹> <输出文件夹>`（`run-full-retest.sh` 最后自动跑）。
    - 含用户名或像主目录路径（`/Users/…`、`~/…`、`…/Library/…`）的整行涂黑到行尾。文字识别会认错（第 6 次英文界面的路径被认成「/sers/…」，第一版只认精确用户名而漏遮），所以用户名也按编辑距离 2 以内匹配。
+   - 文件名带 `-SCREEN` 的（拍到了测试窗口外面）也当作 FULLSCREEN。
    - **标 PANEL（文件面板，侧栏有个人文件夹）或 FULLSCREEN（整个屏幕，可能拍到桌面和别的 App）的不上传**，不会复制到 `masked/`。
 2. 标 MASKEDn 的图上传前人工看一遍。
 3. 改了 `mask/mask.swift` 后跑 `mask/selftest.sh [截图文件夹]`（合成图；给了含第 6 次那几张原图的文件夹时也用它们验证）。

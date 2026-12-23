@@ -3,6 +3,7 @@ testT02_Split
 testT03_FileState
 testT04_FileMoves
 testT05_AutoMacro
+testT06_Macros
 testT07_Outline
 testT08_Settings
 testT09_Grep
@@ -40,4 +41,3 @@ testT32_MessageEsc
 testT34_Leftovers
 testT35_MacroSaveWait
 testT36_PathLengthControl
-testT06_Macros

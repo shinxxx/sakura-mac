@@ -21,6 +21,7 @@ DD="$APP/build/full-retest-dd"
 UIT="$APP/UITests/SakuraMacUITests.swift"
 DATA="$HOME/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6"
 
+RESTORE_DATA=0; DATA_READY=0  # DATA_READY：容器里的数据已经是这次的
 ARGS=("$@")  # 下面的循环会 shift 掉参数，caffeinate 重启时用这份
 GROUPS_ARG=""; TESTS=(); RESUME=0; BUILD=1; RUN=1; BUILTIN=0
 while [ $# -gt 0 ]; do
@@ -48,6 +49,13 @@ if [ "$RESUME" = 1 ] || [ "$RUN" = 0 ]; then
     # FULL_RETEST_DIR=<结果文件夹>：接着指定的那次（中间跑过别的小测试时，最新的文件夹不是要接的）
     OUT="${FULL_RETEST_DIR:-$(ls -d "$APP"/build/test-results/full-retest-* 2>/dev/null | tail -1)}"
     [ -n "$OUT" ] || { echo "没有上次的结果文件夹"; exit 2; }
+    [ -d "$OUT" ] || { echo "没有这个结果文件夹：$OUT"; exit 2; }
+    OUT="$(cd "$OUT" && pwd)"
+    if [ -n "${FULL_RETEST_DIR:-}" ]; then
+        # 容器里的数据可能是别的那次的：用这次自己的副本（没有的话停下，不然会混进别的结果）
+        [ -f "$OUT/data/results.tsv" ] || { echo "没有这次的数据副本：$OUT/data"; exit 2; }
+        if [ "$RUN" = 0 ]; then DATA="$OUT/data"; else RESTORE_DATA=1; fi
+    fi
 else
     OUT="$APP/build/test-results/full-retest-$(date +%Y%m%d-%H%M%S)"
 fi
@@ -85,6 +93,8 @@ SAVED_INPUT="$("$INPUT_TOOL" get 2>> "$OUT/inputsource.log")" || SAVED_INPUT=""
 [ "$SAVED_INPUT" = "com.apple.keylayout.UnicodeHexInput" ] && SAVED_INPUT="com.apple.keylayout.ABC" && "$INPUT_TOOL" set "$SAVED_INPUT"
 say "开始：${OUT}（输入法 ${SAVED_INPUT:-不明}，测试 ${#TESTS[@]} 个）"
 
+save_data() { [ -d "$DATA" ] && [ "$DATA" != "$OUT/data" ] && mkdir -p "$OUT/data" && ditto "$DATA" "$OUT/data" && say "测试数据已复制到 $OUT/data"; }
+
 cleanup() {
     if [ -f "$OUT/SakuraMacUITests.swift.orig" ]; then
         cp "$OUT/SakuraMacUITests.swift.orig" "$UIT" && rm -f "$OUT/SakuraMacUITests.swift.orig"
@@ -104,6 +114,8 @@ cleanup() {
         "$lsr" -u "$a" > /dev/null 2>&1
     done
     rm -rf "$DD/sandbox-test"
+    # 被打断时也留下这次的数据（FULL_RETEST_DIR 接着跑时用）
+    [ "$DATA_READY" = 1 ] && save_data
     if [ -n "$SAVED_INPUT" ]; then
         now="$("$INPUT_TOOL" get 2>/dev/null)"
         [ "$now" != "$SAVED_INPUT" ] && "$INPUT_TOOL" set "$SAVED_INPUT"
@@ -166,7 +178,9 @@ if [ "$RUN" = 1 ]; then
     fi
 
     # 新开始时把上次的数据移到旁边（不删）
-    if [ "$RESUME" = 0 ] && [ -d "$DATA" ]; then mv "$DATA" "$DATA.prev-$(date +%Y%m%d-%H%M%S)"; fi
+    if { [ "$RESUME" = 0 ] || [ "$RESTORE_DATA" = 1 ]; } && [ -d "$DATA" ]; then mv "$DATA" "$DATA.prev-$(date +%Y%m%d-%H%M%S)" || { say "上次的数据移不开"; exit 1; }; fi
+    if [ "$RESTORE_DATA" = 1 ]; then ditto "$OUT/data" "$DATA" || { say "数据副本放不回去"; exit 1; }; fi
+    DATA_READY=1
 
     for t in ${TESTS[@]+"${TESTS[@]}"}; do
         if [ "$RESUME" = 1 ] && grep -q " END $t rc=0" "$LOG"; then continue; fi
@@ -184,9 +198,7 @@ if [ "$RUN" = 1 ]; then
 fi
 
 # 测试数据复制到结果文件夹：容器里的 SakuraMacUITest/ 会被平时的界面测试（run-tests.sh）整个删掉（第 6 次就这样丢了原始截图）
-if [ -d "$DATA" ]; then
-    mkdir -p "$OUT/data" && ditto "$DATA" "$OUT/data" && say "测试数据已复制到 $OUT/data"
-fi
+save_data; DATA_READY=0
 
 # 出清单（inventory-*.tsv）和遮截图
 if [ -f "$DATA/results.tsv" ]; then
