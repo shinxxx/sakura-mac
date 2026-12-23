@@ -63,6 +63,9 @@ if [ "$RESUME" = 1 ] || [ "$RUN" = 0 ]; then
         DATA="$OUT/data"
     fi
 else
+    # 没有记录时（以前的版本跑的），现在的数据是最新那次的：先记下来
+    last="$(ls -d "$APP"/build/test-results/full-retest-* 2>/dev/null | tail -1)"
+    if [ ! -f "$OWNER_FILE" ] && [ -d "$DATA" ] && [ -n "$last" ]; then echo "$last" > "$OWNER_FILE"; fi
     OUT="$APP/build/test-results/full-retest-$(date +%Y%m%d-%H%M%S)"
 fi
 mkdir -p "$OUT/logs" "$OUT/xc"
@@ -187,11 +190,11 @@ if [ "$RUN" = 1 ]; then
     if [ "$RESUME" = 0 ] || ! owns_data; then
         if [ -d "$DATA" ]; then
             prev="$(cat "$OWNER_FILE" 2>/dev/null)"
-            if [ -n "$prev" ] && [ -d "$prev" ]; then mkdir -p "$prev/data" && ditto "$DATA" "$prev/data"; fi
+            if [ -n "$prev" ] && [ -d "$prev" ]; then { mkdir -p "$prev/data" && ditto "$DATA" "$prev/data"; } || { say "上次的数据存不回 $prev/data"; exit 1; }; fi
             mv "$DATA" "$DATA.prev-$(date +%Y%m%d-%H%M%S)" || { say "上次的数据移不开"; exit 1; }
         fi
         if [ "$RESUME" = 1 ]; then
-            if [ -d "$OUT/data" ]; then ditto "$OUT/data" "$DATA" || { say "数据副本放不回去"; exit 1; }
+            if [ -d "$OUT/data" ]; then rm -rf "$DATA.restoring"; ditto "$OUT/data" "$DATA.restoring" && mv "$DATA.restoring" "$DATA" || { say "数据副本放不回去"; exit 1; }
             elif grep ' END test' "$LOG" | grep -q ' rc=0'; then say "注意：以前跑完的测试没有数据副本，清单里会少"; fi
         fi
     fi
