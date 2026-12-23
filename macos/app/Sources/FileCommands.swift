@@ -44,6 +44,22 @@ extension SakuraDocument {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
+    /// 读不了文件时的错误（没有了、没有读取的权限、其他原因）
+    static func readError(_ url: URL) -> CocoaError {
+        let code: CocoaError.Code
+        if !FileManager.default.fileExists(atPath: url.path) {
+            code = .fileReadNoSuchFile
+        } else if !FileManager.default.isReadableFile(atPath: url.path) {
+            code = .fileReadNoPermission
+        } else {
+            code = .fileReadUnknown
+        }
+        return CocoaError(code, userInfo: [NSURLErrorKey: url, NSFilePathErrorKey: url.path])
+    }
+
+    /// 在这个窗口读文件失败时告诉用户。单元测试换成不出对话框的
+    static var presentReadError: (Error) -> Void = { NSApp.presentError($0) }
+
     /// ○○で開き直す（F_FILE_REOPEN_*）：功能编号从菜单项的 tag、CommandSender 取得
     @objc func reopenWithEncoding(_ sender: Any?) {
         guard let code = EditorTextView.commandCode(of: sender) else { return }
@@ -68,11 +84,12 @@ extension SakuraDocument {
         let caret = view.caret
         let top = view.topVisibleRow
         // 性能第 5 步：大文件显示进度（读到一半停下的话现在的内容就没有了，所以没有取消）
+        // 第 7 次全面重测（S5）：读不了时 editor 的内容原样留着（核心库的 Document::Open 读出来以后才清空），告诉用户原因
         let result = editor.withProgress(progress(url.lastPathComponent, cancellable: false)) {
             editor.open(path: url.path, encoding: encoding)
         }
         guard result == .success || result == .lostSome else {
-            NSSound.beep()
+            Self.presentReadError(Self.readError(url))
             return
         }
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
@@ -99,17 +116,29 @@ extension SakuraDocument {
     @objc func closeAndOpen(_ sender: Any?) {
         confirmClose { [weak self] in
             guard let self else { return }
+            let confirmed = self.editor.changeCount
             let panel = NSOpenPanel()
             panel.allowsMultipleSelection = true
             NSDocumentController.shared.beginOpenPanel(panel, forTypes: nil) { result in
-                guard result == NSApplication.ModalResponse.OK.rawValue, let first = panel.urls.first else { return }
-                self.replace(with: first)
-                // 他のファイルは新規ウィンドウ
-                for url in panel.urls.dropFirst() {
-                    NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
-                }
+                guard result == NSApplication.ModalResponse.OK.rawValue else { return }
+                self.closeAndOpenChosen(panel.urls, confirmed: confirmed)
             }
         }
+    }
+
+    /// 「閉じて開く」で選んだファイルを開く。confirmed は保存の確認をしたときの editor.changeCount。
+    /// 第 7 次全面重测（S12）：「開く」のダイアログは窓口をふさがないので、出ている間も文字を打てる。
+    /// 確認の後で変わっていたら、もう一度確認してから閉じる（打った文字を黙って捨てない）
+    func closeAndOpenChosen(_ urls: [URL], confirmed: UInt) {
+        guard let first = urls.first else { return }
+        let open = { [weak self] in
+            self?.replace(with: first)
+            // 他のファイルは新規ウィンドウ
+            for url in urls.dropFirst() {
+                NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+            }
+        }
+        if editor.changeCount == confirmed { open() } else { confirmClose(then: open) }
     }
 
     /// 第 65 步：同じ窓口にファイルを読めるか（原版 CEditDoc::IsAcceptLoad：未変更・無題・Grep でもアウトプットでもない）
@@ -243,7 +272,7 @@ extension SakuraDocument {
         }
         guard result == .success || result == .lostSome else {
             editor.closeToUntitled()
-            NSApp.presentError(CocoaError(.fileReadNoSuchFile, userInfo: [NSURLErrorKey: url]))
+            Self.presentReadError(Self.readError(url))
             return
         }
         fileURL = url

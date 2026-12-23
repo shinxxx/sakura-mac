@@ -588,7 +588,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var controlClickAsRight = false
     /// 第 72 步（差異表 22）：選択範囲の中を押した位置（ドラッグが始まるまで。TextDragDrop.swift）
     var pendingTextDrag: NSPoint?
-    /// 同じ画面の中で移動し終わった印（ドラッグの終わりに元を二度消さない）
+    /// 同じ文書の中（同じ画面・分割したほかのペイン）で移動し終わった印（ドラッグの終わりに元を二度消さない）
     var textDragMovedInside = false
     /// 第 72 步（差異表 2）：マクロの実行中の深さと、終わってから画面を直すか
     var macroBatchDepth = 0

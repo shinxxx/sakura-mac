@@ -1508,7 +1508,10 @@ std::optional<Text> Document::ReadFileForInsert(const Text& path, Encoding encod
 	Text result;
 	try {
 		CFileLoad cfl(d.typeConfig.m_encoding);
-		cfl.FileOpen(path.c_str(), true, nSaveCharCode, 0);
+		{
+			const ReadWholeFileScope readWhole;	// 挿入の途中でファイルが短くなっても、読んだ時の内容（S87）
+			cfl.FileOpen(path.c_str(), true, nSaveCharCode, 0);
+		}
 		CNativeW cBuf;
 		CEol cEol;
 		EConvertResult eRead;

@@ -122,6 +122,102 @@ TEST_F(MacDocTest, FileSizeTimeAndMapping)
 	EXPECT_TRUE(::CloseHandle(h));
 }
 
+// 第 7 次全面重测（S87）：读的途中别的程序把文件截短，内容还是打开时的（以前会收到 SIGBUS，App 闪退）
+TEST_F(MacDocTest, FileTruncatedWhileLoading)
+{
+	std::string bytes;
+	for (int i = 0; i < 500000; i++) bytes += "0123456789 line\n";
+	SEncodingConfig config{};
+	for (const bool whole : { true, false }) {
+		const auto path = Write("shrink.txt", bytes);
+		CFileLoad cfl(config);
+		bool bBom = false;
+		int progress = 0;
+		if (whole) {
+			const ReadWholeFileScope scope([&](int percent) { progress = percent; return true; });
+			cfl.FileOpen(W(path).c_str(), true, CODE_UTF8, 0, &bBom);
+			EXPECT_LT(0, progress);
+		} else {
+			cfl.FileOpen(W(path).c_str(), true, CODE_UTF8, 0, &bBom);	// Grep はこちら
+		}
+		CNativeW line;
+		CEol eol;
+		ASSERT_NE(RESULT_FAILURE, cfl.ReadLine(&line, &eol));
+		fs::resize_file(path, 0);
+		int count = 1;
+		const auto readAll = [&] { while (RESULT_FAILURE != cfl.ReadLine(&line, &eol)) count++; };
+		if (whole) {
+			readAll();
+			EXPECT_EQ(500000, count);
+		} else {
+			// 读不了的部分不当作 0 的内容，当作读取失败（Grep 置換不会写出缺了一半的文件）
+			EXPECT_THROW(readAll(), CError_FileRead);
+			EXPECT_GT(500000, count);
+		}
+		cfl.FileClose();
+	}
+}
+
+// 读进内存的途中取消
+TEST_F(MacDocTest, ReadWholeFileCanBeCanceled)
+{
+	const auto path = Write("cancel.txt", std::string(size_t{ 9 } << 20, 'a'));
+	SEncodingConfig config{};
+	CFileLoad cfl(config);
+	bool bBom = false;
+	int calls = 0;
+	const ReadWholeFileScope scope([&](int) { calls++; return false; });
+	EXPECT_THROW(cfl.FileOpen(W(path).c_str(), true, CODE_UTF8, 0, &bBom), CError_FileOpen);
+	EXPECT_EQ(1, calls);
+}
+
+// 映射以后、读之前就变短了：读不全时失败，不返回一半的内容
+TEST_F(MacDocTest, MapFailsWhenFileShrank)
+{
+	const auto path = Write("shrank.txt", std::string(100000, 'a'));
+	HANDLE h = ::CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	ASSERT_NE(INVALID_HANDLE_VALUE, h);
+	HANDLE m = ::CreateFileMappingW(h, nullptr, PAGE_READONLY, 0, 0, nullptr);
+	ASSERT_NE(nullptr, m);
+	fs::resize_file(path, 10);
+	EXPECT_EQ(nullptr, ::MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0));
+	EXPECT_NE(static_cast<DWORD>(NO_ERROR), ::GetLastError());
+	::CloseHandle(m);
+	::CloseHandle(h);
+}
+
+// 很大的文件（Grep 找到的磁盘映像等）不全部读进内存；被截短后，没有了的部分读到 0，不闪退
+TEST_F(MacDocTest, HugeFileTruncatedWhileMapped)
+{
+	const auto path = Write("huge.bin", "head");
+	const auto size = std::uintmax_t{ 300 } << 20;
+	for (const bool whole : { false, true }) {
+		fs::resize_file(path, size);	// 稀疏文件，不占磁盘
+		{ std::fstream f(path, std::ios::binary | std::ios::in | std::ios::out); f.seekp(static_cast<std::streamoff>(size) - 4); f << "tail"; }
+		HANDLE h = ::CreateFileW(W(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		ASSERT_NE(INVALID_HANDLE_VALUE, h);
+		HANDLE m = ::CreateFileMappingW(h, nullptr, PAGE_READONLY, 0, 0, nullptr);
+		ASSERT_NE(nullptr, m);
+		const char* p = nullptr;
+		if (whole) {
+			const ReadWholeFileScope scope;
+			p = static_cast<const char*>(::MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0));
+		} else {
+			p = static_cast<const char*>(::MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0));
+		}
+		ASSERT_NE(nullptr, p);
+		fs::resize_file(path, 4);
+		EXPECT_EQ("head", std::string(p, 4));
+		EXPECT_FALSE(::IsMappedViewBroken(p));
+		EXPECT_EQ(whole ? std::string("tail") : std::string(4, '\0'), std::string(p + size - 4, 4));
+		EXPECT_EQ('\0', p[size / 2]);
+		EXPECT_EQ(!whole, ::IsMappedViewBroken(p));
+		EXPECT_TRUE(::UnmapViewOfFile(p));
+		::CloseHandle(m);
+		::CloseHandle(h);
+	}
+}
+
 TEST_F(MacDocTest, EmptyFileCannotBeMapped)
 {
 	const auto path = W(Write("empty.txt", ""));

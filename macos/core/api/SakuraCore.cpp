@@ -751,18 +751,16 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 	if (path.empty()) return Result::InvalidArgument;
 	if (options.encoding != encoding::AutoDetect && !IsValidCodeOrCPType(options.encoding)) return Result::InvalidArgument;
 
-	d.ClearDocument();
-	d.info = FileInfo{};
-	d.restoredView.reset();
+	// 第 7 次全面重测（S5）：先把文件读出来，读得了再清空现在的内容。读不了时文档原样留着（「開き直す」失败后不会变成空的）
+	d.WaitForBackgroundWrite(false);	// 正在写出的可能就是这个文件
 
 	// 历史里上次的编码和类型（CMruListener::OnBeforeLoad。第 31 步）
 	EditInfo fiPrev;
 	const bool bInMRU = options.useHistory && CMRUFile().GetEditInfo(path.c_str(), &fiPrev);
 	const ECodeType ePrevCode = bInMRU ? fiPrev.m_nCharCode : CODE_NONE;
-	d.ResetForType(path, bInMRU ? fiPrev.m_nTypeId : -1);
-	d.ResetWrap();
-	const STypeConfigMini* type = d.TypeMini();
-	if (!type) return Result::Failed;
+	const int nPrevType = bInMRU ? fiPrev.m_nTypeId : -1;
+	const STypeConfigMini* type = nullptr;
+	if (!CDocTypeManager().GetTypeConfigMini(Impl::FindType(path, nPrevType), &type) || !type) return Result::Failed;
 
 	// 以下与 CReadManager::ReadFile_To_CDocLineMgr 相同
 	ECodeType eCharCode = static_cast<ECodeType>(options.encoding);
@@ -802,23 +800,40 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 		d.DoLayout();
 		return Result::Canceled;
 	};
+	// 性能第 5 步：进度和取消（原版 CReadManager::ReadFile_To_CDocLineMgr 的 NotifyProgress + BlockingHook）
+	if (options.progress && !options.progress(ProgressPhase::Reading, 0)) return cancelOpen();
 	try {
 		CFileLoad cfl(type->m_encoding);
-		cfl.FileOpen(path.c_str(), true, eCharCode, GetDllShareData().m_Common.m_sFile.GetAutoMIMEdecode(), &bBom);
+		int nReadPercent = 0;	// 把文件读进内存占的部分（0～20 %。4 MB 以内的文件是 0）
+		try {
+			// 文件的内容在这里全部读进内存（platform/src/file_api.cpp 的 MapViewOfFile），后面不会再因为文件而失败
+			const ReadWholeFileScope readWhole([&](int percent) {
+				nReadPercent = 20;
+				bCanceled = options.progress && !options.progress(ProgressPhase::Reading, percent / 5);
+				return !bCanceled;
+			});
+			cfl.FileOpen(path.c_str(), true, eCharCode, GetDllShareData().m_Common.m_sFile.GetAutoMIMEdecode(), &bBom);
+		}
+		catch (const CError_FileOpen&) {
+			return bCanceled ? cancelOpen() : Result::Failed;	// Failed：现在的内容还没有动
+		}
+		d.ClearDocument();
+		d.info = FileInfo{};
+		d.restoredView.reset();
+		d.ResetForType(path, nPrevType);
+		d.ResetWrap();
 		CNativeW cUnicodeBuffer;
 		CEol cEol;
 		EConvertResult eRead;
 		const bool bExtEol = ExtEolEnabled();
-		// 性能第 5 步：进度和取消（原版 CReadManager::ReadFile_To_CDocLineMgr 的 NotifyProgress + BlockingHook）
 		ProgressTicker ticker(options.progress, ProgressPhase::Reading);
-		if (options.progress && !options.progress(ProgressPhase::Reading, 0)) bCanceled = true;
 		while (!bCanceled && RESULT_FAILURE != (eRead = cfl.ReadLine(&cUnicodeBuffer, &cEol))) {
 			if (eRead == RESULT_LOSESOME) {
 				eRet = RESULT_LOSESOME;
 			}
 			// CDocEditAgent::AddLineStrX
 			d.lines.AddNewLine()->SetDocLineString(cUnicodeBuffer.GetStringPtr(), cUnicodeBuffer.GetStringLength(), bExtEol);
-			if (!ticker.Tick([&] { return cfl.GetPercent(); })) bCanceled = true;
+			if (!ticker.Tick([&] { return nReadPercent + cfl.GetPercent() * (100 - nReadPercent) / 100; })) bCanceled = true;
 		}
 		cfl.FileClose();
 	}

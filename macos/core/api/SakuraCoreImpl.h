@@ -292,14 +292,20 @@ struct Document::Impl {
 		SetColorTargetMac(&typeConfig, regexKeyword.get(), force);
 	}
 
-	//! typeId 是历史里上次的类型（原版 EditInfo::m_nTypeId）。-1 或找不到时按文件名决定
-	void ResetForType(const Text& path, int typeId = -1)
+	//! 按文件名决定类型别设置（CDocTypeManager::GetDocumentTypeOfPath）。typeId 是历史里记着的类型（没有时 -1）
+	static CTypeConfig FindType(const Text& path, int typeId)
 	{
-		// 按文件名决定类型别设置（CDocTypeManager::GetDocumentTypeOfPath）
 		CTypeConfig type = (0 <= typeId) ? CDocTypeManager().GetDocumentTypeOfId(typeId) : CTypeConfig(-1);
 		if (!type.IsValidType()) {
 			type = path.empty() ? CTypeConfig(0) : CDocTypeManager().GetDocumentTypeOfPath(path.c_str());
 		}
+		return type;
+	}
+
+	//! typeId 是历史里上次的类型（原版 EditInfo::m_nTypeId）。-1 或找不到时按文件名决定
+	void ResetForType(const Text& path, int typeId = -1)
+	{
+		const CTypeConfig type = FindType(path, typeId);
 		info.typeIndex = type.GetIndex();
 		if (!CDocTypeManager().GetTypeConfig(type, typeConfig)) {
 			(void)CDocTypeManager().GetTypeConfig(CTypeConfig(0), typeConfig);

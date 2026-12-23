@@ -382,6 +382,12 @@ EConvertResult CFileLoad::ReadLine_core(
 	if( pLine != nullptr ){
 		m_cLineBuffer.AppendRawData( pLine, nBufLineLen + nEolLen );
 	}
+#if !defined(_WIN32)
+	// Mac 版：読んでいる途中でほかのプログラムがファイルを短くした等で、残りが読めなくなった（中身は 0 になっている）
+	if( ::IsMappedViewBroken( m_pReadBufTop ) ){
+		throw CError_FileRead();
+	}
+#endif
 
 	// 文字コード変換 cLineBuffer -> pUnicodeBuffer
 	EConvertResult eConvertResult = CIoBridge::FileToImpl(m_cLineBuffer, pUnicodeBuffer, m_pCodeBase,m_nFlag);

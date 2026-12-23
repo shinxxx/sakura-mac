@@ -115,8 +115,7 @@ final class SakuraDocument: NSDocument {
         case .canceled:
             throw CocoaError(.userCancelled)	// 进度的小窗口里按了取消（不出错误的对话框）
         case .failed:
-            throw CocoaError(FileManager.default.fileExists(atPath: url.path) ? .fileReadNoPermission : .fileReadNoSuchFile,
-                             userInfo: [NSURLErrorKey: url])
+            throw Self.readError(url)
         default:
             throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: url])
         }
