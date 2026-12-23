@@ -136,7 +136,8 @@ enum VerticalLines {
         func number() -> Int {
             var value = 0
             while (0x30...0x39).contains(at(offset)) {
-                value = value * 10 + Int(at(offset) - 0x30)
+                // 第 7 次全面重测（S67）：桁が多すぎてもあふれない（保存する値は 32 ビット）
+                value = min(value * 10 + Int(at(offset) - 0x30), Int(Int32.max))
                 offset += 1
             }
             return value

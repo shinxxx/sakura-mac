@@ -376,8 +376,11 @@ TEST_F(CoreApiTest, OpenWithSpecifiedEncoding)
 	ASSERT_EQ(Result::Ok, m_doc->Open(ToText(path), OpenOptions{ encoding::SJIS }));
 	EXPECT_TEXT(u"あ", m_doc->GetText());
 	EXPECT_EQ(Result::InvalidArgument, m_doc->Open(ToText(path), OpenOptions{ 12345678 }));
+	// 读不了时，现在的内容・编码・路径都不变（第 7 次全面重测 S5）
 	EXPECT_EQ(Result::Failed, m_doc->Open(ToText(m_dir / "no-such-file.txt")));
-	EXPECT_EQ(0, m_doc->LineCount());
+	EXPECT_TEXT(u"あ", m_doc->GetText());
+	EXPECT_EQ(encoding::SJIS, m_doc->GetFileInfo().encoding);
+	EXPECT_EQ(ToText(path), m_doc->GetFileInfo().path);
 }
 
 TEST_F(CoreApiTest, OpenChoosesTypeByFileName)

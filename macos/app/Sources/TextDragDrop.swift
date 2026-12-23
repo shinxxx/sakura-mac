@@ -71,7 +71,7 @@ extension EditorTextView: NSDraggingSource {
         context == .withinApplication ? [.move, .copy] : .copy
     }
 
-    /// ほかの編集画面へ移動したとき：元の選択範囲を消す（同じ画面の中の移動は performTextDrop で消す）
+    /// ほかの文書へ移動したとき：元の選択範囲を消す（同じ文書の中の移動は moveText で消す）
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
         defer { textDragMovedInside = false }
         guard operation == .move, !textDragMovedInside, isDocumentEditable, let selection else { return }
@@ -111,21 +111,8 @@ extension EditorTextView: NSDraggingSource {
         let at = position(at: convert(sender.draggingLocation, from: nil))
         let source = sender.draggingSource as? EditorTextView
         let move = source != nil && !NSEvent.modifierFlags.contains(.option) && sender.draggingSourceOperationMask.contains(.move)
-        if source === self, move, let selection {
-            // 同じ画面の中の移動：選択範囲の中へ落としたら何もしない（原版）
-            if isInsideSelection(at) || Self.same(at, selection.to) { return false }
-            textDragMovedInside = true
-            var end = EditorPosition()
-            var start = at
-            document.beginEdit()
-            document.delete(selection)
-            start = Self.shifted(at, removing: selection)
-            document.replace(EditorRange(from: start, to: start), with: text, newEnd: &end)
-            document.endEdit()
-            clearSelection()
-            textChanged()
-            setSelection(from: start, to: end)
-            return true
+        if move, let source, source.document === document, source.selection != nil {
+            return moveText(text, to: at, from: source)
         }
         var end = EditorPosition()
         document.beginEdit()
@@ -138,6 +125,31 @@ extension EditorTextView: NSDraggingSource {
         return true
     }
 
+    /// 同じ文書の中の移動。source は選択範囲のある画面（自分か、分割したほかのペイン）。消すのと入れるのを 1 回の操作にする。
+    /// 第 7 次全面重测（S15）：ほかのペインからの移動も、ここで元の選択範囲を消す。入れた後に draggingSession(endedAt:) で消すと、
+    /// 入れた分だけ位置がずれて別の文字が消えていた
+    func moveText(_ text: String, to at: EditorPosition, from source: EditorTextView) -> Bool {
+        // 選択範囲の中へ落としたら何もしない（原版）
+        guard let selection = source.selection, !source.isInsideSelection(at), !Self.same(at, selection.to) else { return false }
+        source.textDragMovedInside = true
+        var end = EditorPosition()
+        document.beginEdit()
+        document.delete(selection)
+        let start = Self.shifted(at, removing: selection)
+        document.replace(EditorRange(from: start, to: start), with: text, newEnd: &end)
+        document.endEdit()
+        if source !== self {
+            // 元のペインのカーソルは消した所に残す（入れた所へ動かすと、そのペインが入れた所までスクロールしてしまう）
+            source.clearSelection()
+            source.setCaret(Self.shifted(selection.from, inserting: EditorRange(from: start, to: end)))
+            window?.makeFirstResponder(self)
+        }
+        clearSelection()
+        textChanged()
+        setSelection(from: start, to: end)
+        return true
+    }
+
     /// range を消した後の position の位置（position は range より後ろ）
     static func shifted(_ position: EditorPosition, removing range: EditorRange) -> EditorPosition {
         guard !less(position, range.to) else { return less(position, range.from) ? position : range.from }
@@ -145,6 +157,15 @@ extension EditorTextView: NSDraggingSource {
             return EditorPosition(line: range.from.line, column: range.from.column + (position.column - range.to.column))
         }
         return EditorPosition(line: position.line - (range.to.line - range.from.line), column: position.column)
+    }
+
+    /// range に文字を入れた後の position の位置
+    static func shifted(_ position: EditorPosition, inserting range: EditorRange) -> EditorPosition {
+        guard less(range.from, position) else { return position }
+        if position.line == range.from.line {
+            return EditorPosition(line: range.to.line, column: range.to.column + (position.column - range.from.column))
+        }
+        return EditorPosition(line: position.line + (range.to.line - range.from.line), column: position.column)
     }
 
     /// ドロップする位置の縦線

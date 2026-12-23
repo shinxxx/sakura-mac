@@ -31,6 +31,7 @@
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
+#include <functional>
 #include <iterator>
 #include <strings.h>
 
@@ -473,6 +474,20 @@ BOOL GetFileTime(HANDLE hFile, LPFILETIME lpCreationTime, LPFILETIME lpLastAcces
 HANDLE CreateFileMappingW(HANDLE hFile, LPSECURITY_ATTRIBUTES lpFileMappingAttributes, DWORD flProtect,
 	DWORD dwMaximumSizeHigh, DWORD dwMaximumSizeLow, const WCHAR* lpName);
 #define CreateFileMapping CreateFileMappingW
+/* 这期间（同一个线程）只读的 MapViewOfFile 不管多大都把内容读进内存：之后文件被截短也不影响，读不全时返回 NULL。
+ * 打开文件时用（见 file_api.cpp 的说明）。progress 每读 4 MB 调用一次（0～99），返回 false 就停下（返回 NULL） */
+struct ReadWholeFileScope {
+	explicit ReadWholeFileScope(std::function<bool(int)> progress = nullptr);
+	~ReadWholeFileScope();
+	bool Progress(size_t done, size_t total) const;
+	ReadWholeFileScope(const ReadWholeFileScope&) = delete;
+	ReadWholeFileScope& operator=(const ReadWholeFileScope&) = delete;
+private:
+	std::function<bool(int)> m_progress;
+	const ReadWholeFileScope* m_outer;
+};
+//! 映射的文件读到一半读不了（被别的程序截短、网络断开等），那以后的内容变成了 0
+bool IsMappedViewBroken(LPCVOID lpBaseAddress);
 LPVOID MapViewOfFile(HANDLE hFileMappingObject, DWORD dwDesiredAccess, DWORD dwFileOffsetHigh, DWORD dwFileOffsetLow, SIZE_T dwNumberOfBytesToMap);
 BOOL UnmapViewOfFile(LPCVOID lpBaseAddress);
 //! 检查文件是否存在（mode 0）、能否写（2）、能否读（4）、能否读写（6）。与 MSVC 相同，成功返回 0，失败返回 -1

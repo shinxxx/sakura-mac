@@ -16,7 +16,11 @@
 #include "StdAfx.h"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cerrno>
+#include <csignal>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -80,7 +84,128 @@ std::unordered_map<const void*, size_t>& Views()
 	return views;
 }
 
+// 只读的映射（第 7 次全面重测 S87）。Windows 上别的程序不能截短正在映射的文件；macOS 上可以，之后读到没有了的部分会收到
+// SIGBUS，App 就闪退（网络上的文件断开时也一样）。所以：
+// - 打开文件（ReadWholeFileScope 的期间）和小文件：不映射，把内容读进内存（ReadIntoMemory）
+// - 其他（Grep 会找到很大的文件，也常常看到开头就够了）：照样映射，SIGBUS 时把没有了的部分换成 0 并记下来（MapGuarded）。
+//   读的一方用 IsMappedViewBroken 确认，当作读取失败（CFileLoad::ReadLine_core）
+constexpr size_t kReadIntoMemoryLimit = size_t{ 1 } << 20;
+thread_local const ReadWholeFileScope* g_readWhole = nullptr;
+
+//! 把文件的内容读进内存。返回的内存用 munmap 释放。读不全时返回 MAP_FAILED，原因在 errno
+void* ReadIntoMemory(int fd, size_t length, off_t offset)
+{
+	void* p = ::mmap(nullptr, length, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+	if (p == MAP_FAILED) return p;
+	constexpr size_t kChunk = size_t{ 1 } << 22;
+	size_t done = 0;
+	while (done < length) {
+		if (done > 0 && g_readWhole && !g_readWhole->Progress(done, length)) {
+			::munmap(p, length);
+			errno = ECANCELED;
+			return MAP_FAILED;
+		}
+		const ssize_t n = ::pread(fd, static_cast<char*>(p) + done, std::min(kChunk, length - done), offset + static_cast<off_t>(done));
+		if (n > 0) { done += static_cast<size_t>(n); continue; }
+		if (n < 0 && errno == EINTR) continue;
+		const int error = n < 0 ? errno : EIO;	// 0：读的途中文件变短了
+		::munmap(p, length);
+		errno = error;
+		return MAP_FAILED;
+	}
+	::mprotect(p, length, PROT_READ);
+	return p;
+}
+
+//! MapGuarded 映射着的范围。信号处理函数里要读，所以用固定个数的原子变量（不用锁、不分配内存）
+struct GuardedView {
+	std::atomic<bool> used{ false };
+	std::atomic<uintptr_t> begin{ 0 };
+	std::atomic<uintptr_t> end{ 0 };
+	std::atomic<bool> broken{ false };	//!< 读不了的部分换成了 0
+};
+std::array<GuardedView, 64> g_guarded;
+std::atomic<bool> g_anyBroken{ false };	//!< 有过一次（平时 IsMappedViewBroken 只看这个）
+struct sigaction g_oldBusAction {};
+
+//! SIGBUS：在 MapGuarded 的范围里时，从那一页到最后换成 0 的内存，接着读。别处的照原来的处理（闪退报告等）
+void OnBusError(int, siginfo_t* info, void*)
+{
+	const int savedErrno = errno;
+	const auto address = reinterpret_cast<uintptr_t>(info->si_addr);
+	for (auto& view : g_guarded) {
+		const uintptr_t begin = view.begin.load(), end = view.end.load();
+		if (address < begin || end <= address) continue;
+		const uintptr_t page = address - address % static_cast<uintptr_t>(::getpagesize());
+		if (::mmap(reinterpret_cast<void*>(page), end - page, PROT_READ, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) == MAP_FAILED) break;
+		view.broken = true;
+		g_anyBroken = true;
+		errno = savedErrno;
+		return;
+	}
+	::sigaction(SIGBUS, &g_oldBusAction, nullptr);	// 返回后同一条指令再出错，由原来的处理接手
+}
+
+//! 映射文件，之后文件变短了也不闪退（没有了的部分是 0，IsMappedViewBroken 返回 true）。没有空位时读进内存
+void* MapGuarded(int fd, size_t length, off_t offset)
+{
+	static std::once_flag once;
+	std::call_once(once, [] {
+		struct sigaction action {};
+		action.sa_sigaction = OnBusError;
+		action.sa_flags = SA_SIGINFO;
+		sigemptyset(&action.sa_mask);
+		::sigaction(SIGBUS, &action, &g_oldBusAction);
+	});
+	for (auto& view : g_guarded) {
+		if (view.used.exchange(true)) continue;
+		void* p = ::mmap(nullptr, length, PROT_READ, MAP_SHARED, fd, offset);
+		if (p == MAP_FAILED) {
+			view.used = false;
+			return p;
+		}
+		view.broken = false;
+		view.begin = reinterpret_cast<uintptr_t>(p);
+		view.end = reinterpret_cast<uintptr_t>(p) + length;
+		return p;
+	}
+	return ReadIntoMemory(fd, length, offset);
+}
+
+void ReleaseGuarded(const void* p)
+{
+	for (auto& view : g_guarded) {
+		if (!view.used || view.begin != reinterpret_cast<uintptr_t>(p)) continue;
+		view.end = 0;
+		view.begin = 0;
+		view.used = false;
+		return;
+	}
+}
+
 } // namespace
+
+ReadWholeFileScope::ReadWholeFileScope(std::function<bool(int)> progress)
+	: m_progress(std::move(progress)), m_outer(g_readWhole)
+{
+	g_readWhole = this;
+}
+
+ReadWholeFileScope::~ReadWholeFileScope() { g_readWhole = m_outer; }
+
+bool ReadWholeFileScope::Progress(size_t done, size_t total) const
+{
+	return !m_progress || m_progress(static_cast<int>(static_cast<double>(done) * 100 / static_cast<double>(total)));
+}
+
+bool IsMappedViewBroken(LPCVOID lpBaseAddress)
+{
+	if (!g_anyBroken.load(std::memory_order_relaxed)) return false;
+	for (const auto& view : g_guarded) {
+		if (view.used && view.begin == reinterpret_cast<uintptr_t>(lpBaseAddress)) return view.broken;
+	}
+	return false;
+}
 
 HANDLE CreateFileW(const WCHAR* lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode, LPSECURITY_ATTRIBUTES lpSecurityAttributes,
 	DWORD dwCreationDisposition, DWORD dwFlagsAndAttributes, HANDLE hTemplateFile)
@@ -197,7 +322,11 @@ LPVOID MapViewOfFile(HANDLE hFileMappingObject, DWORD dwDesiredAccess, DWORD dwF
 	if (offset > m->size) { SetLastError(ERROR_ACCESS_DENIED); return nullptr; }
 	size_t length = dwNumberOfBytesToMap ? dwNumberOfBytesToMap : static_cast<size_t>(m->size - offset);
 	if (length == 0 || offset + length > m->size) { SetLastError(ERROR_ACCESS_DENIED); return nullptr; }
-	void* p = ::mmap(nullptr, length, PROT_READ | (write ? PROT_WRITE : 0), MAP_SHARED, m->fd, static_cast<off_t>(offset));
+	void* p = write
+		? ::mmap(nullptr, length, PROT_READ | PROT_WRITE, MAP_SHARED, m->fd, static_cast<off_t>(offset))
+		: (g_readWhole || length <= kReadIntoMemoryLimit)
+			? ReadIntoMemory(m->fd, length, static_cast<off_t>(offset))
+			: MapGuarded(m->fd, length, static_cast<off_t>(offset));
 	if (p == MAP_FAILED) { SetLastError(ErrnoToWin32(errno)); return nullptr; }
 	std::lock_guard lock(g_viewMutex);
 	Views()[p] = length;
@@ -214,6 +343,7 @@ BOOL UnmapViewOfFile(LPCVOID lpBaseAddress)
 		length = it->second;
 		Views().erase(it);
 	}
+	ReleaseGuarded(lpBaseAddress);
 	return ::munmap(const_cast<void*>(lpBaseAddress), length) == 0 ? TRUE : FALSE;
 }
 
