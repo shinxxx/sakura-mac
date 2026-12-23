@@ -21,6 +21,13 @@ DD="$APP/build/full-retest-dd"
 UIT="$APP/UITests/SakuraMacUITests.swift"
 DATA="$HOME/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6"
 
+DATA_READY=0  # 1＝容器里的数据已经是这次的
+# 容器里的数据是哪一次的（结果文件夹的路径）。没有记录时（以前的版本跑的），当作最新那次的
+OWNER_FILE="$APP/build/test-results/.full-retest-data-owner"
+owns_data() {
+    [ -d "$DATA" ] || return 1
+    if [ -f "$OWNER_FILE" ]; then [ "$(cat "$OWNER_FILE")" = "$OUT" ]; else [ -z "${FULL_RETEST_DIR:-}" ]; fi
+}
 ARGS=("$@")  # 下面的循环会 shift 掉参数，caffeinate 重启时用这份
 GROUPS_ARG=""; TESTS=(); RESUME=0; BUILD=1; RUN=1; BUILTIN=0
 while [ $# -gt 0 ]; do
@@ -45,9 +52,20 @@ fi
 # 检查参数是否在 caffeinate 重启后还在（自测用）
 [ -n "${FULL_RETEST_PRINT_ARGS:-}" ] && { echo "args(caffeinated=${FULL_RETEST_CAFFEINATED}): GROUPS=${GROUPS_ARG} RESUME=${RESUME} BUILD=${BUILD} RUN=${RUN} TESTS=${TESTS[*]:-}"; exit 0; }
 if [ "$RESUME" = 1 ] || [ "$RUN" = 0 ]; then
-    OUT="$(ls -d "$APP"/build/test-results/full-retest-* 2>/dev/null | tail -1)"
+    # FULL_RETEST_DIR=<结果文件夹>：接着指定的那次（中间跑过别的小测试时，最新的文件夹不是要接的）
+    OUT="${FULL_RETEST_DIR:-$(ls -d "$APP"/build/test-results/full-retest-* 2>/dev/null | tail -1)}"
     [ -n "$OUT" ] || { echo "没有上次的结果文件夹"; exit 2; }
+    [ -d "$OUT" ] || { echo "没有这个结果文件夹：$OUT"; exit 2; }
+    OUT="$(cd "$OUT" && pwd)"
+    # 只出清单时，容器里的数据是别的那次的话，用这次自己的副本
+    if [ "$RUN" = 0 ] && ! owns_data; then
+        [ -f "$OUT/data/results.tsv" ] || { echo "没有这次的数据副本：$OUT/data"; exit 2; }
+        DATA="$OUT/data"
+    fi
 else
+    # 没有记录时（以前的版本跑的），现在的数据是最新那次的：先记下来
+    last="$(ls -d "$APP"/build/test-results/full-retest-* 2>/dev/null | tail -1)"
+    if [ ! -f "$OWNER_FILE" ] && [ -d "$DATA" ] && [ -n "$last" ]; then echo "$last" > "$OWNER_FILE"; fi
     OUT="$APP/build/test-results/full-retest-$(date +%Y%m%d-%H%M%S)"
 fi
 mkdir -p "$OUT/logs" "$OUT/xc"
@@ -84,6 +102,8 @@ SAVED_INPUT="$("$INPUT_TOOL" get 2>> "$OUT/inputsource.log")" || SAVED_INPUT=""
 [ "$SAVED_INPUT" = "com.apple.keylayout.UnicodeHexInput" ] && SAVED_INPUT="com.apple.keylayout.ABC" && "$INPUT_TOOL" set "$SAVED_INPUT"
 say "开始：${OUT}（输入法 ${SAVED_INPUT:-不明}，测试 ${#TESTS[@]} 个）"
 
+save_data() { [ -d "$DATA" ] && [ "$DATA" != "$OUT/data" ] && mkdir -p "$OUT/data" && ditto "$DATA" "$OUT/data" && say "测试数据已复制到 $OUT/data"; }
+
 cleanup() {
     if [ -f "$OUT/SakuraMacUITests.swift.orig" ]; then
         cp "$OUT/SakuraMacUITests.swift.orig" "$UIT" && rm -f "$OUT/SakuraMacUITests.swift.orig"
@@ -103,6 +123,8 @@ cleanup() {
         "$lsr" -u "$a" > /dev/null 2>&1
     done
     rm -rf "$DD/sandbox-test"
+    # 被打断时也留下这次的数据（FULL_RETEST_DIR 接着跑时用）
+    [ "$DATA_READY" = 1 ] && save_data
     if [ -n "$SAVED_INPUT" ]; then
         now="$("$INPUT_TOOL" get 2>/dev/null)"
         [ "$now" != "$SAVED_INPUT" ] && "$INPUT_TOOL" set "$SAVED_INPUT"
@@ -115,8 +137,11 @@ CHILD=""
 run_child() { "$@" & CHILD=$!; wait "$CHILD"; local rc=$?; CHILD=""; return $rc; }
 trap 'say "（被打断）"; [ -n "$CHILD" ] && kill -TERM "$CHILD" 2>/dev/null && wait "$CHILD" 2>/dev/null; exit 130' INT TERM HUP
 
+# 和 run-tests.sh 一样，用和正式版不同的 Bundle ID（设置・容器分开，不碰用户自己用的 App）
+TEST_APP_ID="${SAKURA_APP_ID:-com.hanagumo.texteditor.autotest}"
+export TEST_RUNNER_SAKURA_APP_ID="$TEST_APP_ID"
 X=(xcodebuild -project "$APP/SakuraMac.xcodeproj" -scheme SakuraMac -configuration Debug -derivedDataPath "$DD"
-   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "SAKURA_APP_ID=$TEST_APP_ID")
 
 do_build() {
     # 和 run-tests.sh 相同：子模块和 Xcode 工程（xcodegen 生成，不在 git 里）先准备好
@@ -161,27 +186,37 @@ if [ "$RUN" = 1 ]; then
         say "END builtin-manual-check rc=$?"
     fi
 
-    # 新开始时把上次的数据移到旁边（不删）
-    if [ "$RESUME" = 0 ] && [ -d "$DATA" ]; then mv "$DATA" "$DATA.prev-$(date +%Y%m%d-%H%M%S)"; fi
+    # 新开始，或者容器里的数据是别的那次的：先存回那次的结果文件夹，再移到旁边（不删）。接着跑时把这次的副本放回去
+    if [ "$RESUME" = 0 ] || ! owns_data; then
+        if [ -d "$DATA" ]; then
+            prev="$(cat "$OWNER_FILE" 2>/dev/null)"
+            if [ -n "$prev" ] && [ -d "$prev" ]; then { mkdir -p "$prev/data" && ditto "$DATA" "$prev/data"; } || { say "上次的数据存不回 $prev/data"; exit 1; }; fi
+            mv "$DATA" "$DATA.prev-$(date +%Y%m%d-%H%M%S)" || { say "上次的数据移不开"; exit 1; }
+        fi
+        if [ "$RESUME" = 1 ]; then
+            if [ -d "$OUT/data" ]; then rm -rf "$DATA.restoring"; ditto "$OUT/data" "$DATA.restoring" && mv "$DATA.restoring" "$DATA" || { say "数据副本放不回去"; exit 1; }
+            elif grep ' END test' "$LOG" | grep -q ' rc=0'; then say "注意：以前跑完的测试没有数据副本，清单里会少"; fi
+        fi
+    fi
+    echo "$OUT" > "$OWNER_FILE"; DATA_READY=1
 
     for t in ${TESTS[@]+"${TESTS[@]}"}; do
         if [ "$RESUME" = 1 ] && grep -q " END $t rc=0" "$LOG"; then continue; fi
         say "START $t"
-        run_child "${X[@]}" test-without-building -only-testing:"SakuraMacUITests/R6UITests/$t" \
-            -resultBundlePath "$OUT/xc/$t-$(date +%H%M%S).xcresult" > "$OUT/logs/$t.log" 2>&1
+        case "$t" in */*) id="${t%@*}" ;; *) id="R6UITests/$t" ;; esac	# 「クラス/テスト」も指定できる（@2 等で繰り返し）
+        run_child "${X[@]}" test-without-building -only-testing:"SakuraMacUITests/$id" \
+            -resultBundlePath "$OUT/xc/${t//\//.}-$(date +%H%M%S).xcresult" > "$OUT/logs/${t//\//.}.log" 2>&1
         rc=$?
         pkill -TERM -f "$DD/Build/Products/Debug/Sakura Note.app/Contents/MacOS" 2>/dev/null
         pkill -TERM -f "$DD/sandbox-test/Sakura Note.app/Contents/MacOS" 2>/dev/null
-        say "END $t rc=$rc $(grep -E 'Executed [0-9]+ test' "$OUT/logs/$t.log" | tail -1)"
+        say "END $t rc=$rc $(grep -E 'Executed [0-9]+ test' "$OUT/logs/${t//\//.}.log" | tail -1)"
         sleep 3
     done
     say "测试跑完：失败 $(grep ' END ' "$LOG" | grep -vc 'rc=0') 个"
 fi
 
 # 测试数据复制到结果文件夹：容器里的 SakuraMacUITest/ 会被平时的界面测试（run-tests.sh）整个删掉（第 6 次就这样丢了原始截图）
-if [ -d "$DATA" ]; then
-    mkdir -p "$OUT/data" && ditto "$DATA" "$OUT/data" && say "测试数据已复制到 $OUT/data"
-fi
+save_data; DATA_READY=0
 
 # 出清单（inventory-*.tsv）和遮截图
 if [ -f "$DATA/results.tsv" ]; then

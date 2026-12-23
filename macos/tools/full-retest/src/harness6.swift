@@ -22,9 +22,24 @@ final class R6UITests: XCTestCase {
 
     // MARK: helpers
 
-    func launch(_ extra: [String] = [], newHome: Bool = false) {
+    /// 印刷のテストで出るシステムの「允许"Sakura Note"查找本地网络中的设备？」が残ると、後のテストの対話框を隠す。
+    /// テスト版のものと分かるとき（ユーザー自身の App が動いていない・文言が一致）だけ「不允许」を押す。「允许」は絶対に押さない
+    func denyLocalNetworkPrompt() {
+        let nc = XCUIApplication(bundleIdentifier: "com.apple.UserNotificationCenter")
+        guard nc.state == .runningForeground || nc.state == .runningBackground else { return }
+        let d = nc.dialogs.firstMatch
+        guard d.exists, NSRunningApplication.runningApplications(withBundleIdentifier: "com.hanagumo.texteditor").isEmpty else { return }
+        let t = d.staticTexts.allElementsBoundByIndex.map { ($0.value as? String) ?? $0.label }.joined(separator: " ")
+        let deny = d.buttons.allElementsBoundByIndex.filter { ["不允许", "許可しない", "Don’t Allow"].contains($0.title.isEmpty ? $0.label : $0.title) }
+        let ok = t.contains("Sakura Note") && (t.contains("本地网络") || t.contains("ローカルネットワーク") || t.contains("local network")) && deny.count == 1
+        if ok { deny[0].click(); usleep(700_000) }
+        print("DENY-PROMPT 文字=\(t) 按了不允许=\(ok) 还在=\(d.exists)")
+    }
+
+    func launch(_ extra: [String] = [], newHome: Bool = false, click: Bool = true) {
         if newHome { home = "r6-\(UUID().uuidString.prefix(6))" }
         app?.terminate()
+        denyLocalNetworkPrompt()
         app = XCUIApplication()
         app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)",
                                "-SakuraUITestingHome", home] + extra
@@ -33,8 +48,11 @@ final class R6UITests: XCTestCase {
         _ = waitFor(timeout: 10) { self.editor.isHittable }
         _ = waitFor(timeout: 6) { self.app.dialogs.count == 0 }
         usleep(500_000)
-        editor.click()
+        if click { editor.click() }
     }
+
+    /// 对话框：根据做法不同，可能是 dialogs 或 windows
+    func dlgEl(_ id: String) -> XCUIElement { let d = app.dialogs[id].firstMatch; return d.exists ? d : app.windows[id].firstMatch }
 
     func quit() {
         guard let app, app.state != .notRunning else { return }
@@ -70,7 +88,7 @@ final class R6UITests: XCTestCase {
     func rec(_ item: String, _ expected: String, _ actual: String, _ ok: Bool?, shot: Bool = false) -> Bool {
         let result = ok == nil ? "?" : (ok! ? "OK" : "NG")
         var shotName = ""
-        if (ok != true || shot), let app, app.state == .runningForeground {
+        if (ok != true || shot), let app, app.state == .runningForeground, app.windows.count == 0 || app.windows.firstMatch.frame.width > 1 {
             shotName = "\(area)-\(item)".replacingOccurrences(of: "[/\\\\:*?\"<>|`\\s]", with: "_", options: .regularExpression) + ".png"
             let target: XCUIScreenshotProviding = app.windows.count > 0 ? app.windows.firstMatch : XCUIScreen.main
             if app.windows.count > 0 { try? target.screenshot().pngRepresentation.write(to: Self.shotDir.appendingPathComponent(shotName)) }
@@ -87,6 +105,14 @@ final class R6UITests: XCTestCase {
     /// メニューを閉じる（Esc を余分に押すと編集区の選択が解除されるので、メニュー名を押す）
     func closeMenu(_ top: XCUIElement) { if top.menus.firstMatch.menuItems.firstMatch.isHittable { top.click() }; usleep(150_000) }
 
+    /// macOS 27.3 から「移動とサイズ変更」に見出しと同じ名前の項目（4分割）がある：同じ名前が複数なら最後（使える方）
+    func pick(_ cur: XCUIElement, _ t: String) -> XCUIElement {
+        let kids = cur.menus.firstMatch.children(matching: .menuItem)
+        guard t.hasSuffix("分割") else { return kids[t] }
+        let q = kids.matching(NSPredicate(format: "title == %@", t)); let n = q.count
+        return n > 1 ? q.element(boundBy: n - 1) : kids[t]
+    }
+
     @discardableResult
     func menu(_ path: [String]) -> Bool {
         let top = app.menuBars.menuBarItems[path[0]]
@@ -94,11 +120,13 @@ final class R6UITests: XCTestCase {
         top.click()
         var cur: XCUIElement = top
         for (i, t) in path.dropFirst().enumerated() {
-            let item = cur.menus.firstMatch.children(matching: .menuItem)[t]	// 子メニューと同じ名前の項目（開き直す > 開き直す）があるので直下だけ
+            let item = pick(cur, t)	// 子メニューと同じ名前の項目（開き直す > 開き直す）があるので直下だけ
             guard item.waitForExistence(timeout: 3) else { closeMenu(top); return false }
             if i + 2 < path.count { item.hover(); usleep(300_000) }
             else {
+                // 子菜单可能还在展开：等它能点
                 guard item.isEnabled else { closeMenu(top); return false }
+                guard waitFor(timeout: 3, { item.isHittable }) else { print("MENU-NOT-HITTABLE \(path)"); closeMenu(top); return false }
                 item.click()
             }
             cur = item
@@ -112,7 +140,7 @@ final class R6UITests: XCTestCase {
         top.click()
         var cur: XCUIElement = top
         for t in path.dropFirst().dropLast() { cur = cur.menus.firstMatch.children(matching: .menuItem)[t]; guard cur.waitForExistence(timeout: 2) else { closeMenu(top); return nil }; cur.hover(); usleep(300_000) }
-        let item = cur.menus.firstMatch.children(matching: .menuItem)[path.last!]
+        let item = pick(cur, path.last!)
         let r: Bool? = item.waitForExistence(timeout: 2) ? item.isEnabled : nil
         closeMenu(top)
         return r
@@ -378,9 +406,11 @@ final class R6UITests: XCTestCase {
                 dlgInfo = "对话框：\(st) 按钮=\(btn.prefix(12)) 勾选=\(chk) 单选=\(rad) 下拉=\(pop) 输入=\(tf)"
                 shotName = shot("menu-\(i)-\(e.path.last!)", d)
                 esc(); usleep(400_000)
+                let escOK = !d.exists	// 第 7 次：Esc だけで閉じたか（ボタンが 1 つのメッセージは Return で閉じる：システムの通知に隠れるとクリックできない）
+                if d.exists && d.buttons.count == 1 { key(XCUIKeyboardKey.return.rawValue); usleep(400_000) }
                 if d.exists { for b in ["キャンセル", "Cancel", "IDCANCEL", "閉じる", "OK", "いいえ"] where d.buttons[b].exists { d.buttons[b].firstMatch.click(); break } }
                 usleep(300_000)
-                dlgInfo += " Esc后还在=\(d.exists)"
+                dlgInfo += " Esc后还在=\(d.exists)" + (escOK ? "" : "（Esc 没关掉，用按钮关的）")
             }
             let newWins = wins1.filter { !wins0.contains($0) }
             if !newWins.isEmpty && shotName.isEmpty { shotName = shot("menu-\(i)-\(e.path.last!)") }
@@ -1075,7 +1105,7 @@ extension R6UITests {
         launch(newHome: true)
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         let bundle = Bundle(url: Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Sakura Note.app"))?.bundlePath ?? ""
-        p.arguments = bundle.isEmpty ? ["-b", "com.hanagumo.texteditor", u.path] : ["-a", bundle, u.path]
+        p.arguments = bundle.isEmpty ? ["-b", testAppBundleID, u.path] : ["-a", bundle, u.path]
         var err = ""
         do { try p.run(); p.waitUntilExit() } catch { err = "\(error)" }
         let w = documentWindow("opena.txt")
@@ -1205,6 +1235,8 @@ extension R6UITests {
             dlgInfo = "对话框：\(d.staticTexts.allElementsBoundByIndex.prefix(3).compactMap { $0.value as? String }.joined(separator: "/")) 按钮=\(btn.prefix(10))"
             shotName = shot(label, d)
             esc(); usleep(400_000)
+            if d.exists { dlgInfo += "（Esc 没关掉，用按钮关的）" }	// 第 7 次：ボタンが 1 つのメッセージは Return で閉じる（システムの通知に隠れるとクリックできない）
+            if d.exists && d.buttons.count == 1 { key(XCUIKeyboardKey.return.rawValue); usleep(400_000) }
             if d.exists { for b in ["キャンセル", "Cancel", "IDCANCEL", "閉じる", "OK", "いいえ"] where d.buttons[b].exists { d.buttons[b].firstMatch.click(); break } }
         }
         let newWins = wins1.filter { !wins0.contains($0) }
@@ -1607,7 +1639,7 @@ extension R6UITests {
     }
 }
 extension R6UITests {
-    var containerTmp: String { Self.realHome + "/Library/Containers/com.hanagumo.texteditor/Data/tmp" }
+    var containerTmp: String { Self.realHome + "/Library/Containers/\(testAppBundleID)/Data/tmp" }
     func iniDir(_ h: String) -> String { containerTmp + "/sakura-uitest-\(h)/Library/Application Support/sakura" }
 
     func recentFiles() -> [String] {
@@ -1955,7 +1987,9 @@ extension R6UITests {
         let r = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
         guard let c = cg.cropping(to: r) else { return "" }
         let rep = NSBitmapImageRep(cgImage: c)
-        let n = name + ".png"
+        // 超出测试 App 的窗口的部分可能拍到桌面和别的 App：名字加 -SCREEN，mask-all.sh 不复制到 masked/
+        let inApp = app.state == .runningForeground && (app.windows.allElementsBoundByIndex + app.dialogs.allElementsBoundByIndex).contains { $0.frame.insetBy(dx: -1, dy: -1).contains(rect) }
+        let n = name + (inApp ? "" : "-SCREEN") + ".png"
         try? rep.representation(using: .png, properties: [:])?.write(to: Self.shotDir.appendingPathComponent(n))
         return n
     }
