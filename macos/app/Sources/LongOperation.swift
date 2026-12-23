@@ -127,6 +127,7 @@ final class LongOperationProgress: NSObject {
         super.init()
         Self.last = self
         Self.active.append(self)
+        EditorWindowController.endAllPinches()
     }
 
     /// 进度的回调（EditorDocument.progressHandler）。false：取消

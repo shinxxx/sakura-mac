@@ -740,6 +740,7 @@ final class ReplaceRunningPanel: NSObject {
         self.parent = parent
         super.init()
         Self.last = self
+        EditorWindowController.endAllPinches()
     }
 
     var progressBar: NSProgressIndicator? { page?.control("IDC_PROGRESS_REPLACE") as? NSProgressIndicator }

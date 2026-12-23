@@ -114,6 +114,10 @@ extension EditorWindowController {
         barObservers.append(center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
             self?.windowBecameKey()
         })
+        // シート・ダイアログ等が前に出ると、指を離した知らせが来ないことがある（PinchZoom.swift）
+        barObservers.append(center.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
+            self?.endPinch()
+        })
         barObservers.append(center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             self?.windowWillCloseForTabs()
         })

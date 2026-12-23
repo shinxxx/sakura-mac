@@ -177,8 +177,10 @@ final class EditorRulerView: NSView {
     }
 
     /// 反転する範囲を描き直す範囲にする（整数の点に広げる。字の幅が整数でないフォントでも欠けない）
-    private static func redrawRect(_ caret: NSRect) -> NSRect {
-        caret.insetBy(dx: -1, dy: 0).integral
+    /// 拡大しているときは、さらに画面の点に合わせて外へ広げる（点の途中で切ると、前の反転が薄く残る）
+    private func redrawRect(_ caret: NSRect) -> NSRect {
+        let rect = caret.insetBy(dx: -1, dy: 0).integral
+        return textView?.paneZoom ?? 1 == 1 || window == nil ? rect : backingAlignedRect(rect, options: .alignAllEdgesOutward)
     }
 
     /// キャレットが動いた（EditorTextView の caret・caretLayoutOverride が変わった）。
@@ -191,7 +193,7 @@ final class EditorRulerView: NSView {
             return
         }
         caretCheckPending = true
-        setNeedsDisplay(Self.redrawRect(old))
+        setNeedsDisplay(redrawRect(old))
     }
 
     /// 文書・設定・キャレットが変わったあと：前に描いたときと目盛りが同じならキャレットの所だけ、違えば全体を描き直す
@@ -205,8 +207,8 @@ final class EditorRulerView: NSView {
         let caret = caretRect(of: view)
         guard caret != drawnCaret else { return }
         var rects: [NSRect] = []
-        if let old = drawnCaret { rects.append(Self.redrawRect(old)) }
-        if let caret { rects.append(Self.redrawRect(caret)) }
+        if let old = drawnCaret { rects.append(redrawRect(old)) }
+        if let caret { rects.append(redrawRect(caret)) }
         for rect in rects { setNeedsDisplay(rect) }
         lastPartialRects = rects
     }

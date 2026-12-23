@@ -431,8 +431,11 @@ final class PinchZoomTests: XCTestCase {
         controllers.append(controller)
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         let view = controller.textView
+        let wrapMethod = view.settings.wrapMethod
+        XCTAssertNotEqual(wrapMethod, .windowWidth)
         XCTAssertEqual(view.document.insert(String(repeating: "abc\n", count: 200), at: EditorPosition(line: 0, column: 0)), .success)
         view.contentDidChange()
+        view.wrapWindowWidth(nil)
         pinch(controller, to: 2, at: middle(view))
         release(controller, at: middle(view))
         controller.window?.resignKey()
@@ -442,6 +445,32 @@ final class PinchZoomTests: XCTestCase {
         XCTAssertEqual(view.paneZoom, 1)
         XCTAssertEqual(controller.pinchZoom.zoom, 1)
         XCTAssertEqual(controller.statusBar?.text(.zoom).trimmingCharacters(in: .whitespaces), "100 %")
+        XCTAssertEqual(view.settings.wrapMethod, wrapMethod, "折り返し方法は新しい文書のもの（前のファイルのままにしない）")
+    }
+
+    /// 指を離した知らせが来ないとき（ほかの窓口・ダイアログが前に出た、保存などの時間のかかる操作が始まった）も途中のまま残らない
+    func testEndsWithoutReleaseEvent() throws {
+        let document = SakuraDocument()
+        document.makeWindowControllers()
+        NSDocumentController.shared.addDocument(document)
+        defer { NSDocumentController.shared.removeDocument(document) }
+        let controller = try XCTUnwrap(document.windowControllers.first as? EditorWindowController)
+        controllers.append(controller)
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        let view = controller.textView
+        for (label, interrupt) in [
+            ("手前でなくなった", { NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: controller.window) }),
+            ("時間のかかる操作", { _ = view.document.withProgress(LongOperationProgress(title: "", cancellable: false, policy: .panelOnly)) { true } }),
+        ] as [(String, () -> Void)] {
+            pinch(controller, to: controller.pinchZoom.zoom + 0.5, at: middle(view))
+            XCTAssertTrue(view.isPinching, label)
+            interrupt()
+            XCTAssertFalse(view.isPinching, label)
+            XCTAssertNil(controller.pinchSession, label)
+            let zoom = controller.pinchZoom.zoom
+            release(controller, at: middle(view))	// 遅れて来ても何も起きない
+            XCTAssertEqual(controller.pinchZoom.zoom, zoom, label)
+        }
     }
 
     /// 半端な倍率でも、選択した行の背景の間に線が見えない（端を画面の点に揃える）

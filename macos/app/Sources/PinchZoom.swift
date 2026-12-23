@@ -145,6 +145,11 @@ extension EditorWindowController {
         finishZoomChange(view: session.view ?? textView, location: session.location)
     }
 
+    /// 全部の窓口のピンチを終わらせる。時間のかかる操作（保存・置換等）の間は指を離した知らせが捨てられることがあるので、始める前に
+    static func endAllPinches() {
+        for controller in allControllers { controller.endPinch() }
+    }
+
     /// 100 % に戻す（ファイルを閉じたとき。窓口は同じでも次のファイルは 100 % から）
     func resetPinchZoom() {
         guard pinchZoom.isZoomed || pinchSession != nil else { return }
