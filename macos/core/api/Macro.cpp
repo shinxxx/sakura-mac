@@ -754,11 +754,13 @@ Text PrepareJScriptMacro(const Text& src)
 		const Token& t = toks[k];
 		if (t.kind != Token::Ident) continue;
 		const Text s = text(t);
-		if (!names.count(s) || declared.count(s)) continue;
+		if (!names.count(s)) continue;
 		// 「.」の後ろはほかのオブジェクトのメンバー（Editor. は原版の Editor オブジェクト）
 		if (k >= 1 && isPunct(k - 1, u".")) {
 			if (!(k >= 2 && isIdent(k - 2, u"Editor"))) continue;
 		}
+		// 第 7 次全面重测（S86）：同じ名前の変数があっても、「Editor.」の後ろは機能（var GetFilename = Editor.GetFilename;）
+		else if (declared.count(s)) continue;
 		// 第 70 步（差異表 17）：typeof Editor.Xxx・typeof Xxx は原版（JScript の COM のメソッド）では "unknown"
 		{
 			const bool member = k >= 2 && isPunct(k - 1, u".");

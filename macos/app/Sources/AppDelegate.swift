@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 || LaunchOptions.openingCount != 0 || !LongOperationProgress.active.isEmpty
         }
         UITesting.prepare()
+        AlertEscape.install()	// 第 7 次全面重测（S93）
         // Touch Bar を使わない（2026-12-01。原版にない機能）
         TouchBarDisabler.install()
         // 界面的语言：系统的语言设置里日文、英文、简体中文中最合适的（第 48 步）。核心库的字符串表也用这个语言

@@ -368,4 +368,228 @@ final class FullRetest7Tests: XCTestCase {
         second.showJumpDialog(nil)
         XCTAssertEqual(b.sheets, [other])
     }
+
+    // MARK: - S49：クラスの多いアウトライン
+
+    /// 6000 個のクラスでもすぐ終わる（以前は 3 分以上）
+    func testOutlineWithManyClasses() throws {
+        let text = (0..<6000).map { "class C\($0) {\n\tvoid f();\n};\nvoid C\($0)::f()\n{\n}\n" }.joined()
+        let (_, view) = try open(write("many.cpp", text))
+        let start = Date()
+        view.showOutline(nil)
+        let panel = try XCTUnwrap(view.outlinePanel)
+        XCTAssertGreaterThan(panel.treeView.numberOfRows, 12000, "第一層は開いている")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 30)
+        panel.close()
+    }
+
+    // MARK: - S72・S74：起動の引数
+
+    func testLaunchWindowSizeLimits() throws {
+        let (_, view) = try open(write("size.txt", "x"))
+        let window = try XCTUnwrap(view.window)
+        var o = CommandLineOptions()
+        o.windowSizeX = 0	// -SX=1 -SY=1
+        o.windowSizeY = 0
+        LaunchOptions.applyWindowFrame(window, options: o)
+        XCTAssertGreaterThanOrEqual(window.frame.width, LaunchOptions.minimumWindowSize.width)
+        XCTAssertGreaterThanOrEqual(window.frame.height, LaunchOptions.minimumWindowSize.height)
+        o.windowSizeX = Int(Int32.max)
+        o.windowSizeY = Int(Int32.max)
+        LaunchOptions.applyWindowFrame(window, options: o)
+        let screen = try XCTUnwrap(window.screen ?? NSScreen.main).frame
+        XCTAssertLessThanOrEqual(window.frame.width, screen.width)
+        XCTAssertLessThanOrEqual(window.frame.height, screen.height)
+    }
+
+    func testUnknownEncodingNumberOpensWithDefault() throws {
+        let url = try write("code.txt", "abc")
+        let key = SakuraDocument.encodingKey(url)
+        SakuraDocument.requestedEncodings[key] = EditorEncoding(12345)
+        defer { SakuraDocument.requestedEncodings.removeValue(forKey: key) }
+        let (document, _) = try open(url)
+        XCTAssertEqual(document.editor.text, "abc")
+        XCTAssertNotEqual(document.editor.encoding, EditorEncoding(12345))
+    }
+
+    // MARK: - S55：タブが多いとき
+
+    /// 選んだタブがいつも見える所にあり、右端のボタンに重ならない
+    func testSelectedTabIsVisible() {
+        let objects = (0..<20).map { _ in NSObject() }
+        let tabs = objects.enumerated().map { TabBarView.Tab(id: ObjectIdentifier($1), title: "document\($0).txt", toolTip: "", path: "") }
+        let bar = TabBarView(settings: TabBarView.Settings())
+        bar.frame = NSRect(x: 0, y: 0, width: 600, height: 24)
+        let right = bar.bounds.width - TabBarView.marginRight
+        for i in [19, 0, 10, 11, 9, 19] {
+            bar.setTabs(tabs, selected: tabs[i].id)
+            XCTAssertGreaterThanOrEqual(bar.tabRects[i].minX, 0, "\(i)")
+            XCTAssertLessThanOrEqual(bar.tabRects[i].maxX, right, "\(i)")
+            XCTAssertEqual(bar.tabIndex(at: NSPoint(x: bar.tabRects[i].midX, y: bar.tabRects[i].midY)), i)
+        }
+        XCTAssertNil(bar.tabIndex(at: NSPoint(x: right + 10, y: 12)), "▼・✕ の下は押せない")
+        // タブが減ったら詰める。全部入るならずらさない
+        bar.setTabs(Array(tabs.prefix(3)), selected: tabs[2].id)
+        XCTAssertEqual(bar.scrollOffset, 0)
+        XCTAssertEqual(bar.tabRects[0].minX, TabBarView.marginLeft)
+    }
+
+    // MARK: - S60・S64：一覧のキーと右クリック
+
+    private func key(_ code: UInt16, _ character: Int) throws -> NSEvent {
+        let text = String(utf16CodeUnits: [UInt16(character)], count: 1)
+        return try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad], timestamp: 0, windowNumber: 0,
+                                              context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: code))
+    }
+
+    func testArrowKeysInMultiColumnList() throws {
+        let list = PropList(header: false)
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 120))
+        scroll.documentView = list.table
+        list.setMultiColumn()
+        list.setRows((0..<20).map { ["k\($0)"] })
+        let n = list.rowsPerColumn
+        XCTAssertGreaterThan(20, n * 2)
+        var notified = 0
+        list.onSelect = { notified += 1 }
+        func press(_ code: UInt16, _ character: Int) throws -> Int {
+            list.table.keyDown(with: try key(code, character))
+            return list.selectedRow
+        }
+        list.select(0)
+        XCTAssertEqual(try press(125, NSDownArrowFunctionKey), 1)
+        XCTAssertEqual(try press(124, NSRightArrowFunctionKey), 1 + n)
+        XCTAssertEqual(try press(126, NSUpArrowFunctionKey), n)
+        XCTAssertEqual(try press(123, NSLeftArrowFunctionKey), 0)
+        XCTAssertEqual(try press(126, NSUpArrowFunctionKey), 0, "端では動かない")
+        XCTAssertEqual(try press(119, NSEndFunctionKey), 19)
+        XCTAssertEqual(try press(125, NSDownArrowFunctionKey), 19)
+        XCTAssertEqual(try press(115, NSHomeFunctionKey), 0)
+        XCTAssertEqual(notified, 7, "選択が変わったときだけ知らせる")
+    }
+
+    func testRightClickKeepsMultipleSelection() throws {
+        let list = PropList(header: false)
+        let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+        scroll.documentView = list.table
+        window.contentView?.addSubview(scroll)
+        list.table.allowsMultipleSelection = true
+        list.setRows((0..<6).map { ["r\($0)"] })
+        var clicked: [Int] = []
+        list.onRightClick = { row, _ in clicked.append(row) }
+        list.table.selectRowIndexes([1, 2, 3], byExtendingSelection: false)
+        func rightClick(_ row: Int) throws {
+            let rect = list.table.rect(ofRow: row)
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: .rightMouseDown, location: list.table.convert(NSPoint(x: 20, y: rect.midY), to: nil),
+                                                         modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                                         eventNumber: 0, clickCount: 1, pressure: 1))
+            list.table.rightMouseDown(with: event)
+        }
+        try rightClick(2)
+        XCTAssertEqual(list.table.selectedRowIndexes, [1, 2, 3], "選んでいる項目の上")
+        try rightClick(5)
+        XCTAssertEqual(list.table.selectedRowIndexes, [5], "ほかの項目の上")
+        XCTAssertEqual(clicked, [2, 5])
+        window.close()
+    }
+
+    // MARK: - S93：OK だけのメッセージボックスは Esc で閉じる
+
+    func testEscapeClosesOneButtonAlert() throws {
+        func run(_ buttons: [String]) throws -> NSApplication.ModalResponse? {
+            let alert = NSAlert()
+            alert.messageText = "message"
+            for title in buttons { alert.addButton(withTitle: title) }
+            alert.layout()
+            let escape = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                        windowNumber: alert.window.windowNumber, context: nil, characters: "\u{1b}",
+                                                        charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
+            var handled = false
+            let timer = Timer(timeInterval: 0.3, repeats: false) { _ in
+                handled = AlertEscape.handle(escape, in: alert.window)
+                if !handled { NSApp.abortModal() }
+            }
+            RunLoop.main.add(timer, forMode: .modalPanel)
+            let response = alert.runModal()
+            alert.window.orderOut(nil)
+            return handled ? response : nil
+        }
+        XCTAssertNotNil(try run([]), "既定の OK")
+        XCTAssertEqual(try run(["OK"]), .alertFirstButtonReturn)
+        XCTAssertNil(try run(["はい", "いいえ"]), "ボタンが 2 つなら何もしない")
+    }
+
+    // MARK: - S43：タブで隠れている文書と左右に並べて比べる
+
+    func testCompareWithHiddenTabTiles() throws {
+        let keys = ["bDispTabWnd", "bDispTabWndMultiWin", "bCompareAndTileHorz"]
+        let before = keys.reduce(into: [String: String]()) { $0[$1] = EditorCore.commonSetting(section: "Common", key: $1) ?? "" }
+        _ = EditorCore.setCommonSettings(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0"], section: "Common")
+        TabGroup.resetGroups()
+        let savedModal = CompareDialogController.runModal
+        EditorTextView.messageHandler = { _ in }
+        defer {
+            CompareDialogController.runModal = savedModal
+            EditorTextView.messageHandler = nil
+            _ = EditorCore.setCommonSettings(before, section: "Common")
+            NotificationCenter.default.post(name: WindowBarSettings.didChangeNotification, object: nil)
+        }
+        let (hidden, _) = try open(write("left.txt", "a\n"))
+        let (_, view) = try open(write("right.txt", "b\n"))
+        TabGroup.sync()
+        let mine = try XCTUnwrap(view.window), other = try XCTUnwrap(hidden.windowControllers.first?.window)
+        mine.makeKeyAndOrderFront(nil)
+        TabGroup.windowBecameKey(try XCTUnwrap(view.window?.windowController as? EditorWindowController))
+        CompareDialogController.runModal = { dialog in
+            let row = dialog.others.firstIndex { $0.document === hidden.editor } ?? -1
+            dialog.page.list("IDC_LIST_FILES")?.select(row)
+            dialog.page.setChecked("IDC_CHECK_TILE_H", true)
+            dialog.press("IDOK")
+            return dialog.isAccepted
+        }
+        view.compareFiles(nil)
+        XCTAssertTrue(mine.isVisible && other.isVisible, "両方見える")
+        XCTAssertEqual(mine.frame.maxX, other.frame.minX, accuracy: 1)
+        XCTAssertEqual(mine.frame.width, other.frame.width, accuracy: 1)
+    }
+
+    // MARK: - S46：マクロの FileSaveAs は確認に答えるまで待つ
+
+    func testMacroSaveWaitsForAnswer() throws {
+        let saved = SakuraDocument.macroSaveTimeout
+        SakuraDocument.macroSaveTimeout = 0.5
+        defer { SakuraDocument.macroSaveTimeout = saved }
+        let (document, _) = try open(write("emoji.txt", "a😀\n"))
+        let window = try XCTUnwrap(document.windowControllers.first?.window)
+        var answered = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            guard let sheet = window.attachedSheet else { return }
+            answered = true
+            window.endSheet(sheet, returnCode: .alertFirstButtonReturn)
+        }
+        let target = workDir.appendingPathComponent("sjis.txt")
+        let error = document.macroSave(to: target, settings: SakuraDocument.SaveSettings(encoding: ECEncodingSJIS, bom: false, eol: .none))
+        XCTAssertTrue(answered, "確認のシートが出て、2 秒後に答えた")
+        XCTAssertNil(error)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.path))
+    }
+
+    // MARK: - S68：ほかのタイプのタイプ別設定
+
+    func testTypeSettingsForEachType() throws {
+        let cpp = EditorCore.typeIndex(ofExtension: "cpp"), html = EditorCore.typeIndex(ofExtension: "html")
+        XCTAssertNotEqual(cpp, html)
+        defer { TypeSettingsWindowController.open.forEach { $0.cancel(nil) } }
+        TypeSettingsWindowController.show(typeIndex: cpp)
+        TypeSettingsWindowController.show(typeIndex: html)
+        XCTAssertEqual(TypeSettingsWindowController.shared?.typeIndex, html)
+        XCTAssertEqual(TypeSettingsWindowController.open.map(\.typeIndex), [cpp, html])
+        TypeSettingsWindowController.show(typeIndex: cpp, page: 1)
+        XCTAssertEqual(TypeSettingsWindowController.open.map(\.typeIndex), [html, cpp], "開いているものは前に出す")
+        XCTAssertEqual(TypeSettingsWindowController.shared?.currentIndex, 1)
+        TypeSettingsWindowController.shared?.cancel(nil)
+        XCTAssertEqual(TypeSettingsWindowController.open.map(\.typeIndex), [html])
+    }
 }

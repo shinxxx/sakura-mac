@@ -366,6 +366,44 @@ TEST_F(GrepCommandLineTest, SubFolder)
 	EXPECT_THAT(Contains(GetDocumentText(), u"d.txt"), IsTrue());
 }
 
+// 第 7 次全面重测（S88）：名前付きパイプは飛ばす（開くと相手を待ち続ける）
+TEST_F(GrepCommandLineTest, SkipsNamedPipe)
+{
+	folder.AddFile(u"a.txt", "hit\n");
+	ASSERT_EQ(0, ::mkfifo((folder.Path().fs() / "pipe.txt").c_str(), 0600));
+	EXPECT_EQ(1u, Grep(u"hit", u"*.txt", u"XS"));
+	const HANDLE h = ::CreateFileW(folder.PathOf(u"pipe.txt").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+	EXPECT_EQ(INVALID_HANDLE_VALUE, h);
+}
+
+// 第 7 次全面重测（S89）：自分や上のフォルダーを指すリンクには入らない。ほかのフォルダーへのリンクには入る
+TEST_F(GrepCommandLineTest, DoesNotFollowLinksToParents)
+{
+	folder.AddFile(u"root/a.txt", "hit\n");
+	folder.AddFile(u"root/x/b.txt", "hit\n");
+	folder.AddFile(u"root/y/c.txt", "hit\n");
+	const auto root = folder.Path().fs() / "root";
+	std::filesystem::create_directory_symlink(root, root / "self1");
+	std::filesystem::create_directory_symlink(root, root / "x" / "self2");
+	std::filesystem::create_directory_symlink("..", root / "y" / "up");
+	EXPECT_EQ(3u, Grep(u"hit", u"*.txt", u"XS"));
+	// お互いを指すリンク：x → y → x で止まる
+	std::filesystem::create_directory_symlink(root / "y", root / "x" / "toY");
+	std::filesystem::create_directory_symlink(root / "x", root / "y" / "toX");
+	EXPECT_EQ(5u, Grep(u"hit", u"*.txt", u"XS"));
+}
+
+// 第 7 次全面重测（S90）：分解した形（か＋濁点）のファイル名も、合成した形のパターンで見つかる（逆も）
+TEST_F(GrepCommandLineTest, DecomposedFileName)
+{
+	folder.AddFile(std::filesystem::path(u"か\u3099くせい.txt"), "hit\n");
+	EXPECT_EQ(1u, Grep(u"hit", u"*がく*.txt", u"X"));
+	EXPECT_EQ(1u, Grep(u"hit", u"?くせい.txt", u"X"));
+	EXPECT_EQ(1u, Grep(u"hit", u"か\u3099*.txt", u"X"));
+	EXPECT_EQ(0u, Grep(u"hit", u"かく*.txt", u"X"));
+	EXPECT_EQ(0u, Grep(u"hit", u"*.txt;!*が*", u"X")) << "除外のパターンも";
+}
+
 //! P: 行単位で数える
 TEST_F(GrepCommandLineTest, OutputLine)
 {

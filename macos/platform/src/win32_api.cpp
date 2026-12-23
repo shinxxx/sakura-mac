@@ -8,6 +8,7 @@
 */
 #include "StdAfx.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -22,6 +23,7 @@
 #include <unistd.h>
 
 #if defined(__APPLE__)
+#  include <CoreFoundation/CoreFoundation.h>
 #  include <os/log.h>
 #endif
 
@@ -385,9 +387,31 @@ bool WildcardMatch(const WCHAR* f, const WCHAR* fEnd, const WCHAR* p, const WCHA
 
 } // namespace
 
+std::u16string ComposeFileName(std::u16string_view name)
+{
+	std::u16string result(name);
+#if defined(__APPLE__)
+	const bool combining = std::any_of(name.begin(), name.end(), [](char16_t c) {
+		return (0x0300 <= c && c <= 0x036F) || c == 0x3099 || c == 0x309A || (0x1100 <= c && c <= 0x11FF);
+	});
+	if (!combining) return result;
+	CFMutableStringRef s = CFStringCreateMutable(nullptr, 0);
+	if (!s) return result;
+	CFStringAppendCharacters(s, reinterpret_cast<const UniChar*>(name.data()), CFIndex(name.size()));
+	CFStringNormalize(s, kCFStringNormalizationFormC);
+	result.resize(size_t(CFStringGetLength(s)));
+	CFStringGetCharacters(s, CFRangeMake(0, CFIndex(result.size())), reinterpret_cast<UniChar*>(result.data()));
+	CFRelease(s);
+#endif
+	return result;
+}
+
 BOOL PathMatchSpecW(const WCHAR* pszFile, const WCHAR* pszSpec)
 {
 	if (!pszFile || !pszSpec) return FALSE;
+	const std::u16string file = ComposeFileName(pszFile), specs = ComposeFileName(pszSpec);
+	pszFile = file.c_str();
+	pszSpec = specs.c_str();
 	const WCHAR* fEnd = pszFile + wcslen(pszFile);
 	const WCHAR* p = pszSpec;
 	while (*p) {

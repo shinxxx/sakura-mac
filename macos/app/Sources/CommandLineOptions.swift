@@ -496,13 +496,17 @@ enum LaunchOptions {
         view.needsDisplay = true
     }
 
-    /// 窓口の位置と大きさ（原版 _GetWindowRectForInit：指定のあるものだけ。位置は画面の左上から）
+    /// 起動の引数で指定できるいちばん小さい窓口（原版は Windows が SM_CXMINTRACK などで制限する）
+    static let minimumWindowSize = NSSize(width: 200, height: 120)
+
+    /// 窓口の位置と大きさ（原版 _GetWindowRectForInit：指定のあるものだけ。位置は画面の左上から）。
+    /// 第 7 次全面重测（S72）：小さすぎて見えない・画面より大きい窓口にはしない
     static func applyWindowFrame(_ window: NSWindow?, options o: CommandLineOptions) {
         guard let window, o.windowSizeX >= 0 || o.windowSizeY >= 0 || o.windowOriginX != nil || o.windowOriginY != nil else { return }
         let screen = (window.screen ?? NSScreen.main)?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         var frame = window.frame
-        if o.windowSizeX >= 0 { frame.size.width = CGFloat(o.windowSizeX) }
-        if o.windowSizeY >= 0 { frame.size.height = CGFloat(o.windowSizeY) }
+        if o.windowSizeX >= 0 { frame.size.width = min(max(CGFloat(o.windowSizeX), minimumWindowSize.width), screen.width) }
+        if o.windowSizeY >= 0 { frame.size.height = min(max(CGFloat(o.windowSizeY), minimumWindowSize.height), screen.height) }
         let left = o.windowOriginX.map { CGFloat($0) } ?? frame.minX - screen.minX
         let top = o.windowOriginY.map { CGFloat($0) } ?? screen.maxY - window.frame.maxY
         frame.origin = NSPoint(x: screen.minX + left, y: screen.maxY - top - frame.height)

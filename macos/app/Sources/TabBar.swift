@@ -14,7 +14,7 @@ import EditorBridge
 ///   まとめないとき：窓口はそれぞれ表示したまま、どの窓口のタブバーにも全部のタブを出す。
 /// - 右端のボタン：▼ タブの一覧、× 今のタブを閉じる（原版 TAB_MARGIN_RIGHT の 2 つのボタン）。
 /// - タブバーを表示するときは macOS の窓口のタブ（tabbingMode）は使わない。表示しないときは今までどおり macOS のタブ。
-/// - 一段のときに入りきらないタブは幅を最小まで縮め、それでも入らないものは一覧から選ぶ（原版は左右の矢印でずらす）。
+/// - 一段のときに入りきらないタブは幅を最小まで縮め、それでも入らないときは選んでいるタブが見えるようにずらす（ほかは一覧から選ぶ）。
 final class TabBarView: NSView, WindowBarSizing {
     /// タブの文字の大きさ（原版 lfTabFont の既定：アイコンのタイトルのフォント 9pt）
     static let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -250,8 +250,30 @@ final class TabBarView: NSView, WindowBarSizing {
         arrangeTabs()
     }
 
+    /// 第 7 次全面重测（S55）：一段で入りきらないとき、左へずらした量（原版 SysTabControl32 は選んだタブが見えるまでずらす）
+    private(set) var scrollOffset: CGFloat = 0
+
+    /// 選んでいるタブが見えるだけずらす。並べ替えのドラッグの間は動かさない
+    private func scrollRects(_ rects: [NSRect]) -> [NSRect] {
+        guard !settings.multiLine, let last = rects.last else {
+            scrollOffset = 0
+            return rects
+        }
+        var offset = scrollOffset
+        if press?.dragging != true, let index = tabs.firstIndex(where: { $0.id == selectedID }), index < rects.count {
+            let r = rects[index]
+            offset = max(offset, r.maxX - Self.marginLeft - availableWidth)
+            offset = min(offset, r.minX - Self.marginLeft)
+        }
+        scrollOffset = max(0, min(offset, last.maxX - Self.marginLeft - availableWidth))
+        return scrollOffset == 0 ? rects : rects.map { $0.offsetBy(dx: -scrollOffset, dy: 0) }
+    }
+
+    /// タブを出す所（右端の ▼・✕ の下には出さない）
+    private var tabArea: NSRect { NSRect(x: Self.marginLeft, y: 0, width: availableWidth, height: bounds.height) }
+
     private func arrangeTabs() {
-        tabRects = layoutRects(width: bounds.width).rects
+        tabRects = scrollRects(layoutRects(width: bounds.width).rects)
         let size: CGFloat = 18
         let y = Self.marginTop + (Self.itemHeight - size) / 2
         closeButton.frame = NSRect(x: bounds.width - 4 - size, y: y, width: size, height: size)
@@ -271,6 +293,9 @@ final class TabBarView: NSView, WindowBarSizing {
         NSColor.separatorColor.setFill()
         let baseY = settings.atBottom ? Self.marginTop : bounds.height - 1
         NSRect(x: 0, y: baseY, width: bounds.width, height: 1).fill()
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        if !settings.multiLine { NSBezierPath(rect: tabArea).addClip() }
         for (i, tab) in tabs.enumerated() where i < tabRects.count {
             drawTab(tab, in: tabRects[i], selected: tab.id == selectedID, hover: i == hoverIndex)
         }
@@ -327,7 +352,8 @@ final class TabBarView: NSView, WindowBarSizing {
     // MARK: - マウス
 
     func tabIndex(at point: NSPoint) -> Int? {
-        tabRects.firstIndex { $0.contains(point) }
+        guard settings.multiLine || tabArea.contains(point) else { return nil }
+        return tabRects.firstIndex { $0.contains(point) }
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -571,7 +597,8 @@ final class TabBarView: NSView, WindowBarSizing {
             element.setAccessibilityParent(self)
             element.setAccessibilityLabel(tab.title)
             element.setAccessibilityIdentifier("tabBar.tab.\(i)")
-            element.setAccessibilityFrameInParentSpace(tabRects[i])
+            // 見えない所のタブは幅 0（押せない）
+            element.setAccessibilityFrameInParentSpace(settings.multiLine ? tabRects[i] : tabRects[i].intersection(tabArea))
             element.setAccessibilityValue(tab.id == selectedID ? 1 : 0)
             children.append(element)
         }

@@ -225,7 +225,13 @@ HANDLE CreateFileW(const WCHAR* lpFileName, DWORD dwDesiredAccess, DWORD dwShare
 	default: SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE;
 	}
 	const std::string path = sakura::u16::to_utf8(lpFileName);
-	const bool existed = ::access(path.c_str(), F_OK) == 0;
+	struct stat before {};
+	const bool existed = ::stat(path.c_str(), &before) == 0;
+	if (existed && S_ISFIFO(before.st_mode)) {
+		// 第 7 次全面重测（S88）：命名管道打开时会一直等另一边，所以不打开
+		SetLastError(ERROR_ACCESS_DENIED);
+		return INVALID_HANDLE_VALUE;
+	}
 	const int fd = ::open(path.c_str(), flags, 0666);
 	if (fd < 0) { SetLastError(ErrnoToWin32(errno)); return INVALID_HANDLE_VALUE; }
 	struct stat st {};
@@ -446,6 +452,18 @@ WIN32_FIND_DATAW MakeFindData(const std::u16string& name, const struct stat& st)
 	return fd;
 }
 
+//! 文件夹自己和它上面的每一层（按写出来的路径，不展开链接。经过链接进来时，链接到的文件夹也在里面）
+std::vector<std::pair<dev_t, ino_t>> FolderChain(const std::string& folder)
+{
+	std::vector<std::pair<dev_t, ino_t>> chain;
+	for (size_t end = folder.size(); end != std::string::npos; end = end == 0 ? std::string::npos : folder.find_last_of('/', end - 1)) {
+		struct stat st {};
+		const std::string path = end == 0 ? std::string("/") : folder.substr(0, end);
+		if (::stat(path.c_str(), &st) == 0) chain.emplace_back(st.st_dev, st.st_ino);
+	}
+	return chain;
+}
+
 } // namespace
 
 HANDLE FindFirstFileW(const WCHAR* lpFileName, LPWIN32_FIND_DATAW lpFindFileData)
@@ -462,14 +480,25 @@ HANDLE FindFirstFileW(const WCHAR* lpFileName, LPWIN32_FIND_DATAW lpFindFileData
 	if (!dir) { SetLastError(errno == ENOENT || errno == ENOTDIR ? ERROR_PATH_NOT_FOUND : ErrnoToWin32(errno)); return INVALID_HANDLE_VALUE; }
 	auto handle = std::make_unique<FindHandle>();
 	std::vector<WIN32_FIND_DATAW> dots;
+	const std::u16string composedSpec = ComposeFileName(spec);
+	const bool enumerating = spec.find_first_of(u"*?") != std::u16string_view::npos;
+	std::vector<std::pair<dev_t, ino_t>> chain;	// 有指向文件夹的链接时才算
 	while (const dirent* e = ::readdir(dir)) {
 		const std::u16string name = sakura::u16::from_utf8(e->d_name);
-		if (!FindPatternMatch(name, spec)) continue;
+		if (!FindPatternMatch(ComposeFileName(name), composedSpec)) continue;
 		std::string path = folderUtf8;
 		if (path.back() != '/') path += '/';
 		path += e->d_name;
 		struct stat st {};
 		if (::stat(path.c_str(), &st) != 0 && ::lstat(path.c_str(), &st) != 0) continue;	// 链接到的东西不在时用链接本身
+		if (enumerating) {
+			if (S_ISFIFO(st.st_mode) || S_ISSOCK(st.st_mode) || S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode)) continue;
+			struct stat link {};
+			if (S_ISDIR(st.st_mode) && e->d_type != DT_DIR && ::lstat(path.c_str(), &link) == 0 && S_ISLNK(link.st_mode)) {
+				if (chain.empty()) chain = FolderChain(folderUtf8);
+				if (std::find(chain.begin(), chain.end(), std::pair(st.st_dev, st.st_ino)) != chain.end()) continue;
+			}
+		}
 		auto& list = (name == u"." || name == u"..") ? dots : handle->items;
 		list.push_back(MakeFindData(name, st));
 	}
