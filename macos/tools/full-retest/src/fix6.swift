@@ -21,6 +21,8 @@ extension R6UITests {
     /// 安装在 /Applications 的 Sakura Note 的关于窗口（用测试用的临时设定，不碰用户设定）
     func testN1c_InstalledAbout() {
         area = "new-改名b"
+        // 安装在 /Applications 的是用户自己用的：只有明确给了 SAKURA_TEST_INSTALLED=1 时才启动它
+        guard ProcessInfo.processInfo.environment["SAKURA_TEST_INSTALLED"] == "1" else { rec("安装版的关于窗口", "不测（不碰用户自己用的 App）", "跳过", nil); return }
         let t = XCUIApplication(url: URL(fileURLWithPath: "/Applications/Sakura Note.app"))
         t.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "r6inst-\(UUID().uuidString.prefix(6))"]
         t.launch(); app = t
@@ -103,6 +105,9 @@ extension R6UITests {
         w.textViews["editor"].typeText("y"); t.typeKey("s", modifierFlags: .command); sleep(2)
         let again = panel() != nil
         if again { _ = grantIfAsked() }
+        // 「作成前に確認する」は毎回聞くので、2 回目の保存でも「はい」（第 7 次：答えないと次の手順が止まる）
+        let yes2 = t.buttons["はい"].firstMatch
+        if yes2.waitForExistence(timeout: 3) { yes2.click(); sleep(1) }
         rec("第二次保存", "不再问权限", again ? "又问了" : "没问", !again)
         // 名前を付けて保存
         let sa = dir.appendingPathComponent("q6-\(id)-as.txt")
@@ -115,7 +120,8 @@ extension R6UITests {
         rec("名前を付けて保存", "新文件不带标记", FileManager.default.fileExists(atPath: sa.path) ? (xq(sa) ?? "无") : "没保存", FileManager.default.fileExists(atPath: sa.path) && xq(sa) == nil)
         // 带执行位的 .sh
         let w2 = open(sh); sleep(3)
-        w2.textViews["editor"].typeText("#"); t.typeKey("s", modifierFlags: .command); _ = panel().map { _ in grantIfAsked() }; sleep(3)
+        w2.textViews["editor"].typeText("#"); t.typeKey("s", modifierFlags: .command); _ = panel().map { _ in grantIfAsked() }; sleep(1)
+        if t.buttons["はい"].firstMatch.waitForExistence(timeout: 3) { t.buttons["はい"].firstMatch.click() }; sleep(3)	// バックアップの確認
         let mode = ((try? FileManager.default.attributesOfItem(atPath: sh.path))?[.posixPermissions] as? Int) ?? 0
         rec(".sh 打开・保存", "不贴标记、执行位还在", "标记=\(xq(sh) ?? "无")（之前 \(s0 ?? "无")） 权限=\(String(mode, radix: 8)) 内容开头=\(((try? String(contentsOf: sh, encoding: .utf8)) ?? "").prefix(3))", xq(sh) == s0 && mode & 0o111 != 0)
         // 新建文档保存
@@ -206,6 +212,8 @@ extension R6UITests {
         launch(newHome: true)
         aboutCheck(app, "开发版", version: R6Expect.version, commit: R6Expect.devCommit)
         quit()
+        // 安装在 /Applications 的是用户自己用的：只有明确给了 SAKURA_TEST_INSTALLED=1 时才启动它
+        guard ProcessInfo.processInfo.environment["SAKURA_TEST_INSTALLED"] == "1" else { rec("安装版的关于窗口", "不测（不碰用户自己用的 App）", "跳过", nil); return }
         let t = XCUIApplication(url: URL(fileURLWithPath: "/Applications/Sakura Note.app"))
         t.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "r6inst-\(UUID().uuidString.prefix(6))"]
         t.launch(); app = t

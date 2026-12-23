@@ -45,7 +45,8 @@ fi
 # 检查参数是否在 caffeinate 重启后还在（自测用）
 [ -n "${FULL_RETEST_PRINT_ARGS:-}" ] && { echo "args(caffeinated=${FULL_RETEST_CAFFEINATED}): GROUPS=${GROUPS_ARG} RESUME=${RESUME} BUILD=${BUILD} RUN=${RUN} TESTS=${TESTS[*]:-}"; exit 0; }
 if [ "$RESUME" = 1 ] || [ "$RUN" = 0 ]; then
-    OUT="$(ls -d "$APP"/build/test-results/full-retest-* 2>/dev/null | tail -1)"
+    # FULL_RETEST_DIR=<结果文件夹>：接着指定的那次（中间跑过别的小测试时，最新的文件夹不是要接的）
+    OUT="${FULL_RETEST_DIR:-$(ls -d "$APP"/build/test-results/full-retest-* 2>/dev/null | tail -1)}"
     [ -n "$OUT" ] || { echo "没有上次的结果文件夹"; exit 2; }
 else
     OUT="$APP/build/test-results/full-retest-$(date +%Y%m%d-%H%M%S)"
@@ -115,8 +116,11 @@ CHILD=""
 run_child() { "$@" & CHILD=$!; wait "$CHILD"; local rc=$?; CHILD=""; return $rc; }
 trap 'say "（被打断）"; [ -n "$CHILD" ] && kill -TERM "$CHILD" 2>/dev/null && wait "$CHILD" 2>/dev/null; exit 130' INT TERM HUP
 
+# 和 run-tests.sh 一样，用和正式版不同的 Bundle ID（设置・容器分开，不碰用户自己用的 App）
+TEST_APP_ID="${SAKURA_APP_ID:-com.hanagumo.texteditor.autotest}"
+export TEST_RUNNER_SAKURA_APP_ID="$TEST_APP_ID"
 X=(xcodebuild -project "$APP/SakuraMac.xcodeproj" -scheme SakuraMac -configuration Debug -derivedDataPath "$DD"
-   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "SAKURA_APP_ID=$TEST_APP_ID")
 
 do_build() {
     # 和 run-tests.sh 相同：子模块和 Xcode 工程（xcodegen 生成，不在 git 里）先准备好
@@ -167,12 +171,13 @@ if [ "$RUN" = 1 ]; then
     for t in ${TESTS[@]+"${TESTS[@]}"}; do
         if [ "$RESUME" = 1 ] && grep -q " END $t rc=0" "$LOG"; then continue; fi
         say "START $t"
-        run_child "${X[@]}" test-without-building -only-testing:"SakuraMacUITests/R6UITests/$t" \
-            -resultBundlePath "$OUT/xc/$t-$(date +%H%M%S).xcresult" > "$OUT/logs/$t.log" 2>&1
+        case "$t" in */*) id="${t%@*}" ;; *) id="R6UITests/$t" ;; esac	# 「クラス/テスト」も指定できる（@2 等で繰り返し）
+        run_child "${X[@]}" test-without-building -only-testing:"SakuraMacUITests/$id" \
+            -resultBundlePath "$OUT/xc/${t//\//.}-$(date +%H%M%S).xcresult" > "$OUT/logs/${t//\//.}.log" 2>&1
         rc=$?
         pkill -TERM -f "$DD/Build/Products/Debug/Sakura Note.app/Contents/MacOS" 2>/dev/null
         pkill -TERM -f "$DD/sandbox-test/Sakura Note.app/Contents/MacOS" 2>/dev/null
-        say "END $t rc=$rc $(grep -E 'Executed [0-9]+ test' "$OUT/logs/$t.log" | tail -1)"
+        say "END $t rc=$rc $(grep -E 'Executed [0-9]+ test' "$OUT/logs/${t//\//.}.log" | tail -1)"
         sleep 3
     done
     say "测试跑完：失败 $(grep ' END ' "$LOG" | grep -vc 'rc=0') 个"
