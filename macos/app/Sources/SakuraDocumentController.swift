@@ -109,6 +109,12 @@ final class SakuraDocumentController: NSDocumentController {
         }
     }
 
+    /// 文書を閉じた：AppKit に「最後の窓口が閉じた」と聞かれていたら、もう一度判断する（1.0.2、LastWindowCheck.swift）
+    override func removeDocument(_ document: NSDocument) {
+        super.removeDocument(document)
+        LastWindowCheck.documentRemoved()
+    }
+
     /// 前回の窓口の復元（システム設定で「App を終了するときにウインドウを閉じる」がオフのとき）も同じ（1.0.2）
     override func reopenDocument(for urlOrNil: URL?, withContentsOf contentsURL: URL, display displayDocument: Bool,
                                  completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {
