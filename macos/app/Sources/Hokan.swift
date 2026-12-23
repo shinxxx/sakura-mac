@@ -187,7 +187,7 @@ extension EditorTextView {
         let width = (word as NSString).size(withAttributes: [.font: font]).width
         let local = NSPoint(x: max(textOriginX, rect.minX - width) - charWidth, y: rect.maxY)
         let screen = window?.convertPoint(toScreen: convert(local, to: nil)) ?? .zero
-        controller.show(words: sorted, below: screen, lineHeight: lineHeight, parent: window)
+        controller.show(words: sorted, below: screen, lineHeight: lineHeight * paneZoom, parent: window)
         hokanActive = true
     }
 

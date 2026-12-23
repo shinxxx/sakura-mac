@@ -308,7 +308,7 @@ extension EditorTextView {
             .charCode: status.charCode,
             .encoding: StatusBarText.encoding(encoding, bom: bom),
             .insMode: StatusBarText.insertModeName(document.insertMode),
-            .zoom: StatusBarText.zoom(Self.fontZoom),
+            .zoom: zoomStatusText,
         ]
     }
 

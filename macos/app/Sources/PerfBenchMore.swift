@@ -121,6 +121,62 @@ extension PerfBench {
         await sleep(300)
     }
 
+    // MARK: - 触控板的捏合放大（PinchZoom.swift）
+
+    /// 捏合的一组：每 8 毫秒一个事件（触控板的间隔），量每一帧主线程忙多久；松手后重新折行、重画要多久
+    static func pinchGroup(_ name: String, _ view: EditorTextView) async {
+        guard let controller = view.paneController else { return emit(["error": "no pane"]) }
+        step(name)
+        let visible = view.convert(view.visibleRect, to: nil)
+        let point = NSPoint(x: visible.minX + visible.width * 0.4, y: visible.midY)
+        func gesture(_ part: String, _ amount: CGFloat, until done: () -> Bool) async {
+            controller.pinch(in: view, by: 0, phase: .began, at: point)
+            meter.begin(now())
+            var events = 0
+            while !done() && events < 400 {
+                controller.pinch(in: view, by: amount, phase: .changed, at: point)
+                events += 1
+                await sleep(8)
+            }
+            let cycles = meter.end().map { ms($0.start, $0.end) }.filter { $0 > 0.3 }
+            report("\(name).\(part)", cycles)
+            value("\(name).\(part)_late_frames", Double(cycles.filter { $0 > 16.7 }.count), unit: "frames")
+            let end = await sample(settle: 60) { controller.pinch(in: view, by: 0, phase: .ended, at: point) }
+            value("\(name).\(part)_release", end.first)
+            await settle()
+        }
+        for (label, target) in [("300", CGFloat(3)), ("500", CGFloat(5))] {
+            await gesture("in\(label)", 0.012, until: { controller.pinchZoom.zoom >= target })
+            if label == "300" { await scrollGroup("\(name).scroll300", view) }
+            await gesture("out\(label)", -0.0075, until: { !controller.pinchZoom.isZoomed })
+        }
+        emit(["name": "\(name).zoom_end", "value": Double(controller.pinchZoom.zoom), "unit": "x"])
+    }
+
+    static func pinch() async {
+        guard let view = await openOnly(file("source.cpp"), name: "pinch.source") else { return }
+        view.wrapNone(nil)
+        await settle()
+        await pinchGroup("pinch.source", view)
+        view.wrapWindowWidth(nil)
+        await settle()
+        await pinchGroup("pinch.source_wrap", view)
+        let url = file("1m.txt")
+        guard FileManager.default.fileExists(atPath: url.path), let large = await openOnly(url, name: "pinch.1m") else {
+            return emit(["error": "no file 1m.txt: run prepare"])
+        }
+        moveCaret(large, line: 500_000)
+        await settle()
+        await pinchGroup("pinch.1m", large)
+        large.wrapWindowWidth(nil)
+        await settle()
+        await pinchGroup("pinch.1m_wrap", large)
+        NSDocumentController.shared.newDocument(nil)
+        await sleep(300)
+        closeWithoutSaving(large)
+        await sleep(300)
+    }
+
     // MARK: - Grep、アウトライン解析、矩形选择、宏
 
     static func tools() async {

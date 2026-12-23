@@ -18,7 +18,7 @@
 #                                                 这时的数字也比平时慢一点，不要当结果用
 #
 # 场面：startup startup-file startup-open typing typing-long scroll windows50 large1m large5m
-#       split（分割 + ミニマップ）wrap1m（折り返し开着的 100 万行）tools（Grep・アウトライン解析・矩形选择・宏）
+#       split（分割 + ミニマップ）wrap1m（折り返し开着的 100 万行）pinch（触控板的捏合放大）tools（Grep・アウトライン解析・矩形选择・宏）
 #       encodings（各种编码的打开和保存）drag（连续拖滚动条・改窗口大小・滚动中的空白）soak（长时间使用的缩短版）
 #       stall（长操作进行中主线程最长多久不应答）
 # 结果放在 macos/app/build/perf-results/<时间>/：summary.md（摘要）、results.json、每个场面的 .jsonl 和日志。
@@ -53,7 +53,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 if [ ${#SCENARIOS[@]} = 0 ]; then
-    SCENARIOS=(startup startup-file startup-open typing typing-long scroll windows50 large1m split wrap1m tools encodings drag soak stall)
+    SCENARIOS=(startup startup-file startup-open typing typing-long scroll windows50 large1m split wrap1m pinch tools encodings drag soak stall)
     [ "$LARGE5M" = 1 ] && SCENARIOS+=(large5m)
 fi
 for s in "${SCENARIOS[@]}"; do [ "$s" = large5m ] && LARGE5M=1; done
@@ -68,7 +68,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 OUT="$ROOT/macos/app/build/perf-results/$STAMP"
 mkdir -p "$OUT"
 APP_NAME="Sakura Note.app"
-# 和安装用・测试用的构建分开（build-perf），量完删掉 App（留着的话启动台里会多出一个）
+# 和安装用・测试用的构建分开（build-perf），Bundle ID 也和用户自己用的 App 不同（和 run-tests.sh 相同）。量完删掉 App（留着的话启动台里会多出一个）
 APP="$ROOT/macos/app/build-perf/Build/Products/Release/$APP_NAME"
 BIN="$APP/Contents/MacOS/Sakura Note"
 
@@ -80,7 +80,7 @@ if [ "$BUILD" = 1 ] || [ ! -x "$BIN" ]; then
     echo "构建 Release 版…（日志：$OUT/build.log）"
     if ! xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Release -derivedDataPath build-perf \
         ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO \
-        build > "$OUT/build.log" 2>&1; then
+        "SAKURA_APP_ID=com.hanagumo.texteditor.autotest" build > "$OUT/build.log" 2>&1; then
         echo "构建失败：$OUT/build.log" >&2
         grep -E 'error:' "$OUT/build.log" | head -20 >&2
         tail -5 "$OUT/build.log" >&2

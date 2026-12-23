@@ -118,8 +118,7 @@ extension EditorTextView {
 
     /// 折り返しに使える本文の幅（点。原版 m_nViewColNum の幅）
     private var wrapWindowTextWidth: Int {
-        let visible = enclosingScrollView?.contentSize.width ?? frame.width
-        return Int(max(0, visible - textOriginX))
+        Int(max(0, visibleContentSize.width - textOriginX))
     }
 
     /// 第 67 步：設定 > 折り返し桁数 のメニューの名前（原版 CEditWnd::InitMenu_Function の F_WRAPWINDOWWIDTH）。

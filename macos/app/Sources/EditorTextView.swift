@@ -1614,19 +1614,24 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
     }
 
+    /// 拡大した（100 % でない）画面を描いている間だけ true（NSRect.fillPixels。PinchZoom.swift）
+    static var isDrawingZoomed = false
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        Self.isDrawingZoomed = paneZoom != 1
+        defer { Self.isDrawingZoomed = false }
         Self.drawPasses &+= 1
         HiddenTabImages.viewWasDrawn(in: window)
         // 整体是文字的背景色。没有行的地方（[EOF] 的下面）行号区域也是这个颜色（原版 DispLineNumber）
         Self.nsColor(textBack).setFill()
-        dirtyRect.fill()
+        dirtyRect.fillPixels()
         drawBackgroundImage(dirtyRect)	// 第 72 步（差異表 14）
         if !settings.showLineNumbers {
             // 不显示行号时左边 8 点的空白：行号的背景色（原版相同）
             let number = color(.lineNumber)
             Self.nsColor(backColor(number, rowBack: textBack)).setFill()
-            NSRect(x: 0, y: dirtyRect.minY, width: gutterWidth, height: dirtyRect.height).fill()
+            NSRect(x: 0, y: dirtyRect.minY, width: gutterWidth, height: dirtyRect.height).fillPixels()
         }
 
         if bracketHighlightDirty {
@@ -1674,9 +1679,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let columnLineX = caretRect.minX - 1
         if columnLine.display && !hasMarkedText() && Self.drawsCursorColumnLine(x: columnLineX, areaLeft: textOriginX) {
             Self.nsColor(columnLine.text).setFill()
-            NSRect(x: columnLineX, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fill()
+            NSRect(x: columnLineX, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fillPixels()
             if columnLine.bold && Self.drawsCursorColumnLine(x: columnLineX - 1, areaLeft: textOriginX) {
-                NSRect(x: columnLineX - 1, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fill()
+                NSRect(x: columnLineX - 1, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fillPixels()
             }
         }
 
@@ -1686,7 +1691,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 第 72 步（差異表 16）：MS-DOS 風のカーソル形状
             (overwriteCaretWidth == nil && !isDosCaret ? color : color.withAlphaComponent(0.5)).setFill()
             let rect = caretDrawRect
-            rect.fill()
+            rect.fillPixels()
             if recordsDrawnRows { drawnCaretRect = rect }
         }
         drawTextDropIndicator()	// 第 72 步（差異表 22）
@@ -1736,8 +1741,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     private var rowGeometry: [CGFloat] {
-        [gutterWidth, textOriginX, lineHeight, charWidth, topMargin]
+        [gutterWidth, textOriginX, lineHeight, charWidth, topMargin, paneZoom]	// ピンチで倍率が変わっても描き直す
     }
+
+    /// 重画的范围：拡大しているときは画面の点に合わせて外へ広げる（点の途中で切ると、端に前の絵が薄く残る）
+    private func pixelAligned(_ rect: NSRect) -> NSRect {
+        paneZoom == 1 ? rect : backingAlignedRect(rect, options: .alignAllEdgesOutward)
+    }
+
+    /// ピンチの途中の大きさの調整。「右端で折り返す」は指を離してから折り返し直すので、それまでは始めの幅より狭くしない
+    /// （狭くすると横にスクロールできず、指の下の文字が動く）。keepsContent：拡大中は描いてある絵をそのまま使う
+    func resizeForPinch(keepsContent: Bool) {
+        keepsContentOnResize = keepsContent
+        fitFrameToContent()
+        keepsContentOnResize = false
+    }
+    /// ピンチを始めたときの幅（ピンチの途中でないとき 0）
+    var pinchStartWidth: CGFloat = 0
 
     /// contentDidChange(redrawAll: false) が大きさを直している間だけ true：大きさが変わっても整个重画にしない（性能第 3 步）
     private var keepsContentOnResize = false
@@ -1956,7 +1976,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             rects.append(NSRect(x: 0, y: oldSize.height, width: size.width, height: size.height - oldSize.height))
         }
         rects.append(contentsOf: caretRects)
-        for rect in rects { setNeedsDisplay(rect) }
+        for rect in rects { setNeedsDisplay(pixelAligned(rect)) }
         lastRedrawnRows = changed
         lastRedrawRects = rects
     }
@@ -1965,10 +1985,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 普通の描画と同じ行の描き方で、キャレット・行番号・対括弧・カーソル位置縦線は描かない（原版 m_bMiniMap の CEditView）
     func drawMiniMap(_ rect: NSRect, context: CGContext) {
         Self.nsColor(textBack).setFill()
-        rect.fill()
+        rect.fillPixels()
         let number = color(.lineNumber)
         Self.nsColor(backColor(number, rowBack: textBack)).setFill()
-        NSRect(x: 0, y: rect.minY, width: gutterWidth, height: rect.height).fill()
+        NSRect(x: 0, y: rect.minY, width: gutterWidth, height: rect.height).fillPixels()
         guard lineHeight > 0 else { return }
         defer { finishMiniMap(rect) }
         let first = rowIndex(atY: rect.minY)
@@ -1998,7 +2018,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             Self.nsColor(back).setFill()
             // 行番号の所も同じ色（原版 DispLineNumber：行がないときは行の背景色で塗る）。ミニマップは本文だけ
             let left = isMiniMapRenderer ? textOriginX : rect.minX
-            NSRect(x: left, y: lineTop(r), width: max(0, rect.maxX - left), height: lineHeight).fill()
+            NSRect(x: left, y: lineTop(r), width: max(0, rect.maxX - left), height: lineHeight).fillPixels()
         }
     }
 
@@ -2053,7 +2073,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                     let y = lineTop(r) + offset
                     guard y + 1 > rect.minY && y < rect.maxY else { continue }
                     let left = numberTrans || r >= document.layoutLineCount ? 0 : textOriginX
-                    NSRect(x: max(rect.minX, left), y: y, width: max(0, right - max(rect.minX, left)), height: 1).fill()
+                    NSRect(x: max(rect.minX, left), y: y, width: max(0, right - max(rect.minX, left)), height: 1).fillPixels()
                 }
             }
         }
@@ -2071,11 +2091,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                     if vertical.underline {
                         var y = floor(rect.minY / 2) * 2
                         while y < rect.maxY {
-                            NSRect(x: lineX, y: y, width: 1, height: 1).fill()
+                            NSRect(x: lineX, y: y, width: 1, height: 1).fillPixels()
                             y += 2
                         }
                     } else {
-                        NSRect(x: lineX, y: rect.minY, width: 1, height: rect.height).fill()
+                        NSRect(x: lineX, y: rect.minY, width: 1, height: rect.height).fillPixels()
                     }
                 }
             }
@@ -2086,7 +2106,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let x = textOriginX + CGFloat(layoutWrapColumns) * charWidth
             if textOriginX < x && x < areaRight && x + 1 > rect.minX && x < rect.maxX {
                 Self.nsColor(wrap.text).setFill()
-                NSRect(x: x, y: rect.minY, width: 1, height: rect.height).fill()
+                NSRect(x: x, y: rect.minY, width: 1, height: rect.height).fillPixels()
             }
         }
     }
@@ -2186,7 +2206,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let textArea = NSRect(x: textOriginX, y: top, width: max(0, bounds.width - textOriginX), height: lineHeight)
         if rowBack != textBack {
             Self.nsColor(rowBack).setFill()
-            textArea.fill()
+            textArea.fillPixels()
         }
 
         // 行号（原版 CTextDrawer::DispLineNumber）：按逻辑行数时，折り返した行不显示行号。EOF 的空行没有行号
@@ -2194,7 +2214,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             drawLineNumber(current, row: r, top: top, rowBack: rowBack)
         } else if settings.showLineNumbers && rowBack != textBack {
             Self.nsColor(rowBack).setFill()
-            NSRect(x: 0, y: top, width: gutterWidth, height: lineHeight).fill()
+            NSRect(x: 0, y: top, width: gutterWidth, height: lineHeight).fillPixels()
         }
 
         // 语法颜色（第 33 步）和検索文字列（第 32 步）的背景。与文字的背景色相同时透過（原版 SetCurrentColor）
@@ -2205,7 +2225,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             if back != rowBack {
                 Self.nsColor(back).setFill()
                 NSRect(x: displayX(row: r, index: i), y: top,
-                       width: displayX(row: r, index: i + 1) - displayX(row: r, index: i), height: lineHeight).fill()
+                       width: displayX(row: r, index: i + 1) - displayX(row: r, index: i), height: lineHeight).fillPixels()
             }
         }
 
@@ -2218,18 +2238,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             if let indices, !indices.range.isEmpty {
                 let x0 = displayX(row: r, index: indices.range.lowerBound)
                 let x1 = displayX(row: r, index: indices.range.upperBound)
-                NSRect(x: x0, y: top, width: x1 - x0, height: lineHeight).fill()
+                NSRect(x: x0, y: top, width: x1 - x0, height: lineHeight).fillPixels()
             }
             if let box = boxSelection, r >= box.top && r <= box.bottom {
                 // 矩形选择：没有文字的部分也涂（原版「テキストのない部分の矩形選択を作画」）
-                NSRect(x: textOriginX + box.left, y: top, width: box.right - box.left, height: lineHeight).fill()
+                NSRect(x: textOriginX + box.left, y: top, width: box.right - box.left, height: lineHeight).fillPixels()
             }
             // 選択範囲が検索文字列・色分けに重なる部分は、その背景色に重ねる（原版 GetBackColorByColorInfo2）
             for i in visible where i < marks.count {
                 guard let info = marks[i], isSelected(row: r, index: i, indices: indices) else { continue }
                 Self.nsColor(overlayBackColor(select, on: backColor(info, rowBack: rowBack))).setFill()
                 NSRect(x: displayX(row: r, index: i), y: top,
-                       width: displayX(row: r, index: i + 1) - displayX(row: r, index: i), height: lineHeight).fill()
+                       width: displayX(row: r, index: i + 1) - displayX(row: r, index: i), height: lineHeight).fillPixels()
             }
         }
 
@@ -2260,12 +2280,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let eolRect = NSRect(x: endX, y: top, width: charWidth + 4, height: lineHeight)
             if eolSelected {
                 selectBack.setFill()
-                eolRect.fill()
+                eolRect.fillPixels()
             } else {
                 let eolBack = backColor(color(.eol), rowBack: rowBack)
                 if eolBack != rowBack {
                     Self.nsColor(eolBack).setFill()
-                    eolRect.fill()
+                    eolRect.fillPixels()
                 }
             }
             if settings.showEol {
@@ -2284,14 +2304,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let underline = color(.caretLineUnderline)
         if underline.display && r == caretRowAndIndex.row && !hasSelection && !isMiniMapRenderer {
             Self.nsColor(underline.text).setFill()
-            NSRect(x: textOriginX, y: top + lineHeight - 1, width: textArea.width, height: 1).fill()
+            NSRect(x: textOriginX, y: top + lineHeight - 1, width: textArea.width, height: 1).fillPixels()
         }
 
         // 未确定文字
         if hasMarkedText() && r == caretRowAndIndex.row {
             let x = textOriginX + current.xs[caretRowAndIndex.index]
             Self.nsColor(rowBack).setFill()
-            NSRect(x: x, y: top, width: markedWidth, height: lineHeight).fill()
+            NSRect(x: x, y: top, width: markedWidth, height: lineHeight).fillPixels()
             context.saveGState()
             context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)	// 视图是上下翻转的，Core Text 的文字要再翻回来
             let line = CTLineCreateWithAttributedString(NSAttributedString(
@@ -2437,12 +2457,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let (info, markBar) = lineNumberColor(line: current.start.line)
         let fg = Self.nsColor(info.text)
         Self.nsColor(backColor(info, rowBack: rowBack)).setFill()
-        NSRect(x: 0, y: top, width: gutterWidth, height: lineHeight).fill()
+        NSRect(x: 0, y: top, width: gutterWidth, height: lineHeight).fillPixels()
         defer {
             // 「ブックマーク」を表示しないときのブックマークの縦線（原版：幅 2 のペンで x = 1）
             if markBar {
                 fg.setFill()
-                NSRect(x: 0, y: top, width: isMiniMapRenderer ? miniMapGutter / 2 : 2, height: lineHeight).fill()
+                NSRect(x: 0, y: top, width: isMiniMapRenderer ? miniMapGutter / 2 : 2, height: lineHeight).fillPixels()
             }
             if !isMiniMapRenderer { drawDiffMark(line: current.start.line, top: top, color: fg) }	// DIFFマーク描画（第 44 步。ミニマップにはない）
         }
@@ -2453,7 +2473,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if settings.lineTermType == 1 {
             // 縦線：行番号の文字色（原版 rc.left = nLineNumAreaWidth − 2、幅 1）
             fg.setFill()
-            NSRect(x: gutterWidth - 2, y: top, width: 1, height: lineHeight).fill()
+            NSRect(x: gutterWidth - 2, y: top, width: 1, height: lineHeight).fillPixels()
         }
     }
 
@@ -2472,7 +2492,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                                                          .foregroundColor: Self.nsColor(info.text)]
         if back != rowBack {
             Self.nsColor(back).setFill()
-            NSRect(x: x, y: top, width: CGFloat(string.length) * charWidth, height: lineHeight).fill()
+            NSRect(x: x, y: top, width: CGFloat(string.length) * charWidth, height: lineHeight).fillPixels()
         }
         string.draw(at: NSPoint(x: x, y: top), withAttributes: attributes)
     }
@@ -2647,7 +2667,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
             Self.nsColor(rgb).setFill()
             let x0 = displayX(row: r, index: i)
-            NSRect(x: x0, y: y, width: displayX(row: r, index: i + 1) - x0, height: 1).fill()
+            NSRect(x: x0, y: y, width: displayX(row: r, index: i + 1) - x0, height: 1).fillPixels()
         }
     }
 
@@ -2761,7 +2781,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let selected = markedSelection.length > 0 && NSIntersectionRange(segment, markedSelection).length > 0
             let thickness: CGFloat = selected ? 2 : 1
             Self.nsColor(color(.text).text).setFill()
-            NSRect(x: x0 + 1, y: baseline + 2, width: max(0, x1 - x0 - 2), height: thickness).fill()
+            NSRect(x: x0 + 1, y: baseline + 2, width: max(0, x1 - x0 - 2), height: thickness).fillPixels()
         }
     }
 
@@ -2877,10 +2897,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     func fitFrameToContent(keepOverscroll: Bool = false) {
         // 第 97 步：最後のページより先から限りの中へ戻ったら、伸ばした分をやめる
         if overscrollTopRow > 0 && !keepOverscroll && !movingViewTopLine && topVisibleRow <= scrollTopLimit { overscrollTopRow = 0 }
-        let visible = enclosingScrollView?.contentSize ?? frame.size
+        let visible = visibleContentSize
         // 文字部分的宽度 + 行末的记号（改行記号 1 桁 + 4 点，[EOF] 5 桁）
         let textWidth = CGFloat(document.layoutWidth) + charWidth * 6 + markedWidth
-        let width = settings.wrapMethod == .windowWidth ? visible.width : max(visible.width, textOriginX + textWidth)
+        let width = settings.wrapMethod == .windowWidth ? max(visible.width, pinchStartWidth) : max(visible.width, textOriginX + textWidth)
         // 縦：原版 ScrollAtV と同じく、表示の先頭はレイアウト行数 + 2 − 画面の行数まで（第 66 步）
         let rows = max(displayLineCount + 1, document.layoutLineCount + 2)
         var height = Self.documentHeight(content: topMargin * 2 + CGFloat(rows) * lineHeight, visible: visible.height, lineHeight: lineHeight)
@@ -3145,9 +3165,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         caretBlinkTimer?.invalidate()
         caretBlinkTimer = nil
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            guard let self else { return }
+            guard let self, !self.isPinching else { return }	// ピンチの途中は描き直さない（離したときに全部描く）
             self.caretBlinkOn.toggle()
-            self.setNeedsDisplay(self.caretRect.union(self.caretDrawRect).insetBy(dx: -1, dy: 0))
+            self.setNeedsDisplay(self.pixelAligned(self.caretRect.union(self.caretDrawRect).insetBy(dx: -1, dy: 0)))
         }
         // 性能第 6 步：少しのずれは許す（系统がほかのタイマーとまとめて起こせる。目には見えない幅）
         timer.tolerance = Self.caretBlinkTolerance
@@ -3185,13 +3205,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 「右端で折り返す」的桁数：看得见的宽度减去行号的宽度
-    private var windowWrapColumns: Int {
-        let visible = enclosingScrollView?.contentSize.width ?? frame.width
-        return document.wrapColumns(forWidth: Int(max(0, visible - textOriginX)))
+    var windowWrapColumns: Int {
+        document.wrapColumns(forWidth: Int(max(0, visibleContentSize.width - textOriginX)))
     }
 
     /// 窗口的大小变了：「右端で折り返す」时让折り返し桁数跟着变（原版 CEditWnd::WrapWindowWidth）
     @objc private func visibleSizeDidChange(_ notification: Notification) {
+        if isPinching { return }	// ピンチの途中（ルーラーの高さが変わる）：指を離してから（finishZoomChange）
         if settings.wrapMethod == .windowWidth && !isMiniMapRenderer
             && changeLayout({ document.setWrap(.windowWidth, columns: windowWrapColumns) }) {
             // 第 91 步：位置は changeLayout が保つ（原版 CEditWnd::WrapWindowWidth → ChangeLayoutParam）
@@ -3286,7 +3306,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard let window, notification.object as? NSWindow === window, window.firstResponder === self else { return }
         let wasOn = caretBlinkOn
         restartCaretBlink()
-        if !wasOn { setNeedsDisplay(caretRect.union(caretDrawRect).insetBy(dx: -1, dy: 0)) }
+        if !wasOn { setNeedsDisplay(pixelAligned(caretRect.union(caretDrawRect).insetBy(dx: -1, dy: 0))) }
     }
 
     override func becomeFirstResponder() -> Bool {

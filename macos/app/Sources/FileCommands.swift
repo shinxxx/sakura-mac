@@ -234,6 +234,7 @@ extension SakuraDocument {
         updateChangeCount(.changeCleared)
         if let view = editorWindowController?.textView {
             view.textChanged()
+            editorWindowController?.resetPinchZoom()	// ピンチの拡大はファイルを閉じるまで（折り返し方法は新しい文書のもの：textChanged の後）
             view.setCaret(EditorPosition(line: 0, column: 0))
             view.scrollRow(toTop: 0)
             view.refreshOutline()

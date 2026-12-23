@@ -107,7 +107,7 @@ extension EditorTextView {
         guard document.usesKeywordHelp, window?.isKeyWindow == true, window?.firstResponder === self, !hokanActive,
               let window, NSMouseInRect(NSEvent.mouseLocation, window.convertToScreen(convert(visibleRect, to: nil)), false),
               let key = keywordHelpKey(), !key.isEmpty else { return }
-        guard showKeywordTip(key, at: NSPoint(x: NSEvent.mouseLocation.x, y: NSEvent.mouseLocation.y - lineHeight)) else { return }
+        guard showKeywordTip(key, at: NSPoint(x: NSEvent.mouseLocation.x, y: NSEvent.mouseLocation.y - lineHeight * paneZoom)) else { return }
     }
 
     /// 探す文字（原版 GetSelectedDataOne(…, 101) か GetCurrentWord）

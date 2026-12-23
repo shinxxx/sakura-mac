@@ -126,16 +126,19 @@ extension EditorTextView {
     /// 本文の幅（表示域の幅 − 行番号）に右端（GetRightEdgeForScrollBar）が収まるなら横スクロールは要らないので左端（0）へ。
     /// 収まらないときは、右端＋ぶら下げ余白が表示域の右に来るところより右へは行かない
     func adjustHorizontalScroll() {
-        guard window != nil, !isMiniMapRenderer, enclosingScrollView != nil else { return }
+        guard let limit = horizontalScrollLimit, visibleRect.minX > limit else { return }
+        scroll(NSPoint(x: limit, y: visibleRect.minY))
+        needsDisplay = true
+    }
+
+    /// 横スクロールの右の限り（adjustHorizontalScroll の決まり）。窓口に入っていないとき nil
+    var horizontalScrollLimit: CGFloat? {
+        guard window != nil, !isMiniMapRenderer, enclosingScrollView != nil else { return nil }
         let visible = visibleRect
-        guard visible.width.isFinite, visible.width > 0 else { return }
+        guard visible.width.isFinite, visible.width > 0 else { return nil }
         let right = CGFloat(document.rightEdgeForScrollBar(extraRight: horizontalScrollExtraRight))
         let viewWidth = visible.width - textOriginX
-        let limit = viewWidth >= right ? 0 : max(0, textOriginX + right + CGFloat(document.wrapOverhang) - visible.width)
-        if visible.minX > limit {
-            scroll(NSPoint(x: limit, y: visible.minY))
-            needsDisplay = true
-        }
+        return viewWidth >= right ? 0 : max(0, textOriginX + right + CGFloat(document.wrapOverhang) - visible.width)
     }
 
     /// 折り返さないときの右端に足すもの（原版 GetRightEdgeForScrollBar：選択範囲の右端、フリーカーソルモードのキャレット）

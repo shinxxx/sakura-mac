@@ -29,6 +29,9 @@ final class EditorWindowController: NSWindowController {
     var splitState = SplitState()
     /// ペインとミニマップの入れ物（原版 CSplitterWnd とミニマップの場所）
     let paneArea: EditorPaneArea
+    /// ピンチの倍率とその途中の状態（PinchZoom.swift）。保存しない
+    var pinchZoom = PinchZoom()
+    var pinchSession: PinchSession?
     /// ペインのスクロールの監視（同期スクロール・ミニマップの表示範囲）
     var paneScrollObservers: [NSObjectProtocol] = []
     /// 第 60 步：最大化する前の大きさ（WindowArrange.swift。原版は Windows の SW_MAXIMIZE・SW_RESTORE）

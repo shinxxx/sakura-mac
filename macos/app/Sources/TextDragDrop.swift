@@ -179,6 +179,6 @@ extension EditorTextView: NSDraggingSource {
         let c = rowAndIndex(of: position)
         let x = displayX(row: c.row, index: c.index)
         NSColor.textColor.setFill()
-        NSRect(x: x, y: lineTop(c.row), width: 2, height: lineHeight).fill()
+        NSRect(x: x, y: lineTop(c.row), width: 2, height: lineHeight).fillPixels()
     }
 }
