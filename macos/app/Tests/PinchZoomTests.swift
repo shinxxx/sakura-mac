@@ -464,8 +464,8 @@ final class PinchZoomTests: XCTestCase {
         view.recordsDrawnRows = true
         XCTAssertFalse(EditorTextView.isDrawingZoomed)
         let data = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt32.self)
-        // 選んだ改行の背景（行番号の右の 1 桁の左端。改行の記号は 1 点右から）を縦に見る：2 行目から 12 行目まで全部同じ色
-        let x = Int(((view.textOriginX + 0.2) * scale).rounded())
+        // 選んだ改行の背景（幅は 1 桁 + 4 点）の、改行の矢印がかからない右端の近くを縦に見る：2 行目から 12 行目まで全部同じ色
+        let x = Int((view.textOriginX + view.charWidth + 3) * scale)
         let top = Int(((view.lineTop(1) + 2) * scale).rounded()), bottom = Int((view.lineTop(12) * scale).rounded())
         var colors = Set<UInt32>()
         for y in top..<bottom { colors.insert(data[y * width + x]) }
