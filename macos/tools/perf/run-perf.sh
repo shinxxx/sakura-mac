@@ -68,7 +68,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 OUT="$ROOT/macos/app/build/perf-results/$STAMP"
 mkdir -p "$OUT"
 APP_NAME="Sakura Note.app"
-# 和安装用・测试用的构建分开（build-perf），量完删掉 App（留着的话启动台里会多出一个）
+# 和安装用・测试用的构建分开（build-perf），Bundle ID 也和用户自己用的 App 不同（和 run-tests.sh 相同）。量完删掉 App（留着的话启动台里会多出一个）
 APP="$ROOT/macos/app/build-perf/Build/Products/Release/$APP_NAME"
 BIN="$APP/Contents/MacOS/Sakura Note"
 
@@ -80,7 +80,7 @@ if [ "$BUILD" = 1 ] || [ ! -x "$BIN" ]; then
     echo "构建 Release 版…（日志：$OUT/build.log）"
     if ! xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Release -derivedDataPath build-perf \
         ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO \
-        build > "$OUT/build.log" 2>&1; then
+        "SAKURA_APP_ID=com.hanagumo.texteditor.autotest" build > "$OUT/build.log" 2>&1; then
         echo "构建失败：$OUT/build.log" >&2
         grep -E 'error:' "$OUT/build.log" | head -20 >&2
         tail -5 "$OUT/build.log" >&2

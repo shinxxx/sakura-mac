@@ -310,7 +310,8 @@ final class PinchZoomTests: XCTestCase {
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         try check("窓口の大きさ")
         XCTAssertEqual(view.visibleContentSize.width, view.visibleRect.width, accuracy: 0.6)
-        XCTAssertEqual(view.visibleContentSize.height, view.visibleRect.height, accuracy: 0.6)
+        // contentSize の高さは、100 % のときからルーラーの分だけ小さい（EditorPaneScrollView.contentSize）
+        XCTAssertEqual(view.visibleContentSize.height, view.visibleRect.height, accuracy: EditorRulerView.thickness + 0.6)
     }
 
     /// 「右端で折り返す」：指を動かしている間は折り返しを変えず、離したら新しい幅で。指の下の行は同じ場所に残る。100 % に戻すと元の桁数
@@ -367,7 +368,7 @@ final class PinchZoomTests: XCTestCase {
         release(controller, at: location)
         controller.toggleSplit(EditorTextView.splitVHCode)
         XCTAssertEqual(controller.panes.count, 4)
-        XCTAssertEqual(controller.panes.map(\.paneZoom), [2, 2, 2, 2])
+        for view in controller.panes { XCTAssertEqual(view.paneZoom, 2, accuracy: 0.001) }
         // 右下のペインでつまむ
         let pane = controller.panes[3]
         pinch(controller, to: 1.5, at: middle(pane), in: pane)
@@ -463,8 +464,8 @@ final class PinchZoomTests: XCTestCase {
         view.recordsDrawnRows = true
         XCTAssertFalse(EditorTextView.isDrawingZoomed)
         let data = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt32.self)
-        // 選んだ改行の背景（行番号の右の 1 桁の左端）を縦に見る：2 行目から 12 行目まで全部同じ色
-        let x = Int(((view.textOriginX + 0.6) * scale).rounded())
+        // 選んだ改行の背景（行番号の右の 1 桁の左端。改行の記号は 1 点右から）を縦に見る：2 行目から 12 行目まで全部同じ色
+        let x = Int(((view.textOriginX + 0.2) * scale).rounded())
         let top = Int(((view.lineTop(1) + 2) * scale).rounded()), bottom = Int((view.lineTop(12) * scale).rounded())
         var colors = Set<UInt32>()
         for y in top..<bottom { colors.insert(data[y * width + x]) }

@@ -220,8 +220,15 @@ extension EditorTextView {
             let shown = visibleRect.origin, now = convert(location, from: nil)
             origin = NSPoint(x: anchor.x - (now.x - shown.x), y: anchor.y - (now.y - shown.y))
         }
-        if let limit = horizontalScrollLimit { origin.x = min(origin.x, limit) }
-        if origin != visibleRect.origin { scroll(origin) }
+        // 文書の範囲に収め、画面の点に揃える（100 % に戻ったとき半端な位置に残らないように、クリップビューの位置を直接見る）
+        let clip = scrollView.contentView, shown = clip.bounds.size
+        origin.x = max(0, min(origin.x, horizontalScrollLimit ?? .greatestFiniteMagnitude, frame.width - shown.width))
+        origin.y = max(0, min(origin.y, frame.height - shown.height))
+        let pixels = zoom * (window?.backingScaleFactor ?? 2)
+        origin = NSPoint(x: (origin.x * pixels).rounded() / pixels, y: (origin.y * pixels).rounded() / pixels)
+        guard origin != clip.bounds.origin else { return }
+        clip.scroll(to: origin)
+        scrollView.reflectScrolledClipView(clip)
     }
 
     /// 「右端で折り返す」を pane の幅で折り返し直す。location（窓口の座標）の下の行は、折り返しが変わってもその場所に残す
