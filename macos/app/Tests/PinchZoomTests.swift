@@ -282,7 +282,8 @@ final class PinchZoomTests: XCTestCase {
         let location = middle(view)
         func check(_ label: String) throws {
             let zoom = controller.pinchZoom.zoom
-            XCTAssertEqual(ruler.frame.height, height * zoom, accuracy: 0.5, label)
+            // 高さは画面の 1 点より小さい分だけ切り捨てられる（CI の画面は 1 倍なので 1 ポイントまで）
+            XCTAssertEqual(ruler.frame.height, height * zoom, accuracy: 1 / (view.window?.backingScaleFactor ?? 2), label)
             let clip = scrollView.contentView.frame
             XCTAssertEqual(scrollView.isFlipped ? ruler.frame.maxY : ruler.frame.minY, scrollView.isFlipped ? clip.minY : clip.maxY,
                            accuracy: 0.01, "\(label)：ルーラーのすぐ下が本文")

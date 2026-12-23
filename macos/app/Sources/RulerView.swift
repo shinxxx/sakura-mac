@@ -342,7 +342,14 @@ final class EditorPaneScrollView: NSScrollView {
 
     /// 画面でのルーラーの高さ（倍率をかけて、画面の点に収まるように切り捨てる）
     private var shownRulerThickness: CGFloat {
-        zoom == 1 ? rulerThickness : floor(rulerThickness * zoom * 2) / 2
+        let pixels = window?.backingScaleFactor ?? 2
+        return zoom == 1 ? rulerThickness : floor(rulerThickness * zoom * pixels) / pixels
+    }
+
+    /// 解像度の違う画面へ移ったら、ルーラーの高さをその画面の点に合わせ直す
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        if zoom != 1 { tile() }
     }
 
     var isRulerVisible: Bool { showsRulerBar && rulerThickness > 0 }
