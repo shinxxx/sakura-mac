@@ -11,9 +11,11 @@ import XCTest
 final class LastWindowCheckTests: XCTestCase {
     private var terminated = 0
     private var windows = false
+    private var documents = false
     private var busy = false
     private let savedTerminate = LastWindowCheck.terminate
     private let savedHasWindows = LastWindowCheck.hasWindows
+    private let savedHasDocuments = LastWindowCheck.hasDocuments
     private let savedIsBusy = LastWindowCheck.isBusy
 
     override func setUpWithError() throws {
@@ -24,14 +26,20 @@ final class LastWindowCheckTests: XCTestCase {
         try XCTSkipIf(LastWindowCheck.openingCount != 0, "别的测试的打开还没有结束")
         LastWindowCheck.terminate = { [unowned self] in terminated += 1 }
         LastWindowCheck.hasWindows = { [unowned self] in windows }
+        LastWindowCheck.hasDocuments = { [unowned self] in documents }
         LastWindowCheck.isBusy = { [unowned self] in busy }
     }
 
     override func tearDown() {
         while LastWindowCheck.openingCount > 0 { LastWindowCheck.endOpening() }
         drain()
+        // 回答过「不退出」的记号不留给别的测试
+        (documents, windows, busy) = (false, true, false)
+        LastWindowCheck.documentRemoved()
+        drain()
         LastWindowCheck.terminate = savedTerminate
         LastWindowCheck.hasWindows = savedHasWindows
+        LastWindowCheck.hasDocuments = savedHasDocuments
         LastWindowCheck.isBusy = savedIsBusy
     }
 
@@ -49,6 +57,62 @@ final class LastWindowCheckTests: XCTestCase {
         XCTAssertFalse(LastWindowCheck.shouldTerminate(), "设置的导入途中等：不退出")
         drain()
         XCTAssertEqual(terminated, 0)
+    }
+
+    /// 标签页成组时关掉一个：别的标签页的窗口隐藏着，看得见的窗口一瞬间没有了，也不退出
+    func testDoesNotTerminateWhileDocumentsRemain() {
+        documents = true
+        windows = true
+        XCTAssertFalse(LastWindowCheck.shouldTerminate(), "还有别的标签页")
+        LastWindowCheck.documentRemoved()
+        drain()
+        XCTAssertEqual(terminated, 0)
+        // 之后关掉最后一个
+        documents = false
+        windows = false
+        XCTAssertTrue(LastWindowCheck.shouldTerminate())
+    }
+
+    /// 来问的时候最后的文档还没从列表里去掉：去掉以后退出（不会留下没有窗口的 App）
+    func testTerminatesOnceTheClosingDocumentIsGone() {
+        documents = true
+        XCTAssertFalse(LastWindowCheck.shouldTerminate())
+        drain()
+        XCTAssertEqual(terminated, 0, "还在列表里")
+        documents = false
+        LastWindowCheck.documentRemoved()
+        drain()
+        XCTAssertEqual(terminated, 1)
+        LastWindowCheck.documentRemoved()
+        drain()
+        XCTAssertEqual(terminated, 1, "没有再问过：什么也不做")
+    }
+
+    /// 文档去掉以后马上又开始打开别的文件，打开失败了：那时再判断
+    func testFailedOpenAfterClosingLastDocumentTerminates() {
+        documents = true
+        XCTAssertFalse(LastWindowCheck.shouldTerminate())
+        documents = false
+        LastWindowCheck.documentRemoved()
+        LastWindowCheck.beginOpening()
+        drain()
+        XCTAssertEqual(terminated, 0, "正在打开")
+        LastWindowCheck.endOpening()
+        drain()
+        XCTAssertEqual(terminated, 1)
+    }
+
+    /// 真的文档从 SakuraDocumentController 去掉时会再判断
+    func testRemovingDocumentTriggersTheCheck() {
+        let controller = SakuraDocumentController()
+        let document = SakuraDocument()
+        controller.addDocument(document)
+        documents = true
+        XCTAssertFalse(LastWindowCheck.shouldTerminate())
+        documents = false
+        controller.removeDocument(document)
+        drain()
+        XCTAssertEqual(terminated, 1)
     }
 
     func testDoesNotTerminateWhileOpening() {
