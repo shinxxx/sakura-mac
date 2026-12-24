@@ -24,6 +24,37 @@ function esc(s) {
 	}
 	return o;
 }
+// Windows だけ：1 件ごとに進み具合（progress.log）と結果（results.log）を書く。原版が途中で落ちたときは、やり直して続きから始め、
+// 落ちた 1 件は CRASH と書いて飛ばす（でたらめな数は件ごとに種を入れ直すので、飛ばしても残りは変わらない）
+var FSO = null;
+try { FSO = new ActiveXObject("Scripting.FileSystemObject"); } catch (e) {}
+var DONE = {}, LOG = "%OUT%" + ("%OUT%".indexOf("\\") >= 0 ? "\\" : "/") + "results.log", PROG = LOG.replace("results.log", "progress.log");
+function append(path, s) {
+	var f = FSO.OpenTextFile(path, 8, true, -1);
+	f.WriteLine(s);
+	f.Close();
+}
+function readLines(path) {
+	var a = [];
+	if (!FSO.FileExists(path)) return a;
+	var f = FSO.OpenTextFile(path, 1, false, -1);
+	while (!f.AtEndOfStream) a.push(f.ReadLine());
+	f.Close();
+	return a;
+}
+function keyOf(line) { return /^[a-z]\d+\.\d+/.exec(line)[0]; }
+function begin(key) {
+	if (FSO) append(PROG, key);
+}
+function finish(from) {	// R の from 番目からあとが、済んだ 1 件の結果
+	DONE[keyOf(R[from])] = 1;
+	if (FSO) append(LOG, R.slice(from).join("\r\n"));
+}
+if (FSO) {
+	var old = readLines(LOG), seen = readLines(PROG);
+	for (var q = 0; q < old.length; q++) if (/^[a-z]\d+\.\d+/.test(old[q])) { R.push(old[q]); DONE[keyOf(old[q])] = 1; }
+	if (seen.length > 0 && !DONE[seen[seen.length - 1]]) { R.push(seen[seen.length - 1] + "=CRASH"); finish(R.length - 1); }
+}
 function docText() {
 	var n = Editor.GetLineCount(0), a = [];
 	for (var i = 1; i <= n; i++) a.push(Editor.GetLineStr(i));
@@ -50,6 +81,9 @@ for (var seq = 0; seq < COUNT; seq++) {
 	var n = rnd(8), a = [], type = pick(TYPES), wrap = pick([120, 120, 120, 40, 20]), tab = pick([4, 4, 8, 2]);
 	for (var i = 0; i < n; i++) a.push(pick(STARTS));
 	var before = a.join("\r\n"), last, id = "v" + SEED + "." + seq;
+	if (DONE[id]) continue;
+	begin(id);
+	var first = R.length;
 	Editor.CancelMode();
 	if (!Editor.IsInsMode()) Editor.ChgmodINS();
 	Editor.ChangeType(type);
@@ -94,6 +128,7 @@ for (var seq = 0; seq < COUNT; seq++) {
 	u = 0;
 	while (Editor.IsPossibleRedo() && u < 90) { Editor.Redo(); u++; }
 	R.push(id + ".r=redo " + u + " -> " + state() + " | " + (docText() == last ? "same" : esc(docText())));
+	finish(first);
 }
 Editor.CancelMode();
 if (!Editor.IsInsMode()) Editor.ChgmodINS();

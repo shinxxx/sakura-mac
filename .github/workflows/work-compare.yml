@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5]
+        part: [J0, J1, J2, V0, V1, V2, V3, V4, V5, U0, U1]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,13 +49,17 @@ jobs:
           $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
           $iniDir = Split-Path $exe
           $runner = Join-Path $env:RUNNER_TEMP 'run-macro.ps1'
+          # 「失敗しました」と出たとき・sakura.exe が居なくなったとき（落ちた）は、時間切れを待たずにやり直す
           $text = [IO.File]::ReadAllText((Resolve-Path macos/tools/macro/windows-macro.ps1).Path).Replace('{ $dialogs += $t }', '{ $dialogs += $t; if ($t -match "失敗しました") { $deadline = Get-Date } }')
+          $loop = 'while ((Get-Date) -lt $deadline -and -not (Test-Path $done)) {'
+          if (-not $text.Contains($loop)) { throw 'windows-macro.ps1 changed' }
+          $text = $text.Replace($loop, '$gone = 0; ' + $loop + ' if (Get-Process sakura -ErrorAction SilentlyContinue) { $gone = 0 } elseif (++$gone -ge 8) { Write-Host "sakura is gone"; break }')
           [IO.File]::WriteAllText($runner, $text, [Text.Encoding]::Unicode)
           python macos/tools/compare-work/make_work.py work-macros
           Get-ChildItem work-macros | Sort-Object Name | Get-FileHash | ForEach-Object { "$($_.Hash) $(Split-Path $_.Path -Leaf)" } | Set-Content random-windows/macros-${{ matrix.part }}.txt
-          $i = 0
-          foreach ($f in Get-ChildItem work-macros -Filter '*.js' | Sort-Object Name) {
-            if (($i++ % 6) -ne ${{ matrix.part }}) { continue }
+          $kind = '${{ matrix.part }}'.Substring(0, 1); $n = [int]'${{ matrix.part }}'.Substring(1); $parts = @{ J = 3; V = 6; U = 2 }[$kind]; $minutes = @{ J = 4; V = 10; U = 4 }[$kind]; $i = 0
+          foreach ($f in Get-ChildItem work-macros -Filter "WindowsCompare${kind}_*.js" | Sort-Object Name) {
+            if (($i++ % $parts) -ne $n) { continue }
             $out = (New-Item -ItemType Directory -Force -Path "random-windows/macros/$($f.BaseName)").FullName
             # 頭の SAKURA-INI の行はそのままの「\」、マクロの中の文字列は「\\」
             $src = ((Get-Content $f.FullName -Encoding utf8) | ForEach-Object { if ($_.StartsWith('// SAKURA-INI:')) { $_.Replace('%OUT%', $out).Replace('%SEP%', '\') } else { $_.Replace('%OUT%', $out.Replace('\', '\\')) } }) -join "`n"
@@ -63,11 +67,11 @@ jobs:
             Set-Content $macro $src -Encoding utf8 -NoNewline
             $sw = [Diagnostics.Stopwatch]::StartNew()
             # 原版が落ちたら（「実行に失敗しました」）、落ちた 1 件を飛ばして続きから（more.js の results.log）
-            for ($try = 1; $try -le 80 -and $sw.Elapsed.TotalMinutes -lt 40; $try++) {
+            for ($try = 1; $try -le 250 -and $sw.Elapsed.TotalMinutes -lt 11; $try++) {
               Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
               Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
               python macos/tools/compare73/apply_ini73.py macos/tools/compare69/windows-default.ini $macro (Join-Path $iniDir 'sakura.ini') | Out-Null
-              try { & $runner -SakuraExe $exe -Macro $macro -OutDir $out -Minutes 12 } catch { Write-Host "$($f.BaseName) try ${try}: $_ last=$(Get-ChildItem $out | Select-Object -Last 1)" }
+              try { & $runner -SakuraExe $exe -Macro $macro -OutDir $out -Minutes $minutes } catch { Write-Host "$($f.BaseName) try ${try}: $_ last=$(if (Test-Path (Join-Path $out 'progress.log')) { Get-Content (Join-Path $out 'progress.log') -Tail 1 })" }
               if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
             }
             if ($f.BaseName -like 'WindowsCompareU_*') { python macos/tools/compare-work/make_work.py list $out }

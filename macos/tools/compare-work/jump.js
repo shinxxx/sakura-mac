@@ -24,6 +24,37 @@ function esc(s) {
 	}
 	return o;
 }
+// Windows だけ：1 件ごとに進み具合（progress.log）と結果（results.log）を書く。原版が途中で落ちたときは、やり直して続きから始め、
+// 落ちた 1 件は CRASH と書いて飛ばす（でたらめな数は件ごとに種を入れ直すので、飛ばしても残りは変わらない）
+var FSO = null;
+try { FSO = new ActiveXObject("Scripting.FileSystemObject"); } catch (e) {}
+var DONE = {}, LOG = "%OUT%" + ("%OUT%".indexOf("\\") >= 0 ? "\\" : "/") + "results.log", PROG = LOG.replace("results.log", "progress.log");
+function append(path, s) {
+	var f = FSO.OpenTextFile(path, 8, true, -1);
+	f.WriteLine(s);
+	f.Close();
+}
+function readLines(path) {
+	var a = [];
+	if (!FSO.FileExists(path)) return a;
+	var f = FSO.OpenTextFile(path, 1, false, -1);
+	while (!f.AtEndOfStream) a.push(f.ReadLine());
+	f.Close();
+	return a;
+}
+function keyOf(line) { return /^[a-z]\d+\.\d+/.exec(line)[0]; }
+function begin(key) {
+	if (FSO) append(PROG, key);
+}
+function finish(from) {	// R の from 番目からあとが、済んだ 1 件の結果
+	DONE[keyOf(R[from])] = 1;
+	if (FSO) append(LOG, R.slice(from).join("\r\n"));
+}
+if (FSO) {
+	var old = readLines(LOG), seen = readLines(PROG);
+	for (var q = 0; q < old.length; q++) if (/^[a-z]\d+\.\d+/.test(old[q])) { R.push(old[q]); DONE[keyOf(old[q])] = 1; }
+	if (seen.length > 0 && !DONE[seen[seen.length - 1]]) { R.push(seen[seen.length - 1] + "=CRASH"); finish(R.length - 1); }
+}
 // 自分のファイルを指す行だけを作り、飛んだあとのこの窓口のキャレットの位置を書く（ほかの窓口は開かない）
 var OUT = "%OUT%", SEP = OUT.indexOf("\\") >= 0 ? "\\" : "/", CUT = OUT.lastIndexOf(SEP);
 var BASE = OUT.substring(0, CUT), SUB = OUT.substring(CUT + 1), SELF = "%SELF%", FULL = OUT + SEP + SELF;
@@ -54,14 +85,18 @@ for (var seq = 0; seq < COUNT; seq++) {
 		a.push(under());
 	} else a.push(front() + path() + place());
 	row = 5 + a.length; text = a[a.length - 1];
+	var col = rnd(3) == 0 ? 1 : 1 + rnd(text.length + 1);
+	if (DONE["j" + SEED + "." + seq]) continue;
+	begin("j" + SEED + "." + seq);
 	Editor.SelectAll();
 	Editor.Delete();
 	Editor.InsText(FILL.slice(0, 5).concat(a, FILL.slice(5)).join("\r\n"));
-	Editor.MoveCursor(row, rnd(3) == 0 ? 1 : 1 + rnd(text.length + 1), 0);
+	Editor.MoveCursor(row, col, 0);
 	var from = at(), line = "j" + SEED + "." + seq + "=" + show(a.join("⏎"));
 	try { Editor.TagJump(); line += " -> " + from + " → " + at(); } catch (e) { line += " -> error"; }
 	try { Editor.TagJumpBack(); line += " → " + at(); } catch (e) { line += " -> error"; }
 	R.push(line);
+	finish(R.length - 1);
 }
 // ダイレクトタグジャンプ：tags ファイルを同じフォルダーに作り、キーワードの上で飛ぶ（見つかるのは 1 つだけの名前）
 SELF = "self2.c";
@@ -85,6 +120,8 @@ for (var seq = 0; seq < NAMES.length * 2; seq++) {
 	S = (SEED * 77 + seq) * 7919 % 2147483646 + 1;
 	rnd(2); rnd(2);
 	var k = NAMES[seq % NAMES.length], pre = pick(["", "  ", "x = ", "(", "日本 ", "\t"]);
+	if (DONE["t" + SEED + "." + seq]) continue;
+	begin("t" + SEED + "." + seq);
 	Editor.SelectAll();
 	Editor.Delete();
 	Editor.InsText(BODY.concat(["", pre + k + pick(["", "();", " y", ")"])]).join("\r\n"));
@@ -93,6 +130,7 @@ for (var seq = 0; seq < NAMES.length * 2; seq++) {
 	try { Editor.DirectTagJump(); line += " -> " + from + " → " + at(); } catch (e) { line += " -> error"; }
 	try { Editor.TagJumpBack(); line += " → " + at(); } catch (e) { line += " -> error"; }
 	R.push(line);
+	finish(R.length - 1);
 }
 R.push("tags=" + show(rows.join("⏎")));
 Editor.SelectAll();

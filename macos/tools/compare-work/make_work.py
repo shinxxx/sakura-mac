@@ -13,7 +13,7 @@ def listing(folder):
     for d, _, names in os.walk(folder):
         for n in names:
             rel = os.path.relpath(os.path.join(d, n), folder).replace(os.sep, '/')
-            if rel in ('files.txt', 'done.txt', 'dialogs.txt') or rel.startswith(os.path.basename(folder.rstrip('/\\')) + '.') or rel.startswith('result-dummy'):
+            if rel in ('files.txt', 'done.txt', 'dialogs.txt', 'results.log', 'progress.log') or rel.startswith(os.path.basename(folder.rstrip('/\\')) + '.') or rel.startswith('result-dummy'):
                 continue
             data = open(os.path.join(d, n), 'rb').read()
             if data.startswith(b'\xef\xbb\xbf'): data = data[3:]
@@ -84,4 +84,4 @@ else:
     n = [int(x) for x in sys.argv[2:5]] + [24, 12, 60][len(sys.argv[2:5]):]
     os.makedirs(out, exist_ok=True)
     typing(out, n[0]); jump(out, n[1]); backup(out, n[2])
-    print(n, '→', out)
+    print(n, out)
