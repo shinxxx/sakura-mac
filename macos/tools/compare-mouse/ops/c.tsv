@@ -1,0 +1,3472 @@
+doc	c1	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mouse	-	4	2,30.2
+mouse	A	1	8,10.8
+mouse	-	1	9,0.8
+doc	c2	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	13
+mac	Editor.SelectAll()
+mouse	-	1	7,25.8
+mouse	A	2	3,3.8
+doc	c3	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	8
+mouse	-	4	5,16.8
+mouse	A	1	7,21.2
+mouse	-	1	3,17.8
+doc	c4	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	2,20.8
+mouse	S	1	2,4.8
+mouse	-	1	7,0.2
+doc	c5	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	4	5,1.2
+mouse	-	1	12,6.2
+mouse	-	3	1,10.8
+doc	c6	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	7
+mouse	-	4	2,13.8
+mouse	-	1	5,2.8
+mouse	-	1	6,1.2
+mouse	A	3	1,14.8
+doc	c7	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.SelectAll()
+mouse	-	1	5,1.8
+mouse	A	3	6,1.2
+mouse	-	3	7,12.2
+doc	c8	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	5
+mac	Editor.Down_Sel()
+mouse	-	1	2,38.2
+doc	c9	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	8,0.8
+doc	c10	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	9
+mac	Editor.Down_Sel()
+mouse	-	1	2,37.8
+mouse	-	2	5,11.8
+mouse	S	1	7,26.2
+doc	c11	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	S	3	4,1.2
+mouse	A	1	4,1.2
+mouse	-	1	9,-2.5
+doc	c12	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	4	9,19.8
+mouse	-	3	1,10.2
+mouse	-	1	9,12.8
+mouse	-	1	2,25.2
+doc	c13	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	13
+mouse	-	2	7,17.2
+mouse	-	3	7,30.2
+doc	c14	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	1
+mac	Editor.SelectAll()
+mouse	-	1	1,15.2
+doc	c15	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	6
+mouse	-	3	5,1.8
+mouse	-	2	9,2.8
+doc	c16	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	4
+mac	Editor.WordRight_Sel()
+mouse	-	3	1,20.8
+mouse	S	1	7,1.8
+doc	c17	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.SelectAll()
+mouse	-	2	11,8.8
+mouse	-	1	2,6.8
+doc	c18	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	13
+mac	Editor.SelectAll()
+mouse	-	1	1,3.2
+mouse	S	1	6,0.2
+doc	c19	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mac	Editor.SelectAll()
+mouse	A	3	4,0.2
+doc	c20	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	9
+mouse	-	4	2,5.2
+mouse	-	2	7,2.8
+mouse	A	2	9,1.8
+mouse	S	3	7,14.2
+doc	c21	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	3	3,0.2
+mouse	S	3	10,0.2
+mouse	-	1	12,8.8
+doc	c22	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	10
+mac	Editor.WordRight_Sel()
+mouse	-	1	8,-2.5
+mouse	-	1	4,1.8
+doc	c23	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	12
+mac	Editor.WordRight_Sel()
+mouse	S	3	9,7.2
+doc	c24	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	13
+mac	Editor.SelectAll()
+mouse	-	1	2,16.2
+mouse	-	1	3,19.2
+doc	c25	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	3
+mac	Editor.Down_Sel()
+mouse	S	1	2,5.2
+doc	c26	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	1
+mouse	-	4	6,0.2
+mouse	-	2	2,20.2
+mouse	A	2	6,1.2
+doc	c27	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	2
+mac	Editor.WordRight_Sel()
+mouse	-	3	6,3.8
+mouse	-	1	11,8.2
+doc	c28	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	12
+mouse	-	4	3,5.2
+mouse	S	1	10,8.8
+mouse	-	1	5,2.2
+doc	c29	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	12
+mouse	-	4	7,6.8
+mouse	-	2	3,-2.5
+mouse	S	3	9,5.8
+doc	c30	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	9
+mac	Editor.SelectAll()
+mouse	S	1	12,1.2
+mouse	-	1	11,5.8
+doc	c31	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	7
+mac	Editor.WordRight_Sel()
+mouse	-	3	11,0.8
+mouse	S	2	7,35.8
+mouse	A	1	9,10.8
+doc	c32	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	10
+mouse	-	4	11,-2.5
+mouse	-	3	4,16.2
+mouse	-	1	11,0.8
+doc	c33	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	1,19.8
+mouse	-	3	9,-2.5
+doc	c34	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	6,0.2
+doc	c35	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	12
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	4,1.2
+mouse	S	2	9,3.8
+doc	c36	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	2	5,11.8
+mouse	S	3	7,0.2
+doc	c37	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	13
+mouse	-	3	3,0.2
+mouse	A	2	1,3.2
+doc	c38	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	8
+mac	Editor.SelectAll()
+mouse	S	2	1,7.2
+doc	c39	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	7
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	3,4.8
+doc	c40	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	1
+mac	Editor.Down_Sel()
+mouse	S	1	9,0.8
+mouse	-	1	1,2.8
+doc	c41	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	4	3,-2.5
+mouse	-	1	6,7.2
+mouse	-	2	11,3.2
+doc	c42	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	2
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	6,0.8
+mouse	S	3	3,25.8
+doc	c43	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	4
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	10,1.8
+mouse	-	1	12,1.8
+doc	c44	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mac	Editor.SelectAll()
+mouse	S	1	1,6.2
+mouse	S	1	5,1.2
+doc	c45	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	2,18.2
+mouse	-	1	9,8.8
+mouse	A	1	9,7.2
+doc	c46	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	1
+mac	Editor.SelectAll()
+mouse	-	1	5,19.2
+mouse	S	2	2,48.8
+mouse	S	3	2,38.8
+doc	c47	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	4
+mouse	-	2	11,2.2
+mouse	-	2	9,6.8
+mouse	-	3	4,1.8
+doc	c48	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mac	Editor.Down_Sel()
+mouse	-	1	4,1.2
+doc	c49	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	6
+mac	Editor.WordRight_Sel()
+mouse	S	2	10,1.2
+mouse	-	1	1,9.2
+doc	c50	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.SelectAll()
+mouse	-	1	1,14.8
+doc	c51	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	3
+mouse	-	3	8,0.2
+mouse	S	1	6,3.2
+doc	c52	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	8,1.8
+doc	c53	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	4	1,1.2
+mouse	-	2	6,1.2
+doc	c54	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	3	9,7.2
+mouse	-	1	8,2.8
+mouse	-	1	7,-2.5
+doc	c55	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	3	10,0.2
+mouse	S	1	8,2.8
+mouse	A	3	9,4.2
+doc	c56	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	11
+mouse	-	4	6,14.8
+mouse	-	2	9,9.2
+mouse	-	1	7,14.8
+doc	c57	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	4	2,4.8
+mouse	-	1	2,1.8
+mouse	A	2	11,1.8
+doc	c58	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	1,22.8
+mouse	A	2	1,13.2
+doc	c59	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	2
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	10,1.2
+mouse	S	1	8,1.8
+mouse	A	3	4,-2.5
+doc	c60	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	3
+mac	Editor.GoFileEnd_Sel()
+mouse	S	2	3,1.8
+mouse	-	1	3,1.2
+mouse	A	1	7,27.2
+doc	c61	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	1
+mouse	-	2	5,29.2
+mouse	A	1	1,4.8
+mouse	S	1	9,-2.5
+doc	c62	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	4
+mouse	-	3	8,1.8
+mouse	A	1	9,6.8
+mouse	-	3	3,5.8
+mouse	-	1	3,19.2
+doc	c63	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	10
+mac	Editor.SelectAll()
+mouse	-	1	7,33.8
+mouse	-	1	8,0.8
+mouse	A	3	8,9.8
+doc	c64	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mac	Editor.Down_Sel()
+mouse	-	1	5,5.8
+mouse	-	3	6,4.2
+mouse	S	1	8,17.8
+doc	c65	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	9
+mac	Editor.WordRight_Sel()
+mouse	-	2	5,7.2
+doc	c66	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	4
+mac	Editor.Down_Sel()
+mouse	-	1	2,12.8
+mouse	A	1	6,-2.5
+mouse	S	2	11,4.2
+doc	c67	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	6
+mouse	-	3	1,-2.5
+mouse	-	1	4,0.2
+doc	c68	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mac	Editor.Down_Sel()
+mouse	-	2	10,1.2
+mouse	-	2	12,1.8
+mouse	-	3	7,6.2
+doc	c69	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	7,6.8
+mouse	-	1	2,14.2
+doc	c70	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	1
+mouse	-	3	2,20.8
+mouse	A	1	4,0.8
+mouse	-	3	4,-2.5
+doc	c71	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	9,3.2
+mouse	A	1	3,19.8
+doc	c72	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	3
+mac	Editor.WordRight_Sel()
+mouse	A	1	7,5.8
+mouse	-	2	4,3.2
+mouse	S	1	9,13.8
+doc	c73	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	2
+mac	Editor.Down_Sel()
+mouse	-	2	1,12.2
+mouse	-	2	5,23.8
+doc	c74	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	12
+mac	Editor.SelectAll()
+mouse	-	1	3,15.2
+doc	c75	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	A	2	7,40.2
+mouse	-	2	2,31.8
+mouse	-	3	11,3.8
+doc	c76	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	4	3,5.2
+mouse	-	1	2,16.8
+mouse	-	1	9,13.2
+doc	c77	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	4
+mouse	-	3	4,17.2
+mouse	-	3	5,13.8
+mouse	-	1	9,6.8
+mouse	S	1	4,6.8
+doc	c78	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	12
+mouse	-	4	8,29.2
+mouse	-	2	6,0.2
+mouse	A	2	3,0.2
+doc	c79	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	9
+mouse	-	3	9,6.8
+mouse	-	2	6,2.2
+mouse	-	1	8,1.8
+doc	c80	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	6
+mac	Editor.GoFileEnd_Sel()
+mouse	A	3	4,1.2
+mouse	-	1	2,5.2
+doc	c81	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mac	Editor.Down_Sel()
+mouse	-	1	5,11.2
+doc	c82	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	4
+mac	Editor.WordRight_Sel()
+mouse	S	1	5,4.8
+mouse	-	1	12,2.2
+doc	c83	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	2
+mac	Editor.Down_Sel()
+mouse	-	3	6,1.2
+mouse	-	1	2,13.8
+doc	c84	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	2
+mac	Editor.WordRight_Sel()
+mouse	-	1	9,0.2
+mouse	-	3	8,1.8
+mouse	-	1	7,-2.5
+doc	c85	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	6
+mac	Editor.Down_Sel()
+mouse	-	1	7,34.2
+mouse	S	1	8,0.8
+doc	c86	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	2
+mouse	-	3	7,36.8
+mouse	A	3	2,49.2
+doc	c87	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	2
+mouse	-	4	7,33.2
+mouse	S	1	3,16.8
+mouse	A	1	3,16.8
+mouse	-	1	3,11.2
+doc	c88	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mouse	-	2	4,0.8
+mouse	-	2	1,0.8
+doc	c89	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	3
+mouse	-	3	5,9.2
+mouse	A	1	1,30.2
+mouse	-	1	7,-2.5
+mouse	-	1	5,15.2
+doc	c90	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	4
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	3	7,21.8
+mouse	A	1	8,1.8
+mouse	-	1	5,13.8
+doc	c91	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	12
+mouse	-	2	10,1.2
+mouse	S	1	11,4.2
+doc	c92	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	4
+mac	Editor.WordRight_Sel()
+mouse	-	2	1,12.8
+mouse	-	2	4,7.2
+mouse	-	3	7,-2.5
+doc	c93	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	8
+mac	Editor.WordRight_Sel()
+mouse	A	2	8,1.8
+mouse	A	1	4,4.2
+mouse	S	3	2,19.2
+doc	c94	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	9
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	7,51.8
+mouse	S	3	5,10.2
+doc	c95	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	4
+mac	Editor.Down_Sel()
+mouse	-	1	4,1.2
+doc	c96	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	6
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	1,26.8
+mouse	-	1	2,22.8
+mouse	-	1	10,7.2
+doc	c97	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	9,7.2
+mouse	-	1	2,13.2
+doc	c98	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mac	Editor.WordRight_Sel()
+mouse	-	1	2,5.2
+doc	c99	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mouse	-	2	6,9.2
+mouse	A	1	8,-2.5
+mouse	-	2	3,-2.5
+doc	c100	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	4
+mac	Editor.GoFileEnd_Sel()
+mouse	S	2	6,8.2
+mouse	-	2	9,0.8
+doc	c101	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	12
+mouse	-	2	2,5.2
+mouse	-	1	9,-2.5
+mouse	-	1	10,1.2
+mouse	-	1	9,5.8
+doc	c102	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	8
+mac	Editor.WordRight_Sel()
+mouse	-	1	2,6.2
+mouse	-	1	6,-2.5
+mouse	-	1	1,16.2
+doc	c103	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	4
+mac	Editor.WordRight_Sel()
+mouse	-	1	9,3.2
+mouse	A	2	11,7.8
+doc	c104	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	11
+mouse	-	2	9,7.8
+mouse	-	3	9,4.8
+mouse	-	1	3,11.8
+doc	c105	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	7
+mac	Editor.WordRight_Sel()
+mouse	S	3	4,1.2
+mouse	-	3	8,2.2
+doc	c106	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	2	4,2.8
+mouse	-	2	7,1.2
+mouse	-	1	10,0.8
+doc	c107	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	9,0.2
+doc	c108	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.SelectAll()
+mouse	-	1	10,8.8
+mouse	S	1	4,8.2
+mouse	A	1	1,1.2
+doc	c109	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	6
+mouse	-	3	4,16.8
+mouse	A	1	9,-2.5
+mouse	-	1	9,5.2
+mouse	-	3	8,21.8
+doc	c110	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	8
+mac	Editor.SelectAll()
+mouse	A	1	5,9.8
+mouse	-	1	2,-2.5
+mouse	-	2	7,5.2
+doc	c111	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	1
+mac	Editor.Down_Sel()
+mouse	S	1	1,22.2
+doc	c112	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mouse	-	3	6,9.8
+mouse	-	1	1,20.2
+doc	c113	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mouse	-	4	9,2.8
+mouse	-	2	7,13.2
+mouse	S	1	6,11.8
+doc	c114	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	11
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	3	6,-2.5
+doc	c115	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	5,21.8
+mouse	-	1	1,27.8
+mouse	-	3	5,11.8
+doc	c116	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mouse	-	2	8,1.8
+mouse	-	1	8,0.2
+mouse	-	1	8,2.2
+mouse	S	2	7,26.8
+doc	c117	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	2,17.8
+doc	c118	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	4	6,0.8
+mouse	A	1	10,5.2
+doc	c119	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	2
+mouse	-	4	2,13.8
+mouse	S	1	11,3.2
+mouse	-	2	6,14.2
+doc	c120	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	2
+mouse	-	2	5,21.8
+mouse	-	3	11,0.8
+doc	c121	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	11
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	3,6.8
+doc	c122	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	1
+mouse	-	3	8,3.2
+mouse	A	3	4,3.8
+mouse	-	2	7,4.2
+doc	c123	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	4
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	3,-2.5
+doc	c124	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	6,0.2
+mouse	-	1	3,-2.5
+doc	c125	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	5
+mac	Editor.WordRight_Sel()
+mouse	-	2	7,16.2
+mouse	-	1	6,5.2
+doc	c126	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	5
+mouse	-	4	3,8.8
+mouse	A	1	9,6.2
+doc	c127	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	10
+mac	Editor.WordRight_Sel()
+mouse	-	1	7,18.8
+mouse	-	1	1,5.2
+mouse	A	2	7,11.8
+doc	c128	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	10,0.8
+mouse	-	2	5,9.8
+doc	c129	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	8,2.2
+mouse	S	1	5,-2.5
+doc	c130	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	10
+mac	Editor.SelectAll()
+mouse	S	2	7,0.8
+doc	c131	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	7
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	10,5.8
+mouse	-	1	1,15.8
+doc	c132	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	4
+mouse	-	4	1,0.8
+mouse	-	1	2,20.8
+doc	c133	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	7
+mac	Editor.Down_Sel()
+mouse	A	1	4,13.2
+mouse	A	1	2,-2.5
+doc	c134	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	4	4,-2.5
+mouse	-	2	4,0.8
+mouse	-	1	6,4.8
+doc	c135	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	3
+mac	Editor.Down_Sel()
+mouse	-	1	3,-2.5
+doc	c136	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mac	Editor.Down_Sel()
+mouse	-	2	2,-2.5
+mouse	A	1	11,9.2
+mouse	-	3	3,2.2
+doc	c137	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	5,1.2
+mouse	S	1	5,2.8
+doc	c138	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	4,9.8
+mouse	-	1	8,16.2
+mouse	S	1	3,2.2
+doc	c139	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	1
+mac	Editor.Down_Sel()
+mouse	-	1	3,10.2
+mouse	A	1	9,4.2
+doc	c140	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	12
+mouse	-	3	2,18.8
+mouse	-	3	8,-2.5
+doc	c141	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	1
+mouse	-	4	1,-2.5
+mouse	S	1	3,27.2
+mouse	A	2	6,3.8
+mouse	S	1	5,-2.5
+doc	c142	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	6
+mouse	-	4	3,-2.5
+mouse	-	2	7,-2.5
+mouse	-	1	5,0.8
+mouse	-	3	8,3.8
+doc	c143	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	11
+mouse	-	3	6,4.2
+mouse	A	2	10,0.2
+mouse	A	3	9,20.2
+doc	c144	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	4
+mac	Editor.WordRight_Sel()
+mouse	-	1	5,20.2
+mouse	-	1	8,17.2
+doc	c145	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	11
+mouse	-	4	7,10.8
+mouse	S	3	6,0.8
+mouse	A	2	3,4.2
+mouse	-	1	5,-2.5
+doc	c146	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.SelectAll()
+mouse	-	3	6,1.8
+mouse	-	1	2,3.8
+mouse	-	1	4,1.2
+doc	c147	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	2
+mac	Editor.Down_Sel()
+mouse	-	1	6,5.2
+mouse	-	1	11,5.8
+mouse	-	2	8,3.8
+doc	c148	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	7
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	3	5,11.8
+mouse	-	1	10,0.2
+mouse	-	1	8,0.8
+doc	c149	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	2	6,12.8
+mouse	-	2	4,0.2
+doc	c150	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	12
+mouse	-	3	3,3.8
+mouse	S	2	1,2.8
+mouse	-	1	7,28.2
+doc	c151	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	11
+mac	Editor.SelectAll()
+mouse	S	2	7,2.8
+doc	c152	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mouse	-	3	6,3.8
+mouse	-	3	9,7.2
+mouse	-	3	9,-2.5
+mouse	-	1	6,5.8
+doc	c153	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	3	9,1.8
+mouse	A	1	4,18.8
+doc	c154	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	2
+mouse	-	2	1,24.2
+mouse	A	3	2,13.2
+mouse	A	3	7,23.8
+mouse	-	3	7,12.8
+doc	c155	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	8
+mouse	-	2	6,0.2
+mouse	-	1	8,8.2
+mouse	A	1	6,3.8
+doc	c156	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	5
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	10,0.8
+mouse	-	2	2,3.2
+doc	c157	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.Down_Sel()
+mouse	A	1	8,1.8
+doc	c158	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	1
+mac	Editor.GoFileEnd_Sel()
+mouse	S	1	11,5.8
+mouse	A	1	5,6.8
+mouse	-	1	7,-2.5
+doc	c159	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	7
+mac	Editor.Down_Sel()
+mouse	S	1	4,-2.5
+doc	c160	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mac	Editor.SelectAll()
+mouse	-	3	6,7.2
+doc	c161	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mac	Editor.SelectAll()
+mouse	-	1	9,13.8
+doc	c162	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	7
+mac	Editor.Down_Sel()
+mouse	-	1	6,5.8
+mouse	-	2	5,13.8
+doc	c163	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	7
+mac	Editor.SelectAll()
+mouse	-	1	4,-2.5
+mouse	-	1	3,1.8
+mouse	A	3	5,17.2
+doc	c164	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	10
+mouse	-	4	5,-2.5
+mouse	-	2	8,1.2
+mouse	S	1	7,21.8
+mouse	S	3	6,10.2
+doc	c165	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	9
+mouse	-	4	2,15.2
+mouse	-	3	11,4.2
+mouse	-	2	1,6.2
+mouse	A	1	6,3.8
+doc	c166	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	9
+mac	Editor.SelectAll()
+mouse	-	2	2,5.2
+mouse	-	1	2,5.2
+doc	c167	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	10
+mac	Editor.SelectAll()
+mouse	-	1	8,18.8
+doc	c168	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mac	Editor.Down_Sel()
+mouse	S	2	3,4.8
+mouse	-	3	7,14.2
+mouse	-	3	8,5.8
+doc	c169	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	5,22.8
+doc	c170	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	3	6,1.8
+mouse	-	1	7,5.2
+mouse	-	1	5,-2.5
+mouse	-	2	2,6.2
+doc	c171	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	2
+mac	Editor.SelectAll()
+mouse	-	1	4,1.2
+mouse	-	1	5,10.8
+mouse	-	2	9,10.8
+doc	c172	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	5
+mouse	-	3	6,3.8
+mouse	S	1	3,12.2
+mouse	S	1	2,38.2
+mouse	S	3	2,-2.5
+doc	c173	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	2	3,25.8
+mouse	-	1	3,-2.5
+mouse	-	3	5,1.2
+mouse	S	3	5,0.2
+doc	c174	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	3
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	10,6.8
+mouse	S	1	9,0.2
+doc	c175	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.WordRight_Sel()
+mouse	S	3	1,25.2
+doc	c176	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	9
+mouse	-	4	5,4.8
+mouse	-	1	4,9.8
+mouse	-	3	3,18.8
+mouse	A	2	7,-2.5
+doc	c177	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	2
+mouse	-	4	9,0.2
+mouse	-	1	8,-2.5
+doc	c178	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	4
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	3,1.2
+mouse	-	2	4,1.2
+doc	c179	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	2	5,1.8
+mouse	A	1	4,-2.5
+doc	c180	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	13
+mac	Editor.WordRight_Sel()
+mouse	-	2	8,0.2
+mouse	S	1	7,30.2
+mouse	A	1	5,21.8
+doc	c181	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	7,8.8
+mouse	A	3	5,2.2
+mouse	-	3	10,4.2
+doc	c182	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	4
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	6,-2.5
+mouse	-	1	3,5.2
+doc	c183	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.SelectAll()
+mouse	A	1	9,8.2
+mouse	-	3	3,25.8
+doc	c184	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	2
+mouse	-	3	5,8.2
+mouse	S	1	8,2.2
+mouse	-	2	3,4.2
+mouse	S	1	9,8.2
+doc	c185	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	2
+mouse	-	3	2,-2.5
+mouse	-	1	6,1.2
+mouse	S	2	6,3.8
+doc	c186	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	3
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	8,3.8
+doc	c187	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	13
+mouse	-	4	2,11.8
+mouse	-	1	9,14.8
+mouse	-	1	2,6.8
+doc	c188	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	2
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	4,0.8
+mouse	-	2	2,8.2
+mouse	A	1	9,5.2
+doc	c189	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	1
+mouse	-	4	3,0.2
+mouse	A	2	1,10.2
+mouse	A	1	1,-2.5
+mouse	-	2	4,1.8
+doc	c190	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	5
+mac	Editor.WordRight_Sel()
+mouse	-	1	11,4.2
+mouse	-	2	8,4.2
+mouse	A	3	6,9.8
+doc	c191	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	8,8.2
+mouse	A	3	5,0.2
+doc	c192	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	2
+mac	Editor.WordRight_Sel()
+mouse	-	3	5,24.8
+mouse	-	1	5,7.2
+mouse	S	3	8,1.8
+doc	c193	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	10
+mac	Editor.WordRight_Sel()
+mouse	-	2	11,0.8
+doc	c194	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	6
+mouse	-	3	7,1.2
+mouse	A	1	4,9.8
+mouse	-	1	1,-2.5
+mouse	-	1	1,19.2
+doc	c195	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	4
+mac	Editor.WordRight_Sel()
+mouse	-	1	10,8.2
+mouse	-	1	4,1.2
+doc	c196	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	3,0.8
+doc	c197	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	1
+mouse	-	4	10,1.2
+mouse	-	1	11,5.2
+mouse	-	1	5,26.8
+mouse	S	1	6,9.8
+doc	c198	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	3
+mac	Editor.SelectAll()
+mouse	-	1	1,6.2
+mouse	-	1	5,4.2
+mouse	-	1	2,28.8
+doc	c199	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mac	Editor.Down_Sel()
+mouse	S	1	11,0.8
+doc	c200	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	13
+mouse	-	4	2,16.2
+mouse	-	2	4,0.2
+mouse	-	1	5,-2.5
+doc	c201	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	10
+mouse	-	3	7,31.8
+mouse	-	3	8,-2.5
+mouse	-	1	2,26.8
+mouse	-	1	6,1.8
+doc	c202	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	6
+mac	Editor.WordRight_Sel()
+mouse	-	1	1,15.8
+mouse	-	1	8,0.2
+doc	c203	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.SelectAll()
+mouse	-	1	8,0.2
+mouse	-	1	5,10.8
+doc	c204	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	9
+mouse	-	2	4,-2.5
+mouse	-	1	5,2.2
+mouse	-	1	12,2.2
+mouse	-	3	6,9.8
+doc	c205	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	3
+mouse	-	3	7,33.8
+mouse	-	2	2,30.2
+doc	c206	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	1
+mouse	-	3	6,4.8
+mouse	-	2	5,0.2
+mouse	-	3	9,4.2
+doc	c207	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	11
+mac	Editor.WordRight_Sel()
+mouse	A	1	8,10.8
+mouse	-	1	7,21.8
+mouse	S	1	11,8.2
+doc	c208	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	9
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	7,32.2
+mouse	-	3	3,25.8
+doc	c209	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	5
+mouse	-	4	5,0.2
+mouse	-	1	4,0.2
+mouse	S	1	2,18.2
+doc	c210	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	2
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	3	4,26.8
+mouse	-	1	11,2.2
+doc	c211	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mouse	-	2	5,-2.5
+mouse	-	1	10,1.2
+mouse	-	2	5,3.2
+doc	c212	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	9
+mouse	-	3	7,-2.5
+mouse	-	3	4,0.8
+mouse	A	2	4,10.8
+mouse	-	2	4,0.8
+doc	c213	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	6,7.2
+doc	c214	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	2	8,1.2
+mouse	S	1	8,1.2
+doc	c215	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	10
+mouse	-	4	6,-2.5
+mouse	A	1	9,0.2
+doc	c216	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.SelectAll()
+mouse	S	1	10,-2.5
+mouse	-	1	7,0.8
+mouse	-	3	4,6.2
+doc	c217	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	8,12.2
+doc	c218	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mouse	-	2	2,20.2
+mouse	A	1	3,0.2
+doc	c219	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	10
+mac	Editor.Down_Sel()
+mouse	A	2	7,19.8
+mouse	-	1	2,45.8
+doc	c220	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	5
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	2,8.2
+mouse	-	2	1,21.2
+mouse	-	1	3,2.2
+doc	c221	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	9
+mac	Editor.WordRight_Sel()
+mouse	A	1	5,5.8
+mouse	-	2	6,-2.5
+mouse	S	1	2,16.8
+doc	c222	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	5
+mac	Editor.Down_Sel()
+mouse	-	3	6,3.2
+doc	c223	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	2
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	12,5.2
+mouse	-	1	7,6.8
+doc	c224	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	6
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	11,6.8
+mouse	A	1	9,7.2
+mouse	S	1	2,-2.5
+doc	c225	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	6
+mouse	-	3	6,4.8
+mouse	-	3	4,1.2
+mouse	-	1	4,-2.5
+doc	c226	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	2	6,-2.5
+mouse	-	1	9,2.8
+mouse	-	1	5,9.8
+mouse	-	1	6,0.8
+doc	c227	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	3
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	3	4,0.8
+mouse	-	1	5,16.8
+doc	c228	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.Down_Sel()
+mouse	-	1	6,1.2
+doc	c229	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	7
+mouse	-	2	4,-2.5
+mouse	-	1	4,18.2
+mouse	-	3	6,1.8
+doc	c230	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	2
+mac	Editor.WordRight_Sel()
+mouse	A	1	1,3.8
+mouse	-	3	3,3.2
+doc	c231	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	7
+mouse	-	3	8,23.8
+mouse	-	1	7,5.2
+mouse	S	1	5,6.8
+doc	c232	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	6
+mouse	-	2	7,2.8
+mouse	-	1	2,13.2
+mouse	S	2	9,-2.5
+doc	c233	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	7
+mouse	-	2	2,-2.5
+mouse	S	1	1,19.8
+doc	c234	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	8
+mouse	-	2	4,6.8
+mouse	-	1	8,2.8
+mouse	A	3	4,1.8
+doc	c235	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mouse	-	2	3,3.2
+mouse	-	1	2,17.2
+mouse	A	3	5,12.2
+doc	c236	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	6
+mac	Editor.SelectAll()
+mouse	-	3	6,0.2
+mouse	S	1	4,0.8
+doc	c237	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	6,5.8
+mouse	A	1	7,3.8
+doc	c238	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	9
+mac	Editor.Down_Sel()
+mouse	-	1	3,3.8
+doc	c239	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	5
+mac	Editor.SelectAll()
+mouse	-	1	5,12.8
+mouse	-	3	3,17.8
+mouse	-	2	10,3.8
+doc	c240	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	1
+mouse	-	2	9,21.8
+mouse	S	1	11,2.8
+mouse	S	1	5,16.2
+doc	c241	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mouse	-	3	6,1.8
+mouse	-	1	2,7.8
+mouse	-	3	8,1.2
+mouse	S	1	6,1.2
+doc	c242	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	13
+mac	Editor.SelectAll()
+mouse	-	3	3,3.8
+mouse	-	1	5,1.2
+doc	c243	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	-	3	6,2.2
+mouse	-	1	8,2.8
+doc	c244	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	1
+mouse	-	4	9,12.8
+mouse	-	2	2,2.2
+mouse	-	1	6,1.8
+doc	c245	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	10
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	5,4.8
+mouse	-	3	5,7.2
+doc	c246	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	3	8,2.2
+mouse	A	1	9,16.8
+mouse	-	1	4,0.2
+doc	c247	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	4
+mac	Editor.SelectAll()
+mouse	A	1	7,40.8
+doc	c248	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	3
+mac	Editor.GoFileEnd_Sel()
+mouse	S	2	11,5.8
+doc	c249	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	3
+mac	Editor.Down_Sel()
+mouse	-	3	2,5.2
+mouse	S	1	6,4.2
+doc	c250	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	11
+mac	Editor.Down_Sel()
+mouse	A	3	6,2.2
+mouse	-	1	7,0.8
+mouse	-	3	1,5.2
+doc	c251	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	5
+mouse	-	4	3,7.2
+mouse	-	2	4,1.2
+mouse	-	1	2,1.8
+mouse	A	3	1,-2.5
+doc	c252	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.SelectAll()
+mouse	-	1	2,8.2
+mouse	-	2	1,11.2
+mouse	-	2	7,-2.5
+doc	c253	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	4
+mouse	-	4	8,1.8
+mouse	S	1	3,3.2
+mouse	S	1	4,0.8
+mouse	A	1	7,8.2
+doc	c254	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	9,2.2
+doc	c255	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	5
+mac	Editor.WordRight_Sel()
+mouse	-	2	2,29.2
+mouse	-	2	10,6.2
+doc	c256	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	11
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	4,0.2
+mouse	-	2	3,16.2
+mouse	A	1	6,1.8
+doc	c257	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	4
+mouse	-	3	10,0.8
+mouse	S	3	7,-2.5
+doc	c258	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mouse	-	4	4,1.2
+mouse	-	1	3,6.8
+doc	c259	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	7
+mouse	-	3	1,6.2
+mouse	S	2	5,10.8
+doc	c260	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	13
+mouse	-	3	2,36.8
+mouse	-	1	10,7.8
+doc	c261	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	1
+mac	Editor.Down_Sel()
+mouse	S	1	9,10.8
+doc	c262	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mac	Editor.Down_Sel()
+mouse	S	1	11,3.2
+mouse	-	1	11,1.2
+doc	c263	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mac	Editor.Down_Sel()
+mouse	-	1	8,24.2
+mouse	-	3	1,16.2
+doc	c264	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	9
+mouse	-	3	4,1.8
+mouse	-	1	4,1.8
+mouse	S	1	3,17.2
+doc	c265	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.Down_Sel()
+mouse	-	3	6,0.8
+doc	c266	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	1
+mouse	-	4	4,10.2
+mouse	-	3	2,5.2
+doc	c267	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	12
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	11,3.2
+doc	c268	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	5
+mouse	-	3	3,4.2
+mouse	A	1	1,12.2
+doc	c269	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	5
+mouse	-	4	9,16.2
+mouse	S	1	1,36.8
+doc	c270	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	6
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	2,15.8
+mouse	S	2	1,13.2
+doc	c271	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	2
+mac	Editor.Down_Sel()
+mouse	-	1	10,1.2
+doc	c272	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	3
+mouse	-	4	4,14.2
+mouse	-	1	7,1.8
+mouse	S	2	4,20.2
+mouse	-	1	3,-2.5
+doc	c273	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	4
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	7,4.2
+mouse	A	1	2,2.2
+mouse	-	2	9,0.2
+doc	c274	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	3
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	4,-2.5
+mouse	-	2	5,12.2
+doc	c275	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	6,5.8
+mouse	S	1	2,27.2
+mouse	-	2	11,4.2
+doc	c276	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	7
+mouse	-	4	2,32.8
+mouse	-	1	5,2.8
+mouse	-	3	2,15.2
+mouse	S	3	8,1.2
+doc	c277	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	1
+mac	Editor.WordRight_Sel()
+mouse	-	2	4,-2.5
+mouse	A	1	6,5.2
+doc	c278	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.Down_Sel()
+mouse	-	1	7,36.2
+mouse	A	1	4,0.2
+doc	c279	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mouse	-	2	3,16.2
+mouse	-	1	3,3.2
+mouse	-	1	7,20.8
+mouse	-	1	4,1.2
+doc	c280	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	10
+mouse	-	3	3,9.8
+mouse	S	1	5,0.8
+mouse	S	3	4,6.8
+mouse	-	1	9,5.8
+doc	c281	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	1
+mouse	-	4	6,3.8
+mouse	-	1	1,6.2
+mouse	-	2	1,30.2
+doc	c282	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	11
+mac	Editor.Down_Sel()
+mouse	S	3	5,2.2
+doc	c283	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	2	6,1.8
+mouse	-	1	9,12.2
+mouse	-	3	5,12.8
+mouse	-	2	5,14.2
+doc	c284	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mac	Editor.WordRight_Sel()
+mouse	A	1	7,12.8
+doc	c285	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mac	Editor.Down_Sel()
+mouse	-	1	6,10.8
+mouse	-	3	9,13.2
+doc	c286	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	8,13.8
+mouse	-	2	1,23.8
+doc	c287	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mac	Editor.Down_Sel()
+mouse	-	3	1,3.8
+mouse	-	1	10,1.8
+mouse	-	3	6,2.8
+doc	c288	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	11
+mouse	-	3	4,4.2
+mouse	-	2	4,-2.5
+doc	c289	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	12
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	7,42.8
+doc	c290	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	2
+mac	Editor.WordRight_Sel()
+mouse	-	1	4,0.8
+doc	c291	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mouse	-	4	5,28.8
+mouse	S	3	1,15.8
+doc	c292	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	13
+mouse	-	3	4,-2.5
+mouse	-	1	7,2.8
+mouse	-	3	6,0.2
+mouse	A	3	1,-2.5
+doc	c293	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	1
+mouse	-	3	3,-2.5
+mouse	S	1	5,14.8
+doc	c294	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	6
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	4,1.8
+mouse	-	3	7,-2.5
+mouse	S	2	7,53.8
+doc	c295	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	S	1	6,1.2
+mouse	-	1	8,0.8
+doc	c296	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	9
+mouse	-	3	7,3.8
+mouse	-	3	3,25.2
+mouse	S	1	9,2.8
+mouse	-	1	7,4.8
+doc	c297	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	12
+mac	Editor.SelectAll()
+mouse	S	2	1,4.2
+mouse	S	1	3,17.2
+mouse	-	3	9,7.8
+doc	c298	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mouse	-	2	2,8.8
+mouse	-	1	7,5.8
+mouse	S	3	1,0.8
+doc	c299	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	2
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	8,1.2
+doc	c300	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	2
+mouse	-	2	1,12.2
+mouse	-	1	9,5.8
+mouse	-	1	3,4.8
+doc	c301	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	2
+mouse	-	3	4,1.2
+mouse	A	1	2,20.2
+mouse	-	2	8,0.8
+mouse	A	1	4,6.2
+doc	c302	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mac	Editor.WordRight_Sel()
+mouse	-	3	1,29.8
+doc	c303	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	4
+mac	Editor.Down_Sel()
+mouse	-	3	12,0.8
+doc	c304	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	10
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	6,5.8
+mouse	-	1	9,1.8
+mouse	A	3	3,1.8
+doc	c305	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	5,2.2
+mouse	A	1	5,-2.5
+doc	c306	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	1
+mac	Editor.SelectAll()
+mouse	-	3	5,0.2
+doc	c307	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	6
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	2	8,11.2
+mouse	A	1	3,5.2
+doc	c308	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.WordRight_Sel()
+mouse	-	2	5,10.2
+mouse	-	2	2,29.2
+mouse	-	2	4,0.2
+doc	c309	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.SelectAll()
+mouse	-	1	3,21.2
+doc	c310	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	9,0.8
+mouse	-	1	7,5.2
+mouse	-	1	3,2.2
+doc	c311	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	4
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	3	5,27.8
+doc	c312	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mouse	-	4	8,0.8
+mouse	-	3	5,2.2
+doc	c313	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.Down_Sel()
+mouse	A	1	3,29.2
+doc	c314	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	2	8,0.2
+mouse	A	1	2,12.8
+mouse	S	1	3,16.2
+doc	c315	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	4
+mouse	-	3	11,5.2
+mouse	S	3	6,1.2
+mouse	A	1	8,15.2
+mouse	-	1	6,4.2
+doc	c316	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	2	11,1.2
+mouse	A	1	4,10.2
+mouse	S	2	5,1.8
+mouse	A	1	9,12.2
+doc	c317	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.GoFileEnd_Sel()
+mouse	A	2	7,5.2
+mouse	S	1	1,11.2
+mouse	-	1	2,16.8
+doc	c318	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	6
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	3	11,7.8
+doc	c319	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	3	6,0.8
+mouse	-	1	10,1.8
+mouse	-	3	13,1.2
+doc	c320	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mac	Editor.Down_Sel()
+mouse	A	1	4,11.2
+doc	c321	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	4
+mac	Editor.SelectAll()
+mouse	-	1	8,29.2
+mouse	-	1	10,1.2
+mouse	-	3	5,-2.5
+doc	c322	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	1,1.2
+mouse	-	1	6,5.2
+doc	c323	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	5
+mouse	-	3	6,6.2
+mouse	S	2	2,28.8
+mouse	-	1	1,5.8
+mouse	A	2	4,16.2
+doc	c324	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mouse	-	4	7,21.2
+mouse	-	1	2,35.8
+mouse	-	1	1,5.8
+mouse	-	1	1,11.2
+doc	c325	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.Down_Sel()
+mouse	S	1	8,1.8
+doc	c326	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	2	10,1.8
+mouse	S	3	7,0.8
+doc	c327	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	10,1.8
+mouse	S	1	6,6.2
+mouse	-	3	8,1.8
+doc	c328	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mouse	-	3	2,4.2
+mouse	-	1	6,3.2
+mouse	A	1	7,4.8
+mouse	-	2	3,4.2
+doc	c329	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	6
+mac	Editor.WordRight_Sel()
+mouse	-	1	5,14.8
+mouse	-	2	5,14.2
+doc	c330	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	4
+mac	Editor.WordRight_Sel()
+mouse	-	1	11,4.8
+mouse	-	1	10,-2.5
+doc	c331	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	6
+mac	Editor.Down_Sel()
+mouse	-	1	7,17.2
+doc	c332	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mouse	-	2	8,1.2
+mouse	-	2	9,3.8
+mouse	S	1	2,38.2
+mouse	-	2	3,5.8
+doc	c333	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	7
+mac	Editor.WordRight_Sel()
+mouse	-	2	7,4.2
+mouse	-	1	1,-2.5
+mouse	-	3	2,11.8
+doc	c334	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	12
+mouse	-	3	7,10.8
+mouse	-	2	1,-2.5
+doc	c335	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mac	Editor.Down_Sel()
+mouse	A	1	2,8.8
+mouse	-	3	5,14.2
+doc	c336	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.Down_Sel()
+mouse	-	1	7,0.2
+doc	c337	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	9
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	7,28.8
+mouse	-	1	10,2.8
+mouse	A	1	1,20.2
+doc	c338	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	6
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	5,12.2
+mouse	-	1	3,4.2
+doc	c339	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	5
+mouse	-	4	8,1.8
+mouse	-	1	3,4.8
+mouse	-	1	3,2.8
+mouse	A	3	7,20.8
+doc	c340	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mac	Editor.SelectAll()
+mouse	A	2	5,10.8
+doc	c341	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	4
+mac	Editor.Down_Sel()
+mouse	S	1	3,5.2
+mouse	-	3	5,19.8
+doc	c342	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.SelectAll()
+mouse	-	2	1,28.2
+mouse	-	2	6,0.8
+doc	c343	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	4
+mac	Editor.SelectAll()
+mouse	-	1	4,1.8
+mouse	-	1	6,1.2
+doc	c344	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	6
+mouse	-	4	7,6.2
+mouse	A	1	6,0.2
+doc	c345	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	5
+mac	Editor.WordRight_Sel()
+mouse	S	1	7,11.2
+doc	c346	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	2	4,1.8
+mouse	A	1	3,2.8
+doc	c347	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	1	8,0.8
+mouse	-	1	7,44.8
+mouse	A	1	2,21.2
+doc	c348	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mac	Editor.WordRight_Sel()
+mouse	S	1	4,-2.5
+doc	c349	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	10
+mouse	-	3	7,12.8
+mouse	A	1	6,1.8
+doc	c350	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	11
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	7,4.2
+mouse	S	1	2,-2.5
+mouse	S	1	4,-2.5
+doc	c351	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	13
+mac	Editor.SelectAll()
+mouse	-	2	7,37.2
+doc	c352	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	6
+mac	Editor.GoFileEnd_Sel()
+mouse	S	1	4,2.2
+doc	c353	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.WordRight_Sel()
+mouse	-	3	13,3.2
+doc	c354	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	6
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	1,14.8
+doc	c355	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	9
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	7,33.8
+mouse	S	2	4,0.2
+doc	c356	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	2	1,6.8
+mouse	-	2	8,0.8
+doc	c357	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	6
+mouse	-	3	8,18.2
+mouse	-	1	9,23.8
+mouse	-	3	13,4.2
+mouse	-	1	9,9.2
+doc	c358	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	5
+mac	Editor.WordRight_Sel()
+mouse	-	2	10,-2.5
+mouse	A	3	10,1.2
+mouse	-	2	11,1.2
+doc	c359	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	2
+mac	Editor.Down_Sel()
+mouse	-	3	8,2.2
+mouse	-	1	2,8.2
+mouse	-	2	9,15.2
+doc	c360	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.Down_Sel()
+mouse	-	1	7,10.8
+mouse	-	2	3,12.2
+doc	c361	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	9
+mouse	-	3	7,4.8
+mouse	A	1	7,9.2
+mouse	S	1	6,0.8
+doc	c362	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	5
+mouse	-	2	5,3.2
+mouse	-	1	4,4.8
+mouse	-	1	13,2.8
+mouse	A	3	5,-2.5
+doc	c363	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mouse	-	2	8,11.2
+mouse	A	3	9,10.8
+doc	c364	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mouse	-	4	7,39.8
+mouse	A	2	3,10.8
+mouse	A	3	8,2.2
+doc	c365	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.Down_Sel()
+mouse	A	3	9,1.2
+mouse	S	1	1,10.2
+doc	c366	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	2
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	2	7,-2.5
+mouse	A	1	1,3.8
+doc	c367	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.WordRight_Sel()
+mouse	-	2	6,0.8
+mouse	S	1	1,13.8
+doc	c368	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	2
+mac	Editor.WordRight_Sel()
+mouse	A	1	5,3.2
+mouse	-	2	4,0.8
+doc	c369	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	3
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	2	4,0.8
+mouse	A	1	2,19.2
+mouse	-	2	2,26.2
+doc	c370	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	1	4,1.8
+mouse	A	1	1,-2.5
+doc	c371	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	2
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	2	6,2.2
+mouse	-	1	1,3.8
+mouse	-	3	6,2.8
+doc	c372	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	2
+mouse	-	3	10,1.8
+mouse	-	1	7,5.2
+doc	c373	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	4
+mac	Editor.WordRight_Sel()
+mouse	-	1	5,1.2
+doc	c374	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	7
+mac	Editor.Down_Sel()
+mouse	-	2	10,1.2
+mouse	A	1	9,18.8
+doc	c375	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	13
+mouse	-	3	9,4.8
+mouse	A	1	12,3.2
+doc	c376	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mouse	-	2	6,2.2
+mouse	-	3	10,-2.5
+mouse	A	1	2,14.8
+doc	c377	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	5,9.8
+mouse	A	2	12,6.8
+doc	c378	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	3
+mac	Editor.SelectAll()
+mouse	S	1	8,1.2
+doc	c379	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	3
+mouse	-	3	9,19.2
+mouse	A	1	2,11.2
+mouse	-	1	6,4.8
+mouse	S	1	7,-2.5
+doc	c380	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	5
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	10,6.2
+mouse	S	1	11,2.2
+doc	c381	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	4,-2.5
+doc	c382	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	8
+mouse	-	3	5,-2.5
+mouse	-	2	9,0.8
+doc	c383	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.WordRight_Sel()
+mouse	-	3	2,18.2
+mouse	-	1	3,5.8
+doc	c384	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	2
+mouse	-	4	10,0.2
+mouse	A	1	9,-2.5
+mouse	-	3	5,-2.5
+mouse	-	3	12,3.8
+doc	c385	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	2
+mac	Editor.GoFileEnd_Sel()
+mouse	S	1	2,3.8
+mouse	-	1	6,3.8
+doc	c386	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	2	10,0.2
+mouse	A	1	4,12.2
+doc	c387	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	3
+mac	Editor.Down_Sel()
+mouse	-	1	11,10.8
+doc	c388	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	5
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	7,6.8
+mouse	-	1	10,1.8
+mouse	-	1	5,18.2
+doc	c389	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	10
+mouse	-	3	1,15.8
+mouse	S	1	11,2.8
+doc	c390	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mac	Editor.Down_Sel()
+mouse	S	1	11,2.8
+mouse	-	2	13,6.2
+doc	c391	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	5
+mac	Editor.WordRight_Sel()
+mouse	-	2	3,7.2
+doc	c392	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	4
+mac	Editor.SelectAll()
+mouse	-	3	8,-2.5
+mouse	-	3	6,-2.5
+mouse	-	2	11,3.2
+doc	c393	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	4
+mouse	-	3	8,2.8
+mouse	-	1	1,32.8
+mouse	-	1	6,0.8
+doc	c394	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.Down_Sel()
+mouse	-	1	9,6.2
+mouse	-	1	9,7.2
+mouse	-	1	9,1.8
+doc	c395	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	S	1	4,1.2
+mouse	-	1	7,47.2
+doc	c396	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	4
+mouse	-	2	7,49.2
+mouse	A	1	3,8.8
+mouse	A	1	8,1.2
+mouse	A	3	2,26.2
+doc	c397	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	4,1.8
+doc	c398	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	9
+mac	Editor.Down_Sel()
+mouse	-	3	3,4.2
+mouse	-	2	5,5.2
+doc	c399	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	6,9.8
+doc	c400	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	11
+mac	Editor.WordRight_Sel()
+mouse	S	1	7,12.2
+mouse	A	2	10,6.2
+doc	c401	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	5
+mouse	-	2	5,15.8
+mouse	-	1	7,34.8
+doc	c402	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mouse	-	4	5,6.2
+mouse	-	1	3,1.2
+mouse	-	1	1,14.8
+mouse	A	1	6,0.8
+doc	c403	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	2
+mouse	-	4	2,4.8
+mouse	A	2	6,-2.5
+mouse	A	1	7,6.2
+mouse	-	1	6,0.8
+doc	c404	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	8
+mouse	-	3	4,0.8
+mouse	-	1	5,2.2
+mouse	-	1	5,1.8
+doc	c405	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	3	4,0.8
+mouse	-	3	3,17.8
+doc	c406	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.SelectAll()
+mouse	-	1	7,10.8
+mouse	-	1	4,0.2
+doc	c407	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	1
+mac	Editor.GoFileEnd_Sel()
+mouse	S	3	4,-2.5
+doc	c408	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	9
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	6,5.2
+doc	c409	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	2	3,1.8
+mouse	A	1	6,1.2
+doc	c410	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	3	5,14.2
+mouse	-	1	6,3.8
+mouse	-	2	7,-2.5
+doc	c411	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	5
+mouse	-	3	4,-2.5
+mouse	A	1	9,1.8
+mouse	-	1	9,7.8
+doc	c412	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	10
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	8,0.8
+doc	c413	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	7
+mac	Editor.SelectAll()
+mouse	A	2	6,10.2
+doc	c414	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	1
+mouse	-	2	6,5.2
+mouse	-	1	5,13.2
+doc	c415	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.SelectAll()
+mouse	A	2	9,5.2
+doc	c416	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	8
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	6,1.8
+doc	c417	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	2	1,-2.5
+mouse	S	1	5,19.2
+mouse	-	3	11,4.8
+doc	c418	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	6
+mouse	-	4	1,14.2
+mouse	-	1	2,25.8
+mouse	A	1	3,2.8
+doc	c419	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	S	1	1,17.2
+mouse	A	1	6,1.2
+mouse	-	1	6,3.2
+doc	c420	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	3	11,3.2
+mouse	-	1	3,0.8
+mouse	-	1	10,1.8
+mouse	-	3	13,5.8
+doc	c421	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.Down_Sel()
+mouse	A	1	1,1.8
+mouse	S	1	3,9.8
+mouse	-	2	5,2.8
+doc	c422	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	13
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	1	7,5.8
+doc	c423	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.SelectAll()
+mouse	-	1	2,33.8
+mouse	-	1	11,1.8
+doc	c424	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	2
+mouse	-	4	2,11.8
+mouse	-	1	10,7.8
+mouse	-	1	8,-2.5
+doc	c425	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	12
+mouse	-	3	2,1.8
+mouse	A	1	7,46.2
+doc	c426	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	6
+mouse	-	2	9,0.8
+mouse	S	3	11,4.2
+mouse	-	3	8,3.2
+mouse	-	1	10,1.8
+doc	c427	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	5
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	3	13,1.2
+mouse	-	1	4,5.2
+mouse	S	1	7,4.8
+doc	c428	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	5
+mac	Editor.SelectAll()
+mouse	-	1	8,28.8
+mouse	S	1	7,13.8
+doc	c429	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	7
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	2	5,17.2
+doc	c430	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	1
+mac	Editor.SelectAll()
+mouse	-	3	10,1.8
+doc	c431	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	7,6.8
+mouse	-	1	5,10.8
+mouse	-	2	2,14.2
+doc	c432	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mac	Editor.WordRight_Sel()
+mouse	-	1	9,1.8
+mouse	-	1	1,9.2
+doc	c433	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	12
+mac	Editor.SelectAll()
+mouse	A	1	1,3.8
+mouse	S	1	7,15.8
+mouse	-	2	2,-2.5
+doc	c434	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	3
+mac	Editor.GoFileEnd_Sel()
+mouse	A	3	7,2.8
+mouse	-	1	2,43.2
+doc	c435	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mouse	-	4	3,0.2
+mouse	-	2	10,0.2
+mouse	-	1	5,12.2
+mouse	-	1	1,12.2
+doc	c436	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	6
+mac	Editor.GoFileEnd_Sel()
+mouse	A	3	13,8.8
+mouse	A	2	4,5.2
+doc	c437	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	2
+mouse	-	2	8,19.2
+mouse	-	1	4,14.8
+mouse	-	3	7,3.2
+doc	c438	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	2
+mouse	-	4	4,17.8
+mouse	-	1	10,0.8
+mouse	-	2	4,-2.5
+doc	c439	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mouse	-	4	2,8.8
+mouse	-	1	3,-2.5
+mouse	-	1	6,0.2
+mouse	-	3	4,0.2
+doc	c440	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	2	3,1.8
+mouse	A	2	3,3.8
+doc	c441	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	5,2.8
+mouse	-	1	8,-2.5
+doc	c442	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	1
+mac	Editor.Down_Sel()
+mouse	-	1	2,4.2
+mouse	-	1	2,5.2
+mouse	-	3	3,21.8
+doc	c443	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mouse	-	3	6,-2.5
+mouse	-	3	8,1.8
+doc	c444	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	11
+mac	Editor.WordRight_Sel()
+mouse	-	3	5,1.8
+mouse	S	1	1,-2.5
+mouse	-	1	7,3.8
+doc	c445	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	6
+mouse	-	2	9,4.2
+mouse	-	1	8,1.8
+doc	c446	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	4
+mouse	-	4	7,-2.5
+mouse	-	1	2,19.8
+doc	c447	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	3
+mouse	-	4	2,38.2
+mouse	S	1	7,28.2
+doc	c448	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	2
+mac	Editor.GoFileEnd_Sel()
+mouse	S	1	5,0.2
+mouse	S	1	9,4.2
+mouse	S	1	6,1.2
+doc	c449	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	4
+mac	Editor.WordRight_Sel()
+mouse	-	2	1,11.8
+mouse	-	2	4,0.2
+mouse	-	1	5,6.2
+doc	c450	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	8
+mac	Editor.Down_Sel()
+mouse	-	1	3,1.2
+doc	c451	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	2
+mac	Editor.Down_Sel()
+mouse	-	3	3,2.8
+mouse	A	1	8,2.8
+doc	c452	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	1
+mouse	-	2	6,1.2
+mouse	-	3	3,18.2
+doc	c453	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	2
+mouse	-	4	1,21.8
+mouse	-	3	12,5.2
+mouse	A	1	3,0.8
+mouse	-	2	8,12.2
+doc	c454	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.SelectAll()
+mouse	-	1	10,7.8
+mouse	-	2	8,5.8
+doc	c455	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	1,11.8
+mouse	A	1	8,11.8
+mouse	S	3	7,3.8
+doc	c456	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	8
+mouse	-	3	7,5.2
+mouse	-	1	5,8.2
+doc	c457	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	2
+mouse	-	2	7,42.8
+mouse	-	1	8,2.2
+mouse	A	3	1,4.8
+mouse	-	2	8,2.8
+doc	c458	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	10
+mouse	-	2	8,0.8
+mouse	-	1	1,12.2
+mouse	-	3	1,21.8
+mouse	-	2	9,6.8
+doc	c459	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	3
+mac	Editor.WordRight_Sel()
+mouse	-	1	5,15.2
+mouse	S	1	6,5.2
+doc	c460	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	6
+mac	Editor.WordRight_Sel()
+mouse	-	2	9,-2.5
+mouse	-	1	8,5.2
+doc	c461	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	13
+mouse	-	3	5,2.8
+mouse	-	1	6,0.2
+mouse	S	1	5,2.8
+mouse	-	1	6,1.2
+doc	c462	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mouse	-	2	2,17.8
+mouse	S	1	6,9.2
+mouse	-	3	2,16.2
+doc	c463	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	3
+mac	Editor.WordRight_Sel()
+mouse	-	1	7,6.2
+mouse	-	1	9,4.2
+mouse	-	1	10,1.8
+doc	c464	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	11
+mac	Editor.WordRight_Sel()
+mouse	S	2	2,5.2
+mouse	A	1	8,0.8
+doc	c465	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	1
+mouse	-	3	1,-2.5
+mouse	S	2	10,5.8
+mouse	-	1	5,15.2
+doc	c466	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	4
+mac	Editor.Down_Sel()
+mouse	-	1	7,32.2
+mouse	-	1	1,29.8
+doc	c467	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	4
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	4,1.2
+doc	c468	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	3	5,11.2
+mouse	-	1	11,1.8
+mouse	S	3	9,9.2
+mouse	-	3	4,8.8
+doc	c469	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	4
+mouse	-	4	5,-2.5
+mouse	-	1	10,0.8
+doc	c470	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	4,0.8
+mouse	-	1	8,0.8
+mouse	A	1	2,19.8
+doc	c471	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	9,5.8
+mouse	-	3	9,4.2
+doc	c472	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	3	11,8.2
+doc	c473	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	1
+mouse	-	3	3,8.2
+mouse	-	3	5,9.2
+mouse	-	2	3,8.2
+mouse	-	1	6,0.8
+doc	c474	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	9
+mouse	-	4	9,17.2
+mouse	S	3	7,31.2
+doc	c475	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	5
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	4,0.8
+doc	c476	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mouse	-	2	5,14.8
+mouse	-	3	11,7.2
+mouse	-	1	9,8.2
+doc	c477	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	3	8,13.2
+doc	c478	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	11
+mouse	-	2	5,-2.5
+mouse	-	1	5,7.2
+doc	c479	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mac	Editor.SelectAll()
+mouse	S	1	6,2.2
+mouse	-	1	11,5.8
+doc	c480	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	3
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	2	7,13.8
+doc	c481	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	3
+mac	Editor.Down_Sel()
+mouse	-	2	8,1.8
+doc	c482	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	2
+mac	Editor.GoFileEnd_Sel()
+mouse	S	3	3,-2.5
+doc	c483	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	12
+mouse	-	3	2,21.8
+mouse	A	1	5,16.8
+doc	c484	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	7
+mac	Editor.GoFileEnd_Sel()
+mouse	S	2	7,15.2
+mouse	S	1	1,4.2
+mouse	-	1	7,6.2
+doc	c485	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	1
+mac	Editor.Down_Sel()
+mouse	A	2	8,9.2
+mouse	A	1	3,32.2
+doc	c486	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	12
+mouse	-	3	8,5.8
+mouse	-	1	2,12.8
+mouse	S	3	10,0.8
+mouse	-	2	11,5.2
+doc	c487	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mac	Editor.SelectAll()
+mouse	S	2	6,-2.5
+mouse	-	1	5,-2.5
+doc	c488	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	1
+mac	Editor.SelectAll()
+mouse	-	3	7,13.8
+mouse	-	1	7,-2.5
+doc	c489	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	6
+mac	Editor.GoFileEnd_Sel()
+mouse	A	3	4,2.2
+doc	c490	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	5
+mac	Editor.SelectAll()
+mouse	A	2	8,1.8
+mouse	-	1	7,44.2
+doc	c491	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	7
+mac	Editor.SelectAll()
+mouse	-	1	10,2.2
+mouse	S	3	7,42.8
+mouse	A	1	2,22.2
+doc	c492	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mac	Editor.WordRight_Sel()
+mouse	S	1	5,16.8
+doc	c493	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	5
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	1,27.2
+mouse	-	1	5,7.2
+mouse	-	1	5,1.2
+doc	c494	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	3
+mouse	-	3	7,3.2
+mouse	S	3	2,18.8
+mouse	S	1	3,4.8
+mouse	A	1	12,8.8
+doc	c495	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mac	Editor.SelectAll()
+mouse	A	1	4,-2.5
+doc	c496	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	8
+mouse	-	3	7,8.2
+mouse	-	2	2,21.8
+doc	c497	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	1
+mouse	-	3	6,0.8
+mouse	-	2	6,-2.5
+doc	c498	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	11
+mac	Editor.Down_Sel()
+mouse	S	3	6,5.2
+mouse	-	1	3,8.2
+doc	c499	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	6
+mouse	-	3	3,18.8
+mouse	-	1	3,-2.5
+mouse	-	1	4,0.2
+mouse	-	1	4,-2.5
+doc	c500	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	3
+mac	Editor.WordRight_Sel()
+mouse	-	1	6,3.8
+doc	c501	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	6
+mac	Editor.SelectAll()
+mouse	A	3	2,15.2
+mouse	-	1	4,-2.5
+doc	c502	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	9
+mouse	-	2	2,14.8
+mouse	S	2	2,14.8
+mouse	-	1	7,49.2
+mouse	A	1	10,8.2
+doc	c503	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	13,2.8
+doc	c504	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	8
+mouse	-	3	2,1.2
+mouse	S	1	5,20.8
+mouse	-	1	7,6.2
+doc	c505	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.GoFileEnd_Sel()
+mouse	S	3	7,24.8
+mouse	A	1	3,16.2
+mouse	-	3	11,8.2
+doc	c506	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	10
+mac	Editor.WordRight_Sel()
+mouse	-	1	4,-2.5
+doc	c507	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	2
+mouse	-	4	6,-2.5
+mouse	-	1	2,15.2
+mouse	-	3	9,-2.5
+doc	c508	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	3
+mac	Editor.Down_Sel()
+mouse	-	1	5,6.8
+mouse	-	1	8,2.8
+mouse	A	1	6,5.2
+doc	c509	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	11
+mac	Editor.WordRight_Sel()
+mouse	-	3	13,5.2
+mouse	S	2	5,5.2
+doc	c510	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	7
+mac	Editor.Down_Sel()
+mouse	A	1	10,1.2
+doc	c511	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	10
+mac	Editor.WordRight_Sel()
+mouse	-	1	5,14.2
+mouse	A	3	10,4.2
+mouse	-	1	4,0.8
+doc	c512	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	4	3,4.8
+mouse	-	1	5,19.2
+mouse	-	2	7,39.8
+doc	c513	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	7
+mac	Editor.Down_Sel()
+mouse	-	3	4,16.8
+mouse	-	3	2,8.8
+doc	c514	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	8,29.2
+doc	c515	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	8,11.2
+doc	c516	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mac	Editor.WordRight_Sel()
+mouse	S	1	7,4.8
+mouse	A	1	12,5.8
+doc	c517	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	7
+mouse	-	3	5,1.2
+mouse	S	3	6,0.2
+mouse	-	1	2,15.2
+mouse	A	1	3,10.8
+doc	c518	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.Down_Sel()
+mouse	-	1	6,1.2
+mouse	S	1	1,0.8
+mouse	-	2	5,0.8
+doc	c519	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	6
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	2,14.2
+mouse	-	2	2,43.2
+mouse	-	1	4,1.8
+doc	c520	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	13
+mouse	-	2	5,-2.5
+mouse	-	1	4,5.8
+doc	c521	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	5
+mouse	-	4	11,1.8
+mouse	S	2	5,13.8
+doc	c522	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	10
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	3	8,1.2
+doc	c523	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	3
+mac	Editor.SelectAll()
+mouse	S	1	8,12.8
+mouse	-	1	5,3.8
+mouse	S	1	11,1.8
+doc	c524	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	3	2,24.2
+doc	c525	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	7
+mouse	-	4	1,11.8
+mouse	A	3	7,10.2
+mouse	-	1	4,0.2
+doc	c526	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	6	1
+mac	Editor.Down_Sel()
+mouse	-	1	6,1.8
+doc	c527	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	4
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	9,7.2
+doc	c528	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	2
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	6,2.8
+doc	c529	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	11,0.8
+mouse	A	3	12,8.8
+doc	c530	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.Down_Sel()
+mouse	-	3	5,23.8
+doc	c531	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	8
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	2	6,3.8
+doc	c532	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	4
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	6,5.2
+mouse	-	1	2,45.8
+mouse	-	2	3,6.2
+doc	c533	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	13
+mouse	-	4	4,0.8
+mouse	S	3	4,0.8
+mouse	-	1	1,22.8
+doc	c534	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	5,16.2
+mouse	A	2	2,16.8
+mouse	-	3	10,7.2
+doc	c535	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	5
+mac	Editor.SelectAll()
+mouse	S	1	9,6.8
+mouse	A	3	6,4.2
+doc	c536	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	3
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	3,2.2
+mouse	-	3	2,24.2
+mouse	-	1	1,27.2
+doc	c537	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	3
+mouse	-	3	7,4.8
+mouse	-	1	8,8.8
+mouse	-	1	3,-2.5
+doc	c538	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	10
+mac	Editor.WordRight_Sel()
+mouse	S	1	4,5.8
+mouse	-	3	5,-2.5
+mouse	-	2	12,0.2
+doc	c539	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	8
+mac	Editor.WordRight_Sel()
+mouse	-	3	7,2.8
+mouse	S	1	7,2.8
+doc	c540	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	3
+mouse	-	4	9,3.2
+mouse	-	1	7,44.8
+mouse	S	2	2,-2.5
+doc	c541	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	4	1,2.2
+mouse	S	1	5,2.8
+doc	c542	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mouse	-	4	6,-2.5
+mouse	S	2	9,10.2
+mouse	A	1	7,51.8
+mouse	S	3	8,1.2
+doc	c543	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	9
+mac	Editor.Down_Sel()
+mouse	S	1	2,10.8
+mouse	-	3	1,2.2
+doc	c544	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	1
+mouse	-	2	3,14.2
+mouse	-	3	12,8.2
+doc	c545	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mac	Editor.Down_Sel()
+mouse	A	1	8,12.2
+mouse	-	1	10,1.8
+doc	c546	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	2
+mac	Editor.Down_Sel()
+mouse	-	1	3,1.2
+doc	c547	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mouse	-	4	2,19.2
+mouse	S	1	6,7.8
+mouse	-	1	5,10.8
+mouse	-	3	9,3.8
+doc	c548	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	5
+mac	Editor.SelectAll()
+mouse	-	1	13,0.2
+doc	c549	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	3
+mouse	-	2	6,-2.5
+mouse	-	1	8,-2.5
+mouse	-	1	6,-2.5
+doc	c550	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	8
+mac	Editor.WordRight_Sel()
+mouse	-	1	5,0.8
+mouse	-	2	3,16.8
+mouse	-	2	11,3.2
+doc	c551	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	13
+mac	Editor.Down_Sel()
+mouse	-	1	7,43.8
+doc	c552	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	8
+mouse	-	4	5,5.2
+mouse	-	1	8,0.8
+mouse	-	1	2,1.2
+mouse	S	2	4,0.8
+doc	c553	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	12
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	3	1,7.2
+mouse	-	1	5,5.2
+doc	c554	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	3	4,0.8
+doc	c555	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	3
+mac	Editor.Down_Sel()
+mouse	S	1	6,1.2
+mouse	S	1	10,7.8
+doc	c556	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	11
+mouse	-	4	8,11.2
+mouse	S	1	11,1.2
+mouse	A	3	2,0.2
+doc	c557	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mouse	-	2	9,0.2
+mouse	-	1	4,0.8
+doc	c558	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	8
+mac	Editor.GoFileEnd_Sel()
+mouse	S	1	5,-2.5
+mouse	S	2	7,19.8
+doc	c559	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	1
+mouse	-	3	7,25.2
+mouse	S	1	8,2.2
+mouse	-	3	3,16.2
+doc	c560	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	4	4,1.2
+mouse	A	1	9,-2.5
+mouse	-	2	2,10.8
+mouse	S	1	2,10.2
+doc	c561	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	6
+mouse	-	4	5,10.2
+mouse	-	3	3,0.8
+doc	c562	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	6
+mouse	-	4	2,15.8
+mouse	S	1	2,0.8
+mouse	S	1	3,0.8
+mouse	S	1	4,0.2
+doc	c563	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	2
+mouse	-	4	3,5.2
+mouse	S	1	1,25.2
+mouse	S	3	2,40.8
+doc	c564	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	10
+mac	Editor.GoFileEnd_Sel()
+mouse	S	1	5,0.2
+mouse	-	1	4,0.8
+doc	c565	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	7
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	7,5.2
+mouse	S	2	3,23.8
+mouse	-	2	6,0.8
+doc	c566	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	2
+mouse	-	3	9,14.8
+mouse	A	2	13,8.2
+mouse	A	1	2,14.8
+doc	c567	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	3	5,1.8
+mouse	-	1	5,-2.5
+doc	c568	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	4
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	3,7.8
+doc	c569	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	7
+mouse	-	3	7,10.8
+mouse	-	1	2,17.2
+doc	c570	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	8
+mac	Editor.Down_Sel()
+mouse	A	1	7,1.2
+doc	c571	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	11
+mouse	-	4	2,19.2
+mouse	-	1	8,1.8
+doc	c572	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	4
+mouse	-	3	5,3.2
+mouse	-	3	1,16.8
+doc	c573	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	5
+mouse	-	3	7,14.2
+mouse	-	1	5,-2.5
+doc	c574	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	10
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	5,6.8
+mouse	-	3	3,16.8
+mouse	A	2	5,7.2
+doc	c575	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	8
+mac	Editor.Down_Sel()
+mouse	-	1	7,0.2
+mouse	-	1	5,-2.5
+doc	c576	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	8
+mouse	-	2	5,3.2
+mouse	S	2	4,0.8
+doc	c577	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	1
+mac	Editor.SelectAll()
+mouse	-	1	3,2.8
+mouse	-	1	6,7.2
+doc	c578	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	9
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	11,9.8
+mouse	S	1	8,0.8
+doc	c579	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	12
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	1,0.2
+mouse	-	1	4,-2.5
+doc	c580	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	7
+mouse	-	3	1,8.8
+mouse	-	1	6,0.2
+mouse	-	1	6,1.8
+doc	c581	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.Down_Sel()
+mouse	-	1	3,-2.5
+doc	c582	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	2
+mac	Editor.SelectAll()
+mouse	-	2	10,0.8
+doc	c583	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	4
+mac	Editor.SelectAll()
+mouse	-	1	2,7.2
+mouse	A	3	10,7.8
+mouse	S	3	11,5.2
+doc	c584	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mouse	-	3	3,12.2
+mouse	A	1	5,28.8
+doc	c585	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	2
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	6,3.2
+mouse	-	2	12,5.2
+mouse	A	1	1,19.8
+doc	c586	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	8
+mouse	-	2	1,9.8
+mouse	-	1	5,14.8
+mouse	-	3	2,44.2
+mouse	-	1	5,1.8
+doc	c587	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	2
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	6,5.8
+mouse	-	1	11,3.8
+doc	c588	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	2
+mouse	-	4	7,5.8
+mouse	-	3	8,-2.5
+doc	c589	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	13
+mac	Editor.SelectAll()
+mouse	A	2	6,-2.5
+mouse	-	1	8,4.8
+mouse	-	2	6,1.8
+doc	c590	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	5
+mouse	-	2	7,15.8
+mouse	S	1	3,-2.5
+mouse	S	1	5,12.2
+doc	c591	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mouse	-	2	6,9.8
+mouse	A	1	11,0.2
+doc	c592	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	10
+mac	Editor.GoFileEnd_Sel()
+mouse	A	3	8,0.2
+doc	c593	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	4
+mac	Editor.WordRight_Sel()
+mouse	A	1	6,9.8
+mouse	-	1	8,19.2
+mouse	-	3	1,18.8
+doc	c594	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	8
+mouse	-	3	2,12.2
+mouse	S	2	2,11.8
+mouse	-	1	9,4.8
+doc	c595	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	10
+mac	Editor.Down_Sel()
+mouse	S	1	8,9.8
+mouse	S	1	10,-2.5
+doc	c596	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	7
+mouse	-	2	3,2.2
+mouse	-	3	4,17.2
+mouse	S	1	1,15.2
+doc	c597	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	2
+mouse	-	2	5,7.8
+mouse	-	1	11,6.2
+mouse	-	1	9,3.2
+mouse	-	1	6,1.2
+doc	c598	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	10
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	13,5.2
+doc	c599	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mac	Editor.SelectAll()
+mouse	-	2	2,20.8
+doc	c600	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	5
+mac	Editor.WordRight_Sel()
+mouse	-	1	9,8.8
+mouse	A	1	7,6.8
+doc	c601	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	4	11,8.8
+mouse	S	3	10,0.2
+mouse	-	1	1,11.2
+mouse	-	2	2,4.2
+doc	c602	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mac	Editor.WordRight_Sel()
+mouse	-	1	12,2.8
+doc	c603	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	7
+mac	Editor.SelectAll()
+mouse	-	3	5,-2.5
+doc	c604	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	1
+mac	Editor.WordRight_Sel()
+mouse	-	3	5,10.8
+mouse	-	1	9,-2.5
+mouse	S	2	6,1.8
+doc	c605	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	9
+mac	Editor.Down_Sel()
+mouse	-	3	7,2.8
+mouse	S	3	3,2.8
+doc	c606	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	11
+mac	Editor.SelectAll()
+mouse	S	1	7,27.8
+doc	c607	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	4,-2.5
+doc	c608	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.GoFileEnd_Sel()
+mouse	S	1	6,-2.5
+doc	c609	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	10
+mouse	-	4	4,1.8
+mouse	-	1	6,1.8
+doc	c610	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	9
+mac	Editor.Down_Sel()
+mouse	A	1	7,6.8
+doc	c611	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mouse	-	3	6,2.8
+mouse	S	3	7,13.8
+doc	c612	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	5
+mac	Editor.Down_Sel()
+mouse	-	2	10,6.2
+mouse	S	1	1,14.2
+doc	c613	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	1,14.8
+doc	c614	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mouse	-	4	6,4.8
+mouse	-	2	5,9.8
+mouse	S	1	9,2.8
+doc	c615	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	5
+mouse	-	3	7,2.2
+mouse	-	2	2,14.2
+mouse	S	1	4,0.8
+doc	c616	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	12
+mac	Editor.WordRight_Sel()
+mouse	A	3	9,7.2
+mouse	-	1	9,8.8
+mouse	-	1	9,-2.5
+doc	c617	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	9
+mac	Editor.WordRight_Sel()
+mouse	-	2	9,-2.5
+mouse	-	1	2,11.2
+doc	c618	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	8
+mouse	-	3	4,-2.5
+mouse	A	1	8,0.8
+mouse	-	2	6,3.8
+mouse	A	3	10,3.8
+doc	c619	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	4
+mouse	-	3	10,0.2
+mouse	S	1	2,-2.5
+mouse	-	1	3,13.2
+mouse	-	1	2,-2.5
+doc	c620	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.GoFileEnd_Sel()
+mouse	A	2	1,1.2
+mouse	A	1	8,1.8
+doc	c621	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	12
+mouse	-	2	9,0.8
+mouse	-	3	4,0.8
+doc	c622	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	11
+mac	Editor.SelectAll()
+mouse	S	1	12,6.2
+mouse	S	1	6,3.2
+doc	c623	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	2	6,1.2
+mouse	-	3	8,0.2
+mouse	-	3	1,6.2
+doc	c624	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mouse	-	2	4,1.8
+mouse	A	1	7,17.2
+mouse	-	3	8,-2.5
+doc	c625	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	7
+mouse	-	4	3,-2.5
+mouse	-	2	2,39.8
+mouse	-	1	6,5.8
+mouse	A	1	9,2.8
+doc	c626	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	2
+mac	Editor.GoFileEnd_Sel()
+mouse	A	3	3,3.2
+mouse	A	2	12,2.2
+doc	c627	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	4,1.2
+mouse	-	3	10,1.2
+doc	c628	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	10
+mac	Editor.Down_Sel()
+mouse	-	3	6,1.8
+mouse	-	1	4,1.8
+mouse	-	2	3,16.2
+doc	c629	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	2
+mac	Editor.Down_Sel()
+mouse	A	1	4,0.8
+mouse	-	2	6,1.8
+doc	c630	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	2
+mac	Editor.GoLineEnd_Sel(0)
+mouse	A	1	4,1.2
+mouse	-	3	3,11.2
+doc	c631	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	9
+mac	Editor.GoFileEnd_Sel()
+mouse	A	1	10,7.2
+doc	c632	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	4
+mouse	-	3	5,1.8
+mouse	-	3	13,7.8
+mouse	A	1	4,7.2
+mouse	-	1	9,6.2
+doc	c633	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	2
+mouse	-	4	7,-2.5
+mouse	A	1	8,8.8
+mouse	-	1	2,21.8
+doc	c634	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	3	12,5.2
+mouse	S	2	4,12.8
+mouse	-	1	5,3.2
+doc	c635	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mac	Editor.GoFileEnd_Sel()
+mouse	S	3	1,6.2
+mouse	S	2	2,0.2
+doc	c636	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	5	4
+mac	Editor.WordRight_Sel()
+mouse	-	3	1,23.2
+doc	c637	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	1
+mouse	-	2	4,0.2
+mouse	S	1	6,3.8
+mouse	S	1	1,30.2
+doc	c638	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	2	8,8.2
+mouse	-	1	8,-2.5
+doc	c639	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mac	Editor.Down_Sel()
+mouse	S	1	1,8.2
+mouse	-	3	7,14.8
+mouse	A	1	4,0.2
+doc	c640	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	1
+mouse	-	2	1,0.8
+mouse	-	1	5,16.2
+mouse	S	2	2,20.2
+doc	c641	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	11
+mac	Editor.WordRight_Sel()
+mouse	-	1	7,6.8
+doc	c642	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	5
+mouse	-	2	5,7.2
+mouse	-	1	6,6.8
+doc	c643	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	1
+mouse	-	3	4,28.2
+mouse	S	1	2,14.2
+mouse	-	1	3,-2.5
+doc	c644	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	2
+mouse	-	4	3,10.2
+mouse	A	1	8,0.8
+mouse	-	2	6,0.2
+doc	c645	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	13
+mouse	-	4	7,4.2
+mouse	A	2	10,1.2
+mouse	S	1	6,1.2
+mouse	-	3	9,0.2
+doc	c646	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	12,5.2
+mouse	A	1	2,12.8
+doc	c647	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	3
+mouse	-	3	8,1.8
+mouse	-	1	6,4.8
+mouse	-	1	3,19.8
+mouse	A	3	4,0.8
+doc	c648	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	4
+mouse	-	3	5,0.8
+mouse	-	3	6,1.8
+mouse	S	3	13,8.8
+mouse	A	1	2,16.8
+doc	c649	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	4
+mouse	-	2	8,2.8
+mouse	A	1	8,2.8
+mouse	-	1	3,18.8
+doc	c650	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mouse	-	4	2,0.8
+mouse	-	2	9,8.2
+doc	c651	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	5
+mac	Editor.WordRight_Sel()
+mouse	A	1	11,9.2
+doc	c652	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	6
+mouse	-	3	1,20.8
+mouse	A	1	6,-2.5
+doc	c653	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	8	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	5,14.2
+doc	c654	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	7	7
+mac	Editor.WordRight_Sel()
+mouse	A	1	9,-2.5
+mouse	-	1	10,5.8
+mouse	A	1	7,29.8
+doc	c655	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	11
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	1	8,1.8
+mouse	-	1	5,0.8
+doc	c656	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	3
+mac	Editor.WordRight_Sel()
+mouse	-	2	8,13.2
+mouse	-	3	2,9.2
+mouse	-	1	6,8.2
+doc	c657	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	1
+mouse	-	4	4,1.8
+mouse	-	1	8,1.8
+doc	c658	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	6
+mac	Editor.GoFileEnd_Sel()
+mouse	-	2	5,5.2
+doc	c659	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	2
+mouse	-	2	3,26.8
+mouse	-	3	5,10.8
+doc	c660	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	8	1
+mouse	-	3	5,11.8
+mouse	A	1	8,1.8
+doc	c661	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	11
+mac	Editor.SelectAll()
+mouse	-	1	9,5.2
+mouse	-	3	6,2.2
+mouse	-	3	8,2.2
+doc	c662	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	1
+mouse	-	4	1,1.8
+mouse	-	1	4,10.2
+doc	c663	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	2
+mouse	-	3	3,15.2
+mouse	-	1	1,4.8
+mouse	-	1	2,19.8
+doc	c664	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	4
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	6,3.2
+mouse	-	3	7,26.8
+mouse	-	1	2,11.2
+doc	c665	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	7
+mouse	-	4	8,0.2
+mouse	-	2	5,2.8
+mouse	A	3	10,0.2
+doc	c666	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	12
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	2,15.2
+doc	c667	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	3	5
+mouse	-	3	6,1.8
+mouse	S	2	6,2.2
+mouse	S	1	5,10.2
+mouse	A	1	2,-2.5
+doc	c668	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	3
+mouse	-	4	3,10.8
+mouse	-	2	10,3.2
+mouse	-	3	2,31.2
+mouse	-	2	6,0.2
+doc	c669	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mouse	-	4	9,5.8
+mouse	-	1	4,-2.5
+doc	c670	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	2	3
+mouse	-	4	6,1.8
+mouse	A	1	2,13.8
+doc	c671	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	3	8,0.8
+mouse	-	1	8,0.2
+doc	c672	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	4	1
+mouse	-	2	5,15.2
+mouse	-	3	7,16.8
+mouse	S	1	8,8.2
+mouse	S	2	8,-2.5
+doc	c673	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	2
+mouse	-	4	1,24.2
+mouse	-	3	3,17.8
+doc	c674	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	10
+mac	Editor.WordRight_Sel()
+mouse	A	3	1,34.2
+mouse	S	2	2,41.8
+mouse	-	1	6,4.8
+doc	c675	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	2	6,0.2
+mouse	-	1	8,0.8
+doc	c676	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	1
+mac	Editor.Down_Sel()
+mouse	-	3	9,4.8
+doc	c677	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	11
+mouse	-	4	8,14.8
+mouse	A	3	9,6.2
+mouse	-	1	10,1.8
+mouse	-	1	3,2.8
+doc	c678	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	2
+mac	Editor.WordRight_Sel()
+mouse	-	1	7,2.8
+mouse	A	2	6,4.8
+mouse	-	1	8,12.2
+doc	c679	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	4	4,11.2
+mouse	-	3	1,13.8
+doc	c680	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	10
+mouse	-	4	2,19.8
+mouse	-	2	6,-2.5
+doc	c681	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	9	9
+mouse	-	2	4,0.2
+mouse	S	1	2,35.8
+mouse	-	3	6,-2.5
+mouse	-	1	4,-2.5
+doc	c682	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mouse	-	3	1,21.8
+mouse	-	1	7,-2.5
+doc	c683	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	1
+mouse	-	3	5,8.8
+mouse	-	1	11,5.2
+mouse	-	2	6,5.8
+mouse	A	2	6,2.2
+doc	c684	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	6	2
+mouse	-	3	8,2.2
+mouse	-	1	8,7.2
+doc	c685	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	1	9
+mouse	-	4	7,17.8
+mouse	-	3	3,11.8
+mouse	-	1	8,0.8
+mouse	S	1	10,5.2
+doc	c686	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	6	3
+mac	Editor.SelectAll()
+mouse	-	1	3,2.8
+doc	c687	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	7	8
+mouse	-	2	1,12.2
+mouse	S	3	9,7.2
+doc	c688	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	13
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	1,29.8
+doc	c689	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	2	9
+mac	Editor.GoLineEnd_Sel(0)
+mouse	S	1	10,1.8
+doc	c690	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mouse	-	3	4,9.2
+mouse	-	1	4,1.2
+doc	c691	2	120	4	abc def ghi_jkl foo.bar(baz);\r\n日本語のテキスト ＡＢＣ ｱｲｳ かな漢字カナ\r\n\tif (a == 10) {\r\n\r\n  x = y + 1;   \r\nword\r\n長い行の中の long words と 記号「かっこ」!?\r\n}\r\nlast line
+at	2	2
+mac	Editor.WordRight_Sel()
+mouse	-	3	8,0.2
+doc	c692	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	4	1
+mac	Editor.WordRight_Sel()
+mouse	A	3	3,-2.5
+mouse	-	1	6,0.2
+doc	c693	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	2
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	4,0.8
+mouse	S	1	9,1.8
+doc	c694	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	4	2
+mouse	-	3	10,0.2
+mouse	A	2	1,18.2
+mouse	-	1	9,9.8
+doc	c695	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	1	6
+mouse	-	4	7,10.8
+mouse	S	1	3,10.8
+mouse	S	3	4,0.2
+mouse	S	1	8,7.8
+doc	c696	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	3	5
+mac	Editor.Down_Sel()
+mouse	-	3	5,18.8
+mouse	S	2	3,5.2
+mouse	-	3	12,2.8
+doc	c697	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	3	5
+mouse	-	4	3,7.8
+mouse	-	2	5,6.2
+mouse	A	1	3,26.2
+doc	c698	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	1	3
+mouse	-	4	11,4.2
+mouse	-	1	13,7.8
+mouse	-	1	9,7.2
+mouse	S	3	9,11.8
+doc	c699	2	120	4	one two  three\r\n\t\ttabbed\ttext\r\n漢字とひらがな、カタカナ。\r\n\r\na\r\n\r\nend of text\r\n
+at	5	2
+mac	Editor.GoLineEnd_Sel(0)
+mouse	-	1	8,0.2
+mouse	S	1	2,14.8
+doc	c700	2	20	4	wrapped lines of ASCII words are folded here\r\n折り返しのある日本語の長い行です、ここで折れます\r\nshort\r\n\tindent and more words to fold\r\n\r\ntail
+at	5	1
+mac	Editor.GoFileEnd_Sel()
+mouse	-	1	4,17.8
+mouse	-	2	1,2.2
+mouse	-	1	5,10.2
