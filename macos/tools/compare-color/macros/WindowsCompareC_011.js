@@ -817,6 +817,7 @@ function esc(s) {
 	return o;
 }
 Editor.SetDrawSwitch(0);
+var shown = -1;	// 最後に描いたタイプ
 for (var i = 0; i < DOCS.length; i++) {
 	var line = "d" + i + ".t" + DOCS[i][0] + "=";
 	try {
@@ -826,6 +827,12 @@ for (var i = 0; i < DOCS.length; i++) {
 		Editor.SelectAll();
 		Editor.Delete();
 		if (DOCS[i][1] != "") Editor.InsText(DOCS[i][1]);
+		if (shown != DOCS[i][0]) {	// 原版は正規表現キーワードを画面を描くときに用意する（CEditView::OnPaint2）。タイプを変えたら 1 回描く
+			Editor.SetDrawSwitch(1);
+			Editor.ReDraw();
+			Editor.SetDrawSwitch(0);
+			shown = DOCS[i][0];
+		}
 		Editor.SetClipboard(0, "EMPTY");
 		Editor.SelectAll();
 		Editor.CopyColorHtml();
