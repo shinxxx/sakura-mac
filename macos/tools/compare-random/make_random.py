@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """でたらめな順番の対照マクロ（WindowsCompareR_<番号>.js）を template.js から作る。
-使い方: make_random.py <出力フォルダー> <始めの種> <数> [1 本の回数=200] [1 回の命令の数=14]
+使い方: make_random.py <出力フォルダー> <始めの種> <数> [1 本の回数=200] [1 回の命令の数=14] [雛形=template.js]
 種ごとに共通設定・タイプ別設定も少し変える（頭の「// SAKURA-INI: 節<TAB>キー<TAB>値」。compare73/apply_ini73.py が sakura.ini に入れる）。"""
 import os, random, sys
 out, first, n = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 count, steps = (int(sys.argv[4]) if len(sys.argv) > 4 else 200), (int(sys.argv[5]) if len(sys.argv) > 5 else 14)
-template = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'template.js'), encoding='utf-8').read()
+template = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), sys.argv[6] if len(sys.argv) > 6 else 'template.js'), encoding='utf-8').read()
 SETTINGS = [
     ('Common', 'bIsFreeCursorMode', '1'), ('Common', 'bOverWriteFixMode', '1'), ('Common', 'bOverWriteBoxDelete', '1'), ('Common', 'bNotOverWriteCRLF', '0'),
     ('Common', 'bStopsBothEndsWhenSearchWord', '1'), ('Common', 'bStopsBothEndsWhenSearchParagraph', '1'), ('Common', 'bEnableNoSelectCopy', '0'),

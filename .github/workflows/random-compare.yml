@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: random-compare
-  cancel-in-progress: true
+  group: random-compare-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   windows:
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3]
+        part: [0, 1, 2, 3, 4, 5]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,16 +49,16 @@ jobs:
           $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
           $iniDir = Split-Path $exe
           $i = 0
-          foreach ($f in Get-ChildItem macos/tools/compare-random/macros -Filter '*.js' | Sort-Object Name) {
-            if (($i++ % 4) -ne ${{ matrix.part }}) { continue }
+          foreach ($f in Get-ChildItem macos/tools/compare-random/macros2 -Filter '*.js' | Sort-Object Name) {
+            if (($i++ % 6) -ne ${{ matrix.part }}) { continue }
             $out = (New-Item -ItemType Directory -Force -Path "random-windows/macros/$($f.BaseName)").FullName
             $sw = [Diagnostics.Stopwatch]::StartNew()
-            for ($try = 1; $try -le 2; $try++) {
+            for ($try = 1; $try -le 1; $try++) {
               Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
               Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
               python macos/tools/compare73/apply_ini73.py macos/tools/compare69/windows-default.ini $f.FullName (Join-Path $iniDir 'sakura.ini')
               if ($try -gt 1) { Get-ChildItem $out | Remove-Item -Recurse -Force }
-              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $f.FullName -OutDir $out -Minutes 6 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $f.FullName -OutDir $out -Minutes 4 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
               if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
             }
             Write-Host ("MACRO-TIME {0} {1:N1}s" -f $f.BaseName, $sw.Elapsed.TotalSeconds)
@@ -68,7 +68,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: random-windows-${{ matrix.part }}
+          name: random2-windows-${{ matrix.part }}
           path: |
             random-windows/*.txt
             random-windows/macros/*/*.txt
