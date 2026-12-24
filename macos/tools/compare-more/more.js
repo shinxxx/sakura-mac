@@ -1,0 +1,136 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+//
+// でたらめな入力の対照（第 8 次の全面重測）：折り返しの位置（w）・検索と置換（x）・アウトライン解析の印（o）を Windows 版（公式の sakura.exe v2.4.3）と
+// Mac 版で書き出して比べる。macos/tools/compare-more/make_more.py が作る（手で直さない）。JScript（ES3）で書く。
+var WRAP = [
+//WRAP//
+];
+var SEARCH = [
+//SEARCH//
+];
+var OUTLINE = [
+//OUTLINE//
+];
+var R = [], OUT = "%OUT%", SEP = OUT.indexOf("\\") >= 0 ? "\\" : "/";
+function progress(s) {	// Windows だけ：止まったときにどこまで進んだか分かるように
+	if (typeof ActiveXObject == "undefined") return;
+	try {
+		var f = new ActiveXObject("Scripting.FileSystemObject").OpenTextFile(OUT + SEP + "progress.log", 8, true, -1);
+		f.WriteLine(s);
+		f.Close();
+	} catch (e) {
+	}
+}
+function esc(s) {
+	s = String(s).replace(/\r\n/g, "<CRLF>").replace(/\r/g, "<CR>").replace(/\n/g, "<LF>").replace(/\t/g, "<TAB>").replace(/　/g, "<ZSP>");
+	var o = "", h;
+	for (var i = 0; i < s.length; i++) {
+		var c = s.charCodeAt(i);
+		if (c < 0x20 || c == 0x7F || (c >= 0x80 && c < 0xA0) || (c >= 0xD800 && c < 0xE000) || c == 0xFFFD) { h = c.toString(16).toUpperCase(); while (h.length < 4) h = "0" + h; o += "<U+" + h + ">"; }
+		else o += s.charAt(i);
+	}
+	return o;
+}
+function docText() {
+	var n = Editor.GetLineCount(0), a = [];
+	for (var i = 1; i <= n; i++) a.push(Editor.GetLineStr(i));
+	return a.join("");
+}
+function setText(type, text) {
+	Editor.CancelMode();
+	if (!Editor.IsInsMode()) Editor.ChgmodINS();
+	Editor.ChangeType(type);
+	Editor.SelectAll();
+	Editor.Delete();
+	if (text != "") Editor.InsText(text);
+	Editor.GoFileTop();
+	Editor.CancelMode();
+}
+var U = Editor.GetDefaultCharLength();
+// 半角 1 文字の幅で割った桁（1 始まり）。半端な幅（改行など）は「+」だけ付ける（幅の画素はフォントで違う）
+function column(x) { var c = Math.floor((x - 1) / U); return (c + 1) + ((x - 1) % U ? "+" : ""); }
+function sel() {
+	var t = Editor.IsTextSelected();
+	return t == 0 ? "-" : Editor.GetSelectLineFrom() + ":" + column(Editor.GetSelectColumnFrom()) + "-" + Editor.GetSelectLineTo() + ":" + column(Editor.GetSelectColumnTo());
+}
+// 論理の位置（y 行 x 文字目）のレイアウトの桁
+function layoutColumn(y, x) {
+	Editor.MoveCursor(y, x, 0);
+	Editor.BeginSelect();
+	var c = column(Editor.GetSelectColumnFrom());
+	Editor.CancelMode();
+	return c;
+}
+Editor.SetDrawSwitch(0);
+var i, j, k, line, n, m, y, x, rows, last;
+progress("wrap");
+for (i = 0; i < WRAP.length; i++) {
+	line = "w" + i + ".t" + WRAP[i][0] + "." + WRAP[i][1] + "=";
+	try {
+		setText(WRAP[i][0], WRAP[i][2]);
+		Editor.ChangeWrapColumn(WRAP[i][1]);
+		n = Editor.GetLineCount(0);
+		for (j = 1; j <= n; j++) {
+			m = String(Editor.GetLineStr(j)).replace(/[\r\n]+$/, "").length;
+			rows = [];
+			last = -1;
+			for (k = 1; k <= m + 1; k++) {
+				y = Editor.LogicToLayoutLineNum(j, k);
+				if (y != last) { rows.push(y + "@" + k + "/" + layoutColumn(j, k)); last = y; }
+			}
+			line += "[" + rows.join(" ") + " ~" + layoutColumn(j, m + 1) + "]";
+		}
+	} catch (e) {
+		line += "error " + e.message;
+	}
+	R.push(line);
+}
+Editor.ChangeWrapColumn(10240);
+progress("search");
+for (i = 0; i < SEARCH.length; i++) {
+	line = "x" + i + "=";
+	try {
+		setText(3, SEARCH[i][0]);
+		for (j = 0; j < SEARCH[i][5]; j++) { Editor.SearchNext(SEARCH[i][1], SEARCH[i][2]); line += sel() + " "; }
+		Editor.CancelMode();
+		Editor.GoFileEnd();
+		line += "| ";
+		for (j = 0; j < SEARCH[i][5]; j++) { Editor.SearchPrev(SEARCH[i][1], SEARCH[i][2]); line += sel() + " "; }
+		Editor.CancelMode();
+		Editor.GoFileTop();
+		Editor.ReplaceAll(SEARCH[i][1], SEARCH[i][3], SEARCH[i][2] | SEARCH[i][4]);
+		line += "| " + Editor.ExpandParameter("$y") + ":" + Editor.ExpandParameter("$x") + " " + esc(docText());
+	} catch (e) {
+		line += "error " + e.message;
+	}
+	R.push(line);
+}
+Editor.SearchClearMark();
+progress("outline");
+for (i = 0; i < OUTLINE.length; i++) {
+	line = "o" + i + ".t" + OUTLINE[i][0] + "=";
+	try {
+		setText(OUTLINE[i][0], OUTLINE[i][1]);
+		Editor.ChangeType(OUTLINE[i][0] == 15 ? 2 : 15);	// 別のタイプで一度解析してから（同じ種類のままだと解析し直さない）
+		Editor.Outline(0);
+		Editor.ChangeType(OUTLINE[i][0]);
+		Editor.Outline(0);
+		n = Editor.GetLineCount(0);
+		rows = [];
+		for (j = 1; j <= n; j++) if (Editor.GetLineAttribute(j, 4) == 1) rows.push(j);
+		line += rows.length + ":" + rows.join(",");
+	} catch (e) {
+		line += "error " + e.message;
+	}
+	R.push(line);
+}
+progress("end");
+Editor.CancelMode();
+Editor.ChangeType(2);
+Editor.ChangeWrapColumn(10240);
+Editor.SelectAll();
+Editor.Delete();
+Editor.SetDrawSwitch(1);
+Editor.InsText(R.join("\r\n"));
