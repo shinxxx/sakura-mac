@@ -2,7 +2,7 @@
 """でたらめな入力の対照マクロ（WindowsCompareX_<番号>.js）を作る：折り返し（w）・検索と置換（x）・アウトライン解析の印（o）。
 使い方: make_more.py <出力フォルダー> <始めの種> <数> [倍率=1]
 種ごとにタイプ別設定（禁則・英文ワードラップ・ぶら下げ・折り返し行インデント・TAB 幅・TSV モード）も変える（頭の「// SAKURA-INI:」）。"""
-import os, random, re, sys
+import os, random, re, sys, unicodedata
 out, first, n = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); scale = float(sys.argv[4]) if len(sys.argv) > 4 else 1
 ROOT = os.environ.get('SAKURA_ROOT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
 raw = open(os.path.join(ROOT, 'macos/tools/compare69/windows-default.ini'), 'rb').read(); ini = raw.decode('utf-16' if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8-sig').replace('\r\n', '\n')
@@ -32,6 +32,18 @@ def wraptext(r):
             else: l += r.choice(["-", "'", '"', '/', '--', "don't", 'http://a.b/c', '1,234.5', '…', '―', '～', 'é', '○', '①', 'x-y', 'a.b'])
         lines.append(l)
     return '\r\n'.join(lines) + ('\r\n' if r.random() < 0.4 else '')
+def width(s): return sum(2 if unicodedata.east_asian_width(c) in 'WFA' else 1 for c in s)
+def tsvtext(r, mode):
+    """TSV・CSV モードの文書と、一番広い列の幅（折り返し桁数が列より狭いと原版は止まらなくなるので、広い桁数を選ぶ）"""
+    d = '\t' if mode == 1 else ','; lines = []; widest = 0
+    for _ in range(r.randint(1, 6)):
+        f = [''.join(r.choice(JA + 'abcdefg0123  ' + ('\t' if mode == 2 and r.random() < 0.1 else '')) for _ in range(r.choice([0, 1, 1, 2, 3, 5, 8]))) for _ in range(r.randint(1, 7))]
+        widest = max([widest] + [width(x) for x in f]); lines.append(d.join(f))
+    return '\r\n'.join(lines) + ('\r\n' if r.random() < 0.4 else ''), widest
+def wrapdoc(r, t, s):
+    mode = int(s[('Types(%d)' % t, 'nInts')].split(',')[11])
+    if mode == 0: return t + 1, r.choice([10, 11, 12, 13, 16, 20, 24, 30, 40, 60]), wraptext(r)
+    d, w = tsvtext(r, mode); return t + 1, max(w + 8, r.choice([20, 24, 30, 40, 60, 80])), d
 def wrapsettings(r, t):
     v = NINTS[t].split(','); v[3] = str(r.choice([4, 4, 8, 2, 3])); v[9] = str(r.randint(0, 1)); v[11] = str(r.choice([0, 0, 0, 1, 2])); s = {'nInts': ','.join(v)}
     for k in ('bKinsokuHead', 'bKinsokuTail', 'bKinsokuRet', 'bKinsokuKuto', 'bKinsokuHide'):
@@ -140,7 +152,7 @@ here = os.path.dirname(os.path.abspath(__file__)); template = open(os.path.join(
 for seed in range(first, first + n):
     r = random.Random(seed * 104729); s = {}
     for t in range(6): s.update({('Types(%d)' % t, k): v for k, v in wrapsettings(r, t).items()})
-    W = [(t + 1, r.choice([10, 11, 12, 13, 16, 20, 24, 30, 40, 60]), wraptext(r)) for t in range(6) for _ in range(int(20 * scale))]
+    W = [wrapdoc(r, t, s) for t in range(6) for _ in range(int(20 * scale))]
     X = [searchcase(r) for _ in range(int(150 * scale))]; O = [(t, outlinedoc(r, k)) for t, k in TYPE for _ in range(int(3 * scale))]
     head = ''.join('// SAKURA-INI: %s\t%s\t%s\n' % (a, b, v) for (a, b), v in sorted(s.items()))
     body = template.replace('//WRAP//', ',\n'.join('\t[%d, %d, %s]' % (t, w, js(d)) for t, w, d in W)).replace('//SEARCH//', ',\n'.join('\t[%s, %s, %d, %s, %d, %d]' % (js(d), js(k), o, js(p), q, u) for d, k, o, p, q, u in X)).replace('//OUTLINE//', ',\n'.join('\t[%d, %s]' % (t, js(d)) for t, d in O))

@@ -79,4 +79,4 @@ jobs:
             random-windows/*.txt
             random-windows/macros/*/*.txt
             random-windows/macros/*/*.png
-            random-windows/macros/*/progress.log
+            random-windows/macros/*/*.log

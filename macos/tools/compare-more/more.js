@@ -16,7 +16,9 @@ var OUTLINE = [
 var R = [], OUT = "%OUT%", SEP = OUT.indexOf("\\") >= 0 ? "\\" : "/";
 // Windows だけ：1 件ごとに進み具合（progress.log）と結果（results.log）を書く。原版が途中で落ちる（「実行に失敗しました」）ことがあるので、
 // やり直したときは済んだ分を読み込んで続きから始め、落ちた 1 件は CRASH と書いて飛ばす
-var FSO = typeof ActiveXObject == "undefined" ? null : new ActiveXObject("Scripting.FileSystemObject"), DONE = {}, LOG = OUT + SEP + "results.log", PROG = OUT + SEP + "progress.log";
+var FSO = null;
+try { FSO = new ActiveXObject("Scripting.FileSystemObject"); } catch (e) {}
+var DONE = {}, LOG = OUT + SEP + "results.log", PROG = OUT + SEP + "progress.log";
 function append(path, s) {
 	var f = FSO.OpenTextFile(path, 8, true, -1);
 	f.WriteLine(s);
@@ -91,7 +93,9 @@ for (i = 0; i < WRAP.length; i++) {
 	if (!begin("w" + i)) continue;
 	line = "w" + i + ".t" + WRAP[i][0] + "." + WRAP[i][1] + "=";
 	try {
-		setText(WRAP[i][0], WRAP[i][2]);
+		Editor.ChangeWrapColumn(10240);
+		setText(17, WRAP[i][2]);
+		Editor.ChangeType(WRAP[i][0]);	// 原版は TSV モードの列の幅をタイプを変えたとき（とファイルを開いたとき）だけ計算する
 		Editor.ChangeWrapColumn(WRAP[i][1]);
 		n = Editor.GetLineCount(0);
 		for (j = 1; j <= n; j++) {
@@ -114,7 +118,7 @@ for (i = 0; i < SEARCH.length; i++) {
 	if (!begin("x" + i)) continue;
 	line = "x" + i + "=";
 	try {
-		setText(3, SEARCH[i][0]);
+		setText(17, SEARCH[i][0]);
 		for (j = 0; j < SEARCH[i][5]; j++) { Editor.SearchNext(SEARCH[i][1], SEARCH[i][2]); line += sel() + " "; }
 		Editor.CancelMode();
 		Editor.GoFileEnd();
