@@ -1,0 +1,61 @@
+# 第 8 次の全面重測：でたらめなフォルダーと条件の Grep・Grep置換を Windows 版（公式の sakura.exe v2.4.3）で動かして、結果を保存する。
+# Mac 版は手元で動かして比べる（macos/tools/compare-more/README.md）。このブランチに push したときだけ動く。
+name: Grep compare (Windows)
+
+on:
+  push:
+    branches: [claude/project-thread-edsar7]
+    paths:
+      - 'macos/tools/compare-more/grep/**'
+      - '.github/workflows/grep-random-compare.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grep-random-compare-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          New-Item -ItemType Directory -Force -Path grep-windows | Out-Null
+          "$($rel.tagName) $($asset.name)" | Tee-Object grep-windows/sakura-version.txt
+
+      - name: Grep
+        timeout-minutes: 50
+        shell: cmd
+        run: |
+          for /f "delims=" %%i in ('dir /s /b sakura\sakura.exe') do set EXE=%%i
+          python macos\tools\compare-more\grep\make_grep.py data ${{ matrix.part }} 200
+          copy data\sha.txt grep-windows\sha.txt
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File macos\tools\grep\windows-grep.ps1 -SakuraExe "%EXE%" -DataDir data -OutDir grep-windows\result
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grep-windows-${{ matrix.part }}
+          path: |
+            grep-windows/*.txt
+            grep-windows/result/*.txt
