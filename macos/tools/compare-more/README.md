@@ -8,3 +8,4 @@
 - `o`：アウトライン解析。17 のタイプの部品を並べた文書で、関数リストマークの付く行
 
 使い方は `../compare-color/README.md` と同じ（`make_more.py`・`more.js`・`.github/workflows/more-compare.yml`、マクロの名前は `WindowsCompareX_`）。
+原版は途中で落ちることがある（「実行に失敗しました」）。そのときは落ちた 1 件を `CRASH` と書いて、続きからやり直す。

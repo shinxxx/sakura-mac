@@ -19,7 +19,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -43,11 +43,14 @@ jobs:
           "$($rel.tagName) $($asset.name)" | Tee-Object random-windows/sakura-version.txt
 
       - name: Macros
-        timeout-minutes: 80
+        timeout-minutes: 50
         shell: pwsh
         run: |
           $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
           $iniDir = Split-Path $exe
+          $runner = Join-Path $env:RUNNER_TEMP 'run-macro.ps1'
+          $text = [IO.File]::ReadAllText((Resolve-Path macos/tools/macro/windows-macro.ps1).Path).Replace('{ $dialogs += $t }', '{ $dialogs += $t; if ($t -match "失敗しました") { $deadline = Get-Date } }')
+          [IO.File]::WriteAllText($runner, $text, [Text.Encoding]::Unicode)
           $i = 0
           foreach ($f in Get-ChildItem macos/tools/compare-more/macros -Filter '*.js' | Sort-Object Name) {
             if (($i++ % 6) -ne ${{ matrix.part }}) { continue }
@@ -56,12 +59,12 @@ jobs:
             $macro = Join-Path $env:RUNNER_TEMP $f.Name
             Set-Content $macro $src -Encoding utf8 -NoNewline
             $sw = [Diagnostics.Stopwatch]::StartNew()
-            for ($try = 1; $try -le 1; $try++) {
+            # 原版が落ちたら（「実行に失敗しました」）、落ちた 1 件を飛ばして続きから（more.js の results.log）
+            for ($try = 1; $try -le 80 -and $sw.Elapsed.TotalMinutes -lt 20; $try++) {
               Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
               Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
-              python macos/tools/compare73/apply_ini73.py macos/tools/compare69/windows-default.ini $macro (Join-Path $iniDir 'sakura.ini')
-              if ($try -gt 1) { Get-ChildItem $out | Remove-Item -Recurse -Force }
-              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $macro -OutDir $out -Minutes 8 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              python macos/tools/compare73/apply_ini73.py macos/tools/compare69/windows-default.ini $macro (Join-Path $iniDir 'sakura.ini') | Out-Null
+              try { & $runner -SakuraExe $exe -Macro $macro -OutDir $out -Minutes 3 } catch { Write-Host "$($f.BaseName) try ${try}: $_ last=$(Get-Content (Join-Path $out 'progress.log') -Encoding Unicode -Tail 1)" }
               if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
             }
             Write-Host ("MACRO-TIME {0} {1:N1}s" -f $f.BaseName, $sw.Elapsed.TotalSeconds)

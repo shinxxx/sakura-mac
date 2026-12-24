@@ -367,14 +367,36 @@ var OUTLINE = [
 	[17, "# a\r\ne=1\r\n[i]x\r\n  [d]\r\n[]\r\ng]\r\ng]\r\ng]\r\n\uFF3Bm\uFF3D\r\n [c]\r\n[[l]]\r\n g]\r\n\uFF3Bm\uFF3D\r\n# a:\r\n[]\r\n[ j ]\r\n"]
 ];
 var R = [], OUT = "%OUT%", SEP = OUT.indexOf("\\") >= 0 ? "\\" : "/";
-function progress(s) {	// Windows だけ：止まったときにどこまで進んだか分かるように
-	if (typeof ActiveXObject == "undefined") return;
-	try {
-		var f = new ActiveXObject("Scripting.FileSystemObject").OpenTextFile(OUT + SEP + "progress.log", 8, true, -1);
-		f.WriteLine(s);
-		f.Close();
-	} catch (e) {
-	}
+// Windows だけ：1 件ごとに進み具合（progress.log）と結果（results.log）を書く。原版が途中で落ちる（「実行に失敗しました」）ことがあるので、
+// やり直したときは済んだ分を読み込んで続きから始め、落ちた 1 件は CRASH と書いて飛ばす
+var FSO = typeof ActiveXObject == "undefined" ? null : new ActiveXObject("Scripting.FileSystemObject"), DONE = {}, LOG = OUT + SEP + "results.log", PROG = OUT + SEP + "progress.log";
+function append(path, s) {
+	var f = FSO.OpenTextFile(path, 8, true, -1);
+	f.WriteLine(s);
+	f.Close();
+}
+function readLines(path) {
+	var a = [];
+	if (!FSO.FileExists(path)) return a;
+	var f = FSO.OpenTextFile(path, 1, false, -1);
+	while (!f.AtEndOfStream) a.push(f.ReadLine());
+	f.Close();
+	return a;
+}
+function begin(key) {
+	if (DONE[key]) return false;
+	if (FSO) append(PROG, key);
+	return true;
+}
+function emit(line) {
+	R.push(line);
+	DONE[/^[a-z]\d+/.exec(line)[0]] = 1;
+	if (FSO) append(LOG, line);
+}
+if (FSO) {
+	var old = readLines(LOG), seen = readLines(PROG);
+	for (var q = 0; q < old.length; q++) if (/^[a-z]\d+/.test(old[q])) { R.push(old[q]); DONE[/^[a-z]\d+/.exec(old[q])[0]] = 1; }
+	if (seen.length > 0 && !DONE[seen[seen.length - 1]]) emit(seen[seen.length - 1] + "=CRASH");
 }
 function esc(s) {
 	s = String(s).replace(/\r\n/g, "<CRLF>").replace(/\r/g, "<CR>").replace(/\n/g, "<LF>").replace(/\t/g, "<TAB>").replace(/　/g, "<ZSP>");
@@ -418,8 +440,8 @@ function layoutColumn(y, x) {
 }
 Editor.SetDrawSwitch(0);
 var i, j, k, line, n, m, y, x, rows, last;
-progress("wrap");
 for (i = 0; i < WRAP.length; i++) {
+	if (!begin("w" + i)) continue;
 	line = "w" + i + ".t" + WRAP[i][0] + "." + WRAP[i][1] + "=";
 	try {
 		setText(WRAP[i][0], WRAP[i][2]);
@@ -438,11 +460,11 @@ for (i = 0; i < WRAP.length; i++) {
 	} catch (e) {
 		line += "error " + e.message;
 	}
-	R.push(line);
+	emit(line);
 }
 Editor.ChangeWrapColumn(10240);
-progress("search");
 for (i = 0; i < SEARCH.length; i++) {
+	if (!begin("x" + i)) continue;
 	line = "x" + i + "=";
 	try {
 		setText(3, SEARCH[i][0]);
@@ -458,11 +480,11 @@ for (i = 0; i < SEARCH.length; i++) {
 	} catch (e) {
 		line += "error " + e.message;
 	}
-	R.push(line);
+	emit(line);
 }
 Editor.SearchClearMark();
-progress("outline");
 for (i = 0; i < OUTLINE.length; i++) {
+	if (!begin("o" + i)) continue;
 	line = "o" + i + ".t" + OUTLINE[i][0] + "=";
 	try {
 		setText(OUTLINE[i][0], OUTLINE[i][1]);
@@ -477,9 +499,8 @@ for (i = 0; i < OUTLINE.length; i++) {
 	} catch (e) {
 		line += "error " + e.message;
 	}
-	R.push(line);
+	emit(line);
 }
-progress("end");
 Editor.CancelMode();
 Editor.ChangeType(2);
 Editor.ChangeWrapColumn(10240);
