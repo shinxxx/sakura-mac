@@ -16,7 +16,7 @@ def rd(f):
 for i, g in enumerate(G):
     name = 'WindowsCompareK_%03d' % (i + 1); e = ''
     if mac:
-        e = ''.join('\t"%s": %s,\n' % m.groups() for m in (re.match(r'([\w+]+\.\d+)=(\d+)$', l) for l in rd('%s/macros/%s/%s.txt' % (mac, name, name))) if m) + '\t"__on": 1'
+        e = ''.join('\t"%s": %s,\n' % m.groups() for m in (re.match(r'([\w+.]+\.\d+)=(\d+)$', l) for l in rd('%s/macros/%s/%s.txt' % (mac, name, name))) if m) + '\t"__on": 1'
     c = ',\n'.join('\t["%s", [%s], "%s"]' % (n, ', '.join('["%s", %d]' % tuple(k) for k in ks), b) for n, ks, b in g)
     s = t.replace('//EXPECT//', e).replace('var SEED = 1; //SEED//', 'var SEED = %d;' % seed).replace('//CMDS//', c).replace('//SAVE//\n', '')
     open('%s/%s.js' % (out, name), 'w', encoding='utf-8', newline='\n').write(s)

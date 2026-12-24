@@ -5,6 +5,26 @@
 // 変換の対照（第 8 次の全面重測）：「変換」の命令を、BMP の全部の文字（1 文字ずつ）とでたらめな文字の並びに使って、Windows 版（公式の sakura.exe v2.4.3）と
 // Mac 版の結果を比べる。32 行ごとのハッシュを書き、Mac 版の値（EXPECT）と違うところだけ中身も書く。macos/tools/compare-more/make_convert.py が作る。JScript（ES3）で書く。
 var EXPECT = {
+	"CodeCnvUNICODEtoSJIS.a0.0": 241970478,
+	"CodeCnvUNICODEtoSJIS.a1.0": 4230422964,
+	"CodeCnvUNICODEtoSJIS.a2.0": 1438290707,
+	"CodeCnvUNICODEtoSJIS.a3.0": 3065224673,
+	"CodeCnvUNICODEtoSJIS.a4.0": 1926037958,
+	"CodeCnvUNICODEtoSJIS.a5.0": 3075149547,
+	"CodeCnvUNICODEtoSJIS.a6.0": 1915019312,
+	"CodeCnvUNICODEtoSJIS.a7.0": 1938945630,
+	"CodeCnvUNICODEtoSJIS.a8.0": 3336936098,
+	"CodeCnvUNICODEtoSJIS.a9.0": 1553470203,
+	"CodeCnvUNICODEtoSJIS.a10.0": 4230422964,
+	"CodeCnvUNICODEtoSJIS.a11.0": 4230422964,
+	"CodeCnvUNICODEtoSJIS.a12.0": 4230422964,
+	"CodeCnvUNICODEtoSJIS.a13.0": 4241323831,
+	"CodeCnvUNICODEtoSJIS.a14.0": 3647144506,
+	"CodeCnvUNICODEtoSJIS.a15.0": 2732416500,
+	"CodeCnvUNICODEtoSJIS.b0.0": 1185787776,
+	"CodeCnvUNICODEtoSJIS.b1.0": 2570627510,
+	"CodeCnvUNICODEtoSJIS.b2.0": 3313331848,
+	"CodeCnvUNICODEtoSJIS.s0.0": 2769059651,
 	"__on": 1
 };
 var SEED = 1;
