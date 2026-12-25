@@ -75,6 +75,8 @@ final class CloseLeftovers: NSObject, XCTestObservation {
     /// RELRUN_EXTRA=2：最初のテストのあと、無題の窓口を 2 つ開いて、そのまま残りを動かす（ほかの窓口があるときだけ出る問題を探す）
     var kept: [NSDocument] = [], wanted = Int(ProcessInfo.processInfo.environment["RELRUN_EXTRA"] ?? "") ?? 0
     func openOthers() {
+        // 核心ライブラリがまだ始まっていないうちは文書を作れない（ECDocument の new が nil を返す）：次のテストのあとで
+        guard wanted > 0, let core = NSClassFromString("ECDocument") as AnyObject?, core.perform(NSSelectorFromString("new"))?.takeRetainedValue() != nil else { return }
         while wanted > 0 { wanted -= 1; if let d = try? NSDocumentController.shared.openUntitledDocumentAndDisplay(true) { kept.append(d) } else { print("！無題の窓口が開かない") } }
     }
 }
