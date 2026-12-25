@@ -52,7 +52,7 @@ case "$1" in
             h="$W/bundle-home-$K-$i"; rm -rf "$h"; mkdir -p "$h/t"; log="$W/bundle-$K$([ "$n" = 1 ] || echo "-$i").log"
             app="$HOST"
             # 番号（Bundle ID）が同じだと、フォントの設定（UserDefaults）を同時に動くものどうしで変え合ってしまう：
-            # 版（$K）と何番目かで別の番号にする（12/26：メモリー検査版とスレッド検査版を同時に動かしたら、行の高さが途中で変わって分割のテストが落ちた）
+            # 版（${K}）と何番目かで別の番号にする（12/26：メモリー検査版とスレッド検査版を同時に動かしたら、行の高さが途中で変わって分割のテストが落ちた）
             if [ "$n" -gt 1 ]; then
                 app="$h/$(basename "$HOST")"; cp -Rc "$HOST" "$app"
                 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.hanagumo.texteditor.autotest.bundle.$K$i" "$app/Contents/Info.plist"
