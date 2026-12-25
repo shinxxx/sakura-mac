@@ -261,11 +261,12 @@ void SetTree(const CFuncInfoArr& arr, TreeBuilder& tree, bool tagjump, Text& cli
 		/*	親子関係をチェック
 			※2段階深くなることは考慮していない（原版）。まだ設定していない段はルートにする
 		*/
-		if (nStackPointer != pcFuncInfo->m_nDepth) {
-			if (int(parentStack.size()) <= pcFuncInfo->m_nDepth + 1) {
-				parentStack.resize(pcFuncInfo->m_nDepth + 4, 0);
+		const int nDepth = std::max(0, pcFuncInfo->m_nDepth);	// 負の階層はルートにする（配列の前を読み書きしない）
+		if (nStackPointer != nDepth) {
+			if (int(parentStack.size()) <= nDepth + 1) {
+				parentStack.resize(nDepth + 4, 0);
 			}
-			nStackPointer = pcFuncInfo->m_nDepth;
+			nStackPointer = nDepth;
 		}
 		const int hItem = tree.Insert(parentStack[nStackPointer],
 			LabelText(pcFuncInfo->m_cmemFuncName.GetStringPtr()), i, i);

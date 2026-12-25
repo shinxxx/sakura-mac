@@ -93,7 +93,7 @@ SplitPath Split(const Text& path)
 	return r;
 }
 
-fs::path ToPath(const Text& s) { return fs::path(s); }
+fs::path ToPath(const Text& s) { return sakura::wstring_to_path(s); }
 
 bool Exists(const Text& path)
 {
@@ -159,7 +159,7 @@ Text BackupFolder(const CommonSetting_Backup& setting, const Text& targetDir)
 		folder = targetDir + folder;
 	}
 	if (!folder.empty()) {
-		folder = ToPath(folder).lexically_normal().u16string();
+		folder = sakura::path_to_wstring(ToPath(folder).lexically_normal());
 	}
 	if (folder.empty() || folder.back() != u'/') folder += u'/';
 	return folder;

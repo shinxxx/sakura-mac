@@ -40,6 +40,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -51,7 +52,9 @@
 #include <thread>
 #include <vector>
 
+#include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #include <unistd.h>
 
 using namespace sakura::core;
@@ -1067,7 +1070,7 @@ TEST_F(GrepCommandLineTest, ReplaceWriteOpenError)
 	置換: 元のファイルを消せないと、結果にメッセージを出し、元のファイルは変わらない
 	（原版は共有読み取りで開いたファイル。Mac 版は変更不可(chflags uchg)のファイル）
 
-	【現状の制限】書き出した .skrnew は消されずに残る。
+	原版は書き出した .skrnew が残る。Mac 版は消す（第 8 次全面重测 C20）。
 */
 TEST_F(GrepCommandLineTest, ReplaceLockedFile)
 {
@@ -1077,13 +1080,13 @@ TEST_F(GrepCommandLineTest, ReplaceLockedFile)
 
 	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_DELETE)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(u"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
-	EXPECT_THAT(folder.ReadFile(u"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));	// 【現状の制限】
+	EXPECT_THAT(folder.Exists(u"a.txt.skrnew"), IsFalse());
 }
 
 /*!
 	置換 + O(バックアップ): 元のファイルを .skrold に移せないと、結果にメッセージを出し、元のファイルは変わらない
 
-	【現状の制限】書き出した .skrnew は消されずに残る。
+	原版は書き出した .skrnew が残る。Mac 版は消す（第 8 次全面重测 C20）。
 */
 TEST_F(GrepCommandLineTest, ReplaceLockedFileWithBackup)
 {
@@ -1095,7 +1098,128 @@ TEST_F(GrepCommandLineTest, ReplaceLockedFileWithBackup)
 	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(u"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
 	EXPECT_THAT(folder.Exists(u"a.txt.skrold"), IsFalse());
-	EXPECT_THAT(folder.Exists(u"a.txt.skrnew"), IsTrue());	// 【現状の制限】
+	EXPECT_THAT(folder.Exists(u"a.txt.skrnew"), IsFalse());
+}
+
+/*!
+	置換しても、Mac のファイルの属性はそのまま（第 8 次全面重测 C20）：実行の許可、自分だけが読める許可、
+	Finder のタグなどの付加情報、作成日、シンボリックリンク、ハードリンク。
+	原版は元のファイルを消して新しいファイルに入れ替えるので、これらがなくなる。
+*/
+TEST_F(GrepCommandLineTest, ReplaceKeepsAttributes)
+{
+	for (const auto opt : { u"X", u"XO" }) {
+		SCOPED_TRACE(U8(opt));
+		const bool backup = Text(opt) == u"XO";
+		const std::string body = "HIT 1\nother\n";
+		folder.AddFile(u"run.sh", body);
+		folder.AddFile(u"secret.txt", body);
+		folder.AddFile(u"tagged.txt", body);
+		folder.AddFile(u"real/target.txt", body);
+		folder.AddFile(u"hard1.txt", body);
+		const fs::path base = folder.Path().fs();
+		std::error_code ec;
+		fs::remove(base / "link.txt", ec);
+		fs::remove(base / "other" / "hard2.dat", ec);
+		fs::create_symlink("real/target.txt", base / "link.txt");
+		fs::create_directories(base / "other");
+		fs::create_hard_link(base / "hard1.txt", base / "other" / "hard2.dat");
+		ASSERT_THAT(::chmod((base / "run.sh").c_str(), 0755), Eq(0));
+		ASSERT_THAT(::chmod((base / "secret.txt").c_str(), 0600), Eq(0));
+		const std::string tag = "bplist00 tag";
+		ASSERT_THAT(::setxattr((base / "tagged.txt").c_str(), "com.apple.metadata:_kMDItemUserTags", tag.data(), tag.size(), 0, 0), Eq(0));
+		struct stat before {};
+		ASSERT_THAT(::stat((base / "tagged.txt").c_str(), &before), Eq(0));
+
+		ResetDocument();
+		EXPECT_THAT(Grep(u"HIT", u"*.sh;*.txt", opt, { .replace = u"REPLACED" }), Eq(5u));
+
+		const std::string after = "REPLACED 1\nother\n";
+		const auto mode = [&](const char* name) {
+			struct stat st {};
+			EXPECT_THAT(::lstat((base / name).c_str(), &st), Eq(0));
+			return st.st_mode;
+		};
+		EXPECT_THAT(folder.ReadFile(u"run.sh"), Eq(after));
+		EXPECT_THAT(mode("run.sh") & 07777, Eq(0755));
+		EXPECT_THAT(folder.ReadFile(u"secret.txt"), Eq(after));
+		EXPECT_THAT(mode("secret.txt") & 07777, Eq(0600));
+		EXPECT_THAT(folder.ReadFile(u"tagged.txt"), Eq(after));
+		char value[64] = {};
+		EXPECT_THAT(::getxattr((base / "tagged.txt").c_str(), "com.apple.metadata:_kMDItemUserTags", value, sizeof(value), 0, 0), Eq(ssize_t(tag.size())));
+		EXPECT_THAT(std::string(value, tag.size()), Eq(tag));
+		struct stat now {};
+		ASSERT_THAT(::stat((base / "tagged.txt").c_str(), &now), Eq(0));
+		EXPECT_THAT(now.st_birthtimespec.tv_sec, Eq(before.st_birthtimespec.tv_sec));
+		EXPECT_THAT(now.st_birthtimespec.tv_nsec, Eq(before.st_birthtimespec.tv_nsec));
+		EXPECT_THAT(S_ISLNK(mode("link.txt")), IsTrue()) << "リンクはリンクのまま";
+		EXPECT_THAT(folder.ReadFile(u"real/target.txt"), Eq(after)) << "リンクの先が変わる";
+		EXPECT_THAT(folder.ReadFile(u"other/hard2.dat"), Eq(after)) << "ハードリンクは切れない";
+
+		for (const auto name : { u"run.sh", u"secret.txt", u"tagged.txt", u"link.txt", u"hard1.txt" }) {
+			EXPECT_THAT(folder.Exists(Text(name) + u".skrnew"), IsFalse()) << U8(name);
+			ASSERT_THAT(folder.Exists(Text(name) + u".skrold"), Eq(backup)) << U8(name);
+			if (backup) {
+				EXPECT_THAT(folder.ReadFile(Text(name) + u".skrold"), Eq(body)) << U8(name);
+			}
+		}
+		if (backup) {
+			EXPECT_THAT(mode("secret.txt.skrold") & 07777, Eq(0600)) << "バックアップも自分だけが読める";
+		}
+	}
+}
+
+//! 置換して短くなった・長くなった・空になったファイルの中身と大きさ
+TEST_F(GrepCommandLineTest, ReplaceShorterLongerAndEmpty)
+{
+	std::string longBody;
+	for (int i = 0; i < 20000; ++i) longBody += "HIT\n";
+	folder.AddFile(u"short.txt", longBody);
+	EXPECT_THAT(Grep(u"HIT", u"short.txt", u"X", { .replace = u"x" }), Eq(20000u));
+	std::string expected;
+	for (int i = 0; i < 20000; ++i) expected += "x\n";
+	EXPECT_THAT(folder.ReadFile(u"short.txt") == expected, IsTrue());
+	EXPECT_THAT(Grep(u"x", u"short.txt", u"X", { .replace = u"longer than before" }), Eq(20000u));
+	EXPECT_THAT(folder.ReadFile(u"short.txt").size(), Eq(size_t(20000 * 19)));
+	folder.AddFile(u"empty.txt", "HIT");
+	EXPECT_THAT(Grep(u"HIT", u"empty.txt", u"X", { .replace = u"" }), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(u"empty.txt"), Eq(""));
+}
+
+//! 置換 + O(バックアップ): 読み取り専用のファイルも置換する（原版は名前を変えるだけなので書き換わる）。読み取り専用のまま
+TEST_F(GrepCommandLineTest, ReplaceReadOnlyFileWithBackup)
+{
+	folder.AddFile(u"ro.txt", "HIT\r\n", FILE_ATTRIBUTE_READONLY);
+	EXPECT_THAT(Grep(u"HIT", u"ro.txt", u"XO", { .replace = u"REP" }), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(u"ro.txt"), Eq("REP\r\n"));
+	EXPECT_THAT(folder.ReadFile(u"ro.txt.skrold"), Eq("HIT\r\n"));
+	struct stat st {};
+	ASSERT_THAT(::stat((folder.Path().fs() / "ro.txt").c_str(), &st), Eq(0));
+	EXPECT_THAT(st.st_mode & 0222, Eq(0));
+}
+
+//! 置換: 書いている途中でディスクの空きがなくなったら、結果にメッセージを出し、元のファイルは変わらない
+TEST_F(GrepCommandLineTest, ReplaceWhenTheDiskIsFull)
+{
+	std::string body;
+	for (int i = 0; i < 5000; ++i) body += "HIT\r\n";
+	for (const size_t limitBytes : { size_t(1000), size_t(30000) }) {	// 小さい（閉じるときに失敗）・大きい（書いている途中で失敗）
+		SCOPED_TRACE(limitBytes);
+		folder.AddFile(u"big.txt", body);
+		ResetDocument();
+		struct rlimit old {};
+		::getrlimit(RLIMIT_FSIZE, &old);
+		struct rlimit limit = old;
+		limit.rlim_cur = limitBytes;
+		const auto handler = std::signal(SIGXFSZ, SIG_IGN);
+		::setrlimit(RLIMIT_FSIZE, &limit);
+		EXPECT_NO_THROW(Grep(u"HIT", u"big.txt", u"X", { .replace = u"REPLACED" }));
+		::setrlimit(RLIMIT_FSIZE, &old);
+		std::signal(SIGXFSZ, handler);
+		EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEWRITE)), IsTrue());
+		EXPECT_THAT(folder.ReadFile(u"big.txt") == body, IsTrue());
+		EXPECT_THAT(folder.Exists(u"big.txt.skrnew"), IsFalse());
+	}
 }
 
 //! Grep は隠し・読み取り専用のファイルも検索する（Mac 版にシステム属性は無い）

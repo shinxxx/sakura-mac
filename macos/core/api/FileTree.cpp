@@ -107,9 +107,9 @@ bool UseTypeSetting()
 Text AbsolutePath(const Text& path, const Text& baseFolder)
 {
 	namespace fs = std::filesystem;
-	fs::path p{ path };
+	fs::path p = sakura::wstring_to_path(path);
 	if (_IS_REL_PATH(path.c_str())) {
-		p = fs::path{ baseFolder.empty() ? Text(LTEXT("/")) : baseFolder } / p;
+		p = sakura::wstring_to_path(baseFolder.empty() ? Text(LTEXT("/")) : baseFolder) / p;
 	}
 	Text result = sakura::path_to_wstring(p.lexically_normal());
 	while (1 < result.size() && result.back() == LCHAR('/')) result.pop_back();
@@ -136,9 +136,9 @@ FileTreeSetting LoadFileTreeSetting(std::int32_t typeIndex, const Text& folder)
 		// 各フォルダーのプロジェクトファイル読み込み（原版：当前文件夹开始往上到根，CDlgTagJumpList::DirUp）
 		namespace fs = std::filesystem;
 		const Text name = common.m_sFileTreeDefIniName.c_str();
-		fs::path dir{ AbsolutePath(folder.empty() ? Text(LTEXT(".")) : folder, folder) };
+		fs::path dir = sakura::wstring_to_path(AbsolutePath(folder.empty() ? Text(LTEXT(".")) : folder, folder));
 		while (!name.empty()) {
-			const Text ini = sakura::path_to_wstring(dir / fs::path{ name });
+			const Text ini = sakura::path_to_wstring(dir / sakura::wstring_to_path(name));
 			if (ReadFileTreeIni(ini, data.items)) {
 				data.loadedFrom = FileTreeSettingFrom::File;
 				data.iniFolder = sakura::path_to_wstring(dir);

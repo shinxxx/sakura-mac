@@ -314,9 +314,9 @@ TEST_F(MacOutlineTest, RuleFileMissing)
 
 TEST_F(MacOutlineTest, RuleFileNotShiftJis)
 {
-	// BOM のない UTF-8 のルールファイル（Shift_JIS として読めない）：例外で止まらず、項目なし
-	const fs::path rule = fs::path(std::getenv("HOME")) / "outline-rule-utf8.rul";
-	std::ofstream(rule, std::ios::binary) << "\xE2\x96\xA0 /// \xE8\xA6\x8B\xE5\x87\xBA\xE3\x81\x97\r\n";
+	// Shift_JIS としても UTF-8 としても読めないルールファイル：例外で止まらず、項目なし
+	const fs::path rule = fs::path(std::getenv("HOME")) / "outline-rule-broken.rul";
+	std::ofstream(rule, std::ios::binary) << "\xFF\xFE\xFF /// \xE8\xA6\x81\r\n";
 	int index = -1;
 	for (const auto& t : TypeSettings()) {
 		if (t.name == u"Rule1") index = t.index;
@@ -328,6 +328,32 @@ TEST_F(MacOutlineTest, RuleFileNotShiftJis)
 	EXPECT_NO_THROW(result = doc->AnalyzeOutline(OutlineType::RuleFile));
 	EXPECT_TRUE(result.items.empty());
 	EXPECT_EQ(u"ルールファイル", result.title);
+	std::error_code ec;
+	fs::remove(rule, ec);
+}
+
+// 第 8 次全面重测 A2：BOM のない UTF-8 のルールファイル（macOS のふつうの形式）も使える
+TEST_F(MacOutlineTest, RuleFileInUtf8WithoutBom)
+{
+	const std::string text = "\xE2\x96\xA0 /// \xE5\xA4\xA7\xE8\xA6\x8B\xE5\x87\xBA\xE3\x81\x97\n\xE2\x97\x8F /// \xE5\xB0\x8F\xE8\xA6\x8B\xE5\x87\xBA\xE3\x81\x97\n";	// 「■ /// 大見出し」「● /// 小見出し」
+	const fs::path rule = fs::path(std::getenv("HOME")) / "outline-rule-utf8.rul";
+	int index = -1;
+	for (const auto& t : TypeSettings()) {
+		if (t.name == u"Rule1") index = t.index;
+	}
+	ASSERT_LE(0, index);
+	auto doc = Document::Create();
+	ASSERT_EQ(Result::Ok, doc->Insert({ 0, 0 }, u"■一\r\n本文\r\n●二\r\n■三\r\n"));
+	std::vector<std::vector<std::pair<Text, int>>> results;
+	for (const std::string bom : { "\xEF\xBB\xBF", "" }) {
+		std::ofstream(rule, std::ios::binary | std::ios::trunc) << bom << text;
+		ASSERT_TRUE(SetCommonSetting(u"Types(" + Num(doc->GetFileInfo().typeIndex) + u")", u"szOutlineRuleFilename", ToText(rule.string())));
+		doc->ApplyTypeSettingChange(doc->GetFileInfo().typeIndex);
+		auto& items = results.emplace_back();
+		for (const auto& item : doc->AnalyzeOutline(OutlineType::RuleFile).items) items.emplace_back(item.name, item.depth);
+	}
+	EXPECT_EQ(3u, results[0].size());
+	EXPECT_EQ(results[0], results[1]) << "BOM がなくても同じ";
 	std::error_code ec;
 	fs::remove(rule, ec);
 }

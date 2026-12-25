@@ -49,6 +49,13 @@ bool Startup();
 */
 void Shutdown(bool saveSettings = true);
 
+/*!
+	App 要结束时（applicationWillTerminate）调用：写出 sakura.ini，但不收拾共通设置（IsStarted 还是 true）。
+	macOS 在这之后才关窗口：停靠的アウトライン消失时正文重新排版、读设置（第 8 次全面重测 A1：以前用 Shutdown 会闪退）。
+	进程马上就结束，不需要收拾。
+*/
+void PrepareForExit(bool saveSettings = true);
+
 //! 是否已经启动
 bool IsStarted();
 

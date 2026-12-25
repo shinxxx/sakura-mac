@@ -559,14 +559,30 @@ inline wstring format(wstring_view fmt, const Args&... args)
 }
 #endif
 
-//! std::filesystem::path → WCHAR の文字列（Windows: path.wstring()、Mac: path.u16string()）
+//! std::filesystem::path → WCHAR の文字列（Windows: path.wstring()、Mac: UTF-8 から。u16string() は不正な列で例外を投げるので使わない）
 inline wstring path_to_wstring(const std::filesystem::path& path)
 {
 #if SAKURA_WCHAR_IS_CHAR16
-	const auto s = path.u16string();
-	return wstring(s.begin(), s.end());
+	return u16::from_utf8<WCHAR>(path.native());
 #else
 	return path.wstring();
+#endif
+}
+
+/*!
+ * @brief WCHAR の文字列 → std::filesystem::path（例外を投げない）
+ *
+ * Mac の std::filesystem::path は UTF-8 なので、WCHAR から直接作ると片方だけのサロゲート
+ * （読めないバイトのある行、_MAX_PATH で字の途中で切れた文字列）で例外を投げる。
+ * ここでは U+FFFD に変えるので、その名前のファイルは見つからないだけになる（Windows と同じ）。
+ * Mac でもビルドするコードでは、WCHAR の文字列から path を作るときは必ずこれを使う。
+ */
+inline std::filesystem::path wstring_to_path(wstring_view s)
+{
+#if SAKURA_WCHAR_IS_CHAR16
+	return std::filesystem::path(u16::to_utf8(s));
+#else
+	return std::filesystem::path(s);
 #endif
 }
 

@@ -233,7 +233,7 @@ Text ProfileDirectory(const Text& name)
 	// 原版 GetProfileDirectory（末尾に区切り）
 	auto dir = GetIniFileName().parent_path();
 	if (*::GetProfileName()) dir = dir.parent_path();
-	dir /= std::filesystem::path(name);
+	dir /= sakura::wstring_to_path(name);
 	dir /= "a.txt";
 	dir.remove_filename();
 	return Text(sakura::path_to_wstring(dir));
@@ -250,7 +250,7 @@ bool IOProfileSettings(ProfileSettings& settings, bool write)
 	} else {
 		prof.SetReadingMode();
 	}
-	const std::filesystem::path iniName(ProfileSettingsFilePath());
+	const auto iniName = sakura::wstring_to_path(ProfileSettingsFilePath());
 	if (!write) {
 		if (!prof.ReadProfile(iniName)) return false;
 	}
@@ -362,7 +362,7 @@ ProfileNameResult RenameProfile(const Text& oldName, const Text& newName, const 
 		if (!IsFileExists(oldDir.c_str(), true)) {
 			// プロファイル名はディレクトリ
 			std::error_code ec;
-			std::filesystem::rename(std::filesystem::path(oldDir), std::filesystem::path(newDir), ec);
+			std::filesystem::rename(sakura::wstring_to_path(oldDir), sakura::wstring_to_path(newDir), ec);
 			if (ec) return ProfileNameResult::RenameFailed;
 		} else if (IsFileExists(newDir.c_str(), true)) {
 			return ProfileNameResult::FileExists;

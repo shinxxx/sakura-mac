@@ -1651,7 +1651,13 @@ std::optional<Document::LineBlock> Document::SortLogicLines(std::int32_t fromLin
 		while (0 < nLen && WCODE::IsLineDelimiter(last[nLen - 1], bExtEol)) {
 			nLen--;
 		}
-		last._SetStringLength(nLen);
+		if (nLen == 0) {
+			// 空行が最後に来た：改行を取ると何もない行になるので、行として書き戻さない（文書は前の行の改行で終わる）。
+			// 原版は書き戻して「中身のない行」が残り、次の操作で落ちる（第 8 次全面重测 A6）
+			repData.pop_back();
+		} else {
+			last._SetStringLength(nLen);
+		}
 	}
 	const CLogicPoint ptFrom(CLogicInt(0), CLogicInt(fromLine));
 	const CLogicPoint ptTo = toLine < d.lines.GetLineCount() ? CLogicPoint(CLogicInt(0), CLogicInt(toLine)) : ToLogic(EndPosition());

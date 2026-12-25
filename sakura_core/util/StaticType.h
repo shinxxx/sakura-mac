@@ -631,7 +631,7 @@ public:
 	 */
 	explicit operator std::filesystem::path() const & noexcept
 	{
-		return str();
+		return sakura::wstring_to_path(str());
 	}
 
 private:

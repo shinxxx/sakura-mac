@@ -56,7 +56,7 @@ public:
 	// フルパス名を取得
 	inline sakura::wstring MakeFullPath(sakura::wstring_view sFileName) const
 	{
-		return sakura::path_to_wstring(std::filesystem::path{ GetDllShareData().m_sHistory.m_szIMPORTFOLDER } / sFileName);
+		return sakura::path_to_wstring(static_cast<std::filesystem::path>(GetDllShareData().m_sHistory.m_szIMPORTFOLDER) / sakura::wstring_to_path(sFileName));
 	}
 	// ファイル名を取得
 	inline sakura::wstring GetFileName() const { return m_sOriginName; }

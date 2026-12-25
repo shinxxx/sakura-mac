@@ -39,7 +39,7 @@ public:
 ImportResult ReadSettingsFile(const Text& path, CDataProfile& profile)
 {
 	if (path.empty()) return ImportResult::ReadFailed;
-	const std::filesystem::path file(path);
+	const auto file = sakura::wstring_to_path(path);
 	std::error_code ec;
 	if (!std::filesystem::is_regular_file(file, ec)) return ImportResult::ReadFailed;
 	profile.SetReadingMode();
@@ -77,7 +77,7 @@ ImportResult ImportSettings(const Text& path)
 	if (!g_settingsImportPending) {
 		CShareData_IO::SaveShareData();
 		if (std::filesystem::exists(iniPath, ec)) {
-			std::filesystem::copy_file(iniPath, std::filesystem::path(SettingsBackupPath()),
+			std::filesystem::copy_file(iniPath, sakura::wstring_to_path(SettingsBackupPath()),
 				std::filesystem::copy_options::overwrite_existing, ec);
 		}
 	}
@@ -100,7 +100,7 @@ bool ResetAllSettings(const Text& backupPath)
 {
 	if (!IsStarted() || g_settingsImportPending || backupPath.empty()) return false;
 	const auto iniPath = GetIniFileName();
-	const std::filesystem::path backup(backupPath);
+	const auto backup = sakura::wstring_to_path(backupPath);
 	std::error_code ec;
 	// 现在的设置（还没写出的改动也算）写出，留一份备份
 	CShareData_IO::SaveShareData();
@@ -548,10 +548,10 @@ TypeSettingFileInfo CheckTypeSettingFile(const Text& path)
 	info.versionDiffers = static_cast<unsigned int>(nStructureVersion) != GetDllShareData().m_vStructureVersion;
 	// 同じフォルダーの *.col（原版 CDlgTypeAscertain::SetData）
 	std::error_code ec;
-	const auto dir = std::filesystem::path(path).parent_path();
+	const auto dir = sakura::wstring_to_path(path).parent_path();
 	for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
 		if (entry.is_regular_file(ec) && entry.path().extension() == ".col") {
-			info.colorFiles.push_back(entry.path().filename().u16string());
+			info.colorFiles.push_back(Text(sakura::path_to_wstring(entry.path().filename())));
 		}
 	}
 	std::sort(info.colorFiles.begin(), info.colorFiles.end());

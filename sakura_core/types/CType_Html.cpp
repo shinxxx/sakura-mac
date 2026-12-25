@@ -236,7 +236,7 @@ void CDocOutline::MakeTopicList_html(CFuncInfoArr* pcFuncInfoArr, bool bXml)
 				if( nLabelType!=LT_INLINE && nLabelType!=LT_IGNORE ){
 					// pの中でブロック要素がきたら、自動的にpを閉じる。 2008.09.07 aroka
 					if( bParaTag ){
-						if( nLabelType==LT_HEADING || nLabelType==LT_PARAGRAPH || nLabelType==LT_BLOCK ){
+						if( (nLabelType==LT_HEADING || nLabelType==LT_PARAGRAPH || nLabelType==LT_BLOCK) && 0 < nDepth ){	// 階層は 0 より小さくしない（<div><p></div><p> など。第 8 次全面重测 A14）
 							nDepth--;
 						}
 					}
@@ -354,6 +354,10 @@ void CDocOutline::MakeTopicList_html(CFuncInfoArr* pcFuncInfoArr, bool bXml)
 						if(_wcsicmp(pszStack[nDepth],szTitle)){
 							nDepth = nDepthOrg;
 						}
+					}
+					// 一番外側の </p> でも段落を閉じたことにする（しないと次のブロック要素で階層が -1 になる。第 8 次全面重测 A14）
+					if( nDepth == 0 && nLabelType==LT_PARAGRAPH ){
+						bParaTag = false;
 					}
 				}else{
 					if( nLabelType==LT_HEADING ){	//	見出しの終わり

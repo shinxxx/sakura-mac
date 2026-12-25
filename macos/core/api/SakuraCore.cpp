@@ -49,7 +49,8 @@ static_assert(static_cast<int>(TabMark::LongArrow) == TABARROW_LONG);
 
 namespace {
 
-std::unique_ptr<CShareData> g_shareData;
+//! 共有データ。プロセスの終わりの静的オブジェクトの破棄では片づけない（Shutdown だけが片づける。PrepareForExit を参照）
+std::unique_ptr<CShareData>& g_shareData = *new std::unique_ptr<CShareData>();
 
 } // namespace
 //! 导入了设置、还没有重新启动（第 35 步）。这时 Shutdown 不写出设置，以免盖掉导入的 sakura.ini
@@ -419,6 +420,15 @@ void SetLayoutFont(const Text& faceName, std::int32_t size)
 
 //! インクリメンタルサーチの MIGEMO（第 44 步。原版 CEditView::m_pcmigemo = CMigemo::getInstance()）
 std::unique_ptr<CMigemo> g_migemo;
+
+void PrepareForExit(bool saveSettings)
+{
+	if (!g_shareData) return;
+	if (saveSettings && !g_settingsImportPending) {
+		CShareData_IO::SaveShareData();
+	}
+	g_migemo.reset();
+}
 
 void Shutdown(bool saveSettings)
 {

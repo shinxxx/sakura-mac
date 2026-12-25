@@ -366,6 +366,11 @@ if(SAKURA_BUILD_TESTS)
   add_executable(sakura_core_api_link_check "${CMAKE_CURRENT_SOURCE_DIR}/tests/core-api-link-check.cpp")
   target_link_libraries(sakura_core_api_link_check PRIVATE sakura_core_api)
   add_test(NAME CoreApiLinkCheck COMMAND sakura_core_api_link_check)
+  if(APPLE)
+    # 第 8 次全面重测 A3：文字 → 路径的转换不能抛出异常（乱码的行上按 F12 会闪退）
+    add_test(NAME NoThrowingPathConversion COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/tests/check-path-conversion.sh"
+             $<TARGET_FILE:sakura_core> $<TARGET_FILE:sakura_core_api>)
+  endif()
   include(GoogleTest)
   gtest_discover_tests(sakura_core_tests DISCOVERY_MODE PRE_TEST)
 endif()
