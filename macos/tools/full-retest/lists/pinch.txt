@@ -1,0 +1,12 @@
+testZ01_ZoomMouse
+testZ02_ZoomBox
+testZ03_ZoomScroll
+testZ04_ZoomHorizontal
+testZ05_ZoomWrap
+testZ06_ZoomSplit
+testZ07_ZoomResidue
+testZ08_ZoomPerWindow
+testZ09_ZoomAndFontSize
+testZ10_ZoomOthers
+testZ11_ZoomAutoScroll
+testZ12_PinchDuringWork

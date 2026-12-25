@@ -1,0 +1,16 @@
+testE01_Window
+testE02_TabBar
+testE02b_TabClose
+testE03_EditFile
+testE04_NameBackup
+testE05_Format
+testE06_MenuMacro
+testE07_TypeScreen
+testE08_TypeColor
+testE09_TypeWindow
+testE10_TypeAssist
+testE11_Again
+testE12_Covered
+testE13_Rest
+testE12b_CoveredRest
+testE14_ControlCodes

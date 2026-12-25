@@ -8,3 +8,5 @@
 Mac 版：`make_files.py` の出力を `MacroSamples/compare64-data/rand<番号>` に、`%SEED%` を番号（3 桁）に換えた `files.js` を
 `MacroSamples/WindowsCompareY_<番号>.js` に置いて、`Step64DumpTests.testMacros`（`SAKURA_STEP64_MACROS=WindowsCompareY_`）を動かす。
 UTF-7 を指定して開くのは、v2.4.3 がときどき止まる（第 65 步）ので除く。
+
+結果は `compare_files.py` で比べる（`DATA=<make_files.py の出力>`、今のフォルダーに `win/`・`mac/`）。UTF-16 で最後の 1 バイトが余り、それが 1 行になるファイルだけは違う（原版は捨てる、Mac 版は残して警告を出す）。

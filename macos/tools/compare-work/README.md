@@ -10,3 +10,5 @@
 
 - Windows 版：`.github/workflows/work-compare.yml`（公式の sakura.exe v2.4.3）。このブランチに push すると動く。
 - Mac 版：`Step64DumpTests.testMacros`（`SAKURA_STEP64_DUMP=1`）と同じ仕組み。マクロの中の `%SEP%` は `/` にしておく。
+- 結果は `compare_typing.py`・`compare_jump.py`・`compare_backup.py <windows の macros/> <mac の macros/>` で比べる。
+  Mac 版のタグジャンプは文書を開くのを待つ必要があるので、`macos/tools/full-retest/probes/app/jumprun.swift` で動かす。

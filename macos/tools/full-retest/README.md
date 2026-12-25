@@ -24,6 +24,7 @@ macos/tools/full-retest/run-full-retest.sh --report-only      # 只出清单和�
 - 打印测试可能弹出系统的「查找本地网络中的设备」提示。确认是测试版的提示时，自动按「不允许」（不会按「允许」）。
 - `FULL_RETEST_DIR=<结果文件夹>`：`--resume`・`--report-only` 时指定接着哪一次。用那次自己的数据副本（`data/`），不会和后来跑过的别的测试混在一起。
 - `--tests` 也可以写「类/测试」（例如 `Retest7FixUITests/testXxx`），后面加 `@2` 可以重复跑。
+- `FULL_RETEST_CONFIG=Release`：用正式版的编译方式跑（用户用的就是这种；第 8 次有 2 个闪退只在正式版里出现）。builtin 组总是 Debug。
 
 ### 分组（`lists/`，顺序在 `order.txt`）
 
@@ -37,13 +38,16 @@ macos/tools/full-retest/run-full-retest.sh --report-only      # 只出清单和�
 | system | 编码、另存、大文件、外部修改、自动保存、备份、打印成 PDF、深色、标签、最近文件、重启 | 0.9 小时 |
 
 `--groups suspects`（第 7 次全面重测时，看代码找出的可疑点的实测，大约 1〜2 小时）不在上面的「全部」里，要单独指定。多数项目只记下实际情况（结果是「?」），要看记录和截图判断。
+第 8 次加的 `suspects8`（可疑清单 S101〜，约 1.5 小时）、`pinch`（捏合放大和其他功能的配合，约 20 分钟）、`effect`（改了设定以后是不是真的起作用，约 40 分钟）也要单独指定。
 testT16（磁盘写满）和 testT22 的 S20 要先准备，没准备时自动跳过并写进记录：
 
 ```bash
 hdiutil create -size 1m -fs HFS+ -volname S7SMALL /tmp/s7small.dmg && hdiutil attach -nobrowse /tmp/s7small.dmg
 yes 0123456789abcdefghijklmnop | head -c 280000 > /Volumes/S7SMALL/s7full.txt
 mkdir -p /private/tmp/s7new
+mkdir -p /tmp/s8ro && echo readme > /tmp/s8ro/readme.txt && hdiutil create -ov -srcfolder /tmp/s8ro -volname S8RO -fs HFS+ -format UDRO /tmp/s8ro.dmg && hdiutil attach -nobrowse -readonly /tmp/s8ro.dmg
 # 测完：hdiutil detach /Volumes/S7SMALL; rm -r /tmp/s7small.dmg /private/tmp/s7new
+#       hdiutil detach /Volumes/S8RO; rm -r /tmp/s8ro /tmp/s8ro.dmg
 ```
 
 时间是第 6 次实测的（每组各个测试最后一次的用时之和）。第 6 次连同之前的基线（`run-tests.sh` 全部，约 1.3 小时）、出问题后的重跑和补测，一共用了约 21 小时，安排时按一天算。
@@ -54,9 +58,34 @@ mkdir -p /private/tmp/s7new
 - `new6.swift`：改名 N1、隔离标记 N2、卡顿 N3、上次问题回归 N4。
 - `fix6.swift`：补测（关于窗口、备份的许可面板、卡顿对照组、ファイル 菜单后半、「閉じる」类）。
 - `suspects7.swift`：第 7 次的可疑清单（S 编号）的实测，testT01〜testT36。改好的 bug 也用它确认。
+- `helpers8.swift`：第 8 次加的共用函数（捏合・中键的命令、按控件编号改设定、画面的像素比较）。
+- `suspects8.swift`（分组 `suspects8`）：第 8 次的可疑清单（S101〜S283）的实测，testU01〜testU75（带 b 的是改了方法重测的）。
+- `pinch8.swift`（分组 `pinch`）：捏合放大和其他功能的配合，testZ01〜testZ12。
+- `effect8.swift`（分组 `effect`）：以前没有真正改过的设定，从设定画面改、核对存住、再看是不是真的起作用，testE01〜testE14。
+- `../unit/*.swift`：不用鼠标键盘的测量（App 单元测试）。编译时临时放进 `app/Tests`，编完删掉。跑法 `--tests SakuraMacTests/Round8ProbeTests`，结果在 `unit.tsv`。不想占用鼠标键盘时用 `probes/host.sh`（见下）。
 - `verify6.swift`〜`verify6d.swift`：自动保存、重启后最近文件、範囲選択開始、沙盒版备份（「許可」→ 确认框「はい」）、タブバー、单词两端停・自动缩进。
 
 沙盒相关的测试用一个沙盒签名的副本（bundle ID `com.hanagumo.texteditor.sandboxtest`，环境变量 `SAKURA_SANDBOX_APP`），脚本自动做。
+
+## 不占用鼠标键盘的检查（`probes/`）
+
+第 8 次加的。随机操作、奇怪的输入、内存和线程的检查、控件能不能点到、Tab 键的顺序等，界面测试跑着的时候也能跑。用法和一览见 `probes/README.md`。
+和 Windows 原版的随机对照在 `macos/tools/compare-random`・`compare-more`・`compare-mouse`・`compare-color`・`compare-files`・`compare-work`（各有 README）。
+
+## 改测试时要注意的（踩过的坑）
+
+- **不要用 `typeText` 打日文等 ASCII 以外的字。** XCUITest 会按着 ⌥ 打 16 进制数，连着两次就等于连按两下 ⌥，会叫出 Claude 桌面版的快捷输入窗口，后面的字都打到那里去。用 `typeSample()` 那样从测试专用的剪贴板粘贴。
+- 不要从画面最下面开始拖，也不要拖到那里（会动到用户的 Dock；第 8 次真的把图标拖掉过）。
+- 别的程序（自己写的小 App 等）变成最前面时会抢走键盘，正在打开的菜单就会关掉。菜单自己关掉时，先看系统记录里 WindowServer 的「key thief」。
+- 帮助窗口现在是普通的窗口（能成为主窗口），点过「ヘルプ」以后要用 `closeHelp()` 关掉。`dismiss8()` 不关设定窗口，用 `esc()`。
+- 点下一个菜单以前，等前一个菜单真的关掉。
+- App 里有几个地方（Grep置換 的「クリップボードから貼り付け」等）看的是共用的剪贴板，不是测试专用的那个；用户的剪贴板空着时会出提示「クリップボードに有効なデータがありません！」，那不是 bug（`dialogSweep` 会按 OK 继续）。
+- 用启动参数打开的文件，沙盒里的测试版存不了。先另存到 App 自己的临时文件夹（`containerTmp`），或者从文件面板打开（`openViaPanel`）。
+- Mac 的按键方案里，单独的 Home・End・PageUp・PageDown 不动光标。
+- 设定的逐项检查（`settingsSweep`）会把前面几页改过的设定带到后面，从「ウィンドウ」页打开「ダークモード」以后的画面都是深色的。
+- 结果文件的名字是 NFD（「ダ」是两个字），用名字查找前先换成 NFC。
+- 按了对话框里的「検索」以后会打开结果窗口。以前 `dialogSweep` 会把它当成对话框，后面的「キャンセル」、Esc、Tab、Return 其实都没有测到，却记成「对话框还在」（到第 7 次为止的 Grep・Grep置換）。另外 5 个也有几行没测到：アウトライン解析・ブックマークの一覧・ファイルツリー・バージョン情報（按了标题栏的最小化，窗口收进 Dock）、印刷ページ設定（字体面板挡在前面）。第 8 次改好了：有结果窗口时重新启动再继续，不按最小化・放大，按钮打开的别的窗口先关掉。看到「对话框还在」「被别的窗口挡住」的行，要看截图确认。每种窗口能不能关掉，用 testU75・testU75b・testU75c 直接看。
+- 全屏时屏幕上部的菜单栏是藏起来的，`menu(...)` 点不到。用窗口里的菜单栏：`barMenu(...)`。
 
 ## 结果在哪
 
@@ -66,6 +95,8 @@ mkdir -p /private/tmp/s7new
   - `inventory-menus/dialogs/settings/system/new.tsv`：逐项清单（编号・位置・做了什么・预期・实际・结果・截图）
   - `flags.tsv`、`masked/`：遮好用户名的截图（见下）
 - `data/`：原始截图和逐项记录的副本（含用户名，不上传）。跑测试时写在测试程序的容器里：`~/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6/`（新开始时上次的移到旁边的 `r6.prev-<时间>`，不删）。**平时的界面测试（`run-tests.sh`）会把容器里的 `SakuraMacUITest/` 整个删掉**，所以跑完一定以 `data/` 为准，全面重测进行中也不要同时跑 `run-tests.sh`。
+- `tools/outside-files.py`：沙盒测试（testU59・testU60）用的文件。放在 App 的容器外面（测试程序自己写不了那里），`run-full-retest.sh` 每次先做好，结束时和沙盒副本一起删掉
+- `tools/mover.swift`：testU64・testU65・testU74 用的小程序，在沙盒外面给打开着的文件改名・移动・替换・删除（像 Finder 那样）。界面测试的运行程序自己也在沙盒里，它改名时 App 收不到通知，所以要请这个程序来做。只动测试用的文件夹，`run-full-retest.sh` 会自动编译、启动和结束它
 - 整理用的脚本（`tools/`）：`behmap.py`（菜单逐项行为对照）、`build_inventory.py`（清单和计数；判定规则在脚本里的 OVERRIDE・COVER 表）、`build_new.py`（新加检查的清单）、`cmpmenu.py`（和仓库里保存的 Windows 原版菜单对照）、`sheet.py`（截图拼图：源文件夹 输出文件夹 [前缀]）。
 
 ## 名字的检查（PR 163 以后）
@@ -78,11 +109,12 @@ App 里的名字都应是 Sakura Note：菜单（含「Sakura Note の全終了�
 
 ## 只能手动确认的项目
 
-- 从 Finder 拖文件到窗口、拖到 Dock 图标（测试程序不能跨 App 拖文件；放下以后的处理由单元测试覆盖）
+- 从 Finder 拖文件到窗口、拖到 Dock 图标（测试程序不能跨 App 拖文件；放下以后的处理由单元测试和 `probes/app/dropf`・`dropg` 覆盖）
 - 日语输入法的输入（不切换用户的输入法）
 - 真实打印机（打印成 PDF 是自动的）
 - 关于窗口的网址链接（不开浏览器）
 - 列表的表头（只看截图）
+- 两个屏幕、iCloud 里还没下载的文件、网络共享文件夹
 
 ## 截图上传前（必须）
 

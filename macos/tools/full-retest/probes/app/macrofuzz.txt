@@ -1,0 +1,280 @@
+FileSave 
+FileSaveAs sii
+FileReopen i
+FileReopenSJIS i
+FileReopenJIS i
+FileReopenEUC i
+FileReopenLatin1 i
+FileReopenUNICODE i
+FileReopenUNICODEBE i
+FileReopenUTF8 i
+FileReopenCESU8 i
+FileReopenUTF7 i
+ViewMode 
+ReadOnly 
+PutFile sii
+InsFile sii
+Char i
+CharIme i
+Undo 
+Redo 
+Delete 
+DeleteBack 
+WordDeleteToStart 
+WordDeleteToEnd 
+WordCut 
+WordDelete 
+LineCutToStart 
+LineCutToEnd 
+LineDeleteToStart 
+LineDeleteToEnd 
+CutLine 
+DeleteLine 
+DuplicateLine 
+IndentTab 
+UnindentTab 
+IndentSpace 
+UnindentSpace 
+LTrim 
+RTrim 
+SortAsc 
+SortDesc 
+Merge 
+Up 
+Down 
+Left 
+Right 
+Up2 
+Down2 
+WordLeft 
+WordRight 
+GoLineTop i
+GoLineEnd i
+HalfPageUp i
+HalfPageDown i
+PageUp i
+1PageUp i
+PageDown i
+1PageDown i
+GoFileTop 
+GoFileEnd 
+CurLineCenter 
+CurLineTop 
+CurLineBottom 
+MoveHistPrev 
+MoveHistNext 
+MoveHistSet 
+F_WndScrollDown 
+F_WndScrollUp 
+GoNextParagraph 
+GoPrevParagraph 
+GoModifyLineNext 
+GoModifyLinePrev 
+MoveCursor iii
+MoveCursorLayout iii
+WheelUp i
+WheelDown i
+WheelLeft i
+WheelRight i
+WheelPageUp i
+WheelPageDown i
+WheelPageLeft i
+WheelPageRight i
+SelectWord 
+SelectAll 
+SelectLine i
+BeginSelect 
+Up_Sel 
+Down_Sel 
+Left_Sel 
+Right_Sel 
+Up2_Sel 
+Down2_Sel 
+WordLeft_Sel 
+WordRight_Sel 
+GoLineTop_Sel i
+GoLineEnd_Sel i
+HalfPageUp_Sel i
+HalfPageDown_Sel i
+PageUp_Sel i
+1PageUp_Sel i
+PageDown_Sel i
+1PageDown_Sel i
+GoFileTop_Sel 
+GoFileEnd_Sel 
+GoNextParagraph_Sel 
+GoPrevParagraph_Sel 
+GoModifyLineNext_Sel 
+GoModifyLinePrev_Sel 
+BeginBoxSelect 
+Up_BoxSel i
+Down_BoxSel i
+Left_BoxSel i
+Right_BoxSel i
+Up2_BoxSel i
+Down2_BoxSel i
+WordLeft_BoxSel i
+WordRight_BoxSel i
+GoLogicalLineTop_BoxSel ii
+GoLineTop_BoxSel ii
+GoLineEnd_BoxSel ii
+HalfPageUp_BoxSel ii
+HalfPageDown_BoxSel ii
+PageUp_BoxSel ii
+1PageUp_BoxSel ii
+PageDown_BoxSel ii
+1PageDown_BoxSel ii
+GoFileTop_BoxSel i
+GoFileEnd_BoxSel i
+Cut 
+Copy 
+Paste i
+CopyAddCRLF 
+CopyCRLF 
+PasteBox i
+InsBoxText s
+InsText s
+AddTail s
+CopyLines 
+CopyLinesAsPassage 
+CopyLinesWithLineNumber 
+CopyColorHtml 
+CopyColorHtmlWithLineNumber 
+CopyPath 
+CopyDirPath 
+CopyFilename 
+CopyTag 
+CopyKeyBindList 
+InsertDate 
+InsertTime 
+CtrlCode i
+ToLower 
+ToUpper 
+ToHankaku 
+ToHankata 
+ToZenEi 
+ToHanEi 
+ToZenKata 
+ToZenHira 
+HanKataToZenKata 
+HanKataToZenHira 
+TABToSPACE 
+SPACEToTAB 
+AutoToSJIS 
+JIStoSJIS 
+EUCtoSJIS 
+CodeCnvUNICODEtoSJIS 
+CodeCnvUNICODEBEtoSJIS 
+UTF8toSJIS 
+UTF7toSJIS 
+SJIStoJIS 
+SJIStoEUC 
+SJIStoUTF8 
+SJIStoUTF7 
+Base64Decode 
+Uudecode 
+SearchNext si
+SearchPrev si
+Replace ssi
+ReplaceAll ssi
+SearchClearMark 
+SearchStartPos 
+Jump ii
+Outline i
+Diff si
+DiffNext 
+DiffPrev 
+DiffReset 
+BracketPair 
+BookmarkSet 
+BookmarkNext 
+BookmarkPrev 
+BookmarkReset 
+BookmarkPattern si
+FuncListNext 
+FuncListPrev 
+ChgmodINS 
+ChgCharSet ii
+ChgmodEOL i
+CancelMode 
+ShowToolbar 
+ShowFunckey 
+ShowTab 
+ShowStatusbar 
+ShowMiniMap 
+ChangeType i
+SetFontSize iii
+WrapWindowWidth 
+SetMsgQuoteStr s
+TextWrapMethod i
+SelectCountMode i
+SplitWinV 
+SplitWinH 
+SplitWinVH 
+ReDraw 
+WindowTopMost i
+StatusMsg si
+CommitUndoBuffer 
+AddRefUndoBuffer 
+SetUndoBuffer 
+AppendUndoBufferCursor 
+ClipboardEmpty 
+SetViewTop i
+SetViewLeft i
+GetFilename 
+GetSaveFilename 
+GetSelectedString i
+ExpandParameter s
+GetLineStr i
+GetLineCount i
+ChangeTabWidth i
+IsTextSelected 
+GetSelectLineFrom 
+GetSelectColmFrom 
+GetSelectColumnFrom 
+GetSelectLineTo 
+GetSelectColmTo 
+GetSelectColumnTo 
+IsInsMode 
+GetCharCode 
+GetLineCode 
+IsPossibleUndo 
+IsPossibleRedo 
+ChangeWrapColm i
+ChangeWrapColumn i
+IsCurTypeExt s
+IsSameTypeExt ss
+InputBox ssi
+MessageBox si
+ErrorMsg s
+WarnMsg s
+InfoMsg s
+OkCancelBox s
+YesNoBox s
+CompareVersion ss
+GetClipboard i
+SetClipboard is
+LayoutToLogicLineNum i
+LogicToLayoutLineNum ii
+LineColumnToIndex ii
+LineIndexToColumn ii
+GetCookie ss
+GetCookieDefault sss
+SetCookie sss
+DeleteCookie ss
+GetCookieNames s
+SetDrawSwitch i
+GetDrawSwitch 
+IsShownStatus 
+GetStrWidth si
+GetStrLayoutLength si
+GetDefaultCharLength 
+IsIncludeClipboardFormat s
+GetClipboardByFormat sii
+SetClipboardByFormat ssii
+GetLineAttribute ii
+IsTextSelectingLock 
+GetViewLines 
+GetViewColumns 
+GetViewTop 
+ChangeInsertSpace i

@@ -7,6 +7,7 @@
 #   macos/tools/full-retest/run-full-retest.sh --resume        接着上次没跑完的（只跑上次选的测试；progress.log 里 rc=0 的跳过）
 #   macos/tools/full-retest/run-full-retest.sh --no-build      用上次编好的（只改了列表时）
 #   macos/tools/full-retest/run-full-retest.sh --report-only   不跑测试，只用已有结果出清单和遮截图
+#   FULL_RETEST_CONFIG=Release macos/tools/full-retest/run-full-retest.sh …   用和正式版（TestFlight・App Store）一样的编译方式测（默认 Debug。--resume 时用上次的）
 #
 # 结果：macos/app/build/test-results/full-retest-<时间>/（progress.log、logs/、inventory-*.tsv、masked/、flags.tsv）
 # 截图和逐项结果先写在测试程序的容器里（${DATA}），跑完复制到结果文件夹的 data/（容器里的会被平时的界面测试删掉）。
@@ -18,6 +19,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 APP="$ROOT/macos/app"
 DD="$APP/build/full-retest-dd"
+CONFIG="${FULL_RETEST_CONFIG:-Debug}"
+case "$CONFIG" in Debug|Release) ;; *) echo "FULL_RETEST_CONFIG 只能是 Debug 或 Release：$CONFIG"; exit 2 ;; esac
 UIT="$APP/UITests/SakuraMacUITests.swift"
 DATA="$HOME/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6"
 
@@ -37,7 +40,7 @@ while [ $# -gt 0 ]; do
         --resume) RESUME=1 ;;
         --no-build) BUILD=0 ;;
         --report-only) RUN=0; BUILD=0 ;;
-        -h|--help) sed -n 2,16p "$0"; exit 0 ;;
+        -h|--help) sed -n 2,17p "$0"; exit 0 ;;
         *) echo "不认识的参数：$1"; exit 2 ;;
     esac
     shift
@@ -69,6 +72,7 @@ else
     OUT="$APP/build/test-results/full-retest-$(date +%Y%m%d-%H%M%S)"
 fi
 mkdir -p "$OUT/logs" "$OUT/xc"
+if [ "$RESUME" = 1 ] && [ -f "$OUT/config.txt" ]; then CONFIG="$(cat "$OUT/config.txt")"; else echo "$CONFIG" > "$OUT/config.txt"; fi
 LOG="$OUT/progress.log"
 say() { echo "$(date +%H:%M:%S) $*" | tee -a "$LOG"; }
 
@@ -100,21 +104,24 @@ if [ ! -x "$INPUT_TOOL" ] || [ "$ROOT/macos/tools/inputsource.swift" -nt "$INPUT
 fi
 SAVED_INPUT="$("$INPUT_TOOL" get 2>> "$OUT/inputsource.log")" || SAVED_INPUT=""
 [ "$SAVED_INPUT" = "com.apple.keylayout.UnicodeHexInput" ] && SAVED_INPUT="com.apple.keylayout.ABC" && "$INPUT_TOOL" set "$SAVED_INPUT"
-say "开始：${OUT}（输入法 ${SAVED_INPUT:-不明}，测试 ${#TESTS[@]} 个）"
+say "开始：${OUT}（输入法 ${SAVED_INPUT:-不明}，测试 ${#TESTS[@]} 个，编译方式 ${CONFIG}）"
 
 save_data() { [ -d "$DATA" ] && [ "$DATA" != "$OUT/data" ] && mkdir -p "$OUT/data" && ditto "$DATA" "$OUT/data" && say "测试数据已复制到 $OUT/data"; }
 
+remove_unit() { local f; for f in "$HERE"/unit/*.swift; do rm -f "$APP/Tests/$(basename "$f")"; done; }
+
 cleanup() {
+    remove_unit
     if [ -f "$OUT/SakuraMacUITests.swift.orig" ]; then
         cp "$OUT/SakuraMacUITests.swift.orig" "$UIT" && rm -f "$OUT/SakuraMacUITests.swift.orig"
         say "UITests/SakuraMacUITests.swift 已还原"
     fi
-    pkill -TERM -f "$DD/Build/Products/Debug/Sakura Note.app/Contents/MacOS" 2>/dev/null
+    pkill -TERM -f "$DD/Build/Products/$CONFIG/Sakura Note.app/Contents/MacOS" 2>/dev/null
     pkill -TERM -f "$DD/sandbox-test/Sakura Note.app/Contents/MacOS" 2>/dev/null
     # 测试用的 App 删掉，并从系统的登记（LaunchServices）里去掉：留着会和 /Applications 的同一个 bundle ID 并存（图标也可能是旧的）。
     # 正常结束和被打断（Ctrl+C 等）都会走到这里
     local lsr=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-    local apps=("$DD/Build/Products/Debug/Sakura Note.app" "$DD/sandbox-test/Sakura Note.app")
+    local apps=("$DD/Build/Products/$CONFIG/Sakura Note.app" "$DD/sandbox-test/Sakura Note.app")
     # builtin 组的 run-tests.sh 编的 App 也一样
     [ "$BUILTIN" = 1 ] && apps+=("$APP/build/Build/Products/Debug/Sakura Note.app")
     for a in "${apps[@]}"; do
@@ -135,28 +142,49 @@ trap cleanup EXIT
 # 子进程（xcodebuild・run-tests.sh）放到后台再 wait：被打断时 trap 马上执行，先停子进程再清理
 CHILD=""
 run_child() { "$@" & CHILD=$!; wait "$CHILD"; local rc=$?; CHILD=""; return $rc; }
-trap 'say "（被打断）"; [ -n "$CHILD" ] && kill -TERM "$CHILD" 2>/dev/null && wait "$CHILD" 2>/dev/null; exit 130' INT TERM HUP
+# testN2b：测试程序在沙盒里，它写的文件一定带隔离标记。要用没有标记的文件试，就在外面替它去掉（只去掉测试程序自己写的标记）
+UNMARK=""
+unmark_loop() {
+    local d="$HOME/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITestQuarantine6b" f
+    while sleep 0.2; do
+        for f in "$d"/q6-*; do
+            [ -e "$f" ] && xattr -p com.apple.quarantine "$f" 2>/dev/null | grep -q 'SakuraMacUITests-Runner' && xattr -d com.apple.quarantine "$f"
+        done
+    done
+}
+# testU64：沙盒外面的「搬运工」。测试里打开着文件时，由它像 Finder 那样给文件改名、换掉、删掉（只动 $dir/outside 里面）
+MOVER=""
+start_mover() {
+    [ -x "$dir/mover" ] || xcrun swiftc -O -o "$dir/mover" "$HERE/tools/mover.swift" > "$OUT/mover.log" 2>&1 || { say "mover 编译失败：$OUT/mover.log"; return; }
+    "$dir/mover" "$DATA" "$dir/outside" >> "$OUT/mover.log" 2>&1 & MOVER=$!
+}
+trap 'say "（被打断）"; [ -n "$UNMARK" ] && kill "$UNMARK" 2>/dev/null; [ -n "$MOVER" ] && kill "$MOVER" 2>/dev/null; [ -n "$CHILD" ] && kill -TERM "$CHILD" 2>/dev/null && wait "$CHILD" 2>/dev/null; exit 130' INT TERM HUP
 
 # 和 run-tests.sh 一样，用和正式版不同的 Bundle ID（设置・容器分开，不碰用户自己用的 App）
 TEST_APP_ID="${SAKURA_APP_ID:-com.hanagumo.texteditor.autotest}"
 export TEST_RUNNER_SAKURA_APP_ID="$TEST_APP_ID"
-X=(xcodebuild -project "$APP/SakuraMac.xcodeproj" -scheme SakuraMac -configuration Debug -derivedDataPath "$DD"
+X=(xcodebuild -project "$APP/SakuraMac.xcodeproj" -scheme SakuraMac -configuration "$CONFIG" -derivedDataPath "$DD"
    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "SAKURA_APP_ID=$TEST_APP_ID")
+# 正式版的编译方式：没有证书的签名（-）加上 Hardened Runtime 时，App 读不了自己的 EditorBridge.framework（run-perf.sh 也一样关掉）
+[ "$CONFIG" = Release ] && X+=(ENABLE_HARDENED_RUNTIME=NO)
 
 do_build() {
     # 和 run-tests.sh 相同：子模块和 Xcode 工程（xcodegen 生成，不在 git 里）先准备好
     (cd "$ROOT" && git submodule update --init externals/Onigmo externals/bregonig externals/cmigemo > /dev/null) \
         || { say "子模块准备失败"; exit 1; }
     command -v xcodegen > /dev/null || { say "没有 xcodegen，请先运行：brew install xcodegen"; exit 1; }
-    (cd "$APP" && xcodegen generate --quiet) || { say "xcodegen generate 失败"; exit 1; }
+    # unit/*.swift：App 单元测试里跑的测量（临时放进 app/Tests，编完删掉）
+    cp "$HERE"/unit/*.swift "$APP/Tests/"
+    (cd "$APP" && xcodegen generate --quiet) || { remove_unit; say "xcodegen generate 失败"; exit 1; }
     cp "$UIT" "$OUT/SakuraMacUITests.swift.orig"
     cat "$HERE"/src/*.swift >> "$UIT"
     run_child "${X[@]}" build-for-testing > "$OUT/build.log" 2>&1; local rc=$?
     cp "$OUT/SakuraMacUITests.swift.orig" "$UIT" && rm -f "$OUT/SakuraMacUITests.swift.orig"
+    remove_unit
     say "编译 rc=${rc}（UITests 文件已还原）"
     [ $rc = 0 ] || { say "编译失败：$OUT/build.log"; exit 1; }
 }
-src="$DD/Build/Products/Debug/Sakura Note.app"; dir="$DD/sandbox-test"; sb="$dir/Sakura Note.app"
+src="$DD/Build/Products/$CONFIG/Sakura Note.app"; dir="$DD/sandbox-test"; sb="$dir/Sakura Note.app"
 # 结束时会删掉测试用的 App，所以 --no-build／--resume 时 App 不在就重新编
 if [ "$BUILD" = 1 ] || { [ "$RUN" = 1 ] && [ ! -d "$src" ]; }; then do_build; fi
 
@@ -168,6 +196,8 @@ if [ "$RUN" = 1 ]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.hanagumo.texteditor.sandboxtest" "$sb/Contents/Info.plist"
     codesign --force --sign - --entitlements "$dir/ent.plist" "$sb" > "$OUT/sandbox-sign.log" 2>&1 || { say "沙盒副本签名失败"; exit 1; }
     export TEST_RUNNER_SAKURA_SANDBOX_APP="$sb"
+    # 沙盒测试（testU59・testU60）用的文件，放在所有 App 的容器外面（测试自己写不了那里）
+    python3 "$HERE/tools/outside-files.py" "$dir/outside" && export TEST_RUNNER_SAKURA_OUTSIDE_DIR="$dir/outside"
     # 关于窗口的预期值（开发版：刚编的 App 和仓库的提交；安装版：/Applications 里的）
     export TEST_RUNNER_SAKURA_EXPECT_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$src/Contents/Info.plist")"
     export TEST_RUNNER_SAKURA_EXPECT_DEV_COMMIT="$(git -C "$ROOT" rev-parse --short=9 HEAD)"
@@ -203,13 +233,18 @@ if [ "$RUN" = 1 ]; then
     for t in ${TESTS[@]+"${TESTS[@]}"}; do
         if [ "$RESUME" = 1 ] && grep -q " END $t rc=0" "$LOG"; then continue; fi
         say "START $t"
-        case "$t" in */*) id="${t%@*}" ;; *) id="R6UITests/$t" ;; esac	# 「クラス/テスト」も指定できる（@2 等で繰り返し）
-        run_child "${X[@]}" test-without-building -only-testing:"SakuraMacUITests/$id" \
+        # 「クラス/テスト」も指定できる（@2 等で繰り返し）。SakuraMacTests/クラス は unit/ の測定（App 单元测试）
+        case "$t" in SakuraMacTests/*) id="${t%@*}" ;; */*) id="SakuraMacUITests/${t%@*}" ;; *) id="SakuraMacUITests/R6UITests/${t%@*}" ;; esac
+        case "$t" in testN2b*) unmark_loop & UNMARK=$! ;; testU64*|testU65*|testU74*) start_mover ;; esac
+        run_child "${X[@]}" test-without-building -only-testing:"$id" \
             -resultBundlePath "$OUT/xc/${t//\//.}-$(date +%H%M%S).xcresult" > "$OUT/logs/${t//\//.}.log" 2>&1
         rc=$?
-        pkill -TERM -f "$DD/Build/Products/Debug/Sakura Note.app/Contents/MacOS" 2>/dev/null
+        [ -n "$UNMARK" ] && kill "$UNMARK" 2>/dev/null; UNMARK=""
+        [ -n "$MOVER" ] && kill "$MOVER" 2>/dev/null; MOVER=""
+        pkill -TERM -f "$DD/Build/Products/$CONFIG/Sakura Note.app/Contents/MacOS" 2>/dev/null
         pkill -TERM -f "$DD/sandbox-test/Sakura Note.app/Contents/MacOS" 2>/dev/null
         say "END $t rc=$rc $(grep -E 'Executed [0-9]+ test' "$OUT/logs/${t//\//.}.log" | tail -1)"
+        [[ "$t" == SakuraMacTests/* ]] && grep -a '^EXPLORE' "$OUT/logs/${t//\//.}.log" | cut -f2- >> "$OUT/unit.tsv"
         sleep 3
     done
     say "测试跑完：失败 $(grep ' END ' "$LOG" | grep -vc 'rc=0') 个"
