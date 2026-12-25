@@ -1,13 +1,9 @@
 # 第 8 次の全面重測：Windows 版（公式の sakura.exe v2.4.3）を本物のマウスで操作して、結果を保存する。
-# Mac 版は手元で動かして比べる（macos/tools/compare-mouse/README.md）。このブランチに push したときだけ動く。
+# Mac 版は手元で動かして比べる（macos/tools/compare-mouse/README.md）。比べる項目を変えたときだけ、Actions の画面から手で動かす（Run workflow）。
 name: Mouse compare (Windows)
 
 on:
-  push:
-    branches: [claude/project-thread-edsar7]
-    paths:
-      - 'macos/tools/compare-mouse/**'
-      - '.github/workflows/mouse-compare.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read

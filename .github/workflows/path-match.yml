@@ -1,13 +1,9 @@
 # 第 8 次の全面重測：ファイル名のワイルドカードの判断（shlwapi の PathMatchSpecW）を Windows で動かして、結果を保存する。
-# このブランチに push したときだけ動く。
+# 比べる項目を変えたときだけ、Actions の画面から手で動かす（Run workflow）。
 name: Path match (Windows)
 
 on:
-  push:
-    branches: [claude/project-thread-edsar7]
-    paths:
-      - 'macos/tools/compare-more/path-match/**'
-      - '.github/workflows/path-match.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read

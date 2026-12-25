@@ -1,13 +1,9 @@
 # 第 8 次の全面重測：でたらめな文書の折り返し・検索と置換・アウトライン解析を Windows 版（公式の sakura.exe v2.4.3）で書き出して、結果を保存する。
-# Mac 版は手元で動かして比べる（macos/tools/compare-more/README.md）。このブランチに push したときだけ動く。
+# Mac 版は手元で動かして比べる（macos/tools/compare-more/README.md）。比べる項目を変えたときだけ、Actions の画面から手で動かす（Run workflow）。
 name: More compare (Windows)
 
 on:
-  push:
-    branches: [claude/project-thread-edsar7]
-    paths:
-      - 'macos/tools/compare-more/**'
-      - '.github/workflows/more-compare.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
