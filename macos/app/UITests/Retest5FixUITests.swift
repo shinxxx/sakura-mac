@@ -73,25 +73,35 @@ final class Retest5FixUITests: XCTestCase {
         }
     }
 
-    // MARK: - NG-2：横にスクロールした後「折り返し桁数」を「右端」にすると左端に戻る（行番号が見える）
+    // MARK: - NG-2：横にスクロールした後「折り返し桁数」を「右端」にすると左端に戻る（行番号と行の始めが見える）
 
-    /// 本文の左の帯（行番号の所）で青い画素がある画素行の数（行番号の色は既定で青。キャレット行の下線は 1〜2 画素行だけ）
+    /// 行番号の所で青い画素がある画素行の数（行番号の色は既定で青。キャレット行の下線は 1〜2 画素行だけ）
     private func lineNumberPixels() -> Int {
+        // 行番号の帯：スクロール領域の左から 24 点、上から 5 行ぶん
+        pixelRows(NSRect(x: 0, y: 0, width: 24, height: 100)) { $0.blueComponent > 0.6 && $0.redComponent < 0.4 && $0.greenComponent < 0.4 }
+    }
+
+    /// 2〜4 行目（line2〜line4 の短い行）の始めの所で黒い画素がある画素行の数。右へスクロールしていると何も見えないので 0
+    private func shortLinePixels() -> Int {
+        pixelRows(NSRect(x: 28, y: 34, width: 34, height: 48)) { $0.blueComponent < 0.4 && $0.redComponent < 0.4 && $0.greenComponent < 0.4 }
+    }
+
+    /// スクロール領域の左上から area（点）の中で、条件に合う画素がある画素行の数
+    private func pixelRows(_ area: NSRect, where matches: (NSColor) -> Bool) -> Int {
         let image = window.screenshot().image
         let scroll = app.scrollViews.containing(.textView, identifier: "editor").firstMatch.frame
         let windowFrame = window.frame
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil), windowFrame.width > 0 else { return 0 }
         let scale = CGFloat(cg.width) / windowFrame.width
-        // 行番号の帯：スクロール領域の左から 24 点、上から 5 行ぶん
-        let rect = CGRect(x: (scroll.minX - windowFrame.minX) * scale, y: (scroll.minY - windowFrame.minY) * scale,
-                          width: 24 * scale, height: 100 * scale).integral
+        let rect = CGRect(x: (scroll.minX - windowFrame.minX + area.minX) * scale, y: (scroll.minY - windowFrame.minY + area.minY) * scale,
+                          width: area.width * scale, height: area.height * scale).integral
         guard let crop = cg.cropping(to: rect) else { return 0 }
         let rep = NSBitmapImageRep(cgImage: crop)
         var rows = 0
         for y in 0..<rep.pixelsHigh {
             for x in 0..<rep.pixelsWide {
                 guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-                if c.blueComponent > 0.6 && c.redComponent < 0.4 && c.greenComponent < 0.4 { rows += 1; break }
+                if matches(c) { rows += 1; break }
             }
         }
         return rows
@@ -122,18 +132,21 @@ final class Retest5FixUITests: XCTestCase {
         }
         XCTAssertTrue(ready, "「折り返し桁数: N 桁（右端）」が出る")
         XCTAssertGreaterThan(lineNumberPixels(), 20, "最初は行番号が見える")
+        XCTAssertGreaterThan(shortLinePixels(), 20, "最初は 2〜4 行目の始めが見える")
         // 1 行目の末尾に文字を足して 118 桁目まで行き、右へスクロールさせる（120 桁で折り返すので窓口からはみ出す）
         editor.click()
         editor.typeKey(.upArrow, modifierFlags: .command)
         editor.typeKey(.rightArrow, modifierFlags: .command)
         editor.typeText(String(repeating: "x", count: 113))
         shot(window, "2-before-wrap")
-        XCTAssertLessThan(lineNumberPixels(), 8, "右へスクロールして行番号が隠れた")
+        XCTAssertEqual(shortLinePixels(), 0, "右へスクロールして 2〜4 行目の始めが隠れた")
+        XCTAssertGreaterThan(lineNumberPixels(), 20, "行番号は右へスクロールしても見える（第 8 次全面测试 B9）")
         // 設定 > 折り返し桁数: N 桁（右端）
         let item = wrapWidthItem()
         XCTAssertTrue(item.title.contains("右端"), item.title)
         item.click()
-        XCTAssertTrue(waitFor { self.lineNumberPixels() > 20 }, "右端で折り返したので左端に戻り、行番号が見える")
+        XCTAssertTrue(waitFor { self.shortLinePixels() > 20 }, "右端で折り返したので左端に戻り、2〜4 行目の始めが見える")
+        XCTAssertGreaterThan(lineNumberPixels(), 20, "行番号も見える")
         shot(window, "2-after-wrap-window-width")
     }
 

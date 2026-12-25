@@ -845,6 +845,16 @@ TEST_F(MacRetest8Test, RegexKeywordsAreRecompiledAfterChangingTheType)
 		EXPECT_EQ(u"xyz;", colored()) << "前の正規表現のままにしない";
 	}
 	EXPECT_EQ(u"abc;", colored());
+	// 続けて変えても（同じミリ秒のうちでも）毎回コンパイルし直す
+	const Text section = u"Types(" + Num(doc->GetFileInfo().typeIndex) + u")";
+	int wrong = 0;
+	for (int i = 0; i < 100; ++i) {
+		const bool second = i % 2 == 0;
+		ASSERT_TRUE(SetCommonSetting(section, u"RxKey[000]", second ? u"RK1,/x.z/k" : u"RK1,/abc/k"));
+		doc->ApplyTypeSettingChange(doc->GetFileInfo().typeIndex);
+		if (colored() != (second ? u"xyz;" : u"abc;")) ++wrong;
+	}
+	EXPECT_EQ(0, wrong);
 }
 
 // ---------------------------------------------------------------------------

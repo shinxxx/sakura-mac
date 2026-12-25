@@ -461,5 +461,12 @@ BOOL CRegexKeyword::RegexKeyCheckSyntax(const WCHAR *s)
 /*static*/
 DWORD CRegexKeyword::GetNewMagicNumber()
 {
+#if defined(_WIN32)
 	return ::GetTickCount();
+#else
+	// Mac 版：時刻（ミリ秒）では、1 ミリ秒のうちに 2 回変えると同じ番号になり、前の正規表現のまま残る（第 8 次全面测试 C25）。
+	// App は一つのプロセスなので、1 ずつ増やせば必ず違う番号になる（0 と 1 は「まだコンパイルしていない」）
+	static std::atomic<DWORD> s_nLast{ 1 };
+	return ++s_nLast;
+#endif
 }
