@@ -121,6 +121,13 @@ extension EditorWindowController {
         barObservers.append(center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             self?.windowWillCloseForTabs()
         })
+        // 第 8 次全面测试（B17）：最小化している間は検索・置換・アウトラインの対話框も隠す（原版 ShowOwnedPopups）
+        barObservers.append(center.addObserver(forName: NSWindow.willMiniaturizeNotification, object: window, queue: .main) { [weak self] _ in
+            self?.textView.windowShared.hidePanelsWithWindow()
+        })
+        barObservers.append(center.addObserver(forName: NSWindow.didDeminiaturizeNotification, object: window, queue: .main) { [weak self] _ in
+            self?.textView.windowShared.showPanelsWithWindow()
+        })
         for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
             barObservers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                 guard let self else { return }

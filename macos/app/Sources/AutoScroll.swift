@@ -53,6 +53,11 @@ extension EditorTextView {
         EditorCore.command(forMouseButton: 2, modifiers: mouseModifiers(flags))
     }
 
+    /// 共通設定『全般』の「マウスボタン＋ホイールでページ・横スクロール」にこのボタンを選んでいる
+    private static func scrollsWithWheel(button: Int) -> Bool {
+        Ini.common.int("nPageScrollByWheel", default: 0) == button || Ini.common.int("nHorizontalScrollByWheel", default: 0) == button
+    }
+
     // MARK: - 中ボタン（原版 OnMBUTTONDOWN・OnMBUTTONUP）
 
     override func otherMouseDown(with event: NSEvent) {
@@ -77,7 +82,23 @@ extension EditorTextView {
     }
 
     override func otherMouseUp(with event: NSEvent) {
-        guard event.buttonNumber == 2 else { return super.otherMouseUp(with: event) }
+        // ボタンを押したままホイールでページ・横スクロールした後は、ボタンの機能をしない（原版 IsPageScrollByWheel・IsHScrollByWheel）
+        if wheelScrolledWithButton, Self.scrollsWithWheel(button: event.buttonNumber) {
+            wheelScrolledWithButton = false
+            if autoScroll.mode == 1 { autoScroll.mode = 0 }
+            return
+        }
+        guard event.buttonNumber == 2 else {
+            // サイドボタン（原版 OnXLBUTTONUP・OnXRBUTTONUP。第 8 次全面测试 B16：前は割り当てた機能をしなかった）
+            if event.buttonNumber == 3 || event.buttonNumber == 4 {
+                let code = EditorCore.command(forMouseButton: event.buttonNumber, modifiers: Self.mouseModifiers(event.modifierFlags))
+                if code != 0 {
+                    CommandTable.perform(code, from: self)
+                    return
+                }
+            }
+            return super.otherMouseUp(with: event)
+        }
         let code = Self.middleButtonCommand(event.modifierFlags)
         if code == Self.autoScrollCode {
             if autoScroll.mode == 1 {

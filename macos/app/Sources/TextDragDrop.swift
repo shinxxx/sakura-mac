@@ -27,7 +27,7 @@ extension EditorTextView: NSDraggingSource {
     /// ここを押したら選択範囲のドラッグになるか（マウスカーソルの形も同じ決まり）
     func canDragSelection(from point: NSPoint) -> Bool {
         Self.usesTextDragSource && selection != nil && !isBoxSelection &&
-            point.x >= textOriginX - charWidth &&	// 原版：行選択エリア（行番号）からは普通の選択
+            point.x >= textAreaLeft - charWidth &&	// 原版：行選択エリア（行番号）からは普通の選択
             isInsideSelection(position(at: point))
     }
 
@@ -51,7 +51,7 @@ extension EditorTextView: NSDraggingSource {
         let item = NSDraggingItem(pasteboardWriter: document.text(in: selection) as NSString)
         let rows = rowAndIndex(of: selection.from).row...rowAndIndex(of: selection.to).row
         let top = lineTop(rows.lowerBound)
-        let whole = NSRect(x: textOriginX, y: top, width: max(1, visibleRect.maxX - textOriginX), height: lineHeight * CGFloat(rows.count))
+        let whole = NSRect(x: textAreaLeft, y: top, width: max(1, visibleRect.maxX - textAreaLeft), height: lineHeight * CGFloat(rows.count))
         // 第 8 次全面测试（A8）：絵は見えている所だけ（全部描くと 1000 行で約 210 MB。行数の分だけメモリーを使っていた）
         let frame = Self.dragImageFrame(whole, visible: visibleRect, around: point, lineHeight: lineHeight)
         item.setDraggingFrame(frame, contents: dragImage(frame))

@@ -342,7 +342,7 @@ final class SakuraDocument: NSDocument {
         if settings.eol != EditorEol.none {
             // 换行符统一了：画面重新排版
             for case let controller as EditorWindowController in windowControllers {
-                controller.textView.contentDidChange()
+                controller.textView.contentDidChange(scrollsToCaret: false)
             }
         }
         switch result {

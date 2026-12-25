@@ -728,11 +728,75 @@ extension EditorTextView {
         wheelScrollCommand = 0
         wheelScrollDelta = 0
         let mode = Self.wheelScrollMode(flags: event.modifierFlags, buttons: NSEvent.pressedMouseButtons)
-        guard mode != .normal else { super.scrollWheel(with: event); return }
+        guard mode != .normal else {
+            if !runWheelFunction(event) { super.scrollWheel(with: event) }
+            return
+        }
+        if NSEvent.pressedMouseButtons & 0b11100 != 0 { wheelScrolledWithButton = true }
         // Mac は SHIFT＋ホイールを横の動きにして届けるので、縦・横の大きいほうを使う
-        let delta = abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) ? event.scrollingDeltaY : event.scrollingDeltaX
+        let delta = Self.wheelDelta(event)
         guard delta != 0 else { return }
         wheelScroll(mode: mode, delta: delta, precise: event.hasPreciseScrollingDeltas)
+    }
+
+    /// ホイールの量（正は上・左へ）。縦・横の大きいほう
+    private static func wheelDelta(_ event: NSEvent) -> CGFloat {
+        abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) ? event.scrollingDeltaY : event.scrollingDeltaX
+    }
+
+    /// 共通設定『キー割り当て』でホイールに割り当てた機能（原版 OnMOUSEWHEEL2。既定は Ctrl＋上下がフォントサイズ拡大・縮小。
+    /// 第 8 次全面测试 B16：前は見ていなかった）。動いていなければ nil
+    private func wheelFunction(of event: NSEvent) -> (code: Int, horizontal: Bool, delta: CGFloat)? {
+        // トラックパッドは動かし始めたときの修飾キーで決める（途中・慣性の間に ⌘C などを押しても機能が変わらないように）
+        let gesture = event.phase != [] || event.momentumPhase != []
+        if event.phase == .began || !gesture { wheelGestureFlags = gesture ? event.modifierFlags : nil }
+        let flags = wheelGestureFlags ?? event.modifierFlags
+        let delta = Self.wheelDelta(event)
+        guard delta != 0 else { return nil }
+        // Mac は SHIFT＋マウスのホイールを横の動きにして届けるので、縦に戻して見る
+        let horizontal = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
+            && (event.hasPreciseScrollingDeltas || !flags.contains(.shift))
+        let button = horizontal ? (delta > 0 ? 9 : 10) : (delta > 0 ? 7 : 8)	// 原版 MOUSEFUNCTION_WHEELUP・DOWN・LEFT・RIGHT
+        return (EditorCore.command(forMouseButton: button, modifiers: Self.mouseModifiers(flags)), horizontal, delta)
+    }
+
+    /// ホイールに割り当てた機能をする。割り当てが普通のスクロールのまま（標準の動きに任せる）なら false
+    ///
+    /// 原版と違うところ：共通設定『全般』の「キー＋ホイールでページ・横スクロール」を先に見る（自分で選んだ設定のほうを使う。
+    /// 原版は既定のフォントサイズの割り当てが勝ち、CONTROL を選んでも動かない）
+    private func runWheelFunction(_ event: NSEvent) -> Bool {
+        guard let (code, horizontal, delta) = wheelFunction(of: event) else { return false }
+        guard (30385...30392).contains(code) else { return runWheelCommand(code, delta: delta, event) }	// F_WHEELUP〜F_WHEELPAGERIGHT
+        let backward = [30385, 30387, 30389, 30391].contains(code), sideways = [30387, 30388, 30391, 30392].contains(code)
+        let page = code >= 30389
+        if !page && sideways == horizontal && backward == (delta > 0) { return false }
+        wheelScroll(mode: page ? (sideways ? .horizontalPage : .page) : (sideways ? .horizontal : .normal),
+                    delta: backward ? abs(delta) : -abs(delta), precise: event.hasPreciseScrollingDeltas)
+        return true
+    }
+
+    /// スクロールのほかの機能を割り当てていればする（ミニマップの上のホイール。スクロールはミニマップが自分でする）
+    func runWheelCommand(_ event: NSEvent) -> Bool {
+        guard Self.wheelScrollMode(flags: event.modifierFlags, buttons: NSEvent.pressedMouseButtons) == .normal,
+              let (code, _, delta) = wheelFunction(of: event), !(30385...30392).contains(code) else { return false }
+        return runWheelCommand(code, delta: delta, event)
+    }
+
+    /// 1 刻みに 1 回（トラックパッドは 3 行分で 1 刻み。指を離した後の慣性ではしない）。割り当てなし（0）は何もしない
+    private func runWheelCommand(_ code: Int, delta: CGFloat, _ event: NSEvent) -> Bool {
+        guard code != 0, event.momentumPhase == [], !hasMarkedText() else { return true }
+        if !event.hasPreciseScrollingDeltas {
+            CommandTable.perform(code, from: self)
+            return true
+        }
+        if wheelCommandRest.code != code || event.phase == .began { wheelCommandRest = (code, 0) }
+        wheelCommandRest.points += abs(delta)
+        let notch = lineHeight * 3
+        while notch > 0, wheelCommandRest.points >= notch {
+            wheelCommandRest.points -= notch
+            CommandTable.perform(code, from: self)
+        }
+        return true
     }
 
     /// delta はホイールの量（正は上・左へ）。1 刻みで、ページなら画面の大きさ、横なら 3 桁（原版 nRollLineNum）
@@ -815,6 +879,7 @@ extension EditorTextView {
             setCaret(from)
             return
         }
+        clearSelection()	// 選択のロックも解く（原版 Command_GOLINETOP( false ) → DisableSelectArea。B19）
         setSelection(from: from, to: to)
         selectionBase = EditorRange(from: from, to: to)	// 原版 Command_SELECTLINE の m_sSelectBgn.SetTo（B18）
     }

@@ -707,7 +707,7 @@ FunctionCode DefaultFunctionForKey(std::uint16_t keyCode, std::uint8_t modifiers
 FunctionCode FunctionForMouse(std::int32_t button, std::uint8_t modifiers)
 {
 	// 原版 CEditView::OnMBUTTONDOWN 等：m_pKeyNameArr[MOUSEFUNCTION_*]。键码 VKEX_DBL_CLICK（0x100）+ button 的那一项
-	if (!IsStarted() || button < 0 || 10 <= button || 8 <= modifiers) return 0;
+	if (!IsStarted() || button < 0 || 10 < button || 8 <= modifiers) return 0;	// 10：ホイール右（VKEX_WHEEL_RIGHT）
 	const auto& bind = GetDllShareData().m_Common.m_sKeyBind;
 	const int keyCode = 0x100 + button;
 	const int idx = bind.m_VKeyToKeyNameArr[keyCode];

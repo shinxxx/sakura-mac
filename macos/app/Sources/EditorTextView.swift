@@ -100,8 +100,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         fontZoom = zoom
         let points = max(1, Int(size))
         zoomedFontSize = (zoom == 1.0 && points == fontSize) ? nil : points
-        EditorCore.setLayoutFont(name: fontName, size: displayFontSize)
-        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+        changeLayoutFont(name: fontName, size: displayFontSize)
         return true
     }
 
@@ -109,8 +108,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     static func setTemporaryFontSize(_ points: Int) {
         fontZoom = 1.0
         zoomedFontSize = points == fontSize ? nil : max(1, points)
-        EditorCore.setLayoutFont(name: fontName, size: displayFontSize)
-        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+        changeLayoutFont(name: fontName, size: displayFontSize)
     }
 
     /// 现在的字体
@@ -122,6 +120,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 字体改变后通知所有编辑视图（各自重新排版）
     static let fontDidChangeNotification = Notification.Name("EditorFontDidChange")
+    /// 字体改变之前：各编辑视图先记住光标・选择・显示的第一行（字宽变了以后就换算不出来了。第 8 次全面测试 B8）
+    static let fontWillChangeNotification = Notification.Name("EditorFontWillChange")
+
+    /// 告诉核心库排版用的字体，所有窗口重新排版
+    private static func changeLayoutFont(name: String, size: Int) {
+        NotificationCenter.default.post(name: fontWillChangeNotification, object: nil)
+        EditorCore.setLayoutFont(name: name, size: size)
+        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+    }
 
     /// 改变字体：保存，告诉核心库，所有窗口重新排版（原版 CEditWnd::OnChangeSetting）
     static func setFont(_ font: NSFont) {
@@ -130,8 +137,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         UserDefaults.standard.set(size, forKey: fontSizeKey)
         fontZoom = 1.0
         zoomedFontSize = nil
-        EditorCore.setLayoutFont(name: font.fontName, size: size)
-        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+        changeLayoutFont(name: font.fontName, size: size)
     }
 
     /// 键盘的设置：关掉「按住字母键弹出重音字符」（ApplePressAndHoldEnabled），按住键时连续输入（原版相同）。
@@ -413,8 +419,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         UserDefaults.standard.removeObject(forKey: fontSizeKey)
         fontZoom = 1.0
         zoomedFontSize = nil
-        EditorCore.setLayoutFont(name: fontName, size: fontSize)
-        NotificationCenter.default.post(name: fontDidChangeNotification, object: nil)
+        changeLayoutFont(name: fontName, size: fontSize)
     }
 
     /// 测试用：回到默认的字体
@@ -453,6 +458,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
     /// 第 66 步：選択の起点のレイアウト位置（起点が caretLayoutOverride だったとき。原版 m_sSelectBgn）
     var selectionAnchorLayout: EditorLayoutPosition?
+    /// フォントが変わる直前に覚えた位置（変わった後に戻す。第 8 次全面测试 B8）
+    var positionsBeforeFontChange: SavedLayoutPositions?
     /// 光标正好在折り返し的位置时，显示在上一排版行的末尾（End 键、点在行末的右边）。
     /// 原版的光标用排版位置记录，所以能区分这两个位置
     var caretAtLineEnd = false
@@ -605,6 +612,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 97 步：ホイールのコマンドの持ち越し（原版 CEditView の m_eWheelScroll・m_nWheelDelta）
     var wheelScrollCommand = 0
     var wheelScrollDelta = 0
+    /// 第 8 次全面测试（B16）：ホイールに割り当てた機能の、まだ 1 刻みにならない分（機能の番号・点）
+    var wheelCommandRest: (code: Int, points: CGFloat) = (0, 0)
+    /// トラックパッドで動かし始めたときの修飾キー（途中・慣性の間に押したキーで機能が変わらないように）
+    var wheelGestureFlags: NSEvent.ModifierFlags?
+    /// ボタンを押したままホイールでページ・横スクロールした（原版 m_bPageScrollByWheel・m_bHorizontalScrollByWheel）
+    var wheelScrolledWithButton = false
     var pendingMacroContentUpdate = false
     /// ドロップする位置（ドラッグ中に縦線を描く）
     var textDropPosition: EditorPosition? {
@@ -702,6 +715,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         layerContentsPlacement = .topLeft
         updateFontMetrics()
         reloadColors()
+        NotificationCenter.default.addObserver(self, selector: #selector(fontWillChange(_:)),
+                                               name: Self.fontWillChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(fontDidChange(_:)),
                                                name: Self.fontDidChangeNotification, object: nil)
         // 性能第 4 步：光标只在 key 窗口闪
@@ -773,7 +788,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         lineNumberRightSpace = Self.readLineNumberRightSpace()
         updateFontMetrics()
         reloadColors()
-        contentDidChange()
+        contentDidChange(scrollsToCaret: false)	// 第 8 次全面测试（B8）：見ている所はそのまま（原版 OnChangeSetting）
         applyHorizontalScrollerSetting()
     }
 
@@ -815,7 +830,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// タイプ別設定一覧で一覧が変わった（第 40 步。原版 PM_CHANGESETTING_TYPE2・ALL）：番号を直し、タイプが消えたら読み直す
     @objc private func typeListDidChange(_ notification: Notification) {
-        if document.applyTypeListChange() { typeSettingsReloaded() }
+        // 第 8 次全面测试（B8）：キャレット・選択・表示の先頭は保つ（typeSettingsDidChange と同じ）
+        changeLayout {
+            guard document.applyTypeListChange() else { return false }
+            typeSettingsReloaded(keepSelection: true)
+            return true
+        }
     }
 
     /// 文書のタイプ別設定が変わった後：新しい設定で排版・重画。
@@ -832,7 +852,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 字体变了（設定 > フォント設定）：重新排版，重新计算行高
+    /// 第 8 次全面测试（B8）：キャレット・選択・表示の先頭は保つ（原版 PM_CHANGESETTING_FONT → CEditDoc::OnChangeSetting の
+    /// SavePhysPosOfAllView・RestorePhysPosOfAllView）。以前は選択が消えて、キャレットの所へ飛んでいた
     @objc private func fontDidChange(_ notification: Notification) {
+        guard !isMiniMapRenderer else { return applyFontChange() }
+        changeLayout {
+            applyFontChange()
+            return true
+        }
+    }
+
+    @objc private func fontWillChange(_ notification: Notification) {
+        guard !isMiniMapRenderer else { return }
+        positionsBeforeFontChange = nil
+        positionsBeforeFontChange = saveLayoutPositions()
+    }
+
+    private func applyFontChange() {
         font = Self.withoutLigatures(Self.currentFont)
         boldFont = Self.boldFont(of: font)
         wideFont = Self.wideForm(font)
@@ -842,13 +878,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         document.relayout()
         settings = document.viewSettings
         updateFontMetrics()
-        clearSelection()
         if settings.wrapMethod == .windowWidth && !isMiniMapRenderer {
             _ = document.setWrap(.windowWidth, columns: windowWrapColumns)
         }
         let markedString = markedText
         markedText = markedString	// 未确定文字也用新的字体
-        contentDidChange()
+        contentDidChange(scrollsToCaret: false)
     }
 
     @objc private func keyboardInputSourceDidChange(_ notification: Notification) {
@@ -1129,6 +1164,37 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 72 步（差異表 21）：行番号とテキストの隙間（原版 CTextArea の LeftYohaku＝m_nLineNumRightSpace）。ミニマップはなし
     var textOriginX: CGFloat { gutterWidth + (isMiniMapRenderer ? 0 : lineNumberRightSpace) }
 
+    /// 行番号の区域の左端（文書の座標）。横にスクロールしても画面の左端から動かない（原版：動くのは本文だけ。
+    /// 第 8 次全面测试 B9：以前は本文と一緒に画面の外へ出て、行番号が見えなくなった）
+    var gutterLeft: CGFloat {
+        guard !isMiniMapRenderer, let clip = enclosingScrollView?.contentView, clip.documentView === self else { return 0 }
+        return max(0, clip.bounds.minX)
+    }
+
+    /// 本文の見える所の左端（行番号と隙間の右。文書の座標）。原版 CTextArea::GetAreaLeft
+    var textAreaLeft: CGFloat { gutterLeft + textOriginX }
+
+    /// 行番号を描いてある所（gutterLeft）
+    private var drawnGutterLeft: CGFloat = 0
+
+    /// 横にスクロールした：行番号の前の所（本文が見えるようになる）と今の所を描き直す。
+    /// 見えない行も：AppKit は描いたものを取っておいて、スクロールで戻ってきたときに描き直さないことがある
+    @objc private func clipViewBoundsDidChange(_ notification: Notification) {
+        let left = gutterLeft
+        guard left != drawnGutterLeft else { return }
+        for x in [drawnGutterLeft, left] {
+            setNeedsDisplay(pixelAligned(NSRect(x: x - 1, y: 0, width: textOriginX + 2, height: bounds.height)))
+        }
+        drawnGutterLeft = left
+    }
+
+    /// 描き直すことにした範囲（単体テスト用。nil のときは記録しない）
+    var invalidatedRects: [NSRect]?
+    override func setNeedsDisplay(_ invalidRect: NSRect) {
+        invalidatedRects?.append(invalidRect)
+        super.setNeedsDisplay(invalidRect)
+    }
+
     /// 共通設定『ウィンドウ』の「行番号とテキストの隙間」（sakura.ini nLineNumberRightSpace）
     static func readLineNumberRightSpace() -> CGFloat {
         CGFloat(min(32, max(0, Ini.common.int("nLineNumberRightSpace", default: 0))))
@@ -1187,8 +1253,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return result
     }
 
+    /// 最後の行より下の何もない所か。原版はそこを押すと文書の終わり（CCaret::GetAdjustCursorPos。第 8 次全面测试 B12：
+    /// 以前は最後の行の、マウスの真上の字だった）
+    func isBelowText(_ point: NSPoint) -> Bool { point.y >= lineTop(displayLineCount) }
+
+    /// 行番号の所か（B9：横にスクロールしていても画面の左端）
+    func isOnLineNumber(_ point: NSPoint) -> Bool { point.x < textAreaLeft }
+
+    /// 押した所。行番号の所なら行の先頭（原版 OnLBUTTONDOWN の GetDocumentLeftClientPointX。そこに隠れている字ではない）
+    func pressedPoint(_ point: NSPoint) -> NSPoint {
+        isOnLineNumber(point) ? NSPoint(x: min(point.x, textOriginX), y: point.y) : point
+    }
+
     /// 视图坐标里的一点 → 逻辑位置。行末的右边是那一行的末尾（折り返した行也一样）
     func position(at point: NSPoint) -> EditorPosition {
+        if isBelowText(point) { return document.endPosition }
         let r = rowIndex(atY: point.y)
         return position(row: r, index: index(row: r, x: point.x))
     }
@@ -1647,7 +1726,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // 不显示行号时左边 8 点的空白：行号的背景色（原版相同）
             let number = color(.lineNumber)
             Self.nsColor(backColor(number, rowBack: textBack)).setFill()
-            NSRect(x: 0, y: dirtyRect.minY, width: gutterWidth, height: dirtyRect.height).fillPixels()
+            NSRect(x: gutterLeft, y: dirtyRect.minY, width: gutterWidth, height: dirtyRect.height).fillPixels()
         }
 
         if bracketHighlightDirty {
@@ -1664,21 +1743,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             // AppKit 一次让画几块时（变了的行 + 视图变宽后新增加的右边一条等），dirtyRect 是把它们包起来的大范围，
             // 真正画得进去的只有那几块：每一行只画碰到的那几块的横向范围，碰不到的行不画（性能第 3 步）
             let pieces = rectsBeingDrawn(dirtyRect)
-            for r in first..<last {
-                if pieces.count <= 1 {
-                    drawRow(r, context: context, minX: dirtyRect.minX, maxX: dirtyRect.maxX)
-                    continue
-                }
-                // 伸到上下邻行的字形：上下各多算一行
-                let top = lineTop(r) - lineHeight, bottom = lineTop(r) + lineHeight * 2
-                var minX = CGFloat.greatestFiniteMagnitude, maxX = -CGFloat.greatestFiniteMagnitude
-                for piece in pieces where piece.maxY > top && piece.minY < bottom {
-                    minX = min(minX, piece.minX)
-                    maxX = max(maxX, piece.maxX)
-                }
-                if minX < maxX {
-                    drawRow(r, context: context, minX: max(minX, dirtyRect.minX), maxX: min(maxX, dirtyRect.maxX))
-                }
+            if gutterLeft <= 0 {
+                drawRows(first..<last, pieces: pieces, context: context)
+            } else {
+                // 横にスクロールしている（B9）：本文は行番号の区域の右だけに描き、行番号は画面の左端に描く
+                let strip = fixedStrip(dirtyRect)
+                let text = NSRect(x: strip.maxX, y: dirtyRect.minY, width: max(0, dirtyRect.maxX - strip.maxX), height: dirtyRect.height)
+                context.saveGState()
+                context.clip(to: text)
+                drawRows(first..<last, pieces: pieces.map { $0.intersection(text) }.filter { !$0.isEmpty }, part: .text, context: context)
+                context.restoreGState()
+                context.saveGState()
+                context.clip(to: strip)
+                context.translateBy(x: gutterLeft, y: 0)
+                drawRows(first..<last, pieces: pieces.map { $0.intersection(strip) }.filter { !$0.isEmpty }, part: .gutter, context: context)
+                context.restoreGState()
             }
         }
         recordDrawnRows(dirtyRect, lineCount: lineCount)
@@ -1693,15 +1772,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 第 70 步（差異表 39）：行番号との隙間がないので、0 桁目のキャレットでは引かない（原版 IsDrawCursorVLinePos）
         let columnLine = color(.cursorColumnLine)
         let columnLineX = caretRect.minX - 1
-        if columnLine.display && !hasMarkedText() && Self.drawsCursorColumnLine(x: columnLineX, areaLeft: textOriginX) {
+        if columnLine.display && !hasMarkedText() && Self.drawsCursorColumnLine(x: columnLineX, areaLeft: textAreaLeft) {
             Self.nsColor(columnLine.text).setFill()
             NSRect(x: columnLineX, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fillPixels()
-            if columnLine.bold && Self.drawsCursorColumnLine(x: columnLineX - 1, areaLeft: textOriginX) {
+            if columnLine.bold && Self.drawsCursorColumnLine(x: columnLineX - 1, areaLeft: textAreaLeft) {
                 NSRect(x: columnLineX - 1, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fillPixels()
             }
         }
 
-        if window?.firstResponder === self && caretBlinkOn {
+        // 行番号の下に潜っているキャレットは描かない（原版 ShowEditCaret：テキストの範囲の外なら隠す）
+        if window?.firstResponder === self && caretBlinkOn && (gutterLeft <= 0 || caretDrawRect.minX >= textAreaLeft - 1) {
             // 上書きモードの光标盖住一个字：半透明，下面的字也看得见（原版的光标是反转显示）
             let color = Self.nsColor(caretDrawColor)
             // 第 72 步（差異表 16）：MS-DOS 風のカーソル形状
@@ -1711,6 +1791,41 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             if recordsDrawnRows { drawnCaretRect = rect }
         }
         drawTextDropIndicator()	// 第 72 步（差異表 22）
+    }
+
+    /// 横にスクロールしているときの行番号の区域（隙間も）。拡大しているときは画面の点に揃える（端の点が 2 回薄く塗られないように）
+    private func fixedStrip(_ rect: NSRect) -> NSRect {
+        let strip = NSRect(x: gutterLeft, y: rect.minY, width: textOriginX, height: rect.height)
+        return paneZoom == 1 || window == nil ? strip : backingAlignedRect(strip, options: [.alignMinXNearest, .alignMaxXNearest, .alignMinYOutward, .alignMaxYOutward])
+    }
+
+    /// 1 行のどこを描くか（B9：横にスクロールしているときは、本文と行番号を別々に描く）
+    private enum RowPart { case all, text, gutter }
+
+    /// 行を描く。pieces：描き直す範囲（性能第 3 步：各行は自分にかかる範囲の横幅だけ描く。かからない行は描かない）
+    private func drawRows(_ rows: Range<Int>, pieces: [NSRect], part: RowPart = .all, context: CGContext) {
+        guard let whole = pieces.first else { return }
+        for r in rows {
+            if pieces.count <= 1 {
+                drawRow(r, context: context, minX: whole.minX, maxX: whole.maxX, part: part)
+                continue
+            }
+            // 伸到上下邻行的字形：上下各多算一行
+            let top = lineTop(r) - lineHeight, bottom = lineTop(r) + lineHeight * 2
+            var minX = CGFloat.greatestFiniteMagnitude, maxX = -CGFloat.greatestFiniteMagnitude
+            for piece in pieces where piece.maxY > top && piece.minY < bottom {
+                minX = min(minX, piece.minX)
+                maxX = max(maxX, piece.maxX)
+            }
+            if minX < maxX { drawRow(r, context: context, minX: minX, maxX: maxX, part: part) }
+        }
+    }
+
+    /// ブックマーク・DIFF など行の印が変わった：分割しているときはほかのペインも描き直す
+    /// （原版 Views_Redraw。第 8 次全面测试 B14：前は作業中のペインだけだった）
+    func redrawAllPanes() {
+        needsDisplay = true
+        paneController?.redrawAllPanes()
     }
 
     // MARK: - 只重画变了的行（性能第 2 步）
@@ -2088,7 +2203,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 for r in first...last {
                     let y = lineTop(r) + offset
                     guard y + 1 > rect.minY && y < rect.maxY else { continue }
-                    let left = numberTrans || r >= document.layoutLineCount ? 0 : textOriginX
+                    let left = numberTrans || r >= document.layoutLineCount ? 0 : textAreaLeft
                     NSRect(x: max(rect.minX, left), y: y, width: max(0, right - max(rect.minX, left)), height: 1).fillPixels()
                 }
             }
@@ -2103,7 +2218,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             for column in Self.verticalLineColumns(settings.verticalLines.map { $0.intValue }, wrapColumns: layoutWrapColumns, limit: lastColumn) {
                 let x = textOriginX + CGFloat(column - 1) * charWidth + offset
                 for lineX in vertical.bold ? [x, x - 1] : [x] {
-                    guard lineX >= textOriginX && lineX < wrapRight && lineX + 1 > rect.minX else { continue }
+                    guard lineX >= textAreaLeft && lineX < wrapRight && lineX + 1 > rect.minX else { continue }
                     if vertical.underline {
                         var y = floor(rect.minY / 2) * 2
                         while y < rect.maxY {
@@ -2120,7 +2235,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let wrap = color(.wrapMark)
         if wrap.display && !isMiniMapRenderer {
             let x = textOriginX + CGFloat(layoutWrapColumns) * charWidth
-            if textOriginX < x && x < areaRight && x + 1 > rect.minX && x < rect.maxX {
+            if textAreaLeft < x && x < areaRight && x + 1 > rect.minX && x < rect.maxX {
                 Self.nsColor(wrap.text).setFill()
                 NSRect(x: x, y: rect.minY, width: 1, height: rect.height).fillPixels()
             }
@@ -2213,25 +2328,30 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return from < to ? from..<to : from..<from
     }
 
-    private func drawRow(_ r: Int, context: CGContext, minX: CGFloat = -.greatestFiniteMagnitude, maxX: CGFloat = .greatestFiniteMagnitude) {
+    /// part が .gutter のときは、座標を行番号の区域の左端に移してから呼ぶ（行番号は x = 0 から描く）
+    private func drawRow(_ r: Int, context: CGContext, minX: CGFloat = -.greatestFiniteMagnitude, maxX: CGFloat = .greatestFiniteMagnitude,
+                         part: RowPart = .all) {
         let current = row(r)
-        let visible = visibleIndices(row: r, minX: minX, maxX: maxX)
         let top = lineTop(r)
         let baseline = top + ascent
         let rowBack = rowBackColor(r)
         let textArea = NSRect(x: textOriginX, y: top, width: max(0, bounds.width - textOriginX), height: lineHeight)
-        if rowBack != textBack {
+        if part != .gutter && rowBack != textBack {
             Self.nsColor(rowBack).setFill()
             textArea.fillPixels()
         }
 
         // 行号（原版 CTextDrawer::DispLineNumber）：按逻辑行数时，折り返した行不显示行号。EOF 的空行没有行号
-        if current.isLayoutLine {
-            drawLineNumber(current, row: r, top: top, rowBack: rowBack)
-        } else if settings.showLineNumbers && rowBack != textBack {
-            Self.nsColor(rowBack).setFill()
-            NSRect(x: 0, y: top, width: gutterWidth, height: lineHeight).fillPixels()
+        if part != .text {
+            if current.isLayoutLine {
+                drawLineNumber(current, row: r, top: top, rowBack: rowBack)
+            } else if settings.showLineNumbers && rowBack != textBack {
+                Self.nsColor(rowBack).setFill()
+                NSRect(x: 0, y: top, width: gutterWidth, height: lineHeight).fillPixels()
+            }
         }
+        if part == .gutter { return }
+        let visible = visibleIndices(row: r, minX: minX, maxX: maxX)
 
         // 语法颜色（第 33 步）和検索文字列（第 32 步）的背景。与文字的背景色相同时透過（原版 SetCurrentColor）
         let marks = charColors(row: r)
@@ -2818,7 +2938,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// keepCaches：只是光标、未确定文字变了时，文档没有变（changeCount 相同）就留着缓存
     /// （第 36 步：超长行里每次移动光标都重新计算整行的颜色会很慢）
     /// redrawAll：false 时只重画变了的行（打字・移动光标・未确定文字。见 invalidateChangedRows）
-    func contentDidChange(keepCaches: Bool = false, redrawAll: Bool = true) {
+    /// scrollsToCaret：false 时不滚动到光标（只是设置变了、重画的时候。原版也不动。第 8 次全面测试 B8）
+    func contentDidChange(keepCaches: Bool = false, redrawAll: Bool = true, scrollsToCaret: Bool = true) {
         let cachesCleared = !keepCaches || cachedChangeCount != document.changeCount
         if cachesCleared {
             // 性能第 11 步：「预先排过的行」的记录也作废。只改显示的设置（字体・折り返し・行号・颜色等）时文字没有变
@@ -2836,7 +2957,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if macroBatchDepth > 0 {
             pendingMacroContentUpdate = true
             fitFrameToContent()
-            if !suppressCaretScroll { scrollCaretToVisible() }
+            if scrollsToCaret && !suppressCaretScroll { scrollCaretToVisible() }
             bracketHighlightDirty = true
             return
         }
@@ -2856,7 +2977,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let partial = !redrawAll && Self.partialRedrawEnabled
         keepsContentOnResize = partial
         fitFrameToContent()
-        if !suppressCaretScroll { scrollCaretToVisible() }
+        if scrollsToCaret && !suppressCaretScroll { scrollCaretToVisible() }
         keepsContentOnResize = false
         bracketHighlightDirty = true
         // 窗口の幅で折り返すときに幅が変わったら行が並び直る：整个重画
@@ -2953,7 +3074,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         // 横は今までどおり
         var target = Self.lineAlignedOrigin(for: rect, visible: visibleRect, bounds: bounds.size, lineHeight: lineHeight,
-                                            leftSnap: textOriginX)
+                                            fixedLeft: textOriginX)
         let top = topVisibleRow
         let newTop = Self.caretScrollTop(caretRow: caretLayout.line, top: top, viewRows: viewRowCount,
                                          lineCount: document.layoutLineCount, marginRate: caretMarginRate)
@@ -3022,19 +3143,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             scrollToVisible(rect)
             return
         }
-        let target = Self.lineAlignedOrigin(for: rect, visible: visible, bounds: bounds.size, lineHeight: lineHeight, leftSnap: textOriginX)
+        let target = Self.lineAlignedOrigin(for: rect, visible: visible, bounds: bounds.size, lineHeight: lineHeight, fixedLeft: textOriginX)
         if target != visible.origin { scroll(target) }
     }
 
     /// rect が見える表示の左上（単体テスト用に分けた）。縦は rect の上が見えていなければ rect の上の行が先頭、
     /// 下が見えていなければ rect の下が入るいちばん上の行が先頭。行 k の先頭の位置は k × 行の高さ
-    /// 第 4 次全面重测：左へ戻るとき、本文の左端（leftSnap＝行番号の右）が見えるところまで戻るなら行番号も見えるように 0 まで戻る
-    /// （長い行を入力して Enter・Home を押すと行番号が隠れたままだった。原版は行番号が横スクロールしないのでいつも見える）
+    /// fixedLeft：左端に固定された行番号の区域の幅（第 8 次全面测试 B9）。その下に潜ったものは見えていない
     static func lineAlignedOrigin(for rect: NSRect, visible: NSRect, bounds: NSSize, lineHeight: CGFloat,
-                                  leftSnap: CGFloat = 0) -> NSPoint {
+                                  fixedLeft: CGFloat = 0) -> NSPoint {
         var x = visible.minX, y = visible.minY
-        if rect.width > visible.width || rect.minX < visible.minX {
-            x = rect.minX <= leftSnap ? 0 : rect.minX
+        if rect.width > visible.width - fixedLeft || rect.minX < visible.minX + fixedLeft {
+            x = rect.minX - fixedLeft
         } else if rect.maxX > visible.maxX {
             x = rect.maxX - visible.width
         }
@@ -3254,7 +3374,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
         NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSView.boundsDidChangeNotification, object: nil)
         if let clipView = enclosingScrollView?.contentView {
+            clipView.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(self, selector: #selector(clipViewBoundsDidChange(_:)),
+                                                   name: NSView.boundsDidChangeNotification, object: clipView)
             clipView.postsFrameChangedNotifications = true
             NotificationCenter.default.addObserver(self, selector: #selector(visibleSizeDidChange(_:)),
                                                    name: NSView.frameDidChangeNotification, object: clipView)
@@ -3450,9 +3574,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// マウスのボタンを押した位置からの選択（原版 OnLBUTTONDOWN）。selectsRow：行番号の所なら 1 行選択する
-    func beginMouseSelection(at point: NSPoint, flags: NSEvent.ModifierFlags, selectsRow: Bool = true) {
+    func beginMouseSelection(at pressed: NSPoint, flags: NSEvent.ModifierFlags, selectsRow: Bool = true) {
         mouseSelectUnit = .character
         prepareMouseDown()
+        // moveCaret が横にスクロールすることがあるので、行番号の所かは先に見る
+        let point = pressedPoint(pressed), onLineNumber = isOnLineNumber(pressed)
         if flags.contains(.option) {
             // 矩形选择（原版 Alt+拖动）
             clearSelection()
@@ -3468,7 +3594,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             moveCaret(to: point)
             selectionAnchor = caret		// 拖动时从这里开始选择
             selectionAnchorLayout = caretLayoutOverride	// 第 78 步：行末より右をクリックしたら起点もそこ（選択にはならない）
-            if selectsRow && point.x < textOriginX {
+            if selectsRow && onLineNumber {
                 selectClickedRow(at: point)	// 第 7 次全面重测（S29）：行番号をクリックした
             } else {
                 selectClickedURL()
@@ -3549,6 +3675,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 视图坐标里的一点 → 光标。点在折り返した行的右边时，光标在这一行的末尾（不是下一行的开头）
     func moveCaret(to point: NSPoint) {
+        if isBelowText(point) { return setCaret(document.endPosition) }	// B12
         let r = rowIndex(atY: point.y)
         let i = index(row: r, x: point.x)
         // 第 72 步（差異表 11）：フリーカーソルモードでは行末より右にも置ける（原版 MoveCursorToClientPoint。桁に合わせる）
@@ -3568,6 +3695,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 矩形选择的位置：行和按桁对齐的横向位置（原版的矩形选择也按桁）
     func boxPoint(at point: NSPoint) -> BoxPoint {
+        if isBelowText(point) {	// B12：原版 GetAdjustCursorPos は矩形選択でも同じ
+            let end = document.layoutPosition(of: document.endPosition)
+            return BoxPoint(row: end.line, x: CGFloat(end.x))
+        }
         let column = max(0, ((point.x - textOriginX) / charWidth).rounded())
         return BoxPoint(row: rowIndex(atY: point.y), x: column * charWidth)
     }
@@ -3866,8 +3997,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             guard settings.copyWithoutSelection else { return }
             let text = document.copyText(ofLayoutLine: caretRowAndIndex.row)
             if !text.isEmpty { setClipboard(text, line: settings.lineModePaste) }
+            selectingLock = false
             return
         }
+        selectingLock = false	// 第 8 次全面测试（B19）：選択のロックは解く（原版 Command_COPY。ほかのコピーと同じ）
         if settings.clearSelectionAfterCopy { clearSelection() }	// コピーしたら選択解除
     }
 

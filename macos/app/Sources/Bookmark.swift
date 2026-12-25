@@ -15,7 +15,7 @@ extension EditorTextView {
         } else {
             document.toggleBookmarks(from: caret.line, to: caret.line)
         }
-        needsDisplay = true
+        redrawAllPanes()
     }
 
     /// 選択範囲の最初と最後の画面上の行（原版 m_sSelect.GetFrom().y、GetTo().y）。選択していないときは nil
@@ -53,7 +53,7 @@ extension EditorTextView {
     /// ブックマークの全解除（F_BOOKMARK_RESET）
     @objc func bookmarkReset(_ sender: Any?) {
         document.resetBookmarks()
-        needsDisplay = true
+        redrawAllPanes()
     }
 
     /// ブックマークの一覧（F_BOOKMARK_VIEW，原版 Command_FUNCLIST(OUTLINE_BOOKMARK)）：アウトライン解析の窓口に一覧
@@ -68,7 +68,7 @@ extension EditorTextView {
         if !document.markPattern(searchState.key, options: searchState.options) {
             Self.showRegexpError(document.lastSearchError)
         }
-        needsDisplay = true
+        redrawAllPanes()
     }
 
     /// 行番号の色（原版 CTextDrawer::DispLineNumber）：DIFF の行は「DIFF差分表示」の色、ブックマークの行は「ブックマーク」の色。

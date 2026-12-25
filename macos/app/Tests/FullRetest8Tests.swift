@@ -86,6 +86,7 @@ final class FullRetest8Tests: XCTestCase {
     }
 
     private func pos(_ line: Int, _ column: Int) -> EditorPosition { EditorPosition(line: line, column: column) }
+    private func same(_ a: EditorPosition, _ b: EditorPosition) -> Bool { a.line == b.line && a.column == b.column }
     private func selected(_ view: EditorTextView) -> String { view.selection.map { view.document.text(in: $0) } ?? "" }
     private func lines(_ count: Int, _ text: String = "alpha bravo charlie delta") -> String {
         (1 ... count).map { "row\($0) \(text)" }.joined(separator: "\n") + "\n"
@@ -815,6 +816,644 @@ final class FullRetest8Tests: XCTestCase {
         try Data("Editor.InsText('ok');".utf8).write(to: folder.appendingPathComponent("a.js"))
         guard case .success(.script(let source)) = MacroCommands.load(path: folder.appendingPathComponent("a.js").path) else { return XCTFail("読めない") }
         XCTAssertTrue(source.hasPrefix("Editor.InsText('ok');"), source)
+    }
+
+    // MARK: - B8：設定の変更・再描画で見ている所が動かない
+
+    func testViewKeepsPlaceAndSelection() throws {
+        let post = { (name: Notification.Name, info: [String: Any]?) in NotificationCenter.default.post(name: name, object: nil, userInfo: info) }
+        let savedFont = EditorTextView.currentFont
+        defer { EditorTextView.setFont(savedFont) }
+        let operations: [(String, (EditorTextView) -> Void)] = [
+            ("再描画", { $0.redrawCommand(nil) }),
+            ("共通設定の OK", { _ in post(EditorTextView.commonSettingsDidChangeNotification, nil) }),
+            ("タイプ別設定の OK", { _ in post(TypeSettingsWindowController.didChangeNotification, ["index": -1]) }),
+            ("タイプ別設定一覧の OK", { _ in post(TypeSettingsWindowController.listDidChangeNotification, nil) }),
+            ("フォント設定", { _ in post(EditorTextView.fontDidChangeNotification, nil) }),
+            ("フォントサイズ拡大", { CommandTable.perform(31122, from: $0) }),
+            ("フォントサイズ縮小", { CommandTable.perform(31123, from: $0) }),
+            ("大きいフォント", { _ in EditorTextView.setFont(NSFont(descriptor: savedFont.fontDescriptor, size: savedFont.pointSize + 7) ?? savedFont) }),
+        ]
+        for split in [0, 31310] {
+            let (document, view) = try open("place\(split).txt", lines(400))
+            let controller = try XCTUnwrap(document.editorWindowController)
+            if split != 0 { controller.toggleSplit(split); spin(0.05) }
+            let panes = controller.panes.isEmpty ? [view] : controller.panes.filter { !($0.enclosingScrollView?.isHidden ?? true) }
+            for (name, operate) in operations {
+                for (kind, select) in [
+                    ("選択なし", { (v: EditorTextView) in v.clearSelection(); v.setCaret(self.pos(2, 3)) }),
+                    ("選択", { v in v.setCaret(self.pos(2, 3)); self.run(v, "moveDownAndModifySelection:", "moveRightAndModifySelection:") }),
+                    ("矩形選択", { v in
+                        v.setCaret(self.pos(2, 3)); v.isBoxSelection = true
+                        v.boxAnchor = EditorTextView.BoxPoint(row: 2, x: v.charWidth * 3); v.boxEnd = EditorTextView.BoxPoint(row: 5, x: v.charWidth * 9)
+                    }),
+                ] as [(String, (EditorTextView) -> Void)] {
+                    let active = controller.textView
+                    select(active)
+                    for (i, pane) in panes.enumerated() { pane.scrollRow(toTop: 150 + i * 30) }
+                    spin(0.02)
+                    let before = panes.map(\.topVisibleRow), caret = active.caret, chosen = selected(active), box = active.boxRange.map { active.document.boxText($0) }
+                    operate(active)
+                    spin(0.05)
+                    let what = "\(name)（\(kind)、分割 \(split)）"
+                    XCTAssertEqual(panes.map(\.topVisibleRow), before, "\(what)：見ている所")
+                    XCTAssertTrue(same(active.caret, caret), "\(what)：キャレット")
+                    XCTAssertEqual(selected(active), chosen, "\(what)：選択")
+                    XCTAssertEqual(active.boxRange.map { active.document.boxText($0) }, box, "\(what)：矩形選択")
+                }
+            }
+        }
+    }
+
+    // MARK: - B9：行番号は横にスクロールしない
+
+    /// ペインの見えている所を描いた絵（1 点 = 1 画素）
+    private func picture(_ view: EditorTextView, _ rect: NSRect? = nil) throws -> [[UInt32]] {
+        let area = rect ?? view.visibleRect
+        let width = Int(area.width), height = Int(area.height)
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: -area.minX, y: CGFloat(height) + area.minY)
+        context.scaleBy(x: 1, y: -1)
+        context.clip(to: area)
+        view.displayIgnoringOpacity(area, in: NSGraphicsContext(cgContext: context, flipped: true))
+        let data = try XCTUnwrap(context.data)
+        return (0..<height).map { y in (0..<width).map { x in data.load(fromByteOffset: y * context.bytesPerRow + x * 4, as: UInt32.self) } }
+    }
+
+    func testLineNumbersStayAtTheLeftEdge() throws {
+        let row = "0123456789 " + String(repeating: "long line of text ", count: 40)
+        let text = (1...60).map { "\($0) \(row)" }.joined(separator: "\n") + "\n"
+        let savedGap = Ini.common.int("nLineNumberRightSpace", default: 0)
+        defer { Ini.common.set("nLineNumberRightSpace", savedGap); NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil) }
+        for (gap, numbers) in [(0, true), (6, true), (0, false)] {
+            Ini.common.set("nLineNumberRightSpace", gap)
+            let (document, view) = try open("wide\(gap)\(numbers).txt", text)
+            view.wrapNone(nil)
+            let color = TypeColorOverride(document: view.document, name: "LNO", value: "\(numbers ? 1 : 0),0,0000ff,efefef,0")
+            defer { color.restore(view.document) }
+            view.typeSettingsReloaded()
+            NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
+            XCTAssertEqual(view.settings.showLineNumbers, numbers)
+            view.document.setBookmark(true, line: 4)
+            view.setCaret(pos(2, 0))
+            view.window?.makeFirstResponder(nil)	// キャレットは描かない
+            spin(0.05)
+            let what = "隙間 \(gap)・行番号 \(view.settings.showLineNumbers)"
+            XCTAssertEqual(view.textOriginX - view.gutterWidth, CGFloat(gap), what)
+            let strip = Int(view.textOriginX), before = try picture(view)
+            // 字の幅の倍数だけ右へ：本文は同じ字が左へずれて見え、行番号は動かない
+            for columns in [1, 7, 40, 200] {
+                let shift = Int(view.charWidth) * columns
+                view.scroll(NSPoint(x: CGFloat(shift), y: view.visibleRect.minY))
+                XCTAssertEqual(view.visibleRect.minX, CGFloat(shift), what)
+                XCTAssertEqual(view.textAreaLeft, CGFloat(shift) + view.textOriginX, what)
+                let after = try picture(view)
+                XCTAssertEqual(after.count, before.count)
+                var wrongStrip = 0, wrongText = 0
+                for y in 0..<after.count {
+                    if after[y][0..<strip] != before[y][0..<strip] { wrongStrip += 1 }
+                    // 端の字は行番号の所で切れるので、1 字目から
+                    let from = strip + 2, to = after[y].count - shift - 2
+                    if from < to, after[y][from..<to] != before[y][(from + shift)..<(to + shift)] { wrongText += 1 }
+                }
+                XCTAssertEqual(wrongStrip, 0, "\(what)：\(columns) 桁：行番号の所が変わった行（画素）")
+                XCTAssertEqual(wrongText, 0, "\(what)：\(columns) 桁：本文が違う行（画素）")
+            }
+            // ルーラー：行番号の上は空いていて、目盛りは本文の桁の上
+            if let ruler = view.rulerView, let layout = ruler.makeLayout() {
+                XCTAssertEqual(layout.baseline.from, view.textOriginX, accuracy: 0.01, what)
+                XCTAssertGreaterThanOrEqual(layout.ticks.first?.x ?? -1, view.textOriginX - 0.01, what)
+                XCTAssertEqual(layout.ticks.first?.column, 200, what)
+            }
+            // 行番号を押すと行が選ばれ、行の先頭が見えるところまで戻る。本文は今までどおり
+            view.scroll(NSPoint(x: view.charWidth * 40, y: 0))
+            view.window?.makeFirstResponder(view)
+            let left = view.gutterLeft
+            XCTAssertEqual(view.pointerShape(at: NSPoint(x: left + 3, y: view.lineTop(3) + 3)), .lineNumber)
+            XCTAssertNotEqual(view.pointerShape(at: NSPoint(x: left + view.textOriginX + 3, y: view.lineTop(3) + 3)), .lineNumber)
+            let inText = NSPoint(x: view.textOriginX + view.charWidth * 50, y: view.lineTop(5) + 3)
+            view.mouseDown(with: mouse(.leftMouseDown, view, inText)); view.mouseUp(with: mouse(.leftMouseUp, view, inText))
+            XCTAssertTrue(same(view.caret, pos(5, 50)), "\(what)：\(view.caret)")
+            let onNumber = NSPoint(x: view.gutterLeft + 3, y: view.lineTop(3) + 3)
+            view.mouseDown(with: mouse(.leftMouseDown, view, onNumber)); view.mouseUp(with: mouse(.leftMouseUp, view, onNumber))
+            XCTAssertEqual(selected(view), "4 " + row + "\n", what)
+            // ⇧ を押しながら行番号：行の先頭まで
+            view.clearSelection(); view.setCaret(pos(6, 45)); view.scroll(NSPoint(x: view.charWidth * 30, y: 0))
+            let shifted = NSPoint(x: view.gutterLeft + 3, y: view.lineTop(4) + 3)
+            view.mouseDown(with: mouse(.leftMouseDown, view, shifted, flags: .shift)); view.mouseUp(with: mouse(.leftMouseUp, view, shifted, flags: .shift))
+            XCTAssertTrue(view.selection.map { same($0.from, pos(4, 0)) && same($0.to, pos(6, 45)) } ?? false, "\(what)：\(String(describing: view.selection))")
+            // キャレットは行番号の下に隠れない
+            view.clearSelection(); view.setCaret(pos(7, 200))
+            for _ in 0..<200 {
+                view.moveLeft(nil)
+                XCTAssertGreaterThanOrEqual(view.caretRect.minX, view.textAreaLeft, "\(what)：\(view.caret.column) 桁")
+            }
+            XCTAssertEqual(view.visibleRect.minX, 0, "行の先頭まで戻った")
+            document.close(); documents.removeAll { $0 === document }
+        }
+    }
+
+    // MARK: - B10：拡大してもルーラーの上・本文との間に隙間ができない
+
+    func testNoGapAroundTheRulerWhileZoomed() throws {
+        let (probe, first) = try open("ruler-fit.txt", "x\n")
+        let fit = Int((first.enclosingScrollView?.bounds.height ?? 500) / (first.lineHeight * 1.98))
+        probe.close(); documents.removeAll { $0 === probe }
+        for style in [NSScroller.Style.overlay, .legacy] {
+            for count in Array((fit - 5) ... (fit + 2)) + [300] {
+                let (document, view) = try open("ruler\(count).txt", lines(count))
+                let controller = try XCTUnwrap(document.editorWindowController), window = try XCTUnwrap(controller.window)
+                let scroll = try XCTUnwrap(view.enclosingScrollView as? EditorPaneScrollView), ruler = try XCTUnwrap(scroll.rulerView)
+                scroll.scrollerStyle = style
+                func check(_ when: String) {
+                    let what = "\(count) 行・スクロールバー \(style == .overlay ? "重ねる" : "いつも表示")・\(when)"
+                    let above = scroll.isFlipped ? ruler.frame.minY : scroll.bounds.height - ruler.frame.maxY
+                    let clip = scroll.contentView.frame, top = scroll.isFlipped ? clip.minY : scroll.bounds.height - clip.maxY
+                    XCTAssertEqual(above, 0, accuracy: 0.01, "\(what)：ルーラーの上")
+                    XCTAssertEqual(top, ruler.frame.height, accuracy: 0.01, "\(what)：本文の上端")
+                    XCTAssertEqual(scroll.isFlipped ? clip.maxY : scroll.bounds.height - clip.minY,
+                                   scroll.horizontalScroller.map { style == .legacy && !$0.isHidden ? scroll.bounds.height - $0.frame.height : scroll.bounds.height } ?? scroll.bounds.height,
+                                   accuracy: 0.01, "\(what)：本文の下端")
+                    if let bar = scroll.verticalScroller, !bar.isHidden, bar.superview === scroll {
+                        XCTAssertEqual(scroll.isFlipped ? bar.frame.minY : scroll.bounds.height - bar.frame.maxY, ruler.frame.height, accuracy: 0.01, "\(what)：スクロールバー")
+                    }
+                }
+                let at = scroll.convert(NSPoint(x: scroll.bounds.width * 0.4, y: scroll.bounds.midY), to: nil)
+                check("開いた後")
+                controller.pinch(in: view, by: 0, phase: .began, at: at)
+                for i in 1 ... 16 { controller.pinch(in: view, by: 0.05, phase: .changed, at: at); check("途中 \(i)") }
+                controller.pinch(in: view, by: 0, phase: .ended, at: at)
+                spin(0.05); check("離した後 \(Int(controller.pinchZoom.zoom * 100)) %")
+                var frame = window.frame
+                frame.size.height -= 40; window.setFrame(frame, display: true); check("窓口を縮めた後")
+                frame.size.height += 40; window.setFrame(frame, display: true); check("窓口を戻した後")
+                controller.pinch(in: view, by: 0, phase: .began, at: at)
+                for _ in 0 ..< 40 { controller.pinch(in: view, by: -0.05, phase: .changed, at: at) }
+                controller.pinch(in: view, by: 0, phase: .ended, at: at)
+                spin(0.05); check("100 % に戻した後")
+                document.close(); documents.removeAll { $0 === document }
+            }
+        }
+    }
+
+    // MARK: - B11：設定の画面の控件は、どれもマウスで押せる
+
+    /// 見えている控件の枠の中の点を押したとき、その控件に届く割合
+    private func clickable(_ control: NSView, in page: NSView) -> Double {
+        let area = control.convert(control.bounds, to: page).intersection(page.bounds).insetBy(dx: 2, dy: 2)
+        guard area.width > 0, area.height > 0 else { return 1 }
+        var all = 0, reached = 0
+        for row in 0 ..< 5 {
+            for column in 0 ..< 9 {
+                let point = NSPoint(x: area.minX + area.width * (CGFloat(column) + 0.5) / 9, y: area.minY + area.height * (CGFloat(row) + 0.5) / 5)
+                all += 1
+                guard let superview = page.superview else { return 0 }
+                if let hit = page.hitTest(page.convert(point, to: superview)), hit === control || hit.isDescendant(of: control) { reached += 1 }
+            }
+        }
+        return Double(reached) / Double(all)
+    }
+
+    func testEveryControlCanBeClicked() throws {
+        let holder = PropFlippedView(frame: NSRect(x: 0, y: 0, width: 2000, height: 2000))
+        var count = 0
+        func check(_ page: PropPage, _ name: String) {
+            func walk(_ view: NSView) {
+                for child in view.subviews where !child.isHidden {
+                    let isControl = child is NSButton || child is NSScrollView || child is NSSlider || child is NSStepper || ((child as? NSTextField)?.isEditable ?? false)
+                    guard isControl else { walk(child); continue }
+                    count += 1
+                    let rate = clickable(child, in: page.view)
+                    // 押しボタンの枠は左右に見えない余白がある（隣のボタンの余白と少し重なってもよい）
+                    let push = (child as? NSButton)?.bezelStyle == .rounded && !(child is NSPopUpButton)
+                    XCTAssertGreaterThan(rate, push ? 0.7 : 0.9, "\(name)：\(child.identifier?.rawValue ?? child.accessibilityIdentifier()) \((child as? NSButton)?.title ?? "")：押せるのは \(Int(rate * 100)) %")
+                }
+            }
+            walk(page.view)
+        }
+        // 共通設定・タイプ別設定：Mac 版で隠すものを隠した、実際の画面
+        let sheets: [(String, PropSheetWindowController)] = [("共通設定", try XCTUnwrap(CommonSettingsWindowController())),
+                                                              ("タイプ別設定", try XCTUnwrap(TypeSettingsWindowController(typeIndex: 0)))]
+        for (name, sheet) in sheets {
+            for i in 0 ..< sheet.pageCount {
+                sheet.showPage(i)
+                let page = sheet.page(i)
+                check(page, "\(name) > \(sheet.pageName(i))")
+                if sheet.pageName(i) == "バックアップ" {	// 「詳細設定」のときは別の控件が出る
+                    let button = try XCTUnwrap(page.control("IDC_CHECK_BACKUP_ADVANCED") as? NSButton)
+                    button.state = button.state == .on ? .off : .on
+                    page.onChange?("IDC_CHECK_BACKUP_ADVANCED")
+                    check(page, "\(name) > バックアップ（詳細設定 \(button.state == .on ? "ON" : "OFF")）")
+                }
+            }
+            sheet.window?.close()
+        }
+        // ほかのダイアログ。設定のページと、控件を重ねて置いて切り替えるもの（履歴の一覧・アウトラインの一覧とツリー）は除く
+        for resource in ["CommonSettingsDialogs", "TypeSettingsDialogs", "EditSupportDialogs", "FileSafetyDialogs", "GrepDialogs", "OutlineDialogs", "PrintDialogs"] {
+            let dialogs = try XCTUnwrap(PropDialogs.load(resource))
+            let pages = resource == "CommonSettingsDialogs" || resource == "TypeSettingsDialogs" ? [] : dialogs.pages
+            for definition in pages + (dialogs.dialogs ?? []) where !["IDD_FAVORITE", "IDD_FUNCLIST"].contains(definition.dialog) {
+                let page = PropPage(definition: definition)
+                holder.addSubview(page.view)
+                check(page, "\(resource) \(definition.dialog)")
+                page.view.removeFromSuperview()
+            }
+        }
+        XCTAssertGreaterThan(count, 550)
+    }
+
+    /// Tab キー：どのページでも、使える欄に全部、原版と同じ順番（模板の順番）で行ける。前は最初のページの後は行けなかった
+    func testTabReachesEveryFieldInOrder() throws {
+        for sheet in [try XCTUnwrap(CommonSettingsWindowController()) as PropSheetWindowController, try XCTUnwrap(TypeSettingsWindowController(typeIndex: 0))] {
+            let window = try XCTUnwrap(sheet.window)
+            window.orderFront(nil)
+            var checked = 0
+            for i in 0 ..< sheet.pageCount {
+                sheet.showPage(i)
+                let page = sheet.page(i)
+                let expected = page.definition.controls.filter { ["edit", "combo"].contains($0.kind) }.compactMap { page.control($0.id) as? NSTextField }
+                    .filter { $0.isEditable && $0.isEnabled && !$0.isHidden }
+                var visited: [NSTextField] = []
+                var current = try XCTUnwrap(window.initialFirstResponder)
+                window.makeFirstResponder(current)
+                for _ in 0 ..< 200 {
+                    window.selectKeyView(following: current)	// Tab（欄の中では、欄がこれを呼ぶ）
+                    var responder = window.firstResponder as? NSView
+                    if let editor = responder as? NSTextView, editor.isFieldEditor { responder = editor.delegate as? NSView }
+                    guard let responder, responder !== window.initialFirstResponder else { break }
+                    if let field = responder as? NSTextField { visited.append(field) }
+                    current = responder
+                }
+                XCTAssertEqual(visited.map { $0.identifier?.rawValue ?? "" }.joined(separator: " "),
+                               expected.map { $0.identifier?.rawValue ?? "" }.joined(separator: " "), sheet.pageName(i))
+                checked += expected.count
+            }
+            XCTAssertGreaterThan(checked, 15)
+            window.close()
+        }
+    }
+
+    // MARK: - B13：次／前のウィンドウの順番
+
+    /// 共通設定を変えて body をして、元に戻す
+    private func withCommon(_ values: [String: String], _ body: () throws -> Void) rethrows {
+        let saved = values.keys.reduce(into: [String: String]()) { $0[$1] = EditorCore.commonSetting(section: "Common", key: $1) ?? "" }
+        _ = EditorCore.setCommonSettings(values, section: "Common")
+        TabGroup.settingsChanged()
+        defer {
+            _ = EditorCore.setCommonSettings(saved, section: "Common")
+            TabGroup.settingsChanged()
+        }
+        try body()
+    }
+
+    private func frontController() -> EditorWindowController? {
+        NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first { $0.window?.isVisible == true }
+    }
+
+    /// 開いた順ではなく、同じグループのタブの順。分割しているときは先にペイン
+    func testNextWindowFollowsTabOrderAndPanes() throws {
+        try withCommon(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0"]) {
+            var names: [ObjectIdentifier: String] = [:], all: [String: EditorWindowController] = [:]
+            for name in ["A", "B", "C", "D"] {
+                let controller = try XCTUnwrap(open("next\(name).txt", lines(30)).0.editorWindowController)
+                names[ObjectIdentifier(controller)] = name; all[name] = controller
+            }
+            TabGroup.resetGroups()
+            let a = try XCTUnwrap(all["A"]), b = try XCTUnwrap(all["B"]), d = try XCTUnwrap(all["D"])
+            XCTAssertTrue(TabGroup.reorder(ObjectIdentifier(a), to: ObjectIdentifier(b)))	// タブは B A C D
+            TabGroup.model.separate(ObjectIdentifier(d))	// D は別のグループ
+            func walk(from start: EditorWindowController, _ offset: Int, _ count: Int) -> String {
+                TabGroup.activate(ObjectIdentifier(start)); TabGroup.windowBecameKey(start)
+                var current = start, result: [String] = []
+                for _ in 0 ..< count {
+                    TabGroup.activateNeighborWindow(of: current, offset: offset)
+                    guard let next = frontController() else { break }
+                    TabGroup.windowBecameKey(next)
+                    current = next
+                    result.append((names[ObjectIdentifier(next)] ?? "?") + (next.splitState.visiblePanes.count > 1 ? String(next.activePaneIndex) : ""))
+                }
+                return result.joined(separator: " ")
+            }
+            XCTAssertEqual(walk(from: a, 1, 4), "C B A C", "次のウィンドウ")
+            XCTAssertEqual(walk(from: a, -1, 4), "B C A B", "前のウィンドウ")
+            XCTAssertEqual(walk(from: d, 1, 1), "D", "一つだけのグループ")
+            // A を上下に分割（ペイン 0 と 2）：次は 0 → 2 → C、前は B から来ると 2 → 0
+            a.toggleSplit(EditorTextView.splitVCode); spin(0.05)
+            a.setActivePane(0, focus: true)
+            XCTAssertEqual(walk(from: a, 1, 5), "A2 C B A0 A2")
+            a.setActivePane(2, focus: true)
+            XCTAssertEqual(walk(from: a, -1, 5), "A0 B C A2 A0")
+            // 分割した窓口が一つだけ：ペインの間を回る
+            d.toggleSplit(EditorTextView.splitVHCode); spin(0.05)
+            d.setActivePane(0, focus: true)
+            XCTAssertEqual(walk(from: d, 1, 5), "D1 D2 D3 D0 D1")
+            d.setActivePane(0, focus: true)
+            XCTAssertEqual(walk(from: d, -1, 3), "D3 D2 D1")
+        }
+    }
+
+    // MARK: - B14：ブックマーク・DIFF の印は分割したほかのペインにもすぐ出る
+
+    func testMarksAreRedrawnInEveryPane() throws {
+        let (document, first) = try open("marks.txt", lines(40))
+        let controller = try XCTUnwrap(document.editorWindowController)
+        controller.toggleSplit(EditorTextView.splitVHCode); spin(0.05)
+        let panes = controller.panes
+        XCTAssertEqual(panes.count, 4)
+        for pane in panes { pane.scrollRow(toTop: 0) }
+        var changed = lines(40).components(separatedBy: "\n"); changed[2] = "CHANGED"
+        let other = changed.joined(separator: "\n")
+        let operations: [(String, (EditorTextView) -> Void)] = [
+            ("ブックマーク設定", { $0.setCaret(self.pos(2, 0)); $0.bookmarkSet(nil) }),
+            ("アウトラインのブックマーク削除", { view in
+                view.setCaret(self.pos(2, 0))
+                if !view.document.isBookmarked(2) { view.bookmarkSet(nil) }
+                view.outlineCommand(action: .reload, type: .bookmark, focus: false)
+                guard let panel = view.outlinePanel else { return XCTFail("一覧") }
+                panel.listView.selectRowIndexes([0], byExtendingSelection: false)
+                for pane in panes { pane.displayIfNeeded(); pane.invalidatedRects = [] }
+                panel.menuDeleteBookmark(nil)
+                panel.close()
+            }),
+            ("ブックマークの全解除", { $0.bookmarkReset(nil) }),
+            ("該当行マーク", { $0.searchState.key = "row3 "; $0.searchState.sequence = EditorCore.searchKeySequence; $0.bookmarkPattern(nil) }),
+            ("DIFF差分表示", { $0.viewDiff(other, flags: 0) }),
+            ("差分表示の全解除", { $0.diffReset(nil) }),
+        ]
+        for active in panes {
+            controller.setActivePane(try XCTUnwrap(panes.firstIndex { $0 === active }), focus: false)
+            for (name, operate) in operations {
+                spin(0.02)
+                for pane in panes { pane.displayIfNeeded(); pane.invalidatedRects = [] }
+                operate(active)
+                for (i, pane) in panes.enumerated() {
+                    let row = NSRect(x: pane.visibleRect.minX, y: pane.lineTop(2), width: 20, height: pane.lineHeight)
+                    XCTAssertTrue((pane.invalidatedRects ?? []).contains { $0.contains(row) } || pane.needsDisplay, "\(name)：ペイン \(i)")
+                }
+            }
+        }
+        for pane in panes { pane.invalidatedRects = nil }
+        _ = first
+    }
+
+    // MARK: - B15：焦点がアウトラインにあっても、上のメニューの編集画面の命令は使える
+
+    func testEditorCommandsAreFoundFromTheOutline() throws {
+        try withCommon(["nOutlineDockSet": "0", "bOutlineDockSync": "0", "bOutlineDockDisp": "0", "eOutlineDockSide": "1"]) {
+            let (document, view) = try open("target.cpp", "void a()\n{\n}\nvoid b()\n{\n}\n")
+            let controller = try XCTUnwrap(document.editorWindowController)
+            CommandTable.perform(30930, from: view)
+            let panel = try XCTUnwrap(view.outlinePanel)
+            XCTAssertTrue(panel.isDocking)
+            // 編集画面の命令のうち、アウトラインが自分で受けるのはコピーと切り取り（と Esc の取り消し）だけ
+            let editorSelectors = Set((30000 ... 32767).compactMap { CommandTable.selector(for: $0) }.filter { EditorTextView.instancesRespond(to: $0) })
+                .subtracting([#selector(NSResponder.cancelOperation(_:))])
+            XCTAssertGreaterThan(editorSelectors.count, 100)
+            func answered(_ responder: NSResponder) -> [String] { editorSelectors.filter { responder.responds(to: $0) }.map(NSStringFromSelector).sorted() }
+            for list in [panel.treeView, panel.listView] as [NSView] {
+                XCTAssertEqual(answered(list), ["copy:", "cut:"], "\(Swift.type(of: list))")
+            }
+            // 上の視図・窓口も受けない（受けると編集画面まで届かない）
+            var responder = panel.treeView.nextResponder, passed: [String] = []
+            while let current = responder, current !== controller {
+                XCTAssertEqual(answered(current), [], "\(Swift.type(of: current))")
+                passed.append("\(Swift.type(of: current))")
+                responder = current.nextResponder
+            }
+            XCTAssertTrue(responder === controller && passed.contains("OutlineDockView") && passed.contains("EditorWindow"), "\(passed)")
+            for selector in editorSelectors {
+                XCTAssertTrue(controller.supplementalTarget(forAction: selector, sender: nil) as AnyObject? === view, NSStringFromSelector(selector))
+            }
+            XCTAssertTrue(controller.supplementalTarget(forAction: #selector(SakuraDocument.printCommand(_:)), sender: nil) as AnyObject? === document, "書類の命令は今までどおり")
+            // 分割したら作業中のペイン
+            controller.toggleSplit(EditorTextView.splitVCode); spin(0.05)
+            for i in [0, 2] {
+                controller.setActivePane(i, focus: false)
+                XCTAssertTrue(controller.supplementalTarget(forAction: #selector(EditorTextView.selectAll(_:)), sender: nil) as AnyObject? === controller.panes[i])
+            }
+            // 印刷プレビュー中は渡さない
+            let preview = try openPreview(document)
+            XCTAssertFalse(controller.supplementalTarget(forAction: #selector(EditorTextView.selectAll(_:)), sender: nil) is EditorTextView)
+            preview.close()
+            panel.close()
+        }
+    }
+
+    // MARK: - B16：ホイール・サイドボタンに割り当てた機能
+
+    /// lines：マウスのホイール（行の量）、points：トラックパッド（点の量）
+    private func wheel(_ y: Int32, _ x: Int32 = 0, flags: CGEventFlags = [], points: Bool = false, phase: Int64 = 0, momentum: Int64 = 0) throws -> NSEvent {
+        let cg = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: points ? .pixel : .line, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0))
+        cg.flags = flags
+        cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+        cg.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
+        let event = try XCTUnwrap(NSEvent(cgEvent: cg))
+        XCTAssertEqual(event.hasPreciseScrollingDeltas, points)
+        return event
+    }
+
+    private func sideButton(_ number: Int, _ type: CGEventType, flags: CGEventFlags = []) throws -> NSEvent {
+        let cg = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: .zero, mouseButton: XCTUnwrap(CGMouseButton(rawValue: UInt32(number)))))
+        cg.flags = flags
+        let event = try XCTUnwrap(NSEvent(cgEvent: cg))
+        XCTAssertEqual(event.buttonNumber, number)
+        return event
+    }
+
+    /// マウスの行（0 ダブルクリック 〜 3 左サイド 4 右サイド 7〜10 ホイール上下左右）に機能を割り当てて body をする
+    private func withAssignments(_ assignments: [(key: Int, modifiers: Int, code: Int)], _ body: () throws -> Void) throws {
+        let editor = try XCTUnwrap(EditorCommandSettingsEditor())
+        let saved = editor.iniValues(section: "KeyBind")
+        for item in assignments { editor.setFunction(item.code, ofKey: item.key, modifiers: item.modifiers) }
+        _ = EditorCore.setCommonSettings(editor.iniValues(section: "KeyBind"), section: "KeyBind")
+        defer { _ = EditorCore.setCommonSettings(saved, section: "KeyBind") }
+        for item in assignments {
+            XCTAssertEqual(EditorCore.command(forMouseButton: item.key, modifiers: EditorKeyModifiers(rawValue: UInt(item.modifiers))), item.code, "割り当て \(item)")
+        }
+        try body()
+    }
+
+    func testWheelChangesTheFontSize() throws {
+        let savedFont = EditorTextView.currentFont
+        defer { EditorTextView.setFont(savedFont) }
+        let (_, view) = try open("wheel.txt", lines(200))
+        view.scrollRow(toTop: 50)
+        let top = view.topVisibleRow, height = view.lineHeight
+        func size(_ name: String, _ change: Int, _ events: NSEvent...) {
+            EditorTextView.setFont(savedFont)
+            for event in events { view.scrollWheel(with: event) }
+            let now = view.lineHeight
+            XCTAssertEqual(now > height ? 1 : (now < height ? -1 : 0), change, name)
+            XCTAssertEqual(view.topVisibleRow, top, "\(name)：スクロールしない")
+        }
+        size("⌃＋上", 1, try wheel(1, flags: .maskControl))
+        size("⌃＋下", -1, try wheel(-1, flags: .maskControl))
+        size("⌘＋上", 1, try wheel(1, flags: .maskCommand))
+        size("⌘＋下", -1, try wheel(-1, flags: .maskCommand))
+        // トラックパッド：3 行分で 1 回。足りない分はためる
+        let notch = Int32((height * 3).rounded(.up))
+        size("⌃＋少しだけ", 0, try wheel(notch / 3, flags: .maskControl, points: true, phase: 1))
+        size("⌃＋3 行分", 1, try wheel(notch / 2, flags: .maskControl, points: true, phase: 1), try wheel(notch / 2 + 2, flags: .maskControl, points: true, phase: 2))
+        // 指を離した後の慣性ではしない・スクロールもしない
+        size("⌃＋慣性", 0, try wheel(notch / 3, flags: .maskControl, points: true, phase: 1), try wheel(notch * 4, flags: .maskControl, points: true, momentum: 1))
+        EditorTextView.setFont(savedFont)
+        // 押さないで動かし始めた後に ⌘ を押しても（⌘C など）、字の大きさは変わらない
+        view.scrollWheel(with: try wheel(-4, points: true, phase: 1))
+        view.scrollWheel(with: try wheel(-notch * 3, flags: .maskCommand, points: true, phase: 2))
+        view.scrollWheel(with: try wheel(-notch * 3, flags: .maskCommand, points: true, momentum: 2))
+        XCTAssertEqual(view.lineHeight, height, "途中で押した ⌘")
+    }
+
+    func testWheelAndSideButtonAssignments() throws {
+        let (_, view) = try open("wheel2.txt", lines(300))
+        func top(_ start: Int, _ events: NSEvent...) -> Int {
+            view.scrollRow(toTop: start); spin(0.01)
+            for event in events { view.scrollWheel(with: event) }
+            return view.topVisibleRow - start
+        }
+        // 0 → F_WHEELPAGEDOWN（30390）・F_WHEELUP（30385）・割り当てなし・行選択（30403）・すべて選択（30401）・検索マーク切替
+        try withAssignments([(8, 4, 30390), (7, 5, 30386), (8, 6, 0), (7, 4, 30403), (3, 0, 30401), (4, 1, 30403)]) {
+            XCTAssertEqual(top(50, try wheel(-1, flags: .maskAlternate)), view.viewRowCount - 1, "⌥＋下：1 画面")
+            XCTAssertEqual(top(50, try wheel(1, flags: [.maskAlternate, .maskShift])), 3, "⌥⇧＋上に「ホイールダウン」")
+            XCTAssertEqual(top(50, try wheel(0, 1, flags: [.maskAlternate, .maskShift])), 3, "Mac は ⇧ で横の動きにして届ける")
+            XCTAssertEqual(top(50, try wheel(-1, flags: [.maskAlternate, .maskControl])), 0, "割り当てなし：何もしない")
+            view.clearSelection(); view.setCaret(pos(3, 2))
+            XCTAssertEqual(top(0, try wheel(1, flags: .maskAlternate)), 0)
+            XCTAssertEqual(selected(view), "row4 alpha bravo charlie delta\n", "⌥＋上に「現在行選択」")
+            // サイドボタンは離したとき
+            view.clearSelection()
+            view.otherMouseDown(with: try sideButton(3, .otherMouseDown)); XCTAssertFalse(view.hasSelection)
+            view.otherMouseUp(with: try sideButton(3, .otherMouseUp)); XCTAssertEqual(selected(view), view.document.text, "左サイド")
+            view.clearSelection(); view.setCaret(pos(5, 0))
+            view.otherMouseUp(with: try sideButton(4, .otherMouseUp)); XCTAssertFalse(view.hasSelection, "右サイドだけは割り当てなし")
+            view.otherMouseUp(with: try sideButton(4, .otherMouseUp, flags: .maskShift))
+            XCTAssertEqual(selected(view), "row6 alpha bravo charlie delta\n", "⇧＋右サイド")
+            // ボタン＋ホイールでスクロールした後に離しても、機能はしない（原版 IsPageScrollByWheel）
+            try withCommon(["nPageScrollByWheel": "3"]) {
+                view.clearSelection(); view.wheelScrolledWithButton = true
+                view.otherMouseUp(with: try sideButton(3, .otherMouseUp)); XCTAssertFalse(view.hasSelection)
+                view.otherMouseUp(with: try sideButton(3, .otherMouseUp)); XCTAssertTrue(view.hasSelection, "次は普通にする")
+            }
+            view.clearSelection()
+        }
+        // 既定：⇧・⌥ は普通のスクロール（標準の動きに任せる）
+        for flags in [CGEventFlags.maskShift, .maskAlternate, []] {
+            let down = top(50, try wheel(-3, flags: flags))
+            XCTAssertGreaterThanOrEqual(down, 0)
+        }
+    }
+
+    // MARK: - B17：検索・置換・アウトラインの窓口は編集窓口と一緒に隠れる
+
+    func testDialogsFollowTheirWindow() throws {
+        let hides = (SearchPanelBase.hidesOnDeactivate, OutlineWindowController.hidesOnDeactivate)
+        SearchPanelBase.hidesOnDeactivate = false; OutlineWindowController.hidesOnDeactivate = false
+        defer { (SearchPanelBase.hidesOnDeactivate, OutlineWindowController.hidesOnDeactivate) = hides }
+        try withCommon(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0", "nOutlineDockSet": "0", "eOutlineDockSide": "0", "bOutlineDockDisp": "0"]) {
+            let (a, view) = try open("ownerA.cpp", "void a()\n{\n}\nvoid a2()\n{\n}\n"), (b, other) = try open("ownerB.cpp", "void b()\n{\n}\n")
+            let first = try XCTUnwrap(a.editorWindowController), second = try XCTUnwrap(b.editorWindowController)
+            func show(_ controller: EditorWindowController) { TabGroup.activate(ObjectIdentifier(controller)); TabGroup.windowBecameKey(controller) }
+            TabGroup.resetGroups()
+            show(first)
+            view.showFindPanel(nil); view.showReplacePanel(nil); CommandTable.perform(30930, from: view)
+            let outline = try XCTUnwrap(view.outlinePanel)
+            XCTAssertFalse(outline.isDocking)
+            let panels = try [XCTUnwrap(view.findPanel?.window), XCTUnwrap(view.replacePanel?.window), XCTUnwrap(outline.window)]
+            func visible() -> [Bool] { panels.map(\.isVisible) }
+            XCTAssertEqual(visible(), [true, true, true])
+            show(second)
+            XCTAssertEqual(first.window?.isVisible, false)
+            XCTAssertEqual(visible(), [false, false, false], "ほかのタブを見ている間")
+            XCTAssertTrue(outline.isOpen, "閉じたのではない")
+            // 隠れている間に解析し直しても、絵を手放しても出てこない
+            type(view, "void a3()\n{\n}\n"); view.refreshOutline()
+            XCTAssertEqual(visible(), [false, false, false], "再解析")
+            (first.window as? EditorWindow)?.releaseImages(behind: try XCTUnwrap(second.window))
+            XCTAssertEqual(visible(), [false, false, false], "絵を手放すとき")
+            other.showFindPanel(nil)
+            show(first)
+            XCTAssertEqual(visible(), [true, true, true], "戻ると出る")
+            XCTAssertEqual(other.findPanel?.window?.isVisible, false, "B の検索は B と一緒に隠れる")
+            // 隠した後に閉じた対話框は戻らない
+            view.replacePanel?.close()
+            show(second); show(first)
+            XCTAssertEqual(visible(), [true, false, true])
+            // 最小化
+            let window = try XCTUnwrap(first.window)
+            NotificationCenter.default.post(name: NSWindow.willMiniaturizeNotification, object: window)
+            XCTAssertEqual(visible(), [false, false, false], "最小化")
+            NotificationCenter.default.post(name: NSWindow.didDeminiaturizeNotification, object: window)
+            XCTAssertEqual(visible(), [true, false, true], "元に戻した")
+            // 隠れているタブを閉じる
+            show(second); a.close(); documents.removeAll { $0 === a }; spin(0.05)
+            XCTAssertEqual(visible(), [false, false, false], "閉じた")
+            XCTAssertEqual(other.findPanel?.window?.isVisible, true)
+        }
+    }
+
+    // MARK: - B12：最後の行より下を押すと文書の終わり
+
+    func testClickBelowTheLastLineGoesToTheEnd() throws {
+        for (name, text) in [("改行なし", "first line alpha\nlast line without newline"), ("改行あり", "first line alpha\nlast line\n"), ("空", "")] {
+            let (_, view) = try open("below-\(name).txt", text)
+            let end = view.document.endPosition
+            func click(_ point: NSPoint, clicks: Int = 1, flags: NSEvent.ModifierFlags = [], drag: NSPoint? = nil) {
+                view.mouseDown(with: mouse(.leftMouseDown, view, point, clicks: clicks, flags: flags))
+                if let drag { view.mouseDragged(with: mouse(.leftMouseDragged, view, drag, clicks: clicks, flags: flags)) }
+                view.mouseUp(with: mouse(.leftMouseUp, view, drag ?? point, clicks: clicks, flags: flags))
+            }
+            let below = NSPoint(x: view.textOriginX + view.charWidth * 3, y: view.lineTop(view.displayLineCount + 3) + 3)
+            XCTAssertTrue(view.isBelowText(below))
+            XCTAssertFalse(view.isBelowText(NSPoint(x: 0, y: view.lineTop(view.displayLineCount) - 1)))
+            view.setCaret(pos(0, 0)); click(below)
+            XCTAssertTrue(same(view.caret, end), "\(name)：クリック \(view.caret)")
+            view.clearSelection(); view.setCaret(pos(0, 0))
+            let head = NSPoint(x: view.textOriginX + 1, y: view.lineTop(0) + 3)
+            click(head, drag: below)
+            XCTAssertEqual(selected(view), text, "\(name)：先頭からドラッグ")
+            view.clearSelection(); view.setCaret(pos(0, 0)); click(below, flags: .shift)
+            XCTAssertEqual(selected(view), text, "\(name)：⇧ クリック")
+            view.clearSelection(); view.setCaret(pos(0, 0)); click(below); click(below, clicks: 2)
+            XCTAssertEqual(selected(view), "", "\(name)：ダブルクリックでは選ばない")
+            XCTAssertTrue(same(view.caret, end), name)
+            // 矩形選択も終わりの桁まで（原版 GetAdjustCursorPos）
+            view.clearSelection(); click(head, flags: .option, drag: below)
+            let box = view.boxEnd, at = view.document.layoutPosition(of: end)
+            XCTAssertEqual(box.row, at.line, name); XCTAssertEqual(Int(box.x), at.x, name)
+            view.clearSelection()
+        }
+    }
+
+    // MARK: - B19：コピーしたら選択のロックは解ける
+
+    func testCopyReleasesTheSelectionLock() throws {
+        let (_, view) = try open("lock.txt", lines(20, "abcdefgh ijklmnop"))
+        view.pasteboard = NSPasteboard(name: NSPasteboard.Name("retest8-\(UUID().uuidString)"))
+        defer { view.pasteboard.releaseGlobally() }
+        for (name, begin) in [("範囲選択開始", 30410), ("矩形範囲選択開始", 30510)] {
+            view.clearSelection(); view.setCaret(pos(1, 1))
+            CommandTable.perform(begin, from: view)
+            run(view, "moveRight:", "moveRight:", "moveDown:")
+            XCTAssertTrue(view.selectingLock, name)
+            view.copy(nil)
+            XCTAssertFalse(view.selectingLock, name)
+            run(view, "moveDown:")
+            XCTAssertFalse(view.hasSelection, "\(name)：コピーの後の移動は選択を広げない")
+            let before = view.document.text
+            view.pasteboard.clearContents(); view.pasteboard.setString("X", forType: .string)
+            view.paste(nil)
+            XCTAssertEqual(view.document.text.count, before.count + 1, "\(name)：貼り付けは何も消さない")
+        }
+        // 1 行選択
+        view.clearSelection(); view.setCaret(pos(1, 1))
+        CommandTable.perform(30410, from: view); run(view, "moveRight:")
+        CommandTable.perform(30403, from: view)
+        XCTAssertFalse(view.selectingLock)
+        XCTAssertFalse(selected(view).isEmpty)
+        run(view, "moveDown:")
+        XCTAssertFalse(view.hasSelection)
     }
 
     // MARK: - B4：窗格の外で止めている間もスクロールし続ける

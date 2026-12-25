@@ -35,7 +35,7 @@ extension EditorTextView {
         let count = (max(1, clickCount) - 1) % 4 + 1
         guard count > 1 else { return false }
         let modifiers = Self.mouseModifiers(flags)
-        let onLineNumber = point.x < textOriginX
+        let onLineNumber = isOnLineNumber(point)
         prepareMouseDown()
         if count == 2 {
             if !onLineNumber, openURL(at: point) {
@@ -81,7 +81,7 @@ extension EditorTextView {
 
     private func placeCaret(at point: NSPoint) {
         clearSelection()
-        setCaret(characterPosition(at: point))
+        setCaret(characterPosition(at: pressedPoint(point)))
         selectionAnchor = nil
         needsDisplay = true
     }
@@ -89,6 +89,7 @@ extension EditorTextView {
     /// その点にある文字の位置（position(at:) は近いほうの境目なので、単語の最後の字の右半分を押すと次の単語になってしまう。
     /// 原版 ClientToLayout は切り捨て）。行の右は行末
     private func characterPosition(at point: NSPoint) -> EditorPosition {
+        if isBelowText(point) { return document.endPosition }	// B12
         let r = rowIndex(atY: point.y), current = row(r), x = point.x - textOriginX
         var i = index(row: r, x: point.x)
         guard let right = current.xs.last, x < right else { return position(row: r, index: i) }
@@ -99,7 +100,7 @@ extension EditorTextView {
 
     /// その位置の URL。行の右・最後の行の下の何もない所は URL ではない
     func urlAddress(at point: NSPoint) -> String? {
-        guard point.y < lineTop(displayLineCount), let right = row(rowIndex(atY: point.y)).xs.last, point.x - textOriginX < right else { return nil }
+        guard !isBelowText(point), let right = row(rowIndex(atY: point.y)).xs.last, point.x - textOriginX < right else { return nil }
         return document.url(at: characterPosition(at: point), range: nil)
     }
 
@@ -144,7 +145,7 @@ extension EditorTextView {
             let end = line + 1 < document.lineCount ? EditorPosition(line: line + 1, column: 0) : document.endPosition
             target = EditorRange(from: EditorPosition(line: line, column: 0), to: end)
         case .row:
-            if point.x < textOriginX {
+            if isOnLineNumber(point) {
                 target = rowRange(rowIndex(atY: point.y))
             } else {
                 // 行番号から本文へ動かした：文字の単位

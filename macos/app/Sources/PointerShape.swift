@@ -11,7 +11,7 @@ extension EditorTextView {
     enum PointerShape: Equatable { case lineNumber, selection, link, searchForward, searchBackward, text }
 
     func pointerShape(at point: NSPoint) -> PointerShape {
-        if point.x < textOriginX { return .lineNumber }
+        if isOnLineNumber(point) { return .lineNumber }
         if canDragSelection(from: point) { return .selection }
         if urlAddress(at: point) != nil { return .link }
         if isearch.isActive { return isearch.forward ? .searchForward : .searchBackward }

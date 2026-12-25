@@ -92,29 +92,48 @@ final class EditorWindow: NSWindow {
         super.performClose(sender)
     }
 
+    // MARK: - 出す・隠す
+
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
         if place != .out { restoreImages() }
         super.order(place, relativeTo: otherWin)
+        ownedPanelsFollow()
     }
 
     override func orderFront(_ sender: Any?) {
         restoreImages()
         super.orderFront(sender)
+        ownedPanelsFollow()
     }
 
     override func orderBack(_ sender: Any?) {
         restoreImages()
         super.orderBack(sender)
+        ownedPanelsFollow()
     }
 
     override func orderFrontRegardless() {
         restoreImages()
         super.orderFrontRegardless()
+        ownedPanelsFollow()
     }
 
     override func makeKeyAndOrderFront(_ sender: Any?) {
         restoreImages()
         super.makeKeyAndOrderFront(sender)
+        ownedPanelsFollow()
+    }
+
+    override func orderOut(_ sender: Any?) {
+        super.orderOut(sender)
+        ownedPanelsFollow()
+    }
+
+    /// この窓口の検索・置換・アウトラインの対話框は、窓口が見えている間だけ見せる（第 8 次全面测试 B17。SplitPanes.swift。
+    /// 最小化は WindowBars.swift の setUpWindowBars）
+    private func ownedPanelsFollow() {
+        guard let shared = (windowController as? EditorWindowController)?.textView.windowShared else { return }
+        if isVisible { shared.showPanelsWithWindow() } else { shared.hidePanelsWithWindow() }
     }
 }
 

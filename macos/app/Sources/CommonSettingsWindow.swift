@@ -169,6 +169,8 @@ class PropSheetWindowController: NSWindowController, NSWindowDelegate, NSTableVi
     private(set) var currentIndex = -1
     private let sidebar = NSTableView()
     private let pageContainer = PropFlippedView()
+    /// 窗口下边的按钮（Tab 键的顺序：页的列表 → 页里的控件 → 这些）
+    private var bottomButtons: [NSButton] = []
     fileprivate let noteLabel = NSTextField(wrappingLabelWithString: "")
 
     init?(dialogs: PropDialogs?, values: CommonSettingsValues, title: String, identifierPrefix: String,
@@ -241,6 +243,8 @@ class PropSheetWindowController: NSWindowController, NSWindowDelegate, NSTableVi
         noteLabel.frame = NSRect(x: margin + sidebarWidth + margin, y: margin, width: cancelButton.frame.minX - (margin + sidebarWidth + margin) - 8, height: buttonsHeight)
         noteLabel.setAccessibilityIdentifier(identifierPrefix + "Note")
         content.addSubview(noteLabel)
+        bottomButtons = [okButton, cancelButton, helpButton]
+        window.initialFirstResponder = sidebar	// Tab の順番は linkKeyViews で決める（AppKit に計算し直させない）
 
         sidebar.reloadData()
         showPage(page)
@@ -333,10 +337,21 @@ class PropSheetWindowController: NSWindowController, NSWindowDelegate, NSTableVi
         pageContainer.subviews.forEach { $0.removeFromSuperview() }
         page.view.frame.origin = .zero
         pageContainer.addSubview(page.view)
+        linkKeyViews(page)
         noteLabel.stringValue = logics[index] == nil ? laterNote(for: dialogs.pages[index].dialog) : ""
         if sidebar.selectedRow != index {
             sidebar.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
         }
+    }
+
+    /// 第 8 次全面测试（B11）：ページを替えたら Tab の順番もつなぎ直す（最初のページの後は、Tab でページの中の欄へ行けなかった）
+    private func linkKeyViews(_ page: PropPage) {
+        var last = page.linkKeyViews(after: sidebar)
+        for button in bottomButtons {
+            last.nextKeyView = button
+            last = button
+        }
+        last.nextKeyView = sidebar
     }
 
     private func leaveCurrentPage() {

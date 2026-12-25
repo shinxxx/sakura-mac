@@ -263,6 +263,22 @@ enum TabGroup {
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// 次のウィンドウ（offset 1）・前のウィンドウ（−1）。第 8 次全面测试（B13）：開いた順ではなく原版と同じ順番：
+    /// 分割しているときは先に次の（前の）ペインへ（CSplitterWnd::GetNextPane・GetPrevPane）。その先は同じグループの中を
+    /// タブの順に回り（CControlTray::ActivePrevWindow・ActiveNextWindow）、移った先は最初の（最後の）ペイン（MYWM_SETACTIVEPANE）
+    static func activateNeighborWindow(of controller: EditorWindowController, offset: Int) {
+        let panes = controller.splitState.visiblePanes
+        if let index = panes.firstIndex(of: controller.activePaneIndex), panes.indices.contains(index + offset) {
+            return controller.setActivePane(panes[index + offset], focus: true)
+        }
+        sync()
+        let id = ObjectIdentifier(controller), tabs = model.tabs(inGroupOf: id)
+        guard let index = tabs.firstIndex(of: id), let next = self.controller(tabs[(index + offset + tabs.count) % tabs.count]) else { return }
+        if next !== controller { activate(ObjectIdentifier(next)) }
+        let target = next.splitState.visiblePanes
+        if target.count > 1, let pane = offset > 0 ? target.first : target.last { next.setActivePane(pane, focus: true) }
+    }
+
     /// 第 62 步：タブの右クリック：その窓口を手前にして、その窓口でタブメニュー（カスタムメニュー24）を出す（原版 ExecTabCommand）
     static func showTabMenu(_ id: ObjectIdentifier) {
         guard let controller = controller(id) else { return }

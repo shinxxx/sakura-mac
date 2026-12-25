@@ -59,8 +59,9 @@ extension EditorTextView {
         return true
     }
 
-    /// 今の位置を論理の位置にして覚える（原版 SavePhysPosOfAllView）
+    /// 今の位置を論理の位置にして覚える（原版 SavePhysPosOfAllView）。フォントが変わるときは、変わる前に覚えたもの
     func saveLayoutPositions() -> SavedLayoutPositions {
+        if let saved = positionsBeforeFontChange { return saved }
         let topRow = topVisibleRow
         var top = EditorLogicPositionEx(position: EditorPosition(line: 0, column: 0), ext: 0, haba: max(1, document.charWidth))
         if topRow < document.layoutLineCount {
@@ -84,6 +85,7 @@ extension EditorTextView {
 
     /// 新しいレイアウトで覚えた位置に戻す（原版 RestorePhysPosOfAllView）。キャレットへはスクロールせず、表示の先頭は覚えた行
     func restoreLayoutPositions(_ saved: SavedLayoutPositions) {
+        positionsBeforeFontChange = nil
         let suppressed = suppressCaretScroll
         suppressCaretScroll = true
         defer { suppressCaretScroll = suppressed }

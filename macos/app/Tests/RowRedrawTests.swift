@@ -194,6 +194,7 @@ final class RowRedrawTests: XCTestCase {
         valid = [UInt8](repeating: 0, count: screen.width * screen.height)
         display(view.visibleRect)
         fullCount = view.fullInvalidationCount
+        view.invalidatedRects = []
     }
 
     /// 操作之后：照 App 让重画的范围画到画面上（滚动后露出来的、还没画好的部分也画），再和从头画的比较
@@ -225,12 +226,13 @@ final class RowRedrawTests: XCTestCase {
                 valid = newValid
                 resizedWithoutFullRedraw += 1
             }
-            for rect in partial { markValid(rect, 0) }
+            for rect in partial + (view.invalidatedRects ?? []) { markValid(rect, 0) }	// 横向滚动后行号移动的地方也是（第 8 次全面测试 B9）
             display(visible)
             fullCount = view.fullInvalidationCount
         } else {
             resetScreen()
         }
+        view.invalidatedRects = []
         // 从头画的一张（不记到「画面上的行」里）
         view.recordsDrawnRows = false
         let fresh = makeContext()

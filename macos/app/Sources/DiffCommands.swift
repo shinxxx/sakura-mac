@@ -391,7 +391,7 @@ extension EditorTextView {
         default:
             break
         }
-        needsDisplay = true
+        redrawAllPanes()
     }
 
     /// 次の差分へ（F_DIFF_NEXT）
@@ -418,7 +418,7 @@ extension EditorTextView {
     /// 差分の全解除（F_DIFF_RESET）
     @objc func diffReset(_ sender: Any?) {
         document.resetDiffMarks()
-        needsDisplay = true
+        redrawAllPanes()
     }
 
     /// ファイル内容比較（F_COMPARE，原版 Command_COMPARE）：カーソル位置から一文字ずつ比べ、最初に異なる位置へ両方のカーソルを移す

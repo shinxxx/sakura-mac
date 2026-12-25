@@ -17,6 +17,30 @@ final class EditorWindowShared {
     var outlineChangingLayout = false
     let grepDialogState = GrepDialogState()
     let grepReplaceDialogState = GrepDialogState()
+
+    /// 窓口と一緒に隠れている対話框（検索・置換・アウトライン）
+    private(set) var panelsHiddenWithWindow: [NSWindow] = []
+
+    /// 開いているモードレスの対話框
+    private var visiblePanels: [NSWindow] {
+        [findPanel?.window, replacePanel?.window, outlinePanel?.window].compactMap { $0 }
+            .filter { $0.isVisible && $0 !== controller?.window }
+    }
+
+    /// 窓口が隠れた（ほかのタブに替えた）・最小化する：対話框も隠す（原版 MYWM_SHOWOWNEDPOPUPS の ShowOwnedPopups。
+    /// 第 8 次全面测试 B17：前は残ったままで、「すべて置換」が見えないファイルを書き換えた）
+    func hidePanelsWithWindow() {
+        let panels = visiblePanels
+        panelsHiddenWithWindow += panels
+        panels.forEach { $0.orderOut(nil) }
+    }
+
+    /// 窓口がまた見えた：一緒に隠した対話框を出す（入力の対象は変えない）
+    func showPanelsWithWindow() {
+        let panels = panelsHiddenWithWindow
+        panelsHiddenWithWindow = []
+        panels.forEach { $0.orderFront(nil) }
+    }
 }
 
 /// 窓口の分割（计划第 60 步。原版 CSplitterWnd の DoSplit・VSplitOnOff・HSplitOnOff・VHSplitOnOff）。
@@ -55,6 +79,9 @@ struct SplitState: Equatable {
         let from: Int
         let to: Int
     }
+
+    /// 見えているペイン（番号の順。左上・右上・左下・右下）
+    var visiblePanes: [Int] { (0 ..< 4).filter(isVisible) }
 
     /// ペインが見えているか（原版 IsEnablePane）
     func isVisible(_ pane: Int) -> Bool {
@@ -573,6 +600,12 @@ extension EditorWindowController {
             pane.otherPaneDidChangeContent(rowsOnly: rowsOnly)
         }
         paneArea.miniMap?.refresh(rowsOnly: rowsOnly)
+    }
+
+    /// 全部のペインとミニマップを描き直す（原版 CEditWnd::Views_Redraw。行の印だけが変わったとき）
+    func redrawAllPanes() {
+        for (index, pane) in panes.enumerated() where splitState.isVisible(index) { pane.needsDisplay = true }
+        paneArea.miniMap?.refresh()
     }
 
     /// ペインがスクロールした：同期スクロール（原版 SyncScrollV・SyncScrollH）とミニマップの表示範囲

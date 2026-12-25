@@ -12,6 +12,7 @@ import EditorBridge
 /// 本文との隙間は「ルーラーとテキストの隙間」（sakura.ini の nRulerHeight・nRulerBottomSpace）。
 /// 目盛り：1 桁ごとに小（3）、5 桁ごとに中（6）、10 桁ごとに大（上まで）と桁数 ÷ 10 の数字、折り返し桁にも大。
 /// Mac 版はペインのスクロールビュー（EditorPaneScrollView）の上端に置き、本文と一緒に横にスクロールする（描き直すときに本文の位置から桁を求める）。
+/// 行番号の上は空けておく（行番号は横にスクロールしない。原版も GetAreaLeft から描く。第 8 次全面测试 B9）。
 /// NSScrollView 自身のルーラー（horizontalRulerView）は本文の上に重なって浮かぶ（クリップビューが下に潜る）ので使わない。
 final class EditorRulerView: NSView {
     weak var textView: EditorTextView?
@@ -99,9 +100,9 @@ final class EditorRulerView: NSView {
         let height = Self.rulerHeight
         let unit = view.charWidth
         let toRuler = { (x: CGFloat) in self.convert(NSPoint(x: x, y: 0), from: view).x }
-        // 本文の左端（行番号の右）。Mac 版は行番号も一緒に横へスクロールする
+        // 0 桁目の位置（横にスクロールすると左へ動く）と、本文の見える所の左端（行番号の右）
         let areaLeft = toRuler(view.textOriginX)
-        let visibleLeft = max(areaLeft, bounds.minX)
+        let visibleLeft = toRuler(view.textAreaLeft)
         let right = bounds.maxX
         let settings = view.document.viewSettings
         let maxKetas = settings.wrapMethod == .none ? 10240 : max(1, settings.wrapColumns)
@@ -128,13 +129,13 @@ final class EditorRulerView: NSView {
         let toX = min(areaLeft + CGFloat(maxKetas) * unit + 1, right)
         var caret: NSRect?
         let caretX = toRuler(view.caretRect.minX)
-        if caretX >= areaLeft && caretX <= right {
+        if caretX >= visibleLeft && caretX <= right {
             // 原版 _DrawRulerCaret：キャレットの左 + 1 から 半角 1 桁 − 1 の幅、上から ルーラー高さ − 1
             caret = NSRect(x: caretX + 1, y: 0, width: max(1, unit - 1), height: max(1, height - 1))
         }
         let gap = Self.bottomSpace > 0 ? NSRect(x: bounds.minX, y: height, width: bounds.width, height: Self.bottomSpace) : nil
         return Layout(background: NSRect(x: bounds.minX, y: 0, width: bounds.width, height: height), gapRect: gap,
-                      baseline: (areaLeft, toX, y + 1), ticks: ticks, numbers: numbers, caret: caret)
+                      baseline: (visibleLeft, toX, y + 1), ticks: ticks, numbers: numbers, caret: caret)
     }
 
     // MARK: - 必要な所だけ描き直す（性能第 3 步）
@@ -221,9 +222,9 @@ final class EditorRulerView: NSView {
 
     /// キャレットの桁の反転する範囲（makeLayout の caret と同じ）
     private func caretRect(of view: EditorTextView) -> NSRect? {
-        let areaLeft = convert(NSPoint(x: view.textOriginX, y: 0), from: view).x
+        let visibleLeft = convert(NSPoint(x: view.textAreaLeft, y: 0), from: view).x
         let caretX = convert(NSPoint(x: view.caretRect.minX, y: 0), from: view).x
-        guard caretX >= areaLeft && caretX <= bounds.maxX else { return nil }
+        guard caretX >= visibleLeft && caretX <= bounds.maxX else { return nil }
         return NSRect(x: caretX + 1, y: 0, width: max(1, view.charWidth - 1), height: max(1, Self.rulerHeight - 1))
     }
 
@@ -232,8 +233,8 @@ final class EditorRulerView: NSView {
         guard gap.height > 0 else { return }
         EditorTextView.nsColor(view.color(.text).back).setFill()
         gap.intersection(dirtyRect).fillPixels()
-        let left = convert(NSPoint(x: 0, y: 0), from: view).x
-        let right = convert(NSPoint(x: view.gutterWidth, y: 0), from: view).x
+        let left = convert(NSPoint(x: view.gutterLeft, y: 0), from: view).x
+        let right = convert(NSPoint(x: view.gutterLeft + view.gutterWidth, y: 0), from: view).x
         if right > left {
             EditorTextView.nsColor(view.color(.lineNumber).back).setFill()
             NSRect(x: left, y: gap.minY, width: right - left, height: gap.height).intersection(gap).intersection(dirtyRect).fillPixels()
@@ -367,19 +368,20 @@ final class EditorPaneScrollView: NSScrollView {
         let t = shownRulerThickness
         ruler.isHidden = t <= 0
         guard t > 0 else { return }
-        // クリップビューと縦のスクロールバーを ルーラーの高さ だけ下げる
-        func pushDown(_ view: NSView) {
+        // クリップビューと縦のスクロールバーの上端を ルーラーの下 にする（下端はそのまま）。
+        // 今の位置から下げるのではなく上端の位置を決める：super.tile() や下の frame の変更の途中にもう一度 tile() が来ることがあり、
+        // 2 回下げて白い帯ができていた（第 8 次全面测试 B10。拡大した短い文書でスクロールバーが出入りするとき）
+        func placeBelowRuler(_ view: NSView) {
             var f = view.frame
-            let cut = min(t, f.height)
-            f.size.height -= cut
-            if isFlipped { f.origin.y += cut }
-            view.frame = f
+            let height = max(0, isFlipped ? f.maxY - (bounds.minY + t) : bounds.maxY - t - f.minY)
+            if isFlipped { f.origin.y = f.maxY - height }
+            f.size.height = height
+            if f != view.frame { view.frame = f }
         }
-        let clip = contentView.frame
-        pushDown(contentView)
-        if let scroller = verticalScroller, !scroller.isHidden, scroller.superview === self { pushDown(scroller) }
-        let top = isFlipped ? clip.minY : clip.maxY - t
-        ruler.frame = NSRect(x: clip.minX, y: top, width: max(0, bounds.width - clip.minX), height: t)
+        placeBelowRuler(contentView)
+        if let scroller = verticalScroller, !scroller.isHidden, scroller.superview === self { placeBelowRuler(scroller) }
+        let left = contentView.frame.minX
+        ruler.frame = NSRect(x: left, y: isFlipped ? bounds.minY : bounds.maxY - t, width: max(0, bounds.width - left), height: t)
         // ルーラーの中の座標は本文と同じ（倍率で大きくなるだけ）
         let unit = NSSize(width: ruler.frame.width / zoom, height: ruler.frame.height / zoom)
         if ruler.bounds.size != unit { ruler.setBoundsSize(unit) }

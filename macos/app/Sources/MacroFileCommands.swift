@@ -89,7 +89,7 @@ extension EditorTextView {
             view.subviews.forEach(redraw)
         }
         redraw(window?.contentView ?? self)
-        contentDidChange(keepCaches: true)
+        contentDidChange(keepCaches: true, scrollsToCaret: false)	// 第 8 次全面测试（B8）：見ている所はそのまま
     }
 
     /// メニューのチェック（原版 IsFuncChecked の F_SELECT_COUNT_MODE：バイト数で数えるとき）
@@ -126,7 +126,7 @@ extension EditorTextView {
         }
         // 文書の窓口がない（単体テスト）：核心库で直接保存する
         let result = document.save(to: path, encoding: settings.encoding, bom: settings.bom, eol: eol)
-        if eol != EditorEol.none { contentDidChange() }
+        if eol != EditorEol.none { contentDidChange(scrollsToCaret: false) }
         return result == .success || result == .lostSome
     }
 

@@ -93,6 +93,13 @@ final class EditorWindowController: NSWindowController {
         }
     }
 
+    /// 第 8 次全面测试（B15）：焦点が編集画面のほかにあるとき（ドッキングしたアウトライン・ツールバーの検索欄）も、編集画面の命令は
+    /// 作業中のペインへ（原版：メニューの WM_COMMAND は焦点に関係なく CEditWnd に届く）。前は上のメニューが全部灰色になった
+    override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
+        if printPreview == nil, textView.responds(to: action) { return textView }
+        return super.supplementalTarget(forAction: action, sender: sender)
+    }
+
     /// タイトルバーの閉じるボタンの機能を実行中
     private var inTitleBarClose = false
 
