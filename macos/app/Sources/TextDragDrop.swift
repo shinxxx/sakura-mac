@@ -101,10 +101,7 @@ extension EditorTextView: NSDraggingSource {
 
     /// ほかの文書へ移動したとき：元の選択範囲を消す（同じ文書の中の移動は moveText で消す）
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        defer {
-            textDragMovedInside = false
-            windowShared.controller?.windowBarsMayHaveChanged()	// D37
-        }
+        defer { textDragMovedInside = false }
         guard operation == .move, !textDragMovedInside, isDocumentEditable else { return }
         if let box = validBoxRange {
             deleteBoxSelection(box)

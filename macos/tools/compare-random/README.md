@@ -16,7 +16,7 @@ Windows 版（公式の sakura.exe v2.4.3）と Mac 版で実行し、1 命令�
 ## 命令を直したあとの対照（Windows 版を動かし直さなくてよい）
 
 Windows 版の結果は `windows-reference/random1.tar.xz`（1 回目、2000 通り）・`random2.tar.xz`（2 回目、4500 通り）と、`../compare-work/windows-reference/typing.tar.xz`（打鍵、3120 通り）に保存してある。
-編集・移動・選択の命令を変えたら、直す前と直したあとの Mac 版を動かして 3 つを並べる。画面には何も出さず、マウスもキーボードも使わない。3 組で 10 分くらい。
+編集・移動・選択の命令を変えたら、直す前と直したあとの Mac 版を動かして 3 つを並べる。画面には何も出さず、マウスもキーボードも使わない。3 組で 3 分くらい。
 
 ```
 macos/tools/full-retest/probes/bundle.sh make debug                 # テストの束（直す前の版は、別のフォルダーで PROBE_WORK を付けて作る）

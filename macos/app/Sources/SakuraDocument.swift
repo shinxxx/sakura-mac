@@ -830,6 +830,7 @@ final class SakuraDocument: NSDocument {
         for controller in windowControllers {
             controller.synchronizeWindowTitleWithDocumentName()
             controller.window?.isDocumentEdited = isDocumentEdited
+            (controller as? EditorWindowController)?.windowBarsAreStale()
         }
     }
 }

@@ -1847,6 +1847,7 @@ extension FullRetest8Tests {
             board.setString("QR", forType: .string)
             XCTAssertTrue(view.performDragOperation(FakeDrop(view, point(view, 1, 3), board, mask: .copy)))
         }
+        spin(0.05)
         XCTAssertEqual(view.document.text, "abcdef\nghiQRjkl\n")
         XCTAssertNotEqual(bar.text(.rowCol), before)
         XCTAssertEqual(bar.text(.rowCol), expected())
@@ -1855,9 +1856,70 @@ extension FullRetest8Tests {
         controller.updateWindowBars()
         XCTAssertNotEqual(bar.text(.message), "")
         view.draggingSession(unsafeBitCast(NSObject(), to: NSDraggingSession.self), endedAt: .zero, operation: .move)
+        spin(0.05)
         XCTAssertEqual(view.document.text, "")
         XCTAssertEqual(bar.text(.message), "")
         XCTAssertEqual(bar.text(.rowCol), expected())
+    }
+
+    /// D37：イベントではないほかの変化（ドラッグを外で止めている間のスクロール、自動保存、ファイルの読み直し）でも、バーはすぐ新しくなる
+    func testBarsFollowChangesWithoutAnEvent() throws {
+        EditorWindowController.barRefreshKindOverride = { _ in .now }
+        let saved = EditorTextView.isMouseButtonDown
+        defer {
+            EditorWindowController.barRefreshKindOverride = nil
+            EditorTextView.isMouseButtonDown = saved
+        }
+        try withCommon(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0"]) {
+            let (document, view) = try open("timer.txt", lines(1000))
+            let controller = try XCTUnwrap(view.windowShared.controller), bar = try XCTUnwrap(controller.statusBar)
+            controller.applyWindowBarSettings()
+            let tabs = try XCTUnwrap(controller.tabBarView)
+            func expected() -> String? { view.statusBarTexts(encoding: view.document.encoding, bom: false)[.rowCol] }
+
+            // 窗格の下の外で止めている間
+            view.setCaret(pos(500, 0))
+            view.scrollRow(toTop: 490)
+            spin(0.05)
+            let visible = view.visibleRect
+            var down = true
+            EditorTextView.isMouseButtonDown = { down }
+            view.mouseDown(with: mouse(.leftMouseDown, view, NSPoint(x: 200, y: visible.midY)))
+            view.mouseDragged(with: mouse(.leftMouseDragged, view, NSPoint(x: 200, y: visible.maxY + 30)))
+            controller.updateWindowBars()
+            let first = bar.text(.rowCol)
+            spin(0.3)
+            down = false
+            spin(0.1)
+            XCTAssertNotEqual(bar.text(.rowCol), first)
+            XCTAssertEqual(bar.text(.rowCol), expected())
+            view.mouseUp(with: mouse(.leftMouseUp, view, NSPoint(x: 200, y: view.visibleRect.midY)))
+
+            // 保存し終わった（自動保存はタイマーから）：タブの「(更新)」
+            view.setCaret(pos(3, 0))
+            view.insertText("Q", replacementRange: NSRange(location: NSNotFound, length: 0))
+            controller.updateWindowBars()
+            XCTAssertTrue(try XCTUnwrap(tabs.tabs.first).title.contains("(更新)"), "\(tabs.tabs)")
+            let url = try XCTUnwrap(document.fileURL)
+            var done = false
+            document.save(to: url, ofType: "public.plain-text", for: .saveOperation) { error in
+                XCTAssertNil(error)
+                done = true
+            }
+            XCTAssertTrue(waitUntil(5) { done })
+            spin(0.05)
+            XCTAssertFalse(document.editor.isModified)
+            XCTAssertFalse(try XCTUnwrap(tabs.tabs.first).title.contains("(更新)"), "\(tabs.tabs)")
+
+            // ほかの App が書き直したファイルを読み直した：文字コード
+            let code = bar.text(.encoding)
+            try Data([0xEF, 0xBB, 0xBF, 0x61, 0x0A]).write(to: url)
+            document.reopen(encoding: EditorEncoding(4), confirm: false)
+            spin(0.1)
+            XCTAssertEqual(view.document.text, "a\n")
+            XCTAssertNotEqual(bar.text(.encoding), code)
+            XCTAssertEqual(bar.text(.rowCol), expected())
+        }
     }
 
     // MARK: - D29：ファイル・フォルダーのドロップ

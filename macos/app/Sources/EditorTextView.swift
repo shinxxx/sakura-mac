@@ -3180,6 +3180,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             bracketHighlightDirty = true
             return
         }
+        windowShared.controller?.windowBarsAreStale()	// 第 8 次全面测试（D37）：イベントではない変化でもバーを新しくする
         defer {
             // 第 60 步：分割したほかのペイン・ミニマップも新しい文書で描き直す（原版 CEditWnd::RedrawAllViews）
             if cachesCleared { paneController?.paneContentDidChange(self, rowsOnly: !redrawAll) }
@@ -3695,8 +3696,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 72 步（差異表 35）：ファイルをドロップしたらメニュー（パス名貼り付け・ファイル名貼り付け・ファイルを開く・キャンセル）を出す
     /// （原版 CEditView::OnDropFiles）。沙盒里拖放的文件可以读写，打开后 SakuraDocument 记下书签。DropFiles.swift
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        // ドロップはイベントではないので、窓口の更新が来ない（ステータスバー・ツールバー・タブが次の操作まで前のままだった。第 8 次全面测试 D37）
-        defer { windowShared.controller?.windowBarsMayHaveChanged() }
         let urls = Self.droppedFileURLs(sender.draggingPasteboard)
         guard !urls.isEmpty else { return performTextDrop(sender) }
         dropFiles(urls, at: convert(sender.draggingLocation, from: nil))

@@ -291,6 +291,7 @@ extension EditorWindowController {
     /// バーの中身が変わったかもしれない。以前は毎回全部の窓口で updateWindowBars をしていた：50 個開いていると 1 回の打鍵で 50 回。
     /// 手前の窓口だけすぐ新しくし、ほかは少し後でまとめて（見えない窓口は見えるようになったとき）。落ち着いた後の表示は以前と同じ
     func windowBarsMayHaveChanged() {
+        barsStale = false
         switch barRefreshKind {
         case .now:
             updateWindowBars()
@@ -304,6 +305,18 @@ extension EditorWindowController {
             Self.scheduleBackgroundBarRefresh()
         case .hidden:
             barsNeedUpdate = true
+        }
+    }
+
+    /// 文・キャレット・選択・題名が変わった。キーやマウスのイベントの中なら、すぐ後に窓口の更新（didUpdateNotification）が来て新しくなる。
+    /// タイマー（ドラッグを外で止めている間・自動保存・自動の再読み込み・Grep の結果）、ドロップ、別のスレッドの仕事の終わりでは来ないので、
+    /// 次の操作までバーが前のままだった（第 8 次全面测试 D37）。今の処理が終わってもまだ古いときだけ、ここから新しくする
+    func windowBarsAreStale() {
+        guard !barsStale else { return }
+        barsStale = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.barsStale else { return }
+            self.windowBarsMayHaveChanged()
         }
     }
 
@@ -345,6 +358,7 @@ extension EditorWindowController {
     /// 中身を新しくする（行・桁、ボタンの状態、タブ）
     func updateWindowBars() {
         barsNeedUpdate = false
+        barsStale = false
         if let statusBar {
             let texts = textView.statusBarTexts(encoding: editorDocument.encoding, bom: editorDocument.hasBOM)
             for (part, text) in texts { statusBar.setText(part, text) }

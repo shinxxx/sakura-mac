@@ -240,12 +240,15 @@ final class Round8ProbeTests: XCTestCase {
         document.close()
         documents.removeAll { $0 === document }
         spin(0.3)
+        // 这里没有文档的种类，真的打开会失败、弹出错误的对话框（会一直停在那里）：只记录要在新窗口打开的文件
+        let saved = SakuraDocument.openInNewWindow
+        var opened: [URL] = []
+        SakuraDocument.openInNewWindow = { opened.append($0) }
+        defer { SakuraDocument.openInNewWindow = saved }
         document.closeAndOpenChosen([second], confirmed: confirmed)
-        spin(1)
-        let shown = NSDocumentController.shared.documents.contains { $0.fileURL?.lastPathComponent == "second.txt" }
-        let windows = NSApp.windows.filter { $0.isVisible && $0.title.contains("second.txt") }
-        rec("S108 面板开着时原窗口关掉、再选文件", "second.txt 在新窗口打开", "文档列表里有=\(shown) 看得见的窗口=\(windows.map(\.title)) 旧文档的内容=\(document.editor.text)", shown && !windows.isEmpty)
-        for d in NSDocumentController.shared.documents where d.fileURL?.lastPathComponent == "second.txt" { d.close() }
+        spin(0.5)
+        rec("S108 面板开着时原窗口关掉、再选文件", "second.txt 在新窗口打开", "在新窗口打开=\(opened.map(\.lastPathComponent)) 旧文档的内容=\(document.editor.text)",
+            opened == [second] && document.editor.text == "first")
     }
 
     // MARK: S112 保存して閉じる
@@ -439,6 +442,10 @@ final class Round8ProbeTests: XCTestCase {
     /// 選択のドラッグで窗格の外へ出て、そのまま動かさない：原版はタイマー（CEditView::OnTimer → OnMOUSEMOVE）でスクロールし続ける
     func testS157_HoldOutside() throws {
         let url = try write("s157.txt", (1...300).map { "row\($0) alpha bravo charlie delta echo foxtrot golf" }.joined(separator: "\n") + "\n")
+        // 作ったマウスのイベントなので、本物のボタンは押されていない（App は押されている間だけスクロールを続ける）
+        let saved = EditorTextView.isMouseButtonDown
+        EditorTextView.isMouseButtonDown = { true }
+        defer { EditorTextView.isMouseButtonDown = saved }
         for (name, dy) in [("下", CGFloat(30)), ("上", CGFloat(-30))] {
             let (document, view) = try open(url)
             view.setCaret(pos(150, 0)); view.scrollRow(toTop: 140); spin(0.05)
