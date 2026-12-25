@@ -159,6 +159,8 @@ extension SakuraDocument {
     /// 第 65 步：宏 FileOpen で同じ窓口に読む（原版 CDocFileOperation::FileLoad → DoLoadFlow）。
     /// 前回と違う文字コードなら問い合わせる（原版 CMruListener::OnBeforeLoad。replace(with:) の中）
     func macroLoad(_ url: URL, charset: Int, viewMode: Bool = false) {
+        // エイリアスは先に、指しているファイルに替える：replace(with:) が見るのは、そのファイルの文字コードの指定
+        let url = Self.linkTarget(url, parent: editorWindowController?.window)
         if charset != Int(ECEncodingAutoDetect) && EditorCore.isValidEncoding(charset) {
             Self.requestedEncodings[Self.encodingKey(url)] = charset
         }

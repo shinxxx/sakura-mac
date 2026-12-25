@@ -3131,6 +3131,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if typeFontChanged {
             // 第 8 次全面测试（C9）：読み直し・名前を付けて保存などでタイプが変わり、フォントも変わった
             if adoptDocumentFont() { document.relayout() }
+            settings = document.viewSettings	// 折り返し方法・行間は新しいタイプのもの（前のタイプの「右端で折り返す」を付けない）
             updateFontMetrics()
             if settings.wrapMethod == .windowWidth && !isMiniMapRenderer {
                 _ = document.setWrap(.windowWidth, columns: windowWrapColumns)
@@ -3257,6 +3258,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         let size = NSSize(width: width, height: height)
         if frame.size != size { setFrameSize(size) }
+        // 横のスクロールバーの溝を押したときの 1 ページ：動かない行番号の下に隠れる分と 1 桁を残す（読めない桁ができないように）
+        let overlap = textOriginX + charWidth
+        if !isMiniMapRenderer, let scrollView = enclosingScrollView, scrollView.horizontalPageScroll != overlap { scrollView.horizontalPageScroll = overlap }
     }
 
     /// 縦の大きさ。スクロールできる量（大きさ − 見えている高さ）を行の高さの倍数にする：いちばん下までスクロールしても
@@ -4802,18 +4806,22 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     // MARK: - 字体（第 28 步：設定 > フォント設定。原版 F_FONT）
 
+    /// 出す（単体テストで差し替える）
+    static var orderFrontFontPanel: (NSFontManager, Any?) -> Void = { $0.orderFrontFontPanel($1) }
+
     /// 打开字体面板。下面放「既定のフォントに戻す」按钮（换了字体、显示变差时一下回到更紗黒体。2026-12-01）
+    /// 変えるのは共通のフォント（原版 Command_FONT の m_sView.m_lf）。この窓口がタイプ別フォントで表示していても、そのフォントではない
     @objc func showFontPanel(_ sender: Any?) {
         let manager = NSFontManager.shared
         manager.target = self
-        manager.setSelectedFont(font, isMultiple: false)
+        manager.setSelectedFont(Self.currentFont, isMultiple: false)
         manager.fontPanel(true)?.accessoryView = FontPanelAccessory.shared.view
-        manager.orderFrontFontPanel(sender)
+        Self.orderFrontFontPanel(manager, sender)
     }
 
     func changeFont(_ sender: NSFontManager?) {
         guard let sender else { return }
-        Self.setFont(sender.convert(font))
+        Self.setFont(sender.convert(Self.currentFont))
     }
 
     // 編集 > 元に戻す / やり直し（F_UNDO / F_REDO）

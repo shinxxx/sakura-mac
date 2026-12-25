@@ -279,8 +279,9 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
         prepareResponder()
         if let hook = Self.performForTesting { hook(command); return }
         command.menu?.update()	// 使える・使えないを今の状態で決める
-        guard command.isEnabled, let action = command.action else { NSSound.beep(); return }
-        if !NSApp.sendAction(action, to: command.target, from: command) { NSSound.beep() }
+        guard command.isEnabled, command.action != nil, let menu = command.menu else { NSSound.beep(); return }
+        // メニューから選んだときと同じ知らせ（willSendActionNotification）も出る：キーマクロの記録、インクリメンタルサーチを抜ける 等
+        menu.performActionForItem(at: menu.index(of: command))
     }
 
     /// index の項目のメニューを項目の左下に開く。開いている間にほかの項目へ移ったら、閉じてからその項目のメニューを開く

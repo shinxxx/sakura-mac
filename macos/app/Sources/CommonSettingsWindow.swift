@@ -170,7 +170,7 @@ class PropSheetWindowController: NSWindowController, NSWindowDelegate, NSTableVi
     private let sidebar = NSTableView()
     private let pageContainer = PropFlippedView()
     /// 窗口下边的按钮（Tab 键的顺序：页的列表 → 页里的控件 → 这些）
-    private var bottomButtons: [NSButton] = []
+    fileprivate var bottomButtons: [NSButton] = []
     fileprivate let noteLabel = NSTextField(wrappingLabelWithString: "")
 
     init?(dialogs: PropDialogs?, values: CommonSettingsValues, title: String, identifierPrefix: String,
@@ -345,7 +345,7 @@ class PropSheetWindowController: NSWindowController, NSWindowDelegate, NSTableVi
     }
 
     /// 第 8 次全面测试（B11）：ページを替えたら Tab の順番もつなぎ直す（最初のページの後は、Tab でページの中の欄へ行けなかった）
-    private func linkKeyViews(_ page: PropPage) {
+    fileprivate func linkKeyViews(_ page: PropPage) {
         var last = page.linkKeyViews(after: sidebar)
         for button in bottomButtons {
             last.nextKeyView = button
@@ -472,6 +472,8 @@ final class CommonSettingsWindowController: PropSheetWindowController {
         button.sizeToFit()
         button.frame = NSRect(x: help.frame.maxX + 8, y: 12, width: button.frame.width, height: 28)
         content.addSubview(button)
+        bottomButtons.append(button)	// Tab でも行ける
+        linkKeyViews(page(currentIndex))
         // 下の説明（今後対応のページの注記）はボタンの右から
         let left = max(noteLabel.frame.minX, button.frame.maxX + 8)
         noteLabel.frame = NSRect(x: left, y: noteLabel.frame.minY, width: max(0, noteLabel.frame.maxX - left), height: noteLabel.frame.height)

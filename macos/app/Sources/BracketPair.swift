@@ -37,7 +37,7 @@ extension EditorTextView {
         let p = rowAndIndex(of: pair)
         guard p.row >= area.top && p.row <= area.bottom else { return }
         let x = displayX(row: p.row, index: p.index)
-        guard x >= visibleRect.minX && x <= visibleRect.maxX else { return }
+        guard x >= textAreaLeft && x <= visibleRect.maxX else { return }	// 行番号の下に隠れた所は見えていない（原版 GetViewLeftCol）
         bracketHighlight = (pair, bracket)
     }
 

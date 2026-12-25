@@ -805,7 +805,7 @@ extension EditorTextView {
         let horizontal = mode == .horizontal || mode == .horizontalPage
         let unit = horizontal ? charWidth : lineHeight
         guard unit > 0 else { return }
-        let perNotch = CGFloat(page ? (horizontal ? max(1, Int(visibleRect.width / charWidth) - 1) : max(1, viewRowCount - 1)) : 3)
+        let perNotch = CGFloat(page ? (horizontal ? max(1, viewColumnCount - 1) : max(1, viewRowCount - 1)) : 3)
         // トラックパッドは点の量なので、普通の 1 行（3 行で 1 刻み）に合わせて大きくする
         let amount = precise ? -delta / (lineHeight * 3) * perNotch * unit : -(delta > 0 ? 1 : -1) * perNotch * unit * max(1, (abs(delta)).rounded())
         let maxY = max(0, bounds.height - visibleRect.height)

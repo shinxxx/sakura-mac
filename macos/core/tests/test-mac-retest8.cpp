@@ -457,6 +457,53 @@ TEST_F(MacRetest8Test, ProfileWriteKeepsTheOldFileWhenTheDiskIsFull)
 	EXPECT_NE(std::string::npos, ReadBytes(path).find("nValue499=499"));
 }
 
+// 一時ファイルを作れない理由が許可のほか（ディスクの空きがない等）なら、元のファイルは開かない：開いただけで中身が消えて、書けずに終わる
+// （コードレビュー）。空きのないディスクはここでは作れないので、自分を指すシンボリックリンク（ELOOP）で「許可のほかの理由」にする
+TEST_F(MacRetest8Test, ProfileWriteDoesNotTouchTheOldFileWhenNoTemporaryFileCanBeMade)
+{
+	const auto path = File("kept.ini", "[Old]\nkey=1\n");
+	fs::create_symlink(m_dir / "kept.ini.tmp", m_dir / "kept.ini.tmp");
+	CDataProfile profile;
+	profile.SetWritingMode();
+	int value = 5;
+	profile.IOProfileData(u"Sec", u"nValue", value);
+	EXPECT_FALSE(profile.WriteProfile(sakura::path_to_wstring(path).c_str(), u"head"));
+	EXPECT_EQ("[Old]\nkey=1\n", ReadBytes(path));
+	fs::remove(m_dir / "kept.ini.tmp");
+	// 名前が長くて「.tmp」を付けられないときは、今までどおり直接書く
+	const auto longName = m_dir / (std::string(250, 'n') + ".ini");
+	EXPECT_TRUE(profile.WriteProfile(sakura::path_to_wstring(longName).c_str(), u"head"));
+	EXPECT_NE(std::string::npos, ReadBytes(longName).find("nValue=5"));
+}
+
+// ホイール右（0x10A）はキーコードの表の最後：割り当ては保存・エクスポートして読み戻しても残る（コードレビュー：表が 1 つ足りなかった）
+TEST_F(MacRetest8Test, WheelRightAssignmentSurvives)
+{
+	constexpr std::int32_t WHEEL_RIGHT = 10;
+	EXPECT_LT(0x100 + WHEEL_RIGHT, std::ssize(GetDllShareData().m_Common.m_sKeyBind.m_VKeyToKeyNameArr));
+	auto editor = CommandSettingsEditor::Create();
+	std::int32_t key = -1;
+	for (std::int32_t i = 0; i < editor->KeyCount(); ++i) {
+		if (editor->KeyName(i).find(u"ホイール右") != Text::npos) key = i;
+	}
+	ASSERT_LE(0, key);
+	editor->SetKeyFunction(key, 1, F_SELECTLINE);
+	ASSERT_TRUE(SetCommonSettings(u"KeyBind", editor->IniValues(u"KeyBind")));
+	EXPECT_EQ(F_SELECTLINE, FunctionForMouse(WHEEL_RIGHT, 1));
+	EXPECT_EQ(0, FunctionForMouse(WHEEL_RIGHT + 1, 1));
+	Text message;
+	const auto file = m_dir / "wheel.key";
+	ASSERT_TRUE(CommandSettingsEditor::Create()->ExportKeyBind(file.u16string(), message));
+	SaveSettings();
+	Shutdown(false);
+	ASSERT_TRUE(Startup());
+	EXPECT_EQ(F_SELECTLINE, FunctionForMouse(WHEEL_RIGHT, 1)) << "次の起動";
+	auto imported = CommandSettingsEditor::Create();
+	imported->SetKeyFunction(key, 1, 0);
+	ASSERT_TRUE(imported->ImportKeyBind(file.u16string(), message));
+	EXPECT_EQ(F_SELECTLINE, imported->KeyFunction(key, 1)) << "インポート";
+}
+
 // ---------------------------------------------------------------------------
 // A7：文字化けした行を正規表現で検索する（対になっていないサロゲートを 1 文字として扱う）
 // ---------------------------------------------------------------------------

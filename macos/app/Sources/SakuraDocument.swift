@@ -36,8 +36,11 @@ final class SakuraDocument: NSDocument {
     /// 自動保存の保存が終わったときに呼ぶ（FileSafety.swift）
     var autoSaveCompletions: [() -> Void] = []
 
-    /// 他のアプリがファイルを変えたとき、NSDocument は何もしない（第 46 步：更新の監視は FileSafetyAgent。原版 CAutoReloadAgent）
-    override func presentedItemDidChange() {}
+    /// 他のアプリがファイルを変えたとき、NSDocument は何もしない（第 46 步：更新の監視は FileSafetyAgent。原版 CAutoReloadAgent）。
+    /// 大文字・小文字だけの改名（readme.md → README.md）は、macOS は「移動した」と知らせず、これだけを呼ぶ
+    override func presentedItemDidChange() {
+        DispatchQueue.main.async { [weak self] in self?.followCaseOfFileName() }
+    }
 
     // MARK: - 读写
 
@@ -165,7 +168,9 @@ final class SakuraDocument: NSDocument {
     /// 開く・保存・閉じるで変わったときは核心库が先に同じパスになっているので、何もしない
     private func fileURLDidChange() {
         guard let url = fileURL, !editor.path.isEmpty, Self.displayPath(url.path) != Self.displayPath(editor.path),
-              Self.encodingKey(url) != Self.encodingKey(URL(fileURLWithPath: editor.path)), let view = editorWindowController?.textView else { return }
+              url.lastPathComponent != (editor.path as NSString).lastPathComponent	// encodingKey はディスクの名前になる：大文字・小文字の違いは分からない
+                || Self.encodingKey(url) != Self.encodingKey(URL(fileURLWithPath: editor.path)),
+              let view = editorWindowController?.textView else { return }
         // ごみ箱に入れたファイルは「最近使ったファイル」に載せない
         let trashed = url.pathComponents.contains { $0 == ".Trash" || $0 == ".Trashes" }
         editor.fileMoved(to: url.path, caret: view.caret, viewTopLine: view.topVisibleRow, updateHistory: !trashed)
@@ -174,6 +179,14 @@ final class SakuraDocument: NSDocument {
             BookmarkStore.shared.pruneToRecentFiles()
         }
         contentDidChange()
+    }
+
+    /// ファイル名の大文字・小文字をディスクの名前に合わせる
+    private func followCaseOfFileName() {
+        guard let url = fileURL, editorWindowController != nil else { return }
+        let name = Self.realFileURL(url).lastPathComponent
+        guard name != url.lastPathComponent, name.compare(url.lastPathComponent, options: .caseInsensitive) == .orderedSame else { return }
+        fileURL = url.deletingLastPathComponent().appendingPathComponent(name)
     }
 
     // MARK: - 最近使ったファイル（第 31 步。原版 CMruListener）

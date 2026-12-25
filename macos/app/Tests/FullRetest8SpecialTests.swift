@@ -1060,4 +1060,211 @@ extension FullRetest8Tests {
             }
         }
     }
+
+    // MARK: - コードレビュー（PR 174）で見つかった問題
+
+    /// 同じ窓口にほかのタイプのファイルを読んだとき、折り返し方法は新しいタイプのもの。前は、タイプ別フォントのあるタイプに替わると、
+    /// 前のタイプの「右端で折り返す」のままになった（閉じて(無題) にしたときも）
+    func testWrapMethodFollowsTheNewTypeWithItsOwnFont() throws {
+        let file = try write("own-font.cpp", String(repeating: "0123456789", count: 60) + "\n")
+        let first = try open(file)
+        let own = first.1.document.typeIndex
+        XCTAssertNotEqual(own, 0)
+        first.0.close(); documents.removeAll { $0 === first.0 }	// 開いたままだと、読まずにその窓口が前に出る
+        func types(basis: Int, own ownWrap: Int, _ body: () throws -> Void) rethrows {
+            let font = ["bUseTypeFont": "1", "lfFaceName": "Courier New", "nPointSize": "180", "lf": "-24,0,0,0,400,0,0,0,128,3,2,1,49"]
+            let values = [0: ["nTextWrapMethod": "\(basis)"], own: font.merging(["nTextWrapMethod": "\(ownWrap)"]) { $1 }]
+            let saved = values.reduce(into: [Int: [String: String]]()) { all, one in
+                all[one.key] = one.value.keys.reduce(into: [:]) { $0[$1] = EditorCore.commonSetting(section: "Types(\(one.key))", key: $1) ?? "" }
+            }
+            func apply(_ all: [Int: [String: String]]) {
+                for (index, values) in all { XCTAssertTrue(EditorCore.setCommonSettings(values, section: "Types(\(index))")) }
+                NotificationCenter.default.post(name: TypeSettingsWindowController.didChangeNotification, object: nil, userInfo: ["index": -1])
+            }
+            apply(values)
+            defer { apply(saved) }
+            try body()
+        }
+        try types(basis: 2, own: 0) {
+            let (document, view) = try open("blank-wrap.txt", "")
+            document.resetToUntitled()
+            XCTAssertEqual(view.document.viewSettings.wrapMethod, .windowWidth, "基本")
+            document.replace(with: file)
+            XCTAssertEqual(view.font.familyName, "Courier New")
+            XCTAssertEqual(view.document.viewSettings.wrapMethod, .none, "読んだファイルのタイプは折り返さない")
+            XCTAssertEqual(view.settings.wrapMethod, .none)
+            XCTAssertEqual(view.document.layoutLineCount, 1)
+            document.close(); documents.removeAll { $0 === document }
+        }
+        try types(basis: 0, own: 2) {
+            let (document, view) = try open("blank-wrap2.txt", "")
+            document.replace(with: file)
+            XCTAssertEqual(view.document.viewSettings.wrapMethod, .windowWidth)
+            XCTAssertGreaterThan(view.document.layoutLineCount, 1)
+            document.resetToUntitled()
+            XCTAssertNotEqual(view.font.familyName, "Courier New")
+            XCTAssertEqual(view.document.viewSettings.wrapMethod, .none, "閉じて(無題)")
+            XCTAssertEqual(view.settings.wrapMethod, .none)
+        }
+    }
+
+    /// 設定 > フォント設定 は共通のフォント（原版 Command_FONT）。前は、タイプ別フォントの窓口で開くと、そのフォントが全部の窓口のフォントになった
+    func testFontPanelIsForTheCommonFont() throws {
+        let common = EditorTextView.currentFont, order = EditorTextView.orderFrontFontPanel
+        defer { EditorTextView.setFont(common); EditorTextView.orderFrontFontPanel = order }
+        let (_, view) = try open("panel.txt", "x\n"), (_, other) = try open("panel.cpp", "x\n")
+        try withType(view, ["bUseTypeFont": "1", "lfFaceName": "Courier New", "nPointSize": "180", "lf": "-24,0,0,0,400,0,0,0,128,3,2,1,49"]) {
+            XCTAssertEqual(view.font.familyName, "Courier New")
+            var shown: [NSFont] = []
+            EditorTextView.orderFrontFontPanel = { manager, _ in shown.append(manager.selectedFont ?? view.font) }
+            view.showFontPanel(nil)
+            XCTAssertEqual(shown.map(\.fontName), [common.fontName], "パネルに出るフォント")
+            XCTAssertEqual(shown.map(\.pointSize), [common.pointSize])
+            // パネルで 1 つ大きくする（NSFontManager が changeFont を呼ぶ）
+            let bigger = NSMenuItem()
+            bigger.tag = Int(NSFontAction.sizeUpFontAction.rawValue)
+            NSFontManager.shared.modifyFont(bigger)
+            XCTAssertEqual(EditorTextView.currentFont.fontName, common.fontName)
+            XCTAssertEqual(EditorTextView.currentFont.pointSize, common.pointSize + 1)
+            XCTAssertEqual(other.font.pointSize, common.pointSize + 1)
+            XCTAssertEqual(view.font.familyName, "Courier New", "タイプ別フォントの窓口はそのまま")
+            XCTAssertEqual(view.font.pointSize, 18)
+        }
+    }
+
+    /// 横の 1 ページと対括弧：動かない行番号の下に隠れた所は見えていない（前は 1 ページごとに 4〜5 桁読めない所ができた）
+    func testTextUnderTheLineNumbersIsNotVisible() throws {
+        let (_, view) = try open("page.txt", "0123456789(0123456789)" + String(repeating: "0123456789", count: 80) + "\n")
+        view.wrapNone(nil)
+        let colors = [("LNO", "1,0,0000ff,efefef,0"), ("BRC", "1,1,0000ff,ffffff,0")].map { TypeColorOverride(document: view.document, name: $0, value: $1) }
+        defer { colors.forEach { $0.restore(view.document) } }
+        view.typeSettingsReloaded()
+        let scroll = try XCTUnwrap(view.enclosingScrollView)
+        XCTAssertGreaterThan(view.textOriginX, view.charWidth * 2)
+        let page = CGFloat(view.viewColumnCount - 1) * view.charWidth
+        view.wheelScroll(mode: .horizontalPage, delta: -1, precise: false)
+        XCTAssertEqual(view.visibleRect.minX, page, "ホイール")
+        view.wheelScroll(mode: .horizontalPage, delta: 1, precise: false)
+        XCTAssertEqual(view.visibleRect.minX, 0)
+        // スクロールバーの溝を押したとき：AppKit は「見えている幅 − horizontalPageScroll」だけ動かす
+        XCTAssertEqual(scroll.horizontalPageScroll, view.textOriginX + view.charWidth, accuracy: 0.01)
+        let lines = TypeColorOverride(document: view.document, name: "LNO", value: "0,0,0000ff,efefef,0")
+        view.typeSettingsReloaded()
+        XCTAssertEqual(scroll.horizontalPageScroll, view.textOriginX + view.charWidth, accuracy: 0.01, "行番号を消した")
+        lines.restore(view.document)
+        view.typeSettingsReloaded()
+        // 対括弧：相手が見えていないときは強調しない
+        view.setCaret(pos(0, 21))
+        view.scroll(NSPoint(x: 0, y: 0)); view.updateBracketHighlight()
+        XCTAssertNotNil(view.bracketHighlight)
+        let hidden = view.displayX(row: 0, index: 10) - view.charWidth * 2	// 「(」は行番号の下
+        view.scroll(NSPoint(x: hidden, y: 0)); view.updateBracketHighlight()
+        XCTAssertEqual(view.visibleRect.minX, hidden)
+        XCTAssertNil(view.bracketHighlight, "相手は行番号の下")
+        view.scroll(NSPoint(x: hidden - view.textOriginX, y: 0)); view.updateBracketHighlight()
+        XCTAssertNotNil(view.bracketHighlight, "行番号のすぐ右")
+    }
+
+    /// 「すべて初期設定に戻す…」にも Tab で行ける
+    func testResetAllButtonIsInTheTabOrder() throws {
+        let sheet = try XCTUnwrap(CommonSettingsWindowController())
+        let window = try XCTUnwrap(sheet.window), start = try XCTUnwrap(window.initialFirstResponder)
+        for i in [0, sheet.pageCount - 1] {
+            sheet.showPage(i)
+            var seen = [start], current = start.nextKeyView
+            while let view = current, view !== start, seen.count < 500 { seen.append(view); current = view.nextKeyView }
+            XCTAssertTrue(current === start, "ひと回りして戻る")
+            XCTAssertTrue(seen.contains { $0 === sheet.resetAllButton }, sheet.pageName(i))
+        }
+        window.close()
+    }
+
+    /// 隠れている間に閉じたアウトライン（ほかのタブで配置を「左」に替えた等）は、戻ったときに出てこない。前は、押しても何も起きない窓口が出た
+    func testOutlineClosedWhileHiddenStaysClosed() throws {
+        let hides = OutlineWindowController.hidesOnDeactivate
+        OutlineWindowController.hidesOnDeactivate = false
+        defer { OutlineWindowController.hidesOnDeactivate = hides }
+        try withCommon(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0", "nOutlineDockSet": "0", "eOutlineDockSide": "0", "bOutlineDockDisp": "0",
+                        "bOutlineDockSync": "1"]) {
+            let (a, view) = try open("hiddenA.cpp", "void a()\n{\n}\n"), (b, other) = try open("hiddenB.cpp", "void b()\n{\n}\n")
+            let first = try XCTUnwrap(a.editorWindowController), second = try XCTUnwrap(b.editorWindowController)
+            func show(_ controller: EditorWindowController) { TabGroup.activate(ObjectIdentifier(controller)); TabGroup.windowBecameKey(controller) }
+            TabGroup.resetGroups()
+            show(first)
+            CommandTable.perform(30930, from: view)
+            let floating = try XCTUnwrap(view.outlinePanel?.window)
+            XCTAssertTrue(floating.isVisible)
+            show(second)
+            XCTAssertFalse(floating.isVisible)
+            CommandTable.perform(30930, from: other)
+            try XCTUnwrap(other.outlinePanel).applyDockSide(.left, size: nil)
+            XCTAssertEqual(other.outlinePanel?.isDocking, true)
+            show(first)
+            XCTAssertEqual(view.outlinePanel?.isDocking, true, "A も左に付いた")
+            XCTAssertFalse(floating.isVisible, "閉じた窓口が戻ってきた")
+            view.outlinePanel?.close()
+            other.outlinePanel?.close()
+        }
+    }
+
+    /// マクロ FileOpen にエイリアスを渡したとき、文字コードの指定は指しているファイルに効いて、残らない
+    func testCharsetGivenWithAnAlias() throws {
+        let real = SakuraDocument.realFileURL(try write("charset.txt", "中身\n")), alias = real.deletingLastPathComponent().appendingPathComponent("charset-alias")
+        try URL.writeBookmarkData(real.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil), to: alias)
+        SakuraDocument.requestedEncodings = [:]
+        let (document, view) = try open("blank-charset.txt", "")
+        document.macroLoad(alias, charset: 0)
+        XCTAssertEqual(document.fileURL?.lastPathComponent, "charset.txt")
+        XCTAssertEqual(view.document.encoding, 0, "Shift_JIS で読む")
+        XCTAssertEqual(SakuraDocument.requestedEncodings, [:])
+    }
+
+    /// 窓口の中のメニューバーに直接置いた機能も、メニューから選んだときと同じ知らせを出す
+    /// （キーマクロの記録、インクリメンタルサーチを抜ける、補完ウィンドウを消す はこの知らせを使う）
+    func testTopLevelCommandInTheWindowSendsTheMenuNotification() throws {
+        final class Target: NSObject {
+            var count = 0
+            @objc func run(_ sender: Any?) { count += 1 }
+        }
+        let editor = try XCTUnwrap(EditorCommandSettingsEditor()), saved = editor.iniValues(section: "MainMenu"), target = Target()
+        defer { XCTAssertTrue(EditorCore.setCommonSettings(saved, section: "MainMenu")) }
+        let command = EditorMainMenuEntry(level: 0, isNode: false, code: 30103, name: "", accessKey: "Q")
+        XCTAssertTrue(editor.setMainMenu([command] + editor.mainMenuEntries, keyParentheses: true))
+        XCTAssertTrue(EditorCore.setCommonSettings(editor.iniValues(section: "MainMenu"), section: "MainMenu"))
+        let bar = WindowMenuBarView(menu: MainMenuBuilder.build(installingAppMenus: false))
+        let item = try XCTUnwrap(bar.items.first?.command)
+        XCTAssertEqual(item.tag, 30103)
+        (item.target, item.action) = (target, #selector(Target.run(_:)))
+        var noted: [NSMenuItem?] = []
+        let token = NotificationCenter.default.addObserver(forName: NSMenu.willSendActionNotification, object: nil, queue: nil) { note in
+            noted.append(note.userInfo?["MenuItem"] as? NSMenuItem)
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        bar.openMenu(at: 0)
+        XCTAssertEqual(target.count, 1)
+        XCTAssertEqual(noted, [item])
+        // 使えないときは何もしない
+        item.menu?.autoenablesItems = false
+        item.isEnabled = false
+        bar.openMenu(at: 0)
+        XCTAssertEqual(target.count, 1)
+        XCTAssertEqual(noted.count, 1)
+    }
+
+    /// 大文字・小文字だけの改名（readme.md → README.md）も、ウィンドウ一覧・ファイルのプロパティ・最近使ったファイルについて来る
+    func testRenamingOnlyTheCase() throws {
+        let url = SakuraDocument.realFileURL(try write("readme.md", lines(5))), renamed = url.deletingLastPathComponent().appendingPathComponent("README.md")
+        let (document, view) = try open(url)
+        document.addToRecent()
+        moveLikeFinder(url, renamed)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path), ["README.md"], "改名できていない")
+        XCTAssertTrue(waitUntil { document.fileURL?.lastPathComponent == "README.md" }, document.fileURL?.path ?? "")
+        XCTAssertTrue(waitUntil { (view.document.path as NSString).lastPathComponent == "README.md" }, "核心库のパス \(view.document.path)")
+        XCTAssertTrue(WindowListMenu.label(try XCTUnwrap(document.editorWindowController), index: 0).contains("README.md"))
+        XCTAssertEqual(EditorCore.recentFiles.map(\.path).filter { $0.lowercased().hasSuffix("/readme.md") }, [view.document.path], "最近使ったファイル")
+        // その後の普通の改名にもついて来る
+        moveLikeFinder(renamed, url.deletingLastPathComponent().appendingPathComponent("other.md"))
+        XCTAssertTrue(waitUntil { document.fileURL?.lastPathComponent == "other.md" }, document.fileURL?.path ?? "")
+        XCTAssertTrue(waitUntil { (view.document.path as NSString).lastPathComponent == "other.md" }, "核心库のパス \(view.document.path)")
+    }
 }

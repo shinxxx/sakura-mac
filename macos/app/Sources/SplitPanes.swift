@@ -35,11 +35,13 @@ final class EditorWindowShared {
         panels.forEach { $0.orderOut(nil) }
     }
 
-    /// 窓口がまた見えた：一緒に隠した対話框を出す（入力の対象は変えない）
+    /// 窓口がまた見えた：一緒に隠した対話框を出す（入力の対象は変えない）。
+    /// 隠れている間に閉じたもの（ほかの窓口でアウトラインの配置を替えたとき等。配置は同期する）は出さない
     func showPanelsWithWindow() {
         let panels = panelsHiddenWithWindow
         panelsHiddenWithWindow = []
-        panels.forEach { $0.orderFront(nil) }
+        let used = [findPanel?.window, replacePanel?.window, outlinePanel?.window]
+        for panel in panels where used.contains(where: { $0 === panel }) { panel.orderFront(nil) }
     }
 }
 
