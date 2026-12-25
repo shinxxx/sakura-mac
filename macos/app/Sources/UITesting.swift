@@ -31,6 +31,10 @@ import EditorBridge
 /// - `-SakuraUITestingOpenWhenExists 路径`：这个文件出现以后才打开 `-SakuraUITestingOpenPath` 的文件
 ///   （等测试那边的启动处理做完再开始。启动的途中 App 就退出的话，XCUITest 会一直等）
 /// - `-SakuraUITestingCancelOpen YES`：读文件的途中取消（和上面的一起用）
+///
+/// 第 8 次全面测试（D5。连续启动失败时问要不要恢复默认设置）的测试另外用：
+/// - `-SakuraUITestingFailedStarts 次数`（和 `-SakuraUITestingHome` 一起用）：当作前面已经连续失败了这么多次。
+///   没有这个参数时测试模式不数启动失败的次数（测试常常在启动途中就结束 App）
 enum UITesting {
     static var isEnabled: Bool {
         UserDefaults.standard.bool(forKey: "SakuraUITesting")
@@ -45,6 +49,14 @@ enum UITesting {
     /// 结束时写出 sakura.ini：普通启动时写；测试时只有指定了共用的文件夹时写
     static var savesSettings: Bool {
         !isEnabled || homeName != nil
+    }
+
+    /// 数启动失败的次数吗（StartGuard）：普通启动时数；测试时只有指定了次数时数
+    static var checksFailedStarts: Bool {
+        guard isEnabled else { return true }
+        guard let count = UserDefaults.standard.string(forKey: "SakuraUITestingFailedStarts").flatMap({ Int($0) }) else { return false }
+        StartGuard.write(failedStarts: count, settingsPath: EditorCore.settingsFilePath)
+        return true
     }
 
     /// 测试用文件的内容（测试那边也用这个比较）

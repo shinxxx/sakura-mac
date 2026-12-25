@@ -27,7 +27,7 @@ inline constexpr WCHAR PATH_DELIMITER = LCHAR('/');
 bool fexist(LPCWSTR pszPath); //!< ファイルまたはディレクトリが存在すればtrue
 bool fexist(const std::filesystem::path& path) noexcept; //!< ファイルまたはディレクトリが存在すればtrue
 
-bool IsFilePath( const WCHAR* pLine, size_t* pnBgn, size_t* pnPathLen, bool bFileOnly = true );
+bool IsFilePath( const WCHAR* pLine, size_t* pnBgn, size_t* pnPathLen, bool bFileOnly = true, bool bAnyChar = true );
 bool IsFileExists(const WCHAR* path, bool bFileOnly = false);
 #if !defined(_WIN32)
 /*!

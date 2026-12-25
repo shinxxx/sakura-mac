@@ -1065,6 +1065,10 @@ struct ReplaceLayoutResult {
 	bool canceled = false;
 	ReplaceLayoutView view;
 	Text error;
+	//! 置換：検索を始めたキャレットの位置（1 回目と、置換した後の 2 回目）。見つかったとき、原版は移動履歴に入れる
+	//! （Command_SEARCH_NEXT の AddCurrentLineToHistory）
+	Position searchedFrom;
+	Position searchedAgainFrom;
 };
 
 //! 一个排版行（原版的 CLayout）：逻辑行自动换行后的一段

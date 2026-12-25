@@ -809,11 +809,12 @@ void CDocOutline::MakeFuncList_C( CFuncInfoArr* pcFuncInfoArr ,EOutlineType& nOu
 							for( int k = i + 1; k < nLineLen; k++ ){
 								if( pLine[k] == LCHAR('(') ){
 									// i = 1, k = 5, len = 5-1-1=3
-									CLogicInt tagLen = t_min(k - i - 1, CLogicInt(int(std::size(szRawStringTag)) - 1));
-									nRawStringTagLen = tagLen + 1;
+									// 前の ')' と後ろの '\0' の分を引く。長い区切りは覚えられる長さだけ比べる（位置は全体の長さで決める）
+									CLogicInt tagLen = t_min(k - i - 1, CLogicInt(int(std::size(szRawStringTag)) - 2));
+									nRawStringTagLen = k - i;
 									szRawStringTag[0] = LCHAR(')');
 									wcsncpy( szRawStringTag + 1, &pLine[i+1], tagLen );
-									szRawStringTag[nRawStringTagLen] = LCHAR('\0');
+									szRawStringTag[tagLen + 1] = LCHAR('\0');
 									nRawStringTagCompLen = (int)wcslen(szRawStringTag);
 									break;
 								}

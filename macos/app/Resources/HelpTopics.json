@@ -13076,7 +13076,7 @@
 "sakura/res/HLP000077.html":"Mac 版の設定ファイル sakura.ini は「~/Library/Containers/com.hanagumo.texteditor/Data/Library/Application Support/sakura/」にあります（App はサンドボックスの中で動くので、この場所に固定です）。Windows 版の sakura.ini は「設定 &gt; Windows 版の設定をインポート…」で読み込めます。",
 "sakura/res/HLP000084.html":"Mac 版のキー割り当ては、初期状態では ⌘ キーを Ctrl キーとして扱います（例：⌘C でコピー、⌘F で検索）。「設定 &gt; Windows のキー割り当てを使う」にチェックを付けると、Windows 版と同じキー（⌃ が Ctrl）になります。",
 "sakura/res/HLP000107.html":"Mac 版のキー割り当ては、初期状態では ⌘ キーを Ctrl キーとして扱います。「設定 &gt; Windows のキー割り当てを使う」にチェックを付けると、Windows 版と同じキーになります。",
-"sakura/res/HLP000109.html":"Mac 版ではコマンドラインオプションは使えません。ファイルは Finder、Dock、または「open」コマンドで開きます。",
+"sakura/res/HLP000109.html":"Mac 版では、ターミナルの「open」コマンドでオプションを渡して起動します。例：<code>open -a \"Sakura Note\" ファイル名 --args -Y=10</code>（10 行目を表示して開く）。App はサンドボックスの中で動くので、ファイル名は「--args」の前に書きます。オプションが使えるのは起動するときだけで、すでに起動しているときは無視されます。-GROUP は使えません。",
 "sakura/res/HLP000110.html":"Mac 版はプラグインに対応していません。",
 "sakura/res/HLP000151.html":"Mac 版はプラグインに対応していません。",
 "sakura/res/HLP000153.html":"Mac 版はプラグインに対応していません。",

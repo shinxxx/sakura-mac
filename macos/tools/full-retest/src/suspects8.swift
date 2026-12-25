@@ -114,7 +114,7 @@ extension R6UITests {
         rec("windows 方案：最后的样子", "记录", rowCol, nil, shot: true); app.terminate()
     }
 
-    /// S153：Home・End・PageUp・PageDown（MacBook は fn＋矢印）。macOS の既定の選択子は scrollPageUp: 等で、EditorTextView にその処理がない
+    /// S153：Home・End・PageUp・PageDown（MacBook は fn＋矢印）。macOS の既定の選択子は scrollPageUp: 等（B2 で原版の命令につないだ）
     func testU27_PageKeys() {
         area = "u27-Home・End・PageUp・PageDown"
         func t8() -> Int { Int(mouse("hold 0")["top"] ?? "") ?? -1 }
@@ -126,7 +126,7 @@ extension R6UITests {
                     if scheme == "windows" && mod == "⌥" { continue }
                     esc(); goLine(100); key(XCUIKeyboardKey.rightArrow.rawValue); key(XCUIKeyboardKey.rightArrow.rawValue); usleep(300_000); let r0 = rowCol, t0 = t8()
                     key(k.rawValue, flags); usleep(600_000); let r1 = rowCol, t1 = t8()
-                    let want = scheme == "mac" ? (mod.isEmpty ? "画面滚动（macOS 的习惯：光标不动）" : "记录") : "原版的动作（行头・行末・翻页）"
+                    let want = scheme == "mac" && !mod.isEmpty ? "记录" : "原版的动作（行头・行末・翻页。第 8 次全面测试以后 mac 方案也一样，B2）"
                     rec("\(scheme) 方案：\(mod)\(name)", want, "光标 \(r0)→\(r1)，画面的开头行 \(t0)→\(t1)", scheme == "mac" && !mod.isEmpty ? nil : (r0 != r1 || t0 != t1))
                 }
             }
@@ -177,7 +177,9 @@ extension R6UITests {
                 launch(more.isEmpty ? [] : ["-SakuraUITestingSettings", more], newHome: true); _ = openViaPanel(a); editor.click()
                 if edit { editor.typeText("Z"); usleep(300_000) }
                 let en = menuEnabled(["ファイル", cmd]); _ = menu(["ファイル", cmd]); let s = state()
-                rec("S111 \(label)・最后一个文件・\(edit ? "修改过" : "没修改")・\(cmd)", "原版：留下(無題)（最後のファイルを閉じたとき(無題)文書を残す）", "可用=\(en.map { "\($0)" } ?? "-") \(s) 文件=\((try? String(contentsOf: a, encoding: .utf8)) ?? "-")", leftUntitled8(s, "u8sc"), shot: true)
+                // 「(無題)文書を残す」はタブバーを出しているときだけ（原版 CEditWnd の MYWM_CLOSE）。出していないときは窓が閉じる
+                rec("S111 \(label)・最后一个文件・\(edit ? "修改过" : "没修改")・\(cmd)", more.isEmpty ? "原版：窗口关掉" : "原版：留下(無題)（最後のファイルを閉じたとき(無題)文書を残す）",
+                    "可用=\(en.map { "\($0)" } ?? "-") \(s) 文件=\((try? String(contentsOf: a, encoding: .utf8)) ?? "-")", more.isEmpty ? s.contains("App 退出") : leftUntitled8(s, "u8sc"), shot: true)
                 app.terminate(); try? Data("abc\n".utf8).write(to: a); usleep(300_000)
             }
         }
@@ -189,8 +191,8 @@ extension R6UITests {
         for cmd in ["閉じる", "保存して閉じる"] {
             _ = openPathLaunch(b, autoMacro("Editor.Grep('zzq9needle9qzz','*','/System/Library',1,99);")); sleep(3)
             let run = app.windows.allElementsBoundByIndex.map(\.title).description + app.dialogs.allElementsBoundByIndex.map(\.title).description
-            let en = menuEnabled(["ファイル", cmd]); let c = menu(["ファイル", cmd]); let gone = app.wait(for: .notRunning, timeout: 3)
-            rec("S112 Grep 进行中「\(cmd)」", "不关，提示「Grepの処理中です。」（或者按不了）", "进行中=\(run) 可用=\(en.map { "\($0)" } ?? "-") 按了=\(c) \(gone ? "App 退出" : "窗口=\(titles) 提示=\(message() ?? "无")")", gone ? false : nil, shot: !gone)
+            let en = menuEnabled(["ファイル", cmd]); let c = menu(["ファイル", cmd]); let gone = app.wait(for: .notRunning, timeout: 3); let note = gone ? "" : message() ?? "无"
+            rec("S112 Grep 进行中「\(cmd)」", "不关，提示「Grepの処理中です。」（或者按不了）", "进行中=\(run) 可用=\(en.map { "\($0)" } ?? "-") 按了=\(c) \(gone ? "App 退出" : "窗口=\(titles) 提示=\(note)")", gone ? false : note.contains("Grep") ? true : nil, shot: !gone)
             app.terminate()
         }
     }
@@ -294,8 +296,8 @@ extension R6UITests {
         let a = write("u8m1.txt", Data("first\n".utf8)), b = write("u8m2.txt", Data("second\n".utf8))
         _ = openPathLaunch(a, autoMacro("Editor.FileOpen('\(esc7(b.path))', 99, 1);")); sleep(2)
         front8("u8m2")
-        let v = menuChecked(["設定", "ビューモード"])
-        rec("S117 FileOpen(路径, 99, 1)", "用ビューモード打开（原版 CMacro.cpp F_FILEOPEN2）", "窗口=\(titles) ビューモード=\(v.map { "\($0)" } ?? "-")", v == true, shot: true)
+        // 菜单的勾 XCUITest 读不到（value 是空的），所以看标题里的「(ビューモード)」
+        rec("S117 FileOpen(路径, 99, 1)", "用ビューモード打开（原版 CMacro.cpp F_FILEOPEN2）", "窗口=\(titles)", titles.contains { $0.contains("u8m2") && $0.contains("ビューモード") }, shot: true)
         app.terminate()
         _ = openPathLaunch(a, autoMacro("Editor.FileOpen('', 99, 0, '\(esc7(b.path))');")); sleep(3)
         rec("S117 FileOpen('', 99, 0, 默认的文件名)", "「開く」面板出来（原版：文件名栏里是这个名字；macOS 的面板没有这一栏）", "面板=\(app.dialogs.count + app.sheets.count) 窗口=\(titles)", nil)
@@ -626,7 +628,10 @@ extension R6UITests {
         at(g, 1, 9).doubleClick(); usleep(900_000); let sel = over(1, 9); editor.click(); usleep(700_000)
         key("f", .command); let find = app.comboBoxes["findText"].firstMatch; let ok = find.waitForExistence(timeout: 5); if ok { find.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).hover(); usleep(700_000) }; let field = shape(); if ok { esc() }
         rec("S158 检索画面的输入框上", "I 形（确认量法可靠）", field, field.hasPrefix("I 形") ? true : nil)
-        rec("S158 文字上", "I 形", text1, text1.hasPrefix("I 形")); rec("S158 行号上", "箭头", number, number.hasPrefix("箭头")); rec("S158 网址上", "手（原版 SetHandCursor）", url, url.hasPrefix("手")); rec("S158 选中的文字上（可以拖走）", "箭头", sel, sel.hasPrefix("箭头"))
+        // macOS が実際に出すポインターは、NSCursor.iBeam・arrow と絵の大きさが違うことがある：検索の入力欄（I 形）・ステータスバー（普通の矢印）と比べる
+        app.staticTexts["statusBar.encoding"].firstMatch.hover(); usleep(700_000); let plain = shape()
+        rec("S158 文字上", "I 形（和检索的输入框一样：\(field)）", text1, text1 == field); rec("S158 行号上", "箭头（原版的往右指的箭头）", number, number != field && !number.hasPrefix("量不到"))
+        rec("S158 网址上", "手（原版 SetHandCursor）", url, url.hasPrefix("手")); rec("S158 选中的文字上（可以拖走）", "箭头（和状态栏上一样：\(plain)）", sel, sel == plain)
         editor.click(); XCUIElement.perform(withKeyModifiers: .command) { at(g, 1, 9).click() }; usleep(500_000); let w1 = copied(); rec("S159 ⌘＋单击单词（原版 Ctrl＋クリック＝単語選択）", "选中 bravo", w1, w1 == "bravo")
         app.terminate()
     }
@@ -672,9 +677,10 @@ extension R6UITests {
             let last = alive ? text.split(whereSeparator: \.isNewline).last.map(String.init) ?? "" : "-"
             rec("S173 \(n)", "不闪退，找到第 3 行的「集」", alive ? "没有闪退 最后一行=\(last)" : "App 闪退", alive && last == "HIT[3:集]"); if alive { app.terminate() }
         }
-        // S171 すべて置換：正規表現の改行＋選択終点追加＋貼り付け（0x04 + 0x40 + 0x200）
+        // S171 すべて置換：正規表現の改行＋選択終点追加（0x04 + 0x200）。「クリップボードから貼り付ける」（0x40）も付けると、原版と同じく
+        // 「キャンセル」を押すまで終わらない（App が応答せず、テストも止まる）ので、ここではしない
         let r = write("u30r.txt", Data("abc\r\ndef\r\nghi".utf8))
-        for (n, flag) in [("貼り付け", 580), ("貼り付けなし（对照）", 516)] {
+        for (n, flag) in [("貼り付けなし", 516)] {
             _ = openPathLaunch(r, autoMacro("Editor.SetClipboard(0,'X'); Editor.ReplaceAll('\\\\r\\\\n','X',\(flag));")); sleep(2); dismiss8(); let t1 = alive ? text : "（闪退）"; editor.click(); key("z", .command); sleep(1); let t2 = alive ? text : "（闪退）"
             rec("S171 すべて置換 \\r\\n の後に X：\(n)", "abc⏎Xdef⏎Xghi，撤销后回到原来", "\(esc7(t1)) → 撤销 \(esc7(t2))", t1 == "abc\nXdef\nXghi" && t2 == "abc\ndef\nghi", shot: alive); if alive { app.terminate() }	// text は改行を \n にそろえてある
         }
@@ -1574,6 +1580,54 @@ extension R6UITests {
         app.terminate()
     }
 
+    // MARK: - U77 折り返さない長い行：横スクロールバーの空いているところで 1 ページ進む（PR 174 の代码審査）
+
+    /// 行番号の帯は横に動かない。1 ページで進む桁数が、文字の見える桁数より多いと、読めない桁が残る
+    func testU77_HorizontalScrollerPage() {
+        area = "u77-横滚动条翻页"
+        let row = (0..<80).map { String(format: "%04d------", $0 * 10) }.joined()	// 800 桁
+        // 「スクロールバーのクリック時に：次のページにジャンプ」の動き（システムの設定は変えず、このアプリだけに渡す）
+        launch(["-AppleShowScrollBars", "Always", "-AppleScrollerPagingBehavior", "0"], newHome: true)
+        _ = openViaPanel(write("u77.txt", Data((1...6).map { _ in row + "\n" }.joined().utf8))); editor.click(); top(); usleep(400_000)
+        let g = grid(), pane = app.scrollViews["editorPane"].firstMatch.frame
+        guard let bar = app.scrollBars.allElementsBoundByIndex.first(where: { $0.frame.width > $0.frame.height * 3 }) else { rec("横スクロールバー", "ある", "ない", false, shot: true); return }
+        let tall = app.scrollBars.allElementsBoundByIndex.first { $0.frame.height > $0.frame.width * 3 }?.frame.width ?? 0
+        /// 今見えている桁の数（行番号の帯と縦スクロールバーを除く）と、窗格の真ん中の桁
+        let seen = Int((pane.width - g.x0 - tall) / g.w)
+        func middle() -> Int { app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: pane.midX - app.windows.firstMatch.frame.minX, dy: pane.minY - app.windows.firstMatch.frame.minY + g.y0 + g.h * 1.5)).click(); usleep(400_000); return rc.1 }
+        let a = middle(); bar.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).click(); usleep(700_000); let b = middle()
+        rec("横スクロールバーの右の空きを 1 回クリック", "進むのは見えている桁数まで（読めない桁ができない）", "真ん中の桁 \(a) → \(b)（\(b - a) 桁）見えている桁=\(seen)", b - a > seen / 2 && b - a <= seen, shot: true)
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).click(); usleep(700_000); let c = middle()
+        rec("左の空きを 1 回クリック", "元の桁に戻る", "真ん中の桁 \(b) → \(c)", abs(c - a) <= 1)
+        app.terminate()
+    }
+
+    // MARK: - U78 タイトルバーをドラッグして動かした窓口（U05 で、動かした窓口の層が 1 になっていた）
+
+    /// マウスで動かしたあとも普通の窓口のまま：ほかの窓口を前に出せる（「常に手前に表示」になっていない）
+    func testU78_WindowAfterDrag() {
+        area = "u78-拖动过的窗口"
+        let a = write("u78a.txt", Data("A\n".utf8)), b = write("u78b.txt", Data("B\n".utf8))
+        /// 前から順に、層と位置（この App の大きい窓口だけ）
+        func all() -> [(layer: Int, frame: CGRect)] { cgWindows().filter { $0.frame.height > 200 && $0.frame.width > 300 }.map { ($0.layer, $0.frame) } }
+        func text(_ l: [(layer: Int, frame: CGRect)]) -> String { l.map { "層\($0.layer) \(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))x\(Int($0.frame.height))" }.joined(separator: " ／ ") }
+        for (name, args) in [("タブバーなし", [String]()), ("タブバーあり・別のグループ", ["-SakuraUITestingSettings", Self.tabs8])] {
+            launch(args, newHome: true); _ = openViaPanel(a); _ = openViaPanel(b); sleep(1)
+            if !args.isEmpty { _ = menu(["ウィンドウ", "タブの操作", "新規グループ"]); sleep(1) }
+            let l0 = all(); apart8("u78b.txt"); let l1 = all(); sleep(3); let l2 = all()
+            front8("u78a.txt"); sleep(1); let l3 = all(), fa = documentWindow("u78a.txt").frame
+            let front = l3.first.map { abs($0.frame.minX - fa.minX) < 2 && abs($0.frame.minY - fa.minY) < 2 } ?? false
+            rec("\(name)：B の窓口を動かしてから A を前に出す", "A がいちばん前。動かした B の層も 0 のまま", "動かす前=\(text(l0)) 直後=\(text(l1)) 3 秒後=\(text(l2)) A を前に出したあと=\(text(l3)) A の位置=\(Int(fa.minX)),\(Int(fa.minY))", front && l3.allSatisfy { $0.layer == 0 }, shot: true)
+            app.terminate()
+        }
+    }
+
+    /// 画面の文字を一度に読む（一つずつ読むと、その間に消えた文字のところでテストが止まる）
+    func texts8(_ e: XCUIElement) -> [String] {
+        func walk(_ s: XCUIElementSnapshot) -> [String] { (s.elementType == .staticText ? [s.value as? String].compactMap { $0 } : []) + s.children.flatMap(walk) }
+        return (try? e.snapshot()).map(walk) ?? []
+    }
+
     // MARK: - U59 沙盒版：タグジャンプで、許可していないフォルダーのファイル（S269）
 
     /// コンパイルの結果のような文字（別のフォルダーのパス）の上で F12。App Store・TestFlight 版と同じ沙盒の App で
@@ -1585,22 +1639,24 @@ extension R6UITests {
         let inc = outside8("u59inc/inc.h", "#define X 1\n"), main = outside8("u59inc/main.c", "#include \"inc.h\"\nint main(void) { return X; }\n")
         app = x; _ = editor.waitForExistence(timeout: 15); editor.click()
         let allow = app.buttons.matching(NSPredicate(format: "title == '許可' OR label == '許可'")).firstMatch
-        func front(_ name: String, down: Int) { let e = documentWindow(name).textViews["editor"].firstMatch; e.click(); app.typeKey(.upArrow, modifierFlags: .command); for _ in 0..<down { app.typeKey(.downArrow, modifierFlags: []) }; usleep(300_000) }
+        /// 新しい窓口は同じ場所に開いて重なるので、「ウィンドウ」メニューで前に出す
+        func front(_ name: String, down: Int) { front8(name); app.typeKey(.upArrow, modifierFlags: .command); for _ in 0..<down { app.typeKey(.downArrow, modifierFlags: []) }; usleep(300_000) }
         /// F12 → 请求允许时按「許可」→ 没跳过去时再按一次 F12
-        func jump(_ item: String, from name: String, line: Int, to target: String) {
+        func jump(_ item: String, from name: String, line: Int, to target: String, row: Int) {
+            if titles.contains(where: { $0.contains(target) }) { front8(target); app.typeKey("w", modifierFlags: .command); sleep(1) }	// 前の回に開いたものは閉じてから
             front(name, down: line); app.typeKey(.F12, modifierFlags: []); sleep(3)
             let first = titles.contains { $0.contains(target) }, asked = allow.exists
-            let ask = asked ? app.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String }.filter { $0.contains("許可") } : []
+            let ask = asked ? texts8(app).filter { $0.contains("許可") } : []
             _ = shot("u59-\(target)-\(line)-1"); let m1 = asked ? "" : (message() ?? "没有")
             if asked { allow.click(); sleep(3) } else { _ = clickButton(["OK"]); usleep(400_000) }
             let after = titles.contains { $0.contains(target) }; var again = after, m2 = ""
             if !after { front(name, down: line); app.typeKey(.F12, modifierFlags: []); sleep(3); again = titles.contains { $0.contains(target) }; m2 = allow.exists ? "又请求允许" : (message() ?? "没有"); _ = shot("u59-\(target)-\(line)-2"); if allow.exists { esc() } else { _ = clickButton(["OK"]) }; usleep(400_000) }
-            rec("S269 沙盒版：\(item)で F12", "打开 \(target)。没有权限时像 Grep 那样请用户允许那个文件夹，允许以后马上打开", "按 F12 后打开了=\(first) 请求允许=\(asked)\(ask.map { "「\($0)」" }.joined()) 提示「\(m1)」 允许以后打开了=\(after) 再按一次 F12 打开了=\(again)（\(m2)） 窗口 \(titles.map { String($0.prefix(24)) })", first || after, shot: true)
+            rec("S269 沙盒版：\(item)で F12", "打开 \(target)，光标在第 \(row) 行。没有权限时像 Grep 那样请用户允许那个文件夹，允许以后马上打开", "按 F12 后打开了=\(first) 请求允许=\(asked)\(ask.map { "「\($0)」" }.joined()) 提示「\(m1)」 允许以后打开了=\(after) 再按一次 F12 打开了=\(again)（\(m2)） 窗口 \(titles.map { String($0.prefix(24)) }) 光标=\(rowCol)", (first || after) && rc.0 == row, shot: true)
         }
         let op = openViaPanel(log); sleep(1); rec("打开 log.txt", "打开", "\(op)", op)
-        jump("パス(3): の行", from: "log.txt", line: 0, to: "target.c"); jump("パス:2: の行", from: "log.txt", line: 1, to: "target.c")
+        jump("パス(3): の行", from: "log.txt", line: 0, to: "target.c", row: 3); jump("パス:2: の行", from: "log.txt", line: 1, to: "target.c", row: 2)
         let om = openViaPanel(main); sleep(1); rec("打开 main.c", "打开", "\(om) \(inc.lastPathComponent)", om)
-        jump("#include \"inc.h\" の行", from: "main.c", line: 0, to: "inc.h")
+        jump("#include \"inc.h\" の行", from: "main.c", line: 0, to: "inc.h", row: 1)
         app.terminate()
     }
 
@@ -1656,16 +1712,18 @@ extension R6UITests {
                 let t = d.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String }.filter { !$0.isEmpty && $0 != "Sakura Note" }.joined(separator: " / "); d.buttons["OK"].firstMatch.click(); usleep(600_000); return t.replacingOccurrences(of: dir.path, with: "…") } }
             return "没有"
         }
+        /// 強調キーワードのあるタイプ別設定は、隣の .kwd も読み書きするので、アプリがフォルダーの許可を求める（B20・B21）：「許可」を押す
+        func allow8() { let b = app.buttons.matching(NSPredicate(format: "title == '許可' OR label == '許可'")).firstMatch; if b.waitForExistence(timeout: 2) { b.click(); sleep(2) } }
         func export(_ b: XCUIElement, _ stem: String) -> (def: String, made: [String], msg: String) {
             let before = files(); guard b.exists else { return ("", [], "没有按钮") }; b.click(); guard let p = panel() else { return ("", [], "没有面板") }
             let nf = p.textFields["saveAsNameTextField"].firstMatch; _ = nf.waitForExistence(timeout: 3); let def = nf.value as? String ?? "?"
-            go(p, dir.path); nf.click(); nf.typeKey("a", modifierFlags: .command); nf.typeText(stem); _ = shot("u61-panel-\(stem)"); app.typeKey(.return, modifierFlags: []); sleep(2)
+            go(p, dir.path); nf.click(); nf.typeKey("a", modifierFlags: .command); nf.typeText(stem); _ = shot("u61-panel-\(stem)"); app.typeKey(.return, modifierFlags: []); sleep(2); allow8()
             _ = shot("u61-\(stem)"); let m = alert8(); if p.exists { app.typeKey(.escape, modifierFlags: []); usleep(500_000) }; return (def, files().subtracting(before).sorted(), m)
         }
         func importBack(_ b: XCUIElement, _ name: String) -> (can: Bool, msg: String) {
             b.click(); guard let p = panel() else { return (false, "没有面板") }
             go(p, dir.appendingPathComponent(name).path); let ok = p.buttons["OKButton"].firstMatch, can = ok.exists && ok.isEnabled
-            if can { ok.click() } else { app.typeKey(.escape, modifierFlags: []) }; sleep(2)
+            if can { ok.click() } else { app.typeKey(.escape, modifierFlags: []) }; sleep(2); allow8()
             let c = dlgEl("TypeAscertainDialog"); if c.exists { _ = shot("u61-インポート確認"); c.buttons["OK"].firstMatch.click(); sleep(1) }
             return (can, alert8())
         }
@@ -1681,7 +1739,7 @@ extension R6UITests {
             }
             for row in [0, 2] {
                 _ = menu(["設定", "タイプ別設定一覧..."]); sleep(1); let d = dlgEl("TypeListDialog"), r = d.tables["IDC_LIST_TYPES_table"].firstMatch.tableRows.element(boundBy: row); if r.exists { r.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click(); usleep(400_000) }
-                let e = export(d.buttons["IDC_BUTTON_EXPORT"].firstMatch, "r\(n)type\(row)"); var ok = e.made.contains { $0.hasPrefix("r\(n)type") } && !bad(e.msg) && (row == 0 || e.made.contains { $0.hasSuffix(".kwd") }), back = ""
+                let e = export(d.buttons["IDC_BUTTON_EXPORT"].firstMatch, "r\(n)type\(row)"); var ok = e.made.contains { $0.hasPrefix("r\(n)type") } && !bad(e.msg) && (row == 0 || files().contains { $0.hasSuffix("C++.kwd") }), back = ""	// 2 回目の .kwd は 1 回目のものに上書きする（新しくできたファイルには出ない）
                 if n == 2, let f = e.made.first(where: { $0.hasPrefix("r\(n)type") }) { let i = importBack(d.buttons["IDC_BUTTON_IMPORT"].firstMatch, f); ok = ok && i.can && !bad(i.msg); back = " 读回来：能选=\(i.can) 提示「\(i.msg)」" }
                 rec("\(head)：タイプ別設定一覧 \(row == 0 ? "基本" : "C/C++") のエクスポート", "写出 .ini\(row == 0 ? "" : "，和用到的关键字的 .kwd")。面板里的名字：原版把「/」换成全角的「／」", "面板里的名字=「\(e.def)」 写出的文件=\(e.made) 提示「\(e.msg)」\(back)", ok); esc(); usleep(600_000)
             }
@@ -1735,6 +1793,7 @@ extension R6UITests {
             ("Finder で改名", "move", "c1/b.txt", "c1/b.txt"), ("Finder で別のフォルダーへ", "move", "c2/sub/a.txt", "c2/sub/a.txt"), ("Finder で拡張子を変える", "move", "c3/a.html", "c3/a.html"),
             ("mv で改名", "mv", "c4/b.txt", "c4/b.txt"), ("別のファイルで置き換え（vim など）", "replace", "新\\n2\\n", "c5/a.txt"), ("中身を書き換え（echo > など）", "write", "新\\n2\\n", "c6/a.txt"),
             ("Finder で削除", "delete", "", "c7/a.txt"), ("上のフォルダーを Finder で改名", "move", "n8", "n8/a.txt"),
+            ("上のフォルダーを mv で改名", "mv", "n9", "n9/a.txt"),
         ]
         for (i, c) in cases.enumerated() {
             let base = "\(root)/u64", dir = "\(base)/c\(i + 1)", file = dir + "/a.txt"
@@ -1742,7 +1801,7 @@ extension R6UITests {
             guard let x = sandboxApp8(["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "u8rn-\(UUID().uuidString.prefix(6))"]) else { skip("S278", "没有沙盒签名的副本（SAKURA_SANDBOX_APP）"); return }
             app = x; _ = editor.waitForExistence(timeout: 15); editor.click()
             guard openViaPanel(URL(fileURLWithPath: file)) else { rec("S278 \(c.name)", "開ける", "パネルから開けない \(message() ?? "")", nil, shot: true); app.terminate(); continue }
-            let done = mover8(c.act, c.to == "n8" ? dir : file, ["move", "mv"].contains(c.act) ? "\(base)/\(c.to)" : c.to); sleep(6)
+            let done = mover8(c.act, ["n8", "n9"].contains(c.to) ? dir : file, ["move", "mv"].contains(c.act) ? "\(base)/\(c.to)" : c.to); sleep(6)
             let title = app.windows.firstMatch.title, note = message()
             if note != nil { _ = shot("u64-\(i + 1)-提示"); app.typeKey(.return, modifierFlags: []); sleep(2) }	// 「再ロードしますか?」は「はい」
             let now = editor.exists ? text : "（編集画面がない）", more = message(); if more != nil { _ = shot("u64-\(i + 1)-提示2"); app.typeKey(.return, modifierFlags: []); sleep(1) }
@@ -1756,7 +1815,7 @@ extension R6UITests {
                 app.typeKey(.return, modifierFlags: []); sleep(2)
             }
             for _ in 0..<3 where message() != nil { asked.append("（まだ残っている→Esc）"); esc(); usleep(600_000) }	// 「置き換えますか?」などで止まったとき
-            let folder = c.to == "n8" ? "\(base)/n8" : dir, first = mover8("tree", folder), title2 = app.windows.firstMatch.title
+            let folder = ["n8", "n9"].contains(c.to) ? "\(base)/\(c.to)" : dir, first = mover8("tree", folder), title2 = app.windows.firstMatch.title
             if editor.exists { editor.click(); editor.typeText("Y"); key("s", .command); sleep(2) }
             let again = message(); if again != nil { esc() }
             let last = mover8("tree", folder), name = String(c.want.drop { $0 != "/" }.dropFirst())
@@ -1786,7 +1845,7 @@ extension R6UITests {
         app.buttons["IDC_BUTTON_FOLDER"].firstMatch.click(); let chosen = pick8(dir); _ = shot("u65-1-Grep置換"); app.buttons["IDOK"].firstMatch.click()
         let v = app.windows.matching(NSPredicate(format: "title BEGINSWITH 'needle'")).firstMatch.textViews["editor"]; _ = waitFor(timeout: 15) { (v.value as? String)?.contains("置換しました") == true }; _ = shot("u65-2-結果")
         let log = (v.exists ? v.value as? String ?? "" : "（没有结果窗口）\(message() ?? "")").components(separatedBy: CharacterSet.newlines).filter { $0.contains("置換しました") || $0.contains("エラー") || $0.contains("失敗") || $0.contains("没有结果") }.joined(separator: " / ")
-        let after = mover8("stat", dir); rec("S207 Grep置換（needle → NEEDLE）以后的文件", "只有内容变了，别的和以前一样：\(before)", "选了文件夹=\(chosen) 结果=\(log) → \(after)", after.replacingOccurrences(of: "NEEDLE", with: "needle") == before && after.contains("NEEDLE")); app.terminate()
+        let after = mover8("stat", dir); rec("S207 Grep置換（needle → NEEDLE）以后的文件", "只有内容变了，别的和以前一样：\(before)", "选了文件夹=\(chosen) 结果=\(log) → \(after)", after.components(separatedBy: "；").filter { !$0.contains(".skrold") }.joined(separator: "；").replacingOccurrences(of: "NEEDLE", with: "needle") == before && after.contains("NEEDLE")); app.terminate()	// .skrold：留下来的原来的文件
     }
 
     /// S180：VB のアウトライン解析：254 文字の単語のすぐ後ろに絵文字があると、終わりの 0 が配列の外に出て例外 → 落ちる

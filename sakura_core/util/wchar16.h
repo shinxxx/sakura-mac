@@ -35,6 +35,9 @@
 #include <tuple>
 #include <string_view>
 #include <type_traits>
+#if defined(__APPLE__)
+#  include <xlocale.h>
+#endif
 
 #if defined(_WIN32)
 #  define SAKURA_WCHAR_IS_CHAR16 0
@@ -65,13 +68,45 @@ concept CodeUnit16 = (sizeof(C) == 2) && (std::is_same_v<C, char16_t> || std::is
 constexpr bool is_high_surrogate(char32_t c) noexcept { return 0xD800 <= c && c <= 0xDBFF; }
 constexpr bool is_low_surrogate(char32_t c) noexcept { return 0xDC00 <= c && c <= 0xDFFF; }
 
+#if SAKURA_WCHAR_IS_CHAR16
+/*!
+	大文字小文字の変換に使う UTF-8 のロケール。
+	原版は setlocale(LC_ALL, "Japanese")（_main/WinMain.cpp）なので、全角の英字・ギリシャ文字・キリル文字も変換する。
+	Mac で setlocale を呼ぶと他の処理（数の書き方・ライブラリ）も変わるので、変換のときだけこのロケールを使う
+*/
+inline locale_t case_locale() noexcept {
+	static const locale_t locale = [] {
+		locale_t l = ::newlocale(LC_CTYPE_MASK, "en_US.UTF-8", nullptr);
+		if (!l) l = ::newlocale(LC_CTYPE_MASK, "C.UTF-8", nullptr);
+		return l;
+	}();
+	return locale;
+}
+inline std::wint_t unicode_lower(std::wint_t c) noexcept {
+	// macOS の表のまちがい：U+038D〜U+038F の行き先が 1 つずつずれている（Ύ は ύ、Ώ は ώ、U+038D は文字がない）
+	if (0x038D <= c && c <= 0x038F) return c == 0x038E ? 0x03CD : c == 0x038F ? 0x03CE : c;
+	const locale_t locale = case_locale();
+	return locale ? ::towlower_l(c, locale) : std::towlower(c);
+}
+inline std::wint_t unicode_upper(std::wint_t c) noexcept {
+	const locale_t locale = case_locale();
+	return locale ? ::towupper_l(c, locale) : std::towupper(c);
+}
+//! 大文字小文字のない文字（0x80〜0xFF は日本語のロケールでは変換しない。0x2E00〜0xA63F は記号・かな・漢字）
+constexpr bool has_no_case(char32_t c) noexcept { return c < 0x100 || (0x2E00 <= c && c < 0xA640); }
+#endif
+
 //! 1 文字を小文字にする（サロゲートはそのまま）
 template <CodeUnit16 C>
 inline C to_lower(C c) noexcept {
 	const auto u = static_cast<char32_t>(static_cast<std::uint16_t>(c));
 	if (u < 0x80) return (u >= 'A' && u <= 'Z') ? static_cast<C>(u + ('a' - 'A')) : c;
 	if (is_high_surrogate(u) || is_low_surrogate(u)) return c;
+#if SAKURA_WCHAR_IS_CHAR16
+	return has_no_case(u) ? c : static_cast<C>(unicode_lower(static_cast<std::wint_t>(u)));
+#else
 	return static_cast<C>(std::towlower(static_cast<std::wint_t>(u)));
+#endif
 }
 //! 1 文字を大文字にする（サロゲートはそのまま）
 template <CodeUnit16 C>
@@ -79,7 +114,11 @@ inline C to_upper(C c) noexcept {
 	const auto u = static_cast<char32_t>(static_cast<std::uint16_t>(c));
 	if (u < 0x80) return (u >= 'a' && u <= 'z') ? static_cast<C>(u - ('a' - 'A')) : c;
 	if (is_high_surrogate(u) || is_low_surrogate(u)) return c;
+#if SAKURA_WCHAR_IS_CHAR16
+	return has_no_case(u) ? c : static_cast<C>(unicode_upper(static_cast<std::wint_t>(u)));
+#else
 	return static_cast<C>(std::towupper(static_cast<std::wint_t>(u)));
+#endif
 }
 template <CodeUnit16 C> inline bool is_space(C c) noexcept { return std::iswspace(static_cast<std::wint_t>(static_cast<std::uint16_t>(c))) != 0; }
 template <CodeUnit16 C> inline bool is_alpha(C c) noexcept { return std::iswalpha(static_cast<std::wint_t>(static_cast<std::uint16_t>(c))) != 0; }
@@ -618,6 +657,19 @@ inline int      wcsncmp(const char16_t* a, const char16_t* b, size_t n) noexcept
 inline int      _wcsicmp(const char16_t* a, const char16_t* b) noexcept { return su16::stricmp(a, b); }
 inline int      _wcsnicmp(const char16_t* a, const char16_t* b, size_t n) noexcept { return su16::strnicmp(a, b, n); }
 inline int      wcsicmp(const char16_t* a, const char16_t* b) noexcept { return su16::stricmp(a, b); }
+/*!
+	wctype.h の iswspace / iswcntrl（WCHAR 版）。原版の日本語のロケールと同じ答え（標準の関数は、ロケールを決めないと半角しか認識しない）。
+	アウトライン解析が「単語に使える字か」を調べるのに使う
+*/
+inline int iswspace(char16_t c) noexcept {
+	return (0x09 <= c && c <= 0x0D) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680 || (0x2000 <= c && c <= 0x200A)
+		|| c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
+}
+inline int iswcntrl(char16_t c) noexcept {
+	return c <= 0x1F || (0x7F <= c && c <= 0x9F) || c == 0xAD || (0x0600 <= c && c <= 0x0605) || c == 0x061C || c == 0x070F || c == 0x180E
+		|| (0x200B <= c && c <= 0x200F) || (0x202A <= c && c <= 0x202E) || (0x2060 <= c && c <= 0x2064) || (0x2066 <= c && c <= 0x206F)
+		|| c == 0xFEFF || (0xFFF9 <= c && c <= 0xFFFB);
+}
 //! tchar.h の _totlower / _totupper（WCHAR 版）
 inline char16_t _totlower(char16_t c) noexcept { return su16::to_lower(c); }
 inline char16_t _totupper(char16_t c) noexcept { return su16::to_upper(c); }

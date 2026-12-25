@@ -53,7 +53,8 @@ while Date().timeIntervalSince(start) < limit {
             let before1 = e.text as NSString, before2 = d2.editor.text as NSString, at = target.position(at: point)
             let sa = offset(e, sel.from), sb = offset(e, sel.to), so = offset(te, at), D = dragged as NSString
             guard before1.substring(with: NSRange(location: sa, length: sb - sa)) == dragged else { ng("选中的文字不对", ""); continue }
-            let inside = !other && so >= sa && so < sb   // 原版: 0 = 選択エリア内（始まりは含み、終わりは含まない）
+            // 原版 IsCurrentPositionSelected（0 = 選択エリア内）：終わりは含まない。始まりは、移動のときだけ含む（複写＝Ctrl のときは手前と同じで、そこに入る）
+            let inside = !other && (copy ? so > sa : so >= sa) && so < sb
             let edgeTo = !other && so == sb
             var want1 = before1 as String, want2 = before2 as String
             if other { want2 = before2.replacingCharacters(in: NSRange(location: so, length: 0), with: dragged); if !copy { want1 = before1.replacingCharacters(in: NSRange(location: sa, length: sb - sa), with: "") } }

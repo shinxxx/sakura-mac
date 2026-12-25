@@ -970,8 +970,7 @@ bool CImpExpKeybind::Import( const sakura::wstring& sFileName, sakura::wstring& 
 		//Count取得 -> nKeyNameArrNum
 		in.IOProfileData(szSecInfo, LTEXT("KEYBIND_COUNT"), sKeyBind.m_nKeyNameArrNum);
 		if (sKeyBind.m_nKeyNameArrNum < 0 || sKeyBind.m_nKeyNameArrNum > KEYNAME_SIZE){	bVer3=false; bVer4=false; } //範囲チェック
-
-		ShareData_IO_KeyBind(in, sKeyBind, true);	// 2008/5/25 Uchi
+		else ShareData_IO_KeyBind(in, sKeyBind, true);	// 2008/5/25 Uchi（範囲の外なら読まない：表の後ろまで読んでしまう）
 	}
 
 	if (!bVer3 && !bVer4) {
@@ -1055,6 +1054,10 @@ bool CImpExpKeybind::Import( const sakura::wstring& sFileName, sakura::wstring& 
 	//m_Common.m_sKeyBind.m_nKeyNameArrNum = nKeyNameArrNum;
 	//memcpy_raw( m_Common.m_sKeyBind.m_pKeyNameArr, pKeyNameArr, sizeof_raw( pKeyNameArr ) );
 	int nKeyNameArrUsed = m_Common.m_sKeyBind.m_nKeyNameArrNum; // 使用済み領域
+	// 壊れたファイルのキーコードは表の範囲に入っていないことがある
+	const auto isKeyCodeInTable = [&sKeyBind]( short nKeyCode ) {
+		return 0 <= nKeyCode && nKeyCode < short(std::size(sKeyBind.m_VKeyToKeyNameArr));
+	};
 	for( int j=sKeyBind.m_nKeyNameArrNum-1; j>=0; j-- ){
 		if( (bVer2 || bVer3) && sKeyBind.m_pKeyNameArr[j].m_nKeyCode <= 0 ){ // マウスコードは先頭に固定されている KeyCodeが同じなのでKeyNameで判別
 			for( int im=0; im< MOUSEFUNCTION_KEYBEGIN; im++ ){
@@ -1063,7 +1066,7 @@ bool CImpExpKeybind::Import( const sakura::wstring& sFileName, sakura::wstring& 
 				}
 			}
 		}
-		else{
+		else if( isKeyCodeInTable( sKeyBind.m_pKeyNameArr[j].m_nKeyCode ) ){
 			// 割り当て済みキーコードは上書き
 			int idx = sKeyBind.m_VKeyToKeyNameArr[sKeyBind.m_pKeyNameArr[j].m_nKeyCode];
 			if( idx != KEYNAME_SIZE ){
@@ -1073,9 +1076,10 @@ bool CImpExpKeybind::Import( const sakura::wstring& sFileName, sakura::wstring& 
 	}
 	// 未割り当てのキーコードは空き領域が一杯になるまで追加
 	for( int j2=0; j2<sKeyBind.m_nKeyNameArrNum; j2++ ){
+		if( !isKeyCodeInTable( sKeyBind.m_pKeyNameArr[j2].m_nKeyCode ) ) continue;
 		int idx = sKeyBind.m_VKeyToKeyNameArr[sKeyBind.m_pKeyNameArr[j2].m_nKeyCode];
 		if( idx == KEYNAME_SIZE ){// not assigned
-			if (nKeyNameArrUsed < 0 || KEYNAME_SIZE < nKeyNameArrUsed) continue;
+			if (nKeyNameArrUsed < 0 || KEYNAME_SIZE <= nKeyNameArrUsed) continue;
 			m_Common.m_sKeyBind.m_pKeyNameArr[nKeyNameArrUsed] = sKeyBind.m_pKeyNameArr[j2];
 			sKeyBind.m_VKeyToKeyNameArr[sKeyBind.m_pKeyNameArr[j2].m_nKeyCode] = (BYTE)nKeyNameArrUsed++;
 		}

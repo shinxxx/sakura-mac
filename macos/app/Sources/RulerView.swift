@@ -356,13 +356,29 @@ final class EditorPaneScrollView: NSScrollView {
     var isRulerVisible: Bool { showsRulerBar && rulerThickness > 0 }
 
     /// 本文の見える大きさ（fitFrameToContent など）：ルーラーの分を除く。
-    /// 除かないと、窓の幅で折り返すときなどに CI の単体テストが落ちた（2026-12-04、3 件。tile とビューの大きさの直し合い）
+    /// 除かないと、窓の幅で折り返すときなどに CI の単体テストが落ちた（2026-12-04、3 件。tile とビューの大きさの直し合い）。
+    /// super が返すのは今のクリップビューの大きさなので、もうルーラーの下に置いてある分（tile の後）は引かない：
+    /// 2 回引いていて、長い文書はルーラーの高さだけ先までスクロールでき、下の端で先頭の行が切れていた（第 8 次全面测试 D1）
     override var contentSize: NSSize {
         let size = super.contentSize
-        return NSSize(width: size.width, height: max(0, size.height - shownRulerThickness))
+        let placed = isFlipped ? contentView.frame.minY - bounds.minY : bounds.maxY - contentView.frame.maxY
+        return NSSize(width: size.width, height: max(0, size.height - max(0, shownRulerThickness - placed)))
     }
 
+    /// 並べ直している途中（クリップビューは一度ルーラーの分も入った高さになり、AppKit がそれに合わせて表示位置を動かす）
+    private(set) var isTiling = false
+
+    /// 並べ終わってから、並べる前の表示位置を渡して本文に知らせる（第 8 次全面测试 D1：下の端で窓口を広げると先頭の行が切れた）
     override func tile() {
+        guard !isTiling else { return tileBelowRuler() }
+        let clip = contentView, size = clip.frame.size, top = clip.bounds.minY
+        isTiling = true
+        tileBelowRuler()
+        isTiling = false
+        if clip.frame.size != size || abs(clip.bounds.minY - top) > 0.01 { (documentView as? EditorTextView)?.visibleSizeDidChange(from: top) }
+    }
+
+    private func tileBelowRuler() {
         super.tile()
         guard let ruler = rulerView else { return }
         let t = shownRulerThickness

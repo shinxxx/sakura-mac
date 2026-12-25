@@ -480,15 +480,34 @@ final class TabBarView: NSView, WindowBarSizing {
         super.otherMouseDown(with: event)
     }
 
+    /// トラックパッドで 1 つ切り替わる量（点）
+    static let wheelNotch: CGFloat = 30
+    /// まだ 1 つ分になっていない量。切り替わると別の窓口のタブバーが続きを受け取るので、全部のタブバーで 1 つ
+    static var wheelRest: CGFloat = 0
+
     override func scrollWheel(with event: NSEvent) {
         // マウスホイールでウィンドウ切替（原版 m_bChgWndByWheel）
-        guard settings.wheelSwitch, !tabs.isEmpty, event.scrollingDeltaY != 0,
-              let current = tabs.firstIndex(where: { $0.id == selectedID }) else {
+        guard settings.wheelSwitch, !tabs.isEmpty, let current = tabs.firstIndex(where: { $0.id == selectedID }) else {
             super.scrollWheel(with: event)
             return
         }
-        let next = (current + (event.scrollingDeltaY < 0 ? 1 : -1) + tabs.count) % tabs.count
-        onSelect?(tabs[next].id)
+        var steps = 0
+        if event.hasPreciseScrollingDeltas {
+            // 第 8 次全面测试（D8）：トラックパッドは指を動かした量で。前は 1 つのイベントごとに 1 つ動いたので、
+            // 軽く払うだけで 20 個くらい切り替わった。指を離した後の慣性では動かさない
+            if event.phase.contains(.began) || event.phase.contains(.mayBegin) { Self.wheelRest = 0 }
+            guard event.momentumPhase.isEmpty else { return }
+            let delta = event.scrollingDeltaY
+            if delta * Self.wheelRest < 0 { Self.wheelRest = 0 }	// 向きを変えた
+            Self.wheelRest += delta
+            steps = -Int(Self.wheelRest / Self.wheelNotch)
+            Self.wheelRest += CGFloat(steps) * Self.wheelNotch
+        } else if event.scrollingDeltaY != 0 {
+            steps = event.scrollingDeltaY < 0 ? 1 : -1	// マウスのホイールは 1 目盛りで 1 つ
+        }
+        guard steps != 0 else { return }
+        let count = tabs.count
+        onSelect?(tabs[((current + steps) % count + count) % count].id)
     }
 
     /// タブ一覧（原版 TabListMenu。左クリックはタブ名、右クリックはパス名）
@@ -613,12 +632,28 @@ final class TabBarView: NSView, WindowBarSizing {
         onCloseButton?(Self.closeButtonCommand(settings))
     }
 
-    // MARK: - アクセシビリティ（UI テスト：タブ 1 つずつをボタンとして）
+    // MARK: - アクセシビリティ（VoiceOver・UI テスト：タブ 1 つずつをボタンとして）
+
+    /// タブの要素。VoiceOver は受け取った後で名前や位置を聞くので、このビューが持っておく（第 8 次全面测试 D15：
+    /// 前は聞かれるたびに作って渡すだけで、すぐに消えて名前のない要素になっていた）
+    final class TabElement: NSAccessibilityElement {
+        var press: (() -> Void)?
+        override func accessibilityPerformPress() -> Bool {
+            guard let press else { return false }
+            press()
+            return true
+        }
+    }
+    private var tabElements: [ObjectIdentifier: TabElement] = [:]
 
     override func accessibilityChildren() -> [Any]? {
         var children: [Any] = [listButton, closeButton]
+        let ids = Set(tabs.map(\.id))
+        tabElements = tabElements.filter { ids.contains($0.key) }
         for (i, tab) in tabs.enumerated() where i < tabRects.count {
-            let element = NSAccessibilityElement()
+            let element = tabElements[tab.id] ?? TabElement()
+            tabElements[tab.id] = element
+            element.press = { [weak self] in self?.onSelect?(tab.id) }
             element.setAccessibilityRole(.radioButton)
             element.setAccessibilityParent(self)
             element.setAccessibilityLabel(tab.title)

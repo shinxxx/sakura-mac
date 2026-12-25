@@ -104,6 +104,8 @@
 "Python風    \"\"\"" = "Python   \"\"\"";
 /* STR_SCROLL_WITH_SHIFT_KEY */
 "SHIFTキー" = "Shift Key";
+/* 続けて起動に失敗したとき（Mac 版） */
+"Sakura Note が続けて起動の途中で終了しました。設定を初期設定に戻して起動しますか?" = "Sakura Note quit unexpectedly the last few times it was opened. Do you want to open it with the default settings?";
 /* STR_FILETREE_MENU_TEMP */
 "Temp(T)" = "Temp";
 /* STR_OUTLINE_WZ */
@@ -204,6 +206,8 @@
 "すべて置換(A)" = "Replace All";
 /* STR_IME_SWITCH_DONTSET */
 "そのまま" = "Don't Set";
+/* 続けて起動に失敗したとき（Mac 版） */
+"そのまま起動" = "Open Normally";
 /* STR_PROPCOMTAB_DISP_NO */
 "なし" = "None";
 /* MB_YESNO */
@@ -378,6 +382,8 @@
 "ファイル名が指定されていません．" = "File name is not defined.";
 /* F_SHOWFUNCKEY_ON */
 "ファンクションキーを表示" = "Show Function Keys";
+/* コマンドラインの Grep（標準エラー出力） */
+"フォルダーを読む許可がないので、Grep をしないで終わりました。" = "Sakura Note does not have permission to read the folder, so it quit without running Grep.";
 /* STR_DLGFNCLST_MENU_FLOATING */
 "フローティング(F)" = "Floating";
 /* STR_ERR_DLGPRNPRVW5 */
@@ -504,6 +510,8 @@
 "切り取る内容が大きすぎるため、クリップボードに入れられませんでした。\n文書は変更していません。" = "The text to cut is too large for the clipboard.\nThe document was not changed.";
 /* すべて初期設定に戻す（Mac 版） */
 "初期設定に戻して再起動" = "Restore Defaults and Restart";
+/* 続けて起動に失敗したとき（Mac 版） */
+"初期設定に戻して起動" = "Open with Default Settings";
 /* STR_BOOKMARK_NEXT_NOT_FOUND */
 "前方(↓) にブックマークが見つかりません。" = "Forward (↓) bookmark wasn't found.";
 /* STR_MODLINE_NEXT_NOT_FOUND */
@@ -844,6 +852,8 @@
 "設定の名称を入力してください。" = "Please input the profile name";
 /* すべて初期設定に戻す（Mac 版） */
 "設定を初期設定に戻せませんでした。\n%@" = "Could not restore the default settings.\n%@";
+/* 続けて起動に失敗したとき（Mac 版） */
+"設定ファイルが壊れている可能性があります。初期設定に戻すと起動できることがあります。\n\n現在の設定ファイルは消さずに、次の名前で残します。\n%@" = "The settings file may be damaged. Restoring the default settings may solve the problem.\n\nYour current settings file will not be deleted. It will be kept under this name:\n%@";
 /* 設定のインポート（Mac 版） */
 "設定ファイルに書き込めませんでした。\n%@" = "Could not write the settings file.\n%@";
 /* STR_DLGPRNST1 */

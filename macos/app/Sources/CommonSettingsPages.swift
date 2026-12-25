@@ -1086,6 +1086,7 @@ final class FontPicker: NSObject {
     private func run() -> NSFont? {
         let manager = NSFontManager.shared
         let panel = manager.fontPanel(true)!
+        panel.appearance = NSApp.appearance	// 第 8 次全面测试（D31）：App のダークモードの設定に合わせる
         let oldTarget = manager.target
         manager.target = self
         manager.setSelectedFont(font, isMultiple: false)

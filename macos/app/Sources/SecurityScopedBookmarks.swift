@@ -45,6 +45,8 @@ final class BookmarkStore {
 
     func hasBookmark(forPath path: String) -> Bool { bookmarks[path] != nil }
 
+    func bookmark(forPath path: String) -> Data? { bookmarks[path] }
+
     /// 给这个文件建书签（现在能访问时才建得了：打开、保存成功后调用）。
     /// 先用安全书签，建不了时（沙盒外运行的单元测试等）用普通书签
     @discardableResult
@@ -59,14 +61,18 @@ final class BookmarkStore {
         return true
     }
 
-    /// 用书签找回文件的 URL（可以 startAccessingSecurityScopedResource 的）。没有书签、文件不在了时是 nil。
-    /// 书签旧了（文件被移动等）时重新建
-    func resolve(path: String) -> URL? {
-        guard let data = bookmarks[path] else { return nil }
+    /// 书签 → URL（可以 startAccessingSecurityScopedResource 的）和书签是不是旧了。文件不在了时是 nil
+    static func resolve(_ data: Data) -> (url: URL, stale: Bool)? {
         var stale = false
         let url = (try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale))
             ?? (try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale))
-        guard let url else { return nil }
+        return url.map { ($0, stale) }
+    }
+
+    /// 用书签找回文件的 URL（可以 startAccessingSecurityScopedResource 的）。没有书签、文件不在了时是 nil。
+    /// 书签旧了（文件被移动等）时重新建
+    func resolve(path: String) -> URL? {
+        guard let (url, stale) = bookmarks[path].flatMap(Self.resolve) else { return nil }
         if stale {
             let accessing = url.startAccessingSecurityScopedResource()
             remember(url)

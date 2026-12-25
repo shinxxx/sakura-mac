@@ -194,6 +194,7 @@ extension EditorTextView {
         }
         searchState.markOn = true
         needsDisplay = true
+        updateRuler()	// 第 8 次全面测试（D33）：確定した文字は本文に入らないので、キャレットの印を元の桁へ戻す
         sendStatusMessage(message, persistent: true)
     }
 

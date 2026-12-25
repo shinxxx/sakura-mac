@@ -77,6 +77,10 @@ struct LayoutReplaceArg {
 	CLayoutPoint	ptLayoutNew;	//!< [out]挿入された部分の次の位置の位置(レイアウト桁位置, レイアウト行)
 	int				nDelSeq;		//!< [in]削除行のOpeシーケンス
 	int				nInsSeq;		//!< [out]挿入行の元のシーケンス
+#if !defined(_WIN32)
+	const CLogicRange*	pLogicRange = nullptr;	//!< [in]sDelRange のもとの論理位置（なければ sDelRange から求める）
+	CLogicPoint		ptLogicNew;		//!< [out]挿入された部分の次の位置（論理位置）
+#endif
 };
 
 // 編集時のテキスト最大幅算出用		// 2009.08.28 nasukoji

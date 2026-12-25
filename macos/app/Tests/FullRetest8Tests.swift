@@ -1423,10 +1423,11 @@ final class FullRetest8Tests: XCTestCase {
             view.clearSelection(); view.setCaret(pos(0, 0)); click(below); click(below, clicks: 2)
             XCTAssertEqual(selected(view), "", "\(name)：ダブルクリックでは選ばない")
             XCTAssertTrue(same(view.caret, end), name)
-            // 矩形選択も終わりの桁まで（原版 GetAdjustCursorPos）
+            // 矩形選択のドラッグは最後の行の、マウスの桁（3 桁目）まで（D21：Windows 版と同じ）
             view.clearSelection(); click(head, flags: .option, drag: below)
-            let box = view.boxEnd, at = view.document.layoutPosition(of: end)
-            XCTAssertEqual(box.row, at.line, name); XCTAssertEqual(Int(box.x), at.x, name)
+            let last = max(0, view.document.layoutLineCount - 1)
+            XCTAssertEqual(view.boxEnd.row, last, name)
+            XCTAssertEqual(view.boxEnd.x, text.isEmpty ? 0 : view.charWidth * 3, accuracy: 0.01, name)
             view.clearSelection()
         }
     }

@@ -20,6 +20,7 @@ extension R6UITests {
     private func residue(_ name: String, _ e: XCUIElement? = nil) {
         let pane = app.scrollViews["editorPane"].firstMatch, target = e ?? (pane.exists ? pane : editor)
         let d = changed8(target) { redraw8() }
+        if d.count >= 40 { keepBefore8("\(area)-\(name)") }	// 差があったら、再描画する前の絵も残す
         rec(name, "再描画前后没有差别（光标闪烁除外）", "不同的像素 \(d.count) 范围=\(d.box)", d.count < 40, shot: d.count >= 40)
     }
 
@@ -107,8 +108,9 @@ extension R6UITests {
         func same8() -> Bool? {
             let p = panes8.compactMap { img8($0) }.map { $0.crop(CGRect(x: 0, y: 80, width: 300, height: 200)) }
             guard p.count == panes8.count, let a = p.first, a.w == 300, a.h == 200 else { return nil }
-            return p.dropFirst().allSatisfy { diff8(a, $0).count < 200 }
+            return p.dropFirst().allSatisfy { diff8(a, $0).count < 600 }	// 光标（只在一个窗格里）放大以后有 300 个像素左右
         }
+        for p in panes8 { p.click(); top(); usleep(500_000) }	// 放大的窗格会跟着鼠标的位置滚动，另一个不动：先都回到最上面再比较
         let z6 = zoomText8, s6 = same8()
         rec("分割后放大", "两个窗格一样大", "窗格=\(panes8.count) 倍率=\(z6) 图一样=\(s6.map { "\($0)" } ?? "量不到")", panes8.count == 2 && z6 != "100%" ? s6 : false, shot: true)
         _ = menu(["ウィンドウ", "上下分割の解除"]); sleep(1); _ = menu(["ウィンドウ", "左右に分割"]); sleep(1); panes8.first?.click()	// 縦の同期は左右の窗格どうしだけ（原版 SyncScrollV：m_nMyIndex ^ 1）
@@ -152,7 +154,8 @@ extension R6UITests {
         let u = write("z8h.txt", Data(Self.long8.utf8)); launch(newHome: true); _ = openViaPanel(u); editor.click()
         func percent(_ s: String) -> Double { Double(s.replacingOccurrences(of: "%", with: "")) ?? 0 }
         for (n, f) in [("⌃", XCUIElement.KeyModifierFlags.control), ("⌘", .command)] {
-            let w0 = zoomText8; XCUIElement.perform(withKeyModifiers: f) { editor.scroll(byDeltaX: 0, deltaY: 3) }; usleep(700_000); let w = zoomText8
+            // XCUITest 的滚动是「点」的量（和触控板一样）：3 行的高度算 1 格
+            let w0 = zoomText8; XCUIElement.perform(withKeyModifiers: f) { editor.scroll(byDeltaX: 0, deltaY: 70) }; usleep(700_000); let w = zoomText8
             rec("S156 \(n)＋滚轮", "字号变大（原版 CKeyBind.cpp:669 Ctrl＋ホイールアップ＝フォントサイズ拡大）", "\(w0)→\(w)", w != w0)
         }
         // 「コマンド一覧」是弹出菜单，不是子菜单：先弹出来，再从分类里选
@@ -164,7 +167,7 @@ extension R6UITests {
         for _ in 0..<2 { size(true) }; let w1 = zoomText8; let z = zoomIn(200); usleep(500_000); let w2 = zoomText8
         rec("フォントサイズ拡大 2 次（\(w1)）后放大 \(z) %", "状态栏＝两个的积", w2, percent(w1) > 100 && abs(percent(w1) * (Double(z) ?? 0) / 100 - percent(w2)) <= 6, shot: true); residue("字号＋放大的残影")
         for _ in 0..<3 { size(false) }; let w3 = zoomText8; _ = zoomOut(); usleep(500_000); let w4 = zoomText8
-        rec("放大时缩小字号 3 次，再捏回 100 %", "只有字号变，捏合的倍率不变；捏回以后只剩字号的倍率", "\(w2)→\(w3)→\(w4)", percent(w3) < percent(w2) && percent(w4) < 100 && abs(percent(w4) * (Double(z) ?? 0) / 100 - percent(w3)) <= 6, shot: true); residue("放大时改字号的残影"); app.terminate()
+        rec("放大时缩小字号 3 次，再捏回 100 %", "只有字号变，捏合的倍率不变；捏回以后只剩字号的倍率", "\(w2)→\(w3)→\(w4)", percent(w3) < percent(w2) && percent(w4) < percent(w1) && abs(percent(w4) * (Double(z) ?? 0) / 100 - percent(w3)) <= 6, shot: true); residue("放大时改字号的残影"); app.terminate()
     }
 
     /// 印刷プレビュー・ミニマップ・補完窗口
@@ -175,7 +178,8 @@ extension R6UITests {
         _ = openZ("z8i.txt", Self.long8); let v0 = preview(); if app.buttons["IDCANCEL"].exists { app.buttons["IDCANCEL"].firstMatch.click() }; sleep(1); editor.click(); top()
         let z = zoomIn(200), v1 = preview()
         rec("放大时开印刷プレビュー", "纸不受影响（和 100 % 时一样大）", "100 % 时=\(v0) 放大时=\(v1)", v0.contains("没有") || v0.contains("?") ? nil : v0 == v1, shot: true); _ = clickButton(["IDCANCEL"]); if app.buttons["IDCANCEL"].exists { app.buttons["IDCANCEL"].firstMatch.click() }; sleep(1)
-        rec("关掉预览", "还是 \(z)%", zoomText8, zoomText8 == "\(z)%", shot: true); residue("关掉预览以后的残影")
+        rec("关掉预览", "还是 \(z)%", zoomText8, zoomText8 == "\(z)%", shot: true)
+        editor.hover(); sleep(1); residue("关掉预览以后的残影")	// 鼠标停在「戻る」原来的位置时，下面的工具栏按钮会出说明，不是残影
         _ = menu(["設定", "ミニマップを表示"]); sleep(1); goLine(100); usleep(600_000); rec("ミニマップ", "看得见的范围的框比 100 % 时窄一半，位置对（看图）", "图", nil, shot: true); _ = zoomOut(); usleep(600_000); rec("ミニマップ 100 %", "对照（看图）", "图", nil, shot: true); _ = zoomIn(200)
         let m = app.scrollViews["miniMap"].firstMatch; if m.exists { m.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).click(); usleep(700_000); rec("放大时点 ミニマップ 的下面", "滚到下面", "top=\(top8())", top8() > 60, shot: true) }
         app.terminate()

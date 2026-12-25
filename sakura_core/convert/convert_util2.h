@@ -335,8 +335,8 @@ inline BYTE _UUDECODE_CHAR( ACHAR c )
 /*
 	UU デコーダー（一行だけ実行するバージョン）
 
-	@param[in] nSrcLen	必ず、4の倍数であること。
-	@param[in] pDest	必ず、(nSrcLen / 4) * 3 以上のバッファが確保されていること。
+	@param[in] nSrcLen	行の長さ（最初の長さの文字も含む）。足りない文字は空白とみなす。
+	@param[in] pDest	必ず、((nSrcLen + 3) / 4) * 3 バイトと 63 バイトの大きい方以上のバッファが確保されていること。
 
 	@return 一行分をデコードした結果得られた生データのバイト長
 	        書き込んだデータが戻り値よりも大きいときがあるので注意。
@@ -358,7 +358,9 @@ int _DecodeUU_line( const CHAR_TYPE *pSrc, const int nSrcLen, char *pDest )
 	for( ; i < nSrcLen; i += 4 ){
 		lDataDes = 0;
 		for( j = 0; j < 4; ++j ){
-			lDataDes |= _UUDECODE_CHAR(pr[i+j]) << ((4 - j - 1) * 6);
+			if( 1 + i + j < nSrcLen ){	// 行の外は読まない
+				lDataDes |= _UUDECODE_CHAR(pr[i+j]) << ((4 - j - 1) * 6);
+			}
 		}
 		for( j = 0; j < 3; ++j ){
 			pDest[k + j] = (char)((lDataDes >> ((3 - j - 1) * 8)) & 0x000000ff);
@@ -366,7 +368,11 @@ int _DecodeUU_line( const CHAR_TYPE *pSrc, const int nSrcLen, char *pDest )
 		k += 3;
 	}
 
-	return _UUDECODE_CHAR(pSrc[0]); // 1行分をデコードしたときに得られる生データのバイト長を取得
+	const int nBytes = _UUDECODE_CHAR(pSrc[0]); // 1行分をデコードしたときに得られる生データのバイト長を取得
+	for( ; k < nBytes; ++k ){
+		pDest[k] = 0;	// 行が短すぎる（行末の空白が削られた・壊れたデータ）
+	}
+	return nBytes;
 }
 
 /*!

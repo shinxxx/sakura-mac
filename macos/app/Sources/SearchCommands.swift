@@ -290,24 +290,23 @@ extension EditorTextView {
             result = r.0
             status = r.1
         } else {
-            let oldView = searchViewFromLayout
-            let oldLayout = oldView.hasSelection ? nil : caretLayoutOverride
+            // 矩形選択は後ろの角（下の行、同じ行なら右）から。見つからなければキャレットはそこに残る
+            // （原版：SetCaretLayoutPos( GetSelect().GetTo() )。前はキャレットの位置から探していた）
+            let corner = boxSelectionEnd
+            let oldView = corner.map { searchView(from: $0, empty: boxAnchor == boxEnd) } ?? searchViewFromLayout
+            // 見つからないときのキャレット：選択があればその終わり、なければそのまま。どちらもレイアウト位置で
+            // （行末より右・折り返した行の行末のことがある）
+            let oldLayout = corner ?? selectionLayoutRange?.to ?? caretLayoutForAnchor
+            let start = corner.map { document.logicPosition(of: $0) } ?? (oldView.hasSelection ? oldView.selection.to : caretLogicRaw)
             let keepLock = selectingLock && !isBoxSelection && selectionAnchor != nil
-            let beyondEnd = macroSelectionEndBeyondText
             result = document.searchNext(searchState.key, options: searchState.options, view: oldView, searchAll: settings.searchAll)
             // 移動履歴（第 34 步）。第 89 步：選択があれば原版はキャレットを選択の終わりへ動かしてから積む
-            if result.status == .found || result.status == .wrapped {
-                addCurrentLineToHistory(at: oldView.hasSelection ? oldView.selection.to : caret)
-            }
+            if result.status == .found || result.status == .wrapped { addCurrentLineToHistory(at: start) }
             clearBoxSelectionForSearch()
             applySearchView(result.view)
-            // 第 76 步：改行の後で終わる選択から探して見つからないとき、原版のキャレットは選択の終わりのレイアウト位置
-            // （同じ行の改行の後。SetCaretLayoutPos(GetSelect().GetTo())）のまま。次の行の先頭にしない
-            if result.status == .notFound, let beyondEnd, !result.view.hasSelection {
-                setCaretLayout(beyondEnd)
-            } else if result.status == .notFound, let oldLayout {
-                setCaretLayout(oldLayout)	// 第 89 步：行末より右のキャレットはそのまま（原版はレイアウト位置を動かさない）
-            }
+            // 第 76・89 步：見つからないとき、改行の後で終わる選択からなら同じ行の改行の後（次の行の先頭にしない。原版
+            // SetCaretLayoutPos(GetSelect().GetTo())）、行末より右のキャレットはそのまま
+            if result.status == .notFound, let oldLayout, !result.view.hasSelection { setCaretLayout(oldLayout) }
             if keepLock { keepSelectingLockAfterSearch(result) }
             status = result.status
         }
@@ -338,7 +337,7 @@ extension EditorTextView {
             status = r.1
         } else {
             let oldView = searchViewFromLayout
-            let oldLayout = oldView.hasSelection ? nil : caretLayoutOverride
+            let oldLayout = caretLayoutForAnchor	// 前を検索は、選択があっても見つからなければキャレットを動かさない
             let keepLock = selectingLock && !isBoxSelection && selectionAnchor != nil
             result = document.searchPrev(searchState.key, options: searchState.options, view: oldView, searchAll: settings.searchAll)
             if result.status == .found || result.status == .wrapped { addCurrentLineToHistory() }	// 移動履歴（第 34 步）
@@ -369,9 +368,21 @@ extension EditorTextView {
     var searchViewFromLayout: EditorSearchView {
         let view = searchView
         guard !view.hasSelection, let o = caretLayoutOverride, afterEolPosition(o) != nil else { return view }
-        let line = caret.line
-        let p = EditorPosition(line: line, column: document.line(at: line, withEol: true).utf16.count)
-        return EditorSearchView(caret: p, hasSelection: false, selection: EditorRange(from: p, to: p))
+        return searchView(from: o, empty: false)
+    }
+
+    /// レイアウト位置 at から探す。empty：そこに幅 0 の選択がある（1 文字先から。無限マッチ対策）
+    private func searchView(from at: EditorLayoutPosition, empty: Bool) -> EditorSearchView {
+        var p = logicPosition(row: at.line, x: at.x)
+        if afterEolPosition(at) != nil { p.column = document.line(at: p.line, withEol: true).utf16.count }
+        return EditorSearchView(caret: p, hasSelection: empty, selection: EditorRange(from: p, to: p))
+    }
+
+    /// 矩形選択の後ろの角（下の行、同じ行なら右。原版 m_sSelect.GetTo()）。矩形選択でなければ nil
+    private var boxSelectionEnd: EditorLayoutPosition? {
+        guard validBoxRange != nil else { return nil }
+        let end = boxAnchor.row > boxEnd.row || (boxAnchor.row == boxEnd.row && boxAnchor.x > boxEnd.x) ? boxAnchor : boxEnd
+        return EditorLayoutPosition(line: end.row, x: Int(end.x))
     }
 
     /// 第 89 步：選択のロック中の検索に使う原版の選択（m_sSelectBgn の点＝起点、m_sSelect）。ロック中で選択がある
@@ -478,7 +489,7 @@ extension EditorTextView {
         needsDisplay = true
     }
 
-    /// 矩形選択中に検索したら矩形選択は解除する（Mac 版：矩形選択からの検索は光标位置から）
+    /// 矩形選択中に検索したら矩形選択は解除する
     private func clearBoxSelectionForSearch() {
         if isBoxSelection { clearSelection() }
     }
@@ -503,8 +514,19 @@ extension EditorTextView {
             text = c.text
             clip = c.kind
         }
-        let result = document.replaceNextLayout(searchState.key, with: text, options: options, view: replaceLayoutView, clip: clip)
+        // 矩形選択では、2 つの角の点の上のほう（左上ではない）から探す（原版 MoveCursor( GetSelect().GetFrom() )）
+        var layoutView = replaceLayoutView
+        if layoutView.box {
+            let range = macroLayoutSelection
+            layoutView.selectFrom = range.from
+            layoutView.selectTo = range.to
+        }
+        let result = document.replaceNextLayout(searchState.key, with: text, options: options, view: layoutView, clip: clip)
         if result.count > 0 { textChanged() }
+        // 移動履歴（原版：置換の前と後の Command_SEARCH_NEXT で、探し始めた位置が入る）
+        for (status, position) in [(result.status, result.searchedFrom), (result.next, result.searchedAgainFrom)] where status == .found || status == .wrapped {
+            addCurrentLineToHistory(at: position)
+        }
         applyReplaceLayoutView(result.layoutView)
         switch result.status {
         case .invalidPattern:
@@ -539,6 +561,8 @@ extension EditorTextView {
         }
         // 第 87 步：「選択範囲」（矩形・幅 0 の選択も）と貼り付けは、原版と同じくレイアウト位置で置換する（原版 bFastMode でない処理）
         let layoutView = replaceLayoutView
+        // 文書全体の置換の前の位置は移動履歴に入る（原版は Command_GOFILETOP から始める）：「前へ」で元の場所に戻れる
+        if !(options.selectedArea && layoutView.selected) { addCurrentLineToHistory() }
         if options.paste || (options.selectedArea && layoutView.selected) {
             let panel = ReplaceRunningPanel(parent: window)
             let result = document.replaceAllLayout(searchState.key, with: text, options: options, view: layoutView, clip: clip) { count, line, lineCount in
@@ -572,7 +596,7 @@ extension EditorTextView {
     /// 第 87 步：置換に貼り付けるクリップボードのテキストと種類（原版 MyGetClipboardData・Command_PASTE）。
     /// 空の文字列も有効（原版：テキストがあれば空でも貼り付ける）。テキストがないときは nil
     var replaceClipboard: (text: String, kind: EditorClipboardKind)? {
-        guard let text = pasteboard.string(forType: .string) else { return nil }
+        guard let text = pasteboardText else { return nil }
         let settings = document.editSettings
         let types = pasteboard.types ?? []
         if settings.autoColumnPaste && types.contains(Self.columnSelectType) { return (text, .box) }
@@ -614,10 +638,14 @@ extension EditorTextView {
         } else if v.selected {
             let atFrom = caretL.line == v.selectFrom.line && caretL.x == v.selectFrom.x
             let anchorL = atFrom ? v.selectTo : v.selectFrom
-            let anchor = document.logicPosition(of: anchorL)
+            var anchor = document.logicPosition(of: anchorL)
+            // 改行の後で終わる一致（\s・\n 等）の終わりは、原版では同じ行の改行の後（行の長さより大きい桁）。Mac 版の起点は次の行の頭
+            // （検索の applySearchView と同じ）。前はそのままで、選択の文字が空になり、入力・貼り付けが何もしなかった
+            let afterNewline = afterEolPosition(anchorL)
+            if let afterNewline { anchor = afterNewline }
             let roundTrip = document.layoutPosition(of: anchor)
             selectionAnchor = anchor
-            if roundTrip.line != anchorL.line || roundTrip.x != anchorL.x { selectionAnchorLayout = anchorL }
+            if afterNewline == nil, roundTrip.line != anchorL.line || roundTrip.x != anchorL.x { selectionAnchorLayout = anchorL }
             let from = atFrom ? document.logicPosition(of: v.selectFrom) : anchor
             selectionBase = EditorRange(from: from, to: from)	// 原版 SetSelectArea（B18）
             if v.selectFrom.line == v.selectTo.line && v.selectFrom.x == v.selectTo.x {
@@ -626,6 +654,7 @@ extension EditorTextView {
                 emptySelectionKept = true
             }
             replaceSelectionLayout = (anchor: anchor, caret: caret, from: v.selectFrom, to: v.selectTo)
+            if afterNewline != nil { selectionEndBeyondText = (anchor: anchor, caret: caret, to: anchorL) }
         }
         // 原版のキャレットのロジック位置がレイアウト位置と合わないとき（「前に挿入」で見つからなかったとき）はその値を残す
         let logic = caretLogicRaw

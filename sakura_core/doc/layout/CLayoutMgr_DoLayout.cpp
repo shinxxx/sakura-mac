@@ -705,7 +705,7 @@ void CLayoutMgr::CalculateTextWidth_Range( const CalTextWidthArg* pctwArg )
 			{
 				CLayoutInt nEditLines = nInsLineNum + ((pctwArg->nDelLines > 0) ? pctwArg->nDelLines : CLayoutInt(0));
 				m_nWidthHintFrom = pctwArg->ptLayout.y;
-				m_nWidthHintTo   = pctwArg->ptLayout.y + ((nEditLines > 0) ? nEditLines : CLayoutInt(0));
+				m_nWidthHintTo   = pctwArg->ptLayout.y + ((nEditLines > 0) ? nEditLines : CLayoutInt(0)) + CLayoutInt(1);	// 下と同じく次の行まで
 			}
 		}else if( Int(nInsLineNum) || Int(pctwArg->bInsData) ){		// 追加削除行 または 追加文字列あり
 			// 追加削除行のみを走査する
@@ -715,7 +715,9 @@ void CLayoutMgr::CalculateTextWidth_Range( const CalTextWidthArg* pctwArg )
 			// 　1行がMAXLINEKETASを超える場合行数が合わなくなるが、超える場合はその先の計算自体が
 			// 　不要なので計算を省くためこのままとする。
 			CLayoutInt nEditLines = nInsLineNum + ((pctwArg->nDelLines > 0) ? pctwArg->nDelLines : CLayoutInt(0));
-			nCalTextWidthLinesTo   = pctwArg->ptLayout.y + ((nEditLines > 0) ? nEditLines : CLayoutInt(0));
+			// 改行のすぐ後ろへの挿入（すべて置換の「選択終点追加」で一致の最後が改行のとき）は、次の行の頭に文字が入る。
+			// 幅を広げるだけの判定なので、次の行も調べる
+			nCalTextWidthLinesTo   = pctwArg->ptLayout.y + ((nEditLines > 0) ? nEditLines : CLayoutInt(0)) + CLayoutInt(1);
 
 			// 最大幅の行が上下するのを計算
 			if( Int(m_nTextWidth) && Int(nInsLineNum) && m_nTextWidthMaxLine >= pctwArg->ptLayout.y )

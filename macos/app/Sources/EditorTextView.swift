@@ -470,12 +470,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             caretLayoutOverride = nil
             staleCaretLogic = nil	// 第 87 步（代码审查）：キャレットが動いたら原版も MoveCursor でロジック位置を作り直す
             rulerView?.caretMayHaveMoved()
-            document.setUndoCaret(caret)	// 第 70 步：取り消したあとのカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）
+            if !followsAnotherPane { document.setUndoCaret(caret) }	// 第 70 步：取り消したあとのカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）
             selectAllEnd = nil
             lockSearchSelection = nil	// 第 89 步
             lockSearchSelectionEndLayout = nil
         }
     }
+    /// 作業中のペインに合わせて位置を直している間：このペイン・ミニマップのカーソルは「取り消した後の位置」にしない（第 8 次全面测试 D39）
+    private var followsAnotherPane = false
+
     /// 第 66 步：原版のキャレットはレイアウト位置（CCaret::GetCaretLayoutPos）で、行末より右・文字の途中にも置ける
     /// （マクロの MoveCursor・MoveCursorLayout、矩形選択で行末を越えた上下・左右）。そのときのレイアウト位置。
     /// caret はその位置を文書の中に収めた位置。caret が変わると消える
@@ -487,6 +490,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
     /// 第 66 步：選択の起点のレイアウト位置（起点が caretLayoutOverride だったとき。原版 m_sSelectBgn）
     var selectionAnchorLayout: EditorLayoutPosition?
+    /// 窓口の大きさが変わる前の表示の先頭の行（折り返しが変わったらこの行に戻す。第 8 次全面测试 D1）
+    var topRowBeforeResize: Int?
     /// フォントが変わる直前に覚えた位置（変わった後に戻す。第 8 次全面测试 B8）
     var positionsBeforeFontChange: SavedLayoutPositions?
     /// 光标正好在折り返し的位置时，显示在上一排版行的末尾（End 键、点在行末的右边）。
@@ -643,6 +648,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var overscrollTopRow = 0
     /// 第 97 步：moveViewTopLine の中（frame を伸ばしてからスクロールするまで）
     var movingViewTopLine = false
+    /// 矩形選択から選択をやめて下へ動くとき：[EOF] だけの行には入らない（CursorCommands.swift の cursorCommand）
+    var staysAboveEndOfFileRow = false
     /// 第 97 步：ホイールのコマンドの持ち越し（原版 CEditView の m_eWheelScroll・m_nWheelDelta）
     var wheelScrollCommand = 0
     var wheelScrollDelta = 0
@@ -657,6 +664,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var textDropPosition: EditorPosition? {
         didSet { if oldValue != nil || textDropPosition != nil { needsDisplay = true } }
     }
+    /// 矩形の文字がドラッグされてきたときは、ここ（行末より右のこともある。第 8 次全面测试 D30）
+    var textDropBoxPoint: BoxPoint?
     /// 移動履歴（第 34 步：原版 CEditView::m_cHistory，CursorCommands.swift）
     var jumpHistory = JumpHistory()
 
@@ -1160,6 +1169,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return document.logicPosition(of: o)
     }
 
+    /// 選択の起点にするとき覚えるレイアウト位置：行末より右・文字の途中と、折り返した行の行末（ロジック位置は次の行の頭と同じ。
+    /// 覚えないと、そこをクリックしただけでマクロの IsTextSelected が 1 になった。第 8 次全面测试 D21）。ほかは nil（ロジック位置から求める）
+    var caretLayoutForAnchor: EditorLayoutPosition? { caretLayoutOverride ?? (caretAtLineEnd ? caretLayout : nil) }
+
     /// 第 66 步：選択の起点のレイアウト位置
     var selectionAnchorLayoutPosition: EditorLayoutPosition? {
         guard let anchor = selectionAnchor, !isBoxSelection else { return nil }
@@ -1454,6 +1467,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         var caretLater = true
         if selectionAnchorLayout != nil || caretLayoutOverride != nil, let a = selectionAnchorLayoutPosition {
             let c = caretLayout
+            if a.line == c.line && a.x == c.x { return nil }	// 改行の上（行末より 1 点右など）で始めただけ：改行も選ばない
             caretLater = a.line < c.line || (a.line == c.line && a.x < c.x)
         }
         let from = effectiveSelectionEnd(selectionAnchorLayout, anchor, later: !caretLater)
@@ -1504,11 +1518,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return true
     }
 
-    /// 第 103 步：範囲選択の固定（BeginSelect）中の幅 0 の選択で Delete・BackSpace：原版は選択ありとして空の範囲を消す（DeleteData）。
+    /// 幅 0 の選択が有効か（原版の m_sSelect が始点＝終点のまま IsValid：範囲選択の固定中、先頭の行の ⇧↑・最後の行の ⇧↓、
+    /// 正規表現の幅 0 の一致）。原版は「選択あり」なので、切り取り・削除などはカーソル行や次の文字には働かない（第 8 次全面测试 D20）
+    var isEmptySelectionValid: Bool {
+        selection == nil && !isBoxSelection && selectionAnchor != nil && ((selectingLock && !lockedSelectionCleared) || emptySelectionKept)
+    }
+
+    /// 第 103 步：幅 0 の選択で Delete・BackSpace：原版は選択ありとして空の範囲を消す（DeleteData）。
     /// 文字は消さないが取り消しの 1 歩になり変更あり、選択は解除。テキストのないところ（行末より右）なら選択の解除だけ。処理したら true
+    @discardableResult
     func deleteEmptyLockedSelection() -> Bool {
-        guard selection == nil, !isBoxSelection, selectingLock, !lockedSelectionCleared,
-              let a = selectionAnchorLayoutPosition else { return false }
+        guard isEmptySelectionValid, let a = selectionAnchorLayoutPosition else { return false }
         let c = caretLayout
         guard a.line == c.line && a.x == c.x else { return false }
         let raw = caretLogicRaw
@@ -3163,6 +3183,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             bracketHighlightDirty = true
             return
         }
+        windowShared.controller?.windowBarsAreStale()	// 第 8 次全面测试（D37）：イベントではない変化でもバーを新しくする
         defer {
             // 第 60 步：分割したほかのペイン・ミニマップも新しい文書で描き直す（原版 CEditWnd::RedrawAllViews）
             if cachesCleared { paneController?.paneContentDidChange(self, rowsOnly: !redrawAll) }
@@ -3218,7 +3239,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let oldColors = colors
         reloadColors()
         if textChanged {	// 文字が同じなら位置はそのまま（すべて選択などの選択も残す）
+            followsAnotherPane = true
             caret = clamped(caret)
+            followsAnotherPane = false
             if let anchor = selectionAnchor { selectionAnchor = clamped(anchor) }
         }
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
@@ -3391,11 +3414,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// origin：写す表示位置（省略時は今の表示位置。分割を並べ直した後はこのペインが隠れていることがあるので、並べ直す前の位置を渡す）
     func copyViewStatus(to other: EditorTextView, origin: NSPoint? = nil) {
         guard other !== self else { return }
+        other.followsAnotherPane = true
         other.caret = other.clamped(caret)
+        other.followsAnotherPane = false
         other.caretAtLineEnd = caretAtLineEnd
         other.preferredX = preferredX
+        other.caretLayoutOverride = caretLayoutOverride
         other.selectionAnchor = selectionAnchor
+        other.selectionAnchorLayout = selectionAnchorLayout
         other.selectionBase = selectionBase
+        other.emptySelectionKept = emptySelectionKept
         other.isBoxSelection = isBoxSelection
         other.boxAnchor = boxAnchor
         other.boxEnd = boxEnd
@@ -3458,33 +3486,41 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 选择范围扩展中（Shift+方向键等）：移动光标时不取消选择
     var extendingSelection = false
 
-    /// 移动光标并扩展选择范围（原版 Shift+移动：起点不动，光标移动）
-    func modifySelection(_ move: () -> Void) {
-        let starting = isBoxSelection || selectionAnchor == nil
-        let anchor = (isBoxSelection ? nil : selectionAnchor) ?? caret
-        let base = starting ? nil : selectionBase	// 第 8 次全面测试（B18）
-        // 第 66 步：起点はキャレットのレイアウト位置（行末より右のこともある。原版 BeginSelectArea）
-        let anchorLayout = starting ? caretLayoutOverride : selectionAnchorLayout
-        let before = caretLayout
+    /// 移动光标并扩展选择范围（原版 Shift+移动：起点不动，光标移动）。原版と同じ順：選択がなければキャレットから始め
+    /// （BeginSelectArea）、動いてから、選択の終わりをキャレットにする（ChangeSelectAreaByCurrentCursor）。
+    /// always = false：動けなければ選択を変えない移動（上下・左など。原版 Cursor_UPDOWN・Command_LEFT は動けないとき
+    /// ChangeSelectAreaByCurrentCursor を呼ばない）：検索で見つけた文字・ダブルクリックの単語・全選択などもそのまま
+    func modifySelection(always: Bool = true, _ move: () -> Void) {
+        let selecting = !isBoxSelection && macroIsTextSelected != 0
+        // 第 66 步：起点はキャレットのレイアウト位置（行末より右のこともある）
+        let start = caret, startLayout = caretLayoutForAnchor, before = caretLayout
         isBoxSelection = false
         extendingSelection = true
         move()
         extendingSelection = false
-        if let base {
-            selectionAnchor = Self.less(base.from, caret) ? base.from : base.to
+        needsDisplay = true
+        if !selecting {
+            selectionAnchor = start
+            selectionAnchorLayout = startLayout
+        }
+        let after = caretLayout
+        guard always || after.line != before.line || after.x != before.x else {
+            if !selecting { emptySelectionKept = true }	// 始めただけの幅 0 の選択（第 70 步・第 8 次全面测试 D20）
+            return
+        }
+        // 起点が範囲（単語・行）か、検索で見つけた文字の始め（B18）。レイアウト位置で比べる（空の行の行末より右は、その行の頭より後ろ）
+        if let base = selectionBase {
+            let from = document.layoutPosition(of: base.from)
+            selectionAnchor = from.line < after.line || (from.line == after.line && from.x < after.x) ? base.from : base.to
             selectionBase = base
         } else {
-            selectionAnchor = anchor
-            selectionAnchorLayout = anchorLayout
+            let anchor = selectionAnchor, layout = selectionAnchorLayout
+            selectionAnchor = anchor	// 前の命令の印（全選択・幅 0 の選択など）を消す
+            selectionAnchorLayout = layout
         }
-        // 第 85 步：選択中にキャレットが動いて起点に戻ったら選択なし（原版 ChangeSelectAreaByCurrentCursorTEST の Clear(-1)）。
-        // 範囲選択の固定（F6）中でもマクロの IsTextSelected は 0。動かなかったとき（上下の端）は変えない
-        let after = caretLayout
-        if !starting, after.line != before.line || after.x != before.x,
-           let a = selectionAnchorLayoutPosition, a.line == after.line, a.x == after.x {
-            lockedSelectionCleared = true
-        }
-        needsDisplay = true
+        // 第 85 步：キャレットが起点にあれば選択なし（原版 ChangeSelectAreaByCurrentCursorTEST の Clear(-1)）。
+        // 範囲選択の固定（F6）中でもマクロの IsTextSelected は 0
+        if let a = selectionAnchorLayoutPosition, a.line == after.line, a.x == after.x { lockedSelectionCleared = true }
     }
 
     // MARK: - 光标的闪烁
@@ -3561,21 +3597,38 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         changeLayout(progress: true) { document.setWrap(method, columns: columns) }
     }
 
+    /// 「右端で折り返す」の幅を決めるペイン：左上のペイン。原版 CEditView::OnSize の「左上隅のビューのサイズ変更時のみ処理する」、
+    /// Command_TEXTWRAPMETHOD の「左側のウィンドウ幅を使用する」。前は大きさが変わったペインがそれぞれ自分の幅で折り返し直していて、
+    /// 分割すると、まだ並べていない新しいペインの幅（最小の桁数）で折り返し、先頭の行がわからなくなっていた（第 8 次全面测试 D1）
+    private var paneForWindowWrap: EditorTextView { windowShared.controller?.panes.first ?? self }
+
     /// 「右端で折り返す」的桁数：看得见的宽度减去行号的宽度
     var windowWrapColumns: Int {
-        document.wrapColumns(forWidth: Int(max(0, visibleContentSize.width - textOriginX)))
+        document.wrapColumns(forWidth: Int(max(0, paneForWindowWrap.visibleContentSize.width - textOriginX)))
     }
 
-    /// 窗口的大小变了：「右端で折り返す」时让折り返し桁数跟着变（原版 CEditWnd::WrapWindowWidth）
     @objc private func visibleSizeDidChange(_ notification: Notification) {
+        if (enclosingScrollView as? EditorPaneScrollView)?.isTiling == true { return }	// 並べ終わってから（tile が呼ぶ）
+        visibleSizeDidChange(from: nil)
+    }
+
+    /// 窗口的大小变了：「右端で折り返す」时让折り返し桁数跟着变（原版 CEditWnd::WrapWindowWidth）。
+    /// top：変わる前の表示の上端（途中で AppKit が動かしているので戻す。第 8 次全面测试 D1）
+    func visibleSizeDidChange(from top: CGFloat?) {
         if isPinching { return }	// ピンチの途中（ルーラーの高さが変わる）：指を離してから（finishZoomChange）
-        if settings.wrapMethod == .windowWidth && !isMiniMapRenderer
+        topRowBeforeResize = top.map { rowIndex(atY: $0 + lineHeight / 2) }
+        defer { topRowBeforeResize = nil }
+        if settings.wrapMethod == .windowWidth && !isMiniMapRenderer && paneForWindowWrap === self
             && changeLayout({ document.setWrap(.windowWidth, columns: windowWrapColumns) }) {
             // 第 91 步：位置は changeLayout が保つ（原版 CEditWnd::WrapWindowWidth → ChangeLayoutParam）
         } else {
             // 窓口が広がったときも右端まで描く（キャレット行の下線など。frame が前の幅のままだと途中で切れる）
             if !isMiniMapRenderer {
                 fitFrameToContent()
+                if let top, let clip = enclosingScrollView?.contentView {
+                    let y = min(top, max(0, frame.height - clip.bounds.height))
+                    if abs(clip.bounds.minY - y) > 0.01 { scroll(NSPoint(x: clip.bounds.minX, y: y)) }
+                }
                 adjustHorizontalScroll()	// 第 5 次全面重测 NG-2：広げて横スクロールが要らなくなったら左端へ（原版 OnSize → AdjustScrollBars）
             }
             needsDisplay = true
@@ -3595,8 +3648,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             NotificationCenter.default.addObserver(self, selector: #selector(visibleSizeDidChange(_:)),
                                                    name: NSView.frameDidChangeNotification, object: clipView)
         }
-        // 类型别设置是「右端で折り返す」时，按现在的宽度排版
-        if settings.wrapMethod == .windowWidth {
+        // 类型别设置是「右端で折り返す」时，按现在的宽度排版（分割で増えたペインは、左上のペインの折り返しのまま）
+        if settings.wrapMethod == .windowWidth && paneForWindowWrap === self {
             _ = document.setWrap(.windowWidth, columns: windowWrapColumns)
             contentDidChange()
         }
@@ -3768,6 +3821,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         if endPendingTextDrag(at: convert(event.locationInWindow, from: nil)) { return }	// 第 72 步（差異表 22）
+        // ⌥クリックして動かさずに離したら、矩形選択は終わり（原版 OnLBUTTONUP：m_sSelect.IsOne() なら DisableSelectArea）
+        if isBoxSelection && boxAnchor == boxEnd { clearSelection() }
         super.mouseUp(with: event)
     }
 
@@ -3801,7 +3856,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             clearSelection()
             moveCaret(to: point)
             isBoxSelection = true
-            boxAnchor = boxPoint(at: point)
+            boxAnchor = caretBoxPoint	// クリックと同じ決まり（行末より右は行末、最後の行より下は文書の終わり。原版 BeginSelectArea）
             boxEnd = boxAnchor
             boxSelectionCleared = true	// 第 83 步：動かさずに離したら選択なし（原版 OnLBUTTONUP の IsOne）
         } else if flags.contains([.shift, .command]) {
@@ -3815,7 +3870,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         } else {
             moveCaret(to: point)
             selectionAnchor = caret		// 拖动时从这里开始选择
-            selectionAnchorLayout = caretLayoutOverride	// 第 78 步：行末より右をクリックしたら起点もそこ（選択にはならない）
+            selectionAnchorLayout = caretLayoutForAnchor	// 第 78 步：行末より右をクリックしたら起点もそこ（選択にはならない）
             if selectsRow && onLineNumber {
                 selectClickedRow(at: point)	// 第 7 次全面重测（S29）：行番号をクリックした
             } else {
@@ -3891,10 +3946,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if mouseSelectUnit != .character {
             extendMouseSelection(to: point)	// 第 7 次全面重测（S28・S29）：単語・行の単位で選ぶ
         } else if isBoxSelection {
+            // キャレットも矩形の角（行末より右のことも。原版 MoveCursorProperly）：文字の所に置くと、次の ⇧← が別の位置から始まった（D21）
+            let end = boxPoint(at: point)
             extendingSelection = true
-            moveCaret(to: point)
+            setCaretLayout(EditorLayoutPosition(line: end.row, x: Int(end.x)))
             extendingSelection = false
-            boxEnd = boxPoint(at: point)
+            boxEnd = end
         } else {
             modifySelection { moveCaret(to: point) }	// 起点は ⇧＋移動と同じ決まり（B18）
         }
@@ -3922,14 +3979,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         setCaret(position(row: r, index: i), atLineEnd: isWrapped(r) && i == row(r).text.length)
     }
 
-    /// 矩形选择的位置：行和按桁对齐的横向位置（原版的矩形选择也按桁）
+    /// 矩形選択のドラッグの先（原版 OnMOUSEMOVE → MoveCursorProperly。第 8 次全面测试 D21：Windows 版の 156 回のドラッグと比べた）：
+    /// 文字の上ならいちばん近い文字の境目（全角の途中には止まらない）、行末より右なら半角の桁に合わせて折り返し桁まで。
+    /// 最後の行より下は最後の行（[EOF] だけの行は 0 桁目だけ）
     func boxPoint(at point: NSPoint) -> BoxPoint {
-        if isBelowText(point) {	// B12：原版 GetAdjustCursorPos は矩形選択でも同じ
-            let end = document.layoutPosition(of: document.endPosition)
-            return BoxPoint(row: end.line, x: CGFloat(end.x))
+        let rows = document.layoutLineCount, column = max(0, ((point.x - textOriginX) / charWidth).rounded())
+        var r = isBelowText(point) ? displayLineCount : rowIndex(atY: point.y)
+        if r >= rows {
+            if rows == 0 || (r == rows && displayLineCount > rows && column == 0) { return BoxPoint(row: min(r, rows), x: 0) }
+            r = rows - 1
         }
-        let column = max(0, ((point.x - textOriginX) / charWidth).rounded())
-        return BoxPoint(row: rowIndex(atY: point.y), x: column * charWidth)
+        let xs = row(r).xs, width = xs[xs.count - 1]
+        if point.x - textOriginX <= width { return BoxPoint(row: r, x: xs[min(index(row: r, x: point.x), xs.count - 1)]) }
+        let wrap = CGFloat(document.viewSettings.wrapMethod == .none ? 10240 : document.viewSettings.wrapColumns) * charWidth
+        return BoxPoint(row: r, x: max(width, min(column * charWidth, wrap)))
     }
 
     /// 编辑 > すべて選択（F_SELECTALL）
@@ -3938,6 +4001,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         addCurrentLineToHistory()	// 原版 Command_SELECTALL（第 34 步）
         // 第 70 步（差異表 10）：キャレットは動かさない（原版 SetSelectArea だけ）
         clearSelection()
+        preferredX = nil	// 原版：m_nCaretPosX_Prev = キャレットの桁（D20）
         selectionAnchor = EditorPosition(line: 0, column: 0)
         selectAllEnd = document.endPosition
         needsDisplay = true
@@ -3946,8 +4010,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// Esc：取消选择和选择的锁定（原版 F_CANCEL_MODE）
     override func cancelOperation(_ sender: Any?) {
         // 第 80 步：矩形選択の解除では、フリーカーソルでなければ行末より右のキャレットを行末へ（原版 Command_CANCEL_MODE）
-        let clamp = isBoxSelection && !isFreeCursorMode
+        let clamp = validBoxRange != nil && !isFreeCursorMode
         let selected = macroIsTextSelected != 0
+        // 原版 Command_CANCEL_MODE：[EOF] だけの行なら「ファイルの最後へ」（動かないが、移動履歴に入る）
+        if selected && caretLayout.line >= document.layoutLineCount { addCurrentLineToHistory() }
         clearSelection()
         if clamp, let o = caretLayoutOverride, isBeyondLineEnd(o) { setCaret(caret) }
         // 第 91 步：選択（BeginSelect の幅 0 も）があったときは、上下の移動で保つ横位置を今の位置にする（原版 m_nCaretPosX_Prev）
@@ -4002,15 +4068,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 101 步（第 100 步差異表 4）：上書きモードで「改行は上書きしない」が切なら、1 字目で改行を上書きして次の行をつなげ
     /// （原版 Command_WCHAR → DelCharForOverwrite の bEol → Command_DELETE）、2 字目からはつながった文字を上書きする。取り消しは 1 回
     func insertBeyondLineEnd(_ text: String, at o: EditorLayoutPosition) -> EditorLayoutPosition {
-        let units = Array(text.utf16)
-        guard !document.insertMode, !Ini.common.bool("bNotOverWriteCRLF"), let first = units.first,
-              first != 0x0A, first != 0x0D else {
+        let string = text as NSString	// utf16 では読めないバイトが U+FFFD になる
+        guard !document.insertMode, !Ini.common.bool("bNotOverWriteCRLF"), string.length > 0,
+              case let first = string.character(at: 0), first != 0x0A, first != 0x0D else {
             return document.insert(text, atLayout: o)
         }
         // 1 字目（サロゲートペアは 2 単位。原版 CNativeW::GetSizeOfChar）
-        let n = units.count >= 2 && UTF16.isLeadSurrogate(first) && UTF16.isTrailSurrogate(units[1]) ? 2 : 1
-        let head = String(utf16CodeUnits: units, count: n)
-        let rest = String(utf16CodeUnits: Array(units[n...]), count: units.count - n)
+        let n = string.length >= 2 && UTF16.isLeadSurrogate(first) && UTF16.isTrailSurrogate(string.character(at: 1)) ? 2 : 1
+        let head = string.substring(to: n)
+        let rest = string.substring(from: n)
         document.beginEdit()
         defer { document.endEdit() }
         var end = document.logicPosition(of: document.insert(head, atLayout: o))
@@ -4098,24 +4164,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         c == 0x0D || c == 0x0A
     }
 
-    /// 到第一个换行为止（原版 Command_INSTEXT 的矩形选择：改行までを抜き出す）
+    /// 到第一个换行为止（原版 Command_INSTEXT 的矩形选择：改行までを抜き出す）。utf16 では読めないバイトが U+FFFD になるので NSString で切る
     static func firstLine(_ text: String) -> String {
-        let utf16 = Array(text.utf16)
-        let end = utf16.firstIndex(where: isLineDelimiter) ?? utf16.count
-        return String(utf16CodeUnits: utf16, count: end)
+        let string = text as NSString
+        let end = string.rangeOfCharacter(from: CharacterSet(charactersIn: "\r\n")).location
+        return end == NSNotFound ? text : string.substring(to: end)
     }
 
     /// 第 103 步：limit（UTF-16 の数）以内に切り詰める。サロゲートペアは分けない（原版 LimitStringLengthW）
     static func limitStringLength(_ text: String, _ limit: Int) -> String {
-        let utf16 = Array(text.utf16)
-        guard utf16.count > limit else { return text }
-        var i = 0
-        while i < utf16.count {
-            let size = UTF16.isLeadSurrogate(utf16[i]) && i + 1 < utf16.count && UTF16.isTrailSurrogate(utf16[i + 1]) ? 2 : 1
-            if i + size > limit { break }
-            i += size
-        }
-        return String(utf16CodeUnits: utf16, count: i)
+        let string = text as NSString
+        guard string.length > limit else { return text }
+        guard limit > 0 else { return "" }
+        let splits = UTF16.isLeadSurrogate(string.character(at: limit - 1)) && UTF16.isTrailSurrogate(string.character(at: limit))
+        return string.substring(to: splits ? limit - 1 : limit)
     }
 
     /// 写进剪贴板（原版 MySetClipboardData）
@@ -4129,11 +4191,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 文字と、矩形・行のコピーの目印を剪贴板に書く（入らなければ false で、中身は元のまま）
     static func writeText(_ text: String, column: Bool, line: Bool, on pasteboard: NSPasteboard) -> Bool {
+        let contents = pasteboardContents(text)	// 第 8 次全面测试（B23）：読めないバイトがあっても空にならないように
         var types: [NSPasteboard.PasteboardType] = [.string]
+        if contents.raw != nil { types.append(rawTextType) }
         if column { types.append(columnSelectType) }
         if line { types.append(lineSelectType) }
-        return writeClipboard(types: types, size: clipboardSize(text), on: pasteboard) { board in
-            var ok = board.setString(text, forType: .string)
+        return writeClipboard(types: types, size: clipboardSize(text) + (contents.raw?.count ?? 0), on: pasteboard) { board in
+            var ok = board.setString(contents.text, forType: .string)
+            if let raw = contents.raw { ok = board.setData(raw, forType: rawTextType) && ok }
             if column { ok = board.setData(Data(), forType: columnSelectType) && ok }
             if line { ok = board.setData(Data(), forType: lineSelectType) && ok }
             return ok
@@ -4210,7 +4275,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 剪贴板里的文字
     var clipboardText: String? {
-        guard let text = pasteboard.string(forType: .string), !text.isEmpty else { return nil }
+        guard let text = pasteboardText, !text.isEmpty else { return nil }
         return text
     }
 
@@ -4222,6 +4287,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             guard setClipboard(document.boxText(box), column: true) else { return }
         } else if let selection {
             guard setClipboard(document.copyText(in: selection)) else { return }
+        } else if macroIsTextSelected != 0 {
+            guard setClipboard("") else { return }	// 第 8 次全面测试（D20）：文字のない選択（原版は空の文字列。カーソル行ではない）
         } else {
             guard settings.copyWithoutSelection else { return }
             let text = document.copyText(ofLayoutLine: caretRowAndIndex.row)
@@ -4230,7 +4297,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         selectingLock = false	// 第 8 次全面测试（B19）：選択のロックは解く（原版 Command_COPY。ほかのコピーと同じ）
-        if settings.clearSelectionAfterCopy { clearSelection() }	// コピーしたら選択解除
+        if settings.clearSelectionAfterCopy {	// コピーしたら選択解除（上下で保つ横位置も今の位置に。原版 DisableSelectArea）
+            clearSelection()
+            preferredX = nil
+        }
     }
 
     /// 編集 > 切り取り（F_CUT）。没有选择时切り取り光标所在的一行（原版 Command_CUT_LINE）
@@ -4242,6 +4312,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             deleteSelectionForCut()
         } else if deleteEmptyLayoutSelection(cut: true) {
             return	// 第 80 步：行末より右だけの選択（code-review）
+        } else if isEmptySelectionValid {
+            // 第 8 次全面测试（D20）：幅 0 の選択。前は選択なしとして、カーソル行を切り取っていた
+            if setClipboard("", cut: true) { deleteEmptyLockedSelection() }
         } else {
             guard settings.copyWithoutSelection else { return }
             let position = caretLayout	// 第 78 步：行末より右のキャレットの桁のまま（原版 Command_DELETE_LINE の LineColumnToIndex2）
@@ -4259,7 +4332,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     @objc func paste(_ sender: Any?) {
         guard !hasMarkedText() else { return }
         // 第 103 步：空の文字列も貼り付ける（原版 MyGetClipboardData はテキストがあれば空でも成功し、Command_INSTEXT で取り消しの 1 歩・変更あり）
-        guard var text = pasteboard.string(forType: .string) else {
+        guard var text = pasteboardText else {
             NSSound.beep()
             return
         }
@@ -4273,7 +4346,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 行コピーのテキストで末尾が改行になっていなければ改行を追加する
         let linePaste = settings.lineModePaste && types.contains(Self.lineSelectType)
         if linePaste, let last = text.utf16.last, !Self.isLineDelimiter(last) {
-            text += EditorCore.text(ofEol: document.newLineEol)
+            text = (text as NSString).appending(EditorCore.text(ofEol: document.newLineEol))	// += では読めないバイトが U+FFFD になる
         }
         if settings.convertEolOnPaste {
             text = document.convertEolToNewLine(text)
@@ -4323,11 +4396,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         document.endEdit()
     }
 
+    /// 原版 Command_INSTEXT → Command_INDENT：矩形選択の各行に text の最初の行を入れる。最初の行が空なら何も入れず、選択もそのまま
+    /// （原版 Command_INDENT は 0 文字なら何もしない。変更ありにはなる。第 8 次全面测试 D20）
+    func insertFirstLine(of text: String, into box: EditorBoxRange) {
+        let line = Self.firstLine(text)
+        guard !line.isEmpty else {
+            document.markModified()
+            notifyModifiedOnly()
+            return
+        }
+        indentBox(box, text: line, kind: .none)
+    }
+
     /// 原版 Command_INSTEXT：矩形选择时每行插入第一行，普通选择时替换。
     /// ラインモード貼り付け时贴在光标所在排版行的行首，光标回到原来的位置
     func insertClipboardText(_ text: String, linePaste: Bool) {
         if let box = boxRange {
-            indentBox(box, text: Self.firstLine(text), kind: .none)
+            insertFirstLine(of: text, into: box)
             return
         }
         guard linePaste else {
@@ -4417,22 +4502,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 普通选择的范围，用排版的位置（原版 GetSelect()）。没有选择・矩形选择时 nil。
     /// 第 8 次全面测试（C26）：フリーカーソルで起点・キャレットが行末より右にあるとき、selection ではその位置が次の行の頭になる。
-    /// 行を数えるときはレイアウト位置のまま（前は 1 行だけの選択に見えて、選んだ文字が TAB に置き換わっていた）
-    private var selectionLayoutRange: (from: EditorLayoutPosition, to: EditorLayoutPosition)? {
-        guard !isBoxSelection else { return nil }
-        if selectionAnchorLayout != nil || caretLayoutOverride != nil, selectAllEnd == nil, validLockSearchSelection == nil,
-           let a = selectionAnchorLayoutPosition {
-            let c = caretLayout
-            guard a.line != c.line || a.x != c.x else { return nil }
-            return a.line < c.line || (a.line == c.line && a.x < c.x) ? (a, c) : (c, a)
-        }
-        guard let selection else { return nil }
-        return (document.layoutPosition(of: selection.from), document.layoutPosition(of: selection.to))
+    /// 行を数えるときはレイアウト位置のまま（前は 1 行だけの選択に見えて、選んだ文字が TAB に置き換わっていた）。
+    /// 折り返した行の行末・見つけた改行の後・文書の外の終わり（逆インデントのあと）も、次の行の頭ではなくその位置（macroLayoutSelection）
+    var selectionLayoutRange: (from: EditorLayoutPosition, to: EditorLayoutPosition)? {
+        guard !isBoxSelection, macroIsTextSelected != 0 else { return nil }
+        var (from, to) = macroLayoutSelection
+        guard from.line != to.line || from.x != to.x else { return nil }
+        if to.line < from.line || (to.line == from.line && to.x < from.x) { swap(&from, &to) }	// 置換のあとは逆向きのこともある
+        return (from, to)
     }
 
     /// 普通选择的多行范围：排版行 top～bottom（不包括 bottom）。终点在行首时不包括那一行（原版相同）。没有选择时 nil
+    /// 幅 0 の選択（isEmptySelectionValid）はカーソル行（原版 Command_UNINDENT はその行を逆インデントする。D20）
     func selectedRows() -> (top: Int, bottom: Int, isMultiple: Bool)? {
-        guard let (from, to) = selectionLayoutRange else { return nil }
+        guard let (from, to) = selectionLayoutRange ?? (isEmptySelectionValid ? (caretLayout, caretLayout) : nil) else { return nil }
         return (from.line, to.x > 0 ? to.line + 1 : to.line, from.line != to.line)
     }
 
@@ -4464,9 +4547,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         caret = logicPosition(row: bottom, x: 0)
         textChanged()
         selectionAnchor = anchor
+        // 折り返しの字下げがある行でも、選択の始めの桁は 0（原版 sSelectOld）
+        if (row(top).xs.first ?? 0) != 0 { selectionAnchorLayout = EditorLayoutPosition(line: top, x: 0) }
+        if top == bottom { emptySelectionKept = true }	// 幅 0 の選択（⇧↑ が動けなかったあとなど）はそのまま（原版 Command_UNINDENT）
         // 第 65 步：選択の終わりが最後の行の次の行の先頭（文書の外）のとき、原版は選択範囲をそのまま持ち、カーソルだけ文書の終わりに収める
         // （Command_INDENT・Command_UNINDENT の GetSelect() = sSelectOld）。マクロの GetSelectLineTo・GetSelectColmTo はその位置を返す
-        if bottom >= document.layoutLineCount && !Self.same(anchor, caret) {
+        // 終わりの行に折り返しの字下げがあるときも、桁は 0 のまま
+        if !Self.same(anchor, caret), bottom >= document.layoutLineCount || row(bottom).xs.first != 0 {
             selectionEndBeyondText = (anchor: anchor, caret: caret, to: EditorLayoutPosition(line: bottom, x: 0))
         }
         needsDisplay = true
@@ -4591,9 +4678,24 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         collapseEmptyLayoutSelection()	// C26
+        // 第 8 次全面测试（D19）：上書きモードで選択がなければ、次の 1 字を消してから入れる（原版 Command_INDENT → Command_WCHAR。
+        // 「スペースの挿入」でも消すのは 1 字：DelCharForOverwrite( TAB )）
+        let overwrites = shouldOverwrite(replacementRange: NSRange(location: NSNotFound, length: 0)) && macroIsTextSelected == 0
         // 第 76 步：行末より右のキャレット（矩形選択の開始後のマクロ MoveCursor 等）では空白で埋めてから TAB（原版 Command_WCHAR → InsertData_CEditView）
         if selection == nil, let o = caretLayoutOverride, isBeyondLineEnd(o) {
-            let end = document.insert(document.tabText(at: o.x), atLayout: o)
+            let text = document.tabText(at: o.x)
+            var end: EditorLayoutPosition
+            if overwrites {
+                document.beginEdit()
+                end = insertBeyondLineEnd("\t", at: o)
+                let to = document.logicPosition(of: end)
+                var newEnd = to
+                replaceTypedTab(EditorRange(from: EditorPosition(line: to.line, column: to.column - 1), to: to), with: text, newEnd: &newEnd)
+                end = document.layoutPosition(of: newEnd)
+                document.endEdit()
+            } else {
+                end = document.insert(text, atLayout: o)
+            }
             textChanged()
             setCaretLayout(end)
             return
@@ -4607,10 +4709,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 at = selected.from
             }
             var end = EditorPosition()
-            let x = document.layoutPosition(of: at).x
-            document.replace(EditorRange(from: at, to: at), with: document.tabText(at: x), newEnd: &end)
+            let text = document.tabText(at: document.layoutPosition(of: at).x)
+            if overwrites {
+                guard document.overwrite("\t", at: at, newCaret: &end) == .success else {
+                    NSSound.beep()
+                    return at
+                }
+                replaceTypedTab(EditorRange(from: at, to: end), with: text, newEnd: &end)
+                return end
+            }
+            document.replace(EditorRange(from: at, to: at), with: text, newEnd: &end)
             return end
         }
+    }
+
+    /// 上書きで入れた TAB を「スペースの挿入」の空白に換える（TAB のままなら何もしない）
+    private func replaceTypedTab(_ range: EditorRange, with text: String, newEnd: inout EditorPosition) {
+        if text != "\t" { document.replace(range, with: text, newEnd: &newEnd) }
     }
 
     /// Shift+TAB（原版 F_UNINDENT_TAB）：选择范围的每行删除行首的一个 TAB（或 TAB 幅以内的空白）。
@@ -4633,6 +4748,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         if deleteEmptyLayoutSelection(cut: false) { return }	// 第 80 步：行末より右だけの選択は消す文字がない（原版 DeleteData。code-review）
         if deleteEmptyLockedSelection() { return }	// 第 103 步
+        isBoxSelection = false	// 起点に戻って選択がない矩形選択はここで終わり（原版 Command_DELETE_BACK → Command_LEFT の SetBoxSelect(false)）
         // 第 78 步：行末より右のキャレットでは消さずに左へ 1 桁（原版 Command_DELETE_BACK：Command_LEFT のあと、行末より右だったなら削除しない）
         if let o = caretLayoutOverride, isBeyondLineEnd(o) {
             layoutLeft(box: false)
@@ -4694,15 +4810,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
             return
         }
+        // 文字の途中（正字だけに一致した検索の後等）なら、その文字の後ろから（原版：レイアウト位置にすると文字の後ろになる）
+        var start = caret
+        if start.column < lineLength(start.line) {
+            let character = composedCharacterRange(line: start.line, at: start.column)
+            if character.location < start.column { start.column = NSMaxRange(character) }
+        }
         let end: EditorPosition
-        if caret.column < lineLength(caret.line) {
-            end = EditorPosition(line: caret.line, column: NSMaxRange(composedCharacterRange(line: caret.line, at: caret.column)))
-        } else if caret.line < document.endPosition.line {
-            end = EditorPosition(line: caret.line + 1, column: 0)
+        if start.column < lineLength(start.line) {
+            end = EditorPosition(line: start.line, column: NSMaxRange(composedCharacterRange(line: start.line, at: start.column)))
+        } else if start.line < document.endPosition.line {
+            end = EditorPosition(line: start.line + 1, column: 0)
         } else {
             return
         }
-        replace(EditorRange(from: caret, to: end), with: "")
+        replace(EditorRange(from: start, to: end), with: "")
     }
 
     /// 編集 > 削除（F_DELETE）
@@ -4727,16 +4849,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 光标移到选择范围的开头（←）或末尾（→）。Shift+方向键扩展选择时不取消
     func cancelSelectionBeforeMove(toEnd: Bool) -> Bool {
         guard !extendingSelection else { return false }
-        if let selection {
-            setCaret(toEnd ? selection.to : selection.from)
-            return true
+        var target: EditorLayoutPosition
+        if let range = selectionLayoutRange {
+            // 文字のない所だけの選択（行末より右・TAB の中）でも、その端へ。見つけた改行だけは、改行の後ではなく次の行の頭へ
+            target = toEnd ? range.to : range.from
+            if toEnd, let selection, macroSelectionEndBeyondText != nil { target = document.layoutPosition(of: selection.to) }
+        } else if let box = validBoxRange {
+            // 矩形選択：← は左上、→ は右下の角へ（フリーカーソルでなければ行末まで）。前はキャレットが動かなかった
+            target = EditorLayoutPosition(line: toEnd ? box.bottom : box.top, x: toEnd ? box.right : box.left)
+            if !isFreeCursorMode, target.line < document.layoutLineCount { target.x = min(target.x, Int(row(target.line).xs.last ?? 0)) }
+        } else {
+            return false
         }
-        if boxSelection != nil {
-            clearSelection()
-            needsDisplay = true
-            return true
-        }
-        return false
+        // 原版：行き先が [EOF] だけの行なら「ファイルの最後へ」なので、移動履歴に今の位置が入る
+        if target.line >= document.layoutLineCount { addCurrentLineToHistory() }
+        clearSelection()
+        setCaretLayout(target)
+        return true
     }
 
     // 第 34 步：光标移动的命令按原版的形式整理在 CursorCommands.swift。
@@ -4815,7 +4944,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let manager = NSFontManager.shared
         manager.target = self
         manager.setSelectedFont(Self.currentFont, isMultiple: false)
-        manager.fontPanel(true)?.accessoryView = FontPanelAccessory.shared.view
+        let panel = manager.fontPanel(true)
+        panel?.appearance = NSApp.appearance	// D31：フォントのパネルは App の外観（ダークモードの設定）に自分では合わせない
+        panel?.accessoryView = FontPanelAccessory.shared.view
         Self.orderFrontFontPanel(manager, sender)
     }
 
@@ -4878,9 +5009,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         case #selector(cut(_:)), #selector(copy(_:)):	// 第 83 步：起点と終点が同じ点の矩形選択も選択あり（原版 IsTextSelected）
             return !hasMarkedText() && (hasSelection || validBoxRange != nil || document.editSettings.copyWithoutSelection)
         case #selector(paste(_:)):	// 第 103 步：空の文字列も貼り付けられる（原版 IsEnablePaste はテキストの形式があるか）
-            return !hasMarkedText() && pasteboard.string(forType: .string) != nil
+            return !hasMarkedText() && Self.hasPasteText(pasteboard)
         case #selector(pasteAsBox(_:)):
-            return !hasMarkedText() && clipboardText != nil
+            return !hasMarkedText() && Self.hasPasteText(pasteboard)
         case #selector(delete(_:)), #selector(deleteBack(_:)), #selector(indentTab(_:)), #selector(unindentTab(_:)):
             return !hasMarkedText()
         // 第 70 步（差異表 32）：ファイル名がない（無題）ときは使えない（原版 IsFuncEnable F_COPYPATH・F_COPYFNAME・F_COPYDIRPATH：IsValidPath）

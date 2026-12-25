@@ -284,7 +284,7 @@ extension R6UITests {
             let t = page8("TypeSettings", "スクリーン"); usleep(300_000)
             let pop = t.popUpButtons["IDC_COMBO_OUTLINES"].firstMatch; guard pop.exists else { rec("S203 アウトライン解析方法 \(name)", "有下拉", "没有找到", false); esc(); usleep(500_000); continue }
             let area1 = t.frame; pop.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)).click(); usleep(600_000)
-            let open = pop.menuItems.count > 0 && pop.menuItems.firstMatch.isHittable
+            let open = cgWindows().contains { $0.layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) }	// メニューの項目の isHittable は、開いていても false になることがある
             _ = screenShotCropped("e12b-アウトライン-\(name)", area1); rec("S203 アウトライン解析方法，点\(name)", "出现菜单", "出现=\(open)", open)
             if open { esc(); usleep(300_000) }; esc(); usleep(500_000)	// 設定の窓口は dialogs に数えられないので dismiss8 では閉じない
         }

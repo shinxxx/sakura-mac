@@ -43,7 +43,8 @@ final class FileTreeNode {
 
     func add(_ child: FileTreeNode) {
         child.parent = self
-        children = (children ?? []) + [child]
+        children = children ?? []
+        children?.append(child)	// 第 8 次全面测试（D12）：配列を作り直さない（5 万個のファイルで 8 秒かかった）
     }
 }
 
@@ -127,7 +128,8 @@ final class FileTreeData: NSObject, NSOutlineViewDataSource, NSOutlineViewDelega
                 if outline.isItemExpanded(node) { walk(node.children ?? [], depth: depth + 1) }
             }
         }
-        walk(roots, depth: 0)
+        // 第 8 次全面测试（D12）：列の幅は終わってから 1 回だけ測る（1 つ開くたびに全部の行を測ると、2100 個のフォルダーで 9 秒かかった）
+        OutlineTreeView.batch(outline) { walk(roots, depth: 0) }
     }
 
     // MARK: NSOutlineViewDataSource

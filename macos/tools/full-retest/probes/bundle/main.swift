@@ -18,6 +18,8 @@ func keepKeyFocusAway() {
     }
 }
 setvbuf(stdout, nil, _IOLBF, 0)
+// この道具の引数（束のパスなど）を「開くファイル」と思わせない（App の CommandLineOptions と同じ）。思われると、AppKit が先にふつうの NSDocumentController を作ってしまう
+UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
 _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited); keepKeyFocusAway()
 if let a = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.order(_:relativeTo:))), let b = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.probe_order(_:relativeTo:))) { method_exchangeImplementations(a, b) }
 
@@ -34,6 +36,15 @@ if let a = class_getClassMethod(NSPasteboard.self, #selector(getter: NSPasteboar
 let args = CommandLine.arguments, path = args[1], part = Int(args[2])!, parts = Int(args[3])!, only = Set(args.dropFirst(4))
 print("一時フォルダー \(FileManager.default.temporaryDirectory.path)")
 do { try Bundle(path: path)!.loadAndReturnError() } catch { print("読めない \(error)"); exit(2) }
+// App の main.swift と同じく、文書の管理はいちばん先に作る。NSDocumentController.shared が先に呼ばれると、あとの SakuraDocumentController() は
+// 「先に作られたふつうの NSDocumentController」を返し、自分の変数を読み書きすると確保した範囲の外に出る（12/26 にメモリー検査版で確認）
+if let c = NSClassFromString("SakuraMacTests.SakuraDocumentController") as? NSObject.Type { _ = c.init() } else { print("！SakuraDocumentController が見つからない") }
+// 起動のとき AppKit が自分で開く(無題)の窓口は、いつ来るか決まっていない（テストの途中でイベントを回したとき）。App は AppDelegate で断っているので、ここでも断る
+final class NoUntitled: NSObject, NSApplicationDelegate {
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+let noUntitled = NoUntitled(); NSApp.delegate = noUntitled
 func leaves(_ t: XCTest) -> [XCTestCase] { if let s = t as? XCTestSuite { return s.tests.flatMap(leaves) }; return (t as? XCTestCase).map { [$0] } ?? [] }
 var byClass: [String: [XCTestCase]] = [:]
 var n32: UInt32 = 0
@@ -46,5 +57,29 @@ let mine = only.isEmpty ? names.enumerated().filter { $0.offset % parts == part 
 let suite = XCTestSuite(name: "part\(part)")
 for n in mine { let s = XCTestSuite(name: n); for c in byClass[n]! where only.isEmpty || only.contains(n) || only.contains(where: { c.name.contains(" " + ($0.split(separator: "/").last ?? "-") + "]") }) { s.addTest(c) }; suite.addTest(s) }
 print("クラス \(names.count) のうち \(mine.count)、テスト \(suite.testCaseCount)")
+/// テストが閉じ忘れた文書を、次のテストの前に閉じる。App と同じ SakuraDocumentController だと、ふつうの xctest では開かない窓口（最後のタブを閉じたあとの(無題)など）が残る
+final class CloseLeftovers: NSObject, XCTestObservation {
+    func testCaseDidFinish(_ testCase: XCTestCase) {
+        let left = NSDocumentController.shared.documents.filter { d in !kept.contains { $0 === d } }
+        if !left.isEmpty {
+            print("\(keep ? "残っている文書" : "残っていた文書を閉じる") \(left.count)：\(testCase.name)：\(left.map { "\($0.displayName ?? "？")・窓口 \($0.windowControllers.count)・\($0.windowControllers.first?.window?.isVisible == true ? "見える" : "見えない")" })")
+            if !keep { left.forEach { $0.close() } }	// RELRUN_KEEP=1：閉じない
+        }
+        // 文書はもうないのに見えたままの窓口・変わったままのスクロールバーの種類（どちらも、あとのテストの結果を変える）
+        let now = "\(NSApp.windows.filter { $0.isVisible && $0.windowController != nil }.map { "\(type(of: $0.windowController!))「\($0.title)」" }) \(NSScroller.preferredScrollerStyle.rawValue)"
+        if now != state { print("状態が変わった：\(testCase.name)：\(now)"); state = now }
+        openOthers()
+    }
+    let keep = ProcessInfo.processInfo.environment["RELRUN_KEEP"] != nil
+    var state = "[] \(NSScroller.preferredScrollerStyle.rawValue)"
+    /// RELRUN_EXTRA=2：最初のテストのあと、無題の窓口を 2 つ開いて、そのまま残りを動かす（ほかの窓口があるときだけ出る問題を探す）
+    var kept: [NSDocument] = [], wanted = Int(ProcessInfo.processInfo.environment["RELRUN_EXTRA"] ?? "") ?? 0
+    func openOthers() {
+        // 核心ライブラリがまだ始まっていないうちは文書を作れない（ECDocument の new が nil を返す）：次のテストのあとで
+        guard wanted > 0, let core = NSClassFromString("ECDocument") as AnyObject?, core.perform(NSSelectorFromString("new"))?.takeRetainedValue() != nil else { return }
+        while wanted > 0 { wanted -= 1; if let d = try? NSDocumentController.shared.openUntitledDocumentAndDisplay(true) { kept.append(d) } else { print("！無題の窓口が開かない") } }
+    }
+}
+let cleaner = CloseLeftovers(); XCTestObservationCenter.shared.addTestObserver(cleaner)
 RunLoop.main.perform { suite.run(); let r = suite.testRun!; print("終わり：実行 \(r.executionCount) 失敗 \(r.totalFailureCount) 飛ばした \(r.skipCount) \(Int(r.totalDuration)) 秒"); exit(0) }
 NSApp.run()

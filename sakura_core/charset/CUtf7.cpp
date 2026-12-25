@@ -203,6 +203,10 @@ int CUtf7::UniToUtf7( const WCHAR* pSrc, const int nSrcLen, char* pDst, int nDst
 	const WCHAR* pr_end;
 	char* pw;
 
+	if( nSrcLen < 1 ){
+		return 0;	// 空の文書（下のループは 1 文字以上あることが前提）
+	}
+
 	pr = pSrc;
 	pr_base = pSrc;
 	pr_end = pSrc + nSrcLen;
@@ -217,6 +221,9 @@ int CUtf7::UniToUtf7( const WCHAR* pSrc, const int nSrcLen, char* pDst, int nDst
 		pw += _UniToUtf7SetD_block( pr_base, int(pr - pr_base), pw );
 		pr_base = pr;
 
+		if( pr >= pr_end ){
+			break;	// 直接書ける文字だけで終わった
+		}
 		if( *pr == LCHAR('+') ){
 			// '+' → "+-"
 			if( nDstLen < pw + 2 - pDst ){

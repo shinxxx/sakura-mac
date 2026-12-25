@@ -458,10 +458,10 @@ GrepDialogCheck CheckGrepDialog(const Text& file, const Text& excludeFile, const
 
 namespace {
 
-//! "までを切り取る（原版 GetQuoteFilePath）
+//! "までを切り取る（原版 GetQuoteFilePath）。Mac ではファイル名に「"」も使えるので、行の最後の「"」まで（Grep が書く行では後ろは文字コードだけ）
 bool GetQuoteFilePath(const WCHAR* pLine, sakura::wstring& str, size_t size)
 {
-	const WCHAR* pFileEnd = wcschr(pLine, LCHAR('\"'));
+	const WCHAR* pFileEnd = wcsrchr(pLine, LCHAR('\"'));
 	str.clear();
 	if (pFileEnd == nullptr) {
 		return false;
@@ -474,13 +474,9 @@ bool GetQuoteFilePath(const WCHAR* pLine, sakura::wstring& str, size_t size)
 	return !str.empty();
 }
 
+//! 原版はここで Windows のファイル名に使えない字（< > ? " | *）があれば false。Mac では使えるので調べない
 bool IsFileExists2(const WCHAR* pszFile)
 {
-	for (int i = 0; pszFile[i]; i++) {
-		if (!WCODE::IsValidFilenameChar(pszFile[i])) {
-			return false;
-		}
-	}
 	if (_IS_REL_PATH(pszFile)) {
 		return false;
 	}
@@ -718,7 +714,7 @@ std::optional<TagJumpTarget> FindTagJump(const Document& document, std::int32_t 
 		//	Borland 形式のメッセージからのTAG JUMP
 		const WCHAR* p = pLine;
 		const WCHAR* p_end = p + nLineLen;
-		while (p < p_end) {
+		for (bool bFirst = true; p < p_end; bFirst = false) {
 			//	skip space
 			for (; p < p_end && (*p == LCHAR(' ') || *p == LCHAR('\t') || WCODE::IsLineDelimiter(*p, GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol)); ++p)
 				;
@@ -726,7 +722,9 @@ std::optional<TagJumpTarget> FindTagJump(const Document& document, std::int32_t 
 				break;
 
 			//	Check Path
-			if (IsFilePath(p, &nBgn, &nPathLen)) {
+			//	Windows でファイル名に使えない字も名前とみなすのは、行の最初の語だけ（Grep の結果のパスはここ）。
+			//	どの語でもそうすると、1 行がとても長い文書（1 行の JSON 等）で、ファイルがあるかを何十万回も確かめて止まったようになる
+			if (IsFilePath(p, &nBgn, &nPathLen, true, bFirst)) {
 				strJumpToFile.assign(&p[nBgn], nPathLen);
 				GetLineColumn(&p[nBgn + nPathLen], &nJumpToLine, &nJumpToColumn);
 				break;

@@ -753,29 +753,54 @@ LayoutPosition Document::InsertAtLayout(const LayoutPosition& at, const Text& te
 	return LogicToLayout(FromLogic(ptNew));
 }
 
+namespace {
+
+//! 矩形の 1 行の文字（改行は含まない）
+struct BoxRow {
+	CLogicRange range;
+	CLayoutInt column;	//!< range の始まりの桁
+};
+
+/*!
+	矩形の行を下から順に処理する（原版の DeleteData・ConvSelectedArea の矩形選択）。文字のない行は飛ばす。
+	行の範囲は、1 つ下の行を処理する前に調べておく：折り返した行では、下の行が縮むと次の文字が上の行の右端へ移ってくるので、
+	処理した後で調べると、選んでいない文字まで矩形の桁に入る
+*/
+template <class Body> void ForEachBoxRowFromBottom(const CLayoutMgr& layout, const BoxRange& box, const Body& body)
+{
+	const bool bExtEol = ExtEolEnabled();
+	std::optional<BoxRow> below;
+	for (std::int32_t nLineNum = box.bottom; nLineNum >= box.top - 1; nLineNum--) {
+		std::optional<BoxRow> row;
+		CLogicInt nLineLen;
+		const CLayout* pcLayout = nullptr;
+		if (const WCHAR* pLine = box.top <= nLineNum ? layout.GetLineStr(CLayoutInt(nLineNum), &nLineLen, &pcLayout) : nullptr) {
+			const CLogicInt nIdxFrom = LineColumnToIndex(layout, pcLayout, CLayoutInt(box.left));
+			CLogicInt nIdxTo = LineColumnToIndex(layout, pcLayout, CLayoutInt(box.right));
+			for (CLogicInt i = nIdxFrom; i <= nIdxTo && i < nLineLen; ++i) {
+				if (WCODE::IsLineDelimiter(pLine[i], bExtEol)) {
+					nIdxTo = i;
+					break;
+				}
+			}
+			if (0 < nIdxTo - nIdxFrom) {
+				row = BoxRow{ CLogicRange(LayoutIndexToLogic(pcLayout, nIdxFrom), LayoutIndexToLogic(pcLayout, nIdxTo)),
+							  LineIndexToColumn(layout, pcLayout, nIdxFrom) };
+			}
+		}
+		if (below) body(*below);
+		below = row;
+	}
+}
+
+} // namespace
+
 Position Document::DeleteBox(const BoxRange& box)
 {
 	// CEditView::DeleteData の矩形選択：下の行から削除する
 	auto& d = *m_impl;
-	const bool bExtEol = ExtEolEnabled();
 	BeginEdit();
-	for (std::int32_t nLineNum = box.bottom; nLineNum >= box.top; nLineNum--) {
-		CLogicInt nLineLen;
-		const CLayout* pcLayout = nullptr;
-		const WCHAR* pLine = d.layout.GetLineStr(CLayoutInt(nLineNum), &nLineLen, &pcLayout);
-		if (!pLine) continue;
-		const CLogicInt nIdxFrom = LineColumnToIndex(d.layout, pcLayout, CLayoutInt(box.left));
-		CLogicInt nIdxTo = LineColumnToIndex(d.layout, pcLayout, CLayoutInt(box.right));
-		for (CLogicInt i = nIdxFrom; i <= nIdxTo && i < nLineLen; ++i) {
-			if (WCODE::IsLineDelimiter(pLine[i], bExtEol)) {
-				nIdxTo = i;
-				break;
-			}
-		}
-		if (0 < nIdxTo - nIdxFrom) {
-			d.ReplaceWithUndo(CLogicRange(LayoutIndexToLogic(pcLayout, nIdxFrom), LayoutIndexToLogic(pcLayout, nIdxTo)), nullptr, 0);
-		}
-	}
+	ForEachBoxRowFromBottom(d.layout, box, [&](const BoxRow& row) { d.ReplaceWithUndo(row.range, nullptr, 0); });
 	EndEdit();
 	// 選択エリアの先頭へカーソルを移動。EOL より左なら文字の単位にそろえる
 	CLayoutPoint caretOld(CLayoutInt(box.left), CLayoutInt(box.top));
@@ -1468,30 +1493,15 @@ Position Document::ConvertBox(const BoxRange& box, FunctionCode code)
 	// ConvSelectedArea の矩形選択：下の行から、各行の矩形の部分を削除して変換したものを同じ位置に挿入
 	auto& d = *m_impl;
 	const SuppressUndoCaret suppressUndoCaret(d);
-	const bool bExtEol = ExtEolEnabled();
 	const int nLayoutXDefault = std::max<int>(1, static_cast<int>(d.layout.GetWidthPerKeta()));
 	BeginEdit();
-	for (std::int32_t nLineNum = box.bottom; nLineNum >= box.top; nLineNum--) {
-		CLogicInt nLineLen;
-		const CLayout* pcLayout = nullptr;
-		const WCHAR* pLine = d.layout.GetLineStr(CLayoutInt(nLineNum), &nLineLen, &pcLayout);
-		if (!pLine) continue;
-		const CLogicInt nIdxFrom = LineColumnToIndex(d.layout, pcLayout, CLayoutInt(box.left));
-		CLogicInt nIdxTo = LineColumnToIndex(d.layout, pcLayout, CLayoutInt(box.right));
-		for (CLogicInt i = nIdxFrom; i <= nIdxTo && i < nLineLen; ++i) {
-			if (WCODE::IsLineDelimiter(pLine[i], bExtEol)) {
-				nIdxTo = i;
-				break;
-			}
-		}
-		if (nIdxTo - nIdxFrom <= 0) continue;
+	ForEachBoxRowFromBottom(d.layout, box, [&](const BoxRow& row) {
 		// 指定位置の指定長データ削除（DeleteData2）、変換、挿入（InsertData_CEditView）
-		CNativeW cmemBuf(&pLine[nIdxFrom], nIdxTo - nIdxFrom);
-		const int nStartColumn = static_cast<int>(LineIndexToColumn(d.layout, pcLayout, nIdxFrom)) / nLayoutXDefault;
-		ConvertText(d.layout, d.typeConfig, static_cast<EFunctionCode>(code), nStartColumn, cmemBuf);
-		const CLogicRange sRange(LayoutIndexToLogic(pcLayout, nIdxFrom), LayoutIndexToLogic(pcLayout, nIdxTo));
-		d.ReplaceWithUndo(sRange, cmemBuf.GetStringPtr(), static_cast<int>(cmemBuf.GetStringLength()));
-	}
+		const CLogicPoint from = row.range.GetFrom();
+		CNativeW cmemBuf(d.lines.GetLine(from.GetY2())->GetPtr() + from.x, row.range.GetTo().GetX2() - from.GetX2());
+		ConvertText(d.layout, d.typeConfig, static_cast<EFunctionCode>(code), static_cast<int>(row.column) / nLayoutXDefault, cmemBuf);
+		d.ReplaceWithUndo(row.range, cmemBuf.GetStringPtr(), static_cast<int>(cmemBuf.GetStringLength()));
+	});
 	EndEdit();
 	// 挿入データの先頭位置（矩形の左上）へカーソルを移動
 	return LayoutToLogicInLine(*this, LayoutPosition{ box.top, box.left });

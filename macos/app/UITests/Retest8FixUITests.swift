@@ -413,6 +413,113 @@ final class Retest8FixUITests: XCTestCase {
         XCTAssertEqual(box().value as? Int, 1, "次の起動でもチェックが付いている")
     }
 
+    // MARK: - D39：ミニマップ・分割しているときも、⌘Z で編集した所に戻る
+
+    func testUndoComesBackToTheEditedPlace() throws {
+        try launch("undo.txt", lines(300))
+        for (name, item, line) in [("ミニマップ", ["設定", "ミニマップを表示"], 150), ("分割", ["ウィンドウ", "上下に分割"], 220)] {
+            menu(item)
+            usleep(700_000)
+            jump(line)
+            let before = text
+            app.typeText("xyz")
+            XCTAssertTrue(waitFor { self.text != before && self.place == [line, 4] }, "\(name)：打つ：\(place)")
+            for column in [3, 2, 1] {
+                app.typeKey("z", modifierFlags: .command)
+                at(line, column, "\(name)：⌘Z")
+            }
+            XCTAssertEqual(text, before, name)
+            shot(app.windows.firstMatch, "D39-\(name)で元に戻した")
+        }
+    }
+
+    // MARK: - D4：App が落ちても、それまでの履歴は残る
+
+    /// 終わる処理をしないで止める（XCUIApplication.terminate は applicationWillTerminate を呼ばない）：
+    /// 開いたファイルが、次の起動の「最近使ったファイル」にある（前は正しく終えたときだけ書いていた）
+    func testHistorySurvivesAKill() throws {
+        let home = "fix8-kill-\(UUID().uuidString.prefix(8))"
+        func recent(_ name: String) -> Bool {
+            let file = app.menuBars.menuBarItems["ファイル"]
+            file.click()
+            let recent = file.menuItems["最近使ったファイル"]
+            XCTAssertTrue(recent.waitForExistence(timeout: 3), "「ファイル」>「最近使ったファイル」")
+            recent.hover()
+            let found = recent.menuItems.matching(NSPredicate(format: "title CONTAINS %@", name)).firstMatch.waitForExistence(timeout: 3)
+            app.typeKey(.escape, modifierFlags: [])
+            app.typeKey(.escape, modifierFlags: [])
+            return found
+        }
+        try launch("survivor.txt", "abc\n", home: home)
+        sleep(8)	// 変わってから 5 秒（遅れても 6 秒）で書く
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        try launch("next.txt", "abc\n", home: home)
+        XCTAssertTrue(recent("survivor.txt"), "止める前に開いたファイル")
+    }
+
+    // MARK: - D5：続けて起動の途中で終わったら、初期設定に戻して起動できる
+
+    func testDefaultSettingsAfterFailedStarts() throws {
+        let home = "fix8-start-\(UUID().uuidString.prefix(8))"
+        func start(_ failed: Int) {
+            if app.state != .notRunning { app.terminate() }
+            app = XCUIApplication()
+            app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", home,
+                                   "-SakuraUITestingFailedStarts", String(failed)]
+            app.launch()
+        }
+        let question = "Sakura Note が続けて起動の途中で終了しました。設定を初期設定に戻して起動しますか?"
+        func toolbar() -> Bool { app.descendants(matching: .any)["toolbar"].firstMatch.exists }
+        // ツールバーを隠した設定を書いて終える
+        try launch("start.txt", "abc\n", settings: "Common/bDispTOOLBAR=0", home: home)
+        XCTAssertFalse(toolbar())
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        // 1 回だけ：聞かない
+        start(1)
+        XCTAssertTrue(editors.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.staticTexts[question].exists)
+        XCTAssertFalse(toolbar(), "設定はそのまま")
+        // 2 回続けて：聞く。「そのまま起動」（Esc）
+        start(2)
+        XCTAssertTrue(app.staticTexts[question].waitForExistence(timeout: 15), "聞く")
+        shot(app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.windows.firstMatch, "D5-起動できなかったとき")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(editors.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(toolbar(), "設定はそのまま")
+        // 「初期設定に戻して起動」
+        start(2)
+        XCTAssertTrue(app.buttons["初期設定に戻して起動"].firstMatch.waitForExistence(timeout: 15))
+        app.buttons["初期設定に戻して起動"].firstMatch.click()
+        XCTAssertTrue(editors.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(waitFor { toolbar() }, "初期設定（ツールバーがある）")
+        // 無事に起動したので、次は聞かない（終わりに書いた設定で起動する）
+        sleep(3)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        start(0)
+        XCTAssertTrue(editors.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.staticTexts[question].exists)
+        XCTAssertTrue(toolbar())
+    }
+
+    // MARK: - D30：矩形選択した文字を本当のマウスで動かす
+
+    func testDraggingABoxSelection() throws {
+        try launch("box.txt", "abcdefgh\nijklmnop\nqrstuvwx\nyz\n")
+        let view = editors.firstMatch, width: CGFloat = 7
+        func at(_ row: Int, _ column: CGFloat) -> XCUICoordinate { point(view, 29 + width * column, Self.row * (CGFloat(row) + 0.5)) }
+        XCUIElement.perform(withKeyModifiers: .option) { at(0, 1).click(forDuration: 0.2, thenDragTo: at(1, 3)) }
+        shot(app.windows.firstMatch, "D30-矩形選択")
+        // 中を押して、3 行目の 5 桁目へ
+        at(0, 2).click(forDuration: 0.4, thenDragTo: at(2, 5))
+        XCTAssertTrue(waitFor { self.text == "adefgh\nilmnop\nqrstubcvwx\nyz   jk\n" }, text.debugDescription)
+        shot(app.windows.firstMatch, "D30-動かした後")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.text == "abcdefgh\nijklmnop\nqrstuvwx\nyz\n" }, "1 回で元に戻る：\(text.debugDescription)")
+    }
+
     // MARK: - 沙盒（App Store・TestFlight 版と同じ制限。macos/tools/run-tests.sh が用意する沙盒署名の App で。自分の Mac だけ）
 
     /// 沙盒の App は `SAKURA_SANDBOX_APP`。ファイルは测试程序の容器の中（App にとってはほかの App の場所なので、許可がないと読めない）

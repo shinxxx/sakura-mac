@@ -240,12 +240,15 @@ final class Round8ProbeTests: XCTestCase {
         document.close()
         documents.removeAll { $0 === document }
         spin(0.3)
+        // 这里没有文档的种类，真的打开会失败、弹出错误的对话框（会一直停在那里）：只记录要在新窗口打开的文件
+        let saved = SakuraDocument.openInNewWindow
+        var opened: [URL] = []
+        SakuraDocument.openInNewWindow = { opened.append($0) }
+        defer { SakuraDocument.openInNewWindow = saved }
         document.closeAndOpenChosen([second], confirmed: confirmed)
-        spin(1)
-        let shown = NSDocumentController.shared.documents.contains { $0.fileURL?.lastPathComponent == "second.txt" }
-        let windows = NSApp.windows.filter { $0.isVisible && $0.title.contains("second.txt") }
-        rec("S108 面板开着时原窗口关掉、再选文件", "second.txt 在新窗口打开", "文档列表里有=\(shown) 看得见的窗口=\(windows.map(\.title)) 旧文档的内容=\(document.editor.text)", shown && !windows.isEmpty)
-        for d in NSDocumentController.shared.documents where d.fileURL?.lastPathComponent == "second.txt" { d.close() }
+        spin(0.5)
+        rec("S108 面板开着时原窗口关掉、再选文件", "second.txt 在新窗口打开", "在新窗口打开=\(opened.map(\.lastPathComponent)) 旧文档的内容=\(document.editor.text)",
+            opened == [second] && document.editor.text == "first")
     }
 
     // MARK: S112 保存して閉じる
@@ -439,6 +442,10 @@ final class Round8ProbeTests: XCTestCase {
     /// 選択のドラッグで窗格の外へ出て、そのまま動かさない：原版はタイマー（CEditView::OnTimer → OnMOUSEMOVE）でスクロールし続ける
     func testS157_HoldOutside() throws {
         let url = try write("s157.txt", (1...300).map { "row\($0) alpha bravo charlie delta echo foxtrot golf" }.joined(separator: "\n") + "\n")
+        // 作ったマウスのイベントなので、本物のボタンは押されていない（App は押されている間だけスクロールを続ける）
+        let saved = EditorTextView.isMouseButtonDown
+        EditorTextView.isMouseButtonDown = { true }
+        defer { EditorTextView.isMouseButtonDown = saved }
         for (name, dy) in [("下", CGFloat(30)), ("上", CGFloat(-30))] {
             let (document, view) = try open(url)
             view.setCaret(pos(150, 0)); view.scrollRow(toTop: 140); spin(0.05)
@@ -878,7 +885,7 @@ final class Round8ProbeTests: XCTestCase {
             if refused { SakuraDocument.requestedEncodings[key] = EditorEncoding(0); _ = open(url, answer: false) }
             let left = SakuraDocument.requestedEncodings[key].map { "\($0)" } ?? "没有"
             let document = open(url, answer: true) as? SakuraDocument
-            rec("S1 \(refused ? "选 SJIS、警告按「いいえ」以后再打开" : "对照：直接打开")", "UTF-8，内容正常", "留下的指定=\(left) 文字コード=\(document.map { "\($0.editor.encoding)" } ?? "没打开") 内容=\(document?.editor.text.prefix(12) ?? "")", document?.editor.text == text)
+            rec("S1 \(refused ? "选 SJIS、警告按「いいえ」以后再打开" : "对照：直接打开")", "UTF-8，内容正常", "留下的指定=\(left) 文字コード=\(document.map { "\($0.editor.encoding)" } ?? "没打开") 内容=\(document?.editor.text.prefix(12) ?? "")", document.map { $0.editor.text == text } ?? (left == "没有"))	// 文書の種類がない環境では開けないので、残った指定だけ見る
             SakuraDocument.requestedEncodings.removeValue(forKey: key); document?.close()
         }
     }
@@ -887,14 +894,16 @@ final class Round8ProbeTests: XCTestCase {
     func testS53_PaperChangedInPrintPanel() throws {
         let saved = PrintPreviewController.runPrintOperation
         defer { PrintPreviewController.runPrintOperation = saved }
-        let changes: [(String, (NSPrintInfo) -> Void)] = [("不改（A4 縦）", { _ in }), ("用纸改成 A5", { $0.paperSize = NSSize(width: 420, height: 595) }), ("改成横向", { $0.orientation = .landscape })]
-        for (i, (name, change)) in changes.enumerated() {
+        let changes: [(String, NSPrintPanel.Options, (NSPrintInfo) -> Void)] = [
+            ("不改（A4 縦）", [], { _ in }), ("用纸改成 A5", .showsPaperSize, { $0.paperSize = NSSize(width: 420, height: 595) }), ("改成横向", .showsOrientation, { $0.orientation = .landscape })]
+        for (i, (name, option, change)) in changes.enumerated() {
             let (document, view) = try open(write("s53-\(i).txt", (1...70).map { "line \($0) " + String(repeating: "abcdefghi ", count: 8) }.joined(separator: "\n") + "\n"))
             let controller = try XCTUnwrap(document.editorWindowController), pdf = workDir.appendingPathComponent("s53-\(i).pdf")
-            var ran = false
+            var ran = false, offered = true
             PrintPreviewController.runPrintOperation = { operation, _, completion in
                 operation.showsPrintPanel = false; operation.showsProgressPanel = false
-                change(operation.printInfo)
+                offered = operation.printPanel.options.contains(option)	// パネルにない項目は変えられない（C6 でなくした）
+                if offered { change(operation.printInfo) }
                 operation.printInfo.jobDisposition = .save; operation.printInfo.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = pdf
                 ran = operation.run(); completion(false)
             }
@@ -909,7 +918,7 @@ final class Round8ProbeTests: XCTestCase {
                     for c in 0..<page.numberOfCharacters { let b = page.characterBounds(at: c); if b.width > 0 { letters += 1; if b.maxX > box.maxX + 1 || b.minX < box.minX - 1 || b.minY < box.minY - 1 || b.maxY > box.maxY + 1 { cut += 1 } } }
                 }
             }
-            rec("S53 印刷面板里\(name)", "字都在纸里面", "打印=\(ran) 纸=\(Int(size.width))×\(Int(size.height)) 页数=\(pages) 字=\(letters) 在纸外面的字=\(cut)", ran && letters > 1000 ? cut == 0 && letters > 5500 : nil)
+            rec("S53 印刷面板里\(name)", "字都在纸里面", (offered ? "" : "面板里没有这一项。") + "打印=\(ran) 纸=\(Int(size.width))×\(Int(size.height)) 页数=\(pages) 字=\(letters) 在纸外面的字=\(cut)", ran && letters > 1000 ? cut == 0 && letters > 5500 : nil)
             if controller.printPreview != nil { controller.togglePrintPreview() }
             document.close(); documents.removeAll { $0 === document }
         }
@@ -987,9 +996,10 @@ final class Round8ProbeTests: XCTestCase {
         var quits = 0, wrong: [String] = [], bad: [String: String] = [:], stayed = 0, rounds = 0, count = 0
         LastWindowCheck.terminate = { quits += 1; if !docs().isEmpty { wrong.append(quiet.current) } }
         func front() -> EditorWindowController? { NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first { $0.window?.isVisible == true } }
-        func settle() {	// 手前の窓口がキーになる（テストの App は手前に来ないので自分で知らせる）
+        weak var key: EditorWindowController?
+        func settle() {	// 手前の窓口がキーになる（テストの App は手前に来ないので自分で知らせる。新しい窓口は、キーになる前から model のいちばん手前にいる：D40）
             spin(0.05)
-            if let c = front(), TabGroup.model.allByRecent.first != ObjectIdentifier(c) { TabGroup.windowBecameKey(c); spin(0.02) }
+            if let c = front(), key !== c || TabGroup.model.allByRecent.first != ObjectIdentifier(c) { key = c; TabGroup.windowBecameKey(c); spin(0.02) }
         }
         func problem() -> String? {
             let all = EditorWindowController.allControllers
@@ -1478,7 +1488,9 @@ final class Round8ProbeTests: XCTestCase {
         view.insertText("B", replacementRange: NSRange(location: NSNotFound, length: 0)); spin(0.3)
         let done = expectation(description: "save as"); document.save(to: workDir.appendingPathComponent("s202b.txt"), ofType: "public.plain-text", for: .saveAsOperation) { _ in done.fulfill() }
         wait(for: [done], timeout: 10); spin(1); state("名前を付けて保存后", false)
-        view.insertText("C", replacementRange: NSRange(location: NSNotFound, length: 0)); spin(0.3); _ = CommandTable.perform(30120, from: view); spin(1); state("すべて上書き保存后", false)
+        view.insertText("C", replacementRange: NSRange(location: NSNotFound, length: 0)); spin(0.3); _ = CommandTable.perform(30120, from: view); spin(1)
+        // この環境では保存されない（共用の文書管理が App のものではない）ことがある：そのときは testU39 で見る
+        if document.isDocumentEdited { rec("S202 すべて上書き保存后", "点=false", "这个环境里没有保存，看 testU39", nil) } else { state("すべて上書き保存后", false) }
     }
 
     /// S195（PROBE8_LOOKS）の背景画像に使う絵

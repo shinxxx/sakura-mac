@@ -1641,7 +1641,7 @@ Result Document::Undo(Position* pCaret)
 		ptCaret = pcOpe->m_ptCaretPos_PHY_Before;
 	}
 	d.modified = bIsModified;
-	if (pCaret) *pCaret = FromLogic(ptCaret);
+	if (pCaret) *pCaret = d.CaretPosition(ptCaret);
 	return Result::Ok;
 }
 
@@ -1672,7 +1672,7 @@ Result Document::Redo(Position* pCaret)
 		ptCaret = pcOpe->m_ptCaretPos_PHY_After;
 	}
 	d.modified = bIsModified;
-	if (pCaret) *pCaret = FromLogic(ptCaret);
+	if (pCaret) *pCaret = d.CaretPosition(ptCaret);
 	return Result::Ok;
 }
 

@@ -755,6 +755,7 @@ enum MacroHost {
             let current = settings.wrapMethod == .none ? 10240 : settings.wrapColumns
             if (10...10240).contains(n) {
                 view.changeLayout(progress: true) { document.setWrap(.settingWidth, columns: n) }	// 第 91 步：位置を保つ
+                view.preferredX = nil	// 同じ桁でも（原版は ChangeLayoutParam を呼び、m_nCaretPosX_Prev をキャレットの桁にする）
             }
             return .int(current)
         case Code.fileOpenDialog, Code.fileSaveDialog:
@@ -971,7 +972,7 @@ extension EditorTextView {
         collapseEmptyLayoutSelection()	// 第 8 次全面测试（C26）
         // 第 70 步（差異表 3）：矩形選択中は各行に最初の行を入れる（原版 Command_INSTEXT → Command_INDENT）
         if let box = boxRange {
-            indentBox(box, text: Self.firstLine(text), kind: .none)
+            insertFirstLine(of: text, into: box)
             return
         }
         // 第 74 步（第 73 步差異表 1）：行末より右のキャレット（フリーカーソル）では空白で埋めてから入れる
@@ -1028,7 +1029,7 @@ extension EditorTextView {
             target = EditorLayoutPosition(line: line, x: column)
         } else if line >= document.lineCount {
             target = EditorLayoutPosition(line: displayLineCount, x: 0)	// 文書より後ろは最後（GetAdjustCursorPos）
-        } else if option & 0x03 == 0x01, column > 0, document.lineLength(at: line) == 0, document.eol(ofLine: line) != .none,
+        } else if option & 0x03 == 0x01, !isBoxSelection, column > 0, document.lineLength(at: line) == 0, document.eol(ofLine: line) != .none,
                   (selectionAnchor ?? caret).line <= line {
             // 第 76 步：空行の 2 桁目以降を選択の終わりにすると、原版はロジック位置が改行の中（x > 0）になり
             // 行の命令（並べ替え・インデント等）がその空行も含める。Mac 版のキャレットは改行の中に置けないので次の行頭にする。
@@ -1039,46 +1040,26 @@ extension EditorTextView {
         }
         let move = { self.setCaretLayout(target) }
         if option & 0x02 != 0 {
-            // 矩形選択（通常選択からも矩形選択に変える）
-            if !isBoxSelection { beginBoxSelection(lock: false) }
-            beginBoxSelectAreaIfCleared()	// 第 83 步：原版 MoveCursorSelecting の BeginSelectArea
-            extendingSelection = true
-            move()
-            extendingSelection = false
-            changeBoxSelectionToCaret()	// 第 83 步：起点に戻ったら選択なし（原版 ChangeSelectAreaByCurrentCursor）
-        } else if option & 0x01 != 0 {
-            modifySelection(move)
+            // 矩形選択（通常選択からも矩形選択に変える。選択がなければ始める。原版 Command_BEGIN_BOXSELECT：ロックなし）
+            if validBoxRange == nil { beginBoxSelection(lock: false) }
+            extendBox(move)
         } else {
-            if hasSelection || isBoxSelection { clearSelection() }
-            move()
+            moveSelecting(option & 0x01 != 0, move)	// 矩形選択中の 1 は矩形を広げる（原版）
         }
         preferredX = nil	// 原版 m_nCaretPosX_Prev = キャレットの X
     }
 
     /// 行頭に移動（マクロの GoLineTop(lparam)。原版 Command_GOLINETOP：1 行頭だけ、4 選択して、8 改行単位）
     func macroGoLineTop(lparam: Int, select: Bool) {
-        let move = { self.goLineTop(lineTopOnly: lparam & 1 != 0, logical: lparam & 8 != 0) }
-        if (select || lparam & 4 != 0 || selectingLock) && isBoxSelection && boxSelection != nil {
-            extendBox(move)	// 第 80 步：矩形選択中は矩形を広げる（原版 MoveCursorSelecting：選択中なら ChangeSelectAreaByCurrentCursor）
-        } else if select || lparam & 4 != 0 || selectingLock {
-            modifySelection(move)
-        } else {
-            if hasSelection || isBoxSelection { clearSelection() }
-            move()
-        }
+        // [EOF] だけの行では何もしない（選択もそのまま。原版は選択を変える前に return する）
+        if lparam & 1 == 0, !row(caretLayout.line).isLayoutLine { return }
+        // 第 80 步：矩形選択中は矩形を広げる（原版 MoveCursorSelecting）
+        moveSelecting(select || lparam & 4 != 0 || selectingLock) { self.goLineTop(lineTopOnly: lparam & 1 != 0, logical: lparam & 8 != 0) }
     }
 
     /// 行末に移動（マクロの GoLineEnd(lparam)。原版 Command_GOLINEEND：4 選択して、8 改行単位）
     func macroGoLineEnd(lparam: Int, select: Bool) {
-        let move = { self.goLineEnd(logical: lparam & 8 != 0) }
-        if (select || lparam & 4 != 0 || selectingLock) && isBoxSelection && boxSelection != nil {
-            extendBox(move)	// 第 80 步：矩形選択中は矩形を広げる（原版 MoveCursorSelecting：選択中なら ChangeSelectAreaByCurrentCursor）
-        } else if select || lparam & 4 != 0 || selectingLock {
-            modifySelection(move)
-        } else {
-            if hasSelection || isBoxSelection { clearSelection() }
-            move()
-        }
+        moveSelecting(select || lparam & 4 != 0 || selectingLock) { self.goLineEnd(logical: lparam & 8 != 0) }
     }
 
     /// 第 80 步：キャレットを動かして矩形選択を広げる（矩形の終わりはキャレットのレイアウト位置）
@@ -1123,10 +1104,10 @@ extension EditorTextView {
         }
         if selectionAnchor != nil, !isBoxSelection, let anchor = selectionAnchorLayoutPosition {
             // 第 65 步：TAB インデント等の後の選択の終わりは文書の外のことがある（原版 1:1〜5:1）
-            if let selection, let to = macroSelectionEndBeyondText {
-                return (document.layoutPosition(of: selection.from), to)
-            }
             let c = caretLayout
+            if let selection, let to = macroSelectionEndBeyondText {
+                return (Self.same(selection.from, caret) ? c : anchor, to)
+            }
             let anchorFirst = anchor.line < c.line || (anchor.line == c.line && anchor.x <= c.x)
             return anchorFirst ? (anchor, c) : (c, anchor)
         }

@@ -72,8 +72,11 @@ void CDocOutline::MakeTopicList_cobol( CFuncInfoArr* pcFuncInfoArr )
 				){
 					break;
 				}
-				szLabel[k] = pLine[i];
-				++k;
+				// 長すぎるラベルは配列に入る所まで（これより長い行でバッファの外に書いていた）
+				if( k < int(std::size(szLabel)) - 1 ){
+					szLabel[k] = pLine[i];
+					++k;
+				}
 				++i;
 				if( pLine[i - 1] == LCHAR(' ') ){
 					for( ; i < nLineLen; ++i ){
@@ -108,7 +111,7 @@ void CDocOutline::MakeTopicList_cobol( CFuncInfoArr* pcFuncInfoArr )
 			*/
 
 			CLayoutPoint ptPos;
-			WCHAR	szWork[1024];
+			WCHAR	szWork[std::size(szDivision) + std::size(szLabel) + 2];	// "::" の分
 			m_pcDocRef->m_cLayoutMgr.LogicToLayout(
 				CLogicPoint(0, nLineCount),
 				&ptPos

@@ -1,6 +1,10 @@
 // ===== 第 8 次全面测试：suspects8・pinch8・effect8 共用的辅助函数 =====
 extension R6UITests {
-    var panes8: [XCUIElement] { app.textViews.matching(identifier: "editor").allElementsBoundByIndex }
+    /// 窗格，从上到下、从左到右（辅助功能里的顺序是后加的窗格在前面，所以按位置排）
+    var panes8: [XCUIElement] {
+        app.textViews.matching(identifier: "editor").allElementsBoundByIndex.map { ($0, $0.frame) }
+            .sorted { $0.1.minY != $1.1.minY ? $0.1.minY < $1.1.minY : $0.1.minX < $1.1.minX }.map(\.0)
+    }
     /// 标签栏打开、文件都开成同一个窗口的标签
     static let tabs8 = "Common/bDispTabWnd=1;Common/bDispTabWndMultiWin=0"
     /// 大纲停靠在左边
@@ -80,8 +84,15 @@ extension R6UITests {
         func take() -> [Img8] { (0..<3).compactMap { _ in usleep(330_000); return img8(e) } }
         let a = take(); action(); let b = take()
         var best: (count: Int, box: CGRect) = (Int.max, .zero)
-        for x in a { for y in b { let d = diff8(x, y); if d.count < best.count { best = d } } }
+        for x in a { for y in b { let d = diff8(x, y); if d.count < best.count { best = d; Self.before8 = x } } }
         return best
+    }
+    /// changed8 で比べた、前のほうの絵（差があったときに残す）
+    static var before8: Img8?
+    func keepBefore8(_ name: String) {
+        guard let i = Self.before8, i.w > 0, var px = Optional(i.px) else { return }
+        let cg = px.withUnsafeMutableBytes { raw in CGContext(data: raw.baseAddress, width: i.w, height: i.h, bitsPerComponent: 8, bytesPerRow: i.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage() }
+        if let cg { try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: Self.shotDir.appendingPathComponent(name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: " ", with: "_") + "-前.png")) }
     }
     /// 强制全部重画（看有没有残影）：再描画
     func redraw8() { _ = menu(["ウィンドウ", "再描画"]); usleep(400_000) }
@@ -136,7 +147,7 @@ extension R6UITests {
         w = page8(kind, page)
         let now = changes.map { ($0.0, $0.1, read8(w, $0.0)) }
         esc(); usleep(500_000)
-        let ok = now.allSatisfy { $0.1 == $0.2 || $0.1.trimmingCharacters(in: .whitespaces) == $0.2.trimmingCharacters(in: .whitespaces) }
+        let ok = now.allSatisfy { $0.1 == $0.2 || $0.1.trimmingCharacters(in: CharacterSet(charactersIn: " /")) == $0.2.trimmingCharacters(in: CharacterSet(charactersIn: " /")) }	// 文件夹的最后会加上「/」
         return rec("存住 \(page) \(name)", changes.map { "\($0.0)=\($0.1)" }.joined(separator: " "),
                    now.map { "\($0.0)=\($0.2)" }.joined(separator: " ") + (notes.isEmpty ? "" : " 备注：\(notes)"), ok)
     }
@@ -186,10 +197,15 @@ extension R6UITests {
         }
         return out
     }
-    /// 名前に name を含む窓口（タブ）を手前に（次のウィンドウ で回る。隠れた窓口は押せないので）
+    /// 名前に name を含む窓口（タブ）を手前に（「ウィンドウ」メニューの一覧から。「次のウィンドウ」は 1.0.2 から同じグループの中だけを回る）
     func front8(_ name: String) {
-        for _ in 0..<8 where !tabTitle8.contains(name) { _ = menu(["ウィンドウ", "次のウィンドウ"]); usleep(700_000) }
-        let e = app.windows.firstMatch.textViews["editor"].firstMatch; if e.exists, e.isHittable { e.click() }
+        if !tabTitle8.contains(name) {
+            let top = app.menuBars.menuBarItems["ウィンドウ"]; top.click()
+            let item = top.menuItems.matching(NSPredicate(format: "title CONTAINS %@", name)).firstMatch
+            if item.waitForExistence(timeout: 3) { item.click() } else { print("FRONT8 一覧に \(name) がない"); closeMenu(top) }; usleep(900_000)
+        }
+        // 「常に手前に表示」の窓口はいつも先頭に並ぶので、名前で探す
+        let named = app.windows.matching(NSPredicate(format: "title CONTAINS %@", name)).firstMatch, e = (named.exists ? named : app.windows.firstMatch).textViews["editor"].firstMatch; if e.exists, e.isHittable { e.click() }
     }
     /// ▼ の一覧に出る名前（並べ替えの設定どおり）
     func tabList8() -> [String] {

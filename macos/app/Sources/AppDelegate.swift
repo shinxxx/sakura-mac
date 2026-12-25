@@ -27,12 +27,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !ProfileManagerDialog.selectAtStartup(LaunchOptions.current) {
             exit(0)	// プロファイルマネージャの「閉じる」：起動しない
         }
+        // 第 8 次全面测试（D5）：続けて起動の途中で終わっていたら、設定を初期値にするか聞く
+        if UITesting.checksFailedStarts { StartGuard.begin(asks: !LaunchOptions.current.grepStdout) }
         // 核心库：建立共通设置，读入 sakura.ini（第 24 步）
         LaunchTrace.mark("core_begin")
         if !EditorCore.startup() {
             NSLog("Sakura core startup failed")
         }
         LaunchTrace.mark("core_end")
+        // 第 8 次全面测试（D4）：履歴・設定が変わったら、少しあとに書く
+        if UITesting.savesSettings { SettingsSaver.start() }
         // 排版的文字宽度用 Core Text 测，字体与绘制相同（第 27 步）
         EditorCore.useCoreTextMeasurement()
         // 核心库のエラーメッセージ（コード変換の失敗など）を NSAlert で（第 58 步）
@@ -68,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LaunchOptions.opensTestFile = UITesting.opensTestFile
         LaunchOptions.finishLaunching()
         LaunchTrace.mark("did_finish_end")
+        StartGuard.launched()
         // 性能测量（`-SakuraUITesting YES -SakuraPerfBench 场面`。PerfBench.swift）。普通启动时什么也不做
         PerfBench.startIfRequested()
     }
@@ -98,6 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // 原版在控制进程结束时写出 sakura.ini（导入了设置、重新启动之前不写出：核心库判断）
     func applicationWillTerminate(_ notification: Notification) {
+        SettingsSaver.stop()	// ここで全部書く
+        StartGuard.finished()
         if EditorCore.isStarted {
             DialogRectMemory.saveOpenDialogs()
             // 结束时还开着的文件也登记到「最近使ったファイル」（原版是每个窗口关闭时，第 31 步）

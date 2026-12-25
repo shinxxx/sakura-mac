@@ -255,6 +255,22 @@ TEST_F(MacReplaceStep87Test, InsertBeforeLastMatchKeepsLogicCaret)
 	EXPECT_EQ(L(7, 10), r.view.caret);
 }
 
+// 移動履歴に入る位置（第 8 次全面测试 の対照 r122.95。原版 Command_SEARCH_NEXT の AddCurrentLineToHistory）：
+// 探し始めた所（選択があればその始め）と、置き換えた文字の後ろ
+TEST_F(MacReplaceStep87Test, TellsWhereTheSearchesStarted)
+{
+	SetText(kBase);
+	const ReplaceLayoutResult r = m_doc->ReplaceNextLayout(u"abc", u"XY", Opt(0), Sel(1, 3, 1, 6), ClipboardKind::Normal);
+	EXPECT_EQ(SearchStatus::Found, r.status);
+	EXPECT_EQ((Position{ 0, 2 }), r.searchedFrom);
+	EXPECT_EQ(SearchStatus::Found, r.next);
+	EXPECT_EQ((Position{ 0, 6 }), r.searchedAgainFrom);
+	// 「前に挿入」では、一致した文字の後ろ
+	SetText(kBase);
+	const ReplaceLayoutResult b = m_doc->ReplaceNextLayout(u"abc", u"XY", Opt(0x100), Sel(1, 3, 1, 6), ClipboardKind::Normal);
+	EXPECT_EQ((Position{ 0, 9 }), b.searchedAgainFrom);
+}
+
 // 番号 13：幅 0 の選択の選択範囲置換は何も置換しない
 TEST_F(MacReplaceStep87Test, EmptySelectionReplacesNothing)
 {

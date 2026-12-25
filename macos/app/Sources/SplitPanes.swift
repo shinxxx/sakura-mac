@@ -540,16 +540,22 @@ extension EditorWindowController {
     private func apply(_ state: SplitState, _ plan: SplitState.Plan) {
         // 並べ直す前の表示位置（隠れたペインの visibleRect は空になり、大きさが変わったペインは位置が動くことがあるので先に覚える）
         let oldState = splitState
-        let origins = panes.map { $0.visibleRect.origin }
+        var origins = panes.map { $0.visibleRect.origin }
+        let columns = editorDocument.viewSettings.wrapColumns
+        // 並べる間と写す間は同期スクロールを止める（まだ並べていないペイン・隠れたペインのスクロールが、見えているペインを動かさないように。
+        // 前は「右端で折り返す」で左右に分割すると、新しいペインの位置 0 に同期して先頭へ飛んでいた。第 8 次全面测试 D1）
+        let wasSyncing = isSyncingScroll
+        isSyncingScroll = true
         splitState = state
         paneArea.arrange()
         paneArea.layoutSubtreeIfNeeded()
+        // 「右端で折り返す」で折り返しが変わった：行が変わったので、前の位置（点）ではなく、並べ直した所（論理の位置を保ってある）
+        if editorDocument.viewSettings.wrapColumns != columns {
+            origins = panes.map { $0.enclosingScrollView?.contentView.bounds.origin ?? .zero }
+        }
         for (index, pane) in panes.enumerated() where oldState.isVisible(index) && state.isVisible(index) {
             if pane.visibleRect.origin != origins[index] { pane.scroll(origins[index]) }
         }
-        // 写す間は同期スクロールを止める（隠れたペインのスクロールが見えているペインを動かさないように）
-        let wasSyncing = isSyncingScroll
-        isSyncingScroll = true
         for copy in plan.copies where copy.from < panes.count && copy.to < panes.count {
             panes[copy.from].copyViewStatus(to: panes[copy.to], origin: origins[copy.from])
         }
@@ -578,6 +584,7 @@ extension EditorWindowController {
         activePaneIndex = index
         splitState.activePane = index
         let view = panes[index]
+        editorDocument.setUndoCaret(view.caret)	// 次の編集を取り消した後の位置は、このペインのカーソル（第 8 次全面测试 D39）
         let shared = view.windowShared
         shared.findPanel?.view = view
         shared.replacePanel?.view = view

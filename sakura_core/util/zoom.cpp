@@ -130,6 +130,7 @@ bool GetZoomedValue( const ZoomSetting& zoomSetting, double nBaseValue, double n
 	const bool bZoomUp = (0 < nSteps);
 	const int nIndexMin = 0;
 	const int nIndexMax = (int)zoomSetting.m_vZoomFactors.size() - 1;
+	nSteps = std::clamp( nSteps, -(nIndexMax + 1), nIndexMax + 1 );	// 表より大きい段数は結果が同じ（足し算・符号の反転で int の範囲を超えないように）
 
 	const double nPosition = GetPositionInTable( zoomSetting.m_vZoomFactors, nCurrentZoom );
 	auto nCurrentIndex = (int)(bZoomUp ? std::floor( nPosition ) : std::ceil( nPosition ));

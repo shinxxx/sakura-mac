@@ -318,6 +318,9 @@ NS_SWIFT_NAME(EditorSearchResult)
 @property (readonly) BOOL canceled;
 //! 第 87 步：レイアウト位置での置換（replaceAllLayout・replaceNextLayout）の後の画面の状態
 @property (readonly) ECReplaceLayoutView layoutView;
+//! replaceNextLayout：検索を始めたキャレットの位置（1 回目と、置換した後の 2 回目。見つかったときに移動履歴に入れる）
+@property (readonly) ECPosition searchedFrom;
+@property (readonly) ECPosition searchedAgainFrom;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -765,6 +768,11 @@ NS_SWIFT_NAME(EditorCore)
 @property (class, readonly) NSInteger commonSettingsGeneration;
 //! 现在的设置写进 sakura.ini。导入设置以后、重新启动之前不写，返回 NO
 + (BOOL)saveSettings;
+/*!
+	sakura.ini に書く内容（最近使ったファイル・検索・Grep などの履歴と、共通設定・タイプ別設定）が変わったときに呼ばれる block
+	（第 8 次全面测试 D4。App は少しあとに +saveSettings で書く）。変えたスレッドから呼ぶ。nil（既定）のときは何もしない
+*/
++ (void)setSettingsChangeHandler:(nullable void (^)(void))handler NS_SWIFT_NAME(setSettingsChangeHandler(_:));
 //! タイプ別設定的一览（第 40 步。顺序与 Types(0)、Types(1)… 相同）
 @property (class, readonly, copy) NSArray<ECTypeSetting *> *typeSettings;
 //! タイプ別設定一覧（第 40 步，原版 CDlgTypeList）：最大个数、追加、複製、削除、↑↓、初期化

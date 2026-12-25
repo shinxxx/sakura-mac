@@ -76,7 +76,7 @@
   {"id": "IDC_LIST_FAVORITE_CMD", "kind": "listview", "frame": [25, 127, 243, 79], "text": "List1"},
   {"id": "IDC_LIST_FAVORITE_CUR_DIR", "kind": "listview", "frame": [25, 127, 243, 79], "text": "List1"},
   {"id": "IDC_BUTTON_ADD_FAVORITE", "kind": "button", "frame": [5, 237, 50, 14], "text": "追加(I)"},
-  {"id": "IDC_STATIC_BUTTONS", "kind": "label", "frame": [65, 237, 45, 14], "text": " 履歴の削除：", "flags": ["center"]},
+  {"id": "IDC_STATIC_BUTTONS", "kind": "label", "frame": [65, 237, 45, 14], "text": " 履歴の削除：", "flags": ["vcenter"]},
   {"id": "IDC_BUTTON_CLEAR", "kind": "button", "frame": [111, 237, 50, 14], "text": "すべて(A)..."},
   {"id": "IDC_BUTTON_DELETE_NOFAVORATE", "kind": "button", "frame": [163, 237, 75, 14], "text": "お気に入り以外(F)..."},
   {"id": "IDC_BUTTON_DELETE_NOTFOUND", "kind": "button", "frame": [241, 237, 72, 14], "text": "存在しない項目(N)..."},

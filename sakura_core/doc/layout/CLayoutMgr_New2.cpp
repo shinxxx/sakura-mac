@@ -55,6 +55,18 @@ void CLayoutMgr::ReplaceData_CLayoutMgr(
 	CLogicPoint ptTo;
 	LayoutToLogic( pArg->sDelRange.GetFrom(), &ptFrom );
 	LayoutToLogic( pArg->sDelRange.GetTo(), &ptTo );
+#if !defined(_WIN32)
+	// Mac 版：文字の途中（正字と異体字セレクタの間）と、行頭に単独である異体字セレクタの前は、レイアウト位置を通すとその後ろへ動く。
+	// 動いた位置で置換すると、取り消しのときにセレクタまで消えるので、行の文字の範囲ではもとの論理位置を使う
+	if( pArg->pLogicRange ){
+		const auto exact = [this]( const CLogicPoint& ptLogic, CLogicPoint* pt ){
+			const CDocLine* pDocLine = m_pcDocLineMgr->GetLine( ptLogic.GetY2() );
+			if( pDocLine && ptLogic.GetX2() <= pDocLine->GetLengthWithoutEOL() ) *pt = ptLogic;
+		};
+		exact( pArg->pLogicRange->GetFrom(), &ptFrom );
+		exact( pArg->pLogicRange->GetTo(), &ptTo );
+	}
+#endif
 
 	/* 指定範囲のデータを置換(削除 & データを挿入)
 	  Fromを含む位置からToの直前を含むデータを削除する
@@ -151,4 +163,7 @@ void CLayoutMgr::ReplaceData_CLayoutMgr(
 
 	//2007.10.18 kobake LayoutReplaceArg::ptLayoutNewはここで算出するのが正しい
 	LogicToLayout(DLRArg.ptNewPos, &pArg->ptLayoutNew); // 挿入された部分の次の位置
+#if !defined(_WIN32)
+	pArg->ptLogicNew = DLRArg.ptNewPos;
+#endif
 }

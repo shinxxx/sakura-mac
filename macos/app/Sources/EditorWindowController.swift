@@ -51,6 +51,8 @@ final class EditorWindowController: NSWindowController {
     var barsNeedUpdate = false
     /// 性能第 4 步：少し後でまとめて新しくする列（pendingBars）に並んでいる
     var barsQueued = false
+    /// 中身が変わったのに、まだ窓口の更新が来ていない（windowBarsAreStale。第 8 次全面测试 D37）
+    var barsStale = false
 
     init(document: EditorDocument) {
         editorDocument = document
@@ -148,6 +150,7 @@ final class EditorWindowController: NSWindowController {
     override func showWindow(_ sender: Any?) {
         let firstShow = window?.isVisible == false && !didShowOnce
         didShowOnce = true
+        if firstShow { TabGroup.windowCreated(self) }
         super.showWindow(sender)
         if firstShow, WindowSizeMemory.opensMaximized() {
             maximizeWindow()

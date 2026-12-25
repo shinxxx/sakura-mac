@@ -12,3 +12,4 @@
 - Mac 版：`Step64DumpTests.testMacros`（`SAKURA_STEP64_DUMP=1`）と同じ仕組み。マクロの中の `%SEP%` は `/` にしておく。
 - 結果は `compare_typing.py`・`compare_jump.py`・`compare_backup.py <windows の macros/> <mac の macros/>` で比べる。
   Mac 版のタグジャンプは文書を開くのを待つ必要があるので、`macos/tools/full-retest/probes/app/jumprun.swift` で動かす。
+- 打鍵の Windows 版の結果は `windows-reference/typing.tar.xz` に保存してある。使い方は `../compare-random/README.md` の「命令を直したあとの対照」。

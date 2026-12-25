@@ -43,6 +43,8 @@ extension EditorTextView {
             guard setClipboard(document.boxText(box), column: true) else { return }	// 矩形は各行 CRLF（改行コードの指定は効かない）
         } else if let selection {
             guard setClipboard(document.copyText(in: selection, addEolAtWrap: addEolAtWrap, newEol: newEol, quote: nil, lineNumber: false)) else { return }
+        } else if macroIsTextSelected != 0 {
+            guard setClipboard("") else { return }	// 文字のない選択（D20。copy(_:) と同じ）
         } else {
             // 非選択時は、カーソル行をコピーする（CopyCurLine）
             guard settings.copyWithoutSelection else { return }	// 何もしない（音も鳴らさない）
@@ -51,7 +53,10 @@ extension EditorTextView {
         }
         // 選択範囲の後片付け
         selectingLock = false
-        if settings.clearSelectionAfterCopy && (hasSelection || validBoxRange != nil) { clearSelection() }
+        if settings.clearSelectionAfterCopy && macroIsTextSelected != 0 {
+            clearSelection()
+            preferredX = nil	// 原版 DisableSelectArea（D20）
+        }
     }
 
     // MARK: - 選択範囲内全行コピー・引用符付き・行番号付き
@@ -89,8 +94,8 @@ extension EditorTextView {
     /// 原版 CEditView::CopySelectedAllLines：选择扩大到所有行的整行，复制
     func copySelectedAllLines(quote: String?, lineNumber: Bool) {
         guard !hasMarkedText(), let ends = selectionLayoutEnds else { return }	// テキストが選択されているか
-        // 矩形の上下は行（原版 m_sSelect の y）
-        var from = ends.from, to = ends.to
+        // 矩形の上下は行（原版 m_sSelect の y）。普通の選択は、行末より右から始まるときもその行から
+        var from = selectionLayoutRange?.from ?? ends.from, to = selectionLayoutRange?.to ?? ends.to
         if ends.box {
             from = EditorLayoutPosition(line: min(ends.from.line, ends.to.line), x: from.x)
             to = EditorLayoutPosition(line: max(ends.from.line, ends.to.line), x: to.x)
@@ -141,10 +146,13 @@ extension EditorTextView {
 
     /// HTML（原版 SetHtmlText）と文字（SetText）
     static func setHtmlClipboard(_ html: String, on pasteboard: NSPasteboard) -> Bool {
-        let data = Data(htmlDocument(fragment: html).utf8)
-        return writeClipboard(types: [htmlType, .string], size: data.count + html.utf8.count, on: pasteboard) { board in
-            let ok = board.setData(data, forType: htmlType)
-            return board.setString(html, forType: .string) && ok
+        let data = Data(htmlDocument(fragment: html).utf8), contents = pasteboardContents(html)
+        return writeClipboard(types: [htmlType, .string] + (contents.raw == nil ? [] : [rawTextType]), size: data.count + html.utf8.count,
+                              on: pasteboard) { board in
+            var ok = board.setData(data, forType: htmlType)
+            ok = board.setString(contents.text, forType: .string) && ok
+            if let raw = contents.raw { ok = board.setData(raw, forType: rawTextType) && ok }
+            return ok
         }
     }
 

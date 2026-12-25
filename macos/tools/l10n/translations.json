@@ -486,5 +486,25 @@
   "改行単位の行番号(W)": {
     "en": "Logical line numbers(W)",
     "zh": "换行单位的行号(W)"
+  },
+  "フォルダーを読む許可がないので、Grep をしないで終わりました。": {
+    "en": "Sakura Note does not have permission to read the folder, so it quit without running Grep.",
+    "zh": "没有读取文件夹的权限，没有执行 Grep 就结束了。"
+  },
+  "Sakura Note が続けて起動の途中で終了しました。設定を初期設定に戻して起動しますか?": {
+    "en": "Sakura Note quit unexpectedly the last few times it was opened. Do you want to open it with the default settings?",
+    "zh": "Sakura Note 连续几次在启动途中结束。要恢复默认设置后启动吗？"
+  },
+  "設定ファイルが壊れている可能性があります。初期設定に戻すと起動できることがあります。\n\n現在の設定ファイルは消さずに、次の名前で残します。\n%@": {
+    "en": "The settings file may be damaged. Restoring the default settings may solve the problem.\n\nYour current settings file will not be deleted. It will be kept under this name:\n%@",
+    "zh": "设置文件可能已损坏。恢复默认设置后也许就能启动。\n\n当前的设置文件不会删除，将以下面的名字保留。\n%@"
+  },
+  "初期設定に戻して起動": {
+    "en": "Open with Default Settings",
+    "zh": "恢复默认设置后启动"
+  },
+  "そのまま起動": {
+    "en": "Open Normally",
+    "zh": "照常启动"
   }
 }

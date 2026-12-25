@@ -18,6 +18,8 @@
 | 核心库的全部单元测试，检查内存・线程 | `./core.sh tests asan`、`./core.sh tests tsan` |
 | 用正式版的编译方式跑 App 的单元测试 | `./bundle.sh make release` → `./bundle.sh run release`（只跑一部分时后面写类名） |
 | 有没有在别的线程里碰画面的部件 | `MTC=1 ./bundle.sh run release` |
+| 用检查内存・线程的编译方式跑 App 的单元测试 | `./bundle.sh make asan` → `RELRUN_PARTS=4 ./bundle.sh run asan`（`tsan` 也一样）。找到问题时不会停，记录里找「AddressSanitizer」「ThreadSanitizer」 |
+| 旁边一直开着别的窗口时，单元测试还通过吗 | `RELRUN_EXTRA=2 ./bundle.sh run debug`。测试忘了关的窗口会自动关掉并写进记录（`RELRUN_KEEP=1` 时不关，只写） |
 | 静态检查 | `./core.sh analyze` |
 | 读闪退记录 | `python3 crash-report.py "Sakura Note" 5` |
 
@@ -34,6 +36,7 @@
 | `fontdark` | 深色模式时 macOS 自己的面板是不是也变深 |
 | `quotes` | macOS 的自动替换（引号・拼写等）在哪些输入框里开着 |
 | `dnd` | 拖动选中的文字，和自己算出来的答案比较 |
+| `panes [字号 …]` | 分割・改窗口大小以后，每个画面是不是都从整行开始显示。`PROBE8_HEIGHTS=1`：窗口高度从 260 到 700 点一点一点试；`PROBE8_OTHERS=2`：旁边开着 2 个窗口；最后加 `-AppleShowScrollBars Always`：滚动条一直显示 |
 | `dropf`・`dropg` | 放下文件・文件夹，放到 Grep 的「フォルダー」栏 |
 | `moved`・`moved2` | 编辑途中文件被改名・移动・删除・换掉。`INPLACE=1`：把文件开进空的窗口（S278）；`READD=1`：开完以后向 macOS 重新登记一次；`ONLY=ABCH`：只跑这几种 |
 | `ntabs` | macOS 自带的标签（全屏时打开第 2 个文件会用到）：切换・分割・预览・改大小・一个一个关 |
@@ -89,4 +92,5 @@
 - 环境变量 `DYLD_*` 经过 `nice`・`taskpolicy` 就没有了。用到画面部件的程序用 `taskpolicy -b` 会慢 10 倍以上，所以用 `nice`。
 - 有的闪退只在正式版的编译方式里出现（第 8 次的 S183・S240）。`run-tests.sh` 是 Debug 版，所以也要跑 `core.sh` 的 `-rel` 和 `bundle.sh … release`。
 - 检查线程的版本在结束时可能会 abort，不算测试失败。
+- **同一个小程序不要同时跑两个，里面有改字体的操作时**：字体的设定按程序的编号（Bundle ID）保存，两个一起跑会互相改字号（12 月 26 日，因此误以为分割画面的修正没有起作用）。`bundle.sh` 已经让每个版本、每一份用不同的编号，可以同时跑。
 - macOS 有时把一样的闪退合成一份记录（记录的份数不等于闪退的次数）。

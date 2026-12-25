@@ -24,11 +24,14 @@
 #include "env/CDataProfile.h"
 #include "util/file.h"
 
+#include <algorithm>
+#include <chrono>
 #include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <string>
 
 #include <sys/resource.h>
@@ -978,4 +981,792 @@ TEST_F(MacRetest8Test, PrintLayoutIsNotUsedAfterTheDocumentChanged)
 	ASSERT_EQ(Result::Ok, doc->Open(path.u16string()));
 	EXPECT_TRUE(layout->IsStale());
 	EXPECT_TRUE(layout->GetPage(pages - 1, view).runs.empty());
+}
+
+// ---------------------------------------------------------------------------
+// 第 4 批：ふだんは起きない異常終了（A9〜A13・A15）
+// ---------------------------------------------------------------------------
+
+namespace {
+
+//! アウトライン解析の結果の名前
+std::vector<Text> OutlineNames(Document& doc, OutlineType type)
+{
+	std::vector<Text> names;
+	for (const auto& item : doc.AnalyzeOutline(type).items) names.push_back(item.name);
+	return names;
+}
+
+} // namespace
+
+// A9：7 桁目より右がとても長い行（ラベルの入れ物は 1024 字）
+TEST_F(MacRetest8Test, CobolOutlineWithLongLabel)
+{
+	for (int length : { 80, 900, 1000, 1010, 1015, 1020, 1022, 1023, 1024, 1025, 1100, 5000, 100000 }) {
+		SCOPED_TRACE(length);
+		auto doc = New(u"000100 IDENTIFICATION DIVISION.\r\n000200 " + Text(size_t(length), u'A') + u".\r\n000300 MAIN-RTN.\r\n");
+		const auto names = OutlineNames(*doc, OutlineType::Cobol);
+		ASSERT_EQ(2u, names.size());
+		EXPECT_TRUE(names[0].ends_with(u"::" + Text(size_t(std::min(length, 1023)), u'A'))) << names[0].size();
+		EXPECT_TRUE(names[1].ends_with(u"::MAIN-RTN"));
+	}
+	// 「DIVISION」の付いた長い行の後（部の名前も長い）
+	auto doc = New(u"000100 " + Text(1000, u'B') + u" DIVISION.\r\n000200 " + Text(1020, u'A') + u".\r\n");
+	const auto names = OutlineNames(*doc, OutlineType::Cobol);
+	ASSERT_EQ(1u, names.size());
+	EXPECT_TRUE(names[0].ends_with(u"::" + Text(1020, u'A')));
+}
+
+// A10：空の文書をどの文字コードでも保存できる（UTF-7 だけ落ちていた）
+TEST_F(MacRetest8Test, EmptyDocumentCanBeSavedInEveryEncoding)
+{
+	for (const Encoding code : { encoding::SJIS, encoding::JIS, encoding::EUC, encoding::UTF16LE, encoding::UTF8, encoding::UTF7,
+								 encoding::UTF16BE, encoding::CESU8, encoding::Latin1, encoding::UTF32LE, encoding::UTF32BE, 936, 1252, 65000 }) {
+		SCOPED_TRACE(code);
+		auto doc = Document::Create();
+		const auto path = m_dir / "empty.txt";
+		SaveOptions options;
+		options.encoding = code;
+		options.bom = false;
+		EXPECT_EQ(Result::Ok, doc->SaveAs(path.u16string(), options));
+		EXPECT_EQ("", ReadBytes(path));
+	}
+	// UTF-7：そのまま書ける字だけ、「+」、日本語で終わる文書
+	const std::pair<Text, std::string> samples[] = { { u"abc", "abc" }, { u"a+", "a+-" }, { u"+", "+-" }, { u"あ", "+MEI-" }, { u"aあb", "a+MEI-b" }, { u"a\r\n", "a\r\n" } };
+	for (const auto& [text, bytes] : samples) {
+		auto doc = New(text);
+		const auto path = m_dir / "utf7.txt";
+		SaveOptions options;
+		options.encoding = encoding::UTF7;
+		options.bom = false;
+		EXPECT_EQ(Result::Ok, doc->SaveAs(path.u16string(), options));
+		EXPECT_EQ(bytes, ReadBytes(path));
+	}
+}
+
+// A11：255 字の入れ物の最後に、2 つ分の字（emoji）が来る
+TEST_F(MacRetest8Test, VisualBasicOutlineWithEmojiAtTheLimit)
+{
+	for (int length = 250; length <= 258; ++length) {
+		SCOPED_TRACE(length);
+		const Text name(size_t(length), u'a');
+		auto doc = New(u"Sub " + name + u"😀()\r\nEnd Sub\r\n" + name + u"😀 = 1\r\n? " + Text(size_t(length), u'?') + u"😀\r\nSub b()\r\nEnd Sub\r\n");
+		const auto names = OutlineNames(*doc, OutlineType::VisualBasic);
+		ASSERT_FALSE(names.empty());
+		EXPECT_EQ(0u, names.back().find(u"b")) << "後ろの関数は出る";
+		if (length + 2 <= 255) {
+			EXPECT_EQ(2u, names.size());
+			EXPECT_EQ(0u, names[0].find(name + u"😀"));
+		}
+	}
+}
+
+// A12：キーコードがおかしい「キー割り当て」ファイル
+TEST_F(MacRetest8Test, ImportKeyBindWithBrokenKeyCodes)
+{
+	constexpr FunctionCode selectAll = 31301;
+	(void)selectAll;
+	auto editor = CommandSettingsEditor::Create();
+	ASSERT_TRUE(editor);
+	const auto good = m_dir / "good.key";
+	Text message;
+	ASSERT_TRUE(editor->ExportKeyBind(good.u16string(), message));
+	const std::string original = ReadBytes(good);
+	ASSERT_NE(std::string::npos, original.find("KeyBind[020]="));
+	for (const char* code : { "7fff", "0100", "0101", "ffff", "8000", "00ff" }) {
+		for (int first : { 12, 60 }) {
+			SCOPED_TRACE(std::string(code) + " " + std::to_string(first));
+			std::string text = original;
+			for (int i = first; i < 200; ++i) {
+				char key[32];
+				std::snprintf(key, sizeof key, "KeyBind[%03d]=", i);
+				const auto at = text.find(key);
+				if (at == std::string::npos) break;
+				text.replace(at + std::strlen(key), 4, code);
+			}
+			const auto broken = File("broken.key", text);
+			auto other = CommandSettingsEditor::Create();
+			const int before = other->KeyCount();
+			EXPECT_NO_THROW((void)other->ImportKeyBind(broken.u16string(), message));
+			EXPECT_LE(before, other->KeyCount());
+			for (int i = 0; i < other->KeyCount(); ++i) {
+				EXPECT_FALSE(other->KeyName(i).empty());
+				(void)other->KeyFunction(i, 0);
+			}
+		}
+	}
+	// 前の版の形式（KeyBind Ver3 より前の「Count=」の形式）でも同じ
+	std::string old = "SakuraKeyBind_Ver2\r\nCount=100\r\n";
+	for (int i = 0; i < 100; ++i) {
+		char line[100];
+		std::snprintf(line, sizeof line, "KeyBind[%03d]=%04x,0,0,0,0,0,0,0,0,K%d\r\n", i, 0x4000 + i * 37, i);
+		old += line;
+	}
+	auto other = CommandSettingsEditor::Create();
+	const int before = other->KeyCount();
+	EXPECT_NO_THROW((void)other->ImportKeyBind(File("old.key", old).u16string(), message));
+	EXPECT_EQ(before, other->KeyCount()) << "おかしいキーは足さない";
+	// キーの数（KEYBIND_COUNT）が表より大きく、KeyBind[000] がない：表の後ろを読まずに、形式の誤りとして知らせる
+	for (const char* count : { "101", "102", "100000", "2147483647", "-1" }) {
+		SCOPED_TRACE(count);
+		const auto at = original.find("KEYBIND_COUNT=");
+		ASSERT_NE(std::string::npos, at);
+		std::string text = original.substr(0, original.find("KeyBind[000]="));
+		text.replace(at, text.find("\r\n", at) - at, std::string("KEYBIND_COUNT=") + count);
+		message.clear();
+		EXPECT_FALSE(CommandSettingsEditor::Create()->ImportKeyBind(File("count.key", text).u16string(), message));
+		EXPECT_FALSE(message.empty());
+	}
+}
+
+// A13：数バイトのファイルを、指定した文字コードで開く
+TEST_F(MacRetest8Test, TinyFilesInEveryEncoding)
+{
+	for (const Encoding code : { encoding::AutoDetect, encoding::SJIS, encoding::JIS, encoding::EUC, encoding::UTF16LE, encoding::UTF8, encoding::UTF7,
+								 encoding::UTF16BE, encoding::CESU8, encoding::Latin1, encoding::UTF32LE, encoding::UTF32BE, 37, 930, 936, 1252, 20290 }) {
+		for (const std::string& bytes : { std::string(), std::string("a"), std::string("\n"), std::string("\0", 1), std::string("\xFF"), std::string("ab"), std::string("\r\n"),
+										  std::string("\xFF\xFE"), std::string("\xFE\xFF"), std::string("abc"), std::string("\0\0\0", 3), std::string("\xEF\xBB\xBF"),
+										  std::string("abcd"), std::string("\xFF\xFE\0\0", 4), std::string("a\0\0\0\n", 5), std::string("\x25"), std::string("a\x25") }) {
+			SCOPED_TRACE(std::to_string(code) + " " + std::to_string(bytes.size()));
+			const auto path = File("tiny.txt", bytes);
+			OpenOptions options;
+			options.encoding = code;
+			options.useHistory = false;
+			auto doc = Document::Create();
+			Result result = Result::Failed;
+			EXPECT_NO_THROW(result = doc->Open(path.u16string(), options));
+			EXPECT_TRUE(result == Result::Ok || result == Result::LostSome) << int(result);
+			EXPECT_LE(doc->GetText().size(), bytes.size() * 3) << "ファイルの外の字が入らない";
+		}
+	}
+}
+
+// A15・D10：空白だけの文・壊れた uuencode
+TEST_F(MacRetest8Test, UuDecodeBlankOrBrokenText)
+{
+	for (const auto& blank : { Text(u" "), Text(u"\r\n"), Text(u"\n\n"), Text(u"   \r\n  "), Text(u"\t"), Text(3000, u' '), Text(u"\r\n\r\n\r\n") }) {
+		for (int i = 0; i < 20; ++i) EXPECT_EQ(std::nullopt, UuDecode(blank));
+	}
+	// 「_」は 63 バイトのはずの行：足りない分は 0
+	Text broken = u"begin 644 a.txt\r\n";
+	for (int i = 0; i < 2000; ++i) broken += u"_\r\n";
+	broken += u"`\r\nend\r\n";
+	const auto result = UuDecode(broken);
+	ASSERT_TRUE(result);
+	EXPECT_EQ(std::string(2000 * 63, '\0'), result->data);
+	// 行末の空白が消された行（「!<P」の後ろは空白）は、いままでと同じに読める
+	const auto shortened = UuDecode(u"begin 644 a.txt\r\n!<P\r\n`\r\nend\r\n");
+	ASSERT_TRUE(shortened);
+	EXPECT_EQ("s", shortened->data);
+	// 正しいデータ
+	const auto good = UuDecode(u"begin 644 a.txt\r\n#0V%T\r\n`\r\nend\r\n");
+	ASSERT_TRUE(good);
+	EXPECT_EQ("Cat", good->data);
+}
+
+// ---------------------------------------------------------------------------
+// 第 4 批：D3・D5・D9・D11・D16・D22〜D26
+// ---------------------------------------------------------------------------
+
+// D3：変換できない「SMS GSM 7bit」の 5 つ（55000〜55004）は一覧に出さない。残りは全部書いて読み戻せる
+TEST_F(MacRetest8Test, EveryListedCodePageCanBeUsed)
+{
+	const auto choices = CodePageChoices();
+	EXPECT_LT(100u, choices.size());
+	for (const auto& choice : choices) {
+		SCOPED_TRACE(choice.code);
+		EXPECT_FALSE(55000 <= choice.code && choice.code <= 55004);
+		if (choice.code < 100) continue;	// CP_ACP など
+		auto doc = New(u"Abc 123\r\n");
+		const auto path = m_dir / "codepage.txt";
+		SaveOptions save;
+		save.encoding = choice.code;
+		save.bom = false;
+		ASSERT_EQ(Result::Ok, doc->SaveAs(path.u16string(), save));
+		OpenOptions open;
+		open.encoding = choice.code;
+		open.useHistory = false;
+		auto again = Document::Create();
+		ASSERT_EQ(Result::Ok, again->Open(path.u16string(), open));
+		EXPECT_EQ(u"Abc 123", again->GetLine(0).substr(0, 7));
+	}
+}
+
+namespace {
+
+/*!
+	設定を保存してから sakura.ini を書き換えて、もう一度起動する（壊れたファイルで起動したのと同じ）
+	@param changes 「節」「項目」「値」。項目がなければ節の先頭に足す
+*/
+struct IniChange { std::string section, key, value; };
+void RestartWithBrokenSettings(const std::vector<IniChange>& changes)
+{
+	ASSERT_TRUE(SaveSettings());
+	const fs::path ini(SettingsFilePath());
+	std::string text = ReadBytes(ini);
+	const std::string eol = text.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+	for (const auto& change : changes) {
+		const auto section = text.find(eol + "[" + change.section + "]" + eol);
+		ASSERT_NE(std::string::npos, section) << change.section;
+		const auto begin = section + eol.size() + change.section.size() + 2;	// "]" の直後
+		const auto end = std::min(text.find(eol + "[", begin), text.size());
+		const auto at = text.find(eol + change.key + "=", begin);
+		if (at == std::string::npos || end < at) {
+			text.insert(begin, eol + change.key + "=" + change.value);
+			continue;
+		}
+		const auto value = at + eol.size() + change.key.size() + 1;
+		text.replace(value, text.find(eol, value) - value, change.value);
+	}
+	Shutdown(false);
+	WriteBytes(ini, text);
+	ASSERT_TRUE(Startup());
+}
+
+//! sakura.ini の「節」の「項目」の値（なければ空）
+std::string SavedValue(const std::string& section, const std::string& key)
+{
+	const std::string text = ReadBytes(fs::path(SettingsFilePath()));
+	const auto begin = text.find("[" + section + "]");
+	if (begin == std::string::npos) return {};
+	const auto at = text.find("\n" + key + "=", begin);
+	if (at == std::string::npos || text.find("\n[", begin) < at) return {};
+	const auto value = at + key.size() + 2;
+	return text.substr(value, text.find_first_of("\r\n", value) - value);
+}
+
+std::vector<Text> KeywordsOf(int set)
+{
+	std::vector<Text> words;
+	for (const auto& word : KeywordSetEditor::Create()->Keywords(set)) words.push_back(word.text);
+	return words;
+}
+
+} // namespace
+
+// D5：強調キーワードの節が壊れている
+TEST_F(MacRetest8Test, BrokenKeywordSettings)
+{
+	RestartWithBrokenSettings({ { "KeyWords", "nKeyWordSetNum", "3" },
+								{ "KeyWords", "nKWN[00]", "50" }, { "KeyWords", "szKW[00]", "abc\tdef" },		// 最後の区切りがない
+								{ "KeyWords", "nKWN[01]", "3" }, { "KeyWords", "szKW[01]", std::string(3000, 'a') + "\tzzz\t" },	// 長すぎる語
+								{ "KeyWords", "nKWN[02]", "2" }, { "KeyWords", "szKW[02]", "one\ttwo\tthree\t" } });	// 数より多い
+	ASSERT_EQ(3u, KeywordSetNames().size());
+	EXPECT_EQ((std::vector<Text>{ u"abc", u"def" }), KeywordsOf(0));
+	EXPECT_EQ((std::vector<Text>{ Text(63, u'a'), u"zzz" }), KeywordsOf(1));
+	EXPECT_EQ((std::vector<Text>{ u"one", u"two" }), KeywordsOf(2));
+}
+
+TEST_F(MacRetest8Test, HugeNumbersInKeywordSettings)
+{
+	const auto started = std::chrono::steady_clock::now();
+	RestartWithBrokenSettings({ { "KeyWords", "nKeyWordSetNum", "2147483647" }, { "KeyWords", "nKWN[00]", "2147483647" },
+								{ "KeyWords", "nKWN[01]", "-5" }, { "KeyWords", "nCurrentKeyWordSetIdx", "99999" } });
+	EXPECT_GT(std::chrono::seconds(20), std::chrono::steady_clock::now() - started) << "ずっと終わらない";
+	EXPECT_LE(KeywordSetNames().size(), 100u);
+	auto editor = KeywordSetEditor::Create();
+	for (int i = 0; i < editor->SetCount(); ++i) {
+		(void)editor->Keywords(i);
+		(void)editor->FreeCount(i);
+	}
+	// 最初のセットの数がおかしくても、次のセットの番号はずれない（タイプ別設定は番号で選んでいる）
+	ASSERT_LE(3u, KeywordSetNames().size());
+	EXPECT_EQ(0u, KeywordsOf(0).size());
+	EXPECT_NE(0u, KeywordsOf(2).size());
+}
+
+// D5：タイプ別設定の強調キーワードの番号・フォントの大きさ、キー割り当て
+TEST_F(MacRetest8Test, BrokenTypeSettingsAndKeys)
+{
+	RestartWithBrokenSettings({ { "Types(2)", "nKeywordSelect3", "5000" }, { "Types(2)", "nKeywordSelect4", "-7" }, { "Types(2)", "nKeywordSelect5", "100" },
+								{ "Types(2)", "nKeywordSelect6", "2147483647" }, { "Types(2)", "nPointSize", "2147483647" }, { "Types(2)", "bUseTypeFont", "1" },
+								{ "Common", "nPointSize", "-2147483648" },
+								{ "KeyBind", "KeyBind[050]", "7fff,FileNew,0,0,0,0,0,0,0,X" }, { "KeyBind", "KeyBind[051]", "0100,FileNew,0,0,0,0,0,0,0,Y" } });
+	auto doc = Document::Create();
+	OpenOptions options;
+	options.useHistory = false;
+	ASSERT_EQ(Result::Ok, doc->Open(File("a.cpp", "int x = 10; // c\n").u16string(), options));
+	ASSERT_EQ(2, doc->GetFileInfo().typeIndex);
+	std::vector<SyntaxColorRun> runs;
+	EXPECT_NO_THROW(runs = doc->SyntaxColors(0));
+	ASSERT_FALSE(runs.empty());
+	EXPECT_EQ(int(ColorIndex::Keyword1), int(runs[0].color)) << "正しいセットの色は付く";
+	for (const auto& type : TypeSettings()) (void)type;
+	EXPECT_NO_THROW((void)KeyBindListText());
+	EXPECT_TRUE(SaveSettings()) << "書き出しもできる";
+}
+
+// D5：ありえない大きさのフォントは読まない（いまのフォントのまま）
+TEST_F(MacRetest8Test, BrokenFontSettings)
+{
+	ASSERT_TRUE(SaveSettings());
+	const std::string points = SavedValue("Font", "nPointSize"), font = SavedValue("Font", "lf");
+	ASSERT_NE("", points);
+	ASSERT_NE("", font);
+	for (const auto& broken : { IniChange{ "Font", "nPointSize", "2147483647" }, IniChange{ "Font", "nPointSize", "-2147483648" },
+								IniChange{ "Font", "lf", "-2147483648,0,0,0,400,0,0,0,128,0,0,0,49" }, IniChange{ "Font", "lf", "99999999,0,0,0,400,0,0,0,128,0,0,0,49" } }) {
+		SCOPED_TRACE(broken.key + "=" + broken.value);
+		RestartWithBrokenSettings({ broken });
+		ASSERT_TRUE(SaveSettings());
+		EXPECT_EQ(points, SavedValue("Font", "nPointSize"));
+		EXPECT_EQ(font, SavedValue("Font", "lf"));
+	}
+	// ふつうの大きさはそのまま読む
+	RestartWithBrokenSettings({ { "Font", "nPointSize", "720" } });
+	ASSERT_TRUE(SaveSettings());
+	EXPECT_EQ("720", SavedValue("Font", "nPointSize"));
+}
+
+// D9：「折り返さない」のとき、すべて置換（選択終点追加）で改行の後ろに足した字も最大幅に入る
+TEST_F(MacRetest8Test, WidthAfterReplacingAcrossLineEnds)
+{
+	struct Case { Text text, key, word; ReplaceTarget target; };
+	const Case cases[] = {
+		{ u"\r\nc", u"\\n", u"yy", ReplaceTarget::Selection },		// 「\r」だけが残って、その後ろに「yyc」の行ができる
+		{ u"\r\nc", u"\\r\\n", u"yyyyyyyyyyyyyyyy", ReplaceTarget::InsertAfter },
+		{ u"\r\ncccccccc\r\n", u"\\r\\n", u"yy", ReplaceTarget::InsertAfter },
+		{ u"\r\n\r\nb", u"^\\r\\n", u"yy", ReplaceTarget::InsertAfter },
+		{ u"a\r\nbbbb\r\nc", u"\\r\\n", u"xxxxxxxxxxxxxxxx", ReplaceTarget::InsertAfter },
+		{ u"aaaaaaaaaa\r\nbbbbbbbbbb\r\n", u"a\\r\\n", u"yyyyyyyyyy", ReplaceTarget::InsertAfter },
+		{ u"aaaaaaaaaa\r\nbbbbbbbbbb\r\n", u"\\r\\n", u"y\r\nzzzzzzzzzzzzzzz", ReplaceTarget::InsertAfter },
+		{ u"a\r\nbbbb\r\nc", u"^", u"xxxxxxxxxxxxxxxx", ReplaceTarget::InsertBefore },
+		{ u"a\r\nbbbb\r\nc", u"\\r\\n", u"xxxxxxxxxxxxxxxx", ReplaceTarget::Selection },
+		{ u"a\r\nbbbb\r\nc", u"\\r\\n", u"xxxxxxxxxxxxxxxx", ReplaceTarget::InsertBefore },
+	};
+	for (const auto& c : cases) for (const bool consecutive : { false, true }) {
+		SCOPED_TRACE(std::string(c.key.begin(), c.key.end()) + " " + std::to_string(int(c.target)) + " " + std::to_string(consecutive));
+		auto doc = New(c.text);
+		doc->SetWrap(WrapMethod::None, 80);
+		ReplaceOptions options;
+		options.search.regularExpression = true;
+		options.target = c.target;
+		options.consecutiveAll = consecutive;
+		EXPECT_EQ(SearchStatus::Found, doc->ReplaceAll(c.key, c.word, options, {}).status);
+		auto fresh = New(doc->GetText());
+		fresh->SetWrap(WrapMethod::None, 80);
+		EXPECT_EQ(fresh->LayoutWidth(), doc->LayoutWidth());
+		while (doc->CanUndo()) {
+			ASSERT_EQ(Result::Ok, doc->Undo());
+			auto undone = New(doc->GetText());
+			undone->SetWrap(WrapMethod::None, 80);
+			EXPECT_EQ(undone->LayoutWidth(), doc->LayoutWidth());
+			if (doc->GetText() == c.text) break;
+		}
+	}
+}
+
+// D11（S169）：行頭の空白の削除で、行の外まで読まない
+TEST_F(MacRetest8Test, TrimmingAVeryLongBlankStart)
+{
+	auto doc = New(Text(6'000'000, u' ') + u"a");
+	EXPECT_EQ(P(0, 1), doc->ConvertRange(Range{ P(0, 0), doc->EndPosition() }, 30280));
+	EXPECT_EQ(u"a", doc->GetText());
+}
+
+// D11（S175）：2014 年より前の「最近使ったファイル」のブックマーク（行番号,区切り）
+TEST_F(MacRetest8Test, OldStyleBookmarkLists)
+{
+	auto doc = New(Text(60, u'\n'));
+	const std::pair<Text, Text> samples[] = { { u"1, 3,7", u":0100030" }, { u"1,3,7,", u"" }, { u",,1,,3 ,7,,", u"" }, { u" 1 3 7 ", u"" }, { u"1,3,7,999999", u"" } };
+	doc->SetBookmarkList(samples[0].first);
+	const Text expected = doc->GetBookmarkList();
+	EXPECT_TRUE(doc->IsBookmarked(1) && doc->IsBookmarked(3) && doc->IsBookmarked(7));
+	for (const auto& sample : samples) {
+		doc->ResetBookmarks();
+		doc->SetBookmarkList(sample.first);
+		EXPECT_EQ(expected, doc->GetBookmarkList());
+	}
+	for (const auto& nothing : { Text(), Text(u","), Text(u",,,"), Text(u"   ") }) {
+		doc->ResetBookmarks();
+		EXPECT_NO_THROW(doc->SetBookmarkList(nothing));
+		EXPECT_EQ(u":0", doc->GetBookmarkList());
+	}
+}
+
+// D11（S176）：C++ の生文字列の区切りが 31 字以上
+TEST_F(MacRetest8Test, CppRawStringWithLongDelimiter)
+{
+	for (int length = 0; length <= 40; ++length) {
+		SCOPED_TRACE(length);
+		const Text tag(size_t(length), u'd');
+		auto doc = New(u"const char* s = R\"" + tag + u"(\r\nclass Inside {\r\n};\r\n)" + tag + u"\";\r\nclass After {\r\n};\r\n");
+		const auto names = OutlineNames(*doc, OutlineType::Cpp);
+		ASSERT_EQ(1u, names.size());
+		EXPECT_NE(Text::npos, names[0].find(u"After"));
+	}
+}
+
+// D11（S178）：行頭に異体字セレクターだけがあるとき、0 文字の一致の置換を取り消しても消えない
+TEST_F(MacRetest8Test, LoneVariationSelectorSurvivesUndo)
+{
+	const Text selector = u"\U000E0100";
+	for (const auto& text : { u"葛\r\n" + selector + u"城\r\n", selector + u"\r\nx", selector, u"a\r\n" + selector + selector + u"b", u"葛" + selector + u"城" }) {
+		for (const Text& key : { Text(u".*"), Text(u"x*"), Text(u"a|"), Text(u"^") }) {
+			for (const auto target : { ReplaceTarget::Selection, ReplaceTarget::InsertBefore, ReplaceTarget::InsertAfter }) {
+				SCOPED_TRACE(std::string(key.begin(), key.end()) + " " + std::to_string(int(target)) + " " + std::to_string(text.size()));
+				auto doc = New(text);
+				ReplaceOptions options;
+				options.search.regularExpression = true;
+				options.target = target;
+				doc->ReplaceAll(key, u"Q", options, {});
+				const Text replaced = doc->GetText();
+				if (replaced == text) continue;
+				ASSERT_EQ(Result::Ok, doc->Undo());
+				EXPECT_EQ(text, doc->GetText());
+				ASSERT_EQ(Result::Ok, doc->Redo());
+				EXPECT_EQ(replaced, doc->GetText());
+			}
+		}
+	}
+}
+
+// ふつうの編集では、範囲の端が文字の途中（正字と異体字セレクタの間・サロゲートペアの間）なら、その文字の後ろにそろえる（原版：
+// レイアウト位置を通すので必ずそうなる）。取り消し・やり直しは記録した位置をそのまま使う（D11）
+TEST_F(MacRetest8Test, EditsTakeWholeCharacters)
+{
+	const Text ivs = u"葛\U000E0100", emoji = u"\U0001F600";
+	const auto check = [&](const Text& text, const std::function<void(Document&)>& edit, const Text& want) {
+		SCOPED_TRACE(fs::path(text).string());
+		auto doc = New(text);
+		edit(*doc);
+		EXPECT_EQ(want, doc->GetText());
+		if (want == text) return;
+		ASSERT_EQ(Result::Ok, doc->Undo());
+		EXPECT_EQ(text, doc->GetText()) << "元に戻す";
+		ASSERT_EQ(Result::Ok, doc->Redo());
+		EXPECT_EQ(want, doc->GetText()) << "やり直し";
+	};
+	const auto replaceAll = [](const Text& key, const Text& with, bool regex, ReplaceTarget target = ReplaceTarget::Selection) {
+		return [=](Document& doc) {
+			ReplaceOptions options;
+			options.search.regularExpression = regex;
+			options.target = target;
+			EXPECT_LT(0, doc.ReplaceAll(key, with, options, {}).count);
+		};
+	};
+	const auto replace = [](Range range, const Text& with) { return [=](Document& doc) { EXPECT_EQ(Result::Ok, doc.Replace(range, with)); }; };
+	// すべて置換：正字だけに一致しても、異体字セレクタを残さない・切り離さない
+	check(ivs + u"城市\r\nx", replaceAll(u"葛", u"カ", false), u"カ城市\r\nx");
+	check(ivs + u"城市\r\nx", replaceAll(u"葛", u"（かつら）", false, ReplaceTarget::InsertAfter), ivs + u"（かつら）城市\r\nx");
+	check(ivs + u"城市\r\nx", replaceAll(u"葛", u"大", false, ReplaceTarget::InsertBefore), u"大" + ivs + u"城市\r\nx");
+	// 速い進め方（一致が多いとき）でも同じ
+	Text many, manyWant;
+	for (int i = 0; i < 300; ++i) many += ivs + u"城\r\n", manyWant += u"カ城\r\n";
+	check(many, replaceAll(u"葛", u"カ", false), manyWant);
+	// セレクタだけを探して消すのはそのまま
+	check(ivs + u"城" + ivs, replaceAll(u"\\x{E0100}", u"", true), u"葛城葛");
+	// 範囲の指定（検索の結果・移動履歴の位置からの入力・Delete・Backspace）
+	check(u"a" + ivs + u"b", replace(Range{ P(0, 1), P(0, 2) }, u"x"), u"axb");
+	check(u"a" + ivs + u"b", replace(Range{ P(0, 2), P(0, 2) }, u"x"), u"a" + ivs + u"xb");
+	check(emoji + emoji, replace(Range{ P(0, 1), P(0, 1) }, u"x"), emoji + u"x" + emoji);
+	check(emoji + emoji, replace(Range{ P(0, 0), P(0, 1) }, u""), emoji);
+	check(emoji + emoji, replace(Range{ P(0, 1), P(0, 2) }, u""), emoji + emoji);
+	check(emoji + emoji, replace(Range{ P(0, 1), P(0, 3) }, u"x"), emoji + u"x");
+	check(u"か\u3099き", replace(Range{ P(0, 0), P(0, 1) }, u"x"), u"x\u3099き");
+}
+
+// D16：Windows では使えない字（? * : | < > "）の入った名前のファイルにも、Grep の結果から跳べる
+TEST_F(MacRetest8Test, TagJumpToNamesThatWindowsForbids)
+{
+	for (const char16_t* name : { u"メモ?.txt", u"a*b.txt", u"a:b.txt", u"a|b.txt", u"<a>.txt", u"a\"b.txt", u"what? why* (1).txt", u"2026:12:25.log", u"普通.txt", u"a (2,3) b.txt" }) {
+		const auto path = File(fs::path(name), "x\ny\nz\n");
+		const Text full = path.u16string();
+		SCOPED_TRACE(path.string());
+		struct Line { Text text; int line, column; };
+		for (const auto& line : { Line{ full + u"(2,3)  [UTF-8]: y", 2, 3 }, Line{ full + u"(2,3): y", 2, 3 }, Line{ full + u"(2): y", 2, 0 } }) {
+			auto doc = New(line.text + u"\r\n");
+			const auto target = FindTagJump(*doc, 0);
+			ASSERT_TRUE(target) << std::string(line.text.begin(), line.text.end());
+			EXPECT_EQ(full, target->path);
+			EXPECT_EQ(line.line, target->line);
+			EXPECT_EQ(line.column, target->column);
+		}
+	}
+	// コンパイラーのメッセージ（パス:行:桁）はいままでどおり
+	const auto path = File("main.c", "x\n");
+	for (const Text& tail : { Text(u":12:5: error: x"), Text(u":12: warning"), Text(u" 12: x"), Text(u"") }) {
+		auto doc = New(path.u16string() + tail + u"\r\n");
+		const auto target = FindTagJump(*doc, 0);
+		ASSERT_TRUE(target);
+		EXPECT_EQ(Text(path.u16string()), target->path);
+		if (tail.starts_with(u":12")) EXPECT_EQ(12, target->line);
+	}
+	// ないファイルは見つからない
+	auto doc = New(Text((m_dir / "none?.txt").u16string()) + u"(1,1): x\r\n");
+	EXPECT_FALSE(FindTagJump(*doc, 0));
+}
+
+// D16：1 行がとても長い文書（1 行の JSON 等）で F12 を押しても待たされない（語ごとに名前を 1 字ずつ長くして調べると、数十万回になる）
+TEST_F(MacRetest8Test, TagJumpOnALongLineIsFast)
+{
+	Text line = u"{";
+	for (int i = 0; line.size() < 200'000; ++i) {
+		const std::string number = std::to_string(i);
+		line += u"\"id\": " + Text(number.begin(), number.end()) + u", \"name\": \"item one\", \"tags\": [\"a\", \"b\"], ";
+	}
+	const auto path = File("main.c", "x\n");
+	for (const bool found : { false, true }) {
+		auto doc = New(line + (found ? path.u16string() : Text(u"end")) + u"\r\n");
+		const auto start = std::chrono::steady_clock::now();
+		const auto target = FindTagJump(*doc, 0);
+		const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+		RecordProperty(found ? "found" : "none", std::to_string(seconds));
+		EXPECT_EQ(found, target.has_value()) << "行の終わりにあるパスも見つかる";
+		EXPECT_LT(seconds, 2.0);
+	}
+}
+
+// D16：フォルダーの名前にあるときと、ファイル毎・フォルダー毎の表示
+TEST_F(MacRetest8Test, TagJumpFromGroupedGrepResults)
+{
+	const auto path = File(fs::path(u"何?") / u"メモ*.txt", "abc\n");
+	const Text folder = path.parent_path().u16string(), name = path.filename().u16string(), full = path.u16string();
+	struct Sample { Text text; int line; };
+	for (const auto& s : { Sample{ u"■\"" + full + u"\"  [UTF-8]\r\n・(1,2): abc\r\n", 1 },
+						   Sample{ u"■\"" + folder + u"\"\r\n・" + name + u"(1,2)  [UTF-8]: abc\r\n", 1 },
+						   Sample{ u"■\"" + folder + u"\"\r\n◆\"" + name + u"\"  [UTF-8]\r\n・(1,2): abc\r\n", 2 } }) {
+		auto doc = New(s.text);
+		const auto target = FindTagJump(*doc, s.line);
+		ASSERT_TRUE(target) << s.line;
+		EXPECT_EQ(full, target->path);
+		EXPECT_EQ(1, target->line);
+		EXPECT_EQ(2, target->column);
+	}
+}
+
+namespace {
+
+//! App の文字の幅：TAB は Core Text の既定のタブ間隔（28 点）で測られる
+std::int32_t MeasureLikeCoreText(const char16_t*, std::int32_t size, const char16_t* text, std::size_t length)
+{
+	int width = 0;
+	for (size_t i = 0; i < length; ++i) {
+		const char16_t c = text[i];
+		width += c == u'\t' ? 28 : c < 0x20 ? 0 : c < 0x100 || (0xFF61 <= c && c <= 0xFF9F) ? size / 2 : size;
+	}
+	return width;
+}
+
+std::vector<Text> LayoutRows(Document& doc)
+{
+	std::vector<Text> rows;
+	for (int i = 0; i < doc.LayoutLineCount(); ++i) {
+		const auto row = doc.GetLayoutLine(i);
+		rows.push_back(doc.GetLine(row.start.line).substr(size_t(row.start.column), size_t(row.length)));
+	}
+	return rows;
+}
+
+} // namespace
+
+// D22：禁則の判断では TAB は半角 1 つ分（原版。ＭＳ ゴシックで測った幅）
+TEST_F(MacRetest8Test, TabNextToProhibitedCharacters)
+{
+	SetTextMeasureFunction(&MeasureLikeCoreText);
+	SetLayoutFont(u"TestMono", 14);
+	{
+		auto doc = New(u"x");
+		TypeValues t(*doc, { { u"bKinsokuHead", u"1" }, { u"szKinsokuHead", u"、。）" }, { u"bKinsokuTail", u"1" }, { u"szKinsokuTail", u"（「" } });
+		doc->SetWrap(WrapMethod::SettingWidth, 10);
+		const auto rows = [&](const Text& text) {
+			doc->Replace(Range{ Position{}, doc->EndPosition() }, text);
+			return LayoutRows(*doc);
+		};
+		// 8 桁 + TAB（2 桁）+「、」：TAB は 1 桁と数えるので、残り 2 桁 < 1 + 2 → TAB ごと次の行へ
+		EXPECT_EQ((std::vector<Text>{ u"12345678", u"\t、x" }), rows(u"12345678\t、x"));
+		// 7 桁 + TAB：残り 3 桁 = 1 + 2 なので禁則にならず、「、」まで 1 行に入る（2 桁と数えると TAB の前で折り返していた）
+		EXPECT_EQ((std::vector<Text>{ u"1234567\t、", u"x" }), rows(u"1234567\t、x"));
+		EXPECT_EQ((std::vector<Text>{ u"1234567（", u"\tx" }), rows(u"1234567（\tx")) << "行末禁則";
+	}
+	SetTextMeasureFunction(nullptr);
+	SetLayoutFont(u"TestMono", 16);
+}
+
+// D23：全角空白などの空白の後ろの関数・クラス（期待値は Windows の原版で測った結果：16 種類とも 1 つ目の行に出る）
+TEST_F(MacRetest8Test, OutlineAfterUnicodeSpaces)
+{
+	const char16_t spaces[] = { 0x20, 0xA0, 0x3000, 0x2003, 0x1680, 0x200B, 0xFEFF, 0x202F, 0x205F, 0x180E, 0x85, 0x2028, 0xAD, 0x2060, 0x1F, 0x7F };
+	struct Sample { OutlineType type; const char16_t *before, *after; };
+	const Sample samples[] = {
+		{ OutlineType::Cpp, u"", u"class A {\r\n}\r\nx\r\n" }, { OutlineType::Cpp, u"class", u"A {\r\n}\r\nx\r\n" },
+		{ OutlineType::Cpp, u"", u"int f(int a) {\r\n}\r\nx\r\n" }, { OutlineType::Cpp, u"int", u"f(int a) {\r\n}\r\nx\r\n" },
+		{ OutlineType::PlSql, u"", u"PACKAGE BODY p IS\r\nEND;\r\nx\r\n" }, { OutlineType::PlSql, u"PACKAGE", u"BODY p IS\r\nEND;\r\nx\r\n" },
+		{ OutlineType::PlSql, u"", u"PROCEDURE a IS\r\nEND;\r\nx\r\n" }, { OutlineType::PlSql, u"PROCEDURE", u"a IS\r\nEND;\r\nx\r\n" },
+		{ OutlineType::VisualBasic, u"", u"Sub A()\r\nEnd Sub\r\nx\r\n" }, { OutlineType::VisualBasic, u"Sub", u"A()\r\nEnd Sub\r\nx\r\n" },
+		{ OutlineType::VisualBasic, u"", u"Function B(x) As Integer\r\nEnd Sub\r\nx\r\n" }, { OutlineType::VisualBasic, u"Private", u"Sub D()\r\nEnd Sub\r\nx\r\n" },
+	};
+	for (const auto& s : samples) for (const char16_t space : spaces) {
+		SCOPED_TRACE(std::to_string(int(s.type)) + " " + std::to_string(int(space)) + " " + sakura::u16::to_utf8(s.after));
+		auto doc = New(Text(s.before) + space + s.after);
+		const auto items = doc->AnalyzeOutline(s.type).items;
+		ASSERT_EQ(1u, items.size());
+		EXPECT_EQ(1, items[0].line);
+	}
+	// 日本語の名前はいままでどおり
+	auto doc = New(u"　class 桜 {\r\n　　void 開く() {\r\n　　}\r\n};\r\n");
+	EXPECT_EQ(2u, doc->AnalyzeOutline(OutlineType::Cpp).items.size());
+}
+
+// D24：強調キーワード（大文字小文字を区別しない）。期待値は Windows の原版で測った結果
+TEST_F(MacRetest8Test, CaseInsensitiveKeywordsOutsideAscii)
+{
+	auto editor = KeywordSetEditor::Create();
+	const auto before = editor->IniValues();
+	ASSERT_TRUE(editor->AddSet(u"case"));
+	const int set = editor->SetCount() - 1;
+	for (const char16_t* word : { u"Ａｂｃ", u"Éａ", u"Привет", u"Σας", u"SELECT", u"ｱbc", u"ſt", u"K2" }) EXPECT_EQ(0, editor->AddKeyword(set, word));
+	ASSERT_TRUE(SetCommonSettings(u"KeyWords", editor->IniValues()));
+	{
+		auto doc = New(u"x");
+		TypeValues t(*doc, { { u"nKeywordSelect3", Num(set) } });
+		const auto colored = [&](const Text& word) {
+			doc->Replace(Range{ Position{}, doc->EndPosition() }, word + u" x");
+			for (const auto& run : doc->SyntaxColors(0)) {
+				if (run.color == int(ColorIndex::Keyword3)) return run.from == 0 && run.to == int(word.size());
+			}
+			return false;
+		};
+		for (const char16_t* word : { u"Ａｂｃ", u"ＡＢＣ", u"ａｂｃ", u"Éａ", u"ÉＡ", u"Привет", u"ПРИВЕТ", u"привет", u"Σας", u"σας", u"select", u"SELECT",
+									  u"ｱBC", u"ｱbc", u"ſt", u"K2", u"k2" }) EXPECT_TRUE(colored(word)) << sakura::u16::to_utf8(word);
+		for (const char16_t* word : { u"éａ", u"ΣΑΣ", u"σασ", u"ST", u"st" }) EXPECT_FALSE(colored(word)) << sakura::u16::to_utf8(word);
+	}
+	ASSERT_TRUE(SetCommonSettings(u"KeyWords", before));
+}
+
+TEST_F(MacRetest8Test, CaseFoldingOfCompareFunctions)
+{
+	EXPECT_EQ(0, _wcsicmp(u"ＡＢＣ", u"ａｂｃ"));
+	EXPECT_EQ(0, _wcsicmp(u"ПРИВЕТ", u"привет"));
+	EXPECT_EQ(0, _wcsnicmp(u"ΆΈx", u"άέy", 2));
+	EXPECT_NE(0, _wcsicmp(u"É", u"é")) << "0x80〜0xFF は原版でも変えない（日本語のロケール）";
+	EXPECT_NE(0, _wcsicmp(u"ｱ", u"ｲ"));
+	// macOS の表のまちがい（Ύ と Ώ が 1 つずれている）
+	EXPECT_EQ(0, _wcsicmp(u"Ύ", u"ύ"));
+	EXPECT_EQ(0, _wcsicmp(u"Ώ", u"ώ"));
+	EXPECT_NE(0, _wcsicmp(u"Ύ", u"ώ"));
+	EXPECT_EQ(0, _wcsicmp(u"Ό", u"ό"));
+	auto doc = New(u"ώ\r\nύ\r\n");
+	SearchOptions options;
+	const auto found = doc->SearchNext(u"Ύ", options, {}, false);
+	ASSERT_EQ(SearchStatus::Found, found.status);
+	EXPECT_EQ(1, found.view.selection->from.line) << "D24 ②：「Ύ」で「ώ」は見つからない";
+}
+
+// D25：フォントの拡大の段数がとても大きい（マクロの SetFontSize）
+TEST_F(MacRetest8Test, ZoomByHugeSteps)
+{
+	const int big = std::numeric_limits<int>::max(), small = std::numeric_limits<int>::min();
+	for (double zoom : { 1.0, 0.5, 3.0, 0.013, 89.0 }) {
+		SCOPED_TRACE(zoom);
+		const auto up = ZoomFontSize(14, zoom, 200), down = ZoomFontSize(14, zoom, -200);
+		for (int steps : { 72, 1000, big - 1, big }) {
+			const auto r = ZoomFontSize(14, zoom, steps);
+			ASSERT_EQ(bool(up), bool(r));
+			if (r) EXPECT_EQ(up->pointSize, r->pointSize);
+		}
+		for (int steps : { -72, -1000, small + 1, small }) {
+			const auto r = ZoomFontSize(14, zoom, steps);
+			ASSERT_EQ(bool(down), bool(r));
+			if (r) EXPECT_EQ(down->pointSize, r->pointSize);
+		}
+	}
+}
+
+// D26：拡張子のないファイルのバックアップの名前の最後に「.」を残さない（Windows は OS が消す）
+TEST_F(MacRetest8Test, BackupNameDoesNotEndWithADot)
+{
+	const auto set = [](const std::vector<std::pair<Text, Text>>& values) { ASSERT_TRUE(SetCommonSettings(u"Common", values)); };
+	const auto name = [&](const char16_t* file) { return Text(fs::path(FormatBackupPath((m_dir / file).u16string()).value_or(u"")).filename().u16string()); };
+	set({ { u"bBackUpPathAdvanced", u"1" }, { u"bBackUpType2_Opt4", u"2" }, { u"bBackUpFolder", u"0" }, { u"szBackUpPathAdvanced", u"$0.*" } });
+	EXPECT_EQ(u"Makefile", name(u"Makefile"));
+	EXPECT_EQ(u"a.txt", name(u"a.txt"));
+	set({ { u"szBackUpPathAdvanced", u"old_$0 .. *" } });
+	EXPECT_EQ(u"old_Makefile", name(u"Makefile")) << "空白も";
+	set({ { u"szBackUpPathAdvanced", u"$0.*.bak" } });
+	EXPECT_EQ(u"Makefile..bak", name(u"Makefile")) << "途中の「.」はそのまま";
+	set({ { u"szBackUpPathAdvanced", u"bk./$0.*" } });
+	EXPECT_EQ(u"Makefile", name(u"Makefile")) << "フォルダーの名前はそのまま";
+	set({ { u"szBackUpPathAdvanced", u"..." } });
+	EXPECT_FALSE(name(u"Makefile").empty()) << "全部なくなるときはそのまま";
+	set({ { u"bBackUpPathAdvanced", u"0" }, { u"nBackUpType", u"1" } });
+	EXPECT_EQ(u"Makefile.bak", name(u"Makefile"));
+}
+
+// 詳細設定と連番（種類 3・6）を一緒に使うとき：最後の 2 字を番号にするので、「.」も 1 字に数える（Windows 版の対照で確かめた名前）
+TEST_F(MacRetest8Test, NumberedBackupNameOfAFileWithoutExtension)
+{
+	struct Quiet : BackupHandler {
+		BackupAnswer Confirm(const Text&, const Text&, bool) override { return BackupAnswer::Yes; }
+		void ShowError(const Text& title, const Text&) override { ADD_FAILURE() << fs::path(title).string(); }
+		bool MoveToTrash(const Text&) override { return true; }
+	} quiet;
+	for (const auto& [type, format, backup] : std::vector<std::tuple<Text, Text, std::string>>{ { u"3", u"$0.*", "noex00" }, { u"6", u"bk/$0.*", "bk/noex00" }, { u"6", u"$$0.*", "$$00" }, { u"3", u"$0.b01", "noext.b00" } }) {
+		const auto dir = m_dir / ("numbered-" + backup.substr(backup.find('/') + 1));
+		fs::create_directories(dir);
+		WriteBytes(dir / "noext", "1");
+		ASSERT_TRUE(SetCommonSettings(u"Common", { { u"bBackUpPathAdvanced", u"1" }, { u"bBackUpType2_Opt4", u"2" }, { u"bBackUpFolder", u"0" }, { u"szBackUpPathAdvanced", format },
+			{ u"nBackUpType", type }, { u"bBackUpType2_Opt2", u"6422531" } }));
+		for (int k = 2; k <= 3; ++k) {
+			EXPECT_EQ(BackupResult::Created, MakeBackup((dir / "noext").u16string(), quiet));
+			WriteBytes(dir / "noext", std::to_string(k));
+		}
+		EXPECT_EQ("2", ReadBytes(dir / backup)) << backup;
+		EXPECT_EQ("1", ReadBytes(dir / (backup.substr(0, backup.size() - 1) + "1"))) << backup;
+	}
+	ASSERT_TRUE(SetCommonSettings(u"Common", { { u"bBackUpPathAdvanced", u"0" }, { u"nBackUpType", u"1" } }));
+}
+
+// D38：折り返した行の矩形を消す・変換するとき、下の行が縮んで上の行の右端に移ってきた文字まで消さない（原版は 1 つ上の行の範囲を先に調べる）
+TEST_F(MacRetest8Test, BoxInWrappedLinesTouchesOnlyTheSelectedText)
+{
+	const auto doc = Document::Create();
+	ASSERT_TRUE(doc->SetWrap(WrapMethod::SettingWidth, 10));
+	const int cw = doc->CharWidth();
+	const auto set = [&](const Text& text) {
+		doc->Delete(Range{ P(0, 0), doc->EndPosition() });
+		doc->Insert(P(0, 0), text);
+	};
+	set(u"abcdefghi漢jklmnopqr\nxyz");	// abcdefghi ／ 漢jklmnopq ／ r
+	ASSERT_EQ(4, doc->LayoutLineCount());
+	const BoxRange box{ 0, 1, 1 * cw, 10 * cw };
+	EXPECT_EQ(u"bcdefghi\r\n漢jklmnopq\r\n", doc->GetBoxText(box));
+	doc->DeleteBox(box);
+	EXPECT_EQ(u"ar\nxyz", doc->GetText()) << "選んでいない r は残る";
+	doc->Undo(nullptr);
+	EXPECT_EQ(u"abcdefghi漢jklmnopqr\nxyz", doc->GetText());
+
+	// 変換：下の行の頭の文字が半角になって上の行に移っても、2 回変換しない・別の文字を変換しない
+	set(u"abcdefghiＪＫＬＭＮopq\nxyz");
+	doc->ConvertBox(BoxRange{ 0, 1, 0, 10 * cw }, static_cast<FunctionCode>(F_TOHANEI));
+	EXPECT_EQ(u"abcdefghiJKLMNopq\nxyz", doc->GetText());
+
+	// でたらめな文字・矩形：残った文字と選んだ文字を合わせると、元の文字になる
+	const std::vector<Text> pieces = { u"a", u"b", u"cd", u"漢", u"字", u"ef", u"g", u" ", u"y", u"、", u"。", u"word", u"「" };
+	std::uint32_t seed = 1;
+	const auto random = [&](int from, int to) {
+		seed = seed * 1103515245u + 12345u;
+		return from + static_cast<int>((seed >> 16) % static_cast<std::uint32_t>(to - from + 1));
+	};
+	const auto letters = [](Text text) {
+		std::erase_if(text, [](char16_t c) { return c == u'\r' || c == u'\n'; });
+		std::sort(text.begin(), text.end());
+		return text;
+	};
+	int wrong = 0;
+	for (int round = 0; round < 3000; ++round) {
+		Text text;
+		for (int line = 0; line < 6; ++line) {
+			if (line) text += u'\n';
+			for (int k = random(0, 14); 0 < k; --k) text += pieces[size_t(random(0, int(pieces.size()) - 1))];
+		}
+		set(text);
+		const int rows = doc->LayoutLineCount(), top = random(0, rows - 1);
+		const BoxRange range{ top, std::min(rows - 1, top + random(0, 3)), random(0, 6) * cw, random(7, 14) * cw };
+		const Text selected = doc->GetBoxText(range);
+		doc->DeleteBox(range);
+		wrong += letters(text) != letters(doc->GetText() + selected);
+		if (doc->GetText() != text) doc->Undo(nullptr);
+		ASSERT_EQ(text, doc->GetText()) << round;
+	}
+	EXPECT_EQ(0, wrong) << "消えた文字が選んだ文字と違う";
 }

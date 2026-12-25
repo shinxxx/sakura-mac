@@ -158,7 +158,8 @@ private:
 			CodePageTable t;
 			ReadHeaderFields(r, t);
 			SkipBody(r, t);
-			if (r.ok()) m_offsets.emplace(t.cp, offset);
+			// 55000〜55004（SMS GSM 7bit）は変換の表が全部空なので、ないものとして扱う（一覧にも出さない）
+			if (r.ok() && !(55000 <= t.cp && t.cp <= 55004)) m_offsets.emplace(t.cp, offset);
 		}
 	}
 
