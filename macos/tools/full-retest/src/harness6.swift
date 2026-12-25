@@ -94,11 +94,26 @@ final class R6UITests: XCTestCase {
             if app.windows.count > 0 { try? target.screenshot().pngRepresentation.write(to: Self.shotDir.appendingPathComponent(shotName)) }
             else { shotName = "" }
         }
+        row(item, expected, actual, result, shotName)
+        return ok == true
+    }
+    private func row(_ item: String, _ expected: String, _ actual: String, _ result: String, _ shotName: String) {
         let line = [area, item, esc_(expected), esc_(actual), result, shotName].joined(separator: "\t") + "\n"
         if let h = try? FileHandle(forWritingTo: Self.logURL) { h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); try? h.close() }
         else { try? line.data(using: .utf8)!.write(to: Self.logURL) }
         print("EXPLORE\t" + line, terminator: "")
-        return ok == true
+    }
+
+    /// App が落ちた回数。XCTest は「… crashed in …」などをテストの失敗として記録するだけで、そこでテストが止まることもある
+    /// （第 8 次では、⌘Q で落ちたのに結果の表には「落ちていない」とだけ書いてあった）。だから結果の表にも必ず NG の行を残す
+    private(set) var crashes = 0
+    override func record(_ issue: XCTIssue) {
+        let t = issue.compactDescription
+        if t.contains("crashed") || t.contains("has not loaded accessibility") {
+            crashes += 1
+            row("App が落ちた（このテストで \(crashes) 回目）", "落ちない", String(t.prefix(300)), "NG", "")	// rec は画面を撮ろうとして、また失敗を記録するので使わない
+        }
+        super.record(issue)
     }
     func skip(_ item: String, _ reason: String) { rec(item, "-", "不能自动：" + reason, nil) ; }
 

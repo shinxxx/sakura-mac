@@ -37,5 +37,5 @@ if let a = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.order(_:rel
 let suite = XCTestSuite(name: "probe8")
 for name in CommandLine.arguments.dropFirst() { suite.addTest(Round8ProbeTests(selector: NSSelectorFromString(name))) }
 // 主队列的块里不能再跑别的主队列的块（App 的 DispatchQueue.main.async 会永远等着）→ 用 RunLoop 的块开始
-RunLoop.main.perform { suite.run(); print("失败 \(suite.testRun?.totalFailureCount ?? -1)"); EditorCore.shutdown(savingSettings: false); probeBoard.releaseGlobally(); exit(0) }
+RunLoop.main.perform { suite.run(); let failed = suite.testRun?.totalFailureCount ?? -1, ng = Round8ProbeTests.ngCount; print("失败 \(failed)，结果是 NG 的行 \(ng)"); EditorCore.shutdown(savingSettings: false); probeBoard.releaseGlobally(); exit(failed == 0 && ng == 0 ? 0 : 3) }
 NSApp.run()

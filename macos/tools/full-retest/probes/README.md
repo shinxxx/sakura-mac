@@ -11,7 +11,7 @@
 | 第一次（App 的代码改了以后也要） | `./host.sh make`；只用核心库的话 `./core.sh lib` |
 | 编译并运行一个小程序 | `./host.sh build reach` → `./host.sh run reach` |
 | 不出画面地跑 `../unit/*.swift` 的测试 | `./host.sh build unit` → `./host.sh run unit testS188_RandomMacros` |
-| 换着种子一直跑 | `./host.sh loop 41 60 macrofuzz {} 400` |
+| 换着种子一直跑 | `./host.sh loop 41 60 macrofuzz {} 400`。找到问题时（记录里有「NG」「★」开头的行），小程序的返回值是 3，`loop` 最后写出有问题的种子有几个 |
 | 同时检查内存错误 | `./host.sh make asan`、`./host.sh build unit asan` → `ASAN=1 ./host.sh loop 1 20 unit testS191_RandomSettings` |
 | 量时间 | `./host.sh make opt`、`./host.sh build speedgrid opt` → `OPT=1 ./host.sh run speedgrid`。不带 `opt` 做出来的没有优化，会慢 3〜5 倍，量出来的时间不能用（第 8 次就因此误报过一次） |
 | 核心库的小程序 | `./core.sh build fuzz` → `./core.sh run fuzz-asan <工作文件夹> 1 1000 60` |

@@ -38,7 +38,9 @@ int main(int, char** a)
 			const auto line = std::u16string(d->GetLine(n, true)); size_t len = line.size(); std::vector<int> c(len, int(ColorIndex::Text)); for (const auto& r : d->SyntaxColors(n)) for (int k = r.from; k < r.to && size_t(k) < len; ++k) c[size_t(k)] = r.color;
 			for (size_t k = 0; k < len; ++k) { const auto s = d->GetColor(ColorIndex(c[k])); g.push_back({ rgb(s.text), rgb(s.back), s.bold, s.underline }); col.push_back(c[k]); } all += line;
 		}
-		std::u16string x = ht; if (all.size() > x.size() && all.substr(0, x.size()) == x) {} else if (all != x) { // 改行（LineText に含まれないとき）を抜いて比べる
+		// HTML に最後の改行だけがないのはよい。途中で切れたもの（空のものも）は「文字が違う」に数える
+		std::u16string x = ht; const auto onlyLastEol = [&] { return all.size() > x.size() && all.compare(0, x.size(), x) == 0 && all.find_first_not_of(u"\r\n", x.size()) == std::u16string::npos && all.size() - x.size() <= 2; };
+		if (onlyLastEol()) {} else if (all != x) { // 改行（LineText に含まれないとき）を抜いて比べる
 			std::u16string y; std::vector<A> hy; for (size_t k = 0; k < ht.size(); ++k) if (ht[k] != u'\r' && ht[k] != u'\n') { y += ht[k]; hy.push_back(h[k]); } std::u16string z; std::vector<A> gz; std::vector<int> cz; for (size_t k = 0; k < all.size(); ++k) if (all[k] != u'\r' && all[k] != u'\n') { z += all[k]; gz.push_back(g[k]); cz.push_back(col[k]); }
 			if (y != z) { if (shown++ < 5) std::printf("文字が違う 文書 %d\n  H %s\n  D %s\n", no, u8(y).c_str(), u8(z).c_str()); ++bad; continue; } h = hy; g = gz; col = cz; ht = y; }
 		const unsigned plain = rgb(base.text), plainBack = rgb(base.back); bool ng = false;

@@ -44,7 +44,8 @@ int main(int argc, char** argv)
 	const fs::path dir = fs::absolute(argv[1]); fs::create_directories(dir / "home"); ::setenv("HOME", (dir / "home").c_str(), 1); if (!Startup()) return 1;
 	const unsigned from = unsigned(std::atoi(argv[2])); const int count = std::atoi(argv[3]), sec = std::atoi(argv[4]); const bool v = argc > 5; const auto t0 = std::time(nullptr); int done = 0; std::map<std::string, int> seen;
 	auto NG = [&](unsigned s, const std::string& key, const std::string& more) { if (++seen[key] <= 2 || v) { std::printf("NG seed=%u %s\n   %s\n", s, key.c_str(), more.c_str()); std::fflush(stdout); } };
-	const fs::path mark = dir / "seed.txt"; for (int sg : { SIGSEGV, SIGBUS, SIGABRT, SIGTRAP }) ::signal(sg, [](int n) { ::write(1, "落ちた\n", 10); ::signal(n, SIG_DFL); ::raise(n); });
+	const fs::path mark = dir / ("cur" + std::to_string(from));	// 途中で落ちたとき、core.sh loop が続きから始める
+	for (int sg : { SIGSEGV, SIGBUS, SIGABRT, SIGTRAP }) ::signal(sg, [](int n) { ::write(1, "落ちた\n", 10); ::signal(n, SIG_DFL); ::raise(n); });
 	for (unsigned s = from; s < from + unsigned(count) && std::time(nullptr) - t0 < sec; ++s, ++done) {
 		rng.seed(s); Write(mark, std::to_string(s)); const E& e = encs[R(17)]; std::string what; const std::string b = Bytes(e, what); const fs::path in = dir / "in.txt", out = dir / "out.txt"; Write(in, b);
 		OpenOptions o; o.useHistory = false; o.encoding = R(5) == 0 ? encoding::AutoDetect : e.code; auto d = Document::Create(); if (e.code >= 12000 && b.size() < 3) continue;	// S183（確認済み）
@@ -67,5 +68,5 @@ int main(int argc, char** argv)
 			}
 		}
 	}
-	std::printf("%d 件\n", done); for (auto& [k, n] : seen) std::printf("  %5d × %s\n", n, k.c_str()); std::fflush(stdout); ::_exit(0);
+	std::printf("%d 件\n", done); for (auto& [k, n] : seen) std::printf("  %5d × %s\n", n, k.c_str()); std::fflush(stdout); ::_exit(seen.empty() ? 0 : 3);
 }

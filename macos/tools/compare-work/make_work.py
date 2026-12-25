@@ -9,8 +9,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def listing(folder):
-    rows = []
-    for d, _, names in os.walk(folder):
+    rows = []; own = os.path.basename(os.path.normpath(folder)); parent = os.path.join(folder, os.pardir)
+    # 詳細設定の「..%SEP%up-$1-$0.*」は 1 つ上のフォルダーにできる（$1 = このフォルダーの名前）
+    above = [(parent, None, [n for n in os.listdir(parent) if n.startswith('up-') and own in n and os.path.isfile(os.path.join(parent, n))])]
+    for d, _, names in list(os.walk(folder)) + above:
         for n in names:
             rel = os.path.relpath(os.path.join(d, n), folder).replace(os.sep, '/')
             if rel in ('files.txt', 'done.txt', 'dialogs.txt', 'results.log', 'progress.log') or rel.startswith(os.path.basename(folder.rstrip('/\\')) + '.') or rel.startswith('result-dummy'):

@@ -42,7 +42,7 @@ case "$1" in
     make) make_bundle; make_host ;;
     host) make_host ;;	# テストの束は作り直さない
     run) shift 2
-        n="${RELRUN_PARTS:-1}"; pids=()
+        n="${RELRUN_PARTS:-1}"; pids=(); rm -f "$W/bundle-$K.log" "$W/bundle-$K"-[0-9]*.log	# 前の記録を数えないように
         for i in $(seq 0 $((n - 1))); do
             h="$W/bundle-home-$K-$i"; rm -rf "$h"; mkdir -p "$h/t"; log="$W/bundle-$K$([ "$n" = 1 ] || echo "-$i").log"
             ( export TMPDIR="$h/t/" CFFIXED_USER_HOME="$h" HOME="$h" ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 TSAN_OPTIONS=halt_on_error=0

@@ -31,9 +31,12 @@ extension R6UITests {
         at(g2, 2, 8).click(); sleep(1); rec("单击 2 行 8 桁", "光标 2,8", "\(rc)", rc.0 == 2 && abs(rc.1 - 8) <= 1)
         at(g2, 2, 9).doubleClick(); usleep(500_000); var c = copied(); rec("双击 alpha", "alpha", c, c == "alpha", shot: true); sleep(1)
         at(g2, 1, 7).click(forDuration: 0.1, thenDragTo: at(g2, 2, 12)); usleep(500_000); c = copied(); rec("拖选 1 行 7 桁 → 2 行 12 桁", "alpha … 到第 2 行 alpha", c, c.hasPrefix("alpha") && c.contains("\nline2 alph"), shot: true); sleep(1)
-        at(g2, 2, 7).rightClick(); usleep(700_000); let pop = popup(), pf = pop.exists ? pop.frame : .zero; let near = pop.exists; if pop.exists { esc() }; usleep(400_000)
-        rec("右键菜单", "在点的地方附近出来", "出来=\(near) 位置=\(pf) 编辑区=\(app.scrollViews["editorPane"].firstMatch.frame)", near)
-        editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: max(3, g2.x0 / 3), dy: g2.y0 + 1.5 * g2.h)).click(); usleep(500_000); c = copied(); rec("点行号（第 2 行）", "选中第 2 行", c, c.hasPrefix("line2 alpha"), shot: true); sleep(1)
+        let spot = at(g2, 2, 7).screenPoint; at(g2, 2, 7).rightClick(); usleep(700_000); let pop = popup(), pf = pop.exists ? pop.frame : .zero
+        let near = pop.exists && abs(pf.minX - spot.x) < 30 && pf.minY < spot.y + 30 && pf.maxY > spot.y - 30; if pop.exists { esc() }; usleep(400_000)	// 画面の下に入りきらないと、上にずれる
+        rec("右键菜单", "在点的地方附近出来", "出来=\(pop.exists) 点的地方=\(spot) 位置=\(pf) 编辑区=\(app.scrollViews["editorPane"].firstMatch.frame)", near)
+        editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: max(3, g2.x0 / 3), dy: g2.y0 + 1.5 * g2.h)).click(); usleep(500_000); c = copied()
+        editor.typeText("@"); usleep(300_000); let after2 = text; key("z", .command); usleep(400_000)	// 打一个字换掉选中的地方（没有选择时 ⌘C 也复制整行，分不出来）
+        rec("点行号（第 2 行）", "选中第 2 行", "⌘C 得到 \(c)；打一个字以后第 2 行还在=\(after2.contains("line2 "))", c.hasPrefix("line2 alpha") && !after2.contains("line2 ") && after2.contains("line1 ") && after2.contains("line3 "), shot: true); sleep(1)
         // 文字的拖放（移动）
         at(g2, 1, 9).doubleClick(); usleep(500_000); let before = text
         at(g2, 1, 9).click(forDuration: 0.7, thenDragTo: at(g2, 2, 1)); sleep(1); let after = text
@@ -75,7 +78,7 @@ extension R6UITests {
         for pc in [100, 200, 500] {
             if pc > 100 { _ = zoomOut(); editor.click(); top(); _ = zoomIn(pc) }; key(XCUIKeyboardKey.rightArrow.rawValue, .command); usleep(600_000); editor.typeText("#"); usleep(300_000); let s = shot("z04-\(pc)-行末"); key(XCUIKeyboardKey.delete.rawValue)
             let r1 = rowCol; key(XCUIKeyboardKey.leftArrow.rawValue, .command); usleep(500_000); _ = shot("z04-\(pc)-行头")
-            rec("\(pc) %：长行的行末、行头", "行末的「TAIL#」看得见；回到行头时左边对齐", "行末=\(r1) 图=\(s) 回来=\(rowCol)", rc.1 == 1, shot: false)
+            rec("\(pc) %：长行的行末、行头", "行末的「TAIL#」看得见；回到行头时左边对齐", "行末=\(r1) 图=\(s) 回来=\(rowCol)", r1.replacingOccurrences(of: " ", with: "") == "1行611桁" && rc == (1, 1), shot: false)
         }
         app.terminate()
     }
@@ -100,11 +103,18 @@ extension R6UITests {
     func testZ06_ZoomSplit() {
         area = "z06-放大和分割"
         _ = openZ("z8f.txt", Self.long8, "Common/bSplitterWndVScroll=1;Common/bSplitterWndHScroll=1"); _ = menu(["ウィンドウ", "上下に分割"]); sleep(1); panes8.first?.click(); _ = zoomIn(200); sleep(1)
-        rec("分割后放大", "两个窗格一样大", "窗格=\(panes8.count) 倍率=\(zoomText8)", panes8.count == 2, shot: true)
+        /// 每个窗格的左上角（行号和第 2〜4 行的头）是不是一样的图：倍率不同的话就不一样
+        func same8() -> Bool? {
+            let p = panes8.compactMap { img8($0) }.map { $0.crop(CGRect(x: 0, y: 80, width: 300, height: 200)) }
+            guard p.count == panes8.count, let a = p.first, a.w == 300, a.h == 200 else { return nil }
+            return p.dropFirst().allSatisfy { diff8(a, $0).count < 200 }
+        }
+        let z6 = zoomText8, s6 = same8()
+        rec("分割后放大", "两个窗格一样大", "窗格=\(panes8.count) 倍率=\(z6) 图一样=\(s6.map { "\($0)" } ?? "量不到")", panes8.count == 2 && z6 != "100%" ? s6 : false, shot: true)
         _ = menu(["ウィンドウ", "上下分割の解除"]); sleep(1); _ = menu(["ウィンドウ", "左右に分割"]); sleep(1); panes8.first?.click()	// 縦の同期は左右の窗格どうしだけ（原版 SyncScrollV：m_nMyIndex ^ 1）
         goLine(60); usleep(600_000); let a = top8(); panes8.last?.click(); usleep(400_000); let b = top8(); rec("左右分割，同步滚动：左边跳到 60 行", "两个窗格显示同一行", "左=\(a) 右=\(b)", abs(a - b) <= 1, shot: true)
-        residue("分割・放大的残影"); _ = menu(["ウィンドウ", "左右分割の解除"]); sleep(1); rec("放大时取消分割", "1 个窗格，倍率不变", "窗格=\(panes8.count) 倍率=\(zoomText8)", panes8.count == 1, shot: true)
-        _ = menu(["ウィンドウ", "縦横に分割"]); sleep(1); rec("放大时縦横に分割", "4 个窗格都是放大的", "窗格=\(panes8.count) 倍率=\(zoomText8)", panes8.count == 4, shot: true); residue("縦横分割的残影"); app.terminate()
+        residue("分割・放大的残影"); _ = menu(["ウィンドウ", "左右分割の解除"]); sleep(1); rec("放大时取消分割", "1 个窗格，倍率不变", "窗格=\(panes8.count) 倍率=\(zoomText8)", panes8.count == 1 && zoomText8 == z6, shot: true)
+        top(); _ = menu(["ウィンドウ", "縦横に分割"]); sleep(1); let s4 = same8(); rec("放大时縦横に分割", "4 个窗格都是放大的", "窗格=\(panes8.count) 倍率=\(zoomText8) 图一样=\(s4.map { "\($0)" } ?? "量不到")", panes8.count == 4 && zoomText8 == z6 ? s4 : false, shot: true); residue("縦横分割的残影"); app.terminate()
     }
 
     /// 编辑・选择・书签・换行以后的残影（几个倍率）
@@ -160,8 +170,11 @@ extension R6UITests {
     /// 印刷プレビュー・ミニマップ・補完窗口
     func testZ10_ZoomOthers() {
         area = "z10-放大和其他画面"
-        _ = openZ("z8i.txt", Self.long8); let z = zoomIn(200); _ = menu(["ファイル", "印刷プレビュー"]); sleep(2); let e = app.staticTexts["IDC_STATIC_ZOOM"].firstMatch; let pz = e.exists ? (e.value as? String ?? "?") : "没有"
-        rec("放大时开印刷プレビュー", "纸不受影响（和 100 % 时一样大）", "预览的倍率=\(pz) 页=\(app.staticTexts["IDC_STATIC_PAGENUM"].firstMatch.value as? String ?? "-")", e.exists, shot: true); _ = clickButton(["IDCANCEL"]); if app.buttons["IDCANCEL"].exists { app.buttons["IDCANCEL"].firstMatch.click() }; sleep(1)
+        /// 预览的倍率和页数。放大前后应该完全一样
+        func preview() -> String { _ = menu(["ファイル", "印刷プレビュー"]); sleep(2); func v(_ id: String) -> String { let e = app.staticTexts[id].firstMatch; return e.exists ? (e.value as? String ?? "?") : "没有" }; return "倍率 \(v("IDC_STATIC_ZOOM")) 页 \(v("IDC_STATIC_PAGENUM"))" }
+        _ = openZ("z8i.txt", Self.long8); let v0 = preview(); if app.buttons["IDCANCEL"].exists { app.buttons["IDCANCEL"].firstMatch.click() }; sleep(1); editor.click(); top()
+        let z = zoomIn(200), v1 = preview()
+        rec("放大时开印刷プレビュー", "纸不受影响（和 100 % 时一样大）", "100 % 时=\(v0) 放大时=\(v1)", v0.contains("没有") || v0.contains("?") ? nil : v0 == v1, shot: true); _ = clickButton(["IDCANCEL"]); if app.buttons["IDCANCEL"].exists { app.buttons["IDCANCEL"].firstMatch.click() }; sleep(1)
         rec("关掉预览", "还是 \(z)%", zoomText8, zoomText8 == "\(z)%", shot: true); residue("关掉预览以后的残影")
         _ = menu(["設定", "ミニマップを表示"]); sleep(1); goLine(100); usleep(600_000); rec("ミニマップ", "看得见的范围的框比 100 % 时窄一半，位置对（看图）", "图", nil, shot: true); _ = zoomOut(); usleep(600_000); rec("ミニマップ 100 %", "对照（看图）", "图", nil, shot: true); _ = zoomIn(200)
         let m = app.scrollViews["miniMap"].firstMatch; if m.exists { m.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).click(); usleep(700_000); rec("放大时点 ミニマップ 的下面", "滚到下面", "top=\(top8())", top8() > 60, shot: true) }
@@ -193,7 +206,8 @@ extension R6UITests {
         area = "z12-捏合途中的操作"
         _ = openZ("z8l.txt", Self.long8); _ = mouse("hold 0.05 0.05 0.05 0.05 0.05"); key("r", .command); let f = app.comboBoxes["replaceText"].firstMatch; let ok = f.waitForExistence(timeout: 5)
         if ok { setCombo(f, "alpha"); let t = app.comboBoxes["replaceText2"].firstMatch; if t.exists { setCombo(t, "ALPHA") }; app.buttons["replaceAll"].firstMatch.click(); sleep(1); dismiss8() }; if app.comboBoxes["replaceText"].exists { esc() }; editor.click(); usleep(400_000)
-        rec("手指没离开时「すべて置換」", "置换完，画面不会停在模糊的状态，倍率正常", "置換=\(ok) 倍率=\(zoomText8) 正文=\(text.prefix(12))", text.contains("ALPHA"), shot: true); residue("置换以后的残影")
-        let v = mouse("pinch 0.05 0.05 0.05"); rec("之后还能继续捏合", "倍率变大", "\(v)", v["error"] == nil); app.terminate()
+        let mid = Int(zoomText8.dropLast()) ?? 0
+        rec("手指没离开时「すべて置換」", "置换完，画面不会停在模糊的状态，倍率正常", "置換=\(ok) 倍率=\(mid)% 正文=\(text.prefix(12))", text.contains("ALPHA") && !text.contains("alpha") && mid > 105 && mid < 140, shot: true); residue("置换以后的残影")
+        let v = mouse("pinch 0.05 0.05 0.05"); rec("之后还能继续捏合", "倍率变大", "\(mid)% → \(v)", (Int(v["zoom"] ?? "") ?? 0) > mid + 5); app.terminate()
     }
 }

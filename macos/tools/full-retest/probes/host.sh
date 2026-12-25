@@ -4,7 +4,7 @@
 #   host.sh make [asan|opt]       入れ物を作る（最初の 1 回と、App のソースを変えたとき。5〜10 分）。asan はメモリー検査版（AddressSanitizer）、
 #                                 opt は正式版と同じ最適化（Release・-O）。**時間を量るときは必ず opt**（ふつうの入れ物は最適化なしで、3〜5 倍遅い）
 #   host.sh build <名前> [asan|opt]   app/<名前>.swift を作る（数秒）。名前が unit なら unit/*.swift のテストを画面なしで動かすもの
-#   host.sh run <名前> [引数…]    動かす（優先度は低くする）。ASAN=1 を付けるとメモリー検査版、OPT=1 を付けると最適化版
+#   host.sh run <名前> [引数…]    動かす（優先度は低くする）。ASAN=1 を付けるとメモリー検査版、OPT=1 を付けると最適化版。だめな所があれば戻り値は 3
 #   host.sh loop <最初の種> <最後の種> <名前> [引数… {} …]   種を変えて続ける（{} のところに種が入る）。結果は 1 行ずつ、記録は loop-<名前>/
 #       例：ASAN=1 host.sh loop 1 40 unit testS188_RandomMacros testS191_RandomSettings　（unit は環境変数 PROBE8_SEED で種を渡す）
 #           MF_KEEP=keep host.sh loop 41 60 macrofuzz {} 400
@@ -51,10 +51,10 @@ make_host() {
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.hanagumo.texteditor.autotest.probe" -c "Set :CFBundleExecutable P" "$H/Contents/Info.plist"
     echo "$(date +%T) 3/3 App の部品をライブラリに"
     mkdir -p "$L"
-    (cd "$APP" && find Sources -name '*.swift' ! -name main.swift -print0 | xargs -0 taskpolicy -b xcrun swiftc -swift-version 5 -target $T "${SAN[@]}" \
+    if ! (cd "$APP" && find Sources -name '*.swift' ! -name main.swift -print0 | xargs -0 taskpolicy -b xcrun swiftc -swift-version 5 -target $T "${SAN[@]}" \
         -enable-testing -parse-as-library -emit-module -emit-library -module-name SakuraMac -j4 -F "$H/Contents/Frameworks" -framework EditorBridge \
         -Xlinker -install_name -Xlinker @rpath/libSakuraMac.dylib -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-        -emit-module-path "$L/SakuraMac.swiftmodule" -o "$L/libSakuraMac.dylib") 2>&1 | grep -E "error" && exit 1
+        -emit-module-path "$L/SakuraMac.swiftmodule" -o "$L/libSakuraMac.dylib") > "$W/lib$K.log" 2>&1; then grep -E "error" "$W/lib$K.log" | head -20; exit 1; fi
     cp "$L/libSakuraMac.dylib" "$H/Contents/Frameworks/"
     for x in "$H/Contents/Frameworks/"*; do codesign -f -s - "$x" 2> /dev/null; done
     echo "$(date +%T) 完了：$H"
@@ -86,12 +86,13 @@ case "${1:-}" in
     run) kind "$(which_kind)"; n="${2:?名前}"; shift 2
         cd "$W"; export PROBE_DIR="$HERE" ASAN_OPTIONS="${ASAN_OPTIONS:-detect_container_overflow=0:detect_leaks=0:malloc_context_size=14:abort_on_error=0}"
         exec nice -n 10 "$H/Contents/MacOS/$n" "$@" ;;
-    loop) a="${2:?最初の種}"; b="${3:?最後の種}"; n="${4:?名前}"; shift 4; D="$W/loop-$n${ASAN:+-asan}${OPT:+-opt}"; mkdir -p "$D"
+    loop) a="${2:?最初の種}"; b="${3:?最後の種}"; n="${4:?名前}"; shift 4; D="$W/loop-$n${ASAN:+-asan}${OPT:+-opt}"; mkdir -p "$D"; bad=0
         for s in $(seq "$a" "$b"); do
             t=$(date +%s); rc=0
-            PROBE8_SEED=$((s * 1000)) "$0" run "$n" "${@//\{\}/$s}" > "$D/$s.log" 2>&1 || rc=$?
+            PROBE8_SEED=$((s * 1000)) "$0" run "$n" "${@//\{\}/$s}" > "$D/$s.log" 2>&1 || rc=$?; [ $rc = 0 ] || bad=$((bad + 1))
             echo "$(date +%T) 種 $s rc=$rc $(( $(date +%s) - t )) 秒 $(grep -aE 'ERROR: AddressSanitizer|^失敗|^失败|終わり' "$D/$s.log" | cut -c1-200 | tr '\n' ' ')" | tee -a "$D/all.txt"
-        done ;;
-    clean) rm -rf "$W" ;;
+        done
+        echo "終わり：だめだった種 ${bad}（だめな行は $D/<種>.log の「NG」「★」・AddressSanitizer）"; [ $bad = 0 ] ;;
+    clean) rm -rf "$W"; rm -rf "${TMPDIR:-/nonexistent}"/probe8-* ;;	# 一時フォルダーの probe8-* も、この道具が作ったもの
     *) sed -n '2,13p' "$0"; exit 1 ;;
 esac

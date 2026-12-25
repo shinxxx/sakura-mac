@@ -8,7 +8,7 @@
 | `WindowsCompareJ_nnn` | 自分のファイルを指す行（Grep の結果・コンパイラーのメッセージなど）でのタグジャンプと戻り、`tags` ファイルのダイレクトタグジャンプ | `jump.js` |
 | `WindowsCompareU_nnn` | バックアップの設定（名前の付け方・世代・フォルダー・詳細設定）ごとに保存し、できたファイルの名前と中身を `make_work.py list <フォルダー>` で一覧にする | `backup.js` |
 
-- Windows 版：`.github/workflows/work-compare.yml`（公式の sakura.exe v2.4.3）。このブランチに push すると動く。
+- Windows 版：`.github/workflows/work-compare.yml`（公式の sakura.exe v2.4.3）。Actions の画面から手で動かす（Run workflow。push では動かない）。
 - Mac 版：`Step64DumpTests.testMacros`（`SAKURA_STEP64_DUMP=1`）と同じ仕組み。マクロの中の `%SEP%` は `/` にしておく。
 - 結果は `compare_typing.py`・`compare_jump.py`・`compare_backup.py <windows の macros/> <mac の macros/>` で比べる。
   Mac 版のタグジャンプは文書を開くのを待つ必要があるので、`macos/tools/full-retest/probes/app/jumprun.swift` で動かす。

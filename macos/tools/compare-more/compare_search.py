@@ -35,7 +35,7 @@ def conv(s, doc, half, full, sur, tab):
 def c_last(why,o): return ('正規' if o & 4 else '普通')+why
 c = collections.Counter(); shown = 0
 for wf in sorted(glob.glob('win/*/macros/*/WindowsCompareX_*.txt')):
-    n = os.path.basename(wf)[:-4]; (w, _), (m, _) = rd(wf), rd('mac/macros/%s/%s.txt' % (n, n)); data, st = src(n); v = st.get(2, {}).get('nInts', '0,0,0,4,0,0,0,0,0,0,0,0').split(','); tsv, tab = v[-1], int(v[3])
+    n = os.path.basename(wf)[:-4]; (w, _), (m, _) = rd(wf), rd('mac/macros/%s/%s.txt' % (n, n)); data, st = src(n); v = st.get(16, {}).get('nInts', '0,0,0,4,0,0,0,0,0,0,0,0').split(','); tsv, tab = v[-1], int(v[3])
     for i, (d, key, o, rep, q, u) in enumerate(data['SEARCH']):
         a, b = w['x%d' % i], m.get('x%d' % i, '')
         if a == b: c['そのまま同じ'] += 1; continue

@@ -34,13 +34,14 @@ case "${1:-}" in
     loop) P="./${2:?名前}"; s=$3; e=$(( $3 + $4 )); t=$(( $(date +%s) + $5 )); D="work/$2-$3"; mkdir -p "$D"
         while [ $s -lt $e ]; do left=$(( t - $(date +%s) )); [ $left -le 0 ] && break
             nice -n 10 "$P" "$D" $s $(( e - s )) $left; rc=$?; { [ $rc = 0 ] || [ $rc = 3 ]; } && break
-            c=$(cat "$D/cur$s"); echo "CRASH seed=$c rc=$rc"; s=$(( c + 1 )); done ;;
+            c=$(cat "$D/cur$s" 2> /dev/null); [ -n "$c" ] || { echo "CRASH rc=${rc}：どの種か分からない（$D/cur$s がない）"; exit 1; }
+            echo "CRASH seed=$c rc=$rc"; s=$(( c + 1 )); done ;;
     tests) k="${2:?asan か tsan}"
         if [ "$k" = tsan ]; then F="-fsanitize=thread -fno-omit-frame-pointer -g -O1"; export TSAN_OPTIONS="halt_on_error=0:exitcode=66:history_size=5:second_deadlock_stack=1"
         else F="-fsanitize=address,undefined -fno-omit-frame-pointer -O1"; export ASAN_OPTIONS=detect_leaks=0:halt_on_error=0:abort_on_error=0:exitcode=99; fi
         configure "tests-$k" Debug ON "$F"; compile "tests-$k"; echo "$(date +%T) 作った。動かす"
-        taskpolicy -b ctest --test-dir "tests-$k" -j3 --timeout 1500 --output-on-failure > "tests-$k-run.log" 2>&1; echo "$(date +%T) rc=$?"; tail -12 "tests-$k-run.log" | cut -c1-200
-        grep -h "WARNING: ThreadSanitizer\|ERROR: AddressSanitizer\|runtime error" "tests-$k-run.log" | sort | uniq -c | sort -rn | head ;;
+        taskpolicy -b ctest --test-dir "tests-$k" -j3 --timeout 1500 --output-on-failure > "tests-$k-run.log" 2>&1; rc=$?; echo "$(date +%T) rc=$rc"; tail -12 "tests-$k-run.log" | cut -c1-200
+        grep -h "WARNING: ThreadSanitizer\|ERROR: AddressSanitizer\|runtime error" "tests-$k-run.log" | sort | uniq -c | sort -rn | head; exit $rc ;;
     analyze) configure analyze Release OFF ""; compile analyze sakura_funccode; mkdir -p analyze-out; rm -f analyze-out/*.txt
         python3 - analyze/compile_commands.json analyze-out <<'P'
 import json, os, shlex, sys

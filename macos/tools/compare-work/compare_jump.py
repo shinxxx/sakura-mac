@@ -13,10 +13,13 @@ def out(v):
     a,b,c=m[1],m[2],m[3]
     return ('不动' if a==b else b), ('回到原处' if c==a else str(c))
 W,M=sys.argv[1],sys.argv[2]; n=same=crash=0; bad=[]; kinds=collections.Counter(); cr=[]
-for f in sorted(os.listdir(M)):
+macros=lambda d: {f for f in os.listdir(d) if f.startswith('WindowsCompareJ_')}
+for f in sorted(macros(W)|macros(M)):
+    if not all(os.path.exists(f'{d}/{f}/{f}.txt') for d in (W,M)): bad.append((f,'結果のファイルがない','','')); continue
     w=load(f'{W}/{f}/{f}.txt'); m=load(f'{M}/{f}/{f}.txt')
-    for k in m:
+    for k in list(w)+[k for k in m if k not in w]:
         if k not in w: bad.append((k,'原版没有','',m[k])); continue
+        if k not in m: bad.append((k,out(w[k]),'Mac 版没有','')); continue
         if 'CRASH' in w[k][:8]: crash+=1; cr.append((k,m[k])); continue
         n+=1; a,b=out(w[k]),out(m[k])
         if a==b: same+=1

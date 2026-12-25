@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <random>
 #include <string>
 #include <unistd.h>
@@ -31,6 +32,7 @@ int main(int argc, char** argv)
 	static const std::vector<Text> REP = { u"", u"X", u"a", u"aa", u"\r\n", u"X\r\nY", u"\n", u"あああ", u"\\n", u"$&$&", u"$1", u"\t", u"abc abc abc abc abc abc abc abc abc abc abc abc" };
 	for (unsigned s = from; s < from + count; ++s) {
 		if (std::chrono::steady_clock::now() - t0 > std::chrono::seconds(maxSec)) break;
+		std::ofstream(dir / ("cur" + std::to_string(from))) << s;	// 途中で落ちたとき、core.sh loop が続きから始める
 		g.seed(s); g_seed = s; ++cases; const Text text = Doc(); auto d = Document::Create(); d->AppendWithoutUndo(text); const int wrap = R(3) ? 0 : 10 + R(30); if (wrap) d->SetWrap(WrapMethod::SettingWidth, wrap);
 		ReplaceOptions o; o.search.regularExpression = R(2); o.search.matchCase = R(2); o.search.wholeWord = !o.search.regularExpression && R(4) == 0; o.target = ReplaceTarget(R(4)); const int how = R(3);	// 0=1 つ置換 1=すべて（レイアウト） 2=すべて（速いほう）
 		o.paste = how != 2 && R(2); o.consecutiveAll = R(2); o.searchAll = R(2); o.selectedArea = R(2); int calls = 0; o.progress = [&](std::int32_t, std::int32_t, std::int32_t) { return ++calls < 60; };

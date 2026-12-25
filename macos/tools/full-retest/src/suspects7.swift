@@ -194,7 +194,14 @@ extension R6UITests {
         let m = write("s7macro-\(UUID().uuidString.prefix(5)).\(ext)", js.data(using: .utf8)!)
         return ["-M=\(m.path)"] + (more.isEmpty ? [] : ["-SakuraUITestingSettings", more])
     }
-    var alive: Bool { app.state == .runningForeground || app.state == .runningBackground }
+    /// App が動いているか。落ちてから数秒は app.state が「動いている」のまま（第 8 次では、落ちたのに「落ちていない」と書いた行が出た）なので、
+    /// プロセスの一覧でも確かめる（終わってから 0.02 秒くらいで一覧から消える）
+    var alive: Bool {
+        guard app.state == .runningForeground || app.state == .runningBackground else { return false }
+        return [testAppBundleID, "com.hanagumo.texteditor.sandboxtest"].contains { id in
+            NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { !$0.isTerminated }
+        }
+    }
 
     /// 用「Windows 版の設定をインポート」把自己写的 sakura.ini 装进测试用的设置文件夹（home），之后用 launch() 启动
     func importIni(_ body: String) -> Bool {

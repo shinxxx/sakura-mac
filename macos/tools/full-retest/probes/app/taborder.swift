@@ -4,8 +4,7 @@ import EditorBridge
 extension NSApplication { @objc dynamic func probe_fka() -> Bool { true } }
 startHost(); if ProcessInfo.processInfo.environment["FKA"] != nil, let a = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isFullKeyboardAccessEnabled)), let b = class_getInstanceMethod(NSApplication.self, #selector(NSApplication.probe_fka)) { method_exchangeImplementations(a, b) }
  out("キーボードナビゲーション \(NSApp.isFullKeyboardAccessEnabled)"); OutlineWindowController.hidesOnDeactivate = false
-struct Cover { var least = 1.0, state = "", by = "", total = 0 }
-var found: [String: Cover] = [:], controls = Set<String>(), points = 0, windows = 0
+var unreachable: [String: Set<String>] = [:], controls = Set<String>(), windows = 0	// Tab で届かない部品 → そのときの状態
 func title(_ v: NSView) -> String { let id = v.accessibilityIdentifier(); if !id.isEmpty { return id }; if let i = v.identifier?.rawValue, !i.isEmpty { return i }; if let b = v as? NSButton { return "\(type(of: v))「\(b.title.prefix(20))」" }; return "\(type(of: v))\(NSStringFromRect(v.frame))" }
 /// 使えて見えている部品を全部集める（表の中のセルは除く）
 func parts(_ root: NSView) -> [NSView] {
@@ -32,7 +31,7 @@ func reach(_ window: NSWindow, _ name: String, _ state: String = "") {
     func isRadio(_ v: NSView) -> Bool { (v as? NSButton)?.accessibilityRole() == .radioButton }
     let miss = all.filter { v in !(v is NSScrollView) && !seen.contains { $0 === v } && !isRadio(v) && v.acceptsFirstResponder }
     var line = "\(name)（\(state)）回った \(seen.count) / \(all.count)"
-    if !miss.isEmpty { line += " 届かない: " + miss.map(title).joined(separator: ", ") }
+    if !miss.isEmpty { line += " 届かない: " + miss.map(title).joined(separator: ", "); for v in miss { unreachable["\(name) ▸ \(title(v))", default: []].insert(state) } }
     // 画面の上から下・左から右でない所（2 行以上もどる）
     let f = seen.map { (title($0), content.convert($0.bounds, from: $0)) }; var back: [String] = []
     for i in 1..<max(1, f.count) where (content.isFlipped ? f[i].1.midY < f[i-1].1.midY - 30 : f[i].1.midY > f[i-1].1.midY + 30) { back.append("\(f[i-1].0)→\(f[i].0)") }
@@ -49,10 +48,9 @@ let folder = FileManager.default.temporaryDirectory.appendingPathComponent("prob
 func open(_ name: String, _ text: String) -> (SakuraDocument, EditorTextView) { let u = folder.appendingPathComponent(name); try! Data(text.utf8).write(to: u); let d = SakuraDocument(); d.fileURL = u; try! d.read(from: u, ofType: "public.plain-text"); d.makeWindowControllers(); return (d, d.editorWindowController!.textView) }
 let part = CommandLine.arguments.dropFirst().first ?? "123"
 func report() {
-let bad = found.filter { $0.value.least < 0.97 }
-out("窗口状态 \(windows) 个，控件 \(controls.count) 个，点了 \(points) 次；有点不到的地方的 \(bad.count) 个")
-for (k, c) in bad.sorted(by: { $0.key < $1.key }) { out("  \(k)：点得到 \(Int(c.least * 100))%（\(c.state)）被 \(c.by) 盖住") }
-found = [:]
+out("窗口状态 \(windows) 个，控件 \(controls.count) 个；用 Tab 走不到的 \(unreachable.count) 个")
+for (k, s) in unreachable.sorted(by: { $0.key < $1.key }) { out("NG \(k)：走不到（\(s.sorted().joined(separator: "・"))）") }
+unreachable = [:]
 }
 // 1. 共通設定・タイプ別設定
 if part.contains("1") {

@@ -5,4 +5,4 @@ App のコードは変えない。
 
 - `make_ops.py`：操作の一覧 `ops/<組>.tsv` を作る。組は `s`（1 回の操作だけ）、`h`（⇧ を押しながら）、`c`（選択の中を押すとドラッグになる既定の設定で、クリックだけ）、`k`（マウスのあとのキーの命令）、`w`（Ctrl＋クリック・ドラッグ）。
 - `windows-mouse.ps1`：Windows 版を動かす。状態は登録マクロ（`common.js` の `state()`）で読む。
-- `.github/workflows/mouse-compare.yml`：このフォルダーを push したときだけ動く。
+- `.github/workflows/mouse-compare.yml`：Actions の画面から手で動かす（Run workflow。push では動かない）。

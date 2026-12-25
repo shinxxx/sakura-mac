@@ -1,7 +1,9 @@
 // 画面に何も出さずに App の部品を動かす小さな入れ物（UI テストが動いている間でも使える）
 import AppKit
 import EditorBridge
-func out(_ s: String) { print(s); fflush(stdout) }
+/// 1 行書く。「NG …」「★…」で始まる行（だめだった所）を数えて、終わったときの戻り値を 3 にする
+func out(_ s: String) { let t = s.drop { $0 == " " }; if t.hasPrefix("NG") || t.hasPrefix("★") { ngLines += 1 }; print(s); fflush(stdout) }
+var ngLines = 0
 extension NSWindow {
     /// 窓口は透明・マウスを通す（本物の操作のじゃまをしない）
     @objc dynamic func probe_order(_ place: NSWindow.OrderingMode, relativeTo other: Int) { alphaValue = 0; ignoresMouseEvents = true; probe_order(place, relativeTo: other) }
@@ -39,5 +41,5 @@ func startHost() {
     precondition(EditorCore.startup(), "核心库启动失败"); EditorCore.useCoreTextMeasurement(); EditorTextView.messageHandler = { t in out("［消息］\(t ?? "beep")") }
     _ = BundledFonts.register(); EditorTextView.resetFont(); SakuraDocument.askUsePreviousEncoding = { _, _, _ in false }; WindowSizeMemory.isEnabled = false
 }
-func finishHost() { EditorCore.shutdown(savingSettings: false); probeBoard.releaseGlobally(); exit(0) }
+func finishHost() { EditorCore.shutdown(savingSettings: false); probeBoard.releaseGlobally(); exit(ngLines == 0 ? 0 : 3) }
 func spin(_ s: TimeInterval) { let e = Date().addingTimeInterval(s); while Date() < e { RunLoop.main.run(mode: .default, before: min(e, Date().addingTimeInterval(0.02))) } }

@@ -72,7 +72,8 @@ else
     OUT="$APP/build/test-results/full-retest-$(date +%Y%m%d-%H%M%S)"
 fi
 mkdir -p "$OUT/logs" "$OUT/xc"
-if [ "$RESUME" = 1 ] && [ -f "$OUT/config.txt" ]; then CONFIG="$(cat "$OUT/config.txt")"; else echo "$CONFIG" > "$OUT/config.txt"; fi
+# 这次用哪种编译方式：新的一次才写；接着跑、只出清单时用那次记下的
+if [ -f "$OUT/config.txt" ]; then CONFIG="$(cat "$OUT/config.txt")"; elif [ "$RUN" = 1 ]; then echo "$CONFIG" > "$OUT/config.txt"; fi
 LOG="$OUT/progress.log"
 say() { echo "$(date +%H:%M:%S) $*" | tee -a "$LOG"; }
 

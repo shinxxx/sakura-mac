@@ -85,7 +85,10 @@ final class Round8ProbeTests: XCTestCase {
         func flat(_ s: String) -> String { s.replacingOccurrences(of: "\t", with: "\\t").replacingOccurrences(of: "\n", with: "\\n") }
         let row = ["unit8", item, flat(expected), flat(actual), ok == nil ? "?" : (ok! ? "OK" : "NG"), ""].joined(separator: "\t")
         print("EXPLORE\t" + row)
+        if ok == false { Self.ngCount += 1 }
     }
+    /// NG の行の数（host.sh の unit が、終わったときの戻り値に使う）
+    static var ngCount = 0
 
     private func write(_ name: String, _ text: String) throws -> URL {
         let url = workDir.appendingPathComponent(name)
@@ -490,7 +493,7 @@ final class Round8ProbeTests: XCTestCase {
 
     /// 長い文書の下のほうで何かしている途中に、短くなったファイルを読み直す（未編集で再ロードと同じ SakuraDocument.reopen）。
     /// 落ちたら、最後の「開始」の行がその操作
-    private func reloaded(_ name: String, prepare: (EditorTextView, EditorWindowController) -> Void, after: (EditorTextView, EditorWindowController) -> Void) throws {
+    private func reloaded(_ name: String, want: String, prepare: (EditorTextView, EditorWindowController) -> Void, after: (EditorTextView, EditorWindowController) -> Void) throws {
         let url = try write("s163-\(UUID().uuidString.prefix(6)).txt", (1...300).map { "row\($0) alpha bravo charlie" }.joined(separator: "\n") + "\n")
         let (document, view) = try open(url)
         let controller = try XCTUnwrap(document.editorWindowController)
@@ -501,20 +504,21 @@ final class Round8ProbeTests: XCTestCase {
         document.reopen(encoding: document.editor.encoding, confirm: false); spin(0.1)
         after(view, controller); spin(0.1)
         view.displayIfNeeded(); view.window?.displayIfNeeded()
-        rec(name, "不闪退，内容正常", "正文=\(view.document.text.prefix(60)) 光标=\(view.caret.line + 1),\(view.caret.column + 1) 选择=\(selected(view).prefix(30))", true)
+        let c = view.caret, inside = c.line < max(1, document.editor.lineCount) && c.column <= document.editor.lineLength(at: c.line)
+        rec(name, "不闪退，正文=\(want)，光标在文件里", "正文=\(view.document.text.prefix(60)) 光标=\(c.line + 1),\(c.column + 1) 选择=\(selected(view).prefix(30))", view.document.text == want && inside)
         document.close(); documents.removeAll { $0 === document }
     }
 
     func testS163_ReloadWhileBusy() throws {
         let none = NSRange(location: NSNotFound, length: 0)
         func key(_ v: EditorTextView, _ s: String) { v.doCommand(by: NSSelectorFromString(s)) }
-        try reloaded("S163 输入法转换中重新读入，再确定", prepare: { v, _ in v.setMarkedText("にほんご", selectedRange: NSRange(location: 4, length: 0), replacementRange: none) }, after: { v, _ in v.insertText("日本語", replacementRange: none) })
-        try reloaded("S163 有选择时重新读入，再删除", prepare: { v, _ in for _ in 0..<4 { key(v, "moveUpAndModifySelection:") } }, after: { v, _ in key(v, "deleteBackward:") })
-        try reloaded("S163 分割窗口时重新读入，两个窗格各打一个字", prepare: { _, c in c.toggleSplit(EditorTextView.splitVCode) }, after: { _, c in for p in c.panes where !(p.enclosingScrollView?.isHidden ?? true) { p.insertText("x", replacementRange: none); key(p, "moveUp:"); key(p, "moveDown:") } })
-        try reloaded("S163 重新读入后「検索開始位置へ戻る」", prepare: { v, _ in v.searchState.startPosition = v.caret }, after: { v, _ in v.jumpToSearchStart(nil) })
-        try reloaded("S163 重新读入后「移動履歴: 前へ・次へ」", prepare: { v, _ in v.addCurrentLineToHistory(); v.setCaret(self.pos(250, 3)); v.addCurrentLineToHistory() }, after: { v, _ in v.jumpHistoryPrev(nil); v.jumpHistoryPrev(nil); v.jumpHistoryNext(nil); v.insertText("y", replacementRange: none) })
-        try reloaded("S163 编辑过再重新读入，再撤销・重做", prepare: { v, _ in v.insertText("zzz", replacementRange: none); key(v, "insertNewline:") }, after: { v, _ in v.undoCommand(nil); v.undoCommand(nil); v.redoCommand(nil) })
-        try reloaded("S163 矩形选择时重新读入，再打字", prepare: { v, _ in
+        try reloaded("S163 输入法转换中重新读入，再确定", want: "one\ntwo日本語", prepare: { v, _ in v.setMarkedText("にほんご", selectedRange: NSRange(location: 4, length: 0), replacementRange: none) }, after: { v, _ in v.insertText("日本語", replacementRange: none) })
+        try reloaded("S163 有选择时重新读入，再删除", want: "one\ntw", prepare: { v, _ in for _ in 0..<4 { key(v, "moveUpAndModifySelection:") } }, after: { v, _ in key(v, "deleteBackward:") })
+        try reloaded("S163 分割窗口时重新读入，两个窗格各打一个字", want: "one\ntwoxx", prepare: { _, c in c.toggleSplit(EditorTextView.splitVCode) }, after: { _, c in for p in c.panes where !(p.enclosingScrollView?.isHidden ?? true) { p.insertText("x", replacementRange: none); key(p, "moveUp:"); key(p, "moveDown:") } })
+        try reloaded("S163 重新读入后「検索開始位置へ戻る」", want: "one\ntwo", prepare: { v, _ in v.searchState.startPosition = v.caret }, after: { v, _ in v.jumpToSearchStart(nil) })
+        try reloaded("S163 重新读入后「移動履歴: 前へ・次へ」", want: "one\ntwoy", prepare: { v, _ in v.addCurrentLineToHistory(); v.setCaret(self.pos(250, 3)); v.addCurrentLineToHistory() }, after: { v, _ in v.jumpHistoryPrev(nil); v.jumpHistoryPrev(nil); v.jumpHistoryNext(nil); v.insertText("y", replacementRange: none) })
+        try reloaded("S163 编辑过再重新读入，再撤销・重做", want: "one\ntwo", prepare: { v, _ in v.insertText("zzz", replacementRange: none); key(v, "insertNewline:") }, after: { v, _ in v.undoCommand(nil); v.undoCommand(nil); v.redoCommand(nil) })
+        try reloaded("S163 矩形选择时重新读入，再打字", want: "one\ntwoq", prepare: { v, _ in
             v.mouseDown(with: self.mouse(.leftMouseDown, v, NSPoint(x: v.textOriginX + 20, y: v.lineTop(285) + 2), clicks: 1, flags: .option)); v.mouseDragged(with: self.mouse(.leftMouseDragged, v, NSPoint(x: v.textOriginX + 90, y: v.lineTop(292) + 2), clicks: 1, flags: .option)); v.mouseUp(with: self.mouse(.leftMouseUp, v, NSPoint(x: v.textOriginX + 90, y: v.lineTop(292) + 2), clicks: 1, flags: .option))
         }, after: { v, _ in _ = self.selected(v); v.insertText("q", replacementRange: none) })
     }
@@ -523,7 +527,7 @@ final class Round8ProbeTests: XCTestCase {
     func testS164_ReloadWhileSelecting() throws {
         func p(_ v: EditorTextView, _ row: Int, _ x: CGFloat) -> NSPoint { NSPoint(x: v.textOriginX + v.charWidth * x, y: v.lineTop(row) + 2) }
         for (n, clicks, flags) in [("普通", 1, NSEvent.ModifierFlags()), ("矩形", 1, .option), ("双击选单词", 2, []), ("三击选行", 3, [])] {
-            try reloaded("S164 \(n)：按着鼠标时重新读入，继续拖", prepare: { v, _ in
+            try reloaded("S164 \(n)：按着鼠标时重新读入，继续拖", want: "one\ntwo", prepare: { v, _ in
                 for c in 1...clicks { v.mouseDown(with: self.mouse(.leftMouseDown, v, p(v, 290, 10), clicks: c, flags: flags)); if c < clicks { v.mouseUp(with: self.mouse(.leftMouseUp, v, p(v, 290, 10), clicks: c, flags: flags)) } }
                 v.mouseDragged(with: self.mouse(.leftMouseDragged, v, p(v, 292, 14), clicks: clicks, flags: flags))
             }, after: { v, _ in
@@ -595,7 +599,7 @@ final class Round8ProbeTests: XCTestCase {
         let mouse = run([-1], pixel: false); rec("S168 滚轮转一格", "换 1 个标签", "换了 \(mouse.count) 次：\(mouse)", mouse.count == 1)
         // 二本指でさっと 55 点（3 行くらい）動かしたときの並び：動かしている間 8 回＋慣性 12 回
         let swipe = run([-1, -2, -4, -7, -9, -8, -6, -3, -8, -7, -6, -5, -4, -3, -3, -2, -2, -1, -1, -1], pixel: true)
-        rec("S168 触控板上轻轻一划（20 个事件）", "换 1〜几个标签", "换了 \(swipe.count) 次：\(swipe)", swipe.count <= 5)
+        rec("S168 触控板上轻轻一划（20 个事件）", "换 1〜几个标签", "换了 \(swipe.count) 次：\(swipe)", (1...5).contains(swipe.count))
     }
 
     // MARK: S188 でたらめなマクロ
@@ -1048,11 +1052,34 @@ final class Round8ProbeTests: XCTestCase {
         rec("S190 出乎意料的对话框", "没有", "\(quiet.modals)", quiet.modals.isEmpty ? true : nil)
     }
 
+    /// 今の設定（sakura.ini にある全部の節）を覚えておき、あとで戻す。戻さないと、同じプロセスで後に動くテストが、でたらめな設定のまま動いてしまう
+    private func keepSettings() throws -> () -> Void {
+        func read() throws -> [(name: String, values: [String: String])] {
+            _ = EditorCore.saveSettings()
+            var sections: [(name: String, values: [String: String])] = []
+            for line in try String(contentsOfFile: EditorCore.settingsFilePath, encoding: .utf8).split(whereSeparator: \.isNewline) {
+                if line.hasPrefix("["), line.hasSuffix("]") { sections.append((String(line.dropFirst().dropLast()), [:])) }
+                else if let i = line.firstIndex(of: "="), !sections.isEmpty { sections[sections.count - 1].values[String(line[..<i])] = String(line[line.index(after: i)...]) }
+            }
+            return sections
+        }
+        let before = try read()
+        return { [self] in
+            var skipped: Set<String> = [], left: [String] = []	// 設定画面にない節（履歴など）は戻せない（false が返る）
+            for s in before where !EditorCore.setCommonSettings(s.values, section: s.name) { skipped.insert(s.name) }
+            EditorTextView.resetFont()
+            let after = Dictionary(((try? read()) ?? []).map { ($0.name, $0.values) }, uniquingKeysWith: { a, _ in a })
+            for s in before where !skipped.contains(s.name) { for (k, v) in s.values where after[s.name]?[k] != v { left.append("\(s.name)/\(k)") } }
+            rec("S191 最后把设定还原", "和开始时一样", "比了 \(before.count - skipped.count) 节（不能还原的节 \(skipped.sorted())），没有还原的 \(left.count) 项 \(left.sorted().prefix(20).joined(separator: " "))", before.count > skipped.count && left.isEmpty)
+        }
+    }
+
     /// S191：設定画面（共通設定 18 ページ・タイプ別設定 6 ページ）を 85 秒でたらめに操作して OK：落ちないか、固まらないか、
     /// 開いて何も触らずに OK しただけで設定が変わらないか、開き直したときに見た目の値が残っているか
     func testS191_RandomSettings() throws {
         typealias C = CommonSettingsPages
         typealias T = TypeSettingsPages
+        let restore = try keepSettings(); defer { restore() }
         let quiet = Quiet("S191 随机改设定", limit: 230), log = FileManager.default.temporaryDirectory.appendingPathComponent("probe8-settings.txt")
         print("S191 最後の操作：\(log.path)")
         let hooks = (C.confirm, C.input, C.inform, C.chooseFolder, C.chooseFont, C.runWinSizeDialog), more = (T.chooseFile, T.chooseColor, T.runSameColorDialog, T.runKeywordSelectDialog, T.runKeywordSettingsDialog, T.chooseImportFile, T.chooseExportFile, T.showMessage)
@@ -1061,7 +1088,8 @@ final class Round8ProbeTests: XCTestCase {
             (T.chooseFile, T.chooseColor, T.runSameColorDialog, T.runKeywordSelectDialog, T.runKeywordSettingsDialog, T.chooseImportFile, T.chooseExportFile, T.showMessage) = more
             quiet.end()
         }
-        var h = Rand(s: 99), r = Rand(s: 1)
+        let firstSeed = UInt64(ProcessInfo.processInfo.environment["PROBE8_SEED"] ?? "") ?? 1
+        var h = Rand(s: 98 &+ firstSeed), r = Rand(s: 1)
         let strings = ["", "0", "1", "-1", "5", "8", "16", "40", "80", "255", "256", "999", "10240", "99999", "2147483648", "abc", "あいう", "😀", "a,b", "a\tb", "*.txt", "%Y/%m", "$F", "C:\\x", "/tmp", "^a.*$", "(", String(repeating: "長", count: 300)]
         let doc = try write("s191.cpp", (1...60).map { "int a\($0) = \"text \($0)\"; // 注釈 あいう \t x" }.joined(separator: "\r\n")), out = workDir.appendingPathComponent("export.txt").path
         C.confirm = { _ in Bool.random(using: &h) }; C.input = { _, _, n, _ in String((strings.randomElement(using: &h) ?? "x").prefix(max(1, n))) }; C.inform = { _ in }
@@ -1091,7 +1119,7 @@ final class Round8ProbeTests: XCTestCase {
             return "\(page.definition.name)/\(x.id)"
         }
         func log8(_ url: URL, _ line: String) { quiet.current = "种子 \(seed) " + line; if let f = FileHandle(forWritingAtPath: url.path) { f.seekToEndOfFile(); f.write(Data((line + "\n").utf8)); try? f.close() } }
-        var seed: UInt64 = 1, rounds = 0, ops = 0, touched: [String: String] = [:], lost: [String: String] = [:], slow: [String] = [], stuck: [String: Int] = [:]
+        var seed = firstSeed, rounds = 0, ops = 0, touched: [String: String] = [:], lost: [String: String] = [:], slow: [String] = [], stuck: [String: Int] = [:]
         let start = Date()
         while Date().timeIntervalSince(start) < 85 {
             try autoreleasepool {
@@ -1265,7 +1293,8 @@ final class Round8ProbeTests: XCTestCase {
         defer { quiet.end(); EditorTextView.caretBlinks = blinks }
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("probe8-commands.txt"), none = NSRange(location: NSNotFound, length: 0)
         print("S195 最後の操作：\(log.path)")
-        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("probe8-shots/s195"))
+        let shots = FileManager.default.temporaryDirectory.appendingPathComponent("probe8-shots")
+        for old in (try? FileManager.default.contentsOfDirectory(at: shots, includingPropertiesForKeys: nil)) ?? [] where old.lastPathComponent.hasPrefix("s195-") { try? FileManager.default.removeItem(at: old) }
         let deny = Set([30101, 30102, 30104, 30105, 30107, 30108, 30109, 30110, 30120, 30122, 30150, 30151, 30152, 30162, 30180, 30185, 30190, 30191, 30194, 30195, 30196, 30282, 30283, 30285, 30792, 30870, 30880, 30901, 30904, 30908, 30910, 30911,
                         30912, 30913, 30920, 30930, 30931, 30940, 30941, 30944, 30945, 30946, 30950, 30974, 30976, 30977, 30990, 31010, 31112, 31113, 31120, 31250, 31251, 31252, 31253, 31254, 31320, 31321, 31336, 31337, 31340, 31341, 31351, 31370, 31380,
                         31388, 31389, 31390, 31440, 31441, 31445, 31455, 32821] + Array(30111...30119) + Array(31110...31119) + Array(32000...32018) + (skipsKnown ? [30103, 30121, 31104] + Array(30980...30986) : [])
@@ -1350,7 +1379,7 @@ final class Round8ProbeTests: XCTestCase {
             }
             seed += 1
         }
-        rec("S195 随机命令后的残影", "每次操作后的画面和全部重画的一样；关掉文件后没有留下窗口；不闪退", "比较 \(checks) 次（\(steps) 个操作、\(seed - 1) 个文件、用到的命令 \(used.count)/\(codes.count + 3) 种），不一样的种类 \(found.count)，一直在动没能比较 \(moving) 次，留下的窗口 \(left.count) 种，出现过的对话框 \(quiet.modals.count)", found.isEmpty && left.isEmpty && bad.isEmpty)
+        rec("S195 随机命令后的残影", "每次操作后的画面和全部重画的一样；关掉文件后没有留下窗口；不闪退", "比较 \(checks) 次（\(steps) 个操作、\(seed - 1) 个文件、用到的命令 \(used.count)/\(codes.count + 3) 种），不一样的种类 \(found.count)，一直在动没能比较 \(moving) 次，留下的窗口 \(left.count) 种，出现过的对话框 \(quiet.modals.count)", checks > 0 && found.isEmpty && left.isEmpty && bad.isEmpty)
         for (k, v) in found.sorted(by: { $0.value.n > $1.value.n }).prefix(40) { rec("S195 残影：\(k)", "没有", "\(v.n) 次；\(v.first)", false) }
         for (k, v) in left.sorted(by: { $0.value > $1.value }).prefix(10) { rec("S195 关掉文件后留下的窗口：\(k)", "没有", "\(v) 次", false) }
         for b in bad.prefix(6) { rec("S195 不对的", "没有", b, false) }

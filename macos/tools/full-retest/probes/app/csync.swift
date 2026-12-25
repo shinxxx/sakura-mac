@@ -46,7 +46,7 @@ while Date().timeIntervalSince(start) < limit {
             default: var a = position(), b = position(); if (b.line, b.column) < (a.line, a.column) { swap(&a, &b) }; let code = [30800, 30801, 30810, 30811, 30812, 30813, 30814, 30816, 30817, 30830, 30831, 30280, 30281].randomElement(using: &r)!; _ = e.convert(EditorRange(from: a, to: b), code: code); log.append("変換 \(code) \(a.line):\(a.column)-\(b.line):\(b.column)")
             }
             guard Int.random(in: 0..<3, using: &r) == 0 else { continue }
-            guard let fresh = open("b\(seed).\(ext)", e.text) else { return }
+            guard let fresh = open("b\(seed).\(ext)", e.text) else { bad += 1; badKinds["開き直せない .\(ext)", default: 0] += 1; out("NG seed=\(seed) .\(ext) step=\(step)：開き直せない"); break }
             let f = fresh.editor; if type >= 0 { _ = f.changeTypeTemporarily(type) }; _ = f.setWrap(wrap, columns: columns); checks += 1
             if f.viewSettings.tabColumns != e.viewSettings.tabColumns { badKinds["TAB 幅を開き直しで検出（合わせてから比べる）", default: 0] += 1; let w = e.viewSettings.tabColumns; _ = f.changeTabWidth(w) }
             guard f.typeIndex == e.typeIndex else { fresh.close(); badKinds["类型不同 .\(ext) \(e.typeIndex)/\(f.typeIndex)", default: 0] += 1; continue }

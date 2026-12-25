@@ -27,6 +27,7 @@ int main(int argc, char** argv)
 	const auto t0 = std::chrono::steady_clock::now(); const auto home = (dir / "home").string(); const Text base(home.begin(), home.end()); long cases = 0;
 	for (unsigned s = from; s < from + count; ++s) {
 		if (std::chrono::steady_clock::now() - t0 > std::chrono::seconds(maxSec)) break;
+		std::ofstream(dir / ("cur" + std::to_string(from))) << s;	// 途中で落ちたとき、core.sh loop が続きから始める
 		g.seed(s); g_seed = s; ++cases; const int k = only >= 0 ? only : R(16);
 		switch (k) {
 		case 0: { g_what = "差分"; DiffOptions o; o.ignoreCase = R(2); o.ignoreAllSpace = R(2); o.ignoreSpaceChange = R(2); o.ignoreBlankLines = R(2); o.expandTabs = R(2);

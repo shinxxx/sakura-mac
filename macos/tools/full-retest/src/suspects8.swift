@@ -3,16 +3,22 @@ extension R6UITests {
     static let num8 = (1...300).map { "line \($0) alpha bravo charlie delta echo foxtrot golf hotel india" }.joined(separator: "\n") + "\n"
     private func startPreview8() -> Bool { _ = menu(["ファイル", "印刷プレビュー"]); return app.staticTexts["IDC_STATIC_PAGENUM"].firstMatch.waitForExistence(timeout: 8) }
     private var pageNum8: String { let e = app.staticTexts["IDC_STATIC_PAGENUM"].firstMatch; return e.exists ? (e.value as? String ?? "?") : "（没有预览）" }
-    /// 翻页，看有没有闪退
+    /// 翻页，看有没有闪退，页数对不对（「1/9頁」→「2/9頁」…）。按钮没有、按不到时只记录（?），要看图
     private func turn8(_ name: String, _ note: String) {
-        var log: [String] = [alive ? pageNum8 : "-"]
-        for id in ["IDC_BUTTON_NEXTPAGE", "IDC_BUTTON_NEXTPAGE", "IDC_BUTTON_PREVPAGE", "IDC_BUTTON_ZOOMUP"] where alive {
+        func page() -> (now: Int, all: Int)? { let n = pageNum8.split { !$0.isNumber }.compactMap { Int($0) }; return n.count == 2 ? (n[0], n[1]) : nil }
+        var log: [String] = [alive ? pageNum8 : "-"], wrong = false, unsure = false
+        for (id, step) in [("IDC_BUTTON_NEXTPAGE", 1), ("IDC_BUTTON_NEXTPAGE", 1), ("IDC_BUTTON_PREVPAGE", -1), ("IDC_BUTTON_ZOOMUP", 0)] where alive {
             let b = app.buttons[id].firstMatch
-            guard b.exists else { log.append("\(id) 没有"); continue }
-            if b.isEnabled, b.isHittable { b.click(); usleep(900_000) } else { log.append("\(id) 灰") }
-            log.append(alive ? pageNum8 : "App 没了")
+            guard b.exists, let p0 = page() else { log.append("\(id) 没有"); unsure = true; continue }
+            guard b.isEnabled else {	// 灰的：最后一页的「次」、第一页的「前」才对
+                log.append("\(id) 灰"); if step > 0 ? p0.now < p0.all : step < 0 ? p0.now > 1 : true { wrong = true }; continue
+            }
+            guard b.isHittable else { log.append("\(id) 按不到"); unsure = true; continue }
+            b.click(); usleep(900_000); log.append(alive ? pageNum8 : "App 没了")
+            if alive { if let p1 = page() { if p1.now != p0.now + step || p1.all < p1.now { wrong = true } } else { unsure = true } }
         }
-        rec(name, "不闪退，翻页正常", "\(note) 页=\(log) App 状态=\(app.state.rawValue)", alive, shot: true)
+        let running = alive
+        rec(name, "不闪退，翻页正常", "\(note) 页=\(log) App 状态=\(app.state.rawValue)\(running ? "" : "（没了）")", !running || wrong ? false : unsure ? nil : true, shot: true)
     }
 
     /// S139 (a)：预览中文件在外面被改短，重新读入后翻页
@@ -145,10 +151,13 @@ extension R6UITests {
         for (n, stays, act) in ways {
             launch(["-SakuraUITestingSettings", Self.tabs8], newHome: true); _ = openViaPanel(a); editor.click()
             let t = tabList8(); editor.click(); act(); let s = state()
-            rec("S147 \(n)", stays ? "原版：留下(無題)" : "原版：不留，App 退出", "关之前的标签=\(t) → \(s)", s.contains("还在") == stays, shot: s.contains("还在"))
+            rec("S147 \(n)", stays ? "原版：留下(無題)" : "原版：不留，App 退出", "关之前的标签=\(t) → \(s)", stays ? leftUntitled8(s, "u8last") : !s.contains("还在"), shot: s.contains("还在"))
             app.terminate()
         }
     }
+
+    /// 关了最后一个文件以后：App 还在，那个文件的窗口没了，只有「(無題)」（光是「App 还在」的话，什么都没关掉也会算对）
+    private func leftUntitled8(_ state: String, _ file: String) -> Bool { state.contains("还在") && state.contains("(無題)") && !state.contains(file) }
 
     /// Finder 的「このアプリケーションで開く」（open -a，和 testSys10_OpenA 相同）
     @discardableResult
@@ -168,13 +177,13 @@ extension R6UITests {
                 launch(more.isEmpty ? [] : ["-SakuraUITestingSettings", more], newHome: true); _ = openViaPanel(a); editor.click()
                 if edit { editor.typeText("Z"); usleep(300_000) }
                 let en = menuEnabled(["ファイル", cmd]); _ = menu(["ファイル", cmd]); let s = state()
-                rec("S111 \(label)・最后一个文件・\(edit ? "修改过" : "没修改")・\(cmd)", "原版：留下(無題)（最後のファイルを閉じたとき(無題)文書を残す）", "可用=\(en.map { "\($0)" } ?? "-") \(s) 文件=\((try? String(contentsOf: a, encoding: .utf8)) ?? "-")", s.contains("还在"), shot: true)
+                rec("S111 \(label)・最后一个文件・\(edit ? "修改过" : "没修改")・\(cmd)", "原版：留下(無題)（最後のファイルを閉じたとき(無題)文書を残す）", "可用=\(en.map { "\($0)" } ?? "-") \(s) 文件=\((try? String(contentsOf: a, encoding: .utf8)) ?? "-")", leftUntitled8(s, "u8sc"), shot: true)
                 app.terminate(); try? Data("abc\n".utf8).write(to: a); usleep(300_000)
             }
         }
         launch(["-SakuraUITestingSettings", Self.tabs8], newHome: true); _ = openViaPanel(b); _ = openViaPanel(a); sleep(1); let before = tabList8(); editor.click()
         app.windows.firstMatch.textViews["editor"].firstMatch.click(); editor.typeText("Y"); _ = menu(["ファイル", "保存して閉じる"]); let s = state()
-        rec("S111 两个标签时「保存して閉じる」", "只关这一个，留下另一个", "前=\(before) \(s) 文件=\((try? String(contentsOf: a, encoding: .utf8)) ?? "-")", s.contains("还在") && s.contains("u8sc2"), shot: true)
+        rec("S111 两个标签时「保存して閉じる」", "只关这一个，留下另一个", "前=\(before) \(s) 文件=\((try? String(contentsOf: a, encoding: .utf8)) ?? "-")", s.contains("还在") && s.contains("u8sc2") && !s.contains("u8sc.txt"), shot: true)
         app.terminate()
         // S112 长时间的 Grep 进行中
         for cmd in ["閉じる", "保存して閉じる"] {
@@ -301,23 +310,23 @@ extension R6UITests {
         func close() -> Bool { let b = app.buttons["outlineDockClose"].firstMatch; guard b.exists, b.isHittable else { return false }; b.click(); usleep(800_000); return true }
         launch(["-SakuraUITestingSettings", Self.dock8], newHome: true); _ = openViaPanel(a); editor.click()
         _ = menu(["検索", "アウトライン解析..."]); sleep(1); let d1 = dock(), c1 = close(), gone1 = !dock()
-        rec("S118 对照：没分割时 打开→×", "开、关都正常", "开=\(d1) 按×=\(c1) 关掉=\(gone1)", d1 && gone1, shot: true)
+        rec("S118 对照：没分割时 打开→×", "开、关都正常", "开=\(d1) 按×=\(c1) 关掉=\(gone1)", d1 && c1 && gone1, shot: true)
         editor.click(); _ = menu(["ウィンドウ", "上下に分割"]); sleep(1); panes8.first?.click()
         _ = menu(["検索", "アウトライン解析..."]); sleep(1); let d2 = dock(), n = app.staticTexts.matching(identifier: "outlineDockTitle").count; _ = shot("s118-分割后打开")
         goLine(1); let row = app.outlines.firstMatch.staticTexts.matching(NSPredicate(format: "value CONTAINS 'func7'")).firstMatch
         if row.exists { row.doubleClick(); usleep(800_000) }; let r = rowCol
         rec("S118 关掉→分割→再打开，双击 func7", "光标到第 25 行", "停靠栏=\(d2)（标题 \(n) 个） 项目=\(row.exists) 光标=\(r)", d2 && r.contains("25"), shot: true)
         let c2 = close(), gone2 = !dock()
-        rec("S118 按「×」", "大纲关掉", "按×=\(c2) 关掉=\(gone2)", gone2, shot: true)
-        editor.click(); _ = menu(["検索", "アウトライン解析..."]); sleep(1); let d3 = dock(); _ = close()
-        rec("S118 再打开→×", "开、关都正常", "开=\(d3) 关掉=\(!dock()) 窗口=\(titles)", d3 && !dock(), shot: true)
+        rec("S118 按「×」", "大纲关掉", "按×=\(c2) 关掉=\(gone2)", c2 && gone2, shot: true)
+        editor.click(); _ = menu(["検索", "アウトライン解析..."]); sleep(1); let d3 = dock(), c3 = close()
+        rec("S118 再打开→×", "开、关都正常", "开=\(d3) 按×=\(c3) 关掉=\(!dock()) 窗口=\(titles)", d3 && c3 && !dock(), shot: true)
         app.terminate()
         // 别的种类：ブックマーク一覧・ファイルツリー
         for (name, path) in [("ブックマークの一覧", ["検索", "ブックマーク", "ブックマークの一覧..."]), ("ファイルツリー", ["検索", "ファイルツリー"])] {
             launch(["-SakuraUITestingSettings", Self.dock8], newHome: true); _ = openViaPanel(a); editor.click(); goLine(3); _ = menu(["検索", "ブックマーク", "ブックマーク設定・解除"])
             _ = menu(path); sleep(1); _ = close(); editor.click(); _ = menu(["ウィンドウ", "左右に分割"]); sleep(1); panes8.first?.click(); _ = menu(path); sleep(1)
             let o = dock(), c = close(); let g = !dock()
-            rec("S118 \(name)：关掉→左右分割→打开→×", "关得掉", "开=\(o) 按×=\(c) 关掉=\(g)", o && g, shot: true)
+            rec("S118 \(name)：关掉→左右分割→打开→×", "关得掉", "开=\(o) 按×=\(c) 关掉=\(g)", o && c && g, shot: true)
             app.terminate()
         }
     }
@@ -346,9 +355,10 @@ extension R6UITests {
         launch(newHome: true); _ = openViaPanel(a); editor.click(); _ = menu(["ウィンドウ", "上下に分割"]); sleep(1)
         let p = panes8; guard p.count == 2 else { rec("准备：分割", "2 个窗格", "\(p.count)", false); return }
         func check(_ name: String, _ act: () -> Void) {
-            p[0].click(); usleep(300_000); let before = changed8(p[1]) { act() }
+            p[0].click(); usleep(300_000); let top0 = img8(p[0]); let before = changed8(p[1]) { act() }; let top1 = img8(p[0])
+            let done = top0.flatMap { a in top1.map { diff8(a, $0).count } } ?? 0	// 上面的窗格也没变＝命令没有执行，不能算「没有残影」
             let stale = changed8(p[1]) { redraw8() }
-            rec(name, "下面的窗格马上跟着变（再描画前后没有差别）", "操作时下窗格变了 \(before.count) 像素；再描画后又变了 \(stale.count) 像素 范围=\(stale.box)", stale.count < 60, shot: true)
+            rec(name, "下面的窗格马上跟着变（再描画前后没有差别）", "操作时上窗格变了 \(done) 像素，下窗格变了 \(before.count) 像素；再描画后又变了 \(stale.count) 像素 范围=\(stale.box)", stale.count >= 60 ? false : done > 60 ? true : nil, shot: true)
         }
         check("S128 上面的窗格设书签") { goLine(2); _ = menu(["検索", "ブックマーク", "ブックマーク設定・解除"]); goLine(8) }
         check("S128 ブックマークの全解除") { _ = menu(["検索", "ブックマーク", "ブックマークの全解除"]) }
@@ -616,7 +626,7 @@ extension R6UITests {
         at(g, 1, 9).doubleClick(); usleep(900_000); let sel = over(1, 9); editor.click(); usleep(700_000)
         key("f", .command); let find = app.comboBoxes["findText"].firstMatch; let ok = find.waitForExistence(timeout: 5); if ok { find.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).hover(); usleep(700_000) }; let field = shape(); if ok { esc() }
         rec("S158 检索画面的输入框上", "I 形（确认量法可靠）", field, field.hasPrefix("I 形") ? true : nil)
-        rec("S158 文字上", "I 形", text1, text1 == field); rec("S158 行号上", "箭头", number, number.hasPrefix("箭头")); rec("S158 网址上", "手（原版 SetHandCursor）", url, url.hasPrefix("手")); rec("S158 选中的文字上（可以拖走）", "箭头", sel, sel.hasPrefix("箭头"))
+        rec("S158 文字上", "I 形", text1, text1.hasPrefix("I 形")); rec("S158 行号上", "箭头", number, number.hasPrefix("箭头")); rec("S158 网址上", "手（原版 SetHandCursor）", url, url.hasPrefix("手")); rec("S158 选中的文字上（可以拖走）", "箭头", sel, sel.hasPrefix("箭头"))
         editor.click(); XCUIElement.perform(withKeyModifiers: .command) { at(g, 1, 9).click() }; usleep(500_000); let w1 = copied(); rec("S159 ⌘＋单击单词（原版 Ctrl＋クリック＝単語選択）", "选中 bravo", w1, w1 == "bravo")
         app.terminate()
     }
@@ -651,18 +661,22 @@ extension R6UITests {
         rec("S170 COBOL：1500 文字の行をアウトライン解析", "不闪退", alive ? "没有闪退 \(outlineState())" : "App 闪退", alive); if alive { _ = shot("u30-cobol"); app.terminate() }
         // S173 乱码的行 + 正規表現。文件是 UTF-8（有 BOM），中间有 Shift_JIS 的字节
         let bad = write("u30bad.txt", Data([0xEF, 0xBB, 0xBF]) + Data("最初の行\n".utf8) + Data([0x8A, 0x8B, 0x96, 0xC6, 0x20, 0x61, 0x0A]) + Data("終わり 集\n".utf8))
-        launch(newHome: true); _ = openViaPanel(bad); editor.click(); let enc = encodingLabel; _ = shot("u30-乱码"); key("f", .command); sleep(1)
+        launch(newHome: true); _ = openViaPanel(bad); editor.click(); top(); let enc = encodingLabel; _ = shot("u30-乱码"); key("f", .command); sleep(1)	// top()：点窗口中间时光标到文章的最后，从那里往后找不到
         let t = app.comboBoxes["findText"].firstMatch; if t.waitForExistence(timeout: 4) { setCombo(t, "集") }
         let re = app.checkBoxes["findRegex"].firstMatch; if re.exists { toggle(re, to: true) }; _ = shot("u30-検索", app.dialogs.firstMatch.exists ? app.dialogs.firstMatch : app.windows.firstMatch)
         app.buttons["findNext"].firstMatch.click(); sleep(4)
-        rec("S173 乱码的文件里用正規表現找「集」", "找到第 3 行的「集」，不闪退", alive ? "没有闪退 光标=\(rowCol) 编码=\(enc)" : "App 闪退（编码=\(enc) 正規表現=\(re.exists)）", alive); if alive { _ = shot("u30-集"); app.terminate() }
-        _ = openPathLaunch(bad, autoMacro("Editor.SearchNext('集', 4);")); sleep(3); rec("S173 同じことをマクロで", "不闪退", alive ? "没有闪退 光标=\(rowCol)" : "App 闪退", alive); if alive { app.terminate() }
-        _ = openPathLaunch(bad, autoMacro("Editor.SearchNext('集', 0);")); sleep(3); rec("S173 正規表現なし（对照）", "不闪退，找到第 3 行", alive ? "没有闪退 光标=\(rowCol)" : "App 闪退", alive); if alive { app.terminate() }
+        let row = alive ? rowCol : "-"
+        rec("S173 乱码的文件里用正規表現找「集」", "找到第 3 行的「集」，不闪退", alive ? "没有闪退 光标=\(row) 编码=\(enc)" : "App 闪退（编码=\(enc) 正規表現=\(re.exists)）", alive && row.hasPrefix("3 ")); if alive { _ = shot("u30-集"); app.terminate() }
+        for (n, flag) in [("同じことをマクロで", 4), ("正規表現なし（对照）", 0)] {	// 找到的行和字写在文章的最后（宏的后面点了编辑区，光标的位置不能用）
+            _ = openPathLaunch(bad, autoMacro("Editor.GoFileTop(0); Editor.SearchNext('集', \(flag)); var s=Editor.GetSelectedString(0), l=Editor.GetSelectLineFrom(); Editor.GoFileEnd(0); Editor.InsText('HIT['+l+':'+s+']');")); sleep(3)
+            let last = alive ? text.split(whereSeparator: \.isNewline).last.map(String.init) ?? "" : "-"
+            rec("S173 \(n)", "不闪退，找到第 3 行的「集」", alive ? "没有闪退 最后一行=\(last)" : "App 闪退", alive && last == "HIT[3:集]"); if alive { app.terminate() }
+        }
         // S171 すべて置換：正規表現の改行＋選択終点追加＋貼り付け（0x04 + 0x40 + 0x200）
         let r = write("u30r.txt", Data("abc\r\ndef\r\nghi".utf8))
         for (n, flag) in [("貼り付け", 580), ("貼り付けなし（对照）", 516)] {
             _ = openPathLaunch(r, autoMacro("Editor.SetClipboard(0,'X'); Editor.ReplaceAll('\\\\r\\\\n','X',\(flag));")); sleep(2); dismiss8(); let t1 = alive ? text : "（闪退）"; editor.click(); key("z", .command); sleep(1); let t2 = alive ? text : "（闪退）"
-            rec("S171 すべて置換 \\r\\n の後に X：\(n)", "abc⏎Xdef⏎Xghi，撤销后回到原来", "\(esc7(t1)) → 撤销 \(esc7(t2))", t1 == "abc\r\nXdef\r\nXghi" && t2 == "abc\r\ndef\r\nghi", shot: alive); if alive { app.terminate() }
+            rec("S171 すべて置換 \\r\\n の後に X：\(n)", "abc⏎Xdef⏎Xghi，撤销后回到原来", "\(esc7(t1)) → 撤销 \(esc7(t2))", t1 == "abc\nXdef\nXghi" && t2 == "abc\ndef\nghi", shot: alive); if alive { app.terminate() }	// text は改行を \n にそろえてある
         }
     }
 
@@ -937,8 +951,8 @@ extension R6UITests {
         }
         // 手で：検索ダイアログ（正規表現）で「集」を先頭から。行が画面に出ているので、色分け（検索文字列の色）でも同じ所を通る
         launch(newHome: true); _ = openViaPanel(bad); editor.click(); top(); key("f", .command); let f = app.comboBoxes["findText"].firstMatch; if f.waitForExistence(timeout: 5) { setCombo(f, "集") }; let re = app.checkBoxes["findRegex"].firstMatch; if re.exists { toggle(re, to: true) }
-        app.buttons["findNext"].firstMatch.click(); sleep(3)
-        rec("S173 検索ダイアログで「集」（文書にはない字）", "找不到（出提示），不闪退", alive ? "没有闪退 光标=\(rowCol) 提示=\(message() ?? "无")" : "App 闪退", alive, shot: alive); if alive { app.terminate() }
+        app.buttons["findNext"].firstMatch.click(); sleep(3); let note = alive ? message() : nil
+        rec("S173 検索ダイアログで「集」（文書にはない字）", "找不到（出提示），不闪退", alive ? "没有闪退 光标=\(rowCol) 提示=\(note ?? "无")" : "App 闪退", alive ? (note == nil ? nil : true) : false, shot: alive); if alive { app.terminate() }
     }
 }
 
@@ -951,7 +965,7 @@ extension R6UITests {
         let log = Self.shotDir.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("throwlog.dylib"), hasLog = FileManager.default.fileExists(atPath: log.path)
         let bars = ["-AppleShowScrollBars", "Always"], dock = ["-SakuraUITestingSettings", Self.dock8]
         let kinds: [(String, [String], Bool)] = [("大纲停靠在左边＋滚动条常驻", bars + dock, true), ("大纲停靠在左边", dock, true), ("大纲浮动", [], true), ("没有大纲", bars, false)]
-        var n = 0
+        var n = 0; let before = crashes
         for round in 1...5 {
             for (name, extra, outline) in kinds {
                 app?.terminate(); app = XCUIApplication()
@@ -963,7 +977,8 @@ extension R6UITests {
                 if !app.wait(for: .notRunning, timeout: 10) { rec("S211 第 \(round) 轮 \(name)", "10 秒内结束", "还没有结束", false, shot: true); app.terminate() }
             }
         }
-        rec("S211 打开、⌘Q 结束 \(n) 次", "都正常结束，不闪退", "都结束了（记录例外的位置=\(hasLog)）", true)
+        sleep(3)	// 落ちた記録（XCTest の失敗）は少し遅れて届く
+        rec("S211 打开、⌘Q 结束 \(n) 次", "都正常结束，不闪退", "闪退 \(crashes - before) 次（记录例外的位置=\(hasLog)）", crashes == before)
     }
 }
 
@@ -972,26 +987,20 @@ extension R6UITests {
     func testU38b_QuitCrashConditions() {
         area = "u38b-退出时闪退的条件"
         let c = write("u38b.c", Data(((1...60).map { "int f\($0)(void)\n{\n\treturn \($0);\n}\n" }.joined()).utf8))
-        let kinds: [(String, String, Bool, () -> Void)] = [
-            ("大纲停靠＋点一下", Self.dock8, false, { _ = self.menu(["検索", "アウトライン解析..."]); sleep(1); self.editor.click() }),
-            ("大纲停靠＋点一下以后打字、存好", Self.dock8, true, { _ = self.menu(["検索", "アウトライン解析..."]); sleep(1); self.editor.click(); self.editor.typeText("x"); self.key("z", .command) }),
-            ("大纲停靠＋右端で折り返す（用键盘移动过）", Self.dock8, false, { _ = self.menu(["検索", "アウトライン解析..."]); sleep(1); self.editor.click(); _ = self.menu(["設定", "折り返し方法", "右端で折り返す"]); usleep(500_000); self.editor.typeKey(.downArrow, modifierFlags: []) }),
-            ("文件树停靠＋点一下", Self.dock8, false, { _ = self.menu(["検索", "ファイルツリー"]); sleep(1); self.editor.click() }),
+        let kinds: [(String, String, () -> Void)] = [
+            ("大纲停靠＋点一下", Self.dock8, { _ = self.menu(["検索", "アウトライン解析..."]); sleep(1); self.editor.click() }),
+            ("大纲停靠＋点一下以后打字、存好", Self.dock8, { _ = self.menu(["検索", "アウトライン解析..."]); sleep(1); self.editor.click(); self.editor.typeText("x"); self.key("z", .command) }),
+            ("大纲停靠＋右端で折り返す（用键盘移动过）", Self.dock8, { _ = self.menu(["検索", "アウトライン解析..."]); sleep(1); self.editor.click(); _ = self.menu(["設定", "折り返し方法", "右端で折り返す"]); usleep(500_000); self.editor.typeKey(.downArrow, modifierFlags: []) }),
+            ("文件树停靠＋点一下", Self.dock8, { _ = self.menu(["検索", "ファイルツリー"]); sleep(1); self.editor.click() }),
         ]
-        for (name, extra, fine, act) in kinds {
+        for (name, extra, act) in kinds {
             app?.terminate(); app = XCUIApplication()
             app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "r6-\(UUID().uuidString.prefix(6))", "-SakuraUITestingOpenPath", c.path, "-SakuraUITestingSettings", extra]
             app.launch(); _ = documentWindow("u38b.c").waitForExistence(timeout: 10); act(); usleep(500_000); _ = shot("u38b-\(name)", app.windows.firstMatch)
-            let before = crashes38(); key("q", .command); usleep(500_000); if app.sheets.firstMatch.exists || app.dialogs.firstMatch.exists { _ = clickButton(["保存しない", "いいえ(N)", "いいえ"]) }
-            let ended = app.wait(for: .notRunning, timeout: 10); sleep(4); let n = crashes38() - before
-            rec("S211 \(name) → ⌘Q", fine ? "正常结束" : "（修好以前会闪退）", "结束=\(ended) 新的闪退报告=\(n)", nil)
+            let before = crashes; key("q", .command); usleep(500_000); if app.sheets.firstMatch.exists || app.dialogs.firstMatch.exists { _ = clickButton(["保存しない", "いいえ(N)", "いいえ"]) }
+            let ended = app.wait(for: .notRunning, timeout: 10); sleep(4); let n = crashes - before	// 闪退报告的文件夹在沙盒里读不到（一直是 0），所以用 XCTest 记下的次数
+            rec("S211 \(name) → ⌘Q", "正常结束，不闪退", "结束=\(ended) 闪退 \(n) 次", ended && n == 0)
         }
-    }
-
-    /// テストの版の「Sakura Note」の新しい闪退报告の数。読めないとき（砂箱）は -1 のまま
-    private func crashes38() -> Int {
-        let dir = URL(fileURLWithPath: NSHomeDirectoryForUser(NSUserName()) ?? "/").appendingPathComponent("Library/Logs/DiagnosticReports")
-        return ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasPrefix("Sakura Note") }.count
     }
 }
 
@@ -1001,13 +1010,13 @@ extension R6UITests {
         area = "u39-小地图和保存后的标记"
         let a = write("u39.txt", Data((1...160).map { "line \($0) alpha bravo charlie delta\n" }.joined().utf8))
         launch(["-SakuraUITestingSettings", "Common/bDispMiniMap=1"], newHome: true); _ = openViaPanel(a); editor.click(); top(); usleep(500_000)
-        let mm = app.descendants(matching: .any)["miniMapView"].firstMatch
+        let mm = app.scrollViews["miniMap"].firstMatch	// 中の miniMapView はアクセシビリティに出ない
         func range() -> Int { guard mm.exists, let i = img8(mm) else { return -1 }; return Int(i.find((190, 230, 255), tolerance: 16).box.height) }
         func away() { goLine(150); goLine(1); top(); usleep(500_000) }
         // S212
         let h0 = Int(window.frame.height), r0 = range(); _ = shot("u39-1-一开始"); _ = menu(["ウィンドウ", "縦方向に最大化"]); sleep(1)
         let h1 = Int(window.frame.height), r1 = range(); _ = shot("u39-2-窗口拉高以后"); away(); let r2 = range(); _ = shot("u39-3-滚动一下再回来")
-        rec("S212 窗口拉高以后，小地图里「看得见的范围」", "马上跟着变高", "窗口 \(h0)→\(h1) 范围 \(r0)→\(r1)，滚动一下再回来以后 \(r2)（像素）", h1 > h0 + 100 ? abs(r1 - r2) <= 6 : nil)
+        rec("S212 窗口拉高以后，小地图里「看得见的范围」", "马上跟着变高", "窗口 \(h0)→\(h1) 范围 \(r0)→\(r1)，滚动一下再回来以后 \(r2)（像素）", h1 > h0 + 100 && r0 > 0 && r1 > 0 && r2 > 0 ? abs(r1 - r2) <= 6 : nil)
         // S202・S214
         let close = window.buttons[XCUIIdentifierCloseWindow]; let c0 = img8(close); goLine(3); editor.typeText("X"); usleep(500_000); let c1 = img8(close)
         key("s", .command); sleep(1); let title = titles.first ?? "", c2 = img8(close); _ = shot("u39-4-刚保存")
@@ -1018,7 +1027,10 @@ extension R6UITests {
         if let n1, let n2 { let d = diff8(n1, n2); rec("S214 保存以后光标行的行号", "马上变回普通（光标走开再回来也一样）", "光标走开又回来以后，行号栏变了 \(d.count) 点 \(d.box)", d.count == 0) }
         // S213
         let b0 = img8(mm); _ = menu(["検索", "ブックマーク", "ブックマーク設定・解除"]); usleep(600_000); let b1 = img8(mm); _ = shot("u39-6-设了书签"); away(); goLine(3); usleep(500_000); let b2 = img8(mm); _ = shot("u39-7-滚动一下再回来")
-        if let b0, let b1, let b2 { rec("S213 加书签以后的小地图", "马上出现书签的标记", "加了以后变了 \(diff8(b0, b1).count) 点，滚动一下再回来以后又变了 \(diff8(b1, b2).count) 点 \(diff8(b1, b2).box)", diff8(b1, b2).count == 0) }
+        if let b0, let b1, let b2 {
+            let d1 = diff8(b0, b1).count, d2 = diff8(b1, b2)
+            rec("S213 加书签以后的小地图", "马上出现书签的标记", "加了以后变了 \(d1) 点，滚动一下再回来以后又变了 \(d2.count) 点 \(d2.box)", d1 == 0 && d2.count == 0 ? nil : d1 > 0 && d2.count == 0)	// 两次都没变：标记根本没画出来，要看图
+        } else { rec("S213 加书签以后的小地图", "马上出现书签的标记", "量不到（没有小地图的图）", nil) }
         app.terminate()
     }
 
@@ -1030,13 +1042,15 @@ extension R6UITests {
         func number(_ l: Int) -> XCUICoordinate { editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: max(3, g.x0 / 3), dy: g.y0 + (CGFloat(l) - 0.5) * g.h)) }
         func shift(_ c: XCUICoordinate) { XCUIElement.perform(withKeyModifiers: .shift) { c.click() }; usleep(500_000) }
         func numbers(_ s: String) -> String { s.components(separatedBy: "\n").filter { !$0.isEmpty }.map { String($0.prefix(6)) }.joined(separator: " ") }
-        number(10).click(); usleep(600_000); var c = copied(); rec("点第 10 行的行号", "选中第 10 行", c, c.hasPrefix("line10 alpha") && !c.contains("line11")); sleep(1)
+        /// 真的选中了吗：打一个字换掉选中的地方，再撤销（只看 ⌘C 不行：没有选择时 ⌘C 也复制光标的那一行）
+        func gone() -> String { let all = (1...30).map { String(format: "line%02d", $0) }; editor.typeText("@"); usleep(400_000); let t = text; key("z", .command); usleep(400_000); return all.filter { !t.contains($0) }.joined(separator: " ") }
+        number(10).click(); usleep(600_000); var c = copied(); let g10 = gone(); rec("点第 10 行的行号", "选中第 10 行", "⌘C 得到 \(c)；打一个字以后没了的行：\(g10)", c.hasPrefix("line10 alpha") && !c.contains("line11") && g10 == "line10"); sleep(1)
         number(10).click(); usleep(600_000); shift(number(5)); _ = shot("u40-1-点第10行的行号再按住Shift点第5行"); c = copied()
         rec("S222 点第 10 行的行号，再按住 ⇧ 点第 5 行的行号", "第 5〜10 行（原版）", numbers(c), c.hasPrefix("line05") && c.contains("line10 alpha bravo charlie")); sleep(1)
         number(5).click(); usleep(600_000); shift(number(10)); c = copied()
         rec("从上往下：点第 5 行的行号，再按住 ⇧ 点第 10 行的行号", "第 5〜9 行（原版也是到第 10 行的开头）", numbers(c), c.hasPrefix("line05") && c.contains("line09") && !c.contains("line10")); sleep(1)
-        number(10).click(); usleep(600_000); editor.typeKey(.upArrow, modifierFlags: .shift); usleep(300_000); _ = shot("u40-1b-点第10行的行号再按Shift上"); c = copied()
-        rec("S222 点第 10 行的行号，再按 ⇧↑ 一次", "还是选中第 10 行（原版）", "⌘C 得到 \(numbers(c))（没有选择时 ⌘C 也是整行，看图 u40-1b）", nil); sleep(1)
+        number(10).click(); usleep(600_000); editor.typeKey(.upArrow, modifierFlags: .shift); usleep(300_000); _ = shot("u40-1b-点第10行的行号再按Shift上"); let g10b = gone()
+        rec("S222 点第 10 行的行号，再按 ⇧↑ 一次", "还是选中第 10 行（原版）", "打一个字以后没了的行：\(g10b)", g10b == "line10"); sleep(1)
         _ = shot("u40-0-格子"); at(g, 7, 9).doubleClick(); usleep(600_000); c = copied(); rec("双击第 7 行的 alpha", "alpha", c, c == "alpha"); sleep(1)
         at(g, 7, 9).doubleClick(); usleep(600_000); editor.typeKey(.leftArrow, modifierFlags: [.command, .shift]); usleep(400_000); _ = shot("u40-2-双击alpha再按Shift行頭"); c = copied()
         rec("S222 双击 alpha，再按 ⇧⌘←（行頭）", "line07 alpha（原版）", c, c == "line07 alpha"); sleep(1)
@@ -1096,7 +1110,7 @@ extension R6UITests {
         for n in [900, 1100] {
             let f = write("u43-\(n).cbl", Data(("000100 IDENTIFICATION DIVISION.\n000200 " + String(repeating: "A", count: n) + "\n000300 MAIN SECTION.\n").utf8))
             launch(newHome: true); _ = openViaPanel(f); editor.click(); let m = menu(["検索", "アウトライン解析..."]); sleep(3); if alive { _ = shot("u43-\(n) 字") }
-            rec("S231 有一行 \(n) 字的 .cbl 文件 → アウトライン解析", "不闪退", alive ? "没有闪退 菜单=\(m)" : "App 闪退（菜单=\(m)）", alive); if alive { app.terminate() }
+            rec("S231 有一行 \(n) 字的 .cbl 文件 → アウトライン解析", "不闪退", alive ? "没有闪退 菜单=\(m)" : "App 闪退（菜单=\(m)）", alive ? (m ? true : nil) : false); if alive { app.terminate() }
         }
     }
 
@@ -1476,7 +1490,7 @@ extension R6UITests {
         let p0 = panes(); f(.F4); let p1 = panes(); f(.F4); let p2 = panes(); rec("F4（左右に分割）を 2 回", "1 → 2 → 1", "\(p0) → \(p1) → \(p2)", p0 == 1 && p1 == 2 && p2 == 1)
         let t = text; f(.F5); rec("F5（再描画）", "何も変わらない", text == t ? "変わらない" : "変わった", text == t && alive)
         let w0 = titles(); f(.F1); sleep(1); let w1 = titles(); rec("F1（ヘルプ）", "ヘルプの窓口が出る", "\(w0) → \(w1)", w1.count > w0.count); closeHelp()
-        editor.click(); f(.F12); let m = message(); rec("F12（タグジャンプ）飛べない行", "エラーのメッセージか音", "提示=\(m ?? "なし") 窓口=\(titles())", alive); esc()
+        editor.click(); f(.F12); let m = message(); rec("F12（タグジャンプ）飛べない行", "エラーのメッセージか音", "提示=\(m ?? "なし（音はここでは分からない）") 窓口=\(titles())", alive ? (m == nil ? nil : true) : false); esc()
         editor.click(); let a0 = titles(); f(.F11); sleep(2); let a1 = titles(); let opened = a1.count > a0.count
         rec("F11（アウトライン解析）", "アウトラインの窓口が出る", opened ? "出た \(a1)" : "出ない（macOS の「デスクトップを表示」が先に受け取った）\(a1)", opened)
         if !opened { f(.F11); sleep(2); let again = titles(); rec("F11 をもう一度（デスクトップの表示を戻す）", "元に戻る", "\(again)", nil) } else { esc() }
@@ -1496,7 +1510,7 @@ extension R6UITests {
         func closeOneByOne(_ name: String) {
             var log: [String] = []
             for i in 1...4 { key("w", .command); usleep(900_000); guard alive else { log.append("\(i) 個目を閉じたら App が終わった"); break }; log.append("\(shown().count)") }
-            rec("\(name)：⌘W で 4 つ閉じる", "1 つずつ減って、App は動いている", log.joined(separator: " → "), alive && !shown().isEmpty)
+            rec("\(name)：⌘W で 4 つ閉じる", "1 つずつ減って、App は動いている", log.joined(separator: " → "), alive && log == ["4", "3", "2", "1"])
         }
         for (label, more) in [("タブバーなし", ""), ("タブバーあり", Self.tabs8)] {
             let extra = more.isEmpty ? [] : ["-SakuraUITestingSettings", more]
@@ -1538,7 +1552,7 @@ extension R6UITests {
             if f.count > 1, alive {
                 var log: [String] = []
                 for i in 1...4 { key("w", .command); usleep(900_000); guard alive else { log.append("\(i) 個目を閉じたら App が終わった"); break }; log.append("\(tabList8().filter { x in want.contains { x.contains($0) } }.count)") }
-                rec("\(name)：⌘W で 4 つ閉じる", "1 つずつ減って、App は動いている", log.joined(separator: " → "), alive && log.last == "1")
+                rec("\(name)：⌘W で 4 つ閉じる", "1 つずつ減って、App は動いている", log.joined(separator: " → "), alive && log == ["4", "3", "2", "1"])
             }
             quit(); sleep(1)
         }
@@ -1854,7 +1868,7 @@ extension R6UITests {
             for (n, d) in [("往下滚一点", -60), ("再往下滚", -260), ("往上滚", 200)] as [(String, CGFloat)] {
                 pane.scroll(byDeltaX: 0, deltaY: d); usleep(900_000); let b = box(); seen.append("\(n) \(say(b))"); if b != start { same = false }; _ = shot("u71-\(fixed ? 1 : 2)-\(n)")
             }
-            rec("背景图片，\(name)", fixed ? "滚动以后图片一直在左上角，还是 1 张" : "图片跟着文字动", seen.joined(separator: "；"), fixed ? same : nil)
+            rec("背景图片，\(name)", fixed ? "滚动以后图片一直在左上角，还是 1 张" : "图片跟着文字动", seen.joined(separator: "；"), start.width > 0 && same == fixed)	// 一开始就没画出来的话，两种都是 NG
             app.terminate()
         }
     }
