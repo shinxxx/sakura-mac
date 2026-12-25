@@ -450,5 +450,17 @@
   "コピーする内容が大きすぎるため、クリップボードに入れられませんでした。": {
     "en": "The text to copy is too large for the clipboard.",
     "zh": "要复制的内容太大，无法放进剪贴板。"
+  },
+  "「%@」のファイルを開くには、このフォルダーへのアクセスを許可してください。": {
+    "en": "To open files in \"%@\", please allow access to this folder.",
+    "zh": "要打开“%@”里的文件，请允许访问此文件夹。"
+  },
+  "「%@」に強調キーワードのファイル（.kwd）も書き出すには、このフォルダーへのアクセスを許可してください。": {
+    "en": "To also export the keyword files (.kwd) to \"%@\", please allow access to this folder.",
+    "zh": "要把关键字高亮的文件（.kwd）也导出到“%@”，请允许访问此文件夹。"
+  },
+  "「%@」の強調キーワードのファイル（.kwd）も読み込むには、このフォルダーへのアクセスを許可してください。": {
+    "en": "To also import the keyword files (.kwd) in \"%@\", please allow access to this folder.",
+    "zh": "要把“%@”里的关键字高亮的文件（.kwd）也导入，请允许访问此文件夹。"
   }
 }

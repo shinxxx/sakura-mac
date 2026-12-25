@@ -8,6 +8,8 @@ import EditorBridge
 /// 窓口に一つのもの（原版 CEditWnd が持つ検索・置換・アウトライン・Grep の対話框、文字カウント方法）。
 /// 第 60 步：分割したペインは全部同じものを使う。対話框の相手（view）は作業中のペインに付け替える
 final class EditorWindowShared {
+    /// 窓口。印刷プレビュー中は編集画面が窓から外れていて view.window が nil なので、ここから探す
+    weak var controller: EditorWindowController?
     var selectCountMode = 0
     var findPanel: FindPanelController?
     var replacePanel: ReplacePanelController?

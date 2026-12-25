@@ -11,6 +11,10 @@ import AppKit
 /// 表里没有的功能还没有移植：菜单项没有动作，macOS 自动变灰；分配了这个功能的按键按普通的输入处理。
 /// 各功能在哪一步移植见 macos/docs/feature-matrix.csv。
 enum CommandTable {
+    /// 印刷プレビュー中も使える機能：印刷・印刷プレビュー・印刷ページ設定
+    /// （原版は F_PRINT_PREVIEW だけ。Mac 版は ⌘P とメニューの印刷・印刷設定も。SakuraDocument.validateUserInterfaceItem と同じ）
+    static let acceptedInPrintPreview: Set<Int> = [30150, 30151, 30152]
+
     /// 功能编号 → 选择子。AppDelegate 的动作写成字符串（单元测试里没有 AppDelegate）
     static let selectors: [Int: Selector] = [
         // ファイル（第 26 步：NSDocumentController / NSDocument）
@@ -329,6 +333,10 @@ enum CommandTable {
         // 記録・実行回数の前に戻る）
         let target = (responder as? EditorTextView) ?? (NSApp.keyWindow?.firstResponder as? EditorTextView)
         if let target, target.isModificationForbidden(code) { return true }
+        if let target, target.isPrintPreview, !acceptedInPrintPreview.contains(code) {
+            NSSound.beep()	// 第 8 次全面测试（A4）：印刷プレビュー中は受け付けない（原版 HandleCommand の ErrorBeep）
+            return true
+        }
         target?.document.commandExecCount += 1	// 原版 ++m_nCommandExecNum（ファイルのプロパティ）
         // 第 55 步：F_AUTOSCROLL 以外の命令でオートスクロールを終わる（原版 CViewCommander::HandleCommand）
         if let view = responder as? EditorTextView, view.autoScroll.mode != 0, code != EditorTextView.autoScrollCode {
@@ -337,12 +345,11 @@ enum CommandTable {
         // 第 45 步：キーマクロの記録中なら記録する（原版 CViewCommander::HandleCommand）
         if let view = responder as? EditorTextView { KeyMacroRecorder.shared.record(code, view: view) }
         let sender = CommandSender(code)
-        if code == 31320 {	// F_WINCLOSE：まとめて表示の最後のタブなら(無題)を残す（第 72 步）
-            ((responder as? NSView)?.window?.windowController as? EditorWindowController)?.closingByCommand = true
-        }
         if let responder, responder.tryToPerform(selector, with: sender) { return true }
         // 書類の命令（保存など）：マクロの取消の窓口（モーダル）が開いているときは sendAction が書類に届かない（第 63 步）
-        if let document = (responder as? NSView)?.window?.windowController?.document as? NSDocument, document.responds(to: selector) {
+        // 印刷プレビュー中は編集画面が窓から外れているので、窓口の控えから探す
+        let controller = (responder as? NSView)?.window?.windowController ?? (responder as? EditorTextView)?.windowShared.controller
+        if let document = controller?.document as? NSDocument, document.responds(to: selector) {
             document.perform(selector, with: sender)
             return true
         }

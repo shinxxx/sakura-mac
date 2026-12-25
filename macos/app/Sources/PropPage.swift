@@ -223,7 +223,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 if !text.isEmpty { labels[text] = label }
                 if let key = control.key { labels[key] = label }	// 英文、中文也能用日文的文字找（第 48 步）
             case "edit":
-                let field = NSTextField(frame: frame)
+                let field = control.has("multiline") ? NSTextField(frame: frame) : SingleLineTextField(frame: frame)
                 field.font = Self.font
                 field.controlSize = .small
                 field.delegate = self
@@ -242,7 +242,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 lastEdit = (control.id, field)
             case "combo" where !control.has("dropdownlist"):
                 // 原版 CBS_DROPDOWN：入力できるコンボボックス（Grep ダイアログの条件・フォルダー 等。第 43 步）
-                let box = NSComboBox(frame: NSRect(x: frame.minX, y: frame.minY - 1, width: frame.width, height: 22))
+                let box = SingleLineComboBox(frame: NSRect(x: frame.minX, y: frame.minY - 1, width: frame.width, height: 22))
                 box.controlSize = .small
                 box.font = Self.font
                 box.completes = false

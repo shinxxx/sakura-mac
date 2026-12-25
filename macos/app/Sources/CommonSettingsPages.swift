@@ -90,7 +90,7 @@ enum CommonSettingsPages {
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: L10n.tr("キャンセル", comment: "共通設定的确认"))
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        let field = SingleLineTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         field.stringValue = initial
         alert.accessoryView = field
         alert.window.initialFirstResponder = field

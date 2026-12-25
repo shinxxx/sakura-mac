@@ -85,6 +85,13 @@ final class EditorWindow: NSWindow {
         for entry in views { entry.view?.needsDisplay = true }
     }
 
+    /// 「閉じる」（F_WINCLOSE。メニュー・⌘W・タブの閉じるボタン・閉じてタグジャンプ）。タイトルバーの閉じるボタンはここを通らない。
+    /// まとめて表示の最後のタブなら(無題)を残す（原版 MYWM_CLOSE）。第 8 次全面测试 B7：メニューと ⌘W では残らず App が終わっていた
+    override func performClose(_ sender: Any?) {
+        (windowController as? EditorWindowController)?.closingByCommand = true
+        super.performClose(sender)
+    }
+
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
         if place != .out { restoreImages() }
         super.order(place, relativeTo: otherWin)

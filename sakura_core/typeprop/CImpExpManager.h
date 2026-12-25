@@ -122,6 +122,8 @@ public:
 	}
 	//! 読んだファイルの設定名、バージョン（確認ダイアログ用）
 	bool GetFileInfoMac( sakura::wstring& sTypeName, sakura::wstring& sVersion, int& nStructureVersion );
+	//! 読んだファイルが使う強調キーワードのファイル名（*.kwd。同じフォルダーにある）
+	std::vector<sakura::wstring> GetKeywordFilesMac();
 #endif
 
 private:

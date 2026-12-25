@@ -958,11 +958,14 @@ extension EditorTextView {
         }
     }
 
-    /// ほかの編集窓口へ配置の変更を通知（原版 PostOutlineNotifyToAllEditors → OnOutlineNotify）
+    /// ほかの編集窓口へ配置の変更を通知（原版 PostOutlineNotifyToAllEditors → OnOutlineNotify）。
+    /// アウトラインは窓口に一つなので、窓口ごとに一度だけ知らせる（第 8 次全面测试 B6：分割した同じ窓口のほかのペインにも
+    /// 知らせていて、ペインがもう一つパネルを作り、画面に出ているパネルが操作できなくなった）
     func notifyOutlineToOthers() {
+        var notified: Set<ObjectIdentifier> = [ObjectIdentifier(windowShared)]
         for window in NSApp.windows {
-            for view in Self.editorViews(in: window.contentView) where view !== self {
-                view.changeOutlineLayout(.background)
+            for view in Self.editorViews(in: window.contentView) where notified.insert(ObjectIdentifier(view.windowShared)).inserted {
+                (view.windowShared.controller?.textView ?? view).changeOutlineLayout(.background)
             }
         }
     }

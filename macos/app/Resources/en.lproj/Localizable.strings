@@ -144,14 +144,20 @@
 "★ファイル更新 %02d:%02d:%02d" = "★File Updated at %02d:%02d:%02d";
 /* STR_ERR_UNINDENT1 */
 "★逆インデントは選択時のみ" = "★Reverse indent only works on selected text";
+/* タイプ別設定のエクスポートのフォルダーの許可 */
+"「%@」に強調キーワードのファイル（.kwd）も書き出すには、このフォルダーへのアクセスを許可してください。" = "To also export the keyword files (.kwd) to \"%@\", please allow access to this folder.";
 /* タグジャンプのフォルダーの許可 */
 "「%@」の tags ファイルを読むには、このフォルダー（またはその上のフォルダー）へのアクセスを許可してください。" = "To read the tags file of \"%@\", please allow access to this folder (or a folder above it).";
 /* STR_PROPCOMKEYWORD_SETDEL */
 "「%@」のセットを削除します。\nよろしいですか？\n削除しようとするセットは、以下のファイルタイプに割り当てられています。\n削除したセットは無効になります。\n\n%@" = "Delete the set [%@]\nOK?\nThe set to be deleted is assigned to the file types below.\nThe deleted set will become invalid.\n\n%@";
 /* DIFF のフォルダーの許可 */
 "「%@」のファイルと比べるには、このフォルダーへのアクセスを許可してください。" = "To compare with \"%@\", please allow access to this folder.";
+/* タグジャンプで開くファイルのフォルダーの許可 */
+"「%@」のファイルを開くには、このフォルダーへのアクセスを許可してください。" = "To open files in \"%@\", please allow access to this folder.";
 /* 同名のC/C++ヘッダー(ソース)を開くのフォルダーの許可 */
 "「%@」の同名のヘッダー・ソースを開くには、このフォルダーへのアクセスを許可してください。" = "To open the header or source file with the same name as \"%@\", please allow access to this folder.";
+/* タイプ別設定のインポートのフォルダーの許可 */
+"「%@」の強調キーワードのファイル（.kwd）も読み込むには、このフォルダーへのアクセスを許可してください。" = "To also import the keyword files (.kwd) in \"%@\", please allow access to this folder.";
 /* ファイルツリーのフォルダーの許可 */
 "「%@」をファイルツリーに表示するには、このフォルダーへのアクセスを許可してください。" = "To show \"%@\" in the file tree, please allow access to this folder.";
 /* Grep のフォルダーの許可 */

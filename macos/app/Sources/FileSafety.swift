@@ -366,6 +366,7 @@ final class FileSafetyAgent: NSObject {
         guard watchUpdate != .none else { return false }
         guard Self.isActiveWindow(document.windowControllers.first?.window) else { return false }	// アクティブ？
         guard document.fileURL != nil else { return false }
+        guard !document.isPrintPreview else { return false }	// 印刷プレビュー中（第 8 次全面测试 A4）
         return fileTime != nil	// 現在編集中のファイルのタイムスタンプ
     }
 

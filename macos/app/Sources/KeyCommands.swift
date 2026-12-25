@@ -130,7 +130,7 @@ enum KeyCommands {
         jis ? jisSymbolKeys[code] : ansiSymbolKeys[code]
     }
 
-    /// 方向键等：Mac 方案里按 macOS 的文字编辑习惯，不查表
+    /// 方向键等：Mac 方案里按 macOS 的文字编辑习惯，不查表（Home・End 不按 ⌥ 时除外，见 stroke）
     static let navigationKeys: Set<Int> = [
         VK.left, VK.right, VK.up, VK.down, VK.home, VK.end, VK.pageUp, VK.pageDown, VK.back, VK.delete, VK.enter,
     ]
@@ -154,7 +154,10 @@ enum KeyCommands {
         if flags.contains(.option) { mods.insert(.alt) }
         switch scheme {
         case .mac:
-            if flags.contains(.control) || navigationKeys.contains(vk) { return nil }
+            // 第 8 次全面测试（B2）：Home・End は原版の表（行頭・行末。⇧ で選択、⌘ でファイルの先頭・最後）。
+            // macOS の既定（画面だけを動かす・⇧ でファイルの端まで選択）は文字を書く App では使いにくい
+            let usesTable = (vk == VK.home || vk == VK.end) && !flags.contains(.option)
+            if flags.contains(.control) || (navigationKeys.contains(vk) && !usesTable) { return nil }
             if flags.contains(.command) { mods.insert(.ctrl) }
             // 只按 ⌥ 的字符键是输入特殊字符
             if mods.contains(.alt) && !mods.contains(.ctrl) && isCharacterKey(vk) { return nil }

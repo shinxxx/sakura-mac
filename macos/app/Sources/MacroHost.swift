@@ -94,6 +94,14 @@ enum MacroHost {
         Code.goLineTop, Code.goLineEnd, Code.goLineTopSel, Code.goLineEndSel,
         30385, 30386, 30387, 30388, 30389, 30390, 30391, 30392,	// 第 97 步：ホイール（zDelta）
     ]
+    /// 原版の CMacro::HandleCommand が自分で実行する命令（CViewCommander::HandleCommand を通らないので、印刷プレビュー中も動く）
+    static let commandsOutsideHandleCommand: Set<Int> = [
+        Code.grep, Code.grepReplace, 31340, 31341,	// F_NEXTWINDOW・F_PREVWINDOW
+        Code.messageBox, Code.errorMsg, Code.warnMsg, Code.infoMsg, Code.okCancelBox, Code.yesNoBox,
+        Code.chgTabWidth, Code.chgWrapColumn, Code.macroSleep, Code.setDrawSwitch, Code.chgInsSpace, Code.statusMsg, Code.msgBeep,
+        Code.commitUndoBuffer, Code.addRefUndoBuffer, Code.setUndoBuffer, Code.appendUndoBufferCursor,
+        Code.clipboardEmpty, Code.setViewTop, Code.setViewLeft,
+    ]
     /// handleFunction が値を返す関数（ここにない関数は nil）
     static let functionsHandledHere: Set<Int> = [
         Code.getFilename, Code.getSaveFilename, Code.getSelected, Code.expandParameter, Code.getLineStr, Code.getLineCount,
@@ -178,7 +186,7 @@ enum MacroHost {
         let alert = NSAlert()
         alert.messageText = "sakura macro"
         alert.informativeText = message
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 22))
+        let field = SingleLineTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 22))
         field.stringValue = defaultValue
         alert.accessoryView = field
         alert.addButton(withTitle: L10n.tr("OK", comment: "IDD_INPUT1"))
@@ -262,6 +270,11 @@ enum MacroHost {
         }
         // 第 58 步：ビューモードでは書き換えの機能は何もしない（原版 CMacro::HandleCommand → HandleCommand → IsFuncEnable）
         if view.isModificationForbidden(code) { return true }
+        // 第 8 次全面测试（A4）：印刷プレビュー中は、原版の CViewCommander::HandleCommand を通る命令は受け付けない（ErrorBeep）
+        if view.isPrintPreview && !CommandTable.acceptedInPrintPreview.contains(code) && !commandsOutsideHandleCommand.contains(code) {
+            NSSound.beep()
+            return true
+        }
 
         switch code {
         case Code.wchar, Code.imeChar, Code.ctrlCode:

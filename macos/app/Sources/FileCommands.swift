@@ -326,14 +326,20 @@ extension SakuraDocument {
     /// 保存して閉じる（F_FILESAVECLOSE）：保存が不要なら単に閉じる。無題は「名前を付けて保存」してから閉じる
     @objc func saveAndClose(_ sender: Any?) {
         if !editor.isModified && !editor.isEncodingChanged && !canSaveInPlace {
-            close()
+            closeByCommand()
             return
         }
         save(withDelegate: self, didSave: #selector(SakuraDocument.document(_:didSaveForClose:contextInfo:)), contextInfo: nil)
     }
 
     @objc private func document(_ document: NSDocument, didSaveForClose didSave: Bool, contextInfo: UnsafeMutableRawPointer?) {
-        if didSave { close() }
+        if didSave { closeByCommand() }
+    }
+
+    /// まとめて表示の最後のタブなら(無題)を残す（原版 Command_WINCLOSE）
+    private func closeByCommand() {
+        editorWindowController?.closingByCommand = true
+        close()
     }
 
     // MARK: - 菜单

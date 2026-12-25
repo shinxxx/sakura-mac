@@ -597,6 +597,7 @@ NS_SWIFT_NAME(EditorTypeSettingFileInfo)
 @property (readonly) NSInteger structureVersion;
 @property (readonly) BOOL versionDiffers;
 @property (readonly, copy) NSArray<NSString *> *colorFiles;
+@property (readonly, copy) NSArray<NSString *> *keywordFiles;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -612,7 +613,7 @@ NS_SWIFT_NAME(EditorTypeSettingImportResult)
 
 /*!
 	核心库的启动和结束、名字的查询。
-	App 启动时调用一次 +startup，结束时调用 +shutdownSavingSettings:。
+	App 启动时调用一次 +startup，结束时调用 +prepareForExitSavingSettings:（单元测试用 +shutdownSavingSettings:）。
 */
 //! DIFF差分表示の結果（sakura::core::Document::DiffResult）
 typedef NS_ENUM(NSInteger, ECDiffResult) {
@@ -708,6 +709,8 @@ NS_SWIFT_NAME(EditorCore)
 + (BOOL)startup;
 //! 结束核心库。save 为 YES 时写出 sakura.ini
 + (void)shutdownSavingSettings:(BOOL)save NS_SWIFT_NAME(shutdown(savingSettings:));
+//! App 要结束时（applicationWillTerminate）：save 为 YES 时写出 sakura.ini，但不收拾设置（之后 macOS 关窗口时还要读）
++ (void)prepareForExitSavingSettings:(BOOL)save NS_SWIFT_NAME(prepareForExit(savingSettings:));
 @property (class, readonly) BOOL isStarted;
 //! 界面的语言（第 48 步）：App 在 +startup 之前按系统的语言设置。核心库的字符串（功能名、消息等）是这个语言，
 //! sakura.ini 的语言与它不同时，设置里的默认文字（タイプ名等）换成这个语言（原版换语言时相同）
@@ -763,6 +766,8 @@ NS_SWIFT_NAME(EditorCore)
 + (ECTypeSettingImportResult *)importTypeSetting:(NSString *)path index:(NSInteger)index addNew:(BOOL)addNew
 	colorType:(NSInteger)colorType colorFile:(NSString *)colorFile NS_SWIFT_NAME(importTypeSetting(_:index:addNew:colorType:colorFile:));
 + (ECTypeSettingFileResult *)exportTypeSetting:(NSInteger)index path:(NSString *)path NS_SWIFT_NAME(exportTypeSetting(_:path:));
+//! エクスポート时旁边也写強調キーワード的文件（*.kwd）吗
++ (BOOL)typeSettingHasKeywordFiles:(NSInteger)index NS_SWIFT_NAME(typeSettingHasKeywordFiles(_:));
 //! 「カラー」页的全部的行（第 40 步）
 @property (class, readonly, copy) NSArray<ECColorItem *> *colorItems;
 //! 強調キーワード的セット名（顺序就是编号）
@@ -1639,6 +1644,8 @@ NS_SWIFT_NAME(PrintLayout)
 @property (readonly) NSInteger lineNumberColumns;
 @property (readonly) NSInteger pageCount;
 @property (readonly) BOOL isEmpty;
+//! 作った後に文書が変わった（作り直す。ページは空になる）
+@property (readonly) BOOL isStale;
 //! ページ（0 から）。$p $P はこの中で入れる
 - (ECPrintPage *)pageAt:(NSInteger)page view:(ECExpandParameterView *)view NS_SWIFT_NAME(page(_:view:));
 - (instancetype)init NS_UNAVAILABLE;

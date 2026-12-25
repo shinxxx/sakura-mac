@@ -475,6 +475,7 @@ struct PrintLayout::Impl {
 	int enableLines = 0;		//!< 原版 m_bPreview_EnableLines
 	int lineNumberColumns = 0;	//!< 原版 m_nPreview_LineNumberColumns
 	int allPageNum = 0;			//!< 原版 m_nAllPageNum
+	std::uint64_t builtChangeCount = 0;	//!< 排版を作ったときの文書の変更の回数
 
 	//! 原版 CTextArea::DetectWidthOfLineNumberArea_calculate（印刷用の排版で。bLayout = false）
 	int DetectWidthOfLineNumberArea() const
@@ -566,6 +567,9 @@ struct PrintLayout::Impl {
 	}
 
 	bool IsEmpty() const { return enableColumns == 0 || enableLines == 0; }
+
+	//! 作った後に文書が変わったか（layout は文書の行を指しているので、変わったら使えない）
+	bool IsStale() const { return source.changeCount && *source.changeCount != builtChangeCount; }
 
 	// ----- 描画（原版 DrawHeaderFooter・DrawPageText・Print_DrawLine・Print_DrawBlock） -----
 
@@ -894,12 +898,13 @@ std::int32_t PrintLayout::Lines() const { return m_impl->enableLines; }
 std::int32_t PrintLayout::LineNumberColumns() const { return m_impl->lineNumberColumns; }
 std::int32_t PrintLayout::PageCount() const { return m_impl->allPageNum; }
 bool PrintLayout::IsEmpty() const { return m_impl->IsEmpty(); }
+bool PrintLayout::IsStale() const { return m_impl->IsStale(); }
 
 PrintPage PrintLayout::GetPage(std::int32_t pageNum, const ExpandParameterView& viewIn) const
 {
 	const Impl& d = *m_impl;
 	PrintPage page;
-	if (d.IsEmpty() || pageNum < 0 || d.allPageNum <= pageNum) return page;
+	if (d.IsEmpty() || d.IsStale() || pageNum < 0 || d.allPageNum <= pageNum) return page;
 
 	d.source.activateColors();
 	PrintCharWidthScope widthScope(d.ps);
@@ -959,6 +964,7 @@ std::unique_ptr<PrintLayout> CreatePrintLayoutMac(const PrintSourceMac& source, 
 	source.activateColors();
 	PrintCharWidthScope widthScope(d.ps);
 	d.Build();
+	if (source.changeCount) d.builtChangeCount = *source.changeCount;
 	return result;
 }
 

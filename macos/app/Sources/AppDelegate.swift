@@ -89,6 +89,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // 性能第 5 步：読み込み・保存などの途中：取り消せるものは取り消して、終わってからもう一度終了する
         if LongOperationProgress.deferTerminateIfBusy() { return .terminateCancel }
+        // 「閉じる」の保存の確認を取り消したあとの終了では、窓口が閉じても(無題)を残さない
+        for controller in EditorWindowController.allControllers { controller.closingByCommand = false }
         guard EditorCore.isStarted, Ini.common.bool("bExitConfirm"),
               !EditorTextView.openDocuments().isEmpty else { return .terminateNow }
         return EditorTextView.confirmCloseAll(EditorCore.resourceString(34305)) ? .terminateNow : .terminateCancel
@@ -106,7 +108,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 BookmarkStore.shared.pruneToRecentFiles()
             }
-            EditorCore.shutdown(savingSettings: UITesting.savesSettings)
+            // 设定只写出，不收拾：macOS 在这之后才关窗口，停靠的アウトライン收起来时正文重新排版、读设定（第 8 次全面重测 A1）
+            EditorCore.prepareForExit(savingSettings: UITesting.savesSettings)
         }
     }
 

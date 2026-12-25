@@ -546,6 +546,7 @@ TypeSettingFileInfo CheckTypeSettingFile(const Text& path)
 	info.version = Text(version);
 	info.structureVersion = nStructureVersion;
 	info.versionDiffers = static_cast<unsigned int>(nStructureVersion) != GetDllShareData().m_vStructureVersion;
+	for (const auto& file : imp.GetKeywordFilesMac()) info.keywordFiles.push_back(Text(file));
 	// 同じフォルダーの *.col（原版 CDlgTypeAscertain::SetData）
 	std::error_code ec;
 	const auto dir = sakura::wstring_to_path(path).parent_path();
@@ -623,6 +624,14 @@ TypeSettingFileResult ExportTypeSetting(std::int32_t index, const Text& path)
 	}
 	result.message = Text(message);
 	return result;
+}
+
+bool TypeSettingHasKeywordFiles(std::int32_t index)
+{
+	if (!IsStarted()) return false;
+	STypeConfig type;
+	if (!CDocTypeManager().GetTypeConfig(CTypeConfig(index), type)) return false;
+	return std::any_of(std::begin(type.m_nKeyWordSetIdx), std::end(type.m_nKeyWordSetIdx), [](int set) { return set >= 0; });
 }
 
 // ---------------------------------------------------------------------------

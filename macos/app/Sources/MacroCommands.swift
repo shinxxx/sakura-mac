@@ -71,6 +71,8 @@ enum MacroCommands {
     /// ファイルを読む（原版 CSMacroMgr::Load。拡張子で種類を決める。type はコードの言語の拡張子（ファイルのときは nil））
     static func load(path: String, code: String? = nil, type: String? = nil) -> Load {
         let kindPath = type.map { "macro." + $0 } ?? path
+        // 沙盒：マクロ用フォルダーは選んだときにフォルダーとして許可を残している（第 8 次全面测试 B21：再起動すると実行できなかった）
+        if code == nil { FolderAccess.shared.startAccess(file: path) }
         switch MacroCore.kind(ofPath: kindPath) {
         case .key:
             let result = code.map { MacroCore.parseKeyMacro($0) }

@@ -430,6 +430,9 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 		NSMutableArray<NSString *> *files = [NSMutableArray array];
 		for (const auto& f : info.colorFiles) [files addObject:ToNSString(f)];
 		_colorFiles = files;
+		NSMutableArray<NSString *> *keywords = [NSMutableArray array];
+		for (const auto& f : info.keywordFiles) [keywords addObject:ToNSString(f)];
+		_keywordFiles = keywords;
 	}
 	return self;
 }
@@ -680,6 +683,11 @@ static NSInteger g_commonSettingsGeneration = 0;
 	core::Shutdown(save);
 }
 
++ (void)prepareForExitSavingSettings:(BOOL)save
+{
+	core::PrepareForExit(save);
+}
+
 + (BOOL)isStarted
 {
 	return core::IsStarted() ? YES : NO;
@@ -868,6 +876,11 @@ static NSInteger g_commonSettingsGeneration = 0;
 + (ECTypeSettingFileResult *)exportTypeSetting:(NSInteger)index path:(NSString *)path
 {
 	return [[ECTypeSettingFileResult alloc] initWithResult:core::ExportTypeSetting(static_cast<std::int32_t>(index), ToText(path))];
+}
+
++ (BOOL)typeSettingHasKeywordFiles:(NSInteger)index
+{
+	return core::TypeSettingHasKeywordFiles(static_cast<std::int32_t>(index));
 }
 
 + (NSArray<ECColorItem *> *)colorItems
@@ -3851,6 +3864,7 @@ core::PrintSettingField ToCoreField(ECPrintSettingField f)
 - (NSInteger)lineNumberColumns { return _layout->LineNumberColumns(); }
 - (NSInteger)pageCount { return _layout->PageCount(); }
 - (BOOL)isEmpty { return _layout->IsEmpty() ? YES : NO; }
+- (BOOL)isStale { return _layout->IsStale() ? YES : NO; }
 - (ECPrintPage *)pageAt:(NSInteger)page view:(ECExpandParameterView *)view
 {
 	return [[ECPrintPage alloc] initWithPage:_layout->GetPage(ToInt32(page), [view coreView])];

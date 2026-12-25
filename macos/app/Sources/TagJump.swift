@@ -95,10 +95,19 @@ extension EditorTextView {
             return true
         }
         let path = target.path
-        FolderAccess.shared.startAccess(file: path)
+        guard allowTagJump(to: path) else { return true }
         TagJumpStack.push(self, origin)
         openAndJump(path: path, line: line, column: column, close: close)
         return true
+    }
+
+    /// 沙盒：飛び先のファイルを読む許可がなければ、フォルダーの許可を求める（第 8 次全面测试 B22：「アクセス権がありません」になっていた）。
+    /// 許可しなかったら false（飛ばない）
+    func allowTagJump(to path: String) -> Bool {
+        FolderAccess.shared.startAccess(file: path)
+        if FileManager.default.isReadableFile(atPath: path) || FolderAccess.doesNotExist(path) { return true }
+        return FolderAccess.shared.ensureAccess(paths: [(path as NSString).deletingLastPathComponent], parent: window, message: L10n.tr(
+            "「%@」のファイルを開くには、このフォルダーへのアクセスを許可してください。", comment: "タグジャンプで開くファイルのフォルダーの許可"))
     }
 
     /// ファイルを開いて（開いていればその窓口で）行・桁へ移る。close：元の窓口を閉じる（原版 TagJumpSub）

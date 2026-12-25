@@ -139,6 +139,8 @@ targets:
       - path: Sources/SakuraDocument.swift
       - path: Sources/WindowToUser.swift   # 2026-12-03：保存の確認の前に窓口を今のデスクトップへ
       - path: Sources/PinchZoom.swift   # 1.0.2：トラックパッドのピンチで拡大・縮小
+      - path: Sources/PointerShape.swift   # 1.0.2：マウスカーソルの形（第 8 次全面测试 B3）
+      - path: Sources/SingleLineFields.swift   # 1.0.2：1 行の入力欄（第 8 次全面测试 B5）
       - path: Sources/FileDialogAccessory.swift
       - path: Sources/SaveFileFilter.swift   # 全面重测 4 の差 ②：保存パネルの一覧の絞り込み
       # 第 31 步：安全书签、历史菜单（菜单的动作用 SakuraDocumentController）

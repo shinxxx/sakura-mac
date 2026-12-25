@@ -526,11 +526,16 @@ TEST_F(MacTypeSettingTest, ExportAndImportType)
 	bool hasKwd = false;
 	for (const auto& e : fs::directory_iterator(m_dir)) hasKwd |= e.path().extension() == ".kwd";
 	EXPECT_TRUE(hasKwd) << "使っている強調キーワードも書き出す";
+	EXPECT_TRUE(TypeSettingHasKeywordFiles(cpp));
+	EXPECT_FALSE(TypeSettingHasKeywordFiles(0)) << "基本は強調キーワードを使わない";
+	EXPECT_FALSE(TypeSettingHasKeywordFiles(-1));
 
 	auto info = CheckTypeSettingFile(path);
 	ASSERT_TRUE(info.succeeded);
 	EXPECT_EQ(u"C/C++", info.typeName);
 	EXPECT_FALSE(info.versionDiffers);
+	ASSERT_FALSE(info.keywordFiles.empty()) << "一緒に要るファイル（App がフォルダーの許可を求めるときに使う）";
+	for (const auto& name : info.keywordFiles) EXPECT_TRUE(fs::exists(m_dir / fs::path(name))) << Narrow(name);
 	std::ofstream(m_dir / "a.col", std::ios::binary) << "x";
 	EXPECT_EQ(std::vector<Text>{ u"a.col" }, CheckTypeSettingFile(path).colorFiles);
 

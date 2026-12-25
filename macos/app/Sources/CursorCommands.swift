@@ -816,6 +816,7 @@ extension EditorTextView {
             return
         }
         setSelection(from: from, to: to)
+        selectionBase = EditorRange(from: from, to: to)	// 原版 Command_SELECTLINE の m_sSelectBgn.SetTo（B18）
     }
 
     /// 範囲選択開始（F_BEGIN_SEL，F6）：从光标开始选择，并锁定（再按一次解除锁定）

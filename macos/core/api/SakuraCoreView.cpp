@@ -1407,6 +1407,7 @@ std::unique_ptr<PrintLayout> Document::CreatePrintLayout(const PrintSetting& set
 	source.type = &d.typeConfig;
 	source.tabSpace = d.layout.GetTabSpaceKetas();
 	source.tsvMode = d.layout.m_tsvInfo.m_nTsvMode;
+	source.changeCount = &d.changeCount;
 	Impl* impl = m_impl.get();
 	source.activateColors = [impl] { impl->ActivateColors(); };
 	return CreatePrintLayoutMac(source, setting);

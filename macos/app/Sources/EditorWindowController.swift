@@ -15,8 +15,8 @@ final class EditorWindowController: NSWindowController {
     static let tabbingIdentifier = "SakuraEditorWindow"
 
     let editorDocument: EditorDocument
-    /// 第 72 步（差異表 28）：「閉じる」の命令（F_WINCLOSE）・タブの閉じるボタンで閉じる。
-    /// 原版はこのとき（MYWM_CLOSE）だけ最後のタブで(無題)を残す。窓口の閉じるボタン（WM_CLOSE）では残さない
+    /// 第 72 步（差異表 28）：命令で閉じる（閉じる F_WINCLOSE・保存して閉じる・すべて閉じる・タブの閉じるボタン）。
+    /// 原版はこのとき（MYWM_CLOSE）だけ最後のタブで(無題)を残す。窓口の閉じるボタン（WM_CLOSE）・グループを閉じる・全終了では残さない
     var closingByCommand = false
     /// 第 60 步：分割の窓格（ペイン。原版 CEditWnd の m_pcEditViewArr：0 左上、1 右上、2 左下、3 右下）。
     /// 最初は 0 だけ。初めて分割するときに 4 つまで作る（原版 CreateEditViewBySplit）。SplitPanes.swift
@@ -75,6 +75,7 @@ final class EditorWindowController: NSWindowController {
         window.initialFirstResponder = first
         super.init(window: window)
         paneArea.controller = self
+        first.windowShared.controller = self
         // 新窗口错开一点，不完全重叠（原版也是层叠显示）
         shouldCascadeWindows = true
         setUpPane(first)

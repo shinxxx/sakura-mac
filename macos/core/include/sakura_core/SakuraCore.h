@@ -270,6 +270,7 @@ struct TypeSettingFileInfo {
 	std::int32_t structureVersion = 0;
 	bool versionDiffers = false;	//!< 设置的结构版本与这个 App 不同（原版要确认）
 	std::vector<Text> colorFiles;	//!< 同一个文件夹里的色設定文件（*.col，确认对话框的「色選択」）
+	std::vector<Text> keywordFiles;	//!< 这个设置用的強調キーワード的文件（*.kwd，在同一个文件夹里）
 };
 TypeSettingFileInfo CheckTypeSettingFile(const Text& path);
 
@@ -295,6 +296,8 @@ struct TypeSettingImportResult {
 TypeSettingImportResult ImportTypeSetting(const Text& path, std::int32_t index, const TypeSettingImportChoice& choice);
 //! 写出这个类型（*.ini，用到的強調キーワード也写成同一个文件夹的 *.kwd）
 TypeSettingFileResult ExportTypeSetting(std::int32_t index, const Text& path);
+//! エクスポート时旁边也写強調キーワード的文件（*.kwd）吗（这个类型用着強調キーワード）
+bool TypeSettingHasKeywordFiles(std::int32_t index);
 
 /*!
 	共通設定 > 強調キーワード 的编辑（第 40 步。原版 CPropKeyword 在 CommonSetting 的复制上编辑）。
@@ -2305,9 +2308,12 @@ public:
 	std::int32_t PageCount() const;			//!< 全ページ数（原版 m_nAllPageNum）
 	//! 印字できる領域がない（原版：「印刷できる領域がありません」でプレビューを終える）
 	bool IsEmpty() const;
+	//! 作った後に文書が変わった（文書の行を指しているので、もう使えない。作り直す）
+	bool IsStale() const;
 	/*!
 		ページ（0 から）の描画（原版 OnPaint・OnPrint の DrawHeaderFooter・DrawPageText）。
-		ヘッダー・フッターの $p $P はこの中で入れる。view はそれ以外の展開に使う
+		ヘッダー・フッターの $p $P はこの中で入れる。view はそれ以外の展開に使う。
+		作った後に文書が変わっていたら空のページ（なくなった行は読まない）
 	*/
 	PrintPage GetPage(std::int32_t page, const ExpandParameterView& view) const;
 

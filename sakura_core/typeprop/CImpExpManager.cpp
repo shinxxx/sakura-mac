@@ -330,6 +330,18 @@ bool CImpExpType::GetFileInfoMac( sakura::wstring& sTypeName, sakura::wstring& s
 	m_cProfile.IOProfileData( szSecInfo, szKeyStructureVersion, nStructureVersion );
 	return true;
 }
+
+std::vector<sakura::wstring> CImpExpType::GetKeywordFilesMac()
+{
+	std::vector<sakura::wstring> files;
+	for (int i = 0; i < MAX_KEYWORDSET_PER_TYPE; i++) {
+		WCHAR szKeyName[64];
+		WCHAR szFileName[_MAX_PATH + 1] = {};
+		auto_sprintf( szKeyName, szKeyKeywordFileTemp, i + 1 );
+		if (m_cProfile.IOProfileData(szSecTypeEx, szKeyName, StringBufferW(szFileName)) && szFileName[0]) files.push_back(szFileName);
+	}
+	return files;
+}
 #endif
 
 // インポート

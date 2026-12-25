@@ -272,6 +272,8 @@ final class SakuraDocument: NSDocument {
                     addToRecent()
                     BookmarkStore.shared.remember(url)
                     BookmarkStore.shared.pruneToRecentFiles()
+                    // 第 8 次全面测试（B1）：閉じるボタンの「変更あり」の点も消す（NSDocument は isDocumentEdited が変わったことを知らない）
+                    contentDidChange()
                 }
                 completionHandler(error)
                 // 第 7 次全面重测（S17）：名前を付けて保存した後も「開いた後」の自動実行マクロ（原版 CDocFileOperation::FileSaveAs。
@@ -766,6 +768,7 @@ final class SakuraDocument: NSDocument {
 
     /// 内容变化后，让窗口的标题（「(更新)」）和关闭按钮的标记跟上
     func contentDidChange() {
+        defer { editorWindowController?.printPreview?.documentDidChange() }	// 第 8 次全面测试（A4）
         // 第 81 步：マクロの実行中は終わってから一度だけ（タイトルを設定するとタイトルバー全体を並べ直すので、
         // 編集命令 1 回の時間の半分以上を占めていた。原版もマクロの実行中は画面を描き直さない）
         if MacroHost.isRunningMacro {

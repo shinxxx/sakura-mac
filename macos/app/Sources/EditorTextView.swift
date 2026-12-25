@@ -530,8 +530,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             replaceSelectionLayout = nil
             lockSearchSelection = nil	// 第 89 步
             lockSearchSelectionEndLayout = nil
+            selectionBase = nil
         }
     }
+    /// 第 8 次全面测试（B18）：選択の起点の範囲（原版 m_sSelectBgn）。ダブルクリックの単語・1 行選択・行番号のクリックではその全体、
+    /// 検索で見つけたときはその始めの 1 点。起点が 1 点（selectionAnchor と同じ）なら nil。
+    /// 選択を広げるとき（modifySelection）、起点はキャレットがこの範囲の始め以前なら終わり、後ろなら始め（原版
+    /// ChangeSelectAreaByCurrentCursorTEST：最初に選んだ単語・行はいつも選んだまま）。selectionAnchor が変わると消える
+    var selectionBase: EditorRange?
     /// 第 89 步：選択のロック中の検索の後の選択（原版 m_sSelect。起点〜キャレットではなく、起点〜マッチの終わり・マッチの始め〜起点、
     /// 見つからないときは元の選択の始め〜検索前のキャレット。始め＝終わりなら幅 0 の選択）。キャレット・起点が変わると消える
     /// （そのあとはロック中の移動なので起点〜キャレット。原版 ChangeSelectAreaByCurrentCursor）
@@ -627,12 +633,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var keywordTipKey: String?
     var keywordTipHit = false
     private var keywordTrackingArea: NSTrackingArea?
+    /// 窗格の外で止めている間の選択とスクロール（startDragScroll）
+    private var dragScrollTimer: Timer?
+    private var dragScrollEvent: NSEvent?
+    static let dragScrollInterval: TimeInterval = 0.033
+    /// 左のボタンが押されているか（mouseUp が来ないまま終わったときの用心。単体テストで差し替える）
+    static var isMouseButtonDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
     /// 第 55 步：オートスクロール（AutoScroll.swift）
     let autoScroll = AutoScrollState()
     /// 第 55 步：選択範囲情報メッセージ（原版 PrintSelectionInfoMsg）を出しているときの文字。選択がなくなったら消す
     var selectionInfoShown: String?
     /// 窓口に一つのもの（原版 CEditWnd が持つもの）。第 60 步：分割した窓格（ペイン）は全部同じものを使う（SplitPanes.swift）
     var windowShared = EditorWindowShared()
+
+    /// この窓口が印刷プレビュー中か（原版 CEditWnd::m_pPrintPreview）
+    var isPrintPreview: Bool { windowShared.controller?.printPreview != nil }
     /// 第 55 步：文字カウント方法（原版 CEditWnd::m_nSelectCountMode。0 共通設定のまま、1 文字数、2 バイト数）。設定には保存しない
     var selectCountMode: Int {
         get { windowShared.selectCountMode }
@@ -732,6 +747,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     deinit {
         caretBlinkTimer?.invalidate()
+        dragScrollTimer?.invalidate()
         NotificationCenter.default.removeObserver(self)
     }
 
@@ -2869,12 +2885,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         searchState.markCache.removeAll()
         syntaxCache.removeAll()
         caretRowCache = nil
+        let textChanged = cachedChangeCount != document.changeCount
         cachedChangeCount = document.changeCount
         settings = document.viewSettings
         let oldColors = colors
         reloadColors()
-        caret = clamped(caret)
-        if let anchor = selectionAnchor { selectionAnchor = clamped(anchor) }
+        if textChanged {	// 文字が同じなら位置はそのまま（すべて選択などの選択も残す）
+            caret = clamped(caret)
+            if let anchor = selectionAnchor { selectionAnchor = clamped(anchor) }
+        }
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
         updateRuler()
         let oldSize = frame.size
@@ -3045,6 +3064,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         other.caretAtLineEnd = caretAtLineEnd
         other.preferredX = preferredX
         other.selectionAnchor = selectionAnchor
+        other.selectionBase = selectionBase
         other.isBoxSelection = isBoxSelection
         other.boxAnchor = boxAnchor
         other.boxEnd = boxEnd
@@ -3111,6 +3131,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     func modifySelection(_ move: () -> Void) {
         let starting = isBoxSelection || selectionAnchor == nil
         let anchor = (isBoxSelection ? nil : selectionAnchor) ?? caret
+        let base = starting ? nil : selectionBase	// 第 8 次全面测试（B18）
         // 第 66 步：起点はキャレットのレイアウト位置（行末より右のこともある。原版 BeginSelectArea）
         let anchorLayout = starting ? caretLayoutOverride : selectionAnchorLayout
         let before = caretLayout
@@ -3118,8 +3139,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         extendingSelection = true
         move()
         extendingSelection = false
-        selectionAnchor = anchor
-        selectionAnchorLayout = anchorLayout
+        if let base {
+            selectionAnchor = Self.less(base.from, caret) ? base.from : base.to
+            selectionBase = base
+        } else {
+            selectionAnchor = anchor
+            selectionAnchorLayout = anchorLayout
+        }
         // 第 85 步：選択中にキャレットが動いて起点に戻ったら選択なし（原版 ChangeSelectAreaByCurrentCursorTEST の Clear(-1)）。
         // 範囲選択の固定（F6）中でもマクロの IsTextSelected は 0。動かなかったとき（上下の端）は変えない
         let after = caretLayout
@@ -3330,7 +3356,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let keywordTrackingArea { removeTrackingArea(keywordTrackingArea) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .cursorUpdate, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
         addTrackingArea(area)
         keywordTrackingArea = area
     }
@@ -3338,6 +3364,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func mouseMoved(with event: NSEvent) {
         if autoScrollMouseMoved() { return }	// 第 55 步：オートスクロール中は光标の形だけ（原版 OnMOUSEMOVE）
         super.mouseMoved(with: event)
+        updatePointer(event)	// 第 8 次全面测试（B3）
         restartKeywordTipTimer()
     }
 
@@ -3392,6 +3419,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func menu(for event: NSEvent) -> NSMenu? { nil }
 
     override func mouseUp(with event: NSEvent) {
+        stopDragScroll()
+        defer { updatePointer(event) }
         // ⌃クリックは右クリック（macOS の決まり）
         if controlClickAsRight {
             controlClickAsRight = false
@@ -3403,6 +3432,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     override func mouseDown(with event: NSEvent) {
+        stopDragScroll()
         if event.modifierFlags.contains(.control) {
             controlClickAsRight = true
             rightButtonDown()
@@ -3468,12 +3498,38 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         var range = EditorRange()
         guard document.url(at: caret, range: &range) != nil else { return }
         setSelection(from: range.from, to: range.to)
+        selectionBase = range	// 原版 m_sSelectBgn = sRangeB
     }
 
     override func mouseDragged(with event: NSEvent) {
         if controlClickAsRight { return }	// 第 62 步：⌃クリック（右クリック）
         if inputContext?.handleEvent(event) == true { return }
         if continueTextDrag(event) { return }	// 第 72 步（差異表 22）
+        extendSelection(toMouse: event)
+        dragScrollEvent = event
+        let outside = !visibleRect.contains(convert(event.locationInWindow, from: nil))
+        if !outside { stopDragScroll() } else if dragScrollTimer == nil { startDragScroll() }
+    }
+
+    /// 第 8 次全面测试（B4）：選択のドラッグで窗格の外へ出て止めている間も、選択を広げながらスクロールし続ける
+    /// （原版 CEditView::OnTimer：マウスが窓の外なら OnMOUSEMOVE を繰り返す。間隔は Windows の既定のキーリピートで 33 ミリ秒）
+    private func startDragScroll() {
+        let timer = Timer(timeInterval: Self.dragScrollInterval, repeats: true) { [weak self] timer in
+            guard let self, let event = self.dragScrollEvent, self.window != nil, Self.isMouseButtonDown() else { return timer.invalidate() }
+            self.extendSelection(toMouse: event)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        dragScrollTimer = timer
+    }
+
+    private func stopDragScroll() {
+        dragScrollTimer?.invalidate()
+        dragScrollTimer = nil
+        dragScrollEvent = nil
+    }
+
+    /// マウスの位置まで選択を広げる（見えない所ならスクロールする）
+    private func extendSelection(toMouse event: NSEvent) {
         mouseTracking = true
         defer { mouseTracking = false }
         autoscroll(with: event)
@@ -3486,11 +3542,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             extendingSelection = false
             boxEnd = boxPoint(at: point)
         } else {
-            let anchor = selectionAnchor ?? caret
-            extendingSelection = true
-            moveCaret(to: point)
-            extendingSelection = false
-            selectionAnchor = anchor
+            modifySelection { moveCaret(to: point) }	// 起点は ⇧＋移動と同じ決まり（B18）
         }
         needsDisplay = true
     }
@@ -3545,15 +3597,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 输入法和 macOS 的按键把方向键、Backspace 等变成选择子。
     /// 第 107 步：有对应功能编号的选择子和按键分配走同一个入口（KeyInput.swift 的 runKeyCommand）
     override func doCommand(by selector: Selector) {
-        if let code = Self.keySelectorCodes[selector] {
-            runKeyCommand(code)
-        } else if selector == #selector(insertNewline(_:)) {
+        if let code = keySelectorCode(selector) {
+            if selector == #selector(deleteToEndOfParagraph(_:)) { killToLineEnd(code: code) } else { runKeyCommand(code) }
+        } else if Self.newlineSelectors.contains(selector) {
             typeNewline()
+        } else if let text = Self.characterSelectors[selector] {
+            insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         } else {
             // 機能番号のない動き（段落の先頭・末尾への移動など。書き換えない）
             if isearch.isActive { isearchExit() }	// 第 44 步：インクリメンタルサーチを抜ける
             if hokanActive { hokanHide() }	// 原版 PreprocessCommand_hokan
-            if responds(to: selector) { perform(selector, with: nil) }
+            if selector == #selector(transpose(_:)) {
+                transposeCharacters()
+            } else if selector == #selector(yank(_:)) {
+                yankKilledText()
+            } else if responds(to: selector) {
+                perform(selector, with: nil)
+            }
         }
     }
 
@@ -4318,10 +4378,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func moveToEndOfParagraph(_ sender: Any?) { cursorCommand(.logicalLineEnd, .normal) }
     override func pageUp(_ sender: Any?) { cursorCommand(.pageUp, .normal) }
     override func pageDown(_ sender: Any?) { cursorCommand(.pageDown, .normal) }
+    // 第 8 次全面测试（B2）：PageUp・PageDown・Home・End・⌃B・⌃F の選択子
+    override func scrollPageUp(_ sender: Any?) { cursorCommand(.pageUp, .normal) }
+    override func scrollPageDown(_ sender: Any?) { cursorCommand(.pageDown, .normal) }
+    override func scrollToBeginningOfDocument(_ sender: Any?) { cursorCommand(.lineTop, .normal) }
+    override func scrollToEndOfDocument(_ sender: Any?) { cursorCommand(.lineEnd, .normal) }
+    override func moveBackward(_ sender: Any?) { cursorCommand(.left, .normal) }
+    override func moveForward(_ sender: Any?) { cursorCommand(.right, .normal) }
 
     // Shift+移动：扩展选择范围（原版 F_LEFT_SEL 等）
     override func moveLeftAndModifySelection(_ sender: Any?) { cursorCommand(.left, .select) }
     override func moveRightAndModifySelection(_ sender: Any?) { cursorCommand(.right, .select) }
+    override func moveBackwardAndModifySelection(_ sender: Any?) { cursorCommand(.left, .select) }
+    override func moveForwardAndModifySelection(_ sender: Any?) { cursorCommand(.right, .select) }
     override func moveUpAndModifySelection(_ sender: Any?) { cursorCommand(.up, .select) }
     override func moveDownAndModifySelection(_ sender: Any?) { cursorCommand(.down, .select) }
     override func moveToBeginningOfLineAndModifySelection(_ sender: Any?) { cursorCommand(.lineTop, .select) }
@@ -4343,6 +4412,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func scrollLineDown(_ sender: Any?) { wndScrollUp(sender) }
     override func selectWord(_ sender: Any?) { selectCurrentWord(sender) }
     override func selectLine(_ sender: Any?) { selectCurrentLine(sender) }
+    // ⌥⌫・⌥⌦・⌘⌫・⌃K・⌃⌫・⌥Tab の選択子（第 8 次全面测试 B2）
+    override func deleteWordBackward(_ sender: Any?) { wordDeleteToStart(sender) }
+    override func deleteWordForward(_ sender: Any?) { wordDeleteToEnd(sender) }
+    override func deleteToBeginningOfLine(_ sender: Any?) { lineDeleteToStart(sender) }
+    override func deleteToEndOfParagraph(_ sender: Any?) { lineDeleteToEnd(sender) }
+    override func deleteBackwardByDecomposingPreviousCharacter(_ sender: Any?) { deleteBack(sender) }
+    override func insertTabIgnoringFieldEditor(_ sender: Any?) { indentTab(sender) }
 
     // MARK: - 字体（第 28 步：設定 > フォント設定。原版 F_FONT）
 

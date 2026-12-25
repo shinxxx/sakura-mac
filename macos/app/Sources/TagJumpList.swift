@@ -286,7 +286,7 @@ extension EditorTextView {
 
     /// ジャンプ（原版 TagJumpSub）：タグジャンプバックのために今の位置を覚える
     func tagJumpTo(path: String, line: Int, close: Bool) {
-        FolderAccess.shared.startAccess(file: path)
+        guard allowTagJump(to: path) else { return }
         TagJumpStack.push(self, caret)
         openAndJump(path: path, line: line, column: 0, close: close)
     }

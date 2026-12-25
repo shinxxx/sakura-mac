@@ -75,6 +75,7 @@ extension EditorTextView {
         default: return true
         }
         mouseSelectBase = selection ?? EditorRange(from: caret, to: caret)
+        if selection != nil { selectionBase = mouseSelectBase }	// 後で ⇧ で広げても、この単語・行は選んだまま（B18）
         return true
     }
 
@@ -96,13 +97,15 @@ extension EditorTextView {
         return position(row: r, index: i)
     }
 
+    /// その位置の URL。行の右・最後の行の下の何もない所は URL ではない
+    func urlAddress(at point: NSPoint) -> String? {
+        guard point.y < lineTop(displayLineCount), let right = row(rowIndex(atY: point.y)).xs.last, point.x - textOriginX < right else { return nil }
+        return document.url(at: characterPosition(at: point), range: nil)
+    }
+
     /// その位置の URL を開く。URL でなければ false
     private func openURL(at point: NSPoint) -> Bool {
-        let r = rowIndex(atY: point.y)
-        // 行の右の何もない所は URL ではない
-        let current = row(r)
-        guard let right = current.xs.last, point.x - textOriginX < right,
-              let address = document.url(at: characterPosition(at: point), range: nil) else { return false }
+        guard let address = urlAddress(at: point) else { return false }
         guard let url = URL(string: address), Self.openURL(url) else {
             NSSound.beep()
             return true
@@ -115,6 +118,7 @@ extension EditorTextView {
         mouseSelectUnit = .row
         mouseSelectBase = rowRange(rowIndex(atY: point.y))
         setSelection(from: mouseSelectBase.from, to: mouseSelectBase.to)
+        selectionBase = mouseSelectBase	// B18
     }
 
     /// 表示の 1 行の範囲（次の行の先頭まで。最後の行は文書の終わりまで）
@@ -157,5 +161,6 @@ extension EditorTextView {
         } else {
             setSelection(from: base.from, to: base.to)
         }
+        selectionBase = base	// B18
     }
 }

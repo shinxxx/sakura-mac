@@ -101,6 +101,10 @@ final class TypeListDialog: NSObject {
         case idc("BUTTON_EXPORT"):
             guard types.indices.contains(index),
                   let path = TypeSettingsPages.chooseExportFile(types[index].name + ".ini", ["ini"], page.view.window) else { return }
+            // 沙盒：保存パネルの許可は .ini だけ。強調キーワードのファイル（.kwd）も隣に書くので、フォルダーの許可を求める（第 8 次全面测试 B20）
+            if EditorCore.typeSettingHasKeywordFiles(index), !FolderAccess.shared.ensureAccess(
+                paths: [(path as NSString).deletingLastPathComponent], parent: page.view.window, message: L10n.tr(
+                    "「%@」に強調キーワードのファイル（.kwd）も書き出すには、このフォルダーへのアクセスを許可してください。", comment: "タイプ別設定のエクスポートのフォルダーの許可")) { return }
             let result = EditorCore.exportTypeSetting(index, path: path)
             TypeSettingsPages.showMessage(result.message)
         case idc("BUTTON_INITIALIZE"):
@@ -139,7 +143,7 @@ final class TypeListDialog: NSObject {
     /// 原版 CDlgTypeList::Import：ファイル → バージョンの確認 → インポート確認（新規追加か、選んだタイプに上書きか、色）
     private func importType(_ index: Int) {
         guard types.indices.contains(index), let path = TypeSettingsPages.chooseImportFile(["ini"], page.view.window) else { return }
-        let info = EditorCore.checkTypeSettingFile(path)
+        var info = EditorCore.checkTypeSettingFile(path)
         guard info.succeeded else {
             TypeSettingsPages.showMessage(info.message)
             return
@@ -147,6 +151,14 @@ final class TypeListDialog: NSObject {
         if info.versionDiffers {
             guard CommonSettingsPages.confirm(String(format: L10n.tr("エクスポートした %@(%@/%d) とバージョンが異なります。\n\nインポートしてもよろしいですか？", comment: "STR_IMPEXP_VER"),
                                                      CommonSettingsPages.appName, info.version, info.structureVersion)) else { return }
+        }
+        // 沙盒：強調キーワードのファイル（.kwd）は隣の別のファイルなので、フォルダーの許可を求める（第 8 次全面测试 B20）。
+        // 許可しなくても続ける（読めなかったファイルは結果に「×」で出る。原版の .kwd がないときと同じ）
+        let folder = (path as NSString).deletingLastPathComponent
+        if info.keywordFiles.contains(where: { !FolderAccess.doesNotExist((folder as NSString).appendingPathComponent($0)) }) {
+            _ = FolderAccess.shared.ensureAccess(paths: [folder], parent: page.view.window, message: L10n.tr(
+                "「%@」の強調キーワードのファイル（.kwd）も読み込むには、このフォルダーへのアクセスを許可してください。", comment: "タイプ別設定のインポートのフォルダーの許可"))
+            info = EditorCore.checkTypeSettingFile(path)	// 許可されたら同じフォルダーの色設定ファイル（.col）も選べる
         }
         guard let ascertain = TypeAscertainDialog(typeNameTo: types[index].name, typeNameFile: info.typeName, colorFiles: info.colorFiles),
               TypeSettingsPages.runTypeAscertainDialog(ascertain, page.view.window), let choice = ascertain.choice else { return }

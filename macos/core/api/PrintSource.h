@@ -26,6 +26,7 @@ struct PrintSourceMac {
 	const STypeConfig* type = nullptr;		//!< タイプ別設定（原版 m_cDocType.GetDocumentAttribute()）
 	CKetaXInt tabSpace{ 4 };				//!< 原版 m_cLayoutMgr.GetTabSpaceKetas()
 	int tsvMode = 0;						//!< 原版 m_cLayoutMgr.m_tsvInfo.m_nTsvMode
+	const std::uint64_t* changeCount = nullptr;	//!< 文書の変更の回数（排版を作った後に文書が変わったかを調べる）
 	std::function<void()> activateColors;	//!< 色分けの対象をこの文書に（Mac 版は文書がいくつもある）
 };
 
