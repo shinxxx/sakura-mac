@@ -452,3 +452,95 @@ TEST_F(MacRetest8Test, ProfileWriteKeepsTheOldFileWhenTheDiskIsFull)
 	EXPECT_TRUE(profile.WriteProfile(sakura::path_to_wstring(path).c_str(), u"head"));
 	EXPECT_NE(std::string::npos, ReadBytes(path).find("nValue499=499"));
 }
+
+// ---------------------------------------------------------------------------
+// A7：文字化けした行を正規表現で検索する（対になっていないサロゲートを 1 文字として扱う）
+// ---------------------------------------------------------------------------
+
+namespace {
+
+//! 正規表現（大文字小文字を区別しない：既定）で全部探して「行:桁+長さ」を並べる
+std::string FoundRegex(Document& doc, const Text& pattern)
+{
+	SearchOptions options;
+	options.regularExpression = true;
+	std::string result;
+	for (const auto& r : doc.FindAll(pattern, options)) {
+		result += std::to_string(r.from.line) + ":" + std::to_string(r.from.column) + "+" + std::to_string(r.to.column - r.from.column) + " ";
+	}
+	return result;
+}
+
+} // namespace
+
+TEST_F(MacRetest8Test, RegexOnGarbledLines)
+{
+	auto doc = Document::Create();
+	ASSERT_TRUE(doc);
+	// 読めなかったバイト 0x8A（U+DC8A）と、下位バイトが同じ「ﾊ」（U+FF8A）・「儊」（U+518A）
+	doc->Insert(P(0, 0), Text(u"\xDC8A\xFF8A" u"a\xDC8A\x518A" u"b\nneedle\xDC8A needle \xDC8A\xDC8B needle\n\xD83D needle \xD83D"));
+	for (const Text& pattern : { Text(u"\xFF8A"), Text(u"\xFF8A+"), Text(u"[\xFF8A]"), Text(u"(\xFF8A)"), Text(u"\xFF8A|z") }) {
+		EXPECT_EQ("0:1+1 ", FoundRegex(*doc, pattern));
+	}
+	EXPECT_EQ("", FoundRegex(*doc, Text(u"^\xFF8A")));
+	EXPECT_EQ("0:4+1 ", FoundRegex(*doc, Text(u"\x518A")));
+	EXPECT_EQ("0:4+2 ", FoundRegex(*doc, Text(u"\x518A" u"b$")));
+	EXPECT_EQ("1:0+6 1:8+6 1:18+6 2:2+6 ", FoundRegex(*doc, Text(u"NEEDLE"))) << "文字化けの後ろにあるものも見つける";
+	EXPECT_EQ("1:6+1 ", FoundRegex(*doc, Text(u"(?<=needle).(?= n)"))) << "文字化けは 1 文字";
+	EXPECT_EQ("0:0+1 0:1+1 0:3+1 0:4+1 1:6+1 1:15+1 1:16+1 2:0+1 2:9+1 ", FoundRegex(*doc, Text(u"[^ -~\r\n]"))) << "行末の前半だけのサロゲートも 1 文字";
+	// 正規表現そのものに半分の文字が入っている（文字化けした所を貼り付けた）
+	EXPECT_EQ("0:0+1 0:3+1 1:6+1 1:15+1 ", FoundRegex(*doc, Text(u"\xDC8A")));
+	EXPECT_EQ("2:0+1 2:9+1 ", FoundRegex(*doc, Text(u"\xD83D")));
+	// 後ろへ探す
+	SearchOptions options;
+	options.regularExpression = true;
+	auto found = doc->Find(Text(u"\xFF8A"), P(0, 6), SearchDirection::Backward, options);
+	ASSERT_TRUE(found.has_value());
+	EXPECT_EQ(1, found->from.column);
+	found = doc->Find(Text(u"[a-z]"), P(0, 4), SearchDirection::Backward, options);
+	ASSERT_TRUE(found.has_value());
+	EXPECT_EQ(2, found->from.column) << "文字化けの前の文字";
+}
+
+//! 絵文字（対になったサロゲート）はこれまでどおり
+TEST_F(MacRetest8Test, RegexOnPairedSurrogates)
+{
+	auto doc = Document::Create();
+	ASSERT_TRUE(doc);
+	doc->Insert(P(0, 0), Text(u"a\U0001F600\U0001F601b\U00020BB7" u"c"));
+	EXPECT_EQ("0:1+2 ", FoundRegex(*doc, Text(u"\U0001F600")));
+	EXPECT_EQ("0:1+2 0:3+2 ", FoundRegex(*doc, Text(u"[\U0001F600-\U0001F64F]")));
+	EXPECT_EQ("0:0+1 0:1+2 0:3+2 0:5+1 0:6+2 0:8+1 ", FoundRegex(*doc, Text(u".")));
+	EXPECT_EQ("0:6+3 ", FoundRegex(*doc, Text(u"\U00020BB7C$")));
+}
+
+/*!
+	文字化けの下位バイトと同じバイトを持つ文字を総当たり（漢字・ハングル・半角カナの全部）。
+	前は Mac 版で 1 万字以上が落ちるか、無い文字を「見つけた」
+*/
+TEST_F(MacRetest8Test, RegexEveryCharacterNextToGarbledByte)
+{
+	auto doc = Document::Create();
+	ASSERT_TRUE(doc);
+	doc->Insert(P(0, 0), Text(u"x"));
+	SearchOptions options;
+	options.regularExpression = true;
+	int wrong = 0, count = 0;
+	std::string first;
+	const auto check = [&](char16_t c) {
+		if ((c & 0xff) < 0x80) return;
+		const char16_t garbled = static_cast<char16_t>(0xDC00 | (c & 0xff));
+		for (const bool present : { false, true }) {
+			const Text text = present ? Text{ garbled, u' ', c, garbled } : Text{ garbled, u' ', garbled };
+			doc->Replace(Range{ P(0, 0), P(0, static_cast<int>(doc->GetLine(0).size())) }, text);
+			const auto found = doc->Find(Text(1, c), P(0, 0), SearchDirection::Forward, options);
+			const bool ok = present ? found.has_value() && found->from.column == 2 && found->to.column == 3 : !found.has_value();
+			count++;
+			if (!ok && ++wrong == 1) first = std::to_string(static_cast<int>(c));
+		}
+	};
+	for (int c = 0x4E00; c <= 0x9FFF; c++) check(static_cast<char16_t>(c));
+	for (int c = 0xAC00; c <= 0xD7A3; c += 3) check(static_cast<char16_t>(c));
+	for (int c = 0xFF00; c <= 0xFFEF; c++) check(static_cast<char16_t>(c));
+	EXPECT_EQ(0, wrong) << count << " 個のうち。最初は U+" << first;
+}

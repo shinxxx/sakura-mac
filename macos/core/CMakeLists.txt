@@ -197,11 +197,12 @@ set(ONIGMO_SOURCES regcomp regenc regerror regext regexec reggnu regparse regpos
   enc/iso_8859_1 enc/iso_8859_2 enc/iso_8859_3 enc/iso_8859_4 enc/iso_8859_5 enc/iso_8859_6
   enc/iso_8859_7 enc/iso_8859_8 enc/iso_8859_9 enc/iso_8859_10 enc/iso_8859_11 enc/iso_8859_13
   enc/iso_8859_14 enc/iso_8859_15 enc/iso_8859_16 enc/shift_jis enc/unicode enc/utf_16be
-  enc/utf_16le enc/utf_32be enc/utf_32le enc/utf_8 enc/windows_31j enc/windows_1250
+  enc/utf_32be enc/utf_32le enc/utf_8 enc/windows_31j enc/windows_1250
   enc/windows_1251 enc/windows_1252 enc/windows_1253 enc/windows_1254 enc/windows_1257)
 list(TRANSFORM ONIGMO_SOURCES PREPEND "${ONIGMO_DIR}/")
 list(TRANSFORM ONIGMO_SOURCES APPEND ".c")
-add_library(onigmo STATIC ${ONIGMO_SOURCES})
+# UTF-16LE は、対になっていないサロゲート（文字化けのバイト）を正しく扱うように 3 つの関数を替えたもの（中で enc/utf_16le.c を取り込む）
+add_library(onigmo STATIC ${ONIGMO_SOURCES} "${SAKURA_ROOT}/macos/thirdparty/onigmo/utf_16le_mac.c")
 target_compile_definitions(onigmo PRIVATE HAVE_CONFIG_H)
 target_include_directories(onigmo PRIVATE
   "${SAKURA_ROOT}/macos/thirdparty/onigmo"   # config.h
