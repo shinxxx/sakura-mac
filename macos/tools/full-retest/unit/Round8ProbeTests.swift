@@ -996,9 +996,10 @@ final class Round8ProbeTests: XCTestCase {
         var quits = 0, wrong: [String] = [], bad: [String: String] = [:], stayed = 0, rounds = 0, count = 0
         LastWindowCheck.terminate = { quits += 1; if !docs().isEmpty { wrong.append(quiet.current) } }
         func front() -> EditorWindowController? { NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first { $0.window?.isVisible == true } }
-        func settle() {	// 手前の窓口がキーになる（テストの App は手前に来ないので自分で知らせる）
+        weak var key: EditorWindowController?
+        func settle() {	// 手前の窓口がキーになる（テストの App は手前に来ないので自分で知らせる。新しい窓口は、キーになる前から model のいちばん手前にいる：D40）
             spin(0.05)
-            if let c = front(), TabGroup.model.allByRecent.first != ObjectIdentifier(c) { TabGroup.windowBecameKey(c); spin(0.02) }
+            if let c = front(), key !== c || TabGroup.model.allByRecent.first != ObjectIdentifier(c) { key = c; TabGroup.windowBecameKey(c); spin(0.02) }
         }
         func problem() -> String? {
             let all = EditorWindowController.allControllers
