@@ -296,6 +296,12 @@ std::optional<Text> FormatBackupPath(const Text& target, const BackupTime* now)
 				if (c == u'?') c = u'_';
 			}
 		}
+		{
+			// Windows では OS がファイル名の最後の「.」と空白を消す（拡張子のない Makefile を「$0.*」にすると「Makefile.」になる）
+			const size_t nameStart = szNewPath.rfind(u'/') + 1;
+			const size_t last = szNewPath.find_last_not_of(u". ");
+			if (last != Text::npos && nameStart <= last) szNewPath.resize(last + 1);
+		}
 	}
 	return szNewPath;
 }

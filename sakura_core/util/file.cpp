@@ -151,6 +151,14 @@ bool IsFilePath(
 		return false;
 	}
 
+#if defined(_WIN32)
+	constexpr const WCHAR* pszBreakChars = LTEXT(" \t(\")'`[]{};#!@&%$");
+#else
+	// Mac では「/」以外のどの字もファイル名に使えるので、Windows で使えない字（: ? * | < >）で探すのを止めない。
+	// ほかの区切りと同じく、そこまでの名前のファイルがあるか確かめてから、もっと長い名前のファイルも探す
+	// （コンパイラーの「main.c:12:5: error」は、main.c があってそれより長い名前のファイルがないので main.c になる）
+	constexpr const WCHAR* pszBreakChars = LTEXT(" \t(\")'`[]{};#!@&%$:?*|<>");
+#endif
 	*pnBgn = i;
 	size_t cur_pos = 0;
 	size_t tmp_end = 0;
@@ -164,7 +172,7 @@ bool IsFilePath(
 		if( ( i == nLineLen    ||
 			  // 2002.01.08 YAZAKI タブ文字も。
 			  // 2013.05.27 Moca 文字種追加
-			  wcschr(LTEXT(" \t(\")'`[]{};#!@&%$"), pLine[i]) != nullptr
+			  wcschr(pszBreakChars, pLine[i]) != nullptr
 			) &&
 			szJumpToFile[0] != LCHAR('\0')
 		){
@@ -174,6 +182,7 @@ bool IsFilePath(
 			}
 		}
 
+#if defined(_WIN32)
 		// May 29, 2004 genta C:\の:はファイル区切りと見なして欲しくない
 		if( cur_pos > 1 && pLine[i] == LCHAR(':') ){   //@@@ 2003/1/15/ matsumo (for gcc)
 			break;
@@ -182,6 +191,7 @@ bool IsFilePath(
 		if( !WCODE::IsValidFilenameChar(pLine[i]) ){
 			break;
 		}
+#endif
 
 		szJumpToFile[cur_pos] = pLine[i];
 		cur_pos++;
@@ -909,11 +919,11 @@ bool IsValidPathAvailableChar(const std::filesystem::path& path) noexcept
 */
 bool IsFileExists(const WCHAR* path, bool bFileOnly)
 {
+#if defined(_WIN32)
 	if (!IsValidPathAvailableChar(sakura::wstring_to_path(path))) {
-		// ワイルドカード指定を除外
+		// ワイルドカード指定を除外（Mac ではファイル名に使える字で、ワイルドカードにもならないので調べない）
 		return false;
 	}
-#if defined(_WIN32)
 	WIN32_FIND_DATA fd;
 	HANDLE hFind = ::FindFirstFile( path, &fd );
 	if( hFind != INVALID_HANDLE_VALUE ){
@@ -970,11 +980,11 @@ const sakura::wstring& CRelativePathBase::Get()
 */
 bool IsDirectory(LPCWSTR pszPath)
 {
+#if defined(_WIN32)
 	if (!IsValidPathAvailableChar(sakura::wstring_to_path(pszPath))) {
-		// ワイルドカード指定を除外
+		// ワイルドカード指定を除外（IsFileExists と同じく Windows だけ）
 		return false;
 	}
-#if defined(_WIN32)
 	WIN32_FIND_DATA fd;
 	HANDLE hFind = ::FindFirstFile( pszPath, &fd );
 	if(hFind!=INVALID_HANDLE_VALUE){

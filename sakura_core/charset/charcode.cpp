@@ -257,6 +257,12 @@ int CCharWidthCache::QueryPixelWidth(WCHAR c) const
 {
 	std::lock_guard lock(m_mtx);
 
+	// Core Text は TAB を既定のタブ間隔（28 点）で測る。原版のＭＳ ゴシックでは半角 1 つ分なのでそれに合わせる
+	// （禁則処理の「残りの桁に入るか」の計算で使う。表示・折り返しの TAB の幅は CLayoutMgr がタブ幅から別に計算する）
+	if (c == WCODE::TAB) {
+		return std::max<int>(1, m_han_size.cx);
+	}
+
 	const LOGFONT& font = (m_bMultiFont && WCODE::GetFontNo(c)) ? m_lfFull : m_lf;
 	int cx = sakura::platform::MeasureTextWidth(font, &c, 1);
 

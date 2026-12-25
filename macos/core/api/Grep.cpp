@@ -458,10 +458,10 @@ GrepDialogCheck CheckGrepDialog(const Text& file, const Text& excludeFile, const
 
 namespace {
 
-//! "までを切り取る（原版 GetQuoteFilePath）
+//! "までを切り取る（原版 GetQuoteFilePath）。Mac ではファイル名に「"」も使えるので、行の最後の「"」まで（Grep が書く行では後ろは文字コードだけ）
 bool GetQuoteFilePath(const WCHAR* pLine, sakura::wstring& str, size_t size)
 {
-	const WCHAR* pFileEnd = wcschr(pLine, LCHAR('\"'));
+	const WCHAR* pFileEnd = wcsrchr(pLine, LCHAR('\"'));
 	str.clear();
 	if (pFileEnd == nullptr) {
 		return false;
@@ -474,13 +474,9 @@ bool GetQuoteFilePath(const WCHAR* pLine, sakura::wstring& str, size_t size)
 	return !str.empty();
 }
 
+//! 原版はここで Windows のファイル名に使えない字（< > ? " | *）があれば false。Mac では使えるので調べない
 bool IsFileExists2(const WCHAR* pszFile)
 {
-	for (int i = 0; pszFile[i]; i++) {
-		if (!WCODE::IsValidFilenameChar(pszFile[i])) {
-			return false;
-		}
-	}
 	if (_IS_REL_PATH(pszFile)) {
 		return false;
 	}

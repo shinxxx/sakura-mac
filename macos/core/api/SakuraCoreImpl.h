@@ -423,26 +423,26 @@ struct Document::Impl {
 		@param pInsData   [in] 要插入的数据（内容会被移走）。可以是 nullptr
 		@param pDeleted   [out] 被删除的数据。可以是 nullptr
 		@param pnInsSeq   [out] 插入的行原来的序号
+		@param pNew       [out] 入れた文字のすぐ後ろ（取り消しで消す範囲の終わり）
+		@return 入れた文字の後ろの、カーソルを置ける位置。後ろに異体字セレクタがあると、その後ろになる（pNew とは違う）
 	*/
-	CLogicPoint ReplaceRaw(const CLogicRange& range, COpeLineData* pInsData, COpeLineData* pDeleted, int nDelSeq, int* pnInsSeq)
+	CLogicPoint ReplaceRaw(const CLogicRange& range, COpeLineData* pInsData, COpeLineData* pDeleted, int nDelSeq, int* pnInsSeq,
+						   CLogicPoint* pNew = nullptr)
 	{
 		WaitForBackgroundWrite();
 		// 1.0.2：一度に文書の大部分を入れ替える・足す編集（全文の変換・ソート・大きな貼り付け・Grep の結果等とその取り消し）も、
 		// 行のデータだけ書き換えて全体のレイアウトを 1 回作り直す（1 つのスレッドで 1 行ずつ直すより速い）
 		if (!bulkTrack && WantsBulkForOneReplace(range, pInsData)) {
 			const BulkScope scope(*this, true);
-			return ReplaceRaw(range, pInsData, pDeleted, nDelSeq, pnInsSeq);
+			return ReplaceRaw(range, pInsData, pDeleted, nDelSeq, pnInsSeq, pNew);
 		}
 		// 性能第 9 步：すべて置換の途中は行のデータだけ書き換える（レイアウトは最後に 1 回作り直す）
 		if (bulkTrack && !bulkGaveUp) {
 			// 元の処理は削除範囲と置換後の位置をレイアウト位置にしてから論理位置に戻す（位置が少し動くことがある）。
 			// 戻した位置がレイアウトを見なくても分かるときだけ、レイアウトを通さずに置き換える。
-			// 分からない位置（改行の途中・文字の途中等）が 1 つでもあったら、このすべて置換は最後まで元の処理で進める：
-			// 元の処理は改行の途中の編集で「テキストの最大幅」を直しそこねることがあり、後で全体のレイアウトを
-			// 作り直すとそこが変わってしまう（結果を元の処理と 1 つも変えないため）
+			// 分からない位置（改行の途中・文字の途中等）が 1 つでもあったら、このすべて置換は最後まで元の処理で進める
 			CLogicPoint ptFrom, ptTo;
-			if (!LayoutRoundTrip(range.GetFrom(), &ptFrom) || !LayoutRoundTrip(range.GetTo(), &ptTo)
-				|| LeavesTextWidthStale(range, pInsData)) {
+			if (!LayoutRoundTrip(range.GetFrom(), &ptFrom) || !LayoutRoundTrip(range.GetTo(), &ptTo)) {
 				bulkGaveUp = true;
 				EndBulkNoLayout(nullptr);
 			} else if (bulkNoLayout) {
@@ -462,6 +462,7 @@ struct Document::Impl {
 				++changeCount;
 				++bulkReplaceCount;
 				if (pnInsSeq) *pnInsSeq = arg.nInsSeq;
+				if (pNew) *pNew = arg.ptNewPos;
 				CLogicPoint ptNew;
 				if (LayoutRoundTrip(arg.ptNewPos, &ptNew)) return ptNew;
 				// 置換後の位置が分からない：ここでレイアウトを作り直して、元の処理と同じ位置にする。以後は元の処理
@@ -477,15 +478,27 @@ struct Document::Impl {
 		ActivateColors();	// 排版时记下每行开头的色分け状态（第 33 步）
 		LayoutReplaceArg arg;
 		layout.LogicToLayout(range, &arg.sDelRange);
+		arg.pLogicRange = &range;
 		arg.pcmemDeleted = pDeleted;
 		arg.pInsData = pInsData;
 		arg.nDelSeq = nDelSeq;
 		layout.ReplaceData_CLayoutMgr(&arg);
 		++changeCount;
 		if (pnInsSeq) *pnInsSeq = arg.nInsSeq;
+		if (pNew) *pNew = arg.ptLogicNew;
 		CLogicPoint ptNew;
 		layout.LayoutToLogic(arg.ptLayoutNew, &ptNew);
 		return ptNew;
+	}
+
+	//! 文字の途中（正字と異体字セレクタの間）なら文字の後ろ（取り消し・やり直しの後のカーソル）
+	Position CaretPosition(CLogicPoint pt) const
+	{
+		if (const CDocLine* pLine = lines.GetLine(pt.GetY2())) {
+			const sakura::wstring_view text(pLine->GetPtr(), pLine->GetLengthWithEOL());
+			while (0 < pt.x && size_t(pt.x) < text.size() && IsVariationSelector(text.substr(size_t(pt.x)))) pt.x += CLogicInt(2);
+		}
+		return FromLogic(pt);
 	}
 
 	// -----------------------------------------------------------------------
@@ -566,27 +579,6 @@ struct Document::Impl {
 		} else {
 			DoLayout();
 		}
-	}
-
-	/*!
-		元の処理が「テキストの最大幅」（折り返さないときの横スクロールの範囲）を直しそこねる形の置換。
-		元の処理（CLayoutMgr::CalculateTextWidth_Range）は、編集の始めの行から「消したレイアウト行の数＋増えた行の数」
-		だけ後ろまでの行の幅を数え直す。範囲の終わりが行の改行の中・後ろ（同じ行のまま改行を消す：正規表現の行単位の
-		置換）で、入れる文字に改行があって改行で終わらないと、最後の切れ端が次の行につながるのに、その行が数え直す
-		範囲から外れる。全体のレイアウトを作り直すとそこが正しい値に変わってしまうので、この形が出たら元の処理で進める
-	*/
-	bool LeavesTextWidthStale(const CLogicRange& range, const COpeLineData* pInsData) const
-	{
-		const CDocLine* pLine = lines.GetLine(range.GetTo().GetY2());
-		if (!pLine || range.GetTo().GetX2() <= pLine->GetLengthWithoutEOL()) return false;	// 行末の改行は消さない
-		if (!pInsData || pInsData->empty()) return false;	// 入れる文字がない：行がつながるだけ（始めの行を数え直す）
-		const bool bExtEol = GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol;
-		const auto endsWithEol = [bExtEol](const CNativeW& line) {
-			const int nLen = line.GetStringLength();
-			return 0 < nLen && WCODE::IsLineDelimiter(line.GetStringPtr()[nLen - 1], bExtEol);
-		};
-		if (endsWithEol(pInsData->back().cmemLine)) return false;	// 次の行はそのまま
-		return 2 <= pInsData->size() || endsWithEol(pInsData->front().cmemLine);	// 入れる文字に改行がある
 	}
 
 	/*!
@@ -734,9 +726,10 @@ struct Document::Impl {
 		pcReplaceOpe->m_ptCaretPos_PHY_To = range.GetTo();
 		COpeLineData deleted;
 		int nInsSeq = 0;
-		const CLogicPoint ptNew = ReplaceRaw(range, insData.empty() ? nullptr : &insData, &deleted, opeSeq, &nInsSeq);
+		CLogicPoint ptAfter;
+		const CLogicPoint ptNew = ReplaceRaw(range, insData.empty() ? nullptr : &insData, &deleted, opeSeq, &nInsSeq, &ptAfter);
 		pcReplaceOpe->m_pcmemDataDel.swap(deleted);
-		pcReplaceOpe->m_ptCaretPos_PHY_After = ptNew;
+		pcReplaceOpe->m_ptCaretPos_PHY_After = ptAfter;
 		pcReplaceOpe->m_nOrgInsSeq = nInsSeq;
 
 		const bool bOwnBlock = (pOpeBlk == nullptr);

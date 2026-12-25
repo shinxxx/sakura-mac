@@ -127,11 +127,9 @@ void CBookmarkManager::SetBookMarks( WCHAR* pMarkLines )
 	}else{
 		// 旧形式 行番号,区切り
 		WCHAR *context{ nullptr };
-		while(wcstok_s(p, delim, &context) != nullptr) {
-			while(wcschr(delim, *p) != nullptr)p++;
-			pCDocLine=m_pcDocLineMgr->GetLine( CLogicInt(_wtol(p)) );
+		for( const WCHAR* pToken = wcstok_s(p, delim, &context); pToken != nullptr; pToken = wcstok_s(nullptr, delim, &context) ){
+			pCDocLine=m_pcDocLineMgr->GetLine( CLogicInt(_wtol(pToken)) );
 			if(pCDocLine)CBookmarkSetter(pCDocLine).SetBookmark(true);
-			p += wcslen(p) + 1;
 		}
 	}
 }

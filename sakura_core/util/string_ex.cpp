@@ -452,15 +452,7 @@ int __cdecl my_internal_icmp( const char *s1, const char *s2, unsigned int n, un
 // Mac 版: towupper()/towlower() は C ロケールでは ASCII しか変換しない(全角英字などが大文字小文字を区別しない検索で一致しない)。
 // VC のランタイムと同じく Unicode の文字を変換するよう、UTF-8 のロケールで変換する(移植計画のステップ 43)。
 // c < 256 は上の VC 版の変換テーブルと同じ結果にする(0x80-0x9F は無変換、Windows-1252 に大文字の無い µ(0xB5) は無変換)。
-static locale_t UnicodeCaseLocale()
-{
-	static const locale_t locale = []{
-		locale_t l = ::newlocale( LC_CTYPE_MASK, "en_US.UTF-8", nullptr );
-		if( !l ) l = ::newlocale( LC_CTYPE_MASK, "C.UTF-8", nullptr );
-		return l;
-	}();
-	return locale;
-}
+// 変換は util/wchar16.h の unicode_upper・unicode_lower(_wcsicmp 等と同じ)。
 #endif
 
 int skr_towupper( int c )
@@ -483,9 +475,12 @@ int skr_towupper( int c )
 #else
 	if( c < 0x80 ) return my_towupper( c );
 	if( c < 0xA0 || c == 0xB5 ) return c;
-	if( const locale_t locale = UnicodeCaseLocale() ) return int( ::towupper_l( wint_t(WCHAR(c)), locale ) );
 #endif
+#if SAKURA_WCHAR_IS_CHAR16
+	return int( sakura::u16::unicode_upper( wint_t(WCHAR(c)) ) );
+#else
 	return towupper( (WCHAR)c );
+#endif
 }
 
 int skr_towlower( int c )
@@ -507,7 +502,10 @@ int skr_towlower( int c )
 #else
 	if( c < 0x80 ) return my_towlower( c );
 	if( c < 0xA0 ) return c;
-	if( const locale_t locale = UnicodeCaseLocale() ) return int( ::towlower_l( wint_t(WCHAR(c)), locale ) );
 #endif
+#if SAKURA_WCHAR_IS_CHAR16
+	return int( sakura::u16::unicode_lower( wint_t(WCHAR(c)) ) );
+#else
 	return towlower( (WCHAR)c );
+#endif
 }

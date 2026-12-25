@@ -30,7 +30,15 @@ bool CDecode_UuDecode::DoDecode( const CNativeW& pcSrc, CMemory* pcDst )
 		pcDst->_AppendSz("");
 		return false;
 	}
-	pcDst->AllocBuffer( (nsrclen / 4) * 3 + 10 );
+	// 1 行ごとに、行の長さの分（4 文字 → 3 バイト）か、行の最初の文字が示す長さ（63 バイトまで）の大きい方まで書く。
+	// 壊れたデータでは行の長さより大きな数が書いてあることがあるので、行の数 × 63 バイトも足しておく
+	int nlines = 1;
+	for( int i = 0; i < nsrclen; ++i ){
+		if( psrc[i] == LCHAR('\n') ){
+			++nlines;
+		}
+	}
+	pcDst->AllocBuffer( (nsrclen / 4) * 3 + 10 + nlines * 63 );
 	pw_base = pw = reinterpret_cast<char *>( pcDst->GetRawPtr() );
 
 	// 先頭の改行・空白文字をスキップ
@@ -43,7 +51,7 @@ bool CDecode_UuDecode::DoDecode( const CNativeW& pcSrc, CMemory* pcDst )
 
 	// ヘッダーを解析
 	pline = GetNextLineW( psrc, nsrclen, &nlinelen, &ncuridx, &ceol, false );
-	if( !CheckUUHeader(pline, nlinelen, m_aFilename) ){
+	if( pline == nullptr || !CheckUUHeader(pline, nlinelen, m_aFilename) ){	// nullptr：空白・改行だけだった
 		pcDst->_AppendSz("");
 		return false;
 	}

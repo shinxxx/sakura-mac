@@ -346,6 +346,10 @@ void CKeyWordSetMgr::KeywordMaxLen(int nIdx)
 */
 int CKeyWordSetMgr::SearchKeyWord2( int nIdx, const WCHAR* pszKeyWord, int nKeyWordLen )
 {
+	if( nIdx < 0 || m_nKeyWordSetNum <= nIdx ){
+		return -1;	// 壊れた設定ファイル：無いセットの番号
+	}
+
 	//sort
 	if( m_IsSorted[nIdx] == 0 ) {
 		SortKeyWord( nIdx );
@@ -427,21 +431,23 @@ bool CKeyWordSetMgr::GetKeyWordCase( int nIdx )
 int CKeyWordSetMgr::SetKeyWordArr(
 	int				nIdx,			//!< [in] キーワードセット番号
 	int				nSize,			//!< [in] キーワード数
-	const WCHAR*	pszKeyWordArr	//!< [in]「key\\tword\\t\\0」又は「key\\0word\\0\\0」の形式
+	sakura::wstring_view	keyWordArr	//!< [in]「key\\tword\\t\\0」又は「key\\0word\\0\\0」の形式
 )
 {
-	if( !KeyWordReAlloc( nIdx, nSize ) ){
+	if( nIdx < 0 || m_nKeyWordSetNum <= nIdx || !KeyWordReAlloc( nIdx, nSize ) ){
 		return 0;
 	}
 	int cnt, i;
-	const WCHAR* ptr = pszKeyWordArr;
+	// 壊れた設定ファイルでは、最後の区切りがない・長すぎる語があることがある
+	const WCHAR* ptr = keyWordArr.data();
+	const WCHAR* const pEnd = ptr + keyWordArr.length();
 	for( cnt = 0, i = m_nStartIdx[nIdx];
-		i < m_nStartIdx[nIdx] + nSize && *ptr != LCHAR('\0'); cnt++, i++ ){
+		i < m_nStartIdx[nIdx] + nSize && ptr < pEnd && *ptr != LCHAR('\0'); cnt++, i++ ){
 		//	May 25, 2003 キーワードの区切りとして\0以外にTABを受け付けるようにする
 		const WCHAR* pTop = ptr;	// キーワードの先頭位置を保存
-		while( *ptr != LCHAR('\t') && *ptr != LCHAR('\0') )
+		while( ptr < pEnd && *ptr != LCHAR('\t') && *ptr != LCHAR('\0') )
 			++ptr;
-		ptrdiff_t kwlen = ptr - pTop;
+		const ptrdiff_t kwlen = t_min<ptrdiff_t>( ptr - pTop, MAX_KEYWORDLEN );
 		wmemcpy( m_szKeyWordArr[i], pTop, kwlen );
 		m_szKeyWordArr[i][kwlen] = LCHAR('\0');
 		++ptr;
@@ -574,6 +580,10 @@ bool CKeyWordSetMgr::KeyWordAlloc( int nSize )
 bool CKeyWordSetMgr::KeyWordReAlloc( int nIdx, int nSize )
 {
 	// assert( 0 <= nIdx && nIdx < m_nKeyWordSetNum );
+
+	if( MAX_KEYWORDNUM < nSize ){
+		return false;	// 壊れた設定ファイル：とても大きい数（下の計算で int の範囲を超える）
+	}
 
 	// ブロックのサイズで整列
 	int nAllocSize = GetAlignmentSize( nSize );

@@ -514,7 +514,7 @@ const char* CFileLoad::GetNextLineCharCode(
 		}
 		break;
 	case ENCODING_TRAIT_UTF16LE:
-		nLen = nDataLen - 1;
+		nLen = (1 <= nDataLen) ? nDataLen - 1 : 0;
 		for( i = nbgn; i < nLen; i += 2 ){
 			WCHAR c = static_cast<WCHAR>((pUData[i + 1] << 8) | pUData[i]);
 			if( WCODE::IsLineDelimiter(c, bExtEol) ){
@@ -525,7 +525,7 @@ const char* CFileLoad::GetNextLineCharCode(
 		}
 		break;
 	case ENCODING_TRAIT_UTF16BE:
-		nLen = nDataLen - 1;
+		nLen = (1 <= nDataLen) ? nDataLen - 1 : 0;
 		for( i = nbgn; i < nLen; i += 2 ){
 			WCHAR c = static_cast<WCHAR>((pUData[i] << 8) | pUData[i + 1]);
 			if( WCODE::IsLineDelimiter(c, bExtEol) ){
@@ -536,7 +536,7 @@ const char* CFileLoad::GetNextLineCharCode(
 		}
 		break;
 	case ENCODING_TRAIT_UTF32LE:
-		nLen = nDataLen - 3;
+		nLen = (3 <= nDataLen) ? nDataLen - 3 : 0;	// 3 バイト以下のファイルで負にならないように
 		for( i = nbgn; i < nLen; i += 4 ){
 			WCHAR c = static_cast<WCHAR>((pUData[i+1] << 8) | pUData[i]);
 			if( pUData[i+3] == 0x00 && pUData[i+2] == 0x00 && WCODE::IsLineDelimiter(c, bExtEol) ){
@@ -557,7 +557,7 @@ const char* CFileLoad::GetNextLineCharCode(
 		}
 		break;
 	case ENCODING_TRAIT_UTF32BE:
-		nLen = nDataLen - 3;
+		nLen = (3 <= nDataLen) ? nDataLen - 3 : 0;	// 3 バイト以下のファイルで負にならないように
 		for( i = nbgn; i < nLen; i += 4 ){
 			WCHAR c = static_cast<WCHAR>((pUData[i+2] << 8) | pUData[i+3]);
 			if( pUData[i] == 0x00 && pUData[i+1] == 0x00 && WCODE::IsLineDelimiter(c, bExtEol) ){
@@ -589,11 +589,12 @@ const char* CFileLoad::GetNextLineCharCode(
 				}
 			}
 			if( pData[i] == '\x0d' || pData[i] == '\x25' ){
+				const char cNext = (i + 1 < nDataLen) ? pData[i+1] : '\0';	// ファイルの外は読まない
 				char szEof[3] = {
 					(pData[i]  == '\x25' ? '\x0a' : '\x0d'),
-					(pData[i+1]== '\x25' ? '\x0a' : (char)
-						(pData[i+1] == '\x0a' ? 0 : // EBCDIC の"\x0aがLFにならないように細工する
-							(i + 1 < nDataLen ? pData[i+1] : 0))),
+					(cNext == '\x25' ? '\x0a' : (char)
+						(cNext == '\x0a' ? 0 : // EBCDIC の"\x0aがLFにならないように細工する
+							cNext)),
 					0
 				};
 				pcEol->SetTypeByStringForFile( szEof, t_min(nDataLen - i, (size_t)2) );

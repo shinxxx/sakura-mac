@@ -1137,6 +1137,7 @@ void ShareData_IO_KeyBind(
 		if (cProfile.IsWritingMode() ||
 			!ret ||
 			keydata.m_nKeyCode <= 0 ||
+			std::ssize(sKeyBind.m_VKeyToKeyNameArr) <= keydata.m_nKeyCode ||	// 壊れたファイル
 			int(MAX_ENTRY) <= nKeyNameArrUsed)
 		{
 			continue;
@@ -2046,6 +2047,7 @@ void CShareData_IO::ShareData_IO_KeyWords( CDataProfile& cProfile )
 			// 2004.11.25 Moca キーワードセットの情報は、直接書き換えないで関数を利用する
 			// 初期設定されているため、先に削除しないと固定メモリの確保に失敗する可能性がある
 			pCKeyWordSetMgr->ResetAllKeyWordSet();
+			nKeyWordSetNum = t_min( nKeyWordSetNum, MAX_SETNUM );	// 壊れた設定ファイル：とても大きい数だと終わらない
 			for( int i = 0; i < nKeyWordSetNum; ++i ){
 				bool bKEYWORDCASE = false;
 				int nKeyWordNum = 0;
@@ -2058,12 +2060,20 @@ void CShareData_IO::ShareData_IO_KeyWords( CDataProfile& cProfile )
 				cProfile.IOProfileData( pszSecName, szKeyName, nKeyWordNum );
 
 				//追加
-				pCKeyWordSetMgr->AddKeyWordSet( szKeyData, bKEYWORDCASE, nKeyWordNum );
+				if( !pCKeyWordSetMgr->AddKeyWordSet( szKeyData, bKEYWORDCASE, nKeyWordNum ) ){
+					// 語の数がおかしいときも、後ろのセットの番号（タイプ別設定が番号で選んでいる）がずれないように空のセットを作る
+					pCKeyWordSetMgr->AddKeyWordSet( szKeyData, bKEYWORDCASE, 0 );
+					nKeyWordNum = 0;
+				}
 				auto_sprintf( szKeyName, LTEXT("szKW[%02d]"), i );
 				sakura::wstring sValue;	// wstring のまま受ける（古い ini ファイルのキーワードは中身が NULL 文字区切りなので StringBufferW では NG だった）
 				if( cProfile.IOProfileData( pszSecName, szKeyName, sValue ) ){
-					pCKeyWordSetMgr->SetKeyWordArr( i, nKeyWordNum, sValue.c_str() );
+					pCKeyWordSetMgr->SetKeyWordArr( i, nKeyWordNum, sValue );
 				}
+			}
+			// 壊れた設定ファイル：ない番号（セットが 1 つもないときは -1。DelKeyWordSet と同じ）
+			if( pCKeyWordSetMgr->m_nCurrentKeyWordSetIdx < -1 || pCKeyWordSetMgr->m_nKeyWordSetNum <= pCKeyWordSetMgr->m_nCurrentKeyWordSetIdx ){
+				pCKeyWordSetMgr->m_nCurrentKeyWordSetIdx = pCKeyWordSetMgr->m_nKeyWordSetNum - 1;
 			}
 		}
 	}else{
@@ -2606,6 +2616,8 @@ bool ShareData_IO_LogFont(
 	const std::optional<sakura::wstring>&	optFaceNameKey
 )
 {
+	const INT nPointSizeOld = nPointSize;
+
 	// ポイントサイズを読み書きする(戻り値は無視)
 	cProfile.IOProfileData(pszSecName, optPointSizeKey.value_or(LTEXT("nPointSize")), nPointSize);
 
@@ -2668,6 +2680,14 @@ bool ShareData_IO_LogFont(
 	))
 	{
 		return false;	// 13個揃わなければ失敗とする
+	}
+
+	// 壊れた設定ファイル：ありえない大きさ（1000 ポイント・10000 ピクセルより大きい）は読まない。ポイント数とピクセル数の変換で int の範囲も超える
+	if (constexpr int nSizeMax = 10000; cProfile.IsReadingMode() &&
+		(nPointSize < -nSizeMax || nSizeMax < nPointSize || ints[0x0] < -nSizeMax || nSizeMax < ints[0x0] || ints[0x1] < -nSizeMax || nSizeMax < ints[0x1]))
+	{
+		nPointSize = nPointSizeOld;
+		return false;
 	}
 
 	// フォント名を読み書きする

@@ -62,7 +62,7 @@ bool CConvert_Trim::DoConvert(CNativeW* pcData)
 					}
 				}
 				if(nLineLen-i>0){
-					wmemcpy( &pDes[nPosDes], &pLine[i], nLineLen );
+					wmemcpy( &pDes[nPosDes], &pLine[i], nLineLen-i );
 					nPosDes+=nLineLen-i;
 				}
 			}
