@@ -177,7 +177,9 @@ extension R6UITests {
                 launch(more.isEmpty ? [] : ["-SakuraUITestingSettings", more], newHome: true); _ = openViaPanel(a); editor.click()
                 if edit { editor.typeText("Z"); usleep(300_000) }
                 let en = menuEnabled(["ファイル", cmd]); _ = menu(["ファイル", cmd]); let s = state()
-                rec("S111 \(label)・最后一个文件・\(edit ? "修改过" : "没修改")・\(cmd)", "原版：留下(無題)（最後のファイルを閉じたとき(無題)文書を残す）", "可用=\(en.map { "\($0)" } ?? "-") \(s) 文件=\((try? String(contentsOf: a, encoding: .utf8)) ?? "-")", leftUntitled8(s, "u8sc"), shot: true)
+                // 「(無題)文書を残す」はタブバーを出しているときだけ（原版 CEditWnd の MYWM_CLOSE）。出していないときは窓が閉じる
+                rec("S111 \(label)・最后一个文件・\(edit ? "修改过" : "没修改")・\(cmd)", more.isEmpty ? "原版：窗口关掉" : "原版：留下(無題)（最後のファイルを閉じたとき(無題)文書を残す）",
+                    "可用=\(en.map { "\($0)" } ?? "-") \(s) 文件=\((try? String(contentsOf: a, encoding: .utf8)) ?? "-")", more.isEmpty ? s.contains("App 退出") : leftUntitled8(s, "u8sc"), shot: true)
                 app.terminate(); try? Data("abc\n".utf8).write(to: a); usleep(300_000)
             }
         }
@@ -189,8 +191,8 @@ extension R6UITests {
         for cmd in ["閉じる", "保存して閉じる"] {
             _ = openPathLaunch(b, autoMacro("Editor.Grep('zzq9needle9qzz','*','/System/Library',1,99);")); sleep(3)
             let run = app.windows.allElementsBoundByIndex.map(\.title).description + app.dialogs.allElementsBoundByIndex.map(\.title).description
-            let en = menuEnabled(["ファイル", cmd]); let c = menu(["ファイル", cmd]); let gone = app.wait(for: .notRunning, timeout: 3)
-            rec("S112 Grep 进行中「\(cmd)」", "不关，提示「Grepの処理中です。」（或者按不了）", "进行中=\(run) 可用=\(en.map { "\($0)" } ?? "-") 按了=\(c) \(gone ? "App 退出" : "窗口=\(titles) 提示=\(message() ?? "无")")", gone ? false : nil, shot: !gone)
+            let en = menuEnabled(["ファイル", cmd]); let c = menu(["ファイル", cmd]); let gone = app.wait(for: .notRunning, timeout: 3); let note = gone ? "" : message() ?? "无"
+            rec("S112 Grep 进行中「\(cmd)」", "不关，提示「Grepの処理中です。」（或者按不了）", "进行中=\(run) 可用=\(en.map { "\($0)" } ?? "-") 按了=\(c) \(gone ? "App 退出" : "窗口=\(titles) 提示=\(note)")", gone ? false : note.contains("Grep") ? true : nil, shot: !gone)
             app.terminate()
         }
     }
