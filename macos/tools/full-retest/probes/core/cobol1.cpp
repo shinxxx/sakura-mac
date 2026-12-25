@@ -1,4 +1,4 @@
-// COBOL のアウトライン解析：ラベル行の長さごとに落ちるか
+﻿// COBOL のアウトライン解析：ラベル行の長さごとに落ちるか
 #include "sakura_core/SakuraCore.h"
 #include <csignal>
 #include <cstdio>

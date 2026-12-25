@@ -1,4 +1,4 @@
-// 折り返さないときの最大幅が狂う、いちばん短い手順を探す
+﻿// 折り返さないときの最大幅が狂う、いちばん短い手順を探す
 #include "sakura_core/SakuraCore.h"
 #include <algorithm>
 #include <chrono>

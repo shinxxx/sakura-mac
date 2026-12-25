@@ -1,4 +1,4 @@
-// 画面の色分け（SyntaxColors）と色付き HTML コピー（GetColorHtml）を、同じでたらめな文書で 1 文字ずつ比べる
+﻿// 画面の色分け（SyntaxColors）と色付き HTML コピー（GetColorHtml）を、同じでたらめな文書で 1 文字ずつ比べる
 // 使い方: colordisp <作業フォルダー> <文書の TSV（S 節 キー 値 ／ D タイプ \uXXXX 文字列）>
 #include "sakura_core/SakuraCore.h"
 #include <cstdio>

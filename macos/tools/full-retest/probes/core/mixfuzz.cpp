@@ -1,4 +1,4 @@
-// 編集以外の小さな機能（差分・マクロの解析・印刷の排版・$ の展開・Base64・uudecode・Grep のフォルダーなど）をでたらめな入力で動かす
+﻿// 編集以外の小さな機能（差分・マクロの解析・印刷の排版・$ の展開・Base64・uudecode・Grep のフォルダーなど）をでたらめな入力で動かす
 #include "sakura_core/SakuraCore.h"
 #include <chrono>
 #include <csignal>

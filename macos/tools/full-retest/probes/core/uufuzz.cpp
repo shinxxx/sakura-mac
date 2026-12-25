@@ -1,4 +1,4 @@
-// uudecode・Base64 デコードを、でたらめ・壊れた文で試す。使い方: uufuzz <種> <回数> [1=今分かっている落ち方だけ]
+﻿// uudecode・Base64 デコードを、でたらめ・壊れた文で試す。使い方: uufuzz <種> <回数> [1=今分かっている落ち方だけ]
 #include <sakura_core/SakuraCore.h>
 #include <cstdio>
 #include <cstdlib>

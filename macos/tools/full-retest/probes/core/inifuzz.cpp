@@ -1,4 +1,4 @@
-// 設定ファイル（sakura.ini）とインポート用ファイルを少しずつ壊して読ませる（落ちないか）。使い方：inifuzz <作業フォルダー> <最初の種> <件数> <秒> [v]
+﻿// 設定ファイル（sakura.ini）とインポート用ファイルを少しずつ壊して読ませる（落ちないか）。使い方：inifuzz <作業フォルダー> <最初の種> <件数> <秒> [v]
 #define main fuzz_main
 #include "fuzz.cpp"
 #undef main

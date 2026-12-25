@@ -24,7 +24,7 @@ make_bundle() {
         asan) F="-fsanitize=address -fno-omit-frame-pointer -O1"; args+=(-enableAddressSanitizer YES GCC_OPTIMIZATION_LEVEL=1 CFLAGS="$F" CXXFLAGS="$F") ;;
         tsan) F="-fsanitize=thread -g -fno-omit-frame-pointer -O1"; args+=(-enableThreadSanitizer YES GCC_OPTIMIZATION_LEVEL=1 CFLAGS="$F" CXXFLAGS="$F") ;;
     esac
-    echo "$(date +%T) 1/2 ビルド（$C・${K}）"; rm -rf "$W/bundle-core-$K"
+    echo "$(date +%T) 1/2 ビルド（${C}・${K}）"; rm -rf "$W/bundle-core-$K"
     (cd "$ROOT/macos/app" && xcodegen generate > /dev/null && taskpolicy -b xcodebuild "${args[@]}" build-for-testing > "$W/bundle-$K-build.log" 2>&1) \
         || { grep -m8 "error:" "$W/bundle-$K-build.log"; exit 1; }
 }

@@ -1,4 +1,4 @@
-// 長い名前（配列の大きさの境目）のアウトライン解析：全部の種類 × 長さ
+﻿// 長い名前（配列の大きさの境目）のアウトライン解析：全部の種類 × 長さ
 #include "sakura_core/SakuraCore.h"
 #include <csignal>
 #include <cstdio>

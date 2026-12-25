@@ -1,4 +1,4 @@
-// 矩形選択でのソート（選択行の昇順・降順ソート）：最後の行が選択に入るとき
+﻿// 矩形選択でのソート（選択行の昇順・降順ソート）：最後の行が選択に入るとき
 #include "sakura_core/SakuraCore.h"
 #include <cstdio>
 #include <cstdlib>

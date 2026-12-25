@@ -1,4 +1,4 @@
-// 全部のコードページ：でたらめなバイトの読み込み → 保存（落ちないか、正しい文字が往復するか）
+﻿// 全部のコードページ：でたらめなバイトの読み込み → 保存（落ちないか、正しい文字が往復するか）
 #include "sakura_core/SakuraCore.h"
 #include <chrono>
 #include <csignal>

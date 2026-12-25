@@ -1,4 +1,4 @@
-// App が実際に使う置換（ReplaceNextLayout・ReplaceAllLayout・ReplaceAll（貼り付けなし））をでたらめな文書・選択・条件で動かす
+﻿// App が実際に使う置換（ReplaceNextLayout・ReplaceAllLayout・ReplaceAll（貼り付けなし））をでたらめな文書・選択・条件で動かす
 // 使い方: rlfuzz-asan <作業フォルダー> <最初の種> <件数> <秒>
 #include "sakura_core/SakuraCore.h"
 #include <chrono>

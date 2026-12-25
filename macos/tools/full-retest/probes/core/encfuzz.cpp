@@ -1,4 +1,4 @@
-// 文字コード：いろいろな（壊れた）バイト列を開く → 何も変えずに保存 → 同じバイト列か。Grep・Grep 置換も。使い方：encfuzz <フォルダー> <最初の種> <件数> <秒> [v]
+﻿// 文字コード：いろいろな（壊れた）バイト列を開く → 何も変えずに保存 → 同じバイト列か。Grep・Grep 置換も。使い方：encfuzz <フォルダー> <最初の種> <件数> <秒> [v]
 #include "sakura_core/SakuraCore.h"
 #include <csignal>
 #include <cstdio>

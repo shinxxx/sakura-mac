@@ -1,4 +1,4 @@
-// 補助のファイル（tags・.editorconfig・ファイルツリー・ルール・単語・辞書・各インポート・マクロ・uuencode 以外）を壊して読む
+﻿// 補助のファイル（tags・.editorconfig・ファイルツリー・ルール・単語・辞書・各インポート・マクロ・uuencode 以外）を壊して読む
 #include "sakura_core/SakuraCore.h"
 #include <chrono>
 #include <csignal>

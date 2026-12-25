@@ -1,4 +1,4 @@
-// アウトライン解析：とても長い語・行（固定長の配列があふれないか）と、ランダムな語の並び
+﻿// アウトライン解析：とても長い語・行（固定長の配列があふれないか）と、ランダムな語の並び
 #include "sakura_core/SakuraCore.h"
 #include <cstdio>
 #include <cstdlib>

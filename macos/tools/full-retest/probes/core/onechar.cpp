@@ -1,4 +1,4 @@
-// 正規表現で 1 文字だけを探す：U+0021〜U+FFFF を全部（落ちる文字を探す）
+﻿// 正規表現で 1 文字だけを探す：U+0021〜U+FFFF を全部（落ちる文字を探す）
 #include "sakura_core/SakuraCore.h"
 #include <cstdio>
 #include <cstdlib>

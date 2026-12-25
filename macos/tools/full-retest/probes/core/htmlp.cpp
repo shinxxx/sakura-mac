@@ -1,4 +1,4 @@
-// HTML のアウトライン解析：一番外側に <p> が 2 つ以上ある文書（nDepth が -1 になる）
+﻿// HTML のアウトライン解析：一番外側に <p> が 2 つ以上ある文書（nDepth が -1 になる）
 #include "sakura_core/SakuraCore.h"
 #include <csignal>
 #include <cstdio>

@@ -1,4 +1,4 @@
-// 正規表現の検索：短い文と、いろいろなパターン・オプションの組み合わせ（落ちるものを探す）
+﻿// 正規表現の検索：短い文と、いろいろなパターン・オプションの組み合わせ（落ちるものを探す）
 #include "sakura_core/SakuraCore.h"
 #include <chrono>
 #include <cstdio>

@@ -31,7 +31,7 @@ which_kind() { if [ -n "${ASAN:-}" ]; then echo asan; elif [ -n "${OPT:-}" ]; th
 
 make_host() {
     kind "${1:-}"
-    echo "$(date +%T) 1/3 App（$CONF$K）をビルド"
+    echo "$(date +%T) 1/3 App（${CONF}${K}）をビルド"
     local args=(-project SakuraMac.xcodeproj -scheme SakuraMac -configuration $CONF -derivedDataPath "$W/dd$K" -jobs 4 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO
         CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO
         SAKURA_APP_ID=com.hanagumo.texteditor.autotest SAKURA_CORE_BUILD_DIR="$W/host-core$K")	# core/ は core.sh の作業フォルダー（ビルドのスクリプトが中を消すので、別にする）

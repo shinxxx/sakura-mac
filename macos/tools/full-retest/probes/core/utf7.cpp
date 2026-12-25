@@ -1,4 +1,4 @@
-// UTF-7 で保存すると落ちる条件
+﻿// UTF-7 で保存すると落ちる条件
 #include "sakura_core/SakuraCore.h"
 #include <csignal>
 #include <cstdio>

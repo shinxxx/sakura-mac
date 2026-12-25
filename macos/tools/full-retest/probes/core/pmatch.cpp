@@ -1,4 +1,4 @@
-// PathMatchSpecW（Mac 版の shim）を make_pairs.py の組で動かす。使い方: pmatch <pairs.txt>
+﻿// PathMatchSpecW（Mac 版の shim）を make_pairs.py の組で動かす。使い方: pmatch <pairs.txt>
 #include <cstdio>
 #include <fstream>
 #include <string>
