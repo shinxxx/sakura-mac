@@ -36,7 +36,7 @@
   {"id": "IDC_CHECK_BASE_PATH", "kind": "check", "frame": [252, 184, 108, 8], "text": "相对路径输出(9)"},
   {"id": "IDC_STATIC", "kind": "label", "frame": [360, 160, 60, 8], "text": "编码(A):", "key": "文字コードセット(A):"},
   {"id": "IDC_COMBO_CHARSET", "kind": "combo", "frame": [360, 170, 60, 120], "flags": ["dropdownlist"]},
-  {"id": "IDC_CHECK_CP", "kind": "check", "frame": [360, 184, 60, 8], "text": "复制结果(P)"},
+  {"id": "IDC_CHECK_CP", "kind": "check", "frame": [360, 184, 60, 8], "text": "代码页(P)"},
   {"id": "IDOK", "kind": "button", "frame": [376, 4, 50, 14], "text": "查找(F)", "flags": ["group"]},
   {"id": "IDCANCEL", "kind": "button", "frame": [376, 20, 50, 14], "text": "取消(X)"},
   {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [376, 36, 50, 14], "text": "帮助(H)"}
@@ -80,7 +80,7 @@
   {"id": "IDC_CHECK_BASE_PATH", "kind": "check", "frame": [252, 198, 104, 8], "text": "相对路径输出(9)"},
   {"id": "IDC_STATIC", "kind": "label", "frame": [360, 174, 60, 8], "text": "编码(A):", "key": "文字コードセット(A):"},
   {"id": "IDC_COMBO_CHARSET", "kind": "combo", "frame": [360, 184, 60, 120], "flags": ["dropdownlist"]},
-  {"id": "IDC_CHECK_CP", "kind": "check", "frame": [360, 198, 60, 8], "text": "复制结果(P)"},
+  {"id": "IDC_CHECK_CP", "kind": "check", "frame": [360, 198, 60, 8], "text": "代码页(P)"},
   {"id": "IDOK", "kind": "button", "frame": [376, 4, 50, 14], "text": "替换(R)", "flags": ["group"]},
   {"id": "IDCANCEL", "kind": "button", "frame": [376, 20, 50, 14], "text": "取消(X)"},
   {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [376, 36, 50, 14], "text": "帮助(H)"}

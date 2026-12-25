@@ -274,9 +274,9 @@ constexpr const WCHAR* kDefaultExcludeFolder = LTEXT(".git;.svn;.vs");
 Text AbsoluteFolder(const Text& path, const Text& baseFolder)
 {
 	namespace fs = std::filesystem;
-	fs::path p{ path };
+	fs::path p = sakura::wstring_to_path(path);
 	if (_IS_REL_PATH(path.c_str())) {
-		p = fs::path{ baseFolder.empty() ? Text(LTEXT("/")) : baseFolder } / p;
+		p = sakura::wstring_to_path(baseFolder.empty() ? Text(LTEXT("/")) : baseFolder) / p;
 	}
 	return sakura::path_to_wstring(p.lexically_normal());
 }
@@ -434,7 +434,7 @@ GrepDialogCheck CheckGrepDialog(const Text& file, const Text& excludeFile, const
 	const auto paths = SplitGrepFolders(folders, baseFolder);
 	for (const auto& path : paths) {
 		std::error_code ec;
-		if (!std::filesystem::is_directory(std::filesystem::path{ path }, ec)) {
+		if (!std::filesystem::is_directory(sakura::wstring_to_path(path), ec)) {
 			check.error = LS(STR_DLGGREP5);
 			return check;
 		}

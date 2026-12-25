@@ -107,6 +107,31 @@ namespace sakura::core {
 extern bool g_settingsImportPending;
 //! 排版用的字体（原版 CEditWnd::GetLogfont）
 extern LOGFONT g_layoutFont;
+/*!
+	文書ごとの排版のフォント（第 8 次全面测试 C9：タイプ別フォント）。原版は窓口ごとに別のプロセスなので、文字幅のキャッシュも別。
+	Mac 版は一つのプロセスなので、フォントごとに測った幅を覚えておき、文書の操作の前に切り替える（ActivateLayoutFont）
+*/
+struct OwnLayoutFont {
+	LOGFONT lf{};
+	CCharWidthCache cache;
+	SCharWidthCache widths{};
+	explicit OwnLayoutFont(const LOGFONT& font);
+	~OwnLayoutFont();
+	OwnLayoutFont(const OwnLayoutFont&) = delete;
+	OwnLayoutFont& operator=(const OwnLayoutFont&) = delete;
+};
+//! 文字の幅を font（nullptr なら共通のフォント）で測るようにする
+void ActivateLayoutFont(OwnLayoutFont* font);
+/*!
+	進捗を出しながら排版している間は、フォントを替えない（排版のスレッドが使っている。進捗の窓口を描く間に
+	ほかの文書が呼ばれることがある）
+*/
+struct LayoutFontPin {
+	LayoutFontPin();
+	~LayoutFontPin();
+	LayoutFontPin(const LayoutFontPin&) = delete;
+	LayoutFontPin& operator=(const LayoutFontPin&) = delete;
+};
 //! インクリメンタルサーチの MIGEMO（第 44 步）
 extern std::unique_ptr<CMigemo> g_migemo;
 
@@ -228,6 +253,7 @@ struct Document::Impl {
 	CKetaXInt wrapColumnsCur{ 80 };			//!< 现在的折り返し桁数
 	CKetaXInt tabSpaceCur{ 4 };				//!< 第 66 步：现在的 TAB 幅（原版 m_cLayoutMgr.GetTabSpaceKetas。マクロ ChangeTabWidth で一時的に変わる）
 	bool tabSpaceCurTemp = false;			//!< 第 66 步：TAB 幅の一時設定中（原版 CEditDoc::m_bTabSpaceCurTemp）
+	std::shared_ptr<OwnLayoutFont> ownFont;	//!< この文書のフォント（タイプ別フォント）。nullptr なら共通のフォント（第 8 次全面测试 C9）
 	COpeBuf opeBuf;
 	COpeBlk* pOpeBlk = nullptr;	//!< BeginEdit 中的操作块（原版 CViewCommander 的 m_pcOpeBlk）
 	int editDepth = 0;
@@ -239,6 +265,7 @@ struct Document::Impl {
 	//! 打开（保存）时的编码和 BOM（原版 SFileInfo 的 eCharCodeLoad、bBomExistLoad，第 34 步）
 	Encoding loadedEncoding = encoding::UTF8;
 	bool loadedBom = false;
+	bool movedSinceSave = false;	//!< 保存していない間にファイルが改名・移動された（次の保存でタイプを決め直す。第 8 次全面测试 C29）
 	//! 挿入モード（原版 CDocEditor::m_bInsMode：按共通設定「挿入モード」开始，第 34 步）
 	bool insertMode = GetDllShareData().m_Common.m_sGeneral.m_bIsINSMode;
 	Text lastSearchError;
@@ -634,6 +661,8 @@ struct Document::Impl {
 	bool DoLayout(const std::function<bool(int)>* pProgress = nullptr)
 	{
 		const STypeConfig& ref = typeConfig;
+		ActivateLayoutFont(ownFont.get());
+		const LOGFONT* const pLogfont = ownFont ? &ownFont->lf : &g_layoutFont;
 		CKetaXInt nMaxLineKetas = wrapColumnsCur;
 		if (wrapMethodCur == WRAP_NO_TEXT_WRAP) {
 			nMaxLineKetas = CKetaXInt(MAXLINEKETAS);
@@ -667,9 +696,10 @@ struct Document::Impl {
 				if (GetColorTypeConfigMac() != &typeConfig) ActivateColors();
 				return !canceled;
 			});
-			layout.SetLayoutInfo(true, true, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+			const LayoutFontPin pin;
+			layout.SetLayoutInfo(true, true, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), pLogfont);
 		} else {
-			layout.SetLayoutInfo(true, false, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), &g_layoutFont);
+			layout.SetLayoutInfo(true, false, ref, tabSpaceCur, ref.m_nTsvMode, nMaxLineKetas, CLayoutXInt(-1), pLogfont);
 		}
 		++changeCount;
 		if (canceled) return false;

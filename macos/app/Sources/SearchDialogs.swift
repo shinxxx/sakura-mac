@@ -67,7 +67,7 @@ class DialogBuilder: NSObject {
 
     @discardableResult
     func combo(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, id: String) -> NSComboBox {
-        let box = NSComboBox()
+        let box = SingleLineComboBox()
         box.font = Self.font
         box.controlSize = .small
         box.completes = false
@@ -81,7 +81,7 @@ class DialogBuilder: NSObject {
 
     @discardableResult
     func field(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, id: String) -> NSTextField {
-        let field = NSTextField()
+        let field = SingleLineTextField()
         field.font = Self.font
         field.controlSize = .small
         var frame = Self.rect(x, y, w, 0)

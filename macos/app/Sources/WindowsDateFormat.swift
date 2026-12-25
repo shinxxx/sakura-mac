@@ -8,7 +8,7 @@ import Foundation
 ///
 /// 原版用 Windows 的 GetDateFormat / GetTimeFormat 解释共通設定 > 書式 的「カスタム」书式，
 /// Mac 版按 Windows 的书式规则（同じ記号）自己解释，结果与 Windows 版相同：
-/// - 日付：d dd ddd dddd（日、曜日）、M MM MMM MMMM（月）、y yy yyyy（年。y 是最后一位）、g gg（年号）
+/// - 日付：d dd ddd dddd（日、曜日）、M MM MMM MMMM（月）、y yy yyyy（年。y 是最后一位）、g gg（年号：Windows と同じく西暦の「西暦」）
 /// - 時刻：h hh（12 時間）、H HH（24 時間）、m mm、s ss、t tt（午前/午後）
 /// - '…' 里的文字原样输出（'' 是一个 '），其他文字也原样输出
 /// 「標準」时：日付是长格式（原版 DATE_LONGDATE），時刻是系统的格式。
@@ -116,12 +116,9 @@ enum WindowsDateFormat {
             default: return "\(year)"
             }
         case "g":
-            // 年号（日本の暦）
-            let formatter = DateFormatter()
-            formatter.locale = locale
-            formatter.calendar = Calendar(identifier: .japanese)
-            formatter.dateFormat = "GGGG"
-            return formatter.string(from: date)
+            // 第 8 次全面测试（C7）：年号。Windows の GetDateFormat は、既定の暦（西暦）の年号の名前を返す。
+            // 前は和暦の「令和」を返し、西暦の年と並んで「令和26年」になっていた
+            return L10n.tr("西暦", comment: "日付の書式の g（年号）")
         case "h":
             let h12 = hour % 12 == 0 ? 12 : hour % 12
             return n == 1 ? "\(h12)" : pad(h12)

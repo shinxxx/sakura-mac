@@ -48,14 +48,14 @@
   {"id": "IDC_STATIC", "kind": "group", "frame": [153, 97, 145, 42], "text": "Type Specific Font", "key": "タイプ別フォント"},
   {"id": "IDC_CHECK_WORDWRAP", "kind": "check", "frame": [162, 154, 78, 10], "text": "ASCII Word Wrap"},
   {"id": "IDC_CHECK_KINSOKURET", "kind": "check", "frame": [162, 168, 100, 10], "text": "Don't wrap new-line(^)"},
-  {"id": "IDC_CHECK_KINSOKUHIDE", "kind": "check", "frame": [172, 182, 100, 10], "text": "Don't show wrap margin(-)"},
+  {"id": "IDC_CHECK_KINSOKUHIDE", "kind": "check", "frame": [172, 182, 100, 10], "text": "Hide the hanging part(-)"},
   {"id": "IDC_CHECK_KINSOKUKUTO", "kind": "check", "frame": [162, 196, 95, 10], "text": "Don't wrap punctuation(\\)"},
   {"id": "IDC_EDIT_KINSOKUKUTO", "kind": "edit", "frame": [258, 195, 30, 12]},
   {"id": "IDC_CHECK_KINSOKUHEAD", "kind": "check", "frame": [162, 210, 54, 10], "text": "Line cant-start with([)"},
   {"id": "IDC_EDIT_KINSOKUHEAD", "kind": "edit", "frame": [218, 209, 70, 12]},
   {"id": "IDC_CHECK_KINSOKUTAIL", "kind": "check", "frame": [162, 224, 54, 10], "text": "Line cant-end with(])"},
   {"id": "IDC_EDIT_KINSOKUTAIL", "kind": "edit", "frame": [218, 223, 70, 12]},
-  {"id": "IDC_STATIC", "kind": "group", "frame": [153, 143, 145, 97], "text": "Misc", "key": "禁則処理"}
+  {"id": "IDC_STATIC", "kind": "group", "frame": [153, 143, 145, 97], "text": "Line Breaking Rules", "key": "禁則処理"}
  ]},
  {"name": "カラー", "title": "Color", "dialog": "IDD_PROP_COLOR", "size": [302, 244], "controls": [
   {"id": "IDC_STATIC", "kind": "group", "frame": [3, 6, 148, 204], "text": "Colors", "flags": ["group"], "key": "色指定(L)"},

@@ -53,6 +53,11 @@ extension EditorTextView {
         EditorCore.command(forMouseButton: 2, modifiers: mouseModifiers(flags))
     }
 
+    /// 共通設定『全般』の「マウスボタン＋ホイールでページ・横スクロール」にこのボタンを選んでいる
+    private static func scrollsWithWheel(button: Int) -> Bool {
+        Ini.common.int("nPageScrollByWheel", default: 0) == button || Ini.common.int("nHorizontalScrollByWheel", default: 0) == button
+    }
+
     // MARK: - 中ボタン（原版 OnMBUTTONDOWN・OnMBUTTONUP）
 
     override func otherMouseDown(with event: NSEvent) {
@@ -77,7 +82,23 @@ extension EditorTextView {
     }
 
     override func otherMouseUp(with event: NSEvent) {
-        guard event.buttonNumber == 2 else { return super.otherMouseUp(with: event) }
+        // ボタンを押したままホイールでページ・横スクロールした後は、ボタンの機能をしない（原版 IsPageScrollByWheel・IsHScrollByWheel）
+        if wheelScrolledWithButton, Self.scrollsWithWheel(button: event.buttonNumber) {
+            wheelScrolledWithButton = false
+            if autoScroll.mode == 1 { autoScroll.mode = 0 }
+            return
+        }
+        guard event.buttonNumber == 2 else {
+            // サイドボタン（原版 OnXLBUTTONUP・OnXRBUTTONUP。第 8 次全面测试 B16：前は割り当てた機能をしなかった）
+            if event.buttonNumber == 3 || event.buttonNumber == 4 {
+                let code = EditorCore.command(forMouseButton: event.buttonNumber, modifiers: Self.mouseModifiers(event.modifierFlags))
+                if code != 0 {
+                    CommandTable.perform(code, from: self)
+                    return
+                }
+            }
+            return super.otherMouseUp(with: event)
+        }
         let code = Self.middleButtonCommand(event.modifierFlags)
         if code == Self.autoScrollCode {
             if autoScroll.mode == 1 {
@@ -243,24 +264,31 @@ extension EditorTextView {
 
     /// 原版的光标 auto_scroll_<name>.cur。读不了时用十字
     static func autoScrollCursor(_ name: String) -> NSCursor {
-        if let cursor = cursorCache[name] { return cursor }
-        let cursor = Bundle(for: EditorTextView.self).url(forResource: "auto_scroll_" + name, withExtension: "cur")
+        originalCursor("auto_scroll_" + name) ?? .crosshair
+    }
+
+    /// 原版的光标（Resources/AutoScroll の <resource>.cur）
+    static func originalCursor(_ resource: String) -> NSCursor? {
+        if let cursor = cursorCache[resource] { return cursor }
+        let cursor = Bundle(for: EditorTextView.self).url(forResource: resource, withExtension: "cur")
             .flatMap { try? Data(contentsOf: $0) }
             .flatMap(WindowsCursor.init(data:))
-            .map { NSCursor(image: $0.image, hotSpot: NSPoint(x: $0.hotSpotX, y: $0.hotSpotY)) } ?? .crosshair
-        cursorCache[name] = cursor
+            .map { NSCursor(image: $0.image, hotSpot: NSPoint(x: $0.hotSpotX, y: $0.hotSpotY)) }
+        cursorCache[resource] = cursor
         return cursor
     }
 }
 
-/// Windows 的光标文件（.cur）：单色（1 bpp）的 XOR・AND 掩码（第 55 步：オートスクロール的光标）
+/// Windows 的光标文件（.cur）：单色（1 bpp。第 55 步：オートスクロール的光标）和 16 色（4 bpp。インクリメンタルサーチ的光标）的 XOR・AND 掩码
 struct WindowsCursor {
     let width: Int
     let height: Int
     let hotSpotX: Int
     let hotSpotY: Int
     /// 每个点：nil 透明，true 白，false 黑（XOR・AND 都是 1 的反转显示也画成黑）。从上到下
-    let pixels: [[Bool?]]
+    var pixels: [[Bool?]] { colors.map { $0.map { color in color.map { $0 == 0xffffff } } } }
+    /// 每个点的颜色（0xRRGGBB）。nil 透明
+    let colors: [[UInt32?]]
 
     init?(data: Data) {
         let b = [UInt8](data)
@@ -270,35 +298,35 @@ struct WindowsCursor {
         guard b.count >= 22, u16(0) == 0, u16(2) == 2, u16(4) >= 1 else { return nil }
         let w = b[6] == 0 ? 256 : Int(b[6]), h = b[7] == 0 ? 256 : Int(b[7])
         let offset = u32(18)
-        // BITMAPINFOHEADER（高是 XOR + AND 的 2 倍）、调色板 2 色、XOR 掩码、AND 掩码（都是从下往上，一行 4 字节对齐）
-        guard b.count >= offset + 40, u32(offset) == 40, u16(offset + 14) == 1 else { return nil }
-        let palette = offset + 40
-        let stride = (w + 31) / 32 * 4
-        let xorStart = palette + 8, andStart = xorStart + stride * h
-        guard b.count >= andStart + stride * h else { return nil }
-        func bit(_ start: Int, _ x: Int, _ y: Int) -> Bool {
-            let row = start + (h - 1 - y) * stride	// 从下往上
-            return b[row + x / 8] & (0x80 >> (x % 8)) != 0
+        // BITMAPINFOHEADER（高是 XOR + AND 的 2 倍）、调色板（2 色或 16 色，B G R 0）、XOR 掩码、AND 掩码（都是从下往上，一行 4 字节对齐）
+        guard b.count >= offset + 40, u32(offset) == 40, [1, 4].contains(u16(offset + 14)) else { return nil }
+        let bits = u16(offset + 14), palette = offset + 40
+        let xorStride = (w * bits + 31) / 32 * 4, andStride = (w + 31) / 32 * 4
+        let xorStart = palette + 4 << bits, andStart = xorStart + xorStride * h
+        guard b.count >= andStart + andStride * h else { return nil }
+        /// 1 个点的值（从下往上，左边是高位）
+        func value(_ start: Int, _ stride: Int, _ bits: Int, _ x: Int, _ y: Int) -> Int {
+            Int(b[start + (h - 1 - y) * stride + x * bits / 8]) >> (8 - bits - x * bits % 8) & (1 << bits - 1)
         }
-        let white = b[palette + 4] > 0x80	// 调色板的第 2 色
-        var pixels: [[Bool?]] = []
+        var colors: [[UInt32?]] = []
         for y in 0..<h {
-            var line: [Bool?] = []
+            var line: [UInt32?] = []
             for x in 0..<w {
-                let andBit = bit(andStart, x, y), xorBit = bit(xorStart, x, y)
-                if andBit {
-                    line.append(xorBit ? false : nil)
+                let color = palette + value(xorStart, xorStride, bits, x, y) * 4
+                let rgb = UInt32(b[color + 2]) << 16 | UInt32(b[color + 1]) << 8 | UInt32(b[color])
+                if value(andStart, andStride, 1, x, y) != 0 {
+                    line.append(rgb == 0 ? nil : 0)
                 } else {
-                    line.append(xorBit ? white : !white)
+                    line.append(rgb)
                 }
             }
-            pixels.append(line)
+            colors.append(line)
         }
         width = w
         height = h
         hotSpotX = u16(10)
         hotSpotY = u16(12)
-        self.pixels = pixels
+        self.colors = colors
     }
 
     var image: NSImage {
@@ -309,11 +337,9 @@ struct WindowsCursor {
         for y in 0..<height {
             for x in 0..<width {
                 let i = (y * width + x) * 4
-                switch pixels[y][x] {
-                case .none: data[i] = 0; data[i + 1] = 0; data[i + 2] = 0; data[i + 3] = 0
-                case .some(true): data[i] = 255; data[i + 1] = 255; data[i + 2] = 255; data[i + 3] = 255
-                case .some(false): data[i] = 0; data[i + 1] = 0; data[i + 2] = 0; data[i + 3] = 255
-                }
+                let color = colors[y][x], rgb = color ?? 0
+                data[i] = UInt8(rgb >> 16 & 255); data[i + 1] = UInt8(rgb >> 8 & 255); data[i + 2] = UInt8(rgb & 255)
+                data[i + 3] = color == nil ? 0 : 255
             }
         }
         let image = NSImage(size: NSSize(width: width, height: height))

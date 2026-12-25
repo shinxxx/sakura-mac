@@ -160,6 +160,7 @@ extension EditorTextView {
             // キーマクロをマクロ用フォルダーに「RecKey.mac」という名で保存
             let path = KeyMacroRecorder.recordFilePath
             recorder.keyMacroFileName = path
+            FolderAccess.shared.startAccess(file: path)	// 沙盒：再起動のあとも選んだフォルダーに書けるように
             if !MacroCore.saveKeyMacroFile(path, calls: recorder.calls) {
                 Self.keyMacroError(String(format: L10n.tr("マクロファイルを作成できませんでした。\n\n%@", comment: "STR_ERR_CEDITVIEW_CMD25"), path))
             }
@@ -194,6 +195,7 @@ extension EditorTextView {
         if recorder.isRecording { recKeyMacro(sender) }	// 記録中は終了してから実行
         let path = recorder.keyMacroFileName
         guard !path.isEmpty else { return }
+        FolderAccess.shared.startAccess(file: path)
         let result = BookmarkStore.settingFiles.withAccess(path: path) { MacroCore.loadKeyMacroFile(path) }
         guard result.result == .success else {
             // 文法の誤り（原版 LoadKeyMacro のメッセージボックス）のあと、読み込めなかったこと

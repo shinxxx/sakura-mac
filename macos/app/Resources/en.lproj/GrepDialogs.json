@@ -56,7 +56,7 @@
   {"id": "IDC_COMBO_FOLDER", "kind": "combo", "frame": [72, 64, 282, 120]},
   {"id": "IDC_BUTTON_FOLDER", "kind": "button", "frame": [356, 64, 16, 10], "text": "..."},
   {"id": "IDC_CHK_FROMTHISTEXT", "kind": "check", "frame": [72, 78, 120, 8], "text": "Current text (M)"},
-  {"id": "IDC_CHK_SUBFOLDER", "kind": "check", "frame": [72, 88, 120, 8], "text": "Inlucde subfolders"},
+  {"id": "IDC_CHK_SUBFOLDER", "kind": "check", "frame": [72, 88, 120, 8], "text": "Include subfolders"},
   {"id": "IDC_CHK_DEFAULTFOLDER", "kind": "check", "frame": [72, 98, 120, 8], "text": "Set current folder as default"},
   {"id": "IDC_BUTTON_FOLDER_UP", "kind": "button", "frame": [260, 78, 50, 14], "text": "Move Up"},
   {"id": "IDC_BUTTON_CURRENTFOLDER", "kind": "button", "frame": [312, 78, 60, 14], "text": "Curr. Folder (G)", "flags": ["multiline"]},

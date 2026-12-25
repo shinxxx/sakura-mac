@@ -184,7 +184,7 @@ bool CShareData_IO::ShareData_IO_2( bool bRead )
 #else
 				// Mac 版：std::filesystem でコピーする（移植計画のステップ 21）
 				std::error_code ec;
-				std::filesystem::copy_file(std::filesystem::path(szIniFileName), std::filesystem::path(szBkFileName.c_str()), std::filesystem::copy_options::overwrite_existing, ec);
+				std::filesystem::copy_file(iniPath, sakura::wstring_to_path(szBkFileName.c_str()), std::filesystem::copy_options::overwrite_existing, ec);
 #endif
 			}
 		}

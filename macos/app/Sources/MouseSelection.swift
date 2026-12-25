@@ -35,7 +35,7 @@ extension EditorTextView {
         let count = (max(1, clickCount) - 1) % 4 + 1
         guard count > 1 else { return false }
         let modifiers = Self.mouseModifiers(flags)
-        let onLineNumber = point.x < textOriginX
+        let onLineNumber = isOnLineNumber(point)
         prepareMouseDown()
         if count == 2 {
             if !onLineNumber, openURL(at: point) {
@@ -75,12 +75,13 @@ extension EditorTextView {
         default: return true
         }
         mouseSelectBase = selection ?? EditorRange(from: caret, to: caret)
+        if selection != nil { selectionBase = mouseSelectBase }	// 後で ⇧ で広げても、この単語・行は選んだまま（B18）
         return true
     }
 
     private func placeCaret(at point: NSPoint) {
         clearSelection()
-        setCaret(characterPosition(at: point))
+        setCaret(characterPosition(at: pressedPoint(point)))
         selectionAnchor = nil
         needsDisplay = true
     }
@@ -88,6 +89,7 @@ extension EditorTextView {
     /// その点にある文字の位置（position(at:) は近いほうの境目なので、単語の最後の字の右半分を押すと次の単語になってしまう。
     /// 原版 ClientToLayout は切り捨て）。行の右は行末
     private func characterPosition(at point: NSPoint) -> EditorPosition {
+        if isBelowText(point) { return document.endPosition }	// B12
         let r = rowIndex(atY: point.y), current = row(r), x = point.x - textOriginX
         var i = index(row: r, x: point.x)
         guard let right = current.xs.last, x < right else { return position(row: r, index: i) }
@@ -96,13 +98,15 @@ extension EditorTextView {
         return position(row: r, index: i)
     }
 
+    /// その位置の URL。行の右・最後の行の下の何もない所は URL ではない
+    func urlAddress(at point: NSPoint) -> String? {
+        guard !isBelowText(point), let right = row(rowIndex(atY: point.y)).xs.last, point.x - textOriginX < right else { return nil }
+        return document.url(at: characterPosition(at: point), range: nil)
+    }
+
     /// その位置の URL を開く。URL でなければ false
     private func openURL(at point: NSPoint) -> Bool {
-        let r = rowIndex(atY: point.y)
-        // 行の右の何もない所は URL ではない
-        let current = row(r)
-        guard let right = current.xs.last, point.x - textOriginX < right,
-              let address = document.url(at: characterPosition(at: point), range: nil) else { return false }
+        guard let address = urlAddress(at: point) else { return false }
         guard let url = URL(string: address), Self.openURL(url) else {
             NSSound.beep()
             return true
@@ -110,11 +114,44 @@ extension EditorTextView {
         return true
     }
 
+    /// ⌘＋クリック：クリックした所の単語を選択する（原版 Ctrl＋クリック。第 8 次全面测试 C27）。そのまま動かすと単語の単位で広がる
+    func selectClickedWord(at point: NSPoint) {
+        placeCaret(at: point)
+        selectionAnchor = caret
+        var word = EditorRange()
+        if caret.line < document.lineCount, caret.column < lineLength(caret.line), document.wordRange(at: caret, range: &word) {
+            setSelection(from: word.from, to: word.to)
+        } else {
+            word = EditorRange(from: caret, to: caret)
+        }
+        mouseSelectUnit = .word
+        mouseSelectBase = word
+        if selection != nil { selectionBase = word }
+    }
+
+    /// ⇧⌘＋クリック：今の選択（なければキャレットの所の単語）から、クリックした所の単語まで、単語の単位で広げる（原版 Shift＋Ctrl＋クリック）
+    func extendSelectionByWords(to point: NSPoint) {
+        var base: EditorRange
+        if let selectionBase, selection != nil {
+            base = selectionBase
+        } else {
+            let anchor = selection == nil ? caret : selectionAnchor ?? caret
+            base = EditorRange(from: anchor, to: anchor)
+            var word = EditorRange()
+            if anchor.line < document.lineCount, anchor.column < lineLength(anchor.line), document.wordRange(at: anchor, range: &word) { base = word }
+        }
+        clearSelection()
+        mouseSelectUnit = .word
+        mouseSelectBase = base
+        extendMouseSelection(to: point)
+    }
+
     /// 行番号をクリックした：その行（折り返し単位）を選択する。キャレットは次の行の先頭
     func selectClickedRow(at point: NSPoint) {
         mouseSelectUnit = .row
         mouseSelectBase = rowRange(rowIndex(atY: point.y))
         setSelection(from: mouseSelectBase.from, to: mouseSelectBase.to)
+        selectionBase = mouseSelectBase	// B18
     }
 
     /// 表示の 1 行の範囲（次の行の先頭まで。最後の行は文書の終わりまで）
@@ -140,7 +177,7 @@ extension EditorTextView {
             let end = line + 1 < document.lineCount ? EditorPosition(line: line + 1, column: 0) : document.endPosition
             target = EditorRange(from: EditorPosition(line: line, column: 0), to: end)
         case .row:
-            if point.x < textOriginX {
+            if isOnLineNumber(point) {
                 target = rowRange(rowIndex(atY: point.y))
             } else {
                 // 行番号から本文へ動かした：文字の単位
@@ -157,5 +194,6 @@ extension EditorTextView {
         } else {
             setSelection(from: base.from, to: base.to)
         }
+        selectionBase = base	// B18
     }
 }

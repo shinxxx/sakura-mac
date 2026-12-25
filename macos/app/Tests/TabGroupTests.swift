@@ -28,7 +28,7 @@ final class TabGroupTests: XCTestCase {
         _ = TestCore.home
         _ = NSApplication.shared
         for key in Self.keys { saved[key] = EditorCore.commonSetting(section: "Common", key: key) ?? "" }
-        _ = EditorCore.setCommonSettings(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0", "bCloseAllConfirm": "0",
+        _ = EditorCore.setCommonSettings(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0", "bCloseAllConfirm": "0", "bTab_RetainEmptyWin": "0",
                                           "bTab_ListFull": "0", "bSortTabList": "0"], section: "Common")
         savedConfirm = EditorTextView.confirmCloseAll
         savedClose = TabGroup.closeControllers
@@ -607,6 +607,42 @@ final class TabGroupTests: XCTestCase {
         let before2 = Set(EditorWindowController.allControllers.map(ObjectIdentifier.init))
         b.close()
         XCTAssertTrue(EditorWindowController.allControllers.allSatisfy { before2.contains(ObjectIdentifier($0)) })
+    }
+
+    /// 第 8 次全面测试（B7）：最後のタブを命令で閉じると(無題)を残す（閉じる＝メニュー・⌘W・キー、保存して閉じる、すべて閉じる。原版 MYWM_CLOSE）。
+    /// グループを閉じる・タイトルバーの閉じるボタン・全終了では残さない
+    func testEveryCloseCommandRetainsEmptyWindow() throws {
+        _ = EditorCore.setCommonSettings(["bTab_RetainEmptyWin": "1"], section: "Common")
+        func added(_ name: String, _ count: Int, _ close: (EditorWindowController) -> Void, line: UInt = #line) throws {
+            let last = try untitled(), document = last.document as? SakuraDocument
+            TabGroup.sync()
+            XCTAssertNil(TabGroup.model.nextAfterClosing(ObjectIdentifier(last)), "\(name)：グループの最後のタブ", line: line)
+            let before = Set(EditorWindowController.allControllers.map(ObjectIdentifier.init))
+            close(last)
+            let until = Date(timeIntervalSinceNow: 1)
+            while Date() < until, EditorWindowController.allControllers.contains(where: { $0 === last }) { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+            XCTAssertFalse(EditorWindowController.allControllers.contains { $0 === last }, "\(name)：閉じた", line: line)
+            documents.removeAll { $0 === document }
+            let new = EditorWindowController.allControllers.filter { !before.contains(ObjectIdentifier($0)) }
+            XCTAssertEqual(new.count, count, name, line: line)
+            for controller in new {
+                XCTAssertTrue(controller.editorDocument.path.isEmpty, name, line: line)
+                (controller.document as? SakuraDocument)?.close()
+            }
+        }
+        try added("メニュー・⌘W の「閉じる」", 1) { $0.window?.performClose(NSMenuItem()) }
+        try added("キーの「閉じる」", 1) { CommandTable.perform(31320, from: $0.textView) }
+        try added("保存して閉じる", 1) { ($0.document as? SakuraDocument)?.saveAndClose(nil) }
+        try added("すべて閉じる", 1) { $0.textView.winCloseAllCommand(nil) }
+        try added("グループを閉じる", 0) { $0.textView.groupCloseCommand(nil) }
+        try added("タイトルバーの閉じるボタン", 0) { $0.titleBarClose(nil) }
+        try added("全終了", 0) { controller in
+            TabGroup.suppressRetainEmpty = true
+            controller.window?.performClose(nil)
+            TabGroup.suppressRetainEmpty = false
+        }
+        _ = EditorCore.setCommonSettings(["bTab_RetainEmptyWin": "0"], section: "Common")
+        try added("設定が切のとき", 0) { $0.window?.performClose(nil) }
     }
 
     /// 左・右・ほかを閉じる：同じグループの並び。2 つ以上なら確認（bCloseAllConfirm）、キャンセルなら閉じない

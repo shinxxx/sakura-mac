@@ -115,7 +115,7 @@ final class KeyInputTests: XCTestCase {
             if NSView.instancesRespond(to: selector),
                class_getMethodImplementation(EditorTextView.self, selector) == class_getMethodImplementation(NSView.self, selector) { continue }
             implemented.append(name)
-            let ok = EditorTextView.keySelectorCodes[selector] != nil || name == "insertNewline:" || noCode.contains(name)
+            let ok = EditorTextView.keySelectorCodes[selector] != nil || EditorTextView.newlineSelectors.contains(selector) || noCode.contains(name)
             XCTAssertTrue(ok, "\(name) は機能番号の表（keySelectorCodes）に入れる")
         }
         XCTAssertGreaterThan(implemented.count, 50, implemented.joined(separator: " "))
@@ -128,6 +128,7 @@ final class KeyInputTests: XCTestCase {
             for (selector, code) in comparedSelectors {
                 let byKey = try makeView(selectTo: selectTo)
                 let byDefault = try makeView(selectTo: selectTo)
+                let code = byDefault.keySelectorCode(selector) ?? code	// 選択があるときの ⌥⌫ 等は選択の削除（第 8 次全面测试 B2）
                 let keyMacro = recorded(byKey) { XCTAssertTrue(byKey.runKeyCommand(code)) }
                 let defaultMacro = recorded(byDefault) { byDefault.doCommand(by: selector) }
                 let name = "\(NSStringFromSelector(selector)) / \(code) 選択 \(selectTo != nil)"
@@ -167,6 +168,7 @@ final class KeyInputTests: XCTestCase {
             let byDefault = try makeView(selectTo: EditorPosition(line: 1, column: 8))
             byKey.document.viewMode = true
             byDefault.document.viewMode = true
+            let code = byDefault.keySelectorCode(selector) ?? code
             let keyMacro = recorded(byKey) { byKey.runKeyCommand(code) }
             let defaultMacro = recorded(byDefault) { byDefault.doCommand(by: selector) }
             let name = NSStringFromSelector(selector)

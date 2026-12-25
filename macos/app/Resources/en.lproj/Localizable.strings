@@ -45,7 +45,7 @@
 /* ウィンドウのタイトル（原版 STR_CAPTION_ACTIVE_UPDATE） */
 "(更新)" = "(Update)";
 /* STR_PROPCOMKEYWORD_INFO */
-"(最大 %d 文字, 登録数 %d, 空き %d 個)" = "(Max %d chr, keywords %d, space %d )";
+"(最大 %d 文字, 登録数 %d, 空き %d 個)" = "(Max %d chr, keywords %d, free %d)";
 /* STR_DLGWINSZ_MINIMIZE */
 "(最小化)" = "(Minimize)";
 /* 無題の文書の名前（原版 STR_NO_TITLE1） */
@@ -144,14 +144,20 @@
 "★ファイル更新 %02d:%02d:%02d" = "★File Updated at %02d:%02d:%02d";
 /* STR_ERR_UNINDENT1 */
 "★逆インデントは選択時のみ" = "★Reverse indent only works on selected text";
+/* タイプ別設定のエクスポートのフォルダーの許可 */
+"「%@」に強調キーワードのファイル（.kwd）も書き出すには、このフォルダーへのアクセスを許可してください。" = "To also export the keyword files (.kwd) to \"%@\", please allow access to this folder.";
 /* タグジャンプのフォルダーの許可 */
 "「%@」の tags ファイルを読むには、このフォルダー（またはその上のフォルダー）へのアクセスを許可してください。" = "To read the tags file of \"%@\", please allow access to this folder (or a folder above it).";
 /* STR_PROPCOMKEYWORD_SETDEL */
 "「%@」のセットを削除します。\nよろしいですか？\n削除しようとするセットは、以下のファイルタイプに割り当てられています。\n削除したセットは無効になります。\n\n%@" = "Delete the set [%@]\nOK?\nThe set to be deleted is assigned to the file types below.\nThe deleted set will become invalid.\n\n%@";
 /* DIFF のフォルダーの許可 */
 "「%@」のファイルと比べるには、このフォルダーへのアクセスを許可してください。" = "To compare with \"%@\", please allow access to this folder.";
+/* タグジャンプで開くファイルのフォルダーの許可 */
+"「%@」のファイルを開くには、このフォルダーへのアクセスを許可してください。" = "To open files in \"%@\", please allow access to this folder.";
 /* 同名のC/C++ヘッダー(ソース)を開くのフォルダーの許可 */
 "「%@」の同名のヘッダー・ソースを開くには、このフォルダーへのアクセスを許可してください。" = "To open the header or source file with the same name as \"%@\", please allow access to this folder.";
+/* タイプ別設定のインポートのフォルダーの許可 */
+"「%@」の強調キーワードのファイル（.kwd）も読み込むには、このフォルダーへのアクセスを許可してください。" = "To also import the keyword files (.kwd) in \"%@\", please allow access to this folder.";
 /* ファイルツリーのフォルダーの許可 */
 "「%@」をファイルツリーに表示するには、このフォルダーへのアクセスを許可してください。" = "To show \"%@\" in the file tree, please allow access to this folder.";
 /* Grep のフォルダーの許可 */
@@ -257,7 +263,7 @@
 /* STR_PROPTYPEREGEX_NOSEL */
 "キーワードが選択されていません。" = "No selected Keyword.";
 /* STR_PROPCOMKEYWORD_SETNAME1 */
-"キーワードのセット追加" = "Added Keyword Set";
+"キーワードのセット追加" = "Add Keyword Set";
 /* STR_MENU_KEYWORDINFO */
 "キーワードの説明をクリップボードにコピー" = "Copy Keyword description to clipboard";
 /* STR_PROPCOMKEYWORD_KEYADD2 */
@@ -275,7 +281,7 @@
 /* STR_PROPTYPKEYHELP_DICPATH */
 "キーワード辞書ファイル パス" = "Keyword dict file path";
 /* STR_PROPCOMKEYWORD_KEYADD1 */
-"キーワード追加" = "Added Keyword";
+"キーワード追加" = "Add Keyword";
 /* IDD_REPLACE */
 "クリップボードから貼り付ける(T)" = "Paste from Clipboard";
 /* STR_DLGREPLC_CLIPBOARD */
@@ -297,11 +303,11 @@
 /* IDD_JUMP */
 "ジャンプ(J)" = "Jump";
 /* STR_ERR_DLGMACRO05 */
-"ジャンプ先行番号が指定されていません．" = "Jump To Line Numer is not defined.";
+"ジャンプ先行番号が指定されていません．" = "The line number to jump to is not specified.";
 /* F_SHOWSTATUSBAR_ON */
 "ステータスバーを表示" = "Show Status bar";
 /* STR_PROPCOMKEYWORD_RENAME1 */
-"セットの名称変更" = "Name for Set has been changed";
+"セットの名称変更" = "Rename Set";
 /* STR_PROPCOMKEYWORD_SETMAX */
 "セットは%d個までしか登録できません。\n" = "Maximum registration of %d sets is possible.\n";
 /* STR_PROPCOMKEYWORD_SETNAME2 */
@@ -311,7 +317,7 @@
 /* STR_ERR_TAGJMP1 */
 "タグジャンプできません" = "Cant Tag-Jump";
 /* STR_ERR_TAGJMPBK1 */
-"タグジャンプバックできません" = "Cant Bookmark Tag-Jump";
+"タグジャンプバックできません" = "Can't go back from the tag jump";
 /* STR_TABWND_CLOSETAB */
 "タブを閉じる" = "Close Tab";
 /* F_SHOWTAB_ON */
@@ -341,7 +347,7 @@
 /* バックアップのフォルダーの許可 */
 "バックアップを作成するには、「%@」へのアクセスを許可してください。" = "To create a backup, please allow access to \"%@\".";
 /* STR_PROPCOMBK_SEL_FOLDER */
-"バックアップを作成するフォルダーを選んでください" = "Please choose the file to be created for backup";
+"バックアップを作成するフォルダーを選んでください" = "Choose the folder to create backups in";
 /* IDD_ABOUT */
 "バージョン情報" = "About Sakura Note";
 /* STR_PROPTYPKEYHELP_PATH */
@@ -475,11 +481,11 @@
 /* STR_ERR_DLGMACRO03_1 */
 "入力改行コードが指定されていません．" = "Line Break Code is not defined.";
 /* STR_IME_STATE_FULL */
-"全角" = "Full Height";
+"全角" = "Full-width";
 /* STR_IME_STATE_FULLHIRA */
-"全角ひらがな" = "Full Height Hiragana";
+"全角ひらがな" = "Full-width Hiragana";
 /* STR_IME_STATE_FULLKATA */
-"全角カタカナ" = "Full Height Katakana";
+"全角カタカナ" = "Full-width Katakana";
 /* 共通設定窗口的标题（原版 STR_PROPCOMMON） */
 "共通設定" = "Common Setting";
 /* 設定のインポート（Mac 版） */
@@ -581,11 +587,11 @@
 /* IDD_ABOUT */
 "情報をコピー(C)" = "Copy Info";
 /* ヘルプ窗口 */
-"戻る" = "Close";
+"戻る" = "Back";
 /* STR_WRAP_METHOD_NO_WRAP */
 "折り返さない" = "Don't wrap";
 /* IDD_JUMP */
-"折り返し単位の行番号(R)" = "Use Layout(R)";
+"折り返し単位の行番号(R)" = "Wrapped line numbers(R)";
 /* STR_WRAP_WIDTH_WINDOW */
 "折り返し桁数: %d 桁（右端）" = "Line Wrap Width: %d Col(Window)";
 /* STR_WRAP_WIDTH_FIXED */
@@ -605,11 +611,11 @@
 /* STR_CODECHECKER_EOL_UNIFY */
 "改行コードが混在しています。" = "Line endings are mixed.";
 /* IDD_JUMP */
-"改行単位の行番号(W)" = "Use CRLF(W)";
+"改行単位の行番号(W)" = "Logical line numbers(W)";
 /* IDS_EOLTYPENAME_0 */
 "改行無" = "NONE";
 /* STR_ERR_DLGMACRO16 */
-"数値を指定してください．" = "Number is not defined.";
+"数値を指定してください．" = "Please specify a number.";
 /* STR_ERR_DLGEDITWND13 */
 "文字:\t\t%@ (%@)\n\nSJIS:\t\t%@\nJIS:\t\t%@\nEUC:\t\t%@\nLatin1:\t\t%@\nUTF-16:\t\t%@\nUTF-8:\t\t%@\nCESU-8:\t\t%@" = "Character:\t\t%@ (%@)\n\nSJIS:\t\t%@\nJIS:\t\t%@\nEUC:\t\t%@\nLatin1:\t\t%@\nUTF-16:\t\t%@\nUTF-8:\t\t%@\nCESU-8:\t\t%@";
 /* STR_CODECHECKER_CONFORM_LOSESOME */
@@ -821,7 +827,9 @@
 /* F_SHOWMINIMAP_OFF */
 "表示中のミニマップを隠す" = "Hide Mini Map";
 /* STR_SUPPORT_NOT_COMPLITE */
-"補完対象がありません" = "There is no completions.";
+"補完対象がありません" = "There are no completions.";
+/* 日付の書式の g（年号） */
+"西暦" = "A.D.";
 /* IDD_FIND */
 "見つからないときにメッセージを表示(M)" = "Display a message if not found";
 /* STR_FILETREE_FROM_FILE */
@@ -851,7 +859,7 @@
 /* STR_ERR_DLGMACRO14 */
 "読み込みファイル名が指定されていません．" = "Input file name is unset.";
 /* STR_WRAP_INDENT_BOL */
-"論理行先頭" = "prev. line start";
+"論理行先頭" = "Logical line start";
 /* STR_PROPTYPKEYHELP_INFO */
 "辞書の説明" = "Description";
 /* STR_PROPTYPKEYHELP_LINE1 */
@@ -861,7 +869,7 @@
 /* ヘルプ窗口 */
 "進む" = "Forward";
 /* 設定のインポート（Mac 版） */
-"選択" = "Selection";
+"選択" = "Select";
 /* STR_PROPCOMMAINMENU_DEL */
 "選択している項目を下位項目ごと削除します。\nよろしいですか？" = "Are you sure you want to delete selected item?";
 /* IDD_REPLACE */

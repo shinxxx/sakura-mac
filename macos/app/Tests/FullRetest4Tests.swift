@@ -244,18 +244,21 @@ final class FullRetest4Tests: XCTestCase {
         let bounds = NSSize(width: 4000, height: 340)
         // 行の先頭のキャレット（本文の左端 40 の 8 点左から）：行番号も見えるように 0 まで戻る
         let home = EditorTextView.lineAlignedOrigin(for: NSRect(x: 32, y: 17, width: 18, height: 17), visible: visible,
-                                                    bounds: bounds, lineHeight: 17, leftSnap: 40)
+                                                    bounds: bounds, lineHeight: 17, fixedLeft: 40)
         XCTAssertEqual(home.x, 0)
-        // 行の途中へ戻るときは今までどおり
+        // 行の途中へ戻るとき：左端に固定された行番号の下に隠れない所まで（第 8 次全面测试 B9）
         let middle = EditorTextView.lineAlignedOrigin(for: NSRect(x: 300, y: 17, width: 18, height: 17), visible: visible,
-                                                      bounds: bounds, lineHeight: 17, leftSnap: 40)
-        XCTAssertEqual(middle.x, 300)
+                                                      bounds: bounds, lineHeight: 17, fixedLeft: 40)
+        XCTAssertEqual(middle.x, 300 - 40)
+        let under = EditorTextView.lineAlignedOrigin(for: NSRect(x: 910, y: 17, width: 18, height: 17), visible: visible,
+                                                     bounds: bounds, lineHeight: 17, fixedLeft: 40)
+        XCTAssertEqual(under.x, 870, "行番号の下に潜っている：見えるところまで戻る")
         // 右へ・もう見えているときは変わらない
         let right = EditorTextView.lineAlignedOrigin(for: NSRect(x: 1600, y: 17, width: 18, height: 17), visible: visible,
-                                                     bounds: bounds, lineHeight: 17, leftSnap: 40)
+                                                     bounds: bounds, lineHeight: 17, fixedLeft: 40)
         XCTAssertEqual(right.x, 1618 - 600)
         let seen = EditorTextView.lineAlignedOrigin(for: NSRect(x: 1000, y: 17, width: 18, height: 17), visible: visible,
-                                                    bounds: bounds, lineHeight: 17, leftSnap: 40)
+                                                    bounds: bounds, lineHeight: 17, fixedLeft: 40)
         XCTAssertEqual(seen.x, 900)
     }
 

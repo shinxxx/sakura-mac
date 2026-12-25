@@ -90,7 +90,7 @@ enum CommonSettingsPages {
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: L10n.tr("キャンセル", comment: "共通設定的确认"))
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        let field = SingleLineTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         field.stringValue = initial
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
@@ -1023,15 +1023,17 @@ struct LogFontSetting {
 
     /// 設定のフォント。そのフォントがなければシステムのフォント
     static func font(face: String, pointSize: Int, bold: Bool, italic: Bool) -> NSFont {
+        installedFont(face: face, pointSize: pointSize, bold: bold, italic: italic)
+            ?? NSFont.systemFont(ofSize: max(1, CGFloat(pointSize) / 10), weight: bold ? .bold : .regular)
+    }
+
+    /// 設定のフォント。その名前のフォントがこの Mac になければ nil
+    static func installedFont(face: String, pointSize: Int, bold: Bool, italic: Bool) -> NSFont? {
         let size = max(1, CGFloat(pointSize) / 10)
         var traits: NSFontTraitMask = []
         if bold { traits.insert(.boldFontMask) }
         if italic { traits.insert(.italicFontMask) }
-        if let font = NSFontManager.shared.font(withFamily: face, traits: traits, weight: 5, size: size) {
-            return font
-        }
-        if let font = NSFont(name: face, size: size) { return font }
-        return NSFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
+        return NSFontManager.shared.font(withFamily: face, traits: traits, weight: 5, size: size) ?? NSFont(name: face, size: size)
     }
 
     func font(_ values: CommonSettingsValues) -> NSFont {

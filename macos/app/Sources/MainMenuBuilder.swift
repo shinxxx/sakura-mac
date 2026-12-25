@@ -44,9 +44,11 @@ enum MainMenuBuilder {
                     skipDeeperThan = level
                 }
             case .command:
-                parent.addItem(commandItem(entry))
+                parent.addItem(level == 0 ? topCommandItem(entry) : commandItem(entry))
             case .separator:
                 parent.addItem(.separator())
+            case .special where level == 0:
+                if let item = topSpecialItem(entry) { parent.addItem(item) }
             case .special:
                 // 29001 ウィンドウリスト 由 macOS 列出；29005 登録済みマクロリスト は開くときに作る（第 45 步）；
                 // 29004 カスタムメニューリスト も開くときに作る（第 62 步）；29006 プラグイン は Mac 版にない
@@ -138,6 +140,54 @@ enum MainMenuBuilder {
         default:
             break
         }
+    }
+
+    /// 第 8 次全面测试（C10）：最上位に直接置いた機能（原版 LayoutMainMenu の T_LEAF）。
+    /// macOS のメニューバーは子菜单のない項目を出さないので、その機能だけの子菜单にする。
+    /// 窓口の中のメニューバー（WindowMenuBarView）では原版と同じく、押すとすぐ実行する
+    final class TopCommandMenu: NSMenu {
+        var command: NSMenuItem? { items.first }
+    }
+
+    private static func topCommandItem(_ entry: EditorMenuItem) -> NSMenuItem {
+        let command = commandItem(entry)
+        let menu = TopCommandMenu(title: command.title)
+        menu.addItem(command)
+        let item = submenuItem(menu)
+        item.tag = entry.command
+        return item
+    }
+
+    /// 最上位に置いた特別機能（原版 LayoutMainMenu の T_SPECIAL：その名前の菜单）。プラグインは Mac 版にない
+    private static func topSpecialItem(_ entry: EditorMenuItem) -> NSMenuItem? {
+        typealias Special = CustomMenus.Special
+        let title = RecentMenu.labelWithoutMnemonic(entry.name)
+        let item: NSMenuItem
+        switch entry.command {
+        case Special.recentFiles, Special.recentFolders:
+            item = RecentMenu(kind: entry.command == Special.recentFiles ? .files : .folders, title: title, alwaysSubmenu: true).item
+        case Special.windowList, Special.customMenuList, Special.userMacroList:
+            let menu = NSMenu(title: title)
+            item = submenuItem(menu)
+            switch entry.command {
+            case Special.windowList:
+                menu.delegate = WindowListMenuUpdater.shared
+            case Special.customMenuList:
+                menu.addItem(CustomMenuListUpdater.placeholder())
+                menu.delegate = CustomMenuListUpdater.shared
+            default:
+                menu.delegate = UserMacroMenu.shared
+            }
+        default:
+            return nil
+        }
+        item.tag = entry.command
+        return item
+    }
+
+    /// メニューバーに項目を作る最上位の項目か（WindowMenuBarView が名前を同じ順で取る）
+    static func makesTopItem(_ entry: EditorMenuItem) -> Bool {
+        entry.level == 0 && !(entry.type == .special && entry.command == CustomMenus.Special.pluginList)
     }
 
     private static func commandItem(_ entry: EditorMenuItem) -> NSMenuItem {

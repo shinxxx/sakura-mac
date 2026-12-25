@@ -16,8 +16,10 @@ import EditorBridge
 /// - タブバーを表示するときは macOS の窓口のタブ（tabbingMode）は使わない。表示しないときは今までどおり macOS のタブ。
 /// - 一段のときに入りきらないタブは幅を最小まで縮め、それでも入らないときは選んでいるタブが見えるようにずらす（ほかは一覧から選ぶ）。
 final class TabBarView: NSView, WindowBarSizing {
-    /// タブの文字の大きさ（原版 lfTabFont の既定：アイコンのタイトルのフォント 9pt）
-    static let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+    /// タブの文字の既定のフォント（原版 lfTabFont の既定：アイコンのタイトルのフォント 9pt）
+    static let defaultFont = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+    /// タブの文字のフォント（共通設定『タブバー』の「フォント」。第 8 次全面测试 C9）
+    static var font: NSFont { Settings.current.font ?? defaultFont }
     /// タブの高さ（原版 TAB_ITEM_HEIGHT = 文字の高さ + 7）
     static var itemHeight: CGFloat { ceil(font.ascender - font.descender) + 7 }
     /// 上の余白（原版 TAB_MARGIN_TOP）、左（TAB_MARGIN_LEFT）、右のボタンの分（TAB_MARGIN_RIGHT）
@@ -42,6 +44,8 @@ final class TabBarView: NSView, WindowBarSizing {
         var maxWidth: CGFloat = 200
         var minWidth: CGFloat = 60
         var minWidthMulti: CGFloat = 100
+        /// 選んだフォント（既定のままなら nil）
+        var font: NSFont?
 
         /// 性能第 4 步：窓口の更新・メニューの確認のたびに読むので、設定が変わるまで覚えておく（Ini.cachedCommon と同じ世代）
         private static var cache: (generation: Int, settings: Settings)?
@@ -67,7 +71,18 @@ final class TabBarView: NSView, WindowBarSizing {
             s.maxWidth = CGFloat(max(1, Ini.common.int("nTabMaxWidth", default: 200)))
             s.minWidth = CGFloat(max(1, Ini.common.int("nTabMinWidth", default: 60)))
             s.minWidthMulti = CGFloat(max(1, Ini.common.int("nTabMinWidthOnMulti", default: 100)))
+            s.font = readFont()
             return s
+        }
+
+        /// lfTabFont・lfTabFontPs・lfTabFaceName。原版の既定（CShareData::InitShareData の「Hiragino Sans」9pt・標準）のままなら nil
+        private static func readFont() -> NSFont? {
+            guard let face = Ini.common.string("lfTabFaceName"), !face.isEmpty,
+                  let size = Ini.common.int("lfTabFontPs"), size > 0 else { return nil }
+            let lf = Ini.common.string("lfTabFont", default: "").split(separator: ",").map { Int($0.trimmingCharacters(in: .whitespaces)) ?? 0 }
+            let bold = lf.count == 13 && lf[4] >= 600, italic = lf.count == 13 && lf[5] != 0
+            if face == "Hiragino Sans" && size == 90 && !bold && !italic { return nil }
+            return LogFontSetting.font(face: face, pointSize: size, bold: bold, italic: italic)
         }
     }
 
@@ -347,8 +362,10 @@ final class TabBarView: NSView, WindowBarSizing {
                                      withAttributes: attrs)
     }
 
-    private func showsCloseButton(selected: Bool, hover: Bool) -> Bool {
-        settings.closeButton == 1 || (settings.closeButton == 2 && (selected || hover))
+    func showsCloseButton(selected: Bool, hover: Bool) -> Bool {
+        // 第 8 次全面测试（C17）：自動表示はマウスで指しているタブだけ（原版 CTabWnd の DISPTABCLOSE_AUTO：nTabIndex == m_nTabHover）。
+        // 前は選んでいるタブにもいつも出して、名前が切れていた
+        settings.closeButton == 1 || (settings.closeButton == 2 && hover)
     }
 
     private func closeRect(in tabRect: NSRect) -> NSRect {

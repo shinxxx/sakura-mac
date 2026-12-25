@@ -49,6 +49,13 @@ bool Startup();
 */
 void Shutdown(bool saveSettings = true);
 
+/*!
+	App 要结束时（applicationWillTerminate）调用：写出 sakura.ini，但不收拾共通设置（IsStarted 还是 true）。
+	macOS 在这之后才关窗口：停靠的アウトライン消失时正文重新排版、读设置（第 8 次全面重测 A1：以前用 Shutdown 会闪退）。
+	进程马上就结束，不需要收拾。
+*/
+void PrepareForExit(bool saveSettings = true);
+
 //! 是否已经启动
 bool IsStarted();
 
@@ -263,6 +270,7 @@ struct TypeSettingFileInfo {
 	std::int32_t structureVersion = 0;
 	bool versionDiffers = false;	//!< 设置的结构版本与这个 App 不同（原版要确认）
 	std::vector<Text> colorFiles;	//!< 同一个文件夹里的色設定文件（*.col，确认对话框的「色選択」）
+	std::vector<Text> keywordFiles;	//!< 这个设置用的強調キーワード的文件（*.kwd，在同一个文件夹里）
 };
 TypeSettingFileInfo CheckTypeSettingFile(const Text& path);
 
@@ -288,6 +296,8 @@ struct TypeSettingImportResult {
 TypeSettingImportResult ImportTypeSetting(const Text& path, std::int32_t index, const TypeSettingImportChoice& choice);
 //! 写出这个类型（*.ini，用到的強調キーワード也写成同一个文件夹的 *.kwd）
 TypeSettingFileResult ExportTypeSetting(std::int32_t index, const Text& path);
+//! エクスポート时旁边也写強調キーワード的文件（*.kwd）吗（这个类型用着強調キーワード）
+bool TypeSettingHasKeywordFiles(std::int32_t index);
 
 /*!
 	共通設定 > 強調キーワード 的编辑（第 40 步。原版 CPropKeyword 在 CommonSetting 的复制上编辑）。
@@ -928,10 +938,18 @@ void SetMessageBoxFunction(MessageBoxFunction func);
 /*!
 	排版用的字体（原版的共通设置「フォント」）。字体名和大小（点）。
 	字符宽度用界面层登记的测量函数（Core Text）来测，与原版相同：
-	等宽字体里比半角宽的字符一律算半角的 2 倍。
+	等宽字体里比半角宽的字符一律算半角的 2 倍（不等宽的字体照实际的宽度。第 8 次全面测试 C32）。
 	改变后，已经打开的文档要调用 Document::Relayout。
 */
 void SetLayoutFont(const Text& faceName, std::int32_t size);
+
+//! タイプ別フォント（第 8 次全面测试 C9。タイプ別設定『スクリーン』）
+struct TypeFont {
+	Text faceName;				//!< 設定にある名前（ふつうはファミリー名）
+	std::int32_t pointSize = 0;	//!< 1/10 ポイント
+	bool bold = false;
+	bool italic = false;
+};
 
 //! フォントサイズ拡大／縮小的结果（第 34 步）
 struct FontZoom {
@@ -974,6 +992,7 @@ struct ViewSettings {
 	char16_t lineTermChar = u':';			//!< 行番号区切り文字（原版 m_cLineTermChar）
 	std::int32_t lineNumberMinDigits = 3;	//!< 行番号の最小桁数
 	bool showTab = true;				//!< TAB 記号
+	bool commaIsSeparator = false;		//!< CSV モード（カンマを TAB 記号の色で描く。原版 CFigure_Comma。第 8 次全面测试 C24）
 	TabMark tabMark = TabMark::String;
 	Text tabString;						//!< TabMark::String のときの文字
 	bool showSpace = false;				//!< 半角空白
@@ -2298,9 +2317,12 @@ public:
 	std::int32_t PageCount() const;			//!< 全ページ数（原版 m_nAllPageNum）
 	//! 印字できる領域がない（原版：「印刷できる領域がありません」でプレビューを終える）
 	bool IsEmpty() const;
+	//! 作った後に文書が変わった（文書の行を指しているので、もう使えない。作り直す）
+	bool IsStale() const;
 	/*!
 		ページ（0 から）の描画（原版 OnPaint・OnPrint の DrawHeaderFooter・DrawPageText）。
-		ヘッダー・フッターの $p $P はこの中で入れる。view はそれ以外の展開に使う
+		ヘッダー・フッターの $p $P はこの中で入れる。view はそれ以外の展開に使う。
+		作った後に文書が変わっていたら空のページ（なくなった行は読まない）
 	*/
 	PrintPage GetPage(std::int32_t page, const ExpandParameterView& view) const;
 
@@ -2358,6 +2380,14 @@ public:
 		（原版 CMruListener：保存后、关闭前、打开后）。新文件（没有路径）时什么也不做。
 	*/
 	void AddToRecent(const Position& caret, std::int32_t viewTopLine);
+
+	/*!
+		開いているファイルの名前・場所が変わった（Finder で改名・移動した。第 8 次全面测试 C29）。
+		文書の覚えているパスを新しいものにする。updateHistory が true なら「最近使ったファイル」の古いパスの記録も
+		新しいパスのもの（今のカーソル位置、お気に入りはそのまま）に替える。古いパスが履歴にないときは足さない。
+		内容・変更あり・タイプは変えない（タイプは前と同じく、次に保存したときに新しい拡張子で決め直す）。
+	*/
+	void FileMoved(const Text& path, const Position& caret, std::int32_t viewTopLine, bool updateHistory);
 
 	const FileInfo& GetFileInfo() const;
 	bool IsModified() const;
@@ -2736,6 +2766,19 @@ public:
 
 	//! 按现在的字体和设置重新排版（字体、类型别设置改变后）
 	void Relayout();
+
+	//! この文書のタイプのタイプ別フォント（第 8 次全面测试 C9。原版 CEditWnd::GetLogfont の m_bUseTypeFont）。使わないとき nullopt
+	std::optional<TypeFont> GetTypeFont() const;
+	/*!
+		この文書だけの排版のフォント（タイプ別フォント。名前と大きさ（点）は SetLayoutFont と同じ）。名前が空なら共通のフォントに戻す。
+		変わったら true（その後 Relayout で排版し直す）
+	*/
+	bool SetOwnLayoutFont(const Text& faceName, std::int32_t size);
+	/*!
+		文字の幅を、この文書のフォントで測るようにする。フォントの違う文書が混ざるときは、文書の操作の前に呼ぶ
+		（App では EditorBridge が文書を使うたびに呼ぶ）
+	*/
+	void UseLayoutFont() const;
 
 	/*!
 		タイプ別設定 的第 typeIndex 个改了（第 40 步。原版 MYWM_CHANGESETTING の PM_CHANGESETTING_TYPE）：

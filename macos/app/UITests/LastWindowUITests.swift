@@ -9,6 +9,8 @@ import XCTest
 /// 进度的小窗口关掉以后、文件的窗口出来以前，一个窗口也没有。AppKit 这时来问「最后一个窗口关了，要不要退出」。
 /// 平时这段时间很短，偶尔才碰上；测试用 `-SakuraUITestingOpenGap` 把它拉长，每次都碰上。
 /// 真的关掉最后一个窗口・取消了打开（没有窗口留下）时，和以前一样退出。
+/// （标签栏的「最後のファイルを閉じたとき(無題)文書を残す」默认是开的，关掉最后一个文件会留下(無題)，所以那个测试把它关掉。
+/// 留下(無題)由 Retest8FixUITests 确认）
 final class LastWindowUITests: XCTestCase {
     private var app: XCUIApplication!
     private var folder: URL!
@@ -44,7 +46,7 @@ final class LastWindowUITests: XCTestCase {
 
     /// 打开以后窗口出来，App 还在；关掉这个窗口（最后一个）时退出
     func testAppStaysWhileOpeningLargeFileAndQuitsWhenItIsClosed() throws {
-        try launchOpening()
+        try launchOpening(["-SakuraUITestingSettings", "Common/bTab_RetainEmptyWin=0"])
         XCTAssertTrue(documentWindow.waitForExistence(timeout: 30), "文件的窗口出来了（App 没有自己退出）")
         XCTAssertFalse(app.wait(for: .notRunning, timeout: 2), "打开以后也不退出")
         XCTAssertTrue(documentWindow.exists)

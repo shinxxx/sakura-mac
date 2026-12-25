@@ -31,6 +31,11 @@
 #include "basis/CMyString.h"
 #include "util/file.h"
 #include "apiwrap/StdApi.h"
+#if !defined(_WIN32)
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 /*!
 	sakura.iniの1行を処理する．
@@ -259,23 +264,38 @@ bool CProfile::WriteProfile(
 		}
 	}
 
+	return true;
 #else
 	// Mac 版：同じフォルダーの一時ファイルに書き込んでから rename で置き換える（移植計画のステップ 21）
 	// rename は同じファイルシステム内なら置き換えが一度に行われるので、ReplaceFile と同じ安全対策になる
 	auto mirrorPath = m_ProfilePath;
 	mirrorPath += ".tmp";
-	if (!_WriteFile(mirrorPath, lines)) {
-		std::error_code ec;
+	std::error_code ec;
+	int reason = 0;	// 一時ファイルを使えない理由
+	if (const int fd = ::open(mirrorPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666); fd < 0) {
+		reason = errno;
+	} else {
+		::close(fd);
+		if (!_WriteFile(mirrorPath, lines)) {
+			// 作れたのに書き切れなかった（ディスクの空きがないなど）：元のファイルはそのまま残す
+			std::filesystem::remove(mirrorPath, ec);
+			return false;
+		}
+		std::filesystem::rename(mirrorPath, m_ProfilePath, ec);
+		if (!ec) {
+			return true;
+		}
+		reason = ec.value();
 		std::filesystem::remove(mirrorPath, ec);
+	}
+	// 隣に一時ファイルを作れない：沙盒の App は、パネルで選んだファイルそのものにしか書けない（エクスポート）。
+	// 原版も一時ファイルの名前を作れないときは直接書く（第 8 次全面重测 B20）。
+	// 許可・名前のほかの理由（ディスクの空きがないなど）では直接書かない：開いただけで元の中身が消えて、書けずに終わる
+	if (reason != EPERM && reason != EACCES && reason != EISDIR && reason != ENAMETOOLONG) {
 		return false;
 	}
-	if (std::error_code ec; std::filesystem::rename(mirrorPath, m_ProfilePath, ec), ec) {
-		std::filesystem::remove(mirrorPath, ec);
-		return false;
-	}
+	return _WriteFile(m_ProfilePath, lines);
 #endif
-
-	return true;
 }
 
 /*! ファイルへ書き込む
@@ -302,6 +322,11 @@ bool CProfile::_WriteFile(
 		out.WriteString(LTEXT("\n"));
 	}
 
+#if !defined(_WIN32)	// Mac 版：書き切れたかを確かめる（ディスクの空きがないなど）
+	if (0 != ::fflush(out.GetFp()) || 0 != ::ferror(out.GetFp())) {
+		return false;
+	}
+#endif
 	out.Close();
 
 	return true;

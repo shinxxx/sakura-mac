@@ -45,14 +45,21 @@ case "$1" in
         n="${RELRUN_PARTS:-1}"; pids=(); rm -f "$W/bundle-$K.log" "$W/bundle-$K"-[0-9]*.log	# 前の記録を数えないように
         for i in $(seq 0 $((n - 1))); do
             h="$W/bundle-home-$K-$i"; rm -rf "$h"; mkdir -p "$h/t"; log="$W/bundle-$K$([ "$n" = 1 ] || echo "-$i").log"
+            app="$HOST"
+            if [ "$n" -gt 1 ]; then	# 番号（Bundle ID）が同じだと、フォントの設定（UserDefaults）を同時に動く部分どうしで変え合ってしまう
+                app="$h/$(basename "$HOST")"; cp -Rc "$HOST" "$app"
+                /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.hanagumo.texteditor.autotest.bundle$i" "$app/Contents/Info.plist"
+                codesign -f -s - "$app" 2> /dev/null; defaults delete "com.hanagumo.texteditor.autotest.bundle$i" 2> /dev/null
+            fi
             ( export TMPDIR="$h/t/" CFFIXED_USER_HOME="$h" HOME="$h" ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 TSAN_OPTIONS=halt_on_error=0
               export MTC_LIB="${MTC:+$DEV/usr/lib/libMainThreadChecker.dylib}" MTC_CRASH_ON_REPORT=0 MTC_VERBOSE=1
               # DYLD_* は nice・taskpolicy（システムのプログラム）を通ると消えるので、いちばん内側で付ける
               exec nice -n 10 /bin/bash -c '[ -z "$MTC_LIB" ] || export DYLD_INSERT_LIBRARIES="$MTC_LIB"; exec "$@"' _ \
-                  "$HOST/Contents/MacOS/relrun" "$DD/Build/Products/$C/SakuraMacTests.xctest" "$i" "$n" "$@" ) > "$log" 2>&1 &
+                  "$app/Contents/MacOS/relrun" "$DD/Build/Products/$C/SakuraMacTests.xctest" "$i" "$n" "$@" ) > "$log" 2>&1 &
             pids+=($!)
         done
         for p in "${pids[@]}"; do wait "$p" || echo "rc=$?"; done
+        [ "$n" = 1 ] || for i in $(seq 0 $((n - 1))); do defaults delete "com.hanagumo.texteditor.autotest.bundle$i" 2> /dev/null; done
         grep -ah "終わり：\|WARNING: ThreadSanitizer\|ERROR: AddressSanitizer\|Main Thread Checker:" "$W/bundle-$K"*.log | sort | uniq -c
         grep -ah "error:" "$W/bundle-$K"*.log | cut -c1-220 | head -40 ;;
 esac

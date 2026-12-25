@@ -366,6 +366,8 @@ final class KeyMacroTests: XCTestCase {
     }
 
     func testUnportedCommandIsIgnored() {
+        let font = EditorTextView.currentFont	// SetFontSize は共通の設定を変えるので、後のテストのために戻す
+        defer { EditorTextView.setFont(font) }
         load("abc")
         XCTAssertTrue(run("SetFontSize(10, 0, 0);\r\nInsText('z');"))
         XCTAssertEqual("zabc", view.document.text)

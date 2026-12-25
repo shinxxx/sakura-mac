@@ -7,7 +7,8 @@ App 的 Swift 源代码里 `L10n.tr("日文", comment: "…")` 的文字（键�
 生成英文、简体中文的 macos/app/Resources/{en,zh-Hans}.lproj/Localizable.strings。翻译按下面的顺序找：
 1. macos/tools/l10n/translations.json（Mac 版自己的翻译，和要改原版语言包的译文时）
 2. 原版的语言包：日文的资源文件（sakura_core/sakura_rc.rc）里有同样文字的字符串、对话框的控件、菜单，
-   用语言包（sakura_lang/sakura_rc_en-US.rc、sakura_rc_zh-CN.rc）的同一个地方的文字
+   用语言包（sakura_lang/sakura_rc_en-US.rc、sakura_rc_zh-CN.rc）的同一个地方的文字。
+   rc_supplement.json 里换掉的字符串（原版的译文意思不对的，第 8 次全面测试 C18）用换掉以后的
 找不到翻译的键列出来，返回 1（LocalizationTests 也确认没有遗漏）。
 
 用法: python3 macos/tools/l10n/make_strings.py [--check]
@@ -106,9 +107,10 @@ def loose(s):
     return s.replace("...", "").replace("…", "").strip()
 
 
-def rc_map(lang_path):
+def rc_map(lang_path, extra):
     ja = rc_entries(read_rc("sakura_core/sakura_rc.rc"))
     other = rc_entries(read_rc(lang_path))
+    other.update({"S:" + name: text.replace("\r\n", "\n") for name, text in extra.items()})
     exact, approx = {}, {}
     for pos, text in ja.items():
         if pos not in other or not text.strip():
@@ -139,8 +141,8 @@ def translate(keys):
     supplement = json.load(open(SUPPLEMENT, encoding="utf-8"))
     results, missing = {}, []
     for lang, path, _ in LANGS:
-        exact, approx = rc_map(path)
         extra = supplement.get("en" if lang == "en" else "zh", {})
+        exact, approx = rc_map(path, extra)
         table = {}
         for key in keys:
             value = manual.get(key, {}).get(lang)

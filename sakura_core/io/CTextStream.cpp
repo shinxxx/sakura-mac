@@ -15,7 +15,54 @@
 #include "util/tchar_convert.h"
 #include "util/module.h"
 
+#include <array>
 #include <stdexcept>
+
+#if !defined(_WIN32)
+namespace {
+
+/*!
+ * @brief Mac 版：BOM のないファイルが UTF-8 か（第 8 次全面重测 A2）
+ *
+ * macOS のテキストファイルは BOM なしの UTF-8 が普通なので、UTF-8 として正しく ASCII 以外の文字があれば UTF-8 とする
+ * （原版は BOM がなければ Shift_JIS）。Shift_JIS の日本語は最初の数文字で違うと分かる。
+ * 大きい辞書を毎回全部は読まない：ASCII 以外の文字が見つかっていれば 1 MB まで見て決める。
+ */
+bool IsUtf8WithoutBom(FILE* fp)
+{
+	constexpr size_t enough = 1024 * 1024;
+	std::array<unsigned char, 8192> buf;
+	size_t total = 0;
+	bool multiByte = false;
+	int rest = 0;									// 残りの後続バイトの数
+	unsigned char lower = 0x80, upper = 0xBF;		// 次の後続バイトの範囲（冗長な形・サロゲート・U+10FFFF より上を除く）
+	for (size_t n; 0 < (n = fread(buf.data(), 1, buf.size(), fp));) {
+		for (size_t i = 0; i < n; ++i) {
+			const auto c = buf[i];
+			if (0 < rest) {
+				if (c < lower || upper < c) return false;
+				lower = 0x80;
+				upper = 0xBF;
+				if (--rest == 0) multiByte = true;
+			} else if (0x80 <= c) {
+				if (0xC2 <= c && c <= 0xDF) rest = 1;
+				else if (0xE0 <= c && c <= 0xEF) rest = 2;
+				else if (0xF0 <= c && c <= 0xF4) rest = 3;
+				else return false;
+				if (c == 0xE0) lower = 0xA0;
+				else if (c == 0xED) upper = 0x9F;
+				else if (c == 0xF0) lower = 0x90;
+				else if (c == 0xF4) upper = 0x8F;
+			}
+		}
+		total += n;
+		if (multiByte && enough <= total) return true;
+	}
+	return multiByte && rest == 0;
+}
+
+} // namespace
+#endif
 
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
 //                     CTextInputStream                        //
@@ -35,6 +82,11 @@ CTextInputStream::CTextInputStream(const WCHAR* pszPath)
 		//UTF-8じゃなければ、ファイルポインタを元に戻す
 		if(!m_bIsUtf8){
 			fseek(GetFp(),0,SEEK_SET);
+#if !defined(_WIN32)
+			// Mac 版：BOM がなくても UTF-8 として正しければ UTF-8（第 8 次全面重测 A2）
+			m_bIsUtf8 = IsUtf8WithoutBom(GetFp());
+			fseek(GetFp(),0,SEEK_SET);
+#endif
 		}
 	}
 }

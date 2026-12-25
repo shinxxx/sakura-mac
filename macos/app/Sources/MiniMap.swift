@@ -152,6 +152,8 @@ final class MiniMapScrollView: NSScrollView {
 
     /// ホイールは 10 倍の行（原版 OnMOUSEWHEEL：m_bMiniMap なら nRollLineNum *= 10）
     override func scrollWheel(with event: NSEvent) {
+        // ホイールに割り当てた機能（⌃＋ホイールのフォントサイズなど）は編集画面と同じ
+        if mapView.controller?.textView.runWheelCommand(event) == true { return }
         let rows: CGFloat = event.hasPreciseScrollingDeltas
             ? event.scrollingDeltaY / max(1, mapView.mainLineHeight) * 10
             : event.scrollingDeltaY * 3 * 10

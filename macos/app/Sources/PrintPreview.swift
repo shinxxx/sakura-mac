@@ -406,6 +406,8 @@ final class PrintPreviewController: NSObject {
     private var lockSetting = false
     private var demandUpdateSetting = false
     private(set) var isClosed = false
+    /// プレビューの間隠しているウィンドウ（検索・置換・フローティングのアウトライン）。閉じたら戻す
+    private var hiddenWindows: [NSWindow] = []
 
     // テストで差し替える
     /// 印刷（NSPrintOperation を実行して、印刷したら true）
@@ -511,6 +513,7 @@ final class PrintPreviewController: NSObject {
     @discardableResult
     func open() -> Bool {
         guard let window else { return false }
+        hideModelessDialogs()
         container.frame = window.contentView?.frame ?? .zero
         window.contentView = container
         container.arrange()
@@ -529,6 +532,17 @@ final class PrintPreviewController: NSObject {
             window.makeFirstResponder(windowController.textView)
         }
         windowController.printPreviewDidClose(self)
+        hiddenWindows.forEach { $0.orderFront(nil) }
+        hiddenWindows = []
+    }
+
+    /// 第 8 次全面测试（A5）：モードレスの対話框も隠す（原版 PrintPreviewModeONOFF の SW_HIDE：m_cDlgFind・m_cDlgReplace・m_cDlgFuncList。
+    /// Grep は Mac 版ではモーダル）。開いたままだと、プレビュー中に「すべて置換」で文書を変えられた
+    private func hideModelessDialogs() {
+        let shared = windowController.textView.windowShared
+        hiddenWindows = [shared.findPanel?.window, shared.replacePanel?.window, shared.outlinePanel?.window].compactMap { $0 }
+            .filter { $0.isVisible && $0 !== window }
+        hiddenWindows.forEach { $0.orderOut(nil) }
     }
 
     // MARK: 設定の反映（原版 OnChangePrintSetting）
@@ -545,6 +559,23 @@ final class PrintPreviewController: NSObject {
 
     /// 今の設定で作り直す
     func changePrintSetting() {
+        guard makeLayout() else { return }
+        if pageCount <= currentPage { currentPage = 0 }
+        goPage(currentPage)
+    }
+
+    /// 文書の内容が変わった（第 8 次全面测试 A4。マクロ・自動再読込など）：排版は前の行を指しているので作り直す
+    func documentDidChange() {
+        guard !isClosed, layout?.isStale == true else { return }
+        if lockSetting {
+            demandUpdateSetting = true
+            return
+        }
+        goPage(currentPage)
+    }
+
+    /// 排版を今の設定・今の内容で作り直す。印字できる場所がないときはプレビューを閉じて false
+    private func makeLayout() -> Bool {
         demandUpdateSetting = false
         let setting = PrintCore.setting(at: document.printSettingIndex)
         let layout = document.makePrintLayout(setting)
@@ -553,15 +584,14 @@ final class PrintPreviewController: NSObject {
             close()
             windowController.textView.sendStatusMessage(
                 L10n.tr("印刷ページ設定エラー:印字可能領域がありません", comment: "STR_ERR_DLGPRNPRVW3_1"))
-            return
+            return false
         }
         self.layout = layout
         let renderer = PrintPageRenderer(layout: layout)
         self.renderer = renderer
         previewView.renderer = renderer
-        if layout.pageCount <= currentPage { currentPage = 0 }
         updatePaperLabels()
-        goPage(currentPage)
+        return true
     }
 
     /// プリンターと用紙（原版 OnPaint の IDC_STATIC_PRNDEV・IDC_STATIC_PAPER）
@@ -585,6 +615,8 @@ final class PrintPreviewController: NSObject {
     var pageCount: Int { layout?.pageCount ?? 0 }
 
     func goPage(_ number: Int) {
+        // 第 8 次全面测试（A4）：開いた後に文書が変わっていたら、先に作り直す（なくなった行を描こうとして落ちていた）
+        if layout?.isStale == true, !makeLayout() { return }
         let count = pageCount
         currentPage = max(0, min(number, count - 1))
         page.setEnabled("IDC_BUTTON_PREVPAGE", currentPage > 0)
@@ -712,6 +744,8 @@ final class PrintPreviewController: NSObject {
 
     /// 印刷する。印刷したらプレビューを閉じる（原版：印刷が終わったら Preview から抜ける。キャンセルはそのまま）
     func print() {
+        documentDidChange()
+        guard !isClosed else { return }
         guard let layout, let renderer, pageCount > 0 else {
             // 原版 STR_ERR_DLGPRNPRVW7
             let alert = NSAlert()
@@ -726,7 +760,9 @@ final class PrintPreviewController: NSObject {
         operation.jobTitle = jobName
         operation.showsPrintPanel = true
         operation.showsProgressPanel = true
-        operation.printPanel.options.insert([.showsCopies, .showsPageRange, .showsPaperSize, .showsOrientation, .showsPreview])
+        // 第 8 次全面测试（C6）：用紙の大きさと向きは出さない（ページは「印刷設定」の用紙で組み終わっている。ここで変えると字が紙の外に出た）
+        operation.printPanel.options.insert([.showsCopies, .showsPageRange, .showsPreview])
+        operation.printPanel.options.remove([.showsPaperSize, .showsOrientation])
         lockSetting = true
         let printerBefore = layout.setting.printerName
         Self.runPrintOperation(operation, window) { [weak self] printed in

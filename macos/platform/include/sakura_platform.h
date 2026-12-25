@@ -496,8 +496,10 @@ int _waccess(const WCHAR* path, int mode);
 FILE* _wfopen(const WCHAR* filename, const WCHAR* mode);
 /*!
 	Shlwapi 的 PathMatchSpecW（第 21 步，类型别扩展名的通配符匹配）。
-	pszSpec 可以用 ';' 分隔多个模式；'*' 匹配任意个字符，'?' 匹配一个字符，不区分大小写（ASCII）；
-	与 Windows 相同，"*.*" 匹配所有文件名，"xxx.*" 也匹配没有扩展名的 "xxx"。
+	pszSpec 可以用 ';' 分隔多个模式；'*' 匹配任意个字符，'?' 匹配一个字符，不区分大小写（全角字母、é、я 等也是）。
+	规则在 Windows 上用 9177 组名字和模式确认过（第 8 次全面测试 C28。tests/data/pathmatch）：
+	"*.*" 匹配所有文件名；名字用完以后，剩下的模式是空、"*"、"*.*"、"?"、"?.*" 时也算匹配（"*.htm?" 匹配 "a.htm"）；
+	"xxx.*" 不匹配没有扩展名的 "xxx"；模式前面的空格不算，后面的空格算。
 */
 BOOL PathMatchSpecW(const WCHAR* pszFile, const WCHAR* pszSpec);
 /*!
@@ -505,6 +507,10 @@ BOOL PathMatchSpecW(const WCHAR* pszFile, const WCHAR* pszSpec);
 	没有结合字符时原样返回。PathMatchSpecW、FindFirstFileW 用。
 */
 std::u16string ComposeFileName(std::u16string_view name);
+//! 比较文件名用的大写（一个 UTF-16 单位换成一个单位。没有大写时原样返回）
+WCHAR FileNameUpper(WCHAR c) noexcept;
+//! 一个文件名和一个模式（没有 ';'）是不是匹配（PathMatchSpecW 的规则）。两个都要先用 ComposeFileName 统一
+bool FileNameMatch(std::u16string_view name, std::u16string_view pattern) noexcept;
 #define PathMatchSpec PathMatchSpecW
 /*!
 	文件的查找（第 43 步：Grep、ファイルツリー 的文件枚举 grep/CGrepEnumFileBase.h）。实现在 file_api.cpp。

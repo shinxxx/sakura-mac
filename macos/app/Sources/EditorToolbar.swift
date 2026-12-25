@@ -53,7 +53,7 @@ final class EditorToolbarView: NSView, WindowBarSizing {
         for item in items {
             guard case let .button(code, icon) = item else { continue }
             if code == Self.searchBox {
-                let combo = NSComboBox()
+                let combo = SingleLineComboBox()
                 combo.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
                 combo.controlSize = .small
                 combo.completes = false

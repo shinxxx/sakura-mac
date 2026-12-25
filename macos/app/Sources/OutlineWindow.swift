@@ -43,8 +43,10 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
     var dockView: OutlineDockView?
     /// ドッキングしている（原版 IsDocking）
     var isDocking: Bool { dockSide.isDocking }
-    /// 開いている（フローティングは窓口が見えている、ドッキングは編集窓口の中にある）
-    var isOpen: Bool { isDocking ? dockView?.superview != nil : window?.isVisible == true }
+    /// 開いている（フローティングは窓口が見えている、ドッキングは編集窓口の中にある。編集窓口と一緒に隠れている間も開いている）
+    var isOpen: Bool { isDocking ? dockView?.superview != nil : window?.isVisible == true || isHiddenWithOwner }
+    /// 編集窓口がタブで隠れた・最小化したので、一緒に隠れている（SplitPanes.swift の EditorWindowShared）
+    private var isHiddenWithOwner: Bool { view?.windowShared.panelsHiddenWithWindow.contains { $0 === window } == true }
     /// 閉じた後（同じものをまた開かない）
     private(set) var destroyed = false
 
@@ -559,7 +561,7 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
         let line = item.line - 1
         if line >= 0 && line < view.document.lineCount {
             view.document.setBookmark(false, line: line)
-            view.needsDisplay = true
+            view.redrawAllPanes()
         }
         reload()
     }
@@ -580,7 +582,8 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
             showDocked(focus: focus)
             return
         }
-        guard let panel = window else { return }
+        // 編集窓口と一緒に隠れている間は出さない（隠れたタブの自動再読込などで解析し直したとき）
+        guard let panel = window, !isHiddenWithOwner else { return }
         if !panel.isVisible, let owner = view?.window {
             let frame = owner.frame
             if Ini.common.bool("bRememberOutlineWindowPos"), let saved = Self.savedFrame(owner: frame) {
@@ -847,6 +850,11 @@ final class OutlineTreeView: NSOutlineView {
         tree.fitColumn()
     }
 
+    /// 一つしか選べないので「すべて選択」は受けず、編集画面に渡す（第 8 次全面测试 B15）
+    override func responds(to aSelector: Selector!) -> Bool {
+        aSelector != #selector(selectAll(_:)) && super.responds(to: aSelector)
+    }
+
     /// 測った文字の幅（読み直すと捨てる）
     private var labelWidths: [String: CGFloat] = [:]
 
@@ -1044,6 +1052,11 @@ final class OutlineListView: NSTableView {
         target = self
         doubleAction = #selector(doubleClicked(_:))
         setAccessibilityIdentifier("IDC_LIST_FL_table")
+    }
+
+    /// 一つしか選べないので「すべて選択」は受けず、編集画面に渡す（第 8 次全面测试 B15）
+    override func responds(to aSelector: Selector!) -> Bool {
+        aSelector != #selector(selectAll(_:)) && super.responds(to: aSelector)
     }
 
     /// 列名と列の幅（原版：LVSCW_AUTOSIZE の幅 + 16）

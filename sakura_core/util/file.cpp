@@ -73,7 +73,7 @@ bool IsInvalidFilenameChars(
 )
 {
 	// 引数からパスオブジェクトを作成する
-	std::filesystem::path path{ szPath };
+	std::filesystem::path path = sakura::wstring_to_path(szPath);
 
 	// 文字列中のファイル名を抽出する
 	if (!path.has_filename()) {
@@ -475,7 +475,7 @@ BOOL GetLongFileName( const WCHAR* pszFilePathSrc, WCHAR* pszFilePathDes )
 #if !defined(_WIN32)
 	// Mac 版：短いファイル名は無い。相対パスを絶対パスにして "." と ".." を取り除く（GetFullPathName と同じ）
 	std::error_code ec;
-	const auto path = std::filesystem::absolute(std::filesystem::path{ sakura::wstring_view{ pszFilePathSrc } }, ec).lexically_normal();
+	const auto path = std::filesystem::absolute(sakura::wstring_to_path(pszFilePathSrc), ec).lexically_normal();
 	const auto str = sakura::path_to_wstring(path);
 	if (ec || _MAX_PATH <= str.length()) {
 		return FALSE;
@@ -650,7 +650,7 @@ std::filesystem::path GetExeFileName()
 		);
 	}
 
-	return path;
+	return sakura::wstring_to_path(path);
 }
 
 /*!
@@ -684,7 +684,7 @@ void GetExedir(
 #endif
 
 	// exeフォルダーのフルパス、またはexe基準のファイルパスを取得
-	auto path = GetExeFileName().parent_path().concat(partialPath);
+	auto path = GetExeFileName().parent_path().concat(sakura::wstring_to_path(partialPath).native());
 	::wcsncpy_s(pDir, decltype(DLLSHAREDATA::m_szIniFile)::BUFFER_COUNT, sakura::path_to_wstring(path).c_str(), _TRUNCATE);
 }
 
@@ -711,7 +711,7 @@ std::filesystem::path GetIniFileName()
 	auto iniPath = home / "Library" / "Application Support" / "sakura";
 	// 第 63 步：プロファイル（原版 CControlProcess::GetIniFileName と同じく、設定フォルダーの下のプロファイル名のフォルダー）
 	if (const auto pszProfileName = GetProfileName(); *pszProfileName) {
-		iniPath.append(pszProfileName);
+		iniPath /= sakura::wstring_to_path(pszProfileName);
 	}
 	return iniPath / "sakura.ini";
 #endif
@@ -746,7 +746,7 @@ void GetInidir(
 #endif
 
 	// 設定フォルダーのフルパス、またはini基準のファイルパスを取得
-	auto path = GetIniFileName().parent_path().concat(partialPath);
+	auto path = GetIniFileName().parent_path().concat(sakura::wstring_to_path(partialPath).native());
 	::wcsncpy_s(pDir, decltype(DLLSHAREDATA::m_szPrivateIniFile)::BUFFER_COUNT, sakura::path_to_wstring(path).c_str(), _TRUNCATE);
 }
 
@@ -909,7 +909,7 @@ bool IsValidPathAvailableChar(const std::filesystem::path& path) noexcept
 */
 bool IsFileExists(const WCHAR* path, bool bFileOnly)
 {
-	if (!IsValidPathAvailableChar(path)) {
+	if (!IsValidPathAvailableChar(sakura::wstring_to_path(path))) {
 		// ワイルドカード指定を除外
 		return false;
 	}
@@ -924,9 +924,9 @@ bool IsFileExists(const WCHAR* path, bool bFileOnly)
 	return false;
 #else
 	std::error_code ec;
-	std::filesystem::path target{ sakura::wstring_view{ path } };
+	auto target = sakura::wstring_to_path(path);	// 文字化けした行のタグジャンプでも例外にしない（第 8 次全面重测 A3）
 	if (const auto& base = CRelativePathBase::Get(); !base.empty() && target.is_relative()) {
-		target = std::filesystem::path{ sakura::wstring_view{ base } } / target;	// 第 93 步：原版のカレントフォルダーの代わり
+		target = sakura::wstring_to_path(base) / target;	// 第 93 步：原版のカレントフォルダーの代わり
 	}
 	const auto status = std::filesystem::status(target, ec);
 	if (ec || !std::filesystem::exists(status)) return false;
@@ -970,7 +970,7 @@ const sakura::wstring& CRelativePathBase::Get()
 */
 bool IsDirectory(LPCWSTR pszPath)
 {
-	if (!IsValidPathAvailableChar(pszPath)) {
+	if (!IsValidPathAvailableChar(sakura::wstring_to_path(pszPath))) {
 		// ワイルドカード指定を除外
 		return false;
 	}
@@ -984,7 +984,7 @@ bool IsDirectory(LPCWSTR pszPath)
 	return false;
 #else
 	std::error_code ec;
-	return std::filesystem::is_directory(std::filesystem::path{ sakura::wstring_view{ pszPath } }, ec);
+	return std::filesystem::is_directory(sakura::wstring_to_path(pszPath), ec);
 #endif
 }
 
@@ -1323,8 +1323,8 @@ int FileMatchScoreSepExt( sakura::wstring_view file1, sakura::wstring_view file2
 	sakura::wstring szFile2;
 	sakura::wstring szFileExt1;
 	sakura::wstring szFileExt2;
-	FileNameSepExt(file1, szFile1, szFileExt1);
-	FileNameSepExt(file2, szFile2, szFileExt2);
+	FileNameSepExt(sakura::wstring_to_path(file1), szFile1, szFileExt1);
+	FileNameSepExt(sakura::wstring_to_path(file2), szFile2, szFileExt2);
 	int score = FileMatchScore(szFile1.c_str(), szFile2.c_str());
 	score += FileMatchScore(szFileExt1.c_str(), szFileExt2.c_str());
 	return score;
@@ -1381,7 +1381,26 @@ int FileMatchScore( const WCHAR *file1, const WCHAR *file2 )
 	return score;
 }
 
-#if defined(_WIN32)	// Mac 版：文字幅の計算（CTextWidthCalc）は描画部分の移植（移植計画のステップ 28）以降
+#if defined(_WIN32)
+using CPathWidthCalc = CTextWidthCalc;
+#else
+// Mac 版：文字の幅を「x」の個数で数える（半角は 1、全角は 2。設定「長いパスの省略表示」の単位と同じ。第 8 次全面测试 C9）
+class CPathWidthCalc
+{
+public:
+	explicit CPathWidthCalc( HDC ) {}
+	int GetTextWidth( const WCHAR* pszText ) const
+	{
+		int nWidth = 0;
+		for( ; *pszText != LCHAR('\0'); ++pszText ){
+			const auto c = static_cast<unsigned int>(*pszText);
+			const bool bHalf = c < 0x2e80 || (0xd800 <= c && c <= 0xdfff) || (0xff61 <= c && c <= 0xffdc);	// サロゲートは 2 つで 2
+			nWidth += bHalf ? 1 : 2;
+		}
+		return nWidth;
+	}
+};
+#endif
 
 /*! 指定幅までに文字列を省略
 	@date 2014.06.12 新規作成 Moca
@@ -1391,7 +1410,7 @@ void GetStrTrancateWidth( WCHAR* dest, int nSize, const WCHAR* path, HDC hDC, in
 	// できるだけ左側から表示
 	// \\server\dir...
 	const auto nPathLen = int(wcslen(path));
-	CTextWidthCalc calc(hDC);
+	CPathWidthCalc calc(hDC);
 	if( calc.GetTextWidth(path) <= nPxWidth ){
 		wcsncpy_s(dest, nSize, path, _TRUNCATE);
 		return;
@@ -1426,7 +1445,7 @@ void GetShortViewPath( WCHAR* dest, int nSize, const WCHAR* path, HDC hDC, int n
 	int nLeft = 0; // 左側固定表示部分
 	int nSkipLevel = 1;
 	const auto nPathLen = int(wcslen(path));
-	CTextWidthCalc calc(hDC);
+	CPathWidthCalc calc(hDC);
 	if( calc.GetTextWidth(path) <= nPxWidth ){
 		// 全部表示可能
 		wcsncpy_s(dest, nSize, path, _TRUNCATE);
@@ -1560,4 +1579,3 @@ void GetShortViewPath( WCHAR* dest, int nSize, const WCHAR* path, HDC hDC, int n
 	}
 	wcsncpy_s(dest, nSize, strTemp.c_str(), _TRUNCATE);
 }
-#endif

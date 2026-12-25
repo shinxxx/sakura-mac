@@ -153,7 +153,7 @@ int CMigemo::migemo_load_all() noexcept
 
 		std::filesystem::path path;
 		if (dictPath.empty()) {
-			path = GetIniFileName().parent_path() / LTEXT("dict");
+			path = GetIniFileName().parent_path() / "dict";
 		} else if (dictPath.is_relative()){
 			path = GetIniFileName().parent_path() / dictPath;
 		} else {
@@ -161,21 +161,21 @@ int CMigemo::migemo_load_all() noexcept
 		}
 
 		// ver1.3 utf8対応
-		if (fexist(path / LTEXT("utf-8") / LTEXT("migemo-dict"))) {
-			path /= LTEXT("utf-8");
+		if (fexist(path / "utf-8" / "migemo-dict")) {
+			path /= "utf-8";
 			m_bUtf8 = true;
-		} else if (fexist(path / LTEXT("cp932") / LTEXT("migemo-dict") )) {
-			path /= LTEXT("cp932");
+		} else if (fexist(path / "cp932" / "migemo-dict" )) {
+			path /= "cp932";
 			m_bUtf8 = false;
 		} else {
 			return 0;
 		}
 
-		_migemo_load(MIGEMO_DICTID_MIGEMO,		path / LTEXT("migemo-dict"));
-		_migemo_load(MIGEMO_DICTID_HAN2ZEN,		path / LTEXT("han2zen.dat"));
-		_migemo_load(MIGEMO_DICTID_HIRA2KATA,	path / LTEXT("hira2kata.dat"));
-		_migemo_load(MIGEMO_DICTID_ROMA2HIRA,	path / LTEXT("roma2hira.dat"));
-		_migemo_load(MIGEMO_DICTID_ZEN2HAN,		path / LTEXT("zen2han.dat"));
+		_migemo_load(MIGEMO_DICTID_MIGEMO,		path / "migemo-dict");
+		_migemo_load(MIGEMO_DICTID_HAN2ZEN,		path / "han2zen.dat");
+		_migemo_load(MIGEMO_DICTID_HIRA2KATA,	path / "hira2kata.dat");
+		_migemo_load(MIGEMO_DICTID_ROMA2HIRA,	path / "roma2hira.dat");
+		_migemo_load(MIGEMO_DICTID_ZEN2HAN,		path / "zen2han.dat");
 
 		// 2011.12.11 Moca 辞書登録後でないとmigemo内臓のものに変更されてしまう
 		if( m_bUtf8 ){

@@ -500,7 +500,8 @@ enum LaunchOptions {
     static let minimumWindowSize = NSSize(width: 200, height: 120)
 
     /// 窓口の位置と大きさ（原版 _GetWindowRectForInit：指定のあるものだけ。位置は画面の左上から）。
-    /// 第 7 次全面重测（S72）：小さすぎて見えない・画面より大きい窓口にはしない
+    /// 第 7 次全面重测（S72）：小さすぎて見えない・画面より大きい窓口にはしない。
+    /// 第 8 次全面测试（C16）：画面の外に出ないように作業領域の中へ戻す（原版 _AdjustInMonitor）
     static func applyWindowFrame(_ window: NSWindow?, options o: CommandLineOptions) {
         guard let window, o.windowSizeX >= 0 || o.windowSizeY >= 0 || o.windowOriginX != nil || o.windowOriginY != nil else { return }
         let screen = (window.screen ?? NSScreen.main)?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -510,6 +511,7 @@ enum LaunchOptions {
         let left = o.windowOriginX.map { CGFloat($0) } ?? frame.minX - screen.minX
         let top = o.windowOriginY.map { CGFloat($0) } ?? screen.maxY - window.frame.maxY
         frame.origin = NSPoint(x: screen.minX + left, y: screen.maxY - top - frame.height)
+        if let work = WindowArrange.nearestWorkArea(to: frame) { frame = WindowArrange.adjustedInWorkArea(frame, work: work) }
         window.setFrame(frame, display: true)
     }
 

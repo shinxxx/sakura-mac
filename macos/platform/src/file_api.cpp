@@ -364,60 +364,24 @@ struct FindHandle {
 	size_t next = 0;
 };
 
-/*!
-	NTFS 比较名字时用的大写（$UpCase 表）。只做常用的部分：ASCII、Latin-1、希腊文、西里尔文、全角英文字母。
-	日文没有大小写，不受影响。
-*/
-WCHAR NtfsUpper(WCHAR c) noexcept
-{
-	if (u'a' <= c && c <= u'z') return WCHAR(c - 0x20);
-	if (c < 0x80) return c;
-	if ((0xE0 <= c && c <= 0xFE && c != 0xF7)) return WCHAR(c - 0x20);
-	if (c == 0xFF) return 0x178;
-	if (0x3B1 <= c && c <= 0x3C9 && c != 0x3C2) return WCHAR(c - 0x20);
-	if (0x430 <= c && c <= 0x44F) return WCHAR(c - 0x20);
-	if (0x450 <= c && c <= 0x45F) return WCHAR(c - 0x50);
-	if (0xFF41 <= c && c <= 0xFF5A) return WCHAR(c - 0x20);
-	return c;
-}
-
 //! NTFS 的目录的顺序：大写以后按 UTF-16 的值比较
 bool NtfsLess(const WCHAR* a, const WCHAR* b) noexcept
 {
 	for (;; ++a, ++b) {
-		const WCHAR ua = NtfsUpper(*a);
-		const WCHAR ub = NtfsUpper(*b);
+		const WCHAR ua = FileNameUpper(*a);
+		const WCHAR ub = FileNameUpper(*b);
 		if (ua != ub) return ua < ub;
 		if (*a == 0) return false;
 	}
 }
 
 //! FindFirstFile 的模式（'*'、'?'，不区分大小写）。与 Windows 相同，"*.*" 是全部，"xxx.*" 也匹配没有扩展名的 "xxx"
+//! （PathMatchSpec 不匹配，所以 Grep 找不到。第 8 次全面测试 C28）
 bool FindPatternMatch(std::u16string_view name, std::u16string_view spec) noexcept
 {
-	if (spec == u"*" || spec == u"*.*") return true;
-	auto match = [](std::u16string_view f, std::u16string_view p) {
-		size_t fi = 0, pi = 0, starP = std::u16string_view::npos, starF = 0;
-		while (fi < f.size()) {
-			if (pi < p.size() && p[pi] == u'*') {
-				starP = ++pi;
-				starF = fi;
-			} else if (pi < p.size() && (p[pi] == u'?' || NtfsUpper(p[pi]) == NtfsUpper(f[fi]))) {
-				++pi;
-				++fi;
-			} else if (starP != std::u16string_view::npos) {
-				pi = starP;
-				fi = ++starF;
-			} else {
-				return false;
-			}
-		}
-		while (pi < p.size() && p[pi] == u'*') ++pi;
-		return pi == p.size();
-	};
-	if (match(name, spec)) return true;
+	if (FileNameMatch(name, spec)) return true;
 	return spec.size() >= 2 && spec.substr(spec.size() - 2) == u".*"
-		&& name.find(u'.') == std::u16string_view::npos && match(name, spec.substr(0, spec.size() - 2));
+		&& name.find(u'.') == std::u16string_view::npos && FileNameMatch(name, spec.substr(0, spec.size() - 2));
 }
 
 //! stat 的结果 → WIN32_FIND_DATAW

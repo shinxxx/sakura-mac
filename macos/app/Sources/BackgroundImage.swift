@@ -9,8 +9,8 @@ import EditorBridge
 /// 第 72 步（差異表 14）：タイプ別設定『ウィンドウ』の背景画像（原版 CEditDoc::SetBackgroundImage・CEditView::DrawBackImage）。
 /// 第 72 步（差異表 15）：起動時のIME（原版 CDocEditor::SetImeMode）。
 extension EditorTextView {
-    /// 読んだ画像（パスごと。ファイルが変わったら更新日時で読み直す）
-    private static var imageCache: [String: (date: Date?, image: NSImage?)] = [:]
+    /// 読んだ画像（パスごと。ファイルが変わったら更新日時で、読めなかったものは新しい許可があったら読み直す）
+    private static var imageCache: [String: (date: Date?, generation: Int, image: NSImage?)] = [:]
 
     /// 背景画像のファイル（相対パスは設定ファイルのフォルダーから。原版 GetInidirOrExedir）
     static func backgroundImageURL(_ setting: String) -> URL? {
@@ -23,10 +23,32 @@ extension EditorTextView {
     static func backgroundImage(_ setting: String) -> NSImage? {
         guard let url = backgroundImageURL(setting) else { return nil }
         let date = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
-        if let cached = imageCache[url.path], cached.date == date { return cached.image }
-        let image = date == nil ? nil : NSImage(contentsOf: url)
-        imageCache[url.path] = (date, image)
+        if let cached = imageCache[url.path], cached.date == date, cached.image != nil || cached.generation == BookmarkStore.generation { return cached.image }
+        // 沙盒：再起動のあとは、選んだときに残した書签（またはフォルダーの許可）で権限を取り戻して読む（第 8 次全面测试 B21）
+        FolderAccess.shared.startAccess(file: url.path)
+        let image = BookmarkStore.settingFiles.withAccess(path: url.path) { (try? Data(contentsOf: url)).flatMap { NSImage(data: $0) } }
+        if let image { useSizeInPixels(image) }
+        imageCache[url.path] = (date, BookmarkStore.generation, image)
         return image
+    }
+
+    /// 第 8 次全面测试（C12）：画像の 1 画素を 1 点で描く（原版は画素の大きさ。解像度（dpi）の情報で大きさを変えない）
+    static func useSizeInPixels(_ image: NSImage) {
+        guard let rep = image.representations.max(by: { $0.pixelsWide * $0.pixelsHigh < $1.pixelsWide * $1.pixelsHigh }),
+              rep.pixelsWide > 0, rep.pixelsHigh > 0, rep.size.width > 0, rep.size.height > 0 else { return }	// PDF などは画素がない
+        image.size = NSSize(width: image.size.width * CGFloat(rep.pixelsWide) / rep.size.width,
+                            height: image.size.height * CGFloat(rep.pixelsHigh) / rep.size.height)
+    }
+
+    /// 第 8 次全面测试（C36）：スクロールに付いて動かない背景画像があれば、スクロールしたら全部描き直す
+    /// （原版 CEditView::ScrollDraw の bBackImgFixed。macOS は描いてある画面をそのまま動かすので、画像も一緒に動いていた）
+    func redrawFixedBackgroundImage() {
+        let origin = visibleRect.origin, old = backgroundScrollOrigin
+        backgroundScrollOrigin = origin
+        guard origin != old, !settings.backgroundImagePath.isEmpty, !isMiniMapRenderer else { return }
+        if (origin.x != old.x && !settings.backgroundImageScrollX) || (origin.y != old.y && !settings.backgroundImageScrollY) {
+            needsDisplay = true
+        }
     }
 
     /// 画像を置く枠（原版 DrawBackImage）。area は文字の領域（画面に見えている部分）、scroll は横・縦のスクロール量（点）

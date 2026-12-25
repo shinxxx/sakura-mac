@@ -89,12 +89,45 @@ enum WindowArrange {
         NSRect(x: visible.minX + rect.minX, y: visible.maxY - rect.minY - rect.height, width: rect.width, height: rect.height)
     }
 
-    /// 並べる窓口（原版 GetOpenedWindowArr：開いた順。最小化・非表示の窓口は除く）
+    /// 並べる窓口（原版 GetOpenedWindowArr：開いた順。最小化・非表示の窓口は除く）。
+    /// 第 8 次全面测试（C35）：macOS のタブは見えているものだけ（同じ窓口なので）、全画面の窓口も除く
     static func arrangeableControllers() -> [EditorWindowController] {
         EditorWindowController.allControllers.filter { controller in
             guard let window = controller.window else { return false }
-            return window.isVisible && !window.isMiniaturized
+            return window.isVisible && !window.isMiniaturized && !window.isFullScreen && !isBackgroundTab(window)
         }
+    }
+
+    /// macOS のタブで、今は見えていないもの
+    static func isBackgroundTab(_ window: NSWindow) -> Bool {
+        guard let tabs = window.tabbedWindows, tabs.count > 1, let selected = window.tabGroup?.selectedWindow else { return false }
+        return selected !== window
+    }
+
+    /// 窓口がいちばん多く掛かっている画面の作業領域。どの画面にも掛かっていなければ、いちばん近い画面（原版 MONITOR_DEFAULTTONEAREST）
+    static func nearestWorkArea(to frame: NSRect,
+                                screens: [(frame: NSRect, visible: NSRect)] = NSScreen.screens.map { ($0.frame, $0.visibleFrame) }) -> NSRect? {
+        func overlap(_ screen: NSRect) -> CGFloat {
+            let part = screen.intersection(frame)
+            return part.isNull ? 0 : part.width * part.height
+        }
+        func distance(_ screen: NSRect) -> CGFloat {
+            hypot(max(screen.minX - frame.midX, 0, frame.midX - screen.maxX), max(screen.minY - frame.midY, 0, frame.midY - screen.maxY))
+        }
+        if let most = screens.max(by: { overlap($0.frame) < overlap($1.frame) }), overlap(most.frame) > 0 { return most.visible }
+        return screens.min { distance($0.frame) < distance($1.frame) }?.visible
+    }
+
+    /// 作業領域の中に収める（原版 CEditWnd::_AdjustInMonitor：右下にはみ出したらずらし、左上にはみ出したら左上に合わせ、大きすぎたら縮める）
+    static func adjustedInWorkArea(_ frame: NSRect, work: NSRect) -> NSRect {
+        var left = frame.minX, right = frame.maxX, top = frame.maxY, bottom = frame.minY	// 画面の座標（上が大きい）
+        if bottom < work.minY { top += work.minY - bottom; bottom = work.minY }
+        if right > work.maxX { left -= right - work.maxX; right = work.maxX }
+        if top > work.maxY { bottom -= top - work.maxY; top = work.maxY }
+        if left < work.minX { right += work.minX - left; left = work.minX }
+        bottom = max(bottom, work.minY)
+        right = min(right, work.maxX)
+        return NSRect(x: left, y: bottom, width: right - left, height: top - bottom)
     }
 
     /// 作業領域（原版 GetMonitorWorkRect：今の窓口のある画面の、Dock・メニューバーを除いた範囲）
@@ -106,6 +139,10 @@ enum WindowArrange {
     static func workArea(at point: NSPoint) -> NSRect {
         NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) }?.visibleFrame ?? workArea(for: nil)
     }
+}
+
+extension NSWindow {
+    var isFullScreen: Bool { styleMask.contains(.fullScreen) }
 }
 
 extension EditorWindowController {
@@ -175,10 +212,11 @@ extension EditorWindowController {
         default: return
         }
         window.level = level
-        // タブまとめ時は全ウィンドウで同期する（原版 2007.05.18 ryoji）。macOS の窓口のタブも同じ
+        // タブまとめ時は全ウィンドウで同期する（原版 2007.05.18 ryoji）。macOS の窓口のタブも同じ。
+        // ほかのグループの窓口はそのまま（原版 IsSameGroup。第 8 次全面测试 C11）
         var others: [NSWindow] = window.tabbedWindows ?? []
-        if TabGroup.isGrouping {
-            others += EditorWindowController.allControllers.compactMap(\.window)
+        if TabGroup.isGrouping, let group = TabGroup.group(of: self) {
+            others += TabGroup.controllers(TabGroup.model.recent(inGroup: group)).compactMap(\.window)
         }
         for other in others where other !== window {
             other.level = level
@@ -198,7 +236,7 @@ extension EditorTextView {
 
     /// 最大化（F_WINMAXIMIZE）・最小化（F_WINMINIMIZE）・元に戻す（F_WINRESTORE）
     @objc func windowSizeCommand(_ sender: Any?) {
-        guard let code = Self.commandCode(of: sender), let controller = arrangeController else { return }
+        guard let code = Self.commandCode(of: sender), let controller = arrangeController, window?.isFullScreen != true else { return }
         switch code {
         case Self.winMaximizeCode: controller.maximizeWindow()
         case Self.winMinimizeCode: controller.minimizeWindow()
@@ -214,6 +252,7 @@ extension EditorTextView {
 
     /// 重ねて表示（F_CASCADE）
     @objc func cascadeWindows(_ sender: Any?) {
+        guard window?.isFullScreen != true else { return }	// 第 8 次全面测试（C35）
         let current = arrangeController
         let controllers = WindowArrange.cascadeOrder(WindowArrange.arrangeableControllers()) { $0 === current }
         guard !controllers.isEmpty else { return }
@@ -233,7 +272,7 @@ extension EditorTextView {
 
     /// 上下に並べて表示（F_TILE_V）・左右に並べて表示（F_TILE_H）
     @objc func tileWindows(_ sender: Any?) {
-        guard let code = Self.commandCode(of: sender) else { return }
+        guard let code = Self.commandCode(of: sender), window?.isFullScreen != true else { return }
         let current = arrangeController
         let controllers = WindowArrange.tileOrder(WindowArrange.arrangeableControllers()) { $0 === current }
         guard !controllers.isEmpty else { return }
@@ -250,7 +289,7 @@ extension EditorTextView {
 
     /// 縦方向に最大化（F_MAXIMIZE_V）・横方向に最大化（F_MAXIMIZE_H）
     @objc func maximizeDirection(_ sender: Any?) {
-        guard let code = Self.commandCode(of: sender), let window else { return }
+        guard let code = Self.commandCode(of: sender), let window, !window.isFullScreen else { return }
         let area = WindowArrange.workArea(for: window)
         let frame = code == Self.maximizeVCode
             ? WindowArrange.maximizeVertically(window.frame, visible: area)
@@ -260,8 +299,9 @@ extension EditorTextView {
 
     /// すべて最小化（F_MINIMIZE_ALL）：見えている編集窓口を全部
     @objc func minimizeAllWindows(_ sender: Any?) {
-        for controller in EditorWindowController.allControllers where controller.window?.isVisible == true {
-            controller.window?.miniaturize(nil)
+        for window in EditorWindowController.allControllers.compactMap(\.window)
+        where window.isVisible && !window.isFullScreen && !WindowArrange.isBackgroundTab(window) {
+            window.miniaturize(nil)
         }
     }
 
@@ -277,7 +317,9 @@ extension EditorTextView {
         let actions: [Selector] = [#selector(windowSizeCommand(_:)), #selector(cascadeWindows(_:)), #selector(tileWindows(_:)),
                                    #selector(maximizeDirection(_:)), #selector(minimizeAllWindows(_:))]
         guard let action = item.action, actions.contains(action) else { return nil }
-        return window != nil
+        guard let window else { return false }
+        // 第 8 次全面测试（C35）：全画面の窓口は大きさを変えられない（並べると画面の半分が黒くなった）。ほかの窓口の最小化はできる
+        return !window.isFullScreen || action == #selector(minimizeAllWindows(_:))
     }
 }
 

@@ -14,7 +14,8 @@ import EditorBridge
 final class SakuraDocumentController: NSDocumentController {
     override func beginOpenPanel(_ openPanel: NSOpenPanel, forTypes inTypes: [String]?,
                                  completionHandler: @escaping (Int) -> Void) {
-        let accessory = FileDialogAccessory(mode: .open, encoding: ECEncodingAutoDetect)
+        let accessory = FileDialogAccessory(mode: .open, encoding: nextOpenPanelEncoding ?? ECEncodingAutoDetect)
+        nextOpenPanelEncoding = nil
         openPanel.accessoryView = accessory.view
         openPanel.isAccessoryViewDisclosed = true
         // 「最近使ったフォルダー」から：そのフォルダーを開いた状態で表示する（第 31 步）
@@ -38,26 +39,29 @@ final class SakuraDocumentController: NSDocumentController {
     /// （原版 CLoadAgent::OnCheckLoad・CEditDoc::IsAcceptLoad。ドロップ・マクロ FileOpen と同じ）。ほかは新しい窓口
     override func openDocument(_ sender: Any?) {
         let origin = currentDocument as? SakuraDocument
+        let viewMode = nextOpenViewMode
+        nextOpenViewMode = false
         beginOpenPanel { [weak self] urls in
             guard let self, let urls else { return }
-            self.openChosenFiles(urls, from: origin)
+            self.openChosenFiles(urls, from: origin, viewMode: viewMode)
         }
     }
 
     /// 単体テスト用：新しい窓口に開く代わりに呼ぶ
     var openInNewWindowHook: ((URL) -> Void)?
 
-    /// 「開く」で選んだファイルを開く。origin は「開く」を選んだときの窓口の文書
-    func openChosenFiles(_ urls: [URL], from origin: SakuraDocument?) {
+    /// 「開く」で選んだファイルを開く。origin は「開く」を選んだときの窓口の文書。viewMode：ビューモードで開く（宏 FileOpen）
+    func openChosenFiles(_ urls: [URL], from origin: SakuraDocument?, viewMode: Bool = false) {
         var reusable = origin
         for url in urls {
             if let document = reusable, documents.contains(document), document.isAcceptLoad,
                self.document(for: SakuraDocument.realFileURL(url)) == nil {
                 reusable = nil
-                document.replace(with: url)
+                document.replace(with: url, viewMode: viewMode)
                 document.showWindows()
                 continue
             }
+            if viewMode { SakuraDocument.requestedViewModes.insert(SakuraDocument.encodingKey(url)) }
             if let hook = openInNewWindowHook { hook(url); continue }
             openDocument(withContentsOf: url, display: true) { [weak self] _, _, error in
                 guard let error else { return }
@@ -76,13 +80,24 @@ final class SakuraDocumentController: NSDocumentController {
             defer { LastWindowCheck.endOpening() }
             completionHandler(document, alreadyOpen, error)
         }
+        // 第 8 次全面测试（C30）：シンボリックリンク・エイリアスは指しているファイルを開く
+        let given = url
+        let url = SakuraDocument.linkTarget(given, parent: NSApp.mainWindow)
+        if url != given {
+            let from = SakuraDocument.encodingKey(given), to = SakuraDocument.encodingKey(url)
+            if let encoding = SakuraDocument.requestedEncodings.removeValue(forKey: from) { SakuraDocument.requestedEncodings[to] = encoding }
+            if SakuraDocument.requestedViewModes.remove(from) != nil { SakuraDocument.requestedViewModes.insert(to) }
+        }
         // 性能第 5 步：いま読み込んでいる途中のファイルは重ねて開かない（読み込み中もほかの窓口を使えるようにしたため）
         if LongOperationProgress.loadingPaths.contains(SakuraDocument.encodingKey(url)) {
+            SakuraDocument.clearRequests(SakuraDocument.encodingKey(url))
             completionHandler(nil, false, CocoaError(.userCancelled))
             return
         }
         // 第 72 步（差異表 26）：大きいファイルの警告（原版 CLoadAgent::OnCheckLoad。既に開いているファイルは聞かない）
         if document(for: url) == nil, !SakuraDocument.confirmOpenLargeFile(url) {
+            // 第 8 次全面测试（C3）：「開く」で指定した文字コードを残さない（次に Finder から開くと、前の指定で文字化けした）
+            SakuraDocument.clearRequests(SakuraDocument.encodingKey(url))
             completionHandler(nil, false, CocoaError(.userCancelled))
             return
         }
@@ -97,7 +112,7 @@ final class SakuraDocumentController: NSDocumentController {
             SakuraDocument.requestedEncodings[key] = EditorEncoding(LaunchOptions.current.charCode)
         }
         super.openDocument(withContentsOf: url, display: displayDocument) { document, alreadyOpen, error in
-            SakuraDocument.requestedEncodings.removeValue(forKey: key)
+            SakuraDocument.clearRequests(key)
             if external {
                 TabGroup.sync()
                 TabGroup.model.newGroupForNextWindow = false
@@ -176,6 +191,9 @@ final class SakuraDocumentController: NSDocumentController {
 
     /// 下一次打开对话框最初显示的文件夹
     var nextOpenPanelDirectory: URL?
+    /// 宏 FileOpen でファイル名が空のとき：次の「開く」で最初に選んである文字コードと、ビューモードで開くか（第 8 次全面测试 C14）
+    var nextOpenPanelEncoding: EditorEncoding?
+    var nextOpenViewMode = false
 
     /// 从历史打开文件：用上次的编码（原版 SLoadInfo(m_szPath, m_nCharCode)），用书签取回沙盒的访问权限
     func openRecentFile(path: String) {

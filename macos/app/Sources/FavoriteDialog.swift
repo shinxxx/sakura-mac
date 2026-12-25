@@ -62,6 +62,10 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
     private(set) var rowIndexes: [Int] = []
     /// 一覧のチェック（履歴の番号 → お気に入り）。種類ごと
     private var favorites: [[Bool]]
+    /// 一覧を作ったときの文字（履歴の番号 → 文字）。種類ごと。
+    /// 第 8 次全面测试（C1）：このパネルはモードレスなので、開いている間にほかのファイルを開くと履歴の番号がずれる。
+    /// チェックを履歴に書くときは番号ではなく文字で探す（前は、お気に入りが別のファイルに移った）
+    private var itemTexts: [[String]]
     /// 種類ごとの表示数（原版 m_nViewCount）と並べ替え（原版 m_aListViewInfo：列、昇順）
     private var viewCounts: [Int]
     private var sorts: [(column: Int, ascending: Bool)]
@@ -87,6 +91,7 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
         page = PropPage(definition: definition)
         histories = (0..<HistoryList.kindCount).compactMap { HistoryKind(rawValue: $0).map(HistoryList.init(kind:)) }
         favorites = Array(repeating: [], count: histories.count)
+        itemTexts = Array(repeating: [], count: histories.count)
         viewCounts = Array(repeating: 0, count: histories.count)
         sorts = Array(repeating: (column: -1, ascending: true), count: histories.count)
         tabs = NSSegmentedControl(labels: histories.map(\.caption), trackingMode: .selectOne, target: nil, action: nil)
@@ -186,6 +191,7 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
         let h = histories[tab]
         viewCounts[tab] = h.viewCount
         favorites[tab] = (0..<h.itemCount).map { h.isFavorite($0) }
+        itemTexts[tab] = (0..<h.itemCount).map { h.itemText($0) }
         guard tab == currentTab else { return }
         rowIndexes = Array(0..<h.itemCount)
         applySort()
@@ -318,12 +324,13 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
     func applyFavorites(_ tab: Int) {
         let h = histories[tab]
         guard h.haveFavorite else { return }
-        for (index, on) in favorites[tab].enumerated() where index < h.itemCount {
-            h.setFavorite(on, at: index)
+        for (text, on) in zip(itemTexts[tab], favorites[tab]) {
+            let index = h.findItem(text)
+            if index >= 0 { h.setFavorite(on, at: index) }
         }
     }
 
-    /// 閉じるとき（原版 GetData：お気に入りを書いて表示数を更新）
+    /// 閉じるとき（原版 GetData：お気に入りを書いて表示数を更新）。App を終わるときも（第 8 次全面测试 C2）
     func getData() {
         for tab in histories.indices where histories[tab].haveFavorite {
             applyFavorites(tab)
@@ -504,18 +511,15 @@ final class FavoriteDialog: NSObject, NSWindowDelegate {
         var changed: [String] = []
         for tab in histories.indices {
             let h = histories[tab]
-            let shown: [String] = tab == currentTab ? rowIndexes.map { h.itemText($0) } : []
-            var same = favorites[tab].count == h.itemCount && viewCounts[tab] == h.viewCount
-            if same && tab == currentTab {
-                // 原版：行の文字の履歴の番号が行の lParam と同じか
-                for (row, text) in shown.enumerated() where h.findItem(text) != rowIndexes[row] {
-                    same = false
-                    break
-                }
-            }
+            // 原版：項目の数・表示する数・それぞれの文字（一覧に出ている文字）が今の履歴と同じか。
+            // 第 8 次全面测试：前は今の履歴どうしを比べていたので、履歴がいっぱいのとき（1 つ増えて 1 つ消える）に気づかなかった
+            let same = viewCounts[tab] == h.viewCount && itemTexts[tab] == (0..<h.itemCount).map { h.itemText($0) }
             if !same {
                 let selected = tab == currentTab ? (list?.selectedRow ?? 0) : 0
+                let text = tab == currentTab && rowIndexes.indices.contains(selected) ? itemTexts[tab][rowIndexes[selected]] : nil
                 setDataOne(tab, select: selected)
+                // 行の番号ではなく、選んでいた項目を選び直す（このあとの「選択項目削除」で別の項目を消さない）
+                if let text, let row = rowIndexes.firstIndex(where: { itemTexts[tab][$0] == text }), row != selected { list?.select(row) }
                 changed.append(h.caption)
             }
         }

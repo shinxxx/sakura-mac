@@ -8,6 +8,8 @@ import EditorBridge
 /// 窓口に一つのもの（原版 CEditWnd が持つ検索・置換・アウトライン・Grep の対話框、文字カウント方法）。
 /// 第 60 步：分割したペインは全部同じものを使う。対話框の相手（view）は作業中のペインに付け替える
 final class EditorWindowShared {
+    /// 窓口。印刷プレビュー中は編集画面が窓から外れていて view.window が nil なので、ここから探す
+    weak var controller: EditorWindowController?
     var selectCountMode = 0
     var findPanel: FindPanelController?
     var replacePanel: ReplacePanelController?
@@ -15,6 +17,32 @@ final class EditorWindowShared {
     var outlineChangingLayout = false
     let grepDialogState = GrepDialogState()
     let grepReplaceDialogState = GrepDialogState()
+
+    /// 窓口と一緒に隠れている対話框（検索・置換・アウトライン）
+    private(set) var panelsHiddenWithWindow: [NSWindow] = []
+
+    /// 開いているモードレスの対話框
+    private var visiblePanels: [NSWindow] {
+        [findPanel?.window, replacePanel?.window, outlinePanel?.window].compactMap { $0 }
+            .filter { $0.isVisible && $0 !== controller?.window }
+    }
+
+    /// 窓口が隠れた（ほかのタブに替えた）・最小化する：対話框も隠す（原版 MYWM_SHOWOWNEDPOPUPS の ShowOwnedPopups。
+    /// 第 8 次全面测试 B17：前は残ったままで、「すべて置換」が見えないファイルを書き換えた）
+    func hidePanelsWithWindow() {
+        let panels = visiblePanels
+        panelsHiddenWithWindow += panels
+        panels.forEach { $0.orderOut(nil) }
+    }
+
+    /// 窓口がまた見えた：一緒に隠した対話框を出す（入力の対象は変えない）。
+    /// 隠れている間に閉じたもの（ほかの窓口でアウトラインの配置を替えたとき等。配置は同期する）は出さない
+    func showPanelsWithWindow() {
+        let panels = panelsHiddenWithWindow
+        panelsHiddenWithWindow = []
+        let used = [findPanel?.window, replacePanel?.window, outlinePanel?.window]
+        for panel in panels where used.contains(where: { $0 === panel }) { panel.orderFront(nil) }
+    }
 }
 
 /// 窓口の分割（计划第 60 步。原版 CSplitterWnd の DoSplit・VSplitOnOff・HSplitOnOff・VHSplitOnOff）。
@@ -53,6 +81,9 @@ struct SplitState: Equatable {
         let from: Int
         let to: Int
     }
+
+    /// 見えているペイン（番号の順。左上・右上・左下・右下）
+    var visiblePanes: [Int] { (0 ..< 4).filter(isVisible) }
 
     /// ペインが見えているか（原版 IsEnablePane）
     func isVisible(_ pane: Int) -> Bool {
@@ -573,10 +604,17 @@ extension EditorWindowController {
         paneArea.miniMap?.refresh(rowsOnly: rowsOnly)
     }
 
+    /// 全部のペインとミニマップを描き直す（原版 CEditWnd::Views_Redraw。行の印だけが変わったとき）
+    func redrawAllPanes() {
+        for (index, pane) in panes.enumerated() where splitState.isVisible(index) { pane.needsDisplay = true }
+        paneArea.miniMap?.refresh()
+    }
+
     /// ペインがスクロールした：同期スクロール（原版 SyncScrollV・SyncScrollH）とミニマップの表示範囲
     func paneDidScroll(_ view: EditorTextView) {
         view.rulerView?.needsDisplay = true	// 第 66 步：ルーラーは本文と一緒に横へスクロールする
         view.dropOverscrollIfNeeded()	// 第 97 步：最後のページより先から限りの中へ戻った
+        view.redrawFixedBackgroundImage()	// 第 8 次全面测试（C36）
         guard let index = panes.firstIndex(where: { $0 === view }) else { return }
         // 隠れたペインのスクロールは同期しない（原版では隠れたペインはスクロールしない）
         if !isSyncingScroll && splitState.isVisible(index) {
@@ -595,6 +633,12 @@ extension EditorWindowController {
             }
         }
         if index == activePaneIndex { paneArea.miniMap?.pageRangeDidChange() }
+    }
+
+    /// ペインの大きさが変わった：ミニマップの表示範囲も変わる（第 8 次全面测试 C21）
+    func paneDidResize(_ view: EditorTextView) {
+        guard activePaneIndex < panes.count, panes[activePaneIndex] === view else { return }
+        paneArea.miniMap?.pageRangeDidChange()
     }
 
     /// 同期スクロール中（相手のスクロールでまた同期しない）

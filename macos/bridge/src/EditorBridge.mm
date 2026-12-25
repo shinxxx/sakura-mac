@@ -430,6 +430,9 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 		NSMutableArray<NSString *> *files = [NSMutableArray array];
 		for (const auto& f : info.colorFiles) [files addObject:ToNSString(f)];
 		_colorFiles = files;
+		NSMutableArray<NSString *> *keywords = [NSMutableArray array];
+		for (const auto& f : info.keywordFiles) [keywords addObject:ToNSString(f)];
+		_keywordFiles = keywords;
 	}
 	return self;
 }
@@ -537,6 +540,31 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	}
 	return self;
 }
+
+@end
+
+@implementation ECTypeFont
+
+- (instancetype)initWithFont:(const core::TypeFont&)f
+{
+	self = [super init];
+	if (self) {
+		_faceName = ToNSString(f.faceName);
+		_pointSize = f.pointSize;
+		_bold = f.bold;
+		_italic = f.italic;
+	}
+	return self;
+}
+
+- (BOOL)isEqual:(id)object
+{
+	if (![object isKindOfClass:[ECTypeFont class]]) return NO;
+	ECTypeFont *other = object;
+	return [_faceName isEqualToString:other.faceName] && _pointSize == other.pointSize && _bold == other.bold && _italic == other.italic;
+}
+
+- (NSUInteger)hash { return _faceName.hash ^ static_cast<NSUInteger>(_pointSize); }
 
 @end
 
@@ -678,6 +706,11 @@ static NSInteger g_commonSettingsGeneration = 0;
 {
 	++g_commonSettingsGeneration;
 	core::Shutdown(save);
+}
+
++ (void)prepareForExitSavingSettings:(BOOL)save
+{
+	core::PrepareForExit(save);
 }
 
 + (BOOL)isStarted
@@ -868,6 +901,11 @@ static NSInteger g_commonSettingsGeneration = 0;
 + (ECTypeSettingFileResult *)exportTypeSetting:(NSInteger)index path:(NSString *)path
 {
 	return [[ECTypeSettingFileResult alloc] initWithResult:core::ExportTypeSetting(static_cast<std::int32_t>(index), ToText(path))];
+}
+
++ (BOOL)typeSettingHasKeywordFiles:(NSInteger)index
+{
+	return core::TypeSettingHasKeywordFiles(static_cast<std::int32_t>(index));
 }
 
 + (NSArray<ECColorItem *> *)colorItems
@@ -1244,6 +1282,7 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 - (BOOL)showTab { return _v.showTab ? YES : NO; }
 - (ECTabMark)tabMark { return static_cast<ECTabMark>(_v.tabMark); }
 - (NSString *)tabString { return ToNSString(_v.tabString); }
+- (BOOL)commaIsSeparator { return _v.commaIsSeparator ? YES : NO; }
 - (BOOL)showSpace { return _v.showSpace ? YES : NO; }
 - (BOOL)showFullWidthSpace { return _v.showFullWidthSpace ? YES : NO; }
 - (BOOL)showEol { return _v.showEol ? YES : NO; }
@@ -2290,8 +2329,35 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 
 static std::atomic<NSInteger> g_documentAliveCount{0};
 
+namespace {
+
+/*!
+	文書。使うたびに、文字の幅をその文書のフォントで測るようにする（第 8 次全面测试 C9：タイプ別フォント。
+	フォントが違う文書が一つのプロセスに混ざるため。もう切り替わっていれば比べるだけ）
+*/
+class DocumentHolder {
+public:
+	DocumentHolder& operator=(std::unique_ptr<core::Document> doc)
+	{
+		m_doc = std::move(doc);
+		return *this;
+	}
+	core::Document* operator->() const
+	{
+		m_doc->UseLayoutFont();
+		return m_doc.get();
+	}
+	core::Document& operator*() const { return *operator->(); }
+	explicit operator bool() const { return m_doc != nullptr; }
+
+private:
+	std::unique_ptr<core::Document> m_doc;
+};
+
+} // namespace
+
 @implementation ECDocument {
-	std::unique_ptr<core::Document> _doc;
+	DocumentHolder _doc;
 }
 
 - (nullable instancetype)init
@@ -2346,6 +2412,12 @@ static std::atomic<NSInteger> g_documentAliveCount{0};
 {
 	if (!FitsInt32(viewTopLine)) return;
 	_doc->AddToRecent(ToCore(caret), static_cast<std::int32_t>(viewTopLine));
+}
+
+- (void)fileMovedToPath:(NSString *)path caret:(ECPosition)caret viewTopLine:(NSInteger)viewTopLine updateHistory:(BOOL)updateHistory
+{
+	if (!FitsInt32(viewTopLine)) return;
+	_doc->FileMoved(ToText(DocumentPath(path)), ToCore(caret), static_cast<std::int32_t>(viewTopLine), updateHistory == YES);
 }
 
 - (ECResult)openFileAtPath:(NSString *)path
@@ -2884,6 +2956,20 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 }
 
 - (void)relayout { _doc->Relayout(); }
+
+- (nullable ECTypeFont *)typeFont
+{
+	const auto font = _doc->GetTypeFont();
+	return font ? [[ECTypeFont alloc] initWithFont:*font] : nil;
+}
+
+- (BOOL)usesTypeFont { return _doc->GetTypeFont().has_value() ? YES : NO; }
+
+- (BOOL)setOwnLayoutFontName:(nullable NSString *)name size:(NSInteger)size
+{
+	if (!FitsInt32(size)) return NO;
+	return _doc->SetOwnLayoutFont(ToText(name), static_cast<std::int32_t>(size)) ? YES : NO;
+}
 - (BOOL)applyTypeSettingChange:(NSInteger)typeIndex { return _doc->ApplyTypeSettingChange(static_cast<std::int32_t>(typeIndex)) ? YES : NO; }
 - (BOOL)applyTypeListChange { return _doc->ApplyTypeListChange() ? YES : NO; }
 - (BOOL)changeTypeTemporarily:(NSInteger)typeIndex { return _doc->ChangeTypeTemporarily(static_cast<std::int32_t>(typeIndex)) ? YES : NO; }
@@ -3851,6 +3937,7 @@ core::PrintSettingField ToCoreField(ECPrintSettingField f)
 - (NSInteger)lineNumberColumns { return _layout->LineNumberColumns(); }
 - (NSInteger)pageCount { return _layout->PageCount(); }
 - (BOOL)isEmpty { return _layout->IsEmpty() ? YES : NO; }
+- (BOOL)isStale { return _layout->IsStale() ? YES : NO; }
 - (ECPrintPage *)pageAt:(NSInteger)page view:(ECExpandParameterView *)view
 {
 	return [[ECPrintPage alloc] initWithPage:_layout->GetPage(ToInt32(page), [view coreView])];

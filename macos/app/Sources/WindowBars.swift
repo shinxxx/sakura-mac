@@ -121,6 +121,20 @@ extension EditorWindowController {
         barObservers.append(center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             self?.windowWillCloseForTabs()
         })
+        // 第 8 次全面测试（C8）：タイトルの書式は前にある窓口と後ろの窓口で違う。最小化しているかも書式に出せる
+        for name in [NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification,
+                     NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
+            barObservers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                self?.captionMayHaveChanged()
+            })
+        }
+        // 第 8 次全面测试（B17）：最小化している間は検索・置換・アウトラインの対話框も隠す（原版 ShowOwnedPopups）
+        barObservers.append(center.addObserver(forName: NSWindow.willMiniaturizeNotification, object: window, queue: .main) { [weak self] _ in
+            self?.textView.windowShared.hidePanelsWithWindow()
+        })
+        barObservers.append(center.addObserver(forName: NSWindow.didDeminiaturizeNotification, object: window, queue: .main) { [weak self] _ in
+            self?.textView.windowShared.showPanelsWithWindow()
+        })
         for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
             barObservers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                 guard let self else { return }
@@ -240,7 +254,10 @@ extension EditorWindowController {
         }
         applyMiniMapSetting()	// 第 60 步：ミニマップ（MiniMap.swift）
         container.arrange()
-        if !initial { TabGroup.settingsChanged() }
+        if !initial {
+            TabGroup.settingsChanged()
+            captionMayHaveChanged(settings: true)	// 第 8 次全面测试（C8）
+        }
         updateWindowBars()
     }
 
@@ -363,8 +380,10 @@ extension EditorWindowController {
         TabGroup.windowWillClose(self)
     }
 
-    /// タブの文字（原版のタブの名前：窓口のタイトルと同じ「ファイル名(更新)」等）
+    /// タブの文字（原版のタブの名前：窓口のタイトルと同じ「ファイル名(更新)」等。第 8 次全面测试 C8：『タブバー』の書式があればそれ。
+    /// 書式の結果が空なら「(無題)」（原版 CTabWnd::GetTabName））
     var tabTitle: String {
-        window?.title ?? ""
+        guard let caption = tabCaption ?? window?.title else { return "" }
+        return caption.isEmpty ? L10n.tr("(無題)", comment: "無題の文書の名前（原版 STR_NO_TITLE1）") : caption
     }
 }

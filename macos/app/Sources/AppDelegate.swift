@@ -89,6 +89,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // 性能第 5 步：読み込み・保存などの途中：取り消せるものは取り消して、終わってからもう一度終了する
         if LongOperationProgress.deferTerminateIfBusy() { return .terminateCancel }
+        // 「閉じる」の保存の確認を取り消したあとの終了では、窓口が閉じても(無題)を残さない
+        for controller in EditorWindowController.allControllers { controller.closingByCommand = false }
         guard EditorCore.isStarted, Ini.common.bool("bExitConfirm"),
               !EditorTextView.openDocuments().isEmpty else { return .terminateNow }
         return EditorTextView.confirmCloseAll(EditorCore.resourceString(34305)) ? .terminateNow : .terminateCancel
@@ -101,12 +103,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // 结束时还开着的文件也登记到「最近使ったファイル」（原版是每个窗口关闭时，第 31 步）
             // 設定をインポートした・初期設定に戻したあと（再起動の前）は履歴も書かない
             if !EditorCore.isSettingsImportPending {
+                FavoriteDialog.current?.getData()	// 第 8 次全面测试（C2）：「履歴の管理」を開いたまま終了しても、チェックを書く
                 for case let document as SakuraDocument in NSDocumentController.shared.documents {
                     document.addToRecent()
                 }
                 BookmarkStore.shared.pruneToRecentFiles()
             }
-            EditorCore.shutdown(savingSettings: UITesting.savesSettings)
+            // 设定只写出，不收拾：macOS 在这之后才关窗口，停靠的アウトライン收起来时正文重新排版、读设定（第 8 次全面重测 A1）
+            EditorCore.prepareForExit(savingSettings: UITesting.savesSettings)
         }
     }
 
@@ -127,12 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func activateWindow(offset: Int) {
         let windows = Self.editorWindows()
-        guard windows.count > 1 else { return }
         // ヘルプなどが手前のときは、いちばん手前の編集の窓口から数える
         let front = NSApp.mainWindow.flatMap { main in windows.first { $0 === main } }
             ?? NSApp.orderedWindows.first { window in windows.contains { $0 === window } }
-        let current = windows.firstIndex { $0 === front } ?? 0
-        let next = (current + offset + windows.count) % windows.count
-        windows[next].makeKeyAndOrderFront(nil)
+        guard let controller = (front ?? windows.first)?.windowController as? EditorWindowController else { return }
+        TabGroup.activateNeighborWindow(of: controller, offset: offset)
     }
 }

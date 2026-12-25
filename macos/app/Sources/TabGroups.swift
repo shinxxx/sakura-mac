@@ -263,6 +263,22 @@ enum TabGroup {
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// 次のウィンドウ（offset 1）・前のウィンドウ（−1）。第 8 次全面测试（B13）：開いた順ではなく原版と同じ順番：
+    /// 分割しているときは先に次の（前の）ペインへ（CSplitterWnd::GetNextPane・GetPrevPane）。その先は同じグループの中を
+    /// タブの順に回り（CControlTray::ActivePrevWindow・ActiveNextWindow）、移った先は最初の（最後の）ペイン（MYWM_SETACTIVEPANE）
+    static func activateNeighborWindow(of controller: EditorWindowController, offset: Int) {
+        let panes = controller.splitState.visiblePanes
+        if let index = panes.firstIndex(of: controller.activePaneIndex), panes.indices.contains(index + offset) {
+            return controller.setActivePane(panes[index + offset], focus: true)
+        }
+        sync()
+        let id = ObjectIdentifier(controller), tabs = model.tabs(inGroupOf: id)
+        guard let index = tabs.firstIndex(of: id), let next = self.controller(tabs[(index + offset + tabs.count) % tabs.count]) else { return }
+        if next !== controller { activate(ObjectIdentifier(next)) }
+        let target = next.splitState.visiblePanes
+        if target.count > 1, let pane = offset > 0 ? target.first : target.last { next.setActivePane(pane, focus: true) }
+    }
+
     /// 第 62 步：タブの右クリック：その窓口を手前にして、その窓口でタブメニュー（カスタムメニュー24）を出す（原版 ExecTabCommand）
     static func showTabMenu(_ id: ObjectIdentifier) {
         guard let controller = controller(id) else { return }
@@ -272,7 +288,6 @@ enum TabGroup {
 
     /// タブの閉じるボタン：その窓口を閉じる（保存の確認は普通に閉じるときと同じ）
     static func close(_ id: ObjectIdentifier) {
-        controller(id)?.closingByCommand = true
         controller(id)?.window?.performClose(nil)
     }
 
@@ -545,14 +560,17 @@ enum TabGroup {
         SequentialCloser.start(controllers, completion: completion)
     }
 
-    /// 窓口をまとめて閉じる。checkConfirm：2 つ以上閉じるときは「すべて閉じる」の確認（共通設定『全般』bCloseAllConfirm）
-    static func requestClose(_ ids: [ObjectIdentifier], checkConfirm: Bool, completion: ((Bool) -> Void)? = nil) {
+    /// 窓口をまとめて閉じる。checkConfirm：2 つ以上閉じるときは「すべて閉じる」の確認（共通設定『全般』bCloseAllConfirm）。
+    /// exiting：グループの最後のタブを閉じても(無題)を残さない（原版 PM_CLOSE_EXIT）
+    static func requestClose(_ ids: [ObjectIdentifier], checkConfirm: Bool, exiting: Bool = false, completion: ((Bool) -> Void)? = nil) {
         let targets = controllers(ids)
         guard !targets.isEmpty else { completion?(true); return }
         if checkConfirm, targets.count > 1, Ini.common.bool("bCloseAllConfirm") {
             guard EditorTextView.confirmCloseAll(EditorCore.resourceString(34656)) else { completion?(false); return }	// STR_ERR_CSHAREDATA19
         }
+        for controller in targets { controller.closingByCommand = !exiting }
         closeControllers(targets) { done in
+            for controller in targets { controller.closingByCommand = false }	// 途中でやめたとき
             refreshAll()
             completion?(done)
         }
@@ -624,15 +642,19 @@ extension EditorTextView {
 
     /// すべて閉じる（F_WIN_CLOSEALL。原版 Command_FILECLOSEALL：自分のグループの窓口を全部。確認あり）
     @objc func winCloseAllCommand(_ sender: Any?) {
-        guard let controller = tabController, let group = TabGroup.group(of: controller) else { return }
-        let ids = TabGroup.model.allByRecent.filter { TabGroup.model.group(of: $0) == group }
-        TabGroup.requestClose(ids, checkConfirm: true)
+        closeOwnGroup(exiting: false)
     }
 
-    /// グループを閉じる（F_GROUPCLOSE。原版 Command_GROUPCLOSE：まとめているときだけ）
+    /// グループを閉じる（F_GROUPCLOSE。原版 Command_GROUPCLOSE：まとめているときだけ。(無題)は残さない）
     @objc func groupCloseCommand(_ sender: Any?) {
         guard TabGroup.isGrouping else { return }
-        winCloseAllCommand(sender)
+        closeOwnGroup(exiting: true)
+    }
+
+    private func closeOwnGroup(exiting: Bool) {
+        guard let controller = tabController, let group = TabGroup.group(of: controller) else { return }
+        let ids = TabGroup.model.allByRecent.filter { TabGroup.model.group(of: $0) == group }
+        TabGroup.requestClose(ids, checkConfirm: true, exiting: exiting)
     }
 
     /// このタブ以外を閉じる（F_TAB_CLOSEOTHER）・左をすべて閉じる（F_TAB_CLOSELEFT）・右をすべて閉じる（F_TAB_CLOSERIGHT）

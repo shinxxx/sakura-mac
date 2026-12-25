@@ -67,6 +67,22 @@ final class PropFlippedView: NSView {
     }
 }
 
+/// ラジオボタンの組の入れ物（見えない）。ボタンのない所のクリックは下の控件に通す
+/// （第 8 次全面测试 B11：組の外接の四角がほかの控件を覆って、クリックできなくなっていた。例：共通設定『バックアップ』の世代数・日付）
+final class PropRadioGroupView: NSView {
+    override var isFlipped: Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
+    }
+}
+
+/// 説明の文字。クリックするものではないので、重なっている控件に通す（第 8 次全面测试 B11：文字のない説明が控件を覆っていた）
+final class PropLabel: NSTextField {
+    override func hitTest(_ point: NSPoint) -> NSView? { isSelectable && !stringValue.isEmpty ? super.hitTest(point) : nil }
+}
+
 // MARK: - 一页
 
 /// 一页（原版 IDD_PROP_* 的对话框）。控件按 ID（IDC_…）找，与原版的 GetDlgItem 相同
@@ -209,7 +225,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 register(button, control)
             case "label":
                 let label = text.contains("\n") || frame.height > Self.points(12)
-                    ? NSTextField(wrappingLabelWithString: text) : NSTextField(labelWithString: text)
+                    ? PropLabel(wrappingLabelWithString: text) : PropLabel(labelWithString: text)
                 label.font = Self.font
                 if control.has("right") { label.alignment = .right }
                 if control.has("center") { label.alignment = .center }
@@ -223,7 +239,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 if !text.isEmpty { labels[text] = label }
                 if let key = control.key { labels[key] = label }	// 英文、中文也能用日文的文字找（第 48 步）
             case "edit":
-                let field = NSTextField(frame: frame)
+                let field = control.has("multiline") ? NSTextField(frame: frame) : SingleLineTextField(frame: frame)
                 field.font = Self.font
                 field.controlSize = .small
                 field.delegate = self
@@ -242,7 +258,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 lastEdit = (control.id, field)
             case "combo" where !control.has("dropdownlist"):
                 // 原版 CBS_DROPDOWN：入力できるコンボボックス（Grep ダイアログの条件・フォルダー 等。第 43 步）
-                let box = NSComboBox(frame: NSRect(x: frame.minX, y: frame.minY - 1, width: frame.width, height: 22))
+                let box = SingleLineComboBox(frame: NSRect(x: frame.minX, y: frame.minY - 1, width: frame.width, height: 22))
                 box.controlSize = .small
                 box.font = Self.font
                 box.completes = false
@@ -344,7 +360,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
 
         for (_, radios) in radioGroups.sorted(by: { $0.key < $1.key }) {
             let union = radios.map { $0.1 }.reduce(radios[0].1) { $0.union($1) }
-            let container = PropFlippedView(frame: union)
+            let container = PropRadioGroupView(frame: union)
             for (button, frame) in radios {
                 button.frame = frame.offsetBy(dx: -union.minX, dy: -union.minY)
                 if !button.title.contains("\n") && button.cell?.wraps != true {	// 文字の幅に（チェックボックスと同じ）
@@ -608,13 +624,28 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
     }
 
     private func isRadio(_ button: NSButton) -> Bool {
-        button.superview is PropFlippedView && button.superview !== view
+        button.superview is PropRadioGroupView
     }
 
     private func uncheckSiblings(of button: NSButton) {
         for case let other as NSButton in button.superview?.subviews ?? [] where other !== button {
             other.state = .off
         }
+    }
+
+    // MARK: Tab キー
+
+    /// Tab で移る順番を模板の順番（原版と同じ）にする。previous の次から始めて、最後の控件を返す
+    /// （隠れている・灰色の控件は AppKit がとばす。ボタン・チェックボックスは macOS の「キーボードナビゲーション」が ON のとき）
+    func linkKeyViews(after previous: NSView) -> NSView {
+        var last = previous
+        for control in definition.controls where control.kind != "group" && control.kind != "label" && control.id != "IDC_STATIC" {
+            guard let target = controls[control.id] else { continue }
+            let next = (target as? NSScrollView)?.documentView ?? target
+            last.nextKeyView = next
+            last = next
+        }
+        return last
     }
 
     // MARK: 原版的 Dlg 函数

@@ -13,6 +13,7 @@
 #include <chrono>
 #include <csignal>
 #include <ctime>
+#include <cwctype>
 #include <string>
 #include <mutex>
 #include <thread>
@@ -25,6 +26,7 @@
 #if defined(__APPLE__)
 #  include <CoreFoundation/CoreFoundation.h>
 #  include <os/log.h>
+#  include <xlocale.h>
 #endif
 
 namespace {
@@ -355,37 +357,46 @@ SIZE_T GlobalSize(HGLOBAL hMem)
 // ---------------------------------------------------------------------------
 // Shlwapi：PathMatchSpecW（第 21 步）
 // ---------------------------------------------------------------------------
-namespace {
-
-WCHAR AsciiLower(WCHAR c) noexcept
+WCHAR FileNameUpper(WCHAR c) noexcept
 {
-	return (u'A' <= c && c <= u'Z') ? WCHAR(c - u'A' + u'a') : c;
+	if (c < 0x80) return u'a' <= c && c <= u'z' ? WCHAR(c - u'a' + u'A') : c;
+	// 制御コード、サロゲート。µ・ı・ſ は Windows では大文字にならない
+	if (c < 0xA0 || c == 0xB5 || c == 0x131 || c == 0x17F || (0xD800 <= c && c <= 0xDFFF)) return c;
+	// towupper() は C ロケールでは ASCII だけなので、Unicode のロケールで変換する（skr_towupper と同じ）
+	static const locale_t locale = [] {
+		locale_t l = ::newlocale(LC_CTYPE_MASK, "en_US.UTF-8", nullptr);
+		return l ? l : ::newlocale(LC_CTYPE_MASK, "C.UTF-8", nullptr);
+	}();
+	return locale ? WCHAR(::towupper_l(wint_t(c), locale)) : c;
 }
 
-//! 一个模式与文件名的通配符匹配（回溯法）
-bool WildcardMatch(const WCHAR* f, const WCHAR* fEnd, const WCHAR* p, const WCHAR* pEnd) noexcept
+// 第 8 次全面测试（C28）：以前「?」一定要有一个字，"xxx.*" 也匹配 "xxx"，大小写只看半角字母，和 Windows 不同
+bool FileNameMatch(std::u16string_view f, std::u16string_view p) noexcept
 {
-	const WCHAR* starP = nullptr;
-	const WCHAR* starF = nullptr;
-	while (f < fEnd) {
-		if (p < pEnd && *p == u'*') {
-			starP = ++p;
-			starF = f;
-		} else if (p < pEnd && (*p == u'?' || AsciiLower(*p) == AsciiLower(*f))) {
-			++p;
-			++f;
-		} else if (starP) {
-			p = starP;
-			f = ++starF;
-		} else {
-			return false;
+	constexpr auto npos = std::u16string_view::npos;
+	size_t i = 0, j = 0;
+	size_t starP = npos, starF = 0;	// 最后一个「*」后面的模式的开头，和它现在从名字的哪里开始比
+	for (;;) {
+		if (i == f.size()) {
+			const auto rest = p.substr(j);
+			if (rest.empty() || rest == u"*" || rest == u"*.*" || rest == u"?" || rest == u"?.*") return true;
+		} else if (j < p.size() && p[j] == u'*') {
+			const auto rest = p.substr(j + 1);
+			if (rest.empty() || rest == u".*") return true;
+			starP = ++j;
+			starF = i;
+			continue;
+		} else if (j < p.size() && (p[j] == u'?' || FileNameUpper(p[j]) == FileNameUpper(f[i]))) {
+			++i;
+			++j;
+			continue;
 		}
+		// 不一致：最后一个「*」多包括一个字，再比（「*」后面还有模式时，至少要剩一个字）
+		if (starP == npos || ++starF >= f.size()) return false;
+		i = starF;
+		j = starP;
 	}
-	while (p < pEnd && *p == u'*') ++p;
-	return p == pEnd;
 }
-
-} // namespace
 
 std::u16string ComposeFileName(std::u16string_view name)
 {
@@ -428,29 +439,13 @@ std::u16string ComposeFileName(std::u16string_view name)
 BOOL PathMatchSpecW(const WCHAR* pszFile, const WCHAR* pszSpec)
 {
 	if (!pszFile || !pszSpec) return FALSE;
+	if (!*pszSpec) return TRUE;	// Windows 相同
 	const std::u16string file = ComposeFileName(pszFile), specs = ComposeFileName(pszSpec);
-	pszFile = file.c_str();
-	pszSpec = specs.c_str();
-	const WCHAR* fEnd = pszFile + wcslen(pszFile);
-	const WCHAR* p = pszSpec;
-	while (*p) {
-		while (*p == u' ') ++p;	// 与 Windows 相同，忽略模式前面的空格
-		const WCHAR* q = p;
-		while (*q && *q != u';') ++q;
-		const WCHAR* e = q;
-		while (p < e && e[-1] == u' ') --e;
-		if (p < e) {
-			const std::u16string_view spec(p, size_t(e - p));
-			if (spec == u"*.*" || spec == u"*") return TRUE;
-			if (WildcardMatch(pszFile, fEnd, p, e)) return TRUE;
-			// "xxx.*" 也匹配没有扩展名的 "xxx"
-			if (spec.size() >= 2 && spec.substr(spec.size() - 2) == u".*"
-				&& std::u16string_view(pszFile).find(u'.') == std::u16string_view::npos
-				&& WildcardMatch(pszFile, fEnd, p, e - 2)) {
-				return TRUE;
-			}
-		}
-		p = *q ? q + 1 : q;
+	for (size_t begin = 0;;) {
+		const size_t end = std::min(specs.find(u';', begin), specs.size());
+		while (begin < end && specs[begin] == u' ') ++begin;	// 模式前面的空格不算（后面的算）
+		if (FileNameMatch(file, std::u16string_view(specs).substr(begin, end - begin))) return TRUE;
+		if (end == specs.size()) return FALSE;
+		begin = end + 1;
 	}
-	return FALSE;
 }

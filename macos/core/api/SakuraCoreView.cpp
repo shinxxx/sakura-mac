@@ -848,7 +848,14 @@ std::int32_t Document::FindDiffMark(std::int32_t line, bool forward, bool search
 Text WindowListLabel(const WindowListEntry& entry, std::int32_t index)
 {
 	EditInfo fi;
-	if (entry.path.size() < _MAX_PATH) fi.m_szPath = entry.path.c_str();
+	if (entry.path.size() < _MAX_PATH) {
+		fi.m_szPath = entry.path.c_str();
+	} else {
+		// 第 8 次全面测试（C15）：EditInfo に入らない長いパス（_MAX_PATH 以上）は「(無題)」にせず、ファイル名（それも長ければ後ろの方）にする
+		Text name = entry.path.substr(entry.path.find_last_of(LCHAR('/')) + 1);
+		if (_MAX_PATH <= name.size()) name = name.substr(name.size() - (_MAX_PATH - 1));
+		fi.m_szPath = name.c_str();
+	}
 	fi.m_bIsModified = entry.modified;
 	fi.m_nCharCode = static_cast<ECodeType>(entry.encoding);
 	fi.m_bIsGrep = entry.grep;
@@ -1159,7 +1166,7 @@ Text Document::ExpandParameter(const Text& source, const ExpandParameterView& vi
 	auto transform = [](const Text& p) {
 		WCHAR szText[1024] = {};
 		CFileNameManager::getInstance()->TransformFileName_MakeCache();
-		CFileNameManager::getInstance()->GetTransformFileNameFast(p.c_str(), szText, 1023, nullptr, false);
+		CFileNameManager::getInstance()->GetTransformFileNameFast(p.c_str(), szText, 1023, nullptr, true);
 		return Text(szText);
 	};
 
@@ -1407,6 +1414,7 @@ std::unique_ptr<PrintLayout> Document::CreatePrintLayout(const PrintSetting& set
 	source.type = &d.typeConfig;
 	source.tabSpace = d.layout.GetTabSpaceKetas();
 	source.tsvMode = d.layout.m_tsvInfo.m_nTsvMode;
+	source.changeCount = &d.changeCount;
 	Impl* impl = m_impl.get();
 	source.activateColors = [impl] { impl->ActivateColors(); };
 	return CreatePrintLayoutMac(source, setting);

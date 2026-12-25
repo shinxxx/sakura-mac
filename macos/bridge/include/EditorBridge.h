@@ -376,6 +376,7 @@ NS_SWIFT_NAME(EditorViewSettings)
 @property (readonly) BOOL showTab;
 @property (readonly) ECTabMark tabMark;
 @property (readonly, copy) NSString *tabString;			//!< 文字指定のときの TAB 表示文字
+@property (readonly) BOOL commaIsSeparator;				//!< CSV モード（カンマを TAB 記号の色で描く）
 @property (readonly) BOOL showSpace;					//!< 半角空白
 @property (readonly) BOOL showFullWidthSpace;			//!< 日本語空白
 @property (readonly) BOOL showEol;						//!< 改行記号
@@ -454,6 +455,18 @@ NS_SWIFT_NAME(EditorCharCodes)
 @property (readonly, copy) NSString *utf16;
 @property (readonly, copy) NSString *utf8;
 @property (readonly, copy) NSString *cesu8;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+//! タイプ別フォント（第 8 次全面测试 C9。core::TypeFont。isEqual は中身で比べる）
+NS_SWIFT_NAME(EditorTypeFont)
+@interface ECTypeFont : NSObject
+//! 設定にある名前（ふつうはファミリー名）
+@property (readonly, copy) NSString *faceName;
+//! 1/10 ポイント
+@property (readonly) NSInteger pointSize;
+@property (readonly) BOOL bold;
+@property (readonly) BOOL italic;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -597,6 +610,7 @@ NS_SWIFT_NAME(EditorTypeSettingFileInfo)
 @property (readonly) NSInteger structureVersion;
 @property (readonly) BOOL versionDiffers;
 @property (readonly, copy) NSArray<NSString *> *colorFiles;
+@property (readonly, copy) NSArray<NSString *> *keywordFiles;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -612,7 +626,7 @@ NS_SWIFT_NAME(EditorTypeSettingImportResult)
 
 /*!
 	核心库的启动和结束、名字的查询。
-	App 启动时调用一次 +startup，结束时调用 +shutdownSavingSettings:。
+	App 启动时调用一次 +startup，结束时调用 +prepareForExitSavingSettings:（单元测试用 +shutdownSavingSettings:）。
 */
 //! DIFF差分表示の結果（sakura::core::Document::DiffResult）
 typedef NS_ENUM(NSInteger, ECDiffResult) {
@@ -708,6 +722,8 @@ NS_SWIFT_NAME(EditorCore)
 + (BOOL)startup;
 //! 结束核心库。save 为 YES 时写出 sakura.ini
 + (void)shutdownSavingSettings:(BOOL)save NS_SWIFT_NAME(shutdown(savingSettings:));
+//! App 要结束时（applicationWillTerminate）：save 为 YES 时写出 sakura.ini，但不收拾设置（之后 macOS 关窗口时还要读）
++ (void)prepareForExitSavingSettings:(BOOL)save NS_SWIFT_NAME(prepareForExit(savingSettings:));
 @property (class, readonly) BOOL isStarted;
 //! 界面的语言（第 48 步）：App 在 +startup 之前按系统的语言设置。核心库的字符串（功能名、消息等）是这个语言，
 //! sakura.ini 的语言与它不同时，设置里的默认文字（タイプ名等）换成这个语言（原版换语言时相同）
@@ -763,6 +779,8 @@ NS_SWIFT_NAME(EditorCore)
 + (ECTypeSettingImportResult *)importTypeSetting:(NSString *)path index:(NSInteger)index addNew:(BOOL)addNew
 	colorType:(NSInteger)colorType colorFile:(NSString *)colorFile NS_SWIFT_NAME(importTypeSetting(_:index:addNew:colorType:colorFile:));
 + (ECTypeSettingFileResult *)exportTypeSetting:(NSInteger)index path:(NSString *)path NS_SWIFT_NAME(exportTypeSetting(_:path:));
+//! エクスポート时旁边也写強調キーワード的文件（*.kwd）吗
++ (BOOL)typeSettingHasKeywordFiles:(NSInteger)index NS_SWIFT_NAME(typeSettingHasKeywordFiles(_:));
 //! 「カラー」页的全部的行（第 40 步）
 @property (class, readonly, copy) NSArray<ECColorItem *> *colorItems;
 //! 強調キーワード的セット名（顺序就是编号）
@@ -1639,6 +1657,8 @@ NS_SWIFT_NAME(PrintLayout)
 @property (readonly) NSInteger lineNumberColumns;
 @property (readonly) NSInteger pageCount;
 @property (readonly) BOOL isEmpty;
+//! 作った後に文書が変わった（作り直す。ページは空になる）
+@property (readonly) BOOL isStale;
 //! ページ（0 から）。$p $P はこの中で入れる
 - (ECPrintPage *)pageAt:(NSInteger)page view:(ECExpandParameterView *)view NS_SWIFT_NAME(page(_:view:));
 - (instancetype)init NS_UNAVAILABLE;
@@ -1724,6 +1744,9 @@ NS_SWIFT_NAME(EditorDocument)
 @property (readonly, nullable) ECRestoredView *restoredView;
 //! 把现在的状态登记到「最近使ったファイル」（原版 CMruListener：保存后、关闭前）。新文件时什么也不做
 - (void)addToRecentWithCaret:(ECPosition)caret viewTopLine:(NSInteger)viewTopLine NS_SWIFT_NAME(addToRecent(caret:viewTopLine:));
+//! 開いているファイルが改名・移動された（core::Document::FileMoved。第 8 次全面测试 C29）
+- (void)fileMovedToPath:(NSString *)path caret:(ECPosition)caret viewTopLine:(NSInteger)viewTopLine updateHistory:(BOOL)updateHistory
+	NS_SWIFT_NAME(fileMoved(to:caret:viewTopLine:updateHistory:));
 //! 用这些设置保存之前的检查（原版 CCodeChecker::OnCheckSave）。不改文档。eol 为 ECEolNone 时不转换换行符
 - (ECSaveCheck *)checkSaveWithEncoding:(ECEncoding)encoding eol:(ECEol)eol NS_SWIFT_NAME(checkSave(encoding:eol:));
 
@@ -1905,6 +1928,12 @@ NS_SWIFT_NAME(EditorDocument)
 - (NSInteger)wrapColumnsForWidth:(NSInteger)width NS_SWIFT_NAME(wrapColumns(forWidth:));
 //! 按现在的字体和设置重新排版
 - (void)relayout;
+//! タイプ別フォント（第 8 次全面测试 C9。タイプ別設定『スクリーン』）。使わないとき nil
+@property (readonly, nullable) ECTypeFont *typeFont;
+//! typeFont が nil でない（安い）
+@property (readonly) BOOL usesTypeFont;
+//! この文書だけの排版のフォント。名前が nil なら共通のフォントに戻す。変わったら YES（その後 -relayout で排版し直す）
+- (BOOL)setOwnLayoutFontName:(nullable NSString *)name size:(NSInteger)size NS_SWIFT_NAME(setOwnLayoutFont(name:size:));
 /*!
 	タイプ別設定的第 typeIndex 个改了（第 40 步，原版 PM_CHANGESETTING_TYPE）：这个文档的类型（或按文件名决定的类型）是它时
 	按文件名重新决定类型、读新的设置、重新排版，返回 YES

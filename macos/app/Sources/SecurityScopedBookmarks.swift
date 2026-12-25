@@ -24,6 +24,9 @@ final class BookmarkStore {
     static let settingFiles = BookmarkStore(fileURL: URL(fileURLWithPath: EditorCore.settingsFilePath)
         .deletingLastPathComponent().appendingPathComponent("setting-file-bookmarks.plist"))
 
+    /// 書签を残した回数（許可がなくて読めなかったものを、許可が増えたら読み直すため）
+    private(set) static var generation = 0
+
     let fileURL: URL
     private var bookmarks: [String: Data]
 
@@ -51,6 +54,7 @@ final class BookmarkStore {
             ?? (try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
         guard let data else { return false }
         bookmarks[url.path] = data
+        Self.generation += 1
         save()
         return true
     }

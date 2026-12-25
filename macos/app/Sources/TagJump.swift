@@ -42,13 +42,16 @@ extension EditorTextView {
 
     /// 検索 > タグジャンプバック（F_TAGJUMPBACK）：ジャンプした元の窓口のジャンプした位置に戻る
     @objc func tagJumpBack(_ sender: Any?) {
-        guard let entry = TagJumpStack.pop(), let view = entry.view, let window = view.window else {
+        guard let entry = TagJumpStack.pop(), let view = entry.view,
+              let window = view.windowShared.controller?.window ?? view.window else {
             NSSound.beep()
             sendStatusMessage(L10n.tr("タグジャンプバックできません", comment: "STR_ERR_TAGJMPBK1"))	// 第 44 步
             return
         }
         window.makeKeyAndOrderFront(nil)
-        view.jumpToTagPosition(line: entry.position.line + 1, column: entry.position.column + 1)
+        // 第 8 次全面测试（C13）：動かすのは、その窓口の今使っているペイン（原版 MYWM_SETCARETPOS → GetActiveView()）
+        let target = view.windowShared.controller?.textView ?? view
+        target.jumpToTagPosition(line: entry.position.line + 1, column: entry.position.column + 1)
     }
 
     /// 開いている文書（単体テストでは差し替える）
@@ -95,10 +98,19 @@ extension EditorTextView {
             return true
         }
         let path = target.path
-        FolderAccess.shared.startAccess(file: path)
+        guard allowTagJump(to: path) else { return true }
         TagJumpStack.push(self, origin)
         openAndJump(path: path, line: line, column: column, close: close)
         return true
+    }
+
+    /// 沙盒：飛び先のファイルを読む許可がなければ、フォルダーの許可を求める（第 8 次全面测试 B22：「アクセス権がありません」になっていた）。
+    /// 許可しなかったら false（飛ばない）
+    func allowTagJump(to path: String) -> Bool {
+        FolderAccess.shared.startAccess(file: path)
+        if FileManager.default.isReadableFile(atPath: path) || FolderAccess.doesNotExist(path) { return true }
+        return FolderAccess.shared.ensureAccess(paths: [(path as NSString).deletingLastPathComponent], parent: window, message: L10n.tr(
+            "「%@」のファイルを開くには、このフォルダーへのアクセスを許可してください。", comment: "タグジャンプで開くファイルのフォルダーの許可"))
     }
 
     /// ファイルを開いて（開いていればその窓口で）行・桁へ移る。close：元の窓口を閉じる（原版 TagJumpSub）

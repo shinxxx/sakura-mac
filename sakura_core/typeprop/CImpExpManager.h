@@ -56,7 +56,7 @@ public:
 	// フルパス名を取得
 	inline sakura::wstring MakeFullPath(sakura::wstring_view sFileName) const
 	{
-		return sakura::path_to_wstring(std::filesystem::path{ GetDllShareData().m_sHistory.m_szIMPORTFOLDER } / sFileName);
+		return sakura::path_to_wstring(static_cast<std::filesystem::path>(GetDllShareData().m_sHistory.m_szIMPORTFOLDER) / sakura::wstring_to_path(sFileName));
 	}
 	// ファイル名を取得
 	inline sakura::wstring GetFileName() const { return m_sOriginName; }
@@ -122,6 +122,8 @@ public:
 	}
 	//! 読んだファイルの設定名、バージョン（確認ダイアログ用）
 	bool GetFileInfoMac( sakura::wstring& sTypeName, sakura::wstring& sVersion, int& nStructureVersion );
+	//! 読んだファイルが使う強調キーワードのファイル名（*.kwd。同じフォルダーにある）
+	std::vector<sakura::wstring> GetKeywordFilesMac();
 #endif
 
 private:

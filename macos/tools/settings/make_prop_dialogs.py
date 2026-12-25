@@ -256,6 +256,10 @@ MISSING_CONTROL_TEXT = {
 }
 JA_LINES = None
 
+# 文字列表の訳を直したもの（ページの題名にも使う）
+with open(os.path.join(ROOT, "macos", "tools", "l10n", "rc_supplement.json"), encoding="utf-8") as _f:
+    SUPPLEMENT = json.load(_f)
+
 # Mac 版で追加した控件（原版の模板にない）。位置は同じページの控件に合わせる（各语言の模板で位置が違う）：
 # (对话框, 控件的 ID, 种类, x を借りる控件, この控件の 2 下に置く, 幅, 高さ, 各语言の文字)
 MAC_EXTRA_CONTROLS = [
@@ -282,13 +286,62 @@ def add_mac_controls(source, dialog, items):
     return items
 
 
+# 原版の語言包の訳で、意味が違うもの（第 8 次全面测试 C18）：(对话框, 日文の文字) → 语言 → 文字。原版のファイルは変えない。
+# 文字列表（STRINGTABLE）の訳は macos/tools/l10n/rc_supplement.json
+TEXT_FIXES = {
+    ("IDD_PROP_GENERAL", "左クリックメニューのショートカットキー(K)"): {"en": "Shortcut Key for the Left-Click Menu"},
+    ("IDD_PROP_GENERAL", "少し滑らかにする(S)"): {"en": "Slightly Smooth"},
+    ("IDD_PROP_GENERAL", "組み合わせてホイール操作した時\nページスクロールする(J)"): {
+        "en": "Scroll by page when the\nwheel is used with(J)", "zh": "和这个键一起转滚轮时\n翻页(J)"},
+    ("IDD_PROP_GENERAL", "組み合わせてホイール操作した時\n横スクロールする(H)"): {
+        "en": "Scroll sideways when the\nwheel is used with(H)", "zh": "和这个键一起转滚轮时\n横向滚动(H)"},
+    ("IDD_PROP_WIN", "グループボタン数(G)"): {"en": "Buttons per Group", "zh": "每组的按钮数(G)"},
+    ("IDD_PROP_TAB", "動作モード"): {"en": "Behavior", "zh": "行为"},
+    ("IDD_PROP_EDIT", "矩形入力で選択範囲を削除する(G)"): {
+        "en": "Typing Deletes the Box Selection(G)", "zh": "框选中打字时删除选中的内容(G)"},
+    ("IDD_PROP_BACKUP", "ファイル名の後ろに前回の保存時の日付・時刻を付加したもの(U)"): {
+        "en": "Append date/time of the previous save to file name", "zh": "在文件名后加上上次保存的日期和时间(T)"},
+    ("IDD_PROP_BACKUP", "リムーバブルメディアのみ(L)"): {"en": "Only for Removable Media", "zh": "仅限可移动介质(M)"},
+    ("IDD_PROP_FORMAT", "引用符(Q)"): {"zh": "引用符(Q)"},
+    ("IDD_PROP_KEYWORD", "整理(O)"): {"en": "Clean Up"},
+    ("IDD_PROFILEMGR", "デフォルト設定にして起動(E)"): {"en": "Set as Default and Start(E)", "zh": "设为默认并启动(E)"},
+    ("IDD_FILEUPDATEQUERY", "以後通知メッセージのみ(M)"): {"en": "Only Notify from Now On", "zh": "以后只显示通知(M)"},
+    ("IDD_FILEUPDATEQUERY", "以後更新を監視しない(N)"): {"en": "Stop Watching This File", "zh": "以后不再监视更新(N)"},
+    ("IDD_GREP", "CP"): {"zh": "代码页(P)"},
+    ("IDD_GREP_REPLACE", "CP"): {"zh": "代码页(P)"},
+    ("IDD_GREP_REPLACE", "サブフォルダーも検索(S)"): {"en": "Include subfolders"},
+    ("IDD_FUNCLIST", "空行を無視する(B)"): {"en": "Ignore Blank Lines", "zh": "忽略空行(B)"},
+    ("IDD_PRINTSETTING", "段数 (C)"): {"en": "Columns"},
+    ("IDD_PRINTSETTING", "改行ぶら下げ"): {"zh": "换行符悬挂"},
+    ("IDD_PRINTSETTING", "句読点ぶら下げ"): {"zh": "标点悬挂"},
+    ("IDD_PRINTSETTING", "縦方向の行数："): {"en": "Lines per page :", "zh": "每页行数:"},
+    ("IDD_PROP_SCREEN", "改行ぶら下げ(^)"): {"zh": "换行符悬挂(^)"},
+    ("IDD_PROP_SCREEN", "句読点ぶら下げ(\\)"): {"zh": "标点悬挂(\\)"},
+    ("IDD_PROP_SCREEN", "ぶら下げを隠す(-)"): {"en": "Hide the hanging part(-)", "zh": "隐藏悬挂的部分(-)"},
+    ("IDD_PROP_SCREEN", "禁則処理"): {"en": "Line Breaking Rules"},
+    ("IDD_PROP_COLOR", "ブロック型(F)"): {"zh": "块注释1(F)"},
+    ("IDD_PROP_COLOR", "ブロック型(A)"): {"zh": "块注释2(A)"},
+    ("IDD_PROP_COLOR", "行型(M)"): {"zh": "行注释1(M)"},
+    ("IDD_PROP_COLOR", "行型(E)"): {"zh": "行注释2(E)"},
+    ("IDD_PROP_COLOR", "行型(G)"): {"zh": "行注释3(G)"},
+    ("IDD_PROP_WINDOW", "折り返し単位(R)"): {"zh": "折行单位(R)"},
+    ("IDD_PROP_WINDOW", "改行単位(W)"): {"zh": "换行单位(W)"},
+}
+used_fixes = set()
+
+
 def add_keys(source, dialog, items):
     """IDC_STATIC 的标签在 App 里按文字找（PropPage.label、setEnabled）：英文、中文的加上日文的文字 "key"。
-    控件的顺序与日文相同（ID 的顺序在 LocalizationTests 里确认）"""
+    控件的顺序与日文相同（ID 的顺序在 LocalizationTests 里确认）。原版の訳が間違っている所はここで直す（TEXT_FIXES）"""
     if source == "sakura_core/sakura_rc.rc":
         return items
     _, ja_items = controls(read_rc(), dialog)
     for c, j in zip(items, ja_items):
+        fix = TEXT_FIXES.get((dialog, j.get("text")), {})
+        if fix:
+            used_fixes.add((dialog, j["text"]))
+        if SOURCE_LANG[source] in fix:
+            c["text"] = fix[SOURCE_LANG[source]]
         if c["id"] == "IDC_STATIC" and j["id"] == "IDC_STATIC" and j.get("text") and j.get("text") != c.get("text"):
             c["key"] = j["text"]
     return items
@@ -337,6 +390,7 @@ def strings(lines):
 
 def write(lines, pages_def, dialog_names, out, source="sakura_core/sakura_rc.rc"):
     table = strings(lines)
+    table.update({k: v for k, v in SUPPLEMENT.get(SOURCE_LANG.get(source, "ja"), {}).items() if k in table})
     pages = []
     for name, dialog, _ in pages_def:
         size, items = controls(lines, dialog, SOURCE_LANG.get(source, "ja"))
@@ -372,6 +426,9 @@ def main():
         write(lines, [], EDIT_SUPPORT_DIALOGS, os.path.join(out_dir, "EditSupportDialogs.json"), source)
         write(lines, [], FILE_SAFETY_DIALOGS, os.path.join(out_dir, "FileSafetyDialogs.json"), source)
         write(lines, [], PRINT_DIALOGS, os.path.join(out_dir, "PrintDialogs.json"), source)
+    left = set(TEXT_FIXES) - used_fixes
+    if left:
+        raise SystemExit(f"TEXT_FIXES の日文が見つからない: {sorted(left)}")
 
 
 if __name__ == "__main__":

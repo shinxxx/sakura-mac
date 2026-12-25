@@ -2177,9 +2177,10 @@ final class SakuraMacUITests: XCTestCase {
         let indexField = helpWindow.descendants(matching: .any).matching(identifier: "HelpIndexField").firstMatch	// NSSearchField
         XCTAssertTrue(indexField.waitForExistence(timeout: 5), "キーワードのタブ")
         indexField.click()
-        indexField.typeText("grep置\r")
+        // 英字だけで探す（日本語を typeText で打つと ⌥ を押したままの 16 進入力になり、ほかの App のショートカットが動くことがある）
+        indexField.typeText("power\r")
         helpWindow.buttons["HelpIndexDisplay"].click()
-        XCTAssertTrue(helpPageShows("Grep置換"), "キーワードのページ")
+        XCTAssertTrue(helpPageShows("PowerShell"), "キーワードのページ")
         keepScreenshot(helpWindow, "step49-help-index")
 
         // 検索のタブ
@@ -2187,17 +2188,17 @@ final class SakuraMacUITests: XCTestCase {
         let searchField = helpWindow.descendants(matching: .any).matching(identifier: "HelpSearchField").firstMatch
         XCTAssertTrue(searchField.waitForExistence(timeout: 5), "検索のタブ")
         searchField.click()
-        searchField.typeText("タグジャンプ\r")
+        searchField.typeText("ctags\r")
         let results = helpWindow.descendants(matching: .any).matching(identifier: "HelpSearchResults").firstMatch
         XCTAssertTrue(results.waitForExistence(timeout: 5))
         XCTAssertTrue(waitFor { results.tableRows.count > 0 || results.outlineRows.count > 0 }, "検索の結果")
         helpWindow.buttons["HelpSearchDisplay"].click()
-        XCTAssertTrue(helpPageShows("タグジャンプ"), "検索のページ")
+        XCTAssertTrue(helpPageShows("ctags"), "検索のページ")
         keepScreenshot(helpWindow, "step49-help-search")
 
         // 戻る・ホーム、非表示
         helpWindow.buttons["HelpBack"].click()
-        XCTAssertTrue(helpPageShows("Grep置換"), "戻る")
+        XCTAssertTrue(helpPageShows("PowerShell"), "戻る")
         helpWindow.buttons["HelpHome"].click()
         XCTAssertTrue(helpPageShows("サクラエディタ"), "ホーム")
         helpWindow.buttons["HelpHide"].click()
@@ -3366,9 +3367,13 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(editors().exists)
         tabMenu("グループ化")
 
-        // すべて閉じる：最後の窓口も閉じる。最後の窓口を閉じると App も終わる（applicationShouldTerminateAfterLastWindowClosed）
+        // すべて閉じる：まとめて表示の最後のタブの後には (無題) が残る（第 8 次全面重測 B7。原版 CEditWnd::OnClose）。
+        // グループを閉じる：残さないので、最後の窓口が閉じて App も終わる（applicationShouldTerminateAfterLastWindowClosed）
         clickMenu(app, ["ウィンドウ", "すべて閉じる"])
-        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "すべて閉じる：窓口が全部閉じて App が終わる")
+        XCTAssertFalse(app.wait(for: .notRunning, timeout: 2), "すべて閉じる：(無題) が残る")
+        XCTAssertTrue(waitFor { self.visibleEditors == 1 }, "すべて閉じる：\(visibleEditors)")
+        clickMenu(app, ["ファイル", "グループを閉じる"])
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "グループを閉じる：窓口が全部閉じて App が終わる")
     }
 
     // MARK: - 第 62 步：右クリックメニュー・カスタムメニュー・タブメニュー

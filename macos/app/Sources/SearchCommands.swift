@@ -132,6 +132,8 @@ extension EditorTextView {
         if view.hasSelection && !Self.same(view.selection.from, view.selection.to) {
             let anchor = Self.same(view.caret, view.selection.from) ? view.selection.to : view.selection.from
             setSelection(from: anchor, to: view.caret)
+            // 第 8 次全面测试（B18）：⇧ で広げるときの起点は見つけた文字の始め（原版 SetSelectArea の m_sSelectBgn）
+            selectionBase = EditorRange(from: view.selection.from, to: view.selection.from)
             searchState.zeroMatch = nil
             // 第 70 步（差異表 9）：改行の後で終わる一致（正規表現の \n 等）の終わりは、原版では次の行の先頭ではなく
             // 同じ行の改行の後（LogicToLayout(行, 改行込みの長さ)）。マクロの GetSelectLineTo・GetSelectColumnTo 用
@@ -616,6 +618,8 @@ extension EditorTextView {
             let roundTrip = document.layoutPosition(of: anchor)
             selectionAnchor = anchor
             if roundTrip.line != anchorL.line || roundTrip.x != anchorL.x { selectionAnchorLayout = anchorL }
+            let from = atFrom ? document.logicPosition(of: v.selectFrom) : anchor
+            selectionBase = EditorRange(from: from, to: from)	// 原版 SetSelectArea（B18）
             if v.selectFrom.line == v.selectTo.line && v.selectFrom.x == v.selectTo.x {
                 // 幅 0 の一致も選択中（原版 SetSelectArea で始点＝終点。マクロの IsTextSelected は 1）
                 searchState.zeroMatch = caret

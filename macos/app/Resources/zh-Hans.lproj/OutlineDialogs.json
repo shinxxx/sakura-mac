@@ -11,7 +11,7 @@
   {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [180, 255, 50, 14], "text": "帮助(H)"},
   {"id": "IDC_CHECK_bAutoCloseDlgFuncList", "kind": "check", "frame": [5, 271, 79, 10], "text": "自动关闭对话框(D)"},
   {"id": "IDC_CHECK_bFunclistSetFocusOnJump", "kind": "check", "frame": [86, 271, 70, 10], "text": "切换焦点(F)"},
-  {"id": "IDC_CHECK_bMarkUpBlankLineEnable", "kind": "check", "frame": [160, 271, 76, 10], "text": "标记空行(B)"},
+  {"id": "IDC_CHECK_bMarkUpBlankLineEnable", "kind": "check", "frame": [160, 271, 76, 10], "text": "忽略空行(B)"},
   {"id": "IDC_STATIC_nSortType", "kind": "label", "frame": [3, 5, 28, 8], "text": "排序方式(S)"},
   {"id": "IDC_BUTTON_SETTING", "kind": "button", "frame": [3, 3, 45, 14], "text": "设置(O)"},
   {"id": "IDC_COMBO_nSortType", "kind": "combo", "frame": [34, 3, 94, 65], "flags": ["dropdownlist"]}

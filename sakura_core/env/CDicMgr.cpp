@@ -71,10 +71,13 @@ BOOL CDicMgr::Search(
 	WCHAR	szLine[LINEREADBUFSIZE];
 	for(int line=1 ; in; line++ ){	// 2006.04.10 fon
 		//1行読み込み
-		{
+		try{
 			sakura::wstring tmp = in.ReadLineW();
 			wcsncpy_s(szLine, std::size(szLine),tmp.c_str(), _TRUNCATE);
 			// auto_strlcpy(szLine,tmp.c_str(), int(std::size(szLine)));
+		}
+		catch( const CError_TextEncoding& ){
+			continue;	// 文字に変えられない行は飛ばす（第 8 次全面重测 A2：例外を捕まえる所がなく落ちていた）
 		}
 
 		pszWork = wcsstr( szLine, pszDelimit );
@@ -140,7 +143,12 @@ int CDicMgr::HokanSearch(
 	nKeyLen = (int)wcslen( pszKey );
 	sakura::wstring szLine;
 	while( in ){
-		szLine = in.ReadLineW();
+		try{
+			szLine = in.ReadLineW();
+		}
+		catch( const CError_TextEncoding& ){
+			continue;	// 文字に変えられない行は飛ばす（第 8 次全面重测 A2）
+		}
 		if( nKeyLen > (int)szLine.length() ){
 			continue;
 		}

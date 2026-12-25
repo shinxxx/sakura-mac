@@ -48,6 +48,13 @@
 #include <filesystem>
 #include <numeric>
 
+#if !defined(_WIN32)	// Mac 版: Grep置換で、元のファイルの属性を残す
+#include <copyfile.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 #define UICHECK_INTERVAL_MILLISEC 100	// UI確認の時間間隔
 #define ADDTAIL_INTERVAL_MILLISEC 50	// 結果出力の時間間隔
 #define UIFILENAME_INTERVAL_MILLISEC 15	// Cancelダイアログのファイル名表示更新間隔
@@ -651,7 +658,7 @@ static bool AllFoldersExist( const std::vector<sakura::wstring>& vPaths )
 {
 	return std::ranges::all_of( vPaths, []( const sakura::wstring& path ) {
 		std::error_code ec;
-		return std::filesystem::is_directory( path, ec );
+		return std::filesystem::is_directory( sakura::wstring_to_path(path), ec );
 	} );
 }
 
@@ -2143,6 +2150,20 @@ public:
 	}
 	void Close()
 	{
+#if !defined(_WIN32)
+		if( nHitCount && out ){
+			// 書き切れなかった(ディスクの空きがないなど)ときは、元のファイルに触らずにやめる(.skrnew はデストラクタで消す)
+			if( 0 != ::fflush( out->GetFp() ) || 0 != ::ferror( out->GetFp() ) ){
+				throw CError_WriteFileOpen();
+			}
+			out->Close();
+			delete out;
+			out = nullptr;
+			if( WriteBack() ){
+				::DeleteFile( name.c_str() );
+			}
+		}
+#else
 		if( nHitCount && out ){
 			out->Close();
 			delete out;
@@ -2176,6 +2197,7 @@ public:
 			}
 		}
 		return;
+#endif
 	}
 	~CWriteData()
 	{
@@ -2187,6 +2209,78 @@ public:
 		}
 	}
 private:
+#if !defined(_WIN32)
+	/*!
+		Mac 版(第 8 次全面重测 C20)：書き出したファイル(.skrnew)の中身を、元のファイルに書き戻す
+
+		原版は元のファイルを消して(.skrold に変えて)から .skrnew の名前を変える。Mac でそうすると、実行の許可、
+		自分だけが読める許可、Finder のタグ、作成日などがなくなり、シンボリックリンクはふつうのファイルになる。
+		ふつうの保存と同じように、元のファイルそのものに書く。
+
+		@retval true	.skrnew はもう要らない(書き戻した、または元のファイルに触らずにやめた)
+		@retval false	書いている途中で失敗した(置換した結果は .skrnew にだけある)
+	*/
+	bool WriteBack()
+	{
+		const auto appendError = [this]( int nMessageId, LPCWSTR pszPath ){
+			memMessage.AppendString( LS(nMessageId) );
+			memMessage.AppendStringF( LTEXT("[%s]\r\n"), pszPath );
+		};
+		const std::string target = sakura::u16::to_utf8( fileName );
+		const std::string source = sakura::u16::to_utf8( name.c_str() );
+		const sakura::wstring oldFile = sakura::wstring( fileName ) + LTEXT(".skrold");
+
+		// 元のファイルに書けるか、先に確かめる
+		int fdOut = ::open( target.c_str(), O_WRONLY | O_CLOEXEC );
+		if( fdOut < 0 && EACCES == errno && bOldSave ){
+			// 原版は、バックアップを作るときは読み取り専用のファイルも置換する(名前を変えるだけなので)
+			struct stat st {};
+			if( 0 == ::stat( target.c_str(), &st ) && 0 == ::chmod( target.c_str(), (st.st_mode & 07777) | S_IWUSR ) ){
+				fdOut = ::open( target.c_str(), O_WRONLY | O_CLOEXEC );
+				::chmod( target.c_str(), st.st_mode & 07777 );
+			}
+		}
+		if( fdOut < 0 ){
+			if( bOldSave ){
+				appendError( STR_GREP_REP_ERR_REPLACE, oldFile.c_str() );
+			}else{
+				appendError( STR_GREP_REP_ERR_DELETE, fileName );
+			}
+			return true;
+		}
+		if( bOldSave ){
+			if( fexist( oldFile.c_str() ) && FALSE == ::DeleteFile( oldFile.c_str() ) ){
+				appendError( STR_GREP_REP_ERR_DELETE, oldFile.c_str() );
+				::close( fdOut );
+				return true;
+			}
+			// シンボリックリンクは、リンクではなくリンクの先の中身を残す(COPYFILE_CLONE はリンクそのものを写す)
+			char szReal[PATH_MAX];
+			const char* const pszFrom = ::realpath( target.c_str(), szReal ) ? szReal : target.c_str();
+			if( 0 != ::copyfile( pszFrom, sakura::u16::to_utf8( oldFile.c_str() ).c_str(), nullptr, COPYFILE_CLONE ) ){
+				appendError( STR_GREP_REP_ERR_REPLACE, oldFile.c_str() );
+				::close( fdOut );
+				return true;
+			}
+		}
+		const int fdIn = ::open( source.c_str(), O_RDONLY | O_CLOEXEC );
+		struct stat stIn {};
+		bool bWritten = 0 <= fdIn && 0 == ::fstat( fdIn, &stIn )
+			&& 0 == ::fcopyfile( fdIn, fdOut, nullptr, COPYFILE_DATA )
+			&& 0 == ::ftruncate( fdOut, stIn.st_size );
+		if( 0 <= fdIn ){
+			::close( fdIn );
+		}
+		if( 0 != ::close( fdOut ) ){
+			bWritten = false;
+		}
+		if( !bWritten ){
+			appendError( STR_GREP_REP_ERR_REPLACE, fileName );
+		}
+		return bWritten;
+	}
+#endif
+
 	int& nHitCount;
 	LPCWSTR fileName;
 	sakura::wstring name;
@@ -2373,7 +2467,15 @@ int CGrepAgent::DoGrepReplaceFile(
 		CNativeW str(LS(STR_GREP_ERR_FILEWRITE));
 		str.Replace(LTEXT("%s"), file.c_str());
 		cmemMessage.AppendNativeData( str );
-	} // 例外処理終わり
+	}
+#if !defined(_WIN32)
+	catch( const CError_FileWrite& ){	// Mac 版: 書いている途中で失敗した(ディスクの空きがないなど)。元のファイルはそのまま
+		CNativeW str(LS(STR_GREP_ERR_FILEWRITE));
+		str.Replace(LTEXT("%s"), (sakura::wstring(pszFullPath) + LTEXT(".skrnew")).c_str());
+		cmemMessage.AppendNativeData( str );
+	}
+#endif
+	// 例外処理終わり
 
 	return nHitCount;
 }

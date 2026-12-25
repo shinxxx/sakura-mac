@@ -133,14 +133,22 @@ extension SakuraDocument {
     /// 確認の後で変わっていたら、もう一度確認してから閉じる（打った文字を黙って捨てない）
     func closeAndOpenChosen(_ urls: [URL], confirmed: UInt) {
         guard let first = urls.first else { return }
-        let open = { [weak self] in
-            self?.replace(with: first)
+        let open = { [self] in
+            // 第 8 次全面测试（C4）：「開く」のダイアログが出ている間にこの窓口が閉じられていたら、全部を新しい窓口に開く
+            // （前は閉じた文書に読み込んで、画面には何も出なかった）
+            let closed = windowControllers.isEmpty
+            if !closed { replace(with: first) }
             // 他のファイルは新規ウィンドウ
-            for url in urls.dropFirst() {
-                NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
-            }
+            for url in closed ? urls : Array(urls.dropFirst()) { Self.openInNewWindow(url) }
         }
-        if editor.changeCount == confirmed { open() } else { confirmClose(then: open) }
+        if windowControllers.isEmpty || editor.changeCount == confirmed { open() } else { confirmClose(then: open) }
+    }
+
+    /// 新しい窓口に開く（単体テストで差し替える）
+    static var openInNewWindow: (URL) -> Void = { url in
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+            if let error, (error as? CocoaError)?.code != .userCancelled { NSApp.presentError(error) }
+        }
     }
 
     /// 第 65 步：同じ窓口にファイルを読めるか（原版 CEditDoc::IsAcceptLoad：未変更・無題・Grep でもアウトプットでもない）
@@ -150,11 +158,13 @@ extension SakuraDocument {
 
     /// 第 65 步：宏 FileOpen で同じ窓口に読む（原版 CDocFileOperation::FileLoad → DoLoadFlow）。
     /// 前回と違う文字コードなら問い合わせる（原版 CMruListener::OnBeforeLoad。replace(with:) の中）
-    func macroLoad(_ url: URL, charset: Int) {
+    func macroLoad(_ url: URL, charset: Int, viewMode: Bool = false) {
+        // エイリアスは先に、指しているファイルに替える：replace(with:) が見るのは、そのファイルの文字コードの指定
+        let url = Self.linkTarget(url, parent: editorWindowController?.window)
         if charset != Int(ECEncodingAutoDetect) && EditorCore.isValidEncoding(charset) {
             Self.requestedEncodings[Self.encodingKey(url)] = charset
         }
-        replace(with: url)
+        replace(with: url, viewMode: viewMode)
     }
 
     /// 保存的确认（原版 CEditDoc::OnFileClose）之后执行 then。取消时什么也不做
@@ -227,6 +237,7 @@ extension SakuraDocument {
         grepKey = ""
         editor.unwritable = false	// 第 7 次全面重测（S7）：原版 CDocLocker（ファイルがない）
         fileURL = nil
+        refreshFilePresenter()
         loadedInPlaceURL = nil
         fileModificationDate = nil
         fileSafety.watchUpdate = .query	// 第 46 步（原版 CEditDoc::InitDoc）
@@ -251,20 +262,57 @@ extension SakuraDocument {
         return URL(fileURLWithPath: String(cString: resolved))
     }
 
+    /// 開くファイル：シンボリックリンクとエイリアスは、指しているファイル（原版 ResolvePath → ResolveShortcutLink：CEditWnd::OnDropFiles・
+    /// CCommandLine）。第 8 次全面测试 C30：シンボリックリンクは「…のファイルを開けません」、エイリアスは中身の文字化けが出ていた。
+    /// 指している先を読む許可がなければ（沙盒）、そのフォルダーの許可を求める。切れたリンクはそのまま返す（開くときに AppKit が知らせる）
+    static func linkTarget(_ url: URL, parent: NSWindow? = nil) -> URL {
+        guard url.isFileURL else { return url }
+        var target = URL(fileURLWithPath: url.path)
+        for _ in 0 ..< 16 {
+            guard let values = try? target.resourceValues(forKeys: [.isSymbolicLinkKey, .isAliasFileKey]) else { break }
+            var next: URL?
+            if values.isSymbolicLink == true {
+                next = realFileURL(target)
+            } else if values.isAliasFile == true {
+                next = try? URL(resolvingAliasFileAt: target, options: [.withoutUI, .withoutMounting])
+            }
+            guard let next, next.path != target.path else { break }
+            target = URL(fileURLWithPath: next.path)
+        }
+        guard target.path != url.path else { return url }
+        FolderAccess.shared.startAccess(file: target.path)
+        if !FileManager.default.isReadableFile(atPath: target.path), !FolderAccess.doesNotExist(target.path) {
+            _ = FolderAccess.shared.ensureAccess(paths: [target.deletingLastPathComponent().path], parent: parent, message: L10n.tr(
+                "「%@」のファイルを開くには、このフォルダーへのアクセスを許可してください。", comment: "タグジャンプで開くファイルのフォルダーの許可"))
+        }
+        return target
+    }
+
+    /// NSDocument の読み込み・保存を通さずに fileURL を変えたあと、「ファイルが改名・移動された」の知らせが新しいファイルについて来るように
+    /// 登録し直す（macOS は登録したときの場所だけを見張る。第 8 次全面测试 C37：空の窓口に読んだファイルを Finder で改名すると、
+    /// 保存のときに「場所を判断できません」と出て、ファイルが 2 つになった）
+    private func refreshFilePresenter() {
+        guard NSFileCoordinator.filePresenters.contains(where: { $0 === self }) else { return }
+        NSFileCoordinator.removeFilePresenter(self)
+        NSFileCoordinator.addFilePresenter(self)
+    }
+
     /// 这个窗口换成 url 的文件（閉じて開く）。已经在别的窗口打开时显示那个窗口，这个窗口留下无题（原版相同）
-    func replace(with url: URL) {
-        // シンボリックリンク（/var → /private/var 等）を解決した実体のパスにする（NSDocumentController が開くときと同じ）
-        let url = Self.realFileURL(url)
+    func replace(with url: URL, viewMode: Bool = false) {
+        // シンボリックリンク（/var → /private/var 等）を解決した実体のパスにする（NSDocumentController が開くときと同じ）。
+        // エイリアスは指しているファイル（第 8 次全面测试 C30）
+        let url = Self.realFileURL(Self.linkTarget(url, parent: editorWindowController?.window))
+        let key = Self.encodingKey(url)
+        // 指定された文字コードは、開かずに戻るときも残さない（第 8 次全面测试 C3）
+        let encoding = Self.requestedEncodings.removeValue(forKey: key) ?? ECEncodingAutoDetect
         // 性能第 5 步：别的窗口正在读这个文件（大文件读的期间别的窗口照常可用）：不重复打开（SakuraDocumentController.openDocument 相同）
-        if LongOperationProgress.loadingPaths.contains(Self.encodingKey(url)) { return }
+        if LongOperationProgress.loadingPaths.contains(key) { return }
         if NSDocumentController.shared.document(for: url) == nil, !Self.confirmOpenLargeFile(url) { return }	// 第 72 步（差異表 26）
         resetToUntitled()
         if let other = NSDocumentController.shared.document(for: url) {
             other.showWindows()
             return
         }
-        let key = Self.encodingKey(url)
-        let encoding = Self.requestedEncodings.removeValue(forKey: key) ?? ECEncodingAutoDetect
         let path = url.path
         // 性能第 5 步：大文件有进度、可以取消（取消了就留着空的无题文档）
         let result = editor.withProgress(progress(url.lastPathComponent, cancellable: true)) {
@@ -283,7 +331,9 @@ extension SakuraDocument {
             return
         }
         fileURL = url
+        refreshFilePresenter()
         loadedInPlaceURL = url
+        if viewMode { editor.viewMode = true }	// 第 8 次全面测试（C14）：宏 FileOpen の 3 つ目（原版 SLoadInfo::bViewMode）
         editor.unwritable = Self.isUnwritable(path)	// 第 7 次全面重测（S7）：タイトルの「(上書き禁止)」（原版 CDocLocker::CheckWritable）
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
         fileSafety.storeFileTime(url)	// 第 46 步：更新の監視
@@ -325,15 +375,28 @@ extension SakuraDocument {
 
     /// 保存して閉じる（F_FILESAVECLOSE）：保存が不要なら単に閉じる。無題は「名前を付けて保存」してから閉じる
     @objc func saveAndClose(_ sender: Any?) {
+        if grepRunner != nil {
+            closeByCommand()	// 第 8 次全面测试（C5）：「閉じる」と同じ「Grepの処理中です。」（前は黙って閉じた）
+            return
+        }
         if !editor.isModified && !editor.isEncodingChanged && !canSaveInPlace {
-            close()
+            closeByCommand()
             return
         }
         save(withDelegate: self, didSave: #selector(SakuraDocument.document(_:didSaveForClose:contextInfo:)), contextInfo: nil)
     }
 
     @objc private func document(_ document: NSDocument, didSaveForClose didSave: Bool, contextInfo: UnsafeMutableRawPointer?) {
-        if didSave { close() }
+        if didSave { closeByCommand() }
+    }
+
+    /// まとめて表示の最後のタブなら(無題)を残す（原版 Command_WINCLOSE）。「閉じる」と同じ確認（canClose）を通る
+    private func closeByCommand() {
+        confirmClose { [weak self] in
+            guard let self else { return }
+            self.editorWindowController?.closingByCommand = true
+            self.close()
+        }
     }
 
     // MARK: - 菜单

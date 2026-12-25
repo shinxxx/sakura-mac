@@ -62,6 +62,13 @@ public:
 	bool ReadProfile(const std::optional<std::filesystem::path>& optProfilePath = std::nullopt) noexcept;
 	bool WriteProfile(const std::optional<std::filesystem::path>& optProfilePath = std::nullopt, const std::optional<sakura::wstring>& optComment = std::nullopt);
 
+	//! WCHAR のパス（Mac 版：path への変換で例外を投げない）
+	bool ReadProfile(const WCHAR* profilePath) noexcept { return ReadProfile(std::optional<std::filesystem::path>{ sakura::wstring_to_path(profilePath) }); }
+	bool WriteProfile(const WCHAR* profilePath, const std::optional<sakura::wstring>& optComment = std::nullopt)
+	{
+		return WriteProfile(std::optional<std::filesystem::path>{ sakura::wstring_to_path(profilePath) }, optComment);
+	}
+
 	bool GetProfileData(
 		sakura::wstring_view	sectionName,
 		sakura::wstring_view	entryKey,

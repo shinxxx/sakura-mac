@@ -24,13 +24,18 @@ extension EditorTextView: NSDraggingSource {
         return !Self.less(position, selection.from) && Self.less(position, selection.to)
     }
 
+    /// ここを押したら選択範囲のドラッグになるか（マウスカーソルの形も同じ決まり）
+    func canDragSelection(from point: NSPoint) -> Bool {
+        Self.usesTextDragSource && selection != nil && !isBoxSelection &&
+            point.x >= textAreaLeft - charWidth &&	// 原版：行選択エリア（行番号）からは普通の選択
+            isInsideSelection(position(at: point))
+    }
+
     /// マウスを押したとき：選択範囲の中ならドラッグの準備（離したら選択をやめてそこへキャレット）
     func beginTextDragIfNeeded(_ event: NSEvent) -> Bool {
         let point = convert(event.locationInWindow, from: nil)
-        guard event.clickCount == 1, Self.usesTextDragSource, selection != nil, !isBoxSelection,
-              event.modifierFlags.intersection([.shift, .option, .command]).isEmpty,
-              point.x >= textOriginX - charWidth,	// 原版：行選択エリア（行番号）からは普通の選択
-              isInsideSelection(position(at: point)) else { return false }
+        guard event.clickCount == 1, event.modifierFlags.intersection([.shift, .option, .command]).isEmpty,
+              canDragSelection(from: point) else { return false }
         window?.makeFirstResponder(self)
         pendingTextDrag = point
         return true
@@ -46,7 +51,9 @@ extension EditorTextView: NSDraggingSource {
         let item = NSDraggingItem(pasteboardWriter: document.text(in: selection) as NSString)
         let rows = rowAndIndex(of: selection.from).row...rowAndIndex(of: selection.to).row
         let top = lineTop(rows.lowerBound)
-        let frame = NSRect(x: textOriginX, y: top, width: max(1, visibleRect.maxX - textOriginX), height: lineHeight * CGFloat(rows.count))
+        let whole = NSRect(x: textAreaLeft, y: top, width: max(1, visibleRect.maxX - textAreaLeft), height: lineHeight * CGFloat(rows.count))
+        // 第 8 次全面测试（A8）：絵は見えている所だけ（全部描くと 1000 行で約 210 MB。行数の分だけメモリーを使っていた）
+        let frame = Self.dragImageFrame(whole, visible: visibleRect, around: point, lineHeight: lineHeight)
         item.setDraggingFrame(frame, contents: dragImage(frame))
         Self.startDrag(self, item, event)
         return true
@@ -62,6 +69,12 @@ extension EditorTextView: NSDraggingSource {
         mouseTracking = false
         selectionAnchor = nil
         return true
+    }
+
+    /// ドラッグの絵にする範囲：選択範囲のうち見えている所（押した所は見えているので、ふつうは空にならない）
+    static func dragImageFrame(_ whole: NSRect, visible: NSRect, around point: NSPoint, lineHeight: CGFloat) -> NSRect {
+        let shown = whole.intersection(visible)
+        return shown.width >= 1 && shown.height >= 1 ? shown : NSRect(x: point.x, y: point.y, width: 1, height: max(1, lineHeight))
     }
 
     private func dragImage(_ frame: NSRect) -> NSImage {

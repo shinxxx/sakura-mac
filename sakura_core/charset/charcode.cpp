@@ -363,6 +363,14 @@ namespace WCODE {
 			if( fMode==CWM_FONT_EDIT ){ m_eLastEditCacheMode = cmode; }
 			WCODE::s_MultiFont = pcache->GetMultiFont();
 		}
+#if !defined(_WIN32)
+		//! Mac 版：一つのプロセスでフォントの違う文書を扱うので、文書のほうが持っているキャッシュを使う
+		void SelectObject( CCharWidthCache& cache )
+		{
+			pcache = &cache;
+			WCODE::s_MultiFont = pcache->GetMultiFont();
+		}
+#endif
 		[[nodiscard]] CCharWidthCache* GetCache(){ return pcache; }
 	private:
 		std::array<CCharWidthCache, 3> m_localcache;
@@ -414,6 +422,13 @@ void SelectCharWidthCache( ECharWidthFontMode fMode, ECharWidthCacheMode cMode  
 
 	WCODE::selector.Select( fMode, cMode );
 }
+
+#if !defined(_WIN32)
+void SelectCharWidthCacheMac( CCharWidthCache& cache )
+{
+	WCODE::selector.SelectObject( cache );
+}
+#endif
 
 [[nodiscard]] CCharWidthCache& GetCharWidthCache()
 {
