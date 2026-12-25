@@ -883,3 +883,42 @@ TEST_F(MacRetest8Test, TypeIsDecidedAgainWhenAMovedFileIsSaved)
 	EXPECT_NE(text, cpp->GetFileInfo().typeIndex);
 	EXPECT_EQ(cpp->GetFileInfo().typeIndex, doc->GetFileInfo().typeIndex);
 }
+
+// ---------------------------------------------------------------------------
+// A4：印刷プレビューを開いたまま文書が変わる
+// ---------------------------------------------------------------------------
+
+// 印刷用の排版は文書の行を指しているので、文書が変わったら使わない（なくなった行を読まない）。作り直せばまた使える
+TEST_F(MacRetest8Test, PrintLayoutIsNotUsedAfterTheDocumentChanged)
+{
+	Text text;
+	for (int i = 0; i < 300; ++i) text += u"line\n";
+	auto doc = New(text);
+	auto layout = doc->CreatePrintLayout(GetPrintSetting(0));
+	ASSERT_TRUE(layout);
+	const ExpandParameterView view;
+	const int pages = layout->PageCount();
+	ASSERT_LT(2, pages);
+	EXPECT_FALSE(layout->IsStale());
+	EXPECT_FALSE(layout->GetPage(pages - 1, view).runs.empty());
+
+	ASSERT_EQ(Result::Ok, doc->Delete(Range{ P(0, 0), P(299, 0) }));
+	EXPECT_TRUE(layout->IsStale());
+	for (int i = 0; i < pages; ++i) EXPECT_TRUE(layout->GetPage(i, view).runs.empty()) << i;
+	layout = doc->CreatePrintLayout(GetPrintSetting(0));
+	ASSERT_TRUE(layout);
+	EXPECT_FALSE(layout->IsStale());
+	EXPECT_EQ(1, layout->PageCount());
+	EXPECT_FALSE(layout->GetPage(0, view).runs.empty());
+
+	// 元に戻す・読み直す・消すだけでも同じ
+	ASSERT_EQ(Result::Ok, doc->Undo());
+	EXPECT_TRUE(layout->IsStale());
+	EXPECT_TRUE(layout->GetPage(0, view).runs.empty());
+	layout = doc->CreatePrintLayout(GetPrintSetting(0));
+	EXPECT_EQ(pages, layout->PageCount());
+	const auto path = File("reload.txt", "1\n2\n");
+	ASSERT_EQ(Result::Ok, doc->Open(path.u16string()));
+	EXPECT_TRUE(layout->IsStale());
+	EXPECT_TRUE(layout->GetPage(pages - 1, view).runs.empty());
+}
