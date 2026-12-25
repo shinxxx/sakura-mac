@@ -86,3 +86,4 @@ testU75_CloseEveryDialog
 testU75b_CloseEveryDialog
 testU75c_CloseRest
 testU77_HorizontalScrollerPage
+testU78_WindowAfterDrag

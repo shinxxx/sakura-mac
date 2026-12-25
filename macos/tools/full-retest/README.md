@@ -59,7 +59,7 @@ mkdir -p /tmp/s8ro && echo readme > /tmp/s8ro/readme.txt && hdiutil create -ov -
 - `fix6.swift`：补测（关于窗口、备份的许可面板、卡顿对照组、ファイル 菜单后半、「閉じる」类）。
 - `suspects7.swift`：第 7 次的可疑清单（S 编号）的实测，testT01〜testT36。改好的 bug 也用它确认。
 - `helpers8.swift`：第 8 次加的共用函数（捏合・中键的命令、按控件编号改设定、画面的像素比较）。
-- `suspects8.swift`（分组 `suspects8`）：第 8 次的可疑清单（S101〜S283）的实测，testU01〜testU77（带 b 的是改了方法重测的）。
+- `suspects8.swift`（分组 `suspects8`）：第 8 次的可疑清单（S101〜S283）的实测，testU01〜testU78（带 b 的是改了方法重测的）。
 - `pinch8.swift`（分组 `pinch`）：捏合放大和其他功能的配合，testZ01〜testZ12。
 - `effect8.swift`（分组 `effect`）：以前没有真正改过的设定，从设定画面改、核对存住、再看是不是真的起作用，testE01〜testE14。
 - `../unit/*.swift`：不用鼠标键盘的测量（App 单元测试）。编译时临时放进 `app/Tests`，编完删掉。跑法 `--tests SakuraMacTests/Round8ProbeTests`，结果在 `unit.tsv`。不想占用鼠标键盘时用 `probes/host.sh`（见下）。

@@ -84,8 +84,15 @@ extension R6UITests {
         func take() -> [Img8] { (0..<3).compactMap { _ in usleep(330_000); return img8(e) } }
         let a = take(); action(); let b = take()
         var best: (count: Int, box: CGRect) = (Int.max, .zero)
-        for x in a { for y in b { let d = diff8(x, y); if d.count < best.count { best = d } } }
+        for x in a { for y in b { let d = diff8(x, y); if d.count < best.count { best = d; Self.before8 = x } } }
         return best
+    }
+    /// changed8 で比べた、前のほうの絵（差があったときに残す）
+    static var before8: Img8?
+    func keepBefore8(_ name: String) {
+        guard let i = Self.before8, i.w > 0, var px = Optional(i.px) else { return }
+        let cg = px.withUnsafeMutableBytes { raw in CGContext(data: raw.baseAddress, width: i.w, height: i.h, bitsPerComponent: 8, bytesPerRow: i.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage() }
+        if let cg { try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: Self.shotDir.appendingPathComponent(name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: " ", with: "_") + "-前.png")) }
     }
     /// 强制全部重画（看有没有残影）：再描画
     func redraw8() { _ = menu(["ウィンドウ", "再描画"]); usleep(400_000) }

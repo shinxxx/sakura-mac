@@ -1602,6 +1602,26 @@ extension R6UITests {
         app.terminate()
     }
 
+    // MARK: - U78 タイトルバーをドラッグして動かした窓口（U05 で、動かした窓口の層が 1 になっていた）
+
+    /// マウスで動かしたあとも普通の窓口のまま：ほかの窓口を前に出せる（「常に手前に表示」になっていない）
+    func testU78_WindowAfterDrag() {
+        area = "u78-拖动过的窗口"
+        let a = write("u78a.txt", Data("A\n".utf8)), b = write("u78b.txt", Data("B\n".utf8))
+        /// 前から順に、層と位置（この App の大きい窓口だけ）
+        func all() -> [(layer: Int, frame: CGRect)] { cgWindows().filter { $0.frame.height > 200 && $0.frame.width > 300 }.map { ($0.layer, $0.frame) } }
+        func text(_ l: [(layer: Int, frame: CGRect)]) -> String { l.map { "層\($0.layer) \(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))x\(Int($0.frame.height))" }.joined(separator: " ／ ") }
+        for (name, args) in [("タブバーなし", [String]()), ("タブバーあり・別のグループ", ["-SakuraUITestingSettings", Self.tabs8])] {
+            launch(args, newHome: true); _ = openViaPanel(a); _ = openViaPanel(b); sleep(1)
+            if !args.isEmpty { _ = menu(["ウィンドウ", "タブの操作", "新規グループ"]); sleep(1) }
+            let l0 = all(); apart8("u78b.txt"); let l1 = all(); sleep(3); let l2 = all()
+            front8("u78a.txt"); sleep(1); let l3 = all(), fa = documentWindow("u78a.txt").frame
+            let front = l3.first.map { abs($0.frame.minX - fa.minX) < 2 && abs($0.frame.minY - fa.minY) < 2 } ?? false
+            rec("\(name)：B の窓口を動かしてから A を前に出す", "A がいちばん前。動かした B の層も 0 のまま", "動かす前=\(text(l0)) 直後=\(text(l1)) 3 秒後=\(text(l2)) A を前に出したあと=\(text(l3)) A の位置=\(Int(fa.minX)),\(Int(fa.minY))", front && l3.allSatisfy { $0.layer == 0 }, shot: true)
+            app.terminate()
+        }
+    }
+
     /// 画面の文字を一度に読む（一つずつ読むと、その間に消えた文字のところでテストが止まる）
     func texts8(_ e: XCUIElement) -> [String] {
         func walk(_ s: XCUIElementSnapshot) -> [String] { (s.elementType == .staticText ? [s.value as? String].compactMap { $0 } : []) + s.children.flatMap(walk) }
@@ -1619,9 +1639,11 @@ extension R6UITests {
         let inc = outside8("u59inc/inc.h", "#define X 1\n"), main = outside8("u59inc/main.c", "#include \"inc.h\"\nint main(void) { return X; }\n")
         app = x; _ = editor.waitForExistence(timeout: 15); editor.click()
         let allow = app.buttons.matching(NSPredicate(format: "title == '許可' OR label == '許可'")).firstMatch
-        func front(_ name: String, down: Int) { let e = documentWindow(name).textViews["editor"].firstMatch; e.click(); app.typeKey(.upArrow, modifierFlags: .command); for _ in 0..<down { app.typeKey(.downArrow, modifierFlags: []) }; usleep(300_000) }
+        /// 新しい窓口は同じ場所に開いて重なるので、「ウィンドウ」メニューで前に出す
+        func front(_ name: String, down: Int) { front8(name); app.typeKey(.upArrow, modifierFlags: .command); for _ in 0..<down { app.typeKey(.downArrow, modifierFlags: []) }; usleep(300_000) }
         /// F12 → 请求允许时按「許可」→ 没跳过去时再按一次 F12
-        func jump(_ item: String, from name: String, line: Int, to target: String) {
+        func jump(_ item: String, from name: String, line: Int, to target: String, row: Int) {
+            if titles.contains(where: { $0.contains(target) }) { front8(target); app.typeKey("w", modifierFlags: .command); sleep(1) }	// 前の回に開いたものは閉じてから
             front(name, down: line); app.typeKey(.F12, modifierFlags: []); sleep(3)
             let first = titles.contains { $0.contains(target) }, asked = allow.exists
             let ask = asked ? texts8(app).filter { $0.contains("許可") } : []
@@ -1629,12 +1651,12 @@ extension R6UITests {
             if asked { allow.click(); sleep(3) } else { _ = clickButton(["OK"]); usleep(400_000) }
             let after = titles.contains { $0.contains(target) }; var again = after, m2 = ""
             if !after { front(name, down: line); app.typeKey(.F12, modifierFlags: []); sleep(3); again = titles.contains { $0.contains(target) }; m2 = allow.exists ? "又请求允许" : (message() ?? "没有"); _ = shot("u59-\(target)-\(line)-2"); if allow.exists { esc() } else { _ = clickButton(["OK"]) }; usleep(400_000) }
-            rec("S269 沙盒版：\(item)で F12", "打开 \(target)。没有权限时像 Grep 那样请用户允许那个文件夹，允许以后马上打开", "按 F12 后打开了=\(first) 请求允许=\(asked)\(ask.map { "「\($0)」" }.joined()) 提示「\(m1)」 允许以后打开了=\(after) 再按一次 F12 打开了=\(again)（\(m2)） 窗口 \(titles.map { String($0.prefix(24)) })", first || after, shot: true)
+            rec("S269 沙盒版：\(item)で F12", "打开 \(target)，光标在第 \(row) 行。没有权限时像 Grep 那样请用户允许那个文件夹，允许以后马上打开", "按 F12 后打开了=\(first) 请求允许=\(asked)\(ask.map { "「\($0)」" }.joined()) 提示「\(m1)」 允许以后打开了=\(after) 再按一次 F12 打开了=\(again)（\(m2)） 窗口 \(titles.map { String($0.prefix(24)) }) 光标=\(rowCol)", (first || after) && rc.0 == row, shot: true)
         }
         let op = openViaPanel(log); sleep(1); rec("打开 log.txt", "打开", "\(op)", op)
-        jump("パス(3): の行", from: "log.txt", line: 0, to: "target.c"); jump("パス:2: の行", from: "log.txt", line: 1, to: "target.c")
+        jump("パス(3): の行", from: "log.txt", line: 0, to: "target.c", row: 3); jump("パス:2: の行", from: "log.txt", line: 1, to: "target.c", row: 2)
         let om = openViaPanel(main); sleep(1); rec("打开 main.c", "打开", "\(om) \(inc.lastPathComponent)", om)
-        jump("#include \"inc.h\" の行", from: "main.c", line: 0, to: "inc.h")
+        jump("#include \"inc.h\" の行", from: "main.c", line: 0, to: "inc.h", row: 1)
         app.terminate()
     }
 
@@ -1690,16 +1712,18 @@ extension R6UITests {
                 let t = d.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String }.filter { !$0.isEmpty && $0 != "Sakura Note" }.joined(separator: " / "); d.buttons["OK"].firstMatch.click(); usleep(600_000); return t.replacingOccurrences(of: dir.path, with: "…") } }
             return "没有"
         }
+        /// 強調キーワードのあるタイプ別設定は、隣の .kwd も読み書きするので、アプリがフォルダーの許可を求める（B20・B21）：「許可」を押す
+        func allow8() { let b = app.buttons.matching(NSPredicate(format: "title == '許可' OR label == '許可'")).firstMatch; if b.waitForExistence(timeout: 2) { b.click(); sleep(2) } }
         func export(_ b: XCUIElement, _ stem: String) -> (def: String, made: [String], msg: String) {
             let before = files(); guard b.exists else { return ("", [], "没有按钮") }; b.click(); guard let p = panel() else { return ("", [], "没有面板") }
             let nf = p.textFields["saveAsNameTextField"].firstMatch; _ = nf.waitForExistence(timeout: 3); let def = nf.value as? String ?? "?"
-            go(p, dir.path); nf.click(); nf.typeKey("a", modifierFlags: .command); nf.typeText(stem); _ = shot("u61-panel-\(stem)"); app.typeKey(.return, modifierFlags: []); sleep(2)
+            go(p, dir.path); nf.click(); nf.typeKey("a", modifierFlags: .command); nf.typeText(stem); _ = shot("u61-panel-\(stem)"); app.typeKey(.return, modifierFlags: []); sleep(2); allow8()
             _ = shot("u61-\(stem)"); let m = alert8(); if p.exists { app.typeKey(.escape, modifierFlags: []); usleep(500_000) }; return (def, files().subtracting(before).sorted(), m)
         }
         func importBack(_ b: XCUIElement, _ name: String) -> (can: Bool, msg: String) {
             b.click(); guard let p = panel() else { return (false, "没有面板") }
             go(p, dir.appendingPathComponent(name).path); let ok = p.buttons["OKButton"].firstMatch, can = ok.exists && ok.isEnabled
-            if can { ok.click() } else { app.typeKey(.escape, modifierFlags: []) }; sleep(2)
+            if can { ok.click() } else { app.typeKey(.escape, modifierFlags: []) }; sleep(2); allow8()
             let c = dlgEl("TypeAscertainDialog"); if c.exists { _ = shot("u61-インポート確認"); c.buttons["OK"].firstMatch.click(); sleep(1) }
             return (can, alert8())
         }
@@ -1715,7 +1739,7 @@ extension R6UITests {
             }
             for row in [0, 2] {
                 _ = menu(["設定", "タイプ別設定一覧..."]); sleep(1); let d = dlgEl("TypeListDialog"), r = d.tables["IDC_LIST_TYPES_table"].firstMatch.tableRows.element(boundBy: row); if r.exists { r.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).click(); usleep(400_000) }
-                let e = export(d.buttons["IDC_BUTTON_EXPORT"].firstMatch, "r\(n)type\(row)"); var ok = e.made.contains { $0.hasPrefix("r\(n)type") } && !bad(e.msg) && (row == 0 || e.made.contains { $0.hasSuffix(".kwd") }), back = ""
+                let e = export(d.buttons["IDC_BUTTON_EXPORT"].firstMatch, "r\(n)type\(row)"); var ok = e.made.contains { $0.hasPrefix("r\(n)type") } && !bad(e.msg) && (row == 0 || files().contains { $0.hasSuffix("C++.kwd") }), back = ""	// 2 回目の .kwd は 1 回目のものに上書きする（新しくできたファイルには出ない）
                 if n == 2, let f = e.made.first(where: { $0.hasPrefix("r\(n)type") }) { let i = importBack(d.buttons["IDC_BUTTON_IMPORT"].firstMatch, f); ok = ok && i.can && !bad(i.msg); back = " 读回来：能选=\(i.can) 提示「\(i.msg)」" }
                 rec("\(head)：タイプ別設定一覧 \(row == 0 ? "基本" : "C/C++") のエクスポート", "写出 .ini\(row == 0 ? "" : "，和用到的关键字的 .kwd")。面板里的名字：原版把「/」换成全角的「／」", "面板里的名字=「\(e.def)」 写出的文件=\(e.made) 提示「\(e.msg)」\(back)", ok); esc(); usleep(600_000)
             }

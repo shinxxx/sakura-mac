@@ -6,6 +6,8 @@
 #   bundle.sh run <release|debug|asan|tsan> [クラス|クラス/テスト …]   動かす（全部で 15〜60 分）。記録は macos/app/build/probes/bundle-<版>.log
 #       環境変数 RELRUN_DARK=1：全部を暗い外観で。MTC=1：Main Thread Checker（別スレッドで画面の部品に触っていないか）
 #       RELRUN_PARTS=4：4 つに分けて同時に（速いが、UI テストの間は使わない）
+#   1 つで何分も続くテスト（RowRedrawTests・MiniMapRedrawTests・回数の多いランダムのテスト）は、UI テストの間は使わない：
+#       その間イベントに答えないので、XCUITest がクリックのたびに 60 秒待つ（2026-12-25 に実際にあった）
 #
 # HOME・一時フォルダーは専用のもの、クリップボードも専用のもの。ユーザーの設定・クリップボードには触らない。
 # TSan 版は終わるときに abort することがある（テストの失敗ではない。記録の「WARNING: ThreadSanitizer」を見る）。
