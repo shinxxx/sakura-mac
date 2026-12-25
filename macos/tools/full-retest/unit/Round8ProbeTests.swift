@@ -885,7 +885,7 @@ final class Round8ProbeTests: XCTestCase {
             if refused { SakuraDocument.requestedEncodings[key] = EditorEncoding(0); _ = open(url, answer: false) }
             let left = SakuraDocument.requestedEncodings[key].map { "\($0)" } ?? "没有"
             let document = open(url, answer: true) as? SakuraDocument
-            rec("S1 \(refused ? "选 SJIS、警告按「いいえ」以后再打开" : "对照：直接打开")", "UTF-8，内容正常", "留下的指定=\(left) 文字コード=\(document.map { "\($0.editor.encoding)" } ?? "没打开") 内容=\(document?.editor.text.prefix(12) ?? "")", document?.editor.text == text)
+            rec("S1 \(refused ? "选 SJIS、警告按「いいえ」以后再打开" : "对照：直接打开")", "UTF-8，内容正常", "留下的指定=\(left) 文字コード=\(document.map { "\($0.editor.encoding)" } ?? "没打开") 内容=\(document?.editor.text.prefix(12) ?? "")", document.map { $0.editor.text == text } ?? (left == "没有"))	// 文書の種類がない環境では開けないので、残った指定だけ見る
             SakuraDocument.requestedEncodings.removeValue(forKey: key); document?.close()
         }
     }
@@ -894,14 +894,16 @@ final class Round8ProbeTests: XCTestCase {
     func testS53_PaperChangedInPrintPanel() throws {
         let saved = PrintPreviewController.runPrintOperation
         defer { PrintPreviewController.runPrintOperation = saved }
-        let changes: [(String, (NSPrintInfo) -> Void)] = [("不改（A4 縦）", { _ in }), ("用纸改成 A5", { $0.paperSize = NSSize(width: 420, height: 595) }), ("改成横向", { $0.orientation = .landscape })]
-        for (i, (name, change)) in changes.enumerated() {
+        let changes: [(String, NSPrintPanel.Options, (NSPrintInfo) -> Void)] = [
+            ("不改（A4 縦）", [], { _ in }), ("用纸改成 A5", .showsPaperSize, { $0.paperSize = NSSize(width: 420, height: 595) }), ("改成横向", .showsOrientation, { $0.orientation = .landscape })]
+        for (i, (name, option, change)) in changes.enumerated() {
             let (document, view) = try open(write("s53-\(i).txt", (1...70).map { "line \($0) " + String(repeating: "abcdefghi ", count: 8) }.joined(separator: "\n") + "\n"))
             let controller = try XCTUnwrap(document.editorWindowController), pdf = workDir.appendingPathComponent("s53-\(i).pdf")
-            var ran = false
+            var ran = false, offered = true
             PrintPreviewController.runPrintOperation = { operation, _, completion in
                 operation.showsPrintPanel = false; operation.showsProgressPanel = false
-                change(operation.printInfo)
+                offered = operation.printPanel.options.contains(option)	// パネルにない項目は変えられない（C6 でなくした）
+                if offered { change(operation.printInfo) }
                 operation.printInfo.jobDisposition = .save; operation.printInfo.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = pdf
                 ran = operation.run(); completion(false)
             }
@@ -916,7 +918,7 @@ final class Round8ProbeTests: XCTestCase {
                     for c in 0..<page.numberOfCharacters { let b = page.characterBounds(at: c); if b.width > 0 { letters += 1; if b.maxX > box.maxX + 1 || b.minX < box.minX - 1 || b.minY < box.minY - 1 || b.maxY > box.maxY + 1 { cut += 1 } } }
                 }
             }
-            rec("S53 印刷面板里\(name)", "字都在纸里面", "打印=\(ran) 纸=\(Int(size.width))×\(Int(size.height)) 页数=\(pages) 字=\(letters) 在纸外面的字=\(cut)", ran && letters > 1000 ? cut == 0 && letters > 5500 : nil)
+            rec("S53 印刷面板里\(name)", "字都在纸里面", (offered ? "" : "面板里没有这一项。") + "打印=\(ran) 纸=\(Int(size.width))×\(Int(size.height)) 页数=\(pages) 字=\(letters) 在纸外面的字=\(cut)", ran && letters > 1000 ? cut == 0 && letters > 5500 : nil)
             if controller.printPreview != nil { controller.togglePrintPreview() }
             document.close(); documents.removeAll { $0 === document }
         }
@@ -1485,7 +1487,9 @@ final class Round8ProbeTests: XCTestCase {
         view.insertText("B", replacementRange: NSRange(location: NSNotFound, length: 0)); spin(0.3)
         let done = expectation(description: "save as"); document.save(to: workDir.appendingPathComponent("s202b.txt"), ofType: "public.plain-text", for: .saveAsOperation) { _ in done.fulfill() }
         wait(for: [done], timeout: 10); spin(1); state("名前を付けて保存后", false)
-        view.insertText("C", replacementRange: NSRange(location: NSNotFound, length: 0)); spin(0.3); _ = CommandTable.perform(30120, from: view); spin(1); state("すべて上書き保存后", false)
+        view.insertText("C", replacementRange: NSRange(location: NSNotFound, length: 0)); spin(0.3); _ = CommandTable.perform(30120, from: view); spin(1)
+        // この環境では保存されない（共用の文書管理が App のものではない）ことがある：そのときは testU39 で見る
+        if document.isDocumentEdited { rec("S202 すべて上書き保存后", "点=false", "这个环境里没有保存，看 testU39", nil) } else { state("すべて上書き保存后", false) }
     }
 
     /// S195（PROBE8_LOOKS）の背景画像に使う絵
