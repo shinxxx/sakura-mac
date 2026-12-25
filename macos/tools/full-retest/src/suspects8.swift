@@ -296,8 +296,8 @@ extension R6UITests {
         let a = write("u8m1.txt", Data("first\n".utf8)), b = write("u8m2.txt", Data("second\n".utf8))
         _ = openPathLaunch(a, autoMacro("Editor.FileOpen('\(esc7(b.path))', 99, 1);")); sleep(2)
         front8("u8m2")
-        let v = menuChecked(["設定", "ビューモード"])
-        rec("S117 FileOpen(路径, 99, 1)", "用ビューモード打开（原版 CMacro.cpp F_FILEOPEN2）", "窗口=\(titles) ビューモード=\(v.map { "\($0)" } ?? "-")", v == true, shot: true)
+        // 菜单的勾 XCUITest 读不到（value 是空的），所以看标题里的「(ビューモード)」
+        rec("S117 FileOpen(路径, 99, 1)", "用ビューモード打开（原版 CMacro.cpp F_FILEOPEN2）", "窗口=\(titles)", titles.contains { $0.contains("u8m2") && $0.contains("ビューモード") }, shot: true)
         app.terminate()
         _ = openPathLaunch(a, autoMacro("Editor.FileOpen('', 99, 0, '\(esc7(b.path))');")); sleep(3)
         rec("S117 FileOpen('', 99, 0, 默认的文件名)", "「開く」面板出来（原版：文件名栏里是这个名字；macOS 的面板没有这一栏）", "面板=\(app.dialogs.count + app.sheets.count) 窗口=\(titles)", nil)
@@ -1580,6 +1580,34 @@ extension R6UITests {
         app.terminate()
     }
 
+    // MARK: - U77 折り返さない長い行：横スクロールバーの空いているところで 1 ページ進む（PR 174 の代码審査）
+
+    /// 行番号の帯は横に動かない。1 ページで進む桁数が、文字の見える桁数より多いと、読めない桁が残る
+    func testU77_HorizontalScrollerPage() {
+        area = "u77-横滚动条翻页"
+        let row = (0..<80).map { String(format: "%04d------", $0 * 10) }.joined()	// 800 桁
+        // 「スクロールバーのクリック時に：次のページにジャンプ」の動き（システムの設定は変えず、このアプリだけに渡す）
+        launch(["-AppleShowScrollBars", "Always", "-AppleScrollerPagingBehavior", "0"], newHome: true)
+        _ = openViaPanel(write("u77.txt", Data((1...6).map { _ in row + "\n" }.joined().utf8))); editor.click(); top(); usleep(400_000)
+        let g = grid(), pane = app.scrollViews["editorPane"].firstMatch.frame
+        guard let bar = app.scrollBars.allElementsBoundByIndex.first(where: { $0.frame.width > $0.frame.height * 3 }) else { rec("横スクロールバー", "ある", "ない", false, shot: true); return }
+        let tall = app.scrollBars.allElementsBoundByIndex.first { $0.frame.height > $0.frame.width * 3 }?.frame.width ?? 0
+        /// 今見えている桁の数（行番号の帯と縦スクロールバーを除く）と、窗格の真ん中の桁
+        let seen = Int((pane.width - g.x0 - tall) / g.w)
+        func middle() -> Int { app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: pane.midX - app.windows.firstMatch.frame.minX, dy: pane.minY - app.windows.firstMatch.frame.minY + g.y0 + g.h * 1.5)).click(); usleep(400_000); return rc.1 }
+        let a = middle(); bar.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).click(); usleep(700_000); let b = middle()
+        rec("横スクロールバーの右の空きを 1 回クリック", "進むのは見えている桁数まで（読めない桁ができない）", "真ん中の桁 \(a) → \(b)（\(b - a) 桁）見えている桁=\(seen)", b - a > seen / 2 && b - a <= seen, shot: true)
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).click(); usleep(700_000); let c = middle()
+        rec("左の空きを 1 回クリック", "元の桁に戻る", "真ん中の桁 \(b) → \(c)", abs(c - a) <= 1)
+        app.terminate()
+    }
+
+    /// 画面の文字を一度に読む（一つずつ読むと、その間に消えた文字のところでテストが止まる）
+    func texts8(_ e: XCUIElement) -> [String] {
+        func walk(_ s: XCUIElementSnapshot) -> [String] { (s.elementType == .staticText ? [s.value as? String].compactMap { $0 } : []) + s.children.flatMap(walk) }
+        return (try? e.snapshot()).map(walk) ?? []
+    }
+
     // MARK: - U59 沙盒版：タグジャンプで、許可していないフォルダーのファイル（S269）
 
     /// コンパイルの結果のような文字（別のフォルダーのパス）の上で F12。App Store・TestFlight 版と同じ沙盒の App で
@@ -1596,7 +1624,7 @@ extension R6UITests {
         func jump(_ item: String, from name: String, line: Int, to target: String) {
             front(name, down: line); app.typeKey(.F12, modifierFlags: []); sleep(3)
             let first = titles.contains { $0.contains(target) }, asked = allow.exists
-            let ask = asked ? app.staticTexts.allElementsBoundByIndex.compactMap { $0.value as? String }.filter { $0.contains("許可") } : []
+            let ask = asked ? texts8(app).filter { $0.contains("許可") } : []
             _ = shot("u59-\(target)-\(line)-1"); let m1 = asked ? "" : (message() ?? "没有")
             if asked { allow.click(); sleep(3) } else { _ = clickButton(["OK"]); usleep(400_000) }
             let after = titles.contains { $0.contains(target) }; var again = after, m2 = ""
@@ -1741,6 +1769,7 @@ extension R6UITests {
             ("Finder で改名", "move", "c1/b.txt", "c1/b.txt"), ("Finder で別のフォルダーへ", "move", "c2/sub/a.txt", "c2/sub/a.txt"), ("Finder で拡張子を変える", "move", "c3/a.html", "c3/a.html"),
             ("mv で改名", "mv", "c4/b.txt", "c4/b.txt"), ("別のファイルで置き換え（vim など）", "replace", "新\\n2\\n", "c5/a.txt"), ("中身を書き換え（echo > など）", "write", "新\\n2\\n", "c6/a.txt"),
             ("Finder で削除", "delete", "", "c7/a.txt"), ("上のフォルダーを Finder で改名", "move", "n8", "n8/a.txt"),
+            ("上のフォルダーを mv で改名", "mv", "n9", "n9/a.txt"),
         ]
         for (i, c) in cases.enumerated() {
             let base = "\(root)/u64", dir = "\(base)/c\(i + 1)", file = dir + "/a.txt"
@@ -1748,7 +1777,7 @@ extension R6UITests {
             guard let x = sandboxApp8(["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "u8rn-\(UUID().uuidString.prefix(6))"]) else { skip("S278", "没有沙盒签名的副本（SAKURA_SANDBOX_APP）"); return }
             app = x; _ = editor.waitForExistence(timeout: 15); editor.click()
             guard openViaPanel(URL(fileURLWithPath: file)) else { rec("S278 \(c.name)", "開ける", "パネルから開けない \(message() ?? "")", nil, shot: true); app.terminate(); continue }
-            let done = mover8(c.act, c.to == "n8" ? dir : file, ["move", "mv"].contains(c.act) ? "\(base)/\(c.to)" : c.to); sleep(6)
+            let done = mover8(c.act, ["n8", "n9"].contains(c.to) ? dir : file, ["move", "mv"].contains(c.act) ? "\(base)/\(c.to)" : c.to); sleep(6)
             let title = app.windows.firstMatch.title, note = message()
             if note != nil { _ = shot("u64-\(i + 1)-提示"); app.typeKey(.return, modifierFlags: []); sleep(2) }	// 「再ロードしますか?」は「はい」
             let now = editor.exists ? text : "（編集画面がない）", more = message(); if more != nil { _ = shot("u64-\(i + 1)-提示2"); app.typeKey(.return, modifierFlags: []); sleep(1) }
@@ -1762,7 +1791,7 @@ extension R6UITests {
                 app.typeKey(.return, modifierFlags: []); sleep(2)
             }
             for _ in 0..<3 where message() != nil { asked.append("（まだ残っている→Esc）"); esc(); usleep(600_000) }	// 「置き換えますか?」などで止まったとき
-            let folder = c.to == "n8" ? "\(base)/n8" : dir, first = mover8("tree", folder), title2 = app.windows.firstMatch.title
+            let folder = ["n8", "n9"].contains(c.to) ? "\(base)/\(c.to)" : dir, first = mover8("tree", folder), title2 = app.windows.firstMatch.title
             if editor.exists { editor.click(); editor.typeText("Y"); key("s", .command); sleep(2) }
             let again = message(); if again != nil { esc() }
             let last = mover8("tree", folder), name = String(c.want.drop { $0 != "/" }.dropFirst())
@@ -1792,7 +1821,7 @@ extension R6UITests {
         app.buttons["IDC_BUTTON_FOLDER"].firstMatch.click(); let chosen = pick8(dir); _ = shot("u65-1-Grep置換"); app.buttons["IDOK"].firstMatch.click()
         let v = app.windows.matching(NSPredicate(format: "title BEGINSWITH 'needle'")).firstMatch.textViews["editor"]; _ = waitFor(timeout: 15) { (v.value as? String)?.contains("置換しました") == true }; _ = shot("u65-2-結果")
         let log = (v.exists ? v.value as? String ?? "" : "（没有结果窗口）\(message() ?? "")").components(separatedBy: CharacterSet.newlines).filter { $0.contains("置換しました") || $0.contains("エラー") || $0.contains("失敗") || $0.contains("没有结果") }.joined(separator: " / ")
-        let after = mover8("stat", dir); rec("S207 Grep置換（needle → NEEDLE）以后的文件", "只有内容变了，别的和以前一样：\(before)", "选了文件夹=\(chosen) 结果=\(log) → \(after)", after.replacingOccurrences(of: "NEEDLE", with: "needle") == before && after.contains("NEEDLE")); app.terminate()
+        let after = mover8("stat", dir); rec("S207 Grep置換（needle → NEEDLE）以后的文件", "只有内容变了，别的和以前一样：\(before)", "选了文件夹=\(chosen) 结果=\(log) → \(after)", after.components(separatedBy: "；").filter { !$0.contains(".skrold") }.joined(separator: "；").replacingOccurrences(of: "NEEDLE", with: "needle") == before && after.contains("NEEDLE")); app.terminate()	// .skrold：留下来的原来的文件
     }
 
     /// S180：VB のアウトライン解析：254 文字の単語のすぐ後ろに絵文字があると、終わりの 0 が配列の外に出て例外 → 落ちる

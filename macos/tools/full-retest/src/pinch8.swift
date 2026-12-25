@@ -109,6 +109,7 @@ extension R6UITests {
             guard p.count == panes8.count, let a = p.first, a.w == 300, a.h == 200 else { return nil }
             return p.dropFirst().allSatisfy { diff8(a, $0).count < 200 }
         }
+        top(); usleep(500_000)	// 放大的窗格会跟着鼠标的位置滚动，另一个不动：先都回到最上面再比较
         let z6 = zoomText8, s6 = same8()
         rec("分割后放大", "两个窗格一样大", "窗格=\(panes8.count) 倍率=\(z6) 图一样=\(s6.map { "\($0)" } ?? "量不到")", panes8.count == 2 && z6 != "100%" ? s6 : false, shot: true)
         _ = menu(["ウィンドウ", "上下分割の解除"]); sleep(1); _ = menu(["ウィンドウ", "左右に分割"]); sleep(1); panes8.first?.click()	// 縦の同期は左右の窗格どうしだけ（原版 SyncScrollV：m_nMyIndex ^ 1）
@@ -152,7 +153,8 @@ extension R6UITests {
         let u = write("z8h.txt", Data(Self.long8.utf8)); launch(newHome: true); _ = openViaPanel(u); editor.click()
         func percent(_ s: String) -> Double { Double(s.replacingOccurrences(of: "%", with: "")) ?? 0 }
         for (n, f) in [("⌃", XCUIElement.KeyModifierFlags.control), ("⌘", .command)] {
-            let w0 = zoomText8; XCUIElement.perform(withKeyModifiers: f) { editor.scroll(byDeltaX: 0, deltaY: 3) }; usleep(700_000); let w = zoomText8
+            // XCUITest 的滚动是「点」的量（和触控板一样）：3 行的高度算 1 格
+            let w0 = zoomText8; XCUIElement.perform(withKeyModifiers: f) { editor.scroll(byDeltaX: 0, deltaY: 70) }; usleep(700_000); let w = zoomText8
             rec("S156 \(n)＋滚轮", "字号变大（原版 CKeyBind.cpp:669 Ctrl＋ホイールアップ＝フォントサイズ拡大）", "\(w0)→\(w)", w != w0)
         }
         // 「コマンド一覧」是弹出菜单，不是子菜单：先弹出来，再从分类里选
