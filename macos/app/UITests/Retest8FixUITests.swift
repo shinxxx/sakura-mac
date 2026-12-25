@@ -413,6 +413,26 @@ final class Retest8FixUITests: XCTestCase {
         XCTAssertEqual(box().value as? Int, 1, "次の起動でもチェックが付いている")
     }
 
+    // MARK: - D39：ミニマップ・分割しているときも、⌘Z で編集した所に戻る
+
+    func testUndoComesBackToTheEditedPlace() throws {
+        try launch("undo.txt", lines(300))
+        for (name, item, line) in [("ミニマップ", ["設定", "ミニマップを表示"], 150), ("分割", ["ウィンドウ", "上下に分割"], 220)] {
+            menu(item)
+            usleep(700_000)
+            jump(line)
+            let before = text
+            app.typeText("xyz")
+            XCTAssertTrue(waitFor { self.text != before && self.place == [line, 4] }, "\(name)：打つ：\(place)")
+            for column in [3, 2, 1] {
+                app.typeKey("z", modifierFlags: .command)
+                at(line, column, "\(name)：⌘Z")
+            }
+            XCTAssertEqual(text, before, name)
+            shot(app.windows.firstMatch, "D39-\(name)で元に戻した")
+        }
+    }
+
     // MARK: - D4：App が落ちても、それまでの履歴は残る
 
     /// 終わる処理をしないで止める（XCUIApplication.terminate は applicationWillTerminate を呼ばない）：

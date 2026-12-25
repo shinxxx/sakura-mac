@@ -865,6 +865,35 @@ extension FullRetest8Tests {
         }
     }
 
+    /// 上のフォルダーの改名：ファイルについて行き、沙盒の許可を前の書签から取り直す（取り直さないと、選んで開いたファイルに保存できない。
+    /// 許可そのものは、全面重測の testU64 が沙盒の App で確かめる）
+    func testRenamingTheFolderOfAnOpenFile() throws {
+        let start = SakuraDocument.startAccess
+        defer { SakuraDocument.startAccess = start }
+        for inPlace in [false, true] {
+            let name = inPlace ? "空の窓口に読んだ" : "新しい窓口"
+            let folder = SakuraDocument.realFileURL(workDir).appendingPathComponent("folder-\(inPlace)"), renamed = folder.deletingLastPathComponent().appendingPathComponent("renamed-\(inPlace)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent("a.txt")
+            try Data(lines(3).utf8).write(to: url)
+            let document: SakuraDocument
+            if inPlace {
+                document = try open("blank.txt", "").0
+                document.replace(with: url)
+            } else {
+                document = try open(url).0
+            }
+            BookmarkStore.shared.prune { _ in false }	// たくさん開いて「最近使ったファイル」から外れても
+            var regained: [String] = []
+            SakuraDocument.startAccess = { regained.append(SakuraDocument.displayPath($0.path)); return true }
+            moveLikeFinder(folder, renamed)
+            let moved = renamed.appendingPathComponent("a.txt")
+            XCTAssertTrue(waitUntil { SakuraDocument.encodingKey(URL(fileURLWithPath: document.editor.path)) == SakuraDocument.encodingKey(moved) }, "\(name)：\(document.editor.path)")
+            XCTAssertEqual(regained, [SakuraDocument.displayPath(moved.path)], "\(name)：新しい場所の許可")
+            XCTAssertTrue(BookmarkStore.shared.hasBookmark(forPath: document.fileURL?.path ?? ""), "\(name)：次に「最近使ったファイル」から開くときの許可")
+        }
+    }
+
     /// ごみ箱に入れたファイルは「最近使ったファイル」に載せない
     func testMovingToTheTrashIsNotRecorded() throws {
         let url = SakuraDocument.realFileURL(try write("trashed.txt", "x\n"))

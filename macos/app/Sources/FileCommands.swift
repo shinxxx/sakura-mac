@@ -337,7 +337,7 @@ extension SakuraDocument {
         editor.unwritable = Self.isUnwritable(path)	// 第 7 次全面重测（S7）：タイトルの「(上書き禁止)」（原版 CDocLocker::CheckWritable）
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
         fileSafety.storeFileTime(url)	// 第 46 步：更新の監視
-        BookmarkStore.shared.remember(url)
+        rememberAccess(url)
         if let view = editorWindowController?.textView {
             view.textChanged()
             if let restored = editor.restoredView {

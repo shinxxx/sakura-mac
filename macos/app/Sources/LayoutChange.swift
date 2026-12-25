@@ -55,6 +55,7 @@ extension EditorTextView {
         for (view, positions) in zip(views, saved) {
             view.restoreLayoutPositions(positions)
         }
+        document.setUndoCaret((paneController?.textView ?? self).caret)	// 最後に戻したペインではなく、作業中のペインのカーソル（第 8 次全面测试 D39）
         paneController?.paneArea.miniMap?.refresh()	// ミニマップも新しいレイアウトで（restore はキャッシュを消してから描くので paneContentDidChange を通らない）
         return true
     }

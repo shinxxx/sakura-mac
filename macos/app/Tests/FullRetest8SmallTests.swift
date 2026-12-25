@@ -7,6 +7,18 @@ import Carbon.HIToolbox
 import EditorBridge
 import XCTest
 
+/// 種の決まった乱数（splitmix64）：失敗したら同じ番号で必ず再現する
+struct Seeded: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
 /// ドロップの情報を自分で作る（マウスは動かさない）。mask が .copy だけなら ⌥ を押した複写
 final class FakeDrop: NSObject, NSDraggingInfo {
     let window: NSWindow?, mask: NSDragOperation, place: NSPoint, source: Any?, board: NSPasteboard
@@ -517,7 +529,7 @@ extension FullRetest8Tests {
 
     /// 見積もりで選んだものを測っても、全部測ったときの一番広い幅と同じ
     func testWidestTextIsExact() {
-        var random = SystemRandomNumberGenerator()
+        var random = Seeded(state: 1)
         let pieces = ["i", "l", "W", "m", "あ", "漢字", "ｱ", " ", "\t", "é", "e\u{301}", "😀", "👨‍👩‍👧", "AV", "fi", "1", ".", "한글", "ก", "\u{200B}"]
         for round in 0 ..< 30 {
             var widest = WidestText(), exact: CGFloat = 0
@@ -1558,6 +1570,28 @@ extension FullRetest8Tests {
         }
     }
 
+    /// 読めないバイトのある文字を矩形選択に貼る（各行に 1 行目が入る）・行単位の貼り付け・ほかの形式で読む
+    func testPastingUndecodableBytesElsewhere() throws {
+        try withBoard { board in
+            let (_, view) = try openBroken(), broken = units("漢字") + [0xDC97] + units("c")
+            view.pasteboard = board
+            view.setSelection(from: pos(0, 2), to: pos(0, 6))
+            run(view, "copy:")
+            view.setBoxSelection(EditorBoxRange(top: 1, bottom: 2, left: 0, right: Int(view.charWidth)))
+            run(view, "paste:")
+            XCTAssertEqual(units(view.document.text), units("ab漢字") + [0xDC97] + units("cd\n") + broken + units("ef") + [0xDC97, 0xDC80] + units("ghij\n") + broken + units("kl\n"))
+            view.undo(nil)
+            XCTAssertEqual(view.macroGetClipboardByFormat("CF_UNICODETEXT", mode: -1, endMode: 2).utf16.map { $0 },
+                           broken.flatMap { [$0 & 0xFF, $0 >> 8] })
+            XCTAssertEqual(units(EditorTextView.limitStringLength(view.document.text(in: EditorRange(from: pos(0, 2), to: pos(0, 7))), 4)), broken)
+            try withCommon(["bEnableLineModePaste": "1"]) {
+                board.clearContents()
+                XCTAssertTrue(EditorTextView.writeText(view.document.text(in: EditorRange(from: pos(0, 2), to: pos(0, 6))), column: false, line: true, on: board))
+                XCTAssertEqual(units(try XCTUnwrap(view.grepPasteText())), broken + units(EditorCore.text(ofEol: view.document.newLineEol)))
+            }
+        }
+    }
+
     func testDraggingUndecodableBytes() throws {
         var items: [NSDraggingItem] = []
         EditorTextView.startDrag = { _, item, _ in items.append(item) }
@@ -1781,12 +1815,54 @@ extension FullRetest8Tests {
         }
     }
 
-    /// 矩形をどこへ動かしても、文字はなくならない・増えない（全角・折り返した行・分割したほかのペイン）
-    func testMovingABoxNeverLosesText() throws {
+    /// 折り返さないときの長い行（設定の桁数より長い）でも、重ならない行は落とした桁のまま（原版と同じ順番：貼ってから消す）
+    func testMovingABoxInLongLinesWithoutWrapping() throws {
         try withBoard { board in
-            var random = SystemRandomNumberGenerator()
-            let pieces = ["a", "b", "cd", "漢", "字", "ef", "g", "x", "y"]
-            for round in 0 ..< 60 {
+            let line = String(repeating: "0123456789", count: 13)
+            let (_, view) = try open("box-long.txt", [line, line, line].joined(separator: "\n") + "\n"), c = Int(view.charWidth)
+            XCTAssertEqual(view.document.viewSettings.wrapMethod, .none)
+            XCTAssertLessThan(view.document.viewSettings.wrapColumns, line.count)
+            view.setBoxSelection(EditorBoxRange(top: 0, bottom: 1, left: c * 1, right: c * 3))
+            board.writeObjects([EditorTextView.dragWriter("12\r\n12\r\n", box: true)])
+            XCTAssertTrue(view.performDragOperation(FakeDrop(view, point(view, 1, 5), board, source: view)))
+            view.draggingSession(unsafeBitCast(NSObject(), to: NSDraggingSession.self), endedAt: .zero, operation: .move)
+            let lines = view.document.text.components(separatedBy: "\n")
+            XCTAssertEqual(lines[0], "03456789" + line.dropFirst(10))
+            XCTAssertEqual(lines[1], "03412" + line.dropFirst(5))
+            XCTAssertEqual(lines[2], "0123412" + line.dropFirst(5))
+        }
+    }
+
+    /// 落とした桁が、矩形の右端より左から始まる TAB・全角の途中：貼ってから消すと、貼った文字まで消えていた
+    func testMovingABoxIntoTheMiddleOfAWideCharacter() throws {
+        try withBoard { board in
+            for (name, text, rows, columns, want) in [
+                ("TAB", "abcdefgh\na\tz\nabcdefgh\n", (0, 2), (0, 2), "cabdefgh\na\tz\ncabdefgh\n"),
+                ("全角", "abcdef\nあい\nabcdef\n", (1, 2), (0, 3), "abcあdef\nい abc\ndef\n"),
+            ] as [(String, String, (Int, Int), (Int, Int), String)] {
+                let (document, view) = try open("box-wide.txt", text), c = Int(view.charWidth)
+                view.setBoxSelection(EditorBoxRange(top: rows.0, bottom: rows.1, left: c * columns.0, right: c * columns.1))
+                board.clearContents()
+                board.writeObjects([EditorTextView.dragWriter(view.document.boxText(try XCTUnwrap(view.validBoxRange)), box: true)])
+                XCTAssertTrue(view.performDragOperation(FakeDrop(view, point(view, 0, 3), board, source: view)), name)
+                view.draggingSession(unsafeBitCast(NSObject(), to: NSDraggingSession.self), endedAt: .zero, operation: .move)
+                XCTAssertEqual(view.document.text, want, name)
+                view.undo(nil)
+                XCTAssertEqual(view.document.text, text, "\(name)：1 回で元に戻る")
+                document.updateChangeCount(.changeCleared)
+            }
+        }
+    }
+
+    /// 矩形をどこへ動かしても、文字はなくならない・増えない（全角・TAB・折り返した行・分割したほかのペイン・読めないバイト）。
+    /// 種は決まっているので、失敗したら同じ番号で必ず再現する（SAKURA_RANDOM_ROUNDS で回数、SAKURA_RANDOM_SEED で種を変えられる）
+    func testMovingABoxNeverLosesText() throws {
+        func number(_ name: String, _ usual: Int) -> Int { ProcessInfo.processInfo.environment[name].flatMap(Int.init) ?? usual }
+        let first = number("SAKURA_RANDOM_SEED", 1), rounds = number("SAKURA_RANDOM_ROUNDS", 60)
+        try withBoard { board in
+            let pieces = ["a", "b", "cd", "漢", "字", "ef", "g", "x", "y", "\t"]
+            for round in first ..< first + rounds {
+                var random = Seeded(state: UInt64(round))
                 let text = (0 ..< 6).map { _ in (0 ..< Int.random(in: 0 ... 14, using: &random)).map { _ in pieces.randomElement(using: &random)! }.joined() }.joined(separator: "\n")
                 let (document, view) = try open("box-random.txt", text), controller = try XCTUnwrap(document.editorWindowController)
                 if round % 2 == 1 { wrap(view, 10) }
@@ -1798,14 +1874,12 @@ extension FullRetest8Tests {
                 let moved = source.document.boxText(range), before = source.document.text
                 let target = controller.panes[controller.splitState.visiblePanes.randomElement(using: &random)!]
                 board.clearContents()
-                board.declareTypes([.string, EditorTextView.columnSelectType], owner: nil)
-                board.setString(moved, forType: .string)
-                board.setData(Data(), forType: EditorTextView.columnSelectType)
+                board.writeObjects([EditorTextView.dragWriter(moved, box: true)])	// 短い文書は Shift_JIS と判定されて、読めないバイトが残ることもある
                 let place = (Int.random(in: 0 ..< rows, using: &random), CGFloat(Int.random(in: 0 ... 14, using: &random)))
                 let done = target.performDragOperation(FakeDrop(target, point(target, place.0, place.1), board, source: source))
                 source.draggingSession(unsafeBitCast(NSObject(), to: NSDraggingSession.self), endedAt: .zero, operation: done ? .move : [])
                 let what = "\(round) 回目：\(text.debugDescription) 矩形 \(range.top)〜\(range.bottom) 行 \(CGFloat(range.left) / c)〜\(CGFloat(range.right) / c) 桁 → \(place)"
-                func letters(_ text: String) -> [Character] { text.filter { !$0.isWhitespace }.sorted() }
+                func letters(_ text: String) -> [unichar] { units(text).filter { ![0x20, 0x0D, 0x0A].contains($0) }.sorted() }
                 XCTAssertEqual(letters(source.document.text), letters(before), what)
                 if done {
                     target.undo(nil)
@@ -2132,6 +2206,126 @@ extension FullRetest8Tests {
             }
         }
         XCTAssertGreaterThan(checked, 20)
+    }
+
+    // MARK: - D11：異体字セレクタのある文字の途中のカーソル
+
+    /// 正字だけに一致した検索の後や、移動履歴で文字の途中に来たカーソルでも、消す・入れるのは文字の単位（原版）
+    func testEditingInTheMiddleOfACharacter() throws {
+        let ivs = "葛\u{E0100}", face = "\u{1F600}"
+        for (name, text, action, want) in [
+            ("検索して Delete", ivs + "城", { $0.deleteForward(nil) }, "城"),
+            ("検索して Backspace", ivs + "城", { $0.deleteBackward(nil) }, "城"),
+            ("検索して打つ", ivs + "城", { self.type($0, "x") }, "x城"),
+            ("途中で Delete", ivs + "城", { $0.clearSelection(); $0.setCaret(self.pos(0, 1)); $0.deleteForward(nil) }, ivs),
+            ("途中で Backspace", ivs + "城", { $0.clearSelection(); $0.setCaret(self.pos(0, 1)); $0.deleteBackward(nil) }, "城"),
+            ("途中で打つ", ivs + "城", { $0.clearSelection(); $0.setCaret(self.pos(0, 1)); self.type($0, "x") }, ivs + "x城"),
+            ("途中で貼る", ivs + "城", { $0.clearSelection(); $0.setCaret(self.pos(0, 1)); $0.insertClipboardText("貼", linePaste: false) }, ivs + "貼城"),
+            ("行末の文字の途中で Delete", ivs + "\n城", { $0.clearSelection(); $0.setCaret(self.pos(0, 1)); $0.deleteForward(nil) }, ivs + "城"),
+            ("サロゲートの間で打つ", face + "城", { $0.setCaret(self.pos(0, 1)); self.type($0, "x") }, face + "x城"),
+            ("サロゲートの間で Delete", face + "城", { $0.setCaret(self.pos(0, 1)); $0.deleteForward(nil) }, face),
+        ] as [(String, String, (EditorTextView) -> Void, String)] {
+            let (document, view) = try open("ivs.txt", text + "\nabc\n")
+            view.setCaret(pos(0, 0))
+            if name.hasPrefix("検索") {
+                XCTAssertTrue(JSMacroRunner(view: view, source: "Editor.SearchNext('葛', 0);", path: workDir.appendingPathComponent("ivs.js").path).run())
+                XCTAssertEqual(selected(view), "葛", "\(name)：正字だけに一致する（原版）")
+            }
+            action(view)
+            XCTAssertEqual(units(view.document.text), units(want + "\nabc\n"), name)
+            view.undo(nil)
+            XCTAssertEqual(units(view.document.text), units(text + "\nabc\n"), "\(name)：元に戻す")
+            document.updateChangeCount(.changeCleared)
+        }
+    }
+
+    // MARK: - D40：一度にいくつも開いたファイル
+
+    /// タブでまとめているとき、Finder からいくつも一度に開いて閉じると、一つ前に開いたファイルに戻る（原版 AddEditWndList：新しい窓口は
+    /// いちばん手前。前は、手前に来た知らせがあるのは最後の窓口だけなので、開く前に見ていたタブに戻った）
+    func testClosingAFileOpenedTogetherShowsTheOneBefore() throws {
+        try withCommon(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0"]) {
+            let before = try XCTUnwrap(open("together-0.txt", "0\n").0.editorWindowController)
+            TabGroup.resetGroups()
+            TabGroup.windowBecameKey(before)
+            let opened = try (1 ... 3).map { try XCTUnwrap(open("together-\($0).txt", "x\n").0.editorWindowController) }
+            TabGroup.windowBecameKey(opened[2])
+            let recent = TabGroup.controllers(TabGroup.model.recent(inGroup: try XCTUnwrap(TabGroup.group(of: before))))
+            XCTAssertEqual(recent.prefix(4).map(\.tabTitle), ["together-3.txt", "together-2.txt", "together-1.txt", "together-0.txt"])
+            XCTAssertEqual(TabGroup.model.nextAfterClosing(ObjectIdentifier(opened[2])), ObjectIdentifier(opened[1]))
+        }
+    }
+
+    // MARK: - D39：ほかのペイン・ミニマップがあるときの取り消し
+
+    /// ミニマップや分割したほかのペインがあると、編集のたびにそのペインのカーソル（ミニマップはファイルの先頭）が
+    /// 「取り消した後の位置」になり、元に戻すとカーソルと画面がそこへ跳んでいた
+    func testUndoCaretBelongsToTheActivePane() throws {
+        let text = (0..<40).map { "\($0) あいうえお abc def\r\n" }.joined()
+        func record(_ name: String, _ prepare: (EditorTextView) -> Void) throws -> [String] {
+            let (document, first) = try open("undo-caret-\(name).txt", text)
+            prepare(first)
+            let view = try XCTUnwrap(document.editorWindowController?.textView)
+            let none = NSRange(location: NSNotFound, length: 0)
+            var log: [String] = []
+            func note(_ what: String) { log.append("\(what)：\(view.caret.line),\(view.caret.column) \(document.editor.textLength)") }
+            view.setCaret(pos(20, 5))
+            view.insertText("x", replacementRange: none)
+            view.insertText("y", replacementRange: none)
+            run(view, "moveDown:", "deleteBackward:", "deleteForward:", "moveRight:", "insertNewline:")
+            view.setSelection(from: pos(30, 2), to: pos(31, 4))
+            view.insertText("z", replacementRange: none)
+            view.setCaret(pos(10, 3))
+            XCTAssertTrue(JSMacroRunner(view: view, source: "Editor.InsText('1'); Editor.InsText('2'); Editor.Delete();", path: workDir.appendingPathComponent("undo.js").path).run())
+            CommandTable.perform(30816, from: view)	// 選択なし：何もしない
+            view.setCaret(pos(15, 4))
+            wrap(view, 24)	// 全部のペインの位置を戻す
+            view.insertText("w", replacementRange: none)
+            wrap(view, 200)
+            view.deleteForward(nil)
+            note("編集の後")
+            while document.editor.canUndo, log.count < 60 { view.undo(nil); note("元に戻す") }
+            XCTAssertEqual(document.editor.text, text, name)
+            while document.editor.canRedo, log.count < 60 { view.redo(nil); note("やり直し") }
+            return log
+        }
+        let plain = try record("一つ") { _ in }
+        XCTAssertGreaterThan(plain.count, 15, "\(plain)")
+        XCTAssertFalse(plain.contains { $0.contains("：0,0 ") }, "\(plain)")
+        for (name, code) in [("上下", 31310), ("左右", 31311), ("縦横", 31312)] {
+            XCTAssertEqual(try record(name) { CommandTable.perform(code, from: $0) }, plain, name)
+        }
+        defer { if let view = documents.last?.editorWindowController?.textView { CommandTable.perform(31104, from: view) } }
+        XCTAssertEqual(try record("ミニマップ") { CommandTable.perform(31104, from: $0) }, plain, "ミニマップ")
+    }
+
+    /// 別のペインに移ってから編集した：取り消すと、そのペインの編集する前の位置（移る前のペインのカーソルではない）
+    func testUndoCaretAfterSwitchingPanes() throws {
+        let (document, first) = try open("undo-panes.txt", lines(60)), controller = try XCTUnwrap(document.editorWindowController)
+        first.setCaret(pos(5, 2))
+        CommandTable.perform(31310, from: first)
+        let upper = controller.panes[0], lower = controller.panes[2]
+        controller.setActivePane(2, focus: true)
+        lower.setCaret(pos(40, 3))
+        controller.setActivePane(0, focus: true)
+        type(upper, "a")
+        controller.setActivePane(2, focus: true)
+        XCTAssertTrue(same(lower.caret, pos(40, 3)))
+        type(lower, "b")
+        lower.undo(nil)
+        XCTAssertTrue(same(lower.caret, pos(40, 3)), "\(lower.caret)")
+        controller.setActivePane(0, focus: true)
+        upper.undo(nil)
+        XCTAssertTrue(same(upper.caret, pos(5, 2)), "\(upper.caret)")
+        XCTAssertFalse(document.editor.canUndo)
+        // 作業中でないペインに文字を落とした：落としたペインのカーソルへ戻る（原版は DragEnter で SetActivePane）
+        try withBoard { board in
+            board.writeObjects([EditorTextView.dragWriter("drop", box: false)])
+            XCTAssertTrue(lower.performDragOperation(FakeDrop(lower, point(lower, 42, 1), board, source: nil, mask: .copy)))
+            XCTAssertTrue(controller.textView === lower)
+            lower.undo(nil)
+            XCTAssertTrue(same(lower.caret, pos(40, 3)), "\(lower.caret)")
+        }
     }
 
     // MARK: - D27：ヘルプの「Mac 版について」

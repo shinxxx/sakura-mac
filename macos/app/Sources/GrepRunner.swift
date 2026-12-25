@@ -313,7 +313,7 @@ extension EditorTextView {
         let types = pasteboard.types ?? []
         // 矩形・ラインモード貼り付けは未サポート。ラインモードのテキストで末尾が改行でなければ改行を足す
         if settings.lineModePaste && types.contains(Self.lineSelectType), let last = text.utf16.last, !Self.isLineDelimiter(last) {
-            text += EditorCore.text(ofEol: document.newLineEol)
+            text = (text as NSString).appending(EditorCore.text(ofEol: document.newLineEol))	// += では読めないバイトが U+FFFD になる
         }
         if settings.convertEolOnPaste {
             text = document.convertEolToNewLine(text)

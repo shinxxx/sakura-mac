@@ -1106,6 +1106,17 @@ TEST_F(MacRetest8Test, ImportKeyBindWithBrokenKeyCodes)
 	const int before = other->KeyCount();
 	EXPECT_NO_THROW((void)other->ImportKeyBind(File("old.key", old).u16string(), message));
 	EXPECT_EQ(before, other->KeyCount()) << "おかしいキーは足さない";
+	// キーの数（KEYBIND_COUNT）が表より大きく、KeyBind[000] がない：表の後ろを読まずに、形式の誤りとして知らせる
+	for (const char* count : { "101", "102", "100000", "2147483647", "-1" }) {
+		SCOPED_TRACE(count);
+		const auto at = original.find("KEYBIND_COUNT=");
+		ASSERT_NE(std::string::npos, at);
+		std::string text = original.substr(0, original.find("KeyBind[000]="));
+		text.replace(at, text.find("\r\n", at) - at, std::string("KEYBIND_COUNT=") + count);
+		message.clear();
+		EXPECT_FALSE(CommandSettingsEditor::Create()->ImportKeyBind(File("count.key", text).u16string(), message));
+		EXPECT_FALSE(message.empty());
+	}
 }
 
 // A13：数バイトのファイルを、指定した文字コードで開く
@@ -1409,6 +1420,51 @@ TEST_F(MacRetest8Test, LoneVariationSelectorSurvivesUndo)
 	}
 }
 
+// ふつうの編集では、範囲の端が文字の途中（正字と異体字セレクタの間・サロゲートペアの間）なら、その文字の後ろにそろえる（原版：
+// レイアウト位置を通すので必ずそうなる）。取り消し・やり直しは記録した位置をそのまま使う（D11）
+TEST_F(MacRetest8Test, EditsTakeWholeCharacters)
+{
+	const Text ivs = u"葛\U000E0100", emoji = u"\U0001F600";
+	const auto check = [&](const Text& text, const std::function<void(Document&)>& edit, const Text& want) {
+		SCOPED_TRACE(fs::path(text).string());
+		auto doc = New(text);
+		edit(*doc);
+		EXPECT_EQ(want, doc->GetText());
+		if (want == text) return;
+		ASSERT_EQ(Result::Ok, doc->Undo());
+		EXPECT_EQ(text, doc->GetText()) << "元に戻す";
+		ASSERT_EQ(Result::Ok, doc->Redo());
+		EXPECT_EQ(want, doc->GetText()) << "やり直し";
+	};
+	const auto replaceAll = [](const Text& key, const Text& with, bool regex, ReplaceTarget target = ReplaceTarget::Selection) {
+		return [=](Document& doc) {
+			ReplaceOptions options;
+			options.search.regularExpression = regex;
+			options.target = target;
+			EXPECT_LT(0, doc.ReplaceAll(key, with, options, {}).count);
+		};
+	};
+	const auto replace = [](Range range, const Text& with) { return [=](Document& doc) { EXPECT_EQ(Result::Ok, doc.Replace(range, with)); }; };
+	// すべて置換：正字だけに一致しても、異体字セレクタを残さない・切り離さない
+	check(ivs + u"城市\r\nx", replaceAll(u"葛", u"カ", false), u"カ城市\r\nx");
+	check(ivs + u"城市\r\nx", replaceAll(u"葛", u"（かつら）", false, ReplaceTarget::InsertAfter), ivs + u"（かつら）城市\r\nx");
+	check(ivs + u"城市\r\nx", replaceAll(u"葛", u"大", false, ReplaceTarget::InsertBefore), u"大" + ivs + u"城市\r\nx");
+	// 速い進め方（一致が多いとき）でも同じ
+	Text many, manyWant;
+	for (int i = 0; i < 300; ++i) many += ivs + u"城\r\n", manyWant += u"カ城\r\n";
+	check(many, replaceAll(u"葛", u"カ", false), manyWant);
+	// セレクタだけを探して消すのはそのまま
+	check(ivs + u"城" + ivs, replaceAll(u"\\x{E0100}", u"", true), u"葛城葛");
+	// 範囲の指定（検索の結果・移動履歴の位置からの入力・Delete・Backspace）
+	check(u"a" + ivs + u"b", replace(Range{ P(0, 1), P(0, 2) }, u"x"), u"axb");
+	check(u"a" + ivs + u"b", replace(Range{ P(0, 2), P(0, 2) }, u"x"), u"a" + ivs + u"xb");
+	check(emoji + emoji, replace(Range{ P(0, 1), P(0, 1) }, u"x"), emoji + u"x" + emoji);
+	check(emoji + emoji, replace(Range{ P(0, 0), P(0, 1) }, u""), emoji);
+	check(emoji + emoji, replace(Range{ P(0, 1), P(0, 2) }, u""), emoji + emoji);
+	check(emoji + emoji, replace(Range{ P(0, 1), P(0, 3) }, u"x"), emoji + u"x");
+	check(u"か\u3099き", replace(Range{ P(0, 0), P(0, 1) }, u"x"), u"x\u3099き");
+}
+
 // D16：Windows では使えない字（? * : | < > "）の入った名前のファイルにも、Grep の結果から跳べる
 TEST_F(MacRetest8Test, TagJumpToNamesThatWindowsForbids)
 {
@@ -1438,6 +1494,26 @@ TEST_F(MacRetest8Test, TagJumpToNamesThatWindowsForbids)
 	// ないファイルは見つからない
 	auto doc = New(Text((m_dir / "none?.txt").u16string()) + u"(1,1): x\r\n");
 	EXPECT_FALSE(FindTagJump(*doc, 0));
+}
+
+// D16：1 行がとても長い文書（1 行の JSON 等）で F12 を押しても待たされない（語ごとに名前を 1 字ずつ長くして調べると、数十万回になる）
+TEST_F(MacRetest8Test, TagJumpOnALongLineIsFast)
+{
+	Text line = u"{";
+	for (int i = 0; line.size() < 200'000; ++i) {
+		const std::string number = std::to_string(i);
+		line += u"\"id\": " + Text(number.begin(), number.end()) + u", \"name\": \"item one\", \"tags\": [\"a\", \"b\"], ";
+	}
+	const auto path = File("main.c", "x\n");
+	for (const bool found : { false, true }) {
+		auto doc = New(line + (found ? path.u16string() : Text(u"end")) + u"\r\n");
+		const auto start = std::chrono::steady_clock::now();
+		const auto target = FindTagJump(*doc, 0);
+		const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+		RecordProperty(found ? "found" : "none", std::to_string(seconds));
+		EXPECT_EQ(found, target.has_value()) << "行の終わりにあるパスも見つかる";
+		EXPECT_LT(seconds, 2.0);
+	}
 }
 
 // D16：フォルダーの名前にあるときと、ファイル毎・フォルダー毎の表示
@@ -1638,4 +1714,59 @@ TEST_F(MacRetest8Test, NumberedBackupNameOfAFileWithoutExtension)
 		EXPECT_EQ("1", ReadBytes(dir / (backup.substr(0, backup.size() - 1) + "1"))) << backup;
 	}
 	ASSERT_TRUE(SetCommonSettings(u"Common", { { u"bBackUpPathAdvanced", u"0" }, { u"nBackUpType", u"1" } }));
+}
+
+// D38：折り返した行の矩形を消す・変換するとき、下の行が縮んで上の行の右端に移ってきた文字まで消さない（原版は 1 つ上の行の範囲を先に調べる）
+TEST_F(MacRetest8Test, BoxInWrappedLinesTouchesOnlyTheSelectedText)
+{
+	const auto doc = Document::Create();
+	ASSERT_TRUE(doc->SetWrap(WrapMethod::SettingWidth, 10));
+	const int cw = doc->CharWidth();
+	const auto set = [&](const Text& text) {
+		doc->Delete(Range{ P(0, 0), doc->EndPosition() });
+		doc->Insert(P(0, 0), text);
+	};
+	set(u"abcdefghi漢jklmnopqr\nxyz");	// abcdefghi ／ 漢jklmnopq ／ r
+	ASSERT_EQ(4, doc->LayoutLineCount());
+	const BoxRange box{ 0, 1, 1 * cw, 10 * cw };
+	EXPECT_EQ(u"bcdefghi\r\n漢jklmnopq\r\n", doc->GetBoxText(box));
+	doc->DeleteBox(box);
+	EXPECT_EQ(u"ar\nxyz", doc->GetText()) << "選んでいない r は残る";
+	doc->Undo(nullptr);
+	EXPECT_EQ(u"abcdefghi漢jklmnopqr\nxyz", doc->GetText());
+
+	// 変換：下の行の頭の文字が半角になって上の行に移っても、2 回変換しない・別の文字を変換しない
+	set(u"abcdefghiＪＫＬＭＮopq\nxyz");
+	doc->ConvertBox(BoxRange{ 0, 1, 0, 10 * cw }, static_cast<FunctionCode>(F_TOHANEI));
+	EXPECT_EQ(u"abcdefghiJKLMNopq\nxyz", doc->GetText());
+
+	// でたらめな文字・矩形：残った文字と選んだ文字を合わせると、元の文字になる
+	const std::vector<Text> pieces = { u"a", u"b", u"cd", u"漢", u"字", u"ef", u"g", u" ", u"y", u"、", u"。", u"word", u"「" };
+	std::uint32_t seed = 1;
+	const auto random = [&](int from, int to) {
+		seed = seed * 1103515245u + 12345u;
+		return from + static_cast<int>((seed >> 16) % static_cast<std::uint32_t>(to - from + 1));
+	};
+	const auto letters = [](Text text) {
+		std::erase_if(text, [](char16_t c) { return c == u'\r' || c == u'\n'; });
+		std::sort(text.begin(), text.end());
+		return text;
+	};
+	int wrong = 0;
+	for (int round = 0; round < 3000; ++round) {
+		Text text;
+		for (int line = 0; line < 6; ++line) {
+			if (line) text += u'\n';
+			for (int k = random(0, 14); 0 < k; --k) text += pieces[size_t(random(0, int(pieces.size()) - 1))];
+		}
+		set(text);
+		const int rows = doc->LayoutLineCount(), top = random(0, rows - 1);
+		const BoxRange range{ top, std::min(rows - 1, top + random(0, 3)), random(0, 6) * cw, random(7, 14) * cw };
+		const Text selected = doc->GetBoxText(range);
+		doc->DeleteBox(range);
+		wrong += letters(text) != letters(doc->GetText() + selected);
+		if (doc->GetText() != text) doc->Undo(nullptr);
+		ASSERT_EQ(text, doc->GetText()) << round;
+	}
+	EXPECT_EQ(0, wrong) << "消えた文字が選んだ文字と違う";
 }

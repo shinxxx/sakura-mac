@@ -714,7 +714,7 @@ std::optional<TagJumpTarget> FindTagJump(const Document& document, std::int32_t 
 		//	Borland 形式のメッセージからのTAG JUMP
 		const WCHAR* p = pLine;
 		const WCHAR* p_end = p + nLineLen;
-		while (p < p_end) {
+		for (bool bFirst = true; p < p_end; bFirst = false) {
 			//	skip space
 			for (; p < p_end && (*p == LCHAR(' ') || *p == LCHAR('\t') || WCODE::IsLineDelimiter(*p, GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol)); ++p)
 				;
@@ -722,7 +722,9 @@ std::optional<TagJumpTarget> FindTagJump(const Document& document, std::int32_t 
 				break;
 
 			//	Check Path
-			if (IsFilePath(p, &nBgn, &nPathLen)) {
+			//	Windows でファイル名に使えない字も名前とみなすのは、行の最初の語だけ（Grep の結果のパスはここ）。
+			//	どの語でもそうすると、1 行がとても長い文書（1 行の JSON 等）で、ファイルがあるかを何十万回も確かめて止まったようになる
+			if (IsFilePath(p, &nBgn, &nPathLen, true, bFirst)) {
 				strJumpToFile.assign(&p[nBgn], nPathLen);
 				GetLineColumn(&p[nBgn + nPathLen], &nJumpToLine, &nJumpToColumn);
 				break;

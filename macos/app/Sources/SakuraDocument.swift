@@ -132,8 +132,7 @@ final class SakuraDocument: NSDocument {
         }
         // 第 46 步：更新の監視のためにファイルの更新日時を覚える
         fileSafety.storeFileTime(url)
-        // 记下访问权限，重启后从「最近使ったファイル」打开时用（第 31 步）
-        BookmarkStore.shared.remember(url)
+        rememberAccess(url)
         BookmarkStore.shared.pruneToRecentFiles()
     }
 
@@ -171,15 +170,27 @@ final class SakuraDocument: NSDocument {
               url.lastPathComponent != (editor.path as NSString).lastPathComponent	// encodingKey はディスクの名前になる：大文字・小文字の違いは分からない
                 || Self.encodingKey(url) != Self.encodingKey(URL(fileURLWithPath: editor.path)),
               let view = editorWindowController?.textView else { return }
+        regainAccess(to: url)
         // ごみ箱に入れたファイルは「最近使ったファイル」に載せない
         let trashed = url.pathComponents.contains { $0 == ".Trash" || $0 == ".Trashes" }
         editor.fileMoved(to: url.path, caret: view.caret, viewTopLine: view.topVisibleRow, updateHistory: !trashed)
         if !trashed {
-            BookmarkStore.shared.remember(url)
+            rememberAccess(url)
             BookmarkStore.shared.pruneToRecentFiles()
         }
         contentDidChange()
     }
+
+    /// 沙盒の許可は、ファイルだけを選んで開いたときは、上のフォルダーが改名・移動されるとなくなる（macOS の決まり）。
+    /// その前に作った書签を解き直すと、新しい場所の許可が戻る（第 8 次全面测试 C37：保存できなかった）
+    private func regainAccess(to url: URL) {
+        guard let moved = accessBookmark.flatMap(BookmarkStore.resolve)?.url, Self.encodingKey(moved) == Self.encodingKey(url),
+              Self.startAccess(moved) else { return }
+        holdSecurityScope(moved)
+    }
+
+    /// （単体テストは沙盒の外で動くので差し替える）
+    static var startAccess: (URL) -> Bool = { $0.startAccessingSecurityScopedResource() }
 
     /// ファイル名の大文字・小文字をディスクの名前に合わせる
     private func followCaseOfFileName() {
@@ -211,6 +222,13 @@ final class SakuraDocument: NSDocument {
 
     /// 从书签打开时取回的访问权限（关闭时还回去）
     private var securityScopedURL: URL?
+    /// このファイルの書签。「最近使ったファイル」から外れて BookmarkStore になくなっても、開いている間は残す
+    private var accessBookmark: Data?
+
+    /// 记下访问权限，重启后从「最近使ったファイル」打开时用（第 31 步）
+    func rememberAccess(_ url: URL) {
+        if BookmarkStore.shared.remember(url) { accessBookmark = BookmarkStore.shared.bookmark(forPath: url.path) }
+    }
 
     /// 从「最近使ったファイル」打开时，拿着书签的访问权限直到关闭（SakuraDocumentController 调用）
     func holdSecurityScope(_ url: URL) {
@@ -319,7 +337,7 @@ final class SakuraDocument: NSDocument {
                     }
                     // 原版 CMruListener::OnAfterSave。另存为的新文件也记下访问权限（第 31 步）
                     addToRecent()
-                    BookmarkStore.shared.remember(url)
+                    rememberAccess(url)
                     BookmarkStore.shared.pruneToRecentFiles()
                     // 第 8 次全面测试（B1）：閉じるボタンの「変更あり」の点も消す（NSDocument は isDocumentEdited が変わったことを知らない）
                     contentDidChange()

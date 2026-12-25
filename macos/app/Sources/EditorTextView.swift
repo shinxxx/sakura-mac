@@ -470,12 +470,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             caretLayoutOverride = nil
             staleCaretLogic = nil	// 第 87 步（代码审查）：キャレットが動いたら原版も MoveCursor でロジック位置を作り直す
             rulerView?.caretMayHaveMoved()
-            document.setUndoCaret(caret)	// 第 70 步：取り消したあとのカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）
+            if !followsAnotherPane { document.setUndoCaret(caret) }	// 第 70 步：取り消したあとのカーソル（原版 ReplaceData_CEditView の CMoveCaretOpe）
             selectAllEnd = nil
             lockSearchSelection = nil	// 第 89 步
             lockSearchSelectionEndLayout = nil
         }
     }
+    /// 作業中のペインに合わせて位置を直している間：このペイン・ミニマップのカーソルは「取り消した後の位置」にしない（第 8 次全面测试 D39）
+    private var followsAnotherPane = false
+
     /// 第 66 步：原版のキャレットはレイアウト位置（CCaret::GetCaretLayoutPos）で、行末より右・文字の途中にも置ける
     /// （マクロの MoveCursor・MoveCursorLayout、矩形選択で行末を越えた上下・左右）。そのときのレイアウト位置。
     /// caret はその位置を文書の中に収めた位置。caret が変わると消える
@@ -3236,7 +3239,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let oldColors = colors
         reloadColors()
         if textChanged {	// 文字が同じなら位置はそのまま（すべて選択などの選択も残す）
+            followsAnotherPane = true
             caret = clamped(caret)
+            followsAnotherPane = false
             if let anchor = selectionAnchor { selectionAnchor = clamped(anchor) }
         }
         enclosingScrollView?.backgroundColor = Self.nsColor(textBack)
@@ -3409,7 +3414,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// origin：写す表示位置（省略時は今の表示位置。分割を並べ直した後はこのペインが隠れていることがあるので、並べ直す前の位置を渡す）
     func copyViewStatus(to other: EditorTextView, origin: NSPoint? = nil) {
         guard other !== self else { return }
+        other.followsAnotherPane = true
         other.caret = other.clamped(caret)
+        other.followsAnotherPane = false
         other.caretAtLineEnd = caretAtLineEnd
         other.preferredX = preferredX
         other.caretLayoutOverride = caretLayoutOverride
@@ -4061,15 +4068,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 101 步（第 100 步差異表 4）：上書きモードで「改行は上書きしない」が切なら、1 字目で改行を上書きして次の行をつなげ
     /// （原版 Command_WCHAR → DelCharForOverwrite の bEol → Command_DELETE）、2 字目からはつながった文字を上書きする。取り消しは 1 回
     func insertBeyondLineEnd(_ text: String, at o: EditorLayoutPosition) -> EditorLayoutPosition {
-        let units = Array(text.utf16)
-        guard !document.insertMode, !Ini.common.bool("bNotOverWriteCRLF"), let first = units.first,
-              first != 0x0A, first != 0x0D else {
+        let string = text as NSString	// utf16 では読めないバイトが U+FFFD になる
+        guard !document.insertMode, !Ini.common.bool("bNotOverWriteCRLF"), string.length > 0,
+              case let first = string.character(at: 0), first != 0x0A, first != 0x0D else {
             return document.insert(text, atLayout: o)
         }
         // 1 字目（サロゲートペアは 2 単位。原版 CNativeW::GetSizeOfChar）
-        let n = units.count >= 2 && UTF16.isLeadSurrogate(first) && UTF16.isTrailSurrogate(units[1]) ? 2 : 1
-        let head = String(utf16CodeUnits: units, count: n)
-        let rest = String(utf16CodeUnits: Array(units[n...]), count: units.count - n)
+        let n = string.length >= 2 && UTF16.isLeadSurrogate(first) && UTF16.isTrailSurrogate(string.character(at: 1)) ? 2 : 1
+        let head = string.substring(to: n)
+        let rest = string.substring(from: n)
         document.beginEdit()
         defer { document.endEdit() }
         var end = document.logicPosition(of: document.insert(head, atLayout: o))
@@ -4157,24 +4164,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         c == 0x0D || c == 0x0A
     }
 
-    /// 到第一个换行为止（原版 Command_INSTEXT 的矩形选择：改行までを抜き出す）
+    /// 到第一个换行为止（原版 Command_INSTEXT 的矩形选择：改行までを抜き出す）。utf16 では読めないバイトが U+FFFD になるので NSString で切る
     static func firstLine(_ text: String) -> String {
-        let utf16 = Array(text.utf16)
-        let end = utf16.firstIndex(where: isLineDelimiter) ?? utf16.count
-        return String(utf16CodeUnits: utf16, count: end)
+        let string = text as NSString
+        let end = string.rangeOfCharacter(from: CharacterSet(charactersIn: "\r\n")).location
+        return end == NSNotFound ? text : string.substring(to: end)
     }
 
     /// 第 103 步：limit（UTF-16 の数）以内に切り詰める。サロゲートペアは分けない（原版 LimitStringLengthW）
     static func limitStringLength(_ text: String, _ limit: Int) -> String {
-        let utf16 = Array(text.utf16)
-        guard utf16.count > limit else { return text }
-        var i = 0
-        while i < utf16.count {
-            let size = UTF16.isLeadSurrogate(utf16[i]) && i + 1 < utf16.count && UTF16.isTrailSurrogate(utf16[i + 1]) ? 2 : 1
-            if i + size > limit { break }
-            i += size
-        }
-        return String(utf16CodeUnits: utf16, count: i)
+        let string = text as NSString
+        guard string.length > limit else { return text }
+        guard limit > 0 else { return "" }
+        let splits = UTF16.isLeadSurrogate(string.character(at: limit - 1)) && UTF16.isTrailSurrogate(string.character(at: limit))
+        return string.substring(to: splits ? limit - 1 : limit)
     }
 
     /// 写进剪贴板（原版 MySetClipboardData）
@@ -4807,15 +4810,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
             return
         }
+        // 文字の途中（正字だけに一致した検索の後等）なら、その文字の後ろから（原版：レイアウト位置にすると文字の後ろになる）
+        var start = caret
+        if start.column < lineLength(start.line) {
+            let character = composedCharacterRange(line: start.line, at: start.column)
+            if character.location < start.column { start.column = NSMaxRange(character) }
+        }
         let end: EditorPosition
-        if caret.column < lineLength(caret.line) {
-            end = EditorPosition(line: caret.line, column: NSMaxRange(composedCharacterRange(line: caret.line, at: caret.column)))
-        } else if caret.line < document.endPosition.line {
-            end = EditorPosition(line: caret.line + 1, column: 0)
+        if start.column < lineLength(start.line) {
+            end = EditorPosition(line: start.line, column: NSMaxRange(composedCharacterRange(line: start.line, at: start.column)))
+        } else if start.line < document.endPosition.line {
+            end = EditorPosition(line: start.line + 1, column: 0)
         } else {
             return
         }
-        replace(EditorRange(from: caret, to: end), with: "")
+        replace(EditorRange(from: start, to: end), with: "")
     }
 
     /// 編集 > 削除（F_DELETE）

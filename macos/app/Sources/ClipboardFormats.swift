@@ -129,7 +129,8 @@ extension EditorTextView {
         return writer
     }
 
-    private static func utf16Units(_ text: String) -> [unichar] {
+    /// text.utf16 と違って、読めないバイトも元のまま
+    static func utf16Units(_ text: String) -> [unichar] {
         let string = text as NSString
         return [unichar](unsafeUninitializedCapacity: string.length) { buffer, count in
             count = string.length
@@ -223,9 +224,7 @@ extension EditorTextView {
     }
 
     static func utf16le(_ text: String) -> Data {
-        var data = Data()
-        for unit in text.utf16 { data.append(UInt8(unit & 0xFF)); data.append(UInt8(unit >> 8)) }
-        return data
+        utf16Units(text).withUnsafeBytes { Data($0) }
     }
 
     /// GetClipboardByFormat（原版 CClipboard::GetClipboardByFormat）。mode -2 は通常のサクラの処理（文字）、

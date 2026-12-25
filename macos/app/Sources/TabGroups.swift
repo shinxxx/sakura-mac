@@ -291,6 +291,13 @@ enum TabGroup {
         controller(id)?.window?.performClose(nil)
     }
 
+    /// 新しい窓口を見せる：いちばん手前に（原版 AddEditWndList）。Finder から一度にいくつも開くと、App が後ろにいる間は
+    /// 最後の窓口しか windowBecameKey が来ないので、ここで並べておく（閉じると、一つ前に開いたファイルに戻る）
+    static func windowCreated(_ controller: EditorWindowController) {
+        sync()
+        model.activate(ObjectIdentifier(controller))
+    }
+
     /// 窓口が手前に来た：いちばん手前に。まとめるときは同じグループのほかを隠す（原版 ShowHideWindow）
     static func windowBecameKey(_ controller: EditorWindowController) {
         sync()

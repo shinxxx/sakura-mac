@@ -584,6 +584,7 @@ extension EditorWindowController {
         activePaneIndex = index
         splitState.activePane = index
         let view = panes[index]
+        editorDocument.setUndoCaret(view.caret)	// 次の編集を取り消した後の位置は、このペインのカーソル（第 8 次全面测试 D39）
         let shared = view.windowShared
         shared.findPanel?.view = view
         shared.replacePanel?.view = view

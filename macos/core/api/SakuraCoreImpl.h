@@ -632,6 +632,42 @@ struct Document::Impl {
 		return CLayoutXInt(0) < layout.GetLayoutXOfChar(p, nLenAll, x);	// 幅 0 の文字の前は後ろへ動く
 	}
 
+	//! 文字の途中（正字と異体字セレクタの間・サロゲートペアの間）と幅 0 の文字の前なら、その後ろ。改行の中・後ろはそのまま（ReplaceRaw に任せる）
+	CLogicPoint AfterCharacter(const CLogicPoint& pt)
+	{
+		const CDocLine* pLine = lines.GetLine(pt.GetY2());
+		if (!pLine || pLine->GetLengthWithoutEOL() <= pt.GetX2()) return pt;	// 行末はいつも文字の後ろ（長い行の終わりでも行を調べない）
+		CLogicPoint ptOut;
+		if (LayoutRoundTrip(pt, &ptOut)) return pt;	// たいていはこちら：レイアウトを見なくても分かる
+		if (bulkTrack && !bulkGaveUp) {	// すべて置換の途中：ここからは元の処理で進める（ReplaceRaw と同じ）
+			bulkGaveUp = true;
+			EndBulkNoLayout(nullptr);
+		}
+		CLayoutPoint ptLayout;
+		layout.LogicToLayout(pt, &ptLayout);
+		layout.LayoutToLogic(ptLayout, &ptOut);
+		return ptOut;
+	}
+
+	/*!
+		ふつうの編集で実際に置き換える範囲。元の処理は範囲をレイアウト位置にしてから論理位置に戻すので、端が文字の途中なら文字の後ろになる：
+		「葛」だけに一致した置換でも、後ろの異体字セレクタを残さない。サロゲートペアを割らない。
+		異体字セレクタ・幅 0 の文字から始まる範囲は、その文字も消す（検索で見つけた文字を消せるように。元の処理は消さずに残す）。
+		取り消し・やり直しは、ここで決めた（記録した）範囲をそのまま使う
+	*/
+	CLogicRange WholeCharacters(const CLogicRange& range)
+	{
+		const CLogicPoint from = range.GetFrom();
+		if (from == range.GetTo()) {
+			const CLogicPoint at = AfterCharacter(from);
+			return CLogicRange(at, at);
+		}
+		const CDocLine* pLine = lines.GetLine(from.GetY2());
+		const bool bInPair = pLine && 0 < from.x && from.GetX2() < pLine->GetLengthWithoutEOL()
+			&& IsUTF16High(pLine->GetPtr()[from.x - 1]) && IsUTF16Low(pLine->GetPtr()[from.x]);
+		return CLogicRange(bInPair ? AfterCharacter(from) : from, AfterCharacter(range.GetTo()));
+	}
+
 	//! 折り返し方法回到类型别设置（CLoadAgent::OnAfterLoad：解除临时设置）
 	void ResetWrap()
 	{
@@ -719,8 +755,9 @@ struct Document::Impl {
 		按行的数据替换（原版 ReplaceData_CEditView3 的 COpeLineData：Command_SORT・Command_MERGE）。
 		insData 的每一行是带换行符的一行，序号是 opeSeq（opeBuf.GetNextSeq()）。内容会被移走
 	*/
-	CLogicPoint ReplaceLinesWithUndo(const CLogicRange& range, COpeLineData& insData, int opeSeq)
+	CLogicPoint ReplaceLinesWithUndo(const CLogicRange& rangeIn, COpeLineData& insData, int opeSeq)
 	{
+		const CLogicRange range = WholeCharacters(rangeIn);
 		auto* pcReplaceOpe = new CReplaceOpe();
 		pcReplaceOpe->m_ptCaretPos_PHY_Before = range.GetFrom();
 		pcReplaceOpe->m_ptCaretPos_PHY_To = range.GetTo();
@@ -735,7 +772,7 @@ struct Document::Impl {
 		const bool bOwnBlock = (pOpeBlk == nullptr);
 		if (bOwnBlock) pOpeBlk = new COpeBlk();
 		// 第 70 步：まとまりの最初の編集で、範囲の始めがカーソルと違えばカーソル位置を先に入れる（原版 ReplaceData_CEditView）
-		if (undoCaret && pOpeBlk->GetNum() == 0 && range.GetFrom() != *undoCaret) {
+		if (undoCaret && pOpeBlk->GetNum() == 0 && rangeIn.GetFrom() != *undoCaret) {
 			pOpeBlk->AppendOpe(new CMoveCaretOpe(*undoCaret));
 		}
 		pOpeBlk->AppendOpe(pcReplaceOpe);

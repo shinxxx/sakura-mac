@@ -145,6 +145,7 @@ extension EditorTextView: NSDraggingSource {
         defer { textDropBoxPoint = nil; textDropPosition = nil }
         guard Self.usesTextDragDrop, isDocumentEditable, !hasMarkedText(),
               let text = Self.text(on: sender.draggingPasteboard) else { return false }
+        document.setUndoCaret(caret)	// 作業中でないペインに落としたときも、取り消したらこのペインのカーソルへ（第 8 次全面测试 D39）
         let point = convert(sender.draggingLocation, from: nil)
         let source = sender.draggingSource as? EditorTextView
         let move = source != nil && !NSEvent.modifierFlags.contains(.option) && sender.draggingSourceOperationMask.contains(.move)
@@ -257,11 +258,16 @@ extension EditorTextView: NSDraggingSource {
     private func pastesBeforeDeleting(_ box: EditorBoxRange, at drop: EditorLayoutPosition) -> Bool {
         let last = drop.line + box.bottom - box.top	// 貼る最後の行
         guard drop.x >= box.right, drop.line <= box.bottom, last >= box.top else { return false }
-        let limit = document.viewSettings.wrapColumns * Int(charWidth), pasted = box.right - box.left + 2 * Int(charWidth)
+        let limit = layoutWrapColumns * Int(charWidth), pasted = box.right - box.left + 2 * Int(charWidth)
         for r in min(drop.line, box.top)...max(last, box.bottom) where r < document.layoutLineCount {
             let line = document.layoutLine(at: r)
             if line.start.column > 0 || (r + 1 < document.layoutLineCount && document.layoutLine(at: r + 1).start.line == line.start.line) { return false }
             if max(Int(row(r).xs.last ?? 0), drop.x) + pasted > limit { return false }
+        }
+        // 落とした桁が、矩形の右端より左から始まる TAB・全角の途中の行：文字はその前に入るので、後で一緒に消えてしまう
+        for r in drop.line...last where r < document.layoutLineCount {
+            let at = EditorLayoutPosition(line: r, x: drop.x)
+            if !isBeyondLineEnd(at), document.layoutPosition(of: document.logicPosition(of: at)).x < box.right { return false }
         }
         return true
     }

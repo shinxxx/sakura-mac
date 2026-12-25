@@ -118,17 +118,18 @@ bool IsFilePath(
 	const WCHAR*	pLine,		//!< [in]  探査対象文字列
 	size_t*			pnBgn,		//!< [out] 先頭offset。pLine + *pnBgnがファイル名先頭へのポインタ。
 	size_t*			pnPathLen,	//!< [out] ファイル名の長さ
-	bool			bFileOnly	//!< [in]  true: ファイルのみ対象 / false: ディレクトリも対象
+	bool			bFileOnly,	//!< [in]  true: ファイルのみ対象 / false: ディレクトリも対象
+	[[maybe_unused]] bool bAnyChar	//!< [in]  Mac 版だけ。true: Windows でファイル名に使えない字も名前の一部とみなす
 )
 {
 	WCHAR	szJumpToFile[_MAX_PATH];
 	wmemset( szJumpToFile, 0, int(std::size(szJumpToFile)) );
 
-	size_t	nLineLen = wcslen( pLine );
+	// 行の長さは数えない（長い行で語ごとに呼ばれると、とても遅い）。行末は NUL で分かる
 
 	//先頭の空白を読み飛ばす
 	size_t	i;
-	for( i = 0; i < nLineLen; ++i ){
+	for( i = 0; pLine[i] != LCHAR('\0'); ++i ){
 		WCHAR c = pLine[i];
 		if( LCHAR(' ')!=c && LCHAR('\t')!=c && LCHAR('\"')!=c ){
 			break;
@@ -137,8 +138,8 @@ bool IsFilePath(
 
 	//	#include <ファイル名>の考慮
 	//	#で始まるときは"または<まで読み飛ばす
-	if( i < nLineLen && LCHAR('#') == pLine[i] ){
-		for( ; i < nLineLen; ++i ){
+	if( LCHAR('#') == pLine[i] ){
+		for( ; pLine[i] != LCHAR('\0'); ++i ){
 			if( LCHAR('<')  == pLine[i] || LCHAR('\"') == pLine[i]){
 				++i;
 				break;
@@ -147,33 +148,32 @@ bool IsFilePath(
 	}
 
 	//	この時点で既に行末に達していたらファイル名は見つからない
-	if( i >= nLineLen ){
+	if( pLine[i] == LCHAR('\0') ){
 		return false;
 	}
 
 #if defined(_WIN32)
-	constexpr const WCHAR* pszBreakChars = LTEXT(" \t(\")'`[]{};#!@&%$");
+	constexpr bool bWindowsNames = true;
 #else
 	// Mac では「/」以外のどの字もファイル名に使えるので、Windows で使えない字（: ? * | < >）で探すのを止めない。
 	// ほかの区切りと同じく、そこまでの名前のファイルがあるか確かめてから、もっと長い名前のファイルも探す
 	// （コンパイラーの「main.c:12:5: error」は、main.c があってそれより長い名前のファイルがないので main.c になる）
-	constexpr const WCHAR* pszBreakChars = LTEXT(" \t(\")'`[]{};#!@&%$:?*|<>");
+	const bool bWindowsNames = !bAnyChar;
 #endif
+	const WCHAR* const pszBreakChars = bWindowsNames ? LTEXT(" \t(\")'`[]{};#!@&%$") : LTEXT(" \t(\")'`[]{};#!@&%$:?*|<>");
 	*pnBgn = i;
 	size_t cur_pos = 0;
 	size_t tmp_end = 0;
-	for( ; i <= nLineLen && cur_pos + 1 < int(std::size(szJumpToFile)); ++i ){
+	for( ; cur_pos + 1 < int(std::size(szJumpToFile)); ++i ){
 		//ファイル名終端を検知する
 		if( WCODE::IsLineDelimiterExt(pLine[i]) || pLine[i] == LCHAR('\0') ){
 			break;
 		}
 
 		//ファイル名終端を検知する
-		if( ( i == nLineLen    ||
-			  // 2002.01.08 YAZAKI タブ文字も。
-			  // 2013.05.27 Moca 文字種追加
-			  wcschr(pszBreakChars, pLine[i]) != nullptr
-			) &&
+		// 2002.01.08 YAZAKI タブ文字も。
+		// 2013.05.27 Moca 文字種追加
+		if( wcschr(pszBreakChars, pLine[i]) != nullptr &&
 			szJumpToFile[0] != LCHAR('\0')
 		){
 			//	ファイル存在確認
@@ -182,16 +182,14 @@ bool IsFilePath(
 			}
 		}
 
-#if defined(_WIN32)
 		// May 29, 2004 genta C:\の:はファイル区切りと見なして欲しくない
-		if( cur_pos > 1 && pLine[i] == LCHAR(':') ){   //@@@ 2003/1/15/ matsumo (for gcc)
+		if( bWindowsNames && cur_pos > 1 && pLine[i] == LCHAR(':') ){   //@@@ 2003/1/15/ matsumo (for gcc)
 			break;
 		}
 		//ファイル名に使えない文字が含まれていたら、即ループ終了
-		if( !WCODE::IsValidFilenameChar(pLine[i]) ){
+		if( bWindowsNames && !WCODE::IsValidFilenameChar(pLine[i]) ){
 			break;
 		}
-#endif
 
 		szJumpToFile[cur_pos] = pLine[i];
 		cur_pos++;

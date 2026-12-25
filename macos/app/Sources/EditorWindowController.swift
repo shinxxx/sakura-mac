@@ -150,6 +150,7 @@ final class EditorWindowController: NSWindowController {
     override func showWindow(_ sender: Any?) {
         let firstShow = window?.isVisible == false && !didShowOnce
         didShowOnce = true
+        if firstShow { TabGroup.windowCreated(self) }
         super.showWindow(sender)
         if firstShow, WindowSizeMemory.opensMaximized() {
             maximizeWindow()

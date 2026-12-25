@@ -970,8 +970,7 @@ bool CImpExpKeybind::Import( const sakura::wstring& sFileName, sakura::wstring& 
 		//Count取得 -> nKeyNameArrNum
 		in.IOProfileData(szSecInfo, LTEXT("KEYBIND_COUNT"), sKeyBind.m_nKeyNameArrNum);
 		if (sKeyBind.m_nKeyNameArrNum < 0 || sKeyBind.m_nKeyNameArrNum > KEYNAME_SIZE){	bVer3=false; bVer4=false; } //範囲チェック
-
-		ShareData_IO_KeyBind(in, sKeyBind, true);	// 2008/5/25 Uchi
+		else ShareData_IO_KeyBind(in, sKeyBind, true);	// 2008/5/25 Uchi（範囲の外なら読まない：表の後ろまで読んでしまう）
 	}
 
 	if (!bVer3 && !bVer4) {
