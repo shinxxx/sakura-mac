@@ -31,9 +31,22 @@ extension EditorTextView {
 
     /// マウスの所の形にする。上に別の部品（スクロールバー等）があるときは何もしない
     func updatePointer(_ event: NSEvent) {
+        pointer(atWindowPoint: event.locationInWindow)?.set()
+    }
+
+    /// ウィンドウの中のこの点での形。別の部品の上やオートスクロール中は nil
+    func pointer(atWindowPoint point: NSPoint) -> NSCursor? {
         guard autoScroll.mode == 0, let content = window?.contentView,
-              content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) === self else { return }
-        Self.pointer(pointerShape(at: convert(event.locationInWindow, from: nil))).set()
+              content.hitTest(content.superview?.convert(point, from: nil) ?? point) === self else { return nil }
+        return Self.pointer(pointerShape(at: convert(point, from: nil)))
+    }
+
+    /// マウスが動かなくても形を合わせる：マウスの下にウィンドウが開いたとき・前に出たとき
+    /// （AppKit は key になったときに矢印に戻す。Windows ではウィンドウが動くと WM_SETCURSOR が来る）
+    func refreshPointer() {
+        guard let window, window.isKeyWindow, NSApp.isActive,
+              NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber else { return }
+        pointer(atWindowPoint: window.mouseLocationOutsideOfEventStream)?.set()
     }
 
     /// 編集画面に入ったとき（トラッキングエリアの .cursorUpdate）

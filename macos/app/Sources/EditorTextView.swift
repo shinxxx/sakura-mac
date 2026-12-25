@@ -3661,7 +3661,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 窗口成为 key・不再是 key：开始・停止闪烁。停的时候光标正好灭着的话让它亮
     @objc private func windowKeyStateChanged(_ notification: Notification) {
-        guard let window, notification.object as? NSWindow === window, window.firstResponder === self else { return }
+        guard let window, notification.object as? NSWindow === window else { return }
+        if notification.name == NSWindow.didBecomeKeyNotification {	// 第 8 次全面测试（B3）
+            DispatchQueue.main.async { [weak self] in self?.refreshPointer() }
+        }
+        guard window.firstResponder === self else { return }
         let wasOn = caretBlinkOn
         restartCaretBlink()
         if !wasOn { setNeedsDisplay(pixelAligned(caretRect.union(caretDrawRect).insetBy(dx: -1, dy: 0))) }

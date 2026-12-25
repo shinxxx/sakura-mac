@@ -293,8 +293,11 @@ final class ViewModeCommandTests: XCTestCase {
     /// 原版 EIsModificationForbidden の機能は全部、メニューが無効で、実行しても文書が変わらない
     func testViewModeForbidsEveryModifyingCommand() throws {
         let view = try editor("abc def\r\nghi")
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("PASTE", forType: .string)
+        // ユーザーの共用の剪贴板は使わない（第 8 次全面重測で見つけた：テストのたびにコピーしたものが消えていた）
+        view.pasteboard = NSPasteboard(name: NSPasteboard.Name("viewmode-\(UUID().uuidString)"))
+        defer { view.pasteboard.releaseGlobally() }
+        view.pasteboard.clearContents()
+        view.pasteboard.setString("PASTE", forType: .string)
         _ = view.document.insert("x", at: EditorPosition())	// 撤销できる状態
         _ = view.document.undo()
         view.contentDidChange()
