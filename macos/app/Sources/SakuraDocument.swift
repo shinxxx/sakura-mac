@@ -51,6 +51,13 @@ final class SakuraDocument: NSDocument {
 
     /// 打开对话框里指定的编码（文件路径 → 编码，SakuraDocumentController 设置）。没有指定时自动识别
     static var requestedEncodings: [String: EditorEncoding] = [:]
+    /// ビューモードで開くファイル（宏 FileOpen の 3 つ目。第 8 次全面测试 C14）。キーは requestedEncodings と同じ
+    static var requestedViewModes: Set<String> = []
+    /// 開き終わった・開かなかった：そのファイルの指定を消す
+    static func clearRequests(_ key: String) {
+        requestedEncodings.removeValue(forKey: key)
+        requestedViewModes.remove(key)
+    }
 
     /// 第 70 步（差異表 51）：表示するパス（/private/var 等は /var 等。核心库の文書のパスと同じ）
     static func displayPath(_ path: String) -> String {
@@ -103,7 +110,8 @@ final class SakuraDocument: NSDocument {
             ? editor.withProgress(LongOperationProgress(title: url.lastPathComponent, cancellable: true, policy: .allWindows), open)
             : open()
         Self.afterReadHook?()
-        editor.viewMode = self.editor.viewMode	// 第 58 步：開き直してもビューモードのまま（原版 CAppMode はプロセスごと）
+        // 第 58 步：開き直してもビューモードのまま（原版 CAppMode はプロセスごと）
+        editor.viewMode = self.editor.viewMode || Self.requestedViewModes.contains(loadingKey)
         editor.unwritable = Self.isUnwritable(path)	// 第 72 步（差異表 10）：原版 CDocLocker::CheckWritable
         switch result {
         case .success:
@@ -134,11 +142,38 @@ final class SakuraDocument: NSDocument {
         let attributes = (try? fileManager.attributesOfItem(atPath: path)) ?? [:]
         if attributes[.immutable] as? Bool ?? false { return true }
         if fileManager.isWritableFile(atPath: path) { return false }
+        // 第 8 次全面测试（C31）：読み取り専用のディスク（ディスクイメージ・NTFS など）：権限の値は書けるようになっていても書けない
+        if (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true { return true }
         // 沙盒が書き込みを許していないだけ（自分のファイルで書き込みの権限はある）なら上書き禁止にしない。
         // 原版の上書き禁止はファイルの属性・ほかのプロセスのロックだけを見る
         let permissions = (attributes[.posixPermissions] as? NSNumber)?.intValue ?? 0
         let owner = (attributes[.ownerAccountID] as? NSNumber)?.uint32Value
         return !(owner == getuid() && permissions & 0o200 != 0)
+    }
+
+    // MARK: - Finder での改名・移動（第 8 次全面测试 C29）
+
+    override var fileURL: URL? {
+        didSet {
+            guard Thread.isMainThread else { return DispatchQueue.main.async { [weak self] in self?.fileURLDidChange() } }
+            fileURLDidChange()
+        }
+    }
+
+    /// 開いているファイルが改名・移動された（NSDocument が知らせを受けて fileURL を変えた）：核心库の覚えているパス
+    /// （ウィンドウ一覧・ファイルのプロパティ・パス名をコピー・印刷）と「最近使ったファイル」も新しい名前にする。
+    /// 開く・保存・閉じるで変わったときは核心库が先に同じパスになっているので、何もしない
+    private func fileURLDidChange() {
+        guard let url = fileURL, !editor.path.isEmpty, Self.displayPath(url.path) != Self.displayPath(editor.path),
+              Self.encodingKey(url) != Self.encodingKey(URL(fileURLWithPath: editor.path)), let view = editorWindowController?.textView else { return }
+        // ごみ箱に入れたファイルは「最近使ったファイル」に載せない
+        let trashed = url.pathComponents.contains { $0 == ".Trash" || $0 == ".Trashes" }
+        editor.fileMoved(to: url.path, caret: view.caret, viewTopLine: view.topVisibleRow, updateHistory: !trashed)
+        if !trashed {
+            BookmarkStore.shared.remember(url)
+            BookmarkStore.shared.pruneToRecentFiles()
+        }
+        contentDidChange()
     }
 
     // MARK: - 最近使ったファイル（第 31 步。原版 CMruListener）
@@ -255,6 +290,7 @@ final class SakuraDocument: NSDocument {
                     editor.unwritable = false	// 第 72 步：保存できたら書き込める（原版 CDocLocker::OnAfterSave）
                     // タイプが変わったら（名前を付けて保存で拡張子が変わった等）タイプ変更後の自動実行マクロ（原版 CEditDoc::OnChangeType）
                     if editor.typeIndex != typeBefore, let view = (windowControllers.first as? EditorWindowController)?.textView {
+                        view.typeSettingsReloaded(keepSelection: true)	// 行間・フォントなども新しいタイプの設定に
                         MacroCommands.runAuto("nMacroOnTypeChanged", view: view)
                     }
                     // 第 43 步：保存すると Grep の窓口ではなくなる（原版 CGrepAgent::OnAfterSave）
@@ -274,6 +310,8 @@ final class SakuraDocument: NSDocument {
                     BookmarkStore.shared.pruneToRecentFiles()
                     // 第 8 次全面测试（B1）：閉じるボタンの「変更あり」の点も消す（NSDocument は isDocumentEdited が変わったことを知らない）
                     contentDidChange()
+                    // 第 8 次全面测试（C22）：変更行の行番号の色・太字を元に戻す（どのペインも。原版 CEditDoc::OnAfterSave → Views_RedrawAll）
+                    editorWindowController?.redrawAllPanes()
                 }
                 completionHandler(error)
                 // 第 7 次全面重测（S17）：名前を付けて保存した後も「開いた後」の自動実行マクロ（原版 CDocFileOperation::FileSaveAs。

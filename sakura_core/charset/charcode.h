@@ -288,6 +288,9 @@ private:
 void SelectCharWidthCache( ECharWidthFontMode fMode, ECharWidthCacheMode cMode );  //!< モードを変更したいとき
 void InitCharWidthCache( const LOGFONT &lf, ECharWidthFontMode fMode=CWM_FONT_EDIT ); //!< フォントを変更したとき
 void InitCharWidthCacheFromDC(const LOGFONT* lfs, ECharWidthFontMode fMode, HDC hdcOrg );
+#if !defined(_WIN32)
+void SelectCharWidthCacheMac( CCharWidthCache& cache );	//!< Mac 版：文書ごとのフォント（タイプ別フォント）の幅に切り替える。戻すのは SelectCharWidthCache
+#endif
 [[nodiscard]] CCharWidthCache& GetCharWidthCache();
 
 namespace WCODE {

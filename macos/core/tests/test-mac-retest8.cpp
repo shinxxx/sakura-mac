@@ -8,6 +8,10 @@
 	- A6  矩形選択のソートで空行が最後に来るとき、中身のない行を作らない
 	- A14 HTML のアウトライン解析の階層が 0 より小さくならない
 	- B20 沙盒で、選んだファイルそのものにしか書けないときの設定のエクスポート
+	- C9・C32 タイプ別フォント（文書ごとの排版のフォント）、固定ピッチでないフォント
+	- C15 長いパス（260 字以上）のウィンドウ一覧の文字、長いパスの省略表示
+	- C25 タイプ別設定を変えたら、正規表現キーワードもコンパイルし直す
+	- C29・C37 開いているファイルの改名・移動
 */
 /*
 	Copyright (C) 2026, Sakura Editor Organization
@@ -543,4 +547,339 @@ TEST_F(MacRetest8Test, RegexEveryCharacterNextToGarbledByte)
 	for (int c = 0xAC00; c <= 0xD7A3; c += 3) check(static_cast<char16_t>(c));
 	for (int c = 0xFF00; c <= 0xFFEF; c++) check(static_cast<char16_t>(c));
 	EXPECT_EQ(0, wrong) << count << " 個のうち。最初は U+" << first;
+}
+
+// ---------------------------------------------------------------------------
+// C9・C32：タイプ別フォント。文書ごとに排版のフォントが違ってもよい
+// ---------------------------------------------------------------------------
+
+namespace {
+
+//! テスト用の幅：「Prop…」は字ごとに違う幅（i は 1/4、W は 1）、ほかは半角が大きさの半分・ほかの字は 1.5 倍（固定ピッチなら 2 倍に直される）
+std::int32_t MeasureByFace(const char16_t* face, std::int32_t size, const char16_t* text, std::size_t length)
+{
+	const bool prop = Text(face).starts_with(u"Prop");
+	std::int32_t width = 0;
+	for (std::size_t i = 0; i < length; i++) {
+		if (prop) width += text[i] == u'i' ? size / 4 : text[i] == u'W' ? size : text[i] < 0x1100 ? size / 2 : size;
+		else width += text[i] < 0x1100 ? size / 2 : size * 3 / 4;
+	}
+	return width;
+}
+
+class MacRetest8FontTest : public MacRetest8Test {
+protected:
+	void SetUp() override
+	{
+		MacRetest8Test::SetUp();
+		SetTextMeasureFunction(MeasureByFace);
+		SetLayoutFont(u"Mono", 12);
+	}
+	void TearDown() override
+	{
+		SetTextMeasureFunction(nullptr);
+		SetLayoutFont(u"TestMono", 16);
+		MacRetest8Test::TearDown();
+	}
+	static std::vector<std::int32_t> Widths(Document& doc, std::int32_t row = 0)
+	{
+		doc.UseLayoutFont();
+		return doc.GetLayoutCharPositions(row);
+	}
+	using V = std::vector<std::int32_t>;
+};
+
+} // namespace
+
+TEST_F(MacRetest8FontTest, EachDocumentKeepsItsOwnFont)
+{
+	auto plain = New(u"a漢b\r\n"), own = New(u"a漢b\r\n"), same = New(u"a漢b\r\n");
+	EXPECT_EQ((V{ 0, 6, 18, 24 }), Widths(*plain));
+	for (auto* doc : { own.get(), same.get() }) {
+		EXPECT_TRUE(doc->SetOwnLayoutFont(u"Mono", 24));
+		doc->Relayout();
+		EXPECT_FALSE(doc->SetOwnLayoutFont(u"Mono", 24)) << "同じフォントなら変わらない";
+	}
+	for (int i = 0; i < 3; i++) {	// 代わる代わる使っても混ざらない
+		EXPECT_EQ((V{ 0, 6, 18, 24 }), Widths(*plain));
+		EXPECT_EQ((V{ 0, 12, 36, 48 }), Widths(*own));
+		EXPECT_EQ((V{ 0, 12, 36, 48 }), Widths(*same));
+	}
+	EXPECT_EQ(12, own->CharWidth());
+	EXPECT_EQ(6, plain->CharWidth());
+
+	// 打った字も、その文書のフォントの幅で
+	own->UseLayoutFont();
+	EXPECT_EQ(Result::Ok, own->Insert(P(0, 0), u"表x"));
+	plain->UseLayoutFont();
+	EXPECT_EQ(Result::Ok, plain->Insert(P(0, 0), u"表x"));
+	EXPECT_EQ((V{ 0, 12, 18, 24, 36, 42 }), Widths(*plain));
+	EXPECT_EQ((V{ 0, 24, 36, 48, 72, 84 }), Widths(*own));
+
+	// 印刷の排版（別の幅の表を使う）のあとも
+	own->UseLayoutFont();
+	PrintSetting setting = GetPrintSetting(0);
+	EXPECT_TRUE(own->CreatePrintLayout(setting));
+	EXPECT_EQ(Result::Ok, own->Insert(P(0, 0), u"字"));
+	EXPECT_EQ(24, Widths(*own)[1]);
+
+	// 共通のフォントを替えても、自分のフォントの文書は変わらない
+	SetLayoutFont(u"Mono", 16);
+	plain->UseLayoutFont();
+	plain->Relayout();
+	own->UseLayoutFont();
+	own->Relayout();
+	EXPECT_EQ((V{ 0, 16, 24, 32, 48, 56 }), Widths(*plain));
+	EXPECT_EQ((V{ 0, 24, 48, 60, 72, 96, 108 }), Widths(*own));
+
+	// 共通のフォントに戻す
+	EXPECT_TRUE(same->SetOwnLayoutFont(u"", 0));
+	EXPECT_FALSE(same->SetOwnLayoutFont(u"", 0));
+	same->UseLayoutFont();
+	same->Relayout();
+	EXPECT_EQ((V{ 0, 8, 24, 32 }), Widths(*same));
+
+	// 使っている最中の文書を閉じても、ほかの文書はそのまま
+	own->UseLayoutFont();
+	own.reset();
+	EXPECT_EQ(Result::Ok, plain->Insert(P(0, 0), u"b"));
+	EXPECT_EQ((V{ 0, 8, 24, 32, 40, 56, 64 }), Widths(*plain));
+}
+
+// 固定ピッチでないフォント：半角より広い字を 2 倍にしない（前は「W」などがどれも 2 桁になって、字の間が空いた）
+TEST_F(MacRetest8FontTest, ProportionalFontKeepsItsWidths)
+{
+	auto doc = New(u"iWa漢\r\n");
+	EXPECT_TRUE(doc->SetOwnLayoutFont(u"Prop", 16));
+	doc->Relayout();
+	EXPECT_EQ((V{ 0, 4, 20, 28, 44 }), Widths(*doc));
+	SetLayoutFont(u"Prop", 20);
+	auto other = New(u"iWa漢\r\n");
+	EXPECT_EQ((V{ 0, 5, 25, 35, 55 }), Widths(*other));
+	SetLayoutFont(u"Mono", 12);
+	other->Relayout();
+	EXPECT_EQ((V{ 0, 6, 12, 18, 30 }), Widths(*other)) << "固定ピッチなら、広い字は 2 桁";
+}
+
+TEST_F(MacRetest8FontTest, TypeFontIsReadFromTheTypeSettings)
+{
+	auto doc = New(u"abc\r\n");
+	EXPECT_FALSE(doc->GetTypeFont().has_value()) << "初期値は使わない";
+	{
+		TypeValues values(*doc, { { u"bUseTypeFont", u"1" }, { u"nPointSize", u"145" }, { u"lf", u"-19,0,0,0,700,1,0,0,128,3,2,1,49" }, { u"lfFaceName", u"Menlo" } });
+		const auto font = doc->GetTypeFont();
+		ASSERT_TRUE(font.has_value());
+		EXPECT_EQ(u"Menlo", font->faceName);
+		EXPECT_EQ(145, font->pointSize);
+		EXPECT_TRUE(font->bold);
+		EXPECT_TRUE(font->italic);
+	}
+	EXPECT_FALSE(doc->GetTypeFont().has_value());
+}
+
+// ---------------------------------------------------------------------------
+// C24：CSV モードのカンマ
+// ---------------------------------------------------------------------------
+
+TEST_F(MacRetest8Test, CommaIsASeparatorOnlyInCsvMode)
+{
+	auto doc = New(u"a,b\r\n");
+	EXPECT_FALSE(doc->GetViewSettings().commaIsSeparator);
+	const Text section = u"Types(" + Num(doc->GetFileInfo().typeIndex) + u")";
+	const Text ints = GetCommonSetting(section, u"nInts").value_or(u"");
+	ASSERT_FALSE(ints.empty());
+	const auto withMode = [&ints](char16_t mode) {	// nInts の 12 番目が m_nTsvMode
+		Text value = ints;
+		std::size_t at = 0;
+		for (int i = 0; i < 11; i++) at = value.find(u',', at) + 1;
+		return value.replace(at, value.find(u',', at) - at, 1, mode);
+	};
+	{
+		TypeValues values(*doc, { { u"nInts", withMode(u'1') } });
+		EXPECT_FALSE(doc->GetViewSettings().commaIsSeparator) << "TSV";
+	}
+	{
+		TypeValues values(*doc, { { u"nInts", withMode(u'2') } });
+		EXPECT_TRUE(doc->GetViewSettings().commaIsSeparator) << "CSV";
+	}
+	EXPECT_FALSE(doc->GetViewSettings().commaIsSeparator);
+}
+
+// ---------------------------------------------------------------------------
+// C15：長いパス
+// ---------------------------------------------------------------------------
+
+TEST_F(MacRetest8Test, WindowListLabelOfVeryLongPaths)
+{
+	Text folder = u"/Users/me";
+	while (folder.size() < 300) folder += u"/長い名前のフォルダー";
+	WindowListEntry entry;
+	entry.path = folder + u"/目次.txt";
+	EXPECT_EQ(u"1 目次.txt  [UTF-8]", WindowListLabel(entry, 0)) << "「(無題)」にしない";
+	EXPECT_EQ(u"目次.txt  [UTF-8]", WindowListLabel(entry, -1));
+	entry.modified = true;
+	entry.encoding = encoding::SJIS;	// SJIS は文字コードを付けない（原版と同じ）
+	EXPECT_EQ(u"目次.txt *", WindowListLabel(entry, -1));
+	// 名前だけで長い（macOS のファイル名は 255 バイトまでなので実際にはないが、あふれない）。省略表示の幅（100）で切る
+	entry = WindowListEntry{};
+	entry.encoding = encoding::SJIS;
+	entry.path = u"/" + Text(700, u'n') + u"/" + Text(700, u'x') + u".txt";
+	EXPECT_EQ(Text(97, u'x') + u"...", WindowListLabel(entry, -1));
+	ASSERT_TRUE(SetCommonSetting(u"Nickname", u"bShortPath", u"0"));
+	EXPECT_EQ(Text(255, u'x') + u".txt", WindowListLabel(entry, -1));
+	ASSERT_TRUE(SetCommonSetting(u"Nickname", u"bShortPath", u"1"));
+}
+
+TEST_F(MacRetest8Test, LongPathsAreShortenedInMenus)
+{
+	const auto label = [this](const Text& path) {
+		WindowListEntry entry;
+		entry.path = path;
+		entry.encoding = encoding::SJIS;	// 文字コードの表示なし
+		return WindowListLabel(entry, -1);
+	};
+	const auto width = [](const Text& text) {	// 半角 1・全角 2
+		std::size_t n = 0;
+		for (const char16_t c : text) n += c < 0x2E80 ? 1 : 2;
+		return n;
+	};
+	const Text half = u"/Volumes/Work/projects/2026/december/reports/customer/tokyo/section-a/section-b/section-c/section-d/final-report.txt";
+	const Text full = u"/Volumes/仕事/お客様の資料/二〇二六年十二月/報告書/東京支店/第一営業部/田中課長/最終版/印刷用/最終報告書.txt";
+	const Text little = u"/Volumes/Work/a.txt";
+	EXPECT_EQ(std::optional<Text>(u"1"), GetCommonSetting(u"Nickname", u"bShortPath")) << "初期値は原版と同じく ON";
+	EXPECT_EQ(std::optional<Text>(u"100"), GetCommonSetting(u"Nickname", u"nShortPathMaxWidth"));
+	EXPECT_EQ(little, label(little)) << "短いパスはそのまま";
+	for (const Text& path : { half, full }) {
+		const Text name = path.substr(path.find_last_of(u'/'));
+		const Text shown = label(path);
+		EXPECT_NE(path, shown);
+		EXPECT_GE(100u, width(shown)) << fs::path(shown);
+		EXPECT_TRUE(shown.starts_with(u"/.../")) << fs::path(shown) << "：原版の「C:\\...\\」と同じ";
+		EXPECT_TRUE(shown.ends_with(name)) << fs::path(shown);
+		EXPECT_LT(80u, width(shown)) << fs::path(shown) << "：入るだけ見せる";
+	}
+	ASSERT_TRUE(SetCommonSetting(u"Nickname", u"nShortPathMaxWidth", u"40"));
+	EXPECT_GE(40u, width(label(half))) << fs::path(label(half));
+	EXPECT_TRUE(label(half).ends_with(u"final-report.txt")) << fs::path(label(half));
+	ASSERT_TRUE(SetCommonSetting(u"Nickname", u"bShortPath", u"0"));
+	EXPECT_EQ(half, label(half)) << "OFF なら省略しない";
+	EXPECT_EQ(full, label(full));
+	ASSERT_TRUE(SetCommonSetting(u"Nickname", u"bShortPath", u"1"));
+	ASSERT_TRUE(SetCommonSetting(u"Nickname", u"nShortPathMaxWidth", u"100"));
+	// どの長さでも、あふれない・ファイル名は残る
+	for (int depth = 1; depth < 60; depth++) {
+		Text path;
+		for (int i = 0; i < depth; i++) path += depth % 2 ? u"/folder" : u"/フォルダー";
+		path += u"/名前.txt";
+		if (path.size() >= 260) break;
+		EXPECT_TRUE(label(path).ends_with(u"/名前.txt")) << depth;
+		EXPECT_GE(100u, width(label(path))) << depth;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// C25：タイプ別設定を読み込むと、正規表現キーワードもコンパイルし直す
+// ---------------------------------------------------------------------------
+
+TEST_F(MacRetest8Test, RegexKeywordsAreRecompiledAfterChangingTheType)
+{
+	auto doc = New(u"abc xyz\r\n");
+	const auto colored = [&doc] {
+		Text found;
+		for (const auto& run : doc->SyntaxColors(0)) {
+			if (run.color == static_cast<std::uint8_t>(ColorIndex::Regex1)) found += doc->GetLine(0).substr(run.from, run.to - run.from) + u";";
+		}
+		return found;
+	};
+	TypeValues first(*doc, { { u"bUseRegexKeyword", u"1" }, { u"RxKey[000]", u"RK1,/abc/k" }, { u"C[RK1]", u"1,0,0000ff,f0fbff,0" } });
+	EXPECT_EQ(u"abc;", colored());
+	{
+		TypeValues second(*doc, { { u"RxKey[000]", u"RK1,/x.z/k" } });
+		EXPECT_EQ(u"xyz;", colored()) << "前の正規表現のままにしない";
+	}
+	EXPECT_EQ(u"abc;", colored());
+}
+
+// ---------------------------------------------------------------------------
+// C29・C37：開いているファイルの改名・移動
+// ---------------------------------------------------------------------------
+
+TEST_F(MacRetest8Test, MovedFileKeepsItsHistoryEntry)
+{
+	for (const auto& r : RecentFiles()) RemoveRecentFile(r.path);
+	const auto before = File("before.txt", "1\n2\n3\n4\n"), other = File("other.txt", "x\n");
+	auto doc = Document::Create();
+	ASSERT_EQ(Result::Ok, doc->Open(before.u16string()));
+	doc->AddToRecent(P(1, 0), 0);
+	auto second = Document::Create();
+	ASSERT_EQ(Result::Ok, second->Open(other.u16string()));
+	second->AddToRecent(P(0, 0), 0);
+	const auto paths = [] {
+		std::vector<Text> result;
+		for (const auto& r : RecentFiles()) result.push_back(r.path);
+		return result;
+	};
+	ASSERT_EQ((std::vector<Text>{ other.u16string(), before.u16string() }), paths());
+	{
+		HistoryList list(HistoryKind::File);
+		ASSERT_TRUE(list.SetFavorite(1, true));
+	}
+	const auto after = m_dir / "sub" / "after.txt";
+	fs::create_directories(after.parent_path());
+	fs::rename(before, after);
+	doc->FileMoved(after.u16string(), P(2, 1), 1, true);
+	EXPECT_EQ(after.u16string(), doc->GetFileInfo().path);
+	EXPECT_FALSE(FindRecentFile(before.u16string())) << "古い名前は消える";
+	const auto moved = FindRecentFile(after.u16string());
+	ASSERT_TRUE(moved);
+	EXPECT_EQ(P(2, 1), moved->caret);
+	const auto recent = RecentFiles();
+	ASSERT_EQ(2u, recent.size());
+	EXPECT_EQ(after.u16string(), recent[0].path);
+	EXPECT_TRUE(recent[0].favorite) << "お気に入りも引き継ぐ";
+	EXPECT_FALSE(recent[1].favorite);
+
+	// 履歴を変えない（ごみ箱に入れたときなど）
+	doc->FileMoved((m_dir / "trash.txt").u16string(), P(0, 0), 0, false);
+	EXPECT_EQ((m_dir / "trash.txt").u16string(), doc->GetFileInfo().path);
+	EXPECT_TRUE(FindRecentFile(after.u16string()));
+	EXPECT_FALSE(FindRecentFile((m_dir / "trash.txt").u16string()));
+	{
+		HistoryList list(HistoryKind::File);
+		for (std::int32_t i = 0; i < list.ItemCount(); i++) list.SetFavorite(i, false);
+	}
+	for (const auto& r : RecentFiles()) RemoveRecentFile(r.path);
+}
+
+// 履歴に載せていない文書（宏などで開いた）は、動かしても載せない。無題の文書は変わらない
+TEST_F(MacRetest8Test, MovedFileThatIsNotInTheHistory)
+{
+	const auto path = File("quiet.txt", "x\n");
+	OpenOptions options;
+	options.useHistory = false;
+	auto doc = Document::Create();
+	ASSERT_EQ(Result::Ok, doc->Open(path.u16string(), options));
+	doc->FileMoved((m_dir / "quiet2.txt").u16string(), P(0, 0), 0, true);
+	EXPECT_FALSE(FindRecentFile((m_dir / "quiet2.txt").u16string()));
+	auto untitled = Document::Create();
+	untitled->FileMoved((m_dir / "quiet3.txt").u16string(), P(0, 0), 0, true);
+	EXPECT_TRUE(untitled->GetFileInfo().path.empty());
+}
+
+// 改名しただけではタイプは変わらず、次に保存したとき新しい名前のタイプになる
+TEST_F(MacRetest8Test, TypeIsDecidedAgainWhenAMovedFileIsSaved)
+{
+	const auto path = File("source.txt", "int x;\n");
+	auto doc = Document::Create();
+	ASSERT_EQ(Result::Ok, doc->Open(path.u16string()));
+	const auto text = doc->GetFileInfo().typeIndex;
+	const auto renamed = m_dir / "source.cpp";
+	fs::rename(path, renamed);
+	doc->FileMoved(renamed.u16string(), P(0, 0), 0, false);
+	EXPECT_EQ(text, doc->GetFileInfo().typeIndex);
+	ASSERT_EQ(Result::Ok, doc->Save());
+	auto cpp = Document::Create();
+	ASSERT_EQ(Result::Ok, cpp->Open(renamed.u16string()));
+	EXPECT_NE(text, cpp->GetFileInfo().typeIndex);
+	EXPECT_EQ(cpp->GetFileInfo().typeIndex, doc->GetFileInfo().typeIndex);
 }

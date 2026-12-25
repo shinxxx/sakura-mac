@@ -114,6 +114,38 @@ extension EditorTextView {
         return true
     }
 
+    /// ⌘＋クリック：クリックした所の単語を選択する（原版 Ctrl＋クリック。第 8 次全面测试 C27）。そのまま動かすと単語の単位で広がる
+    func selectClickedWord(at point: NSPoint) {
+        placeCaret(at: point)
+        selectionAnchor = caret
+        var word = EditorRange()
+        if caret.line < document.lineCount, caret.column < lineLength(caret.line), document.wordRange(at: caret, range: &word) {
+            setSelection(from: word.from, to: word.to)
+        } else {
+            word = EditorRange(from: caret, to: caret)
+        }
+        mouseSelectUnit = .word
+        mouseSelectBase = word
+        if selection != nil { selectionBase = word }
+    }
+
+    /// ⇧⌘＋クリック：今の選択（なければキャレットの所の単語）から、クリックした所の単語まで、単語の単位で広げる（原版 Shift＋Ctrl＋クリック）
+    func extendSelectionByWords(to point: NSPoint) {
+        var base: EditorRange
+        if let selectionBase, selection != nil {
+            base = selectionBase
+        } else {
+            let anchor = selection == nil ? caret : selectionAnchor ?? caret
+            base = EditorRange(from: anchor, to: anchor)
+            var word = EditorRange()
+            if anchor.line < document.lineCount, anchor.column < lineLength(anchor.line), document.wordRange(at: anchor, range: &word) { base = word }
+        }
+        clearSelection()
+        mouseSelectUnit = .word
+        mouseSelectBase = base
+        extendMouseSelection(to: point)
+    }
+
     /// 行番号をクリックした：その行（折り返し単位）を選択する。キャレットは次の行の先頭
     func selectClickedRow(at point: NSPoint) {
         mouseSelectUnit = .row

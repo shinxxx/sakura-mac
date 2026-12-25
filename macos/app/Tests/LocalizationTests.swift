@@ -168,7 +168,8 @@ final class LocalizationTests: XCTestCase {
                                           "外部ヘルプの設定(L)", "外部HTMLヘルプの設定(P)"]
 
     /// 不显示给用户的文件：PerfBench.swift・PerfBenchMore.swift 里的日文是性能测量用的文件内容和输入的文字，不是界面文字
-    static let filesWithoutUIText: Set<String> = ["Localization.swift", "PerfBench.swift", "PerfBenchMore.swift"]
+    /// CaptionFormat.swift 里的是设置里默认的书式的文字（和设置的值比较用），显示的是设置的值本身
+    static let filesWithoutUIText: Set<String> = ["Localization.swift", "PerfBench.swift", "PerfBenchMore.swift", "CaptionFormat.swift"]
 
     /// 源代码里的日文都是 L10n.tr 的文字（或者注释参数），没有直接写的
     func testNoJapaneseTextOutsideL10n() throws {

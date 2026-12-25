@@ -2438,6 +2438,47 @@ TEST_P(GrepWindowsComparison, SameAsWindows)
 INSTANTIATE_TEST_SUITE_P(Cases, GrepWindowsComparison, ::testing::ValuesIn(GrepWindowsComparison::Cases()),
 	[](const ::testing::TestParamInfo<std::vector<Text>>& info) { return sakura::u16::to_utf8(std::u16string_view(info.param[0])); });
 
+/*!
+	第 8 次全面测试（C28）：「?」や「名前.*」などのファイルの条件（35 種類）で見つかるファイルが Windows 官方版と同じ。
+	data/pathmatch/：files.txt（検索するファイル）、grep.txt（条件と、Windows 官方版で見つかったファイル）。
+	macos/tools/compare-more/path-match/make_tree.py と CI の path-match.yml で作った
+*/
+TEST_F(GrepTestSuite, FilePatternsSameAsWindows)
+{
+	const fs::path data = fs::path(SAKURA_ROOT_DIR) / "macos" / "core" / "tests" / "data" / "pathmatch";
+	const auto split = [](const std::string& text, char separator) {
+		std::vector<std::string> parts;
+		std::istringstream in(text);
+		for (std::string part; std::getline(in, part, separator); ) parts.push_back(part);
+		return parts;
+	};
+	const auto read = [&](const char* name) {
+		std::ifstream in(data / name, std::ios::binary);
+		return split(std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()), '\n');
+	};
+	TempFolder folder;
+	const auto files = read("files.txt"), cases = read("grep.txt");
+	ASSERT_EQ(26u, files.size());
+	ASSERT_EQ(35u, cases.size());
+	for (const auto& file : files) folder.AddFile(fs::path(sakura::u16::from_utf8(file)), "needle\r\n");
+	const std::string root = sakura::u16::to_utf8(std::u16string_view(folder.PathText())) + "/";
+	for (const auto& line : cases) {
+		auto expected = split(line, '\t');
+		const std::string pattern = expected.front();
+		expected.erase(expected.begin());
+		GrepSession session(MakeOptions(u"needle", sakura::u16::from_utf8(pattern), folder.PathText(), u"SKH"));
+		session.Run();
+		std::vector<std::string> found;
+		for (const auto& row : split(sakura::u16::to_utf8(std::u16string_view(session.TakeOutput())), '\n')) {
+			const auto end = row.find("(1,1)");
+			if (row.starts_with(root) && end != std::string::npos) found.push_back(row.substr(root.size(), end - root.size()));
+		}
+		std::ranges::sort(expected);
+		std::ranges::sort(found);
+		EXPECT_EQ(expected, found) << "条件：" << pattern;
+	}
+}
+
 } // namespace grep_test
 
 // ---------------------------------------------------------------------------

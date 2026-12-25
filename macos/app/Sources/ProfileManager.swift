@@ -33,12 +33,19 @@ final class ProfileManagerDialog: NSObject, NSWindowDelegate {
     static var runModalHook: ((ProfileManagerDialog) -> Bool)?
     /// 違うプロファイルの App を起動する（単体テストで差し替える）
     static var launchApp: (String) -> Void = { name in
+        // 第 8 次全面测试（C19）：沙盒の App から起動すると、macOS は引数を渡さない。名前をファイルにも書いておく
+        ProfileHandoff.write(name)
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
         configuration.arguments = ["-PROF=\(name)"]
         configuration.activates = true
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, error in
-            if let error { DispatchQueue.main.async { NSApp.presentError(error) } }
+            if let error {
+                DispatchQueue.main.async {
+                    _ = ProfileHandoff.take()	// 起動できなかった：次のふつうの起動で使わない
+                    NSApp.presentError(error)
+                }
+            }
         }
     }
 
@@ -282,7 +289,8 @@ final class ProfileManagerDialog: NSObject, NSWindowDelegate {
 
     /// 核心库の起動前に起動するプロファイルを決める。false：「閉じる」（App を終える）
     static func selectAtStartup(_ options: CommandLineOptions) -> Bool {
-        let argument = options.profileManager ? nil : options.profileName
+        let handed = ProfileHandoff.take()	// 引数があるときも、残さないように取り出しておく
+        let argument = options.profileManager ? nil : options.profileName ?? handed
         if let name = EditorCore.selectStartupProfile(showManager: options.profileManager, profileArgument: argument) {
             EditorCore.profileName = name
             return true
@@ -301,6 +309,32 @@ final class ProfileManagerDialog: NSObject, NSWindowDelegate {
         } else {
             launchApp(dialog.profileName)
         }
+    }
+}
+
+/// もう一つ起動する App に、使うプロファイルの名前を渡す（第 8 次全面测试 C19）。
+/// 設定フォルダーの小さいファイルに書き、起動した App が最初に 1 回だけ読んで消す
+enum ProfileHandoff {
+    static let fileName = "sakura_prof_start.txt"
+    /// これより古いものは使わない（起動に失敗して残っていたとき、後のふつうの起動が別のプロファイルにならないように）
+    static let lifetime: TimeInterval = 60
+
+    static var file: URL {
+        URL(fileURLWithPath: EditorCore.profileSettingsFilePath).deletingLastPathComponent().appendingPathComponent(fileName)
+    }
+
+    static func write(_ name: String) {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data(name.utf8).write(to: file, options: .atomic)
+    }
+
+    /// 渡された名前（(default) は空）。なければ nil。読んだら消す
+    static func take(now: Date = Date()) -> String? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        let written = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+        try? FileManager.default.removeItem(at: file)
+        guard let written, abs(now.timeIntervalSince(written)) <= lifetime else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
 

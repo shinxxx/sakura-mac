@@ -435,8 +435,40 @@ TEST(MacPlatformEnv, PathMatchSpec)
 	EXPECT_TRUE(::PathMatchSpec(LTEXT("main.CPP"), LTEXT("*.c; *.cpp")));
 	EXPECT_TRUE(::PathMatchSpec(LTEXT("a1.txt"), LTEXT("a?.txt")));
 	EXPECT_FALSE(::PathMatchSpec(LTEXT("a12.txt"), LTEXT("a?.txt")));
-	EXPECT_TRUE(::PathMatchSpec(LTEXT("Makefile"), LTEXT("Makefile.*")));
+	EXPECT_FALSE(::PathMatchSpec(LTEXT("Makefile"), LTEXT("Makefile.*")));	// 第 8 次全面测试（C28）：Windows では一致しない
 	EXPECT_FALSE(::PathMatchSpec(LTEXT("main.cpp"), LTEXT("*.h")));
+}
+
+/*!
+	第 8 次全面测试（C28）：Windows の PathMatchSpec と同じ答えになる。
+	data/pathmatch/：names.txt（ファイル名 69 個）× patterns.txt（条件 133 個）と、公式の Windows で測った答え windows.txt（名前ごとに 1 行、1 = 一致）。
+	macos/tools/compare-more/path-match/ の make_pairs.py と win.ps1 で作った
+*/
+TEST(MacPlatformEnv, PathMatchSpecSameAsWindows)
+{
+	const auto folder = std::filesystem::path(SAKURA_ROOT_DIR) / "macos" / "core" / "tests" / "data" / "pathmatch";
+	const auto lines = [&](const char* name) {
+		std::vector<std::string> result;
+		std::ifstream in(folder / name, std::ios::binary);
+		for (std::string line; std::getline(in, line); ) result.push_back(line);
+		return result;
+	};
+	const auto names = lines("names.txt"), patterns = lines("patterns.txt"), expected = lines("windows.txt");
+	ASSERT_EQ(69u, names.size());
+	ASSERT_EQ(133u, patterns.size());
+	ASSERT_EQ(names.size(), expected.size());
+	int wrong = 0;
+	for (size_t i = 0; i < names.size(); ++i) {
+		ASSERT_EQ(patterns.size(), expected[i].size());
+		const std::u16string name = sakura::u16::from_utf8(names[i]);
+		for (size_t j = 0; j < patterns.size(); ++j) {
+			const bool matched = ::PathMatchSpec(name.c_str(), sakura::u16::from_utf8(patterns[j]).c_str()) != FALSE;
+			if (matched != (expected[i][j] == '1') && ++wrong <= 20) {
+				ADD_FAILURE() << "「" << names[i] << "」と「" << patterns[j] << "」：Windows は " << expected[i][j] << "、Mac 版は " << matched;
+			}
+		}
+	}
+	EXPECT_EQ(0, wrong);
 }
 
 TEST(MacPlatformEnv, EmbeddedMainMenuResource)

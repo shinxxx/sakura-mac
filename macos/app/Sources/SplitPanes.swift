@@ -612,6 +612,7 @@ extension EditorWindowController {
     func paneDidScroll(_ view: EditorTextView) {
         view.rulerView?.needsDisplay = true	// 第 66 步：ルーラーは本文と一緒に横へスクロールする
         view.dropOverscrollIfNeeded()	// 第 97 步：最後のページより先から限りの中へ戻った
+        view.redrawFixedBackgroundImage()	// 第 8 次全面测试（C36）
         guard let index = panes.firstIndex(where: { $0 === view }) else { return }
         // 隠れたペインのスクロールは同期しない（原版では隠れたペインはスクロールしない）
         if !isSyncingScroll && splitState.isVisible(index) {
@@ -630,6 +631,12 @@ extension EditorWindowController {
             }
         }
         if index == activePaneIndex { paneArea.miniMap?.pageRangeDidChange() }
+    }
+
+    /// ペインの大きさが変わった：ミニマップの表示範囲も変わる（第 8 次全面测试 C21）
+    func paneDidResize(_ view: EditorTextView) {
+        guard activePaneIndex < panes.count, panes[activePaneIndex] === view else { return }
+        paneArea.miniMap?.pageRangeDidChange()
     }
 
     /// 同期スクロール中（相手のスクロールでまた同期しない）

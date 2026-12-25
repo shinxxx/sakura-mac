@@ -254,7 +254,22 @@ final class RowRedrawTests: XCTestCase {
                 let pa = (a + offset).assumingMemoryBound(to: UInt8.self), pb = (b + offset).assumingMemoryBound(to: UInt8.self)
                 if !(0..<(x1 - x0) * 4).contains(where: { abs(Int(pa[$0]) - Int(pb[$0])) > 3 }) { continue }
                 let row = Int((CGFloat(y) - view.lineTop(0)) / view.lineHeight)
-                XCTFail("\(what)：画面的第 \(row) 行（y = \(y)）和整个重画时不一样。重画的行：\(String(describing: view.lastRedrawnRows))", file: file, line: line)
+                // 只在很忙的时候偶尔失败过一次：把不同的地方写得详细一点，好查原因
+                let columns = (0..<(x1 - x0)).filter { x in (0..<4).contains { abs(Int(pa[x * 4 + $0]) - Int(pb[x * 4 + $0])) > 3 } }
+                let first = columns.first ?? 0, last = columns.last ?? 0
+                let colors = (0..<4).map { "\(pa[first * 4 + $0])/\(pb[first * 4 + $0])" }.joined(separator: " ")
+                let texts = (max(0, row - 1)...min(view.displayLineCount - 1, row + 1)).map { "\($0)「\(view.row($0).text)」" }.joined(separator: " ")
+                XCTFail("\(what)：画面的第 \(row) 行（y = \(y)）和整个重画时不一样。重画的行：\(String(describing: view.lastRedrawnRows))。"
+                        + "x = \(x0 + first)〜\(x0 + last)（\(columns.count) 点，颜色 \(colors)），看得见的范围 \(visible)，光标 \(view.caretRect)，行的文字 \(texts)",
+                        file: file, line: line)
+                // 两张图（留在画面上的、从头画的）存到临时文件夹：不同的那一行和上下各一行
+                for (name, context) in [("screen", screen!), ("fresh", fresh)] {
+                    let crop = CGRect(x: CGFloat(x0), y: view.lineTop(max(0, row - 1)), width: CGFloat(x1 - x0), height: view.lineHeight * 3)
+                    guard let image = context.makeImage()?.cropping(to: crop) else { continue }
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent("row-redraw-failure-\(name).png")
+                    try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)
+                    print("画像：\(url.path)")
+                }
                 resetScreen()
                 return false
             }

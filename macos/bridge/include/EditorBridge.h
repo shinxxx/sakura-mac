@@ -376,6 +376,7 @@ NS_SWIFT_NAME(EditorViewSettings)
 @property (readonly) BOOL showTab;
 @property (readonly) ECTabMark tabMark;
 @property (readonly, copy) NSString *tabString;			//!< 文字指定のときの TAB 表示文字
+@property (readonly) BOOL commaIsSeparator;				//!< CSV モード（カンマを TAB 記号の色で描く）
 @property (readonly) BOOL showSpace;					//!< 半角空白
 @property (readonly) BOOL showFullWidthSpace;			//!< 日本語空白
 @property (readonly) BOOL showEol;						//!< 改行記号
@@ -454,6 +455,18 @@ NS_SWIFT_NAME(EditorCharCodes)
 @property (readonly, copy) NSString *utf16;
 @property (readonly, copy) NSString *utf8;
 @property (readonly, copy) NSString *cesu8;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+//! タイプ別フォント（第 8 次全面测试 C9。core::TypeFont。isEqual は中身で比べる）
+NS_SWIFT_NAME(EditorTypeFont)
+@interface ECTypeFont : NSObject
+//! 設定にある名前（ふつうはファミリー名）
+@property (readonly, copy) NSString *faceName;
+//! 1/10 ポイント
+@property (readonly) NSInteger pointSize;
+@property (readonly) BOOL bold;
+@property (readonly) BOOL italic;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
@@ -1731,6 +1744,9 @@ NS_SWIFT_NAME(EditorDocument)
 @property (readonly, nullable) ECRestoredView *restoredView;
 //! 把现在的状态登记到「最近使ったファイル」（原版 CMruListener：保存后、关闭前）。新文件时什么也不做
 - (void)addToRecentWithCaret:(ECPosition)caret viewTopLine:(NSInteger)viewTopLine NS_SWIFT_NAME(addToRecent(caret:viewTopLine:));
+//! 開いているファイルが改名・移動された（core::Document::FileMoved。第 8 次全面测试 C29）
+- (void)fileMovedToPath:(NSString *)path caret:(ECPosition)caret viewTopLine:(NSInteger)viewTopLine updateHistory:(BOOL)updateHistory
+	NS_SWIFT_NAME(fileMoved(to:caret:viewTopLine:updateHistory:));
 //! 用这些设置保存之前的检查（原版 CCodeChecker::OnCheckSave）。不改文档。eol 为 ECEolNone 时不转换换行符
 - (ECSaveCheck *)checkSaveWithEncoding:(ECEncoding)encoding eol:(ECEol)eol NS_SWIFT_NAME(checkSave(encoding:eol:));
 
@@ -1912,6 +1928,12 @@ NS_SWIFT_NAME(EditorDocument)
 - (NSInteger)wrapColumnsForWidth:(NSInteger)width NS_SWIFT_NAME(wrapColumns(forWidth:));
 //! 按现在的字体和设置重新排版
 - (void)relayout;
+//! タイプ別フォント（第 8 次全面测试 C9。タイプ別設定『スクリーン』）。使わないとき nil
+@property (readonly, nullable) ECTypeFont *typeFont;
+//! typeFont が nil でない（安い）
+@property (readonly) BOOL usesTypeFont;
+//! この文書だけの排版のフォント。名前が nil なら共通のフォントに戻す。変わったら YES（その後 -relayout で排版し直す）
+- (BOOL)setOwnLayoutFontName:(nullable NSString *)name size:(NSInteger)size NS_SWIFT_NAME(setOwnLayoutFont(name:size:));
 /*!
 	タイプ別設定的第 typeIndex 个改了（第 40 步，原版 PM_CHANGESETTING_TYPE）：这个文档的类型（或按文件名决定的类型）是它时
 	按文件名重新决定类型、读新的设置、重新排版，返回 YES

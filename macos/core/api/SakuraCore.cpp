@@ -72,14 +72,79 @@ int MeasureWithLogfont(const LOGFONT& lf, const WCHAR* text, size_t length)
 	return f(lf.lfFaceName, lf.lfHeight < 0 ? -lf.lfHeight : lf.lfHeight, text, length);
 }
 
+//! 使っている文書のフォント（第 8 次全面测试 C9：同じフォントの文書は同じものを使う）
+std::vector<std::weak_ptr<OwnLayoutFont>> g_ownFonts;
+//! いま幅を測るのに使っている文書のフォント。nullptr なら共通のフォント
+OwnLayoutFont* g_activeOwnFont = nullptr;
+//! LayoutFontPin の数
+int g_layoutFontPins = 0;
+
 //! 字体改变后，文字宽度的缓存重新开始（CEditDoc::OnChangeSetting 的 InitCharWidthCache）
 void ApplyLayoutFont()
 {
+	g_activeOwnFont = nullptr;
 	SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
 	InitCharWidthCache(g_layoutFont);
 }
 
+/*!
+	固定ピッチのフォントか（第 8 次全面测试 C32）：「i」と「W」が同じ幅。原版は ChooseFont が LOGFONT に入れる FIXED_PITCH を見る。
+	固定ピッチでないフォントに FIXED_PITCH を付けると、半角より広い字がどれも 2 桁になって字の間が空く
+*/
+bool IsFixedPitchFont(const LOGFONT& lf)
+{
+	static constexpr WCHAR narrow[] = LTEXT("iiiiiiiiii"), wide[] = LTEXT("WWWWWWWWWW");
+	return sakura::platform::MeasureTextWidth(lf, narrow, 10) == sakura::platform::MeasureTextWidth(lf, wide, 10);
+}
+
+//! 名前と大きさ（点）→ 排版に使う LOGFONT
+LOGFONT MakeLayoutFont(const Text& faceName, std::int32_t size)
+{
+	LOGFONT lf{};
+	lf.lfHeight = -std::max(1, size);
+	lf.lfWeight = FW_NORMAL;
+	lf.lfCharSet = DEFAULT_CHARSET;
+	const size_t n = std::min(faceName.size(), std::size(lf.lfFaceName) - 1);
+	std::copy_n(faceName.data(), n, lf.lfFaceName);
+	lf.lfPitchAndFamily = IsFixedPitchFont(lf) ? FIXED_PITCH : VARIABLE_PITCH;	// 等宽字体：比半角宽的字符算半角的 2 倍
+	return lf;
+}
+
 } // namespace
+
+OwnLayoutFont::OwnLayoutFont(const LOGFONT& font) : lf(font)
+{
+	cache.SelectCache(&widths);
+	cache.Init(lf, lf, nullptr);
+	cache.Clear();
+}
+
+OwnLayoutFont::~OwnLayoutFont()
+{
+	if (g_activeOwnFont == this) {
+		g_activeOwnFont = nullptr;
+		SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
+	}
+}
+
+void ActivateLayoutFont(OwnLayoutFont* font)
+{
+	if (g_activeOwnFont == font || 0 < g_layoutFontPins) return;
+	g_activeOwnFont = font;
+	ReselectLayoutFont();
+}
+
+void ReselectLayoutFont()
+{
+	if (g_activeOwnFont) {
+		SelectCharWidthCacheMac(g_activeOwnFont->cache);
+	} else {
+		SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
+	}
+}
+
+LayoutFontPin::LayoutFontPin() { ++g_layoutFontPins; }
+LayoutFontPin::~LayoutFontPin() { --g_layoutFontPins; }
 bool ExtEolEnabled()
 {
 	return GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol;
@@ -152,11 +217,32 @@ std::size_t ResourceLanguageIndex(UILanguage language)
 }
 
 /*!
+	第 8 次全面测试（C18）：中国語の訳を直した「(更新)」（「(更新中)」→「(已修改)」）。前の版で保存した sakura.ini の
+	タイトルバー・タブの書式に入っている古い訳を、新しい訳にする（既定の書式かどうかを文字で比べ、言語を変えるときも文字で置き換えるため）
+*/
+void RenewTranslatedWords()
+{
+	if (sakura::platform::GetResourceLanguage() != ResourceLanguageIndex(UILanguage::Chinese)) return;
+	const auto renew = [](auto& buffer) {
+		CNativeW text;
+		text.SetString(buffer);
+		text.Replace(LTEXT("(更新中)"), LS(STR_CAPTION_ACTIVE_UPDATE));
+		wcsncpy(buffer, text.GetStringPtr(), std::size(buffer));
+		buffer[std::size(buffer) - 1] = LCHAR('\0');
+	};
+	CommonSetting& common = GetDllShareData().m_Common;
+	renew(common.m_sTabBar.m_szTabWndCaption);
+	renew(common.m_sWindow.m_szWindowCaptionActive);
+	renew(common.m_sWindow.m_szWindowCaptionInactive);
+}
+
+/*!
 	共通設定の言語を g_uiLanguage にする。原版 CControlTray の MYWM_CHANGESETTING（言語が変わったとき）と同じ順序：
 	旧言語の文字列を集める → 言語を選ぶ → 設定の中の旧言語の文字列を新言語に置き換える。
 */
 void ApplyUILanguage()
 {
+	RenewTranslatedWords();
 	const std::size_t target = ResourceLanguageIndex(g_uiLanguage);
 	if (sakura::platform::GetResourceLanguage() != target) {
 		std::vector<sakura::wstring> values;
@@ -396,7 +482,15 @@ void SetTextMeasureFunction(TextMeasureFunction func)
 {
 	g_measure.store(func);
 	sakura::platform::SetTextMeasureFunction(func ? &MeasureWithLogfont : nullptr);
-	if (IsStarted()) ApplyLayoutFont();	// 测量方法变了，宽度的缓存重新开始
+	// 测量方法变了，宽度的缓存重新开始
+	for (const auto& weak : g_ownFonts) {
+		if (const auto font = weak.lock()) {
+			font->lf.lfPitchAndFamily = IsFixedPitchFont(font->lf) ? FIXED_PITCH : VARIABLE_PITCH;
+			font->cache.Init(font->lf, font->lf, nullptr);
+			font->cache.Clear();
+		}
+	}
+	if (IsStarted()) ApplyLayoutFont();
 }
 
 void SetMessageBoxFunction(MessageBoxFunction func)
@@ -407,14 +501,7 @@ void SetMessageBoxFunction(MessageBoxFunction func)
 
 void SetLayoutFont(const Text& faceName, std::int32_t size)
 {
-	LOGFONT lf{};
-	lf.lfHeight = -std::max(1, size);
-	lf.lfWeight = FW_NORMAL;
-	lf.lfCharSet = DEFAULT_CHARSET;
-	lf.lfPitchAndFamily = FIXED_PITCH;	// 等宽字体：比半角宽的字符算半角的 2 倍
-	const size_t n = std::min(faceName.size(), std::size(lf.lfFaceName) - 1);
-	std::copy_n(faceName.data(), n, lf.lfFaceName);
-	g_layoutFont = lf;
+	g_layoutFont = MakeLayoutFont(faceName, size);
 	ApplyLayoutFont();
 }
 
@@ -865,6 +952,7 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 	d.info.bom = bBom;
 	d.loadedEncoding = eCharCode;
 	d.loadedBom = bBom;
+	d.movedSinceSave = false;
 	d.ResetNewLineEol();
 	d.DetectIndentOnLoad();	// 第 72 步：CDocEditor::OnAfterLoad のインデントスタイル検出
 	// CLoadAgent::OnLoad
@@ -1064,7 +1152,8 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 	if (bClearedWhileWriting) return Result::Failed;
 
 	// CDocEditor::OnAfterSave：清除修改标记，告诉撤销缓冲当前位置是未修改的状态
-	const bool bTypeChanged = (d.info.path != path);
+	const bool bTypeChanged = (d.info.path != path) || d.movedSinceSave;
+	d.movedSinceSave = false;
 	d.info.path = path;
 	d.info.encoding = eCharCode;
 	d.info.bom = bBom;
@@ -1257,6 +1346,35 @@ void Document::AddToRecentWithMarks(const Position& caret, std::int32_t viewTopL
 	fi.m_nTypeId = d.typeConfig.m_id;
 	fi.m_szMarkLines = marks.substr(0, MAX_MARKLINES_LEN).c_str();
 	CMRUFile().Add(&fi);
+}
+
+void Document::FileMoved(const Text& path, const Position& caret, std::int32_t viewTopLine, bool updateHistory)
+{
+	auto& d = *m_impl;
+	if (path.empty() || d.info.path.empty() || path == d.info.path) return;
+	const Text oldPath = d.info.path;
+	d.info.path = path;
+	d.movedSinceSave = true;
+	if (!updateHistory || !IsStarted()) return;
+	bool bFavorite = false;
+	{
+		CRecentFile cRecentFile;
+		const int nOld = cRecentFile.FindItemByPath(oldPath.c_str());
+		if (0 <= nOld) {
+			bFavorite = cRecentFile.IsFavorite(nOld);
+			cRecentFile.DeleteItem(nOld);
+		}
+		cRecentFile.Terminate();
+		if (nOld < 0) return;
+	}
+	AddToRecent(caret, viewTopLine);
+	if (bFavorite) {
+		CRecentFile cRecentFile;
+		const int nNew = cRecentFile.FindItemByPath(path.c_str());
+		if (0 <= nNew) cRecentFile.SetFavorite(nNew, true);
+		cRecentFile.UpdateView();
+		cRecentFile.Terminate();
+	}
 }
 
 const FileInfo& Document::GetFileInfo() const { return m_impl->info; }
@@ -1749,6 +1867,7 @@ ViewSettings Document::GetViewSettings() const
 	v.lineTermChar = static_cast<char16_t>(t.m_cLineTermChar);
 	v.lineNumberMinDigits = t.m_nLineNumWidth;
 	v.showTab = t.m_ColorInfoArr[COLORIDX_TAB].m_bDisp;
+	v.commaIsSeparator = t.m_nTsvMode == TSV_MODE_CSV;
 	v.tabMark = static_cast<TabMark>(t.m_bTabArrow);
 	v.tabString = Text(t.m_szTabViewString.c_str());
 	v.showSpace = t.m_ColorInfoArr[COLORIDX_SPACE].m_bDisp;
@@ -1879,6 +1998,44 @@ void Document::Relayout()
 {
 	m_impl->DoLayout();
 }
+
+std::optional<TypeFont> Document::GetTypeFont() const
+{
+	// 原版 CEditWnd::GetLogfont・GetFontPointSize
+	const STypeConfig& type = m_impl->typeConfig;
+	if (!type.m_bUseTypeFont) return std::nullopt;
+	return TypeFont{ Text(type.m_lf.lfFaceName), std::max(1, type.m_nPointSize), 600 <= type.m_lf.lfWeight, type.m_lf.lfItalic != 0 };
+}
+
+bool Document::SetOwnLayoutFont(const Text& faceName, std::int32_t size)
+{
+	auto& d = *m_impl;
+	if (faceName.empty()) {
+		if (!d.ownFont) return false;
+		const auto old = std::move(d.ownFont);	// 使っている間なら、ここで共通のフォントに戻る
+		d.ownFont.reset();
+		return true;
+	}
+	const LOGFONT lf = MakeLayoutFont(faceName, size);
+	const auto same = [&lf](const LOGFONT& other) {
+		return lf.lfHeight == other.lfHeight && lf.lfPitchAndFamily == other.lfPitchAndFamily && 0 == wcscmp(lf.lfFaceName, other.lfFaceName);
+	};
+	if (d.ownFont && same(d.ownFont->lf)) return false;
+	std::erase_if(g_ownFonts, [](const auto& weak) { return weak.expired(); });
+	std::shared_ptr<OwnLayoutFont> font;
+	for (const auto& weak : g_ownFonts) {
+		if (const auto other = weak.lock(); other && same(other->lf)) font = other;
+	}
+	if (!font) {
+		font = std::make_shared<OwnLayoutFont>(lf);
+		g_ownFonts.push_back(font);
+	}
+	d.ownFont = std::move(font);
+	UseLayoutFont();
+	return true;
+}
+
+void Document::UseLayoutFont() const { ActivateLayoutFont(m_impl->ownFont.get()); }
 
 bool Document::ApplyTypeSettingChange(std::int32_t typeIndex)
 {

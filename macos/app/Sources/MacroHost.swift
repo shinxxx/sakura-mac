@@ -448,14 +448,14 @@ enum MacroHost {
             guard let path = arg(0) else {
                 return error(L10n.tr("読み込みファイル名が指定されていません．", comment: "STR_ERR_DLGMACRO14"))
             }
-            // 文字コード（省略時 CODE_AUTODETECT）。ビューモード（3 つ目）・既定のファイル名（4 つ目）は Mac 版ではまだ使わない。
+            // 文字コード（省略時 CODE_AUTODETECT）、ビューモード、既定のファイル名（ファイル名が空のときのダイアログだけで使う）。
             // 第 65 步：今の窓口が無題で未変更なら同じ窓口に読み、マクロはその文書で続く（原版 CDocFileOperation::FileLoad の IsAcceptLoad）
-            let charset = int(1, Int(ECEncodingAutoDetect))
+            let charset = int(1, Int(ECEncodingAutoDetect)), viewMode = int(2) != 0
             if let document = view.sakuraDocument, document.isAcceptLoad,
                !path.isEmpty, FileManager.default.isReadableFile(atPath: path) {
-                document.macroLoad(URL(fileURLWithPath: path), charset: charset)
+                document.macroLoad(URL(fileURLWithPath: path), charset: charset, viewMode: viewMode)
             } else {
-                openFile(path, charset)
+                openFile(path, charset, viewMode, arg(3) ?? "")
             }
         case Code.setFontSize:
             view.macroSetFontSize(int(0), shift: int(1), mode: int(2))
@@ -917,7 +917,11 @@ extension EditorTextView {
         guard let scalar = Unicode.Scalar(UInt32(unit)) ?? Unicode.Scalar(0xFFFD) else { return }
         // CtrlCode（F_CTRL_CODE）はビューモードでも入る（原版 EIsModificationForbidden にない）
         viewModeInputAllowed = code == MacroHost.Code.ctrlCode
-        defer { viewModeInputAllowed = false }
+        controlCodeAllowed = true	// 第 8 次全面测试（C33）
+        defer {
+            viewModeInputAllowed = false
+            controlCodeAllowed = false
+        }
         let before = caret
         let canCombine = code != MacroHost.Code.ctrlCode && UTF16.isLeadSurrogate(unit) && selection == nil && boxRange == nil
             && !isearch.isActive && caretLayoutOverride.map { isBeyondLineEnd($0) } != true
@@ -964,6 +968,7 @@ extension EditorTextView {
     /// テキストを貼り付け（原版 Command_INSTEXT）：選択範囲を置き換え、カーソルは挿入した文字の後
     /// recordEmpty：InsText の空の文字列も取り消しの 1 歩（第 85 步）。InsFile の空のファイルは何もしない（原版 Command_INSFILE は行ごとに INSTEXT）
     func macroInsertText(_ text: String, recordEmpty: Bool = false) {
+        collapseEmptyLayoutSelection()	// 第 8 次全面测试（C26）
         // 第 70 步（差異表 3）：矩形選択中は各行に最初の行を入れる（原版 Command_INSTEXT → Command_INDENT）
         if let box = boxRange {
             indentBox(box, text: Self.firstLine(text), kind: .none)
@@ -1165,6 +1170,7 @@ extension EditorTextView {
         v.outputMode = sakuraDocument?.isOutputMode ?? false	// 第 63 步：$w アウトプットウィンドウ
         v.grepKey = sakuraDocument?.grepKey ?? ""
         v.macroPath = MacroHost.currentMacroPath
+        let window = window ?? windowShared.controller?.window	// 第 8 次全面测试（C8）：印刷プレビュー中は窓口から外れている
         v.recordingKeyMacro = KeyMacroRecorder.shared.isRecording(in: window)
         v.viewMode = document.viewMode	// 第 58 步：$R・${R?…$}（原版 CAppMode::IsViewMode）
         v.readOnly = document.unwritable	// 第 72 步：${R?…$:上書き禁止$}（原版 CDocLocker::IsDocWritable）

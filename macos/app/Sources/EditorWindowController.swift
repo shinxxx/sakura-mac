@@ -197,6 +197,9 @@ final class EditorWindowController: NSWindowController {
         return true
     }
 
+    /// 第 8 次全面测试（C8）：タブの文字（原版 UpdateCaption がタブに知らせるもの。タイトルと一緒に作る）
+    private(set) var tabCaption: String?
+
     /// 标题与原版相同：文件名（无题时是「(無題)」），修改过时加「(更新)」；副标题显示编码
     override func windowTitle(forDocumentDisplayName displayName: String) -> String {
         if #available(macOS 11.0, *), let window {
@@ -223,7 +226,27 @@ final class EditorWindowController: NSWindowController {
         var viewMode = editorDocument.viewMode ? " " + EditorCore.resourceString(EditorTextView.ViewModeString.captionView) : ""
         // 第 72 步（差異表 10）：上書き禁止（STR_CAPTION_ACTIVE_OVERWRITE「(上書き禁止)」）
         if !editorDocument.viewMode && editorDocument.unwritable { viewMode = " " + EditorCore.resourceString(34879) }
-        return displayName + (editorDocument.isModified ? " " + L10n.tr("(更新)", comment: "ウィンドウのタイトル（原版 STR_CAPTION_ACTIVE_UPDATE）") : "")
+        let title = displayName + (editorDocument.isModified ? " " + L10n.tr("(更新)", comment: "ウィンドウのタイトル（原版 STR_CAPTION_ACTIVE_UPDATE）") : "")
             + viewMode + recording
+        // 第 8 次全面测试（C8）：書式を変えてあれば、タイトル・タブの文字を書式から作る（原版 CEditWnd::UpdateCaption）
+        tabCaption = CaptionFormat.tab.custom.map { expandCaption($0) } ?? title
+        guard let format = (Self.isActiveForCaption(self) ? CaptionFormat.active : .inactive).custom else { return title }
+        if #available(macOS 11.0, *) { window?.subtitle = "" }	// 出すものは全部書式で決める
+        return expandCaption(format)
+    }
+
+    private func expandCaption(_ format: String) -> String {
+        // 原版は 1024 字のバッファーに展開する
+        String(editorDocument.expandParameter(format, view: textView.expandParameterView(for: format)).prefix(1023))
+    }
+
+    /// 前に出ている窓口か（原版 IsActiveApp。検索などの対話框が前にあっても、その下の編集窓口は main のまま。
+    /// App が後ろに回ると main でなくなる）。単体テストで差し替える
+    static var isActiveForCaption: (EditorWindowController) -> Bool = { $0.window?.isMainWindow ?? false }
+
+    /// 前後が替わった・最小化した・設定が変わった：書式を変えてあればタイトルを作り直す（原版 WM_ACTIVATEAPP・WM_SIZE の UpdateCaption）
+    func captionMayHaveChanged(settings: Bool = false) {
+        guard settings || CaptionFormat.allCases.contains(where: { $0.custom != nil }) else { return }
+        synchronizeWindowTitleWithDocumentName()
     }
 }

@@ -251,9 +251,7 @@ extension EditorTextView {
             return
         }
         // 通常選択（複数行）。1 行内の選択は空白の入力で置き換える（原版 GetSelect().IsLineOne()）
-        if let selected = selection,
-           document.layoutPosition(of: selected.from).line != document.layoutPosition(of: selected.to).line {
-            let rows = selectedRows(selected)
+        if let rows = selectedRows(), rows.isMultiple {
             indentRows(top: rows.top) { document.indentLines(from: rows.top, to: rows.bottom, text: " ") }
             return
         }
@@ -269,7 +267,7 @@ extension EditorTextView {
 
     /// 原版 Command_UNINDENT（逆TABインデント も）
     func unindent(character: unichar) {
-        guard let selected = selection else {
+        guard let rows = selectedRows() else {
             if boxRange != nil {
                 Self.beep()	// 箱型逆インデントについては、保留とする（原版）
                 return
@@ -278,7 +276,6 @@ extension EditorTextView {
             sendStatusMessage(L10n.tr("★逆インデントは選択時のみ", comment: "STR_ERR_UNINDENT1"))
             return
         }
-        let rows = selectedRows(selected)
         let changed = indentRows(top: rows.top) { document.unindentLines(from: rows.top, to: rows.bottom, character: character) }
         // 第 70 步：何も削らなくても取り消しの 1 歩になる（原版 Command_INDENT の最後の CMoveCaretOpe）。
         // 第 85 步：文書は変更ありになる（原版 Command_UNINDENT の最初の SetModified(true)）

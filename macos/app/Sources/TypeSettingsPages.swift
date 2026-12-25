@@ -30,8 +30,8 @@ enum TypeSettingsPages {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) }
-        panel.allowsOtherFileTypes = true
+        let types = OpenFileTypeMenu(panel: panel, extensions: extensions, addsText: ["kwd", "khp"].contains(extensions.first))
+        defer { withExtendedLifetime(types) {} }
         if !initial.isEmpty {
             let url = URL(fileURLWithPath: initial)
             panel.directoryURL = url.deletingLastPathComponent()
@@ -71,8 +71,8 @@ enum TypeSettingsPages {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) }
-        panel.allowsOtherFileTypes = true
+        let types = OpenFileTypeMenu(panel: panel, extensions: extensions, addsText: true)
+        defer { withExtendedLifetime(types) {} }
         return panel.runModal() == .OK ? panel.url?.path : nil
     }
 
@@ -92,6 +92,59 @@ enum TypeSettingsPages {
         alert.messageText = CommonSettingsPages.appName
         alert.informativeText = message
         alert.runModal()
+    }
+}
+
+/// 設定の「参照」「インポート」のパネルの、ファイルの種類のメニュー（第 8 次全面测试 C34。原版 DoModal_GetOpenFileName の「ファイルの種類」）。
+/// 最初は決まった拡張子だけ。「テキストファイル」（単語ファイル・辞書・インポート）と「すべてのファイル」も選べる
+final class OpenFileTypeMenu: NSObject {
+    struct Choice: Equatable {
+        let title: String
+        let extensions: [String]	// 空はすべてのファイル
+    }
+
+    let choices: [Choice]
+    let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private weak var panel: NSOpenPanel?
+
+    init(panel: NSOpenPanel, extensions: [String], addsText: Bool) {
+        choices = Self.choices(extensions: extensions, addsText: addsText)
+        self.panel = panel
+        super.init()
+        guard choices.count > 1 else { return }	// 種類が決まっていない：全部選べる
+        popUp.addItems(withTitles: choices.map(\.title))
+        popUp.target = self
+        popUp.action = #selector(typeChosen(_:))
+        popUp.sizeToFit()
+        popUp.setAccessibilityIdentifier("fileType")
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: popUp.frame.width + 40, height: popUp.frame.height + 16))
+        popUp.setFrameOrigin(NSPoint(x: 20, y: 8))
+        view.addSubview(popUp)
+        panel.accessoryView = view
+        panel.isAccessoryViewDisclosed = true
+        apply(choices[0])
+    }
+
+    /// 原版の順：ユーザー指定 (*.kwd)、テキストファイル (*.txt)、すべてのファイル (*.*)
+    static func choices(extensions: [String], addsText: Bool) -> [Choice] {
+        func choice(_ id: Int, _ extensions: [String]) -> Choice {
+            let patterns = extensions.isEmpty ? "*.*" : extensions.map { "*." + $0 }.joined(separator: ";")
+            return Choice(title: EditorCore.resourceString(id) + " (" + patterns + ")", extensions: extensions)
+        }
+        var result: [Choice] = []
+        if !extensions.isEmpty { result.append(choice(34232, extensions)) }	// STR_DLGOPNFL_EXTNAME1
+        if addsText && !extensions.isEmpty && !extensions.contains("txt") { result.append(choice(34233, ["txt"])) }	// STR_DLGOPNFL_EXTNAME2
+        result.append(choice(34234, []))	// STR_DLGOPNFL_EXTNAME3
+        return result
+    }
+
+    @objc private func typeChosen(_ sender: Any?) {
+        guard choices.indices.contains(popUp.indexOfSelectedItem) else { return }
+        apply(choices[popUp.indexOfSelectedItem])
+    }
+
+    private func apply(_ choice: Choice) {
+        panel?.allowedContentTypes = choice.extensions.compactMap { UTType(filenameExtension: $0) }
     }
 }
 

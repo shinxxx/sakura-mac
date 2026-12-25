@@ -87,7 +87,7 @@
  ]},
  {"name": "Profile Manager", "dialog": "IDD_PROFILEMGR", "size": [191, 184], "controls": [
   {"id": "IDC_LIST_PROFILE", "kind": "list", "frame": [9, 9, 109, 128]},
-  {"id": "IDC_CHECK_PROF_DEFSTART", "kind": "check", "frame": [10, 143, 150, 10], "text": "Start Default Setting(E)"},
+  {"id": "IDC_CHECK_PROF_DEFSTART", "kind": "check", "frame": [10, 143, 150, 10], "text": "Set as Default and Start(E)"},
   {"id": "IDOK", "kind": "button", "frame": [8, 161, 56, 14], "text": "Start"},
   {"id": "IDCANCEL", "kind": "button", "frame": [68, 161, 56, 14], "text": "Close(X)"},
   {"id": "IDC_BUTTON_HELP", "kind": "button", "frame": [128, 161, 56, 14], "text": "Help"},

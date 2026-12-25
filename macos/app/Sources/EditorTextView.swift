@@ -118,6 +118,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             ?? NSFont.monospacedSystemFont(ofSize: CGFloat(defaultFontSize), weight: .regular)
     }
 
+    /// この文書を表示するフォント（第 8 次全面测试 C9）：タイプ別設定『スクリーン』のタイプ別フォントを使うタイプならそのフォント、
+    /// ほかは共通のフォント（原版 CEditWnd::GetLogfont）。拡大・縮小の倍率は全部の窓口で共通。
+    /// 設定のフォントがこの Mac にないとき（Windows の設定を読み込んだ等）は、大きさだけ使う
+    static func font(for document: EditorDocument) -> NSFont {
+        guard let type = document.typeFont else { return currentFont }
+        let base = max(1, (Double(type.pointSize) / 10).rounded())	// 排版字体只能用整数点
+        var points = base
+        if let zoomed = zoomedFontSize { points = fontZoom == 1.0 ? Double(zoomed) : max(1, (base * fontZoom).rounded(.down)) }
+        return LogFontSetting.installedFont(face: type.faceName, pointSize: Int(points) * 10, bold: type.bold, italic: type.italic)
+            ?? NSFont(name: fontName, size: points) ?? currentFont
+    }
+
     /// 字体改变后通知所有编辑视图（各自重新排版）
     static let fontDidChangeNotification = Notification.Name("EditorFontDidChange")
     /// 字体改变之前：各编辑视图先记住光标・选择・显示的第一行（字宽变了以后就换算不出来了。第 8 次全面测试 B8）
@@ -338,6 +350,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private static var baselineOffsets: [NSFont: CGFloat] = [:]
     private static let baselineLayoutManager = NSLayoutManager()
 
+    /// 记号的文字（行号、TAB 的文字指定、半角空白的「o」、「･」、「<」、[EOF]）：画在正文的基线上
+    /// （第 8 次全面测试 D17：以前用下面那个，由系统决定基线，换了字号・字体以后和正文差 1〜6 点）。
+    /// cell：放在这么宽的正中
+    static func drawMarkString(_ text: String, x: CGFloat, baseline: CGFloat, font: NSFont, color: NSColor, centeredIn cell: CGFloat? = nil) {
+        guard !text.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
+        let line = typesetLine(NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color]))
+        var left = x
+        if let cell { left += (cell - CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))) / 2 }
+        context.saveGState()
+        context.translateBy(x: 0, y: baseline)
+        context.scaleBy(x: 1, y: -1)
+        context.textMatrix = .identity
+        context.textPosition = CGPoint(x: left, y: 0)
+        CTLineDraw(line, context)
+        context.restoreGState()
+    }
+
     /// 性能第 8 步：drawMarkString が排版する行を先に排版しておく（同じ键。条件も同じ：ASCII だけ）
     static func prewarmMarkString(_ text: String, font: NSFont, color: NSColor) {
         guard typesetCacheEnabled, !text.isEmpty, text.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7F }) else { return }
@@ -485,9 +514,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private var reconvertDeletion: (from: EditorPosition, text: String, changeCount: UInt)?
     /// 第 58 步：ビューモードでも入力する文字（原版 F_CTRL_CODE は EIsModificationForbidden にないので、マクロの CtrlCode は入る）
     var viewModeInputAllowed = false
+    /// 第 8 次全面测试（C33）：マクロの Char・CtrlCode（コントロールコードの入力）を入れている間だけ true（キーで打ったコントロールコードは入れない）
+    var controlCodeAllowed = false
     /// 第 101 步：マクロの Char・CharIme で入れたサロゲートの前半（文書には U+FFFD で入れてある）と、入れる前のキャレット・入れた後のキャレット・changeCount。
     /// 次の Char・CharIme が後半なら 1 字（サロゲートペア）に入れ直す（MacroHost.swift の macroInsertCharacter）
     var pendingHighSurrogate: (unit: UInt16, before: EditorPosition, after: EditorPosition, insertMode: Bool, changeCount: UInt)?
+
+    /// 前にスクロールの知らせを受けたときの位置（第 8 次全面测试 C36。BackgroundImage.swift）
+    var backgroundScrollOrigin = NSPoint.zero
 
     private(set) var font: NSFont
     private var boldFont: NSFont
@@ -703,7 +737,15 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     init(document: EditorDocument, font: NSFont? = nil) {
         self.document = document
-        self.font = Self.withoutLigatures(font ?? Self.currentFont)
+        if font == nil && document.usesTypeFont {
+            // 第 8 次全面测试（C9）：タイプ別フォント
+            shownTypeFont = document.typeFont
+            let typeFont = Self.font(for: document)
+            if document.setOwnLayoutFont(name: typeFont.fontName, size: Int(typeFont.pointSize)) { document.relayout() }
+            self.font = Self.withoutLigatures(typeFont)
+        } else {
+            self.font = Self.withoutLigatures(font ?? Self.currentFont)
+        }
         boldFont = Self.boldFont(of: self.font)
         wideFont = Self.wideForm(self.font)
         wideBoldFont = Self.wideForm(boldFont)
@@ -841,6 +883,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 文書のタイプ別設定が変わった後：新しい設定で排版・重画。
     /// keepSelection：選択を解除しない（第 91 步：changeLayout の中で呼ぶとき。位置は changeLayout が戻す）
     func typeSettingsReloaded(keepSelection: Bool = false) {
+        if typeFontChanged && adoptDocumentFont() { document.relayout() }
         settings = document.viewSettings
         updateFontMetrics()
         reloadColors()
@@ -868,13 +911,32 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         positionsBeforeFontChange = saveLayoutPositions()
     }
 
-    private func applyFontChange() {
-        font = Self.withoutLigatures(Self.currentFont)
+    /// 今表示しているタイプ別フォント（第 8 次全面测试 C9。共通のフォントなら nil）
+    private var shownTypeFont: EditorTypeFont?
+
+    /// 文書のタイプ別フォントが、今表示しているものと違う（タイプ・その設定が変わった）
+    private var typeFontChanged: Bool {
+        (shownTypeFont != nil || document.usesTypeFont) && document.typeFont != shownTypeFont
+    }
+
+    /// 文書のフォント（font(for:)）で表示する。排版し直すのは呼ぶほう。
+    /// 戻り値：文書の排版のフォントも替わった（同じ文書のほかのペインが先に替えて、もう排版し直してあるなら false）
+    @discardableResult
+    private func adoptDocumentFont() -> Bool {
+        shownTypeFont = document.typeFont
+        let documentFont = Self.font(for: document)
+        let layoutFontChanged = document.setOwnLayoutFont(name: shownTypeFont == nil ? nil : documentFont.fontName, size: Int(documentFont.pointSize))
+        font = Self.withoutLigatures(documentFont)
         boldFont = Self.boldFont(of: font)
         wideFont = Self.wideForm(font)
         wideBoldFont = Self.wideForm(boldFont)
         glyphForms.removeAll()
         fontSets.removeAll()
+        return layoutFontChanged
+    }
+
+    private func applyFontChange() {
+        adoptDocumentFont()
         document.relayout()
         settings = document.viewSettings
         updateFontMetrics()
@@ -1149,7 +1211,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var charWidth: CGFloat { CGFloat(max(1, document.charWidth)) }
 
     /// 行号的位数（原版 CTextArea::DetectWidthOfLineNumberArea_calculate）
-    private var lineNumberDigits: Int {
+    var lineNumberDigits: Int {
         let count = settings.lineNumberPerLogicalLine ? lineCount : document.layoutLineCount
         return max(settings.lineNumberMinDigits, String(max(1, count)).count)
     }
@@ -1569,6 +1631,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return (lo..<hi, eol)
     }
 
+    /// 原版 IsTextSelected：行末より右の文字のない所だけの選択（フリーカーソル）も含む
+    private var isSelectingAnything: Bool { hasSelection || selectionLayoutRange != nil }
+
+    /// 普通の選択の、行末より右（文字のない所）の部分。レイアウト単位（フリーカーソル。第 8 次全面测试 C26）。
+    /// 原版 DrawLayoutLine の「テキストのない部分の矩形選択を作画」は普通の選択でも塗る：選択の終わりの行だけ（それより上の行は INT_MAX なので塗らない）
+    private func selectedEmptyArea(row r: Int) -> Range<Int>? {
+        guard !isBoxSelection, selectionAnchorLayout != nil || caretLayoutOverride != nil,
+              let (from, to) = selectionLayoutRange, r == to.line else { return nil }
+        let current = row(r)
+        let left = max(current.isLayoutLine ? Int(current.xs.last ?? 0) : 0, from.line == r ? from.x : 0)
+        return left < to.x ? left..<to.x : nil
+    }
+
     /// 这一行的这个字符是否被选中
     private func isSelected(row r: Int, index i: Int, indices: (range: Range<Int>, eol: Bool)?) -> Bool {
         if let indices { return indices.range.contains(i) }
@@ -1689,7 +1764,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             if settings.showLineNumbers, current.isLayoutLine {
                 let (info, _) = lineNumberColor(line: current.start.line)
                 let number = lineNumberText(current, row: r).text
-                if !info.underline { Self.prewarmMarkString(number, font: info.bold ? boldFont : font, color: Self.nsColor(info.text)) }
+                Self.prewarmMarkString(number, font: info.bold ? boldFont : font, color: Self.nsColor(info.text))
             }
             let visible = visibleIndices(row: r, minX: prewarmX.min, maxX: prewarmX.max)
             guard !visible.isEmpty else { continue }
@@ -1766,7 +1841,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
         // 第 70 步（差異表 36〜38）：[EOF] より下の行の背景、ノート線・指定桁縦線・折り返し桁縦線（原版は画面の下まで 1 行ずつ描く）
         fillRowsBelowText(dirtyRect)
-        drawGuideLines(dirtyRect, areaRight: visibleRect.maxX)
+        // 第 8 次全面测试（D34）：今見えている右端までではなく、描くところまで（macOS は見えていない右側も先に描いておくことがある）
+        drawGuideLines(dirtyRect, areaRight: dirtyRect.maxX)
 
         // カーソル位置縦線（原版 CEditView::CaretUnderLineON。默认不显示）：キャレットの左（−1）。
         // 第 70 步（差異表 39）：行番号との隙間がないので、0 桁目のキャレットでは引かない（原版 IsDrawCursorVLinePos）
@@ -1953,6 +2029,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             h.combine(box.left)
             h.combine(box.right)
         }
+        if let empty = selectedEmptyArea(row: r) { h.combine(empty) }
         // 行号
         if current.isLayoutLine {
             let (info, markBar) = lineNumberColor(line: current.start.line)
@@ -1964,7 +2041,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 光标所在的行：カーソル行アンダーライン、未确定文字
         let c = caretRowAndIndex
         if r == c.row {
-            h.combine(hasSelection)
+            h.combine(isSelectingAnything)
             if hasMarkedText() {
                 h.combine(c.index)
                 h.combine(markedText.string)
@@ -2380,6 +2457,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 // 矩形选择：没有文字的部分也涂（原版「テキストのない部分の矩形選択を作画」）
                 NSRect(x: textOriginX + box.left, y: top, width: box.right - box.left, height: lineHeight).fillPixels()
             }
+            if let empty = selectedEmptyArea(row: r) {
+                NSRect(x: textOriginX + CGFloat(empty.lowerBound), y: top, width: CGFloat(empty.count), height: lineHeight).fillPixels()
+            }
             // 選択範囲が検索文字列・色分けに重なる部分は、その背景色に重ねる（原版 GetBackColorByColorInfo2）
             for i in visible where i < marks.count {
                 guard let info = marks[i], isSelected(row: r, index: i, indices: indices) else { continue }
@@ -2389,45 +2469,55 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
         }
 
-        drawGlyphs(current, row: r, visible: visible, baseline: baseline, rowBack: rowBack, indices: indices, marks: marks, context: context)
+        // 記号で描く文字（TAB・空白・コントロールコード。第 8 次全面测试 C23・C24）。
+        // 背景色は選択範囲より後に塗る（記号の側で指定した色が優先。原版 DrawImp_StyleSelect）
+        var figures: [(index: Int, kind: EditorColorIndex, style: MarkStyle)] = []
+        for i in visible {
+            guard let kind = figure(for: current.text.character(at: i)) else { continue }
+            let selected = select.display && isSelected(row: r, index: i, indices: indices)
+            let style = markStyle(kind, around: i < marks.count ? marks[i] : nil, selected: selected, rowBack: rowBack)
+            figures.append((i, kind, style))
+            if color(kind).back != textBack {
+                Self.nsColor(style.back).setFill()
+                NSRect(x: displayX(row: r, index: i), y: top,
+                       width: displayX(row: r, index: i + 1) - displayX(row: r, index: i), height: lineHeight).fillPixels()
+            }
+        }
+
+        // 選択範囲の文字は「選択範囲」の太字・下線（C24。文字色と背景色が同じ＝混ぜて描くときは、下の色のほうの太字・下線。原版 CFigure_Text）
+        var glyphMarks = marks
+        if select.display && select.text != select.back {
+            for i in visible where isSelected(row: r, index: i, indices: indices) {
+                if glyphMarks.isEmpty { glyphMarks = [EditorColorSetting?](repeating: nil, count: current.text.length) }
+                glyphMarks[i] = select
+            }
+        }
+        drawGlyphs(current, row: r, visible: visible, baseline: baseline, rowBack: rowBack, indices: indices, marks: glyphMarks, context: context)
 
         // 空白、TAB 的记号
-        for i in visible {
-            let c = current.text.character(at: i)
+        for (i, kind, style) in figures {
             let x = displayX(row: r, index: i)
             let width = displayX(row: r, index: i + 1) - x
-            let selected = select.display && isSelected(row: r, index: i, indices: indices)
-            switch c {
-            case 0x09 where settings.showTab:
-                drawTab(x: x, width: width, top: top, color: markColor(.tab, selected: selected, rowBack: rowBack))
-            case 0x3000 where settings.showFullWidthSpace:
-                drawFullWidthSpace(x: x, width: width, top: top, color: markColor(.fullWidthSpace, selected: selected, rowBack: rowBack))
-            case 0x20 where settings.showSpace:
-                drawHalfWidthSpace(x: x, width: width, top: top, color: markColor(.space, selected: selected, rowBack: rowBack))
-            default:
-                break
-            }
+            drawFigure(kind, character: current.text.character(at: i), x: x, width: width, top: top, baseline: baseline, style: style)
+            if style.underline { drawUnderline(x: x, width: width, baseline: baseline, rgb: style.text) }
         }
 
         // 行末：改行記号、折り返し記号、[EOF]（原版 CEditView::DrawLayoutLine）
         let endX = displayX(row: r, index: current.text.length)
         if current.eol != .none {
             let eolSelected = select.display && (indices?.eol ?? false)
-            let eolRect = NSRect(x: endX, y: top, width: charWidth + 4, height: lineHeight)
-            if eolSelected {
-                selectBack.setFill()
-                eolRect.fillPixels()
-            } else {
-                let eolBack = backColor(color(.eol), rowBack: rowBack)
-                if eolBack != rowBack {
-                    Self.nsColor(eolBack).setFill()
-                    eolRect.fillPixels()
-                }
+            let style = eolStyle(selected: eolSelected, rowBack: rowBack)
+            // 「表示」がオフなら幅は 2 点（原版 _DispEOL）
+            let eolWidth = settings.showEol ? charWidth + 4 : 2
+            if style.back != rowBack {
+                Self.nsColor(style.back).setFill()
+                NSRect(x: endX, y: top, width: eolWidth, height: lineHeight).fillPixels()
             }
             if settings.showEol {
                 drawEol(current.eol, rect: NSRect(x: endX + 1, y: top, width: charWidth, height: charHeight),
-                        color: markColor(.eol, selected: eolSelected, rowBack: rowBack))
+                        color: Self.nsColor(style.text), bold: style.bold)
             }
+            if let rgb = eolUnderline(style, selected: eolSelected) { drawUnderline(x: endX, width: eolWidth, baseline: baseline, rgb: rgb) }
         } else if isWrapped(r) {
             if settings.showWrapMark {
                 drawMarkText("<", x: endX, top: top, info: color(.wrapMark), rowBack: rowBack)
@@ -2438,7 +2528,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
         // カーソル行アンダーライン（原版 CCaretUnderLine）：选择中不画
         let underline = color(.caretLineUnderline)
-        if underline.display && r == caretRowAndIndex.row && !hasSelection && !isMiniMapRenderer {
+        if underline.display && r == caretRowAndIndex.row && !isSelectingAnything && !isMiniMapRenderer {
             Self.nsColor(underline.text).setFill()
             NSRect(x: textOriginX, y: top + lineHeight - 1, width: textArea.width, height: 1).fillPixels()
         }
@@ -2605,7 +2695,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard settings.showLineNumbers && !isMiniMapRenderer else { return }
         let (number, numberColumns) = lineNumberText(current, row: r)
         let x = CGFloat(lineNumberDigits + 2 - numberColumns - 1) * charWidth
-        Self.drawMarkString(number, at: NSPoint(x: x, y: top), font: info.bold ? boldFont : font, color: fg, underline: info.underline)
+        Self.drawMarkString(number, x: x, baseline: top + ascent, font: info.bold ? boldFont : font, color: fg)
+        if info.underline { drawUnderline(x: x, width: CGFloat(numberColumns) * charWidth, baseline: top + ascent, rgb: info.text) }
         if settings.lineTermType == 1 {
             // 縦線：行番号の文字色（原版 rc.left = nLineNumAreaWidth − 2、幅 1）
             fg.setFill()
@@ -2613,24 +2704,100 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
     }
 
-    /// 记号的颜色：选中时叠上选择范围的颜色
-    private func markColor(_ index: EditorColorIndex, selected: Bool, rowBack: UInt32) -> NSColor {
-        let info = color(index)
-        if selected { return Self.nsColor(overlayTextColor(color(.select), on: info.text)) }
-        return Self.nsColor(info.text)
+    /// 記号の描き方（第 8 次全面测试 C24。前は文字色だけだった）
+    struct MarkStyle {
+        var text: UInt32
+        var back: UInt32
+        var bold: Bool
+        var underline: Bool		// 記号の色で引く下線。false でも、周りの文字に下線があれば drawUnderlines が周りの色で引く
     }
 
-    /// 文字的记号（折り返し記号「<」、[EOF]）：记号的文字色和背景色
+    /// その文字を記号で描くなら、記号の色の種類（原版 CFigureManager：TAB はいつも、ほかは「表示」のときだけ）
+    private func figure(for c: unichar) -> EditorColorIndex? {
+        switch c {
+        case 0x09: return .tab
+        case 0x20: return settings.showSpace ? .space : nil
+        case 0x3000: return settings.showFullWidthSpace ? .fullWidthSpace : nil
+        case 0x2C: return settings.commaIsSeparator && settings.showTab ? .tab : nil	// CSV モードのカンマ（原版 CFigure_Comma）
+        default: return Self.isControlCode(c) && color(.controlCode).display ? .controlCode : nil	// C23
+        }
+    }
+
+    /// 原版 WCODE::IsControlCode（TAB・改行は除く）
+    static func isControlCode(_ c: unichar) -> Bool {
+        (c < 0x20 && c != 0x09 && c != 0x0A && c != 0x0D) || c == 0x7F
+    }
+
+    /// 記号の色・太字・下線（原版 CFigureSpace::DrawImp_StyleSelect）：記号の側で普通の文字と違う色を指定してあればその色、
+    /// 同じなら周りの色（色分け・検索文字列・選択範囲）。太字は記号・周りのどちらかが太字なら。around：その文字の、選択以外の色
+    private func markStyle(_ kind: EditorColorIndex, around: EditorColorSetting?, selected: Bool, rowBack: UInt32) -> MarkStyle {
+        let text = color(.text), select = color(.select), info = color(kind)
+        let blended = selected && select.text == select.back	// 選択範囲の色を下の色と混ぜる
+        let near = selected && !blended ? select : around ?? text
+        var fore = info.text == text.text ? near.text : info.text
+        var back = info.back == text.back ? backColor(near, rowBack: rowBack) : info.back
+        if blended {
+            fore = overlayTextColor(select, on: fore)
+            back = overlayBackColor(select, on: back)
+        }
+        return MarkStyle(text: fore, back: back, bold: info.bold || near.bold, underline: info.underline)
+    }
+
+    /// 改行記号の色（原版 CFigure_Eol::DrawImp）：空白の記号と同じ。ただし、選択範囲の色を混ぜないときは、いつも選択範囲の色
+    private func eolStyle(selected: Bool, rowBack: UInt32) -> MarkStyle {
+        var style = markStyle(.eol, around: nil, selected: selected, rowBack: rowBack)
+        let select = color(.select)
+        if selected && select.text != select.back {
+            style.text = select.text
+            style.back = select.back
+        }
+        return style
+    }
+
+    /// 改行の所の下線の色。記号に下線がなければ、周り（普通の文字か選択範囲）の下線（原版 DrawImp_DrawUnderline）。下線なしは nil
+    private func eolUnderline(_ style: MarkStyle, selected: Bool) -> UInt32? {
+        if style.underline { return style.text }
+        let text = color(.text), select = color(.select)
+        if selected && select.text != select.back { return select.underline ? select.text : nil }
+        guard text.underline else { return nil }
+        return selected ? overlayTextColor(select, on: text.text) : text.text
+    }
+
+    /// 文字的记号（折り返し記号「<」、[EOF]）：记号的文字色、背景色、太字、下線
     private func drawMarkText(_ text: String, x: CGFloat, top: CGFloat, info: EditorColorSetting, rowBack: UInt32) {
         let back = backColor(info, rowBack: rowBack)
-        let string = text as NSString
-        let attributes: [NSAttributedString.Key: Any] = [.font: info.bold ? boldFont : font,
-                                                         .foregroundColor: Self.nsColor(info.text)]
+        let width = CGFloat((text as NSString).length) * charWidth
         if back != rowBack {
             Self.nsColor(back).setFill()
-            NSRect(x: x, y: top, width: CGFloat(string.length) * charWidth, height: lineHeight).fillPixels()
+            NSRect(x: x, y: top, width: width, height: lineHeight).fillPixels()
         }
-        string.draw(at: NSPoint(x: x, y: top), withAttributes: attributes)
+        Self.drawMarkString(text, x: x, baseline: top + ascent, font: info.bold ? boldFont : font, color: Self.nsColor(info.text))
+        if info.underline { drawUnderline(x: x, width: width, baseline: top + ascent, rgb: info.text) }
+    }
+
+    private func drawUnderline(x: CGFloat, width: CGFloat, baseline: CGFloat, rgb: UInt32) {
+        Self.nsColor(rgb).setFill()
+        NSRect(x: x, y: baseline + max(1, floor(-font.underlinePosition)), width: width, height: 1).fillPixels()
+    }
+
+    private func drawFigure(_ kind: EditorColorIndex, character c: unichar, x: CGFloat, width: CGFloat, top: CGFloat, baseline: CGFloat,
+                            style: MarkStyle) {
+        let color = Self.nsColor(style.text)
+        switch kind {
+        case .tab where c == 0x2C:
+            Self.drawMarkString(",", x: x, baseline: baseline, font: style.bold ? boldFont : font, color: color)
+        case .tab where settings.showTab:
+            drawTab(x: x, width: width, top: top, baseline: baseline, color: color, bold: style.bold)
+        case .fullWidthSpace:
+            drawFullWidthSpace(x: x, width: width, top: top, color: color, bold: style.bold)
+        case .space:
+            drawHalfWidthSpace(x: x, width: width, top: top, baseline: baseline, color: color, bold: style.bold)
+        case .controlCode:	// 原版 CFigure_CtrlCode：「･」
+            Self.drawMarkString("\u{FF65}", x: x, baseline: baseline, font: style.bold ? boldFont : font, color: color,
+                                centeredIn: width - CGFloat(settings.columnSpacing))
+        default:
+            break	// 「表示」がオフの TAB：背景色・下線だけ
+        }
     }
 
     /// 一行里看得见的那一段的带属性的文字（字体・粗体・全角字形的替换）。drawGlyphs 用它排版；
@@ -2725,8 +2892,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             for k in 0..<count {
                 let index = base + indicesInRun[k]
                 let c = current.text.character(at: index)
-                // TAB、全角空白（显示记号时）不画字形
-                if c == 0x09 || (c == 0x3000 && settings.showFullWidthSpace) { continue }
+                // TAB、全角空白等（显示记号时）不画字形
+                if figure(for: c) != nil { continue }
                 var point = CGPoint(x: displayX(row: r, index: index), y: 0)
                 // 下一个字的下标（补充平面的字是 2 个 UTF-16）
                 let next = index + (UTF16.isLeadSurrogate(c) ? 2 : 1)
@@ -2797,6 +2964,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         for i in visible {
             let info = i < marks.count ? marks[i] ?? text : text
             guard info.underline else { continue }
+            // 記号に下線があるときは、記号のほうの色で引く（C24）
+            if let kind = figure(for: current.text.character(at: i)), color(kind).underline { continue }
             var rgb = info.text
             if select.display && isSelected(row: r, index: i, indices: indices) {
                 rgb = overlayTextColor(select, on: rgb)
@@ -2808,7 +2977,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// TAB 記号（原版 CFigure_Tab）
-    private func drawTab(x: CGFloat, width: CGFloat, top: CGFloat, color: NSColor) {
+    private func drawTab(x: CGFloat, width: CGFloat, top: CGFloat, baseline: CGFloat, color: NSColor, bold: Bool) {
         switch settings.tabMark {
         case .string:
             // 文字指定：一个字占一桁，只画 TAB 宽度里放得下的部分
@@ -2819,20 +2988,20 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 let cx = x + CGFloat(i) * charWidth
                 if cx >= x + width { break }
                 let c = string.substring(with: NSRange(location: i, length: 1))
-                if c != " " { Self.drawMarkString(c, at: NSPoint(x: cx, y: top), font: font, color: color) }
+                if c != " " { Self.drawMarkString(c, x: cx, baseline: baseline, font: bold ? boldFont : font, color: color) }
             }
             NSGraphicsContext.restoreGraphicsState()
         case .shortArrow:
-            drawTabArrow(x: x, width: charWidth, top: top, color: color)
+            drawTabArrow(x: x, width: charWidth, top: top, color: color, bold: bold)
         case .longArrow:
-            drawTabArrow(x: x, width: width, top: top, color: color)
+            drawTabArrow(x: x, width: width, top: top, color: color, bold: bold)
         @unknown default:
             break
         }
     }
 
-    /// 原版 _DrawTabArrow：横线和箭头
-    private func drawTabArrow(x: CGFloat, width: CGFloat, top: CGFloat, color: NSColor) {
+    /// 原版 _DrawTabArrow：横线和箭头。太字は 1 点下にもう一度
+    private func drawTabArrow(x: CGFloat, width: CGFloat, top: CGFloat, color: NSColor, bold: Bool) {
         let sx = x + width - 2
         let sy = top + floor(charHeight / 2) + 0.5
         let sa = floor(charHeight / 4)
@@ -2842,27 +3011,30 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         path.line(to: NSPoint(x: sx - sa, y: sy + sa))
         path.move(to: NSPoint(x: sx, y: sy))
         path.line(to: NSPoint(x: sx - sa, y: sy - sa))
-        strokeMark(path, color: color)
+        strokeMark(path, color: color, boldOffset: bold ? NSSize(width: 0, height: 1) : nil)
     }
 
-    /// 日本語空白（原版 CFigure_ZenSpace）：「□」
-    private func drawFullWidthSpace(x: CGFloat, width: CGFloat, top: CGFloat, color: NSColor) {
+    /// 日本語空白（原版 CFigure_ZenSpace）：「□」。太字は線を内側に 2 点で
+    private func drawFullWidthSpace(x: CGFloat, width: CGFloat, top: CGFloat, color: NSColor, bold: Bool) {
         let rect = NSRect(x: x + 1.5, y: top + 1.5,
                           width: max(1, width - CGFloat(settings.columnSpacing) - 3), height: max(1, charHeight - 3))
         strokeMark(NSBezierPath(rect: rect), color: color)
+        if bold && rect.width > 3 && rect.height > 3 { strokeMark(NSBezierPath(rect: rect.insetBy(dx: 1, dy: 1)), color: color) }
     }
 
     /// 半角空白（原版 CFigure_HanSpace）：「o」的下半部分
-    private func drawHalfWidthSpace(x: CGFloat, width: CGFloat, top: CGFloat, color: NSColor) {
+    private func drawHalfWidthSpace(x: CGFloat, width: CGFloat, top: CGFloat, baseline: CGFloat, color: NSColor, bold: Bool) {
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath.clip(NSRect(x: x, y: top + floor(charHeight / 2), width: width, height: lineHeight))
-        Self.drawMarkString("o", at: NSPoint(x: x, y: top), font: font, color: color)
+        Self.drawMarkString("o", x: x, baseline: baseline, font: bold ? boldFont : font, color: color)
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    /// 改行記号（原版 _DrawEOL）。换行符的种类不同，形状不同
-    private func drawEol(_ eol: EditorEol, rect: NSRect, color: NSColor) {
+    /// 改行記号（原版 _DrawEOL）。换行符的种类不同，形状不同。太字は 1 点ずらしてもう一度（C24）
+    private func drawEol(_ eol: EditorEol, rect: NSRect, color: NSColor, bold: Bool) {
         let path = NSBezierPath()
+        var boldOffset: NSSize? = NSSize(width: 0, height: 1)
+        let side = NSBezierPath()	// 太字のとき、ずらし方が違う線
         let w = rect.width, h = rect.height
         let q = floor(h / 4)
         switch eol {
@@ -2874,6 +3046,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             path.move(to: NSPoint(x: sx + q, y: sy + q))
             path.line(to: NSPoint(x: sx, y: sy))
             path.line(to: NSPoint(x: sx + q, y: sy - q))
+            side.move(to: NSPoint(x: sx + w + 1, y: sy - q))
+            side.line(to: NSPoint(x: sx + w + 1, y: sy + 1))
+            side.line(to: NSPoint(x: sx + w, y: sy + 1))
         case .cr:       // 向左的箭头
             let sx = rect.minX, sy = rect.minY + floor(h / 2) + 0.5
             path.move(to: NSPoint(x: sx + w, y: sy))
@@ -2882,6 +3057,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             path.move(to: NSPoint(x: sx, y: sy))
             path.line(to: NSPoint(x: sx + q, y: sy - q))
         case .lf:       // 向下的箭头
+            boldOffset = NSSize(width: 1, height: 0)
             let sx = rect.minX + floor(w / 2) + 0.5, sy = rect.minY + floor(h * 3 / 4)
             path.move(to: NSPoint(x: sx, y: rect.minY + q + 1))
             path.line(to: NSPoint(x: sx, y: sy))
@@ -2896,16 +3072,28 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             path.move(to: NSPoint(x: sx + n, y: sy))
             path.line(to: NSPoint(x: sx, y: sy))
             path.line(to: NSPoint(x: sx, y: sy - n))
+            boldOffset = nil	// 線ごとに違う方へずらす
+            side.move(to: NSPoint(x: sx + n, y: sy - n + 1))
+            side.line(to: NSPoint(x: sx, y: sy + 1))
+            side.move(to: NSPoint(x: sx + n, y: sy - 1))
+            side.line(to: NSPoint(x: sx + 1, y: sy - 1))
+            side.line(to: NSPoint(x: sx + 1, y: sy - n))
         default:
             return
         }
-        strokeMark(path, color: color)
+        strokeMark(path, color: color, boldOffset: bold ? boldOffset : nil)
+        if bold && !side.isEmpty { strokeMark(side, color: color) }
     }
 
-    private func strokeMark(_ path: NSBezierPath, color: NSColor) {
+    /// boldOffset：太字の記号は、これだけずらしてもう一度描く
+    private func strokeMark(_ path: NSBezierPath, color: NSColor, boldOffset: NSSize? = nil) {
         path.lineWidth = 1
         color.setStroke()
         path.stroke()
+        if let boldOffset {
+            path.transform(using: AffineTransform(translationByX: boldOffset.width, byY: boldOffset.height))
+            path.stroke()
+        }
     }
 
     /// 未确定文字的下划线：文节分开画，正在转换的文节用粗线
@@ -2940,6 +3128,19 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// redrawAll：false 时只重画变了的行（打字・移动光标・未确定文字。见 invalidateChangedRows）
     /// scrollsToCaret：false 时不滚动到光标（只是设置变了、重画的时候。原版也不动。第 8 次全面测试 B8）
     func contentDidChange(keepCaches: Bool = false, redrawAll: Bool = true, scrollsToCaret: Bool = true) {
+        if typeFontChanged {
+            // 第 8 次全面测试（C9）：読み直し・名前を付けて保存などでタイプが変わり、フォントも変わった
+            if adoptDocumentFont() { document.relayout() }
+            updateFontMetrics()
+            if settings.wrapMethod == .windowWidth && !isMiniMapRenderer {
+                _ = document.setWrap(.windowWidth, columns: windowWrapColumns)
+            }
+            // 行末より右・矩形の位置は前のフォントの幅で数えたもの
+            caretLayoutOverride = nil
+            selectionAnchorLayout = nil
+            if isBoxSelection { clearSelection() }
+            return contentDidChange(keepCaches: false, redrawAll: true, scrollsToCaret: scrollsToCaret)
+        }
         let cachesCleared = !keepCaches || cachedChangeCount != document.changeCount
         if cachesCleared {
             // 性能第 11 步：「预先排过的行」的记录也作废。只改显示的设置（字体・折り返し・行号・颜色等）时文字没有变
@@ -3009,6 +3210,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let textChanged = cachedChangeCount != document.changeCount
         cachedChangeCount = document.changeCount
         settings = document.viewSettings
+        if typeFontChanged {	// 第 8 次全面测试（C9）：同じ文書のほかのペインが排版のフォントを替えた
+            adoptDocumentFont()
+            updateFontMetrics()
+        }
         let oldColors = colors
         reloadColors()
         if textChanged {	// 文字が同じなら位置はそのまま（すべて選択などの選択も残す）
@@ -3127,6 +3332,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// マウスのボタンを押している間（原版 IsMouseSelecting）：キャレットのスクロールは見えるところまで
     var mouseTracking = false
+    /// 第 8 次全面测试（D7）：マウスのボタンを押した所（窓口の座標）。2 点より遠くへ動いたら nil（原版 m_cMouseDownPos）
+    private var mouseDownLocation: NSPoint?
     /// 第 7 次全面重测（S28・S29）：マウスで選ぶ単位（原版 m_bBeginWordSelect・m_bBeginLineSelect。MouseSelection.swift）
     var mouseSelectUnit = MouseSelectUnit.character
     /// 最初に選んだ単語・行（原版 m_sSelectBgn。ドラッグしてもここは選んだまま）
@@ -3369,6 +3576,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
             needsDisplay = true
         }
+        if !isMiniMapRenderer { paneController?.paneDidResize(self) }
     }
 
     override func viewDidMoveToSuperview() {
@@ -3568,6 +3776,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let point = convert(event.locationInWindow, from: nil)
         mouseTracking = true
         defer { mouseTracking = false }
+        mouseDownLocation = event.locationInWindow	// 第 8 次全面测试（D7）
         // 第 7 次全面重测（S28）：ダブルクリック・トリプルクリック・クアドラプルクリック
         if multiClick(event.clickCount, at: point, flags: event.modifierFlags) { return }
         beginMouseSelection(at: point, flags: event.modifierFlags)
@@ -3587,9 +3796,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             boxAnchor = boxPoint(at: point)
             boxEnd = boxAnchor
             boxSelectionCleared = true	// 第 83 步：動かさずに離したら選択なし（原版 OnLBUTTONUP の IsOne）
+        } else if flags.contains([.shift, .command]) {
+            extendSelectionByWords(to: point)	// 第 8 次全面测试（C27）
         } else if flags.contains(.shift) {
             // Shift+点击：从原来的起点（没有选择时是光标）选择到点击的位置
             modifySelection { moveCaret(to: point) }
+        } else if flags.contains(.command) && !(selectsRow && onLineNumber) {
+            selectClickedWord(at: point)	// C27
+            selectClickedURL()
         } else {
             moveCaret(to: point)
             selectionAnchor = caret		// 拖动时从这里开始选择
@@ -3631,6 +3845,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if controlClickAsRight { return }	// 第 62 步：⌃クリック（右クリック）
         if inputContext?.handleEvent(event) == true { return }
         if continueTextDrag(event) { return }	// 第 72 步（差異表 22）
+        // 第 8 次全面测试（D7）：押した所から 2 点以内は、動かしたことにしない（原版 OnMOUSEMOVE の「遊びは 2px固定」。
+        // 一度動いたら、戻ってきても動かしたことになる）
+        if let down = mouseDownLocation {
+            if abs(event.locationInWindow.x - down.x) <= 2 && abs(event.locationInWindow.y - down.y) <= 2 { return }
+            mouseDownLocation = nil
+        }
         extendSelection(toMouse: event)
         dragScrollEvent = event
         let outside = !visibleRect.contains(convert(event.locationInWindow, from: nil))
@@ -3678,9 +3898,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if isBelowText(point) { return setCaret(document.endPosition) }	// B12
         let r = rowIndex(atY: point.y)
         let i = index(row: r, x: point.x)
-        // 第 72 步（差異表 11）：フリーカーソルモードでは行末より右にも置ける（原版 MoveCursorToClientPoint。桁に合わせる）
+        // 第 72 步（差異表 11）：フリーカーソルモードでは行末より右にも置ける（原版 MoveCursorToClientPoint。桁に合わせる）。
+        // ドラッグ・⇧クリックで選択を広げるときも（第 8 次全面测试 C26。矩形選択は boxPoint が決める）
         let current = row(r)
-        if !extendingSelection && current.isLayoutLine && i == current.text.length && isFreeCursorMode {
+        if !isBoxSelection && current.isLayoutLine && i == current.text.length && isFreeCursorMode {
             let width = Int(current.xs[current.text.length])
             let column = Int(max(0, ((point.x - textOriginX) / charWidth).rounded()))
             let x = column * Int(charWidth)
@@ -4114,6 +4335,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     private func insertClipboardTextBody(_ text: String, linePaste: Bool) {
+        if !linePaste { collapseEmptyLayoutSelection() }	// C26
         // 第 78 步：行末より右のキャレット（フリーカーソル）では空白で埋めてから貼り付け（原版 Command_INSTEXT → InsertData_CEditView）
         if !linePaste, selection == nil, let o = caretLayoutOverride, isBeyondLineEnd(o) {
             let end = document.insert(text, atLayout: o)
@@ -4185,11 +4407,33 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         setBoxSelection(newBox)
     }
 
-    /// 普通选择的多行范围：排版行 top～bottom（不包括 bottom）。终点在行首时不包括那一行（原版相同）
-    func selectedRows(_ selection: EditorRange) -> (top: Int, bottom: Int) {
-        let from = document.layoutPosition(of: selection.from)
-        let to = document.layoutPosition(of: selection.to)
-        return (from.line, to.x > 0 ? to.line + 1 : to.line)
+    /// 普通选择的范围，用排版的位置（原版 GetSelect()）。没有选择・矩形选择时 nil。
+    /// 第 8 次全面测试（C26）：フリーカーソルで起点・キャレットが行末より右にあるとき、selection ではその位置が次の行の頭になる。
+    /// 行を数えるときはレイアウト位置のまま（前は 1 行だけの選択に見えて、選んだ文字が TAB に置き換わっていた）
+    private var selectionLayoutRange: (from: EditorLayoutPosition, to: EditorLayoutPosition)? {
+        guard !isBoxSelection else { return nil }
+        if selectionAnchorLayout != nil || caretLayoutOverride != nil, selectAllEnd == nil, validLockSearchSelection == nil,
+           let a = selectionAnchorLayoutPosition {
+            let c = caretLayout
+            guard a.line != c.line || a.x != c.x else { return nil }
+            return a.line < c.line || (a.line == c.line && a.x < c.x) ? (a, c) : (c, a)
+        }
+        guard let selection else { return nil }
+        return (document.layoutPosition(of: selection.from), document.layoutPosition(of: selection.to))
+    }
+
+    /// 普通选择的多行范围：排版行 top～bottom（不包括 bottom）。终点在行首时不包括那一行（原版相同）。没有选择时 nil
+    func selectedRows() -> (top: Int, bottom: Int, isMultiple: Bool)? {
+        guard let (from, to) = selectionLayoutRange else { return nil }
+        return (from.line, to.x > 0 ? to.line + 1 : to.line, from.line != to.line)
+    }
+
+    /// 第 8 次全面测试（C26）：行末より右だけの選択（消す文字がない）に入力する：原版は選択範囲を消す代わりに、その左端へ動いて入れる
+    /// （DeleteData の IsEmptyArea）。前はキャレットの所に入り、文字の前の空白が多かった
+    func collapseEmptyLayoutSelection() {
+        guard selection == nil, let (from, to) = selectionLayoutRange, from.line == to.line, isEmptyArea(from) else { return }
+        clearSelection()
+        setCaretLayout(from)
     }
 
     /// 第 78 步：選択した行のインデント・逆インデント。やり直したときもカーソルは終点（原版 Command_INDENT・Command_UNINDENT の最後の CMoveCaretOpe）。
@@ -4234,6 +4478,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             tagJump(close: NSApp.currentEvent?.modifierFlags.contains(.control) == true)
             return
         }
+        collapseEmptyLayoutSelection()	// C26
         // 第 83 步：矩形選択は先に DeleteData（deleteBoxSelection：左上が行末より右ならキャレットはそこ）、それから改行（原版 Command_WCHAR）
         if let box = validBoxRange {
             document.beginEdit()
@@ -4332,14 +4577,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             indentBox(box, text: "\t", kind: .tab)
             return
         }
-        if let selected = selection {
-            let rows = selectedRows(selected)
-            // 通常選択(複数行)：排版上不在同一行时
-            if document.layoutPosition(of: selected.from).line != document.layoutPosition(of: selected.to).line {
-                indentRows(top: rows.top) { document.indentLines(from: rows.top, to: rows.bottom, text: document.tabText(at: 0)) }
-                return
-            }
+        // 通常選択(複数行)：排版上不在同一行时
+        if let rows = selectedRows(), rows.isMultiple {
+            indentRows(top: rows.top) { document.indentLines(from: rows.top, to: rows.bottom, text: document.tabText(at: 0)) }
+            return
         }
+        collapseEmptyLayoutSelection()	// C26
         // 第 76 步：行末より右のキャレット（矩形選択の開始後のマクロ MoveCursor 等）では空白で埋めてから TAB（原版 Command_WCHAR → InsertData_CEditView）
         if selection == nil, let o = caretLayoutOverride, isBeyondLineEnd(o) {
             let end = document.insert(document.tabText(at: o.x), atLayout: o)
@@ -4664,6 +4907,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     func insertText(_ string: Any, replacementRange: NSRange) {
         let text = Self.plainString(string)
+        // 第 8 次全面测试（C33）：キーで打ったコントロールコード（⌃⌥A 等）は入れない（原版 CEditView::DispatchEvent の WM_CHAR
+        // 「コントロールコード入力禁止」）。テンキーの ⇧Enter（U+0003）は改行。マクロの Char・CtrlCode は入る
+        if !controlCodeAllowed, let c = text.utf16.first, text.utf16.count == 1, Self.isControlCode(c) {
+            if c == 0x03 { typeNewline() } else { Self.beep() }
+            return
+        }
         // 第 58 步：ビューモードでは入力しない（原版 F_WCHAR・F_IME_CHAR は IsModificationForbidden）。入力法の未確定文字も捨てる
         if !isDocumentEditable && !isearch.isActive && !viewModeInputAllowed {
             clearMarkedText()
@@ -4691,6 +4940,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         if replacementRange.location == NSNotFound, commitReconversion(text) { return }
         defer { hokanPostprocess() }	// 第 44 步：補完ウィンドウが出ていれば候補を出し直す（原版 PostprocessCommand_hokan）
+        if replacementRange.location == NSNotFound { collapseEmptyLayoutSelection() }	// 第 8 次全面测试（C26）
         // 矩形选择中的输入：每行的选择范围之前插入（原版 Command_WCHAR → Command_INDENT、Command_INSTEXT）
         if let box = boxRange, replacementRange.location == NSNotFound {
             clearMarkedText()

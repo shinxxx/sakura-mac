@@ -9,14 +9,14 @@ import XCTest
 
 /// 第 8 次全面测试で見つかった問題の修正の確認（A・B・C・D の番号は問題のリストと同じ）
 final class FullRetest8Tests: XCTestCase {
-    private var workDir: URL!
-    private var documents: [SakuraDocument] = []
-    private var savedStartDrag = EditorTextView.startDrag
-    private var savedMessage = EditorTextView.messageHandler
+    var workDir: URL!
+    var documents: [SakuraDocument] = []
+    var savedStartDrag = EditorTextView.startDrag
+    var savedMessage = EditorTextView.messageHandler
     /// 出たメッセージ
-    private var messages: [String] = []
+    var messages: [String] = []
     /// 読めなくしたフォルダー（終わったら戻す）
-    private var lockedFolders: [URL] = []
+    var lockedFolders: [URL] = []
 
     override func setUpWithError() throws {
         _ = TestCore.home
@@ -46,13 +46,13 @@ final class FullRetest8Tests: XCTestCase {
 
     // MARK: - 補助
 
-    private func write(_ name: String, _ text: String) throws -> URL {
+    func write(_ name: String, _ text: String) throws -> URL {
         let url = workDir.appendingPathComponent(name)
         try Data(text.utf8).write(to: url)
         return url
     }
 
-    private func open(_ url: URL) throws -> (SakuraDocument, EditorTextView) {
+    func open(_ url: URL) throws -> (SakuraDocument, EditorTextView) {
         let document = try SakuraDocument(contentsOf: url, ofType: "public.plain-text")
         NSDocumentController.shared.addDocument(document)
         document.makeWindowControllers()
@@ -62,17 +62,17 @@ final class FullRetest8Tests: XCTestCase {
         return (document, try XCTUnwrap(document.editorWindowController?.textView))
     }
 
-    private func open(_ name: String, _ text: String) throws -> (SakuraDocument, EditorTextView) {
+    func open(_ name: String, _ text: String) throws -> (SakuraDocument, EditorTextView) {
         try open(write(name, text))
     }
 
-    private func spin(_ seconds: TimeInterval) {
+    func spin(_ seconds: TimeInterval) {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end { RunLoop.main.run(mode: .default, before: min(end, Date().addingTimeInterval(0.02))) }
     }
 
     /// 条件が成り立つまで（最大 timeout 秒）待つ
-    private func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
+    func waitUntil(_ timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
         let end = Date().addingTimeInterval(timeout)
         while !condition() {
             if Date() >= end { return false }
@@ -81,18 +81,18 @@ final class FullRetest8Tests: XCTestCase {
         return true
     }
 
-    private func type(_ view: EditorTextView, _ text: String) {
+    func type(_ view: EditorTextView, _ text: String) {
         view.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
-    private func pos(_ line: Int, _ column: Int) -> EditorPosition { EditorPosition(line: line, column: column) }
-    private func same(_ a: EditorPosition, _ b: EditorPosition) -> Bool { a.line == b.line && a.column == b.column }
-    private func selected(_ view: EditorTextView) -> String { view.selection.map { view.document.text(in: $0) } ?? "" }
-    private func lines(_ count: Int, _ text: String = "alpha bravo charlie delta") -> String {
+    func pos(_ line: Int, _ column: Int) -> EditorPosition { EditorPosition(line: line, column: column) }
+    func same(_ a: EditorPosition, _ b: EditorPosition) -> Bool { a.line == b.line && a.column == b.column }
+    func selected(_ view: EditorTextView) -> String { view.selection.map { view.document.text(in: $0) } ?? "" }
+    func lines(_ count: Int, _ text: String = "alpha bravo charlie delta") -> String {
         (1 ... count).map { "row\($0) \(text)" }.joined(separator: "\n") + "\n"
     }
 
-    private func mouse(_ type: NSEvent.EventType, _ view: NSView, _ point: NSPoint, clicks: Int = 1, flags: NSEvent.ModifierFlags = []) -> NSEvent {
+    func mouse(_ type: NSEvent.EventType, _ view: NSView, _ point: NSPoint, clicks: Int = 1, flags: NSEvent.ModifierFlags = []) -> NSEvent {
         NSEvent.mouseEvent(with: type, location: view.convert(point, to: nil), modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                            windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)!
     }
@@ -117,14 +117,14 @@ final class FullRetest8Tests: XCTestCase {
 
     // MARK: - A4・A5：印刷プレビュー中に文書が変わる
 
-    private func openPreview(_ document: SakuraDocument) throws -> PrintPreviewController {
+    func openPreview(_ document: SakuraDocument) throws -> PrintPreviewController {
         let controller = try XCTUnwrap(document.editorWindowController)
         controller.togglePrintPreview()
         return try XCTUnwrap(controller.printPreview)
     }
 
     /// プレビューのページの文字（行の先頭の「row数字」だけ）
-    private func rows(_ preview: PrintPreviewController) -> [String] {
+    func rows(_ preview: PrintPreviewController) -> [String] {
         preview.previewView.page?.runs.map(\.text).filter { $0.hasPrefix("row") }.map { String($0.prefix { $0 != " " }) } ?? []
     }
 
@@ -280,11 +280,11 @@ final class FullRetest8Tests: XCTestCase {
 
     // MARK: - B2：macOS の標準のキー
 
-    private func key(_ code: Int, _ characters: String, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
+    func key(_ code: Int, _ characters: String, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
         NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: characters,
                          charactersIgnoringModifiers: characters, isARepeat: false, keyCode: UInt16(code))!
     }
-    private func run(_ view: EditorTextView, _ selectors: String...) { for s in selectors { view.doCommand(by: Selector(s)) } }
+    func run(_ view: EditorTextView, _ selectors: String...) { for s in selectors { view.doCommand(by: Selector(s)) } }
 
     /// macOS がキーを変える選択子（StandardKeyBinding.dict）のうち、前は何も起きなかったもの。1 行の決まりは「キー・選択子・結果の行・キャレット」
     func testStandardMacKeys() throws {
@@ -305,14 +305,19 @@ final class FullRetest8Tests: XCTestCase {
             documents.removeAll { $0 === document }
         }
         let same = "row100 alpha bravo charlie"
-        let page = try { () throws -> Int in
+        // 1 画面の行数は、窓口ごとに見る（開く場所によって、窓口の高さが少し違うことがある）
+        for (name, selector, sign) in [("PageUp・⌃↑", "scrollPageUp:", -1), ("PageDown・⌃↓", "scrollPageDown:", 1)] {
             let (document, view) = try open(url)
-            defer { document.close(); documents.removeAll { $0 === document } }
-            return view.viewRowCount - 1
-        }()
-        XCTAssertGreaterThan(page, 5)
-        try check("PageUp・⌃↑", ["scrollPageUp:"], same, (line - page, column))
-        try check("PageDown・⌃↓", ["scrollPageDown:"], same, (line + page, column))
+            view.setCaret(pos(line, column))
+            view.scrollCaretToVisible()
+            let page = view.viewRowCount - 1
+            XCTAssertGreaterThan(page, 5)
+            run(view, selector)
+            XCTAssertEqual("\(view.caret.line):\(view.caret.column)", "\(line + sign * page):\(column)", name)
+            XCTAssertEqual(selected(view), "", name)
+            document.close()
+            documents.removeAll { $0 === document }
+        }
         try check("Home", ["scrollToBeginningOfDocument:"], same, (line, 0))
         try check("End", ["scrollToEndOfDocument:"], same, (line, length))
         try check("⌃B", ["moveBackward:"], same, (line, column - 1))
@@ -537,7 +542,7 @@ final class FullRetest8Tests: XCTestCase {
 
     // MARK: - B5：1 行の欄に改行のある文字を貼り付ける
 
-    private func find(_ id: String, in view: NSView?) -> NSView? {
+    func find(_ id: String, in view: NSView?) -> NSView? {
         guard let view else { return nil }
         if view.accessibilityIdentifier() == id { return view }
         for child in view.subviews { if let hit = find(id, in: child) { return hit } }
@@ -546,7 +551,7 @@ final class FullRetest8Tests: XCTestCase {
 
     /// 貼り付けと同じ道（NSTextView.readSelection）で入れる。共用のクリップボードは使わない
     @discardableResult
-    private func paste(_ text: String, into field: NSTextField, replacing range: NSRange? = nil) throws -> String {
+    func paste(_ text: String, into field: NSTextField, replacing range: NSRange? = nil) throws -> String {
         let board = NSPasteboard(name: .init("SakuraFullRetest8"))
         defer { board.releaseGlobally() }
         board.clearContents()
@@ -615,7 +620,7 @@ final class FullRetest8Tests: XCTestCase {
 
     // MARK: - B6：分割した窓口のドッキングしたアウトライン
 
-    private func dockTitles(_ view: NSView?) -> Int {
+    func dockTitles(_ view: NSView?) -> Int {
         guard let view else { return 0 }
         return (view is OutlineDockView ? 1 : 0) + view.subviews.map(dockTitles).reduce(0, +)
     }
@@ -671,7 +676,7 @@ final class FullRetest8Tests: XCTestCase {
     // MARK: - B20・B21・B22：沙盒でフォルダーの許可を求める・取り戻す（本物の沙盒では界面测试 Retest8FixUITests が確かめる）
 
     /// 許可のないフォルダー（一覧も中のファイルも読めない。ファイルがあることだけは分かる：沙盒と同じ）
-    private func lockedFolder(_ name: String, _ files: [String: Data]) throws -> URL {
+    func lockedFolder(_ name: String, _ files: [String: Data]) throws -> URL {
         let folder = workDir.appendingPathComponent(name)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for (file, data) in files { try data.write(to: folder.appendingPathComponent(file)) }
@@ -680,18 +685,18 @@ final class FullRetest8Tests: XCTestCase {
         return folder
     }
 
-    private func lock(_ folder: URL, _ locked: Bool) {
+    func lock(_ folder: URL, _ locked: Bool) {
         if !locked { chmod(folder.path, 0o755) }
         for file in lockedFiles(folder) { chmod(file, locked ? 0 : 0o644) }
         if locked { chmod(folder.path, 0o111) }
     }
 
-    private func lockedFiles(_ folder: URL) -> [String] {
+    func lockedFiles(_ folder: URL) -> [String] {
         (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).map(\.path)) ?? []
     }
 
     /// 許可の対話框を差し替える。allow なら本当に読めるようにして選んだことにする
-    private func withPermissionPanel(allow: Bool, _ body: (_ asked: () -> [(path: String, message: String)]) throws -> Void) rethrows {
+    func withPermissionPanel(allow: Bool, _ body: (_ asked: () -> [(path: String, message: String)]) throws -> Void) rethrows {
         let saved = FolderAccess.choose
         defer { FolderAccess.choose = saved }
         var asked: [(path: String, message: String)] = []
@@ -868,7 +873,7 @@ final class FullRetest8Tests: XCTestCase {
     // MARK: - B9：行番号は横にスクロールしない
 
     /// ペインの見えている所を描いた絵（1 点 = 1 画素）
-    private func picture(_ view: EditorTextView, _ rect: NSRect? = nil) throws -> [[UInt32]] {
+    func picture(_ view: EditorTextView, _ rect: NSRect? = nil) throws -> [[UInt32]] {
         let area = rect ?? view.visibleRect
         let width = Int(area.width), height = Int(area.height)
         let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -1000,7 +1005,7 @@ final class FullRetest8Tests: XCTestCase {
     // MARK: - B11：設定の画面の控件は、どれもマウスで押せる
 
     /// 見えている控件の枠の中の点を押したとき、その控件に届く割合
-    private func clickable(_ control: NSView, in page: NSView) -> Double {
+    func clickable(_ control: NSView, in page: NSView) -> Double {
         let area = control.convert(control.bounds, to: page).intersection(page.bounds).insetBy(dx: 2, dy: 2)
         guard area.width > 0, area.height > 0 else { return 1 }
         var all = 0, reached = 0
@@ -1097,7 +1102,7 @@ final class FullRetest8Tests: XCTestCase {
     // MARK: - B13：次／前のウィンドウの順番
 
     /// 共通設定を変えて body をして、元に戻す
-    private func withCommon(_ values: [String: String], _ body: () throws -> Void) rethrows {
+    func withCommon(_ values: [String: String], _ body: () throws -> Void) rethrows {
         let saved = values.keys.reduce(into: [String: String]()) { $0[$1] = EditorCore.commonSetting(section: "Common", key: $1) ?? "" }
         _ = EditorCore.setCommonSettings(values, section: "Common")
         TabGroup.settingsChanged()
@@ -1108,7 +1113,7 @@ final class FullRetest8Tests: XCTestCase {
         try body()
     }
 
-    private func frontController() -> EditorWindowController? {
+    func frontController() -> EditorWindowController? {
         NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first { $0.window?.isVisible == true }
     }
 
@@ -1244,7 +1249,7 @@ final class FullRetest8Tests: XCTestCase {
     // MARK: - B16：ホイール・サイドボタンに割り当てた機能
 
     /// lines：マウスのホイール（行の量）、points：トラックパッド（点の量）
-    private func wheel(_ y: Int32, _ x: Int32 = 0, flags: CGEventFlags = [], points: Bool = false, phase: Int64 = 0, momentum: Int64 = 0) throws -> NSEvent {
+    func wheel(_ y: Int32, _ x: Int32 = 0, flags: CGEventFlags = [], points: Bool = false, phase: Int64 = 0, momentum: Int64 = 0) throws -> NSEvent {
         let cg = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: points ? .pixel : .line, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0))
         cg.flags = flags
         cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
@@ -1254,7 +1259,7 @@ final class FullRetest8Tests: XCTestCase {
         return event
     }
 
-    private func sideButton(_ number: Int, _ type: CGEventType, flags: CGEventFlags = []) throws -> NSEvent {
+    func sideButton(_ number: Int, _ type: CGEventType, flags: CGEventFlags = []) throws -> NSEvent {
         let cg = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: .zero, mouseButton: XCTUnwrap(CGMouseButton(rawValue: UInt32(number)))))
         cg.flags = flags
         let event = try XCTUnwrap(NSEvent(cgEvent: cg))
@@ -1263,7 +1268,7 @@ final class FullRetest8Tests: XCTestCase {
     }
 
     /// マウスの行（0 ダブルクリック 〜 3 左サイド 4 右サイド 7〜10 ホイール上下左右）に機能を割り当てて body をする
-    private func withAssignments(_ assignments: [(key: Int, modifiers: Int, code: Int)], _ body: () throws -> Void) throws {
+    func withAssignments(_ assignments: [(key: Int, modifiers: Int, code: Int)], _ body: () throws -> Void) throws {
         let editor = try XCTUnwrap(EditorCommandSettingsEditor())
         let saved = editor.iniValues(section: "KeyBind")
         for item in assignments { editor.setFunction(item.code, ofKey: item.key, modifiers: item.modifiers) }

@@ -42,13 +42,16 @@ extension EditorTextView {
 
     /// 検索 > タグジャンプバック（F_TAGJUMPBACK）：ジャンプした元の窓口のジャンプした位置に戻る
     @objc func tagJumpBack(_ sender: Any?) {
-        guard let entry = TagJumpStack.pop(), let view = entry.view, let window = view.window else {
+        guard let entry = TagJumpStack.pop(), let view = entry.view,
+              let window = view.windowShared.controller?.window ?? view.window else {
             NSSound.beep()
             sendStatusMessage(L10n.tr("タグジャンプバックできません", comment: "STR_ERR_TAGJMPBK1"))	// 第 44 步
             return
         }
         window.makeKeyAndOrderFront(nil)
-        view.jumpToTagPosition(line: entry.position.line + 1, column: entry.position.column + 1)
+        // 第 8 次全面测试（C13）：動かすのは、その窓口の今使っているペイン（原版 MYWM_SETCARETPOS → GetActiveView()）
+        let target = view.windowShared.controller?.textView ?? view
+        target.jumpToTagPosition(line: entry.position.line + 1, column: entry.position.column + 1)
     }
 
     /// 開いている文書（単体テストでは差し替える）

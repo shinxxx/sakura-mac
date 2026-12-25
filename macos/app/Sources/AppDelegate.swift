@@ -103,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // 结束时还开着的文件也登记到「最近使ったファイル」（原版是每个窗口关闭时，第 31 步）
             // 設定をインポートした・初期設定に戻したあと（再起動の前）は履歴も書かない
             if !EditorCore.isSettingsImportPending {
+                FavoriteDialog.current?.getData()	// 第 8 次全面测试（C2）：「履歴の管理」を開いたまま終了しても、チェックを書く
                 for case let document as SakuraDocument in NSDocumentController.shared.documents {
                     document.addToRecent()
                 }

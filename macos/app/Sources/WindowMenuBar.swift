@@ -27,6 +27,8 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
         let title: String
         let tag: Int
         let menu: NSMenu
+        /// 最上位に直接置いた機能（第 8 次全面测试 C10）：押すとメニューを開かずに実行する。メニューなら nil
+        var command: NSMenuItem? { (menu as? MainMenuBuilder.TopCommandMenu)?.command }
     }
 
     private(set) var items: [Item] = []
@@ -95,8 +97,8 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
     /// 項目を作り直す（上部のメニューバーを作り直したとき）。最初の App メニューは並べない。
     /// 文字は Windows 版と同じくアクセスキー付き（「ファイル(F)」。原版 CKeyBind::MakeMenuLabel。上部のメニューバーは名前だけ）
     func reload(from menu: NSMenu? = NSApp.mainMenu) {
-        // MainMenuBuilder は最上位の項目（特殊リスト以外）ごとに 1 つ作る：同じ順で名前とアクセスキーを取る
-        let entries = EditorCore.mainMenu.filter { $0.level == 0 && $0.type != .special }
+        // MainMenuBuilder は最上位の項目ごとに 1 つ作る：同じ順で名前とアクセスキーを取る
+        let entries = EditorCore.mainMenu.filter(MainMenuBuilder.makesTopItem)
         let topItems = Array((menu?.items ?? []).dropFirst())
         let parentheses = Self.keyParentheses
         items = topItems.enumerated().compactMap { index, item in
@@ -110,7 +112,7 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
         }
         titleViews.forEach { $0.removeFromSuperview() }
         titleViews = items.enumerated().map { index, item in
-            let view = MenuBarTitleView(bar: self, index: index, title: item.title, tag: item.tag)
+            let view = MenuBarTitleView(bar: self, index: index, title: item.title, tag: item.tag, isMenu: item.command == nil)
             addSubview(view)
             return view
         }
@@ -269,9 +271,24 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
 
     /// テスト用：メニューを開く代わりに呼ぶ（nil のときは本当に開く）
     static var popUpForTesting: ((NSMenu, NSPoint, NSView) -> Void)?
+    /// テスト用：最上位の機能を実行する代わりに呼ぶ
+    static var performForTesting: ((NSMenuItem) -> Void)?
+
+    /// 最上位に直接置いた機能を実行する（第 8 次全面测试 C10。原版：メニューバーの MF_STRING の項目を押すと WM_COMMAND）
+    private func performCommand(_ command: NSMenuItem) {
+        prepareResponder()
+        if let hook = Self.performForTesting { hook(command); return }
+        command.menu?.update()	// 使える・使えないを今の状態で決める
+        guard command.isEnabled, let action = command.action else { NSSound.beep(); return }
+        if !NSApp.sendAction(action, to: command.target, from: command) { NSSound.beep() }
+    }
 
     /// index の項目のメニューを項目の左下に開く。開いている間にほかの項目へ移ったら、閉じてからその項目のメニューを開く
     func openMenu(at index: Int) {
+        if index < items.count, let command = items[index].command {
+            performCommand(command)
+            return
+        }
         var next: Int? = index
         while let current = next, current < items.count, let rect = rect(ofItem: current) {
             next = nil
@@ -328,7 +345,7 @@ final class WindowMenuBarView: NSView, WindowBarSizing {
         let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self, weak menu] _ in
             guard let self, let window = self.window else { return }
             let point = self.convert(window.mouseLocationOutsideOfEventStream, from: nil)
-            if let index = self.index(at: point), index != current {
+            if let index = self.index(at: point), index != current, self.items[index].command == nil {
                 self.switchMenu(to: index, closing: menu)
             }
         }
@@ -356,12 +373,12 @@ final class MenuBarTitleView: NSView {
     weak var bar: WindowMenuBarView?
     let index: Int
 
-    init(bar: WindowMenuBarView, index: Int, title: String, tag: Int) {
+    init(bar: WindowMenuBarView, index: Int, title: String, tag: Int, isMenu: Bool = true) {
         self.bar = bar
         self.index = index
         super.init(frame: .zero)
         setAccessibilityElement(true)
-        setAccessibilityRole(.menuButton)
+        setAccessibilityRole(isMenu ? .menuButton : .button)
         setAccessibilityLabel(title)
         setAccessibilityTitle(title)
         setAccessibilityIdentifier("windowMenuBar.\(tag)")

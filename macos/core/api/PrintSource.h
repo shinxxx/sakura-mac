@@ -32,4 +32,7 @@ struct PrintSourceMac {
 
 std::unique_ptr<PrintLayout> CreatePrintLayoutMac(const PrintSourceMac& source, const PrintSetting& setting);
 
+//! 文字の幅を、編集画面のフォント（最後に使った文書のフォント）で測るように戻す（SakuraCore.cpp。第 8 次全面测试 C9）
+void ReselectLayoutFont();
+
 } // namespace sakura::core

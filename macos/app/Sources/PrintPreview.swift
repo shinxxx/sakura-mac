@@ -760,7 +760,9 @@ final class PrintPreviewController: NSObject {
         operation.jobTitle = jobName
         operation.showsPrintPanel = true
         operation.showsProgressPanel = true
-        operation.printPanel.options.insert([.showsCopies, .showsPageRange, .showsPaperSize, .showsOrientation, .showsPreview])
+        // 第 8 次全面测试（C6）：用紙の大きさと向きは出さない（ページは「印刷設定」の用紙で組み終わっている。ここで変えると字が紙の外に出た）
+        operation.printPanel.options.insert([.showsCopies, .showsPageRange, .showsPreview])
+        operation.printPanel.options.remove([.showsPaperSize, .showsOrientation])
         lockSetting = true
         let printerBefore = layout.setting.printerName
         Self.runPrintOperation(operation, window) { [weak self] printed in

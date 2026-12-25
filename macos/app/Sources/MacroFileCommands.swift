@@ -200,8 +200,7 @@ extension EditorTextView {
             Self.setFont(NSFontManager.shared.convert(font, toSize: CGFloat(pointSize) / 10))
             return
         }
-        // タイプ別設定のフォント（原版：m_bUseTypeFont を有効にして m_lf、m_nPointSize を変える）。
-        // Mac 版の画面はまだタイプ別フォントで表示しない（共通設定のフォントのまま。phase5-step55.md）
+        // タイプ別設定のフォント（原版：m_bUseTypeFont を有効にして m_lf、m_nPointSize を変える）
         var values: [String: String] = ["bUseTypeFont": "1", "nPointSize": String(pointSize)]
         var lf = typeSection.string("lf", default: "").split(separator: ",")
             .map { Int($0.trimmingCharacters(in: .whitespaces)) ?? 0 }
@@ -211,7 +210,10 @@ extension EditorTextView {
         }
         lf[0] = -Int((Double(pointSize) * 96 / 720).rounded())	// 原版 DpiPointsToPixels（96 DPI）
         values["lf"] = lf.map(String.init).joined(separator: ",")
+        let index = document.typeIndex
         typeSection.set(values)
+        // 第 8 次全面测试（C9）：画面にもタイプ別フォントで出す（原版 PM_CHANGESETTING_FONTSIZE を全部の窓口へ）
+        NotificationCenter.default.post(name: TypeSettingsWindowController.didChangeNotification, object: nil, userInfo: ["index": index])
     }
 }
 
@@ -261,23 +263,36 @@ extension SakuraDocument {
 
 extension MacroHost {
     /// 開く（原版 Command_FILEOPEN：宏 FileOpen）。読めないファイル（沙盒で許可がない・ない）は、その場所で開くダイアログ。
-    /// 単体テストで差し替える。引数はファイル、文字コード（99 は自動選択）
-    static var openFile: (String, Int) -> Void = { path, charset in
+    /// 単体テストで差し替える。引数はファイル、文字コード（99 は自動選択）、ビューモードで開くか、ダイアログの既定のファイル名（第 8 次全面测试 C14）
+    static var openFile: (String, Int, Bool, String) -> Void = { path, charset, viewMode, defaultName in
         let controller = NSDocumentController.shared
         let url = URL(fileURLWithPath: path)
+        let hasCharset = charset != Int(ECEncodingAutoDetect) && EditorCore.isValidEncoding(charset)
         if path.isEmpty || !FileManager.default.isReadableFile(atPath: url.path) {
-            if !path.isEmpty, let sakura = controller as? SakuraDocumentController {
-                sakura.nextOpenPanelDirectory = url.deletingLastPathComponent()
+            if let sakura = controller as? SakuraDocumentController {
+                sakura.nextOpenPanelDirectory = path.isEmpty ? defaultOpenLocation(defaultName) : url.deletingLastPathComponent()
+                if hasCharset { sakura.nextOpenPanelEncoding = charset }
+                sakura.nextOpenViewMode = viewMode
             }
             controller.openDocument(nil)
             return
         }
-        if charset != Int(ECEncodingAutoDetect) && EditorCore.isValidEncoding(charset) {
-            SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = charset
-        }
+        let key = SakuraDocument.encodingKey(url)
+        if hasCharset { SakuraDocument.requestedEncodings[key] = charset }
+        if viewMode { SakuraDocument.requestedViewModes.insert(key) }
         controller.openDocument(withContentsOf: url, display: true) { _, _, error in
             if let error { NSApp.presentError(error) }
         }
+    }
+
+    /// 宏 FileOpen の既定のファイル名（4 つ目）で最初に出すところ：フォルダーならその中、今あるファイルならそのファイル、
+    /// フォルダーだけあるときはそのフォルダー（原版 Command_FILEOPEN の defaultName）。どれもなければ nil（いつもの場所）
+    static func defaultOpenLocation(_ name: String) -> URL? {
+        guard !name.isEmpty else { return nil }
+        let url = URL(fileURLWithPath: name), folder = url.deletingLastPathComponent()
+        let manager = FileManager.default
+        if manager.fileExists(atPath: url.path) { return url }
+        return manager.fileExists(atPath: folder.path) ? folder : nil
     }
 
     /// 警告のメッセージボックス（原版 WarningMessage）。単体テストで差し替える

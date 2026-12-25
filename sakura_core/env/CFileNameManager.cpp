@@ -74,7 +74,11 @@ static bool GetMacSpecialFolder( const WCHAR* pszName, WCHAR* pszPath, int nPath
 LPWSTR CFileNameManager::GetTransformFileNameFast( LPCWSTR pszSrc, LPWSTR pszDest, int nDestLen, HDC hDC, bool bFitMode, int cchMaxWidth )
 {
 	int i;
+#if defined(_WIN32)
 	WCHAR szBuf[_MAX_PATH + 1];
+#else
+	WCHAR szBuf[1024 + 1];	// Mac 版は _MAX_PATH より長いパスもある（nDestLen は 1023 まで）
+#endif
 
 	if( -1 == m_nTransformFileNameCount ){
 		TransformFileName_MakeCache();
@@ -89,8 +93,7 @@ LPWSTR CFileNameManager::GetTransformFileNameFast( LPCWSTR pszSrc, LPWSTR pszDes
 		CTextWidthCalc calc(hDC);
 		nPxWidth = calc.GetTextWidth(LTEXT("x")) * cchMaxWidth;
 #else
-		// Mac 版：表示幅に合わせた省略（GetShortViewPath）は文字の描画と一緒に移植する。それまでは省略しない（移植計画のステップ 21）
-		(void)hDC; (void)bFitMode;
+		nPxWidth = cchMaxWidth;	// Mac 版：幅の単位は「x」の個数（util/file.cpp の CPathWidthCalc。第 8 次全面测试 C9）
 #endif
 	}
 
@@ -105,16 +108,12 @@ LPWSTR CFileNameManager::GetTransformFileNameFast( LPCWSTR pszSrc, LPWSTR pszDes
 				m_szTransformFileNameFromExp[i],
 				m_pShareData->m_Common.m_sFileName.m_szTransformFileNameTo[m_nTransformFileNameOrgId[i]] );
 		}
-#if defined(_WIN32)	// Mac 版は nPxWidth が常に -1（上の Mac 版の分岐を参照。移植計画のステップ 31）
 		if( nPxWidth != -1 ){
 			wcscpy( szBuf, pszDest );
 			GetShortViewPath( pszDest, nDestLen, szBuf, hDC, nPxWidth, bFitMode );
 		}
-#endif
-#if defined(_WIN32)
 	}else if( nPxWidth != -1 ){
 		GetShortViewPath( pszDest, nDestLen, pszSrc, hDC, nPxWidth, bFitMode );
-#endif
 	}else{
 		// 変換する必要がない コピーだけする
 		wcsncpy( pszDest, pszSrc, nDestLen - 1 );

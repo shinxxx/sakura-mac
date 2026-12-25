@@ -938,10 +938,18 @@ void SetMessageBoxFunction(MessageBoxFunction func);
 /*!
 	排版用的字体（原版的共通设置「フォント」）。字体名和大小（点）。
 	字符宽度用界面层登记的测量函数（Core Text）来测，与原版相同：
-	等宽字体里比半角宽的字符一律算半角的 2 倍。
+	等宽字体里比半角宽的字符一律算半角的 2 倍（不等宽的字体照实际的宽度。第 8 次全面测试 C32）。
 	改变后，已经打开的文档要调用 Document::Relayout。
 */
 void SetLayoutFont(const Text& faceName, std::int32_t size);
+
+//! タイプ別フォント（第 8 次全面测试 C9。タイプ別設定『スクリーン』）
+struct TypeFont {
+	Text faceName;				//!< 設定にある名前（ふつうはファミリー名）
+	std::int32_t pointSize = 0;	//!< 1/10 ポイント
+	bool bold = false;
+	bool italic = false;
+};
 
 //! フォントサイズ拡大／縮小的结果（第 34 步）
 struct FontZoom {
@@ -984,6 +992,7 @@ struct ViewSettings {
 	char16_t lineTermChar = u':';			//!< 行番号区切り文字（原版 m_cLineTermChar）
 	std::int32_t lineNumberMinDigits = 3;	//!< 行番号の最小桁数
 	bool showTab = true;				//!< TAB 記号
+	bool commaIsSeparator = false;		//!< CSV モード（カンマを TAB 記号の色で描く。原版 CFigure_Comma。第 8 次全面测试 C24）
 	TabMark tabMark = TabMark::String;
 	Text tabString;						//!< TabMark::String のときの文字
 	bool showSpace = false;				//!< 半角空白
@@ -2372,6 +2381,14 @@ public:
 	*/
 	void AddToRecent(const Position& caret, std::int32_t viewTopLine);
 
+	/*!
+		開いているファイルの名前・場所が変わった（Finder で改名・移動した。第 8 次全面测试 C29）。
+		文書の覚えているパスを新しいものにする。updateHistory が true なら「最近使ったファイル」の古いパスの記録も
+		新しいパスのもの（今のカーソル位置、お気に入りはそのまま）に替える。古いパスが履歴にないときは足さない。
+		内容・変更あり・タイプは変えない（タイプは前と同じく、次に保存したときに新しい拡張子で決め直す）。
+	*/
+	void FileMoved(const Text& path, const Position& caret, std::int32_t viewTopLine, bool updateHistory);
+
 	const FileInfo& GetFileInfo() const;
 	bool IsModified() const;
 
@@ -2749,6 +2766,19 @@ public:
 
 	//! 按现在的字体和设置重新排版（字体、类型别设置改变后）
 	void Relayout();
+
+	//! この文書のタイプのタイプ別フォント（第 8 次全面测试 C9。原版 CEditWnd::GetLogfont の m_bUseTypeFont）。使わないとき nullopt
+	std::optional<TypeFont> GetTypeFont() const;
+	/*!
+		この文書だけの排版のフォント（タイプ別フォント。名前と大きさ（点）は SetLayoutFont と同じ）。名前が空なら共通のフォントに戻す。
+		変わったら true（その後 Relayout で排版し直す）
+	*/
+	bool SetOwnLayoutFont(const Text& faceName, std::int32_t size);
+	/*!
+		文字の幅を、この文書のフォントで測るようにする。フォントの違う文書が混ざるときは、文書の操作の前に呼ぶ
+		（App では EditorBridge が文書を使うたびに呼ぶ）
+	*/
+	void UseLayoutFont() const;
 
 	/*!
 		タイプ別設定 的第 typeIndex 个改了（第 40 步。原版 MYWM_CHANGESETTING の PM_CHANGESETTING_TYPE）：

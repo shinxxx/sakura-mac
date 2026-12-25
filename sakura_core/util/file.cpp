@@ -1381,7 +1381,26 @@ int FileMatchScore( const WCHAR *file1, const WCHAR *file2 )
 	return score;
 }
 
-#if defined(_WIN32)	// Mac 版：文字幅の計算（CTextWidthCalc）は描画部分の移植（移植計画のステップ 28）以降
+#if defined(_WIN32)
+using CPathWidthCalc = CTextWidthCalc;
+#else
+// Mac 版：文字の幅を「x」の個数で数える（半角は 1、全角は 2。設定「長いパスの省略表示」の単位と同じ。第 8 次全面测试 C9）
+class CPathWidthCalc
+{
+public:
+	explicit CPathWidthCalc( HDC ) {}
+	int GetTextWidth( const WCHAR* pszText ) const
+	{
+		int nWidth = 0;
+		for( ; *pszText != LCHAR('\0'); ++pszText ){
+			const auto c = static_cast<unsigned int>(*pszText);
+			const bool bHalf = c < 0x2e80 || (0xd800 <= c && c <= 0xdfff) || (0xff61 <= c && c <= 0xffdc);	// サロゲートは 2 つで 2
+			nWidth += bHalf ? 1 : 2;
+		}
+		return nWidth;
+	}
+};
+#endif
 
 /*! 指定幅までに文字列を省略
 	@date 2014.06.12 新規作成 Moca
@@ -1391,7 +1410,7 @@ void GetStrTrancateWidth( WCHAR* dest, int nSize, const WCHAR* path, HDC hDC, in
 	// できるだけ左側から表示
 	// \\server\dir...
 	const auto nPathLen = int(wcslen(path));
-	CTextWidthCalc calc(hDC);
+	CPathWidthCalc calc(hDC);
 	if( calc.GetTextWidth(path) <= nPxWidth ){
 		wcsncpy_s(dest, nSize, path, _TRUNCATE);
 		return;
@@ -1426,7 +1445,7 @@ void GetShortViewPath( WCHAR* dest, int nSize, const WCHAR* path, HDC hDC, int n
 	int nLeft = 0; // 左側固定表示部分
 	int nSkipLevel = 1;
 	const auto nPathLen = int(wcslen(path));
-	CTextWidthCalc calc(hDC);
+	CPathWidthCalc calc(hDC);
 	if( calc.GetTextWidth(path) <= nPxWidth ){
 		// 全部表示可能
 		wcsncpy_s(dest, nSize, path, _TRUNCATE);
@@ -1560,4 +1579,3 @@ void GetShortViewPath( WCHAR* dest, int nSize, const WCHAR* path, HDC hDC, int n
 	}
 	wcsncpy_s(dest, nSize, strTemp.c_str(), _TRUNCATE);
 }
-#endif

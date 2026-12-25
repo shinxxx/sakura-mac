@@ -1,0 +1,35 @@
+*.htm?	a.htm	a.html	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm	Ｄir/w.htm
+*.xls?	a.xls	a.xlsx
+*.html?	a.html	sub/s.html
+*.ht??	a.htm	a.html	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm	Ｄir/w.htm
+*.txt?	.dot.txt	Makefile.txt	a.b.txt	a.txt	ab.txt	abc.txt	é.txt	Я.txt	日本語.txt	ＡＢＣ.txt
+Makefile.*	Makefile.txt
+Makefile?	Makefile
+abc.*	abc.txt
+abc?	abc
+a?.txt	ab.txt
+?	x
+??	x	xy
+???	abc	xy	日本語
+?.*	a.b.txt	a.htm	a.html	a.txt	a.xls	a.xlsx	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm	é.txt	Я.txt	Ｄir/w.htm
+??.*	ab.txt	x
+*.*.*	.dot	.dot.txt	Makefile.txt	a.b.txt	a.htm	a.html	a.txt	a.xls	a.xlsx	ab.txt	abc.txt	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm	é.txt	Я.txt	日本語.txt	ＡＢＣ.txt	Ｄir/w.htm
+.*	.dot	.dot.txt
+.*.*	.dot	.dot.txt
+ａｂｃ*	ＡＢＣ.txt
+É*	é.txt
+я*	Я.txt
+日本語.*	日本語.txt
+日本語?	日本語
+*.htm*	a.htm	a.html	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm	Ｄir/w.htm
+*.*;!*.htm?	.dot	.dot.txt	Makefile	Makefile.txt	a.b.txt	a.txt	a.xls	a.xlsx	ab.txt	abc	abc.txt	x	xy	é.txt	Я.txt	日本語	日本語.txt	ＡＢＣ.txt
+*.*;!Makefile.*	.dot	.dot.txt	Makefile	a.b.txt	a.htm	a.html	a.txt	a.xls	a.xlsx	ab.txt	abc	abc.txt	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm	x	xy	é.txt	Я.txt	日本語	日本語.txt	ＡＢＣ.txt	Ｄir/w.htm
+*.*;!abc.*	.dot	.dot.txt	Makefile	Makefile.txt	a.b.txt	a.htm	a.html	a.txt	a.xls	a.xlsx	ab.txt	abc	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm	x	xy	é.txt	Я.txt	日本語	日本語.txt	ＡＢＣ.txt	Ｄir/w.htm
+*.*;!ａｂｃ*	.dot	.dot.txt	Makefile	Makefile.txt	a.b.txt	a.htm	a.html	a.txt	a.xls	a.xlsx	ab.txt	abc	abc.txt	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm	x	xy	é.txt	Я.txt	日本語	日本語.txt	Ｄir/w.htm
+*.htm*;#sub?	a.htm	a.html	su/v.htm	sub12/u.htm	Ｄir/w.htm
+*.htm*;#su?	a.htm	a.html	sub1/t.htm	sub12/u.htm	Ｄir/w.htm
+*.htm*;#sub*	a.htm	a.html	su/v.htm	Ｄir/w.htm
+*.htm*;#ｄir	a.htm	a.html	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm
+*.htm*;#s??	a.htm	a.html	sub1/t.htm	sub12/u.htm	Ｄir/w.htm
+*.htm*;#sub.*	a.htm	a.html	su/v.htm	sub/s.htm	sub/s.html	sub1/t.htm	sub12/u.htm	Ｄir/w.htm
+*.htm*;#SUB	a.htm	a.html	su/v.htm	sub1/t.htm	sub12/u.htm	Ｄir/w.htm

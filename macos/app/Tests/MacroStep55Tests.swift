@@ -20,7 +20,7 @@ final class MacroStep55Tests: XCTestCase {
     private var warnings: [String] = []
     private var savedShowError: ((String, String) -> Void)!
     private var savedShowWarning: ((String) -> Void)!
-    private var savedOpenFile: ((String, Int) -> Void)!
+    private var savedOpenFile: ((String, Int, Bool, String) -> Void)!
     private var savedFileDialog: ((Bool, String) -> String?)!
     private var savedMouseLocation: (() -> NSPoint)!
     private var savedSettings: [String: [String: String]] = [:]
@@ -187,14 +187,17 @@ final class MacroStep55Tests: XCTestCase {
     }
 
     func testFileOpenArguments() {
-        var opened: [(String, Int)] = []
-        MacroHost.openFile = { opened.append(($0, $1)) }
+        var opened: [(String, Int, Bool, String)] = []
+        MacroHost.openFile = { opened.append(($0, $1, $2, $3)) }
         XCTAssertFalse(command(MacroHost.Code.fileOpen2, []))
         XCTAssertEqual(errors.map(\.1), ["読み込みファイル名が指定されていません．"])
         XCTAssertTrue(command(MacroHost.Code.fileOpen2, [path("a.txt")]))
         XCTAssertTrue(command(MacroHost.Code.fileOpen2, [path("b.txt"), "4", "1", "def.txt"]))
         XCTAssertEqual(opened.map(\.0), [path("a.txt"), path("b.txt")])
         XCTAssertEqual(opened.map(\.1), [99, 4], "省略は自動選択（CODE_AUTODETECT）")
+        // 第 8 次全面测试（C14）：3 つ目はビューモード、4 つ目は既定のファイル名
+        XCTAssertEqual(opened.map(\.2), [false, true])
+        XCTAssertEqual(opened.map(\.3), ["", "def.txt"])
     }
 
     // MARK: - 関数

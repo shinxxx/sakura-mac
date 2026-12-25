@@ -169,6 +169,73 @@ TEST_F(MacL10nTest, AboutUsesTheAppName)
 	EXPECT_EQ(u"关于 Sakura Note", Load(LanguageIndex("zh"), F_ABOUT));
 }
 
+//! 第 8 次全面测试（C18）：原版の語言包で意味が違っていた訳を直したもの（rc_supplement.json）
+TEST_F(MacL10nTest, WrongTranslationsAreReplaced)
+{
+	const auto en = LanguageIndex("en"), zh = LanguageIndex("zh");
+	// 「保存せずに終了する」と書いてあった（本当は保存するか聞く）
+	EXPECT_EQ(std::u16string::npos, Load(en, STR_TRAY_EXITALL).find(u"without saving"));
+	EXPECT_EQ(std::u16string::npos, Load(zh, STR_TRAY_EXITALL).find(u"不保存"));
+	EXPECT_EQ(u"Key Assignments", Load(en, STR_PROPCOMMON_KEYS));
+	EXPECT_EQ(u"按键分配", Load(zh, STR_PROPCOMMON_KEYS));
+	EXPECT_EQ(u"%d matches found.\r\n", Load(en, STR_GREP_MATCH_COUNT));
+	EXPECT_EQ(u"找到 %d 处。\r\n", Load(zh, STR_GREP_MATCH_COUNT));
+	EXPECT_EQ(u"Full-width Character Input", Load(en, F_IME_CHAR));
+	EXPECT_EQ(u"全角字符输入", Load(zh, F_IME_CHAR));
+	EXPECT_EQ(u"(已修改)", Load(zh, STR_CAPTION_ACTIVE_UPDATE));
+	// 日本語は原版のまま
+	EXPECT_EQ(u"(更新)", Load(0, STR_CAPTION_ACTIVE_UPDATE));
+	EXPECT_EQ(u"キー割り当て", Load(0, STR_PROPCOMMON_KEYS));
+}
+
+//! 訳の中の %s・%d などの種類と順番は日本語と同じ（違うと、表示するときに落ちる）
+TEST_F(MacL10nTest, FormatSpecifiersAreTheSameInEveryLanguage)
+{
+	const auto specifiers = [](const std::u16string& text) {
+		std::u16string kinds;
+		for (std::size_t i = 0; i + 1 < text.size(); ++i) {
+			if (text[i] != u'%') continue;
+			if (text[i + 1] == u'%') { ++i; continue; }
+			std::size_t n = i + 1;
+			while (n < text.size() && std::u16string_view(u"-+ #0123456789.lhz").find(text[n]) != std::u16string_view::npos) ++n;
+			if (n < text.size() && text[n] < 0x80) kinds += text[n];
+			i = n;
+		}
+		return kinds;
+	};
+	std::size_t withFormat = 0;
+	for (const UINT id : Ids(0)) {
+		const auto ja = specifiers(std::u16string(Load(0, id)));
+		if (!ja.empty()) ++withFormat;
+		for (const char* lang : { "en", "zh" }) {
+			EXPECT_EQ(ja, specifiers(std::u16string(Load(LanguageIndex(lang), id)))) << lang << " " << id;
+		}
+	}
+	EXPECT_GT(withFormat, 100u);
+}
+
+//! 前の版（中国語）で保存した書式の中の古い訳は、新しい訳になる。言語を変えても正しく置き換わる
+TEST_F(MacL10nTest, OldChineseCaptionWordIsRenewed)
+{
+	SetUILanguage(UILanguage::Chinese);
+	ASSERT_TRUE(Startup());
+	const std::u16string fresh = GetCommonSetting(u"Common", u"szWinCaptionActive").value_or(u"?");
+	EXPECT_NE(std::u16string::npos, fresh.find(u"${U?(已修改)$}")) << "新しい設定";
+	std::u16string old = fresh;
+	old.replace(old.find(u"(已修改)"), 5, u"(更新中)");
+	ASSERT_TRUE(SetCommonSetting(u"Common", u"szWinCaptionActive", old));
+	Shutdown(true);
+
+	ASSERT_TRUE(Startup());
+	EXPECT_EQ(fresh, GetCommonSetting(u"Common", u"szWinCaptionActive").value_or(u"?"));
+	ASSERT_TRUE(SetCommonSetting(u"Common", u"szWinCaptionActive", old));
+	Shutdown(true);
+
+	SetUILanguage(UILanguage::Japanese);
+	ASSERT_TRUE(Startup());
+	EXPECT_NE(std::u16string::npos, GetCommonSetting(u"Common", u"szWinCaptionActive").value_or(u"?").find(u"${U?(更新)$}"));
+}
+
 TEST_F(MacL10nTest, CommandNamesFollowLanguage)
 {
 	SetUILanguage(UILanguage::English);

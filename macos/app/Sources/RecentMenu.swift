@@ -22,15 +22,18 @@ final class RecentMenu: NSObject, NSMenuDelegate {
     let menu: NSMenu
     /// 「ファイル」菜单里的这一项（子菜单挂在这里）
     let item: NSMenuItem
+    /// 最上位に置いたとき（第 8 次全面测试 C10）：履歴がなくても子菜单のまま（メニューバーから消えないように）
+    private let alwaysSubmenu: Bool
 
     /// 菜单的 delegate 是弱引用，这里拿着
     private static var instances: [RecentMenu] = []
 
-    init(kind: Kind) {
+    init(kind: Kind, title: String? = nil, alwaysSubmenu: Bool = false) {
         self.kind = kind
-        let title = kind == .files
+        self.alwaysSubmenu = alwaysSubmenu
+        let title = title ?? (kind == .files
             ? L10n.tr("最近使ったファイル", comment: "ファイル > 最近使ったファイル（34006）")
-            : L10n.tr("最近使ったフォルダー", comment: "ファイル > 最近使ったフォルダー（34007）")
+            : L10n.tr("最近使ったフォルダー", comment: "ファイル > 最近使ったフォルダー（34007）"))
         menu = NSMenu(title: title)
         item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         super.init()
@@ -69,7 +72,7 @@ final class RecentMenu: NSObject, NSMenuDelegate {
             menu.addItem(entryItem)
         }
         // 空的时变灰（原版 CEditWnd::InitMenu_Function 的 MF_GRAYED）
-        if entries.isEmpty {
+        if entries.isEmpty && !alwaysSubmenu {
             if item.submenu != nil {
                 item.submenu = nil
                 item.action = nil	// 挂子菜单时 AppKit 设了 submenuAction:，去掉
@@ -79,7 +82,7 @@ final class RecentMenu: NSObject, NSMenuDelegate {
         }
         // 第 5 次全面重测 NG-1：自动可否（autoenablesItems）在没有动作时把这一项设成灰，可是对挂着子菜单的项不再检查，
         // 之后挂上子菜单也一直是灰（历史是空的时启动，打开文件后还是灰）。按现在的历史自己设（原版 InitMenu 每次按当时的历史）
-        item.isEnabled = !entries.isEmpty
+        item.isEnabled = alwaysSubmenu || !entries.isEmpty
     }
 
     /// Windows 菜单的快捷字母记号：「&x」→「x」，「&&」→「&」

@@ -18,7 +18,7 @@ final class Step65Tests: XCTestCase {
     private var directory: URL!
     private var errors: [String] = []
     private var dialogs: [String] = []
-    private var saved: (((String, String) -> Void), ((String, EditorEncoding, EditorEncoding) -> Bool), ((String, Int) -> Void))!
+    private var saved: (((String, String) -> Void), ((String, EditorEncoding, EditorEncoding) -> Bool), ((String, Int, Bool, String) -> Void))!
     private var savedCommon: [String: String] = [:]
     private let notFound = NSRange(location: NSNotFound, length: 0)
 
@@ -289,7 +289,7 @@ final class Step65Tests: XCTestCase {
         let a = try write("a.txt", Data("first line\r\nsecond\r\n".utf8))
         let b = try write("b.txt", Data("other\r\n".utf8))
         var opened: [(String, Int)] = []
-        MacroHost.openFile = { opened.append(($0, $1)) }
+        MacroHost.openFile = { path, charset, _, _ in opened.append((path, charset)) }
         let (document, view) = try makeDocument()
         XCTAssertTrue(document.isAcceptLoad)
         XCTAssertTrue(runJS(view, """

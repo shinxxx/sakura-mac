@@ -135,6 +135,7 @@ public:
 			ShareData_IO_TypeConfig(profile, section, type);
 			if (profile.IsReadingMode()) {
 				type.m_nIdx = nType;
+				type.m_nRegexKeyMagicNumber = CRegexKeyword::GetNewMagicNumber();	// 第 8 次全面测试（C25）：正規表現キーワードをコンパイルし直す
 				(void)CDocTypeManager().SetTypeConfig(CTypeConfig(nType), type);
 			}
 		} else if (section == LTEXT("KeyWords")) {

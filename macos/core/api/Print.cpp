@@ -262,7 +262,7 @@ public:
 	}
 	~PrintCharWidthScope()
 	{
-		SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
+		ReselectLayoutFont();
 	}
 	PrintCharWidthScope(const PrintCharWidthScope&) = delete;
 	PrintCharWidthScope& operator=(const PrintCharWidthScope&) = delete;
