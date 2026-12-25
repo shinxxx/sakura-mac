@@ -335,6 +335,9 @@ final class LocalizationTests: XCTestCase {
 
     /// 菜单栏（原版的 MainMenu.ini + Mac 的 App 菜单）
     func testMainMenuIsTranslated() {
+        // 「最近使ったファイル」には、先に動いたテストが開いた日本語の名前のファイルが並ぶ
+        EditorCore.clearRecentFiles()
+        EditorCore.clearRecentFolders()
         var problems: [String] = []
         for language in Self.languages {
             Self.inLanguage(language) {

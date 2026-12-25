@@ -23,9 +23,39 @@ final class SingleLineTextField: NSTextField {
 }
 
 final class SingleLineComboBox: NSComboBox {
+    /// ファイル・フォルダーを落としたとき（Grep の「フォルダー」の欄。第 8 次全面测试 D29）。nil なら受けない
+    var onDropFile: ((URL) -> Void)? {
+        didSet { if onDropFile != nil { registerForDraggedTypes([.fileURL]) } else { unregisterDraggedTypes() } }
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        onDropFile == nil || !isEnabled || EditorTextView.droppedFileURLs(sender.draggingPasteboard).isEmpty ? [] : .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let onDropFile, isEnabled, let url = EditorTextView.droppedFileURLs(sender.draggingPasteboard).first else { return false }
+        onDropFile(url)
+        return true
+    }
+
     @objc(textView:shouldChangeTextInRange:replacementString:)
     func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?) -> Bool {
         SingleLine.shouldChange(textView, range, text)
+    }
+}
+
+/// ドロップを受けない、入力欄の編集用のテキスト。ふつうのものは落としたファイルのパスをカーソルの所に入れてしまう
+/// （欄そのものが受けて、中身を全部入れ替えるようにする。第 8 次全面测试 D29）
+final class NoDropFieldEditor: NSTextView {
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [] }
+
+    static func make() -> NoDropFieldEditor {
+        let editor = NoDropFieldEditor()
+        editor.isFieldEditor = true
+        editor.allowsUndo = true
+        return editor
     }
 }
 

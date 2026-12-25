@@ -47,7 +47,7 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
     /// 「編集中のテキストから検索」的对象（原版 :HWND:%016I64x）
     let sourceToken: String
     /// 剪贴板里有可以粘贴的文字（原版 IsEnablePaste。Grep置換 的「クリップボードの内容で置換」）
-    var canPaste: () -> Bool = { NSPasteboard.general.string(forType: .string) != nil }
+    var canPaste: () -> Bool = { EditorTextView.hasPasteText(.general) }
 
     /// OK 后的条件
     private(set) var options: GrepOptions?
@@ -87,6 +87,23 @@ final class GrepDialogController: NSObject, NSWindowDelegate {
         page.onChange = { [weak self] id in self?.controlChanged(id) }
         // 履歴（第 68 步：原版と同じく一覧を開くときに入れる。OnCbnDropDown：まだ空のときだけ）
         page.onDropDown = { [weak self] id in self?.fillHistory(id) }
+        (page.control("IDC_COMBO_FOLDER") as? SingleLineComboBox)?.onDropFile = { [weak self] url in self?.dropFolder(url) }
+    }
+
+    /// 「フォルダー」の欄にフォルダーを落としたら、欄の中身をそのフォルダーに入れ替える。ファイルなら、入っているフォルダー
+    /// （原版 CDlgGrep::OnFolderProc の WM_DROPFILES。第 8 次全面测试 D29）
+    private func dropFolder(_ url: URL) {
+        let isFolder = (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+        if isFolder { FolderAccess.shared.remember(url) }
+        page.setText("IDC_COMBO_FOLDER", Self.quotedFolder(isFolder ? url.path : url.deletingLastPathComponent().path))
+    }
+
+    private let folderFieldEditor = NoDropFieldEditor.make()
+
+    /// 「フォルダー」の欄は、文字を入れている途中でも落としたものを欄そのものが受ける
+    func windowWillReturnFieldEditor(_ sender: NSWindow, to client: Any?) -> Any? {
+        guard let client = client as? NSView, client === page.control("IDC_COMBO_FOLDER") else { return nil }
+        return folderFieldEditor
     }
 
     /// 履歴を一覧に入れる（原版 OnCbnDropDown）。もう入っていれば何もしない

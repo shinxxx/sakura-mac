@@ -170,6 +170,8 @@ targets:
         buildPhase: resources
       - path: Sources/SettingsImport.swift
       - path: Sources/SettingsReset.swift   # 共通設定の「すべて初期設定に戻す…」
+      - path: Sources/SettingsSaver.swift   # 第 8 次全面测试（D4）：履歴・設定を、変わってから少しあとに書く
+      - path: Sources/StartGuard.swift      # 第 8 次全面测试（D5）：続けて起動に失敗したとき
       # 第 48 步：界面本地化（Localization.swift）。对话框的布局（*Dialogs.json）和翻译（Localizable.strings）按语言放在 .lproj 里，
       # 测试里照原样复制（文件夹引用），L10n 按语言的文件夹找
       - path: Sources/Localization.swift

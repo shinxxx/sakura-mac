@@ -296,8 +296,9 @@ std::optional<Text> FormatBackupPath(const Text& target, const BackupTime* now)
 				if (c == u'?') c = u'_';
 			}
 		}
-		{
-			// Windows では OS がファイル名の最後の「.」と空白を消す（拡張子のない Makefile を「$0.*」にすると「Makefile.」になる）
+		if (bup_setting.GetBackupType() != 3 && bup_setting.GetBackupType() != 6) {
+			// Windows では OS がファイル名の最後の「.」と空白を消す（拡張子のない Makefile を「$0.*」にすると「Makefile.」になる）。
+			// 連番のときは、このあと最後の 2 字（「.」も 1 字）を番号にするので消さない
 			const size_t nameStart = szNewPath.rfind(u'/') + 1;
 			const size_t last = szNewPath.find_last_not_of(u". ");
 			if (last != Text::npos && nameStart <= last) szNewPath.resize(last + 1);

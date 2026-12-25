@@ -114,7 +114,7 @@ extension R6UITests {
         rec("windows 方案：最后的样子", "记录", rowCol, nil, shot: true); app.terminate()
     }
 
-    /// S153：Home・End・PageUp・PageDown（MacBook は fn＋矢印）。macOS の既定の選択子は scrollPageUp: 等で、EditorTextView にその処理がない
+    /// S153：Home・End・PageUp・PageDown（MacBook は fn＋矢印）。macOS の既定の選択子は scrollPageUp: 等（B2 で原版の命令につないだ）
     func testU27_PageKeys() {
         area = "u27-Home・End・PageUp・PageDown"
         func t8() -> Int { Int(mouse("hold 0")["top"] ?? "") ?? -1 }
@@ -126,7 +126,7 @@ extension R6UITests {
                     if scheme == "windows" && mod == "⌥" { continue }
                     esc(); goLine(100); key(XCUIKeyboardKey.rightArrow.rawValue); key(XCUIKeyboardKey.rightArrow.rawValue); usleep(300_000); let r0 = rowCol, t0 = t8()
                     key(k.rawValue, flags); usleep(600_000); let r1 = rowCol, t1 = t8()
-                    let want = scheme == "mac" ? (mod.isEmpty ? "画面滚动（macOS 的习惯：光标不动）" : "记录") : "原版的动作（行头・行末・翻页）"
+                    let want = scheme == "mac" && !mod.isEmpty ? "记录" : "原版的动作（行头・行末・翻页。第 8 次全面测试以后 mac 方案也一样，B2）"
                     rec("\(scheme) 方案：\(mod)\(name)", want, "光标 \(r0)→\(r1)，画面的开头行 \(t0)→\(t1)", scheme == "mac" && !mod.isEmpty ? nil : (r0 != r1 || t0 != t1))
                 }
             }

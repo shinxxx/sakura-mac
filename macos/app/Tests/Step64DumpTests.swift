@@ -473,6 +473,8 @@ final class Step64DumpTests: XCTestCase {
             // マクロが %OUT% に書いたファイルのバイト（compare64-windows と同じ形：名前順、512 バイトまで 16 進）
             let written = try FileManager.default.contentsOfDirectory(atPath: out.path).filter { $0 != base + ".txt" }.sorted()
             for file in written {
+                var isFolder: ObjCBool = false	// バックアップのマクロはフォルダも作る（compare_backup.py は files.txt で比べる）
+                if FileManager.default.fileExists(atPath: out.appendingPathComponent(file).path, isDirectory: &isFolder), isFolder.boolValue { continue }
                 let bytes = try Data(contentsOf: out.appendingPathComponent(file))
                 lines.append("file=\(file) size=\(bytes.count) hex=" + bytes.prefix(512).map { String(format: "%02x", $0) }.joined())
             }

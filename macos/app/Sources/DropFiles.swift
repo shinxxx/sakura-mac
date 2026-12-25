@@ -72,20 +72,60 @@ extension EditorTextView {
         let maxCount = Ini.common.int("nDropFileNumMax", default: 0)
         if maxCount > 0 && files.count > maxCount { files = Array(files.prefix(maxCount)) }	// 一度にドロップ可能なファイル数
         window?.makeKeyAndOrderFront(nil)
-        for url in files {
-            if NSDocumentController.shared.document(for: SakuraDocument.realFileURL(url)) == nil, let document = sakuraDocument {
-                if document.isAcceptLoad {
-                    document.replace(with: url)	// 変更がなく読み込んでいない窓口には読む
-                    continue
-                }
-                if closeAndOpen {
-                    document.confirmClose { document.replace(with: url) }
-                    continue
-                }
+        openDropped(files[...], closeAndOpen: closeAndOpen)
+    }
+
+    /// 落とされたものを順に開く。フォルダーなら、そこを開いた「開く」ダイアログで選んだファイル（最初の 1 つはファイルを落としたのと同じ、
+    /// ほかは新しい窓口。原版 CLoadAgent::OnCheckLoad。第 8 次全面测试 D29）。残りはダイアログが閉じてから
+    private func openDropped(_ files: ArraySlice<URL>, closeAndOpen: Bool) {
+        var rest = files
+        while let url = rest.popFirst() {
+            guard Self.isDroppedFolder(url) else {
+                openDroppedFile(url, closeAndOpen: closeAndOpen)
+                continue
             }
-            NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
-                if let error { NSApp.presentError(error) }
+            Self.chooseFilesInFolder(url) { [weak self] chosen in
+                guard let self else { return }
+                for (index, file) in (chosen ?? []).enumerated() {
+                    if index == 0 { self.openDroppedFile(file, closeAndOpen: closeAndOpen) } else { Self.openInNewWindow(file) }
+                }
+                self.openDropped(rest, closeAndOpen: closeAndOpen)
+            }
+            return
+        }
+    }
+
+    private func openDroppedFile(_ url: URL, closeAndOpen: Bool) {
+        if NSDocumentController.shared.document(for: SakuraDocument.realFileURL(url)) == nil, let document = sakuraDocument {
+            if document.isAcceptLoad {
+                document.replace(with: url)	// 変更がなく読み込んでいない窓口には読む
+                return
+            }
+            if closeAndOpen {
+                document.confirmClose { document.replace(with: url) }
+                return
             }
         }
+        Self.openInNewWindow(url)
+    }
+
+    /// 新しい窓口に開く（もう開いていればその窓口を出す）。単体テストで差し替える
+    static var openInNewWindow: (URL) -> Void = { url in
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+            if let error { NSApp.presentError(error) }
+        }
+    }
+
+    /// フォルダーか（.app や .rtfd のようなパッケージは Finder でファイルに見えるので、フォルダーにはしない）
+    static func isDroppedFolder(_ url: URL) -> Bool {
+        let values = try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        return values?.isDirectory == true && values?.isPackage != true
+    }
+
+    /// フォルダーを開いた「開く」ダイアログでファイルを選ぶ（やめたら nil）。単体テストで差し替える
+    static var chooseFilesInFolder: (URL, @escaping ([URL]?) -> Void) -> Void = { folder, completion in
+        let controller = NSDocumentController.shared
+        (controller as? SakuraDocumentController)?.nextOpenPanelDirectory = folder
+        controller.beginOpenPanel(completionHandler: completion)
     }
 }

@@ -167,6 +167,42 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
     /// 組枠の題名の文字の、titleRect の左端からの位置（点）
     static let boxTitleTextInset: CGFloat = 3.5
 
+    /// 1 行の説明（同じ行の欄・ボタンと上下をそろえる。alignLabels）
+    private var oneLineLabels: [(label: NSTextField, control: PropDialogs.Control)] = []
+
+    /// 1 行の文字の高さ
+    private static func lineHeight(of label: NSTextField) -> CGFloat { ceil(label.cell?.cellSize.height ?? label.fittingSize.height) }
+
+    /// 第 8 次全面测试（D14）：原版で同じ行の欄・ボタンと上下の真ん中がそろっている 1 行の説明は、Mac でもそろえる。
+    /// Mac の欄・ボタンは原版の枠より高いので、原版の位置のままの説明は 3〜7 点上に見えた。
+    /// 動かすとほかの部品に重なるときは動かさない
+    private func alignLabels() {
+        func height(_ c: PropDialogs.Control) -> Double { c.kind == "combo" ? 12 : c.frame[3] }	// 下拉框の枠は開いたリストの分まで
+        /// 文字のある所：1 行の説明の枠は、文字より高いことがある（次の行の説明の枠と重なっていても、文字は重ならない）
+        func shown(_ part: NSView) -> NSRect {
+            guard let label = part as? NSTextField, oneLineLabels.contains(where: { $0.0 === label }) else { return part.frame }
+            return NSRect(x: label.frame.minX, y: label.frame.minY, width: label.frame.width, height: min(Self.lineHeight(of: label), label.frame.height))
+        }
+        for (label, x) in oneLineLabels {
+            let middle = x.has("vcenter") ? x.frame[1] + x.frame[3] / 2 : x.frame[1] + 4	// 原版の文字の高さは 8 単位
+            func distance(_ y: PropDialogs.Control) -> Double {
+                max(y.frame[0] - (x.frame[0] + x.frame[2]), x.frame[0] - (y.frame[0] + y.frame[2]))
+            }
+            let row = definition.controls.filter { y in
+                ["edit", "combo", "button", "hotkey", "check", "radio"].contains(y.kind) && y.id != "IDC_STATIC" && y.frame[2] > 0
+                    && !(y.kind == "edit" && y.has("multiline")) && abs(y.frame[1] + height(y) / 2 - middle) <= 2
+                    && distance(y) > -3 && distance(y) < 25
+            }
+            guard let nearest = row.min(by: { distance($0) < distance($1) }), let other = controls[nearest.id], other.superview != nil else { continue }
+            let target = view.convert(other.bounds, from: other).midY
+            let old = shown(label), move = (target - old.midY).rounded()
+            guard abs(move) >= 1, abs(move) <= 10 else { continue }
+            let new = old.offsetBy(dx: 0, dy: move)
+            let covers = view.subviews.contains { $0 !== label && !($0 is NSBox) && shown($0).intersects(new) && !shown($0).intersects(old) }
+            if !covers && new.minY >= 0 && new.maxY <= view.frame.height { label.frame = new }
+        }
+    }
+
     private func build() {
         // 组框先放（在下面），不挡住里面的控件
         for control in definition.controls where control.kind == "group" {
@@ -224,16 +260,27 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 view.addSubview(button)
                 register(button, control)
             case "label":
-                let label = text.contains("\n") || frame.height > Self.points(12)
-                    ? PropLabel(wrappingLabelWithString: text) : PropLabel(labelWithString: text)
+                // SS_CENTERIMAGE：1 行の文字を枠の上下の真ん中に（第 8 次全面测试 D2。前は左右の真ん中と取り違えていた）
+                let centered = control.has("vcenter") && !text.contains("\n")
+                let multiline = !centered && (text.contains("\n") || frame.height > Self.points(12))
+                let label = multiline ? PropLabel(wrappingLabelWithString: text) : PropLabel(labelWithString: text)
                 label.font = Self.font
                 if control.has("right") { label.alignment = .right }
                 if control.has("center") { label.alignment = .center }
                 // 左寄せの 1 行の説明は、Mac の文字が原版より広いとき切れないように広げる（第 41 步）
-                label.frame = control.has("right") || control.has("center") ? frame
-                    : widened(frame, for: label, multiline: text.contains("\n") || frame.height > Self.points(12))
+                label.frame = control.has("right") || control.has("center") ? frame : widened(frame, for: label, multiline: multiline)
                 if let titleX = sectionTitleX(control.frame) { label.frame.origin.x = titleX }
-                if text.contains("\n") || frame.height > Self.points(12) { label.frame = heightened(label, original: frame) }
+                if multiline { label.frame = heightened(label, original: frame) }
+                if centered {
+                    label.lineBreakMode = .byTruncatingTail	// 長いフォント名など
+                    label.frame.size.height = Self.lineHeight(of: label)
+                    label.frame.origin.y = (frame.midY - label.frame.height / 2).rounded()
+                }
+                // 枠が 1 行より少し高いだけの 1 行の説明（強調キーワードの設定の「強調キーワード1」等、13 単位）も
+                let line = Self.lineHeight(of: label)
+                let fitsOneLine = !multiline || (!text.contains("\n") && label.frame.height < 2 * line
+                    && ceil(label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: label.frame.width, height: 10_000)).height ?? 0) <= line)
+                if fitsOneLine && !text.isEmpty { oneLineLabels.append((label, control)) }
                 view.addSubview(label)
                 register(label, control)
                 if !text.isEmpty { labels[text] = label }
@@ -422,6 +469,8 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 label.frame.origin.x = stepper.frame.maxX + 2
             }
         }
+
+        alignLabels()
 
         // 模板里的初始状态
         for control in definition.controls where control.id != "IDC_STATIC" {

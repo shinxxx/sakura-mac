@@ -142,6 +142,7 @@ final class EditorContainerView: NSView {
         self.editor = editor
         super.init(frame: editor.frame)
         addSubview(editor)
+        registerForDraggedTypes([.fileURL])
     }
 
     @available(*, unavailable)
@@ -150,6 +151,24 @@ final class EditorContainerView: NSView {
     }
 
     override var isFlipped: Bool { true }
+
+    // MARK: 編集画面のほか（ツールバー・タブバー・ステータスバーなど）へのファイルのドロップ
+
+    /// メニューを出さずに開く（原版 CEditWnd::OnDropFiles。編集画面の上は EditorTextView がメニューを出す。第 8 次全面测试 D29）
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        droppedEditor == nil || EditorTextView.droppedFileURLs(sender.draggingPasteboard).isEmpty ? [] : .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = EditorTextView.droppedFileURLs(sender.draggingPasteboard)
+        guard let view = droppedEditor, !urls.isEmpty else { return false }
+        view.openDroppedFiles(urls)
+        return true
+    }
+
+    private var droppedEditor: EditorTextView? { (window?.windowController as? EditorWindowController)?.textView }
 
     /// 大きさが変わったらすぐに並べ直す（表示の前でも編集画面の大きさが正しいように）
     override func resizeSubviews(withOldSize oldSize: NSSize) {

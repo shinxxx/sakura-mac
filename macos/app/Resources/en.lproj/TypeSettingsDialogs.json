@@ -43,7 +43,7 @@
   {"id": "IDC_BUTTON_RULEFILE_REF", "kind": "button", "frame": [268, 74, 20, 14], "text": "(1)..."},
   {"id": "IDC_STATIC", "kind": "group", "frame": [153, 22, 145, 71], "text": "Outline Analysis Method", "key": "アウトライン解析方法"},
   {"id": "IDC_CHECK_USETYPEFONT", "kind": "check", "frame": [162, 108, 48, 10], "text": "Enable(G)"},
-  {"id": "IDC_STATIC_TYPEFONT", "kind": "label", "frame": [210, 105, 85, 16], "text": "Font(nnpt)", "flags": ["center"]},
+  {"id": "IDC_STATIC_TYPEFONT", "kind": "label", "frame": [210, 105, 85, 16], "text": "Font(nnpt)", "flags": ["vcenter"]},
   {"id": "IDC_BUTTON_TYPEFONT", "kind": "button", "frame": [173, 121, 80, 14], "text": "Font..."},
   {"id": "IDC_STATIC", "kind": "group", "frame": [153, 97, 145, 42], "text": "Type Specific Font", "key": "タイプ別フォント"},
   {"id": "IDC_CHECK_WORDWRAP", "kind": "check", "frame": [162, 154, 78, 10], "text": "ASCII Word Wrap"},
@@ -235,7 +235,7 @@
 ], "dialogs": [
  {"name": "Color Consolidation", "dialog": "IDD_SAMECOLOR", "size": [183, 206], "controls": [
   {"id": "IDC_STATIC", "kind": "label", "frame": [7, 13, 24, 8], "text": "Color", "key": "統一色"},
-  {"id": "IDC_STATIC_COLOR", "kind": "label", "frame": [35, 10, 86, 14], "text": "Static", "flags": ["center"]},
+  {"id": "IDC_STATIC_COLOR", "kind": "label", "frame": [35, 10, 86, 14], "text": "Static", "flags": ["vcenter"]},
   {"id": "IDC_STATIC", "kind": "label", "frame": [7, 29, 166, 8], "text": "Check colors to consolidate on.", "key": "変更対象の色(C)を選んでチェック状態にしてください"},
   {"id": "IDC_LIST_COLORS", "kind": "list", "frame": [7, 41, 114, 90]},
   {"id": "IDC_BUTTON_SELALL", "kind": "button", "frame": [125, 70, 49, 14], "text": "Check All"},

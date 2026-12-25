@@ -43,7 +43,7 @@
   {"id": "IDC_BUTTON_RULEFILE_REF", "kind": "button", "frame": [268, 74, 20, 14], "text": "(1)..."},
   {"id": "IDC_STATIC", "kind": "group", "frame": [153, 22, 145, 71], "text": "大纲分析方法", "key": "アウトライン解析方法"},
   {"id": "IDC_CHECK_USETYPEFONT", "kind": "check", "frame": [162, 108, 48, 10], "text": "启用(G)"},
-  {"id": "IDC_STATIC_TYPEFONT", "kind": "label", "frame": [210, 105, 85, 16], "text": "字体(nnpt)", "flags": ["center"]},
+  {"id": "IDC_STATIC_TYPEFONT", "kind": "label", "frame": [210, 105, 85, 16], "text": "字体(nnpt)", "flags": ["vcenter"]},
   {"id": "IDC_BUTTON_TYPEFONT", "kind": "button", "frame": [173, 121, 80, 14], "text": "字体(F)..."},
   {"id": "IDC_STATIC", "kind": "group", "frame": [153, 97, 145, 42], "text": "特定类型字体", "key": "タイプ別フォント"},
   {"id": "IDC_CHECK_WORDWRAP", "kind": "check", "frame": [162, 154, 78, 10], "text": "ASCII自动换行(W)"},
@@ -235,7 +235,7 @@
 ], "dialogs": [
  {"name": "颜色统一设置", "dialog": "IDD_SAMECOLOR", "size": [183, 206], "controls": [
   {"id": "IDC_STATIC", "kind": "label", "frame": [7, 13, 24, 8], "text": "颜色", "key": "統一色"},
-  {"id": "IDC_STATIC_COLOR", "kind": "label", "frame": [35, 10, 86, 14], "text": "当前颜色", "flags": ["center"]},
+  {"id": "IDC_STATIC_COLOR", "kind": "label", "frame": [35, 10, 86, 14], "text": "当前颜色", "flags": ["vcenter"]},
   {"id": "IDC_STATIC", "kind": "label", "frame": [7, 29, 166, 8], "text": "请勾选要统一的颜色(C)", "key": "変更対象の色(C)を選んでチェック状態にしてください"},
   {"id": "IDC_LIST_COLORS", "kind": "list", "frame": [7, 41, 114, 90]},
   {"id": "IDC_BUTTON_SELALL", "kind": "button", "frame": [125, 70, 49, 14], "text": "全选(A)"},

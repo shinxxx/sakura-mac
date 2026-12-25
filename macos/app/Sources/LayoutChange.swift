@@ -62,7 +62,8 @@ extension EditorTextView {
     /// 今の位置を論理の位置にして覚える（原版 SavePhysPosOfAllView）。フォントが変わるときは、変わる前に覚えたもの
     func saveLayoutPositions() -> SavedLayoutPositions {
         if let saved = positionsBeforeFontChange { return saved }
-        let topRow = topVisibleRow
+        // 隠れたペイン（分割をやめたとき。この後、残るペインへ表示位置を写す）の visibleRect は空なので、クリップビューの位置から
+        let topRow = topRowBeforeResize ?? enclosingScrollView.map { rowIndex(atY: $0.contentView.bounds.minY + lineHeight / 2) } ?? topVisibleRow
         var top = EditorLogicPositionEx(position: EditorPosition(line: 0, column: 0), ext: 0, haba: max(1, document.charWidth))
         if topRow < document.layoutLineCount {
             let line = document.layoutLine(at: topRow)

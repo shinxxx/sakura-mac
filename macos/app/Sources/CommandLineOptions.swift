@@ -350,6 +350,11 @@ enum LaunchOptions {
     static var writeStandardOutput: (String) -> Void = { text in
         FileHandle.standardOutput.write(text.data(using: .utf8) ?? Data())
     }
+    /// 標準エラー出力・終了（単体テストで差し替える）
+    static var writeStandardError: (String) -> Void = { text in
+        FileHandle.standardError.write(text.data(using: .utf8) ?? Data())
+    }
+    static var terminate: () -> Void = { NSApp.terminate(nil) }
 
     /// AppKit に引数のファイルを開かせない（自分で開く。-X=… などを AppKit がファイル名とみなさないように）
     static func registerDefaults() {
@@ -573,7 +578,16 @@ enum LaunchOptions {
         }
         let options = o.grepOptions(baseFolder: base)
         let folders = GrepCore.splitFolders(options.folders, base: base)
-        if !folders.isEmpty && !FolderAccess.shared.ensureAccess(paths: folders, parent: view.window) { return }
+        if !folders.isEmpty && !FolderAccess.shared.ensureAccess(paths: folders, parent: view.window) {
+            // 第 8 次全面测试（D6）：-GOPT=U は終わるのを待っている命令があるので、許可がなければ理由を書いて終わる
+            // （前は空の Grep の窓口が残って、命令がいつまでも戻らなかった）
+            if o.grepStdout {
+                writeStandardError(L10n.tr("フォルダーを読む許可がないので、Grep をしないで終わりました。", comment: "コマンドラインの Grep（標準エラー出力）") + "\n")
+                view.sakuraDocument?.updateChangeCount(.changeCleared)
+                terminate()
+            }
+            return
+        }
         if view.document.changeTypeTemporarily(GrepCore.outputTypeIndex) { view.typeSettingsReloaded() }
         let runner = GrepRunner(view: view, options: options, sources: [])
         if o.grepStdout {
@@ -581,7 +595,7 @@ enum LaunchOptions {
             runner.onFinish = { [weak view] _ in
                 writeStandardOutput(view?.document.text ?? "")
                 view?.sakuraDocument?.updateChangeCount(.changeCleared)
-                NSApp.terminate(nil)
+                terminate()
             }
         }
         runner.start()

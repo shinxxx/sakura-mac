@@ -119,28 +119,32 @@ extension EditorTextView {
     func cursorCommand(_ move: CursorMove, _ mode: MoveMode) {
         var mode = mode
         if mode == .normal && selectingLock { mode = isBoxSelection ? .box : .select }
-        // 第 70 步（差異表 4）：矩形選択中の (範囲選択) の移動は矩形選択を広げる（原版：BeginSelectArea は選択中なら何もせず、矩形のまま）
-        if mode == .select && isBoxSelection && boxSelection != nil { mode = .box }
+        // 第 70 步（差異表 4）：矩形選択中の (範囲選択) の移動は矩形選択を広げる（原版 BeginSelectArea は矩形の印を変えない。
+        // 点の矩形・起点に戻って選択がないときも）
+        if mode == .select && isBoxSelection { mode = .box }
+        if mode == .box && !isBoxSelection { beginBoxSelection(lock: document.editSettings.boxSelectLock) }	// 原版 Sub_BoxSelectLock
+        if move == .nextModified || move == .prevModified { return moveToModifiedLine(next: move == .nextModified, select: mode != .normal) }
+        if hasNoDestination(move) { return }	// 第 8 次全面测试（D20）
+        // 動けなくても選択の終わりをキャレットにする移動。[EOF] だけの行の「単語の右端へ」は選択を始めるだけ（原版はそこで return する）
+        let always = move.alwaysChangesBoxSelection && !(move == .wordRight && !row(caretLayout.line).isLayoutLine)
         switch mode {
         case .normal:
+            // 矩形選択中の下への移動は、キャレットが行頭でなければ [EOF] だけの行に入らない（原版 Cursor_UPDOWN は選択を取り消す前に調べる）
+            staysAboveEndOfFileRow = isBoxSelection && caretLayout.x != 0
+            defer { staysAboveEndOfFileRow = false }
             // 原版：有选择时先取消（←→ 只取消、光标到选择的一端）。
-            // 第 66 步：選択を取り消すと上下で保つ横位置は今のキャレットの位置（原版 DisableSelectArea の m_nCaretPosX_Prev）
-            if move != .left && move != .right && hasSelection {
+            // 第 66 步：選択を取り消すと上下で保つ横位置は今のキャレットの位置（原版 DisableSelectArea の m_nCaretPosX_Prev）。
+            // 幅 0 の選択（動けなかった ⇧↑ のあとなど）も、ここで終わる
+            if move != .left && move != .right && macroIsTextSelected != 0 {
                 clearSelection()
                 preferredX = nil
             }
-            if isBoxSelection && !hasSelection { clearSelection() }	// 原版：矩形選択の開始だけの状態も解除（SetBoxSelect(false)）
+            if isBoxSelection && validBoxRange == nil { clearSelection() }	// 原版：起点に戻って選択がない矩形選択も終わり（SetBoxSelect(false)）
             performMove(move, box: false)
         case .select:
-            let hadSelection = hasSelection
-            modifySelection { performMove(move, box: false) }
-            // 第 70 步（差異表 11）：選択がないとき、上下・段落の移動は動けなくても幅 0 の選択を始める（原版 Cursor_UPDOWN の BeginSelectArea）。
-            // 選択があって元の位置に戻ったときは選択なし（対照 A の sel.back）
-            if !hadSelection, [.up, .down, .up2, .down2, .nextParagraph, .prevParagraph].contains(move), selectionAnchor != nil, selection == nil {
-                emptySelectionKept = true
-            }
+            // ファイルの最後へは、矩形選択のときと違っていつも変える（原版 Command_GOFILEEND の最後の Command_GOLINEEND）
+            modifySelection(always: always || move == .fileEnd) { performMove(move, box: false) }
         case .box:
-            if !isBoxSelection { beginBoxSelection(lock: document.editSettings.boxSelectLock) }
             beginBoxSelectAreaIfCleared()	// 第 83 步：原版 BeginSelectArea（選択が解除されていたらキャレットから）
             let before = caretLayout
             extendingSelection = true
@@ -150,12 +154,17 @@ extension EditorTextView {
             // 第 83 步：キャレットが起点に戻ったら選択なし。上下・左は動けなければ選択を変えない（原版 Cursor_UPDOWN・Command_LEFT は
             // 動けないとき ChangeSelectAreaByCurrentCursor を呼ばない）。右・行頭・行末・ファイルの先頭はいつも呼ぶ
             let after = caretLayout
-            if after.line != before.line || after.x != before.x || move.alwaysChangesBoxSelection {
-                changeBoxSelectionToCaret()
-            } else {
-                boxEnd = caretBoxPoint
-                needsDisplay = true
+            if always || after.line != before.line || after.x != before.x { changeBoxSelectionToCaret() }
+            // 原版 Command_GOFILEEND の最後の Command_DOWN：起点に戻っていたら、そこから点の矩形を始める。
+            // 動けるならもう 1 行下へ（TAB の先頭などで桁が 0 になったときの [EOF] だけの行）
+            if move == .fileEnd {
+                beginBoxSelectAreaIfCleared()
+                extendingSelection = true
+                moveVertically(1, box: true)
+                extendingSelection = false
+                if caretLayout.line != after.line || caretLayout.x != after.x { changeBoxSelectionToCaret() }
             }
+            needsDisplay = true
         }
     }
 
@@ -238,7 +247,9 @@ extension EditorTextView {
         case .up2: moveVertically(-2, box: box)
         case .down2: moveVertically(2, box: box)
         case .left: if box || caretLayoutOverride != nil { layoutLeft(box: box) } else { moveCaretLeft() }
-        case .right: if box { layoutRightInBox() } else if isFreeCursorMode { layoutRightFree() } else { moveCaretRight() }
+        case .right:
+            if box { layoutRightInBox() } else if isFreeCursorMode { layoutRightFree() } else { moveCaretRight() }
+            preferredX = nil	// 動けなくても、上下の移動で保つ桁は今の桁（原版 Command_RIGHT）
         case .wordLeft where box: moveWordLeftInBox()
         case .wordRight where box: moveWordRightInBox()
         case .wordLeft, .wordRight:
@@ -266,7 +277,8 @@ extension EditorTextView {
             scrollRow(toTop: top + n)
         case .fileTop:
             addCurrentLineToHistory()
-            if box { moveVertically(-displayLineCount, box: true) } else { setCaret(EditorPosition(line: 0, column: 0)) }
+            // 矩形選択では同じ桁のまま（行末より右・全角の途中でも。原版 Command_GOFILETOP）
+            if box { setCaretLayout(EditorLayoutPosition(line: 0, x: caretLayout.x)) } else { setCaret(EditorPosition(line: 0, column: 0)) }
         case .fileEnd:
             addCurrentLineToHistory()
             if box { moveVertically(displayLineCount, box: true) } else { setCaret(document.endPosition) }
@@ -277,15 +289,26 @@ extension EditorTextView {
             let target = document.paragraphTarget(fromLine: raw.line, next: move == .nextParagraph)
             guard target >= 0 else { return }
             let from = document.layoutPosition(of: raw).line
-            let targetRow = target >= lineCountForLayout ? displayLineCount - 1
+            // 最後の行より先は、最後の行に収めずに差を計算する（収めるのは moveVertically。原版 Cursor_UPDOWN）。先に収めると、
+            // 折り返した行の行末（ロジック位置は次の行の頭）からは 1 行手前で止まった（第 8 次全面测试 D20）
+            let targetRow = target >= lineCountForLayout ? document.layoutLineCount
                 : document.layoutPosition(of: EditorPosition(line: target, column: raw.column)).line
             moveVertically(targetRow - from, box: box)
-        case .nextModified, .prevModified:
-            moveToModifiedLine(next: move == .nextModified)
+        case .nextModified, .prevModified: break	// cursorCommand で（見つかったときだけ選択を変える）
         }
     }
 
     private var lineCountForLayout: Int { document.lineCount }
+
+    /// 行き先がない移動か：[EOF] だけの行の「行頭へ」、最後の行より後の「次の段落へ」・先頭の「前の段落へ」。
+    /// 原版は選択を取り消す前に return する（選択はそのまま。第 8 次全面测试 D20）
+    private func hasNoDestination(_ move: CursorMove) -> Bool {
+        switch move {
+        case .lineTop, .logicalLineTop: return !row(caretLayout.line).isLayoutLine
+        case .nextParagraph, .prevParagraph: return document.paragraphTarget(fromLine: caretLogicRaw.line, next: move == .nextParagraph) < 0
+        default: return false
+        }
+    }
 
     /// 上下移动：按排版行移动（折り返した行里也一行一行地移动）。横向位置尽量保持。
     /// 超出文档时停在第一行、最后一行（原版 CCaret::Cursor_UPDOWN）。
@@ -300,7 +323,7 @@ extension EditorTextView {
             let existsEOFOnlyLine = displayLineCount > layoutCount || layoutCount == 0
             let maxLine = layoutCount + (existsEOFOnlyLine ? 1 : 0) - 1
             n = min(n, maxLine - from.line)
-            if from.line + n == maxLine && existsEOFOnlyLine && box && from.x != 0 {
+            if from.line + n == maxLine && existsEOFOnlyLine && (box && from.x != 0 || staysAboveEndOfFileRow) {
                 n = max(0, n - 1)	// 矩形選択中は EOF のみの行には移動しない
             }
         } else {
@@ -421,8 +444,10 @@ extension EditorTextView {
         } else {
             xMax = width	// 改行文字がぶら下がっているとき
         }
-        // 第 80 步：TAB・全角の途中からは次の文字の境目へ（原版 Command_RIGHT：キャレットより右の最初の桁）
-        let to = p.x < width ? Int(xs.first(where: { Int($0) > p.x }) ?? CGFloat(width)) : p.x + unit
+        // 第 80 步：TAB・全角の途中からは次の文字の境目へ（原版 Command_RIGHT：キャレットより右の最初の桁）。
+        // 改行の上（行の幅 + 1 点など）からは、改行の右の桁へ（矩形選択の layoutRightInBox と同じ）
+        let to = p.x < width ? Int(xs.first(where: { Int($0) > p.x }) ?? CGFloat(width))
+            : !wrapped && p.x < width + unit ? width + unit : p.x + unit
         if nextExists && ((nextImmediately && xMax <= to) || (!nextImmediately && xMax < to)) {
             setCaret(EditorPosition(line: current.start.line + 1, column: 0))
             return
@@ -445,7 +470,9 @@ extension EditorTextView {
     /// 原版 Command_RIGHT：有选择时只取消选择；行末时到下一行的开头
     private func moveCaretRight() {
         if cancelSelectionBeforeMove(toEnd: true) { return }
-        if caret.column < lineLength(caret.line) {
+        if caretAtLineEnd {
+            setCaret(caret)	// 折り返した行の行末からは次の行の頭へ（同じ文字の前。原版 Command_RIGHT の MOVE_NEXTLINE_IMMEDIATELY）
+        } else if caret.column < lineLength(caret.line) {
             setCaret(EditorPosition(line: caret.line, column: NSMaxRange(composedCharacterRange(line: caret.line, at: caret.column))))
         } else if caret.line < document.endPosition.line {
             setCaret(EditorPosition(line: caret.line + 1, column: 0))
@@ -458,7 +485,8 @@ extension EditorTextView {
     /// 原版 Command_WORDLEFT / WORDRIGHT
     private func moveWord(left: Bool) {
         var target = EditorPosition()
-        if document.wordMoveTarget(from: caret, left: left, position: &target) {
+        // 折り返した行の行末から右へは、その行に単語がないので次の行の頭へ（原版 NextWord はレイアウト行の中だけを探す）
+        if left || !caretAtLineEnd, document.wordMoveTarget(from: caret, left: left, position: &target) {
             setCaret(target)
             return
         }
@@ -470,9 +498,9 @@ extension EditorTextView {
         }
         moveCaretRight()
         // 原版：移到下一行后，那一行以空白开始时再找一次单词
-        let first = document.text(in: EditorRange(from: EditorPosition(line: caret.line, column: 0),
-                                                   to: EditorPosition(line: caret.line, column: min(1, lineLength(caret.line))))) as NSString
-        if caret.column == 0, first.length > 0, first.character(at: 0) == 0x20 || first.character(at: 0) == 0x09,
+        let at = caretRowAndIndex
+        let text = row(at.row).text
+        if at.index == 0, text.length > 0, text.character(at: 0) == 0x20 || text.character(at: 0) == 0x09,
            document.wordMoveTarget(from: caret, left: false, position: &target) {
             setCaret(target)
         }
@@ -583,12 +611,12 @@ extension EditorTextView {
         setCaret(Self.same(target, caret) ? EditorPosition(line: line, column: 0) : target)
     }
 
-    /// 原版 Command_MODIFYLINE_NEXT / PREV
-    private func moveToModifiedLine(next: Bool) {
+    /// 原版 Command_MODIFYLINE_NEXT / PREV。見つかったときだけ選択を変える（原版は探してから MoveCursorSelecting）
+    private func moveToModifiedLine(next: Bool, select: Bool) {
         var target = EditorPosition()
         var wrapped: ObjCBool = false
-        if document.modifiedLineTarget(from: caret, next: next, position: &target, wrapped: &wrapped) {
-            setCaret(target)
+        if document.modifiedLineTarget(from: caretLogicRaw, next: next, position: &target, wrapped: &wrapped) {
+            moveCursorSelecting(target, select: select)
             if wrapped.boolValue { sendSearchStatus(next: next, wrapped: true) }	// 第 44 步：ステータスメッセージ
             return
         }
@@ -819,9 +847,15 @@ extension EditorTextView {
 
     // MARK: - 移動履歴
 
-    /// 原版 CEditView::AddCurrentLineToHistory
+    /// 原版 CEditView::AddCurrentLineToHistory（キャレットのロジック位置。行末より右のこともある）
     func addCurrentLineToHistory(at position: EditorPosition? = nil) {
-        jumpHistory.add(position ?? caret)
+        jumpHistory.add(position ?? caretLogicRaw)
+    }
+
+    /// 移動履歴の位置へ。その後の編集で最後の行より下になっていたら文書の終わり（原版 LogicToLayout → GetAdjustCursorPos）。
+    /// 行が短くなっていたら行末（原版は改行の後ろに置くが、そこで打つと空白が入るので、Mac 版はわざと行末にする）
+    private func moveToHistory(_ position: EditorPosition) {
+        moveCursorSelecting(position.line >= document.lineCount ? document.endPosition : position)
     }
 
     /// 移動履歴: 前へ（F_JUMPHIST_PREV）
@@ -831,12 +865,12 @@ extension EditorTextView {
             addCurrentLineToHistory()
             _ = jumpHistory.prev()
         }
-        if let p = jumpHistory.prev() { moveCursorSelecting(p) }
+        if let p = jumpHistory.prev() { moveToHistory(p) }
     }
 
     /// 移動履歴: 次へ（F_JUMPHIST_NEXT）
     @objc func jumpHistoryNext(_ sender: Any?) {
-        if let p = jumpHistory.next() { moveCursorSelecting(p) }
+        if let p = jumpHistory.next() { moveToHistory(p) }
     }
 
     /// 現在位置を移動履歴に登録（F_JUMPHIST_SET）
@@ -847,13 +881,20 @@ extension EditorTextView {
     /// 原版 MoveCursorSelecting( …, m_bSelectingLock )：選択状態のロック中は選択しながら移動する。
     /// 矩形選択のロック中も矩形を広げる（第 97 步：ブックマーク次/前・対括弧・移動履歴・差分移動・アウトラインからのジャンプも。
     /// 以前は第 89 步 Jump・第 95 步 次/前の関数だけが moveCursorSelectingKeepingBox で広げていた）
-    func moveCursorSelecting(_ position: EditorPosition) {
-        if selectingLock && isBoxSelection {
-            extendBox { setCaret(position) }
-        } else if selectingLock {
-            modifySelection { setCaret(position) }
+    func moveCursorSelecting(_ position: EditorPosition, select: Bool? = nil) {
+        moveSelecting(select ?? selectingLock) { setCaret(position) }
+    }
+
+    /// 原版 MoveCursorSelecting( pt, bSelect )：select なら選択の終わりをキャレットにする（矩形選択中は矩形のまま。動かなくても）。
+    /// そうでなければ選択を取り消す
+    func moveSelecting(_ select: Bool, _ move: () -> Void) {
+        if select && isBoxSelection {
+            extendBox(move)
+        } else if select {
+            modifySelection(move)
         } else {
-            setCaret(position)
+            if macroIsTextSelected != 0 || isBoxSelection { clearSelection() }
+            move()
         }
     }
 
@@ -887,10 +928,10 @@ extension EditorTextView {
     /// 範囲選択開始（F_BEGIN_SEL，F6）：从光标开始选择，并锁定（再按一次解除锁定）
     @objc func beginSelection(_ sender: Any?) {
         guard !hasMarkedText() else { return }
-        if !hasSelection {
+        if macroIsTextSelected == 0 {	// 文字のない所だけの選択・点の矩形も選択（原版 IsTextSelected）：ロックだけ切り替える
             isBoxSelection = false
             selectionAnchor = caret
-            selectionAnchorLayout = caretLayoutOverride	// 第 78 步：行末より右なら起点もそこ（選択にはならない）
+            selectionAnchorLayout = caretLayoutForAnchor	// 第 78 步：行末より右なら起点もそこ（選択にはならない）
         }
         selectingLock.toggle()
     }
@@ -904,6 +945,7 @@ extension EditorTextView {
 
     /// 从光标开始矩形选择（原版 Command_BEGIN_BOXSELECT）
     func beginBoxSelection(lock: Bool) {
+        if macroIsTextSelected != 0 { preferredX = nil }	// 原版 DisableSelectArea
         selectionAnchor = nil
         isBoxSelection = true
         boxSelectionCleared = false	// 第 83 步：原版 BeginSelectArea：点の矩形も選択（IsTextSelected）

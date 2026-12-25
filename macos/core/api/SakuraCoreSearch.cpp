@@ -1506,6 +1506,7 @@ ReplaceLayoutResult Document::ReplaceNextLayout(const Text& key, const Text& rep
 	}
 	v.selValid = false;	// DisableSelectArea
 
+	r.searchedFrom = FromLogic(v.ToLogicPt(v.caretL));
 	r.status = v.SearchNext(false, options.searchAll);
 	if (r.status == SearchStatus::NotFound) {
 		r.view = v.Result();
@@ -1595,6 +1596,7 @@ ReplaceLayoutResult Document::ReplaceNextLayout(const Text& key, const Text& rep
 	EndEdit();
 
 	/* 次を検索 */
+	r.searchedAgainFrom = FromLogic(v.ToLogicPt(v.caretL));
 	r.next = v.SearchNext(false, options.searchAll);
 	r.view = v.Result();
 	return r;

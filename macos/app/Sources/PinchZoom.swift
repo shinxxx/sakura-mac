@@ -165,11 +165,8 @@ extension EditorWindowController {
     /// 倍率が決まった後の片付け。location：指の位置（窓口の座標）。折り返し直しても、指の下の行をそこから動かさない
     private func finishZoomChange(view: EditorTextView, location: NSPoint?) {
         for pane in panes { pane.finishPinch() }
-        // 「右端で折り返す」：新しい倍率で見える桁数に。幅の違うペインがあるときは、窓口の大きさを変えたときと同じく最後のペインの幅
-        if view.settings.wrapMethod == .windowWidth {
-            let last = panes.indices.last { splitState.isVisible($0) }.map { panes[$0] } ?? view
-            view.rewrap(columnsOf: last, keepingRowAt: location)
-        }
+        // 「右端で折り返す」：新しい倍率で見える桁数に（分割しているときは左上のペインの幅。windowWrapColumns）
+        if view.settings.wrapMethod == .windowWidth { view.rewrap(keepingRowAt: location) }
         for pane in panes {
             pane.fitFrameToContent()
             pane.adjustHorizontalScroll()
@@ -236,8 +233,8 @@ extension EditorTextView {
         scrollView.reflectScrolledClipView(clip)
     }
 
-    /// 「右端で折り返す」を pane の幅で折り返し直す。location（窓口の座標）の下の行は、折り返しが変わってもその場所に残す
-    fileprivate func rewrap(columnsOf pane: EditorTextView, keepingRowAt location: NSPoint?) {
+    /// 「右端で折り返す」を今の幅で折り返し直す。location（窓口の座標）の下の行は、折り返しが変わってもその場所に残す
+    fileprivate func rewrap(keepingRowAt location: NSPoint?) {
         var kept: (position: EditorPosition, offset: CGFloat)?
         if let location {
             let visible = visibleRect
@@ -246,7 +243,7 @@ extension EditorTextView {
             point.y = min(max(point.y, visible.minY), max(visible.minY, visible.maxY - 1))
             kept = (position(at: point), lineTop(rowIndex(atY: point.y)) - visible.minY)
         }
-        guard changeLayout({ document.setWrap(.windowWidth, columns: pane.windowWrapColumns) }), let kept else { return }
+        guard changeLayout({ document.setWrap(.windowWidth, columns: windowWrapColumns) }), let kept else { return }
         scroll(NSPoint(x: visibleRect.minX, y: lineTop(rowAndIndex(of: kept.position).row) - kept.offset))
     }
 }

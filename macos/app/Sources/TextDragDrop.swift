@@ -26,9 +26,12 @@ extension EditorTextView: NSDraggingSource {
 
     /// ここを押したら選択範囲のドラッグになるか（マウスカーソルの形も同じ決まり）
     func canDragSelection(from point: NSPoint) -> Bool {
-        Self.usesTextDragSource && selection != nil && !isBoxSelection &&
-            point.x >= textAreaLeft - charWidth &&	// 原版：行選択エリア（行番号）からは普通の選択
-            isInsideSelection(position(at: point))
+        guard Self.usesTextDragSource, point.x >= textAreaLeft - charWidth else { return false }	// 原版：行選択エリア（行番号）からは普通の選択
+        if let box = validBoxRange {	// 第 8 次全面测试（D30）：矩形選択も
+            let row = rowIndex(atY: point.y), x = point.x - textOriginX
+            return !isBelowText(point) && row >= box.top && row <= box.bottom && x >= CGFloat(box.left) && x < CGFloat(box.right)
+        }
+        return selection != nil && !isBoxSelection && isInsideSelection(position(at: point))
     }
 
     /// マウスを押したとき：選択範囲の中ならドラッグの準備（離したら選択をやめてそこへキャレット）
@@ -47,11 +50,18 @@ extension EditorTextView: NSDraggingSource {
         let point = convert(event.locationInWindow, from: nil)
         guard hypot(point.x - start.x, point.y - start.y) >= 3 else { return true }
         pendingTextDrag = nil
-        guard let selection else { return true }
-        let item = NSDraggingItem(pasteboardWriter: document.text(in: selection) as NSString)
-        let rows = rowAndIndex(of: selection.from).row...rowAndIndex(of: selection.to).row
-        let top = lineTop(rows.lowerBound)
-        let whole = NSRect(x: textAreaLeft, y: top, width: max(1, visibleRect.maxX - textAreaLeft), height: lineHeight * CGFloat(rows.count))
+        let item: NSDraggingItem, whole: NSRect
+        if let box = validBoxRange {
+            item = NSDraggingItem(pasteboardWriter: Self.dragWriter(document.boxText(box), box: true))
+            whole = NSRect(x: textOriginX + CGFloat(box.left), y: lineTop(box.top), width: CGFloat(max(1, box.right - box.left)),
+                           height: lineHeight * CGFloat(box.bottom - box.top + 1))
+        } else {
+            guard let selection else { return true }
+            item = NSDraggingItem(pasteboardWriter: Self.dragWriter(document.text(in: selection), box: false))
+            let rows = rowAndIndex(of: selection.from).row...rowAndIndex(of: selection.to).row
+            whole = NSRect(x: textAreaLeft, y: lineTop(rows.lowerBound), width: max(1, visibleRect.maxX - textAreaLeft),
+                           height: lineHeight * CGFloat(rows.count))
+        }
         // 第 8 次全面测试（A8）：絵は見えている所だけ（全部描くと 1000 行で約 210 MB。行数の分だけメモリーを使っていた）
         let frame = Self.dragImageFrame(whole, visible: visibleRect, around: point, lineHeight: lineHeight)
         item.setDraggingFrame(frame, contents: dragImage(frame))
@@ -91,8 +101,16 @@ extension EditorTextView: NSDraggingSource {
 
     /// ほかの文書へ移動したとき：元の選択範囲を消す（同じ文書の中の移動は moveText で消す）
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        defer { textDragMovedInside = false }
-        guard operation == .move, !textDragMovedInside, isDocumentEditable, let selection else { return }
+        defer {
+            textDragMovedInside = false
+            windowShared.controller?.windowBarsMayHaveChanged()	// D37
+        }
+        guard operation == .move, !textDragMovedInside, isDocumentEditable else { return }
+        if let box = validBoxRange {
+            deleteBoxSelection(box)
+            return
+        }
+        guard let selection else { return }
         edit {
             document.delete(selection)
             return selection.from
@@ -110,6 +128,7 @@ extension EditorTextView: NSDraggingSource {
             return []
         }
         let point = convert(sender.draggingLocation, from: nil)
+        textDropBoxPoint = Self.hasBoxText(sender.draggingPasteboard) ? boxPoint(at: point) : nil
         textDropPosition = position(at: point)
         if let event = NSEvent.mouseEvent(with: .leftMouseDragged, location: sender.draggingLocation, modifierFlags: [], timestamp: 0,
                                           windowNumber: window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0) {
@@ -121,17 +140,23 @@ extension EditorTextView: NSDraggingSource {
         return .move
     }
 
+    /// ドラッグされてきた文字は矩形か（原版 m_bDragBoxData）
+    static func hasBoxText(_ pasteboard: NSPasteboard) -> Bool { pasteboard.types?.contains(columnSelectType) == true }
+
     /// 文字をドロップした（原版 CEditView::Drop）
     func performTextDrop(_ sender: NSDraggingInfo) -> Bool {
-        defer { textDropPosition = nil }
+        defer { textDropBoxPoint = nil; textDropPosition = nil }
         guard Self.usesTextDragDrop, isDocumentEditable, !hasMarkedText(),
-              let text = sender.draggingPasteboard.string(forType: .string) else { return false }
-        let at = position(at: convert(sender.draggingLocation, from: nil))
+              let text = Self.text(on: sender.draggingPasteboard) else { return false }
+        let point = convert(sender.draggingLocation, from: nil)
         let source = sender.draggingSource as? EditorTextView
         let move = source != nil && !NSEvent.modifierFlags.contains(.option) && sender.draggingSourceOperationMask.contains(.move)
-        if move, let source, source.document === document, source.selection != nil {
-            return moveText(text, to: at, from: source)
-        }
+        let here = source?.document === document ? source : nil	// 同じ文書の中のドラッグ
+        if Self.hasBoxText(sender.draggingPasteboard) { return performBoxDrop(text, at: boxPoint(at: point), from: here, move: move) }
+        let at = position(at: point)
+        if move, let here, here.selection != nil { return moveText(text, to: at, from: here) }
+        // 複写も、選択範囲の中へ落としたら何もしない（ちょうど両端なら入れる。原版 IsCurrentPositionSelected。第 8 次全面测试 D28）
+        if let selection = here?.selection, Self.less(selection.from, at), Self.less(at, selection.to) { return false }
         var end = EditorPosition()
         document.beginEdit()
         document.replace(EditorRange(from: at, to: at), with: text, newEnd: &end)
@@ -168,6 +193,82 @@ extension EditorTextView: NSDraggingSource {
         return true
     }
 
+    /// 矩形の文字をドロップした（原版 CEditView::Drop の bBoxData：矩形貼り付け。第 8 次全面测试 D30）。source：同じ文書の中のドラッグ元
+    private func performBoxDrop(_ text: String, at point: BoxPoint, from source: EditorTextView?, move: Bool) -> Bool {
+        let drop = EditorLayoutPosition(line: point.row, x: Int(point.x))
+        if let source, let box = source.validBoxRange {
+            // 元の矩形の中へは何もしない（移動は両端も、複写は両端なら入れる。原版 IsCurrentPositionSelected）
+            if drop.line >= box.top && drop.line <= box.bottom
+                && (move ? drop.x >= box.left && drop.x <= box.right : drop.x > box.left && drop.x < box.right) { return false }
+            if move {
+                moveBoxText(text, of: box, to: drop, from: source)
+                return true
+            }
+        }
+        clearSelection()
+        setCaretLayout(drop)
+        insertBoxText(text)
+        window?.makeFirstResponder(self)
+        return true
+    }
+
+    /// 矩形の文字を同じ文書の中で動かす。消すのと貼るのを 1 回の操作にする。キャレットは落とした所、選択はなし（原版）。
+    /// 原版は後ろへ動かすとき、貼ってから元の場所を消す。落とした所が元の矩形の桁の中で行が一部だけ重なるときや、折り返した行では、
+    /// 消す場所がずれて別の文字が消えることがあるので、先に消して、落とした所の文字の位置（消した分だけ動いた所）に貼る
+    private func moveBoxText(_ text: String, of box: EditorBoxRange, to drop: EditorLayoutPosition, from source: EditorTextView) {
+        if pastesBeforeDeleting(box, at: drop) {
+            source.textDragMovedInside = true
+            document.beginEdit()
+            document.appendMoveCaret(source.caretLogicRaw)
+            source.clearSelection()
+            clearSelection()
+            document.pasteBox(text, at: drop)
+            _ = document.deleteBox(box)
+            finishBoxCommand(caretAt: drop)
+            document.endEdit()
+            window?.makeFirstResponder(self)
+            return
+        }
+        let removed = text.components(separatedBy: "\r\n").map(\.utf16.count)	// 各行で消える文字
+        let start = row(drop.line).start, at = document.logicPosition(of: drop), beyond = isBeyondLineEnd(drop)
+        let isRight = drop.line >= box.top && drop.line <= box.bottom && drop.x >= box.right	// 元の矩形と同じ行の、矩形より右
+        var above = 0	// 折り返した行：同じ論理行の、上の行で消える文字
+        for r in box.top..<max(box.top, min(box.bottom + 1, drop.line)) where row(r).isLayoutLine && row(r).start.line == start.line {
+            above += removed[r - box.top]
+        }
+        let shift = above + (isRight ? removed[drop.line - box.top] : 0)
+        source.textDragMovedInside = true
+        document.beginEdit()
+        document.appendMoveCaret(source.caretLogicRaw)
+        source.clearSelection()
+        clearSelection()
+        _ = document.deleteBox(box)
+        var place = EditorLayoutPosition(line: document.layoutPosition(of: EditorPosition(line: start.line, column: start.column - above)).line, x: drop.x)
+        if beyond {
+            if isRight { place.x -= box.right - box.left }
+        } else if shift > 0 {
+            place = document.layoutPosition(of: EditorPosition(line: at.line, column: at.column - shift))
+        }
+        document.pasteBox(text, at: place)
+        finishBoxCommand(caretAt: place.line == drop.line ? drop : place)
+        document.endEdit()
+        window?.makeFirstResponder(self)
+    }
+
+    /// 元の矩形と一部の行が重なる、矩形より右へ動かすとき：原版と同じ順番（貼ってから消す）にすると、重ならない行は落とした桁のままになる。
+    /// 折り返しが関わらない（貼っても行の数え方が変わらない）ときだけ
+    private func pastesBeforeDeleting(_ box: EditorBoxRange, at drop: EditorLayoutPosition) -> Bool {
+        let last = drop.line + box.bottom - box.top	// 貼る最後の行
+        guard drop.x >= box.right, drop.line <= box.bottom, last >= box.top else { return false }
+        let limit = document.viewSettings.wrapColumns * Int(charWidth), pasted = box.right - box.left + 2 * Int(charWidth)
+        for r in min(drop.line, box.top)...max(last, box.bottom) where r < document.layoutLineCount {
+            let line = document.layoutLine(at: r)
+            if line.start.column > 0 || (r + 1 < document.layoutLineCount && document.layoutLine(at: r + 1).start.line == line.start.line) { return false }
+            if max(Int(row(r).xs.last ?? 0), drop.x) + pasted > limit { return false }
+        }
+        return true
+    }
+
     /// range を消した後の position の位置（position は range より後ろ）
     static func shifted(_ position: EditorPosition, removing range: EditorRange) -> EditorPosition {
         guard !less(position, range.to) else { return less(position, range.from) ? position : range.from }
@@ -190,8 +291,9 @@ extension EditorTextView: NSDraggingSource {
     func drawTextDropIndicator() {
         guard let position = textDropPosition else { return }
         let c = rowAndIndex(of: position)
-        let x = displayX(row: c.row, index: c.index)
+        let row = textDropBoxPoint?.row ?? c.row
+        let x = textDropBoxPoint.map { textOriginX + $0.x } ?? displayX(row: c.row, index: c.index)
         NSColor.textColor.setFill()
-        NSRect(x: x, y: lineTop(c.row), width: 2, height: lineHeight).fillPixels()
+        NSRect(x: x, y: lineTop(row), width: 2, height: lineHeight).fillPixels()
     }
 }

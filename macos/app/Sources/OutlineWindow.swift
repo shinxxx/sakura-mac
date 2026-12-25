@@ -356,9 +356,7 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
 
     func copyToPasteboard() {
         guard page.isEnabled("IDC_BUTTON_COPY") else { return }
-        let pasteboard = Self.pasteboard
-        pasteboard.clearContents()
-        pasteboard.setString(result.clipText, forType: .string)
+        _ = EditorTextView.writeText(result.clipText, column: false, line: false, on: Self.pasteboard)
     }
 
     // MARK: - ジャンプ（原版 OnJump）
@@ -667,6 +665,68 @@ final class OutlineWindowController: NSWindowController, NSWindowDelegate {
     }
 }
 
+// MARK: - 一覧の列の幅
+
+/// たくさんの文字のうち、一番広いものの幅（第 8 次全面测试 D12）。
+///
+/// 1 つずつ NSString.size で測ると、ブックマークが 10 万個のとき一覧を出すだけで 4 秒かかる。
+/// 1 文字の幅（一度測ったら覚えておく）を足して見積もり、広いほうの何十個かだけを本当に測る
+struct WidestText {
+    /// 本当に測る数
+    private static let candidateCount = 64
+    /// 1 文字の幅（PropPage.font。負はまだ測っていない。サロゲートペアは後ろの半分を 0 とする）
+    private static var advances = [Float](repeating: -1, count: 0x10000)
+    private static var buffer: [unichar] = []
+
+    /// 見積もりの広い順（同じ幅の文字ばかりのとき、後から来たものを入れ直さない）
+    private var candidates: [(estimate: CGFloat, offset: CGFloat, text: String)] = []
+
+    /// offset：文字の前の幅（ツリーの字下げ）
+    mutating func add(_ text: String, offset: CGFloat = 0) {
+        let estimate = offset + Self.estimate(text)
+        if candidates.count >= Self.candidateCount {
+            guard estimate > candidates[candidates.count - 1].estimate else { return }
+            candidates.removeLast()
+        }
+        var low = 0, high = candidates.count
+        while low < high {
+            let middle = (low + high) / 2
+            if candidates[middle].estimate >= estimate { low = middle + 1 } else { high = middle }
+        }
+        candidates.insert((estimate, offset, text), at: low)
+    }
+
+    /// 一番広いもの（字下げも入れた幅。1 つもなければ 0）
+    var width: CGFloat {
+        candidates.reduce(0) { max($0, $1.offset + Self.measure($1.text)) }
+    }
+
+    private static func measure(_ text: String) -> CGFloat {
+        ceil((text as NSString).size(withAttributes: [.font: PropPage.font]).width)
+    }
+
+    private static func estimate(_ text: String) -> CGFloat {
+        let string = text as NSString
+        let length = string.length
+        guard length > 0 else { return 0 }
+        if buffer.count < length { buffer = [unichar](repeating: 0, count: length) }
+        string.getCharacters(&buffer, range: NSRange(location: 0, length: length))
+        var total: Float = 0
+        for i in 0..<length {
+            let c = Int(buffer[i])
+            if advances[c] < 0 {
+                switch c {
+                case 0xDC00...0xDFFF: advances[c] = 0
+                case 0xD800...0xDBFF: advances[c] = Float(PropPage.font.pointSize * 1.3)
+                default: advances[c] = Float((String(utf16CodeUnits: [buffer[i]], count: 1) as NSString).size(withAttributes: [.font: PropPage.font]).width)
+                }
+            }
+            total += advances[c]
+        }
+        return CGFloat(total)
+    }
+}
+
 // MARK: - ツリー
 
 /// ツリーの一項目
@@ -855,27 +915,18 @@ final class OutlineTreeView: NSOutlineView {
         aSelector != #selector(selectAll(_:)) && super.responds(to: aSelector)
     }
 
-    /// 測った文字の幅（読み直すと捨てる）
-    private var labelWidths: [String: CGFloat] = [:]
-
-    private func labelWidth(_ label: String) -> CGFloat {
-        if let width = labelWidths[label] { return width }
-        let width = ceil((label as NSString).size(withAttributes: [.font: PropPage.font]).width)
-        labelWidths[label] = width
-        return width
-    }
-
     /// 列の幅を見えている項目の文字が全部入る幅にする（原版の TreeView は横にスクロールして全部見える）
     func fitColumn() {
         guard !fitting, batchDepth == 0, let column = outlineTableColumn else { return }
         fitting = true
         defer { fitting = false }
-        var width: CGFloat = 0
+        var widest = WidestText()
         for row in 0..<numberOfRows {
-            guard let label = (item(atRow: row) as? OutlineTreeItem)?.node.label ?? (item(atRow: row) as? FileTreeNode)?.label else { continue }
-            let indent = CGFloat(level(forRow: row) + 1) * indentationPerLevel + 16
-            width = max(width, indent + labelWidth(label) + 8)
+            let item = item(atRow: row)
+            guard let label = (item as? OutlineTreeItem)?.node.label ?? (item as? FileTreeNode)?.label else { continue }
+            widest.add(label, offset: CGFloat(level(forRow: row) + 1) * indentationPerLevel + 16 + 8)
         }
+        let width = widest.width
         let visible = enclosingScrollView?.contentSize.width ?? 0
         column.width = max(width, visible - 4)
         // 第 68 步：一覧の幅も列に合わせる（長いパスは横にスクロールして全部見える。原版の TreeView と同じ）
@@ -893,7 +944,6 @@ final class OutlineTreeView: NSOutlineView {
     }
 
     override func reloadData() {
-        labelWidths = [:]
         super.reloadData()
         fitColumn()
     }
@@ -1065,12 +1115,9 @@ final class OutlineListView: NSTableView {
         guard let data else { return }
         for (index, column) in tableColumns.enumerated() {
             column.title = columnTitles.indices.contains(index) ? columnTitles[index] : ""
-            var width: CGFloat = 0
-            for row in 0..<data.rows.count {
-                let text = data.text(row: row, column: index) as NSString
-                width = max(width, ceil(text.size(withAttributes: [.font: PropPage.font]).width))
-            }
-            column.width = width + 16 + 8
+            var widest = WidestText()
+            for row in 0..<data.rows.count { widest.add(data.text(row: row, column: index)) }
+            column.width = widest.width + 16 + 8
         }
     }
 

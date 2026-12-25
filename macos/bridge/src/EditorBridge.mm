@@ -240,6 +240,22 @@ CTFontRef CopyFont(const char16_t* faceName, std::int32_t size)
 	return static_cast<CTFontRef>(CFRetain(g_font));
 }
 
+//! sakura.ini に書く内容が変わったとき（第 8 次全面测试 D4）：App が登録した block（+setSettingsChangeHandler:）
+static void (^g_settingsChangeHandler)(void) = nil;
+
+//! 履歴・設定を変えたあとに呼ぶ
+void SettingsChanged()
+{
+	if (void (^handler)(void) = g_settingsChangeHandler) handler();
+}
+
+//! 変えた結果が changed（本当に変わった）のときだけ知らせて、結果をそのまま返す
+BOOL SettingsChangedIf(bool changed)
+{
+	if (changed) SettingsChanged();
+	return changed ? YES : NO;
+}
+
 //! 核心库的消息框（第 58 步）：App 登记的 block（+setMessageBoxHandler:）
 static NSInteger (^g_messageBoxHandler)(NSString *, NSString *, NSUInteger) = nil;
 
@@ -339,6 +355,8 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 						  view:(const core::SearchView&)view error:(const core::Text&)error;
 @property (readwrite) BOOL canceled;
 @property (readwrite) ECReplaceLayoutView layoutView;
+@property (readwrite) ECPosition searchedFrom;
+@property (readwrite) ECPosition searchedAgainFrom;
 @end
 
 @implementation ECSearchResult
@@ -815,10 +833,15 @@ static NSInteger g_commonSettingsGeneration = 0;
 	return g_commonSettingsGeneration;
 }
 
++ (void)setSettingsChangeHandler:(nullable void (^)(void))handler
+{
+	g_settingsChangeHandler = [handler copy];
+}
+
 + (BOOL)setCommonSetting:(NSString *)value section:(NSString *)section key:(NSString *)key
 {
 	++g_commonSettingsGeneration;
-	return core::SetCommonSetting(ToText(section), ToText(key), ToText(value)) ? YES : NO;
+	return SettingsChangedIf(core::SetCommonSetting(ToText(section), ToText(key), ToText(value)));
 }
 
 + (BOOL)setCommonSettings:(NSDictionary<NSString *, NSString *> *)values section:(NSString *)section
@@ -829,7 +852,7 @@ static NSInteger g_commonSettingsGeneration = 0;
 	for (NSString *key in values) {
 		items.emplace_back(ToText(key), ToText(values[key]));
 	}
-	return core::SetCommonSettings(ToText(section), items) ? YES : NO;
+	return SettingsChangedIf(core::SetCommonSettings(ToText(section), items));
 }
 
 + (BOOL)saveSettings
@@ -877,11 +900,31 @@ static NSInteger g_commonSettingsGeneration = 0;
 }
 
 + (NSInteger)maxTypeSettings { return core::MaxTypeSettings(); }
-+ (NSInteger)addTypeSetting { return core::AddTypeSetting(); }
-+ (NSInteger)copyTypeSetting:(NSInteger)index { return core::CopyTypeSetting(static_cast<std::int32_t>(index)); }
-+ (BOOL)deleteTypeSetting:(NSInteger)index { return core::DeleteTypeSetting(static_cast<std::int32_t>(index)) ? YES : NO; }
-+ (NSInteger)moveTypeSetting:(NSInteger)index up:(BOOL)up { return core::MoveTypeSetting(static_cast<std::int32_t>(index), up); }
-+ (NSString *)initializeTypeSetting:(NSInteger)index { return ToNSString(core::InitializeTypeSetting(static_cast<std::int32_t>(index))); }
++ (NSInteger)addTypeSetting
+{
+	const auto added = core::AddTypeSetting();
+	SettingsChanged();
+	return added;
+}
++ (NSInteger)copyTypeSetting:(NSInteger)index
+{
+	const auto added = core::CopyTypeSetting(static_cast<std::int32_t>(index));
+	SettingsChanged();
+	return added;
+}
++ (BOOL)deleteTypeSetting:(NSInteger)index { return SettingsChangedIf(core::DeleteTypeSetting(static_cast<std::int32_t>(index))); }
++ (NSInteger)moveTypeSetting:(NSInteger)index up:(BOOL)up
+{
+	const auto moved = core::MoveTypeSetting(static_cast<std::int32_t>(index), up);
+	SettingsChanged();
+	return moved;
+}
++ (NSString *)initializeTypeSetting:(NSInteger)index
+{
+	const auto name = core::InitializeTypeSetting(static_cast<std::int32_t>(index));
+	SettingsChanged();
+	return ToNSString(name);
+}
 
 + (ECTypeSettingFileInfo *)checkTypeSettingFile:(NSString *)path
 {
@@ -895,7 +938,9 @@ static NSInteger g_commonSettingsGeneration = 0;
 	choice.addNew = addNew;
 	choice.colorType = static_cast<std::int32_t>(colorType);
 	choice.colorFile = ToText(colorFile);
-	return [[ECTypeSettingImportResult alloc] initWithResult:core::ImportTypeSetting(ToText(path), static_cast<std::int32_t>(index), choice)];
+	const auto result = core::ImportTypeSetting(ToText(path), static_cast<std::int32_t>(index), choice);
+	SettingsChanged();
+	return [[ECTypeSettingImportResult alloc] initWithResult:result];
 }
 
 + (ECTypeSettingFileResult *)exportTypeSetting:(NSInteger)index path:(NSString *)path
@@ -1062,16 +1107,19 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 + (void)removeRecentFileAtPath:(NSString *)path
 {
 	core::RemoveRecentFile(ToText(path));
+	SettingsChanged();
 }
 
 + (void)clearRecentFiles
 {
 	core::ClearRecentFiles();
+	SettingsChanged();
 }
 
 + (void)clearRecentFolders
 {
 	core::ClearRecentFolders();
+	SettingsChanged();
 }
 
 + (NSString *)expandMetaToFolder:(NSString *)path
@@ -1198,6 +1246,7 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 	v.inheritKeyOtherView = s.inheritKeyOtherView;
 	v.jumpLineNumIsCRLF = s.jumpLineNumIsCRLF;
 	core::SetSearchSettings(v);
+	SettingsChanged();
 }
 
 + (NSArray<NSString *> *)searchKeyHistory
@@ -1214,7 +1263,7 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 	return r;
 }
 
-+ (void)addSearchKey:(NSString *)key { core::AddSearchKey(ToText(key)); }
++ (void)addSearchKey:(NSString *)key { core::AddSearchKey(ToText(key)); SettingsChanged(); }
 + (ECMigemoStatus)prepareMigemo { return static_cast<ECMigemoStatus>(core::PrepareMigemo()); }
 
 + (NSArray<NSString *> *)tagJumpKeywordHistory
@@ -1223,7 +1272,7 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 	for (const auto& k : core::TagJumpKeywordHistory()) [result addObject:ToNSString(k)];
 	return result;
 }
-+ (void)addTagJumpKeyword:(NSString *)keyword { core::AddTagJumpKeyword(ToText(keyword)); }
++ (void)addTagJumpKeyword:(NSString *)keyword { core::AddTagJumpKeyword(ToText(keyword)); SettingsChanged(); }
 
 + (NSString *)windowListLabelForPath:(NSString *)path untitledId:(NSInteger)untitledId modified:(BOOL)modified
 	encoding:(ECEncoding)encoding grepKey:(nullable NSString *)grepKey index:(NSInteger)index
@@ -1241,7 +1290,7 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 + (NSInteger)fileMatchScore:(NSString *)file1 with:(NSString *)file2 { return core::FileMatchScore(ToText(file1), ToText(file2)); }
 + (NSInteger)helpContextIDOfFunction:(NSInteger)code { return core::HelpContextID(static_cast<core::FunctionCode>(code)); }
 + (void)resetMigemo { core::ResetMigemo(); }
-+ (void)addReplaceKey:(NSString *)key { core::AddReplaceKey(ToText(key)); }
++ (void)addReplaceKey:(NSString *)key { core::AddReplaceKey(ToText(key)); SettingsChanged(); }
 + (NSInteger)searchKeySequence { return core::SearchKeySequence(); }
 + (NSInteger)replaceKeySequence { return core::ReplaceKeySequence(); }
 
@@ -2215,6 +2264,7 @@ std::vector<core::FileTreeItem> FromFileTreeItems(NSArray<ECFileTreeItem *> *ite
 + (void)addHistory:(NSString *)text kind:(ECGrepHistory)kind
 {
 	core::AddGrepHistory(static_cast<core::GrepHistory>(kind), ToText(text));
+	SettingsChanged();
 }
 
 + (NSDictionary<NSString *, NSString *> *)dialogDefaults
@@ -2399,7 +2449,9 @@ private:
 		};
 	}
 	options.progress = [self coreProgress];
-	return FromCore(_doc->Open(ToText(DocumentPath(path)), options));
+	const auto result = _doc->Open(ToText(DocumentPath(path)), options);
+	SettingsChanged();	// 核心库が「最近使ったファイル」に入れる
+	return FromCore(result);
 }
 
 - (nullable ECRestoredView *)restoredView
@@ -2412,12 +2464,14 @@ private:
 {
 	if (!FitsInt32(viewTopLine)) return;
 	_doc->AddToRecent(ToCore(caret), static_cast<std::int32_t>(viewTopLine));
+	SettingsChanged();
 }
 
 - (void)fileMovedToPath:(NSString *)path caret:(ECPosition)caret viewTopLine:(NSInteger)viewTopLine updateHistory:(BOOL)updateHistory
 {
 	if (!FitsInt32(viewTopLine)) return;
 	_doc->FileMoved(ToText(DocumentPath(path)), ToCore(caret), static_cast<std::int32_t>(viewTopLine), updateHistory == YES);
+	if (updateHistory) SettingsChanged();
 }
 
 - (ECResult)openFileAtPath:(NSString *)path
@@ -2754,6 +2808,8 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	ECSearchResult *result = [[ECSearchResult alloc] initWithStatus:r.status next:r.next count:r.count view:view error:r.error];
 	result.canceled = r.canceled;
 	result.layoutView = FromCore(r.view);
+	result.searchedFrom = FromCore(r.searchedFrom);
+	result.searchedAgainFrom = FromCore(r.searchedAgainFrom);
 	return result;
 }
 
@@ -3954,6 +4010,7 @@ core::PrintSettingField ToCoreField(ECPrintSettingField f)
 {
 	if (index < 0 || core::PrintSettingCount <= index) return;
 	core::SetPrintSetting(static_cast<std::int32_t>(index), [setting coreSetting]);
+	SettingsChanged();
 }
 + (NSArray<ECPaperInfo *> *)papers
 {
@@ -4063,14 +4120,19 @@ static_assert(ECHistoryKindCurrentDir == static_cast<NSInteger>(core::HistoryKin
 - (NSInteger)textMaxLength { return _list->TextMaxLength(); }
 - (NSString *)itemTextAtIndex:(NSInteger)index { return FitsInt32(index) ? ToNSString(_list->ItemText(static_cast<std::int32_t>(index))) : @""; }
 - (BOOL)isFavoriteAtIndex:(NSInteger)index { return FitsInt32(index) && _list->IsFavorite(static_cast<std::int32_t>(index)) ? YES : NO; }
-- (BOOL)setFavorite:(BOOL)favorite atIndex:(NSInteger)index { return FitsInt32(index) && _list->SetFavorite(static_cast<std::int32_t>(index), favorite == YES) ? YES : NO; }
-- (BOOL)deleteItemAtIndex:(NSInteger)index { return FitsInt32(index) && _list->DeleteItem(static_cast<std::int32_t>(index)) ? YES : NO; }
-- (void)deleteAllItems { _list->DeleteAllItems(); }
-- (BOOL)deleteItemsNoFavorite { return _list->DeleteItemsNoFavorite() ? YES : NO; }
-- (NSInteger)deleteNotFoundItems { return _list->DeleteNotFoundItems(); }
-- (BOOL)updateView { return _list->UpdateView() ? YES : NO; }
-- (BOOL)appendItem:(NSString *)text { return _list->AppendItem(ToText(text)) ? YES : NO; }
-- (BOOL)editItemAtIndex:(NSInteger)index text:(NSString *)text { return FitsInt32(index) && _list->EditItem(static_cast<std::int32_t>(index), ToText(text)) ? YES : NO; }
+- (BOOL)setFavorite:(BOOL)favorite atIndex:(NSInteger)index { return SettingsChangedIf(FitsInt32(index) && _list->SetFavorite(static_cast<std::int32_t>(index), favorite == YES)); }
+- (BOOL)deleteItemAtIndex:(NSInteger)index { return SettingsChangedIf(FitsInt32(index) && _list->DeleteItem(static_cast<std::int32_t>(index))); }
+- (void)deleteAllItems { _list->DeleteAllItems(); SettingsChanged(); }
+- (BOOL)deleteItemsNoFavorite { return SettingsChangedIf(_list->DeleteItemsNoFavorite()); }
+- (NSInteger)deleteNotFoundItems
+{
+	const auto deleted = _list->DeleteNotFoundItems();
+	SettingsChangedIf(0 < deleted);
+	return deleted;
+}
+- (BOOL)updateView { return SettingsChangedIf(_list->UpdateView()); }
+- (BOOL)appendItem:(NSString *)text { return SettingsChangedIf(_list->AppendItem(ToText(text))); }
+- (BOOL)editItemAtIndex:(NSInteger)index text:(NSString *)text { return SettingsChangedIf(FitsInt32(index) && _list->EditItem(static_cast<std::int32_t>(index), ToText(text))); }
 - (NSInteger)findItem:(NSString *)text { return _list->FindItem(ToText(text)); }
 + (NSString *)columnLabelAtIndex:(NSInteger)index view:(BOOL)view
 {

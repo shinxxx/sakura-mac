@@ -587,7 +587,7 @@ extension FullRetest8Tests {
     }
 
     /// タイプ別設定の値を変えて body をする（終わったら戻す）
-    private func withType(_ view: EditorTextView, _ values: [String: String], _ body: () throws -> Void) rethrows {
+    func withType(_ view: EditorTextView, _ values: [String: String], _ body: () throws -> Void) rethrows {
         let document = view.document, section = "Types(\(document.typeIndex))"
         let saved = values.keys.map { ($0, EditorCore.commonSetting(section: section, key: $0) ?? "") }
         func apply(_ values: [(String, String)]) {

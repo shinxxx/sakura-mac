@@ -276,10 +276,10 @@ final class HelpBook {
         return text.isEmpty ? nil : text
     }
 
-    /// HTML → 文字（タグ、スクリプト、コメントを除く）
+    /// HTML → 文字（タグ、スクリプト、コメントを除く。(?s)：何行かにわたるものも。第 8 次全面测试 D13）
     static func plainText(_ html: String) -> String {
-        var text = html.replacingOccurrences(of: "<!--.*?-->", with: " ", options: .regularExpression)
-        text = text.replacingOccurrences(of: "<(script|style)[^>]*>.*?</\\1>", with: " ",
+        var text = html.replacingOccurrences(of: "(?s)<!--.*?-->", with: " ", options: .regularExpression)
+        text = text.replacingOccurrences(of: "(?s)<(script|style)[^>]*>.*?</\\1>", with: " ",
                                          options: [.regularExpression, .caseInsensitive])
         text = text.replacingOccurrences(of: "<[^>]*>", with: " ", options: .regularExpression)
         return unescape(text)
@@ -427,6 +427,8 @@ enum ContextHelp {
                 show(help, for: view)
                 return true
             }
+            // ラジオボタンは組ごとの入れ物の中にある（第 8 次全面测试のあとで見つけた D35：説明が出なかった）
+            if view is PropRadioGroupView, show(at: view.convert(point, from: container), in: view, text: text) { return true }
         }
         return false
     }

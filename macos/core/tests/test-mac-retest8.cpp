@@ -1615,3 +1615,27 @@ TEST_F(MacRetest8Test, BackupNameDoesNotEndWithADot)
 	set({ { u"bBackUpPathAdvanced", u"0" }, { u"nBackUpType", u"1" } });
 	EXPECT_EQ(u"Makefile.bak", name(u"Makefile"));
 }
+
+// 詳細設定と連番（種類 3・6）を一緒に使うとき：最後の 2 字を番号にするので、「.」も 1 字に数える（Windows 版の対照で確かめた名前）
+TEST_F(MacRetest8Test, NumberedBackupNameOfAFileWithoutExtension)
+{
+	struct Quiet : BackupHandler {
+		BackupAnswer Confirm(const Text&, const Text&, bool) override { return BackupAnswer::Yes; }
+		void ShowError(const Text& title, const Text&) override { ADD_FAILURE() << fs::path(title).string(); }
+		bool MoveToTrash(const Text&) override { return true; }
+	} quiet;
+	for (const auto& [type, format, backup] : std::vector<std::tuple<Text, Text, std::string>>{ { u"3", u"$0.*", "noex00" }, { u"6", u"bk/$0.*", "bk/noex00" }, { u"6", u"$$0.*", "$$00" }, { u"3", u"$0.b01", "noext.b00" } }) {
+		const auto dir = m_dir / ("numbered-" + backup.substr(backup.find('/') + 1));
+		fs::create_directories(dir);
+		WriteBytes(dir / "noext", "1");
+		ASSERT_TRUE(SetCommonSettings(u"Common", { { u"bBackUpPathAdvanced", u"1" }, { u"bBackUpType2_Opt4", u"2" }, { u"bBackUpFolder", u"0" }, { u"szBackUpPathAdvanced", format },
+			{ u"nBackUpType", type }, { u"bBackUpType2_Opt2", u"6422531" } }));
+		for (int k = 2; k <= 3; ++k) {
+			EXPECT_EQ(BackupResult::Created, MakeBackup((dir / "noext").u16string(), quiet));
+			WriteBytes(dir / "noext", std::to_string(k));
+		}
+		EXPECT_EQ("2", ReadBytes(dir / backup)) << backup;
+		EXPECT_EQ("1", ReadBytes(dir / (backup.substr(0, backup.size() - 1) + "1"))) << backup;
+	}
+	ASSERT_TRUE(SetCommonSettings(u"Common", { { u"bBackUpPathAdvanced", u"0" }, { u"nBackUpType", u"1" } }));
+}

@@ -197,8 +197,10 @@ def controls(lines, dialog, lang="ja"):
         flags = []
         if word == "RTEXT" or "SS_RIGHT" in style or "ES_RIGHT" in style:
             flags.append("right")
-        if word == "CTEXT" or "SS_CENTER" in style:
+        if word == "CTEXT" or re.search(r"SS_CENTER\b", style):
             flags.append("center")
+        if "SS_CENTERIMAGE" in style:	# 1 行の文字を枠の上下の真ん中に（左右の SS_CENTER とは別。第 8 次全面测试 D2）
+            flags.append("vcenter")
         if "ES_NUMBER" in style:
             flags.append("number")
         if "ES_MULTILINE" in style or "BS_MULTILINE" in style:

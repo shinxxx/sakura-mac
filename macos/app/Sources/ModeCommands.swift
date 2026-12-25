@@ -22,8 +22,9 @@ extension EditorTextView {
     }
 
     /// 上書きモードで入力するか：上書きモード、没有选择、没有指定替换的范围时（原版 Command_WCHAR）
+    /// 幅 0 の選択（⇧↑ が動けなかったときなど）は選択があるので上書きしない（第 8 次全面测试 D20）
     func shouldOverwrite(replacementRange: NSRange) -> Bool {
-        !document.insertMode && selection == nil && boxRange == nil && replacementRange.location == NSNotFound
+        !document.insertMode && selection == nil && boxRange == nil && !isEmptySelectionValid && replacementRange.location == NSNotFound
     }
 
     /// 上書きモードの光标宽度：光标处的字的宽度（行末、TAB 时是半角一字。原版 CCaret::ShowEditCaret 的 Windows 型）

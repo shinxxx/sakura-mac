@@ -34,10 +34,11 @@ extension EditorTextView {
 
     private func wordDeleteTo(left: Bool) {
         guard !hasMarkedText() else { return }
-        if isBoxSelection && hasSelection {
+        if validBoxRange != nil {
             Self.beep()	// 矩形選択状態では実行不能
             return
         }
+        if isBoxSelection { clearSelection() }	// 起点に戻って選択がない矩形選択：普通の選択で（矩形選択のままだと、消えずに選択が残った）
         // 単語の左端（右端）に移動（Command_WORDLEFT・WORDRIGHT の選択あり）
         let atTop = caret.line == 0 && caret.column == 0 && caretLayoutOverride == nil
         cursorCommand(left ? .wordLeft : .wordRight, .select)
@@ -58,6 +59,7 @@ extension EditorTextView {
         }
         // 第 80 步：行末より右・文字の途中からの移動で、レイアウト位置では選択があるのに消す文字がない（原版 DeleteData：何も消さない 1 歩）
         if deleteEmptyLayoutSelection(cut: false, undoCaret: undoCaret) { return }
+        clearSelection()	// 消す文字がなくても、始めただけの選択は残さない（原版 DeleteData の最後の DisableSelectArea）
         Self.beep()
     }
 
@@ -329,7 +331,7 @@ extension EditorTextView {
             convertSelectedArea(code: code)
             document.endEdit()
         }
-        if hasSelection { clearSelection() }
+        clearSelection()	// 空の行でも（原版 Command_TRIM の最後の DisableSelectArea）
         needsDisplay = true
     }
 
