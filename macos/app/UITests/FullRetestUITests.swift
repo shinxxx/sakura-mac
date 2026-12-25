@@ -201,8 +201,10 @@ final class FullRetestUITests: XCTestCase {
                 m.isHittable && abs(m.frame.minX - item.frame.minX) < 40 && m.frame.minY >= item.frame.maxY - 6
             }
             let window = mainWindow.frame
+            XCTAssertNotNil(menu, "窓口の中の「\(label)」を押すとメニューが開く")
             shotRegion(menu.map { window.union($0.frame) } ?? window, String(format: "wmenu%02d-%@", i, slug(label)))
             escape(); escape()
+            usleep(500_000)	// 閉じる途中のメニューがあるうちに次の項目へ動くと、動いただけで次のメニューが開き、続けて押すと閉じてしまう
         }
     }
 
@@ -525,10 +527,16 @@ final class FullRetestUITests: XCTestCase {
     // MARK: - 共通の手順
 
     /// sample.cpp に色分けを見る C++ のコード（コメント・文字列・キーワード・数字・全角空白・TAB）
+    /// キーで打たずに、測試用の剪贴板から貼り付ける。XCUITest は ASCII でない文字を ⌥ を押しながら 16 進数で打つので、
+    /// ⌥ を続けて 2 回押すと開くほかの App（Claude のクイック入力）が前に出て、残りの文字がそちらに入ることがあった（第 8 次全面测试）
     private func typeSample() {
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting"))
+        board.clearContents()
+        board.setString("// sample コメント\n#include <stdio.h>\n/* block */\nint main(void)\n{\n\tprintf(\"hello\\n\");\t// TAB\n\treturn 0;\u{3000}// 全角空白\n}\n", forType: .string)
         editor.click()
         editor.typeKey("a", modifierFlags: .command)
-        editor.typeText("// sample コメント\n#include <stdio.h>\n/* block */\nint main(void)\n{\n\tprintf(\"hello\\n\");\t// TAB\n\treturn 0;\u{3000}// 全角空白\n}\n")
+        editor.typeKey("v", modifierFlags: .command)
+        usleep(300_000)
     }
 
     /// メニューの中で、名前に keyword を含む項目の道（子菜单の中も探す）

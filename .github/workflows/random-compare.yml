@@ -1,0 +1,71 @@
+# 第 8 次の全面重測：でたらめな順番の命令で Windows 版（公式の sakura.exe v2.4.3）を動かして、結果を保存する。
+# Mac 版は手元で動かして比べる（macos/tools/compare-random/README.md）。比べる項目を変えたときだけ、Actions の画面から手で動かす（Run workflow）。
+name: Random compare (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: random-compare-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Sakura Editor (official release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = gh release view --repo sakura-editor/sakura --json tagName,assets | ConvertFrom-Json
+          $exes = $rel.assets | Where-Object { $_.name -like '*.zip' -and $_.name -match 'Release' -and $_.name -match 'Exe' }
+          $asset = @($exes | Where-Object { $_.name -match 'x64' }) + @($exes | Where-Object { $_.name -match 'Win32' }) | Select-Object -First 1
+          if (-not $asset) { throw "Release Exe zip not found in $($rel.tagName)" }
+          gh release download $rel.tagName --repo sakura-editor/sakura --pattern $asset.name --dir dl
+          Expand-Archive "dl/$($asset.name)" -DestinationPath sakura
+          New-Item -ItemType Directory -Force -Path random-windows | Out-Null
+          "$($rel.tagName) $($asset.name)" | Tee-Object random-windows/sakura-version.txt
+
+      - name: Macros
+        timeout-minutes: 80
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem -Recurse sakura -Filter sakura.exe | Select-Object -First 1).FullName
+          $iniDir = Split-Path $exe
+          $i = 0
+          foreach ($f in Get-ChildItem macos/tools/compare-random/macros2 -Filter '*.js' | Sort-Object Name) {
+            if (($i++ % 6) -ne ${{ matrix.part }}) { continue }
+            $out = (New-Item -ItemType Directory -Force -Path "random-windows/macros/$($f.BaseName)").FullName
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            for ($try = 1; $try -le 1; $try++) {
+              Get-Process sakura -ErrorAction SilentlyContinue | Stop-Process -Force
+              Get-ChildItem $iniDir -Filter '*.ini' | Remove-Item -Force
+              python macos/tools/compare73/apply_ini73.py macos/tools/compare69/windows-default.ini $f.FullName (Join-Path $iniDir 'sakura.ini')
+              if ($try -gt 1) { Get-ChildItem $out | Remove-Item -Recurse -Force }
+              try { ./macos/tools/macro/windows-macro.ps1 -SakuraExe $exe -Macro $f.FullName -OutDir $out -Minutes 4 } catch { Write-Host "::warning::$($f.Name) (try $try): $_" }
+              if (Test-Path (Join-Path $out "$($f.BaseName).txt")) { break }
+            }
+            Write-Host ("MACRO-TIME {0} {1:N1}s" -f $f.BaseName, $sw.Elapsed.TotalSeconds)
+          }
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: random2-windows-${{ matrix.part }}
+          path: |
+            random-windows/*.txt
+            random-windows/macros/*/*.txt
+            random-windows/macros/*/*.png

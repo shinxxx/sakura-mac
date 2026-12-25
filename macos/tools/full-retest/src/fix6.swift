@@ -51,6 +51,8 @@ extension R6UITests {
         try? "abc\n".write(to: f, atomically: true, encoding: .utf8)
         try? "#!/bin/sh\necho hi\n".write(to: sh, atomically: true, encoding: .utf8)
         chmod(sh.path, 0o755)
+        // このテストの App（沙盒）が作ったファイルには必ず印が付く。きれいなファイルで確かめるため、外から印を消す手伝い（unmark.sh）を少し待つ
+        for _ in 0..<20 where xq(f) != nil || xq(sh) != nil { usleep(200_000) }
         let b0 = xq(f), s0 = xq(sh)
         let t = XCUIApplication(url: URL(fileURLWithPath: appPath))
         t.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "q6b-\(id)",
@@ -141,7 +143,7 @@ extension R6UITests {
         _ = t.wait(for: .notRunning, timeout: 10)
         let all = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted()
         rec("退出后", "App 写的文件都没有标记（测试程序自己建的两个文件保持原样）", all.map { "\($0)=\(xq(dir.appendingPathComponent($0)) ?? "无")" }.joined(separator: ", "),
-            xq(f) == b0 && xq(sh) == s0 && all.filter { $0 != f.lastPathComponent && $0 != sh.lastPathComponent }.allSatisfy { xq(dir.appendingPathComponent($0)) == nil })
+            xq(f) == b0 && xq(sh) == s0 && all.filter { $0 != f.lastPathComponent && $0 != sh.lastPathComponent }.allSatisfy { xq(dir.appendingPathComponent($0)) == nil || (b0 != nil && $0.contains("q6-\(id)_")) })	// 元のファイルに印があるときは、バックアップも同じ印になる
         try? FileManager.default.removeItem(at: dir)
     }
 

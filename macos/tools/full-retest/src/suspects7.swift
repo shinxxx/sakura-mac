@@ -181,7 +181,7 @@ extension R6UITests {
         chmod(c.path, 0o644)
         // S2
         let big = write("s7cancel.txt", Data(String(repeating: "0123456789 abcdefghij\n", count: 200_000).utf8))
-        launch(newHome: true); _ = openViaPanel(big); sleep(1); app.terminate()
+        launch(newHome: true); _ = openViaPanel(big); sleep(1); quit()	// 履歴はふつうに終了したときだけ書かれる（terminate() では残らない）
         launch(["-SakuraUITestingOpenGap", "0.5", "-SakuraUITestingCancelOpen", "YES"])	// CancelOpen 只在有 OpenGap 时起作用
         let rf = recentFiles()
         rec("S2 准备：最近的文件", "有 s7cancel.txt", "\(rf.prefix(3))", rf.contains { $0.contains("s7cancel") })
@@ -194,7 +194,14 @@ extension R6UITests {
         let m = write("s7macro-\(UUID().uuidString.prefix(5)).\(ext)", js.data(using: .utf8)!)
         return ["-M=\(m.path)"] + (more.isEmpty ? [] : ["-SakuraUITestingSettings", more])
     }
-    var alive: Bool { app.state == .runningForeground || app.state == .runningBackground }
+    /// App が動いているか。落ちてから数秒は app.state が「動いている」のまま（第 8 次では、落ちたのに「落ちていない」と書いた行が出た）なので、
+    /// プロセスの一覧でも確かめる（終わってから 0.02 秒くらいで一覧から消える）
+    var alive: Bool {
+        guard app.state == .runningForeground || app.state == .runningBackground else { return false }
+        return [testAppBundleID, "com.hanagumo.texteditor.sandboxtest"].contains { id in
+            NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { !$0.isTerminated }
+        }
+    }
 
     /// 用「Windows 版の設定をインポート」把自己写的 sakura.ini 装进测试用的设置文件夹（home），之后用 launch() 启动
     func importIni(_ body: String) -> Bool {
@@ -557,7 +564,8 @@ extension R6UITests {
         // S63・S65
         launch(newHome: true); for w in ["zeta", "alpha", "mid"] { key("f", .command); sleep(1); let f = app.comboBoxes.firstMatch; f.typeKey("a", modifierFlags: .command); f.typeText(w + "\r"); sleep(1); _ = clickButton(["OK"]); esc() }
         _ = menu(["設定", "履歴の管理..."]); sleep(1); let fd = dlgEl("FavoriteDialog"); let f0 = fd.frame
-        let bar = fd.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 10)); bar.click(forDuration: 0.3, thenDragTo: bar.withOffset(CGVector(dx: -120, dy: 80))); sleep(1); let f1 = fd.frame
+        // 右へ動かす（左だと画面の外にはみ出し、開き直したときに画面の中へ戻されるので、位置が違って見える。原版と同じ動き）
+        let bar = fd.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 10)); bar.click(forDuration: 0.3, thenDragTo: bar.withOffset(CGVector(dx: 120, dy: 80))); sleep(1); let f1 = fd.frame
         _ = shot("s63-fav", fd); esc(); sleep(1); _ = menu(["設定", "履歴の管理..."]); sleep(1); let f2 = dlgEl("FavoriteDialog").frame
         rec("S65 履歴の管理 移动后关掉再开", "位置记住（原版会记住）", "\(f0) → \(f1) → 再开 \(f2)", moved(f0, f1) && abs(f1.minX - f2.minX) < 3 && abs(f1.minY - f2.minY) < 3)
     }
@@ -627,7 +635,7 @@ extension R6UITests {
         area = "s18-文件树停靠"
         let src = (1...6).map { "void func\($0)()\n{\n\tint a;\n}\n" }.joined()
         let a = write("s7o.cpp", src.data(using: .utf8)!), b = write("s7o2.cpp", src.replacingOccurrences(of: "func", with: "other").data(using: .utf8)!)
-        for side in ["0", "-1"] {
+        for side in ["1", "0"] {	// 1 左に停靠、0 フローティング（第 7 次は 0 を停靠と間違えていて、停靠の状態を測っていなかった）
             launch(["-SakuraUITestingSettings", "Common/bOutlineDockDisp=0;Common/eOutlineDockSide=\(side)"], newHome: true)
             _ = openViaPanel(a); editor.click(); _ = menu(["検索", "ファイルツリー"]); sleep(2)
             rec("S52 停靠=\(side) ファイルツリー", "文件树", outlineState(), nil, shot: true)
@@ -637,7 +645,7 @@ extension R6UITests {
             _ = menu(["ファイル", "開き直す", "開き直す"]); sleep(2); rec("S52 停靠=\(side) 開き直す后", "还是文件树", outlineState(), nil, shot: true)
             app.terminate()
         }
-        launch(["-SakuraUITestingSettings", "Common/bOutlineDockDisp=0;Common/eOutlineDockSide=0"], newHome: true); _ = openViaPanel(a); editor.click(); _ = menu(["検索", "ファイルツリー"]); sleep(2)
+        launch(["-SakuraUITestingSettings", "Common/bOutlineDockDisp=0;Common/eOutlineDockSide=1"], newHome: true); _ = openViaPanel(a); editor.click(); _ = menu(["検索", "ファイルツリー"]); sleep(2)
         let t = app.staticTexts["outlineDockTitle"].firstMatch
         if t.exists { t.rightClick(); sleep(1); rec("S52 右键菜单", "-", app.menuItems.allElementsBoundByIndex.filter { $0.isHittable }.map(\.title).joined(separator: "|"), nil)
             let pos = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'ウィンドウの位置'")).firstMatch
@@ -652,7 +660,7 @@ extension R6UITests {
         // S51：一览开着，上面插入两行后删除第 1 个书签
         launch(newHome: true); newDoc("a\nb\nc\nd\ne\nf"); goLine(3); _ = menu(["検索", "ブックマーク", "ブックマーク設定・解除"]); goLine(5); _ = menu(["検索", "ブックマーク", "ブックマーク設定・解除"])
         _ = menu(["検索", "ブックマーク", "ブックマークの一覧..."]); sleep(1); let s0 = outlineState()
-        documentWindow("(無題)1").coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.9)).click(); usleep(300_000); key(XCUIKeyboardKey.home.rawValue, .control); editor.typeText("X\nY\n"); sleep(1)
+        documentWindow("(無題)1").coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.9)).click(); usleep(300_000); top(); usleep(200_000); editor.typeText("X\nY\n"); sleep(1)
         let tb = app.tables["IDC_LIST_FL_table"].firstMatch
         if tb.exists { tb.staticTexts.allElementsBoundByIndex.first?.rightClick(); usleep(500_000)
             let names = app.menuItems.allElementsBoundByIndex.filter { $0.isHittable }.map(\.title); let del = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'ブックマーク削除' OR title BEGINSWITH '削除'")).allElementsBoundByIndex.first { $0.isHittable }
@@ -669,8 +677,9 @@ extension R6UITests {
         rec("S61 删第 1 项后按「更新」", "两个框显示下一项，更新后列表不变", "原=\(r0) 删后=\(r1) 框=\(f1) 更新后=\(rows())", r1 == rows()); _ = shot("s61-更新后", w); app.terminate()
         // S33：上下分割后把窗口缩小
         launch(newHome: true); newDoc(Self.wide); _ = menu(["ウィンドウ", "上下に分割"]); sleep(1)
-        let fr = window.frame, c = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -2, dy: -2))
-        c.click(forDuration: 0.3, thenDragTo: c.withOffset(CGVector(dx: -100, dy: -(fr.height * 0.6)))); sleep(1)
+        // 不从窗口的下边开始拖：那里是屏幕的下边，会拖到 Dock 的图标（2026-12-24）。改成从上边往下拖
+        let fr = window.frame, c = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 1))
+        c.click(forDuration: 0.3, thenDragTo: c.withOffset(CGVector(dx: 0, dy: fr.height * 0.6))); sleep(1)
         rec("S33 上下分割后把窗口缩到 4 成高", "两个窗格都能看到，或只剩有光标的那个", "\(fr.size) → \(window.frame.size) 窗格=\(app.textViews.matching(identifier: "editor").allElementsBoundByIndex.map { Int($0.frame.height) })", nil, shot: true); app.terminate()
         // S8
         let g = write("s7g8.txt", "needle\n".data(using: .utf8)!)
@@ -777,8 +786,8 @@ extension R6UITests {
             rec("S51 在第 1 行上面插入 2 行后，在一览里删第 1 个书签（c）", "只有 e（7 行目）的书签还在", "正文=\(t) 菜单=\(e) 后=\(after)", nil, shot: true) }
         app.terminate()
         launch(newHome: true); newDoc(Self.wide); _ = menu(["ウィンドウ", "上下に分割"]); sleep(1); let fr = window.frame
-        let c = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -1)); c.hover(); usleep(400_000)
-        c.click(forDuration: 0.4, thenDragTo: c.withOffset(CGVector(dx: 0, dy: -(fr.height * 0.65)))); sleep(1)
+        let c = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 1))	// 从上边拖（下边会拖到 Dock 的图标）
+        c.click(forDuration: 0.4, thenDragTo: c.withOffset(CGVector(dx: 0, dy: fr.height * 0.65))); sleep(1)
         rec("S33 上下分割后把窗口缩矮", "两个窗格都能看到，或只剩有光标的那个", "\(fr.size) → \(window.frame.size) 窗格=\(app.textViews.matching(identifier: "editor").allElementsBoundByIndex.map { "\($0.frame)" })", nil, shot: true); app.terminate()
     }
 }

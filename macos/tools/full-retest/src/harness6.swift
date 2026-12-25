@@ -94,11 +94,26 @@ final class R6UITests: XCTestCase {
             if app.windows.count > 0 { try? target.screenshot().pngRepresentation.write(to: Self.shotDir.appendingPathComponent(shotName)) }
             else { shotName = "" }
         }
+        row(item, expected, actual, result, shotName)
+        return ok == true
+    }
+    private func row(_ item: String, _ expected: String, _ actual: String, _ result: String, _ shotName: String) {
         let line = [area, item, esc_(expected), esc_(actual), result, shotName].joined(separator: "\t") + "\n"
         if let h = try? FileHandle(forWritingTo: Self.logURL) { h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); try? h.close() }
         else { try? line.data(using: .utf8)!.write(to: Self.logURL) }
         print("EXPLORE\t" + line, terminator: "")
-        return ok == true
+    }
+
+    /// App が落ちた回数。XCTest は「… crashed in …」などをテストの失敗として記録するだけで、そこでテストが止まることもある
+    /// （第 8 次では、⌘Q で落ちたのに結果の表には「落ちていない」とだけ書いてあった）。だから結果の表にも必ず NG の行を残す
+    private(set) var crashes = 0
+    override func record(_ issue: XCTIssue) {
+        let t = issue.compactDescription
+        if t.contains("crashed") || t.contains("has not loaded accessibility") {
+            crashes += 1
+            row("App が落ちた（このテストで \(crashes) 回目）", "落ちない", String(t.prefix(300)), "NG", "")	// rec は画面を撮ろうとして、また失敗を記録するので使わない
+        }
+        super.record(issue)
     }
     func skip(_ item: String, _ reason: String) { rec(item, "-", "不能自动：" + reason, nil) ; }
 
@@ -239,7 +254,12 @@ final class R6UITests: XCTestCase {
 
     func newDoc(_ s: String) {
         key("a", .command); key(XCUIKeyboardKey.delete.rawValue)
-        if !s.isEmpty { editor.typeText(s) }
+        if !s.isEmpty { typeInEditor(s) }
+    }
+    /// ASCII でない文字は、キーで打たずに測試用の剪贴板から貼り付ける。XCUITest は ⌥ を押しながら 16 進数で打つので、
+    /// ⌥ を続けて 2 回押すと開くほかの App（Claude のクイック入力など）が前に出て、残りの文字がそちらに入ることがあった（第 8 次全面测试）
+    func typeInEditor(_ s: String) {
+        if s.allSatisfy(\.isASCII) { editor.typeText(s) } else { setClipboard(s); key("v", .command); usleep(200_000) }
     }
     func top() { key(XCUIKeyboardKey.upArrow.rawValue, .command) }
     func end() { key(XCUIKeyboardKey.downArrow.rawValue, .command) }
@@ -610,8 +630,16 @@ extension R6UITests {
     func topDialog(excluding: [String]) -> XCUIElement? {
         if app.sheets.firstMatch.exists { return app.sheets.firstMatch }
         if app.dialogs.firstMatch.exists { return app.dialogs.firstMatch }
-        let w = app.windows.allElementsBoundByIndex.first { !excluding.contains($0.title) && !$0.title.hasPrefix("sweep4.cpp") && !$0.title.hasPrefix("(無題)") }
+        // 第 8 次：ヘルプの窓口（ふつうの窓口になった、S78）を对话框と取りちがえない
+        let w = app.windows.allElementsBoundByIndex.first { $0.identifier != "HelpWindow" && !excluding.contains($0.title) && !$0.title.hasPrefix("sweep4.cpp") && !$0.title.hasPrefix("(無題)") && !$0.textViews["editor"].exists }
         return w
+    }
+
+    /// 第 8 次：对话框の「ヘルプ」で開いたヘルプの窓口を閉じる（残っていると次の操作がそちらへ行く）
+    func closeHelp() {
+        let help = app.windows["HelpWindow"].firstMatch
+        guard help.exists else { return }
+        help.buttons["_XCUI:CloseWindow"].firstMatch.click(); usleep(400_000)
     }
 
     func ctlName(_ e: XCUIElement) -> String {
@@ -631,6 +659,20 @@ extension R6UITests {
             if let d = topDialog(excluding: base), d.exists { return d }
             resetSel(); open(); usleep(900_000)
             return topDialog(excluding: base)
+        }
+        /// 第 8 次：ボタンで開いた別の窓口（フォント・ライセンス情報など）を閉じる。残っていると、あとのボタン・Esc が効かない（第 7 次までの印刷ページ設定・バージョン情報）
+        func closeExtra(_ before: [String]) {
+            func extra() -> XCUIElement? { app.windows.allElementsBoundByIndex.first { !before.contains($0.title) && !$0.textViews["editor"].exists } }
+            guard extra() != nil else { return }
+            esc(); usleep(400_000)
+            if let x = extra() { let c = x.buttons["_XCUI:CloseWindow"].firstMatch; if c.exists { c.click(); usleep(400_000) } }
+        }
+        /// 第 8 次：ボタンで検索などが動いて結果の窓口（編集の窓口）が開いたら、起動し直す。
+        /// 残っていると、その窓口を対話框と取りちがえて、そのツールバーのボタンを押したり、Esc・Return を「対话框还在」と書いたりしていた（第 7 次までの Grep・Grep置換）
+        func dropResults() {
+            let extra = app.windows.allElementsBoundByIndex.filter { !base.contains($0.title) && !$0.title.hasPrefix("sweep4.cpp") && !$0.title.hasPrefix("(無題)") && $0.textViews["editor"].exists }
+            guard app.state != .runningForeground || !extra.isEmpty else { return }
+            app.terminate(); setState("sel")
         }
         func closeAll() {
             for _ in 0..<4 {
@@ -666,7 +708,10 @@ extension R6UITests {
             var v1 = "", note = ""
             switch k {
             case "check":
-                e.click(); usleep(200_000); v1 = "\(e.value ?? "")"; e.click(); usleep(150_000)
+                e.click(); usleep(200_000)
+                // チェックを入れただけで確認のメッセージが出る項目（剪贴板が空のときの Grep置換「クリップボードの内容で置換」など）：書いて OK で閉じる
+                if !e.exists, let m = message() { _ = clickButton(["OK"]); usleep(400_000); note = "点了以后出提示「\(m)」，按 OK 以后=\(e.exists ? "\(e.value ?? "")" : "?")"; break }
+                v1 = "\(e.value ?? "")"; e.click(); usleep(150_000)
                 note = "\(v0)→\(v1)→\(e.value ?? "")（还原）"
             case "radio":
                 e.click(); usleep(200_000); v1 = "\(e.value ?? "")"; note = "点击后=\(v1)"
@@ -703,6 +748,7 @@ extension R6UITests {
             guard i < d.buttons.count else { continue }
             let e = d.buttons.element(boundBy: i)
             if !e.isEnabled { line([name, "button", n, "灰（不可用）", "OK"]); continue }
+            if ["_XCUI:MinimizeWindow", "_XCUI:ZoomWindow", "_XCUI:FullScreenWindow"].contains(e.identifier) { line([name, "button", n, "标题栏的最小化・放大：不按（收进 Dock 以后，后面的行测不到）", "跳过"]); continue }
             if n.contains("http") || n.contains("github") || n.contains(".io") { line([name, "button", n, "网页链接：不在用户的浏览器里打开（只确认存在）", "跳过"]); continue }
             if !e.isHittable { line([name, "button", n, "被别的窗口挡住，点不到（脚本的限制；表头另有专门测试）", "跳过"]); continue }
             let wins0 = app.windows.allElementsBoundByIndex.map(\.title), t0 = text, rc0 = rowCol
@@ -718,7 +764,10 @@ extension R6UITests {
             let closed = !d.exists
             line([name, "button", n, "\(extra) 文本\(t0 == text ? "不变" : "变化") 光标 \(rc0)→\(rowCol)", closed ? "对话框关了" : "对话框还在"])
             if !closed && sheets1 > sheets0 { esc(); usleep(400_000) }
+            closeHelp()
+            if !closed { closeExtra(wins0) }
             if closed { closeAll() }
+            dropResults()
         }
         // Esc・Return・Tab
         closeAll()
@@ -1012,7 +1061,7 @@ extension R6UITests {
     func testSys06_PrintToPDF() {
         area = "sys-打印PDF"
         launch(newHome: true)
-        editor.typeText("print test 印刷テスト\nline2")
+        typeInEditor("print test 印刷テスト\nline2")
         key("p", .command)
         let sheet = app.sheets.firstMatch
         let shown = sheet.waitForExistence(timeout: 8) || app.dialogs.firstMatch.waitForExistence(timeout: 2)
@@ -1047,7 +1096,7 @@ extension R6UITests {
     func testSys07_DarkMode() {
         area = "sys-深色"
         launch(newHome: true)
-        editor.typeText("dark mode テスト")
+        typeInEditor("dark mode テスト")
         let w = openSettings("CommonSettings")
         w.staticTexts["CommonSettingsPage_ウィンドウ"].click(); usleep(400_000)
         let d = w.checkBoxes["IDC_CHECK_bDarkMode"]
@@ -1121,7 +1170,7 @@ extension R6UITests {
         rec("最近使ったファイル", "有 opena.txt", "数=\(recent)", recent > 0)
     }
 
-    /// B4：Finder から拖放（窗口・Dock）
+    /// B4：Finder から拖放（窗口。Dock は手で確かめる）
     func testSys11_DragFromFinder() {
         area = "sys-拖放"
         let u = write("drag4.txt", "dragged\n".data(using: .utf8)!)
@@ -1132,28 +1181,29 @@ extension R6UITests {
         let item = finder.windows.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "title == 'drag4.txt' OR label == 'drag4.txt' OR value == 'drag4.txt'")).firstMatch
         let found = item.waitForExistence(timeout: 5)
         rec("Finder 里找到 drag4.txt", "找到", "\(found) Finder 窗口=\(finder.windows.count)", found)
-        guard found else { return }
+        /// この試験で開いた Finder の窓口だけを閉じる（⌘W だけでは残ることがあった：12/25 に利用者の画面に残っていた）
+        func closeFinder() {
+            let mine = finder.windows.matching(NSPredicate(format: "title == %@", u.deletingLastPathComponent().lastPathComponent)), n = mine.count
+            for _ in 0..<n { let b = mine.firstMatch.buttons[XCUIIdentifierCloseWindow].firstMatch; if b.exists { finder.activate(); usleep(500_000); b.click(); usleep(700_000) } }
+            rec("测试打开的 Finder 窗口", "都关掉", "开着 \(n) 个 → 剩下 \(mine.count) 个", mine.count == 0, shot: false)
+        }
+        guard found else { closeFinder(); return }
+        // 画面の下の端の近くからドラッグすると、隠れている Dock が出て利用者のアイコンを動かしてしまう（第 8 次で起きた）→ 測らない
+        let low = (NSScreen.main?.frame.height ?? 1050) - 130
+        guard item.frame.maxY < low else {
+            rec("Finder → 编辑窗口拖放", "打开 drag4.txt", "文件的图标离屏幕下边太近（\(Int(item.frame.maxY))），怕碰到 Dock，没有测", nil)
+            closeFinder(); return
+        }
         app.activate(); let target = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         finder.activate(); sleep(1)
         item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click(forDuration: 0.5, thenDragTo: target)
         sleep(2)
         let w = documentWindow("drag4.txt")
         rec("Finder → 编辑窗口拖放", "打开 drag4.txt（原版：打开文件）", "打开=\(w.waitForExistence(timeout: 5)) 前面=\(app.windows.firstMatch.title) 文本=\(String(text.prefix(20)))", w.exists || text.contains("dragged"), shot: true)
-        // Dock
-        let dock = XCUIApplication(bundleIdentifier: "com.apple.dock")
-        let icon = dock.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sakura Note' OR title BEGINSWITH 'Sakura Note'")).firstMatch
-        let u2 = write("dock4.txt", "dock\n".data(using: .utf8)!)
-        let p2 = Process(); p2.executableURL = URL(fileURLWithPath: "/usr/bin/open"); p2.arguments = ["-R", u2.path]; try? p2.run(); p2.waitUntilExit(); sleep(2)
-        let item2 = finder.windows.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "title == 'dock4.txt' OR label == 'dock4.txt' OR value == 'dock4.txt'")).firstMatch
-        if icon.waitForExistence(timeout: 3) && item2.waitForExistence(timeout: 5) {
-            finder.activate(); sleep(1)
-            item2.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click(forDuration: 0.5, thenDragTo: icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
-            sleep(3)
-            let w2 = documentWindow("dock4.txt")
-            rec("Finder → Dock 图标拖放", "打开 dock4.txt", "打开=\(w2.waitForExistence(timeout: 5))", w2.exists, shot: true)
-        } else { rec("Finder → Dock 图标拖放", "打开", "Dock 图标=\(icon.exists) 文件=\(item2.exists)", false) }
-        // Finder 的窗口关掉
-        finder.activate(); finder.typeKey("w", modifierFlags: .command)
+        // Dock：自动では確かめない（第 8 次から）。Dock の「Sakura Note」は利用者が自分で使っている App のアイコンで、落とすとその App でファイルが開く。
+        // Dock の上でのドラッグは、利用者のアイコンの並びを変えたり外したりするおそれもある
+        rec("Finder → Dock 图标拖放", "打开 dock4.txt", "不自动测（Dock 上的图标是用户自己的 App，不碰）。请用手试一次", nil)
+        closeFinder()
     }
 
     /// B4：折り返し方法 菜单的打勾——截打开的菜单的图
