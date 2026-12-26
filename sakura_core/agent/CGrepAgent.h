@@ -13,6 +13,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <future>
 #include <mutex>
 #include <memory>
@@ -228,12 +229,15 @@ private:
 };
 
 /*!
-	Mac 版 1.0.2：Grep の仕事(ファイル 1 つの検索)をするスレッド。使い回す。
-	手の空いたスレッドがあるときはそれに渡し、ないときは nMax 本まで増やす。消すときは、残りの仕事が終わってからスレッドも終わる
+	@brief ファイルを検索するワーカーのスレッド。ファイルごとに作り直さないで、使い回す
+
+	スレッドは、渡した仕事が増えたときに nMax 個まで作る。消すときに、渡した仕事とスレッドの終わりを待つ。
 */
 class CGrepThreads {
 public:
-	explicit CGrepThreads( size_t nMax ) : m_nMax( nMax ) {}
+	explicit CGrepThreads( size_t nMax ) : m_nMax( nMax )
+	{
+	}
 	CGrepThreads( const CGrepThreads& ) = delete;
 	CGrepThreads& operator = ( const CGrepThreads& ) = delete;
 	~CGrepThreads()
@@ -244,8 +248,16 @@ public:
 		}
 		m_wake.notify_all();
 	}
-	//! 仕事を渡す。スレッドが 1 本も作れないときだけ std::system_error を投げる
-	void Post( std::packaged_task<void()> task )
+
+	//! 作ったスレッドの数
+	size_t GetThreadCount() const
+	{
+		std::scoped_lock lock( m_mutex );
+		return m_threads.size();
+	}
+
+	//! 仕事を渡す。待っているスレッドが足りなければ作る(1 つも作れないときは std::system_error。仕事は捨てる)
+	void Post( std::function<void()> task )
 	{
 		{
 			std::scoped_lock lock( m_mutex );
@@ -261,12 +273,14 @@ public:
 		}
 		m_wake.notify_one();
 	}
+
 	//! 渡した仕事が全部終わるまで待つ
 	void WaitAll()
 	{
 		std::unique_lock lock( m_mutex );
 		m_allDone.wait( lock, [this]{ return m_nPending == 0; } );
 	}
+
 private:
 	void Run()
 	{
@@ -284,15 +298,16 @@ private:
 			if( --m_nPending == 0 ) m_allDone.notify_all();
 		}
 	}
-	std::mutex				m_mutex;			//!< 下の全部を守る
-	std::condition_variable	m_wake;				//!< 仕事が来た・終わる
-	std::condition_variable	m_allDone;			//!< 仕事が全部終わった
-	std::deque<std::packaged_task<void()>>	m_tasks;	//!< まだ始めていない仕事
-	size_t					m_nMax;				//!< スレッドの数の上限
+
+	mutable std::mutex		m_mutex;			//!< 下の全部のメンバーを守る
+	std::condition_variable	m_wake;				//!< 仕事が増えた・終わりにする
+	std::condition_variable	m_allDone;			//!< 渡した仕事が全部終わった
+	std::deque<std::function<void()>>	m_tasks;	//!< まだ始めていない仕事
+	const size_t			m_nMax;				//!< スレッドの数の上限
 	size_t					m_nIdle = 0;		//!< 仕事を待っているスレッドの数
-	size_t					m_nPending = 0;		//!< 終わっていない仕事の数(している途中のものも)
-	bool					m_bExit = false;
-	std::vector<std::jthread>	m_threads;		//!< 最後に置く(ほかのメンバーより先に消えて、スレッドの終わりを待つ)
+	size_t					m_nPending = 0;		//!< 終わっていない仕事の数
+	bool					m_bExit = false;	//!< 終わりにする(残っている仕事は終わらせる)
+	std::vector<std::jthread>	m_threads;		//!< ほかのメンバーを使うので、最後に置く(消すときは先に消えて、終わりを待つ)
 };
 
 // 1 つのフォルダーの中のファイルを並列に検索するときの、ワーカーごとの正規表現を作る
@@ -395,7 +410,7 @@ private:
 		SGrepHeading	heading;			//!< 見出しを出したか(見出しを出していない状態から検索する)
 	};
 
-	//! ファイル 1 つの検索(m_pThreads に渡した仕事)
+	//! ファイル 1 つを検索するワーカー
 	struct SGrepFileWorker {
 		std::future<SGrepFileResult>	result;		//!< 結果を受け取る
 		size_t							nRegexp = 0;		//!< 使っている正規表現(SGrepSearchCond::workerRegexps の添字)
@@ -418,7 +433,7 @@ private:
 		const WCHAR*	pszFolder;		//!< 結果に表示するフォルダー
 	};
 
-	std::unique_ptr<grep::CGrepThreads>	m_pThreads;		//!< Mac 版 1.0.2：検索するスレッド(この Grep の間、使い回す)
+	std::unique_ptr<grep::CGrepThreads>	m_pThreads;	//!< ワーカーのスレッド(DoGrep() の間だけ)
 
 	// 結果を出力先に足す(足す直前の時刻を覚える)
 	void AppendResult( IGrepOutputTarget& output, const CNativeW& cmem );

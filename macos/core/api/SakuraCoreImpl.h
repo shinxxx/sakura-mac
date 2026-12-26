@@ -224,17 +224,25 @@ struct SearchMarkCache;	// 第 32 步：查找文字标记用的条件（定义�
 //! @return 前一个钩子（调用方在自己的排版结束后用它再调用一次放回去）
 std::function<bool()> SetBlockingHookMac(std::function<bool()> hook);
 
-//! 每隔一段时间才真正调用进度回调（读、写文件的循环里每行问一次）
+//! 两次进度回调至少隔多久（测试时可以改：Document::SetProgressIntervalForTest）
+extern std::chrono::milliseconds g_progressInterval;
+
+//! 每隔一段时间才真正调用进度回调
 class ProgressTicker {
 public:
 	ProgressTicker(const ProgressCallback& callback, ProgressPhase phase)
 		: m_callback(callback), m_phase(phase), m_last(std::chrono::steady_clock::now()) {}
-	//! @return false：取消了
+	//! 每行问一次的循环用（64 次里只看 1 次时间）。@return false：取消了
 	template <class PERCENT> bool Tick(PERCENT&& percent)
 	{
-		if (!m_callback || (++m_count & 0x3F) != 0) return true;
+		return (++m_count & 0x3F) != 0 || TickNow(percent);
+	}
+	//! 一次做很多行的循环用（每次都看时间）。@return false：取消了
+	template <class PERCENT> bool TickNow(PERCENT&& percent)
+	{
+		if (!m_callback) return true;
 		const auto now = std::chrono::steady_clock::now();
-		if (now - m_last < std::chrono::milliseconds(16)) return true;
+		if (now - m_last < g_progressInterval) return true;
 		m_last = now;
 		return m_callback(m_phase, percent());
 	}
@@ -559,8 +567,8 @@ struct Document::Impl {
 	int LinesPerReplace();
 	//! 1.0.2：nReplaces 個の置換を続けて取り消す・やり直すとき、レイアウトを最後に 1 回作り直すほうがよいか
 	bool WantsBulkForUndo(int nReplaces);
-	//! 1.0.2：nLines 行の先頭を直す（インデント・逆インデント、改行コードの統一）とき、レイアウトを最後に 1 回作り直すほうがよいか
-	bool WantsBulkForIndent(int nLines);
+	//! 1.0.2：nLines 行を 1 か所ずつ直すとき（行頭のインデントを足す・消す、改行コードをそろえる）、レイアウトを最後に 1 回作り直すほうがよいか
+	bool WantsBulkForLineEdits(int nLines);
 	//! 1.0.2：この 1 回の置換で、レイアウトを全体で作り直すほうがよいか
 	bool WantsBulkForOneReplace(const CLogicRange& range, const COpeLineData* pInsData);
 	//! nFrom 行目から nTo 行目の前まで以外の行の文字数

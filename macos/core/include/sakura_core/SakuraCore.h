@@ -2575,6 +2575,22 @@ public:
 	//! 最後の ReplaceAll でレイアウトを直さずに置き換えた回数（テスト用）
 	static std::int32_t LastReplaceAllFastCountForTest();
 	/*!
+		1.0.2（テスト用）：ファイルを開く・保存・保存できない文字の検査を、いくつかのスレッドに分ける決まり。
+		分けても分けなくても、結果は同じ。App は変えない（大きいものだけを、CPU のコアの数に分ける）。
+		@param threads	スレッドの数（0：CPU のコアの数、1：分けない）
+		@param minSize	この大きさ（開くとき：バイト、ほか：行）から分ける（負：ふだんの値）
+	*/
+	static void SetParallelForTest(std::int32_t threads, std::int64_t minSize);
+	//! 1.0.2（テスト用）：最後に開いた・保存した・検査したとき、いくつに分けたか（分けなかったら 0）
+	struct ParallelCounts {
+		std::int32_t opened = 0;
+		std::int32_t saved = 0;
+		std::int32_t checked = 0;
+	};
+	static ParallelCounts LastParallelForTest();
+	//! 1.0.2（テスト用）：ファイルを読む・書くときの進み具合を、何ミリ秒ごとに知らせるか（ふだんは 16。0：毎回）
+	static void SetProgressIntervalForTest(std::int32_t ms);
+	/*!
 		テスト用：レイアウトの全部の行（論理行・位置・長さ・字下げ・改行・行頭の色分けの状態・幅）と
 		テキストの最大幅を文字列にする
 	*/
@@ -2895,9 +2911,9 @@ public:
 	*/
 	Text GetCopyText(const Range& range) const;
 	/*!
-		GetCopyText(range) 有没有 limit 个字符（UTF-16）以上：取出文字之前，先知道是不是多得放不进剪贴板
+		GetCopyText(range) 写成 UTF-8 有没有 limit 字节以上：取出文字之前，先知道是不是多得放不进剪贴板
 		（取出 500 万行要将近 2 秒，用 1.5 GB 内存）。返回 true 时一定有这么多。
-		从几行的长度估计离 limit 还远时，不数就返回 false（光数一遍 100 万行也要 0.04 秒，平常的复制会变慢）。
+		从几行的长度估计离 limit 还远时，不数就返回 false（全部数一遍的话，平常的复制会变慢）。
 	*/
 	bool CopyTextReaches(const Range& range, std::size_t limit) const;
 

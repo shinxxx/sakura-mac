@@ -124,13 +124,18 @@ void CFileLoad::Prepare( const CFileLoad& other, size_t nReadBufOffsetBegin, siz
 	m_nFlag 		= other.m_nFlag;
 	m_bEolEx		= other.m_bEolEx;
 	m_nMaxEolLen	= other.m_nMaxEolLen;
-	// Mac 版 1.0.2：NEL・LS・PS のコードも写す(文書を分けて読むとき、拡張の改行も同じように見つけられるように)
-	for( size_t i = 0; i < std::size(m_memEols); i++ ){
-		m_memEols[i] = other.m_memEols[i];
-	}
 	m_cLineTemp		= other.m_cLineTemp;
 
 	m_nLineIndex	= -1;
+#if !defined(_WIN32)
+	// Mac 版: 分けて読んでも、1 つのスレッドで頭から読んだのと同じ行になるようにする
+	for( size_t i = 0; i < std::size(m_memEols); i++ ){
+		m_memEols[i] = other.m_memEols[i];	// 改行コードの拡張(NEL・LS・PS)
+	}
+	if( 0 < nReadBufOffsetBegin ){
+		m_nLineIndex = 0;	// BOM を除くのはファイルの最初の行だけ(途中の行の頭の U+FEFF は残す)
+	}
+#endif
 	m_eMode			= FLMODE_READY;
 	m_nTempResult	= RESULT_FAILURE;
 

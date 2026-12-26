@@ -479,11 +479,12 @@ bool Document::Impl::WantsBulkForUndo(int nReplaces)
 	return TextLengthOutside(0, 0) <= static_cast<long long>(nReplaces) * kCharsPerReplace;
 }
 
-bool Document::Impl::WantsBulkForIndent(int nLines)
+bool Document::Impl::WantsBulkForLineEdits(int nLines)
 {
 	if (!WantsBulkForUndo(nLines)) return false;
 	if (g_replaceAllPath == ReplaceAllPath::Fast) return true;
-	// 全体のレイアウトが 1 つのスレッドになる種類で折り返しているときは、1 行ずつ直すほうが速いことがある
+	// 全体のレイアウトが 1 つのスレッドになる種類では、1 行ずつ直すほうが速い。
+	// 「折り返さない」では、最大幅の行を探し直す時間がかかるので、まとめて作り直すほうが速い
 	return LinesPerReplace() == kLinesPerReplaceParallel || wrapMethodCur == WRAP_NO_TEXT_WRAP;
 }
 

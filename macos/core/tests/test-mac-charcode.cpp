@@ -13,7 +13,13 @@
 #include "charset/charcode.h"
 #include "sakura_platform_hooks.h"
 
+#include <atomic>
+#include <chrono>
 #include <cstring>
+#include <future>
+#include <memory>
+#include <thread>
+#include <vector>
 
 namespace {
 
@@ -39,6 +45,28 @@ int CountingMeasure(const LOGFONT& font, const WCHAR* text, size_t length)
 {
 	++g_measureCalls;
 	return length == 2 && 0xD800 <= text[0] ? g_wide + (text[1] & 1) : FakeMeasure(font, text, length);
+}
+
+//! サロゲートペアの番号（U+10000 からの番号）で決まる幅を返す。測った回数を数える
+std::atomic<int> g_pairMeasureCalls{ 0 };
+int PairWidth(int index) { return 1 + index % 97; }
+int PairMeasure(const LOGFONT& font, const WCHAR* text, size_t length)
+{
+	if (length != 2 || (text[0] & 0xFC00) != 0xD800) return FakeMeasure(font, text, length);
+	++g_pairMeasureCalls;
+	return PairWidth((text[0] & 0x3FF) << 10 | (text[1] & 0x3FF));
+}
+
+//! U+1F33A だけは、測り始めたことを知らせて、許しが出るまで戻らない
+std::unique_ptr<std::promise<void>> g_measuring;
+std::shared_future<void> g_mayFinish;
+int WaitingMeasure(const LOGFONT& font, const WCHAR* text, size_t length)
+{
+	if (length == 2 && text[0] == 0xD83C && text[1] == 0xDF3A) {
+		g_measuring->set_value();
+		g_mayFinish.wait();
+	}
+	return PairMeasure(font, text, length);
 }
 
 class MacCharWidthCache : public testing::Test {
@@ -111,6 +139,58 @@ TEST_F(MacCharWidthCache, CalcPxWidthByFont2IsCached)
 	g_wide = 30;
 	InitCharWidthCache(lf2);
 	EXPECT_EQ(cache.CalcPxWidthByFont2(LTEXT("\xd83c\xdf38")), 30);
+}
+
+//! 1.0.2：いくつかのスレッドから同時に求めても、どの文字も正しい幅になり、測るのは 1 度だけ（レイアウトの計算がこうする）
+TEST_F(MacCharWidthCache, CalcPxWidthByFont2OnSeveralThreads)
+{
+	sakura::platform::SetTextMeasureFunction(&PairMeasure);
+	SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
+	InitCharWidthCache(lf1);
+	CCharWidthCache& cache = GetCharWidthCache();
+	g_pairMeasureCalls = 0;
+	std::atomic<int> nWrong{ 0 };
+	{
+		std::vector<std::jthread> threads;
+		for (int t = 0; t < 8; ++t) {
+			threads.emplace_back([&, t] {
+				for (int i = 0; i < 0x100000; i += 37) {
+					const int index = (i + t * 0x20000) & 0xFFFFF;	// 始める所を変える：同じ文字に、いろいろな順番で来る
+					const WCHAR pair[] = { static_cast<WCHAR>(0xD800 + (index >> 10)), static_cast<WCHAR>(0xDC00 + (index & 0x3FF)), 0 };
+					if (cache.CalcPxWidthByFont2(pair) != PairWidth(index)) ++nWrong;
+					if (cache.CalcPxWidthByFont2(pair) != PairWidth(index)) ++nWrong;
+				}
+			});
+		}
+	}
+	EXPECT_EQ(0, nWrong);
+	EXPECT_LT(0, g_pairMeasureCalls);
+	std::vector<char> seen(0x100000);
+	int nPairs = 0;
+	for (int t = 0; t < 8; ++t) {
+		for (int i = 0; i < 0x100000; i += 37) nPairs += seen[(i + t * 0x20000) & 0xFFFFF]++ == 0 ? 1 : 0;
+	}
+	EXPECT_EQ(nPairs, g_pairMeasureCalls);
+}
+
+//! 1.0.2：覚えた幅は、ほかのスレッドが別の文字を測っている間も、待たずに読める
+TEST_F(MacCharWidthCache, CachedPairWidthIsReadWithoutWaiting)
+{
+	sakura::platform::SetTextMeasureFunction(&WaitingMeasure);
+	SelectCharWidthCache(CWM_FONT_EDIT, CWM_CACHE_LOCAL);
+	InitCharWidthCache(lf1);
+	CCharWidthCache& cache = GetCharWidthCache();
+	const int nWidth = cache.CalcPxWidthByFont2(LTEXT("\xd83c\xdf38"));
+	g_measuring = std::make_unique<std::promise<void>>();
+	std::promise<void> mayFinish;
+	g_mayFinish = mayFinish.get_future().share();
+	std::jthread measuring([&cache] { cache.CalcPxWidthByFont2(LTEXT("\xd83c\xdf3a")); });
+	g_measuring->get_future().wait();
+	auto reading = std::async(std::launch::async, [&cache] { return cache.CalcPxWidthByFont2(LTEXT("\xd83c\xdf38")); });
+	const bool bRead = std::future_status::ready == reading.wait_for(std::chrono::seconds(10));
+	mayFinish.set_value();
+	EXPECT_TRUE(bRead) << "測り終わるまで待たされた";
+	EXPECT_EQ(nWidth, reading.get());
 }
 
 TEST_F(MacCharWidthCache, CalcPxWidthByFont3)
