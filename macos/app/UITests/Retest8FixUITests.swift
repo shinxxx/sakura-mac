@@ -264,10 +264,15 @@ final class Retest8FixUITests: XCTestCase {
         guard NSCursor.currentSystem != nil, NSCursor.iBeam.image.size.width > 0 else { throw XCTSkip("マウスカーソルの形を読めない") }
     }
 
-    /// 20〜29 行目を選択して、先頭に戻す（⌃Home はキャレットが動くので、ホイールで戻す）
+    /// 20〜29 行目を選択して、先頭に戻す
     private func selectLines(in pane: XCUIElement) {
         jump(Self.selectedLines.lowerBound)
         for _ in Self.selectedLines { app.typeKey(.downArrow, modifierFlags: .shift) }
+        scrollToTop(pane)
+    }
+
+    /// ホイールで先頭へ（キーで戻すとキャレットが動く）
+    private func scrollToTop(_ pane: XCUIElement) {
         for _ in 0..<20 where text(of: pane).frame.minY < pane.frame.minY - 1 { pane.scroll(byDeltaX: 0, deltaY: 400) }
     }
 
@@ -313,8 +318,8 @@ final class Retest8FixUITests: XCTestCase {
             }
             let position = (y - top) / row, line = Int(position) + 1
             let edge = min(position - floor(position), ceil(position) - position) * row
-            guard edge > 1.5 else { continue }	// 行の境目：どちらの行とも言えない
-            check(expected(line), "\(name)：\(line) 行目", file: file, line: callLine)
+            guard edge > 1.5 * row / Self.row else { continue }	// 行の境目：どちらの行とも言えない
+            check(expected(line), "\(name)：\(line) 行目（上から \(String(format: "%.2f", position)) 行）", file: file, line: callLine)
             seen[expected(line), default: 0] += 1
             log.append("\(line) \(expected(line).rawValue)")
         }
@@ -392,6 +397,7 @@ final class Retest8FixUITests: XCTestCase {
             point(panes[0], 120, 45).click()
             selectLines(in: panes[0])	// 選択は文書のもの：どのペインにも出る
             for (i, pane) in panes.enumerated() {
+                scrollToTop(pane)	// 表示の位置はペインごと：2 つ目は選択した行の先から始まる
                 followWhileScrolling("\(command)の \(i + 1) つ目", pane: pane, spot: CGVector(dx: 120, dy: 200))
             }
             shot(app.windows.firstMatch, "形-\(command)")
@@ -412,15 +418,16 @@ final class Retest8FixUITests: XCTestCase {
         try launch("zoom.txt", Self.mixedLines(300), settings: "Common/bSaveWindowSize=2;Common/nWinSizeType=2;Types(.txt)/C[RUL]#0=1")
         let pane = app.scrollViews["editorPane"].firstMatch
         selectLines(in: pane)
-        // XCUITest は Mac のピンチを作れないので、App に頼む（UITesting.swift の mousePasteboardName）
+        // XCUITest は Mac のピンチを作れないので、App に頼む（UITesting.swift の mousePasteboardName）。
+        // 1.1 倍までは拡大しない（PinchZoom.startThreshold）ので、これでちょうど 2 倍。端数があると、下の行ほど位置の計算がずれる
         let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.mouse"))
         board.clearContents()
-        board.setString("pinch " + Array(repeating: "0.05", count: 17).joined(separator: " "), forType: .string)
+        board.setString("pinch 0.1 0.25 0.6", forType: .string)
         XCTAssertTrue(waitFor(timeout: 8) { board.string(forType: .string)?.hasPrefix("DONE") == true }, "ピンチ")
         let zoom = (board.string(forType: .string) ?? "").split(separator: " ").first { $0.hasPrefix("zoom=") }.flatMap { Int($0.dropFirst(5)) } ?? 0
-        XCTAssertGreaterThan(zoom, 180, "2 倍くらい：\(board.string(forType: .string) ?? "")")
-        let row = Self.row * CGFloat(zoom) / 100
-        for _ in 0..<20 where text(of: pane).frame.minY < pane.frame.minY - 1 { pane.scroll(byDeltaX: 0, deltaY: 400) }
+        XCTAssertEqual(zoom, 200, board.string(forType: .string) ?? "")
+        let row = Self.row * 2
+        scrollToTop(pane)
         followWhileScrolling("\(zoom) %", pane: pane, spot: CGVector(dx: 260, dy: 420), row: row)
         let ruler = pane.descendants(matching: .any).matching(identifier: "ruler").firstMatch
         ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).hover()
@@ -429,13 +436,14 @@ final class Retest8FixUITests: XCTestCase {
         shot(app.windows.firstMatch, "形-拡大")
     }
 
-    /// マウスを動かさずにタブを切り替えた・キーでスクロールした後も、下に来た内容の形
+    /// マウスを動かさずにタブを切り替えた・キーでスクロールした後も、下に来た内容の形。
+    /// ⌃Tab（次のウィンドウ）は Windows のキー割り当てだけ（Mac の割り当てでは ⌃ の組み合わせを macOS に渡す）
     func testPointerShapeAfterSwitchingTabsAndPaging() throws {
         try startPointerCheck()
-        try launch("tabs.txt", Self.mixedLines(300), settings: Self.tabs + ";Types(.txt)/C[RUL]#0=0")
+        try launch("tabs.txt", Self.mixedLines(300), settings: Self.tabs + ";Types(.txt)/C[RUL]#0=0", extra: ["-SakuraKeyScheme", "windows"])
         let pane = app.scrollViews["editorPane"].firstMatch
         let links = point(pane, 120, Self.row * 5.5)	// 6 行目：URL
-        app.typeKey("n", modifierFlags: .command)
+        app.typeKey("n", modifierFlags: .control)
         XCTAssertTrue(waitFor { self.title.hasPrefix("(無題)") && self.text.isEmpty }, "新しいタブ")
         app.typeText(String(repeating: "plain text in the other tab\n", count: 8))
         links.hover()
