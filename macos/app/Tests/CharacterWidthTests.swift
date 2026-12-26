@@ -134,11 +134,12 @@ final class CharacterWidthTests: XCTestCase {
             0x1FFFE, 0x1FFFF, 0x2FA20, 0x2FFFF, 0x3FFFD, 0x40000, 0x5ABCD, 0x9FFFF, 0xCFFFF, 0xD1234, 0xE1000, 0xEFFFF,	// 没有分配的
             0xF0000, 0xFFFFD, 0x100000, 0x10FFFD, 0x10FFFF,	// 私用
         ]
-        for name in [EditorTextView.defaultFontName, "Menlo-Regular", "Helvetica", "HiraginoSans-W3"] {
-            let font = try font(name, 17)
+        for (name, size) in [(EditorTextView.defaultFontName, CGFloat(17)), (EditorTextView.defaultFontName, 28), ("Menlo-Regular", 17), ("Menlo-Regular", 9),
+                             ("Helvetica", 17), ("HiraginoSans-W3", 17)] {
+            let font = try font(name, size)
             let widths = try widths(codes, font)
             for (code, width) in zip(codes, widths) {
-                XCTAssertEqual(width, expected(code, font), "\(name) U+\(String(code, radix: 16, uppercase: true))")
+                XCTAssertEqual(width, expected(code, font), "\(name) \(size) U+\(String(code, radix: 16, uppercase: true))")
             }
         }
         // BMP：别的字体（没有表）里有・没有的字
@@ -187,6 +188,35 @@ final class CharacterWidthTests: XCTestCase {
         XCTAssertTrue(CTFontManagerUnregisterFontsForURL(url as CFURL, .process, nil))
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
         XCTAssertEqual(Set(try check(42, "取下以后")).count, 1)
+    }
+
+    /// 量的途中（别的线程在调查全部的字体）装・取下字体：不会互相等着不动，宽度也对
+    func testFontsChangeWhileMeasuring() throws {
+        let code: UInt32 = 0x9ABCD
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("SakuraTestFont2-\(UUID().uuidString).ttf")
+        try TinyFont.data(name: "SakuraTestFont2", characters: [code], advance: 270).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = try widths(unassigned(from: 0x70000, step: 101, count: 40), font("Menlo-Regular", 12))
+        let finished = expectation(description: "装・取下")
+        DispatchQueue.global().async {
+            for _ in 0..<4 {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+                usleep(100_000)
+                CTFontManagerUnregisterFontsForURL(url as CFURL, .process, nil)
+                usleep(100_000)
+            }
+            finished.fulfill()
+        }
+        let codes = unassigned(from: 0x80000, step: 53, count: 60)
+        for size in 20..<26 {
+            let font = try font("Menlo-Regular", CGFloat(size))
+            let widths = try widths(codes, font)
+            XCTAssertEqual(Set(widths), [expected(codes[0], font)])
+        }
+        wait(for: [finished], timeout: 30)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        let font = try font("Menlo-Regular", 27)
+        XCTAssertEqual(try widths([code], font), [expected(code, font)])
     }
 }
 

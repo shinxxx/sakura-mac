@@ -1998,7 +1998,7 @@ NS_SWIFT_NAME(EditorDocument)
 @property (readonly) ECEditSettings editSettings;
 //! 复制普通选择范围的文字（GetSelectedData）
 - (NSString *)copyTextInRange:(ECRange)range NS_SWIFT_NAME(copyText(in:));
-//! 上面的文字有没有 limit 个字符（UTF-16）以上。不取出文字；离 limit 还远时不数，返回 NO
+//! 上面的文字写成 UTF-8 有没有 limit 字节以上。不取出文字；离 limit 还远时不数，返回 NO。返回 YES 时一定有这么多（不会多算）
 - (BOOL)copyTextInRange:(ECRange)range reaches:(NSInteger)limit NS_SWIFT_NAME(copyText(in:reaches:));
 //! 复制矩形范围的文字：每行后面加 CRLF
 - (NSString *)boxText:(ECBoxRange)box NS_SWIFT_NAME(boxText(_:));

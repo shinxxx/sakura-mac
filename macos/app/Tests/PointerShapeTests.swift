@@ -124,6 +124,26 @@ final class PointerShapeTests: XCTestCase {
 
     // MARK: - 问几次
 
+    /// 里面的正文换了・拿掉了：区域也跟着，不留着告诉旧的
+    func testCursorAreaFollowsTheDocumentView() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let scrollView = EditorPaneScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+        window.contentView = scrollView
+        scrollView.layoutSubtreeIfNeeded()
+        XCTAssertTrue(cursorAreas(scrollView).isEmpty, "还没有正文")
+        for _ in 0..<2 {
+            let view = NSView(frame: NSRect(x: 0, y: 0, width: 500, height: 900))
+            scrollView.documentView = view
+            XCTAssertEqual(cursorAreas(scrollView).count, 1)
+            XCTAssertTrue(cursorAreas(scrollView).first?.owner === view)
+            XCTAssertEqual(cursorAreas(scrollView).first?.rect, scrollView.contentView.frame)
+        }
+        scrollView.documentView = nil
+        XCTAssertTrue(cursorAreas(scrollView).isEmpty, "拿掉了")
+    }
+
     /// 连着滚 60 格：途中一次也不问，停下以后只问一次。计时器一直是同一个，每滚一格往后推
     func testScrollingAsksOnceAfterItStops() throws {
         let view = try open().textView

@@ -154,6 +154,12 @@ final class LargeSelectionTests: XCTestCase {
         assertCount("3 col (\(3 * w)px) * 3 lines selected.", "矩形选择")
         view.setBoxSelection(EditorBoxRange(top: 0, bottom: 1, left: w, right: 3 * w))
         assertCount("2 col (\(2 * w)px) * 2 lines selected.", "换一个矩形")
+        // 字体：同样的范围，桁数・点数不一样
+        let font = EditorTextView.currentFont
+        for size in [font.pointSize + 9, font.pointSize] {
+            EditorTextView.setFont(NSFont(descriptor: font.fontDescriptor, size: size) ?? font)
+            assertCount(nil, "\(size) 点的字体")
+        }
         view.clearSelection()
         // 折行・制表符的宽度：同样的位置，行数不一样
         load("a\tb\r\n" + String(repeating: "x", count: 200) + "\r\nend\r\n")
@@ -300,21 +306,27 @@ final class LargeSelectionTests: XCTestCase {
         return errors
     }
 
-    /// 明显太大的：不取出文字就知道放不进。以前先全部取出来，再告诉说放不进
+    /// 明显太大的：不取出文字就知道放不进。以前先全部取出来，再告诉说放不进。
+    /// 剪贴板的上限是 UTF-8 的字节数：日文多的文字，字数没到、字节数超过的也一样
     func testTooLargeSelectionIsRefusedWithoutTakingTheText() {
-        let text = String(repeating: "0123456789\r\n", count: 500)
-        load(text)
-        pasteboard.clearContents()
-        pasteboard.setString("以前的内容", forType: .string)
-        EditorTextView.clipboardSizeLimitForTesting = 1000
-        for cut in [false, true] {
-            view.selectAll(nil)
-            var shown: [String] = []
-            XCTAssertEqual(countCopies { shown = errors { if cut { view.cut(nil) } else { view.copy(nil) } } }, 0)
-            XCTAssertEqual(shown.count, 1)
-            XCTAssertEqual(pasteboard.string(forType: .string), "以前的内容")
-            XCTAssertEqual(view.document.text, text)
-            XCTAssertTrue(view.hasSelection)
+        let japanese = String(repeating: "日本語の文章です。\r\n", count: 500)
+        XCTAssertLessThan(japanese.utf16.count, 6000)
+        XCTAssertGreaterThan(japanese.utf8.count, 12000)
+        for (text, limit) in [(String(repeating: "0123456789\r\n", count: 500), 1000), (japanese, 6000), (japanese, 12000)] {
+            EditorTextView.clipboardSizeLimitForTesting = nil
+            load(text)
+            pasteboard.clearContents()
+            pasteboard.setString("以前的内容", forType: .string)
+            EditorTextView.clipboardSizeLimitForTesting = limit
+            for cut in [false, true] {
+                view.selectAll(nil)
+                var shown: [String] = []
+                XCTAssertEqual(countCopies { shown = errors { if cut { view.cut(nil) } else { view.copy(nil) } } }, 0, "\(limit)")
+                XCTAssertEqual(shown.count, 1)
+                XCTAssertEqual(pasteboard.string(forType: .string), "以前的内容")
+                XCTAssertEqual(view.document.text, text)
+                XCTAssertTrue(view.hasSelection)
+            }
         }
     }
 
@@ -346,12 +358,8 @@ final class LargeSelectionTests: XCTestCase {
                 XCTAssertEqual(errors(copy), [], what)
                 guard let content = pasteboard.string(forType: .string), !content.isEmpty else { XCTFail("\(what)：没有内容"); continue }
                 let after = view.document.text
-                let size: Int
-                if let html = pasteboard.data(forType: EditorTextView.htmlType) {
-                    size = html.count + content.utf8.count
-                } else {	// 离真的上限很远时，按 UTF-16 的数算（EditorTextView.clipboardSize）
-                    size = EditorTextView.clipboardSize(content) + (pasteboard.data(forType: EditorTextView.rawTextType)?.count ?? 0)
-                }
+                let html = pasteboard.data(forType: EditorTextView.htmlType), raw = pasteboard.data(forType: EditorTextView.rawTextType)
+                let size = EditorTextView.clipboardSize(content, limit: 0) + (html?.count ?? 0) + (raw?.count ?? 0)
                 // 刚好放得进
                 EditorTextView.clipboardSizeLimitForTesting = size
                 load(text)
@@ -376,13 +384,15 @@ final class LargeSelectionTests: XCTestCase {
     /// 先估的大小不会多算（多算的话，放得进的也会被拒绝），大很多时一定看得出来
     func testEstimateNeverOvercounts() {
         let uneven = String(repeating: "a\n", count: 200) + String(repeating: "b", count: 5000) + "\n" + String(repeating: "c\n", count: 200)
-        for text in ["", "abc", "\n", String(repeating: "0123456789\r\n", count: 300), uneven, String(repeating: "x", count: 3000), "a\r\n\r\n\r\nb"] {
+        let broken = NSString(characters: [0xDC80, 0xDCFF, 0x41, 0xD83D, 0x0A], length: 5) as String	// 不成对的代理
+        for text in ["", "abc", "\n", String(repeating: "0123456789\r\n", count: 300), uneven, String(repeating: "x", count: 3000), "a\r\n\r\n\r\nb",
+                     String(repeating: "日本語é\r\n", count: 300), String(repeating: "😀a👨‍👩‍👧\n", count: 300), String(repeating: broken, count: 300)] {
             for wrap in ["10240", "40"] {
                 load(text)
                 command(MacroHost.Code.chgWrapColumn, [wrap])
                 let end = view.document.endPosition
                 for range in [EditorRange(from: pos(0, 0), to: end), EditorRange(from: pos(0, min(1, view.document.lineLength(at: 0))), to: end)] {
-                    let count = (view.document.copyText(in: range) as NSString).length
+                    let count = EditorTextView.clipboardSize(view.document.copyText(in: range), limit: 0)
                     for limit in Set([1, count / 2, count - 1, count, count + 1, count * 2, 1000]) where limit > 0 {
                         if view.document.copyText(in: range, reaches: limit) { XCTAssertGreaterThanOrEqual(count, limit) }
                     }
@@ -390,7 +400,9 @@ final class LargeSelectionTests: XCTestCase {
             }
         }
         load(String(repeating: "0123456789\r\n", count: 300))
-        XCTAssertTrue(view.document.copyText(in: EditorRange(from: pos(0, 0), to: view.document.endPosition), reaches: 1500))
+        XCTAssertTrue(view.document.copyText(in: EditorRange(from: pos(0, 0), to: view.document.endPosition), reaches: 3000))
+        load(String(repeating: "日本語\r\n", count: 300))	// 字数 1500，UTF-8 是 3300 字节
+        XCTAssertTrue(view.document.copyText(in: EditorRange(from: pos(0, 0), to: view.document.endPosition), reaches: 2900))
     }
 
     /// 真的剪贴板：比「放不进」的大小少 1 个字节就放得进（所以先拒绝的都是真的放不进的）

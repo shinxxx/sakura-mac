@@ -345,7 +345,7 @@ final class MacroScreenUpdateTests: XCTestCase {
 
     // MARK: - 宏里读到的值
 
-    /// 每条命令之后写下「画面上的行・桁」：攒着更新，和每条命令之后都停一下（画面马上更新）时完全一样
+    /// 每条命令之后写下「画面上的行・桁」：攒着更新，和每条命令之后都停一下（画面马上更新）时完全一样。宏的结果、撤销・重做也一样
     func testValuesReadByTheMacroAreTheSame() throws {
         let commands = [
             "InsText('a\\r\\nb\\r\\nc')", "GoFileEnd()", "for (var i = 0; i < 60; i++) { InsText('line ' + i + '\\r\\n'); }",
@@ -371,6 +371,19 @@ final class MacroScreenUpdateTests: XCTestCase {
             lines.append(view.document.text)
             lines.append("\(view.caret.line):\(view.caret.column) \(view.topVisibleRow) \(view.selection.map { "\($0.from.line):\($0.from.column)-\($0.to.line):\($0.to.column)" } ?? "")")
             assertFinished(view)
+            // 一步一步撤销回去，再重做回来
+            var steps = 0
+            while view.document.canUndo, steps < 1000 {
+                view.undo(nil)
+                steps += 1
+                lines.append("\(view.document.text.hashValue) \(view.caret.line):\(view.caret.column)")
+            }
+            XCTAssertGreaterThan(steps, 0)
+            while view.document.canRedo, steps < 2000 {
+                view.redo(nil)
+                steps += 1
+            }
+            lines.append("\(steps) 步 \(view.document.text)")
             return lines[0].components(separatedBy: "\n") + lines.dropFirst()
         }
         let batched = try transcript(waiting: false), waited = try transcript(waiting: true)
@@ -379,6 +392,49 @@ final class MacroScreenUpdateTests: XCTestCase {
         XCTAssertEqual(batched.count, waited.count)
         for (i, (a, b)) in zip(batched, waited).enumerated() where a != b { XCTFail("第 \(i) 个：攒着 \(a) ≠ 每条都更新 \(b)"); break }
         if let path = ProcessInfo.processInfo.environment["SAKURA_MACRO_VALUES"] { try batched.joined(separator: "\n").write(toFile: path, atomically: true, encoding: .utf8) }
+    }
+
+    /// 宏的中途换了类型（用别的扩展名保存，那个类型不显示标尺，看得见的行多一行）：接着读到的行数是新的，弹出消息时画面也是新的
+    func testTypeChangeInTheMiddleOfTheMacro() throws {
+        let section = "Types(\(EditorCore.typeIndex(ofExtension: "c")))"
+        let ruler = EditorCore.commonSetting(section: section, key: "C[RUL]") ?? "1,0,000000,ffffff,0"
+        change(section, ["C[RUL]": "0" + ruler.drop { $0 != "," }])
+        let folder = TestCore.home.appendingPathComponent("macro-type-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for wait in ["", "var t = new Date().getTime() + 30; while (new Date().getTime() < t) {}"] {
+            let controller = try open((1...200).map { "line \($0)\n" }.joined())
+            let view = controller.textView, screen = Screen(view)
+            let scrollView = try XCTUnwrap(view.enclosingScrollView as? EditorPaneScrollView), window = try XCTUnwrap(controller.window)
+            XCTAssertTrue(scrollView.isRulerVisible)
+            // 标尺没有了就正好多一行的高度
+            let height = scrollView.contentView.frame.height + scrollView.rulerThickness, content = try XCTUnwrap(window.contentView).frame.size
+            let extra = (view.lineHeight + 2 - height.truncatingRemainder(dividingBy: view.lineHeight)).truncatingRemainder(dividingBy: view.lineHeight)
+            window.setContentSize(NSSize(width: content.width, height: content.height + extra))
+            window.layoutIfNeeded()
+            spin(0.05)
+            var messages: [String] = []
+            MacroHost.messageBox = { [unowned self] message, _ in
+                dialogAppears()
+                messages.append(message)
+                XCTAssertTrue(screen.isCurrent)
+                XCTAssertFalse(scrollView.isRulerVisible, "弹出消息的时候标尺已经没有了")
+                return 1
+            }
+            let path = folder.appendingPathComponent(wait.isEmpty ? "a.c" : "b.c").path
+            XCTAssertTrue(run(view, """
+            var a = GetViewLines(); InsText('x'); FileSaveAs('\(path)', 4, 0); \(wait)
+            var b = GetViewLines(); InsText('y'); \(wait) MessageBox(a + ' ' + b + ' ' + GetViewLines(), 0);
+            """), "\(errors)")
+            let numbers = messages.first?.split(separator: " ").compactMap { Int($0) } ?? []
+            XCTAssertEqual(numbers.count, 3)
+            if numbers.count == 3 {
+                XCTAssertEqual(numbers[1], numbers[0] + 1, "多了一行")
+                XCTAssertEqual(numbers[2], numbers[1])
+            }
+            XCTAssertEqual(view.document.path, path)
+            assertFinished(view)
+        }
     }
 
     /// 关掉画面更新的命令（SetDrawSwitch）：值照常读写，宏跑完恢复，画面是最新的

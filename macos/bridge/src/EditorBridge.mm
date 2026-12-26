@@ -377,36 +377,37 @@ public:
 	bool AreInNoFont(UTF32Char c)
 	{
 		std::lock_guard lock(m_mutex);
-		if (!m_characters) {
+		if (!m_observing) {
 			if (m_asked < kMeasuredOneByOne) {
 				++m_asked;
 				return false;
 			}
-			if (!m_observing) {	// フォントを入れた・外した（ユーザー・システムの分は分散通知、この App だけの分は App の中の通知）
-				m_observing = true;
-				for (CFNotificationCenterRef center : { CFNotificationCenterGetLocalCenter(), CFNotificationCenterGetDistributedCenter() }) {
-					CFNotificationCenterAddObserver(center, this, &FontsChanged, kCTFontManagerRegisteredFontsChangedNotification, nullptr,
-													CFNotificationSuspensionBehaviorDeliverImmediately);
-				}
+			// フォントを入れた・外した（ユーザー・システムの分は分散通知、この App だけの分は App の中の通知）
+			m_observing = true;
+			for (CFNotificationCenterRef center : { CFNotificationCenterGetLocalCenter(), CFNotificationCenterGetDistributedCenter() }) {
+				CFNotificationCenterAddObserver(center, this, &FontsChanged, kCTFontManagerRegisteredFontsChangedNotification, nullptr,
+												CFNotificationSuspensionBehaviorDeliverImmediately);
 			}
+		}
+		if (m_fontsChanged.exchange(false)) {	// 調べている間に変わったら、次にまた調べ直す
+			if (m_characters) CFRelease(m_characters);
 			m_characters = CopySupplementaryCharactersOfAllFonts();
 		}
 		return !CFCharacterSetIsLongCharacterMember(m_characters, c);
 	}
 
 private:
+	//! 印だけ付ける：フォントの関数の中（m_mutex を持っているスレッド）から知らせが来ることがあるし、調べ終わるまでメインスレッドを待たせない
 	static void FontsChanged(CFNotificationCenterRef, void* observer, CFNotificationName, const void*, CFDictionaryRef)
 	{
-		auto& self = *static_cast<UnassignedCharacters*>(observer);
-		std::lock_guard lock(self.m_mutex);
-		if (self.m_characters) CFRelease(self.m_characters);
-		self.m_characters = nullptr;	// 次に聞かれたときに調べ直す
+		static_cast<UnassignedCharacters*>(observer)->m_fontsChanged = true;
 	}
 
 	static constexpr int kMeasuredOneByOne = 16;
 	std::mutex m_mutex;
 	int m_asked = 0;
 	bool m_observing = false;
+	std::atomic<bool> m_fontsChanged{ true };	//!< m_characters を調べ直す（まだ調べていないときも）
 	CFCharacterSetRef m_characters = nullptr;
 };
 

@@ -4251,7 +4251,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// UTF-8 のバイト数。limit より小さいと分かったら途中でやめて、そこまでの数＋残りの文字数を返す（limit より小さい）。
     /// 全部数えると 100 万行のコピーが 0.1 秒遅くなる
-    static func clipboardSize(_ text: String, limit: Int = clipboardProbeSize) -> Int {
+    static func clipboardSize(_ text: String, limit: Int = clipboardSizeLimitForTesting.map { $0 + 1 } ?? clipboardProbeSize) -> Int {
         let string = text as NSString
         let length = string.length
         var size = 0, index = 0
@@ -4324,10 +4324,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return !probe.setData(Data(count: clipboardRefusedSize), forType: .string)
     }()
 
-    /// 選択範囲の文字が多すぎて、クリップボードに入らないと分かっているか。取り出す前に調べる
+    /// 選択範囲の文字が多すぎて、クリップボードに入らないと分かっているか。取り出す前に、行のデータのまま UTF-8 のバイト数を数えて調べる
     /// （500 万行を取り出してから断られると、2 秒近く待たせて 1.5 GB 使う）。
-    /// UTF-16 の 1 文字は UTF-8 で 1 バイト以上なので、文字の数が限りに届けば、内容も必ず届く。
-    /// 日本語が多いなど、数だけでは分からないときは false：前と同じように、取り出した後に writeClipboard が試す
+    /// 数えるのは少なめ（初めと終わりの行・CRLF の LF は入れない）なので、true なら必ず入らない。ぎりぎりのときは false：
+    /// 前と同じように、取り出した後に writeClipboard が試す
     func isTooLargeToCopy(_ selection: EditorRange) -> Bool {
         if let limit = Self.clipboardSizeLimitForTesting { return document.copyText(in: selection, reaches: limit + 1) }
         return document.copyText(in: selection, reaches: Self.clipboardRefusedSize) && Self.refusesClipboardSize
