@@ -125,12 +125,16 @@ public:
 
 	const CodePageTable* Find(UINT cp)
 	{
+		// 1.0.2：每个字都来取一次，几乎总是连着用同一个代码页。读入后的表不再变、也不释放，所以这个线程上次用的表不用上锁就能取
+		// （几个线程一起读、写、Grep 时，在锁上互相等会很慢）
+		thread_local const CodePageTable* last = nullptr;
+		if (last && last->cp == cp) return last;
 		const auto it = m_offsets.find(cp);
 		if (it == m_offsets.end()) return nullptr;
 		std::lock_guard lock(m_mutex);
 		auto& slot = m_tables[cp];
 		if (!slot) slot = Load(it->second);
-		return slot.get();
+		return last = slot.get();
 	}
 
 	const std::map<UINT, std::size_t>& Offsets() const { return m_offsets; }

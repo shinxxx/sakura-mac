@@ -50,6 +50,8 @@ protected:
 	}
 	void TearDown() override
 	{
+		Document::SetParallelForTest(0, -1);
+		Document::SetProgressIntervalForTest(16);
 		Shutdown(false);
 		std::error_code ec;
 		fs::remove_all(m_dir, ec);
@@ -238,8 +240,10 @@ TEST_F(MacProgressTest, SetWrapWithProgressAndCancel)
 	EXPECT_EQ(0, n);
 }
 
+//! 1 行ずつ書くとき（1 つのスレッド）も、いくつかのスレッドに分けて変換するとき（1.0.2）も同じ
 TEST_F(MacProgressTest, SaveWithProgressCannotBeCanceled)
 {
+	Document::SetProgressIntervalForTest(0);	// 写得快的机器上不到 16 ms 就写完，一次也不会通知
 	const fs::path path = MakeFile("save.txt", 200000);
 	auto doc = Document::Create();
 	ASSERT_EQ(Result::Ok, doc->Open(path.u16string(), Options()));
@@ -247,28 +251,33 @@ TEST_F(MacProgressTest, SaveWithProgressCannotBeCanceled)
 	const fs::path a = m_dir / "a.txt", b = m_dir / "b.txt", c = m_dir / "c.txt";
 	ASSERT_EQ(Result::Ok, doc->SaveAs(a.u16string()));
 
-	std::vector<Call> calls;
-	SaveOptions options;
-	options.progress = [&](ProgressPhase phase, int percent) {
-		calls.push_back(Call{ phase, percent });
-		return true;
-	};
-	ASSERT_EQ(Result::Ok, doc->SaveAs(b.u16string(), options));
-	ASSERT_FALSE(calls.empty()) << "20 万行写出来不止 16 ms";
-	int last = 0;
-	for (const Call& call : calls) {
-		EXPECT_EQ(ProgressPhase::Writing, call.phase);
-		EXPECT_GE(call.percent, last);
-		EXPECT_LE(call.percent, 100);
-		last = call.percent;
-	}
-	// 返回 false 也写完
-	options.progress = [](ProgressPhase, int) { return false; };
-	ASSERT_EQ(Result::Ok, doc->SaveAs(c.u16string(), options));
 	const std::string bytes = ReadBytes(a);
 	EXPECT_GT(bytes.size(), 1000000u);
-	EXPECT_EQ(bytes, ReadBytes(b));
-	EXPECT_EQ(bytes, ReadBytes(c));
+	for (const int threads : { 1, 4 }) {
+		Document::SetParallelForTest(threads, -1);
+		std::vector<Call> calls;
+		SaveOptions options;
+		options.progress = [&](ProgressPhase phase, int percent) {
+			calls.push_back(Call{ phase, percent });
+			return true;
+		};
+		ASSERT_EQ(Result::Ok, doc->SaveAs(b.u16string(), options));
+		EXPECT_EQ(threads == 4, 0 < Document::LastParallelForTest().saved);
+		ASSERT_LE(10u, calls.size()) << threads;
+		int last = 0;
+		for (const Call& call : calls) {
+			EXPECT_EQ(ProgressPhase::Writing, call.phase);
+			EXPECT_GE(call.percent, last);
+			EXPECT_LE(call.percent, 100);
+			last = call.percent;
+		}
+		EXPECT_LE(90, last) << threads;
+		// 返回 false 也写完
+		options.progress = [](ProgressPhase, int) { return false; };
+		ASSERT_EQ(Result::Ok, doc->SaveAs(c.u16string(), options));
+		EXPECT_TRUE(bytes == ReadBytes(b)) << threads;
+		EXPECT_TRUE(bytes == ReadBytes(c)) << threads;
+	}
 	EXPECT_FALSE(doc->IsModified());
 }
 

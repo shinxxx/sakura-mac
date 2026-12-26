@@ -9,6 +9,7 @@
 #define SAKURA_CSEARCHAGENT_9FAD6EE9_3D33_4D9F_9E9D_CAA9BE284140_H_
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -43,6 +44,8 @@ public:
 	bool EqualsAt( const WCHAR* pText ) const;
 	//! 検索語の次の文字が c のときに進める幅(Sunday 法)
 	int GetSkip( WCHAR c ) const;
+	//! pText の nPos から後ろで、検索語と同じ文字の並びが始まる最初の位置(文字や単語の途中でもよい)。無ければ -1
+	int IndexOf( const WCHAR* pText, int nTextLen, int nPos ) const;
 
 private:
 	static constexpr int SKIP_MAP_SIZE = 0x200;	//!< 読み飛ばす幅の表の大きさ
@@ -150,6 +153,14 @@ public:
 	*/
 	std::optional<SLineMatch> FindIncludingWordAt( const WCHAR* pLine, int nLineLen, int nStart ) const;
 
+	/*!
+		単語単位のとき、nStart から後ろ(nStart を含む単語も)に、一致する単語があるかもしれないか
+
+		検索語の単語と同じ文字の並びを探すだけなので、行を単語に切り分けるよりずっと速い。
+		false なら、切り分けて比べるまでもなく、一致する単語は無い。
+	*/
+	bool MayHaveWord( const WCHAR* pLine, int nLineLen, int nStart ) const;
+
 	//! 一致の次に探し始める位置。長さ 0 の一致なら 1 文字進める
 	static int GetNextStart( const WCHAR* pLine, int nLineLen, const SLineMatch& match );
 
@@ -157,5 +168,6 @@ private:
 	const CSearchStringPattern* m_pPattern;
 	CBregexp* m_pRegexp;
 	std::vector<std::pair<const WCHAR*, CLogicInt> > m_searchWords;	//!< 単語単位で探すときの、検索語の単語
+	std::vector<std::unique_ptr<CSearchStringPattern> > m_wordPatterns;	//!< その単語を、ただの文字の並びとして探すためのもの(MayHaveWord())
 };
 #endif /* SAKURA_CSEARCHAGENT_9FAD6EE9_3D33_4D9F_9E9D_CAA9BE284140_H_ */

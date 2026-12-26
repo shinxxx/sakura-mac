@@ -44,9 +44,13 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <future>
 #include <map>
 #include <fstream>
+#include <mutex>
 #include <optional>
+#include <random>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -2147,6 +2151,117 @@ TEST_F(GrepProgressTest, ShowsFolderAfterSubFolder)
 	for (const auto& folder : progress.folders) {
 		EXPECT_THAT(folder.ends_with(u"GrepProgressTest.ShowsFolderAfterSubFolder"), IsTrue());
 	}
+}
+
+/*!
+	1.0.2：ファイルごとにスレッドを作り直さないで、使い回す。1 つのスレッドで順に検索したのと、結果も順番も同じ。
+	いろいろな文字コード・大きさのファイル、サブフォルダー、メインスレッドで検索する大きいファイルを、出力の形式を変えて比べる
+*/
+TEST_F(GrepProgressTest, SameResultOnOneThreadAndMany)
+{
+	std::mt19937 rng(20261226);
+	const auto pick = [&rng](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };
+	const Text pieces[] = { u"HIT", u"hit", u"HITS", u" ", u"none", u"日本語のテスト", u"テスト", u"\t", u"ｱｲｳ", u"漢字かな交じりの文章です。" };
+	const char16_t* const folders[] = { u"", u"sub1/", u"sub2/", u"sub2/deep/" };
+	for (int i = 0; i < 160; ++i) {
+		Text text;
+		for (int n = pick(i % 40 == 0 ? 3000 : 40); 0 < n; --n) {
+			for (int k = pick(5); 0 < k; --k) text += pieces[pick(static_cast<int>(std::size(pieces)))];
+			text += pick(4) ? u"\r\n" : u"\n";
+		}
+		std::string bytes;
+		switch (i % 8) {
+		case 0: bytes = Encode(text, CODE_SJIS); break;
+		case 1: bytes = Encode(text, CODE_EUC); break;
+		case 2: bytes = Encode(text, CODE_JIS); break;
+		case 3: bytes = std::string(Utf8Bom) + Encode(text, CODE_UTF8); break;
+		case 4: bytes = EncodeUtf16(text, false, true); break;
+		case 5: bytes = EncodeUtf16(text, true, true); break;
+		default: bytes = Encode(text, CODE_UTF8); break;
+		}
+		folder.AddFile(folders[pick(4)] + sakura::u16::from_utf8(std::format("f{:03}.txt", i)), bytes);
+	}
+
+	int nTotalHits = 0;
+	for (const auto opt : { u"X", u"XS", u"XSK", u"XSKP", u"XSKN", u"XSKL", u"XSKW", u"XSK2", u"XSK3", u"XSKF", u"XSKB", u"XSKBD", u"XSKH", u"XSKR" }) {
+		for (const ULONGLONG nMaxParallelFileSize : { ULONGLONG{ 64 * 1024 * 1024 }, ULONGLONG{ 3000 } }) {
+			CGrepAgent agent;	// 同じものを続けて使う
+			agent.m_nMaxParallelFileSize = nMaxParallelFileSize;
+			std::pair<DWORD, Text> results[3];
+			for (const int k : { 0, 1, 2 }) {
+				agent.m_nMaxGrepThreads = k == 0 ? 1 : k == 1 ? 8 : 3;
+				FakeGrepProgress progress;
+				FakeGrepOutput output;
+				TestResultView view;
+				results[k].first = agent.DoGrep(&view, ToGrepInfo(Options(u"HIT", u"*.txt", opt)), &progress, &output);
+				results[k].second = output.Text_();
+			}
+			EXPECT_THAT(results[1].first, Eq(results[0].first)) << U8(opt);
+			EXPECT_THAT(results[2].first, Eq(results[0].first)) << U8(opt);
+			EXPECT_TRUE(results[1].second == results[0].second) << U8(opt);
+			EXPECT_TRUE(results[2].second == results[0].second) << U8(opt);
+			nTotalHits += static_cast<int>(results[0].first);
+		}
+	}
+	EXPECT_LT(10000, nTotalHits);
+}
+
+//! 1.0.2：いくつかのスレッドで検索している途中のどこで中断しても、止まらずに終わり、「中断しました」を出す。続けてもう一度検索できる
+TEST_F(GrepProgressTest, CancelsOnManyThreads)
+{
+	for (int i = 0; i < 40; ++i) {
+		AddLinesFile(sakura::u16::from_utf8(std::format("f{:02}.txt", i)), 200);
+	}
+	CGrepAgent agent;
+	const auto run = [&](FakeGrepProgress& progress) {
+		FakeGrepOutput output;
+		TestResultView view;
+		const DWORD hits = agent.DoGrep(&view, ToGrepInfo(Options(u"HIT", u"*.txt", u"X")), &progress, &output);
+		return std::pair(hits, Contains(output.Text_(), LS(STR_GREP_SUSPENDED)));
+	};
+	for (int cancelAt = 1; cancelAt <= 41; cancelAt += 4) {
+		FakeGrepProgress progress(cancelAt);
+		const auto [hits, suspended] = run(progress);
+		EXPECT_THAT(suspended, IsTrue()) << cancelAt;
+		EXPECT_THAT(hits, ::testing::Lt(8000u)) << cancelAt;
+	}
+	FakeGrepProgress progress;
+	EXPECT_THAT(run(progress), Eq(std::pair(DWORD(8000), false)));
+}
+
+//! 1.0.2：スレッドは要るときに作り、空いていれば使い回す。渡した仕事は、待たずに消しても全部行う
+TEST(GrepThreads, ReusesThreads)
+{
+	std::atomic<int> nDone{ 0 };
+	std::mutex mutex;
+	std::set<std::thread::id> ids;
+	{
+		grep::CGrepThreads threads(4);
+		EXPECT_THAT(threads.GetThreadCount(), Eq(0u));
+		threads.WaitAll();	// 仕事がなければ、すぐ戻る
+		// 1 つずつ：いつも同じスレッド
+		for (int i = 0; i < 50; ++i) {
+			threads.Post([&] { std::scoped_lock lock(mutex); ids.insert(std::this_thread::get_id()); ++nDone; });
+			threads.WaitAll();
+			ASSERT_THAT(nDone, Eq(i + 1));
+		}
+		EXPECT_THAT(threads.GetThreadCount(), Eq(1u));
+		EXPECT_THAT(ids, ::testing::SizeIs(1));
+		// 同時に：上限まで作り、それより多くは作らない
+		std::promise<void> start;
+		const std::shared_future<void> started = start.get_future().share();
+		for (int i = 0; i < 200; ++i) {
+			threads.Post([&, started] { started.wait(); std::scoped_lock lock(mutex); ids.insert(std::this_thread::get_id()); ++nDone; });
+		}
+		EXPECT_THAT(threads.GetThreadCount(), Eq(4u));
+		start.set_value();
+		threads.WaitAll();
+		EXPECT_THAT(nDone, Eq(250));
+		EXPECT_THAT(threads.GetThreadCount(), Eq(4u));
+		EXPECT_THAT(ids, ::testing::SizeIs(::testing::Le(4u)));
+		for (int i = 0; i < 100; ++i) threads.Post([&] { ++nDone; });
+	}
+	EXPECT_THAT(nDone, Eq(350));
 }
 
 //! GrepSession: 中断すると「中断しました」を出し、cancelled になる（原版の「キャンセル」ボタン）

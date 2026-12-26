@@ -28,11 +28,15 @@
 #include "env/ShareDataTestSuite.hpp"
 
 #include <array>
+#include <atomic>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
+#include <vector>
 
 #include <sys/stat.h>
 
@@ -216,6 +220,44 @@ TEST_F(MacDocTest, HugeFileTruncatedWhileMapped)
 		::CloseHandle(m);
 		::CloseHandle(h);
 	}
+}
+
+// 1.0.2：1 MB 以内的文件读进普通的内存，更大的照旧映射：哪种大小内容都一样，放两次时第二次失败；几个线程同时做也一样（Grep）
+TEST_F(MacDocTest, MapsFilesOfEverySize)
+{
+	constexpr size_t kLimit = size_t{ 1 } << 20;
+	std::string all(3 * kLimit, '\0');
+	for (size_t i = 0; i < all.size(); ++i) all[i] = static_cast<char>(i * 2654435761u >> 13);
+	std::vector<std::pair<sakura::wstring, size_t>> files;
+	for (const size_t size : { size_t{ 1 }, size_t{ 4095 }, size_t{ 4096 }, size_t{ 4097 }, kLimit - 1, kLimit, kLimit + 1, 3 * kLimit }) {
+		files.emplace_back(W(Write("map-" + std::to_string(size) + ".bin", all.substr(0, size))), size);
+	}
+	std::atomic<int> nWrong{ 0 };
+	const auto check = [&](int nFirst) {
+		for (size_t k = 0; k < 40; ++k) {
+			const auto& [path, size] = files[(static_cast<size_t>(nFirst) + k) % files.size()];
+			HANDLE h = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+			HANDLE m = ::CreateFileMappingW(h, nullptr, PAGE_READONLY, 0, 0, nullptr);
+			const auto* p = static_cast<const char*>(::MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0));
+			if (!p || 0 != std::memcmp(p, all.data(), size) || ::IsMappedViewBroken(p) || !::UnmapViewOfFile(p)) ++nWrong;
+			if (nFirst < 0 && ::UnmapViewOfFile(p)) ++nWrong;	// （1 つのスレッドのときだけ。ほかのスレッドが同じ番地をもう使っているかもしれない）
+			// 途中から途中まで
+			if (4097 < size) {
+				const size_t length = size / 2 - 4096;
+				const auto* q = static_cast<const char*>(::MapViewOfFile(m, FILE_MAP_READ, 0, 65536 < size / 2 ? 65536 : 0, length));
+				if (!q || 0 != std::memcmp(q, all.data() + (65536 < size / 2 ? 65536 : 0), length) || !::UnmapViewOfFile(q)) ++nWrong;
+			}
+			::CloseHandle(m);
+			::CloseHandle(h);
+		}
+	};
+	check(-1);
+	EXPECT_EQ(0, nWrong);
+	{
+		std::vector<std::jthread> threads;
+		for (int t = 0; t < 8; ++t) threads.emplace_back(check, t);
+	}
+	EXPECT_EQ(0, nWrong);
 }
 
 TEST_F(MacDocTest, EmptyFileCannotBeMapped)

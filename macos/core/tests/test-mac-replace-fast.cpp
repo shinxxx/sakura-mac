@@ -668,6 +668,135 @@ TEST_F(MacReplaceFastTest, OneBigReplaceUsesBulkOnlyWhenWorthIt)
 	EXPECT_EQ(0, cpp->LastBulkReplaceCountForTest());
 }
 
+// 1.0.2：選んだ行のインデントを足す・消す、改行コードをそろえて保存する：1 行ずつ直すときと、レイアウトを最後に 1 回だけ作り直すときで、何も違わない
+TEST_F(MacReplaceFastTest, SameResultOnLineEdits)
+{
+	std::mt19937 rng(20261226);
+	const auto pick = [&rng](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };
+	const Text pieces[] = { u"\t", u"\t", u" ", u"  ", u"    ", u"        ", u"a", u"bc", u"、", u"日本", u"。", u"\U0001F600", u"\u200B", u"\u0301", u"葛\U000E0100",
+		u"\U000E0100", u"\xD83D", u"\xDE00", u"ｱ", u"(", u")", u"long word here", u",", u"/*", u"*/", u"//", u"\"", u"\u3000" };
+	const Text eols[] = { u"\r\n", u"\r\n", u"\n", u"\r", u"\n\n", u"" };
+	const auto file = (std::filesystem::temp_directory_path() / "sakura-line-edits-test.txt").string();
+	int nBulk = 0, nChanged = 0;
+	for (int i = 0; i < 500; ++i) {
+		const Variant& v = kVariants[pick(static_cast<int>(std::size(kVariants)))];
+		Apply(v);
+		const bool cpp = pick(4) == 0;
+		Text text;
+		for (int n = 1 + pick(i % 20 == 0 ? 1500 : 120); 0 < n; --n) {
+			for (int k = pick(6); 0 < k; --k) text += pieces[pick(static_cast<int>(std::size(pieces)))];
+			text += eols[pick(static_cast<int>(std::size(eols)))];
+		}
+		const int op = pick(7);
+		const bool all = pick(3) == 0;
+		const unsigned a = rng(), b = rng();
+		int nBulkCount = 0;
+		const auto run = [&](Document::ReplaceAllPath path) {
+			auto doc = Document::Create();
+			EXPECT_EQ(Result::Ok, doc->Replace(Range{ Position{}, doc->EndPosition() }, text));
+			if (cpp) EXPECT_TRUE(doc->ChangeTypeTemporarily(TypeIndexOfExtension(u"cpp")));
+			doc->SetWrap(v.wrap, v.columns);
+			for (std::int32_t k = 0; k < doc->LineCount(); k += 3) doc->SetBookmark(k, true);
+			const std::string before = Snapshot(*doc, Position{});
+			const unsigned nRows = static_cast<unsigned>(doc->LayoutLineCount()) + 1;
+			std::int32_t top = all ? 0 : static_cast<std::int32_t>(a % nRows), bottom = all ? static_cast<std::int32_t>(nRows) : static_cast<std::int32_t>(b % nRows);
+			if (bottom < top) std::swap(top, bottom);
+			Document::SetReplaceAllPathForTest(path);
+			std::string s;
+			switch (op) {
+			case 0: s = std::to_string(doc->UnindentLines(top, bottom, u'\t')); break;
+			case 1: s = std::to_string(doc->UnindentLines(top, bottom, u' ')); break;
+			case 2: s = std::to_string(doc->IndentLines(top, bottom, u"\t")); break;
+			case 3: s = std::to_string(doc->IndentLines(top, bottom, u"    ")); break;
+			case 4: s = std::to_string(doc->IndentLines(top, bottom, u"\u3000")); break;
+			default: {
+				SaveOptions options;
+				options.eol = static_cast<Eol>(1 + static_cast<int>(a % 6));
+				options.encoding = encoding::UTF16LE;
+				s = std::to_string(static_cast<int>(doc->SaveAs(Text(file.begin(), file.end()), options)));
+				break;
+			}
+			}
+			const std::string after = Snapshot(*doc, Position{});
+			nBulkCount = after == before ? 0 : doc->LastBulkReplaceCountForTest();
+			if (path == Document::ReplaceAllPath::Slow) nChanged += after == before ? 0 : 1;
+			s += "\n" + after;
+			Position caret;
+			if (doc->CanUndo()) EXPECT_EQ(Result::Ok, doc->Undo(&caret));
+			s += "\nundo\n" + Snapshot(*doc, caret);
+			if (doc->CanRedo()) EXPECT_EQ(Result::Ok, doc->Redo(&caret));
+			return s + "\nredo\n" + Snapshot(*doc, caret);
+		};
+		const std::string slow = run(Document::ReplaceAllPath::Slow);
+		EXPECT_EQ(0, nBulkCount);
+		const std::string fast = run(Document::ReplaceAllPath::Fast);
+		if (0 < nBulkCount) ++nBulk;
+		ASSERT_EQ(slow, fast) << i << " " << v.name << " op " << op << " cpp " << cpp << "\ntext: " << ShowOneLine(text);
+		ASSERT_EQ(slow, run(Document::ReplaceAllPath::Auto)) << i << " " << v.name << " op " << op << " cpp " << cpp << " (auto)\ntext: " << ShowOneLine(text);
+	}
+	std::filesystem::remove(file);
+	EXPECT_LT(300, nChanged);
+	EXPECT_LT(200, nBulk);
+	std::printf("changed %d, bulk %d\n", nChanged, nBulk);
+}
+
+// 1.0.2：行ごとの編集は、直す行が多いときだけ、レイアウトを最後に 1 回作り直す
+TEST_F(MacReplaceFastTest, LineEditsSkipTheLayoutOnlyWhenWorthIt)
+{
+	Apply(kVariants[0]);
+	const Text text = ManyLines(1100, false);
+	const auto file = (std::filesystem::temp_directory_path() / "sakura-line-edits-test.txt").string();
+	auto doc = Make(kVariants[0], text);
+	const std::int32_t nLines = doc->LineCount();
+	ASSERT_EQ(1101, nLines);
+	EXPECT_EQ(nLines, doc->IndentLines(0, nLines, u"\t"));
+	EXPECT_EQ(nLines, doc->LastBulkReplaceCountForTest());
+	EXPECT_EQ(nLines, doc->UnindentLines(0, nLines, u'\t'));
+	EXPECT_EQ(nLines, doc->LastBulkReplaceCountForTest());
+	EXPECT_EQ(text, doc->GetText());
+	// 改行コードをそろえて保存：CRLF でない行（7 行に 2 つ）だけ直す
+	SaveOptions options;
+	options.eol = Eol::CRLF;
+	ASSERT_EQ(Result::Ok, doc->SaveAs(Text(file.begin(), file.end()), options));
+	EXPECT_EQ(157 + 157, doc->LastBulkReplaceCountForTest());
+	std::filesystem::remove(file);
+
+	const auto count = [&](std::int32_t bottom, const Text& indent) {
+		auto fresh = Make(kVariants[0], text);
+		fresh->IndentLines(0, bottom, indent);
+		EXPECT_NE(text, fresh->GetText());
+		return fresh->LastBulkReplaceCountForTest();
+	};
+	EXPECT_EQ(0, count(40, u"\t"));			// 少ない
+	EXPECT_EQ(0, count(100, u"\t"));		// 文書の行の 10 分の 1 より少ない
+	EXPECT_EQ(200, count(200, u"\t"));
+}
+
+// 1.0.2：TAB の直後に異体字セレクタがある行の改行を直しても壊れない
+// （前は、レイアウト位置を通した改行の終わりが改行の始めより前に戻って、長さが負の範囲を消し、メモリーを壊していた）
+TEST_F(MacReplaceFastTest, EolOfLineWithTabAndVariationSelector)
+{
+	const auto file = (std::filesystem::temp_directory_path() / "sakura-line-edits-test.txt").string();
+	const Text line = u"\t\U000E0100//";
+	const Text before = line + u"\r\n" + line + u"\r" + line + u"\r\nnext";
+	for (const Variant& v : kVariants) {
+		Apply(v);
+		for (const auto path : { Document::ReplaceAllPath::Slow, Document::ReplaceAllPath::Fast, Document::ReplaceAllPath::Auto }) {
+			const auto doc = Make(v, before);
+			Document::SetReplaceAllPathForTest(path);
+			SaveOptions options;
+			options.eol = Eol::LF;
+			options.encoding = encoding::UTF8;
+			ASSERT_EQ(Result::Ok, doc->SaveAs(Text(file.begin(), file.end()), options));
+			EXPECT_EQ(line + u"\n" + line + u"\n" + line + u"\nnext", doc->GetText()) << v.name;
+			EXPECT_EQ(4, doc->LineCount()) << v.name;
+			ASSERT_EQ(Result::Ok, doc->Undo());
+			EXPECT_EQ(before, doc->GetText()) << v.name;
+		}
+	}
+	std::filesystem::remove(file);
+}
+
 // 1.0.2：行は少なくても長い行がある文書：短い行だけ直した編集の取り消しで、全体のレイアウトを作り直さない
 TEST_F(MacReplaceFastTest, LongLinesKeepTheLocalLayout)
 {

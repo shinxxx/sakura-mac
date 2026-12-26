@@ -766,6 +766,10 @@ NS_SWIFT_NAME(EditorCore)
 + (BOOL)setCommonSettings:(NSDictionary<NSString *, NSString *> *)values section:(NSString *)section NS_SWIFT_NAME(setCommonSettings(_:section:));
 //! 第 81 步：共通設定・タイプ別設定を setCommonSetting(s) で変えるたび（と起動・終了）に増える数（App 側のキャッシュが古いかどうかを見る）
 @property (class, readonly) NSInteger commonSettingsGeneration;
+//! 1.0.2：文字の幅を Core Text で測った回数（単体テスト用：測らなくてよい字・同じ幅の字を測っていないか）
+@property (class, readonly) NSInteger measuredTextCount;
+//! 1.0.2：時間のかかる処理（開く・保存・折り返し等）の進捗を知らせる間隔（ミリ秒。ふだんは 16）。単体テストが、短い処理の途中でも知らせるように変える
++ (void)setProgressIntervalForTesting:(NSInteger)milliseconds NS_SWIFT_NAME(setProgressIntervalForTesting(_:));
 //! 现在的设置写进 sakura.ini。导入设置以后、重新启动之前不写，返回 NO
 + (BOOL)saveSettings;
 /*!
@@ -1996,6 +2000,8 @@ NS_SWIFT_NAME(EditorDocument)
 @property (readonly) ECEditSettings editSettings;
 //! 复制普通选择范围的文字（GetSelectedData）
 - (NSString *)copyTextInRange:(ECRange)range NS_SWIFT_NAME(copyText(in:));
+//! 上面的文字写成 UTF-8 有没有 limit 字节以上。不取出文字；离 limit 还远时不数，返回 NO。返回 YES 时一定有这么多（不会多算）
+- (BOOL)copyTextInRange:(ECRange)range reaches:(NSInteger)limit NS_SWIFT_NAME(copyText(in:reaches:));
 //! 复制矩形范围的文字：每行后面加 CRLF
 - (NSString *)boxText:(ECBoxRange)box NS_SWIFT_NAME(boxText(_:));
 //! 没有选择时复制的排版行（CopyCurLine）

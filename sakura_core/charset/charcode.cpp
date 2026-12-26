@@ -12,6 +12,7 @@
 #if defined(_WIN32)
 #include "env/DLLSHAREDATA.h"
 #else
+#include "charset/codechecker.h"
 #include "util/design_template.h"
 #include "sakura_platform_hooks.h"	// Mac 版：文字幅は登録された測定関数（Core Text）で測る
 #endif
@@ -179,10 +180,7 @@ void CCharWidthCache::Init(const LOGFONT &lf, const LOGFONT &lfFull, HDC /* hdcO
 	m_bMultiFont = &lf != &lfFull && 0 != memcmp(&lf, &lfFull, sizeof(lf));
 
 	WCODE::s_MultiFont = m_bMultiFont;
-	{
-		std::lock_guard lock(m_mtx);
-		m_surrogateWidths.clear();
-	}
+	ClearPairWidths();
 
 	// -- -- 半角基準（Windows 版と同じ計算） -- -- //
 	const std::array<const LOGFONT*, 2> fonts = { &m_lf, &m_lfFull };
@@ -210,14 +208,20 @@ void CCharWidthCache::Clear()
 	if (!m_pCache) return;
 
 	// キャッシュのクリア
-	{
-		std::lock_guard lock(m_mtx);
-		m_surrogateWidths.clear();
-	}
+	ClearPairWidths();
 	m_pCache->m_lfFaceName1 = m_lf.lfFaceName;
 	m_pCache->m_lfFaceName2 = m_bMultiFont ? m_lfFull.lfFaceName : LTEXT("");
 	m_pCache->m_nCharPxWidthCache.fill(0);
 	m_pCache->m_nCharWidthCacheTest = 0x12345678;
+}
+
+//! 覚えたサロゲートペアの幅を消す
+void CCharWidthCache::ClearPairWidths()
+{
+	std::lock_guard lock(m_mtx);
+	for (const auto& block : m_pairBlockHolders) {
+		for (auto& width : block->widths) width.store(0, std::memory_order_relaxed);
+	}
 }
 
 #endif
@@ -314,13 +318,32 @@ int CCharWidthCache::CalcPxWidthByFont2(const WCHAR* pc2) const
 #else
 int CCharWidthCache::CalcPxWidthByFont2(const WCHAR* pc2) const
 {
-	std::lock_guard lock(m_mtx);
-	const auto [it, inserted] = m_surrogateWidths.try_emplace(uint32_t(uint16_t(pc2[0])) << 16 | uint16_t(pc2[1]), 0);
-	if (inserted) {
-		// サロゲートは全角フォント
-		it->second = t_max<int>(1, sakura::platform::MeasureTextWidth(m_bMultiFont ? m_lfFull : m_lf, pc2, 2));
+	// サロゲートは全角フォント。m_mtx の中で呼ぶ
+	const auto measure = [this, pc2] {
+		return t_max<int>(1, sakura::platform::MeasureTextWidth(m_bMultiFont ? m_lfFull : m_lf, pc2, 2));
+	};
+	if (!IsUtf16SurrogHi(pc2[0]) || !IsUtf16SurrogLow(pc2[1])) {
+		std::lock_guard lock(m_mtx);
+		return measure();	// ペアになっていない（呼ぶ側はペアのときだけ呼ぶ）
 	}
-	return it->second;
+	const size_t nIndex = (static_cast<size_t>(pc2[0]) & 0x3FF) << 10 | (static_cast<size_t>(pc2[1]) & 0x3FF);	// U+10000 からの番号
+	auto& slot = m_pairBlocks[nIndex / PAIR_BLOCK_SIZE];
+	SPairWidthBlock* pBlock = slot.load(std::memory_order_acquire);
+	if (pBlock) {
+		if (const short nWidth = pBlock->widths[nIndex % PAIR_BLOCK_SIZE].load(std::memory_order_relaxed)) return nWidth;
+	}
+
+	std::lock_guard lock(m_mtx);
+	pBlock = slot.load(std::memory_order_relaxed);
+	if (!pBlock) {
+		pBlock = m_pairBlockHolders.emplace_back(std::make_unique<SPairWidthBlock>()).get();
+		slot.store(pBlock, std::memory_order_release);
+	}
+	auto& width = pBlock->widths[nIndex % PAIR_BLOCK_SIZE];
+	if (const short nWidth = width.load(std::memory_order_relaxed)) return nWidth;	// 待っている間に、ほかのスレッドが測った
+	const int nWidth = measure();
+	width.store(static_cast<short>(nWidth), std::memory_order_relaxed);
+	return nWidth;
 }
 #endif
 

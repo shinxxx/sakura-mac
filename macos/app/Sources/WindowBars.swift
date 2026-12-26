@@ -355,8 +355,15 @@ extension EditorWindowController {
         }
     }
 
+    /// 見えない間（.hidden）にためておいた更新をする。窓口を出す直前（EditorWindow）：出した後の知らせ（didChangeOcclusionState）を
+    /// 待つと、前のタブが一瞬見える
+    func updateBarsIfNeeded() {
+        if barsNeedUpdate { updateWindowBars() }
+    }
+
     /// 中身を新しくする（行・桁、ボタンの状態、タブ）
     func updateWindowBars() {
+        Self.barUpdateCount += 1
         barsNeedUpdate = false
         barsStale = false
         if let statusBar {

@@ -914,10 +914,14 @@ std::vector<Text> Document::HokanCandidates(const Text& key, const Position& car
 		const size_t nMaxKouho = 1024;
 		const int nLines = d.lines.GetLineCount();
 		const bool bKeyStartWithMark = wcschr(LTEXT("$@#\\"), pszKey[0]) != nullptr;
+		// 1.0.2：キーと同じ文字の並びがない行からは、候補は出ない。単語に切り分けるより、先にそれを探すほうがずっと速い
+		CSearchStringPattern keyPattern;
+		if (0 < nKeyLen) keyPattern.SetPattern(nullptr, pszKey, key.size(), SSearchOption(false, !bHokanLoHiCase, false), nullptr);
 		bool full = false;
 		for (CLogicInt i(0); i < nLines && !full; i++) {
 			int nLineLen = 0;
 			const WCHAR* pszLine = d.lines.GetLineStrWithoutEOL(i, nLineLen);
+			if (0 < nKeyLen && keyPattern.IndexOf(pszLine, nLineLen, 0) < 0) continue;
 			int nCharSize = 1;
 			for (int j = 0; j < nLineLen; j += nCharSize) {
 				nCharSize = CNativeW::GetSizeOfChar(pszLine, nLineLen, j);

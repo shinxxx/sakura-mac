@@ -13,8 +13,9 @@
 #include <array>
 #include <mutex>
 #if !defined(_WIN32)
-#include <cstdint>
-#include <unordered_map>
+#include <atomic>
+#include <memory>
+#include <vector>
 #endif
 #include "cxx/ResourceHolder.hpp"
 #include "parse/CWordParse.h"
@@ -273,8 +274,15 @@ private:
 	// Mac 版：文字幅は Core Text で測る（第 26・27 步で実装）
 	LOGFONT m_lf{};
 	LOGFONT m_lfFull{};
-	// Mac 版 1.0.2：サロゲートペアの幅も覚えておく（Core Text で測ると 1 文字数 µs かかる）。m_mtx で守る
-	mutable std::unordered_map<uint32_t, int> m_surrogateWidths{};
+	// Mac 版 1.0.2：サロゲートペアの幅も覚えておく（Core Text で測ると 1 文字数 µs かかる）。
+	// 折り返しの計算は、いくつかのスレッドが 1 文字ごとに読むので、覚えた幅はロックせずに読む（作る・測る・消すのは m_mtx の中）
+	static constexpr size_t PAIR_BLOCK_SIZE = 0x100;
+	struct SPairWidthBlock {
+		std::array<std::atomic<short>, PAIR_BLOCK_SIZE> widths{};	//!< 0：まだ測っていない
+	};
+	mutable std::array<std::atomic<SPairWidthBlock*>, 0x100000 / PAIR_BLOCK_SIZE> m_pairBlocks{};	//!< U+10000 から 256 文字ずつ（使う所だけ作る）
+	mutable std::vector<std::unique_ptr<SPairWidthBlock>> m_pairBlockHolders{};	//!< 作ったもの。キャッシュを消しても、読んでいるスレッドのために残す
+	void ClearPairWidths();
 #endif
 	bool m_bMultiFont = false;
 	SIZE m_han_size{};
