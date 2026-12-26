@@ -130,7 +130,7 @@ void* ReadIntoHeap(int fd, size_t length, off_t offset)
 		const ssize_t n = ::pread(fd, p + done, length - done, offset + static_cast<off_t>(done));
 		if (n > 0) { done += static_cast<size_t>(n); continue; }
 		if (n < 0 && errno == EINTR) continue;
-		const int error = n < 0 ? errno : EIO;
+		const int error = n < 0 ? errno : EIO;	// 0：读的途中文件变短了
 		std::free(p);
 		errno = error;
 		return MAP_FAILED;
@@ -357,7 +357,7 @@ LPVOID MapViewOfFile(HANDLE hFileMappingObject, DWORD dwDesiredAccess, DWORD dwF
 		: MapGuarded(m->fd, length, static_cast<off_t>(offset));
 	if (p == MAP_FAILED) { SetLastError(ErrnoToWin32(errno)); return nullptr; }
 	std::lock_guard lock(g_viewMutex);
-	Views()[p] = heap ? 0 : length;
+	Views()[p] = heap ? 0 : length;	// 0：free で放す
 	return p;
 }
 

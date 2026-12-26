@@ -899,24 +899,6 @@ Text Document::LeftWord(const Position& caret) const
 	return Text(cmemWordLeft.GetStringPtr(), cmemWordLeft.GetStringLength());
 }
 
-/*!
-	行のどこかにキーの文字の並びがあるか。単語の区切りは見ない：なければ、この行から補完の候補は出ない。
-	ほとんどの行はこれで飛ばせる（単語に切り分けるのは、文字の並びを探すよりずっと時間がかかる）
-*/
-static bool LineHasKey(const WCHAR* pLine, int nLineLen, const WCHAR* pszKey, int nKeyLen, bool bLoHiCase)
-{
-	const WCHAR c = pszKey[0];
-	const bool bAscii = c < 0x80;
-	const WCHAR lower = bAscii && 'A' <= c && c <= 'Z' ? WCHAR(c + 0x20) : c;
-	const WCHAR upper = bAscii && 'a' <= c && c <= 'z' ? WCHAR(c - 0x20) : c;
-	for (int i = 0; i + nKeyLen <= nLineLen; ++i) {
-		// 1 文字目で絞る（大文字小文字を区別しない非 ASCII は wmemicmp に任せる）
-		if (!bLoHiCase ? pLine[i] != c : (bAscii && pLine[i] < 0x80 && pLine[i] != lower && pLine[i] != upper)) continue;
-		if (0 == (bLoHiCase ? wmemicmp(pszKey, &pLine[i], nKeyLen) : wmemcmp(pszKey, &pLine[i], nKeyLen))) return true;
-	}
-	return false;
-}
-
 std::vector<Text> Document::HokanCandidates(const Text& key, const Position& caret) const
 {
 	const auto& d = *m_impl;
@@ -932,11 +914,14 @@ std::vector<Text> Document::HokanCandidates(const Text& key, const Position& car
 		const size_t nMaxKouho = 1024;
 		const int nLines = d.lines.GetLineCount();
 		const bool bKeyStartWithMark = wcschr(LTEXT("$@#\\"), pszKey[0]) != nullptr;
+		// 1.0.2：キーと同じ文字の並びがない行からは、候補は出ない。単語に切り分けるより、先にそれを探すほうがずっと速い
+		CSearchStringPattern keyPattern;
+		if (0 < nKeyLen) keyPattern.SetPattern(nullptr, pszKey, key.size(), SSearchOption(false, !bHokanLoHiCase, false), nullptr);
 		bool full = false;
 		for (CLogicInt i(0); i < nLines && !full; i++) {
 			int nLineLen = 0;
 			const WCHAR* pszLine = d.lines.GetLineStrWithoutEOL(i, nLineLen);
-			if (0 < nKeyLen && !LineHasKey(pszLine, nLineLen, pszKey, nKeyLen, bHokanLoHiCase)) continue;
+			if (0 < nKeyLen && keyPattern.IndexOf(pszLine, nLineLen, 0) < 0) continue;
 			int nCharSize = 1;
 			for (int j = 0; j < nLineLen; j += nCharSize) {
 				nCharSize = CNativeW::GetSizeOfChar(pszLine, nLineLen, j);

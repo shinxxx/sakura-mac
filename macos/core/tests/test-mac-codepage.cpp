@@ -15,9 +15,11 @@
 #include "mem/CNativeW.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -488,6 +490,50 @@ EConvertResult UniToCp(int cp, sakura::wstring_view text, std::string& out)
 }
 
 } // namespace
+
+// 1.0.2：いくつかのスレッドが、別々のコードページを切り替えながら同時に変換しても、1 つのスレッドのときと同じ
+TEST(MacCodePage, ConvertsOnSeveralThreads)
+{
+	struct Sample {
+		UINT cp;
+		std::string bytes;
+		sakura::wstring wide;
+		std::string back;
+	};
+	std::vector<Sample> samples;
+	for (const UINT cp : { 437u, 850u, 874u, 932u, 936u, 949u, 950u, 1250u, 1251u, 1252u, 1253u, 1361u, 20932u, 28591u, 54936u }) {
+		std::string bytes;
+		for (int hi = 0x81; hi <= 0xFE; hi += 3) {
+			for (int lo = 0x40; lo <= 0xFE; lo += 5) {
+				bytes += static_cast<char>(hi);
+				bytes += static_cast<char>(lo);
+				bytes += 'a';
+			}
+		}
+		const sakura::wstring wide = ToWide(cp, bytes);
+		ASSERT_LT(1000u, wide.size()) << cp;
+		samples.push_back(Sample{ cp, bytes, wide, ToMulti(cp, wide) });
+	}
+	std::atomic<int> nWrong{ 0 };
+	{
+		std::vector<std::jthread> threads;
+		for (int t = 0; t < 8; ++t) {
+			threads.emplace_back([&, t] {
+				for (int i = 0; i < 3000; ++i) {
+					const Sample& s = samples[static_cast<size_t>(i * (t + 1) + t) % samples.size()];
+					const size_t at = static_cast<size_t>(i) * 30 % (s.bytes.size() - 30);	// 3 バイトの倍数：文字の途中から始めない
+					WCHAR wide[64];
+					const int n = MultiByteToWideChar(s.cp, 0, s.bytes.data() + at, 30, wide, 64);
+					char back[256];
+					const int m = 0 < n ? WideCharToMultiByte(s.cp, 0, wide, n, back, 256, nullptr, nullptr) : 0;
+					if (n <= 0 || m <= 0 || s.wide.find(sakura::wstring_view(wide, static_cast<size_t>(n))) == sakura::wstring::npos
+						|| s.back.find(std::string_view(back, static_cast<size_t>(m))) == std::string::npos) ++nWrong;
+				}
+			});
+		}
+	}
+	EXPECT_EQ(0, nWrong);
+}
 
 TEST(MacCodePage, CCodePageClass)
 {

@@ -998,9 +998,9 @@ std::int32_t Document::IndentLines(std::int32_t top, std::int32_t bottom, const 
 	auto& d = *m_impl;
 	const SuppressUndoCaret suppressUndoCaret(d);
 	if (text.empty()) return bottom;
-	{
-		// 1.0.2：直す行が多いとき（すべて選択してインデント等）は、直す位置を先に全部調べて、レイアウトは最後に 1 回だけ作り直す。
-		// 直す行・戻り値・取り消しの単位は、下の 1 行ずつのときと同じ。位置を確かめられない行があれば、1 行ずつ
+	// 1.0.2：対象の行が多いとき：位置を先に全部調べて、行のデータだけ書き換え、レイアウトは最後に 1 回作り直す
+	// （対象は多くても bottom - top 行なので、それで足りなければ調べない）
+	if (d.WantsBulkForLineEdits(bottom - top)) {
 		std::vector<CLogicPoint> targets;
 		bool bKnown = true;
 		const CLayout* p = d.layout.SearchLineByLayoutY(CLayoutInt(top));
@@ -1010,11 +1010,11 @@ std::int32_t Document::IndentLines(std::int32_t top, std::int32_t bottom, const 
 			if (!d.LayoutRoundTrip(CLogicPoint(CLogicInt(0), p->GetLogicLineNo()), &pt)) { bKnown = false; break; }
 			targets.push_back(pt);
 		}
-		if (bKnown && d.WantsBulkForIndent(static_cast<int>(targets.size()))) {
+		if (bKnown && d.WantsBulkForLineEdits(static_cast<int>(targets.size()))) {
 			const int nRows = static_cast<int>(d.layout.GetLineCount());
 			BeginEdit();
 			{
-				const typename Impl::BulkScope scope(d, true);
+				const Impl::BulkScope scope(d, true);
 				for (const CLogicPoint& pt : targets) {
 					d.ReplaceWithUndo(CLogicRange(pt, pt), text.data(), static_cast<int>(text.size()));
 				}
@@ -1046,8 +1046,8 @@ std::int32_t Document::UnindentLines(std::int32_t top, std::int32_t bottom, char
 	// Command_UNINDENT の通常選択
 	auto& d = *m_impl;
 	const WCHAR wcChar = static_cast<WCHAR>(ch);
-	{
-		// 1.0.2：直す行が多いときは、削る範囲を先に全部調べて、レイアウトは最後に 1 回だけ作り直す（IndentLines と同じ）
+	// 1.0.2：対象の行が多いとき：消す範囲を先に全部調べて、行のデータだけ書き換え、レイアウトは最後に 1 回作り直す（IndentLines と同じ）
+	if (d.WantsBulkForLineEdits(bottom - top)) {
 		std::vector<CLogicRange> targets;
 		const int nTabSpaces = static_cast<int>(d.layout.GetTabSpaceKetas());
 		const CLayout* p = d.layout.SearchLineByLayoutY(CLayoutInt(top));
@@ -1061,15 +1061,15 @@ std::int32_t Document::UnindentLines(std::int32_t top, std::int32_t bottom, char
 			} else if (WCODE::TAB == wcChar) {
 				while (nDel < nLen && nDel < nTabSpaces && pLine[nDel] == WCODE::SPACE) nDel++;
 			}
-			if (0 == nDel) continue;	// 削るものがない行
+			if (0 == nDel) continue;
 			const CLogicInt nLine = p->GetLogicLineNo();
 			targets.push_back(CLogicRange(CLogicPoint(CLogicInt(0), nLine), CLogicPoint(CLogicInt(nDel), nLine)));
 		}
-		if (d.WantsBulkForIndent(static_cast<int>(targets.size()))) {
+		if (d.WantsBulkForLineEdits(static_cast<int>(targets.size()))) {
 			const int nRows = static_cast<int>(d.layout.GetLineCount());
 			BeginEdit();
 			{
-				const typename Impl::BulkScope scope(d, true);
+				const Impl::BulkScope scope(d, true);
 				for (const CLogicRange& range : targets) d.ReplaceWithUndo(range, nullptr, 0);
 			}
 			EndEdit();

@@ -1242,8 +1242,8 @@ DWORD CGrepAgent::DoGrep(
 	cGrepExceptAbsFolders.Enumerates(LTEXT(""), cGrepEnumKeys.m_vecExceptAbsFolderKeys, cGrepEnumOptions);
 
 	// 文字コードの自動判別に使う uchardet.dll を、Grep の間はメインスレッドでも読み込んでおく。
-	// ワーカーのスレッドはファイルごとに作られ、終わるときに DLL を解放するので、
-	// メインスレッドが持っていないと、ファイルごとに DLL が外れては読み込み直すことになる
+	// ワーカーのスレッドは、終わるときに DLL を解放するので、
+	// メインスレッドが持っていないと、DLL が外れては読み込み直すことになる
 	CUchardet cUchardet;
 	cUchardet.InitDll();
 
@@ -1251,6 +1251,12 @@ DWORD CGrepAgent::DoGrep(
 	const auto vWorkerRegexpHolders = grep::CreateWorkerRegexps( pattern, gi, nullptr != hWndTarget, m_nMaxGrepThreads );
 	std::vector<CBregexp*> vWorkerRegexps;
 	std::ranges::transform( vWorkerRegexpHolders, std::back_inserter( vWorkerRegexps ), []( const auto& pRegexp ){ return pRegexp.get(); } );
+	// ワーカーのスレッドも、DoGrep() の間、使い回す(要るときに作り、抜けるときに終わる)
+	m_pThreads = std::make_unique<grep::CGrepThreads>( vWorkerRegexps.size() );
+	struct SReleaseThreads {
+		std::unique_ptr<grep::CGrepThreads>& pThreads;
+		~SReleaseThreads(){ pThreads.reset(); }
+	} const releaseThreads{ m_pThreads };
 
 	// 検索の条件と列挙の条件(全ファイル・全フォルダーで共通)
 	const SGrepSearchCond cond{ gi.cmGrepKey.GetStringPtr(), cmemReplace, gi.sGrepSearchOption, sGrepOption, pattern, vWorkerRegexps };
@@ -1553,14 +1559,10 @@ int CGrepAgent::DoGrepFilesParallel(
 	// 結果を受け取っていないワーカーは、ワーカーの数の 4 倍まで(先に終わったファイルの結果をためすぎない)
 	constexpr size_t PENDING_PER_WORKER = 4;
 
-	// 中断のフラグはワーカーより長く残す。抜けるときは、フラグを立ててからワーカーの終わりを待つ(ワーカーを消すときに待つ)
+	// 中断のフラグとワーカーの列は、ワーカーに渡した仕事より長く残す。
+	// 抜けるときは、フラグを立ててから(cancelOnExit)、渡した仕事が全部終わるのを待つ(waitOnExit)
 	std::atomic			bCancel{ false };
 	SGrepWorkerQueue	queue;
-	// Mac 版 1.0.2：スレッドは Grep の終わりまで使い回す。ファイルの数だけ作ると、小さいファイルが何万個もあるときに、作る時間のほうが長くなる
-	if( !m_pThreads ){
-		m_pThreads = std::make_unique<grep::CGrepThreads>( cond.workerRegexps.size() );
-	}
-	// 抜けるときに、渡した仕事が全部終わるのを待つ(この関数の queue・bCancel を使っているので)
 	struct SWaitOnExit {
 		grep::CGrepThreads& threads;
 		~SWaitOnExit(){ threads.WaitAll(); }
@@ -1648,7 +1650,7 @@ bool CGrepAgent::LaunchGrepFile(
 	const WCHAR* const pszBasePath = folder.pszBasePath;
 	const WCHAR* const pszFolder = folder.pszFolder;
 	const size_t nBasePathLen = sakura::wstring_view( pszBasePath ).size();
-	std::packaged_task<SGrepFileResult()> task( [this, &cond, pRegexp, &bCancel, &target, currentFile = std::move( currentFile ), pszBasePath, pszFolder, nBasePathLen]{
+	const auto pTask = std::make_shared<std::packaged_task<SGrepFileResult()>>( [this, &cond, pRegexp, &bCancel, &target, currentFile = std::move( currentFile ), pszBasePath, pszFolder, nBasePathLen]{
 		const WCHAR* pszRelPath = (cond.sGrepOption.bGrepSeparateFolder ? target.strFileName.c_str() : currentFile.c_str() + nBasePathLen + 1);
 		SGrepFileResult result;
 		grep::CGrepWorkerProgress progress( bCancel );
@@ -1660,14 +1662,14 @@ bool CGrepAgent::LaunchGrepFile(
 		return result;
 	} );
 	SGrepFileWorker& worker = queue.workers.emplace_back();
-	worker.result = task.get_future();
+	worker.result = pTask->get_future();
 	worker.nRegexp = nRegexp;
 	try{
 		// 結果ができてから知らせる(知らせを受けたメインスレッドが、結果を見て次のファイルを渡せるように)
-		m_pThreads->Post( std::packaged_task<void()>( [fileTask = std::move( task ), &done = queue.done]() mutable {
-			fileTask();
+		m_pThreads->Post( [pTask, &done = queue.done]{
+			(*pTask)();
 			done.Notify();
-		} ) );
+		} );
 	}catch( const std::system_error& ){
 		queue.workers.pop_back();
 		return false;

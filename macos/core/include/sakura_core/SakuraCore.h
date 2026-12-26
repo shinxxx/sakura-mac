@@ -2575,6 +2575,22 @@ public:
 	//! 最後の ReplaceAll でレイアウトを直さずに置き換えた回数（テスト用）
 	static std::int32_t LastReplaceAllFastCountForTest();
 	/*!
+		1.0.2（テスト用）：ファイルを開く・保存・保存できない文字の検査を、いくつかのスレッドに分ける決まり。
+		分けても分けなくても、結果は同じ。App は変えない（大きいものだけを、CPU のコアの数に分ける）。
+		@param threads	スレッドの数（0：CPU のコアの数、1：分けない）
+		@param minSize	この大きさ（開くとき：バイト、ほか：行）から分ける（負：ふだんの値）
+	*/
+	static void SetParallelForTest(std::int32_t threads, std::int64_t minSize);
+	//! 1.0.2（テスト用）：最後に開いた・保存した・検査したとき、いくつに分けたか（分けなかったら 0）
+	struct ParallelCounts {
+		std::int32_t opened = 0;
+		std::int32_t saved = 0;
+		std::int32_t checked = 0;
+	};
+	static ParallelCounts LastParallelForTest();
+	//! 1.0.2（テスト用）：ファイルを読む・書くときの進み具合を、何ミリ秒ごとに知らせるか（ふだんは 16。0：毎回）
+	static void SetProgressIntervalForTest(std::int32_t ms);
+	/*!
 		テスト用：レイアウトの全部の行（論理行・位置・長さ・字下げ・改行・行頭の色分けの状態・幅）と
 		テキストの最大幅を文字列にする
 	*/

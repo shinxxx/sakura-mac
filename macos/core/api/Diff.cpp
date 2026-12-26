@@ -148,7 +148,7 @@ void ShiftRuns(const std::vector<int>& line, std::vector<char>& changed, const s
 {
 	const int n = static_cast<int>(line.size());
 	int i = 0;
-	int k = 0;	// start より前の一致行の数（塊ごとに先頭から数え直すと、変更の多い大きいファイルで行数の 2 乗の時間がかかる）
+	int k = 0;	// i（塊の処理中は start）より前の一致行の数（塊ごとに先頭から数え直すと、行数の 2 乗の時間がかかる）
 	while (i < n) {
 		if (!changed[i]) { ++i; ++k; continue; }
 		int start = i;

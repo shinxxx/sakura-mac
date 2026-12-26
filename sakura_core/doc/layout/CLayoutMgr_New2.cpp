@@ -57,11 +57,19 @@ void CLayoutMgr::ReplaceData_CLayoutMgr(
 	LayoutToLogic( pArg->sDelRange.GetTo(), &ptTo );
 #if !defined(_WIN32)
 	// Mac 版：文字の途中（正字と異体字セレクタの間）と、行頭に単独である異体字セレクタの前は、レイアウト位置を通すとその後ろへ動く。
-	// 動いた位置で置換すると、取り消しのときにセレクタまで消えるので、行の文字の範囲ではもとの論理位置を使う
+	// 動いた位置で置換すると、取り消しのときにセレクタまで消えるので、行の文字の範囲ではもとの論理位置を使う。
+	// 改行の途中・改行の後ろは、改行の始めの次になる（CRLF の後ろは CR と LF の間）。TAB の直後に異体字セレクタがある行では、
+	// 行の幅の数え方が食い違って、改行より前に戻ることがある（始めが終わりより後ろになり、壊れた範囲を消してしまう）
 	if( pArg->pLogicRange ){
 		const auto exact = [this]( const CLogicPoint& ptLogic, CLogicPoint* pt ){
 			const CDocLine* pDocLine = m_pcDocLineMgr->GetLine( ptLogic.GetY2() );
-			if( pDocLine && ptLogic.GetX2() <= pDocLine->GetLengthWithoutEOL() ) *pt = ptLogic;
+			if( !pDocLine ) return;
+			const CLogicInt nTextLen = pDocLine->GetLengthWithoutEOL();
+			if( ptLogic.GetX2() <= nTextLen ){
+				*pt = ptLogic;
+			}else if( pt->GetY2() < ptLogic.GetY2() || ( pt->GetY2() == ptLogic.GetY2() && pt->GetX2() <= nTextLen ) ){
+				pt->Set( nTextLen + CLogicInt(1), ptLogic.GetY2() );
+			}
 		};
 		exact( pArg->pLogicRange->GetFrom(), &ptFrom );
 		exact( pArg->pLogicRange->GetTo(), &ptTo );
