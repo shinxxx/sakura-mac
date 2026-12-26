@@ -897,14 +897,14 @@ EConvertResult ReadLines(CFileLoad& load, CDocLineMgr& lines, bool bExtEol, std:
 	constexpr std::size_t kBlockLines = 1024, kBlockChars = 1024 * 1024;
 	std::basic_string<WCHAR> block;
 	std::vector<int> lengths;
+	const auto addLine = [&](const WCHAR* p, int n) { lines.AddNewLine()->SetDocLineString(p, n, bExtEol); };	// CDocEditAgent::AddLineStrX
 	const auto flush = [&] {
 		if (lengths.empty()) return;
 		std::lock_guard lock(*allocMutex);
 		CPoolResource<CDocLine>::CBulkScope cBulkScope(static_cast<CPoolResource<CDocLine>&>(*lines.GetMemoryResource()));
 		const WCHAR* p = block.data();
 		for (const int n : lengths) {
-			// CDocEditAgent::AddLineStrX
-			lines.AddNewLine()->SetDocLineString(p, n, bExtEol);
+			addLine(p, n);
 			p += n;
 		}
 		block.clear();
@@ -914,13 +914,18 @@ EConvertResult ReadLines(CFileLoad& load, CDocLineMgr& lines, bool bExtEol, std:
 		if (eRead == RESULT_LOSESOME) {
 			eRet = RESULT_LOSESOME;
 		}
-		if (allocMutex) {
-			block.append(cUnicodeBuffer.GetStringPtr(), cUnicodeBuffer.GetStringLength());
-			lengths.push_back(cUnicodeBuffer.GetStringLength());
-			if (kBlockLines <= lengths.size() || kBlockChars <= block.size()) flush();
+		const WCHAR* const pLine = cUnicodeBuffer.GetStringPtr();
+		const int nLineLen = cUnicodeBuffer.GetStringLength();
+		if (!allocMutex) {
+			addLine(pLine, nLineLen);
+		} else if (kBlockChars <= static_cast<std::size_t>(nLineLen)) {	// とても長い行は、block に写さないでそのまま足す
+			flush();
+			std::lock_guard lock(*allocMutex);
+			addLine(pLine, nLineLen);
 		} else {
-			// CDocEditAgent::AddLineStrX
-			lines.AddNewLine()->SetDocLineString(cUnicodeBuffer.GetStringPtr(), cUnicodeBuffer.GetStringLength(), bExtEol);
+			block.append(pLine, nLineLen);
+			lengths.push_back(nLineLen);
+			if (kBlockLines <= lengths.size() || kBlockChars <= block.size()) flush();
 		}
 		if (!tick()) stop = true;
 	}
@@ -943,36 +948,40 @@ EConvertResult ReadAllLines(CFileLoad& load, ECodeType eCharCode, CDocLineMgr& l
 	const int nThreads = CanReadFromMiddle(eCharCode, nFileSize) ? ParallelThreads(static_cast<std::int64_t>(nFileSize), kParallelMinBytes) : 1;
 	std::atomic<bool> stop{ false };
 	EConvertResult eRet = RESULT_COMPLETE;
-	g_parallelRule.openedParts = 0;
-	if (nThreads < 2) {
-		eRet = ReadLines(load, lines, bExtEol, stop, nullptr, [&] { return tick([&] { return load.GetPercent(); }); });
-		*pCanceled = stop;
-		return eRet;
-	}
 
 	struct Part {
 		CFileLoad load;
 		CDocLineMgr lines;
 		EConvertResult result = RESULT_COMPLETE;
 	};
-	// 遅いコア（高効率コア）があっても待たされないように、スレッドの数より細かく分けて、空いたスレッドが次を取る
-	const int nParts = nThreads * 4;
 	std::vector<std::unique_ptr<Part>> parts;
-	std::size_t nBegin = load.GetNextLineOffset(0);
-	for (int i = 1; i <= nParts; i++) {
-		const std::size_t nEnd = load.GetNextLineOffset(i == nParts ? nFileSize : static_cast<std::size_t>(static_cast<double>(nFileSize) / nParts * i));
-		if (nEnd <= nBegin) continue;	// 長い行の途中
-		auto part = std::make_unique<Part>();
-		part->load.Prepare(load, nBegin, nEnd);
-		part->lines.SetMemoryResource(lines.GetMemoryResource());
-		parts.push_back(std::move(part));
-		nBegin = nEnd;
+	if (2 <= nThreads) {
+		// 遅いコア（高効率コア）があっても待たされないように、スレッドの数より細かく分けて、空いたスレッドが次を取る
+		const int nParts = nThreads * 4;
+		std::size_t nBegin = load.GetNextLineOffset(0);
+		for (int i = 1; i <= nParts; i++) {
+			const std::size_t nSplit = i == nParts ? nFileSize : static_cast<std::size_t>(static_cast<double>(nFileSize) / nParts * i);
+			if (nSplit <= nBegin) continue;	// 長い行の途中：行の終わりはもう分かっている（1 行が何百 MB もあるファイルで、何度も探さない）
+			const std::size_t nEnd = load.GetNextLineOffset(nSplit);
+			if (nEnd <= nBegin) continue;
+			auto part = std::make_unique<Part>();
+			part->load.Prepare(load, nBegin, nEnd);
+			part->lines.SetMemoryResource(lines.GetMemoryResource());
+			parts.push_back(std::move(part));
+			nBegin = nEnd;
+		}
+	}
+	if (parts.size() < 2) {	// 分けない（1 行だけの大きなファイルも）
+		g_parallelRule.openedParts = 0;
+		eRet = ReadLines(load, lines, bExtEol, stop, nullptr, [&] { return tick([&] { return load.GetPercent(); }); });
+		*pCanceled = stop;
+		return eRet;
 	}
 	g_parallelRule.openedParts = static_cast<int>(parts.size());
 
 	std::mutex allocMutex;
 	std::atomic<std::size_t> nNext{ 0 }, nDone{ 0 };
-	RunParallel(nThreads, [&](bool bCaller) {
+	RunParallel(std::min(nThreads, static_cast<int>(parts.size())), [&](bool bCaller) {
 		for (std::size_t i; (i = nNext.fetch_add(1)) < parts.size();) {
 			Part& part = *parts[i];
 			const auto percent = [&] {

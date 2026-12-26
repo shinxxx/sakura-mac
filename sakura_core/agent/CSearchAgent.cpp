@@ -357,15 +357,25 @@ static bool IsInsideAsciiWord( const WCHAR* pLine, int nLineLen, int nPos )
 
 bool CLineMatchFinder::MayHaveWord( const WCHAR* pLine, int nLineLen, int nStart ) const
 {
-	return std::any_of( m_wordPatterns.cbegin(), m_wordPatterns.cend(), [pLine, nLineLen, nStart]( const auto& pWord ){
-		const int nLen = pWord->GetLen();
-		for( int nPos = (std::max)( 0, nStart - nLen + 1 ); 0 <= ( nPos = pWord->IndexOf( pLine, nLineLen, nPos ) ); ++nPos ){
-			if( !IsInsideAsciiWord( pLine, nLineLen, nPos ) && !IsInsideAsciiWord( pLine, nLineLen, nPos + nLen ) ){
-				return true;
+	// 検索語の単語がいくつもあるときは、短い区間ごとに、かわるがわる探す。単語ごとに行末まで探すと、行に無い単語があるときに、
+	// 一致の後で続きを探すたびに行末まで見ることになり、とても長い行では終わらない
+	int nWidth = m_wordPatterns.size() < 2 ? nLineLen : 64;
+	for( int nFrom = nStart; nFrom < nLineLen; ){
+		const int nTo = nFrom + (std::min)( nWidth, nLineLen - nFrom );	// ここまでに始まる単語を探す
+		for( const auto& pWord : m_wordPatterns ){
+			const int nLen = pWord->GetLen();
+			const int nEnd = nTo + (std::min)( nLen - 1, nLineLen - nTo );
+			int nPos = nFrom == nStart ? (std::max)( 0, nStart - nLen + 1 ) : nFrom;	// nStart を含む単語も
+			for( ; 0 <= ( nPos = pWord->IndexOf( pLine, nEnd, nPos ) ); ++nPos ){
+				if( !IsInsideAsciiWord( pLine, nLineLen, nPos ) && !IsInsideAsciiWord( pLine, nLineLen, nPos + nLen ) ){
+					return true;
+				}
 			}
 		}
-		return false;
-	} );
+		nFrom = nTo;
+		nWidth = (std::min)( nWidth, 1 << 20 ) * 2;
+	}
+	return false;
 }
 
 std::optional<SLineMatch> CLineMatchFinder::Find( const WCHAR* pLine, int nLineLen, int nStart ) const

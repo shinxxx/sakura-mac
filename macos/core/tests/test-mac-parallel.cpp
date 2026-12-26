@@ -275,6 +275,18 @@ TEST_F(MacParallelTest, OpenLargeFiles)
 	EXPECT_EQ(2, m_split);
 }
 
+// ほとんど 1 行だけの大きなファイルは、分けられないので、分けないときと同じに読む
+TEST_F(MacParallelTest, OpenFileOfOneLongLine)
+{
+	const fs::path path = m_dir / "one-line.txt";
+	for (const std::string& bytes : { std::string(5000000, 'a'), std::string(5000000, 'a') + "\n", "head\n" + std::string(5000000, 'a') + "\r\n" }) {
+		WriteBytes(path, bytes);
+		EXPECT_EQ(0, Open(path, encoding::UTF8, 8).parts);
+		ExpectSameOpen(path, encoding::UTF8, 8, std::to_string(bytes.size()));
+	}
+	EXPECT_EQ(0, m_split);
+}
+
 // 読んでいる途中で取り消せる。進み具合は 0〜100 で、戻らない
 TEST_F(MacParallelTest, OpenReportsProgressAndCanBeCanceled)
 {
