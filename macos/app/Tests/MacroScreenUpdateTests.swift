@@ -273,6 +273,18 @@ final class MacroScreenUpdateTests: XCTestCase {
 
     /// 宏的中途开新的窗口：原来的和新的都是最新的
     func testMacroThatOpensAWindow() throws {
+        // 单元测试的进程里没有 App 自己的文书管理（SakuraDocumentController）：FileNew 不知道该做哪一种文书，会弹出错误的对话框一直等。
+        // 所以把 newDocument 换成和 App 里同样的几步
+        let newDocument = CallSpy(NSDocumentController.self, #selector(NSDocumentController.newDocument(_:))) { _ in
+            let block: @convention(block) (NSDocumentController, AnyObject?) -> Void = { controller, _ in
+                let document = SakuraDocument()
+                controller.addDocument(document)
+                document.makeWindowControllers()
+                document.showWindows()
+            }
+            return CallSpy.block(block)
+        }
+        defer { newDocument.stop() }
         let controller = try open("first\n")
         let view = controller.textView, screen = Screen(view)
         let before = Set(EditorWindowController.allControllers.map(ObjectIdentifier.init))
