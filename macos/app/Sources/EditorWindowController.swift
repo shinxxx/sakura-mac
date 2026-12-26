@@ -49,6 +49,8 @@ final class EditorWindowController: NSWindowController {
     var barObservers: [NSObjectProtocol] = []
     /// 性能第 4 步：バーの中身の更新をためている（WindowBars.swift windowBarsMayHaveChanged）
     var barsNeedUpdate = false
+    /// バーの中身を新しくした回数（全部の窓口の合計。単体テスト用）
+    static var barUpdateCount = 0
     /// 性能第 4 步：少し後でまとめて新しくする列（pendingBars）に並んでいる
     var barsQueued = false
     /// 中身が変わったのに、まだ窓口の更新が来ていない（windowBarsAreStale。第 8 次全面测试 D37）
