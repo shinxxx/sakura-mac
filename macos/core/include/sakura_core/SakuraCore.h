@@ -2911,9 +2911,9 @@ public:
 	*/
 	Text GetCopyText(const Range& range) const;
 	/*!
-		GetCopyText(range) 有没有 limit 个字符（UTF-16）以上：取出文字之前，先知道是不是多得放不进剪贴板
+		GetCopyText(range) 写成 UTF-8 有没有 limit 字节以上：取出文字之前，先知道是不是多得放不进剪贴板
 		（取出 500 万行要将近 2 秒，用 1.5 GB 内存）。返回 true 时一定有这么多。
-		从几行的长度估计离 limit 还远时，不数就返回 false（光数一遍 100 万行也要 0.04 秒，平常的复制会变慢）。
+		从几行的长度估计离 limit 还远时，不数就返回 false（全部数一遍的话，平常的复制会变慢）。
 	*/
 	bool CopyTextReaches(const Range& range, std::size_t limit) const;
 

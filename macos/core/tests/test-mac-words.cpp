@@ -18,6 +18,7 @@
 
 #include "agent/CSearchAgent.h"
 #include "charset/charcode.h"
+#include "charset/codechecker.h"
 #include "env/CDicMgr.h"
 #include "mem/CNativeW.h"
 #include "parse/CWordParse.h"
@@ -461,6 +462,18 @@ TEST_F(MacWordsTest, WordFilesOfSeveralTypes)
 
 // ----- 大きすぎるコピー -----
 
+//! UTF-8 のバイト数。対になっていないサロゲートは U+FFFD（3 バイト）になる
+static std::size_t Utf8Size(const Text& text)
+{
+	std::size_t n = 0;
+	for (std::size_t i = 0; i < text.size(); i++) {
+		const bool pair = i + 1 < text.size() && IsUTF16High(text[i]) && IsUTF16Low(text[i + 1]);
+		n += pair ? 4 : text[i] < 0x80 ? 1 : text[i] < 0x800 ? 2 : 3;
+		if (pair) i++;
+	}
+	return n;
+}
+
 TEST_F(MacWordsTest, CopyTextReachesNeverSaysTooMuch)
 {
 	int nReached = 0;
@@ -473,7 +486,7 @@ TEST_F(MacWordsTest, CopyTextReachesNeverSaysTooMuch)
 				p->line = Pick(static_cast<int>(m_lines.size()));
 				p->column = Pick(static_cast<int>(m_lines[p->line].body.size()) + 1);
 			}
-			const std::size_t size = m_doc->GetCopyText(range).size(), limit = static_cast<std::size_t>(1 + Pick(200));
+			const std::size_t size = Utf8Size(m_doc->GetCopyText(range)), limit = static_cast<std::size_t>(1 + Pick(300));
 			if (m_doc->CopyTextReaches(range, limit)) {
 				nReached++;
 				EXPECT_LE(limit, size) << round;
@@ -487,12 +500,12 @@ TEST_F(MacWordsTest, CopyTextReachesOnManyLines)
 {
 	constexpr int kLines = 20000;
 	Text text;
-	for (int i = 0; i < kLines; i++) text += u"日本語 0123456789\r\n";	// 14 文字と CRLF
+	for (int i = 0; i < kLines; i++) text += u"日本語é\U0001F600 0123456789\r\n";	// 9 + 2 + 4 + 11 バイトと CRLF
 	ASSERT_EQ(Result::Ok, m_doc->Insert(Position{}, text));
 	const Range all{ Position{}, m_doc->EndPosition() };
-	ASSERT_EQ(16u * kLines, m_doc->GetCopyText(all).size());
-	// CRLF は 1 文字と数え、最初の行は数えない
-	constexpr std::size_t counted = 15 * (kLines - 1);
+	ASSERT_EQ(28u * kLines, Utf8Size(m_doc->GetCopyText(all)));
+	// CRLF は 1 バイトと数え、最初の行は数えない
+	constexpr std::size_t counted = 27 * (kLines - 1);
 	EXPECT_TRUE(m_doc->CopyTextReaches(all, 1));
 	EXPECT_TRUE(m_doc->CopyTextReaches(all, counted));
 	EXPECT_FALSE(m_doc->CopyTextReaches(all, counted + 1));

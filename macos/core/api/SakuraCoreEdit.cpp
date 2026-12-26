@@ -154,24 +154,32 @@ bool Document::CopyTextReaches(const Range& range, std::size_t limit) const
 {
 	const auto& d = *m_impl;
 	if (!d.IsValidPosition(range.from) || !d.IsValidPosition(range.to) || !(range.from < range.to)) return false;
-	// 两头的行可能只选了一部分，不数；CRLF 只算 1 个字符。都只会数少，不会数多
+	// 两头的行可能只选了一部分，不数；CRLF 只算 1 个字符；代用字符一个算 2（两个一组是 4，落单的其实是 3）。都只会数少，不会数多
 	const std::int32_t nFrom = LogicToLayout(range.from).line + 1;
 	const std::int32_t nLines = LogicToLayout(range.to).line - nFrom;
 	if (nLines <= 0) return false;
+	const auto bytes = [](const CLayout* pLayout) {
+		const WCHAR* p = pLayout->GetPtr();
+		const int nLen = pLayout->GetLengthWithEOL();
+		int n = nLen;
+		for (int i = 0; i < nLen; ++i) n += (0x80 <= p[i]) + (0x800 <= p[i] && (p[i] & 0xF800) != 0xD800);
+		return static_cast<std::size_t>(n);
+	};
+
 	// 先看几行：离 limit 还远时不用全部数
 	constexpr std::int32_t nSamples = 16;
-	double sampled = 0;
+	std::size_t sampled = 0;
 	for (std::int32_t i = 0; i < nSamples; ++i) {
 		const std::int64_t nOffset = std::int64_t{ nLines - 1 } * i / (nSamples - 1);
 		const CLayout* pLayout = d.layout.SearchLineByLayoutY(CLayoutInt(nFrom + static_cast<std::int32_t>(nOffset)));
-		if (pLayout) sampled += pLayout->GetLengthWithEOL();
+		if (pLayout) sampled += bytes(pLayout);
 	}
-	if (sampled / nSamples * nLines < static_cast<double>(limit) * 0.75) return false;
+	if (static_cast<double>(sampled) / nSamples * nLines < static_cast<double>(limit) * 0.75) return false;
 
 	std::size_t n = 0;
 	const CLayout* pLayout = d.layout.SearchLineByLayoutY(CLayoutInt(nFrom));
 	for (std::int32_t i = 0; i < nLines && pLayout; ++i, pLayout = pLayout->GetNextLayout()) {
-		n += static_cast<std::size_t>(pLayout->GetLengthWithEOL());
+		n += bytes(pLayout);
 		if (limit <= n) return true;
 	}
 	return false;
