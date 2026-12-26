@@ -147,8 +147,10 @@ enum HiddenTabImages {
     static var delay: TimeInterval = 2
     static let interval: TimeInterval = 0.1
     private static var timer: Timer?
-    /// 今回もう手放した窓口（手放しても絵が残る窓口で止まったり、繰り返したりしないように）
+    /// 今回もう手放した・絵がないと分かった窓口（手放しても絵が残る窓口で止まったり、同じ窓口を何度も調べたりしないように）
     private static var done: Set<ObjectIdentifier> = []
+    /// 絵を持っているか調べた窓口の数（単体テスト用）
+    private(set) static var examinedCount = 0
 
     /// タブを切り替えた：delay 秒の間切り替えがなければ手放し始める
     static func tabWasHidden() {
@@ -194,8 +196,10 @@ enum HiddenTabImages {
         for controller in controllers {
             guard let window = controller.window as? EditorWindow, !window.isVisible, !window.isMiniaturized else { continue }
             seen += 1
-            guard seen > keepRecent, !done.contains(ObjectIdentifier(window)), window.canReleaseImages, window.holdsImages,
-                  let group = groups[ObjectIdentifier(controller)], let cover = covers[group],
+            guard seen > keepRecent, !done.contains(ObjectIdentifier(window)), window.canReleaseImages else { continue }
+            examinedCount += 1
+            guard window.holdsImages else { done.insert(ObjectIdentifier(window)); continue }
+            guard let group = groups[ObjectIdentifier(controller)], let cover = covers[group],
                   cover.isOnActiveSpace, !cover.styleMask.contains(.fullScreen), cover.attachedSheet == nil else { continue }
             hidden.append((window, cover))
             if hidden.count >= limit { break }

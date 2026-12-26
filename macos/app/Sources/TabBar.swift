@@ -114,8 +114,6 @@ final class TabBarView: NSView, WindowBarSizing {
     private(set) var selectedID: ObjectIdentifier?
     /// タブの位置
     private(set) var tabRects: [NSRect] = []
-    /// 最後に描いたとき、描いたタブの数（テスト用）
-    private(set) var drawnTabCount = 0
     private var hoverIndex: Int?
     private var trackingArea: NSTrackingArea?
     /// タブを押した（窓口を切り替える）
@@ -219,15 +217,12 @@ final class TabBarView: NSView, WindowBarSizing {
     /// 測ったタブの文字の幅（全部の窓口で共通。フォントが変わったら測り直す）。タブの並びは一つ増減するたびに全部の窓口で作り直すので、
     /// 毎回測ると、タブが多いほど時間がかかる
     private static var titleWidths: (font: NSFont, widths: [NSString: CGFloat]) = (defaultFont, [:])
-    /// 文字の幅を測った回数（テスト用）
-    private(set) static var titleMeasureCount = 0
 
     static func titleWidth(_ title: String) -> CGFloat {
         let font = Self.font, title = title as NSString	// NSString：濁点を分けた名前（NFD）と分けない名前は別に測る
         if titleWidths.font != font { titleWidths = (font, [:]) }
         if let width = titleWidths.widths[title] { return width }
         if titleWidths.widths.count >= 4096 { titleWidths.widths = [:] }	// 名前は増え続けるので、たまったら捨てる
-        titleMeasureCount += 1
         let width = ceil(title.size(withAttributes: [.font: font]).width)
         titleWidths.widths[title] = width
         return width
@@ -339,10 +334,8 @@ final class TabBarView: NSView, WindowBarSizing {
         if !settings.multiLine { NSBezierPath(rect: tabArea).addClip() }
         // 出す所の外（一段で入りきらない分）は描かない：名前とアイコンを描く時間が、タブの数だけかかっていた
         let shown = (settings.multiLine ? bounds : tabArea).insetBy(dx: -4, dy: -4)
-        drawnTabCount = 0
         for (i, tab) in tabs.enumerated() where i < tabRects.count && tabRects[i].intersects(shown) {
             drawTab(tab, in: tabRects[i], selected: tab.id == selectedID, hover: i == hoverIndex)
-            drawnTabCount += 1
         }
     }
 

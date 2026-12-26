@@ -363,6 +363,7 @@ extension EditorWindowController {
 
     /// 中身を新しくする（行・桁、ボタンの状態、タブ）
     func updateWindowBars() {
+        Self.barUpdateCount += 1
         barsNeedUpdate = false
         barsStale = false
         if let statusBar {

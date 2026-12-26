@@ -766,6 +766,8 @@ NS_SWIFT_NAME(EditorCore)
 + (BOOL)setCommonSettings:(NSDictionary<NSString *, NSString *> *)values section:(NSString *)section NS_SWIFT_NAME(setCommonSettings(_:section:));
 //! 第 81 步：共通設定・タイプ別設定を setCommonSetting(s) で変えるたび（と起動・終了）に増える数（App 側のキャッシュが古いかどうかを見る）
 @property (class, readonly) NSInteger commonSettingsGeneration;
+//! 1.0.2：文字の幅を Core Text で測った回数（単体テスト用：測らなくてよい字・同じ幅の字を測っていないか）
+@property (class, readonly) NSInteger measuredTextCount;
 //! 现在的设置写进 sakura.ini。导入设置以后、重新启动之前不写，返回 NO
 + (BOOL)saveSettings;
 /*!

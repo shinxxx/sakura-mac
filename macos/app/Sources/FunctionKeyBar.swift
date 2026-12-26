@@ -104,9 +104,6 @@ final class FunctionKeyBarView: NSView, WindowBarSizing {
         watchModifiers(notification.name == NSWindow.didBecomeKeyNotification)
     }
 
-    /// 修飾キーを調べているか（単体テスト用）
-    var isWatchingModifiers: Bool { timer != nil }
-
     /// 100 ミリ秒ごとに調べ始める・やめる（原版 Timer_ONOFF）。窓口がアクティブな間だけ：原版の OnTimer もアクティブでない窓口では
     /// 何もしないが、タイマーが動いているだけで、開いている窓口（隠れているタブも）の数だけ 1 秒に 10 回 CPU が起きていた。
     /// 始めるときはすぐ新しくする（アクティブでない間に押した・離したキー、使えるかどうか）

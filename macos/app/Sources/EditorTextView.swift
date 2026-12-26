@@ -703,9 +703,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     let autoScroll = AutoScrollState()
     /// 第 55 步：選択範囲情報メッセージ（原版 PrintSelectionInfoMsg）を出しているときの文字。選択がなくなったら消す
     var selectionInfoShown: String?
-    /// 最後に数えた選択範囲情報メッセージ（MacroFileCommands.swift の selectionInfoMessage）と、数えた回数（テスト用）
+    /// 最後に数えた選択範囲情報メッセージ（MacroFileCommands.swift の selectionInfoMessage）
     var selectionInfoCache: (key: SelectionInfoKey, message: String)?
-    var selectionInfoCountedTimes = 0
     /// 窓口に一つのもの（原版 CEditWnd が持つもの）。第 60 步：分割した窓格（ペイン）は全部同じものを使う（SplitPanes.swift）
     var windowShared = EditorWindowShared()
 
@@ -4234,12 +4233,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return ok
     }
 
-    /// writeText を呼んだ回数（単体テスト用：多すぎるときは文字を取り出さないこと）
-    private(set) static var clipboardTextCount = 0
-
     /// 文字と、矩形・行のコピーの目印を剪贴板に書く（入らなければ false で、中身は元のまま）
     static func writeText(_ text: String, column: Bool, line: Bool, on pasteboard: NSPasteboard) -> Bool {
-        clipboardTextCount += 1
         let contents = pasteboardContents(text)	// 第 8 次全面测试（B23）：読めないバイトがあっても空にならないように
         var types: [NSPasteboard.PasteboardType] = [.string]
         if contents.raw != nil { types.append(rawTextType) }

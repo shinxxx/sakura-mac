@@ -65,7 +65,6 @@ extension EditorTextView {
                                    from: [from.line, from.x], to: [to.line, to.x], box: isBoxSelection,
                                    selectingLock: selectingLock, byByte: selectCountByByte)
         if let last = selectionInfoCache, last.key == key { return last.message }
-        selectionInfoCountedTimes += 1
         let message = document.selectionInfoMessage(hasSelection: has, from: from, to: to, box: isBoxSelection,
                                                     selectingLock: selectingLock, byByte: selectCountByByte)
         selectionInfoCache = (key, message)

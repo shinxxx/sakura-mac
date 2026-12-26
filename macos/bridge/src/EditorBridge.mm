@@ -17,6 +17,7 @@
 #include "sakura_core/SakuraCore.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <iterator>
@@ -302,12 +303,16 @@ bool EmulatesMSGothic(const char16_t* faceName)
 	return faceName && std::u16string_view(faceName).starts_with(u"Sarasa-Mono-");
 }
 
+//! TypographicWidth の回数（EditorCore.measuredTextCount）
+std::atomic<NSInteger> g_measuredTextCount{ 0 };
+
 /*!
 	Core Text で測った幅（点）。このフォントにない字（Menlo の漢字など）は、Core Text がほかのフォント（Hiragino など）に
 	替えて測る（描くときと同じ）
 */
 double TypographicWidth(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length)
 {
+	g_measuredTextCount.fetch_add(1, std::memory_order_relaxed);
 	CTFontRef font = CopyFont(faceName, size);
 	CFStringRef string = CFStringCreateWithCharactersNoCopy(nullptr, reinterpret_cast<const UniChar *>(text), static_cast<CFIndex>(length), kCFAllocatorNull);
 	// 连字不用（绘制时也关掉。更纱黑体的 == -> 等。2026-12-01）
@@ -405,18 +410,29 @@ private:
 	CFCharacterSetRef m_characters = nullptr;
 };
 
+//! このフォント自身に字形があるか
+bool HasGlyph(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length)
+{
+	CGGlyph glyphs[2] = {};
+	CTFontRef font = CopyFont(faceName, size);
+	const bool has = length <= std::size(glyphs) && CTFontGetGlyphsForCharacters(font, reinterpret_cast<const UniChar *>(text), glyphs, static_cast<CFIndex>(length));
+	CFRelease(font);
+	return has;
+}
+
 /*!
 	どのフォントにもない字か（Core Text は LastResort の枠で描く）。
-	対にならないサロゲート（文字コードで読めなかったバイト等）と、割り当てのない補助平面の字だけを調べる。ほかの字は false
+	対にならないサロゲート（文字コードで読めなかったバイト等）と、割り当てのない補助平面の字だけを調べる。ほかの字は false。
+	使っているフォント自身は毎回直接調べる：入れたばかりのフォントは、UnassignedCharacters への知らせがまだ来ていないことがある
 */
-bool IsInNoFont(const char16_t* text, std::size_t length)
+bool IsInNoFont(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length)
 {
 	if (length == 1) return (text[0] & 0xF800) == 0xD800;
 	if (length != 2 || (text[0] & 0xFC00) != 0xD800 || (text[1] & 0xFC00) != 0xDC00) return false;
 	const UTF32Char c = 0x10000 + ((static_cast<UTF32Char>(text[0]) & 0x3FF) << 10) + (static_cast<UTF32Char>(text[1]) & 0x3FF);
 	if (0xE0000 <= c && c <= 0xE0FFF) return false;	// 異体字セレクタなど：割り当てがなくても見えない字（枠ではなく幅 0）
 	static const CFCharacterSetRef unassigned = CFCharacterSetGetPredefined(kCFCharacterSetIllegal);
-	if (!CFCharacterSetIsLongCharacterMember(unassigned, c)) return false;
+	if (!CFCharacterSetIsLongCharacterMember(unassigned, c) || HasGlyph(faceName, size, text, length)) return false;
 	static UnassignedCharacters characters;
 	return characters.AreInNoFont(c);
 }
@@ -456,7 +472,7 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 			return static_cast<std::int32_t>(std::lround(size * 0.5 * cells));
 		}
 	}
-	const double width = IsInNoFont(text, length) ? WidthOfMissingCharacter(faceName, size) : TypographicWidth(faceName, size, text, length);
+	const double width = IsInNoFont(faceName, size, text, length) ? WidthOfMissingCharacter(faceName, size) : TypographicWidth(faceName, size, text, length);
 	// 表にない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
 	if (emulatesMSGothic && length == 2 && 0xD800 <= text[0] && text[0] <= 0xDBFF && width > size * 0.75) return size;
 	return static_cast<std::int32_t>(std::lround(width));
@@ -953,6 +969,11 @@ static NSInteger g_commonSettingsGeneration = 0;
 + (NSInteger)commonSettingsGeneration
 {
 	return g_commonSettingsGeneration;
+}
+
++ (NSInteger)measuredTextCount
+{
+	return g_measuredTextCount.load(std::memory_order_relaxed);
 }
 
 + (void)setSettingsChangeHandler:(nullable void (^)(void))handler
