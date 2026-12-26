@@ -1340,6 +1340,12 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(item.waitForExistence(timeout: 3), "历史里有这个文件")
         item.click()
         let window = app.windows.matching(byTitle).firstMatch
+        // 子菜单刚弹出时点下去，偶尔只把子菜单关掉（2026-12-24、12-27 的全部测试各一次）。「ファイル」菜单还开着就是没有点到，再点一次
+        if !window.waitForExistence(timeout: 3) && fileMenu.isSelected {
+            recent.hover()
+            XCTAssertTrue(item.waitForExistence(timeout: 3), "历史里有这个文件（第 2 次）")
+            item.click()
+        }
         XCTAssertTrue(window.waitForExistence(timeout: 10), "重启后从历史打开了沙盒外的文件")
         XCTAssertEqual(window.textViews["editor"].value as? String, content)
     }

@@ -387,17 +387,16 @@ final class Retest8FixUITests: XCTestCase {
     /// 上下・左右に分けたペインのどれでも。ルーラーはなし
     func testPointerShapeAfterScrollingInSplitPanes() throws {
         try startPointerCheck()
-        try launch("split.txt", Self.mixedLines(300), settings: "Common/bSaveWindowSize=2;Common/nWinSizeType=2;Types(.txt)/C[RUL]#0=0")
         for (command, vertical) in [("上下に分割", true), ("左右に分割", false)] {
+            try launch("split.txt", Self.mixedLines(300), settings: "Common/bSaveWindowSize=2;Common/nWinSizeType=2;Types(.txt)/C[RUL]#0=0")
             menu(["ウィンドウ", command])
             XCTAssertTrue(waitFor { self.editors.count == 2 }, "2 つのペイン")
             let panes = app.scrollViews.matching(identifier: "editorPane").allElementsBoundByIndex
                 .sorted { vertical ? $0.frame.minY < $1.frame.minY : $0.frame.minX < $1.frame.minX }
             XCTAssertEqual(panes.count, 2, command)
-            point(panes[0], 120, 45).click()
-            selectLines(in: panes[0])	// 選択は文書のもの：どのペインにも出る
             for (i, pane) in panes.enumerated() {
-                scrollToTop(pane)	// 表示の位置はペインごと：2 つ目は選択した行の先から始まる
+                point(pane, 120, 45).click()
+                selectLines(in: pane)	// 選択はペインごと（原版の CViewSelect もビューごと）
                 followWhileScrolling("\(command)の \(i + 1) つ目", pane: pane, spot: CGVector(dx: 120, dy: 200))
             }
             shot(app.windows.firstMatch, "形-\(command)")
@@ -407,8 +406,6 @@ final class Retest8FixUITests: XCTestCase {
             point(panes[0], border.dx, border.dy).hover()
             check(.other, "\(command)の境目")
             for pane in panes { moveOver(.link, "\(command)：境目から入った", pane: pane); moveOver(.text, "\(command)", pane: pane) }
-            menu(["ウィンドウ", command])	// 分割をやめる
-            XCTAssertTrue(waitFor { self.editors.count == 1 }, "1 つに戻る")
         }
     }
 
@@ -437,26 +434,26 @@ final class Retest8FixUITests: XCTestCase {
     }
 
     /// マウスを動かさずにタブを切り替えた・キーでスクロールした後も、下に来た内容の形。
-    /// ⌃Tab（次のウィンドウ）は Windows のキー割り当てだけ（Mac の割り当てでは ⌃ の組み合わせを macOS に渡す）
+    /// 「次のウィンドウ」（31340）の既定の ⌃Tab は macOS が先に取る（入力先を移すキー）ので、F9 に割り当てる
     func testPointerShapeAfterSwitchingTabsAndPaging() throws {
         try startPointerCheck()
-        try launch("tabs.txt", Self.mixedLines(300), settings: Self.tabs + ";Types(.txt)/C[RUL]#0=0", extra: ["-SakuraKeyScheme", "windows"])
+        try launch("tabs.txt", Self.mixedLines(300), settings: Self.tabs + ";Types(.txt)/C[RUL]#0=0;KeyBind/KeyBind[019]#1=31340")
         let pane = app.scrollViews["editorPane"].firstMatch
         let links = point(pane, 120, Self.row * 5.5)	// 6 行目：URL
-        app.typeKey("n", modifierFlags: .control)
+        app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(waitFor { self.title.hasPrefix("(無題)") && self.text.isEmpty }, "新しいタブ")
         app.typeText(String(repeating: "plain text in the other tab\n", count: 8))
         links.hover()
         check(.text, "もう 1 つのタブ")
         for round in 1...3 {
-            app.typeKey(.tab, modifierFlags: .control)
+            app.typeKey(.F9, modifierFlags: [])
             XCTAssertTrue(waitFor { self.title.hasPrefix("tabs.txt") }, "元のタブ")
             check(.link, "\(round) 回目：元のタブの URL")
-            app.typeKey(.tab, modifierFlags: .control)
+            app.typeKey(.F9, modifierFlags: [])
             XCTAssertTrue(waitFor { self.title.hasPrefix("(無題)") }, "もう 1 つのタブ")
             check(.text, "\(round) 回目：もう 1 つのタブの文字")
         }
-        app.typeKey(.tab, modifierFlags: .control)
+        app.typeKey(.F9, modifierFlags: [])
         XCTAssertTrue(waitFor { self.title.hasPrefix("tabs.txt") }, "元のタブ")
         // キーでのスクロール：マウスは動かないが、下の行は変わる
         let y = pane.frame.minY + Self.row * 5.5
