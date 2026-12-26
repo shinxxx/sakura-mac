@@ -182,6 +182,7 @@ void CCharWidthCache::Init(const LOGFONT &lf, const LOGFONT &lfFull, HDC /* hdcO
 	{
 		std::lock_guard lock(m_mtx);
 		m_surrogateWidths.clear();
+		ClearPairWidths();
 	}
 
 	// -- -- 半角基準（Windows 版と同じ計算） -- -- //
@@ -213,6 +214,7 @@ void CCharWidthCache::Clear()
 	{
 		std::lock_guard lock(m_mtx);
 		m_surrogateWidths.clear();
+		ClearPairWidths();
 	}
 	m_pCache->m_lfFaceName1 = m_lf.lfFaceName;
 	m_pCache->m_lfFaceName2 = m_bMultiFont ? m_lfFull.lfFaceName : LTEXT("");
@@ -314,6 +316,27 @@ int CCharWidthCache::CalcPxWidthByFont2(const WCHAR* pc2) const
 #else
 int CCharWidthCache::CalcPxWidthByFont2(const WCHAR* pc2) const
 {
+	if ((pc2[0] & 0xFC00) == 0xD800 && (pc2[1] & 0xFC00) == 0xDC00) {	// 正しいペア：覚えた幅は錠なしで読む(m_pairBlocks)
+		const uint32_t nCode = (uint32_t(pc2[0]) & 0x3FF) << 10 | (uint32_t(pc2[1]) & 0x3FF);
+		auto& slot = m_pairBlocks[nCode >> 8];
+		std::atomic<short>* block = slot.load(std::memory_order_acquire);
+		if (block) {
+			if (const short w = block[nCode & 0xFF].load(std::memory_order_relaxed)) return w;
+		}
+		std::lock_guard lock(m_mtx);
+		block = slot.load(std::memory_order_relaxed);
+		if (!block) {
+			m_pairStorage.push_back(std::unique_ptr<std::atomic<short>[]>(new std::atomic<short>[0x100]()));
+			block = m_pairStorage.back().get();
+			slot.store(block, std::memory_order_release);
+		}
+		short w = block[nCode & 0xFF].load(std::memory_order_relaxed);
+		if (!w) {
+			w = static_cast<short>(t_max<int>(1, sakura::platform::MeasureTextWidth(m_bMultiFont ? m_lfFull : m_lf, pc2, 2)));
+			block[nCode & 0xFF].store(w, std::memory_order_relaxed);
+		}
+		return w;
+	}
 	std::lock_guard lock(m_mtx);
 	const auto [it, inserted] = m_surrogateWidths.try_emplace(uint32_t(uint16_t(pc2[0])) << 16 | uint16_t(pc2[1]), 0);
 	if (inserted) {

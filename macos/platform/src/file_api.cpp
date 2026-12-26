@@ -76,7 +76,7 @@ FILETIME ToFileTime(const timespec& ts)
 	return FILETIME{ static_cast<DWORD>(v & 0xFFFFFFFFu), static_cast<DWORD>(v >> 32) };
 }
 
-// MapViewOfFile 返回的地址和大小（UnmapViewOfFile 时要用）
+// MapViewOfFile 返回的地址和大小（UnmapViewOfFile 时要用）。大小是 0 的是 ReadIntoHeap 读的（用 free 释放）
 std::mutex g_viewMutex;
 std::unordered_map<const void*, size_t>& Views()
 {
@@ -86,7 +86,7 @@ std::unordered_map<const void*, size_t>& Views()
 
 // 只读的映射（第 7 次全面重测 S87）。Windows 上别的程序不能截短正在映射的文件；macOS 上可以，之后读到没有了的部分会收到
 // SIGBUS，App 就闪退（网络上的文件断开时也一样）。所以：
-// - 打开文件（ReadWholeFileScope 的期间）和小文件：不映射，把内容读进内存（ReadIntoMemory）
+// - 打开文件（ReadWholeFileScope 的期间）和小文件：不映射，把内容读进内存（ReadIntoMemory，小文件用 ReadIntoHeap）
 // - 其他（Grep 会找到很大的文件，也常常看到开头就够了）：照样映射，SIGBUS 时把没有了的部分换成 0 并记下来（MapGuarded）。
 //   读的一方用 IsMappedViewBroken 确认，当作读取失败（CFileLoad::ReadLine_core）
 constexpr size_t kReadIntoMemoryLimit = size_t{ 1 } << 20;
@@ -114,6 +114,27 @@ void* ReadIntoMemory(int fd, size_t length, off_t offset)
 		return MAP_FAILED;
 	}
 	::mprotect(p, length, PROT_READ);
+	return p;
+}
+
+/*!
+	把小文件（kReadIntoMemoryLimit 以内）的内容读进 malloc 的内存。返回的内存用 free 释放。读不全时返回 MAP_FAILED，原因在 errno。
+	mmap、munmap 要改整个进程的内存映射，几个线程同时做会互相等：Grep 几万个小文件时，时间大半花在这里
+*/
+void* ReadIntoHeap(int fd, size_t length, off_t offset)
+{
+	char* const p = static_cast<char*>(std::malloc(length));
+	if (!p) { errno = ENOMEM; return MAP_FAILED; }
+	size_t done = 0;
+	while (done < length) {
+		const ssize_t n = ::pread(fd, p + done, length - done, offset + static_cast<off_t>(done));
+		if (n > 0) { done += static_cast<size_t>(n); continue; }
+		if (n < 0 && errno == EINTR) continue;
+		const int error = n < 0 ? errno : EIO;
+		std::free(p);
+		errno = error;
+		return MAP_FAILED;
+	}
 	return p;
 }
 
@@ -328,14 +349,15 @@ LPVOID MapViewOfFile(HANDLE hFileMappingObject, DWORD dwDesiredAccess, DWORD dwF
 	if (offset > m->size) { SetLastError(ERROR_ACCESS_DENIED); return nullptr; }
 	size_t length = dwNumberOfBytesToMap ? dwNumberOfBytesToMap : static_cast<size_t>(m->size - offset);
 	if (length == 0 || offset + length > m->size) { SetLastError(ERROR_ACCESS_DENIED); return nullptr; }
+	const bool heap = !write && length <= kReadIntoMemoryLimit;
 	void* p = write
 		? ::mmap(nullptr, length, PROT_READ | PROT_WRITE, MAP_SHARED, m->fd, static_cast<off_t>(offset))
-		: (g_readWhole || length <= kReadIntoMemoryLimit)
-			? ReadIntoMemory(m->fd, length, static_cast<off_t>(offset))
-			: MapGuarded(m->fd, length, static_cast<off_t>(offset));
+		: heap ? ReadIntoHeap(m->fd, length, static_cast<off_t>(offset))
+		: g_readWhole ? ReadIntoMemory(m->fd, length, static_cast<off_t>(offset))
+		: MapGuarded(m->fd, length, static_cast<off_t>(offset));
 	if (p == MAP_FAILED) { SetLastError(ErrnoToWin32(errno)); return nullptr; }
 	std::lock_guard lock(g_viewMutex);
-	Views()[p] = length;
+	Views()[p] = heap ? 0 : length;
 	return p;
 }
 
@@ -348,6 +370,10 @@ BOOL UnmapViewOfFile(LPCVOID lpBaseAddress)
 		if (it == Views().end()) { SetLastError(ERROR_INVALID_ADDRESS); return FALSE; }
 		length = it->second;
 		Views().erase(it);
+	}
+	if (length == 0) {
+		std::free(const_cast<void*>(lpBaseAddress));
+		return TRUE;
 	}
 	ReleaseGuarded(lpBaseAddress);
 	return ::munmap(const_cast<void*>(lpBaseAddress), length) == 0 ? TRUE : FALSE;

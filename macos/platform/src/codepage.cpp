@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -125,11 +126,14 @@ public:
 
 	const CodePageTable* Find(UINT cp)
 	{
+		// 几乎总是连着用同一个代码页，而且每转换一行就来一次：几个线程一起读、写文件时，在锁上互相等会很慢
+		if (const CodePageTable* last = m_last.load(std::memory_order_acquire); last && last->cp == cp) return last;
 		const auto it = m_offsets.find(cp);
 		if (it == m_offsets.end()) return nullptr;
 		std::lock_guard lock(m_mutex);
 		auto& slot = m_tables[cp];
 		if (!slot) slot = Load(it->second);
+		if (slot) m_last.store(slot.get(), std::memory_order_release);
 		return slot.get();
 	}
 
@@ -236,6 +240,7 @@ private:
 	std::map<UINT, std::size_t> m_offsets;
 	std::map<UINT, std::unique_ptr<CodePageTable>> m_tables;
 	std::mutex m_mutex;
+	std::atomic<const CodePageTable*> m_last{ nullptr };	//!< 上一次用的表（读入的表不会删，不拿锁也能用）
 };
 
 // ---------------------------------------------------------------------------

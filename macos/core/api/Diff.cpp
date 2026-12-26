@@ -147,14 +147,10 @@ struct DiffContext {
 void ShiftRuns(const std::vector<int>& line, std::vector<char>& changed, const std::vector<char>& otherGap)
 {
 	const int n = static_cast<int>(line.size());
-	auto gapIndex = [&](int start) {	// start より前の一致行の数
-		int k = 0;
-		for (int i = 0; i < start; ++i) if (!changed[i]) ++k;
-		return k;
-	};
 	int i = 0;
+	int k = 0;	// start より前の一致行の数（塊ごとに先頭から数え直すと、変更の多い大きいファイルで行数の 2 乗の時間がかかる）
 	while (i < n) {
-		if (!changed[i]) { ++i; continue; }
+		if (!changed[i]) { ++i; ++k; continue; }
 		int start = i;
 		int end = i;
 		while (end < n && changed[end]) ++end;
@@ -166,9 +162,9 @@ void ShiftRuns(const std::vector<int>& line, std::vector<char>& changed, const s
 			while (start > 0 && line[start - 1] == line[end - 1]) {
 				changed[--start] = 1;
 				changed[--end] = 0;
+				--k;
 				while (start > 0 && changed[start - 1]) --start;
 			}
-			int k = gapIndex(start);
 			corresponding = (k < static_cast<int>(otherGap.size()) && otherGap[k]) ? end : -1;
 			// 下へずらせるだけずらす（後ろの塊とくっついたら一つに）
 			while (end < n && line[start] == line[end]) {
@@ -184,6 +180,7 @@ void ShiftRuns(const std::vector<int>& line, std::vector<char>& changed, const s
 			while (end > corresponding) {
 				changed[--start] = 1;
 				changed[--end] = 0;
+				--k;
 			}
 		}
 		i = end;

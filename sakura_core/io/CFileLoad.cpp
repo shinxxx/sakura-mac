@@ -124,6 +124,10 @@ void CFileLoad::Prepare( const CFileLoad& other, size_t nReadBufOffsetBegin, siz
 	m_nFlag 		= other.m_nFlag;
 	m_bEolEx		= other.m_bEolEx;
 	m_nMaxEolLen	= other.m_nMaxEolLen;
+	// Mac 版 1.0.2：NEL・LS・PS のコードも写す(文書を分けて読むとき、拡張の改行も同じように見つけられるように)
+	for( size_t i = 0; i < std::size(m_memEols); i++ ){
+		m_memEols[i] = other.m_memEols[i];
+	}
 	m_cLineTemp		= other.m_cLineTemp;
 
 	m_nLineIndex	= -1;

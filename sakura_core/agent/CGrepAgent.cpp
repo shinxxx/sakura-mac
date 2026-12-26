@@ -1556,6 +1556,15 @@ int CGrepAgent::DoGrepFilesParallel(
 	// 中断のフラグはワーカーより長く残す。抜けるときは、フラグを立ててからワーカーの終わりを待つ(ワーカーを消すときに待つ)
 	std::atomic			bCancel{ false };
 	SGrepWorkerQueue	queue;
+	// Mac 版 1.0.2：スレッドは Grep の終わりまで使い回す。ファイルの数だけ作ると、小さいファイルが何万個もあるときに、作る時間のほうが長くなる
+	if( !m_pThreads ){
+		m_pThreads = std::make_unique<grep::CGrepThreads>( cond.workerRegexps.size() );
+	}
+	// 抜けるときに、渡した仕事が全部終わるのを待つ(この関数の queue・bCancel を使っているので)
+	struct SWaitOnExit {
+		grep::CGrepThreads& threads;
+		~SWaitOnExit(){ threads.WaitAll(); }
+	} const waitOnExit{ *m_pThreads };
 	const grep::CCancelOnExit	cancelOnExit( bCancel );
 	queue.freeRegexps.resize( nWorkers );
 	std::iota( queue.freeRegexps.begin(), queue.freeRegexps.end(), size_t{ 0 } );
@@ -1655,10 +1664,10 @@ bool CGrepAgent::LaunchGrepFile(
 	worker.nRegexp = nRegexp;
 	try{
 		// 結果ができてから知らせる(知らせを受けたメインスレッドが、結果を見て次のファイルを渡せるように)
-		worker.thread = std::jthread( [fileTask = std::move( task ), &done = queue.done]() mutable {
+		m_pThreads->Post( std::packaged_task<void()>( [fileTask = std::move( task ), &done = queue.done]() mutable {
 			fileTask();
 			done.Notify();
-		} );
+		} ) );
 	}catch( const std::system_error& ){
 		queue.workers.pop_back();
 		return false;

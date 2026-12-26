@@ -9,6 +9,7 @@
 #define SAKURA_CSEARCHAGENT_9FAD6EE9_3D33_4D9F_9E9D_CAA9BE284140_H_
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -157,5 +158,6 @@ private:
 	const CSearchStringPattern* m_pPattern;
 	CBregexp* m_pRegexp;
 	std::vector<std::pair<const WCHAR*, CLogicInt> > m_searchWords;	//!< 単語単位で探すときの、検索語の単語
+	std::vector<std::unique_ptr<CSearchStringPattern> > m_wordPatterns;	//!< Mac 版 1.0.2：その単語を文字の並びとして探す照合(単語に切り分ける前に、ない行を飛ばす)
 };
 #endif /* SAKURA_CSEARCHAGENT_9FAD6EE9_3D33_4D9F_9E9D_CAA9BE284140_H_ */

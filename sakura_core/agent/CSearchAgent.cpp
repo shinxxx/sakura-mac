@@ -308,7 +308,42 @@ CLineMatchFinder::CLineMatchFinder( const CSearchStringPattern& pattern, CBregex
 {
 	if( pattern.GetSearchOption().bWordOnly ){
 		CSearchAgent::CreateWordList( m_searchWords, pattern.GetKey(), pattern.GetLen() );
+		// Mac 版 1.0.2：単語に切り分ける前に、行に検索語の文字の並びがあるかを見るための照合（ContainsString）
+		SSearchOption plain = pattern.GetSearchOption();
+		plain.bWordOnly = false;
+		for( const auto& [pWord, nLen] : m_searchWords ){
+			auto p = std::make_unique<CSearchStringPattern>();
+			p->SetPattern( nullptr, pWord, static_cast<int>(nLen), plain, nullptr );
+			m_wordPatterns.push_back( std::move( p ) );
+		}
 	}
+}
+
+/*!
+	Mac 版 1.0.2：単語の区切りになり得ない位置か。
+	半角の英数字・下線どうしの間は、いつも同じ種類の文字なので区切りにならない
+	（「int」を探すときの「printf」のように、ほかの単語の途中にあるだけの行を、単語に切り分けずに飛ばせる）
+*/
+static bool IsInsideAsciiWord( const WCHAR* pLine, int nLineLen, int nPos )
+{
+	const auto isWordChar = []( WCHAR c ){ return ( '0' <= c && c <= '9' ) || ( 'A' <= c && c <= 'Z' ) || ( 'a' <= c && c <= 'z' ) || c == '_'; };
+	return 0 < nPos && nPos < nLineLen && isWordChar( pLine[nPos - 1] ) && isWordChar( pLine[nPos] )
+		&& !( nPos + 1 < nLineLen && pLine[nPos + 1] == 0xDB40 );	// 異体字セレクタの付いた字は別の種類になる
+}
+
+/*!
+	Mac 版 1.0.2：nPos から後ろに、pattern の文字の並びがあるか。ほかの単語の途中にあるものは数えない。
+	なければ単語としても一致しないので、行を単語に切り分けなくてよい
+*/
+static bool ContainsString( const WCHAR* pLine, int nLineLen, int nPos, const CSearchStringPattern& pattern )
+{
+	const int nLen = pattern.GetLen();
+	while( nPos + nLen <= nLineLen ){
+		if( pattern.EqualsAt( &pLine[nPos] ) && !IsInsideAsciiWord( pLine, nLineLen, nPos ) && !IsInsideAsciiWord( pLine, nLineLen, nPos + nLen ) ) return true;
+		if( nPos + nLen == nLineLen ) break;
+		nPos += pattern.GetSkip( pLine[nPos + nLen] );
+	}
+	return false;
 }
 
 std::optional<SLineMatch> CLineMatchFinder::Find( const WCHAR* pLine, int nLineLen, int nStart ) const
@@ -335,6 +370,11 @@ std::optional<SLineMatch> CLineMatchFinder::FindIncludingWordAt( const WCHAR* pL
 		return SLineMatch{ m_pRegexp->GetIndex(), m_pRegexp->GetMatchLen() };
 	}
 	if( sSearchOption.bWordOnly ){
+		if( std::none_of( m_wordPatterns.cbegin(), m_wordPatterns.cend(), [&]( const auto& p ){
+			return ContainsString( pLine, nLineLen, (std::max)( 0, nStart - p->GetLen() + 1 ), *p );
+		} ) ){
+			return std::nullopt;
+		}
 		int nMatchLen = 0;
 		const WCHAR* pszRes = CSearchAgent::SearchStringWord( pLine, nLineLen, nStart, m_searchWords, sSearchOption.bLoHiCase, &nMatchLen );
 		if( !pszRes ){
@@ -566,6 +606,33 @@ int CSearchAgent::SearchWord(
 }
 
 /*!
+	Mac 版 1.0.2：行のどこかに、検索語のどれかの文字の並びがあるか。ほかの単語の途中にあるものは数えない。
+	なければ単語としても一致しないので、後方検索で行を単語に切り分けなくてよい
+*/
+static bool LineHasAnyWord(
+	const WCHAR*	pLine,
+	int				nLineLen,
+	const std::vector<std::pair<const WCHAR*, CLogicInt> >& searchWords,
+	bool	bLoHiCase
+)
+{
+	for( const auto& [pWord, nWordLen] : searchWords ){
+		const int nLen = static_cast<int>( (Int)nWordLen );
+		const WCHAR c = pWord[0];
+		const bool bAscii = c < 0x80;
+		const WCHAR lower = bAscii && 'A' <= c && c <= 'Z' ? WCHAR( c + 0x20 ) : c;
+		const WCHAR upper = bAscii && 'a' <= c && c <= 'z' ? WCHAR( c - 0x20 ) : c;
+		for( int i = 0; i + nLen <= nLineLen; ++i ){
+			// 1 文字目で絞る（大文字小文字を区別しない非 ASCII は wmemicmp に任せる）
+			if( bLoHiCase ? pLine[i] != c : ( bAscii && pLine[i] < 0x80 && pLine[i] != lower && pLine[i] != upper ) ) continue;
+			if( IsInsideAsciiWord( pLine, nLineLen, i ) || IsInsideAsciiWord( pLine, nLineLen, i + nLen ) ) continue;
+			if( bLoHiCase ? 0 == wmemcmp( &pLine[i], pWord, nLen ) : 0 == wmemicmp( &pLine[i], pWord, nLen ) ) return true;
+		}
+	}
+	return false;
+}
+
+/*!
 	単語単位の後方検索
 
 	カーソルの位置から単語を 1 つずつさかのぼり、検索語のどれかの単語と同じ単語を探す。
@@ -595,7 +662,19 @@ bool CSearchAgent::SearchWordBackwardByWord(
 	CLogicInt	nWork(0);		// さかのぼった単語の先頭
 	CLogicInt	nWordFrom(0);	// その単語の範囲の始まり
 	CLogicInt	nWordTo(0);		// その単語の範囲の終わりの次
+	const CDocLine* pChecked = nullptr;	// Mac 版 1.0.2：検索語の文字の並びがあると分かった行（なければ行ごと飛ばす）
 	while( nullptr != pDocLine ){
+		if( pChecked != pDocLine ){
+			if( !LineHasAnyWord( pDocLine->GetPtr(), (Int)pDocLine->GetLengthWithEOL(), searchWords, bLoHiCase ) ){
+				nLinePos--;
+				pDocLine = pDocLine->GetPrevLine();
+				if( nullptr != pDocLine ){
+					nNextWordFrom = pDocLine->GetLengthWithoutEOL();
+				}
+				continue;
+			}
+			pChecked = pDocLine;
+		}
 		if( PrevOrNextWord( nLinePos, nNextWordFrom, &nWork, TRUE, FALSE )
 			&& WhereCurrentWord( nLinePos, nWork, &nWordFrom, &nWordTo, nullptr, nullptr )
 		){

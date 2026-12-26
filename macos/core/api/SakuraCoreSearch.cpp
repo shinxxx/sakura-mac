@@ -479,6 +479,14 @@ bool Document::Impl::WantsBulkForUndo(int nReplaces)
 	return TextLengthOutside(0, 0) <= static_cast<long long>(nReplaces) * kCharsPerReplace;
 }
 
+bool Document::Impl::WantsBulkForIndent(int nLines)
+{
+	if (!WantsBulkForUndo(nLines)) return false;
+	if (g_replaceAllPath == ReplaceAllPath::Fast) return true;
+	// 全体のレイアウトが 1 つのスレッドになる種類で折り返しているときは、1 行ずつ直すほうが速いことがある
+	return LinesPerReplace() == kLinesPerReplaceParallel || wrapMethodCur == WRAP_NO_TEXT_WRAP;
+}
+
 bool Document::Impl::WantsBulkForOneReplace(const CLogicRange& range, const COpeLineData* pInsData)
 {
 	const int nInserted = pInsData ? static_cast<int>(pInsData->size()) : 0;

@@ -17,12 +17,14 @@
 */
 
 #include "StdAfx.h"
+#include <ctime>
 #include <stdio.h>
 #include "env/CDicMgr.h"
 #include "mem/CMemory.h" // 2002/2/10 aroka ヘッダー整理
 #include "mem/CNativeW.h"
 #include "debug/CRunningTimer.h"
 #include "io/CTextStream.h"
+#include "util/file.h"
 #include "util/string_ex.h"
 #include "config/system_constants.h"
 
@@ -115,6 +117,68 @@ BOOL CDicMgr::Search(
 	return FALSE;
 }
 
+/*!
+	入力補完の単語ファイルの行。読めないときは空
+
+	Mac 版 1.0.2：読んだ行を覚えておき、ファイルが変わっていなければ読み直さない
+	(1 文字打つたびに候補を探すので、大きい単語ファイルだと打つのが遅くなっていた)。メインスレッドだけで使う
+*/
+static const std::vector<sakura::wstring>& GetHokanFileLines( const WCHAR* pszKeyWordFile )
+{
+	static sakura::wstring s_path;		// s_lines を読んだファイル。空：覚えていない
+	static ULONGLONG s_nTime = 0;
+	static ULONGLONG s_nSize = 0;
+	static std::vector<sakura::wstring> s_lines;
+
+	// 相対パスは設定ファイルのフォルダーから(CTextInputStream_AbsIni と同じ)
+	WCHAR szPath[_MAX_PATH]{};
+	if( _IS_REL_PATH( pszKeyWordFile ) ){
+		GetInidirOrExedir( szPath, pszKeyWordFile );
+		pszKeyWordFile = szPath;
+	}
+	const auto toNumber = []( DWORD nHigh, DWORD nLow ){ return static_cast<ULONGLONG>( nHigh ) << 32 | nLow; };
+	FILETIME ftWrite{};
+	ULONGLONG nSize = 0;
+	const HANDLE hFile = ::CreateFile( pszKeyWordFile, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+		nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr );
+	if( hFile != INVALID_HANDLE_VALUE ){
+		::GetFileTime( hFile, nullptr, nullptr, &ftWrite );
+		DWORD nHigh = 0;
+		const DWORD nLow = ::GetFileSize( hFile, &nHigh );
+		nSize = toNumber( nHigh, nLow );
+		::CloseHandle( hFile );
+	}
+	const ULONGLONG nTime = toNumber( ftWrite.dwHighDateTime, ftWrite.dwLowDateTime );
+	if( hFile != INVALID_HANDLE_VALUE && !s_path.empty() && s_path == pszKeyWordFile && s_nTime == nTime && s_nSize == nSize ){
+		return s_lines;
+	}
+
+	s_path.clear();
+	s_lines.clear();
+	CTextInputStream_AbsIni in(pszKeyWordFile);
+	if(!in){
+		return s_lines;
+	}
+	while( in ){
+		try{
+			s_lines.push_back( in.ReadLineW() );
+		}
+		catch( const CError_TextEncoding& ){
+			continue;	// 文字に変えられない行は飛ばす（第 8 次全面重测 A2）
+		}
+	}
+	in.Close();
+	// 書いたばかりのファイルは覚えない(更新日時が秒単位のディスクでは、同じ秒にもう一度書かれても分からない)
+	constexpr ULONGLONG nSecond = 10000000ULL;	// FILETIME の 1 秒
+	const ULONGLONG nNow = ( static_cast<ULONGLONG>( std::time( nullptr ) ) + 11644473600ULL ) * nSecond;	// 1601 年から
+	if( hFile != INVALID_HANDLE_VALUE && nTime + 2 * nSecond < nNow ){
+		s_path = pszKeyWordFile;
+		s_nTime = nTime;
+		s_nSize = nSize;
+	}
+	return s_lines;
+}
+
 /*
 ||  入力補完キーワードの検索
 ||
@@ -136,19 +200,8 @@ int CDicMgr::HokanSearch(
 		return 0;
 	}
 
-	CTextInputStream_AbsIni in(pszKeyWordFile);
-	if(!in){
-		return 0;
-	}
 	nKeyLen = (int)wcslen( pszKey );
-	sakura::wstring szLine;
-	while( in ){
-		try{
-			szLine = in.ReadLineW();
-		}
-		catch( const CError_TextEncoding& ){
-			continue;	// 文字に変えられない行は飛ばす（第 8 次全面重测 A2）
-		}
+	for( const sakura::wstring& szLine : GetHokanFileLines( pszKeyWordFile ) ){
 		if( nKeyLen > (int)szLine.length() ){
 			continue;
 		}
@@ -171,6 +224,5 @@ int CDicMgr::HokanSearch(
 			}
 		}
 	}
-	in.Close();
 	return (int)vKouho.size();
 }

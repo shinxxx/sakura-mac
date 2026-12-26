@@ -559,6 +559,8 @@ struct Document::Impl {
 	int LinesPerReplace();
 	//! 1.0.2：nReplaces 個の置換を続けて取り消す・やり直すとき、レイアウトを最後に 1 回作り直すほうがよいか
 	bool WantsBulkForUndo(int nReplaces);
+	//! 1.0.2：nLines 行の先頭を直す（インデント・逆インデント、改行コードの統一）とき、レイアウトを最後に 1 回作り直すほうがよいか
+	bool WantsBulkForIndent(int nLines);
 	//! 1.0.2：この 1 回の置換で、レイアウトを全体で作り直すほうがよいか
 	bool WantsBulkForOneReplace(const CLogicRange& range, const COpeLineData* pInsData);
 	//! nFrom 行目から nTo 行目の前まで以外の行の文字数
