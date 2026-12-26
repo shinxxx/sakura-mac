@@ -85,7 +85,7 @@ protected:
 		Text all;
 		for (int n = 3 + Pick(25); 0 < n; n--) {
 			Line line;
-			for (int i = Pick(14); 0 < i; i--) line.body += Pick(kPieces);
+			for (int i = Pick(20) ? Pick(14) : Pick(500); 0 < i; i--) line.body += Pick(kPieces);	// ときどき長い行も
 			line.eol = Pick(4) ? u"\n" : u"\r\n";
 			if (n == 1 && Pick(2)) line.eol.clear();	// 最後の行に改行がない文書も
 			if (line.Whole().empty()) line.eol = u"\n";
@@ -326,6 +326,28 @@ TEST_F(MacWordsTest, WholeWordSearchSkipsPartsOfOtherWords)
 	EXPECT_EQ(std::nullopt, m_doc->Find(u"int", Position{ 0, 16 }, SearchDirection::Backward, options));
 	options.matchCase = false;
 	EXPECT_EQ((std::vector<Range>{ at(1, 0), at(1, 4), at(1, 8), at(2, 0) }), m_doc->FindAll(u"INT", options));
+}
+
+// 何 MB もある 1 行に一致がたくさんあっても、行の長さに比例する時間で終わる（検索語の単語の 1 つがどこにもないとき、
+// 一致のたびに行末まで探すと、この大きさでも 1 分かかる）
+TEST_F(MacWordsTest, WholeWordSearchOnVeryLongLine)
+{
+	constexpr int kCount = 150000;
+	Text text;
+	for (int i = 0; i < kCount; i++) text += u"bar baz_9 ";
+	ASSERT_EQ(Result::Ok, m_doc->Insert(Position{}, text));
+	SearchOptions options;
+	options.wholeWord = true;
+	for (const bool matchCase : { true, false }) {
+		options.matchCase = matchCase;
+		const auto start = std::chrono::steady_clock::now();
+		const auto found = m_doc->FindAll(u"foo bar", options);
+		ASSERT_EQ(static_cast<std::size_t>(kCount), found.size());
+		EXPECT_EQ((Range{ Position{ 0, 10 }, Position{ 0, 13 } }), found[1]);
+		EXPECT_EQ((Range{ Position{ 0, (kCount - 1) * 10 }, Position{ 0, (kCount - 1) * 10 + 3 } }), found.back());
+		EXPECT_TRUE(m_doc->FindAll(u"foo hoge", options).empty());
+		EXPECT_GT(std::chrono::seconds(10), std::chrono::steady_clock::now() - start);
+	}
 }
 
 // ----- 補完の候補 -----
