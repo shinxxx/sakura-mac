@@ -418,7 +418,7 @@ WCHAR*	CKeyBind::MakeMenuLabel(const WCHAR* sName, const WCHAR* sKey)
 			sLabel[p-sName] = LCHAR('&');
 			wcscpy_s( sLabel + (p-sName) + 1, int(std::size(sLabel)), p );
 		}
-		else if (wcscmp( sName + wcslen(sName) - 3, LTEXT("...") ) == 0) {
+		else if (3 <= wcslen(sName) && wcscmp( sName + wcslen(sName) - 3, LTEXT("...") ) == 0) {
 			// 末尾...
 			wcscpy_s(sLabel, std::size(sLabel), sName );
 			sLabel[wcslen(sName) - 3] = '\0';						// 末尾の...を取る
