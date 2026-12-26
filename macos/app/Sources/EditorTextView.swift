@@ -644,6 +644,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var textDragMovedInside = false
     /// 第 72 步（差異表 2）：マクロの実行中の深さと、終わってから画面を直すか
     var macroBatchDepth = 0
+    /// マクロの実行中だけ付ける、実行ループの見張り（beginMacroBatch）
+    private var macroBatchObserver: CFRunLoopObserver?
     /// 第 97 步：最後のページより先までスクロールしている表示の先頭の行（0：していない。原版 MoveViewTopLine）
     var overscrollTopRow = 0
     /// 第 97 步：moveViewTopLine の中（frame を伸ばしてからスクロールするまで）
@@ -689,6 +691,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     var keywordTipKey: String?
     var keywordTipHit = false
     private var keywordTrackingArea: NSTrackingArea?
+    /// スクロールが止まってからマウスカーソルの形を合わせるタイマー（PointerShape.swift）
+    var pointerTimer: Timer?
     /// 窗格の外で止めている間の選択とスクロール（startDragScroll）
     private var dragScrollTimer: Timer?
     private var dragScrollEvent: NSEvent?
@@ -699,6 +703,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     let autoScroll = AutoScrollState()
     /// 第 55 步：選択範囲情報メッセージ（原版 PrintSelectionInfoMsg）を出しているときの文字。選択がなくなったら消す
     var selectionInfoShown: String?
+    /// 最後に数えた選択範囲情報メッセージ（MacroFileCommands.swift の selectionInfoMessage）と、数えた回数（テスト用）
+    var selectionInfoCache: (key: SelectionInfoKey, message: String)?
+    var selectionInfoCountedTimes = 0
     /// 窓口に一つのもの（原版 CEditWnd が持つもの）。第 60 步：分割した窓格（ペイン）は全部同じものを使う（SplitPanes.swift）
     var windowShared = EditorWindowShared()
 
@@ -814,6 +821,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     deinit {
         caretBlinkTimer?.invalidate()
         dragScrollTimer?.invalidate()
+        pointerTimer?.invalidate()
         NotificationCenter.default.removeObserver(self)
     }
 
@@ -1255,6 +1263,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 横にスクロールした：行番号の前の所（本文が見えるようになる）と今の所を描き直す。
     /// 見えない行も：AppKit は描いたものを取っておいて、スクロールで戻ってきたときに描き直さないことがある
     @objc private func clipViewBoundsDidChange(_ notification: Notification) {
+        refreshPointerSoon()	// PointerShape.swift
         let left = gutterLeft
         guard left != drawnGutterLeft else { return }
         for x in [drawnGutterLeft, left] {
@@ -1995,7 +2004,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func setFrameSize(_ newSize: NSSize) {
         let old = frame.size
         super.setFrameSize(newSize)
-        if frame.size != old && !keepsContentOnResize { needsDisplay = true }
+        guard frame.size != old else { return }
+        if !keepsContentOnResize { needsDisplay = true }
+        refreshPointerSoon()	// 行が増えた・減った：マウスの下の内容が変わったかもしれない
     }
 
     /// 比这个长的排版行、比 rowSignatureMaxLineLength 长的逻辑行的排版行不算摘要，每次都重画
@@ -3176,8 +3187,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         settings = document.viewSettings
         // 第 72 步（差異表 2）：マクロの実行中は、スクロール位置に関係するもの以外（色・ルーラー・キャレットの点滅・
         // ほかのペイン・ステータスバー等）を終わってからまとめて直す（原版も SetDrawSwitch(false) で描画を止める）
-        if macroBatchDepth > 0 {
+        // マクロがほかのペインへ移った後はまとめない（作業中のペインのキャレットを、いつも今の文書に合わせておく）
+        if macroBatchDepth > 0 && (paneController?.textView ?? self) === self {
             pendingMacroContentUpdate = true
+            // ルーラーが出たり消えたりすると見えている行の数が変わる（タイプを替える命令の後の GetViewLines）
+            if redrawAll && !keepCaches { (enclosingScrollView as? EditorPaneScrollView)?.setRuler(visible: rulerShouldBeVisible) }
             fitFrameToContent()
             if scrollsToCaret && !suppressCaretScroll { scrollCaretToVisible() }
             bracketHighlightDirty = true
@@ -3443,24 +3457,54 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         caretAtLineEnd = false
         clearSelection()
         contentDidChange(redrawAll: false)
-        if macroBatchDepth > 0 { return }	// 第 72 步：マクロが終わってから
+        if macroBatchDepth > 0 {	// 第 72 步：マクロが終わってから
+            pendingMacroContentUpdate = true	// 作業中でないペインでも、後で onChange を忘れない
+            return
+        }
         onChange?()
     }
 
     /// 第 85 步：文字は変わらず、文書の変更の印だけが変わったとき（タイトルの「(更新)」）。選択はそのまま
     func notifyModifiedOnly() {
-        if macroBatchDepth > 0 { return }
+        if macroBatchDepth > 0 {
+            pendingMacroContentUpdate = true
+            return
+        }
         onChange?()
     }
 
     /// 第 72 步（差異表 2）：マクロの実行中（画面の更新をまとめる）
+    /// 途中でメッセージ・ファイルのダイアログ・シート・メニューなどが出ると、その間は実行ループが回って画面が描かれる。
+    /// どの命令が何を出すかを一つずつ書くと漏れるので、実行ループが回り始めるところで、ためた更新を先にする
     func beginMacroBatch() {
         macroBatchDepth += 1
+        guard macroBatchObserver == nil else { return }
+        let activities: CFRunLoopActivity = [.entry, .beforeWaiting]
+        let observer = CFRunLoopObserverCreateWithHandler(nil, activities.rawValue, true, 0) { [weak self] _, _ in
+            self?.flushMacroBatch()
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        macroBatchObserver = observer
+    }
+
+    /// マクロの途中で、ためた画面の更新を今する。スクロールは命令ごとに済んでいるので、ここではキャレットへ動かさない
+    /// （SetViewTop などで動かした表示の先頭を変えない）
+    func flushMacroBatch() {
+        guard macroBatchDepth > 0, pendingMacroContentUpdate else { return }
+        let depth = macroBatchDepth
+        macroBatchDepth = 0
+        defer { macroBatchDepth = depth }
+        pendingMacroContentUpdate = false
+        contentDidChange(scrollsToCaret: false)
+        onChange?()
     }
 
     func endMacroBatch() {
         macroBatchDepth = max(0, macroBatchDepth - 1)
-        guard macroBatchDepth == 0, pendingMacroContentUpdate else { return }
+        guard macroBatchDepth == 0 else { return }
+        if let macroBatchObserver { CFRunLoopObserverInvalidate(macroBatchObserver) }
+        macroBatchObserver = nil
+        guard pendingMacroContentUpdate else { return }
         pendingMacroContentUpdate = false
         contentDidChange()
         onChange?()
@@ -3749,7 +3793,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let keywordTrackingArea { removeTrackingArea(keywordTrackingArea) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .cursorUpdate, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
+        // .cursorUpdate はここではなくペインのスクロールビューに付ける（EditorPaneScrollView.updateTrackingAreas）
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
         addTrackingArea(area)
         keywordTrackingArea = area
     }
@@ -4189,8 +4234,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return ok
     }
 
+    /// writeText を呼んだ回数（単体テスト用：多すぎるときは文字を取り出さないこと）
+    private(set) static var clipboardTextCount = 0
+
     /// 文字と、矩形・行のコピーの目印を剪贴板に書く（入らなければ false で、中身は元のまま）
     static func writeText(_ text: String, column: Bool, line: Bool, on pasteboard: NSPasteboard) -> Bool {
+        clipboardTextCount += 1
         let contents = pasteboardContents(text)	// 第 8 次全面测试（B23）：読めないバイトがあっても空にならないように
         var types: [NSPasteboard.PasteboardType] = [.string]
         if contents.raw != nil { types.append(rawTextType) }
@@ -4260,8 +4309,33 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 選択範囲（矩形も）を切り取る前に剪贴板へ。入らなければ false（呼ぶ側は何も消さない）
     func copySelectionForCut() -> Bool {
         if let box = validBoxRange { return setClipboard(document.boxText(box), column: true, cut: true) }
-        if let selection { return setClipboard(document.copyText(in: selection), cut: true) }
+        if let selection {
+            if isTooLargeToCopy(selection) {
+                Self.showClipboardError(cut: true)
+                return false
+            }
+            return setClipboard(document.copyText(in: selection), cut: true)
+        }
         return false
+    }
+
+    /// macOS の剪贴板が断る大きさ（UTF-8 のバイト数）。2026-12-26 に量った：これより 1 バイト小さければ入り、これからは入らない
+    static let clipboardRefusedSize = 256 << 20
+    /// この macOS も本当に断るか。版によって違うかもしれないので、別の剪贴板で 1 回だけ試す（断るときはすぐ返ってくる）
+    static let refusesClipboardSize: Bool = {
+        let probe = NSPasteboard.withUniqueName()
+        defer { probe.releaseGlobally() }
+        probe.declareTypes([.string], owner: nil)
+        return !probe.setData(Data(count: clipboardRefusedSize), forType: .string)
+    }()
+
+    /// 選択範囲の文字が多すぎて、クリップボードに入らないと分かっているか。取り出す前に調べる
+    /// （500 万行を取り出してから断られると、2 秒近く待たせて 1.5 GB 使う）。
+    /// UTF-16 の 1 文字は UTF-8 で 1 バイト以上なので、文字の数が限りに届けば、内容も必ず届く。
+    /// 日本語が多いなど、数だけでは分からないときは false：前と同じように、取り出した後に writeClipboard が試す
+    func isTooLargeToCopy(_ selection: EditorRange) -> Bool {
+        if let limit = Self.clipboardSizeLimitForTesting { return document.copyText(in: selection, reaches: limit + 1) }
+        return document.copyText(in: selection, reaches: Self.clipboardRefusedSize) && Self.refusesClipboardSize
     }
 
     /// 切り取りの削除の部分
@@ -4286,6 +4360,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if let box = validBoxRange {	// 第 83 步：点の矩形選択（解除されていない）も選択あり
             guard setClipboard(document.boxText(box), column: true) else { return }
         } else if let selection {
+            if isTooLargeToCopy(selection) { return Self.showClipboardError(cut: false) }
             guard setClipboard(document.copyText(in: selection)) else { return }
         } else if macroIsTextSelected != 0 {
             guard setClipboard("") else { return }	// 第 8 次全面测试（D20）：文字のない選択（原版は空の文字列。カーソル行ではない）

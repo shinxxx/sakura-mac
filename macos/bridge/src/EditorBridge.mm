@@ -20,11 +20,14 @@
 #include <cmath>
 #include <cstdint>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <tuple>
 #include <string_view>
 #include <type_traits>
+#include <vector>
 
 namespace core = sakura::core;
 
@@ -300,13 +303,11 @@ bool EmulatesMSGothic(const char16_t* faceName)
 }
 
 /*!
-	文字宽度（点）。与 GetTextExtentPoint32 相同，返回整数（四舍五入）。
-	这个字体里没有的字符（例如 Menlo 的汉字）由 Core Text 换成其他字体（Hiragino 等）来测，
-	与绘制时相同。
+	Core Text で測った幅（点）。このフォントにない字（Menlo の漢字など）は、Core Text がほかのフォント（Hiragino など）に
+	替えて測る（描くときと同じ）
 */
-std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length)
+double TypographicWidth(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length)
 {
-	if (length == 0) return 0;
 	CTFontRef font = CopyFont(faceName, size);
 	CFStringRef string = CFStringCreateWithCharactersNoCopy(nullptr, reinterpret_cast<const UniChar *>(text), static_cast<CFIndex>(length), kCFAllocatorNull);
 	// 连字不用（绘制时也关掉。更纱黑体的 == -> 等。2026-12-01）
@@ -324,19 +325,140 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 	CFRelease(attributes);
 	CFRelease(string);
 	CFRelease(font);
-	// 更紗黒体（半角＝字号的一半）：表にある字（ＭＳ ゴシックの字と、Windows が代わりのフォントで描く BMP の字）は
-	// その桁数ちょうど（字形の幅によらない）。表にない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
-	if (EmulatesMSGothic(faceName)) {
-		if (length == 1) {
-			// 第 101 步（第 100 步差異表 6）：U+0001 は原版（ＭＳ ゴシック 13 px、半角 7 px）で 13 px。全角（14 px）ちょうどではないので半角の 13/7
-			if (text[0] == 0x0001) return static_cast<std::int32_t>(std::lround(size * 0.5 * 13.0 / 7.0));
-			if (const int cells = MSGothicCells(text[0]); cells >= 0) {
-				return static_cast<std::int32_t>(std::lround(size * 0.5 * cells));
+	return width;
+}
+
+//! 使えるフォント（隠しフォント・App が登録したものも）のどれかにある、補助平面の字（使う側が CFRelease）
+CFCharacterSetRef CopySupplementaryCharactersOfAllFonts()
+{
+	CFArrayRef urls = CTFontManagerCopyAvailableFontURLs();
+	const std::size_t count = urls ? static_cast<std::size_t>(CFArrayGetCount(urls)) : 0;
+	std::vector<CFMutableCharacterSetRef> sets(count, nullptr);
+	CFMutableCharacterSetRef* const found = sets.data();
+	dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(std::size_t i) {
+		CFArrayRef descriptors = CTFontManagerCreateFontDescriptorsFromURL(static_cast<CFURLRef>(CFArrayGetValueAtIndex(urls, static_cast<CFIndex>(i))));
+		if (!descriptors) return;
+		for (CFIndex n = 0; n < CFArrayGetCount(descriptors); ++n) {
+			const auto descriptor = static_cast<CTFontDescriptorRef>(CFArrayGetValueAtIndex(descriptors, n));
+			const auto characters = static_cast<CFCharacterSetRef>(CTFontDescriptorCopyAttribute(descriptor, kCTFontCharacterSetAttribute));
+			if (!characters) continue;
+			bool supplementary = false;
+			for (CFIndex plane = 1; plane <= 16 && !supplementary; ++plane) supplementary = CFCharacterSetHasMemberInPlane(characters, plane);
+			if (supplementary) {
+				if (!found[i]) found[i] = CFCharacterSetCreateMutable(nullptr);
+				CFCharacterSetUnion(found[i], characters);
 			}
-		} else if (length == 2 && 0xD800 <= text[0] && text[0] <= 0xDBFF && width > size * 0.75) {
-			return size;
+			CFRelease(characters);
+		}
+		CFRelease(descriptors);
+	});
+	CFMutableCharacterSetRef all = CFCharacterSetCreateMutable(nullptr);
+	for (CFMutableCharacterSetRef characters : sets) {
+		if (!characters) continue;
+		CFCharacterSetUnion(all, characters);
+		CFRelease(characters);
+	}
+	if (urls) CFRelease(urls);
+	return all;
+}
+
+/*!
+	割り当てのない補助平面の字が、どのフォントにもないか。
+	新しい Unicode の字を持つフォントを入れていることもあるので、フォントの字を実際に調べて決める。
+	調べるのに 0.4 秒ほどかかるので、そういう字がいくつも出てきてから（少ないうちは false：1 字ずつ測る）
+*/
+class UnassignedCharacters {
+public:
+	bool AreInNoFont(UTF32Char c)
+	{
+		std::lock_guard lock(m_mutex);
+		if (!m_characters) {
+			if (m_asked < kMeasuredOneByOne) {
+				++m_asked;
+				return false;
+			}
+			if (!m_observing) {	// フォントを入れた・外した（ユーザー・システムの分は分散通知、この App だけの分は App の中の通知）
+				m_observing = true;
+				for (CFNotificationCenterRef center : { CFNotificationCenterGetLocalCenter(), CFNotificationCenterGetDistributedCenter() }) {
+					CFNotificationCenterAddObserver(center, this, &FontsChanged, kCTFontManagerRegisteredFontsChangedNotification, nullptr,
+													CFNotificationSuspensionBehaviorDeliverImmediately);
+				}
+			}
+			m_characters = CopySupplementaryCharactersOfAllFonts();
+		}
+		return !CFCharacterSetIsLongCharacterMember(m_characters, c);
+	}
+
+private:
+	static void FontsChanged(CFNotificationCenterRef, void* observer, CFNotificationName, const void*, CFDictionaryRef)
+	{
+		auto& self = *static_cast<UnassignedCharacters*>(observer);
+		std::lock_guard lock(self.m_mutex);
+		if (self.m_characters) CFRelease(self.m_characters);
+		self.m_characters = nullptr;	// 次に聞かれたときに調べ直す
+	}
+
+	static constexpr int kMeasuredOneByOne = 16;
+	std::mutex m_mutex;
+	int m_asked = 0;
+	bool m_observing = false;
+	CFCharacterSetRef m_characters = nullptr;
+};
+
+/*!
+	どのフォントにもない字か（Core Text は LastResort の枠で描く）。
+	対にならないサロゲート（文字コードで読めなかったバイト等）と、割り当てのない補助平面の字だけを調べる。ほかの字は false
+*/
+bool IsInNoFont(const char16_t* text, std::size_t length)
+{
+	if (length == 1) return (text[0] & 0xF800) == 0xD800;
+	if (length != 2 || (text[0] & 0xFC00) != 0xD800 || (text[1] & 0xFC00) != 0xDC00) return false;
+	const UTF32Char c = 0x10000 + ((static_cast<UTF32Char>(text[0]) & 0x3FF) << 10) + (static_cast<UTF32Char>(text[1]) & 0x3FF);
+	if (0xE0000 <= c && c <= 0xE0FFF) return false;	// 異体字セレクタなど：割り当てがなくても見えない字（枠ではなく幅 0）
+	static const CFCharacterSetRef unassigned = CFCharacterSetGetPredefined(kCFCharacterSetIllegal);
+	if (!CFCharacterSetIsLongCharacterMember(unassigned, c)) return false;
+	static UnassignedCharacters characters;
+	return characters.AreInNoFont(c);
+}
+
+//! どのフォントにもない字の幅（点）。LastResort の枠はどの字も同じ幅なので、フォントと大きさごとに 1 回だけ測る
+double WidthOfMissingCharacter(const char16_t* faceName, std::int32_t size)
+{
+	static std::mutex mutex;
+	static std::map<std::pair<std::u16string, std::int32_t>, double> widths;
+	std::lock_guard lock(mutex);
+	const auto [it, inserted] = widths.try_emplace({ faceName ? faceName : u"", size }, 0.0);
+	if (inserted) {
+		static constexpr char16_t kLoneSurrogate[] = { 0xD800 };
+		it->second = TypographicWidth(faceName, size, kLoneSurrogate, 1);
+	}
+	return it->second;
+}
+
+/*!
+	文字宽度（点）。与 GetTextExtentPoint32 相同，返回整数（四舍五入）。
+	这个字体里没有的字符（例如 Menlo 的汉字）由 Core Text 换成其他字体（Hiragino 等）来测，
+	与绘制时相同。
+
+	哪个字体里都没有的字，Core Text 每测一个都要把装着的字体全部找一遍（13～21 ms）。用错文字コード打开文件、打开二进制文件时
+	这样的字会有几千种，所以只测一次就记住（IsInNoFont、WidthOfMissingCharacter）
+*/
+std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length)
+{
+	if (length == 0) return 0;
+	// 更紗黒体（半角＝字号的一半）：表にある字（ＭＳ ゴシックの字と、Windows が代わりのフォントで描く BMP の字）は
+	// その桁数ちょうど（字形の幅によらないので、測らない）
+	const bool emulatesMSGothic = EmulatesMSGothic(faceName);
+	if (emulatesMSGothic && length == 1) {
+		// 第 101 步（第 100 步差異表 6）：U+0001 は原版（ＭＳ ゴシック 13 px、半角 7 px）で 13 px。全角（14 px）ちょうどではないので半角の 13/7
+		if (text[0] == 0x0001) return static_cast<std::int32_t>(std::lround(size * 0.5 * 13.0 / 7.0));
+		if (const int cells = MSGothicCells(text[0]); cells >= 0) {
+			return static_cast<std::int32_t>(std::lround(size * 0.5 * cells));
 		}
 	}
+	const double width = IsInNoFont(text, length) ? WidthOfMissingCharacter(faceName, size) : TypographicWidth(faceName, size, text, length);
+	// 表にない補助平面の字（emoji 等）で半角より広いものは全角ちょうど
+	if (emulatesMSGothic && length == 2 && 0xD800 <= text[0] && text[0] <= 0xDBFF && width > size * 0.75) return size;
 	return static_cast<std::int32_t>(std::lround(width));
 }
 
@@ -3132,6 +3254,10 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 }
 
 - (NSString *)copyTextInRange:(ECRange)range { return ToNSString(_doc->GetCopyText(ToCore(range))); }
+- (BOOL)copyTextInRange:(ECRange)range reaches:(NSInteger)limit
+{
+	return _doc->CopyTextReaches(ToCore(range), static_cast<std::size_t>(std::max<NSInteger>(0, limit)));
+}
 - (NSString *)boxText:(ECBoxRange)box { return ToNSString(_doc->GetBoxText(ToCore(box))); }
 - (NSString *)copyTextOfLayoutLine:(NSInteger)line { return ToNSString(_doc->GetLayoutLineCopyText(ClampInt32(line))); }
 - (NSString *)copyTextInRange:(ECRange)range addEolAtWrap:(BOOL)addEolAtWrap newEol:(ECEol)newEol quote:(nullable NSString *)quote lineNumber:(BOOL)lineNumber

@@ -76,9 +76,10 @@ final class EditorWindow: NSWindow {
         for child in layer.sublayers ?? [] where !(child.delegate is NSView) { dropContents(child) }
     }
 
-    /// 窓口を出す前：手放した絵を描き直させる（AppKit は出す前に描く）。
+    /// 窓口を出す前：見えない間にためておいたバーの更新（ほかのタブの増減・名前等）をしてから、手放した絵を描き直させる（AppKit は出す前に描く）。
     /// 印は出すときに付ける：隠れている間に付けると AppKit がすぐ描いて、またメモリを使う
-    private func restoreImages() {
+    private func prepareToShow() {
+        (windowController as? EditorWindowController)?.updateBarsIfNeeded()
         guard !releasedViews.isEmpty else { return }
         let views = releasedViews
         releasedViews = []
@@ -95,31 +96,31 @@ final class EditorWindow: NSWindow {
     // MARK: - 出す・隠す
 
     override func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
-        if place != .out { restoreImages() }
+        if place != .out { prepareToShow() }
         super.order(place, relativeTo: otherWin)
         ownedPanelsFollow()
     }
 
     override func orderFront(_ sender: Any?) {
-        restoreImages()
+        prepareToShow()
         super.orderFront(sender)
         ownedPanelsFollow()
     }
 
     override func orderBack(_ sender: Any?) {
-        restoreImages()
+        prepareToShow()
         super.orderBack(sender)
         ownedPanelsFollow()
     }
 
     override func orderFrontRegardless() {
-        restoreImages()
+        prepareToShow()
         super.orderFrontRegardless()
         ownedPanelsFollow()
     }
 
     override func makeKeyAndOrderFront(_ sender: Any?) {
-        restoreImages()
+        prepareToShow()
         super.makeKeyAndOrderFront(sender)
         ownedPanelsFollow()
     }
@@ -173,20 +174,31 @@ enum HiddenTabImages {
         timer = new
     }
 
-    /// 手放す窓口（最近手前に来た順で古いもの）と、そのグループの見えている窓口
-    static func targets() -> [(window: EditorWindow, cover: NSWindow)] {
+    /// 手放す窓口（最近手前に来た順で古いもの。先頭から limit 個まで）と、そのグループの見えている窓口
+    static func targets(limit: Int = .max) -> [(window: EditorWindow, cover: NSWindow)] {
         // 全画面・ほかの操作スペースの窓口の後ろには出さない
         guard TabGroup.isGrouping, !NSApp.isHidden else { return [] }
         TabGroup.sync()
         var hidden: [(EditorWindow, NSWindow)] = []
         var seen = 0
-        for controller in TabGroup.controllers(TabGroup.model.entries.map(\.id)) {
+        // グループと、その見えている窓口（いちばん最近のもの）は先に一度だけ調べておく：窓口ごとに調べると、
+        // タブが 200 個なら 1 個手放すたびに 0.2 秒近く画面が止まっていた
+        let entries = TabGroup.model.entries
+        let controllers = TabGroup.controllers(entries.map(\.id))
+        let groups = Dictionary(entries.map { ($0.id, $0.group) }, uniquingKeysWith: { first, _ in first })
+        var covers: [Int: NSWindow] = [:]
+        for controller in controllers {
+            guard let window = controller.window, window.isVisible, let group = groups[ObjectIdentifier(controller)], covers[group] == nil else { continue }
+            covers[group] = window
+        }
+        for controller in controllers {
             guard let window = controller.window as? EditorWindow, !window.isVisible, !window.isMiniaturized else { continue }
             seen += 1
-            guard seen > keepRecent, !done.contains(ObjectIdentifier(window)), window.canReleaseImages, window.holdsImages, let group = TabGroup.group(of: controller),
-                  let cover = TabGroup.controllers(TabGroup.model.recent(inGroup: group)).compactMap(\.window).first(where: \.isVisible),
+            guard seen > keepRecent, !done.contains(ObjectIdentifier(window)), window.canReleaseImages, window.holdsImages,
+                  let group = groups[ObjectIdentifier(controller)], let cover = covers[group],
                   cover.isOnActiveSpace, !cover.styleMask.contains(.fullScreen), cover.attachedSheet == nil else { continue }
             hidden.append((window, cover))
+            if hidden.count >= limit { break }
         }
         return hidden
     }
@@ -194,7 +206,7 @@ enum HiddenTabImages {
     /// 一つ手放す。まだあれば true
     @discardableResult
     static func releaseNext() -> Bool {
-        let list = targets()
+        let list = targets(limit: 2)	// 今回の一つと、まだあるか
         guard let first = list.first else { return false }
         done.insert(ObjectIdentifier(first.window))
         first.window.releaseImages(behind: first.cover)

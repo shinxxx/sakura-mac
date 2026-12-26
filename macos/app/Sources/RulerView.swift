@@ -353,6 +353,23 @@ final class EditorPaneScrollView: NSScrollView {
         if zoom != 1 { tile() }
     }
 
+    // MARK: マウスカーソルの形（PointerShape.swift）
+
+    private var pointerArea: NSTrackingArea?
+
+    /// 本文の所の .cursorUpdate：マウスが入ったら本文が形を決め（EditorTextView.cursorUpdate）、出たら AppKit が矢印に戻す。
+    /// 動かないこのビューに付ける：スクロールで動く本文のビューに付けると、AppKit がスクロールのたびにマウスの下のウィンドウを画面側に
+    /// 問い合わせ、文字の上にマウスを置いたままのスクロールが 1 回に 5〜8 ミリ秒遅くなる
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        let rect = contentView.frame
+        guard pointerArea?.rect != rect else { return }
+        if let pointerArea { removeTrackingArea(pointerArea) }
+        let area = NSTrackingArea(rect: rect, options: [.cursorUpdate, .activeInKeyWindow], owner: documentView, userInfo: nil)
+        addTrackingArea(area)
+        pointerArea = area
+    }
+
     var isRulerVisible: Bool { showsRulerBar && rulerThickness > 0 }
 
     /// 本文の見える大きさ（fitFrameToContent など）：ルーラーの分を除く。
@@ -375,6 +392,7 @@ final class EditorPaneScrollView: NSScrollView {
         isTiling = true
         tileBelowRuler()
         isTiling = false
+        if window != nil { updateTrackingAreas() }	// ルーラーの表示・スクロールバーの出入りで本文の所が変わった
         if clip.frame.size != size || abs(clip.bounds.minY - top) > 0.01 { (documentView as? EditorTextView)?.visibleSizeDidChange(from: top) }
     }
 
