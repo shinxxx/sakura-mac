@@ -34,14 +34,15 @@ final class Retest8FixUITests: XCTestCase {
 
     /// text のファイルを開いて起動する。settings は `節/キー=値;…`、home を指定すると前の起動と同じ設定フォルダーを使う
     /// own：渡したファイルではなく、App が自分の一時フォルダーに作るファイル（書ける。中身は UITesting.testFileContent）
-    private func launch(_ name: String, _ text: String, settings: String = "", home: String? = nil, own: Bool = false) throws {
+    /// extra：この App だけに渡す引数（`-AppleShowScrollBars Always` など。システムの設定は変わらない）
+    private func launch(_ name: String, _ text: String, settings: String = "", home: String? = nil, own: Bool = false, extra: [String] = []) throws {
         let file = folder.appendingPathComponent(name)
         try Data(text.utf8).write(to: file)
         if let app, app.state != .notRunning { app.terminate() }
         app = XCUIApplication()
         app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)",
                                "-SakuraUITestingHome", home ?? "fix8-\(UUID().uuidString.prefix(8))",
-                               own ? "-SakuraUITestingOpenFile" : "-SakuraUITestingOpenPath", own ? name : file.path] + (settings.isEmpty ? [] : ["-SakuraUITestingSettings", settings])
+                               own ? "-SakuraUITestingOpenFile" : "-SakuraUITestingOpenPath", own ? name : file.path] + (settings.isEmpty ? [] : ["-SakuraUITestingSettings", settings]) + extra
         app.launch()
         XCTAssertTrue(window(name).waitForExistence(timeout: 15), "\(name) を開いた")
     }
@@ -232,6 +233,237 @@ final class Retest8FixUITests: XCTestCase {
         XCTAssertTrue(waitFor { !find.exists && matches(.iBeam) }, "検索のウィンドウを閉じた後")
         try launch("pointer.txt", "alpha bravo charlie delta\nsee https://example.com/page.html now\nthird line\n")
         XCTAssertTrue(waitFor { matches(.iBeam) }, "止まっているマウスの下にウィンドウが開いた")
+    }
+
+    // MARK: - マウスを文字の上に置いたままスクロールした後の形（1.0.2 の性能の直し：止まってから 1 回だけ合わせる）
+
+    /// 画面にいま出ているマウスカーソルの形
+    private enum Pointer: String {
+        case text = "I 形", link = "手", arrow = "矢印", other = "その他"	// その他：行番号の右向きの矢印、分割の境目など
+
+        static var now: Pointer {
+            guard let shown = NSCursor.currentSystem else { return .other }
+            func same(_ cursor: NSCursor) -> Bool { shown.image.size == cursor.image.size && shown.hotSpot == cursor.hotSpot }
+            if same(.iBeam) { return .text }
+            if same(.pointingHand) { return .link }
+            return same(.arrow) ? .arrow : .other
+        }
+    }
+
+    /// URL の行と普通の文字の行を混ぜる（5 行のうち 2 行が URL。どの行も長い）
+    private static func mixedLines(_ count: Int) -> String {
+        (1...count).map { i in
+            isLink(i) ? "https://example.com/page-\(i)/a-long-address-for-the-pointer-check" : "\(i): alpha bravo charlie delta echo foxtrot golf hotel"
+        }.joined(separator: "\n") + "\n"
+    }
+    private static func isLink(_ line: Int) -> Bool { line % 5 < 2 }
+    private static let selectedLines = 20...29
+
+    private func startPointerCheck() throws {
+        _ = NSApplication.shared	// これがないとテストのプロセスでは NSCursor.iBeam・arrow の大きさが 0 のまま
+        guard NSCursor.currentSystem != nil, NSCursor.iBeam.image.size.width > 0 else { throw XCTSkip("マウスカーソルの形を読めない") }
+    }
+
+    /// 20〜29 行目を選択して、先頭に戻す（⌃Home はキャレットが動くので、ホイールで戻す）
+    private func selectLines(in pane: XCUIElement) {
+        jump(Self.selectedLines.lowerBound)
+        for _ in Self.selectedLines { app.typeKey(.downArrow, modifierFlags: .shift) }
+        for _ in 0..<20 where text(of: pane).frame.minY < pane.frame.minY - 1 { pane.scroll(byDeltaX: 0, deltaY: 400) }
+    }
+
+    /// ペインの本文のビュー（frame は文書全体の大きさで、スクロールすると動く）
+    private func text(of pane: XCUIElement) -> XCUIElement { pane.textViews.matching(identifier: "editor").firstMatch }
+
+    private func expected(_ line: Int) -> Pointer {
+        Self.selectedLines.contains(line) ? .arrow : Self.isLink(line) ? .link : .text
+    }
+
+    private func check(_ want: Pointer, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(waitFor(timeout: 3) { Pointer.now == want }, "\(name)：\(want.rawValue) のはずが \(Pointer.now.rawValue)", file: file, line: line)
+    }
+
+    /// ペインの中の spot にマウスを置いたままスクロールし（下へ、上へ）、止まるたびに、下に来た行のものになっているか確かめる。
+    /// row：1 行の高さ（拡大していれば倍率をかける）
+    private func followWhileScrolling(_ name: String, pane: XCUIElement, spot: CGVector, row: CGFloat = row,
+                                      file: StaticString = #filePath, at callLine: UInt = #line) {
+        let view = text(of: pane), place = point(pane, spot.dx, spot.dy), y = pane.frame.minY + spot.dy
+        func settledTop() -> CGFloat {	// スクロールが止まるまで待つ
+            var top = view.frame.minY
+            for _ in 0..<20 {
+                usleep(100_000)
+                let next = view.frame.minY
+                if next == top { break }
+                top = next
+            }
+            return top
+        }
+        place.hover()
+        // 渡した量と動く量の比（XCUITest の量の単位は決まっていない）を測って、1 回に 2〜3 行ずつ動かす
+        let start = settledTop()
+        place.scroll(byDeltaX: 0, deltaY: -60)
+        var top = settledTop()
+        let unit = max(0.05, (start - top) / 60)
+        XCTAssertGreaterThan(start - top, 0, "\(name)：スクロールできる", file: file, line: callLine)
+        var seen: [Pointer: Int] = [:], log: [String] = []
+        for step in 0..<26 {
+            if step > 0 {
+                let rows: CGFloat = step < 14 ? 2.3 : -2.6
+                place.scroll(byDeltaX: 0, deltaY: -rows * row / unit)
+                top = settledTop()
+            }
+            let position = (y - top) / row, line = Int(position) + 1
+            let edge = min(position - floor(position), ceil(position) - position) * row
+            guard edge > 1.5 else { continue }	// 行の境目：どちらの行とも言えない
+            check(expected(line), "\(name)：\(line) 行目", file: file, line: callLine)
+            seen[expected(line), default: 0] += 1
+            log.append("\(line) \(expected(line).rawValue)")
+        }
+        print("スクロールの後の形 \(name)：\(log.joined(separator: "、"))")
+        for kind in [Pointer.text, .link, .arrow] {
+            XCTAssertGreaterThanOrEqual(seen[kind] ?? 0, 2, "\(name)：\(kind.rawValue)の行が 2 回以上来た：\(log)", file: file, line: callLine)
+        }
+    }
+
+    /// 見えている行のうち want の形になる行の上へ動かして確かめる
+    private func moveOver(_ want: Pointer, _ name: String, pane: XCUIElement, x: CGFloat = 120, row: CGFloat = row,
+                          file: StaticString = #filePath, at callLine: UInt = #line) {
+        let top = text(of: pane).frame.minY, area = pane.frame
+        let line = (1...300).first { line in
+            let y = top + (CGFloat(line) - 0.5) * row
+            return expected(line) == want && y > area.minY + 30 && y < area.maxY - 30
+        }
+        guard let line else { return XCTFail("\(name)：\(want.rawValue)の行が見えていない", file: file, line: callLine) }
+        point(pane, x, top + (CGFloat(line) - 0.5) * row - area.minY).hover()
+        check(want, "\(name)：\(line) 行目の上", file: file, line: callLine)
+    }
+
+    /// 画面いっぱいのウィンドウ。ルーラー・スクロールバー・タブバー・ステータスバーを出しておき、文字の外へ出たら矢印、戻ったら内容の形
+    func testPointerShapeAfterScrollingInAMaximizedWindow() throws {
+        try startPointerCheck()
+        try launch("scroll.txt", Self.mixedLines(300), settings: Self.tabs + ";Common/bSaveWindowSize=2;Common/nWinSizeType=2;Types(.txt)/C[RUL]#0=1",
+                   extra: ["-AppleShowScrollBars", "Always"])
+        let window = app.windows.firstMatch, pane = app.scrollViews["editorPane"].firstMatch
+        XCTAssertGreaterThan(window.frame.width, (NSScreen.main?.frame.width ?? 1200) * 0.8, "画面いっぱい")
+        selectLines(in: pane)
+        let x: CGFloat = 120, middle = CGVector(dx: x, dy: 318)
+        followWhileScrolling("画面いっぱい", pane: pane, spot: middle)
+        shot(window, "形-画面いっぱい")
+
+        // 文字の外：行番号・ルーラー・スクロールバー・タブバー・ステータスバー。どこから戻っても内容の形
+        let ruler = pane.descendants(matching: .any).matching(identifier: "ruler").firstMatch
+        XCTAssertTrue(ruler.exists, "ルーラー")
+        let bars = pane.scrollBars.allElementsBoundByIndex
+        let vertical = try XCTUnwrap(bars.first { $0.frame.height > $0.frame.width }, "縦のスクロールバー")
+        let horizontal = bars.first { $0.frame.width > $0.frame.height }
+        var outside: [(name: String, place: XCUICoordinate, want: Pointer)] = [
+            ("行番号", point(pane, 8, 318), .other),
+            ("ルーラー", ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)), .arrow),
+            ("縦のスクロールバー", vertical.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), .arrow),
+            ("タブバー", app.descendants(matching: .any)["tabBar"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)), .arrow),
+            ("ステータスバー", app.staticTexts["statusBar.rowCol"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), .arrow),
+        ]
+        if let horizontal { outside.append(("横のスクロールバー", horizontal.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), .arrow)) }
+        for (i, place) in outside.enumerated() {
+            let kind = [Pointer.link, .text, .arrow][i % 3]
+            moveOver(kind == .arrow ? .link : kind, "\(place.name)へ出る前", pane: pane)	// 矢印から矢印では確かめたことにならない
+            place.place.hover()
+            check(place.want, place.name)
+            moveOver(kind, "\(place.name)から戻った後", pane: pane)
+        }
+        // 行番号の上に置いたままのスクロールは形が変わらない
+        let gutter = point(pane, 8, 318)
+        gutter.hover()
+        check(.other, "行番号")
+        gutter.scroll(byDeltaX: 0, deltaY: -80)
+        usleep(600_000)
+        check(.other, "行番号の上でスクロールした後")
+    }
+
+    /// 上下・左右に分けたペインのどれでも。ルーラーはなし
+    func testPointerShapeAfterScrollingInSplitPanes() throws {
+        try startPointerCheck()
+        try launch("split.txt", Self.mixedLines(300), settings: "Common/bSaveWindowSize=2;Common/nWinSizeType=2;Types(.txt)/C[RUL]#0=0")
+        for (command, vertical) in [("上下に分割", true), ("左右に分割", false)] {
+            menu(["ウィンドウ", command])
+            XCTAssertTrue(waitFor { self.editors.count == 2 }, "2 つのペイン")
+            let panes = app.scrollViews.matching(identifier: "editorPane").allElementsBoundByIndex
+                .sorted { vertical ? $0.frame.minY < $1.frame.minY : $0.frame.minX < $1.frame.minX }
+            XCTAssertEqual(panes.count, 2, command)
+            point(panes[0], 120, 45).click()
+            selectLines(in: panes[0])	// 選択は文書のもの：どのペインにも出る
+            for (i, pane) in panes.enumerated() {
+                followWhileScrolling("\(command)の \(i + 1) つ目", pane: pane, spot: CGVector(dx: 120, dy: 200))
+            }
+            shot(app.windows.firstMatch, "形-\(command)")
+            // 境目は大きさを変える形、となりのペインに入ると内容の形
+            let first = panes[0].frame, second = panes[1].frame
+            let border = vertical ? CGVector(dx: 200, dy: (first.maxY + second.minY) / 2 - first.minY) : CGVector(dx: (first.maxX + second.minX) / 2 - first.minX, dy: 200)
+            point(panes[0], border.dx, border.dy).hover()
+            check(.other, "\(command)の境目")
+            for pane in panes { moveOver(.link, "\(command)：境目から入った", pane: pane); moveOver(.text, "\(command)", pane: pane) }
+            menu(["ウィンドウ", command])	// 分割をやめる
+            XCTAssertTrue(waitFor { self.editors.count == 1 }, "1 つに戻る")
+        }
+    }
+
+    /// ピンチで 2 倍に拡大した画面
+    func testPointerShapeAfterScrollingWhileZoomed() throws {
+        try startPointerCheck()
+        try launch("zoom.txt", Self.mixedLines(300), settings: "Common/bSaveWindowSize=2;Common/nWinSizeType=2;Types(.txt)/C[RUL]#0=1")
+        let pane = app.scrollViews["editorPane"].firstMatch
+        selectLines(in: pane)
+        // XCUITest は Mac のピンチを作れないので、App に頼む（UITesting.swift の mousePasteboardName）
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.mouse"))
+        board.clearContents()
+        board.setString("pinch " + Array(repeating: "0.05", count: 17).joined(separator: " "), forType: .string)
+        XCTAssertTrue(waitFor(timeout: 8) { board.string(forType: .string)?.hasPrefix("DONE") == true }, "ピンチ")
+        let zoom = (board.string(forType: .string) ?? "").split(separator: " ").first { $0.hasPrefix("zoom=") }.flatMap { Int($0.dropFirst(5)) } ?? 0
+        XCTAssertGreaterThan(zoom, 180, "2 倍くらい：\(board.string(forType: .string) ?? "")")
+        let row = Self.row * CGFloat(zoom) / 100
+        for _ in 0..<20 where text(of: pane).frame.minY < pane.frame.minY - 1 { pane.scroll(byDeltaX: 0, deltaY: 400) }
+        followWhileScrolling("\(zoom) %", pane: pane, spot: CGVector(dx: 260, dy: 420), row: row)
+        let ruler = pane.descendants(matching: .any).matching(identifier: "ruler").firstMatch
+        ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).hover()
+        check(.arrow, "拡大したルーラー")
+        moveOver(.text, "拡大", pane: pane, x: 260, row: row)
+        shot(app.windows.firstMatch, "形-拡大")
+    }
+
+    /// マウスを動かさずにタブを切り替えた・キーでスクロールした後も、下に来た内容の形
+    func testPointerShapeAfterSwitchingTabsAndPaging() throws {
+        try startPointerCheck()
+        try launch("tabs.txt", Self.mixedLines(300), settings: Self.tabs + ";Types(.txt)/C[RUL]#0=0")
+        let pane = app.scrollViews["editorPane"].firstMatch
+        let links = point(pane, 120, Self.row * 5.5)	// 6 行目：URL
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.title.hasPrefix("(無題)") && self.text.isEmpty }, "新しいタブ")
+        app.typeText(String(repeating: "plain text in the other tab\n", count: 8))
+        links.hover()
+        check(.text, "もう 1 つのタブ")
+        for round in 1...3 {
+            app.typeKey(.tab, modifierFlags: .control)
+            XCTAssertTrue(waitFor { self.title.hasPrefix("tabs.txt") }, "元のタブ")
+            check(.link, "\(round) 回目：元のタブの URL")
+            app.typeKey(.tab, modifierFlags: .control)
+            XCTAssertTrue(waitFor { self.title.hasPrefix("(無題)") }, "もう 1 つのタブ")
+            check(.text, "\(round) 回目：もう 1 つのタブの文字")
+        }
+        app.typeKey(.tab, modifierFlags: .control)
+        XCTAssertTrue(waitFor { self.title.hasPrefix("tabs.txt") }, "元のタブ")
+        // キーでのスクロール：マウスは動かないが、下の行は変わる
+        let y = pane.frame.minY + Self.row * 5.5
+        var log: [String] = []
+        for _ in 0..<8 {
+            app.typeKey(.pageDown, modifierFlags: [])
+            usleep(400_000)
+            let position = (y - text(of: pane).frame.minY) / Self.row, line = Int(position) + 1
+            guard min(position - floor(position), ceil(position) - position) * Self.row > 1.5 else { continue }
+            let want: Pointer = Self.isLink(line) ? .link : .text
+            check(want, "PageDown の後の \(line) 行目")
+            log.append("\(line) \(want.rawValue)")
+        }
+        print("PageDown の後の形：\(log.joined(separator: "、"))")
+        XCTAssertGreaterThanOrEqual(log.count, 4, "\(log)")
     }
 
     // MARK: - B4：窓口の外で止めても選択しながらスクロールし続ける
