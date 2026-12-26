@@ -977,6 +977,11 @@ static NSInteger g_commonSettingsGeneration = 0;
 	return g_measuredTextCount.load(std::memory_order_relaxed);
 }
 
++ (void)setProgressIntervalForTesting:(NSInteger)milliseconds
+{
+	core::Document::SetProgressIntervalForTest(static_cast<std::int32_t>(milliseconds));
+}
+
 + (void)setSettingsChangeHandler:(nullable void (^)(void))handler
 {
 	g_settingsChangeHandler = [handler copy];

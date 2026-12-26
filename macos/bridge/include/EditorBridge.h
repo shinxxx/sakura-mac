@@ -768,6 +768,8 @@ NS_SWIFT_NAME(EditorCore)
 @property (class, readonly) NSInteger commonSettingsGeneration;
 //! 1.0.2：文字の幅を Core Text で測った回数（単体テスト用：測らなくてよい字・同じ幅の字を測っていないか）
 @property (class, readonly) NSInteger measuredTextCount;
+//! 1.0.2：時間のかかる処理（開く・保存・折り返し等）の進捗を知らせる間隔（ミリ秒。ふだんは 16）。単体テストが、短い処理の途中でも知らせるように変える
++ (void)setProgressIntervalForTesting:(NSInteger)milliseconds NS_SWIFT_NAME(setProgressIntervalForTesting(_:));
 //! 现在的设置写进 sakura.ini。导入设置以后、重新启动之前不写，返回 NO
 + (BOOL)saveSettings;
 /*!

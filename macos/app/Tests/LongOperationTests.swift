@@ -30,6 +30,7 @@ final class LongOperationTests: XCTestCase {
     override func tearDown() {
         LongOperationProgress.showDelay = 0.3
         LongOperationProgress.pumpDelay = 0.05
+        EditorCore.setProgressIntervalForTesting(16)
         LongOperationProgress.onUpdate = nil
         LongOperationProgress.onFinish = nil
         LongOperationProgress.onEarlyPump = nil
@@ -41,6 +42,13 @@ final class LongOperationTests: XCTestCase {
         windows.forEach { $0.close() }
         windows = []
         try? FileManager.default.removeItem(at: workDir)
+    }
+
+    /// 读・写的途中每 1 毫秒报告一次进度，读新文件的时候很快就开始处理别的事情。
+    /// 1.0.2 起用几个线程一起读写，十几 MB 只要二三十毫秒：按平常的间隔（16 毫秒），途中的处理来不及发生
+    private func reportOften() {
+        EditorCore.setProgressIntervalForTesting(1)
+        LongOperationProgress.pumpDelay = 0.002
     }
 
     /// 等到现在排在主队列里的都做完（操作结束后延后的退出等）。不靠固定的时间：
@@ -136,9 +144,9 @@ final class LongOperationTests: XCTestCase {
     /// 小窗口不出，读出来的内容相同
     func testOtherWorkRunsBeforePanelWhileReading() throws {
         LongOperationProgress.showDelay = 60
-        LongOperationProgress.pumpDelay = 0.02
-        defer { LongOperationProgress.pumpDelay = 0.05 }
-        let url = try makeFile("early.txt", lines: 2_000_000)
+        reportOften()
+        let url = try makeFile("early.txt", lines: 200_000)
+        while NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) != nil {}	// 前面的测试留下的事件：有按键等着就不提前处理
         var updates = 0
         LongOperationProgress.onUpdate = { _ in updates += 1 }
         var ran = false
@@ -152,7 +160,7 @@ final class LongOperationTests: XCTestCase {
         XCTAssertEqual(updates, 0, "小窗口没有出")
         XCTAssertEqual(LongOperationProgress.last?.pumpCount, 0)
         let expected = try plain(url)
-        XCTAssertEqual(document.editor.lineCount, 2_000_000)
+        XCTAssertEqual(document.editor.lineCount, 200_000)
         XCTAssertEqual(document.editor.text, expected.text)
         assertIdle()
         // 保存、改折り返し（.panelOnly）不提前处理
@@ -241,7 +249,8 @@ final class LongOperationTests: XCTestCase {
     // MARK: - 保存
 
     func testSaveShowsProgressAndCannotBeCanceled() throws {
-        let url = try makeFile("save.txt", lines: 2_000_000)
+        reportOften()
+        let url = try makeFile("save.txt", lines: 200_000)
         LongOperationProgress.showDelay = 10
         let document = SakuraDocument()
         try document.read(from: url, ofType: "public.plain-text")
@@ -465,8 +474,8 @@ final class LongOperationTests: XCTestCase {
     /// 按键之前来的鼠标的移动提前处理了，按键之后来的留在按键后面
     func testKeysTypedBeforePanelStayQueuedForTheNewWindow() throws {
         LongOperationProgress.showDelay = 60
-        LongOperationProgress.pumpDelay = 0.02
-        let url = try makeFile("early-keys.txt", lines: 2_000_000)
+        reportOften()
+        let url = try makeFile("early-keys.txt", lines: 200_000)
         let other = try makeView(try makeFile("old.txt", lines: 3))
         let otherWindow = try XCTUnwrap(other.window)
         otherWindow.makeKeyAndOrderFront(nil)
@@ -505,8 +514,8 @@ final class LongOperationTests: XCTestCase {
     /// 点击、按键都照原来的顺序留着，开完以后：新窗口成为 key → 点击让 B 成为 key → 字进 B。和改之前一样
     func testClickThenKeysBeforePanelGoToTheClickedWindow() throws {
         LongOperationProgress.showDelay = 60
-        LongOperationProgress.pumpDelay = 0.02
-        let url = try makeFile("early-click.txt", lines: 2_000_000)
+        reportOften()
+        let url = try makeFile("early-click.txt", lines: 200_000)
         let other = try makeView(try makeFile("b.txt", lines: 3))
         let otherWindow = try XCTUnwrap(other.window)
         otherWindow.orderFront(nil)

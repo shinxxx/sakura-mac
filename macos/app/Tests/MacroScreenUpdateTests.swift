@@ -376,7 +376,9 @@ final class MacroScreenUpdateTests: XCTestCase {
             while view.document.canUndo, steps < 1000 {
                 view.undo(nil)
                 steps += 1
-                lines.append("\(view.document.text.hashValue) \(view.caret.line):\(view.caret.column)")
+                // hashValue 每次启动都不同，和别的版本写出的值比不了
+                let text = view.document.text.utf16.reduce(into: UInt64(5381)) { $0 = $0 &* 33 &+ UInt64($1) }
+                lines.append("\(text) \(view.caret.line):\(view.caret.column)")
             }
             XCTAssertGreaterThan(steps, 0)
             while view.document.canRedo, steps < 2000 {
@@ -435,6 +437,39 @@ final class MacroScreenUpdateTests: XCTestCase {
             XCTAssertEqual(view.document.path, path)
             assertFinished(view)
         }
+    }
+
+    /// 「置換中」・改折行的进度窗口处理输入的时候，文档还在编辑的途中：攒着的更新不能在这时候做，做完以后再做
+    func testNoUpdateInTheMiddleOfAnEdit() throws {
+        EditorCore.setProgressIntervalForTesting(1)
+        ReplaceRunningPanel.showDelay = 0
+        LongOperationProgress.showDelay = 0
+        defer {
+            EditorCore.setProgressIntervalForTesting(16)
+            ReplaceRunningPanel.showDelay = 0.3
+            LongOperationProgress.showDelay = 0.3
+            ReplaceRunningPanel.onUpdate = nil
+            LongOperationProgress.onUpdate = nil
+        }
+        let view = try open((1...100_000).map { "line a \($0) \(String(repeating: "x", count: $0 % 90))\n" }.joined()).textView, screen = Screen(view)
+        var rounds: [String: Int] = [:], updates = 0
+        let during = { (name: String) in
+            if rounds[name] == nil {	// 第一次：做成有更新攒着的样子
+                view.pendingMacroContentUpdate = true
+                updates = screen.updates
+            }
+            rounds[name, default: 0] += 1
+            XCTAssertTrue(view.pendingMacroContentUpdate, name)
+            XCTAssertEqual(screen.updates, updates, name)
+        }
+        ReplaceRunningPanel.onUpdate = { _ in during("置換中") }
+        LongOperationProgress.onUpdate = { _ in during("折り返し") }
+        XCTAssertTrue(run(view, "InsText('y'); ReplaceAll('a', 'bb', 0); InsText('z'); TextWrapMethod(0); TextWrapMethod(1);"), "\(errors)")
+        XCTAssertGreaterThan(rounds["置換中"] ?? 0, 2)
+        XCTAssertGreaterThan(rounds["折り返し"] ?? 0, 2)
+        XCTAssertTrue(screen.isCurrent)
+        XCTAssertTrue(view.document.text.hasPrefix("yline bb 1 x"))
+        assertFinished(view)
     }
 
     /// 关掉画面更新的命令（SetDrawSwitch）：值照常读写，宏跑完恢复，画面是最新的
