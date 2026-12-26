@@ -34,6 +34,8 @@ final class FunctionKeyBarView: NSView, WindowBarSizing {
     private(set) var currentModifiers: Int = -1
     private var timer: Timer?
     private var tick = 0
+    /// 使えるかを調べるのは何回に 1 回か（原版の TIMER_CHECKFUNCENABLE 300 ÷ TIMER_TIMEOUT 100）
+    private static let enabledCheckInterval = 3
 
     /// 修飾キーの状態を返す（単体テストで差し替える）
     static var currentModifierFlags: () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
@@ -89,13 +91,34 @@ final class FunctionKeyBarView: NSView, WindowBarSizing {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+            center.removeObserver(self, name: name, object: nil)
+            if let window { center.addObserver(self, selector: #selector(keyWindowChanged(_:)), name: name, object: window) }
+        }
+        watchModifiers(window?.isKeyWindow == true)
+        if window != nil { update() }
+    }
+
+    @objc private func keyWindowChanged(_ notification: Notification) {
+        watchModifiers(notification.name == NSWindow.didBecomeKeyNotification)
+    }
+
+    /// 修飾キーを調べているか（単体テスト用）
+    var isWatchingModifiers: Bool { timer != nil }
+
+    /// 100 ミリ秒ごとに調べ始める・やめる（原版 Timer_ONOFF）。窓口がアクティブな間だけ：原版の OnTimer もアクティブでない窓口では
+    /// 何もしないが、タイマーが動いているだけで、開いている窓口（隠れているタブも）の数だけ 1 秒に 10 回 CPU が起きていた。
+    /// 始めるときはすぐ新しくする（アクティブでない間に押した・離したキー、使えるかどうか）
+    private func watchModifiers(_ on: Bool) {
+        guard on != (timer != nil) else { return }
         timer?.invalidate()
         timer = nil
-        guard window != nil else { return }
-        // 原版 Timer_ONOFF：100 ミリ秒ごと
+        guard on else { return }
         let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.timerFired() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
+        tick = Self.enabledCheckInterval
         update()
     }
 
@@ -160,8 +183,7 @@ final class FunctionKeyBarView: NSView, WindowBarSizing {
     }
 
     private func timerFired() {
-        // 原版：窓口がアクティブでないときは何もしない（初回を除く）
-        guard let window, window.isKeyWindow || currentModifiers == -1 else { return }
+        guard window?.isKeyWindow == true else { return }	// 原版：窓口がアクティブでないときは何もしない
         update()
     }
 
@@ -180,7 +202,7 @@ final class FunctionKeyBarView: NSView, WindowBarSizing {
             }
         }
         tick += 1
-        if tick >= 3 || changed {
+        if tick >= Self.enabledCheckInterval || changed {
             tick = 0
             for i in 0..<Self.buttonCount {
                 buttons[i].isEnabled = codes[i] != 0 && CommandTable.validate(codes[i], from: textView).enabled

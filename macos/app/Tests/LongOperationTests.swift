@@ -138,7 +138,7 @@ final class LongOperationTests: XCTestCase {
         LongOperationProgress.showDelay = 60
         LongOperationProgress.pumpDelay = 0.02
         defer { LongOperationProgress.pumpDelay = 0.05 }
-        let url = try makeFile("early.txt", lines: 200_000)
+        let url = try makeFile("early.txt", lines: 2_000_000)
         var updates = 0
         LongOperationProgress.onUpdate = { _ in updates += 1 }
         var ran = false
@@ -152,7 +152,7 @@ final class LongOperationTests: XCTestCase {
         XCTAssertEqual(updates, 0, "小窗口没有出")
         XCTAssertEqual(LongOperationProgress.last?.pumpCount, 0)
         let expected = try plain(url)
-        XCTAssertEqual(document.editor.lineCount, 200_000)
+        XCTAssertEqual(document.editor.lineCount, 2_000_000)
         XCTAssertEqual(document.editor.text, expected.text)
         assertIdle()
         // 保存、改折り返し（.panelOnly）不提前处理
@@ -241,7 +241,7 @@ final class LongOperationTests: XCTestCase {
     // MARK: - 保存
 
     func testSaveShowsProgressAndCannotBeCanceled() throws {
-        let url = try makeFile("save.txt", lines: 200_000)
+        let url = try makeFile("save.txt", lines: 2_000_000)
         LongOperationProgress.showDelay = 10
         let document = SakuraDocument()
         try document.read(from: url, ofType: "public.plain-text")
@@ -466,7 +466,7 @@ final class LongOperationTests: XCTestCase {
     func testKeysTypedBeforePanelStayQueuedForTheNewWindow() throws {
         LongOperationProgress.showDelay = 60
         LongOperationProgress.pumpDelay = 0.02
-        let url = try makeFile("early-keys.txt", lines: 200_000)
+        let url = try makeFile("early-keys.txt", lines: 2_000_000)
         let other = try makeView(try makeFile("old.txt", lines: 3))
         let otherWindow = try XCTUnwrap(other.window)
         otherWindow.makeKeyAndOrderFront(nil)
@@ -506,7 +506,7 @@ final class LongOperationTests: XCTestCase {
     func testClickThenKeysBeforePanelGoToTheClickedWindow() throws {
         LongOperationProgress.showDelay = 60
         LongOperationProgress.pumpDelay = 0.02
-        let url = try makeFile("early-click.txt", lines: 200_000)
+        let url = try makeFile("early-click.txt", lines: 2_000_000)
         let other = try makeView(try makeFile("b.txt", lines: 3))
         let otherWindow = try XCTUnwrap(other.window)
         otherWindow.orderFront(nil)
