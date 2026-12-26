@@ -34,7 +34,8 @@ final class BackgroundSaveTests: XCTestCase {
         LongOperationProgress.showDelay = 60
         LongOperationProgress.last = nil
         EditorDocument.backgroundSaveAfterMs = 0	// 写了 64 行就交给别的线程
-        LongOperationProgress.backgroundWorkDelay = 0.12	// 别的线程慢一点：主线程一定能转几轮
+        // 别的线程慢一点：主线程一定能转几轮（最多的测试要 5 轮）。写出本身很快（1.0.2 用几个线程写），机器忙的时候等 0.12 秒不够
+        LongOperationProgress.backgroundWorkDelay = 0.5
         while NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) != nil {}
     }
 

@@ -41,15 +41,42 @@ extension EditorTextView {
         return Self.pointer(pointerShape(at: convert(point, from: nil)))
     }
 
+    /// ウィンドウの中のマウスの位置（単体テストで差し替える）
+    static var mouseLocation: (NSWindow) -> NSPoint = { $0.mouseLocationOutsideOfEventStream }
+    /// マウスの所でいちばん手前にあるのがこのウィンドウか。画面側に問い合わせるので数ミリ秒かかる（単体テストで差し替える）
+    static var isFrontAtMouse: (NSWindow) -> Bool = {
+        $0.isKeyWindow && NSApp.isActive
+            && NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == $0.windowNumber
+    }
+
     /// マウスが動かなくても形を合わせる：マウスの下にウィンドウが開いたとき・前に出たとき
     /// （AppKit は key になったときに矢印に戻す。Windows ではウィンドウが動くと WM_SETCURSOR が来る）
     func refreshPointer() {
-        guard let window, window.isKeyWindow, NSApp.isActive,
-              NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber else { return }
-        pointer(atWindowPoint: window.mouseLocationOutsideOfEventStream)?.set()
+        guard let window, let cursor = pointer(atWindowPoint: Self.mouseLocation(window)), Self.isFrontAtMouse(window) else { return }
+        cursor.set()
     }
 
-    /// 編集画面に入ったとき（トラッキングエリアの .cursorUpdate）
+    /// スクロール・行の増減の後、止まっているマウスの下に来た内容に形を合わせるまでの時間（秒）
+    static let pointerRefreshDelay: TimeInterval = 0.08
+
+    /// スクロール・行の増減の後：止まってから 1 回だけ形を合わせる。続いている間は合わせない：マウスの下のウィンドウを調べるのに
+    /// 数ミリ秒かかり、1 目盛りごとに調べると滑らかに動かない。ボタンを押している間（選択のドラッグ等）は形を変えない（離したときに mouseUp が合わせる）
+    func refreshPointerSoon() {
+        guard window != nil else { return }
+        if let pointerTimer, pointerTimer.isValid {
+            pointerTimer.fireDate = Date(timeIntervalSinceNow: Self.pointerRefreshDelay)
+            return
+        }
+        let timer = Timer(timeInterval: Self.pointerRefreshDelay, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.pointerTimer = nil
+            if !Self.isMouseButtonDown() { self.refreshPointer() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        pointerTimer = timer
+    }
+
+    /// 編集画面に入ったとき（EditorPaneScrollView のトラッキングエリアの .cursorUpdate）
     override func cursorUpdate(with event: NSEvent) {
         if autoScroll.mode == 0 { updatePointer(event) } else { autoScrollUpdateCursor() }
     }

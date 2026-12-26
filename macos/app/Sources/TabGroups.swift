@@ -27,8 +27,6 @@ struct TabGroupModel {
     /// 次に登録する窓口をこのグループにする（最後のタブを閉じたときの(無題)）
     var forcedGroupForNextWindow: Int?
 
-    func contains(_ id: ObjectIdentifier) -> Bool { entries.contains { $0.id == id } }
-
     func group(of id: ObjectIdentifier) -> Int? { entries.first { $0.id == id }?.group }
 
     /// 窓口を登録する（原版 AddEditWndList）。登録済みならいちばん手前にする（TWNT_ORDER）。
@@ -204,7 +202,9 @@ enum TabGroup {
     static func sync() {
         let all = EditorWindowController.allControllers
         model.retain(Set(all.map { ObjectIdentifier($0) }))
-        for controller in all where !model.contains(ObjectIdentifier(controller)) {
+        // 窓口ごとに model を端から探すと窓口の数の二乗になる（この関数はタブを並べ直すたびに何度も呼ばれる）
+        var known = Set(model.entries.map(\.id))
+        for controller in all where known.insert(ObjectIdentifier(controller)).inserted {
             model.add(ObjectIdentifier(controller), atFront: false)
         }
     }
@@ -214,8 +214,9 @@ enum TabGroup {
     }
 
     static func controllers(_ ids: [ObjectIdentifier]) -> [EditorWindowController] {
-        let all = EditorWindowController.allControllers
-        return ids.compactMap { id in all.first { ObjectIdentifier($0) == id } }
+        // 一つの id ごとに全部の窓口を探さない（タブが 200 個なら 1 回で 4 万回比べることになる）
+        let byID = Dictionary(EditorWindowController.allControllers.map { (ObjectIdentifier($0), $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0] }
     }
 
     static func group(of controller: EditorWindowController) -> Int? {
@@ -244,9 +245,34 @@ enum TabGroup {
         return controllers(model.allByTabOrder.filter { model.group(of: $0) != mine }).map(tab)
     }
 
-    /// 全部のタブを並べ直す
+    /// 全部のタブを並べ直す。見えない窓口（まとめて隠れているタブ等）は印だけ付け、見せる直前に新しくする
+    /// （EditorWindowController.updateBarsIfNeeded）：隠れている窓口もその場で並べ直すと、タブの数の二乗の時間がかかる
     static func refreshAll() {
-        for controller in EditorWindowController.allControllers { controller.updateWindowBars() }
+        for controller in EditorWindowController.allControllers {
+            if controller.barRefreshKind == .hidden { controller.barsNeedUpdate = true } else { controller.updateWindowBars() }
+        }
+    }
+
+    private static var refreshAllScheduled = false
+    /// まとめて閉じている間に残りのタブを並べ直す間隔（秒）
+    static let refreshIntervalWhileClosing: TimeInterval = 0.1
+
+    /// 窓口が閉じた後：今の処理が終わったら全部のタブを並べ直す。続けて呼ばれた分は 1 回にまとめる。
+    /// いくつもまとめて閉じている間（SequentialCloser）は 0.1 秒に 1 回だけ：一つ閉じるたびに並べ直していたので、
+    /// 200 個のうち 100 個を閉じるのに 1 分以上かかっていた。閉じ終わったら requestClose がすぐ並べ直す。
+    /// 間に合っていないタブを押しても、タブは窓口の id で選ぶので、別の窓口には行かない（もう閉じた窓口のタブなら何も起きない）
+    private static func refreshAllSoon() {
+        guard !refreshAllScheduled else { return }
+        refreshAllScheduled = true
+        let refresh = {
+            refreshAllScheduled = false
+            refreshAll()
+        }
+        if SequentialCloser.isRunning {
+            DispatchQueue.main.asyncAfter(deadline: .now() + refreshIntervalWhileClosing, execute: refresh)
+        } else {
+            DispatchQueue.main.async(execute: refresh)
+        }
     }
 
     /// タブを押した：その窓口へ（まとめるときはそのグループの位置で見せる）
@@ -254,6 +280,7 @@ enum TabGroup {
         guard let controller = controller(id), let window = controller.window else { return }
         if isGrouping, let group = group(of: controller), let frame = frames[group] ?? NSApp.keyWindow?.frame {
             window.setFrame(frame, display: false)
+            controller.updateBarsIfNeeded()	// 隠れている間に変わったタブ（ずらせる量はタブの並びの幅で決まるので、位置を写す前に）
             // 今見えている窓口のタブバーと同じ位置に
             if let front = NSApp.orderedWindows.lazy.compactMap({ $0.windowController as? EditorWindowController })
                 .first(where: { self.group(of: $0) == group }), let bar = front.tabBarView {
@@ -357,7 +384,7 @@ enum TabGroup {
             }
             DispatchQueue.main.async { activate(next) }
         }
-        DispatchQueue.main.async { refreshAll() }
+        refreshAllSoon()
     }
 
     /// 全終了の途中（最後のタブを閉じても(無題)を残さない）
@@ -589,6 +616,8 @@ final class SequentialCloser: NSObject {
     private var queue: [EditorWindowController]
     private let completion: (Bool) -> Void
     private static var running: [SequentialCloser] = []
+    /// まとめて閉じている途中（保存の確認で待っている間も）
+    static var isRunning: Bool { !running.isEmpty }
 
     private init(_ controllers: [EditorWindowController], completion: @escaping (Bool) -> Void) {
         queue = controllers

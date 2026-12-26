@@ -113,7 +113,7 @@ extension EditorTextView {
     /// 探す文字（原版 GetSelectedDataOne(…, 101) か GetCurrentWord）
     func keywordHelpKey() -> String? {
         if let selection {
-            let text = document.text(in: selection) as NSString
+            let text = document.text(in: firstLineRange(selection)) as NSString
             var line = text.components(separatedBy: CharacterSet(charactersIn: "\r\n")).first ?? ""
             if (line as NSString).length > 101 { line = (line as NSString).substring(to: 101) }
             return line

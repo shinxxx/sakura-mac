@@ -197,12 +197,24 @@ extension EditorTextView {
         return true
     }
 
+    /// range 里到第一个换行（CR・LF）为止的部分。查找的初始文字、F1・关键字帮助只用选择的第一行：
+    /// 以前把选择的文字全部取出来再切，选了几百万行时每次要几秒。
+    /// NEL・LS・PS 换行的行接着看下一行（firstLine 也不在那里切，结果相同）
+    func firstLineRange(_ range: EditorRange) -> EditorRange {
+        var line = range.from.line
+        while line < range.to.line, ![.crlf, .lf, .cr].contains(document.eol(ofLine: line)) { line += 1 }
+        guard line < range.to.line else { return range }
+        let column = document.lineLength(at: line)
+        return EditorRange(from: range.from, to: EditorPosition(line: line, column: line == range.from.line ? max(range.from.column, column) : column))
+    }
+
     /// 选择范围或光标位置的单词（原版 GetCurrentTextForSearch。到第一个换行为止）
     func currentTextForSearch() -> String {
         var text = ""
         if let selection {
-            text = document.text(in: selection)
-        } else if let box = boxRange {
+            text = document.text(in: firstLineRange(selection))
+        } else if var box = boxRange {
+            box.bottom = box.top	// 矩形也只取第一行
             text = document.boxText(box)
         } else {
             var range = EditorRange()

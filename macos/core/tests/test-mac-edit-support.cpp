@@ -27,9 +27,11 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <sstream>
 #include <string>
 
@@ -549,6 +551,56 @@ TEST_F(MacEditSupportTest, DiffHunks)
 	// -b・-w では最後の改行の有無を区別しない（GNU diff 2.8.7 と同じ）
 	EXPECT_EQ("", Hunks(ComputeDiff(SplitDiffLines(u"a\nb"), SplitDiffLines(u"a\nb\n"), w)));
 	EXPECT_EQ("", Hunks(ComputeDiff(SplitDiffLines(u"a\nb"), SplitDiffLines(u"a\nb\n"), b)));
+}
+
+// 1.0.2：差分の塊の位置を決める処理を速くした（前は、塊 1 つごとに文書の頭から数え直していた）。結果は前と同じ
+TEST_F(MacEditSupportTest, DiffHunksOfRandomLinesAreUnchanged)
+{
+	std::mt19937 rng(20261226);
+	const auto pick = [&rng](int n) { return static_cast<int>(rng() % static_cast<unsigned>(n)); };
+	const auto line = [&pick](int nKinds) { return Text(1, static_cast<char16_t>(u'a' + pick(nKinds))); };
+	std::uint64_t hash = 14695981039346656037u;
+	int nHunks = 0;
+	for (int i = 0; i < 4000; ++i) {
+		const int nKinds = 1 + pick(i % 3 == 0 ? 3 : 12);	// 同じ行が続くほど、塊を上下にずらす
+		std::vector<Text> a, b;
+		for (int n = pick(i % 100 == 0 ? 1500 : 60); 0 < n; --n) a.push_back(line(nKinds) + (pick(6) ? u"" : u" "));
+		for (const Text& t : a) {
+			const int q = pick(10);
+			if (q == 0) continue;
+			b.push_back(q == 1 ? line(nKinds) : t);
+			if (q == 2) for (int k = pick(4); 0 < k; --k) b.push_back(line(nKinds));
+			if (q == 3) b.push_back(t);
+			if (q == 4) b.emplace_back();
+		}
+		const auto hunks = ComputeDiff(a, b, FlagsToOptions(pick(4) ? 0 : pick(16)));
+		for (const auto& h : hunks) {
+			for (const int v : { static_cast<int>(h.mode), h.oldFrom, h.oldTo, h.newFrom, h.newTo }) hash = (hash ^ static_cast<std::uint64_t>(v)) * 1099511628211u;
+		}
+		nHunks += static_cast<int>(hunks.size());
+	}
+	// 前の処理（1.0.1）で求めた値
+	EXPECT_EQ(42208, nHunks);
+	EXPECT_EQ(7511702776109489081u, hash);
+}
+
+// 1.0.2：行も違いも多いとき
+TEST_F(MacEditSupportTest, DiffOfManyLines)
+{
+	constexpr int kLines = 30000;
+	std::vector<Text> a, b;
+	for (int i = 0; i < kLines; ++i) {
+		const std::string s = std::to_string(i);
+		a.emplace_back(s.begin(), s.end());
+		b.push_back(i % 5 == 2 ? a.back() + u"x" : a.back());
+	}
+	const auto hunks = ComputeDiff(a, b, DiffOptions{});
+	ASSERT_EQ(static_cast<size_t>(kLines / 5), hunks.size());
+	for (int i = 0; i < kLines / 5; ++i) {
+		const std::string n = std::to_string(i * 5 + 3);
+		const Text t = FormatDiffHunk(hunks[static_cast<size_t>(i)]);
+		ASSERT_EQ(n + "c" + n, std::string(t.begin(), t.end()));
+	}
 }
 
 // 行の印（原版 AnalyzeDiffInfo）：編集中のファイルが新ファイル（既定）・旧ファイル、最後の行より後の削除、次・前の差分

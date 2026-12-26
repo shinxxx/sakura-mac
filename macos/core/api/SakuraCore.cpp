@@ -3,7 +3,7 @@
 
 	尽量直接调用原版的类，处理方式与原版相同：
 	- 读入：env/CReadManager.cpp（类型别设置、编码的自动识别、默认 BOM，CFileLoad 逐行读入）。
-	  原版用多个线程分段读入并显示进度；这里在一个线程里从头读到尾，结果相同
+	  大的文件和原版一样，用多个线程分段读入（1.0.2），小的文件在一个线程里从头读到尾，结果相同
 	  （第 18 步的往返测试确认过分段读入与一次读入相同）。CReadManager 本身在第 29 步编入。
 	- 保存：env/CWriteManager.cpp（第一行前加 BOM，逐行 UnicodeToCode）。
 	- 编辑：view/CEditView_Command_New.cpp 的 ReplaceData_CEditView3 中 bFastMode 的处理
@@ -22,6 +22,7 @@
 */
 #include "StdAfx.h"
 #include "SakuraCoreImpl.h"
+#include "Parallel.h"
 
 namespace sakura::core {
 
@@ -842,6 +843,169 @@ void Document::CloseToUntitled()
 
 // ----- 打开、保存 -----
 
+ParallelRule g_parallelRule;
+std::chrono::milliseconds g_progressInterval{ 16 };
+
+void Document::SetParallelForTest(std::int32_t threads, std::int64_t minSize)
+{
+	g_parallelRule.threads = threads;
+	g_parallelRule.minSize = minSize;
+}
+
+void Document::SetProgressIntervalForTest(std::int32_t ms)
+{
+	g_progressInterval = std::chrono::milliseconds(ms);
+}
+
+Document::ParallelCounts Document::LastParallelForTest()
+{
+	return ParallelCounts{ g_parallelRule.openedParts, g_parallelRule.savedBlocks, g_parallelRule.checkedBlocks };
+}
+
+namespace {
+
+//! 途中の行から読み始められるか。前の行の状態を引き継ぐもの（JIS・UTF-7）と、端数のバイトがある UTF-16・UTF-32 は、頭から順に読む
+bool CanReadFromMiddle(ECodeType eCharCode, std::size_t nFileSize)
+{
+	if (eCharCode == CODE_JIS || eCharCode == CODE_UTF7 || eCharCode == static_cast<ECodeType>(CP_UTF7)) return false;
+	switch (CCodePage::GetEncodingTrait(eCharCode)) {
+	case ENCODING_TRAIT_UTF16LE:
+	case ENCODING_TRAIT_UTF16BE:
+		return nFileSize % 2 == 0;
+	case ENCODING_TRAIT_UTF32LE:
+	case ENCODING_TRAIT_UTF32BE:
+		return nFileSize % 4 == 0;
+	default:
+		return true;
+	}
+}
+
+/*!
+	load の行を終わりまで読んで、lines に足す（原版 CReadManager::ReadLines）。
+	@param stop			true になったら途中でやめる。tick が false を返したら（取り消し）true にする
+	@param allocMutex	ほかのスレッドも同時に読むとき、行を作る（行のメモリーを取る）順番の鍵。nullptr：このスレッドだけで読む
+*/
+template <class Tick>
+EConvertResult ReadLines(CFileLoad& load, CDocLineMgr& lines, bool bExtEol, std::atomic<bool>& stop, std::mutex* allocMutex, const Tick& tick)
+{
+	EConvertResult eRet = RESULT_COMPLETE;
+	EConvertResult eRead;
+	CNativeW cUnicodeBuffer;
+	CEol cEol;
+	// 1024 行ずつ、鍵を持って続けて作る。1 行ずつ作ると、いろいろな場所の行がメモリーの上で混ざって、
+	// 後で頭からたどる処理（検索など）が遅くなる
+	constexpr std::size_t kBlockLines = 1024, kBlockChars = 1024 * 1024;
+	std::basic_string<WCHAR> block;
+	std::vector<int> lengths;
+	const auto addLine = [&](const WCHAR* p, int n) { lines.AddNewLine()->SetDocLineString(p, n, bExtEol); };	// CDocEditAgent::AddLineStrX
+	const auto flush = [&] {
+		if (lengths.empty()) return;
+		std::lock_guard lock(*allocMutex);
+		CPoolResource<CDocLine>::CBulkScope cBulkScope(static_cast<CPoolResource<CDocLine>&>(*lines.GetMemoryResource()));
+		const WCHAR* p = block.data();
+		for (const int n : lengths) {
+			addLine(p, n);
+			p += n;
+		}
+		block.clear();
+		lengths.clear();
+	};
+	while (!stop.load(std::memory_order_relaxed) && RESULT_FAILURE != (eRead = load.ReadLine(&cUnicodeBuffer, &cEol))) {
+		if (eRead == RESULT_LOSESOME) {
+			eRet = RESULT_LOSESOME;
+		}
+		const WCHAR* const pLine = cUnicodeBuffer.GetStringPtr();
+		const int nLineLen = cUnicodeBuffer.GetStringLength();
+		if (!allocMutex) {
+			addLine(pLine, nLineLen);
+		} else if (kBlockChars <= static_cast<std::size_t>(nLineLen)) {	// とても長い行は、block に写さないでそのまま足す
+			flush();
+			std::lock_guard lock(*allocMutex);
+			addLine(pLine, nLineLen);
+		} else {
+			block.append(pLine, nLineLen);
+			lengths.push_back(nLineLen);
+			if (kBlockLines <= lengths.size() || kBlockChars <= block.size()) flush();
+		}
+		if (!tick()) stop = true;
+	}
+	flush();
+	return eRet;
+}
+
+/*!
+	開いたファイル load の行を全部読んで、lines に足す。
+	大きなファイルは、原版（CReadManager）と同じく行の切れ目で分けて、いくつかのスレッドで読む。
+	@param tick	読んだ割合（0〜100）を求める関数を渡して、ときどき呼ぶ（呼んだスレッドだけ）。false を返したら（取り消し）途中でやめる
+	@param[out] pCanceled	途中でやめた
+*/
+template <class Tick>
+EConvertResult ReadAllLines(CFileLoad& load, ECodeType eCharCode, CDocLineMgr& lines, const Tick& tick, bool* pCanceled)
+{
+	constexpr std::int64_t kParallelMinBytes = 4 * 1024 * 1024;	// これより小さいファイルは、分けても速くならない
+	const bool bExtEol = ExtEolEnabled();
+	const std::size_t nFileSize = static_cast<std::size_t>(load.GetFileSize());
+	const int nThreads = CanReadFromMiddle(eCharCode, nFileSize) ? ParallelThreads(static_cast<std::int64_t>(nFileSize), kParallelMinBytes) : 1;
+	std::atomic<bool> stop{ false };
+	EConvertResult eRet = RESULT_COMPLETE;
+
+	struct Part {
+		CFileLoad load;
+		CDocLineMgr lines;
+		EConvertResult result = RESULT_COMPLETE;
+	};
+	std::vector<std::unique_ptr<Part>> parts;
+	if (2 <= nThreads) {
+		// 遅いコア（高効率コア）があっても待たされないように、スレッドの数より細かく分けて、空いたスレッドが次を取る
+		const int nParts = nThreads * 4;
+		std::size_t nBegin = load.GetNextLineOffset(0);
+		for (int i = 1; i <= nParts; i++) {
+			const std::size_t nSplit = i == nParts ? nFileSize : static_cast<std::size_t>(static_cast<double>(nFileSize) / nParts * i);
+			if (nSplit <= nBegin) continue;	// 長い行の途中：行の終わりはもう分かっている（1 行が何百 MB もあるファイルで、何度も探さない）
+			const std::size_t nEnd = load.GetNextLineOffset(nSplit);
+			if (nEnd <= nBegin) continue;
+			auto part = std::make_unique<Part>();
+			part->load.Prepare(load, nBegin, nEnd);
+			part->lines.SetMemoryResource(lines.GetMemoryResource());
+			parts.push_back(std::move(part));
+			nBegin = nEnd;
+		}
+	}
+	if (parts.size() < 2) {	// 分けない（1 行だけの大きなファイルも）
+		g_parallelRule.openedParts = 0;
+		eRet = ReadLines(load, lines, bExtEol, stop, nullptr, [&] { return tick([&] { return load.GetPercent(); }); });
+		*pCanceled = stop;
+		return eRet;
+	}
+	g_parallelRule.openedParts = static_cast<int>(parts.size());
+
+	std::mutex allocMutex;
+	std::atomic<std::size_t> nNext{ 0 }, nDone{ 0 };
+	RunParallel(std::min(nThreads, static_cast<int>(parts.size())), [&](bool bCaller) {
+		for (std::size_t i; (i = nNext.fetch_add(1)) < parts.size();) {
+			Part& part = *parts[i];
+			const auto percent = [&] {
+				return static_cast<int>((static_cast<double>(nDone.load(std::memory_order_relaxed)) * 100 + part.load.GetPercent()) / static_cast<double>(parts.size()));
+			};
+			try {
+				part.result = ReadLines(part.load, part.lines, bExtEol, stop, &allocMutex, [&] { return !bCaller || tick(percent); });
+			} catch (...) {
+				stop = true;	// ほかのスレッドも途中でやめる
+				throw;
+			}
+			nDone.fetch_add(1);
+		}
+	});
+	for (auto& part : parts) {
+		if (part->result == RESULT_LOSESOME) eRet = RESULT_LOSESOME;
+		lines.AppendAsMove(part->lines);
+	}
+	*pCanceled = stop;
+	return eRet;
+}
+
+} // namespace
+
 Result Document::Open(const Text& path, const OpenOptions& options)
 {
 	auto& d = *m_impl;
@@ -919,18 +1083,12 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 		d.restoredView.reset();
 		d.ResetForType(path, nPrevType);
 		d.ResetWrap();
-		CNativeW cUnicodeBuffer;
-		CEol cEol;
-		EConvertResult eRead;
-		const bool bExtEol = ExtEolEnabled();
-		ProgressTicker ticker(options.progress, ProgressPhase::Reading);
-		while (!bCanceled && RESULT_FAILURE != (eRead = cfl.ReadLine(&cUnicodeBuffer, &cEol))) {
-			if (eRead == RESULT_LOSESOME) {
-				eRet = RESULT_LOSESOME;
-			}
-			// CDocEditAgent::AddLineStrX
-			d.lines.AddNewLine()->SetDocLineString(cUnicodeBuffer.GetStringPtr(), cUnicodeBuffer.GetStringLength(), bExtEol);
-			if (!ticker.Tick([&] { return nReadPercent + cfl.GetPercent() * (100 - nReadPercent) / 100; })) bCanceled = true;
+		if (!bCanceled) {
+			ProgressTicker ticker(options.progress, ProgressPhase::Reading);
+			const auto tick = [&](const auto& percent) {
+				return ticker.Tick([&] { return nReadPercent + percent() * (100 - nReadPercent) / 100; });
+			};
+			eRet = ReadAllLines(cfl, eCharCode, d.lines, tick, &bCanceled);
 		}
 		cfl.FileClose();
 	}
@@ -1000,6 +1158,93 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 	return FromConvertResult(eRet);
 }
 
+namespace {
+
+/*!
+	保存の変換を、行のまとまりごとにいくつかのスレッドで行い、順番どおりに書く（1 行ずつ変換して書いたのと同じバイト列になる）。
+	行の少ない文書では何もしない（IsParallel が false。呼ぶ側が 1 行ずつ書く）。
+*/
+class CParallelLineWriter {
+public:
+	CParallelLineWriter(ECodeType eCharCode, std::int64_t nLineCount)
+		: m_code(eCharCode), m_nThreads(ParallelThreads(nLineCount, kParallelMinLines))
+	{
+		g_parallelRule.savedBlocks = 0;
+		if (2 <= m_nThreads) m_slots.resize(static_cast<std::size_t>(m_nThreads) * 4);
+	}
+	bool IsParallel() const { return !m_slots.empty(); }
+	//! pcDocLine から先のいくつかのまとまりを書いて、次の行に進める。返り値は書いた行数
+	int Write(const CDocLine*& pcDocLine, CBinaryOutputStream& out, EConvertResult& nRetVal)
+	{
+		int nLines = 0;
+		std::size_t nUsed = 0;
+		for (auto& slot : m_slots) {
+			if (!pcDocLine) break;
+			slot.first = pcDocLine;
+			slot.count = 0;
+			// 長い行が続くときに、変換した結果がメモリーを使いすぎないように、文字の数でも区切る
+			for (std::int64_t nChars = 0; pcDocLine && slot.count < m_nBlockLines && nChars < kMaxBlockChars; pcDocLine = pcDocLine->GetNextLine()) {
+				nChars += static_cast<int>(pcDocLine->GetLengthWithEOL());
+				slot.count++;
+			}
+			nLines += slot.count;
+			nUsed++;
+		}
+		std::atomic<std::size_t> nNext{ 0 };
+		RunParallel(std::min(m_nThreads, static_cast<int>(nUsed)), [&](bool) {
+			std::unique_ptr<CCodeBase> code(CCodeFactory::CreateCodeBase(m_code, 0));
+			CMemory buffer;
+			for (std::size_t i; (i = nNext.fetch_add(1)) < nUsed;) m_slots[i].Convert(*code, buffer);
+		});
+		m_nBlockLines = std::min(kMaxBlockLines, m_nBlockLines * 2);
+		for (std::size_t i = 0; i < nUsed; i++) {
+			const Slot& slot = m_slots[i];
+			if (slot.result == RESULT_FAILURE) throw CError_FileWrite();
+			if (slot.result == RESULT_LOSESOME) nRetVal = RESULT_LOSESOME;
+			for (std::size_t nPos = 0; nPos < slot.bytes.size();) {
+				const std::size_t nLen = std::min<std::size_t>(slot.bytes.size() - nPos, 1024 * 1024 * 1024);	// Write は int で受け取る
+				out.Write(slot.bytes.data() + nPos, static_cast<int>(nLen));
+				nPos += nLen;
+			}
+		}
+		g_parallelRule.savedBlocks += static_cast<int>(nUsed);
+		return nLines;
+	}
+
+private:
+	//! 行のまとまり 1 つと、変換した結果
+	struct Slot {
+		void Convert(CCodeBase& code, CMemory& buffer)
+		{
+			bytes.clear();
+			result = RESULT_COMPLETE;
+			const CDocLine* p = first;
+			for (int i = 0; i < count; i++, p = p->GetNextLine()) {
+				const EConvertResult e = code.UnicodeToCode(p->_GetDocLineDataWithEOL(), &buffer);
+				if (e == RESULT_FAILURE) {
+					result = e;
+					return;
+				}
+				if (e == RESULT_LOSESOME) result = RESULT_LOSESOME;
+				bytes.append(reinterpret_cast<const char*>(buffer.GetRawPtr()), static_cast<std::size_t>(buffer.GetRawLength()));
+			}
+		}
+		std::string bytes;
+		const CDocLine* first = nullptr;
+		int count = 0;
+		EConvertResult result = RESULT_COMPLETE;
+	};
+	static constexpr std::int64_t kParallelMinLines = 16 * 1024;	// これより行の少ない文書は、分けても速くならない
+	static constexpr int kMaxBlockLines = 1024;
+	static constexpr std::int64_t kMaxBlockChars = 256 * 1024;
+	ECodeType m_code;
+	int m_nThreads;
+	int m_nBlockLines = 4;	// 始めは少しずつ（時間のかかる保存を、すぐに後ろのスレッドへ渡せるように）、だんだん大きくする
+	std::vector<Slot> m_slots;
+};
+
+} // namespace
+
 Result Document::SaveAs(const Text& path, const SaveOptions& options)
 {
 	auto& d = *m_impl;
@@ -1014,15 +1259,23 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 	// 统一换行符（CSaveAgent::OnPreBeforeSave → CDocVisitor::SetAllEol，可以撤销）
 	if (options.eol != Eol::None) {
 		const CEol cEol(static_cast<EEolType>(options.eol));
+		int nReplaces = 0;
+		for (const CDocLine* p = d.lines.GetDocLineTop(); p; p = p->GetNextLine()) {
+			if (p->GetEol().IsValid() && p->GetEol() != cEol) nReplaces++;
+		}
 		BeginEdit();
-		for (int nLine = 0; ; nLine++) {
-			const CDocLine* pcDocLine = d.lines.GetLine(CLogicInt(nLine));
-			if (!pcDocLine) break;
-			if (pcDocLine->GetEol().IsValid() && pcDocLine->GetEol() != cEol) {
-				CLogicRange sRange;
-				sRange.SetFrom(CLogicPoint(pcDocLine->GetLengthWithoutEOL(), CLogicInt(nLine)));
-				sRange.SetTo(CLogicPoint(pcDocLine->GetLengthWithEOL(), CLogicInt(nLine)));
-				d.ReplaceWithUndo(sRange, cEol.GetValue2(), cEol.GetLen());
+		{
+			// 1.0.2：直す行が多いとき、レイアウトは最後に 1 回作り直す
+			const Impl::BulkScope scope(d, d.WantsBulkForLineEdits(nReplaces));
+			for (int nLine = 0; ; nLine++) {
+				const CDocLine* pcDocLine = d.lines.GetLine(CLogicInt(nLine));
+				if (!pcDocLine) break;
+				if (pcDocLine->GetEol().IsValid() && pcDocLine->GetEol() != cEol) {
+					CLogicRange sRange;
+					sRange.SetFrom(CLogicPoint(pcDocLine->GetLengthWithoutEOL(), CLogicInt(nLine)));
+					sRange.SetTo(CLogicPoint(pcDocLine->GetLengthWithEOL(), CLogicInt(nLine)));
+					d.ReplaceWithUndo(sRange, cEol.GetValue2(), cEol.GetLen());
+				}
 			}
 		}
 		EndEdit();
@@ -1072,7 +1325,18 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 		// 性能第 10 步：超过 backgroundAfterMs 还没写完时，剩下的行交给 options.background 在别的线程写
 		const auto tStart = std::chrono::steady_clock::now();
 		bool bHandOff = false;
-		while (pcDocLine) {
+		// 1.0.2：行の多い文書は、いくつかのスレッドで変換する（下の 1 行ずつの書き出しと同じバイト列）
+		CParallelLineWriter writer(eCharCode, nLineCount);
+		while (pcDocLine && writer.IsParallel()) {
+			nLineNumber += writer.Write(pcDocLine, out, nRetVal);
+			if (options.background && !d.backgroundSaveActive && pcDocLine
+				&& std::chrono::milliseconds(options.backgroundAfterMs) <= std::chrono::steady_clock::now() - tStart) {
+				bHandOff = true;
+				break;
+			}
+			(void)ticker.TickNow([&] { return static_cast<int>(nLineNumber * 100 / nLineCount); });
+		}
+		while (pcDocLine && !bHandOff) {
 			const EConvertResult e = pcCodeBase->UnicodeToCode(pcDocLine->_GetDocLineDataWithEOL(), &cmemOutputBuffer);
 			if (e == RESULT_LOSESOME && nRetVal == RESULT_COMPLETE) nRetVal = RESULT_LOSESOME;
 			if (e == RESULT_FAILURE) throw CError_FileWrite();
@@ -1096,6 +1360,10 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 			// 这个函数的局部变量只在 backgroundWriting 为 true 的期间用（这个函数等到它变成 false 才往下走）
 			const std::function<void()> writeRest = [&, percent] {
 				try {
+					while (pcDocLine && writer.IsParallel()) {
+						nLineNumber += writer.Write(pcDocLine, out, nRetVal);
+						percent->store(static_cast<int>(nLineNumber * 100 / nLineCount), std::memory_order_relaxed);
+					}
 					while (pcDocLine) {
 						const EConvertResult e = pcCodeBase->UnicodeToCode(pcDocLine->_GetDocLineDataWithEOL(), &cmemOutputBuffer);
 						if (e == RESULT_LOSESOME && nRetVal == RESULT_COMPLETE) nRetVal = RESULT_LOSESOME;
@@ -1110,6 +1378,7 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 				}
 				catch (const CError_FileOpen&) { bWriteFailed = true; }
 				catch (const CError_FileWrite&) { bWriteFailed = true; }
+				catch (const std::exception&) { bWriteFailed = true; }	// メモリー不足など。このスレッドから外へは投げられない
 				// 知らせるのは鍵を持ったまま：待っている側（この関数）が先に進んで局部変数がなくなる前に、ここでの仕事を終える
 				std::lock_guard<std::mutex> lock(d.backgroundWriteMutex);
 				d.backgroundWriting = false;
@@ -1209,16 +1478,19 @@ bool CheckSavingEolcode(const CDocLineMgr& pcDocLineMgr, CEol cEolType)
 	return bMix;
 }
 
-//! CDocLineMgrが保持するデータを指定文字コードで安全に保存できるかどうか判定する（原版 CCodeChecker.cpp 的 _CheckSavingCharcode）
-EConvertResult CheckSavingCharcode(const CDocLineMgr& pcDocLineMgr, ECodeType eCodeType, CLogicPoint& point, CNativeW& wc)
+/*!
+	CDocLineMgrが保持するデータを指定文字コードで安全に保存できるかどうか判定する（原版 CCodeChecker.cpp 的 _CheckSavingCharcode）。
+	pcDocLine（nFirstLine 行目）から nCount 行だけを調べる
+*/
+EConvertResult CheckSavingCharcodeRange(const CDocLine* pcDocLine, int nFirstLine, int nCount, ECodeType eCodeType, CLogicPoint& point, CNativeW& wc)
 {
-	const CDocLine*	pcDocLine = pcDocLineMgr.GetDocLineTop();
 	const bool bCodePageMode = IsValidCodeOrCPType(eCodeType) && !IsValidCodeType(eCodeType);
 	std::unique_ptr<CCodeBase> pCodeBase(CCodeFactory::CreateCodeBase(eCodeType,0));
 	CMemory cmemTmp;	// バッファを再利用
 	CNativeW cmemTmp2;
-	CLogicInt nLine = CLogicInt(0);
-	while( pcDocLine ){
+	CLogicInt nLine = CLogicInt(nFirstLine);
+	const CLogicInt nEndLine = CLogicInt(nFirstLine + nCount);
+	while( pcDocLine && nLine < nEndLine ){
 		// コード変換 pcDocLine -> cmemTmp
 		EConvertResult e = CIoBridge::ImplToFile(
 			pcDocLine->_GetDocLineDataWithEOL(),
@@ -1290,6 +1562,47 @@ EConvertResult CheckSavingCharcode(const CDocLineMgr& pcDocLineMgr, ECodeType eC
 		nLine++;
 	}
 	return RESULT_COMPLETE;
+}
+
+//! 文書全体を調べる。行の多い文書は、行のまとまりに分けて、いくつかのスレッドで調べる（1 行ずつ前から調べたのと同じく、いちばん前の行の結果を返す）
+EConvertResult CheckSavingCharcode(const CDocLineMgr& pcDocLineMgr, ECodeType eCodeType, CLogicPoint& point, CNativeW& wc)
+{
+	constexpr std::int64_t kParallelMinLines = 16 * 1024;	// これより行の少ない文書は、分けても速くならない
+	const int nLines = pcDocLineMgr.GetLineCount();
+	const int nThreads = ParallelThreads(nLines, kParallelMinLines);
+	g_parallelRule.checkedBlocks = 0;
+	if (nThreads < 2) {
+		return CheckSavingCharcodeRange(pcDocLineMgr.GetDocLineTop(), 0, nLines, eCodeType, point, wc);
+	}
+	// まとまりごとの最初の行
+	const int nBlockLines = std::clamp(nLines / (nThreads * 8), 1, 4096);
+	std::vector<const CDocLine*> blocks;
+	int nLine = 0;
+	for (const CDocLine* p = pcDocLineMgr.GetDocLineTop(); p; p = p->GetNextLine(), ++nLine) {
+		if (nLine % nBlockLines == 0) blocks.push_back(p);
+	}
+	const int nBlocks = static_cast<int>(blocks.size());
+	g_parallelRule.checkedBlocks = nBlocks;
+
+	std::atomic<int> nNext{ 0 };
+	std::atomic<int> nFound{ nBlocks };	// 保存できない文字が見つかった、いちばん前のまとまり
+	std::mutex foundMutex;
+	EConvertResult result = RESULT_COMPLETE;
+	RunParallel(nThreads, [&](bool) {
+		for (int i; (i = nNext.fetch_add(1)) < nFound.load();) {	// 見つかった所より後ろは調べなくてよい（前のまとまりは、もう全部だれかが取っている）
+			CLogicPoint ptFound;
+			CNativeW cmemFound(LTEXT(""), 0);
+			const EConvertResult e = CheckSavingCharcodeRange(blocks[i], i * nBlockLines, nBlockLines, eCodeType, ptFound, cmemFound);
+			if (e == RESULT_COMPLETE) continue;
+			std::lock_guard lock(foundMutex);
+			if (nFound.load() <= i) continue;
+			nFound = i;
+			result = e;
+			point = ptFound;
+			wc = cmemFound;
+		}
+	});
+	return result;
 }
 
 } // namespace

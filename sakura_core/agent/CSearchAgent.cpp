@@ -166,6 +166,30 @@ int CSearchStringPattern::GetSkip( WCHAR c ) const
 	return m_skipMap[GetMapIndex( cCase )];
 }
 
+int CSearchStringPattern::IndexOf( const WCHAR* pText, int nTextLen, int nPos ) const
+{
+	const int nLen = GetLen();
+	if( nLen <= 3 && !GetIgnoreCase() ){
+		// 短い検索語は、少ししか読み飛ばせない。先頭の文字だけを順に比べるほうが速い
+		for( ; nPos + nLen <= nTextLen; ++nPos ){
+			if( pText[nPos] == m_strKey[0] && EqualsAt( &pText[nPos] ) ){
+				return nPos;
+			}
+		}
+		return -1;
+	}
+	while( nPos + nLen <= nTextLen ){
+		if( EqualsAt( &pText[nPos] ) ){
+			return nPos;
+		}
+		if( nPos + nLen == nTextLen ){
+			break;
+		}
+		nPos += GetSkip( pText[nPos + nLen] );
+	}
+	return -1;
+}
+
 /*!
 	pLine[nPos] から nLen の範囲が、文書の中のサロゲートペアの途中で始まるか終わるか
 
@@ -308,7 +332,50 @@ CLineMatchFinder::CLineMatchFinder( const CSearchStringPattern& pattern, CBregex
 {
 	if( pattern.GetSearchOption().bWordOnly ){
 		CSearchAgent::CreateWordList( m_searchWords, pattern.GetKey(), pattern.GetLen() );
+		SSearchOption plain = pattern.GetSearchOption();
+		plain.bWordOnly = false;
+		for( const auto& [pWord, nLen] : m_searchWords ){
+			auto p = std::make_unique<CSearchStringPattern>();
+			p->SetPattern( nullptr, pWord, static_cast<int>(nLen), plain, nullptr );
+			m_wordPatterns.push_back( std::move( p ) );
+		}
 	}
+}
+
+/*!
+	単語の区切りになりえない位置か
+
+	半角の英数字と下線は同じ種類の文字なので、その間では単語が切れない。
+	「int」を探すときの「printf」のように、別の単語の途中にあるだけの並びを見分けるため。
+*/
+static bool IsInsideAsciiWord( const WCHAR* pLine, int nLineLen, int nPos )
+{
+	const auto isWordChar = []( WCHAR c ){ return WCODE::Is09( c ) || WCODE::IsAZ( c ) || c == '_'; };
+	return 0 < nPos && nPos < nLineLen && isWordChar( pLine[nPos - 1] ) && isWordChar( pLine[nPos] )
+		&& !( nPos + 1 < nLineLen && IsUTF16High( pLine[nPos + 1] ) );	// 後ろに異体字セレクタの付いた文字は、別の種類になる
+}
+
+bool CLineMatchFinder::MayHaveWord( const WCHAR* pLine, int nLineLen, int nStart ) const
+{
+	// 検索語の単語がいくつもあるときは、短い区間ごとに、かわるがわる探す。単語ごとに行末まで探すと、行に無い単語があるときに、
+	// 一致の後で続きを探すたびに行末まで見ることになり、とても長い行では終わらない
+	int nWidth = m_wordPatterns.size() < 2 ? nLineLen : 64;
+	for( int nFrom = nStart; nFrom < nLineLen; ){
+		const int nTo = nFrom + (std::min)( nWidth, nLineLen - nFrom );	// ここまでに始まる単語を探す
+		for( const auto& pWord : m_wordPatterns ){
+			const int nLen = pWord->GetLen();
+			const int nEnd = nTo + (std::min)( nLen - 1, nLineLen - nTo );
+			int nPos = nFrom == nStart ? (std::max)( 0, nStart - nLen + 1 ) : nFrom;	// nStart を含む単語も
+			for( ; 0 <= ( nPos = pWord->IndexOf( pLine, nEnd, nPos ) ); ++nPos ){
+				if( !IsInsideAsciiWord( pLine, nLineLen, nPos ) && !IsInsideAsciiWord( pLine, nLineLen, nPos + nLen ) ){
+					return true;
+				}
+			}
+		}
+		nFrom = nTo;
+		nWidth = (std::min)( nWidth, 1 << 20 ) * 2;
+	}
+	return false;
 }
 
 std::optional<SLineMatch> CLineMatchFinder::Find( const WCHAR* pLine, int nLineLen, int nStart ) const
@@ -335,6 +402,9 @@ std::optional<SLineMatch> CLineMatchFinder::FindIncludingWordAt( const WCHAR* pL
 		return SLineMatch{ m_pRegexp->GetIndex(), m_pRegexp->GetMatchLen() };
 	}
 	if( sSearchOption.bWordOnly ){
+		if( !MayHaveWord( pLine, nLineLen, nStart ) ){
+			return std::nullopt;
+		}
 		int nMatchLen = 0;
 		const WCHAR* pszRes = CSearchAgent::SearchStringWord( pLine, nLineLen, nStart, m_searchWords, sSearchOption.bLoHiCase, &nMatchLen );
 		if( !pszRes ){
@@ -570,7 +640,7 @@ int CSearchAgent::SearchWord(
 
 	カーソルの位置から単語を 1 つずつさかのぼり、検索語のどれかの単語と同じ単語を探す。
 	カーソルが改行より右にあるときは、改行を除いた行の長さからさかのぼる。
-	行の先頭まで来たら、前の行の行末からさかのぼる。
+	行の先頭まで来たら、前の行の行末からさかのぼる。検索語の単語が無いとすぐ分かる行は、さかのぼらずに飛ばす。
 	@retval true 見つかった。pMatchRange に一致の範囲を返す
 */
 bool CSearchAgent::SearchWordBackwardByWord(
@@ -595,8 +665,14 @@ bool CSearchAgent::SearchWordBackwardByWord(
 	CLogicInt	nWork(0);		// さかのぼった単語の先頭
 	CLogicInt	nWordFrom(0);	// その単語の範囲の始まり
 	CLogicInt	nWordTo(0);		// その単語の範囲の終わりの次
+	const CLineMatchFinder finder( pattern, nullptr );
+	const CDocLine* pCandidate = nullptr;	// 検索語の単語があるかもしれない行
 	while( nullptr != pDocLine ){
-		if( PrevOrNextWord( nLinePos, nNextWordFrom, &nWork, TRUE, FALSE )
+		if( pCandidate != pDocLine && finder.MayHaveWord( pDocLine->GetPtr(), pDocLine->GetLengthWithEOL(), 0 ) ){
+			pCandidate = pDocLine;
+		}
+		if( pCandidate == pDocLine
+			&& PrevOrNextWord( nLinePos, nNextWordFrom, &nWork, TRUE, FALSE )
 			&& WhereCurrentWord( nLinePos, nWork, &nWordFrom, &nWordTo, nullptr, nullptr )
 		){
 			nNextWordFrom = nWork;

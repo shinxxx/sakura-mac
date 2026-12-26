@@ -10,8 +10,8 @@ import EditorBridge
 /// 「ドロップ元にする」（bUseOLE_DropSource）が OFF なら、選択範囲をドラッグしない（ほかからのドロップは受ける）。
 /// 同じ編集画面の中では移動（⌥ で複写）、ほかの窓口・App へは複写（Sakura の別の窓口へは移動）
 extension EditorTextView: NSDraggingSource {
-    static var usesTextDragDrop: Bool { Ini.common.bool("bUseOLE_DragDrop") }
-    static var usesTextDragSource: Bool { usesTextDragDrop && Ini.common.bool("bUseOLE_DropSource") }
+    static var usesTextDragDrop: Bool { Ini.cachedCommonBool("bUseOLE_DragDrop") }
+    static var usesTextDragSource: Bool { usesTextDragDrop && Ini.cachedCommonBool("bUseOLE_DropSource") }
 
     /// ドラッグを始める。単体テストで差し替える（作ったイベントではボタンを離したことにならず、ドラッグの絵が画面に残ったままになる）
     static var startDrag: (EditorTextView, NSDraggingItem, NSEvent) -> Void = { view, item, event in
@@ -120,7 +120,7 @@ extension EditorTextView: NSDraggingSource {
     /// 文字がドラッグされてきた：ドロップできる位置に縦線（原版 DragOver：キャレットを動かす）
     func textDraggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         guard Self.usesTextDragDrop, isDocumentEditable, !hasMarkedText(),
-              sender.draggingPasteboard.string(forType: .string) != nil else {
+              sender.draggingPasteboard.availableType(from: [.string]) != nil else {	// 中身は落としたときに読む（動かすたびに読むと、大きな文字では動きが止まる）
             textDropPosition = nil
             return []
         }

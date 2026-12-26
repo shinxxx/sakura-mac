@@ -58,8 +58,23 @@ extension EditorTextView {
             to = document.layoutPosition(of: selection.to)
             has = true
         }
-        return document.selectionInfoMessage(hasSelection: has, from: from, to: to, box: isBoxSelection,
-                                             selectingLock: selectingLock, byByte: selectCountByByte)
+        // 選択した行を全部数えるので、文・選択・数え方が前と同じなら数え直さない：窓口の表示を新しくするたび（キー・マウスのイベントごと）に
+        // 呼ばれるので、500 万行を全部選択している間は、何をしても 2 秒近く待たされていた。
+        // changeCount は文字だけでなく、折り返し・タブ幅・フォントなど、レイアウトが変わったときも増える
+        let key = SelectionInfoKey(changeCount: document.changeCount, encoding: document.encoding, hasSelection: has,
+                                   from: [from.line, from.x], to: [to.line, to.x], box: isBoxSelection,
+                                   selectingLock: selectingLock, byByte: selectCountByByte)
+        if let last = selectionInfoCache, last.key == key { return last.message }
+        let message = document.selectionInfoMessage(hasSelection: has, from: from, to: to, box: isBoxSelection,
+                                                    selectingLock: selectingLock, byByte: selectCountByByte)
+        selectionInfoCache = (key, message)
+        return message
+    }
+
+    /// 選択範囲情報メッセージを決めるもの（document.selectionInfoMessage が使うもの全部）
+    struct SelectionInfoKey: Equatable {
+        let changeCount: UInt, encoding: EditorEncoding, hasSelection: Bool
+        let from: [Int], to: [Int], box: Bool, selectingLock: Bool, byByte: Bool
     }
 
     /// ステータスバーに選択範囲情報を出す（窓口の表示を更新するたびに呼ぶ）。

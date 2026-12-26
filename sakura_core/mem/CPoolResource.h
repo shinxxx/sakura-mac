@@ -89,11 +89,12 @@ protected:
 			if (&pBulk->m_pool != this) continue;
 			if (!pBulk->m_pList) {
 				std::lock_guard lock(m_mtx);
+				Node** ppTail = &pBulk->m_pList;	// 取った順に渡す（並んだ領域を、並んだ順に使う）
 				for (int i = 0; i < BatchCount; i++) {
-					Node* node = AllocateNodeLocked();
-					node->next = pBulk->m_pList;
-					pBulk->m_pList = node;
+					*ppTail = AllocateNodeLocked();
+					ppTail = &(*ppTail)->next;
 				}
+				*ppTail = nullptr;
 			}
 			Node* node = pBulk->m_pList;
 			pBulk->m_pList = node->next;

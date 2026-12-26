@@ -538,6 +538,7 @@ extension EditorWindowController {
     }
 
     private func apply(_ state: SplitState, _ plan: SplitState.Plan) {
+        flushMacroBatches()
         // 並べ直す前の表示位置（隠れたペインの visibleRect は空になり、大きさが変わったペインは位置が動くことがあるので先に覚える）
         let oldState = splitState
         var origins = panes.map { $0.visibleRect.origin }
@@ -581,6 +582,7 @@ extension EditorWindowController {
     /// 作業中のペインを変える（原版 SetActivePane）。対話框の相手も付け替える
     func setActivePane(_ index: Int, focus: Bool) {
         guard index >= 0 && index < panes.count else { return }
+        flushMacroBatches()
         activePaneIndex = index
         splitState.activePane = index
         let view = panes[index]
@@ -594,6 +596,12 @@ extension EditorWindowController {
         statusBar?.textView = view
         if focus, let window, window.firstResponder !== view { window.makeFirstResponder(view) }
         paneArea.miniMap?.refresh()
+    }
+
+    /// マクロの途中で分割・作業中のペインを変える前に、ためた画面の更新を済ませる
+    /// （ほかのペインのキャレット・選択を今の文書の範囲に収めてから使う）
+    private func flushMacroBatches() {
+        for pane in panes { pane.flushMacroBatch() }
     }
 
     /// ペインが入力対象になった（クリック・キー操作。原版 MYWM_SETACTIVEPANE）

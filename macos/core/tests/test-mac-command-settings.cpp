@@ -451,6 +451,10 @@ TEST_F(MacCommandSettingsTest, MenuLabel)
 	// 名前を指定（カスタムメニューのサブメニュー等）。機能 0 はキーなし
 	EXPECT_EQ(u"マイメニュー(&S)", editor->MenuLabel(0, u"マイメニュー", u'S', true));
 	EXPECT_EQ(u"Sub3", editor->MenuLabel(0, u"Sub3", 0, true));
+	// 3 文字より短い名前（末尾の「...」を見るときに、名前の前を読まない。AddressSanitizer で確かめる）
+	EXPECT_EQ(u"表(&S)", editor->MenuLabel(0, u"表", u'S', true));
+	EXPECT_EQ(u"..(&S)", editor->MenuLabel(0, u"..", u'S', true));
+	EXPECT_EQ(u"(&S)...", editor->MenuLabel(0, u"...", u'S', true));
 }
 
 //! カスタムメニューのインポート・エクスポート（*.mnu）

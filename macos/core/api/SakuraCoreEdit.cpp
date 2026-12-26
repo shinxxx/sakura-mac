@@ -150,6 +150,41 @@ Text Document::GetCopyText(const Range& range) const
 	return buffer;
 }
 
+bool Document::CopyTextReaches(const Range& range, std::size_t limit) const
+{
+	const auto& d = *m_impl;
+	if (!d.IsValidPosition(range.from) || !d.IsValidPosition(range.to) || !(range.from < range.to)) return false;
+	// 两头的行可能只选了一部分，不数；CRLF 只算 1 个字符；代用字符一个算 2（两个一组是 4，落单的其实是 3）。都只会数少，不会数多
+	const std::int32_t nFrom = LogicToLayout(range.from).line + 1;
+	const std::int32_t nLines = LogicToLayout(range.to).line - nFrom;
+	if (nLines <= 0) return false;
+	const auto bytes = [](const CLayout* pLayout) {
+		const WCHAR* p = pLayout->GetPtr();
+		const int nLen = pLayout->GetLengthWithEOL();
+		int n = nLen;
+		for (int i = 0; i < nLen; ++i) n += (0x80 <= p[i]) + (0x800 <= p[i] && (p[i] & 0xF800) != 0xD800);
+		return static_cast<std::size_t>(n);
+	};
+
+	// 先看几行：离 limit 还远时不用全部数
+	constexpr std::int32_t nSamples = 16;
+	std::size_t sampled = 0;
+	for (std::int32_t i = 0; i < nSamples; ++i) {
+		const std::int64_t nOffset = std::int64_t{ nLines - 1 } * i / (nSamples - 1);
+		const CLayout* pLayout = d.layout.SearchLineByLayoutY(CLayoutInt(nFrom + static_cast<std::int32_t>(nOffset)));
+		if (pLayout) sampled += bytes(pLayout);
+	}
+	if (static_cast<double>(sampled) / nSamples * nLines < static_cast<double>(limit) * 0.75) return false;
+
+	std::size_t n = 0;
+	const CLayout* pLayout = d.layout.SearchLineByLayoutY(CLayoutInt(nFrom));
+	for (std::int32_t i = 0; i < nLines && pLayout; ++i, pLayout = pLayout->GetNextLayout()) {
+		n += bytes(pLayout);
+		if (limit <= n) return true;
+	}
+	return false;
+}
+
 Text Document::GetBoxText(const BoxRange& box) const
 {
 	// CEditView::GetSelectedData の矩形選択：各行の末尾に CRLF
@@ -971,6 +1006,31 @@ std::int32_t Document::IndentLines(std::int32_t top, std::int32_t bottom, const 
 	auto& d = *m_impl;
 	const SuppressUndoCaret suppressUndoCaret(d);
 	if (text.empty()) return bottom;
+	// 1.0.2：対象の行が多いとき：位置を先に全部調べて、行のデータだけ書き換え、レイアウトは最後に 1 回作り直す
+	// （対象は多くても bottom - top 行なので、それで足りなければ調べない）
+	if (d.WantsBulkForLineEdits(bottom - top)) {
+		std::vector<CLogicPoint> targets;
+		bool bKnown = true;
+		const CLayout* p = d.layout.SearchLineByLayoutY(CLayoutInt(top));
+		for (std::int32_t i = top; i < bottom && p; i++, p = p->GetNextLayout()) {
+			if (p->GetLogicOffset() > 0 || p->GetLengthWithoutEOL() == 0) continue;
+			CLogicPoint pt;
+			if (!d.LayoutRoundTrip(CLogicPoint(CLogicInt(0), p->GetLogicLineNo()), &pt)) { bKnown = false; break; }
+			targets.push_back(pt);
+		}
+		if (bKnown && d.WantsBulkForLineEdits(static_cast<int>(targets.size()))) {
+			const int nRows = static_cast<int>(d.layout.GetLineCount());
+			BeginEdit();
+			{
+				const Impl::BulkScope scope(d, true);
+				for (const CLogicPoint& pt : targets) {
+					d.ReplaceWithUndo(CLogicRange(pt, pt), text.data(), static_cast<int>(text.size()));
+				}
+			}
+			EndEdit();
+			return bottom + static_cast<std::int32_t>(d.layout.GetLineCount()) - nRows;
+		}
+	}
 	BeginEdit();
 	for (std::int32_t i = top; i < bottom; i++) {
 		const CLayoutInt nLineCountPrev = d.layout.GetLineCount();
@@ -994,6 +1054,36 @@ std::int32_t Document::UnindentLines(std::int32_t top, std::int32_t bottom, char
 	// Command_UNINDENT の通常選択
 	auto& d = *m_impl;
 	const WCHAR wcChar = static_cast<WCHAR>(ch);
+	// 1.0.2：対象の行が多いとき：消す範囲を先に全部調べて、行のデータだけ書き換え、レイアウトは最後に 1 回作り直す（IndentLines と同じ）
+	if (d.WantsBulkForLineEdits(bottom - top)) {
+		std::vector<CLogicRange> targets;
+		const int nTabSpaces = static_cast<int>(d.layout.GetTabSpaceKetas());
+		const CLayout* p = d.layout.SearchLineByLayoutY(CLayoutInt(top));
+		for (std::int32_t i = top; i < bottom && p; i++, p = p->GetNextLayout()) {
+			if (p->GetLogicOffset() > 0) continue;
+			const WCHAR* pLine = p->GetPtr();
+			const int nLen = p->GetLengthWithEOL();
+			int nDel = 0;
+			if (0 < nLen && pLine[0] == wcChar) {
+				nDel = 1;
+			} else if (WCODE::TAB == wcChar) {
+				while (nDel < nLen && nDel < nTabSpaces && pLine[nDel] == WCODE::SPACE) nDel++;
+			}
+			if (0 == nDel) continue;
+			const CLogicInt nLine = p->GetLogicLineNo();
+			targets.push_back(CLogicRange(CLogicPoint(CLogicInt(0), nLine), CLogicPoint(CLogicInt(nDel), nLine)));
+		}
+		if (d.WantsBulkForLineEdits(static_cast<int>(targets.size()))) {
+			const int nRows = static_cast<int>(d.layout.GetLineCount());
+			BeginEdit();
+			{
+				const Impl::BulkScope scope(d, true);
+				for (const CLogicRange& range : targets) d.ReplaceWithUndo(range, nullptr, 0);
+			}
+			EndEdit();
+			return bottom + static_cast<std::int32_t>(d.layout.GetLineCount()) - nRows;
+		}
+	}
 	BeginEdit();
 	for (std::int32_t i = top; i < bottom; i++) {
 		const CLayoutInt nLineCountPrev = d.layout.GetLineCount();

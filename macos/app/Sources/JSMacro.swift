@@ -135,6 +135,7 @@ final class JSMacroRunner {
         let document = view.document
         let depth = MacroHost.beginMacroEdit(document)
         let drawSwitch = view.macroDrawSwitch	// 第 97 步：原版 ExecKeyMacroAfter の SetDrawSwitchOfAllViews( m_bDrawSwitchOld )
+        view.beginMacroBatch()	// キーマクロ（第 72 步）と同じく画面の更新をまとめる。直すのは drainRequests の終わり（実行ループに戻る前）
         installWakeSource()
         thread.start()
         waitForScript()
@@ -143,6 +144,7 @@ final class JSMacroRunner {
         view.macroDrawSwitch = drawSwitch
         KeyMacroRecorder.shared.suppressed -= 1
         MacroHost.currentMacroPath = previousPath
+        view.endMacroBatch()
         view.contentDidChange(keepCaches: true)
         MacroHost.runningMacroDepth -= 1	// 第 81 步：エラーの窓口の前に（後回しにしたタイトルを先に直す）
         if let error {
@@ -231,7 +233,8 @@ final class JSMacroRunner {
     /// 頼まれた画面の操作を全部実行する（メインスレッド）。入れ子（操作の中のモーダルの実行ループ）では何もしない。
     /// 第 81 步：操作の後、次の頼みを少し（2 ms）待つ。すぐ実行ループに戻ると、待つ前に Core Animation が画面を描き直して
     /// 表示の 1 コマ（約 8 ms）待つので、命令 1 回ごとにその時間がかかる（原版もマクロの実行中は WM_PAINT を処理しない）。
-    /// 画面と「マクロ実行中・・・」の窓口が止まらないように、0.05 秒ごとには実行ループに戻る
+    /// 画面と「マクロ実行中・・・」の窓口が止まらないように、0.05 秒ごとには実行ループに戻る。
+    /// 命令ごとの画面の更新はまとめてあるので（beginMacroBatch）、戻る前に済ませる（戻るとすぐ画面が描かれる）
     private var draining = false
     /// NSApp.runModalSession の中（頼みは実行しない：操作が開くモーダルの窓口を窓口のセッションの中で入れ子にしない。戻ってから実行する）
     private var inModalSessionRun = false
@@ -240,7 +243,10 @@ final class JSMacroRunner {
     private func drainRequests() {
         if draining || inModalSessionRun { return }
         draining = true
-        defer { draining = false }
+        defer {
+            view.flushMacroBatch()
+            draining = false
+        }
         let start = DispatchTime.now().uptimeNanoseconds
         while true {
             lock.lock()

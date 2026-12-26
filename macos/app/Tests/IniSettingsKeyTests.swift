@@ -58,7 +58,7 @@ final class IniSettingsKeyTests: XCTestCase {
                 used.append(("Common", key, name))
                 used.append(("Types(0)", key, name))
             }
-            for (_, key) in try Self.matches(#"\bIni\.(cachedCommon)\(\s*"([^"\\]+)""#, in: text) {
+            for (_, key) in try Self.matches(#"\bIni\.(cachedCommon(?:Int|Bool)?)\(\s*"([^"\\]+)""#, in: text) {
                 used.append(("Common", key, name))
             }
         }
