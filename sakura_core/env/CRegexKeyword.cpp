@@ -234,7 +234,7 @@ BOOL CRegexKeyword::RegexKeyCompile( void )
 	{
 		rp = &m_pTypes->m_RegexKeywordArr[i];
 #if !defined(_WIN32)
-		m_sInfo[i].sTime = { SAKURA_REGEX_LIMIT_NS / 3, 0, 0, 0 };	// 1 秒
+		m_sInfo[i].sTime = { sakura_regex_limit_ns / 3, 0, 0, 0 };	// 1 秒
 #endif
 
 		if( RegexKeyCheckSyntax( pKeyword ) != FALSE )

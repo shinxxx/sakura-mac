@@ -119,7 +119,7 @@ struct SearchMarkCache {
 	SearchOptions options;
 	std::unique_ptr<PreparedPattern> prepared;
 	//! 1.0.2：この検索文字列の色付け全部に使ってよい時間（1 秒）。使い切ったら、検索文字列を変えるまで色を付けない
-	sakura_regex_budget time{ SAKURA_REGEX_LIMIT_NS / 3, 0, 0, 0 };
+	sakura_regex_budget time{ sakura_regex_limit_ns / 3, 0, 0, 0 };
 };
 
 namespace {
@@ -710,6 +710,7 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	int linOldLen = 0;				// 検査後の行の長さ
 	CLogicPoint ptOld(CLogicInt(0), CLogicInt(-1));
 	std::optional<CLogicPoint> ptPrevEnd;	// 前回の置換の後ろ（長さ０の一致の無限置換を止めるため）
+	bool bPrevEmpty = false;				// 前回の一致は長さ０
 
 	// 性能第 9 步：置換が多いときは、行のデータだけ書き換えて、最後に全体のレイアウトを 1 回作り直す
 	// （原版 bFastMode：選択範囲・貼り付けでなく、50 個置換したら切り替える。ここでは「全体のレイアウト 1 回より
@@ -753,10 +754,19 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		}
 		const CLogicRange found = cSelectLogic;
 		// 文書の末尾で長さ０の一致を置換した直後に、また同じ位置で一致したら止める（原版は止まらない）
-		if (found.GetFrom() == found.GetTo() && ptPrevEnd && *ptPrevEnd == found.GetFrom()
-			&& d.NormalizePosition(found.GetFrom()) == EndPosition()) {
-			break;
+		const bool bEmpty = found.GetFrom() == found.GetTo();
+		if (bEmpty && ptPrevEnd && *ptPrevEnd == found.GetFrom()) {
+			if (d.NormalizePosition(found.GetFrom()) == EndPosition()) break;
+			if (bPaste && bPrevEmpty) {
+				// 1.0.2（卡死测试）：「$」等を貼り付けで置換すると、貼り付けた後ろがまた一致して終わらなかった（原版も止まらない）。1 文字進めて探す
+				const Position pos = FromLogic(found.GetFrom());
+				cur = SearchView{ pos, Range{ pos, pos } };
+				ptPrevEnd.reset();
+				bFound = findNext();
+				continue;
+			}
 		}
+		bPrevEmpty = bEmpty;
 
 		if (bPaste || !bRegularExp) cSelectLogic = d.WholeEol(cSelectLogic);
 
@@ -1311,13 +1321,22 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 	int colDif = 0;			// 置換後の桁調整
 	CLogicPoint boxRight;	// 矩形選択の現在の行の右端
 	int linOldLen = 0;		// 検査後の行の長さ
-	std::optional<CLogicPoint> ptPrevEnd;	// 前回の置換の後ろ（文書の末尾での長さ０の一致の無限置換を止めるため）
+	std::optional<CLogicPoint> ptPrevEnd;	// 前回の置換の後ろ（長さ０の一致の無限置換を止めるため）
+	bool bPrevEmpty = false;				// 前回の一致は長さ０
 	while (v.selValid) {
 		// 文書の末尾で長さ０の一致を置換した直後に、また同じ位置で一致したら止める（原版は止まらない）
-		if (v.sel.GetFrom() == v.sel.GetTo() && ptPrevEnd && *ptPrevEnd == v.caretP
-			&& d.NormalizePosition(v.caretP) == EndPosition()) {
-			break;
+		const bool bEmpty = v.sel.GetFrom() == v.sel.GetTo();
+		if (bEmpty && ptPrevEnd && *ptPrevEnd == v.caretP) {
+			if (d.NormalizePosition(v.caretP) == EndPosition()) break;
+			if (nPaste && bPrevEmpty) {
+				// 1.0.2（卡死测试）：「$」等を貼り付けで置換すると、貼り付けた後ろがまた一致して終わらなかった（原版も止まらない）。
+				// 長さ０の選択からの検索は 1 文字進めて探す
+				ptPrevEnd.reset();
+				findNext();
+				continue;
+			}
 		}
+		bPrevEmpty = bEmpty;
 		if (options.progress && !options.progress(r.count, static_cast<std::int32_t>(v.sel.GetFrom().y),
 												  static_cast<std::int32_t>(rLayoutMgr.GetLineCount()))) {
 			r.canceled = true;

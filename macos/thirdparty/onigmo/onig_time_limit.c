@@ -18,6 +18,8 @@
 #define TICK_LONG_NS   UINT64_C(20000000)
 #define MAX_INTERVAL   0x10000u
 
+uint64_t sakura_regex_limit_ns = UINT64_C(3000000000);
+
 static _Thread_local sakura_regex_budget* current_budget;
 
 sakura_regex_budget*
@@ -59,7 +61,7 @@ sakura_regex_clock_tick(sakura_regex_clock* clock)
 {
   sakura_regex_budget* budget = current_budget;
   const uint64_t now = now_ns();
-  const uint64_t limit = budget ? budget->limit_ns : SAKURA_REGEX_LIMIT_NS;
+  const uint64_t limit = budget ? budget->limit_ns : sakura_regex_limit_ns;
   uint64_t elapsed;
 
   if (clock->start_ns == 0) {

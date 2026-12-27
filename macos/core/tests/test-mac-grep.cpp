@@ -2044,6 +2044,40 @@ TEST_F(GrepProgressTest, CancelBetweenFiles)
 	EXPECT_THAT(progress.checkCount, Eq(3));
 }
 
+//! 1.0.2：ファイルやフォルダーを列挙している途中でも中断できる(何万個もあるフォルダーや遅いディスクで、列挙が終わるまで待たされた)
+TEST_F(GrepProgressTest, CancelWhileListing)
+{
+	for (int i = 0; i < 200; ++i) {
+		folder.AddFile(u"f" + sakura::to_wstring(i) + u".txt", "HIT\r\n");
+		folder.AddFile(u"d" + sakura::to_wstring(i) + u"/x.txt", "HIT\r\n");
+	}
+	FakeGrepProgress files(4);
+	EXPECT_THAT(GrepWith(files, u"HIT", u"*.txt", u"XS"), Eq(0u));
+	EXPECT_THAT(files.checkCount, Eq(4));	// 1 回目は始める前、あとは 32 個ごと。列挙をやめて、すぐ終わる
+	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_SUSPENDED)), IsTrue());
+
+	// 一致しない名前だけのときも、列挙の途中で中断を確かめる
+	FakeGrepProgress folders(8);
+	EXPECT_THAT(GrepWith(folders, u"HIT", u"*.none", u"XS"), Eq(0u));
+	EXPECT_THAT(folders.checkCount, Eq(8));
+}
+
+//! 1.0.2：同じファイルに一致する条件がいくつあっても、1 回ずつ、名前の順に探す
+TEST_F(GrepProgressTest, ManyFilesOnce)
+{
+	constexpr int count = 500;
+	for (int i = 0; i < count; ++i) folder.AddFile(u"f" + sakura::to_wstring(1000 + i) + u".txt", "HIT\r\n");
+	FakeGrepProgress progress;
+	EXPECT_THAT(GrepWith(progress, u"HIT", u"*.txt;f*.*;f1??5.txt", u"X"), Eq(DWORD(count)));
+	const auto text = GetDocumentText();
+	size_t pos = 0;
+	for (int i = 0; i < count; ++i) {
+		const auto name = u"f" + sakura::to_wstring(1000 + i) + u".txt";
+		pos = text.find(name, pos);
+		ASSERT_NE(Text::npos, pos) << i;
+	}
+}
+
 //! ファイルの途中(32 行目)で中断すると、その前の 31 行の結果が残る
 TEST_F(GrepProgressTest, CancelInsideFile)
 {

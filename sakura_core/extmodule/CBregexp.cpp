@@ -33,10 +33,9 @@
 #include "sakura_rc.h"
 #if defined(_WIN32)	// Mac 版: ダイアログ部品（CheckRegexpVersion）は設定画面の移植時に使う
 #include "env/CShareData.h"
-#if !defined(_WIN32)
-#include "onig_time_limit.h"
-#endif
 #include "apiwrap/StdControl.h"
+#else
+#include "onig_time_limit.h"
 #endif
 
 // Compile時、行頭置換(len=0)の時にダミー文字列(１つに統一) by かろと

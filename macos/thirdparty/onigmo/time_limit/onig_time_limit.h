@@ -31,8 +31,8 @@ extern "C" {
 /* 時間切れでやめたときの onig_search・onig_match の戻り値（Onigmo のエラーは 0～-1000） */
 #define ONIGERR_SAKURA_TIME_LIMIT  (-1001)
 
-/* 持ち時間の初めの長さ（ナノ秒） */
-#define SAKURA_REGEX_LIMIT_NS  UINT64_C(3000000000)
+/* 持ち時間の初めの長さ（ナノ秒。3 秒）。変えるのはテストだけ */
+extern uint64_t sakura_regex_limit_ns;
 
 /* 1 回の操作の持ち時間 */
 typedef struct sakura_regex_budget {
@@ -97,7 +97,7 @@ private:
 //! 1 回の操作の持ち時間。作ってから破棄するまで、このスレッドの検索に使う
 class CRegexTimeLimit : private sakura_regex_budget {
 public:
-	explicit CRegexTimeLimit(uint64_t nLimitNs = SAKURA_REGEX_LIMIT_NS) : sakura_regex_budget{ nLimitNs, 0, 0, 0 }, m_scope(*this) {}
+	explicit CRegexTimeLimit(uint64_t nLimitNs = sakura_regex_limit_ns) : sakura_regex_budget{ nLimitNs, 0, 0, 0 }, m_scope(*this) {}
 	bool IsTimedOut() const { return timed_out != 0; }
 
 private:

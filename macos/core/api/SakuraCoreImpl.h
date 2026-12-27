@@ -467,11 +467,7 @@ struct Document::Impl {
 				arg.pcmemDeleted = pDeleted;
 				arg.pInsData = pInsData;
 				arg.nDelSeq = nDelSeq;
-				const bool bPlainLine = plainLine && plainLine == lines.GetLine(ptFrom.GetY2());
 				CSearchAgent(&lines).ReplaceData(&arg, GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol);
-				// 消した位置より前は今のまま残る（行のオブジェクトは入れ替わることがあるので、置換の後にもう一度もらう）
-				plainLine = bPlainLine ? lines.GetLine(ptFrom.GetY2()) : nullptr;
-				plainLength = std::min(plainLength, ptFrom.GetX2());
 				++changeCount;
 				++bulkReplaceCount;
 				if (pnInsSeq) *pnInsSeq = arg.nInsSeq;
@@ -544,18 +540,8 @@ struct Document::Impl {
 	bool bulkNoLayout = false;		//!< ReplaceRaw がレイアウトを通さない
 	bool bulkLayoutStale = false;	//!< レイアウトを空にしてある（EndBulkNoLayout で作り直す）
 	int bulkReplaceCount = 0;		//!< レイアウトを通さずに置き換えた回数（テスト用）
-	/*!
-		1.0.2（卡死测试）：異体字セレクタ（0xDB40）がないと分かっている範囲＝この行の頭からこの文字数まで。レイアウトを通さない間だけ使う。
-		改行をなくして 1 行につないでいく置換（とそのやり直し）で、どんどん長くなる行を置換のたびに頭から調べると、文字数の 2 乗の時間がかかった
-	*/
-	mutable const CDocLine* plainLine = nullptr;
-	mutable int plainLength = 0;
 
-	void BeginBulkNoLayout()
-	{
-		plainLine = nullptr;
-		if (bulkTrack && !bulkGaveUp) bulkNoLayout = true;
-	}
+	void BeginBulkNoLayout() { if (bulkTrack && !bulkGaveUp) bulkNoLayout = true; }
 
 	//! 1.0.2：この間の ReplaceRaw はレイアウトを通さない（use が false なら何もしない）。終わりに全体のレイアウトを 1 回作り直す
 	struct BulkScope {
@@ -634,15 +620,10 @@ struct Document::Impl {
 		const int nLenText = pLine->GetLengthWithoutEOL();
 		if (x >= nLenAll) {
 			// レイアウト行の終わり（改行の後ろ＝正規表現の行単位の置換の範囲の終わり、または改行のない最後の行の行末）。
-			// 元の変換はここだけ行の幅を別の数え方（CLayout::CalcLayoutWidth）で求める。TAB の直後に異体字セレクタが
-			// あると数え方が食い違って手前に戻るので、異体字セレクタのある行はレイアウトに任せる
+			// 1.0.2（卡死测试）：前は異体字セレクタのある行をレイアウトに任せるため、ここで行を頭から調べていた（TAB の直後にあると
+			// 行の幅の数え方が食い違った。LogicToLayout で直した）。改行をなくして 1 行につないでいく置換では、どんどん長くなる行を
+			// 置換のたびに調べることになり、文字数の 2 乗の時間がかかった
 			if (x != nLenAll) return false;
-			const int nPlain = bulkNoLayout && plainLine == pLine ? std::min(plainLength, nLenAll) : 0;	// 調べてある所
-			if (std::find(p + nPlain, p + nLenAll, WCHAR(0xDB40)) != p + nLenAll) return false;
-			if (bulkNoLayout) {
-				plainLine = pLine;
-				plainLength = nLenAll;
-			}
 			if (nLenAll == nLenText) return true;	// 改行のない最後の行の行末（文書の末尾）
 			// 改行の後ろ：改行が 1 文字ならそのまま、CRLF なら CR と LF の間。
 			// 文字の間隔があるときは改行の幅の数え方で変わるので、レイアウトに任せる
