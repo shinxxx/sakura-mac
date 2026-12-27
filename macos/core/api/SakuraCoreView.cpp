@@ -1464,7 +1464,7 @@ Result Document::PutFile(const Text& path, Encoding encoding, const std::optiona
 			if (0 < cDst.GetRawLength()) {
 				CBinaryOutputStream out(path.c_str(), true);
 				out.Write(cDst.GetRawPtr(), cDst.GetRawLength());
-				out.Close();
+				FinishWriting(out);
 			}
 		}
 		catch (const CError_FileOpen&) {
@@ -1495,7 +1495,7 @@ Result Document::PutFile(const Text& path, Encoding encoding, const std::optiona
 			out.Write(cmemOutputBuffer.GetRawPtr(), cmemOutputBuffer.GetRawLength());
 			if (pcDocLine) pcDocLine = pcDocLine->GetNextLine();
 		}
-		out.Close();
+		FinishWriting(out);
 	}
 	catch (const CError_FileOpen&) {
 		return Result::Failed;

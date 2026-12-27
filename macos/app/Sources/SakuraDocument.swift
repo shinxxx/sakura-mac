@@ -387,7 +387,7 @@ final class SakuraDocument: NSDocument {
         let settings = nextSaveSettings ?? currentSaveSettings
         var protection: SaveProtection?
         let save = {
-            protection = SaveProtection(url, bookmark: self.accessBookmark)
+            protection = SaveProtection.start(url, bookmark: self.accessBookmark, kept: self.keptProtection)
             return self.editor.save(to: url.path, encoding: settings.encoding, bom: settings.bom, eol: settings.eol)
         }
         // 性能第 5 步：大文件显示进度（写到一半不能停，没有取消）。
@@ -419,19 +419,23 @@ final class SakuraDocument: NSDocument {
             }
         }
         switch result {
-        case .success:
-            protection?.saved()
-        case .lostSome:
-            // 第 65 步：保存の後には知らせない。保存の前に「…一部の文字情報が失われます。保存処理を続行しますか？」で一度だけ確かめている
+        case .success, .lostSome:
+            // 第 65 步（lostSome）：保存の後には知らせない。保存の前に「…一部の文字情報が失われます。保存処理を続行しますか？」で一度だけ確かめている
             // （原版 CDocFileOperation::DoSaveFlow は結果をいつも SAVED_OK にするので、CCodeChecker::OnFinalSave の
             // STR_CODECHECKER_LOSESOME_SAVE は出ない）
             protection?.saved()
+            if protection != nil { keptProtection = nil }
         default:
+            let outcome = protection?.failed()
+            if let outcome { keptProtection = outcome == .damaged ? protection : nil }
             var info: [String: Any] = [NSURLErrorKey: url]
-            info[NSLocalizedRecoverySuggestionErrorKey] = protection?.failed().message
+            info[NSLocalizedRecoverySuggestionErrorKey] = outcome?.message
             throw CocoaError(.fileWriteUnknown, userInfo: info)
         }
     }
+
+    /// 書けなくて、元にも戻せなかったときの写し。もう一度保存するときに使う（SaveProtection.start）
+    private var keptProtection: SaveProtection?
 
     override func data(ofType typeName: String) throws -> Data {
         // writeSafely 已经覆盖了全部保存，这里不会被调用

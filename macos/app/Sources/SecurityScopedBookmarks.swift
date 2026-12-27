@@ -62,10 +62,12 @@ final class BookmarkStore {
     }
 
     /// 书签 → URL（可以 startAccessingSecurityScopedResource 的）和书签是不是旧了。文件不在了时是 nil
-    static func resolve(_ data: Data) -> (url: URL, stale: Bool)? {
+    static func resolve(_ data: Data) -> (url: URL, stale: Bool)? { resolve(data, options: []) }
+
+    static func resolve(_ data: Data, options: URL.BookmarkResolutionOptions) -> (url: URL, stale: Bool)? {
         var stale = false
-        let url = (try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale))
-            ?? (try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale))
+        let url = (try? URL(resolvingBookmarkData: data, options: options.union(.withSecurityScope), relativeTo: nil, bookmarkDataIsStale: &stale))
+            ?? (try? URL(resolvingBookmarkData: data, options: options, relativeTo: nil, bookmarkDataIsStale: &stale))
         return url.map { ($0, stale) }
     }
 

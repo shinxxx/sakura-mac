@@ -1291,6 +1291,11 @@ final class OutlineCell: NSTableCellView {
     init(text: String, color: NSColor?) {
         self.color = color
         marked = EditorTextView.markingMissingCharacters(text, font: PropPage.font)
+        if let marked {
+            let style = NSMutableParagraphStyle()
+            style.lineBreakMode = .byClipping	// label.lineBreakMode も効かない
+            marked.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: marked.length))
+        }
         super.init(frame: .zero)
         let label = NSTextField(labelWithString: text)
         label.font = PropPage.font

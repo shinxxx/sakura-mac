@@ -174,7 +174,7 @@
 "『共通設定』が有りません。\n" = "Not include [Common Settings]\n";
 /* STR_CAPTION_ACTIVE_KEYMACRO */
 "【キーマクロの記録中】" = "[REC Key macro]";
-/* 保存の途中で終わったとき（Mac 版） */
+/* 保存が途中で止まったとき（Mac 版） */
 "あとで決める" = "Decide Later";
 /* MB_YESNO */
 "いいえ" = "No";
@@ -368,7 +368,7 @@
 "ビルド" = "Build";
 /* F_FILE_TOPMENU */
 "ファイル" = "File";
-/* 保存の途中で終わったとき（Mac 版） */
+/* 保存が途中で止まったとき（Mac 版） */
 "ファイルには途中までしか書かれていない可能性があります。\n\n場所：%@\n保存を始める前：%@\n今のファイル：%@" = "The file may be only partially written.\n\nWhere: %@\nBefore the save: %@\nCurrent file: %@";
 /* 保存できなかったとき（Mac 版） */
 "ファイルには途中までしか書かれていない可能性があります。保存を始める前の内容は残してあり、次に起動したときに戻せます。" = "The file may be only partially written. Its contents from before the save have been kept, and you can restore them the next time you open Sakura Note.";
@@ -492,9 +492,9 @@
 "中央左" = "Center left";
 /* MB_ABORTRETRYIGNORE */
 "中止" = "Abort";
-/* 保存の途中で終わったとき（Mac 版） */
+/* 保存が途中で止まったとき（Mac 版） */
 "今のファイルのままにする" = "Keep Current File";
-/* 保存の途中で終わったとき（Mac 版） */
+/* 保存が途中で止まったとき（Mac 版） */
 "保存を始める前に戻す" = "Restore Previous Contents";
 /* STR_ERR_DLGMACRO15 */
 "保存ファイル名が指定されていません．" = "Filename for saving not set.";
@@ -502,7 +502,7 @@
 "保存処理を続行しますか？" = "Do you want to continue saving?";
 /* STR_DLGTAGJMP_LIST6 */
 "備考" = "Notes";
-/* 保存の途中で終わったとき（Mac 版） */
+/* 保存が途中で止まったとき（Mac 版） */
 "元のファイルに書き込めません。保存を始める前の内容を書く場所を選んでください。" = "The original file can't be written to. Choose where to write the contents from before the save.";
 /* STR_KEYHELP_RMENU_TOP */
 "先頭に表示" = "Show Top";
@@ -536,8 +536,8 @@
 "初期設定に戻して再起動" = "Restore Defaults and Restart";
 /* 続けて起動に失敗したとき（Mac 版） */
 "初期設定に戻して起動" = "Open with Default Settings";
-/* 保存の途中で終わったとき（Mac 版） */
-"前回、「%@」を保存している途中で Sakura Note が終了しました。保存を始める前の内容に戻しますか?" = "Sakura Note quit while it was saving \"%@\". Do you want to restore the contents from before the save?";
+/* 保存が途中で止まったとき（Mac 版） */
+"前回、「%@」の保存が途中で止まりました。保存を始める前の内容に戻しますか?" = "Saving \"%@\" was interrupted last time. Do you want to restore the contents from before the save?";
 /* STR_BOOKMARK_NEXT_NOT_FOUND */
 "前方(↓) にブックマークが見つかりません。" = "Forward (↓) bookmark wasn't found.";
 /* STR_MODLINE_NEXT_NOT_FOUND */

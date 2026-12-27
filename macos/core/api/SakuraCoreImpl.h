@@ -141,6 +141,12 @@ CLogicPoint ToLogic(const Position& p);
 Position FromLogic(const CLogicPoint& p);
 void StringToOpeLineData(const WCHAR* pLineData, int nLineDataLen, COpeLineData& lineData, int opeSeq);
 Result FromConvertResult(EConvertResult r);
+/*!
+	書き終わり：バッファーに残っている分を書き出してから閉じる（1.0.2，卡死测试）。
+	原版の CStream::Close は fclose の結果を見ないので、ディスクがいっぱいで最後の数 KB（小さいファイルなら全部）が書けなくても、保存できたことになっていた
+	@throw CError_FileWrite 書けなかった
+*/
+void FinishWriting(CBinaryOutputStream& out);
 size_t GetLengthByMode(const std::string& data, int nMode, int nEndMode);
 SSearchOption ToSearchOption(const SearchOptions& o);
 CLayoutInt LineIndexToColumn(const CLayoutMgr& mgr, const CLayout* pcLayout, CLogicInt nIndex);

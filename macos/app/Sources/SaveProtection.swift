@@ -45,7 +45,7 @@ final class SaveProtection {
     /// クローンできないときに写す大きさの上限（バイト）。遅いディスクの大きいファイルを読み直して、保存を待たせない
     static var copyLimit = 8 << 20
     /// 元のファイルがある場所が見つからない（外したディスク等）写しを残しておく日数
-    static let daysToKeep = 30.0
+    static var daysToKeep = 30.0
     /// 単体テストで差し替える（クローンできないディスク）
     static var clone: (_ from: String, _ to: String) -> Bool = { clonefile($0, $1, 0) == 0 }
     /// 写しを取ったあと、書き始める前に呼ぶ（界面测试用：保存の途中で終わる。UITesting.swift）
@@ -57,9 +57,20 @@ final class SaveProtection {
     private let file: Int32
     /// 書き始める前の元のファイル
     private let before: stat
+    /// 戻せなかった（Outcome.damaged）
+    private var isDamaged = false
+    /// 戻せなかったときの、途中までのファイル（外したディスク等で見つからなければ nil）
+    private var left: stat?
 
-    /// 書く前：写しを取る。元のファイルがない・空・普通のファイルでない・書けないとき、写しを取れないときは nil（前と同じように書く）
-    init?(_ url: URL, bookmark: Data?) {
+    /// 書く前：写しを取る。kept はこの文書の前の保存で戻せなかったもの：ファイルがそのとき途中まで書いたままなら、続けて使う
+    /// （今のファイルを写しても、途中までの中身しかない）
+    static func start(_ url: URL, bookmark: Data?, kept: SaveProtection? = nil) -> SaveProtection? {
+        if let kept, kept.isDamaged, kept.url == url, kept.left.map({ isUnchanged(url, since: $0) }) ?? true { return kept }
+        return SaveProtection(url, bookmark: bookmark)
+    }
+
+    /// 元のファイルがない・空・普通のファイルでない・書けないとき、写しを取れないときは nil（前と同じように書く）
+    private init?(_ url: URL, bookmark: Data?) {
         var info = stat()
         guard stat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size > 0, access(url.path, W_OK) == 0 else { return nil }
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
@@ -86,38 +97,47 @@ final class SaveProtection {
 
     deinit { close(file) }
 
-    /// 書けた：写しを消す。前に戻せなくて残っていた、同じファイルの写しも消す
-    func saved() {
-        unlink(copy.path)
-        for other in Self.copies() where Self.record(ofCopy: other)?.path == url.path { unlink(other.path) }
-    }
+    /// 書けた：写しを消す
+    func saved() { unlink(copy.path) }
 
     /// 書けなかった：元に戻す
     func failed() -> Outcome {
-        var now = stat()
-        if stat(url.path, &now) == 0, now.st_ino == before.st_ino, now.st_size == before.st_size,
-           now.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec, now.st_mtimespec.tv_nsec == before.st_mtimespec.tv_nsec {
+        if !isDamaged, Self.isUnchanged(url, since: before) {
             unlink(copy.path)
             return .untouched
         }
-        guard Self.write(file, to: url.path) || replaceWithClone() else { return .damaged }
+        guard Self.putBack(copy, file, to: url) else {
+            isDamaged = true
+            var info = stat()
+            left = stat(url.path, &info) == 0 ? info : nil
+            return .damaged
+        }
         unlink(copy.path)
         return .restored
     }
 
-    /// 写し直せなかった（空き容量がない等。元の中身の場所は、写しがまだ使っている）：場所を取らないクローンと入れ替える。
-    /// ハードリンクは切れるが、途中までの中身を残すよりよい
-    private func replaceWithClone() -> Bool {
-        let clone = Self.folder.appendingPathComponent(UUID().uuidString)
-        guard Self.clone(copy.path, clone.path) else { return false }
+    /// url のファイルが info のときのまま
+    private static func isUnchanged(_ url: URL, since info: stat) -> Bool {
+        var now = stat()
+        return stat(url.path, &now) == 0 && now.st_ino == info.st_ino && now.st_size == info.st_size
+            && now.st_mtimespec.tv_sec == info.st_mtimespec.tv_sec && now.st_mtimespec.tv_nsec == info.st_mtimespec.tv_nsec
+    }
+
+    // MARK: - 写しの中身と記録
+
+    /// 写しの中身を元のファイルに戻す。書き直せないとき（空き容量がない等。元の中身の場所は、写しがまだ使っている）は、
+    /// 場所を取らないクローンと入れ替える：ハードリンクは切れるが、途中までの中身を残すよりよい
+    private static func putBack(_ copy: URL, _ file: Int32, to url: URL) -> Bool {
+        if write(file, to: url.path) { return true }
+        var info = stat()
+        let clone = folder.appendingPathComponent(UUID().uuidString)
+        guard stat(url.path, &info) == 0, access(url.path, W_OK) == 0, Self.clone(copy.path, clone.path) else { return false }
         removexattr(clone.path, Record.name, 0)
-        chmod(clone.path, before.st_mode & 0o7777)
+        chmod(clone.path, info.st_mode & 0o7777)
         if rename(clone.path, url.resolvingSymlinksInPath().path) == 0 { return true }
         unlink(clone.path)
         return false
     }
-
-    // MARK: - 写しの中身と記録
 
     /// 写しの中身と更新日時を path のファイルに書く。同じファイルのまま中身だけを入れ替える（権限・拡張属性はそのまま）
     private static func write(_ file: Int32, to path: String, creating: Bool = false) -> Bool {
@@ -166,11 +186,9 @@ final class SaveProtection {
         return body(file, Record.read(from: file))
     }
 
-    private static func record(ofCopy copy: URL) -> Record? { withIdleCopy(copy) { $1 } }
-
     // MARK: - 起動のとき
 
-    /// 保存の途中で App が終わったファイル
+    /// 保存が途中で止まったファイル（App が終わった・戻せなかった）
     struct Interrupted {
         /// 保存を始める前の中身
         let copy: URL
@@ -188,7 +206,9 @@ final class SaveProtection {
                     unlink(copy.path)
                     return nil
                 }
-                let url = record.bookmark.flatMap(BookmarkStore.resolve)?.url ?? URL(fileURLWithPath: record.path)
+                // つないでいないディスク（ネットワークの上など）は、つなぎに行かない（起動を待たせない）
+                let url = record.bookmark.flatMap { BookmarkStore.resolve($0, options: [.withoutMounting, .withoutUI]) }?.url
+                    ?? URL(fileURLWithPath: record.path)
                 let accessing = url.startAccessingSecurityScopedResource()
                 defer { if accessing { url.stopAccessingSecurityScopedResource() } }
                 if FileManager.default.contentsEqual(atPath: copy.path, andPath: url.path) {
@@ -204,7 +224,7 @@ final class SaveProtection {
         }
     }
 
-    /// 起動のとき、ファイルを開く前：保存の途中で終わったファイルがあれば、戻すかどうかを聞く
+    /// 起動のとき、ファイルを開く前：保存が途中で止まったファイルがあれば、戻すかどうかを聞く
     static func offerToRestore() {
         for item in interrupted() {
             switch ask(item) {
@@ -223,7 +243,7 @@ final class SaveProtection {
         withIdleCopy(item.copy) { (file, _) -> Bool? in
             let accessing = item.url.startAccessingSecurityScopedResource()
             defer { if accessing { item.url.stopAccessingSecurityScopedResource() } }
-            if write(file, to: item.url.path) { return true }
+            if putBack(item.copy, file, to: item.url) { return true }
             while let url = chooseURL(item.url) {
                 if write(file, to: url.path, creating: true) { return true }
             }
@@ -235,15 +255,15 @@ final class SaveProtection {
     static var ask: (Interrupted) -> Answer = { item in
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = String(format: L10n.tr("前回、「%@」を保存している途中で Sakura Note が終了しました。保存を始める前の内容に戻しますか?",
-                                                   comment: "保存の途中で終わったとき（Mac 版）"), item.url.lastPathComponent)
+        alert.messageText = String(format: L10n.tr("前回、「%@」の保存が途中で止まりました。保存を始める前の内容に戻しますか?",
+                                                   comment: "保存が途中で止まったとき（Mac 版）"), item.url.lastPathComponent)
         alert.informativeText = String(format: L10n.tr("ファイルには途中までしか書かれていない可能性があります。\n\n場所：%@\n保存を始める前：%@\n今のファイル：%@",
-                                                       comment: "保存の途中で終わったとき（Mac 版）"),
+                                                       comment: "保存が途中で止まったとき（Mac 版）"),
                                        item.url.deletingLastPathComponent().path, description(item.copy), description(item.url))
-        alert.addButton(withTitle: L10n.tr("保存を始める前に戻す", comment: "保存の途中で終わったとき（Mac 版）"))
+        alert.addButton(withTitle: L10n.tr("保存を始める前に戻す", comment: "保存が途中で止まったとき（Mac 版）"))
         // NSAlert が Esc を割り当てるのは題が「Cancel」のボタンだけなので、自分で割り当てる
-        alert.addButton(withTitle: L10n.tr("あとで決める", comment: "保存の途中で終わったとき（Mac 版）")).keyEquivalent = "\u{1b}"
-        alert.addButton(withTitle: L10n.tr("今のファイルのままにする", comment: "保存の途中で終わったとき（Mac 版）"))
+        alert.addButton(withTitle: L10n.tr("あとで決める", comment: "保存が途中で止まったとき（Mac 版）")).keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: L10n.tr("今のファイルのままにする", comment: "保存が途中で止まったとき（Mac 版）"))
         NSApp.activate(ignoringOtherApps: true)
         switch alert.runModal() {
         case .alertFirstButtonReturn: return .restore
@@ -255,7 +275,7 @@ final class SaveProtection {
     /// 大きさと更新日時。ファイルがなければ「なし」
     private static func description(_ url: URL) -> String {
         guard let info = try? FileManager.default.attributesOfItem(atPath: url.path), let size = info[.size] as? Int64,
-              let date = info[.modificationDate] as? Date else { return L10n.tr("なし", comment: "保存の途中で終わったとき（Mac 版）") }
+              let date = info[.modificationDate] as? Date else { return L10n.tr("なし", comment: "保存が途中で止まったとき（Mac 版）") }
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
         formatter.includesActualByteCount = true
@@ -265,7 +285,7 @@ final class SaveProtection {
     /// 戻す場所を選んでもらう（単体テストで差し替える）
     static var chooseURL: (URL) -> URL? = { url in
         let panel = NSSavePanel()
-        panel.message = L10n.tr("元のファイルに書き込めません。保存を始める前の内容を書く場所を選んでください。", comment: "保存の途中で終わったとき（Mac 版）")
+        panel.message = L10n.tr("元のファイルに書き込めません。保存を始める前の内容を書く場所を選んでください。", comment: "保存が途中で止まったとき（Mac 版）")
         panel.directoryURL = url.deletingLastPathComponent()
         panel.nameFieldStringValue = url.lastPathComponent
         return panel.runModal() == .OK ? panel.url : nil

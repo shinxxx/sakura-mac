@@ -341,18 +341,38 @@ double TypographicWidth(const char16_t* faceName, std::int32_t size, const char1
 	return width;
 }
 
-//! 使えるフォント（隠しフォント・App が登録したものも）のどれかにある字（使う側が CFRelease）
+/*!
+	Core Text が使うフォントのファイル：使えるフォントの一覧（隠しフォント・App が登録したものも）と、一覧に出ない macOS のフォント。
+	楔形文字・ヒエログリフ・ジャワ文字などの Noto Sans は、代わりのフォントとしてだけ使われ、一覧に出ない（macOS 27 で約 160 個）
+*/
+NSArray<NSURL *>* FontURLs()
+{
+	NSArray<NSURL *>* listed = CFBridgingRelease(CTFontManagerCopyAvailableFontURLs()) ?: @[];
+	NSMutableSet<NSString *>* paths = [NSMutableSet setWithCapacity:listed.count];
+	for (NSURL* url in listed) [paths addObject:url.URLByStandardizingPath.path ?: @""];
+	NSMutableArray<NSURL *>* urls = [listed mutableCopy];
+	NSURL* system = [NSURL fileURLWithPath:@"/System/Library/Fonts" isDirectory:YES];
+	for (NSURL* url in [NSFileManager.defaultManager enumeratorAtURL:system includingPropertiesForKeys:nil options:0 errorHandler:nil]) {
+		if ([@[ @"ttf", @"ttc", @"otf", @"otc" ] containsObject:url.pathExtension.lowercaseString]
+			&& ![paths containsObject:url.URLByStandardizingPath.path ?: @""]) [urls addObject:url];
+	}
+	return urls;
+}
+
+//! どれかのフォントにある字（使う側が CFRelease）
 CFCharacterSetRef CopyCharactersOfAllFonts()
 {
-	CFArrayRef urls = CTFontManagerCopyAvailableFontURLs();
-	const std::size_t count = urls ? static_cast<std::size_t>(CFArrayGetCount(urls)) : 0;
+	NSArray<NSURL *>* urls = FontURLs();
+	const std::size_t count = urls.count;
 	std::vector<CFMutableCharacterSetRef> sets(count, nullptr);
 	CFMutableCharacterSetRef* const found = sets.data();
 	dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(std::size_t i) {
-		CFArrayRef descriptors = CTFontManagerCreateFontDescriptorsFromURL(static_cast<CFURLRef>(CFArrayGetValueAtIndex(urls, static_cast<CFIndex>(i))));
+		CFArrayRef descriptors = CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)urls[i]);
 		if (!descriptors) return;
 		for (CFIndex n = 0; n < CFArrayGetCount(descriptors); ++n) {
 			const auto descriptor = static_cast<CTFontDescriptorRef>(CFArrayGetValueAtIndex(descriptors, n));
+			NSString* name = CFBridgingRelease(CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute));
+			if ([name hasSuffix:@"LastResort"]) continue;	// 全部の字の枠を持つ
 			const auto characters = static_cast<CFCharacterSetRef>(CTFontDescriptorCopyAttribute(descriptor, kCTFontCharacterSetAttribute));
 			if (!characters) continue;
 			if (!found[i]) found[i] = CFCharacterSetCreateMutable(nullptr);
@@ -367,14 +387,13 @@ CFCharacterSetRef CopyCharactersOfAllFonts()
 		CFCharacterSetUnion(all, characters);
 		CFRelease(characters);
 	}
-	if (urls) CFRelease(urls);
 	return all;
 }
 
 /*!
 	どのフォントにもない字の判定（割り当てのない補助平面の字、珍しい漢字、私用領域の字など）。
 	新しい Unicode の字や珍しい漢字を持つフォントを入れていることもあるので、フォントの字を実際に調べて決める。
-	全部のフォントの字の表を作るのに 0.4〜0.65 秒かかるので、そういう字がいくつも出てきてから（Found）別のスレッドで作る。
+	全部のフォントの字の表を作るのに 0.6〜1 秒かかるので、そういう字がいくつも出てきてから（Found）別のスレッドで作る。
 	できるまではいままでどおり 1 字ずつ Core Text に任せ（Contains は false）、それも増えてきたら表ができるのを待つ
 */
 class MissingCharacters {
@@ -426,7 +445,8 @@ private:
 				std::lock_guard lock(m_mutex);
 				generation = m_generation;
 			}
-			CFCharacterSetRef characters = CopyCharactersOfAllFonts();
+			CFCharacterSetRef characters = nullptr;
+			@autoreleasepool { characters = CopyCharactersOfAllFonts(); }
 			std::lock_guard lock(m_mutex);
 			std::swap(m_characters, characters);
 			if (characters) CFRelease(characters);

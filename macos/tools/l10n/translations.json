@@ -515,9 +515,9 @@
     "en": "The file may be only partially written. Its contents from before the save have been kept, and you can restore them the next time you open Sakura Note.",
     "zh": "文件可能只写了一部分。开始保存之前的内容已经保留，下次启动时可以恢复。"
   },
-  "前回、「%@」を保存している途中で Sakura Note が終了しました。保存を始める前の内容に戻しますか?": {
-    "en": "Sakura Note quit while it was saving \"%@\". Do you want to restore the contents from before the save?",
-    "zh": "上次在保存“%@”的途中 Sakura Note 结束了。要恢复到开始保存之前的内容吗？"
+  "前回、「%@」の保存が途中で止まりました。保存を始める前の内容に戻しますか?": {
+    "en": "Saving \"%@\" was interrupted last time. Do you want to restore the contents from before the save?",
+    "zh": "上次保存“%@”时中途停止了。要恢复到开始保存之前的内容吗？"
   },
   "ファイルには途中までしか書かれていない可能性があります。\n\n場所：%@\n保存を始める前：%@\n今のファイル：%@": {
     "en": "The file may be only partially written.\n\nWhere: %@\nBefore the save: %@\nCurrent file: %@",

@@ -9,6 +9,7 @@
 	- 壊れた sakura.ini の値（文字コード・文字列の種類・履歴の位置）
 	- ルールファイルの 1 行にキーワードが多すぎる、HTML の長いタグ名、異体字セレクタの付いた字のインデント
 	- バックアップの書式の「*」「?」と、名前に「*」「?」のあるファイル
+	- 保存の最後の数 KB が書けない（ディスクがいっぱい）
 	- 何万ものファイルがあるフォルダーの Grep（同じ名前の確認と、一覧を作っている間の中断）は test-mac-grep.cpp
 */
 /*
@@ -25,6 +26,7 @@
 #include "sakura_mac_strings.h"
 
 #include <chrono>
+#include <csignal>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -34,6 +36,8 @@
 #include <string>
 #include <tuple>
 #include <vector>
+
+#include <sys/resource.h>
 
 namespace fs = std::filesystem;
 using namespace sakura::core;
@@ -896,4 +900,46 @@ TEST_F(MacHangTest, BackupOfFilesWithWildcardsInTheirNames)
 	set({ { u"szBackUpPathAdvanced", u"$0?.*" } });
 	EXPECT_EQ(u"a_.txt", name(u"a.txt"));
 	set({ { u"bBackUpPathAdvanced", u"0" } });
+}
+
+// ---------------------------------------------------------------------------
+// 保存の最後の数 KB（小さいファイルなら全部）は、閉じるときに書かれる：それが書けなかったのに、保存できたことになっていた
+// ---------------------------------------------------------------------------
+
+TEST_F(MacHangTest, SavingFailsWhenTheLastBytesCannotBeWritten)
+{
+	// 書ける大きさを制限して、ディスクの空きがなくなったのと同じ状態にする（このプロセスだけ）
+	const auto withLimit = [](rlim_t bytes, const std::function<Result()>& save) {
+		const auto handler = std::signal(SIGXFSZ, SIG_IGN);
+		struct rlimit old{};
+		::getrlimit(RLIMIT_FSIZE, &old);
+		struct rlimit limit = old;
+		limit.rlim_cur = bytes;
+		::setrlimit(RLIMIT_FSIZE, &limit);
+		const Result result = save();
+		::setrlimit(RLIMIT_FSIZE, &old);
+		std::signal(SIGXFSZ, handler);
+		return result;
+	};
+	const Text path = (m_dir / "full.txt").u16string();
+	for (const int lines : { 1, 300, 20000 }) {	// 閉じるときに全部・残り・いくつかのスレッドで書く
+		SCOPED_TRACE(lines);
+		auto doc = New(Repeat(u"0123456789\n", lines));
+		const rlim_t size = 11 * static_cast<rlim_t>(lines);
+		EXPECT_EQ(Result::Failed, withLimit(size - 1, [&] { return doc->SaveAs(path); }));
+		EXPECT_TRUE(doc->IsModified()) << "保存できていない";
+		// 残りを別のスレッドで書く保存
+		SaveOptions options;
+		options.backgroundAfterMs = 0;
+		options.background = [](const std::function<void()>& work, const std::function<int()>&) { work(); };
+		EXPECT_EQ(Result::Failed, withLimit(size - 1, [&] { return doc->SaveAs(path, options); }));
+		// 別のファイルに書く（マクロの PutFile）：全体・選択範囲
+		EXPECT_EQ(Result::Failed, withLimit(size - 1, [&] { return doc->PutFile(path, encoding::UTF8); }));
+		const Text all = doc->GetText();
+		EXPECT_EQ(Result::Failed, withLimit(size - 1, [&] { return doc->PutFile(path, encoding::UTF8, all); }));
+		// ちょうど入る
+		EXPECT_EQ(Result::Ok, withLimit(size, [&] { return doc->SaveAs(path); }));
+		EXPECT_EQ(size, ReadBytes(path).size());
+		EXPECT_FALSE(doc->IsModified());
+	}
 }

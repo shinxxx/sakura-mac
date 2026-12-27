@@ -179,6 +179,12 @@ void StringToOpeLineData(const WCHAR* pLineData, int nLineDataLen, COpeLineData&
 	}
 }
 
+void FinishWriting(CBinaryOutputStream& out)
+{
+	if (std::fflush(out.GetFp()) != 0 || std::ferror(out.GetFp()) != 0) throw CError_FileWrite();
+	out.Close();
+}
+
 Result FromConvertResult(EConvertResult r)
 {
 	switch (r) {
@@ -1381,7 +1387,7 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 						++nLineNumber;
 						if ((nLineNumber & 0x3FF) == 0) percent->store(static_cast<int>(nLineNumber * 100 / nLineCount), std::memory_order_relaxed);
 					}
-					out.Close();
+					FinishWriting(out);
 					percent->store(100, std::memory_order_relaxed);
 				}
 				catch (const CError_FileOpen&) { bWriteFailed = true; }
@@ -1414,7 +1420,7 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 			bClearedWhileWriting = nClearCount != d.clearCount;
 			if (bWriteFailed) throw CError_FileWrite();
 		} else {
-			out.Close();
+			FinishWriting(out);
 		}
 	}
 	catch (const CError_FileOpen&) {
