@@ -434,7 +434,7 @@ final class Retest8FixUITests: XCTestCase {
     }
 
     /// マウスを動かさずにタブを切り替えた・キーでスクロールした後も、下に来た内容の形。
-    /// 「次のウィンドウ」（31340）の既定の ⌃Tab は macOS が先に取る（入力先を移すキー）ので、F9 に割り当てる
+    /// 既定の Mac 方式では ⌃ の組み合わせを使わない（⌃Tab も。macOS のもの）ので、「次のウィンドウ」（31340）を F9 に割り当てる
     func testPointerShapeAfterSwitchingTabsAndPaging() throws {
         try startPointerCheck()
         try launch("tabs.txt", Self.mixedLines(300), settings: Self.tabs + ";Types(.txt)/C[RUL]#0=0;KeyBind/KeyBind[019]#1=31340")
@@ -469,6 +469,74 @@ final class Retest8FixUITests: XCTestCase {
         }
         print("PageDown の後の形：\(log.joined(separator: "、"))")
         XCTAssertGreaterThanOrEqual(log.count, 4, "\(log)")
+    }
+
+    // MARK: - ⌃Tab・⌃⇧Tab（キー割り当てが「Windows」のとき）
+
+    /// 本当の ⌃Tab・⌃⇧Tab で次・前のタブへ移り、端まで行くと回る。
+    /// macOS の窓口が「入力先を移すキー」として先に使うので、割り当てがあっても切り替わらなかった
+    func testControlTabSwitchesTabsInWindowsScheme() throws {
+        try launch("tabs.txt", "one", settings: Self.tabs)
+        for name in ["two", "three"] {
+            app.typeKey("n", modifierFlags: .command)
+            XCTAssertTrue(waitFor { self.title.hasPrefix("(無題)") && self.text.isEmpty }, "新しいタブ")
+            app.typeText(name)
+            XCTAssertTrue(waitFor { self.text == name }, "新しいタブに入力：\(text)")
+        }
+        // Mac 方式（既定）：⌃ は macOS のもの
+        app.typeKey(.tab, modifierFlags: .control)
+        XCTAssertFalse(waitFor(timeout: 1) { self.text != "three" }, "Mac 方式では切り替えない：\(text)")
+
+        menu(["設定", "Windows のキー割り当てを使う"])
+        for want in ["one", "two", "three", "one"] {
+            app.typeKey(.tab, modifierFlags: .control)
+            XCTAssertTrue(waitFor { self.text == want }, "⌃Tab → \(want)：\(text)")
+        }
+        for want in ["three", "two", "one", "three"] {
+            app.typeKey(.tab, modifierFlags: [.control, .shift])
+            XCTAssertTrue(waitFor { self.text == want }, "⌃⇧Tab → \(want)：\(text)")
+        }
+        XCTAssertEqual(app.windows.count, 1, "見えている窓口は 1 つ")
+        shot(app.windows.firstMatch, "⌃Tab で戻ったタブ")
+
+        // 検索の対話框に入力先があるとき：タブは変わらない。対話框の中の Tab も前と同じ
+        app.typeKey("f", modifierFlags: .control)
+        let find = app.comboBoxes["findText"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "検索の対話框")
+        app.typeText("abc")
+        for flags: XCUIElement.KeyModifierFlags in [.control, [.control, .shift], []] {
+            app.typeKey(.tab, modifierFlags: flags)
+            XCTAssertFalse(waitFor(timeout: 0.6) { self.text != "three" }, "対話框にいるときは切り替えない：\(text)")
+        }
+        XCTAssertEqual(find.value as? String, "abc", "Tab は文字にならない")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitFor { !find.exists }, "Esc で閉じる")
+        app.typeKey(.tab, modifierFlags: .control)
+        XCTAssertTrue(waitFor { self.text == "one" }, "対話框を閉じたあとの ⌃Tab：\(text)")
+    }
+
+    /// タブバーを使わず macOS のタブを使うとき（この App にだけ渡す設定）：⌃Tab は「次のタブを表示」（ウィンドウ メニュー）のまま。
+    /// どちらの方式でも 1 回で 1 つだけ移る（二重に移らない）
+    func testControlTabWithSystemTabs() throws {
+        try launch("tabs.txt", "one", settings: "Common/bDispTabWnd=0", extra: ["-AppleWindowTabbingMode", "always"])
+        for name in ["two", "three"] {
+            app.typeKey("n", modifierFlags: .command)
+            XCTAssertTrue(waitFor { self.title.hasPrefix("(無題)") && self.text.isEmpty }, "新しいタブ")
+            app.typeText(name)
+            XCTAssertTrue(waitFor { self.text == name }, "新しいタブに入力：\(text)")
+        }
+        XCTAssertEqual(app.windows.count, 1, "macOS のタブで 1 つの窓口")
+        for scheme in ["Mac", "Windows"] {
+            if scheme == "Windows" { menu(["設定", "Windows のキー割り当てを使う"]) }
+            for want in ["one", "two", "three"] {
+                app.typeKey(.tab, modifierFlags: .control)
+                XCTAssertTrue(waitFor { self.text == want }, "\(scheme) 方式の ⌃Tab → \(want)：\(text)")
+            }
+            app.typeKey(.tab, modifierFlags: [.control, .shift])
+            XCTAssertTrue(waitFor { self.text == "two" }, "\(scheme) 方式の ⌃⇧Tab：\(text)")
+            app.typeKey(.tab, modifierFlags: .control)
+            XCTAssertTrue(waitFor { self.text == "three" }, "\(scheme) 方式：戻る：\(text)")
+        }
     }
 
     // MARK: - B4：窓口の外で止めても選択しながらスクロールし続ける

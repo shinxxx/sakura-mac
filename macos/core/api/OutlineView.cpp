@@ -115,7 +115,7 @@ struct TreeBuilder {
 constexpr int MAX_JAVA_TREE_NEST = 32;
 
 //! 原版 SetTreeJava
-void SetTreeJava(CFuncInfoArr& arr, TreeBuilder& tree, bool bAddClass, Text& clip)
+void SetTreeJava(CFuncInfoArr& arr, const Text& path, TreeBuilder& tree, bool bAddClass, Text& clip)
 {
 	// 追加文字列の初期化（プラグインで指定済みの場合は上書きしない）
 	arr.SetAppendText( FL_OBJ_DECLARE,		LS(STR_DLGFNCLST_APND_DECLARE),	false );
@@ -127,7 +127,6 @@ void SetTreeJava(CFuncInfoArr& arr, TreeBuilder& tree, bool bAddClass, Text& cli
 	arr.SetAppendText( FL_OBJ_INTERFACE,	LS(STR_DLGFNCLST_APND_INTERFACE),	false );
 	arr.SetAppendText( FL_OBJ_GLOBAL,		LS(STR_DLGFNCLST_APND_GLOBAL),		false );
 
-	const Text path = LabelText(arr.m_szFilePath.c_str());
 	int htiGlobal = -1;
 	int nlParamCount = 0;
 	for (int i = 0; i < arr.GetNum(); ++i) {
@@ -251,9 +250,8 @@ void SetTreeJava(CFuncInfoArr& arr, TreeBuilder& tree, bool bAddClass, Text& cli
 }
 
 //! 原版 SetTree：CFuncInfo::m_nDepth で親子を設定
-void SetTree(const CFuncInfoArr& arr, TreeBuilder& tree, bool tagjump, Text& clip)
+void SetTree(const CFuncInfoArr& arr, const Text& path, TreeBuilder& tree, bool tagjump, Text& clip)
 {
-	const Text path = LabelText(arr.m_szFilePath.c_str());
 	std::vector<int> parentStack(32, 0);	// phParentStack（最初は TVI_ROOT）
 	int nStackPointer = 0;
 	for (int i = 0; i < arr.GetNum(); i++) {
@@ -357,9 +355,8 @@ Text RemarkList(int nInfo)
 }
 
 //! 原版 SetListVB / SetData のリスト
-void SetList(const CFuncInfoArr& arr, bool vb, bool lineNumIsCRLF, OutlineResult& result)
+void SetList(const CFuncInfoArr& arr, const Text& path, bool vb, bool lineNumIsCRLF, OutlineResult& result)
 {
-	const Text path = LabelText(arr.m_szFilePath.c_str());
 	for (int i = 0; i < arr.GetNum(); ++i) {
 		const CFuncInfo* pcFuncInfo = arr.GetAt(i);
 		OutlineRow row;
@@ -473,14 +470,14 @@ bool FindPath(const std::vector<OutlineNode>& nodes, std::int32_t item, std::vec
 
 } // namespace
 
-OutlineResult BuildOutlineView(CFuncInfoArr& arr, int nOutlineType, int nListType, const Text& titleOverride,
+OutlineResult BuildOutlineView(CFuncInfoArr& arr, const Text& filePath, int nOutlineType, int nListType, const Text& titleOverride,
 							   bool lineNumIsCRLF, int sortType, int sortCol, bool sortDesc)
 {
 	OutlineResult result;
 	result.type = OutlineType(nOutlineType);
 	result.listType = OutlineType(nListType);
 	result.lineNumIsCRLF = lineNumIsCRLF;
-	result.filePath = LabelText(arr.m_szFilePath.c_str());
+	result.filePath = filePath;
 	// SORTTYPE_DEFAULT～SORTTYPE_ZTOA（outline/CDlgFuncList.h）
 	result.sort = (0 <= sortType && sortType <= 3) ? OutlineSort(sortType) : OutlineSort::Default;
 	result.sortColumn = sortCol;
@@ -504,58 +501,58 @@ OutlineResult BuildOutlineView(CFuncInfoArr& arr, int nOutlineType, int nListTyp
 	switch (nListType) {
 	case OUTLINE_C_CPP:
 	case OUTLINE_CPP:
-		SetTreeJava(arr, tree, true, result.clipText);
+		SetTreeJava(arr, filePath, tree, true, result.clipText);
 		result.title = LS(STR_DLGFNCLST_TITLE_CPP);
 		break;
 	case OUTLINE_FILE:
-		SetTree(arr, tree, false, result.clipText);
+		SetTree(arr, filePath, tree, false, result.clipText);
 		result.title = LS(STR_DLGFNCLST_TITLE_RULE);
 		break;
 	case OUTLINE_WZTXT:
-		SetTree(arr, tree, false, result.clipText);
+		SetTree(arr, filePath, tree, false, result.clipText);
 		result.title = LS(STR_DLGFNCLST_TITLE_WZ);
 		break;
 	case OUTLINE_HTML:
-		SetTree(arr, tree, false, result.clipText);
+		SetTree(arr, filePath, tree, false, result.clipText);
 		result.title = u"HTML";
 		break;
 	case OUTLINE_TEX:
-		SetTree(arr, tree, false, result.clipText);
+		SetTree(arr, filePath, tree, false, result.clipText);
 		result.title = u"TeX";
 		break;
 	case OUTLINE_TEXT:
-		SetTree(arr, tree, false, result.clipText);
+		SetTree(arr, filePath, tree, false, result.clipText);
 		result.title = LS(STR_DLGFNCLST_TITLE_TEXT);
 		break;
 	case OUTLINE_JAVA:
-		SetTreeJava(arr, tree, true, result.clipText);
+		SetTreeJava(arr, filePath, tree, true, result.clipText);
 		result.title = LS(STR_DLGFNCLST_TITLE_JAVA);
 		break;
 	case OUTLINE_PYTHON:
-		SetTree(arr, tree, true, result.clipText);
+		SetTree(arr, filePath, tree, true, result.clipText);
 		result.title = LS(STR_DLGFNCLST_TITLE_PYTHON);
 		break;
 	case OUTLINE_COBOL:
-		SetTreeJava(arr, tree, false, result.clipText);
+		SetTreeJava(arr, filePath, tree, false, result.clipText);
 		result.title = LS(STR_DLGFNCLST_TITLE_COBOL);
 		break;
 	case OUTLINE_VB:
 		result.isTree = false;
-		SetList(arr, true, lineNumIsCRLF, result);
+		SetList(arr, filePath, true, lineNumIsCRLF, result);
 		result.title = LS(STR_DLGFNCLST_TITLE_VB);
 		break;
 	case OUTLINE_XML:
-		SetTree(arr, tree, false, result.clipText);
+		SetTree(arr, filePath, tree, false, result.clipText);
 		result.title = u"XML";
 		break;
 	case OUTLINE_TREE:
-		SetTree(arr, tree, false, result.clipText);
+		SetTree(arr, filePath, tree, false, result.clipText);
 		break;
 	case OUTLINE_TREE_TAGJUMP:
-		SetTree(arr, tree, true, result.clipText);
+		SetTree(arr, filePath, tree, true, result.clipText);
 		break;
 	case OUTLINE_CLSTREE:
-		SetTreeJava(arr, tree, true, result.clipText);
+		SetTreeJava(arr, filePath, tree, true, result.clipText);
 		break;
 	case OUTLINE_FILETREE:
 		// 原版 SetTreeFile：ツリーの項目はフォルダーの中身。Mac 版は界面层が作る（FileTreeRoots・ListFileTree）
@@ -572,7 +569,7 @@ OutlineResult BuildOutlineView(CFuncInfoArr& arr, int nOutlineType, int nListTyp
 		case OUTLINE_BOOKMARK:	result.title = LS(STR_DLGFNCLST_TITLE_BOOK);	break;
 		default:				break;
 		}
-		SetList(arr, false, lineNumIsCRLF, result);
+		SetList(arr, filePath, false, lineNumIsCRLF, result);
 		break;
 	}
 	if (!titleOverride.empty()) {

@@ -526,6 +526,11 @@ bool ShareData_IO_BackUpFolder(
 		}
 #endif
 
+		// 1.0.2：バッファに入り切らない長さは、ほかの文字列の項目と同じように読み込まない（代入すると例外になり、
+		// 設定画面の OK でも次の起動でも App ごと終了した。卡死测试）
+		if (std::size(tEntryValue) <= strEntryValue.length()) {
+			return false;
+		}
 		tEntryValue = strEntryValue;
 	}
 
@@ -1889,6 +1894,10 @@ void ShareData_IO_TypeConfig(
 )
 {
 	ShareData_IO_TypeInts(cProfile, pszSecName, types);
+	// 1.0.2：ない種類の番号は既定（C/C++言語風）にする（色分けの表の範囲外を読んで終了した。卡死测试）
+	if (cProfile.IsReadingMode() && (types.m_nStringType < STRING_LITERAL_CPP || STRING_LITERAL_PYTHON < types.m_nStringType)) {
+		types.m_nStringType = STRING_LITERAL_CPP;
+	}
 
 	// 2005.01.13 MIK Keywordset 3-10
 	cProfile.IOProfileData( pszSecName, LTEXT("nKeywordSelect3"),  types.m_nKeyWordSetIdx[2] );
@@ -1972,6 +1981,10 @@ void ShareData_IO_TypeConfig(
 
 	cProfile.IOProfileData( pszSecName, LTEXT("bPriorCesu8")		, types.m_encoding.m_bPriorCesu8 );
 	cProfile.IOProfileData(pszSecName, LTEXT("eDefaultCodetype"), types.m_encoding.m_eDefaultCodetype );
+	// 1.0.2：ない文字コードの番号は既定にする（新しい文書の変換クラスが作れず終了した。卡死测试）
+	if (cProfile.IsReadingMode() && !IsValidCodeOrCPType(types.m_encoding.m_eDefaultCodetype)) {
+		types.m_encoding.m_eDefaultCodetype = CODE_DEFAULT;
+	}
 	cProfile.IOProfileData(pszSecName, LTEXT("eDefaultEoltype"), types.m_encoding.m_eDefaultEoltype );
 	cProfile.IOProfileData( pszSecName, LTEXT("bDefaultBom")		, types.m_encoding.m_bDefaultBom );
 

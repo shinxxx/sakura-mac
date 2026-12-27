@@ -216,7 +216,7 @@ bool CProfile::WriteProfile(
 	}
 
 	if (std::error_code ec; !std::filesystem::exists( m_ProfilePath.parent_path(), ec)) {
-		std::filesystem::create_directories(m_ProfilePath.parent_path());
+		std::filesystem::create_directories(m_ProfilePath.parent_path(), ec);	// 1.0.2：作れないとき例外にしない（この後の書き込みが失敗する。卡死测试）
 	}
     
 	std::vector<sakura::wstring> lines;

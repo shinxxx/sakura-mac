@@ -1,7 +1,10 @@
 {
   "_comment": "第 48 步：原版语言包（sakura_lang/sakura_rc_en-US.rc、sakura_rc_zh-CN.rc）里缺少或没有翻译的字符串的 Mac 版翻译。rc_strings.py 生成字符串表时补上。中文的アウトライン的追加文字列（STR_DLGFNCLST_APND_*）前面要有半角空格：C++ 的树按「名字 + 空格」找已经有的类・名前空間（原版语言包没有空格，同一个类分成好几个）。第 8 次全面测试（C18）：原版的译文意思不对的，也在这里换成对的（原版的文件不改）。",
   "ja": {
-    "F_EXITALL": "Sakura Note の全終了"
+    "F_EXITALL": "Sakura Note の全終了",
+    "STR_MAC_GREP_REGEX_TIMEOUT": "正規表現の検索に時間がかかりすぎるため、途中でやめました。残りは検索していません。[%s]\r\n",
+    "STR_MAC_GREP_REPLACE_REGEX_TIMEOUT": "正規表現の検索に時間がかかりすぎるため、途中でやめました。このファイルは置換していません。[%s]\r\n",
+    "STR_MAC_CONVERT_TOO_LONG": "文字が多すぎるため変換できません。\n一度に変換できるのは約 10 億文字までです。範囲を分けて変換してください。"
   },
   "en": {
     "F_ABOUT": "About Sakura Note",
@@ -62,7 +65,10 @@
     "STR_ERR_DLGCTL35": "Record Separator",
     "STR_ERR_DLGCTL36": "Unit Separator",
     "STR_DLGFLPROP_RW_LOCK": "You have a *read/write* lock on this file that prevents other processes from accessing it.\r\n",
-    "STR_SUPPORT_NOT_COMPLITE": "There are no completions."
+    "STR_SUPPORT_NOT_COMPLITE": "There are no completions.",
+    "STR_MAC_GREP_REGEX_TIMEOUT": "Stopped because the regular expression was taking too long. The rest of this file was not searched. [%s]\r\n",
+    "STR_MAC_GREP_REPLACE_REGEX_TIMEOUT": "Stopped because the regular expression was taking too long. Nothing was replaced in this file. [%s]\r\n",
+    "STR_MAC_CONVERT_TOO_LONG": "There is too much text to convert.\nUp to about 1 billion characters can be converted at a time. Convert the text in smaller parts."
   },
   "zh": {
     "F_ABOUT": "关于 Sakura Note",
@@ -120,6 +126,9 @@
     "STR_ERR_DLGMACRO16": "请指定数值。",
     "STR_ERR_DLGCTL33": "文件分隔符",
     "STR_DLGFLPROP_RW_LOCK": "您对此文件设置了*读写锁*，阻止其他进程访问\r\n",
-    "STR_NO_TITLE2": "无标题"
+    "STR_NO_TITLE2": "无标题",
+    "STR_MAC_GREP_REGEX_TIMEOUT": "正则表达式的搜索花费时间过长，已中途停止。剩下的部分没有搜索。[%s]\r\n",
+    "STR_MAC_GREP_REPLACE_REGEX_TIMEOUT": "正则表达式的搜索花费时间过长，已中途停止。这个文件没有替换。[%s]\r\n",
+    "STR_MAC_CONVERT_TOO_LONG": "文字太多，无法转换。\n一次最多能转换约 10 亿个字，请分成几部分转换。"
   }
 }

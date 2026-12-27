@@ -24,6 +24,9 @@
 #include "_main/global.h"
 #include "extmodule/CBregexp.h"
 #include "config/maxdata.h" //MAX_REGEX_KEYWORD
+#if !defined(_WIN32)
+#include "onig_time_limit.h"
+#endif
 
 struct STypeConfig;
 
@@ -42,6 +45,9 @@ typedef struct RegexInfo_t {
 	int    nLength;		//マッチした長さ
 	int    nHead;		//先頭のみチェックするか？
 	int    nFlag;           //色指定のチェックが入っているか？ YES=RK_EMPTY, NO=RK_NOMATCH
+#if !defined(_WIN32)
+	sakura_regex_budget	sTime;	//1.0.2：このキーワードの検索に使ってよい時間（コンパイルしてからの合計）
+#endif
 } REGEX_INFO;
 
 class CStringRef;
@@ -66,6 +72,14 @@ public:
 	static BOOL RegexKeyCheckSyntax( const WCHAR *s );
 
 	static DWORD GetNewMagicNumber();
+
+#if !defined(_WIN32)
+	//! 1.0.2（卡死测试）、Mac 版：時間がかかりすぎて使うのをやめたキーワードがあるか（設定を変えるまで、そのキーワードの色は付かない）
+	bool HasTimedOutKeyword() const noexcept
+	{
+		return m_bUseRegexKeyword && std::any_of( m_sInfo, m_sInfo + m_nRegexKeyCount, []( const REGEX_INFO& info ){ return info.sTime.timed_out != 0; } );
+	}
+#endif
 
 protected:
 	//! コンパイル

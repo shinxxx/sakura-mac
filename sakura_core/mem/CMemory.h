@@ -74,6 +74,14 @@ public:
 	//! メモリ再確保を行わずに格納できる最大バイト数を求める
 	[[nodiscard]] int capacity() const noexcept { return 8 <= m_nDataBufSize ? m_nDataBufSize - 2: 0; }
 
+#if !defined(_WIN32)
+	// Mac 版（1.0.2、卡死测试）：メモリを確保できないと中身が空になる。その文字で文書を置き換えると本文がなくなるので、
+	// 呼び出し側で失敗を調べられるようにする
+	[[nodiscard]] static int GetAllocFailureCount() noexcept;		//!< このスレッドで確保に失敗した回数
+	[[nodiscard]] static size_t GetMaxBufferSize() noexcept;		//!< 確保できるバッファの大きさ（既定は INT_MAX）
+	static void SetMaxBufferSizeForTest( size_t nMaxSize ) noexcept;	//!< テスト用：上限を小さくする（0 で既定に戻す）
+#endif
+
 private: // 2002/2/10 aroka アクセス権変更
 	/*
 	|| メンバ変数

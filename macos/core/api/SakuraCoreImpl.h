@@ -277,6 +277,7 @@ struct Document::Impl {
 	//! 挿入モード（原版 CDocEditor::m_bInsMode：按共通設定「挿入モード」开始，第 34 步）
 	bool insertMode = GetDllShareData().m_Common.m_sGeneral.m_bIsINSMode;
 	Text lastSearchError;
+	bool lastSearchTimedOut = false;
 	std::optional<RestoredView> restoredView;	//!< 打开时从历史恢复的位置（第 31 步）
 	std::shared_ptr<SearchMarkCache> searchMarkCache;	//!< 查找文字标记用的条件（第 32 步）
 	/*!
@@ -466,7 +467,11 @@ struct Document::Impl {
 				arg.pcmemDeleted = pDeleted;
 				arg.pInsData = pInsData;
 				arg.nDelSeq = nDelSeq;
+				const bool bPlainLine = plainLine && plainLine == lines.GetLine(ptFrom.GetY2());
 				CSearchAgent(&lines).ReplaceData(&arg, GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol);
+				// 消した位置より前は今のまま残る（行のオブジェクトは入れ替わることがあるので、置換の後にもう一度もらう）
+				plainLine = bPlainLine ? lines.GetLine(ptFrom.GetY2()) : nullptr;
+				plainLength = std::min(plainLength, ptFrom.GetX2());
 				++changeCount;
 				++bulkReplaceCount;
 				if (pnInsSeq) *pnInsSeq = arg.nInsSeq;
@@ -539,8 +544,18 @@ struct Document::Impl {
 	bool bulkNoLayout = false;		//!< ReplaceRaw がレイアウトを通さない
 	bool bulkLayoutStale = false;	//!< レイアウトを空にしてある（EndBulkNoLayout で作り直す）
 	int bulkReplaceCount = 0;		//!< レイアウトを通さずに置き換えた回数（テスト用）
+	/*!
+		1.0.2（卡死测试）：異体字セレクタ（0xDB40）がないと分かっている範囲＝この行の頭からこの文字数まで。レイアウトを通さない間だけ使う。
+		改行をなくして 1 行につないでいく置換（とそのやり直し）で、どんどん長くなる行を置換のたびに頭から調べると、文字数の 2 乗の時間がかかった
+	*/
+	mutable const CDocLine* plainLine = nullptr;
+	mutable int plainLength = 0;
 
-	void BeginBulkNoLayout() { if (bulkTrack && !bulkGaveUp) bulkNoLayout = true; }
+	void BeginBulkNoLayout()
+	{
+		plainLine = nullptr;
+		if (bulkTrack && !bulkGaveUp) bulkNoLayout = true;
+	}
 
 	//! 1.0.2：この間の ReplaceRaw はレイアウトを通さない（use が false なら何もしない）。終わりに全体のレイアウトを 1 回作り直す
 	struct BulkScope {
@@ -622,7 +637,12 @@ struct Document::Impl {
 			// 元の変換はここだけ行の幅を別の数え方（CLayout::CalcLayoutWidth）で求める。TAB の直後に異体字セレクタが
 			// あると数え方が食い違って手前に戻るので、異体字セレクタのある行はレイアウトに任せる
 			if (x != nLenAll) return false;
-			if (std::find(p, p + nLenAll, WCHAR(0xDB40)) != p + nLenAll) return false;
+			const int nPlain = bulkNoLayout && plainLine == pLine ? std::min(plainLength, nLenAll) : 0;	// 調べてある所
+			if (std::find(p + nPlain, p + nLenAll, WCHAR(0xDB40)) != p + nLenAll) return false;
+			if (bulkNoLayout) {
+				plainLine = pLine;
+				plainLength = nLenAll;
+			}
 			if (nLenAll == nLenText) return true;	// 改行のない最後の行の行末（文書の末尾）
 			// 改行の後ろ：改行が 1 文字ならそのまま、CRLF なら CR と LF の間。
 			// 文字の間隔があるときは改行の幅の数え方で変わるので、レイアウトに任せる
@@ -640,6 +660,21 @@ struct Document::Impl {
 		if (IsUTF16Low(c) && 0 < x && IsUTF16High(p[x - 1])) return false;	// サロゲートペアの間
 		if (0 < x && IsVariationSelector(sakura::wstring_view(p + x, nLenAll - x))) return false;	// 正字と異体字セレクタの間
 		return CLayoutXInt(0) < layout.GetLayoutXOfChar(p, nLenAll, x);	// 幅 0 の文字の前は後ろへ動く
+	}
+
+	/*!
+		1.0.2（卡死测试）：普通の検索（正規表現でない）の一致が CRLF の片方（マクロ等で \n や \r を探したとき）なら、改行全体にする。
+		片方だけ置き換えると行の途中に CR や LF が残り、行の区切りと合わなくなって、いつまでも終わらない置換・やり直しでの異常終了になった。
+		正規表現の置換は前から改行全体を置き換えている（Command_REPLACE の「\rを置換するとその後ろの\nが消えてしまう問題の対応」）
+	*/
+	CLogicRange WholeEol(const CLogicRange& range) const
+	{
+		const auto snap = [this](const CLogicPoint& pt, bool bEnd) {
+			const CDocLine* pLine = lines.GetLine(pt.GetY2());
+			if (!pLine || pt.GetX2() <= pLine->GetLengthWithoutEOL()) return pt;	// 改行の前まで
+			return CLogicPoint(bEnd ? pLine->GetLengthWithEOL() : pLine->GetLengthWithoutEOL(), pt.GetY2());
+		};
+		return CLogicRange(snap(range.GetFrom(), false), snap(range.GetTo(), true));
 	}
 
 	//! 文字の途中（正字と異体字セレクタの間・サロゲートペアの間）と幅 0 の文字の前なら、その後ろ。改行の中・後ろはそのまま（ReplaceRaw に任せる）

@@ -71,12 +71,26 @@ public:
 	//! 指定オフセットから末尾に向かって最初に現れる行頭のオフセットを取得
 	size_t GetNextLineOffset( size_t nOffset );
 
+#if !defined(_WIN32)
+	/*!
+		1.0.2（卡死测试）、Mac 版：1 行の長さの上限（ファイルでのバイト数）。これより長い行は、文字列（CMemory。2 GB まで）に入らないか、
+		入っても保存するときの変換（3 倍）ができないので、読まない（ReadLine が CError_FileRead を投げる）
+	*/
+	static constexpr size_t	MAX_LINE_BYTES = 512 * 1024 * 1024;
+	static void SetMaxLineBytesForTest( size_t nBytes ){ m_nMaxLineBytes = nBytes; }
+	//! 上限より長い行があるか。1 行も読まないうちに（今の文書の中身を捨てる前に）確かめるため
+	bool HasTooLongLine();
+#endif
+
 protected:
 	// GetLextLine の 文字コード考慮版
 	const char* GetNextLineCharCode(const char*	pData, size_t nDataLen, size_t* pnLineLen, size_t* pnBgn, CEol* pcEol, size_t* pnEolLen);
 	EConvertResult ReadLine_core(CNativeW* pUnicodeBuffer, CEol* pcEol);
 
 	/* メンバオブジェクト */
+#if !defined(_WIN32)
+	static inline size_t	m_nMaxLineBytes = MAX_LINE_BYTES;
+#endif
 	const SEncodingConfig* m_pEencoding;
 
 	//! 文字コード自動検出のために読み込む最大サイズ(byte)

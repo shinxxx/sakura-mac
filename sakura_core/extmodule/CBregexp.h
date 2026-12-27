@@ -88,6 +88,13 @@ public:
 	}
 	bool Compile(const WCHAR *szPattern0, const WCHAR *szPattern1, int nOption = 0, bool bKakomi = false);	//!< Replace用
 	bool Match(const WCHAR *szTarget, int nLen, int nStart = 0);						//!< 検索を実行する
+#if !defined(_WIN32)
+	/*!
+		1.0.2（卡死测试）、Mac 版：今の操作の持ち時間（CRegexTimeLimit。onig_time_limit.h）を使い切ったか。
+		使い切った後の Match・Replace は、探さずに「一致しない」を返す
+	*/
+	static bool IsTimedOut() noexcept;
+#endif
 	int Replace(const WCHAR *szTarget, int nLen, int nStart = 0);					//!< 置換を実行する	// 2007.01.16 ryoji 戻り値を置換個数に変更
 
 	//-----------------------------------------

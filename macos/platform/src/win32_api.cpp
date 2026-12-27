@@ -259,7 +259,16 @@ FILE* _wfopen(const WCHAR* filename, const WCHAR* mode)
 	for (const WCHAR* p = mode; *p && *p != u','; ++p) {
 		if (*p != u't' && *p != u' ') m.push_back(static_cast<char>(*p));
 	}
-	return std::fopen(sakura::u16::to_utf8(filename).c_str(), m.c_str());
+	FILE* const fp = std::fopen(sakura::u16::to_utf8(filename).c_str(), m.c_str());
+	// 1.0.2（卡死测试）：macOS 用读的模式能「打开」文件夹，读的时候才失败，读到文件末尾为止的循环就停不下来
+	// （アウトライン解析的ルールファイル留空、填了文件夹时）。与 Windows 相同，文件夹打不开（EACCES）
+	struct stat st {};
+	if (fp && ::fstat(::fileno(fp), &st) == 0 && S_ISDIR(st.st_mode)) {
+		std::fclose(fp);
+		errno = EACCES;
+		return nullptr;
+	}
+	return fp;
 }
 
 // ---------------------------------------------------------------------------

@@ -15,10 +15,12 @@
 #define SAKURA_CGREPENUMFILEBASE_6B85547E_13E4_4183_AE06_B4D6395ABC88_H_
 #pragma once
 
+#include <deque>
+#include <functional>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
-#include <vector>
 #include <windows.h>
 #include <string.h>
 #include <tchar.h>
@@ -28,7 +30,7 @@
 #include "util/string_ex.h"
 
 using PairGrepEnumItem = std::pair< sakura::wstring, ULONGLONG >;	// 名前と、ファイルの大きさ(バイト)
-using VPGrepEnumItem = std::vector< PairGrepEnumItem >;
+using VPGrepEnumItem = std::deque< PairGrepEnumItem >;	// 足しても、前からある要素の場所は変わらない(m_names が名前を指す)
 
 class CGrepEnumOptions {
 public:
@@ -40,13 +42,21 @@ public:
 	bool	m_bIgnoreHidden;
 	bool	m_bIgnoreReadOnly;
 	bool	m_bIgnoreSystem;
+	std::function<bool()>	m_fnCanceled;	//!< 1.0.2：列挙の途中でやめるか(CANCEL_CHECK_COUNT 個ごとに呼ぶ。空なら最後まで列挙する)
+	static constexpr int	CANCEL_CHECK_COUNT = 32;
 };
 
 class CGrepEnumFileBase {
 private:
 	VPGrepEnumItem m_vpItems;
+	std::unordered_set< sakura::wstring_view > m_names;	//!< m_vpItems の名前。1.0.2：何万個もあるフォルダーで、1 つごとに全部と比べると数の 2 乗の時間がかかった(卡死测试)
 
 	using Me = CGrepEnumFileBase;
+
+	//! 列挙の結果に足す
+	void AddItem( const sakura::wstring& strName, ULONGLONG nFileSize ){
+		m_names.insert( m_vpItems.emplace_back( strName, nFileSize ).first );
+	}
 
 public:
 	CGrepEnumFileBase() noexcept = default;
@@ -57,17 +67,13 @@ public:
 	virtual ~CGrepEnumFileBase() = default;
 
 	void ClearItems( void ){
+		m_names.clear();
 		m_vpItems.clear();
 		return;
 	}
 
 	BOOL IsExist( sakura::wstring_view svFileName ) const {
-		for( const auto& item : m_vpItems ){
-			if( sakura::wstring_view( item.first ) == svFileName ){
-				return TRUE;
-			}
-		}
-		return FALSE;
+		return m_names.contains( svFileName ) ? TRUE : FALSE;
 	}
 
 	virtual BOOL IsValid( WIN32_FIND_DATA& w32fd, LPCWSTR pFile = nullptr ){
@@ -122,7 +128,11 @@ public:
 			// 検索ハンドルをスマートポインタに入れる(途中で抜けても確実に閉じる)
 			using FindFileHolder = cxx::ResourceHolder<&::FindClose>;
 			FindFileHolder handleHolder{ handle };
+			int nChecked = 0;
 			do{
+				if( 0 == ++nChecked % CGrepEnumOptions::CANCEL_CHECK_COUNT && option.m_fnCanceled && option.m_fnCanceled() ){
+					return found;
+				}
 				if( !::PathMatchSpec( w32fd.cFileName, strKey.c_str() + nKeyDirLen ) ){
 					continue;
 				}
@@ -150,11 +160,11 @@ public:
 				}
 				// 4GB を超えるファイルもあるので、上位 32 ビットも合わせて持つ
 				const ULONGLONG nFileSize = ( static_cast<ULONGLONG>( w32fd.nFileSizeHigh ) << 32 ) | w32fd.nFileSizeLow;
-				m_vpItems.emplace_back( strName, nFileSize );
+				AddItem( strName, nFileSize );
 				found++; // 2011.11.19
 				if( pExceptItems && nKeyDirLen ){
 					// フォルダーを含んだパスなら検索済みとして除外指定に追加する
-					pExceptItems->m_vpItems.emplace_back( strFullPath, nFileSize );
+					pExceptItems->AddItem( strFullPath, nFileSize );
 				}
 			}while( ::FindNextFile( handle, &w32fd ) );
 		}

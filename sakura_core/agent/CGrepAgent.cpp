@@ -53,6 +53,18 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#include "sakura_mac_strings.h"
+
+/*!
+	Mac 版(1.0.2、卡死测试)：正規表現に時間がかかりすぎた(ファイル 1 つにつき 3 秒。大きなファイルはその分長い)ことを、結果に書く
+*/
+static void AppendRegexTimeout( CNativeW& cmemMessage, int nMessageId, const WCHAR* pszFullPath )
+{
+	CNativeW str( LS(nMessageId) );
+	str.Replace( LTEXT("%s"), pszFullPath );
+	cmemMessage.AppendNativeData( str );
+}
 #endif
 
 #define UICHECK_INTERVAL_MILLISEC 100	// UI確認の時間間隔
@@ -1382,17 +1394,24 @@ DWORD CGrepAgent::DoGrep(
 	@param[in]	pszPath				検索するフォルダー
 	@param[in]	cGrepEnumKeys		検索対象ファイル・除外のパターン
 	@param[in]	cGrepExceptAbsFiles	除外ファイル(絶対パス)
-	@return 対象ファイル(列挙した順)
+	@param[in]	pProgress			中断の確認(ファイルが何万個もあるフォルダーや、遅いディスクで、列挙の途中でも中断できるように)
+	@return 対象ファイル(列挙した順)。中断したら std::nullopt
 */
-std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
+std::optional<std::vector<CGrepAgent::SGrepTargetFile>> CGrepAgent::EnumerateGrepTargetFiles(
 	const WCHAR*		pszPath,
 	CGrepEnumKeys&		cGrepEnumKeys,
-	CGrepEnumFiles&		cGrepExceptAbsFiles
+	CGrepEnumFiles&		cGrepExceptAbsFiles,
+	IGrepProgress*		pProgress
 )
 {
+	bool bCanceled = false;
 	CGrepEnumOptions cGrepEnumOptions;
+	cGrepEnumOptions.m_fnCanceled = [pProgress, &bCanceled]{ return bCanceled = bCanceled || grep::IsGrepCanceled( pProgress ); };
 	CGrepEnumFilterFiles cGrepEnumFilterFiles;
 	cGrepEnumFilterFiles.Enumerates( pszPath, cGrepEnumKeys, cGrepEnumOptions, cGrepExceptAbsFiles );
+	if( bCanceled ){
+		return std::nullopt;
+	}
 
 	std::vector<SGrepTargetFile> vFiles;
 	const int count = cGrepEnumFilterFiles.GetCount();
@@ -1800,8 +1819,8 @@ int CGrepAgent::DoGrepTree(
 	/*
 	 * カレントフォルダーのファイルを探索する。
 	 */
-	if( const std::vector<SGrepTargetFile> vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles );
-		-1 == DoGrepFiles( cond, pRegexp, out, vFiles, pszPath, pszBasePath ) ){
+	if( const auto vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles, pProgress );
+		!vFiles || -1 == DoGrepFiles( cond, pRegexp, out, *vFiles, pszPath, pszBasePath ) ){
 		goto cancel_return;
 	}
 
@@ -1809,9 +1828,14 @@ int CGrepAgent::DoGrepTree(
 	 * サブフォルダーを検索する。
 	 */
 	if( sGrepOption.bGrepSubFolder ){
+		bool bCanceled = false;
 		CGrepEnumOptions cGrepEnumOptionsDir;
+		cGrepEnumOptionsDir.m_fnCanceled = [pProgress, &bCanceled]{ return bCanceled = bCanceled || grep::IsGrepCanceled( pProgress ); };
 		CGrepEnumFilterFolders cGrepEnumFilterFolders;
 		cGrepEnumFilterFolders.Enumerates( pszPath, enumCond.cGrepEnumKeys, cGrepEnumOptionsDir, enumCond.cGrepExceptAbsFolders );
+		if( bCanceled ){
+			goto cancel_return;
+		}
 
 		count = cGrepEnumFilterFolders.GetCount();
 		for( int i = 0; i < count; i++ ){
@@ -1993,6 +2017,9 @@ int CGrepAgent::DoGrepFile(
 		// 2002/08/29 ファイルオープンの手前へ移動
 	
 		const CLineMatchFinder finder( pattern, pRegexp );
+#if !defined(_WIN32)
+		const CRegexTimeLimit cTimeLimit;
+#endif
 
 		// 注意 : cfl.ReadLine が throw する可能性がある
 		while( RESULT_FAILURE != cfl.ReadLine( &cUnicodeBuffer, &cEol ) )
@@ -2048,6 +2075,12 @@ int CGrepAgent::DoGrepFile(
 				//	2003.06.10 Moca マッチした文字列の後ろから次の検索を開始する
 				nStart = CLineMatchFinder::GetNextStart( pLine, nLineLen, *match );
 			}
+#if !defined(_WIN32)
+			if( cTimeLimit.IsTimedOut() ){
+				AppendRegexTimeout( cmemMessage, STR_MAC_GREP_REGEX_TIMEOUT, pszFullPath );	// このファイルはここまで
+				break;
+			}
+#endif
 			// 2014.09.23 否ヒット行を出力
 			if( sGrepOption.nGrepOutputLineType == 2 ){
 				bool bNoHit = nHitOldLine == nHitCount;
@@ -2364,6 +2397,9 @@ int CGrepAgent::DoGrepReplaceFile(
 		);
 
 		const CLineMatchFinder finder( pattern, pRegexp );
+#if !defined(_WIN32)
+		const CRegexTimeLimit cTimeLimit;
+#endif
 
 		CNativeW cOutBuffer;
 		// 注意 : cfl.ReadLine が throw する可能性がある
@@ -2446,6 +2482,14 @@ int CGrepAgent::DoGrepReplaceFile(
 					cOutBuffer.AppendString( &pLine[nCopyFrom], nLineLen - nCopyFrom );
 				}
 			}
+#if !defined(_WIN32)
+			if( cTimeLimit.IsTimedOut() ){
+				// このファイルは置換しない(書きかけの .skrnew は output が消す)。数えた分も戻す
+				*pnHitCount -= nHitCount;
+				AppendRegexTimeout( cmemMessage, STR_MAC_GREP_REPLACE_REGEX_TIMEOUT, pszFullPath );
+				return 0;
+			}
+#endif
 			output.AppendBuffer(cOutBuffer);
 
 			if( 0 < cmemMessage.GetStringLength() &&

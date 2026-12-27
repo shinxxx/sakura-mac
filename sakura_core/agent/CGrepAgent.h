@@ -352,11 +352,12 @@ private:
 		ULONGLONG		nFileSize = 0;		//!< ファイルの大きさ(バイト。リアルタイム表示を早めるかと、並列に検索するかの目安)
 	};
 
-	// フォルダー 1 つの中から、Grep の対象ファイルを列挙する
-	static std::vector<SGrepTargetFile> EnumerateGrepTargetFiles(
+	// フォルダー 1 つの中から、Grep の対象ファイルを列挙する(中断したら std::nullopt)
+	static std::optional<std::vector<SGrepTargetFile>> EnumerateGrepTargetFiles(
 		const WCHAR*			pszPath,
 		CGrepEnumKeys&			cGrepEnumKeys,
-		CGrepEnumFiles&			cGrepExceptAbsFiles
+		CGrepEnumFiles&			cGrepExceptAbsFiles,
+		IGrepProgress*			pProgress
 	);
 
 	//! Grep 1 回ぶんの検索の条件(全ファイルで共通。読み取り専用)
