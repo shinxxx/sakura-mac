@@ -125,8 +125,8 @@ final class SakuraDocument: NSDocument {
             lostSomeOnLoad = true
         case .canceled:
             throw CocoaError(.userCancelled)	// 进度的小窗口里按了取消（不出错误的对话框）
-        case .failed:
-            throw Self.readError(url)
+        case .failed, .lineTooLong:
+            throw Self.readError(url, result)
         default:
             throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: url])
         }
@@ -382,10 +382,14 @@ final class SakuraDocument: NSDocument {
                               parent: editorWindowController?.window)
     }
 
-    /// 写出：直接用核心库写到目标文件（与原版相同，不经过临时文件）
+    /// 写出：直接用核心库写到目标文件（与原版相同，不经过临时文件。写到一半停下时用 SaveProtection 恢复原来的内容）
     override func writeSafely(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType) throws {
         let settings = nextSaveSettings ?? currentSaveSettings
-        let save = { self.editor.save(to: url.path, encoding: settings.encoding, bom: settings.bom, eol: settings.eol) }
+        var protection: SaveProtection?
+        let save = {
+            protection = SaveProtection(url, bookmark: self.accessBookmark)
+            return self.editor.save(to: url.path, encoding: settings.encoding, bom: settings.bom, eol: settings.eol)
+        }
         // 性能第 5 步：大文件显示进度（写到一半不能停，没有取消）。
         // 性能第 10 步：写出超过 50 ms 时剩下的在别的线程做，别的窗口照常使用；这个文档的输入留到保存完（LongOperationProgress.runInBackground）。
         // 已经有保存在别的线程写（不会有：那期间的输入都留着、自动保存推迟）时不再交给别的线程：等它写完，当场写
@@ -416,14 +420,16 @@ final class SakuraDocument: NSDocument {
         }
         switch result {
         case .success:
-            return
+            protection?.saved()
         case .lostSome:
             // 第 65 步：保存の後には知らせない。保存の前に「…一部の文字情報が失われます。保存処理を続行しますか？」で一度だけ確かめている
             // （原版 CDocFileOperation::DoSaveFlow は結果をいつも SAVED_OK にするので、CCodeChecker::OnFinalSave の
             // STR_CODECHECKER_LOSESOME_SAVE は出ない）
-            return
+            protection?.saved()
         default:
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: url])
+            var info: [String: Any] = [NSURLErrorKey: url]
+            info[NSLocalizedRecoverySuggestionErrorKey] = protection?.failed().message
+            throw CocoaError(.fileWriteUnknown, userInfo: info)
         }
     }
 
@@ -625,8 +631,38 @@ final class SakuraDocument: NSDocument {
     /// 実行中の Grep（原版 m_bGrepRunning）
     var grepRunner: GrepRunner?
 
-    /// Grep 中は閉じられない（原版 CGrepAgent::OnBeforeClose「Grepの処理中です。」）
+    /// 「閉じてよいか」の答えを待っている所（1.0.2、卡死测试）。確認が出ている間に、また聞かれることがある：⌘W の確認を出したまま
+    /// ほかのタブへ移って ⌘Q、「このタブ以外を閉じる」など。確認は一つだけ出して、その答えをみんなに返す。
+    /// 前は確認がもう一つ重なり、先の確認に「保存しない」と答えると、後の確認は閉じた窓口に付いたまま残った。
+    /// だれも答えられないので、App はいつまでも終了の途中のままだった
+    private var closeRequests: [(delegate: Any, selector: Selector?, contextInfo: UnsafeMutableRawPointer?)] = []
+    /// いちばん後に聞かれた時刻（showWaitingCloseQuestion）
+    private var lastCloseRequest = DispatchTime(uptimeNanoseconds: 0)
+    /// AppKit の確認が終わるまで持っておく
+    private var pendingCloseCallback: CloseCallback?
+
     override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        closeRequests.append((delegate, shouldCloseSelector, contextInfo))
+        lastCloseRequest = .now()
+        guard closeRequests.count == 1 else {
+            windowControllers.first?.window?.bringToUser()	// 待っている確認を見せる
+            return
+        }
+        askClose { [self] shouldClose in
+            let requests = closeRequests
+            closeRequests = []
+            for request in requests { reply(request.delegate, request.selector, shouldClose, request.contextInfo) }
+        }
+    }
+
+    /// 答えを待っている「閉じる」の確認を見せる（終了の途中にもう一度 ⌘Q：SakuraApplication。いくつもあれば、いちばん後に聞かれたもの）
+    static func showWaitingCloseQuestion() {
+        NSDocumentController.shared.documents.compactMap { $0 as? SakuraDocument }.filter { !$0.closeRequests.isEmpty }
+            .max { $0.lastCloseRequest < $1.lastCloseRequest }?.windowControllers.first?.window?.bringToUser()
+    }
+
+    /// 閉じてよいかを確かめる。Grep 中は閉じられない（原版 CGrepAgent::OnBeforeClose「Grepの処理中です。」）
+    private func askClose(_ completion: @escaping (Bool) -> Void) {
         saveAllowsOtherWindowInput = false	// 性能第 10 步：閉じる前の保存の間はほかの窓口の入力も後に回す
         // 確認・メッセージは窓口の上に出る：別のデスクトップにあっても見えるように、先に今のデスクトップへ（WindowToUser.swift）
         if grepRunner != nil || isDocumentEdited {
@@ -635,7 +671,7 @@ final class SakuraDocument: NSDocument {
         if grepRunner != nil {
             GrepDialogController.showMessage(L10n.tr("Grepの処理中です。\n", comment: "STR_GREP_RUNNINNG")
                 .trimmingCharacters(in: .newlines), windowControllers.first?.window)
-            Self.reply(delegate, shouldCloseSelector, false, contextInfo)
+            completion(false)
             return
         }
         // 第 58 步：ビューモードで変更があるとき（原版 CEditDoc::OnFileClose の STR_ERR_DLGEDITDOC30）：
@@ -646,20 +682,25 @@ final class SakuraDocument: NSDocument {
                 case .alertFirstButtonReturn:
                     let callback = SaveCallback { [self] saved in
                         pendingSaveCallback = nil
-                        Self.reply(delegate, shouldCloseSelector, saved, contextInfo)
+                        completion(saved)
                     }
                     pendingSaveCallback = callback
                     runModalSavePanel(for: .saveAsOperation, delegate: callback,
                                       didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
                 case .alertSecondButtonReturn:
-                    Self.reply(delegate, shouldCloseSelector, true, contextInfo)
+                    completion(true)
                 default:
-                    Self.reply(delegate, shouldCloseSelector, false, contextInfo)
+                    completion(false)
                 }
             }
             return
         }
-        super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
+        let callback = CloseCallback { [self] shouldClose in
+            pendingCloseCallback = nil
+            completion(shouldClose)
+        }
+        pendingCloseCallback = callback
+        super.canClose(withDelegate: callback, shouldClose: #selector(CloseCallback.document(_:shouldClose:contextInfo:)), contextInfo: nil)
     }
 
     /// 第 58 步：ビューモードでは上書き保存は何もしない（原版 HandleCommand → IsFuncEnable の F_FILESAVE）
@@ -698,12 +739,13 @@ final class SakuraDocument: NSDocument {
         present(alert, completion: completion)
     }
 
-    /// canClose の返事（document:shouldClose:contextInfo:）
-    private static func reply(_ delegate: Any, _ selector: Selector?, _ shouldClose: Bool, _ contextInfo: UnsafeMutableRawPointer?) {
+    /// canClose の返事（document:shouldClose:contextInfo:）。document は自分：前は nil を渡していたので、
+    /// ビューモードで変更した文書は「すべて閉じる」で「いいえ」と答えても閉じなかった（1.0.2）
+    private func reply(_ delegate: Any, _ selector: Selector?, _ shouldClose: Bool, _ contextInfo: UnsafeMutableRawPointer?) {
         guard let selector, let object = delegate as? NSObject else { return }
-        typealias Reply = @convention(c) (NSObject, Selector, NSDocument?, Bool, UnsafeMutableRawPointer?) -> Void
+        typealias Reply = @convention(c) (NSObject, Selector, NSDocument, Bool, UnsafeMutableRawPointer?) -> Void
         let imp = object.method(for: selector)
-        unsafeBitCast(imp, to: Reply.self)(object, selector, nil, shouldClose, contextInfo)
+        unsafeBitCast(imp, to: Reply.self)(object, selector, self, shouldClose, contextInfo)
     }
 
     /// 无题的文档与原版一样显示「(無題)」。Grep の窓口は条件（原版のタイトル $h：32 文字まで、長いときは「...」）
@@ -766,7 +808,7 @@ final class SakuraDocument: NSDocument {
                                               shouldClose shouldCloseSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
         if let controller = windowController as? EditorWindowController, let preview = controller.printPreview {
             preview.close()
-            if let delegate { Self.reply(delegate, shouldCloseSelector, false, contextInfo) }
+            if let delegate { reply(delegate, shouldCloseSelector, false, contextInfo) }
             return
         }
         super.shouldCloseWindowController(windowController, delegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
@@ -850,6 +892,19 @@ final class SakuraDocument: NSDocument {
             controller.window?.isDocumentEdited = isDocumentEdited
             (controller as? EditorWindowController)?.windowBarsAreStale()
         }
+    }
+}
+
+/// 閉じる確認の結果（document:shouldClose:contextInfo:）を閉包で受ける（1.0.2）
+final class CloseCallback: NSObject {
+    let done: (Bool) -> Void
+
+    init(_ done: @escaping (Bool) -> Void) {
+        self.done = done
+    }
+
+    @objc func document(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        done(shouldClose)
     }
 }
 

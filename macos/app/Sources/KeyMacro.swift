@@ -213,6 +213,7 @@ extension EditorTextView {
 
     /// キーマクロを実行する（原版 CKeyMacroMgr::ExecKeyMacro2）：全体を一つの取り消し単位にする。途中で失敗したらそこでやめる
     func runKeyMacro(_ calls: [MacroCall], path: String = "") {
+        guard MacroHost.canStartMacro(path: path) else { return }
         let previousPath = MacroHost.currentMacroPath
         MacroHost.currentMacroPath = path
         MacroHost.runningMacroDepth += 1
@@ -220,7 +221,7 @@ extension EditorTextView {
         let depth = MacroHost.beginMacroEdit(document)
         let drawSwitch = macroDrawSwitch	// 第 97 步：原版 ExecKeyMacroAfter の SetDrawSwitchOfAllViews( m_bDrawSwitchOld )
         beginMacroBatch()	// 第 72 步（差異表 2）：実行中は画面の更新をまとめる
-        for call in calls where !MacroHost.execute(call, view: self) { break }
+        for call in calls where !MacroHost.execute(call, view: self) || MacroHost.nestedTooDeep { break }
         MacroHost.endMacroEdit(document, before: depth)
         macroDrawSwitch = drawSwitch
         MacroHost.currentMacroPath = previousPath

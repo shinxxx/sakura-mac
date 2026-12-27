@@ -339,8 +339,11 @@ enum WindowSizeMemory {
         guard isEnabled, Ini.common.int("bSaveWindowSize", default: 0) != modeDefault else { return nil }
         let width = Ini.common.int("nWinSizeCX", default: 0), height = Ini.common.int("nWinSizeCY", default: 0)
         guard width > 0, height > 0 else { return nil }
-        return NSSize(width: width, height: height)
+        return NSSize(width: min(width, maxLength), height: min(height, maxLength))
     }
+
+    /// macOS の窓の幅・高さの上限（NSWindow の説明）。1.0.2：設定の値が Int32 の端に近いと、窓が一つも出なかったり、起動してすぐ終了したりした（卡死测试）
+    static let maxLength = 10_000
 
     /// 新しい窓を最大化して開く（原版 CEditWnd::Create：指定なし以外で nWinSizeType が SIZE_MAXIMIZED）
     static func opensMaximized() -> Bool {
@@ -366,16 +369,20 @@ enum WindowPosMemory {
     /// メイン画面（メニューバーのある画面）の枠。原版のスクリーン座標の原点はその左上
     private static var screenFrame: NSRect { NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900) }
 
-    /// 新しい窓の左上（原版 CEditWnd::_CreateMainWindow：指定なし以外は nWinPosX・nWinPosY）。指定なしは nil
+    /// 新しい窓の左上（原版 CEditWnd::_CreateMainWindow：指定なし以外は nWinPosX・nWinPosY）。指定なしと、まだ覚えていないとき（CW_USEDEFAULT）は nil
     static func initialTopLeft() -> NSPoint? {
         guard WindowSizeMemory.isEnabled, Ini.common.int("nSaveWindowPos", default: 0) != WindowSizeMemory.modeDefault else { return nil }
-        return topLeft(x: Ini.common.int("nWinPosX", default: 0), y: Ini.common.int("nWinPosY", default: 0))
+        let x = Ini.common.int("nWinPosX", default: 0), y = Ini.common.int("nWinPosY", default: 0)
+        guard x != Int(Int32.min), y != Int(Int32.min) else { return nil }
+        return topLeft(x: x, y: y)
     }
 
-    /// 原版の座標（左上原点、y は下向き）→ Mac の窓の左上
+    /// 原版の座標（左上原点、y は下向き）→ Mac の窓の左上。
+    /// 1.0.2：macOS の窓の位置の範囲（NSWindow の説明：±16,000）に収める。どの画面の外でもあり、macOS が画面の中へ戻す
     static func topLeft(x: Int, y: Int) -> NSPoint {
-        let screen = screenFrame
-        return NSPoint(x: screen.minX + CGFloat(x), y: screen.maxY - CGFloat(y))
+        let screen = screenFrame, range = -16_000...16_000
+        return NSPoint(x: screen.minX + CGFloat(min(max(x, range.lowerBound), range.upperBound)),
+                       y: screen.maxY - CGFloat(min(max(y, range.lowerBound), range.upperBound)))
     }
 
     /// Mac の窓の左上 → 原版の座標
@@ -465,7 +472,8 @@ enum DialogRectMemory {
     static func restore(_ window: NSWindow, key: String) -> Bool {
         guard let r = rect(key) else { return false }
         if window.styleMask.contains(.resizable), r.right > r.left, r.bottom > r.top {
-            let size = NSSize(width: max(CGFloat(r.right - r.left), window.minSize.width), height: max(CGFloat(r.bottom - r.top), window.minSize.height))
+            let size = NSSize(width: max(CGFloat(min(r.right - r.left, WindowSizeMemory.maxLength)), window.minSize.width),
+                              height: max(CGFloat(min(r.bottom - r.top, WindowSizeMemory.maxLength)), window.minSize.height))
             window.setFrame(NSRect(origin: window.frame.origin, size: size), display: false)
         }
         window.setFrameTopLeftPoint(WindowPosMemory.topLeft(x: r.left, y: r.top))

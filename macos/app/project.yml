@@ -139,6 +139,7 @@ targets:
       - path: Sources/CaptionFormat.swift
       - path: Sources/SakuraDocument.swift
       - path: Sources/WindowToUser.swift   # 2026-12-03：保存の確認の前に窓口を今のデスクトップへ
+      - path: Sources/SaveProtection.swift   # 1.0.2：保存が途中で止まっても元の中身をなくさない
       - path: Sources/PinchZoom.swift   # 1.0.2：トラックパッドのピンチで拡大・縮小
       - path: Sources/PointerShape.swift   # 1.0.2：マウスカーソルの形（第 8 次全面测试 B3）
       - path: Sources/SingleLineFields.swift   # 1.0.2：1 行の入力欄（第 8 次全面测试 B5）

@@ -32,6 +32,9 @@ import EditorBridge
 ///   （等测试那边的启动处理做完再开始。启动的途中 App 就退出的话，XCUITest 会一直等）
 /// - `-SakuraUITestingCancelOpen YES`：读文件的途中取消（和上面的一起用）
 ///
+/// 1.0.2（保存的途中 App 结束，下次启动时恢复原来的内容。SaveProtection.swift）的测试另外用：
+/// - `-SakuraUITestingQuitWhileSaving YES`：保存时，文件写到一半（原来的大小的一半）App 就结束
+///
 /// 第 8 次全面测试（D5。连续启动失败时问要不要恢复默认设置）的测试另外用：
 /// - `-SakuraUITestingFailedStarts 次数`（和 `-SakuraUITestingHome` 一起用）：当作前面已经连续失败了这么多次。
 ///   没有这个参数时测试模式不数启动失败的次数（测试常常在启动途中就结束 App）
@@ -140,6 +143,13 @@ enum UITesting {
             // 读到一半按了取消（和按「キャンセル」相同）
             if UserDefaults.standard.bool(forKey: "SakuraUITestingCancelOpen") {
                 LongOperationProgress.onUpdate = { $0.cancel() }
+            }
+        }
+        if UserDefaults.standard.bool(forKey: "SakuraUITestingQuitWhileSaving") {
+            SaveProtection.afterCopying = { url in
+                let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int64 ?? 0
+                truncate(url.path, size / 2)
+                _exit(0)
             }
         }
         // 第 34 步：键位方案每次从默认（Mac 方案）开始（测试里切换过也不留到下一次）

@@ -132,8 +132,11 @@ final class PrintPageRenderer {
         if CTFontGetGlyphsForCharacters(font, units, &glyphs, units.count), glyphs[0] != 0 {
             return (font, glyphs[0])
         }
+        // 1.0.2（卡死测试）：どのフォントにもない字は LastResort の枠。Core Text に任せると 1 字ごとに全部のフォントを調べる
+        let missing = EditorCore.isMissingCharacter(units.count == 2 ? EditorTextView.scalar(units[0], units[1]) : UInt32(units[0]))
         let string = String(utf16CodeUnits: units, count: units.count) as CFString
-        let fallback = CTFontCreateForString(font, string, CFRange(location: 0, length: units.count))
+        let fallback = (missing ? EditorTextView.lastResortFont(size: CTFontGetSize(font)) : nil)
+            ?? CTFontCreateForString(font, string, CFRange(location: 0, length: units.count))
         if CTFontGetGlyphsForCharacters(fallback, units, &glyphs, units.count), glyphs[0] != 0 {
             return (fallback, glyphs[0])
         }

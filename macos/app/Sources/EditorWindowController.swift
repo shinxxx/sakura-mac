@@ -25,6 +25,8 @@ final class EditorWindowController: NSWindowController {
     var activePaneIndex = 0
     /// 作業中のペインの編集画面（原版 GetActiveView）。メニュー・ツールバー・ステータスバーはこれを相手にする
     var textView: EditorTextView { panes[min(max(0, activePaneIndex), panes.count - 1)] }
+    /// タブの切り替えで隠す前に出ていたシート（保存の確認など。TabGroups.swift の focusSheetShownAgain）
+    weak var sheetBeforeHiding: NSWindow?
     /// 分割の状態（原版 CSplitterWnd）
     var splitState = SplitState()
     /// ペインとミニマップの入れ物（原版 CSplitterWnd とミニマップの場所）

@@ -69,6 +69,7 @@ extension EditorTextView {
             Self.showRegexpError(document.lastSearchError)
         }
         redrawAllPanes()
+        if document.lastSearchTimedOut { Self.showSearchTimedOut() }	// そこまでの行にはマークが付いている
     }
 
     /// 行番号の色（原版 CTextDrawer::DispLineNumber）：DIFF の行は「DIFF差分表示」の色、ブックマークの行は「ブックマーク」の色。

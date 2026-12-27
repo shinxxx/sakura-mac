@@ -225,7 +225,7 @@ list(TRANSFORM ONIGMO_SOURCES PREPEND "${ONIGMO_DIR}/")
 list(TRANSFORM ONIGMO_SOURCES APPEND ".c")
 set(ONIGMO_PATCHED_DIR "${GEN_DIR}/onigmo")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-  "${ONIGMO_DIR}/regint.h" "${ONIGMO_DIR}/regexec.c" "${BREGONIG_DIR}/subst.cpp")
+  "${ONIGMO_DIR}/regint.h" "${ONIGMO_DIR}/regexec.c")
 file(READ "${ONIGMO_DIR}/regint.h" _regint)
 sakura_patch(_regint 1 "#else /* RUBY */
 
@@ -276,18 +276,12 @@ target_compile_options(onigmo PRIVATE -w)
 
 # bregonig（BREGEXP 兼容的接口，Perl 许可证：GPL 或 Artistic）。
 # 原版 DLL 把每个源文件编译两次（UNICODE 版和多字节版），这里也一样，用两个 OBJECT 库
-# subst.cpp 用改好的拷贝（Artistic License 第 3 条：写明改了什么、什么时候改的）
-set(BREGONIG_SOURCES bregonig bsplit btrans sv)
+# 源代码不改（App 的「ライセンス情報」里也这样写）。1.0.2：subst.cpp 的 subst_onig 改名编译、不使用，换成 subst_mac.cpp 里自己写的
+set(BREGONIG_SOURCES bregonig bsplit btrans subst sv)
 list(TRANSFORM BREGONIG_SOURCES PREPEND "${BREGONIG_DIR}/")
 list(TRANSFORM BREGONIG_SOURCES APPEND ".cpp")
-file(READ "${BREGONIG_DIR}/subst.cpp" _subst)
-sakura_patch(_subst 1 [=[		*blen += len + bufsize;
-]=] [=[		/* Mac 版の変更（2026-12-28、Sakura Editor Organization）：足りなくなるたびに 256 文字ずつ増やして全部を写すと、
-		   長い 1 行の置換が文字数の 2 乗の時間になるので、今の長さの半分も足す */
-		*blen += len + bufsize + *blen / 2;
-]=])
-sakura_write_patched("${GEN_DIR}/bregonig/subst.cpp" "${_subst}")
-list(APPEND BREGONIG_SOURCES "${GEN_DIR}/bregonig/subst.cpp")
+list(APPEND BREGONIG_SOURCES "${SAKURA_ROOT}/macos/thirdparty/bregonig/subst_mac.cpp")
+set_source_files_properties("${BREGONIG_DIR}/subst.cpp" PROPERTIES COMPILE_DEFINITIONS subst_onig=subst_onig_original)
 foreach(variant unicode ansi)
   add_library(bregonig_${variant} OBJECT ${BREGONIG_SOURCES})
   set_target_properties(bregonig_${variant} PROPERTIES CXX_STANDARD 17)  # 用了 register 关键字

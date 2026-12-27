@@ -476,6 +476,12 @@ int CountMatchesAhead(CDocLineMgr& lines, const CSearchStringPattern& pattern, C
 
 } // namespace
 
+void Document::SetRegexTimeLimitForTest(std::int32_t ms)
+{
+	static const std::uint64_t nDefault = sakura_regex_limit_ns;
+	sakura_regex_limit_ns = 0 < ms ? static_cast<std::uint64_t>(ms) * 1000 * 1000 : nDefault;
+}
+
 void Document::SetReplaceAllPathForTest(ReplaceAllPath path) { g_replaceAllPath = path; }
 void Document::SetBulkReplaceMinLinesForTest(std::int32_t lines) { g_bulkReplaceMinLines = lines; }
 

@@ -45,7 +45,11 @@ extension SakuraDocument {
     }
 
     /// 读不了文件时的错误（没有了、没有读取的权限、其他原因）
-    static func readError(_ url: URL) -> CocoaError {
+    static func readError(_ url: URL, _ result: EditorResult = .failed) -> CocoaError {
+        if result == .lineTooLong {	// 1.0.2（卡死测试）：前は読んでいる途中で App ごと終了した
+            return CocoaError(.fileReadTooLarge, userInfo: [NSURLErrorKey: url, NSFilePathErrorKey: url.path,
+                NSLocalizedRecoverySuggestionErrorKey: L10n.tr("改行のない部分が長すぎます（1 行は 512 MB まで）。", comment: "開けなかったとき（Mac 版）")])
+        }
         let code: CocoaError.Code
         if !FileManager.default.fileExists(atPath: url.path) {
             code = .fileReadNoSuchFile
@@ -89,7 +93,7 @@ extension SakuraDocument {
             editor.open(path: url.path, encoding: encoding)
         }
         guard result == .success || result == .lostSome else {
-            Self.presentReadError(Self.readError(url))
+            Self.presentReadError(Self.readError(url, result))
             return
         }
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
@@ -327,7 +331,7 @@ extension SakuraDocument {
         }
         guard result == .success || result == .lostSome else {
             editor.closeToUntitled()
-            Self.presentReadError(Self.readError(url))
+            Self.presentReadError(Self.readError(url, result))
             return
         }
         fileURL = url

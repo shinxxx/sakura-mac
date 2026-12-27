@@ -857,6 +857,11 @@ void Document::SetProgressIntervalForTest(std::int32_t ms)
 	g_progressInterval = std::chrono::milliseconds(ms);
 }
 
+void Document::SetMaxLineBytesForTest(std::int64_t bytes)
+{
+	CFileLoad::SetMaxLineBytesForTest(0 < bytes ? static_cast<size_t>(bytes) : CFileLoad::MAX_LINE_BYTES);
+}
+
 Document::ParallelCounts Document::LastParallelForTest()
 {
 	return ParallelCounts{ g_parallelRule.openedParts, g_parallelRule.savedBlocks, g_parallelRule.checkedBlocks };

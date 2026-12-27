@@ -4,6 +4,7 @@
 
 import AppKit
 import EditorBridge
+import os
 
 /// 编辑视图的查找状态（第 32 步。原版 CEditView 的 m_strCurSearchKey、m_sCurSearchOption 等）
 struct SearchState {
@@ -25,6 +26,11 @@ struct SearchState {
     var zeroMatch: EditorPosition?
     /// 每个逻辑行的検索文字列的位置（绘制用。内容、查找文字变化时清空）
     var markCache: [Int: [EditorSearchMark]] = [:]
+}
+
+extension EditorSearchStatus {
+    /// 見つからないまま終わった（途中でやめたときも。1.0.2）。画面は「見つからない」ときと同じにする
+    var endedWithoutMatch: Bool { self == .notFound || self == .timedOut }
 }
 
 /// 查找、置换、指定行へジャンプ的命令（第 32 步。原版 CViewCommander_Search.cpp、CViewCommander_Bookmark.cpp）
@@ -49,10 +55,10 @@ extension EditorTextView {
 
     /// 核心库的消息框（第 58 步。原版 ErrorMessage・WarningMessage・InfoMessage 等。例：コード変換の失敗
     /// 「変換でエラーが発生しました」）。type は原版 ::MessageBox の uType。
-    /// 「はい／いいえ」等の問いは核心库の既定の答え（IDYES／IDOK）を返し、表示しない（今のところ核心库の操作では出ない）
+    /// 「はい／いいえ」等の問いは核心库の既定の答え（IDYES／IDOK）を返し、表示しない（今のところ核心库の操作では出ない）。
+    /// 1.0.2（卡死测试）：MB_OKCANCEL（CMemory のメモリ不足）は OK だけで表示する。前は何も知らせずに、中身が空になっていた
     static func showCoreMessage(_ text: String, caption: String, type: UInt) -> Int {
-        let buttons = type & 0x0F
-        guard buttons == 0 else { return defaultCoreMessageAnswer(type) }	// MB_OK だけ表示する
+        guard type & 0x0F <= 1 else { return defaultCoreMessageAnswer(type) }
         let style: NSAlert.Style = switch type & 0xF0 {
         case 0x10: .critical	// MB_ICONSTOP（ErrorMessage）
         case 0x30: .warning		// MB_ICONEXCLAMATION（WarningMessage）
@@ -63,12 +69,28 @@ extension EditorTextView {
     }
 
     /// 表示しないときの答え（平台层の既定と同じ：はい／いいえの問いは IDYES、ほかは IDOK）
-    static func defaultCoreMessageAnswer(_ type: UInt) -> Int {
+    nonisolated static func defaultCoreMessageAnswer(_ type: UInt) -> Int {
         switch type & 0x0F {
         case 0x04, 0x03: return 6	// MB_YESNO・MB_YESNOCANCEL → IDYES
         default: return 1
         }
     }
+
+    /// 核心库からの表示の依頼。別のスレッド（ファイルを手分けして読むとき等）からは、メインスレッドで表示して、答えは待たない：
+    /// メインスレッドがそのスレッドの終わりを待っていることがある（1.0.2。前はそのまま表示しようとして App ごと終了した）
+    nonisolated static func receiveCoreMessage(_ text: String, caption: String, type: UInt,
+                                               show: @escaping @MainActor (String, String, UInt) -> Int) -> Int {
+        guard !Thread.isMainThread else { return MainActor.assumeIsolated { show(text, caption, type) } }
+        // 手分けした全部のスレッドが同じことを知らせるので、まだ表示していないものと同じなら一つにする
+        if waitingCoreMessages.withLock({ $0.insert(text).inserted }) {
+            DispatchQueue.main.async {
+                _ = waitingCoreMessages.withLock { $0.remove(text) }
+                _ = show(text, caption, type)
+            }
+        }
+        return defaultCoreMessageAnswer(type)
+    }
+    private nonisolated static let waitingCoreMessages = OSAllocatedUnfairLock(initialState: Set<String>())
 
     /// 蜂鸣（原版 ErrorBeep / DefaultBeep）
     static func beep() {
@@ -83,6 +105,15 @@ extension EditorTextView {
     static func showRegexpError(_ error: String) {
         showMessage(L10n.tr("正規表現の構文に誤りがあります。", comment: "STR_REGEX_COMPILE_ERR_PREAMBLE"),
                     informative: L10n.tr("詳細：", comment: "STR_REGEX_COMPILE_ERR_PREAMBLE") + error,
+                    style: .warning)
+    }
+
+    /// 正規表現の検索に時間がかかりすぎて、途中でやめた（1.0.2，卡死测试。Mac 版独有）。見つからなかったのとは違うので、
+    /// 「見つからないときにメッセージを表示」の設定にかかわらず知らせる
+    static func showSearchTimedOut() {
+        showMessage(L10n.tr("検索に時間がかかりすぎるため、途中でやめました。", comment: "正規表現の検索（Mac 版）"),
+                    informative: L10n.tr("(a+)+ のように繰り返しを重ねた正規表現は、行の中身によってはとても時間がかかります。検索文字列を見直してください。",
+                                         comment: "正規表現の検索（Mac 版）"),
                     style: .warning)
     }
 
@@ -318,7 +349,7 @@ extension EditorTextView {
             applySearchView(result.view)
             // 第 76・89 步：見つからないとき、改行の後で終わる選択からなら同じ行の改行の後（次の行の先頭にしない。原版
             // SetCaretLayoutPos(GetSelect().GetTo())）、行末より右のキャレットはそのまま
-            if result.status == .notFound, let oldLayout, !result.view.hasSelection { setCaretLayout(oldLayout) }
+            if result.status.endedWithoutMatch, let oldLayout, !result.view.hasSelection { setCaretLayout(oldLayout) }
             if keepLock { keepSelectingLockAfterSearch(result) }
             status = result.status
         }
@@ -329,6 +360,8 @@ extension EditorTextView {
             sendSearchStatus(next: true, wrapped: true)	// 第 44 步：ステータスメッセージ
         case .invalidPattern:
             Self.showRegexpError(result.error)
+        case .timedOut:
+            Self.showSearchTimedOut()
         default:
             sendSearchStatus(next: true, wrapped: nil)
             Self.alertNotFound(notFoundMessage ?? String(format: L10n.tr(
@@ -355,7 +388,7 @@ extension EditorTextView {
             if result.status == .found || result.status == .wrapped { addCurrentLineToHistory() }	// 移動履歴（第 34 步）
             clearBoxSelectionForSearch()
             applySearchView(result.view)
-            if result.status == .notFound, let oldLayout {
+            if result.status.endedWithoutMatch, let oldLayout {
                 setCaretLayout(oldLayout)	// 第 89 步：行末より右のキャレットはそのまま
             }
             if keepLock { keepSelectingLockAfterSearch(result) }
@@ -368,6 +401,8 @@ extension EditorTextView {
             sendSearchStatus(next: false, wrapped: true)
         case .invalidPattern:
             Self.showRegexpError(result.error)
+        case .timedOut:
+            Self.showSearchTimedOut()
         default:
             sendSearchStatus(next: false, wrapped: nil)
             Self.alertNotFound(String(format: L10n.tr(
@@ -543,12 +578,16 @@ extension EditorTextView {
         switch result.status {
         case .invalidPattern:
             Self.showRegexpError(result.error)
+        case .timedOut:
+            Self.showSearchTimedOut()
         case .notFound:
             Self.alertNotFound(String(format: L10n.tr(
                 "前方(↓) に文字列 '%@' が１つも見つかりません。", comment: "STR_ERR_SRNEXT3"), Self.keyName(searchState.key)))
         default:
             if result.next == .notFound {
                 Self.alertNotFound(L10n.tr("最後まで置換しました。", comment: "STR_ERR_CEDITVIEW_CMD11"))
+            } else if result.next == .timedOut {
+                Self.showSearchTimedOut()
             }
         }
         return true
@@ -587,6 +626,7 @@ extension EditorTextView {
             }
             if result.count > 0 { textChanged() }
             applyReplaceLayoutView(result.layoutView)
+            if result.timedOut { Self.showSearchTimedOut() }	// 置換した数は、呼び出し元（置換ダイアログ）がこのあと知らせる
             return result.count
         }
         options.selectedArea = false
@@ -602,6 +642,7 @@ extension EditorTextView {
         }
         if result.count > 0 { textChanged() }
         applySearchView(result.view)
+        if result.timedOut { Self.showSearchTimedOut() }
         return result.count
     }
 

@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         EditorCore.useCoreTextMeasurement()
         // 核心库のエラーメッセージ（コード変換の失敗など）を NSAlert で（第 58 步）
         EditorCore.setMessageBoxHandler { text, caption, type in
-            MainActor.assumeIsolated { EditorTextView.showCoreMessage(text, caption: caption, type: type) }
+            EditorTextView.receiveCoreMessage(text, caption: caption, type: type) { EditorTextView.showCoreMessage($0, caption: $1, type: $2) }
         }
         // 以前的默认字体 Menlo 13 点被保存着时换回默认（2026-12-01）
         BundledFonts.register()	// 同梱の更紗黒体（ATSApplicationFontsPath で登録済みなら何もしない）
@@ -59,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if UserDefaults.standard.string(forKey: "SakuraUITestingSettings") != nil {
             NotificationCenter.default.post(name: EditorTextView.commonSettingsDidChangeNotification, object: nil)
         }
+        // 1.0.2：前回、保存の途中で終わったファイルを元に戻すか聞く（このあと開くファイルが、それかもしれない）
+        if !LaunchOptions.current.grepStdout { SaveProtection.offerToRestore() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

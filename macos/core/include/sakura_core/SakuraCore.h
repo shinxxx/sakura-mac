@@ -2609,6 +2609,10 @@ public:
 	static ParallelCounts LastParallelForTest();
 	//! 1.0.2（テスト用）：ファイルを読む・書くときの進み具合を、何ミリ秒ごとに知らせるか（ふだんは 16。0：毎回）
 	static void SetProgressIntervalForTest(std::int32_t ms);
+	//! 1.0.2（テスト用）：正規表現の検索をやめるまでの時間（ミリ秒。0：ふだんの値、3 秒）
+	static void SetRegexTimeLimitForTest(std::int32_t ms);
+	//! 1.0.2（テスト用）：開けるファイルの 1 行の長さの上限（バイト。0：ふだんの値、512 MB）
+	static void SetMaxLineBytesForTest(std::int64_t bytes);
 	/*!
 		テスト用：レイアウトの全部の行（論理行・位置・長さ・字下げ・改行・行頭の色分けの状態・幅）と
 		テキストの最大幅を文字列にする
