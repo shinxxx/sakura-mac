@@ -234,7 +234,7 @@ BOOL CRegexKeyword::RegexKeyCompile( void )
 	{
 		rp = &m_pTypes->m_RegexKeywordArr[i];
 #if !defined(_WIN32)
-		m_sInfo[i].sTime = { sakura_regex_limit_ns / 3, 0, 0, 0 };	// 1 秒
+		m_sInfo[i].sTime = RegexPaintBudget();
 #endif
 
 		if( RegexKeyCheckSyntax( pKeyword ) != FALSE )
@@ -383,9 +383,9 @@ BOOL CRegexKeyword::RegexIsKeyword(
 				const auto endp = begp + cStr.GetLength();	//!< 行末位置
 				const auto startp = begp + nPos;			//!< 検索開始位置
 #if !defined(_WIN32)
-				// 1.0.2（卡死测试）、Mac 版：画面を描くたび・レイアウトのたびに探すので、時間のかかるキーワードは 1 秒使ったらやめる
+				// 1.0.2（卡死测试）、Mac 版：画面を描くたびに探すので、1 回描く間に 1 秒使ったキーワードは、もう使わない
 				const CRegexTimeScope cTimeScope( info.sTime );
-				info.sTime.scanned += static_cast<uint64_t>(std::max<ptrdiff_t>( 0, endp - startp )) * sizeof(WCHAR);
+				sakura_regex_add_scanned( std::max<ptrdiff_t>( 0, endp - startp ) );
 #endif
 				int matched = ExistBMatchEx()
 					? BMatchEx(nullptr, begp, startp, endp, &pBregexp, m_szMsg)
@@ -394,7 +394,7 @@ BOOL CRegexKeyword::RegexIsKeyword(
 				if( info.sTime.timed_out ){
 					info.nFlag = RK_NOMATCH;	// 設定を変える（コンパイルし直す）まで使わない
 				}else if( 0 < matched ){
-					info.sTime.scanned -= static_cast<uint64_t>(std::clamp<ptrdiff_t>( endp - pBregexp->endp[0], 0, endp - startp )) * sizeof(WCHAR);	// 一致の後ろはまだ調べていない
+					sakura_regex_add_scanned( -std::clamp<ptrdiff_t>( endp - pBregexp->endp[0], 0, endp - startp ) );	// 一致の後ろはまだ調べていない
 				}
 #endif
 				if( 0 < matched

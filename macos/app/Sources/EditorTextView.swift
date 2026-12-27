@@ -289,8 +289,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         0x10000 + ((UInt32(lead) & 0x3FF) << 10) + (UInt32(trail) & 0x3FF)
     }
 
-    /// text の、どのフォントにもない字（珍しい漢字など）に先に LastResort を指した文字。そういう字がなければ nil。
-    /// Core Text は、組むたびに 1 字ずつ全部のフォントを調べる（5〜20 ms）：アウトラインの列の幅を測るだけで何秒も止まった
+    private static var lastResortFallbacks: [NSFont: NSFont] = [:]
+
+    /// font のまま、代わりのフォントの一覧を LastResort だけにしたもの
+    private static func lastResortFallback(_ font: NSFont) -> NSFont {
+        if let made = lastResortFallbacks[font] { return made }
+        let list = [kCTFontCascadeListAttribute: [CTFontDescriptorCreateWithNameAndSize("LastResort" as CFString, 0)]] as CFDictionary
+        let made = CTFontCreateCopyWithAttributes(font as CTFont, font.pointSize, nil, CTFontDescriptorCreateWithAttributes(list)) as NSFont
+        lastResortFallbacks[font] = made
+        return made
+    }
+
+    /// text の、どのフォントにもない字（珍しい漢字など）が、すぐ LastResort になるようにした文字。そういう字がなければ nil。
+    /// Core Text は、組むたびに 1 字ずつ全部のフォントを調べる（5〜20 ms）：アウトラインの列の幅を測るだけで何秒も止まった。
+    /// LastResort を直に指すと、システムフォントのとき、漢字・仮名との間の空き（1/8 字）と行の高さが Core Text に任せたときと変わる。
+    /// フォントはそのままで、代わりのフォントの一覧だけを換える
     static func markingMissingCharacters(_ text: String, font: NSFont) -> NSMutableAttributedString? {
         let string = text as NSString
         guard missingFontEnabled, (0..<string.length).contains(where: { string.character(at: $0) >= 0x3400 }) else { return nil }
@@ -305,9 +318,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let length = paired ? 2 : 1
             let missing = paired ? EditorCore.isMissingCharacter(scalar(c, string.character(at: i + 1)))
                 : c & 0xF800 == 0xD800 || (c >= 0x3400 && EditorCore.isMissingCharacter(UInt32(c)))
-            if missing, let lastResort = lastResortFont(size: font.pointSize) {
+            if missing, lastResortFont(size: font.pointSize) != nil {
                 if result == nil { result = NSMutableAttributedString(string: text, attributes: [.font: font]) }
-                result?.addAttribute(.font, value: lastResort, range: NSRange(location: i, length: length))
+                result?.addAttribute(.font, value: lastResortFallback(font), range: NSRange(location: i, length: length))
             }
             i += length
         }
@@ -1824,6 +1837,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         let lineCount = displayLineCount
+        document.beginColoring()
         for r in rows.prefix(6) where r < lineCount {
             prewarmDoneRows.insert(r)
             let current = row(r)
@@ -1860,6 +1874,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         Self.isDrawingZoomed = paneZoom != 1
         defer { Self.isDrawingZoomed = false }
         Self.drawPasses &+= 1
+        document.beginColoring()
         HiddenTabImages.viewWasDrawn(in: window)
         // 整体是文字的背景色。没有行的地方（[EOF] 的下面）行号区域也是这个颜色（原版 DispLineNumber）
         Self.nsColor(textBack).setFill()
@@ -2198,6 +2213,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         let lineCount = displayLineCount
+        document.beginColoring()
         var changed = Array(drawnStaleRows)
         var away: [Int] = []
         for (r, signature) in drawnRowSignatures {

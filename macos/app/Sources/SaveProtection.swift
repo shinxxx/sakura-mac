@@ -12,10 +12,11 @@ import EditorBridge
 ///
 /// 1. 書く前に、元のファイルの写しを設定ファイルの隣のフォルダー（SaveProtection）に残す。同じボリューム（APFS）ではクローン：
 ///    500 MB でも約 2 ミリ秒で、場所も取らない。クローンできない所（USB メモリ・ネットワークの上）は copyLimit まで普通に写す
-/// 2. 書けたら写しを消す。書けなかったら、ファイルの中身と更新日時を元に戻す（空き容量がなくて写し直せなければ、クローンと入れ替える）
-/// 3. 途中で App が終わったら写しが残る。次に起動したとき、ファイルを開く前に、戻すかどうかを聞く（offerToRestore）
+/// 2. 書けたら写しを消す。書けなかったら、ファイルの中身と更新日時を元に戻す（空き容量がなくて写し直せなければ、クローンと入れ替える）。
+///    どうしても戻せなかったら写しを持っておき（damaged）、同じファイルの次の保存で使う
+/// 3. 途中で App が終わったら（戻せないまま終わったときも）写しが残る。次に起動したとき、ファイルを開く前に、戻すかどうかを聞く（offerToRestore）
 ///
-/// 写しには、元のファイルのパスと権限（書签）を拡張属性で付けておく。保存が終わるまで flock をかける：App が終われば外れるので、
+/// 写しには、元のファイルのパスと権限（書签）を拡張属性で付けておく。写しを持っている間は flock をかける：App が終われば外れるので、
 /// 別に起動している Sakura Note が保存している途中のものと区別できる
 final class SaveProtection {
     /// 保存できなかったあとの、元のファイルの状態
@@ -48,6 +49,10 @@ final class SaveProtection {
     static var daysToKeep = 30.0
     /// 単体テストで差し替える（クローンできないディスク）
     static var clone: (_ from: String, _ to: String) -> Bool = { clonefile($0, $1, 0) == 0 }
+    /// 単体テストで差し替える（空き容量がなくて、記録を付けられない）
+    static var attach: (_ record: Data, _ file: Int32) -> Bool = { record, file in
+        record.withUnsafeBytes { fsetxattr(file, Record.name, $0.baseAddress, $0.count, 0, 0) } == 0
+    }
     /// 写しを取ったあと、書き始める前に呼ぶ（界面测试用：保存の途中で終わる。UITesting.swift）
     static var afterCopying: ((URL) -> Void)?
 
@@ -57,20 +62,20 @@ final class SaveProtection {
     private let file: Int32
     /// 書き始める前の元のファイル
     private let before: stat
-    /// 戻せなかった（Outcome.damaged）
-    private var isDamaged = false
     /// 戻せなかったときの、途中までのファイル（外したディスク等で見つからなければ nil）
     private var left: stat?
 
-    /// 書く前：写しを取る。kept はこの文書の前の保存で戻せなかったもの：ファイルがそのとき途中まで書いたままなら、続けて使う
+    /// 戻せなかったもの（Outcome.damaged）。保存した文書を閉じても、App が終わるまで持っておく
+    static var damaged: [SaveProtection] = []
+
+    /// 書く前：写しを取る。前の保存で戻せなくて、ファイルがそのとき途中まで書いたままなら、その写しを続けて使う
     /// （今のファイルを写しても、途中までの中身しかない）
-    static func start(_ url: URL, bookmark: Data?, kept: SaveProtection? = nil) -> SaveProtection? {
-        if let kept, kept.isDamaged, kept.url == url, kept.left.map({ isUnchanged(url, since: $0) }) ?? true { return kept }
-        return SaveProtection(url, bookmark: bookmark)
+    static func start(_ url: URL, bookmark: @autoclosure () -> Data?) -> SaveProtection? {
+        damaged.last { $0.isFor(url) && $0.left.map { isUnchanged(url, since: $0) } ?? true } ?? SaveProtection(url, bookmark: bookmark)
     }
 
     /// 元のファイルがない・空・普通のファイルでない・書けないとき、写しを取れないときは nil（前と同じように書く）
-    private init?(_ url: URL, bookmark: Data?) {
+    private init?(_ url: URL, bookmark: () -> Data?) {
         var info = stat()
         guard stat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size > 0, access(url.path, W_OK) == 0 else { return nil }
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
@@ -87,7 +92,13 @@ final class SaveProtection {
             return nil
         }
         flock(file, LOCK_EX | LOCK_NB)
-        Record(path: url.path, bookmark: bookmark, date: Date()).write(to: file)
+        // 書签は大きいので、空き容量がなくて付けられなければ、なしで付ける。パスも付けられなければ、次に起動したときに元のファイルが分からない
+        let date = Date()
+        guard Record(path: url.path, bookmark: bookmark(), date: date).write(to: file) || Record(path: url.path, date: date).write(to: file) else {
+            close(file)
+            unlink(copy.path)
+            return nil
+        }
         self.url = url
         self.copy = copy
         self.file = file
@@ -97,24 +108,35 @@ final class SaveProtection {
 
     deinit { close(file) }
 
-    /// 書けた：写しを消す
-    func saved() { unlink(copy.path) }
+    /// url に書けた：写しを消す（前の保存で戻せなかったときの写しも、もう要らない）
+    static func saved(_ url: URL, _ protection: SaveProtection?) {
+        protection?.discard()
+        for kept in damaged where kept.isFor(url) { kept.discard() }
+    }
 
     /// 書けなかった：元に戻す
     func failed() -> Outcome {
+        let isDamaged = Self.damaged.contains { $0 === self }
         if !isDamaged, Self.isUnchanged(url, since: before) {
-            unlink(copy.path)
+            discard()
             return .untouched
         }
         guard Self.putBack(copy, file, to: url) else {
-            isDamaged = true
             var info = stat()
             left = stat(url.path, &info) == 0 ? info : nil
+            if !isDamaged { Self.damaged.append(self) }
             return .damaged
         }
-        unlink(copy.path)
+        discard()
         return .restored
     }
+
+    private func discard() {
+        unlink(copy.path)
+        Self.damaged.removeAll { $0 === self }
+    }
+
+    private func isFor(_ url: URL) -> Bool { SakuraDocument.encodingKey(self.url) == SakuraDocument.encodingKey(url) }
 
     /// url のファイルが info のときのまま
     private static func isUnchanged(_ url: URL, since info: stat) -> Bool {
@@ -159,10 +181,14 @@ final class SaveProtection {
         /// 保存を始めた時刻
         var date: Date
 
-        func write(to file: Int32) {
-            guard let data = try? PropertyListEncoder().encode(self) else { return }
-            _ = data.withUnsafeBytes { fsetxattr(file, Self.name, $0.baseAddress, $0.count, 0, 0) }
+        /// 付けられたら true
+        func write(to file: Int32) -> Bool {
+            guard let data = try? PropertyListEncoder().encode(self) else { return false }
+            return SaveProtection.attach(data, file)
         }
+
+        /// 記録がない（付ける前に App が終わった）。読めないだけのときは false
+        static func isMissing(on file: Int32) -> Bool { fgetxattr(file, name, nil, 0, 0, 0) < 0 && errno == ENOATTR }
 
         static func read(from file: Int32) -> Record? {
             let size = fgetxattr(file, name, nil, 0, 0, 0)
@@ -201,9 +227,9 @@ final class SaveProtection {
     /// 残っている写し。今のファイルと同じ中身のもの（書き始める前に終わった）は消す
     static func interrupted() -> [Interrupted] {
         copies().compactMap { copy in
-            withIdleCopy(copy) { (_, record) -> Interrupted? in
+            withIdleCopy(copy) { (file, record) -> Interrupted? in
                 guard let record else {
-                    unlink(copy.path)
+                    if Record.isMissing(on: file) { unlink(copy.path) }	// 元のファイルには、まだ書き始めていない
                     return nil
                 }
                 // つないでいないディスク（ネットワークの上など）は、つなぎに行かない（起動を待たせない）

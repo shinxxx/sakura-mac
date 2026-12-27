@@ -3257,6 +3257,8 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	return r;
 }
 
+- (void)beginColoring { _doc->BeginColoring(); }
+
 - (BOOL)hasSlowRegexKeyword { return _doc->HasSlowRegexKeyword() ? YES : NO; }
 
 // ----- 命令 -----

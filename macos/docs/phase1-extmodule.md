@@ -41,9 +41,12 @@
 Onigmo 一边往回退一边找，`(a+)+b` 这样的式子在几十个字的一行上也要花「字数的指数」的时间，App 就一直停着。Mac 版在找的途中看时间：
 
 - 子模块不改。`macos/core/CMakeLists.txt` 在构建文件夹里做一份 `regexec.c`・`regint.h` 的拷贝，在往回退和重复的地方加上看时间的一行再编译（`sakura_patch`：要改的地方找不到、数目不对时停下来，更新子模块时会发现）。
-- 一次 `onig_search` 最多 3 秒，超长的行每 20 MB 加 1 秒；一次操作（查找一次、全部替换的一处等）的合计也是 3 秒，每查 2 MB 加 1 秒。超过时返回 `ONIGERR_SAKURA_TIME_LIMIT`。
+- 一次 `onig_search` 最多 3 秒，超长的行每 20 MB 加 1 秒；一次操作（查找一次、全部替换的一处等）的合计也是 3 秒。超过时返回 `ONIGERR_SAKURA_TIME_LIMIT`。
   每隔一些步数才看时间，普通的查找速度不变。
-- `sakura_core` 里用 `CRegexTimeLimit`（一次操作）、`CRegexTimeScope`（自己记着的合计：正規表現キーワード、查找文字的颜色）（`extmodule/CBregexp.h`，只在 Mac 版）。各个功能停下以后怎么做，见各自的文档。
+- 只数「进得太慢」的时间：每秒前进 50 KB 以上时，从那里重新计时。普通的式子每秒 100 MB 以上，排着三千个词的式子也有 0.1 MB 左右，所以在大文件里找得再久也不会停；`(a+)+b` 这样停在同一个地方的才会停。
+- `sakura_core` 里用 `CRegexTimeLimit`（一次操作）、`CRegexTimeScope`（自己记着的时间：正規表現キーワード、查找文字的颜色）（`time_limit/onig_time_limit.h`，只在 Mac 版）。
+  颜色每画一次都要等，所以严一些：画一次画面，一个式子最多 1 秒，每秒 2 MB 以上才重新计时。画之前用 `Document::BeginColoring` 重新开始；用完了的，改设置、换查找文字之前不再用。
+  各个功能停下以后怎么做，见各自的文档。
 
 ### 做置換结果的函数（1.0.2，卡死测试）
 

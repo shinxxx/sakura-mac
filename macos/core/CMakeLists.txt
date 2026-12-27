@@ -234,7 +234,7 @@ sakura_patch(_regint 1 "#else /* RUBY */
 
 /* Mac 版の変更：検索の途中で時刻を見る */
 # include \"onig_time_limit.h\"
-# define CHECK_INTERRUPT_IN_MATCH_AT  SAKURA_REGEX_CHECK_TIME(msa)
+# define CHECK_INTERRUPT_IN_MATCH_AT  SAKURA_REGEX_CHECK_TIME(msa, sstart - str)
 ")
 sakura_patch(_regint 1 [=[  const UChar* gpos;    /* global position (for \G: BEGIN_POSITION) */
 ]=] [=[  const UChar* gpos;    /* global position (for \G: BEGIN_POSITION) */

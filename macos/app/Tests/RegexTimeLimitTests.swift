@@ -21,7 +21,8 @@ final class RegexTimeLimitTests: XCTestCase {
     private var folder: URL!
     private var savedTypeSettings: [String: String] = [:]
 
-    private static let timedOut = "検索に時間がかかりすぎるため、途中でやめました。"
+    private static let timedOut = "検索に時間がかかりすぎるため、途中でやめました。\n"
+        + "(a+)+ のように繰り返しを重ねた正規表現は、行の中身によってはとても時間がかかります。検索文字列を見直してください。"
     /// 一致しないと分かるまでに 2 の 40 乗ほどの手間がかかる式と行
     private static let slowPattern = "(a+)+$"
     private static let slowLine = String(repeating: "a", count: 40) + "!"
@@ -217,25 +218,29 @@ final class RegexTimeLimitTests: XCTestCase {
             let result = view.analyzeOutlineWithAccess(.ruleFile)
             XCTAssertEqual(result.items.count, 1, "それまでに見つけた分は出す")
         }
-        XCTAssertEqual(view.statusMessage, "ルールファイルの正規表現に時間がかかりすぎるため、アウトライン解析を途中でやめました")
+        XCTAssertEqual(view.statusMessage.trimmingCharacters(in: .whitespaces), "ルールファイルの正規表現に時間がかかりすぎるため、アウトライン解析を途中でやめました")
         XCTAssertEqual(messages, [])
     }
+
+    private func draw() {
+        quickly {
+            view.needsDisplay = true
+            if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.visibleRect) { view.cacheDisplay(in: view.visibleRect, to: bitmap) }
+        }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))	// 知らせるのは描き終わってから
+    }
+
+    /// slowPattern の正規表現キーワード。色が「表示しない」のキーワードは調べない
+    private static let slowKeyword = ["bUseRegexKeyword": "1", "RxKey[000]": "RK1,/\(slowPattern)/k", "C[RK1]": "1,0,0000ff,f0fbff,0"]
 
     /// 正規表現キーワード：その色付けをやめて、一度だけ知らせる。タイプ別設定を変えたら、また使ってみる
     func testRegexKeyword() {
         load(String(repeating: Self.slowLine + "\n", count: 30))
         view.sendStatusMessage("")
         let slow = "時間がかかりすぎる正規表現キーワードがあるので、その色付けをやめました"
-        func draw() {
-            quickly {
-                view.needsDisplay = true
-                if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.visibleRect) { view.cacheDisplay(in: view.visibleRect, to: bitmap) }
-            }
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))	// 知らせるのは描き終わってから
-        }
-        setType(["bUseRegexKeyword": "1", "RxKey[000]": "RK1,/\(Self.slowPattern)/k"])
+        setType(Self.slowKeyword)
         draw()
-        XCTAssertEqual(view.statusMessage, slow)
+        XCTAssertEqual(view.statusMessage.trimmingCharacters(in: .whitespaces), slow)
         view.sendStatusMessage("")
         view.setCaret(pos(1, 0))
         view.insertText("b", replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -246,8 +251,32 @@ final class RegexTimeLimitTests: XCTestCase {
         XCTAssertEqual(view.statusMessage, "")
         setType(["RxKey[000]": "RK1,/\(Self.slowPattern)/k"])
         draw()
-        XCTAssertEqual(view.statusMessage, slow, "設定を変えたら、また使ってみる")
+        XCTAssertEqual(view.statusMessage.trimmingCharacters(in: .whitespaces), slow, "設定を変えたら、また使ってみる")
         XCTAssertEqual(messages, [])
+    }
+
+    /// 描くのに少し時間がかかるだけのキーワード・検索文字列：何度打って描いても色が付いたまま（時間は 1 回描くごとに計る）
+    func testUsableRegexColorsAreKept() {
+        EditorCore.setRegexTimeLimitForTesting(0)	// 本当の上限：1 回描く間に 1 秒まで
+        setType(Self.slowKeyword)
+        // 色分けに 40〜80 ミリ秒かかる行（a が 1 つ増えると 2 倍になる）
+        for length in 12..<40 {
+            load(String(repeating: "a", count: length) + "!\naaa\n")
+            view.document.beginColoring()
+            let start = Date()
+            _ = view.document.syntaxColors(line: 0)
+            if Date().timeIntervalSince(start) >= 0.04 { break }
+        }
+        view.setCaret(pos(1, 3))
+        for _ in 0..<15 {	// 合計 1.2 秒以上
+            view.insertText("a", replacementRange: NSRange(location: NSNotFound, length: 0))
+            draw()
+            view.doCommand(by: #selector(NSResponder.deleteBackward(_:)))
+            draw()
+        }
+        XCTAssertFalse(view.document.hasSlowRegexKeyword)
+        XCTAssertFalse(view.document.syntaxColors(line: 1).isEmpty)
+        XCTAssertFalse(view.document.searchMarks(line: 1, key: Self.slowPattern, options: .regularExpression).isEmpty)
     }
 }
 

@@ -118,8 +118,8 @@ struct SearchMarkCache {
 	Text key;
 	SearchOptions options;
 	std::unique_ptr<PreparedPattern> prepared;
-	//! 1.0.2：この検索文字列の色付け全部に使ってよい時間（1 秒）。使い切ったら、検索文字列を変えるまで色を付けない
-	sakura_regex_budget time{ sakura_regex_limit_ns / 3, 0, 0, 0 };
+	//! 1.0.2：この検索文字列の色付けに使ってよい時間。使い切ったら、検索文字列を変えるまで色を付けない
+	sakura_regex_budget time = RegexPaintBudget();
 };
 
 namespace {
@@ -1923,6 +1923,17 @@ std::vector<SyntaxColorRun> Document::SyntaxColors(std::int32_t line, std::int32
 	}
 	if (pScannedTo) *pScannedTo = std::min(nPos, nLenNoEol);
 	return result;
+}
+
+void Document::Impl::RestartColorTime(const sakura_regex_budget& time)
+{
+	if (regexKeyword) regexKeyword->RestartTime(time);
+	if (searchMarkCache && !searchMarkCache->time.timed_out) searchMarkCache->time = time;
+}
+
+void Document::BeginColoring()
+{
+	m_impl->RestartColorTime(RegexPaintBudget());
 }
 
 bool Document::HasSlowRegexKeyword() const

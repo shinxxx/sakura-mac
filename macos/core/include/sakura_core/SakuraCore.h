@@ -2678,7 +2678,12 @@ public:
 		@param[out] pScannedTo 实际算到的位置（整行都算了时是行长，不含换行符）。返回的段不超过这里太多（最后一个字可能跨过）
 	*/
 	std::vector<SyntaxColorRun> SyntaxColors(std::int32_t line, std::int32_t limit, std::int32_t* pScannedTo);
-	//! 1.0.2：時間がかかりすぎて使うのをやめた正規表現キーワードがあるか（合計 1 秒。タイプ別設定を変えるまで、その色は付かない）
+	/*!
+		1.0.2：画面を 1 回描くはじめに呼ぶ。色を付けるための正規表現（正規表現キーワード・検索文字列）は、1 回描く間に 1 つ 1 秒まで。
+		使い切ったものは、タイプ別設定・検索文字列を変えるまで色が付かない
+	*/
+	void BeginColoring();
+	//! 1.0.2：時間がかかりすぎて使うのをやめた正規表現キーワードがあるか
 	bool HasSlowRegexKeyword() const;
 
 	/*!

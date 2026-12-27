@@ -10,9 +10,8 @@
 
 #include <time.h>
 
-/* 1 秒延ばす長さ（バイト） */
-#define SEARCH_BYTES_PER_SECOND     UINT64_C(20000000)   /* 1 回の検索 */
-#define OPERATION_BYTES_PER_SECOND  UINT64_C(2000000)    /* 1 回の操作 */
+/* 1 回の検索の上限を 1 秒延ばす行の長さ（バイト）：「.*」のように、同じ位置のまま行の終わりまで見る式のため */
+#define LINE_BYTES_PER_SECOND  UINT64_C(20000000)
 /* 時刻を見る間隔の目安（ナノ秒） */
 #define TICK_SHORT_NS  UINT64_C(2000000)
 #define TICK_LONG_NS   UINT64_C(20000000)
@@ -49,23 +48,35 @@ now_ns(void)
 #endif
 }
 
+/* 毎秒 rate バイトで bytes を調べるのにかかる時間 */
 static uint64_t
-allowance_ns(uint64_t limit_ns, uint64_t bytes, uint64_t bytes_per_second)
+scan_ns(uint64_t bytes, uint64_t rate)
 {
-  return limit_ns + bytes / bytes_per_second * UINT64_C(1000000000)
-    + bytes % bytes_per_second * UINT64_C(1000000000) / bytes_per_second;
+  return bytes / rate * UINT64_C(1000000000) + bytes % rate * UINT64_C(1000000000) / rate;
+}
+
+void
+sakura_regex_add_scanned(int64_t length)
+{
+  sakura_regex_budget* budget = current_budget;
+
+  if (!budget) return;
+  /* ここまでは遅くない：計り直す（速く進んだ分を、この後の遅い所に回さない） */
+  if (length > 0 && budget->spent_ns <= scan_ns(budget->scanned, budget->scan_rate)) budget->spent_ns = budget->scanned = 0;
+  budget->scanned += (uint64_t )(length * 2);
 }
 
 int
-sakura_regex_clock_tick(sakura_regex_clock* clock)
+sakura_regex_clock_tick(sakura_regex_clock* clock, size_t position)
 {
   sakura_regex_budget* budget = current_budget;
   const uint64_t now = now_ns();
   const uint64_t limit = budget ? budget->limit_ns : sakura_regex_limit_ns;
-  uint64_t elapsed;
+  uint64_t elapsed, expected;
 
   if (clock->start_ns == 0) {
     clock->start_ns = clock->last_ns = now;
+    clock->position = position;
     clock->steps = clock->interval;
     return budget && budget->timed_out;
   }
@@ -82,13 +93,19 @@ sakura_regex_clock_tick(sakura_regex_clock* clock)
   }
   clock->steps = clock->interval;
 
-  if (now - clock->start_ns > allowance_ns(limit, clock->length, SEARCH_BYTES_PER_SECOND)) {
+  expected = scan_ns(position > clock->position ? position - clock->position : clock->position - position,
+                     budget ? budget->scan_rate : SAKURA_REGEX_SCAN_RATE);
+  if (now - clock->start_ns <= expected) {	/* 遅くない：計り直す */
+    clock->start_ns = now;
+    clock->position = position;
+  }
+  else if (now - clock->start_ns > expected + limit + scan_ns(clock->length, LINE_BYTES_PER_SECOND)) {
     if (budget) budget->timed_out = 1;
     return 1;
   }
   if (budget) {
     budget->spent_ns += elapsed;
-    if (budget->spent_ns > allowance_ns(budget->limit_ns, budget->scanned, OPERATION_BYTES_PER_SECOND)) budget->timed_out = 1;
+    if (budget->spent_ns > limit + scan_ns(budget->scanned, budget->scan_rate)) budget->timed_out = 1;
     return budget->timed_out;
   }
   return 0;

@@ -333,6 +333,8 @@ struct Document::Impl {
 		}
 		SetColorTargetMac(&typeConfig, regexKeyword.get(), force);
 	}
+	//! 1.0.2（卡死测试）：色を付けるための正規表現（正規表現キーワード・検索文字列）に使ってよい時間を計り直す
+	void RestartColorTime(const sakura_regex_budget& time);
 
 	//! 按文件名决定类型别设置（CDocTypeManager::GetDocumentTypeOfPath）。typeId 是历史里记着的类型（没有时 -1）
 	static CTypeConfig FindType(const Text& path, int typeId)

@@ -47,14 +47,17 @@ final class BookmarkStore {
 
     func bookmark(forPath path: String) -> Data? { bookmarks[path] }
 
-    /// 给这个文件建书签（现在能访问时才建得了：打开、保存成功后调用）。
-    /// 先用安全书签，建不了时（沙盒外运行的单元测试等）用普通书签
+    /// 建书签（现在能访问时才建得了）。先用安全书签，建不了时（沙盒外运行的单元测试等）用普通书签
+    static func create(_ url: URL) -> Data? {
+        guard url.isFileURL else { return nil }
+        return (try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil))
+            ?? (try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
+    }
+
+    /// 给这个文件建书签、记下来（打开、保存成功后调用）
     @discardableResult
     func remember(_ url: URL) -> Bool {
-        guard url.isFileURL else { return false }
-        let data = (try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil))
-            ?? (try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
-        guard let data else { return false }
+        guard let data = Self.create(url) else { return false }
         bookmarks[url.path] = data
         Self.generation += 1
         save()

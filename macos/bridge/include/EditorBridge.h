@@ -1940,6 +1940,8 @@ NS_SWIFT_NAME(EditorDocument)
 /// 同上，只算到行内第 limit 个字（性能第 5 步：超长的一行只算画面用到的部分。结果和算整行的那一部分相同）。
 /// scannedTo：实际算到的位置；整行都算了时是 NSIntegerMax
 - (NSArray<ECSyntaxColorRun *> *)syntaxColorsInLine:(NSInteger)line limit:(NSInteger)limit scannedTo:(NSInteger *)scannedTo NS_SWIFT_NAME(syntaxColors(line:limit:scannedTo:));
+//! 1.0.2：画面を 1 回描くはじめに呼ぶ（色を付けるための正規表現は、1 回描く間に 1 つ 1 秒まで）
+- (void)beginColoring;
 //! 1.0.2：時間がかかりすぎて使うのをやめた正規表現キーワードがあるか（タイプ別設定を変えるまで、その色は付かない）
 @property (readonly) BOOL hasSlowRegexKeyword;
 

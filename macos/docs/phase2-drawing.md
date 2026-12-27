@@ -46,7 +46,9 @@
 
 - 先在别的线程做一张「全部字体里有的字」的表（`EditorBridge.mm` 的 `MissingCharacters`，约 0.6～1 秒）。排版后发现用了 LastResort 的字多起来时才开始做，平常的文件不做；字体增减时重做。
   能用的字体的名单（`CTFontManagerCopyAvailableFontURLs`）里没有 macOS 只当替代字体用的那些（`/System/Library/Fonts` 里约 160 个 Noto Sans：楔形文字、爪哇文字等），所以那个文件夹里不在名单上的也加进来。
-- 表里没有的字，一开始就指定 LastResort 字体（`EditorTextView.markingMissingCharacters`、排版的属性），不让 Core Text 去找。画出来的样子不变（测试与 Core Text 自己找的结果逐字比较）。大纲、印刷也一样。
+- 表里没有的字，一开始就指定 LastResort 字体，不让 Core Text 去找。画出来的样子不变（测试与 Core Text 自己找的结果逐字比较）。大纲、印刷也一样。
+  大纲等用系统字体的地方，直接指定的话和汉字、假名之间的空隙（1/8 字）和行高会变，所以字体不换，只把「替代字体的一览」换成 LastResort 一个（`EditorTextView.markingMissingCharacters`）。
+- 有一处不同：这种字后面跟着结合文字（重音记号、ZWJ 等）时，macOS 27.3 的 Core Text 自己找的话会画成不相干的字（「ā」、国旗等），先指定时画的是原来的记号。
 
 ## 现在还没有的
 

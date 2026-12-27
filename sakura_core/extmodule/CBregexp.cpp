@@ -454,14 +454,6 @@ bool CBregexp::IsTimedOut() noexcept
 	const sakura_regex_budget* const pBudget = sakura_regex_get_budget();
 	return pBudget && pBudget->timed_out;
 }
-
-//! 今の操作の持ち時間に、調べる長さ（文字数）を足す：長い文書をふつうの速さで調べている間は、時間切れにならないように
-static void AddScannedLength( int nLength ) noexcept
-{
-	if( sakura_regex_budget* const pBudget = sakura_regex_get_budget() ){
-		pBudget->scanned += static_cast<int64_t>(nLength) * sizeof(WCHAR);
-	}
-}
 #endif
 
 /*!
@@ -488,7 +480,7 @@ bool CBregexp::Match( const WCHAR* target, int len, int nStart )
 	m_szMsg[0] = '\0';		//!< エラー解除
 #if !defined(_WIN32)
 	if( IsTimedOut() ) return false;
-	AddScannedLength( std::max( 0, len - nStart ) );
+	sakura_regex_add_scanned( std::max( 0, len - nStart ) );
 #endif
 	// 拡張関数がない場合は、行の先頭("^")の検索時の特別処理 by かろと
 	if (!ExistBMatchEx()) {
@@ -517,7 +509,7 @@ bool CBregexp::Match( const WCHAR* target, int len, int nStart )
 		return false;
 	}
 #if !defined(_WIN32)
-	AddScannedLength( -std::clamp( len - int(GetLastIndex()), 0, len - nStart ) );	// 一致の後ろはまだ調べていない
+	sakura_regex_add_scanned( -std::clamp( len - int(GetLastIndex()), 0, len - nStart ) );	// 一致の後ろはまだ調べていない
 #endif
 
 	return true;
@@ -562,7 +554,7 @@ int CBregexp::Replace(const WCHAR *szTarget, int nLen, int nStart)
 	m_szMsg[0] = '\0';		//!< エラー解除
 #if !defined(_WIN32)
 	if( IsTimedOut() ) return 0;
-	AddScannedLength( std::max( 0, nLen - nStart ) );
+	sakura_regex_add_scanned( std::max( 0, nLen - nStart ) );
 #endif
 	if (!ExistBSubstEx()) {
 		result = BSubst( nullptr, szTarget + nStart, szTarget + nLen, &m_pRegExp, m_szMsg );

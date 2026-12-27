@@ -169,13 +169,13 @@ TEST_F(MacHangTest, SearchStopsAtTheTimeLimit)
 TEST_F(MacHangTest, SearchStopsWhenManyLinesAreSlow)
 {
 	const ShortRegexLimit limit;
-	auto doc = New(Repeat(Repeat(u"a", 18) + u"!\n", 20000));
+	auto doc = New(Repeat(Repeat(u"a", 22) + u"!\n", 20000));
 	const Seconds elapsed;
 	EXPECT_EQ(SearchStatus::TimedOut, doc->SearchNext(kSlowPattern, Regex(), {}, false).status);
 	EXPECT_GT(10.0, elapsed);
 }
 
-//! ふつうの速さの式は、大きな文書でも時間切れにならない（調べた長さの分だけ持ち時間が延びる）
+//! ふつうの速さの式は、大きな文書でも時間切れにならない
 TEST_F(MacHangTest, NormalSearchOfALargeDocumentIsNotStopped)
 {
 	const ShortRegexLimit limit(0.01);
@@ -186,6 +186,33 @@ TEST_F(MacHangTest, NormalSearchOfALargeDocumentIsNotStopped)
 	// 改行のない長い 1 行でも
 	auto line = New(Repeat(u"The quick brown fox jumps over the lazy dog 0123456789 ", 40000));
 	EXPECT_EQ(SearchStatus::NotFound, line->SearchNext(u"[a-z]+@[a-z]+\\.com", Regex(), {}, false).status);
+}
+
+//! 語をたくさん並べた式は遅いが、止まらずに進む：上限より長くかかっても、途中でやめない
+TEST_F(MacHangTest, SlowButSteadySearchIsNotStopped)
+{
+	const ShortRegexLimit limit(0.1);
+	Text words;
+	for (int i = 0; i < 300; ++i) words += static_cast<char16_t>(u'a' + i % 26) + (u"x" + Num(i) + u"Q|");
+	words += u"end";
+	const Text unit = u"The quick brown fox jumps over the lazy dog 0123456789";
+	const SearchOptions ignoreCase{ .regularExpression = true };
+	int count = 1000;
+	{
+		auto doc = New(Repeat(unit, count));
+		const Seconds elapsed;
+		EXPECT_EQ(SearchStatus::NotFound, doc->SearchNext(words, ignoreCase, {}, false).status);
+		count = static_cast<int>(count * 0.5 / elapsed) + 1;	// この機械で 0.5 秒（上限の 5 倍）かかる長さ
+	}
+	for (const Text& separator : { Text(u"\n"), Text(u" ") }) {	// たくさんの行、長い 1 行
+		auto doc = New(Repeat(unit + separator, count) + u"END");
+		EXPECT_EQ(SearchStatus::Found, doc->SearchNext(words, ignoreCase, {}, false).status);
+		// 速く進んだ後で止まったら、すぐ分かる
+		auto stuck = New(Repeat(unit + separator, count) + kSlowLine);
+		const Seconds elapsed;
+		EXPECT_EQ(SearchStatus::TimedOut, stuck->SearchNext(kSlowPattern, ignoreCase, {}, false).status);
+		EXPECT_GT(10.0, elapsed);
+	}
 }
 
 TEST_F(MacHangTest, FindFunctionsReportTheTimeLimit)
@@ -285,6 +312,44 @@ TEST_F(MacHangTest, SlowSearchMarksAreTurnedOff)
 	for (int line = 0; line < doc->LineCount(); ++line) EXPECT_TRUE(doc->SearchMarks(line, kSlowPattern, Regex()).empty());
 	EXPECT_GT(10.0, elapsed);
 	EXPECT_EQ(3u, doc->SearchMarks(50, u"a", Regex()).size()) << "検索文字列を変えれば、また色が付く";
+}
+
+/*!
+	描くのに少し時間がかかるだけのキーワード・検索文字列は、何度描いても色が付いたまま：時間は 1 回描くごとに計る
+	（初めは合計で計っていたので、語をたくさん並べたキーワードの色が、スクロールしているうちに消えた）
+*/
+TEST_F(MacHangTest, UsableRegexColorsAreKept)
+{
+	auto doc = New({});	// 上限は本当のもの：1 回描く間に 1 秒まで
+	SetType(*doc, { { u"bUseRegexKeyword", u"1" }, { u"RxKey[000]", u"RK1,/" + kSlowPattern + u"/k" }, { u"C[RK1]", u"1,0,0000ff,f0fbff,0" } });
+	const auto draw = [&doc](int line) {
+		const bool keyword = !doc->SyntaxColors(line).empty();
+		const bool mark = !doc->SearchMarks(line, kSlowPattern, Regex()).empty();
+		return std::pair(keyword, mark);
+	};
+	// 色分けと検索文字列に 20〜40 ミリ秒ずつかかる行（a が 1 つ増えると 2 倍になる）
+	for (int length = 12; length < 40; ++length) {
+		doc = New(Repeat(u"a", length) + u"!\naaa");	// タイプ別設定は同じ
+		doc->BeginColoring();
+		const Seconds elapsed;
+		draw(0);
+		if (0.04 <= elapsed) break;
+	}
+	for (int i = 0; i < 60; ++i) {
+		doc->BeginColoring();
+		EXPECT_EQ(std::pair(false, false), draw(0));
+	}
+	EXPECT_EQ(std::pair(true, true), draw(1)) << "60 回描いても、色が付く";
+	EXPECT_FALSE(doc->HasSlowRegexKeyword());
+	// 1 回描く間に、そういう行がたくさんあるとき
+	const Seconds elapsed;
+	doc->BeginColoring();
+	for (int i = 0; i < 20000 && (doc->HasSlowRegexKeyword() ? draw(1).second : true); ++i) draw(0);
+	EXPECT_EQ(std::pair(false, false), draw(1));
+	EXPECT_GT(10.0, elapsed);
+	doc->BeginColoring();
+	EXPECT_EQ(std::pair(false, false), draw(1)) << "使うのをやめたら、設定・検索文字列を変えるまでそのまま";
+	EXPECT_TRUE(doc->HasSlowRegexKeyword());
 }
 
 TEST_F(MacHangTest, SlowRuleFileStopsTheOutline)

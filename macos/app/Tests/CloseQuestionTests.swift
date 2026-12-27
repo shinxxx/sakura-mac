@@ -100,6 +100,12 @@ final class CloseQuestionTests: XCTestCase {
 
     private func visible(_ controllers: [EditorWindowController]) -> [Int] { controllers.indices.filter { controllers[$0].window?.isVisible == true } }
 
+    /// いちばん手前のタブ。単体テストの窓口はキーにならないので、手前に出てもほかのタブは隠れない
+    /// （本当の App では windowDidBecomeKey → TabGroup.windowBecameKey が隠す。HangFixUITests で確かめる）
+    private func front(_ controllers: [EditorWindowController]) -> Int? {
+        NSApp.orderedWindows.lazy.compactMap { window in controllers.firstIndex { $0.window === window } }.first
+    }
+
     @discardableResult
     private func spin(_ seconds: TimeInterval = 5, until done: () -> Bool) -> Bool {
         let limit = Date(timeIntervalSinceNow: seconds)
@@ -170,8 +176,10 @@ final class CloseQuestionTests: XCTestCase {
 
         var done: Bool?
         TabGroup.requestClose(tabs.map { ObjectIdentifier($0) }, checkConfirm: false) { done = $0 }
-        spin { visible(tabs) == [0] }
-        XCTAssertEqual(visible(tabs), [0], "確認の出ているタブを見せる")
+        spin { front(tabs) == 0 }
+        XCTAssertEqual(front(tabs), 0, "確認の出ているタブを見せる")
+        TabGroup.windowBecameKey(tabs[0])
+        XCTAssertEqual(visible(tabs), [0])
         XCTAssertTrue(tabs[0].window?.attachedSheet === sheet, "先の確認のまま")
         XCTAssertNil(sheet.attachedSheet)
         XCTAssertNil(done)
@@ -214,13 +222,13 @@ final class CloseQuestionTests: XCTestCase {
         }
         show(tabs[2])
         SakuraDocument.showWaitingCloseQuestion()
-        XCTAssertEqual(visible(tabs), [1], "あとに聞かれた B")
+        XCTAssertEqual(front(tabs), 1, "あとに聞かれた B")
         show(tabs[2])
         Requester().ask(documents[0])	// A がまた聞かれた：もう A の番
-        XCTAssertEqual(visible(tabs), [0])
+        XCTAssertEqual(front(tabs), 0)
         show(tabs[2])
         SakuraDocument.showWaitingCloseQuestion()
-        XCTAssertEqual(visible(tabs), [0])
+        XCTAssertEqual(front(tabs), 0)
         // 待っている確認がなければ何もしない
         for i in 0...1 { try answer(try question(of: tabs[i]), cancel: true) }
         spin { tabs[0].window?.attachedSheet == nil && tabs[1].window?.attachedSheet == nil }

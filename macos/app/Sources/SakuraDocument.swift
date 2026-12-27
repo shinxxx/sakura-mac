@@ -184,7 +184,7 @@ final class SakuraDocument: NSDocument {
     /// 沙盒の許可は、ファイルだけを選んで開いたときは、上のフォルダーが改名・移動されるとなくなる（macOS の決まり）。
     /// その前に作った書签を解き直すと、新しい場所の許可が戻る（第 8 次全面测试 C37：保存できなかった）
     private func regainAccess(to url: URL) {
-        guard let moved = accessBookmark.flatMap(BookmarkStore.resolve)?.url, Self.encodingKey(moved) == Self.encodingKey(url),
+        guard let moved = access.flatMap({ BookmarkStore.resolve($0.bookmark) })?.url, Self.encodingKey(moved) == Self.encodingKey(url),
               Self.startAccess(moved) else { return }
         holdSecurityScope(moved)
     }
@@ -222,12 +222,18 @@ final class SakuraDocument: NSDocument {
 
     /// 从书签打开时取回的访问权限（关闭时还回去）
     private var securityScopedURL: URL?
-    /// このファイルの書签。「最近使ったファイル」から外れて BookmarkStore になくなっても、開いている間は残す
-    private var accessBookmark: Data?
+    /// このファイルの書签と、作ったときの場所。「最近使ったファイル」から外れて BookmarkStore になくなっても、開いている間は残す
+    private var access: (url: URL, bookmark: Data)?
 
     /// 记下访问权限，重启后从「最近使ったファイル」打开时用（第 31 步）
     func rememberAccess(_ url: URL) {
-        if BookmarkStore.shared.remember(url) { accessBookmark = BookmarkStore.shared.bookmark(forPath: url.path) }
+        if BookmarkStore.shared.remember(url), let bookmark = BookmarkStore.shared.bookmark(forPath: url.path) { access = (url, bookmark) }
+    }
+
+    /// これから書くファイルの書签。「名前を付けて保存」で別のファイルに上書きするときは、開いているファイルのものではない
+    private func bookmark(of url: URL) -> Data? {
+        if let access, Self.encodingKey(access.url) == Self.encodingKey(url) { return access.bookmark }
+        return BookmarkStore.create(url)
     }
 
     /// 从「最近使ったファイル」打开时，拿着书签的访问权限直到关闭（SakuraDocumentController 调用）
@@ -387,7 +393,7 @@ final class SakuraDocument: NSDocument {
         let settings = nextSaveSettings ?? currentSaveSettings
         var protection: SaveProtection?
         let save = {
-            protection = SaveProtection.start(url, bookmark: self.accessBookmark, kept: self.keptProtection)
+            protection = SaveProtection.start(url, bookmark: self.bookmark(of: url))
             return self.editor.save(to: url.path, encoding: settings.encoding, bom: settings.bom, eol: settings.eol)
         }
         // 性能第 5 步：大文件显示进度（写到一半不能停，没有取消）。
@@ -423,19 +429,14 @@ final class SakuraDocument: NSDocument {
             // 第 65 步（lostSome）：保存の後には知らせない。保存の前に「…一部の文字情報が失われます。保存処理を続行しますか？」で一度だけ確かめている
             // （原版 CDocFileOperation::DoSaveFlow は結果をいつも SAVED_OK にするので、CCodeChecker::OnFinalSave の
             // STR_CODECHECKER_LOSESOME_SAVE は出ない）
-            protection?.saved()
-            if protection != nil { keptProtection = nil }
+            SaveProtection.saved(url, protection)
         default:
             let outcome = protection?.failed()
-            if let outcome { keptProtection = outcome == .damaged ? protection : nil }
             var info: [String: Any] = [NSURLErrorKey: url]
             info[NSLocalizedRecoverySuggestionErrorKey] = outcome?.message
             throw CocoaError(.fileWriteUnknown, userInfo: info)
         }
     }
-
-    /// 書けなくて、元にも戻せなかったときの写し。もう一度保存するときに使う（SaveProtection.start）
-    private var keptProtection: SaveProtection?
 
     override func data(ofType typeName: String) throws -> Data {
         // writeSafely 已经覆盖了全部保存，这里不会被调用

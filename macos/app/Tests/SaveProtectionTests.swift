@@ -11,14 +11,16 @@ import XCTest
 /// - 書けなかったとき：書ける大きさを制限して、本当の保存（SakuraDocument.writeSafely）を途中で失敗させる。
 ///   中身・更新日時・権限が保存の前に戻る、知らせる文、別のスレッドで書いている途中の失敗
 /// - 空き容量がなくて書き直せないとき（クローンと入れ替える）、どうしても戻せないとき（写しを残して、次の保存・次の起動で使う）
-/// - 保存の途中で App が終わったとき：次の起動で聞く三つの答え、聞かなくてよいもの、別の Sakura Note が保存しているもの
-/// - クローンできないディスク、写しを取らないファイル
+/// - 保存の途中で App が終わったとき：次の起動で聞く三つの答え、聞かなくてよいもの、別の Sakura Note が保存しているもの、
+///   「名前を付けて保存」で別のファイルに上書きしていたとき
+/// - クローンできないディスク、写しを取らないファイル、記録を付けられないとき
 ///
 /// 起動のときに出る確認の窓口そのものは界面测试（HangFixUITests）で確かめる
 final class SaveProtectionTests: XCTestCase {
     private var workDir: URL!
     private var savedFolder: URL!
     private var savedClone: ((String, String) -> Bool)!
+    private var savedAttach: ((Data, Int32) -> Bool)!
     private var savedAsk: ((SaveProtection.Interrupted) -> SaveProtection.Answer)!
     private var savedChoose: ((URL) -> URL?)!
     private var savedLimit = 0
@@ -37,6 +39,7 @@ final class SaveProtectionTests: XCTestCase {
         try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
         savedFolder = SaveProtection.folder
         savedClone = SaveProtection.clone
+        savedAttach = SaveProtection.attach
         savedAsk = SaveProtection.ask
         savedChoose = SaveProtection.chooseURL
         savedLimit = SaveProtection.copyLimit
@@ -51,8 +54,10 @@ final class SaveProtectionTests: XCTestCase {
     }
 
     override func tearDown() {
+        endApp()
         SaveProtection.folder = savedFolder
         SaveProtection.clone = savedClone
+        SaveProtection.attach = savedAttach
         SaveProtection.ask = savedAsk
         SaveProtection.chooseURL = savedChoose
         SaveProtection.copyLimit = savedLimit
@@ -96,8 +101,11 @@ final class SaveProtectionTests: XCTestCase {
     private func failToSave(_ document: SakuraDocument, to url: URL, limit bytes: rlim_t, file: StaticString = #filePath, line: UInt = #line) -> String? {
         var message: String?
         limitingWrites(to: bytes) {
-            XCTAssertThrowsError(try save(document, to: url), file: file, line: line) {
-                message = ($0 as NSError).localizedRecoverySuggestion
+            do {
+                try save(document, to: url)
+                XCTFail("保存できた", file: file, line: line)
+            } catch {
+                message = (error as NSError).localizedRecoverySuggestion
             }
         }
         XCTAssertTrue(document.isDocumentEdited, "まだ保存できていない", file: file, line: line)
@@ -137,6 +145,20 @@ final class SaveProtectionTests: XCTestCase {
             let protection = try XCTUnwrap(SaveProtection.start(url, bookmark: try? url.bookmarkData()))
             withExtendedLifetime(protection) { body(url) }
         }	// ここで写しを閉じる（flock も外れる）
+    }
+
+    /// App が終わった：戻せなかったものの写しを閉じる
+    private func endApp() { SaveProtection.damaged = [] }
+
+    /// 保存に失敗して、元にも戻せない（写しは取れるが、書き直す空き容量がなく、入れ替えるクローンも作れない）
+    private func damage(_ document: SakuraDocument, _ url: URL, line: UInt = #line) {
+        var clones = 0
+        SaveProtection.clone = { [savedClone] in
+            clones += 1
+            return clones == 1 && savedClone!($0, $1)
+        }
+        XCTAssertEqual(failToSave(document, to: url, limit: 50_000, line: line), SaveProtection.Outcome.damaged.message, line: line)
+        SaveProtection.clone = savedClone
     }
 
     // MARK: - 書けなかったとき
@@ -195,32 +217,21 @@ final class SaveProtectionTests: XCTestCase {
     func testDamagedFileIsRestoredByTheNextSave() throws {
         let url = try file("damaged.txt", old)
         let document = try openAndEdit(url)
-        var clones = 0
-        SaveProtection.clone = { [savedClone] in
-            clones += 1
-            return clones == 1 && savedClone!($0, $1)
-        }
-        XCTAssertEqual(failToSave(document, to: url, limit: 50_000), SaveProtection.Outcome.damaged.message)
+        damage(document, url)
         XCTAssertNotNil(SaveProtection.Outcome.damaged.message)
         XCTAssertLessThan(text(url)?.count ?? 0, old.count)
         XCTAssertEqual(copies, 1)
         SaveProtection.offerToRestore()
-        XCTAssertEqual(asked, [], "この文書がまだ持っている（別の Sakura Note を起動しても聞かない）")
+        XCTAssertEqual(asked, [], "まだ持っている（別の Sakura Note を起動しても聞かない）")
         XCTAssertEqual(copies, 1)
 
         // もう一度保存して、また失敗：今度は書き直せる
-        SaveProtection.clone = savedClone
         XCTAssertEqual(failToSave(document, to: url, limit: 100_000), SaveProtection.Outcome.restored.message)
         try assertRestored(url)
         XCTAssertEqual(copies, 0)
 
         // また戻せなかったあと、保存できた
-        clones = 0
-        SaveProtection.clone = { [savedClone] in
-            clones += 1
-            return clones == 1 && savedClone!($0, $1)
-        }
-        XCTAssertEqual(failToSave(document, to: url, limit: 50_000), SaveProtection.Outcome.damaged.message)
+        damage(document, url)
         XCTAssertEqual(copies, 1)
         try save(document, to: url)
         XCTAssertTrue(text(url) == new)
@@ -230,22 +241,36 @@ final class SaveProtectionTests: XCTestCase {
     /// 戻せなかったあとに、ほかの App がファイルを書き換えた：次の保存は、その中身を守る。先の写しは残って、次の起動で聞く
     func testFileChangedByOthersAfterDamageIsProtectedAnew() throws {
         let url = try file("others.txt", old)
-        try autoreleasepool {
-            let document = try openAndEdit(url)
-            var clones = 0
-            SaveProtection.clone = { [savedClone] in
-                clones += 1
-                return clones == 1 && savedClone!($0, $1)
-            }
-            XCTAssertEqual(failToSave(document, to: url, limit: 50_000), SaveProtection.Outcome.damaged.message)
-            SaveProtection.clone = savedClone
-            let others = try file("others.txt", String(repeating: "others\n", count: 100))
-            XCTAssertEqual(failToSave(document, to: others, limit: 100_000), SaveProtection.Outcome.restored.message)
-            try assertRestored(url, String(repeating: "others\n", count: 100))
-            XCTAssertEqual(copies, 1)
-        }
+        let document = try openAndEdit(url)
+        damage(document, url)
+        let others = try file("others.txt", String(repeating: "others\n", count: 100))
+        XCTAssertEqual(failToSave(document, to: others, limit: 100_000), SaveProtection.Outcome.restored.message)
+        try assertRestored(url, String(repeating: "others\n", count: 100))
+        XCTAssertEqual(copies, 1)
+        endApp()
         SaveProtection.offerToRestore()
         XCTAssertEqual(asked, ["others.txt"])
+    }
+
+    /// 戻せなかったあとに、別のファイルへの保存も失敗した：先の写しを忘れない。そのファイルに保存できたら（閉じて開き直した文書からでも）、もう聞かない
+    func testDamagedFilesAreRememberedSeparately() throws {
+        let url = try file("damaged.txt", old), other = try file("other.txt", old)
+        let document = try openAndEdit(url)
+        damage(document, url)
+        XCTAssertEqual(failToSave(document, to: other, limit: 100_000), SaveProtection.Outcome.restored.message)
+        try assertRestored(other)
+        XCTAssertEqual(copies, 1)
+        damage(document, other)
+        XCTAssertEqual(copies, 2)
+        try save(try openAndEdit(url), to: url)
+        XCTAssertTrue(text(url) == new)
+        XCTAssertEqual(copies, 1, "保存できたファイルの写しだけ消す")
+        endApp()
+        answer(.restore)
+        SaveProtection.offerToRestore()
+        XCTAssertEqual(asked, ["other.txt"])
+        try assertRestored(other)
+        XCTAssertTrue(text(url) == new)
     }
 
     /// 書き始めていない（開けなかった等）：何も言わず、写しも残さない
@@ -272,6 +297,29 @@ final class SaveProtectionTests: XCTestCase {
         XCTAssertEqual(copies, 0)
         SaveProtection.offerToRestore()
         XCTAssertEqual(asked, ["killed.txt"], "一度だけ聞く")
+    }
+
+    /// 「名前を付けて保存」で別のファイルに上書きしている途中で終わった：元に戻すのは、開いていたファイルではなく、上書きしていたファイル
+    func testInterruptedSaveOverAnotherFile() throws {
+        let url = try file("a.txt", "contents of A\n"), other = try file("b.txt", old)
+        let document = try openAndEdit(url)
+        // 写しを取ったところを、別のフォルダーに取っておく：そこで App が終わったのと同じ
+        let ended = workDir.appendingPathComponent("ended")
+        SaveProtection.afterCopying = { _ in
+            do { try FileManager.default.copyItem(at: SaveProtection.folder, to: ended) } catch { XCTFail("\(error)") }
+        }
+        defer { SaveProtection.afterCopying = nil }
+        try document.writeSafely(to: other, ofType: "public.plain-text", for: .saveAsOperation)
+        XCTAssertEqual(copies, 0)
+        truncate(other.path, 30_000)
+        SaveProtection.folder = ended
+        XCTAssertEqual(copies, 1)
+        answer(.restore)
+        SaveProtection.offerToRestore()
+        XCTAssertEqual(asked, ["b.txt"])
+        try assertRestored(other)
+        try assertRestored(url, "contents of A\n")
+        XCTAssertEqual(copies, 0)
     }
 
     func testOtherAnswers() throws {
@@ -307,7 +355,7 @@ final class SaveProtectionTests: XCTestCase {
         SaveProtection.offerToRestore()
         XCTAssertEqual(asked, [])
         XCTAssertEqual(copies, 1)
-        protection.saved()
+        SaveProtection.saved(url, protection)
         XCTAssertEqual(copies, 0)
     }
 
@@ -410,6 +458,36 @@ final class SaveProtectionTests: XCTestCase {
         let copy = SaveProtection.folder.appendingPathComponent(name)
         XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: copy.path)[.posixPermissions] as? Int, 0o600)
         XCTAssertTrue(text(copy) == old)
-        protection.saved()
+        SaveProtection.saved(url, protection)
+    }
+
+    /// 写しに付ける記録（パスと書签）：空き容量がなくて付けられなければ、パスだけ。それも付けられなければ、写しは使わない
+    func testRecordThatCannotBeAttached() throws {
+        let url = try file("record.txt", old)
+        SaveProtection.attach = { [savedAttach] in $0.count < 1000 && savedAttach!($0, $1) }
+        try autoreleasepool {
+            let protection = try XCTUnwrap(SaveProtection.start(url, bookmark: Data(count: 2000)))
+            withExtendedLifetime(protection) { _ = truncate(url.path, 30_000) }
+        }
+        answer(.restore)
+        SaveProtection.offerToRestore()
+        XCTAssertEqual(asked, ["record.txt"])
+        try assertRestored(url)
+        SaveProtection.attach = { _, _ in false }
+        XCTAssertNil(SaveProtection.start(url, bookmark: nil))
+        XCTAssertEqual(copies, 0)
+    }
+
+    /// 記録のない写しは消す（付ける前に終わった：まだ書き始めていない）。記録が読めないだけのものは、聞けないが消さない
+    func testCopyWithoutAReadableRecord() throws {
+        let url = try file("record.txt", old)
+        SaveProtection.attach = { _, file in fsetxattr(file, "jp.sakura-editor.save-protection", "?", 1, 0, 0) == 0 }
+        try interrupt(url)
+        try Data(old.utf8).write(to: SaveProtection.folder.appendingPathComponent("no-record"))
+        XCTAssertEqual(copies, 2)
+        SaveProtection.offerToRestore()
+        XCTAssertEqual(asked, [])
+        XCTAssertEqual(copies, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: SaveProtection.folder.appendingPathComponent("no-record").path))
     }
 }

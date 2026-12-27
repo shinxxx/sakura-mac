@@ -46,7 +46,7 @@ typedef struct RegexInfo_t {
 	int    nHead;		//先頭のみチェックするか？
 	int    nFlag;           //色指定のチェックが入っているか？ YES=RK_EMPTY, NO=RK_NOMATCH
 #if !defined(_WIN32)
-	sakura_regex_budget	sTime;	//1.0.2：このキーワードの検索に使ってよい時間（コンパイルしてからの合計）
+	sakura_regex_budget	sTime;	//1.0.2：このキーワードの検索に使ってよい時間
 #endif
 } REGEX_INFO;
 
@@ -78,6 +78,14 @@ public:
 	bool HasTimedOutKeyword() const noexcept
 	{
 		return m_bUseRegexKeyword && std::any_of( m_sInfo, m_sInfo + m_nRegexKeyCount, []( const REGEX_INFO& info ){ return info.sTime.timed_out != 0; } );
+	}
+	//! 画面を描く・印刷する・色付きでコピーするはじめ：検索に使ってよい時間を計り直す（時間がかかりすぎてやめたものは、やめたまま）
+	void RestartTime( const sakura_regex_budget& sTime ) noexcept
+	{
+		if( !m_bUseRegexKeyword ) return;
+		for( int i = 0; i < m_nRegexKeyCount; i++ ){
+			if( !m_sInfo[i].sTime.timed_out ) m_sInfo[i].sTime = sTime;
+		}
 	}
 #endif
 

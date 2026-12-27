@@ -233,7 +233,7 @@ final class MissingCharacterTests: XCTestCase {
         var lines = [characters.prefix(20).joined(), characters.suffix(20).joined()]
         for (i, c) in characters.enumerated() {
             lines.append(["// 珍しい漢字\(c)と\(c)仮名", "\"ab\(c)c\" 한\(c)글", "\t\(c)\(characters[(i + 7) % characters.count])x\u{3000}😀\(c)",
-                          "\(c)\u{301}\(c)\u{E0100}漢\(c)\u{200D}\(c)\u{3099}", "─\(c)│𠮷\(c)é"][i % 5])
+                          "─\(c)│𠮷\(c)é"][i % 4])
         }
         try open(lines.joined(separator: "\n") + "\n", type: "cpp")
         XCTAssertGreaterThanOrEqual(assertSameAsCoreText("ふつう"), codes.count)
@@ -247,6 +247,47 @@ final class MissingCharacterTests: XCTestCase {
             guard let font = NSFont(name: name, size: size) else { continue }
             EditorTextView.setFont(font)
             assertSameAsCoreText("\(name) \(size)")
+        }
+    }
+
+    /// そういう字のすぐ後ろの、結合する文字・見えない文字。Core Text に任せると（macOS 27.3）、元のフォントの字形の番号のまま別のフォントで描いて、
+    /// 関係のない字になることがある（´ が「ā」、見えない ZWJ が国旗）。先に LastResort を指した組み方では、いつもそのフォントの、その文字の字形
+    func testCombiningCharactersAfterMissingCharacters() throws {
+        let codes = missingCharacters(each: 1)
+        try open(codes.map { code -> String in
+            let c = Self.string(code)
+            return "\(c)\u{301}\(c)\u{E0100}漢\(c)\u{200D}\(c)\u{3099}"
+        }.joined(separator: "\n") + "\n", type: "cpp")
+        for name in ["", "Menlo", "Hiragino Sans", "Courier New"] {
+            if !name.isEmpty { EditorTextView.setFont(try XCTUnwrap(NSFont(name: name, size: 14))) }
+            for r in 0..<codes.count {
+                let text = view.attributedTextForTesting(row: r)
+                XCTAssertEqual(markedCount(text), 4)
+                let string = text.string as NSString
+                var marks = 0
+                for run in (CTLineGetGlyphRuns(CTLineCreateWithAttributedString(text)) as? [CTRun]) ?? [] {
+                    let font = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName as String] as! CTFont
+                    let all = CFRange(location: 0, length: CTRunGetGlyphCount(run))
+                    var glyphs = [CGGlyph](repeating: 0, count: all.length)
+                    var indices = [CFIndex](repeating: 0, count: all.length)
+                    CTRunGetGlyphs(run, all, &glyphs)
+                    CTRunGetStringIndices(run, all, &indices)
+                    for (glyph, index) in zip(glyphs, indices) {
+                        var c = string.character(at: index), glyph = glyph, own = CGGlyph(0)
+                        let what = "\(name) U+\(String(codes[r], radix: 16)) の後ろの U+\(String(c, radix: 16))：\(CTFontCopyPostScriptName(font)) の \(glyph)"
+                        switch c {
+                        case 0x301, 0x3099, 0x6F22:
+                            XCTAssertTrue(CTFontGetGlyphsForCharacters(font, &c, &own, 1), what)
+                            XCTAssertEqual(glyph, own, what)
+                            marks += 1
+                        case 0x200D:	// 何も描かない字形（ふつうは空白の字形になる。まったくないフォントもある）
+                            XCTAssertTrue(CTFontGetBoundingRectsForGlyphs(font, .default, &glyph, nil, 1).isEmpty, what)
+                        default: break
+                        }
+                    }
+                }
+                XCTAssertEqual(marks, 3, name)
+            }
         }
     }
 

@@ -562,6 +562,7 @@ Text Document::GetColorHtml(const LayoutPosition& selFrom, const LayoutPosition&
 	SFontAttr sFontAttrLast = { false, false };
 	SFontAttr sFontAttrLast2 = { false, false };
 	d.ActivateColors();
+	d.RestartColorTime(RegexOperationBudget());
 	CColorStrategyPool* pool = CColorStrategyPool::getInstance();
 	for (CLogicInt nLineNum = sSelectLogic.GetFrom().y; nLineNum <= nLineNumLast; nLineNum++, pcDocLine = pcDocLine->GetNextLine()) {
 		if (pcDocLine == nullptr || pcLayout == nullptr) break;
