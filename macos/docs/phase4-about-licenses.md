@@ -15,6 +15,8 @@
 | C/Migemo（引擎） | 1.3e | MIT License | `externals/cmigemo/doc/LICENSE_MIT.txt` |
 
 - bregonig 的源码没有修改（Mac 版用 `-include macos/thirdparty/bregonig/bregonig_mac.h` 编译），Artistic License 第 4 条要求写明原版的获取方法：说明里写了网址。
+  1.0.2 起，做置換结果的函数换成自己写的 `macos/thirdparty/bregonig/subst_mac.cpp`（zlib License），bregonig 的文件还是原样（[phase1-extmodule.md](phase1-extmodule.md)）。**以后也不要给 bregonig 的源码打补丁**，不然「变更なし」的说明就不对了。
+- Onigmo 从 1.0.2 起编译的是加了时限的拷贝（同上；子模块不动）。BSD License 允许修改，许可证原文照样附带；说明里没有写「没有修改」。
 - Migemo 词典（SKK 词典，GPL）不附带（2026-11-09 的决定，见 phase1-extmodule.md），说明里写明。ctags、diffutils（GPL）也不附带。
 - App 使用的 Apple 的框架（AppKit、WebKit、JavaScriptCore 等）是系统的一部分，不用列。
 

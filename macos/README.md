@@ -78,3 +78,4 @@ ctest --test-dir build/mac-core --output-on-failure
 - 阶段 5：[上架前必须的 3 项和宏用的小命令](docs/phase5-step55.md) · [单词・行单位的编辑](docs/phase5-step56.md) · [大小写・全半角・TAB 转换和插入](docs/phase5-step57.md) · [编码转换・解码保存・ビューモード・ファイルのプロパティ](docs/phase5-step58.md) · [复制的各种方式・剪贴板格式・文件操作](docs/phase5-step59.md) · [窗口分割・缩略图・窗口排列](docs/phase5-step60.md) · [标签分组・窗口一览](docs/phase5-step61.md) · [右键菜单・自定义菜单](docs/phase5-step62.md) · [输出窗口・功能键・历史管理・配置文件・命令行参数](docs/phase5-step63.md)
 - 阶段 6：[改名「Sakura Note」和换图标](docs/phase6-rename.md)
 - 1.0.1：[打开・保存的文件不带隔离标记](docs/phase6-quarantine.md)
+- 1.0.2：[卡死测试找到的问题](docs/phase6-hang-fixes.md)

@@ -87,6 +87,9 @@ App 正在运行时不装（请先退出）。构建号是「年月日.时分」
 - 复制、粘贴用测试专用的剪贴板，不影响系统剪贴板；
 - 编辑区只用英文输入；对话框的输入栏成为输入对象时切换成「ABC」（不限制输入法：XCUITest 输入汉字时要用「Unicode 16 进制输入」）。不被中文、日文输入法影响。
 
+界面测试里做不出来的情况，用只在 Debug 版有的参数和命令做出来（1.0.2 起，`HangFixUITests`）：`-SakuraUITestingQuitWhileSaving YES`（保存刚开始写就结束 App）、
+`-SakuraUITestingMaxLineBytes 字节数`（把「一行太长」的上限变小）；写到测试专用的剪贴板 `jp.sakura-editor.uitesting.space` 的命令 `tab <序号>`（按手前窗口的标签）、`open <名字>`（在设置文件夹里做一个文件并打开）。
+
 编辑区把全部文字作为辅助功能的值（`accessibilityValue`）公开，标识是 `editor`，测试用 `app.textViews["editor"].value` 读出文字来比较。
 
 ### 中文・日文输入法的测试（第 50 步）
