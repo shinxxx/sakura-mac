@@ -58,6 +58,7 @@ Mac 方案里为了和 Mac 的其它 App 一致，下面的键与原版不同（
 - **记号键**：按键的位置换成 Windows 的 VK（US 键盘和日文键盘的 VK 不同，与 Windows 相同）。字母、数字键按印着的字母（Dvorak 等也对）；假名输入时按位置。
 - **Windows 方案的 ⌃Tab・⌃⇧Tab、⌃⌥＋方向键**（1.0.2）：`NSWindow` 把 ⌃＋Tab・方向键当成「移到下一个输入的地方」的键，自己用掉，编辑区收不到。
   所以分配了功能时（次・前のウィンドウ、⌃⌥→ などの矩形選択 等）在 `EditorWindow.sendEvent` 里先交给编辑区。没有分配功能、输入法正在变换、焦点不在编辑区时照 macOS 原来的样子；macOS 标签自己的菜单快捷键比这里先，也不变。
+  macOS 自己怎么用这个键，每个版本不一样：27.3 会发 `selectNextKeyView:`（焦点在 `NSTextView` 时不发，按键直接交给它），GitHub 的机器（macOS 26）不发。所以 `ControlTabTests` 只检查有没有交给 `NSWindow`，不检查它发了什么。
 - **只按字母键不会执行菜单**（1.0.2，卡死测试）：在大纲、打印预览等不能打字的地方按 E、D，会弹出 macOS 加进「編集」菜单的「絵文字と記号」（🌐E）、「音声入力を開始…」（🌐D），因为 AppKit 比较时不看 🌐。
   菜单栏用 `MainMenu`（`MainMenuBuilder.swift`），没有 ⌘・⌃・⌥・🌐 的文字键不交给菜单。「音声入力を開始…」用 `NSDisabledDictationMenuItem` 不让 macOS 加进菜单。
 - **Windows 方案的 ⌃←／⌃→ 等**：macOS 的「调度中心」默认用这些键切换桌面，要用原版的功能时需要在 系统设置 > 键盘 > 键盘快捷键 里关掉。
