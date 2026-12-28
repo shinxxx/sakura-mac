@@ -48,10 +48,11 @@ enum TestCore {
     }
 }
 
-/// 进程结束前先结束核心库（不结束就退出，全局对象的析构顺序会出问题）
+/// 全部测试结束时，和 App 一样只做结束的准备，不收拾核心库的共通设置：
+/// 之后测试进程还会转一会儿 run loop，这时没做完的事用到已经收拾掉的共通设置，进程就会异常结束（留下崩溃报告）
 final class TestCoreObserver: NSObject, XCTestObservation {
     func testBundleDidFinish(_ testBundle: Bundle) {
-        EditorCore.shutdown(savingSettings: false)
+        EditorCore.prepareForExit(savingSettings: false)
         try? FileManager.default.removeItem(at: TestCore.home)
     }
 }

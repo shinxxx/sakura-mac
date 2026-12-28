@@ -356,7 +356,7 @@ final class HangFixTests: XCTestCase {
         for _ in 0..<16 { XCTAssertEqual(finished.wait(timeout: .now() + 10), .success) }
         for i in 0..<16 { XCTAssertEqual(answers[i], i % 4 == 0 ? 6 : 1, "表示しないときの答え（IDYES・IDOK）") }
         XCTAssertEqual(shown.count, 1, "まだ表示していない")
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        drainMainQueue()
         XCTAssertEqual(shown.count, 3, "同じものは一つ：\(shown)")
 
         // 表示したあとの同じメッセージは、また表示する
@@ -366,8 +366,15 @@ final class HangFixTests: XCTestCase {
             again.fulfill()
         }
         wait(for: [again], timeout: 10)
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        drainMainQueue()
         XCTAssertEqual(shown.count, 4)
+    }
+
+    /// メインスレッドに頼んだことが全部終わるまで待つ。決まった時間だけ待つと、ほかのテストと同時に走らせたとき、順番が回ってこないことがある
+    private func drainMainQueue() {
+        let drained = expectation(description: "メインスレッドの順番")
+        DispatchQueue.main.async { drained.fulfill() }
+        wait(for: [drained], timeout: 10)
     }
 
     /// OK・キャンセルの知らせ（メモリ不足）は、OK だけで表示する（前は何も知らせずに、中身が空になっていた）

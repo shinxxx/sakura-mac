@@ -154,6 +154,8 @@
 "「%@」に強調キーワードのファイル（.kwd）も書き出すには、このフォルダーへのアクセスを許可してください。" = "To also export the keyword files (.kwd) to \"%@\", please allow access to this folder.";
 /* タグジャンプのフォルダーの許可 */
 "「%@」の tags ファイルを読むには、このフォルダー（またはその上のフォルダー）へのアクセスを許可してください。" = "To read the tags file of \"%@\", please allow access to this folder (or a folder above it).";
+/* 保存が途中で止まったとき（Mac 版） */
+"「%@」の、保存が途中で止まる前の内容が残してあります。その内容に戻しますか?" = "The contents of \"%@\" from before a save was interrupted have been kept. Do you want to restore them?";
 /* STR_PROPCOMKEYWORD_SETDEL */
 "「%@」のセットを削除します。\nよろしいですか？\n削除しようとするセットは、以下のファイルタイプに割り当てられています。\n削除したセットは無効になります。\n\n%@" = "Delete the set [%@]\nOK?\nThe set to be deleted is assigned to the file types below.\nThe deleted set will become invalid.\n\n%@";
 /* DIFF のフォルダーの許可 */
@@ -374,6 +376,8 @@
 "ファイルには途中までしか書かれていない可能性があります。保存を始める前の内容は残してあり、次に起動したときに戻せます。" = "The file may be only partially written. Its contents from before the save have been kept, and you can restore them the next time you open Sakura Note.";
 /* 共通設定 > ファイル：排他制御を隠した组框の題（Mac 版） */
 "ファイルの監視" = "File Monitoring";
+/* 保存が途中で止まったとき（Mac 版） */
+"ファイルは、そのあとで変更されています。戻すと、今の内容はなくなります。\n\n場所：%@\n保存が途中で止まる前：%@\n今のファイル：%@" = "The file has been changed since then. Restoring will discard its current contents.\n\nWhere: %@\nBefore the interrupted save: %@\nCurrent file: %@";
 /* 保存できなかったとき（Mac 版） */
 "ファイルは、保存を始める前の内容に戻しました。" = "The file has been put back to its contents from before the save.";
 /* STR_IMPEXP_OK_EXPORT */

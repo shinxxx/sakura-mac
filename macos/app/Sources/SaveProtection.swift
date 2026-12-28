@@ -180,6 +180,8 @@ final class SaveProtection {
         var bookmark: Data?
         /// 保存を始めた時刻
         var date: Date
+        /// 途中で終わったあとの最初の起動で見た、元のファイルの更新日時（ファイルが見えなければ、そのときの時刻）
+        var seen: Date?
 
         /// 付けられたら true
         func write(to file: Int32) -> Bool {
@@ -220,15 +222,29 @@ final class SaveProtection {
         let copy: URL
         /// 元のファイル（書签があれば、移動・改名した先）
         let url: URL
+        /// 保存を始めた時刻
+        let date: Date
+        /// 途中で終わったあとの最初の起動のあとで、ファイルが変わった（「あとで決める」のあとで保存し直した等）
+        let isChangedSince: Bool
     }
 
-    enum Answer { case restore, keepCurrent, later }
+    enum Answer {
+        case restore, keepCurrent, later
 
-    /// 残っている写し。今のファイルと同じ中身のもの（書き始める前に終わった）は消す
+        var title: String {
+            switch self {
+            case .restore: return L10n.tr("保存を始める前に戻す", comment: "保存が途中で止まったとき（Mac 版）")
+            case .keepCurrent: return L10n.tr("今のファイルのままにする", comment: "保存が途中で止まったとき（Mac 版）")
+            case .later: return L10n.tr("あとで決める", comment: "保存が途中で止まったとき（Mac 版）")
+            }
+        }
+    }
+
+    /// 残っている写し（新しい順）。今のファイルと同じ中身のもの（書き始める前に終わった）は消す
     static func interrupted() -> [Interrupted] {
         copies().compactMap { copy in
             withIdleCopy(copy) { (file, record) -> Interrupted? in
-                guard let record else {
+                guard var record else {
                     if Record.isMissing(on: file) { unlink(copy.path) }	// 元のファイルには、まだ書き始めていない
                     return nil
                 }
@@ -241,18 +257,27 @@ final class SaveProtection {
                     unlink(copy.path)
                     return nil
                 }
+                let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+                let seen = record.seen ?? modified ?? Date()
+                if record.seen == nil {
+                    record.seen = seen
+                    _ = record.write(to: file)
+                }
                 if FolderAccess.doesNotExist(url.deletingLastPathComponent().path) {	// 外したディスク等：つないだときに聞く
                     if Date().timeIntervalSince(record.date) > daysToKeep * 86400 { unlink(copy.path) }
                     return nil
                 }
-                return Interrupted(copy: copy, url: url)
+                return Interrupted(copy: copy, url: url, date: record.date, isChangedSince: modified.map { $0 > seen } ?? false)
             }
-        }
+        }.sorted { $0.date > $1.date }
     }
 
-    /// 起動のとき、ファイルを開く前：保存が途中で止まったファイルがあれば、戻すかどうかを聞く
+    /// 起動のとき、ファイルを開く前：保存が途中で止まったファイルがあれば、戻すかどうかを聞く。
+    /// 同じファイルの写しが二つ以上あることもあり、戻すとファイルが変わるので、一つ聞くたびに調べ直す
     static func offerToRestore() {
-        for item in interrupted() {
+        var asked: Set<String> = []
+        while let item = interrupted().first(where: { !asked.contains($0.copy.lastPathComponent) }) {
+            asked.insert(item.copy.lastPathComponent)
             switch ask(item) {
             case .restore:
                 if restore(item) { unlink(item.copy.path) }
@@ -279,23 +304,37 @@ final class SaveProtection {
 
     /// 戻すかどうかを聞く（単体テストで差し替える）
     static var ask: (Interrupted) -> Answer = { item in
+        let (alert, answers) = question(item)
+        NSApp.activate(ignoringOtherApps: true)
+        let button = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        return answers.indices.contains(button) ? answers[button] : .later
+    }
+
+    /// 聞く窓口と、ボタンの順の答え。ファイルがそのあとで変わっているときは、return キーで今の内容をなくさないようにする
+    static func question(_ item: Interrupted) -> (alert: NSAlert, answers: [Answer]) {
+        let title, information: String
+        let answers: [Answer]
+        if item.isChangedSince {
+            title = L10n.tr("「%@」の、保存が途中で止まる前の内容が残してあります。その内容に戻しますか?", comment: "保存が途中で止まったとき（Mac 版）")
+            information = L10n.tr("ファイルは、そのあとで変更されています。戻すと、今の内容はなくなります。\n\n場所：%@\n保存が途中で止まる前：%@\n今のファイル：%@",
+                                  comment: "保存が途中で止まったとき（Mac 版）")
+            answers = [.keepCurrent, .later, .restore]
+        } else {
+            title = L10n.tr("前回、「%@」の保存が途中で止まりました。保存を始める前の内容に戻しますか?", comment: "保存が途中で止まったとき（Mac 版）")
+            information = L10n.tr("ファイルには途中までしか書かれていない可能性があります。\n\n場所：%@\n保存を始める前：%@\n今のファイル：%@",
+                                  comment: "保存が途中で止まったとき（Mac 版）")
+            answers = [.restore, .later, .keepCurrent]
+        }
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = String(format: L10n.tr("前回、「%@」の保存が途中で止まりました。保存を始める前の内容に戻しますか?",
-                                                   comment: "保存が途中で止まったとき（Mac 版）"), item.url.lastPathComponent)
-        alert.informativeText = String(format: L10n.tr("ファイルには途中までしか書かれていない可能性があります。\n\n場所：%@\n保存を始める前：%@\n今のファイル：%@",
-                                                       comment: "保存が途中で止まったとき（Mac 版）"),
-                                       item.url.deletingLastPathComponent().path, description(item.copy), description(item.url))
-        alert.addButton(withTitle: L10n.tr("保存を始める前に戻す", comment: "保存が途中で止まったとき（Mac 版）"))
-        // NSAlert が Esc を割り当てるのは題が「Cancel」のボタンだけなので、自分で割り当てる
-        alert.addButton(withTitle: L10n.tr("あとで決める", comment: "保存が途中で止まったとき（Mac 版）")).keyEquivalent = "\u{1b}"
-        alert.addButton(withTitle: L10n.tr("今のファイルのままにする", comment: "保存が途中で止まったとき（Mac 版）"))
-        NSApp.activate(ignoringOtherApps: true)
-        switch alert.runModal() {
-        case .alertFirstButtonReturn: return .restore
-        case .alertThirdButtonReturn: return .keepCurrent
-        default: return .later
+        alert.messageText = String(format: title, item.url.lastPathComponent)
+        alert.informativeText = String(format: information, item.url.deletingLastPathComponent().path, description(item.copy), description(item.url))
+        for answer in answers {
+            let button = alert.addButton(withTitle: answer.title)
+            // NSAlert が Esc を割り当てるのは題が「Cancel」のボタンだけなので、自分で割り当てる
+            if answer == .later { button.keyEquivalent = "\u{1b}" }
         }
+        return (alert, answers)
     }
 
     /// 大きさと更新日時。ファイルがなければ「なし」

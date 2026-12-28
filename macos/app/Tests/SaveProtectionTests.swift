@@ -12,7 +12,7 @@ import XCTest
 ///   中身・更新日時・権限が保存の前に戻る、知らせる文、別のスレッドで書いている途中の失敗
 /// - 空き容量がなくて書き直せないとき（クローンと入れ替える）、どうしても戻せないとき（写しを残して、次の保存・次の起動で使う）
 /// - 保存の途中で App が終わったとき：次の起動で聞く三つの答え、聞かなくてよいもの、別の Sakura Note が保存しているもの、
-///   「名前を付けて保存」で別のファイルに上書きしていたとき
+///   「名前を付けて保存」で別のファイルに上書きしていたとき、「あとで決める」のあとで保存し直したとき、同じファイルの写しが二つあるとき
 /// - クローンできないディスク、写しを取らないファイル、記録を付けられないとき
 ///
 /// 起動のときに出る確認の窓口そのものは界面测试（HangFixUITests）で確かめる
@@ -25,8 +25,9 @@ final class SaveProtectionTests: XCTestCase {
     private var savedChoose: ((URL) -> URL?)!
     private var savedLimit = 0
     private var savedDays = 0.0
-    /// 起動のときに聞かれたファイル
-    private var asked: [String] = []
+    /// 起動のときに聞かれたもの
+    private var items: [SaveProtection.Interrupted] = []
+    private var asked: [String] { items.map(\.url.lastPathComponent) }
 
     /// 元の中身（60,000 バイト）と、保存する中身（160,000 バイト）
     private let old = String(repeating: "old line.\n", count: 6000)
@@ -50,7 +51,7 @@ final class SaveProtectionTests: XCTestCase {
             XCTFail("戻す場所を聞いた：\(url.path)")
             return nil
         }
-        asked = []
+        items = []
     }
 
     override func tearDown() {
@@ -71,7 +72,7 @@ final class SaveProtectionTests: XCTestCase {
     /// 起動のときの確認に、いつもこう答える
     private func answer(_ answer: SaveProtection.Answer) {
         SaveProtection.ask = { [unowned self] in
-            asked.append($0.url.lastPathComponent)
+            items.append($0)
             return answer
         }
     }
@@ -329,13 +330,59 @@ final class SaveProtectionTests: XCTestCase {
         SaveProtection.offerToRestore()
         XCTAssertEqual(asked, ["killed.txt", "killed.txt"], "次の起動でもまた聞く")
         XCTAssertEqual(text(url)?.count, 30_000)
-        // 聞かれたあとに、途中までのファイルを開いて保存しても、元の中身は残っている
+        // 聞かれたあとに、途中までのファイルを開いて保存しても、元の中身は残っている。そのあとは、保存し直したと分かる聞き方をする
         try save(try openAndEdit(url), to: url)
         XCTAssertEqual(copies, 1)
+        SaveProtection.offerToRestore()
         answer(.keepCurrent)
         SaveProtection.offerToRestore()
-        XCTAssertEqual(asked.count, 3)
+        XCTAssertEqual(items.map(\.isChangedSince), [false, false, true, true])
         XCTAssertTrue(text(url) == new)
+        XCTAssertEqual(copies, 0)
+    }
+
+    /// 聞く窓口：return キー（初めのボタン）は、途中で止まったままなら戻す、そのあとで変わっていれば今のファイルのまま。Esc はどちらも「あとで決める」
+    func testQuestion() throws {
+        let url = try file("killed.txt", old)
+        try interrupt(url)
+        SaveProtection.offerToRestore()
+        try save(try openAndEdit(url), to: url)
+        SaveProtection.offerToRestore()
+        let (first, firstAnswers) = SaveProtection.question(items[0]), (second, secondAnswers) = SaveProtection.question(items[1])
+        XCTAssertEqual(firstAnswers, [.restore, .later, .keepCurrent])
+        XCTAssertEqual(secondAnswers, [.keepCurrent, .later, .restore])
+        for (alert, answers) in [(first, firstAnswers), (second, secondAnswers)] {
+            XCTAssertEqual(alert.buttons.map(\.title), answers.map(\.title))
+            XCTAssertEqual(alert.buttons.map(\.keyEquivalent), ["\r", "\u{1b}", ""])
+            XCTAssertTrue(alert.messageText.contains("「killed.txt」"), alert.messageText)
+            XCTAssertTrue(alert.informativeText.contains(workDir.lastPathComponent), alert.informativeText)
+        }
+        XCTAssertTrue(second.informativeText.hasPrefix("ファイルは、そのあとで変更されています。戻すと、今の内容はなくなります。"), second.informativeText)
+    }
+
+    /// 「あとで決める」のあと、途中までのファイルを開いて保存して、それも途中で終わった：新しいほうから聞く。どちらも戻せば、元の中身になる
+    func testTwoCopiesOfTheSameFile() throws {
+        let url = try file("twice.txt", old)
+        try interrupt(url)
+        SaveProtection.offerToRestore()
+        try interrupt(url) { truncate($0.path, 10_000) }
+        XCTAssertEqual(copies, 2)
+        items = []
+        answer(.restore)
+        SaveProtection.offerToRestore()
+        XCTAssertEqual(asked, ["twice.txt", "twice.txt"])
+        XCTAssertGreaterThan(items[0].date, items[1].date)
+        XCTAssertEqual(items.map(\.isChangedSince), [false, false])
+        try assertRestored(url)
+        XCTAssertEqual(copies, 0)
+        // 先の答えで同じ中身になったものは、聞かずに消す
+        try interrupt(url)
+        try Data(old.utf8).write(to: url)
+        try interrupt(url)
+        items = []
+        SaveProtection.offerToRestore()
+        XCTAssertEqual(asked, ["twice.txt"])
+        XCTAssertTrue(text(url) == old)
         XCTAssertEqual(copies, 0)
     }
 

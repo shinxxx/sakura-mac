@@ -633,7 +633,7 @@ NS_SWIFT_NAME(EditorTypeSettingImportResult)
 
 /*!
 	核心库的启动和结束、名字的查询。
-	App 启动时调用一次 +startup，结束时调用 +prepareForExitSavingSettings:（单元测试用 +shutdownSavingSettings:）。
+	App 启动时调用一次 +startup，结束时调用 +prepareForExitSavingSettings:（单元测试也一样）。
 */
 //! DIFF差分表示の結果（sakura::core::Document::DiffResult）
 typedef NS_ENUM(NSInteger, ECDiffResult) {

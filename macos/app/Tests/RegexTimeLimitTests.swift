@@ -267,6 +267,7 @@ final class RegexTimeLimitTests: XCTestCase {
             _ = view.document.syntaxColors(line: 0)
             if Date().timeIntervalSince(start) >= 0.04 { break }
         }
+        view.searchState.markOn = true
         view.setCaret(pos(1, 3))
         for _ in 0..<15 {	// 合計 1.2 秒以上
             view.insertText("a", replacementRange: NSRange(location: NSNotFound, length: 0))

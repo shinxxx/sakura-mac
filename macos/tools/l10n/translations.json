@@ -523,6 +523,14 @@
     "en": "The file may be only partially written.\n\nWhere: %@\nBefore the save: %@\nCurrent file: %@",
     "zh": "文件可能只写了一部分。\n\n位置：%@\n开始保存之前：%@\n现在的文件：%@"
   },
+  "「%@」の、保存が途中で止まる前の内容が残してあります。その内容に戻しますか?": {
+    "en": "The contents of \"%@\" from before a save was interrupted have been kept. Do you want to restore them?",
+    "zh": "“%@”在保存中途停止之前的内容还留着。要恢复到那时的内容吗？"
+  },
+  "ファイルは、そのあとで変更されています。戻すと、今の内容はなくなります。\n\n場所：%@\n保存が途中で止まる前：%@\n今のファイル：%@": {
+    "en": "The file has been changed since then. Restoring will discard its current contents.\n\nWhere: %@\nBefore the interrupted save: %@\nCurrent file: %@",
+    "zh": "文件在那之后有过改动。恢复的话，现在的内容就没有了。\n\n位置：%@\n保存中途停止之前：%@\n现在的文件：%@"
+  },
   "保存を始める前に戻す": {
     "en": "Restore Previous Contents",
     "zh": "恢复到保存之前"
