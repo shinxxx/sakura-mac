@@ -263,7 +263,7 @@ final class HangFixTests: XCTestCase {
         XCTAssertTrue(menu.performKeyEquivalent(with: try key("\u{F708}", 96, .function)))
         XCTAssertEqual(target.count, 2, "F5 は動く")
 
-        XCTAssertTrue(MainMenuBuilder.build() is MainMenu)
+        XCTAssertTrue(MainMenuBuilder.build(installingAppMenus: false) is MainMenu)
         EditorTextView.registerInputDefaults()
         XCTAssertTrue(UserDefaults.standard.bool(forKey: "NSDisabledDictationMenuItem"), "「音声入力を開始…」は足させない")
     }
