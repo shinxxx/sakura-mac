@@ -215,6 +215,28 @@ final class EditorLayoutTests: XCTestCase {
         }
     }
 
+    /// 长度特别大的范围（Int.max 等）也不闪退（原来加法溢出），答案和问到文末一样。未确定的文字在的时候也一样
+    func testFirstRectWithAHugeLength() {
+        load("0123456789ABCDEFGHIJKL\r\nあいう\n")
+        for marked in [false, true] {
+            if marked {
+                view.setCaret(EditorPosition(line: 1, column: 1))
+                view.setMarkedText("へんかん", selectedRange: NSRange(location: 4, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+                XCTAssertTrue(view.hasMarkedText())
+            }
+            let end = document.textLength + (marked ? 4 : 0)
+            for location in [0, 3, 12, 24, 26, end] {
+                var expected = NSRange(), actual = NSRange()
+                let toEnd = view.firstRect(forCharacterRange: NSRange(location: location, length: end - location), actualRange: &expected)
+                for length in [Int.max, Int.max - 1, Int.max - location] {
+                    let rect = view.firstRect(forCharacterRange: NSRange(location: location, length: length), actualRange: &actual)
+                    XCTAssertEqual(actual, expected, "location \(location) length \(length) marked \(marked)")
+                    XCTAssertEqual(rect, toEnd, "location \(location) length \(length) marked \(marked)")
+                }
+            }
+        }
+    }
+
     /// 很长的一行：问很长的范围也只问两三次排版位置（原来是范围里每个字问一次，一行 200 万字时卡 1.6 秒）
     func testFirstRectOnVeryLongLineAsksLayoutOnlyAFewTimes() {
         let line = String(repeating: "abcdefghi ", count: 20_000)	// 20 万字的一行

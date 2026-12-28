@@ -5461,7 +5461,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 终点：同一行里能到的最远的位置
         var endLocation = location
         var endX = start.x
-        let limit = min(location + max(0, range.length), virtualLength)
+        // 位置＋长度超出 Int 的范围（长度是 Int.max 等）当成到文末（卡死测试：原来在这里闪退）
+        let sum = location.addingReportingOverflow(max(0, range.length))
+        let limit = sum.overflow ? virtualLength : min(sum.partialValue, virtualLength)
         if location < limit && !hasMarkedText() && !Self.firstRectStepsEveryCharacterForTesting {
             // 卡死测试后的修正：同一行里的字是连着的，终点直接算，不一个字一个字问排版。
             // 系统的输入法界面（光标旁边的输入法标记）会问很长的范围，一行 200 万字时原来每问一次 0.3 秒、连问 5 次
