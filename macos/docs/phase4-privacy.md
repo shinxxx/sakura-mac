@@ -27,7 +27,7 @@ App Store 要求 App 里有隐私清单（放进 App 的 `Contents/Resources/`�
 
 - App 不连网：没有 URLSession、Network 框架、socket（测试确认）。`com.apple.security.network.client` 只是 WebKit 显示帮助时需要（第 49 步），帮助里的网页链接用浏览器打开。
 - 没有统计、崩溃报告、广告等第三方 SDK；没有帐号。
-- 打开的文件、设置都只在 Mac 上。
+- 打开的文件、设置都只在 Mac 上。保存时临时留的一份原来的内容（1.0.2，[phase3-file-safety.md](phase3-file-safety.md)）也只在 App 自己的文件夹里，保存完就删。
 
 设置方法：App Store Connect →「App」→ 这个 App →「App 隐私」→「开始」→「你或你的第三方合作伙伴是否从此 App 中收集数据？」选「否，我们不从此 App 中收集数据」→ 存储 →「发布」。
 还要填「隐私政策网址」（App Store 的所有 App 必须有）：第 53 步做商店资料时一起准备。

@@ -102,6 +102,8 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
     private var groups: [String: NSBox] = [:]
     /// 数值框 → 旁边的上下按钮（原版 UDS_AUTOBUDDY 的 Spin）
     private var steppers: [String: NSStepper] = [:]
+    /// 入力できる文字数（UTF-16）の上限（1.0.2）
+    private var textLimits: [String: Int] = [:]
     private var stepperBuddies: [ObjectIdentifier: String] = [:]
     /// Mac 版不能用的控件（一直变灰）
     private var unavailable: Set<String> = []
@@ -668,8 +670,17 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
 
     func controlTextDidChange(_ notification: Notification) {
         guard let field = notification.object as? NSTextField, let id = field.identifier?.rawValue else { return }
+        if textLimits[id] != nil, (field.currentEditor() as? NSTextView)?.hasMarkedText() != true {
+            let limited = text(id)
+            if limited != field.stringValue { field.stringValue = limited }
+        }
         if let stepper = steppers[id] { stepper.integerValue = stepperValue(id) }
         onChange?(id)
+    }
+
+    /// 入力できる文字数（UTF-16）の上限（原版 EditCtl_LimitText。1.0.2）
+    func setTextLimit(_ id: String, _ limit: Int) {
+        textLimits[id] = limit
     }
 
     private func isRadio(_ button: NSButton) -> Bool {
@@ -734,7 +745,10 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
 
     /// GetDlgItemText
     func text(_ id: String) -> String {
-        (controls[id] as? NSTextField)?.stringValue ?? ""
+        let text = (controls[id] as? NSTextField)?.stringValue ?? ""
+        guard let limit = textLimits[id], text.utf16.count > limit else { return text }
+        let string = text as NSString
+        return string.substring(to: string.rangeOfComposedCharacterSequence(at: limit).location)	// 字の途中では切らない
     }
 
     /// SetDlgItemText

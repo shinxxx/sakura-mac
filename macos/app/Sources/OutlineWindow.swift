@@ -702,7 +702,8 @@ struct WidestText {
     }
 
     private static func measure(_ text: String) -> CGFloat {
-        ceil((text as NSString).size(withAttributes: [.font: PropPage.font]).width)
+        if let marked = EditorTextView.markingMissingCharacters(text, font: PropPage.font) { return ceil(marked.size().width) }
+        return ceil((text as NSString).size(withAttributes: [.font: PropPage.font]).width)
     }
 
     private static func estimate(_ text: String) -> CGFloat {
@@ -718,7 +719,10 @@ struct WidestText {
                 switch c {
                 case 0xDC00...0xDFFF: advances[c] = 0
                 case 0xD800...0xDBFF: advances[c] = Float(PropPage.font.pointSize * 1.3)
-                default: advances[c] = Float((String(utf16CodeUnits: [buffer[i]], count: 1) as NSString).size(withAttributes: [.font: PropPage.font]).width)
+                default:
+                    let character = String(utf16CodeUnits: [buffer[i]], count: 1)
+                    let marked = EditorTextView.markingMissingCharacters(character, font: PropPage.font)
+                    advances[c] = Float((marked?.size() ?? (character as NSString).size(withAttributes: [.font: PropPage.font])).width)
                 }
             }
             total += advances[c]
@@ -1232,7 +1236,12 @@ extension EditorTextView {
               let path = Ini.type(document.typeIndex).string("szOutlineRuleFilename") else {
             return document.analyzeOutline(type)
         }
-        return BookmarkStore.settingFiles.withAccess(path: path) { document.analyzeOutline(type) }
+        let result = BookmarkStore.settingFiles.withAccess(path: path) { document.analyzeOutline(type) }
+        if result.timedOut {	// 1.0.2（卡死测试）
+            sendStatusMessage(L10n.tr("ルールファイルの正規表現に時間がかかりすぎるため、アウトライン解析を途中でやめました",
+                                      comment: "アウトライン解析（Mac 版）"))
+        }
+        return result
     }
 
     /// アウトラインからのジャンプ（原版 MYWM_SETCARETPOS、PM_SETCARETPOS_KEEPSELECT）：
@@ -1276,9 +1285,17 @@ extension EditorTextView {
 /// 一つの項目の文字。色を指定したとき（ドッキング）は、選んだ項目を反転した色で描く（原版 SyncColor の NM_CUSTOMDRAW）
 final class OutlineCell: NSTableCellView {
     private let color: NSColor?
+    /// どのフォントにもない字があるときの文字（1.0.2）。文字の色は自分で付ける（textColor は効かない）
+    private let marked: NSMutableAttributedString?
 
     init(text: String, color: NSColor?) {
         self.color = color
+        marked = EditorTextView.markingMissingCharacters(text, font: PropPage.font)
+        if let marked {
+            let style = NSMutableParagraphStyle()
+            style.lineBreakMode = .byClipping	// label.lineBreakMode も効かない
+            marked.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: marked.length))
+        }
         super.init(frame: .zero)
         let label = NSTextField(labelWithString: text)
         label.font = PropPage.font
@@ -1304,8 +1321,16 @@ final class OutlineCell: NSTableCellView {
     }
 
     private func updateColor() {
+        let emphasized = backgroundStyle == .emphasized
+        if let marked {
+            let foreground = color.map { emphasized ? OutlineRowView.inverted($0) : $0 }
+                ?? (emphasized ? .alternateSelectedControlTextColor : .labelColor)
+            marked.addAttribute(.foregroundColor, value: foreground, range: NSRange(location: 0, length: marked.length))
+            textField?.attributedStringValue = marked
+            return
+        }
         guard let color else { return }
-        textField?.textColor = backgroundStyle == .emphasized ? OutlineRowView.inverted(color) : color
+        textField?.textColor = emphasized ? OutlineRowView.inverted(color) : color
     }
 }
 

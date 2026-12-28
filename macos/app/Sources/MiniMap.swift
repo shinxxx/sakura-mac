@@ -317,6 +317,7 @@ final class MiniMapView: NSView {
             return
         }
         let lineCount = renderer.displayLineCount
+        renderer.document.beginColoring()
         var rows = Set(drawnStaleRows)
         var changed = 0
         if let candidates {
@@ -440,6 +441,7 @@ final class MiniMapView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         HiddenTabImages.viewWasDrawn(in: window)
+        renderer.document.beginColoring()
         let s = scale
         context.saveGState()
         if MiniMapSettings.quality == 3 {

@@ -21,10 +21,12 @@
 #include <cerrno>
 #include <csignal>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <dirent.h>
@@ -384,10 +386,23 @@ BOOL UnmapViewOfFile(LPCVOID lpBaseAddress)
 // ---------------------------------------------------------------------------
 namespace {
 
-//! 查找的结果（FindFirstFileW 返回的句柄指向它）。一开始就读完文件夹，按 NTFS 的顺序排好
+/*!
+	查找的结果（FindFirstFileW 返回的句柄指向它）。一开始读完文件夹里的名字，按 NTFS 的顺序排好；
+	属性、大小（stat）到返回那一个的时候才看（1.0.2：几万个文件的文件夹、很慢的磁盘，Grep 在找的途中也能取消。以前一开始就全部看完）
+*/
 struct FindHandle {
-	std::vector<WIN32_FIND_DATAW> items;
+	struct Item {
+		std::u16string name;
+		std::string utf8;		//!< readdir 返回的名字
+		bool isFolder = false;	//!< readdir 说是文件夹（链接不算）
+	};
+	std::string folder;			//!< 文件夹的路径（UTF-8）
+	bool enumerating = false;	//!< 模式里有 '*'、'?'
+	std::vector<Item> items;
 	size_t next = 0;
+	std::vector<std::pair<dev_t, ino_t>> chain;	//!< 有指向文件夹的链接时才算（FolderChain）
+
+	bool Next(WIN32_FIND_DATAW& data);
 };
 
 //! NTFS 的目录的顺序：大写以后按 UTF-16 的值比较
@@ -454,6 +469,30 @@ std::vector<std::pair<dev_t, ino_t>> FolderChain(const std::string& folder)
 	return chain;
 }
 
+//! 下一个（没有时返回 false）
+bool FindHandle::Next(WIN32_FIND_DATAW& data)
+{
+	while (next < items.size()) {
+		const Item& item = items[next++];
+		std::string path = folder;
+		if (path.back() != '/') path += '/';
+		path += item.utf8;
+		struct stat st {};
+		if (::stat(path.c_str(), &st) != 0 && ::lstat(path.c_str(), &st) != 0) continue;	// 链接到的东西不在时用链接本身
+		if (enumerating) {
+			if (S_ISFIFO(st.st_mode) || S_ISSOCK(st.st_mode) || S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode)) continue;
+			struct stat link {};
+			if (S_ISDIR(st.st_mode) && !item.isFolder && ::lstat(path.c_str(), &link) == 0 && S_ISLNK(link.st_mode)) {
+				if (chain.empty()) chain = FolderChain(folder);
+				if (std::find(chain.begin(), chain.end(), std::pair(st.st_dev, st.st_ino)) != chain.end()) continue;
+			}
+		}
+		data = MakeFindData(item.name, st);
+		return true;
+	}
+	return false;
+}
+
 } // namespace
 
 HANDLE FindFirstFileW(const WCHAR* lpFileName, LPWIN32_FIND_DATAW lpFindFileData)
@@ -469,42 +508,25 @@ HANDLE FindFirstFileW(const WCHAR* lpFileName, LPWIN32_FIND_DATAW lpFindFileData
 	DIR* dir = ::opendir(folderUtf8.c_str());
 	if (!dir) { SetLastError(errno == ENOENT || errno == ENOTDIR ? ERROR_PATH_NOT_FOUND : ErrnoToWin32(errno)); return INVALID_HANDLE_VALUE; }
 	auto handle = std::make_unique<FindHandle>();
-	std::vector<WIN32_FIND_DATAW> dots;
+	std::vector<FindHandle::Item> dots;
 	const std::u16string composedSpec = ComposeFileName(spec);
-	const bool enumerating = spec.find_first_of(u"*?") != std::u16string_view::npos;
-	std::vector<std::pair<dev_t, ino_t>> chain;	// 有指向文件夹的链接时才算
+	handle->folder = folderUtf8;
+	handle->enumerating = spec.find_first_of(u"*?") != std::u16string_view::npos;
 	while (const dirent* e = ::readdir(dir)) {
-		const std::u16string name = sakura::u16::from_utf8(e->d_name);
+		std::u16string name = sakura::u16::from_utf8(e->d_name);
 		if (!FindPatternMatch(ComposeFileName(name), composedSpec)) continue;
-		std::string path = folderUtf8;
-		if (path.back() != '/') path += '/';
-		path += e->d_name;
-		struct stat st {};
-		if (::stat(path.c_str(), &st) != 0 && ::lstat(path.c_str(), &st) != 0) continue;	// 链接到的东西不在时用链接本身
-		if (enumerating) {
-			if (S_ISFIFO(st.st_mode) || S_ISSOCK(st.st_mode) || S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode)) continue;
-			struct stat link {};
-			if (S_ISDIR(st.st_mode) && e->d_type != DT_DIR && ::lstat(path.c_str(), &link) == 0 && S_ISLNK(link.st_mode)) {
-				if (chain.empty()) chain = FolderChain(folderUtf8);
-				if (std::find(chain.begin(), chain.end(), std::pair(st.st_dev, st.st_ino)) != chain.end()) continue;
-			}
-		}
 		auto& list = (name == u"." || name == u"..") ? dots : handle->items;
-		list.push_back(MakeFindData(name, st));
+		list.push_back({ std::move(name), e->d_name, e->d_type == DT_DIR });
 	}
 	::closedir(dir);
-	std::sort(handle->items.begin(), handle->items.end(), [](const WIN32_FIND_DATAW& a, const WIN32_FIND_DATAW& b) {
-		if (NtfsLess(a.cFileName, b.cFileName)) return true;
-		if (NtfsLess(b.cFileName, a.cFileName)) return false;
-		return std::u16string_view(a.cFileName) < std::u16string_view(b.cFileName);	// 区分大小写的文件系统上大写相同的名字
+	std::sort(handle->items.begin(), handle->items.end(), [](const FindHandle::Item& a, const FindHandle::Item& b) {
+		if (NtfsLess(a.name.c_str(), b.name.c_str())) return true;
+		if (NtfsLess(b.name.c_str(), a.name.c_str())) return false;
+		return a.name < b.name;	// 区分大小写的文件系统上大写相同的名字
 	});
-	std::sort(dots.begin(), dots.end(), [](const WIN32_FIND_DATAW& a, const WIN32_FIND_DATAW& b) {
-		return std::u16string_view(a.cFileName).size() < std::u16string_view(b.cFileName).size();
-	});
-	handle->items.insert(handle->items.begin(), dots.begin(), dots.end());
-	if (handle->items.empty()) { SetLastError(ERROR_FILE_NOT_FOUND); return INVALID_HANDLE_VALUE; }
-	*lpFindFileData = handle->items[0];
-	handle->next = 1;
+	std::sort(dots.begin(), dots.end(), [](const FindHandle::Item& a, const FindHandle::Item& b) { return a.name.size() < b.name.size(); });
+	handle->items.insert(handle->items.begin(), std::make_move_iterator(dots.begin()), std::make_move_iterator(dots.end()));
+	if (!handle->Next(*lpFindFileData)) { SetLastError(ERROR_FILE_NOT_FOUND); return INVALID_HANDLE_VALUE; }
 	SetLastError(NO_ERROR);
 	return handle.release();
 }
@@ -512,9 +534,7 @@ HANDLE FindFirstFileW(const WCHAR* lpFileName, LPWIN32_FIND_DATAW lpFindFileData
 BOOL FindNextFileW(HANDLE hFindFile, LPWIN32_FIND_DATAW lpFindFileData)
 {
 	if (!hFindFile || hFindFile == INVALID_HANDLE_VALUE || !lpFindFileData) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-	auto* h = static_cast<FindHandle*>(hFindFile);
-	if (h->next >= h->items.size()) { SetLastError(ERROR_NO_MORE_FILES); return FALSE; }
-	*lpFindFileData = h->items[h->next++];
+	if (!static_cast<FindHandle*>(hFindFile)->Next(*lpFindFileData)) { SetLastError(ERROR_NO_MORE_FILES); return FALSE; }
 	return TRUE;
 }
 

@@ -11,6 +11,7 @@
 */
 #include "StdAfx.h"
 #include "SakuraCoreImpl.h"
+#include "onig_time_limit.h"
 
 namespace sakura::core {
 
@@ -117,6 +118,8 @@ struct SearchMarkCache {
 	Text key;
 	SearchOptions options;
 	std::unique_ptr<PreparedPattern> prepared;
+	//! 1.0.2：この検索文字列の色付けに使ってよい時間。使い切ったら、検索文字列を変えるまで色を付けない
+	sakura_regex_budget time = RegexPaintBudget();
 };
 
 namespace {
@@ -168,6 +171,7 @@ static SearchStatus SearchNextLogic(CDocLineMgr& lines, const CSearchStringPatte
 	const CLogicInt nLineNumOld = nLineNum;
 	const CLogicInt nIdxOld = nIdx;
 
+	const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
 	CSearchAgent agent(&lines);
 	if (agent.SearchWord(CLogicPoint(nIdx, nLineNum), SEARCH_FORWARD, pMatch, pattern)) {
 		return SearchStatus::Found;
@@ -179,8 +183,10 @@ static SearchStatus SearchNextLogic(CDocLineMgr& lines, const CSearchStringPatte
 			return (0 < nLineNumOld || 0 < nIdxOld) ? SearchStatus::Wrapped : SearchStatus::Found;
 		}
 	}
-	return SearchStatus::NotFound;
+	return limit.IsTimedOut() ? SearchStatus::TimedOut : SearchStatus::NotFound;
 }
+
+static bool IsFound(SearchStatus status) { return status == SearchStatus::Found || status == SearchStatus::Wrapped; }
 
 //! 見つかった範囲を選択して、カーソルを先頭へ（原版 SetSelectArea、MoveCursor(sRangeA.GetFrom())）
 static SearchView SelectMatch(const CDocLineMgr& lines, const CLogicRange& match)
@@ -204,7 +210,7 @@ SearchResult Document::SearchNext(const Text& key, const SearchOptions& options,
 	}
 	CLogicRange match;
 	r.status = SearchNextLogic(d.lines, prepared.pattern, view, searchAll, false, &match);
-	if (r.status == SearchStatus::Found || r.status == SearchStatus::Wrapped) {
+	if (IsFound(r.status)) {
 		r.view = SelectMatch(d.lines, match);
 	}
 	return r;
@@ -250,6 +256,7 @@ SearchResult Document::SearchPrev(const Text& key, const SearchOptions& options,
 			}
 		}
 	}
+	const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
 	CSearchAgent agent(&d.lines);
 	CLogicRange match;
 	if (bStart && !bSkipFirst && agent.SearchWord(CLogicPoint(nIdx, nLineNum), SEARCH_BACKWARD, &match, prepared.pattern)) {
@@ -262,7 +269,9 @@ SearchResult Document::SearchPrev(const Text& key, const SearchOptions& options,
 			r.status = bStart ? SearchStatus::Wrapped : SearchStatus::Found;
 		}
 	}
-	if (r.status != SearchStatus::NotFound) {
+	// 前検索は行の頭から順に探して最後の一致を選ぶので、時間切れなら見つかっていても正しい一致とは限らない
+	if (limit.IsTimedOut()) r.status = SearchStatus::TimedOut;
+	if (IsFound(r.status)) {
 		r.view = SelectMatch(d.lines, match);
 	}
 	return r;
@@ -328,18 +337,20 @@ ReplaceResult Document::ReplaceNext(const Text& key, const Text& replacement, co
 	/* 次を検索 */
 	CLogicRange match;
 	r.status = SearchNextLogic(d.lines, prepared.pattern, start, options.searchAll, false, &match);
-	if (r.status == SearchStatus::NotFound) return r;
+	if (!IsFound(r.status)) return r;
 	r.view = SelectMatch(d.lines, match);
 
 	BeginEdit();
 	CLogicRange sel = match;						// 置換する範囲（選択範囲）
-	CLogicPoint ptCaret = match.GetFrom();
+	if (bPaste || !bRegularExp) sel = d.WholeEol(sel);
+	CLogicPoint ptCaret = sel.GetFrom();
 	CLogicPoint ptTmp(CLogicInt(0), CLogicInt(0));	// 選択始点挿入のときの、挿入後に進める量
 	if (bPaste || !bRegularExp) {
 		if (target == ReplaceTarget::InsertBefore) {
 			ptTmp = CLogicPoint(sel.GetTo().GetX2() - sel.GetFrom().GetX2(), sel.GetTo().GetY2() - sel.GetFrom().GetY2());
 			sel.SetTo(sel.GetFrom());
 		} else if (target == ReplaceTarget::InsertAfter) {
+			sel.SetTo(ToLogic(d.NormalizePosition(sel.GetTo())));	// 改行の後ろは次の行の行頭
 			ptCaret = sel.GetTo();
 			sel.SetFrom(sel.GetTo());
 		}
@@ -365,6 +376,7 @@ ReplaceResult Document::ReplaceNext(const Text& key, const Text& replacement, co
 		const Text rep2 = RegexReplacementFor(replacement, target);
 		const int nFlag = options.search.matchCase ? CBregexp::optCaseSensitive : CBregexp::optNothing;
 		cRegexp.Compile(key.c_str(), rep2.c_str(), nFlag);
+		const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
 		if (cRegexp.Replace(pLine, nLen, nIdx)) {
 			const CLogicInt matchLen = cRegexp.GetMatchLen();
 			CLogicInt nIdxTo = nIdx + matchLen;		// 検索文字列の末尾
@@ -384,6 +396,10 @@ ReplaceResult Document::ReplaceNext(const Text& key, const Text& replacement, co
 			}
 			const Text replaced(cRegexp.GetString(), cRegexp.GetStringLen() - colDiff);
 			ptNew = d.ReplaceWithUndo(sel, replaced.data(), static_cast<int>(replaced.size()));
+		} else if (limit.IsTimedOut()) {
+			EndEdit();
+			r.status = SearchStatus::TimedOut;
+			return r;
 		} else {
 			bReplaced = false;
 		}
@@ -402,7 +418,7 @@ ReplaceResult Document::ReplaceNext(const Text& key, const Text& replacement, co
 	/* 次を検索 */
 	r.view = after;
 	r.next = SearchNextLogic(d.lines, prepared.pattern, after, options.searchAll, false, &match);
-	if (r.next != SearchStatus::NotFound) {
+	if (IsFound(r.next)) {
 		r.view = SelectMatch(d.lines, match);
 	}
 	return r;
@@ -435,6 +451,7 @@ std::int32_t g_bulkReplaceMinLines = kBulkReplaceMinLines;
 //! pt から後ろの一致を limit 個まで数える（置換はしない。進め方を決めるためだけ）
 int CountMatchesAhead(CDocLineMgr& lines, const CSearchStringPattern& pattern, CLogicPoint pt, int limit)
 {
+	const CRegexTimeLimit timeLimit;	// 1.0.2：時間がかかりすぎたら、そこまでの数で決める
 	CSearchAgent agent(&lines);
 	int n = 0;
 	while (n < limit) {
@@ -458,6 +475,12 @@ int CountMatchesAhead(CDocLineMgr& lines, const CSearchStringPattern& pattern, C
 }
 
 } // namespace
+
+void Document::SetRegexTimeLimitForTest(std::int32_t ms)
+{
+	static const std::uint64_t nDefault = sakura_regex_limit_ns;
+	sakura_regex_limit_ns = 0 < ms ? static_cast<std::uint64_t>(ms) * 1000 * 1000 : nDefault;
+}
 
 void Document::SetReplaceAllPathForTest(ReplaceAllPath path) { g_replaceAllPath = path; }
 void Document::SetBulkReplaceMinLinesForTest(std::int32_t lines) { g_bulkReplaceMinLines = lines; }
@@ -680,7 +703,12 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	BeginEdit();
 	CLogicRange cSelectLogic;
 	SearchView cur{ ptStart, std::nullopt };
-	bool bFound = SearchNextLogic(d.lines, prepared.pattern, cur, false, true, &cSelectLogic) != SearchStatus::NotFound;
+	const auto findNext = [&] {
+		const SearchStatus status = SearchNextLogic(d.lines, prepared.pattern, cur, false, true, &cSelectLogic);
+		if (status == SearchStatus::TimedOut) r.timedOut = true;	// 1.0.2：それまでに置換した分は残してやめる
+		return IsFound(status);
+	};
+	bool bFound = findNext();
 
 	int lineCnt = 0;				// 置換前の行数
 	int linDif = 0;					// 置換後の行調整
@@ -688,6 +716,7 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	int linOldLen = 0;				// 検査後の行の長さ
 	CLogicPoint ptOld(CLogicInt(0), CLogicInt(-1));
 	std::optional<CLogicPoint> ptPrevEnd;	// 前回の置換の後ろ（長さ０の一致の無限置換を止めるため）
+	bool bPrevEmpty = false;				// 前回の一致は長さ０
 
 	// 性能第 9 步：置換が多いときは、行のデータだけ書き換えて、最後に全体のレイアウトを 1 回作り直す
 	// （原版 bFastMode：選択範囲・貼り付けでなく、50 個置換したら切り替える。ここでは「全体のレイアウト 1 回より
@@ -731,10 +760,21 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		}
 		const CLogicRange found = cSelectLogic;
 		// 文書の末尾で長さ０の一致を置換した直後に、また同じ位置で一致したら止める（原版は止まらない）
-		if (found.GetFrom() == found.GetTo() && ptPrevEnd && *ptPrevEnd == found.GetFrom()
-			&& d.NormalizePosition(found.GetFrom()) == EndPosition()) {
-			break;
+		const bool bEmpty = found.GetFrom() == found.GetTo();
+		if (bEmpty && ptPrevEnd && *ptPrevEnd == found.GetFrom()) {
+			if (d.NormalizePosition(found.GetFrom()) == EndPosition()) break;
+			if (bPaste && bPrevEmpty) {
+				// 1.0.2（卡死测试）：「$」等を貼り付けで置換すると、貼り付けた後ろがまた一致して終わらなかった（原版も止まらない）。1 文字進めて探す
+				const Position pos = FromLogic(found.GetFrom());
+				cur = SearchView{ pos, Range{ pos, pos } };
+				ptPrevEnd.reset();
+				bFound = findNext();
+				continue;
+			}
 		}
+		bPrevEmpty = bEmpty;
+
+		if (bPaste || !bRegularExp) cSelectLogic = d.WholeEol(cSelectLogic);
 
 		/* 検索後の位置を確認 */
 		if (bSelectedArea) {
@@ -756,6 +796,7 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 				ptTmpLogic = CLogicPoint(cSelectLogic.GetTo().x - cSelectLogic.GetFrom().x, cSelectLogic.GetTo().y - cSelectLogic.GetFrom().y);
 				cSelectLogic.SetTo(cSelectLogic.GetFrom());
 			} else if (target == ReplaceTarget::InsertAfter) {
+				cSelectLogic.SetTo(ToLogic(d.NormalizePosition(cSelectLogic.GetTo())));	// 改行の後ろは次の行の行頭
 				ptCaret = cSelectLogic.GetTo();
 				cSelectLogic.SetFrom(cSelectLogic.GetTo());
 			}
@@ -800,7 +841,13 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 					}
 				}
 			}
-			if (const int nReplace = cRegexp.Replace(pLine, nLen, nIdx)) {
+			const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
+			const int nReplace = cRegexp.Replace(pLine, nLen, nIdx);
+			if (limit.IsTimedOut()) {
+				r.timedOut = true;
+				break;
+			}
+			if (nReplace) {
 				r.count += nReplace;
 				CLogicInt exTail(0);	// 置換せずに残す部分の長さ
 				if (!bConsecutiveAll) {
@@ -865,8 +912,7 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		CLogicPoint ptNext = ptNew;
 		ptPrevEnd = ptNew;
 		cur = SearchView{ FromLogic(ptNext), std::nullopt };
-		bFound = d.lines.GetLine(ptNext.GetY2()) != nullptr
-			&& SearchNextLogic(d.lines, prepared.pattern, cur, false, true, &cSelectLogic) != SearchStatus::NotFound;
+		bFound = d.lines.GetLine(ptNext.GetY2()) != nullptr && findNext();
 	}
 	// 性能第 9 步：レイアウトを通さずに置き換えていたら、ここで全体のレイアウトを作り直す
 	g_lastReplaceAllFastCount = d.bulkReplaceCount;
@@ -875,9 +921,10 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	EndEdit();
 
 	/* カーソル・選択範囲復元 */
-	if (r.canceled && r.count == 0) {
+	const bool bStopped = r.canceled || r.timedOut;
+	if (bStopped && r.count == 0) {
 		r.view = view;	// 何も置換しないうちにキャンセル：キャレット・選択はそのまま
-	} else if (!bSelectedArea || r.canceled) {	// キャンセルされたときも（原版）
+	} else if (!bSelectedArea || bStopped) {	// キャンセルされたときも（原版）
 		// 最後に置換した文字列の右へ
 		r.view = SearchView{ d.NormalizePosition(ptLastLogic), std::nullopt };
 	} else {
@@ -953,11 +1000,46 @@ struct LayoutView {
 		caretL = pt;
 	}
 
+	//! そのレイアウト行の改行の始まりの桁より右（改行の中・後ろ）か。右なら始まりの桁を pnEolX に
+	bool IsPastEolStart(const CLayoutPoint& pt, const CLayout* pcLayout, CLayoutInt* pnEolX)
+	{
+		if (!pcLayout || pcLayout->GetLayoutEol().IsNone()) return false;
+		*pnEolX = LineIndexToColumn(L(), pcLayout, CLogicInt(pcLayout->GetLengthWithoutEOL()));
+		return *pnEolX < pt.x;
+	}
+
+	/*!
+		普通の検索・貼り付け（正規表現の置換でない）の一致が CRLF の片方だけなら、改行全体にする（Impl::WholeEol と同じ。1.0.2、卡死测试）。
+		片方だけのときは行末より右と見なして、置き換えずに空白で埋めて挿入するので、同じ改行が何度も見つかって終わらなかった
+	*/
+	void SnapToWholeEol(CLayoutRange* pRange)
+	{
+		CLayoutInt nEolX;
+		const CLayout* pcLayout = L().SearchLineByLayoutY(pRange->GetFrom().GetY2());
+		if (IsPastEolStart(pRange->GetFrom(), pcLayout, &nEolX)) pRange->SetFromX(nEolX);
+		pcLayout = L().SearchLineByLayoutY(pRange->GetTo().GetY2());
+		if (IsPastEolStart(pRange->GetTo(), pcLayout, &nEolX)) {
+			pRange->SetTo(ToLayout(CLogicPoint(pcLayout->GetDocLineRef()->GetLengthWithEOL(), pcLayout->GetLogicLineNo())));
+		}
+	}
+
+	/*!
+		選択終点挿入で挿入する位置：一致の後ろ。改行の後ろは次の行の行頭（1.0.2、卡死测试：前は行末より右と見なして
+		改行の前に空白で埋めて挿入したので、同じ改行が何度も見つかって終わらなかった）
+	*/
+	CLayoutPoint AfterMatch()
+	{
+		CLayoutInt nEolX;
+		const CLayoutPoint pt = sel.GetTo();
+		return IsPastEolStart(pt, L().SearchLineByLayoutY(pt.GetY2()), &nEolX) ? CLayoutPoint(CLayoutInt(0), pt.GetY2() + 1) : pt;
+	}
+
 	/*!
 		Command_SEARCH_NEXT（選択状態のロックなし・レイアウト単位）。
 		@param bReplaceAll すべて置換の実行中（先頭から再検索しない）
+		@param bWholeEol 普通の検索・貼り付け：一致が CRLF の片方なら改行全体にする（SnapToWholeEol）
 	*/
-	SearchStatus SearchNext(bool bReplaceAll, bool searchAll)
+	SearchStatus SearchNext(bool bReplaceAll, bool searchAll, bool bWholeEol)
 	{
 		bool b0Match = false;
 		bool bDisableSelect = false;
@@ -980,8 +1062,14 @@ struct LayoutView {
 				++nIdx;
 			}
 		}
+		// 1.0.2（卡死测试）：改行の後ろからなら、CRLF の残りの \n は探さない（レイアウト行の長さは改行を 1 文字と数えるので、
+		// 改行の後ろが CRLF の途中になる。通り過ぎた改行がまた見つかって、置換が終わらなかった）
+		if (bWholeEol && pcLayout && !pcLayout->GetLayoutEol().IsNone() && pcLayout->GetLengthWithoutEOL() < nIdx) {
+			nIdx = std::max(nIdx, pcLayout->GetLengthWithoutEOL() + CLogicInt(pcLayout->GetLayoutEol().GetLen()));
+		}
 		const CLayoutInt nLineNumOld = nLineNum;
 		const CLogicInt nIdxOld = nIdx;
+		const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
 		CLayoutRange sRangeA;
 		bool bFound = L().SearchWord(nLineNum, nIdx, SEARCH_FORWARD, &sRangeA, pattern) != 0;
 		bool bWrapped = false;
@@ -991,6 +1079,7 @@ struct LayoutView {
 			bWrapped = bFound && (0 < nLineNumOld || 0 < nIdxOld);
 		}
 		if (bFound) {
+			if (bWholeEol) SnapToWholeEol(&sRangeA);
 			sel = sRangeA;
 			selValid = true;
 			MoveCursor(sRangeA.GetFrom());
@@ -999,7 +1088,7 @@ struct LayoutView {
 		if (bDisableSelect) {
 			caretP = ToLogicPt(caretL);	// 2011.12.21 ロジックカーソル位置の修正
 		}
-		return SearchStatus::NotFound;
+		return limit.IsTimedOut() ? SearchStatus::TimedOut : SearchStatus::NotFound;
 	}
 
 	//! ReplaceData_CEditView（bFastMode でない）：範囲を置き換えて、キャレットを挿入した文字列の後ろへ
@@ -1227,7 +1316,10 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 	v.selValid = false;	// DisableSelectArea
 
 	BeginEdit();
-	v.SearchNext(true, false);
+	const auto findNext = [&] {
+		if (v.SearchNext(true, false, nPaste || !bRegularExp) == SearchStatus::TimedOut) r.timedOut = true;	// 1.0.2：それまでに置換した分は残してやめる
+	};
+	findNext();
 
 	CLayoutPoint ptOld(CLayoutInt(0), CLayoutInt(-1));	// 検索後の選択範囲(xはいつもLogic。yは矩形はLayout,通常はLogic)
 	int lineCnt = 0;		// 置換前の行数
@@ -1235,13 +1327,22 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 	int colDif = 0;			// 置換後の桁調整
 	CLogicPoint boxRight;	// 矩形選択の現在の行の右端
 	int linOldLen = 0;		// 検査後の行の長さ
-	std::optional<CLogicPoint> ptPrevEnd;	// 前回の置換の後ろ（文書の末尾での長さ０の一致の無限置換を止めるため）
+	std::optional<CLogicPoint> ptPrevEnd;	// 前回の置換の後ろ（長さ０の一致の無限置換を止めるため）
+	bool bPrevEmpty = false;				// 前回の一致は長さ０
 	while (v.selValid) {
 		// 文書の末尾で長さ０の一致を置換した直後に、また同じ位置で一致したら止める（原版は止まらない）
-		if (v.sel.GetFrom() == v.sel.GetTo() && ptPrevEnd && *ptPrevEnd == v.caretP
-			&& d.NormalizePosition(v.caretP) == EndPosition()) {
-			break;
+		const bool bEmpty = v.sel.GetFrom() == v.sel.GetTo();
+		if (bEmpty && ptPrevEnd && *ptPrevEnd == v.caretP) {
+			if (d.NormalizePosition(v.caretP) == EndPosition()) break;
+			if (nPaste && bPrevEmpty) {
+				// 1.0.2（卡死测试）：「$」等を貼り付けで置換すると、貼り付けた後ろがまた一致して終わらなかった（原版も止まらない）。
+				// 長さ０の選択からの検索は 1 文字進めて探す
+				ptPrevEnd.reset();
+				findNext();
+				continue;
+			}
 		}
+		bPrevEmpty = bEmpty;
 		if (options.progress && !options.progress(r.count, static_cast<std::int32_t>(v.sel.GetFrom().y),
 												  static_cast<std::int32_t>(rLayoutMgr.GetLineCount()))) {
 			r.canceled = true;
@@ -1293,7 +1394,7 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 					// 次の検索開始位置へシフト
 					v.selValid = false;
 					v.caretL = CLayoutPoint(sRangeA.GetFrom().x, ptNewFrom.y + CLayoutInt(firstLeft < sRangeA.GetFrom().x ? 0 : 1));
-					v.SearchNext(true, false);
+					findNext();
 					continue;
 				}
 			} else {
@@ -1321,7 +1422,7 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 				ptTmp.y = v.sel.GetTo().y - v.sel.GetFrom().y;
 				v.selValid = false;	// GetSelect().Clear(-1)
 			} else if (target == ReplaceTarget::InsertAfter) {
-				v.MoveCursor(v.sel.GetTo());
+				v.MoveCursor(v.AfterMatch());
 				v.selValid = false;
 			}
 		}
@@ -1376,7 +1477,13 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 					}
 				}
 			}
-			if (const int nReplace = cRegexp.Replace(pLine, nLen, nIdx)) {
+			const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
+			const int nReplace = cRegexp.Replace(pLine, nLen, nIdx);
+			if (limit.IsTimedOut()) {
+				r.timedOut = true;
+				break;
+			}
+			if (nReplace) {
 				r.count += nReplace;
 				CLogicInt exTail(0);	// 置換せずに残す部分の長さ
 				if (!bConsecutiveAll) {
@@ -1447,14 +1554,15 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 
 		/* 次を検索 */
 		ptPrevEnd = v.caretP;
-		v.SearchNext(true, false);
+		findNext();
 	}
 	EndEdit();
 
 	/* テキスト選択解除 */
 	v.selValid = false;
 	/* カーソル・選択範囲復元 */
-	if (!bSelectedArea || r.canceled) {
+	const bool bStopped = r.canceled || r.timedOut;
+	if (!bSelectedArea || bStopped) {
 		// 最後に置換した文字列の右へ
 		v.MoveCursor(ptLast);
 	} else {
@@ -1475,7 +1583,7 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 		v.MoveCursor(sRangeA.GetTo());
 	}
 	r.view = v.Result();
-	r.view.box = bBeginBoxSelect && v.selValid && bSelectedArea && !r.canceled;
+	r.view.box = bBeginBoxSelect && v.selValid && bSelectedArea && !bStopped;
 	return r;
 }
 
@@ -1516,8 +1624,8 @@ ReplaceLayoutResult Document::ReplaceNextLayout(const Text& key, const Text& rep
 	v.selValid = false;	// DisableSelectArea
 
 	r.searchedFrom = FromLogic(v.ToLogicPt(v.caretL));
-	r.status = v.SearchNext(false, options.searchAll);
-	if (r.status == SearchStatus::NotFound) {
+	r.status = v.SearchNext(false, options.searchAll, nPaste || !bRegularExp);
+	if (!IsFound(r.status)) {
 		r.view = v.Result();
 		return r;
 	}
@@ -1529,7 +1637,7 @@ ReplaceLayoutResult Document::ReplaceNextLayout(const Text& key, const Text& rep
 			ptTmp = CLayoutPoint(v.sel.GetTo().x - v.sel.GetFrom().x, v.sel.GetTo().y - v.sel.GetFrom().y);
 			v.selValid = false;
 		} else if (target == ReplaceTarget::InsertAfter) {
-			v.MoveCursor(v.sel.GetTo());
+			v.MoveCursor(v.AfterMatch());
 			v.selValid = false;
 		}
 	}
@@ -1573,6 +1681,7 @@ ReplaceLayoutResult Document::ReplaceNextLayout(const Text& key, const Text& rep
 		const Text rep2 = RegexReplacementFor(replacement, target);
 		const int nFlag = options.search.matchCase ? CBregexp::optCaseSensitive : CBregexp::optNothing;
 		cRegexp.Compile(key.c_str(), rep2.c_str(), nFlag);
+		const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
 		if (cRegexp.Replace(pLine, nLen, nIdx)) {
 			const CLogicInt matchLen = cRegexp.GetMatchLen();
 			CLogicInt nIdxTo = nIdx + matchLen;
@@ -1591,6 +1700,11 @@ ReplaceLayoutResult Document::ReplaceNextLayout(const Text& key, const Text& rep
 			}
 			const Text replaced(cRegexp.GetString(), cRegexp.GetStringLen() - colDiff);
 			v.InsText(replaced, false);
+		} else if (limit.IsTimedOut()) {
+			EndEdit();
+			r.status = SearchStatus::TimedOut;
+			r.view = v.Result();
+			return r;
 		} else {
 			bReplaced = false;
 		}
@@ -1606,7 +1720,7 @@ ReplaceLayoutResult Document::ReplaceNextLayout(const Text& key, const Text& rep
 
 	/* 次を検索 */
 	r.searchedAgainFrom = FromLogic(v.ToLogicPt(v.caretL));
-	r.next = v.SearchNext(false, options.searchAll);
+	r.next = v.SearchNext(false, options.searchAll, nPaste || !bRegularExp);
 	r.view = v.Result();
 	return r;
 }
@@ -1811,6 +1925,23 @@ std::vector<SyntaxColorRun> Document::SyntaxColors(std::int32_t line, std::int32
 	return result;
 }
 
+void Document::Impl::RestartColorTime(const sakura_regex_budget& time)
+{
+	if (regexKeyword) regexKeyword->RestartTime(time);
+	if (searchMarkCache && !searchMarkCache->time.timed_out) searchMarkCache->time = time;
+}
+
+void Document::BeginColoring()
+{
+	m_impl->RestartColorTime(RegexPaintBudget());
+}
+
+bool Document::HasSlowRegexKeyword() const
+{
+	const auto& d = *m_impl;
+	return d.regexKeyword && d.regexKeyword->HasTimedOutKeyword();
+}
+
 std::vector<SearchMark> Document::SearchMarks(std::int32_t line, const Text& key, const SearchOptions& options)
 {
 	auto& d = *m_impl;
@@ -1833,8 +1964,9 @@ std::vector<SearchMark> Document::SearchMarks(std::int32_t line, const Text& key
 		cache->options = options;
 		cache->prepared = std::make_unique<PreparedPattern>(key, options);
 	}
-	if (!cache->prepared->ok) return result;
+	if (!cache->prepared->ok || cache->time.timed_out) return result;
 
+	const CRegexTimeScope timeScope(cache->time);	// 1.0.2（卡死测试）：画面を描くたびに探すので、時間のかかる式は色を付けるのをやめる
 	const CLineMatchFinder finder(cache->prepared->pattern, cache->prepared->pattern.GetRegexp());
 	const WCHAR* pLine = pDocLine->GetPtr();
 	const int nLen = pDocLine->GetLengthWithEOL();

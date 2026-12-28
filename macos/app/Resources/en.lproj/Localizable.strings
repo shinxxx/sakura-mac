@@ -2,6 +2,8 @@
 
 /* STR_PROPTYPKEYHELP_DIC */
 "    辞書ファイル" = "   Dict Filename";
+/* 正規表現の検索（Mac 版） */
+" (時間がかかりすぎるため、途中でやめました)" = " (stopped because it was taking too long)";
 /* STR_EDITVWISRCH_NOMATCH */
 " (見つかりません)" = " (No Matches)";
 /* STR_CARET_WITHBOM */
@@ -38,6 +40,8 @@
 "%d行をマージしました。" = "%d line was successfully merged.";
 /* STR_SAVEAGENT_OTHER_APP */
 "'%@'\nファイルを保存できません。\nパスが存在しないか、他のアプリケーションで使用されている可能性があります。" = "'%@'\nCould not save the file.\nPath may not be correct, or the file is in use by another application.";
+/* 正規表現の検索（Mac 版） */
+"(a+)+ のように繰り返しを重ねた正規表現は、行の中身によってはとても時間がかかります。検索文字列を見直してください。" = "Regular expressions with a repetition inside a repetition, such as (a+)+, can take a very long time on some lines. Please check the search text.";
 /* STR_PROPCOMBK_DUSTBOX */
 "(ゴミ箱)" = "(Recycle Folder)";
 /* STR_DLGTAGJMP2 */
@@ -150,6 +154,8 @@
 "「%@」に強調キーワードのファイル（.kwd）も書き出すには、このフォルダーへのアクセスを許可してください。" = "To also export the keyword files (.kwd) to \"%@\", please allow access to this folder.";
 /* タグジャンプのフォルダーの許可 */
 "「%@」の tags ファイルを読むには、このフォルダー（またはその上のフォルダー）へのアクセスを許可してください。" = "To read the tags file of \"%@\", please allow access to this folder (or a folder above it).";
+/* 保存が途中で止まったとき（Mac 版） */
+"「%@」の、保存が途中で止まる前の内容が残してあります。その内容に戻しますか?" = "The contents of \"%@\" from before a save was interrupted have been kept. Do you want to restore them?";
 /* STR_PROPCOMKEYWORD_SETDEL */
 "「%@」のセットを削除します。\nよろしいですか？\n削除しようとするセットは、以下のファイルタイプに割り当てられています。\n削除したセットは無効になります。\n\n%@" = "Delete the set [%@]\nOK?\nThe set to be deleted is assigned to the file types below.\nThe deleted set will become invalid.\n\n%@";
 /* DIFF のフォルダーの許可 */
@@ -170,6 +176,8 @@
 "『共通設定』が有りません。\n" = "Not include [Common Settings]\n";
 /* STR_CAPTION_ACTIVE_KEYMACRO */
 "【キーマクロの記録中】" = "[REC Key macro]";
+/* 保存が途中で止まったとき（Mac 版） */
+"あとで決める" = "Decide Later";
 /* MB_YESNO */
 "いいえ" = "No";
 /* バージョン情報（Mac 版） */
@@ -362,8 +370,16 @@
 "ビルド" = "Build";
 /* F_FILE_TOPMENU */
 "ファイル" = "File";
+/* 保存が途中で止まったとき（Mac 版） */
+"ファイルには途中までしか書かれていない可能性があります。\n\n場所：%@\n保存を始める前：%@\n今のファイル：%@" = "The file may be only partially written.\n\nWhere: %@\nBefore the save: %@\nCurrent file: %@";
+/* 保存できなかったとき（Mac 版） */
+"ファイルには途中までしか書かれていない可能性があります。保存を始める前の内容は残してあり、次に起動したときに戻せます。" = "The file may be only partially written. Its contents from before the save have been kept, and you can restore them the next time you open Sakura Note.";
 /* 共通設定 > ファイル：排他制御を隠した组框の題（Mac 版） */
 "ファイルの監視" = "File Monitoring";
+/* 保存が途中で止まったとき（Mac 版） */
+"ファイルは、そのあとで変更されています。戻すと、今の内容はなくなります。\n\n場所：%@\n保存が途中で止まる前：%@\n今のファイル：%@" = "The file has been changed since then. Restoring will discard its current contents.\n\nWhere: %@\nBefore the interrupted save: %@\nCurrent file: %@";
+/* 保存できなかったとき（Mac 版） */
+"ファイルは、保存を始める前の内容に戻しました。" = "The file has been put back to its contents from before the save.";
 /* STR_IMPEXP_OK_EXPORT */
 "ファイルをエクスポートしました。\n\n" = "Exported to the file\n\n";
 /* 性能第 5 步：大きなファイルを保存するときの進捗 */
@@ -382,6 +398,8 @@
 "ファイル名が指定されていません．" = "File name is not defined.";
 /* F_SHOWFUNCKEY_ON */
 "ファンクションキーを表示" = "Show Function Keys";
+/* バックアップ（Mac 版） */
+"フォルダーのパスが長すぎます。もっと浅い場所のフォルダーを選んでください。" = "The path of the folder is too long. Please choose a folder with a shorter path.";
 /* コマンドラインの Grep（標準エラー出力） */
 "フォルダーを読む許可がないので、Grep をしないで終わりました。" = "Sakura Note does not have permission to read the folder, so it quit without running Grep.";
 /* STR_DLGFNCLST_MENU_FLOATING */
@@ -408,6 +426,8 @@
 "マウス中ボタン" = "Middle Button";
 /* STR_ERR_MACRO1 */
 "マクロ %d (%@) の実行に失敗しました。" = "Macro %d (%@) failed to execute.";
+/* マクロの入れ子の上限（Mac 版） */
+"マクロの中から実行したマクロの入れ子が深すぎるため、マクロの実行をやめました。\nマクロが自分自身を実行していないか確認してください。\n\n%@" = "The macro was stopped because macros were run from within macros too many levels deep.\nPlease check that the macro does not run itself.\n\n%@";
 /* STR_ERR_CWSH09 */
 "マクロの実行を中断しました。" = "Aborted execute macro.";
 /* STR_ERR_MACROERR1 */
@@ -436,6 +456,8 @@
 "ライセンス情報" = "Licenses";
 /* バージョン情報（Mac 版） */
 "ライセンス情報…" = "Licenses…";
+/* アウトライン解析（Mac 版） */
+"ルールファイルの正規表現に時間がかかりすぎるため、アウトライン解析を途中でやめました" = "Outline analysis was stopped because a regular expression in the rule file was taking too long";
 /* 性能第 5 步：大きなファイルを開く・折り返しを変えるときの進捗 */
 "レイアウト情報を作成しています…" = "Building layout…";
 /* STR_CODECHECKER_LOSESOME_ROAD */
@@ -474,12 +496,18 @@
 "中央左" = "Center left";
 /* MB_ABORTRETRYIGNORE */
 "中止" = "Abort";
+/* 保存が途中で止まったとき（Mac 版） */
+"今のファイルのままにする" = "Keep Current File";
+/* 保存が途中で止まったとき（Mac 版） */
+"保存を始める前に戻す" = "Restore Previous Contents";
 /* STR_ERR_DLGMACRO15 */
 "保存ファイル名が指定されていません．" = "Filename for saving not set.";
 /* STR_CODECHECKER_CONFORM_LOSESOME */
 "保存処理を続行しますか？" = "Do you want to continue saving?";
 /* STR_DLGTAGJMP_LIST6 */
 "備考" = "Notes";
+/* 保存が途中で止まったとき（Mac 版） */
+"元のファイルに書き込めません。保存を始める前の内容を書く場所を選んでください。" = "The original file can't be written to. Choose where to write the contents from before the save.";
 /* STR_KEYHELP_RMENU_TOP */
 "先頭に表示" = "Show Top";
 /* IDD_FIND */
@@ -512,6 +540,8 @@
 "初期設定に戻して再起動" = "Restore Defaults and Restart";
 /* 続けて起動に失敗したとき（Mac 版） */
 "初期設定に戻して起動" = "Open with Default Settings";
+/* 保存が途中で止まったとき（Mac 版） */
+"前回、「%@」の保存が途中で止まりました。保存を始める前の内容に戻しますか?" = "Saving \"%@\" was interrupted last time. Do you want to restore the contents from before the save?";
 /* STR_BOOKMARK_NEXT_NOT_FOUND */
 "前方(↓) にブックマークが見つかりません。" = "Forward (↓) bookmark wasn't found.";
 /* STR_MODLINE_NEXT_NOT_FOUND */
@@ -542,6 +572,8 @@
 "右端で折り返す" = "Wrap at right side of window";
 /* STR_PROPTYPEREGEX_ALREADY */
 "同じキーワードで登録済みです。" = "The same keyword is already registered.";
+/* プロファイルマネージャ（Mac 版） */
+"名前が長すぎます。もっと短い名前にしてください。" = "The name is too long. Please use a shorter name.";
 /* メインメニュー：子菜单の名前（Mac 版） */
 "名前の変更" = "Rename";
 /* F_EXECEXTMACRO */
@@ -614,6 +646,8 @@
 "挿入" = "INS";
 /* STR_ERR_DLGMACRO03 */
 "挿入すべき文字コードが指定されていません．" = "End of line auto-insert char code hasn't been defined.";
+/* 開けなかったとき（Mac 版） */
+"改行のない部分が長すぎます（1 行は 512 MB まで）。" = "A line in the file is too long (up to 512 MB per line).";
 /* 保存ダイアログ */
 "改行コード:" = "CR Code:";
 /* STR_CODECHECKER_EOL_UNIFY */
@@ -652,6 +686,8 @@
 "既定のフォントに戻す" = "Restore Default Font";
 /* 共通設定 > ウィンドウ > 言語 */
 "日本語" = "English";
+/* 正規表現キーワード（Mac 版） */
+"時間がかかりすぎる正規表現キーワードがあるので、その色付けをやめました" = "Coloring of a regular expression keyword was turned off because it was taking too long";
 /* STR_DLGWINSZ_NORMAL */
 "普通" = "Normal";
 /* STR_DLGFNCLST_TIP_UPDATE */
@@ -702,6 +738,8 @@
 "検索するフォルダーを選んでください" = "Please select search folder.";
 /* ヘルプ窗口：検索 */
 "検索する語を入力してください:" = "Type in the word(s) to search for:";
+/* 正規表現の検索（Mac 版） */
+"検索に時間がかかりすぎるため、途中でやめました。" = "The search was stopped because it was taking too long.";
 /* IDD_FIND */
 "検索ダイアログを自動的に閉じる(L)" = "Automatically close the search dialog";
 /* STR_DLGFIND1 */

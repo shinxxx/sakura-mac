@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <iterator>
 #include <map>
@@ -27,8 +28,10 @@
 #include <string>
 #include <tuple>
 #include <string_view>
+#include <thread>
 #include <type_traits>
 #include <vector>
+#include <pthread.h>
 
 namespace core = sakura::core;
 
@@ -45,6 +48,8 @@ static_assert(static_cast<NSInteger>(ECMigemoStatusNoDictionary) == static_cast<
 static_assert(static_cast<NSInteger>(ECResultInvalidArgument) == static_cast<NSInteger>(core::Result::InvalidArgument));
 static_assert(static_cast<NSInteger>(ECResultNotFound) == static_cast<NSInteger>(core::Result::NotFound));
 static_assert(static_cast<NSInteger>(ECResultNotSupported) == static_cast<NSInteger>(core::Result::NotSupported));
+static_assert(static_cast<NSInteger>(ECResultLineTooLong) == static_cast<NSInteger>(core::Result::LineTooLong));
+static_assert(static_cast<NSInteger>(ECSearchStatusTimedOut) == static_cast<NSInteger>(core::SearchStatus::TimedOut));
 static_assert(ECEolCRLF == static_cast<NSInteger>(core::Eol::CRLF) && ECEolLF == static_cast<NSInteger>(core::Eol::LF));
 static_assert(ECEolCR == static_cast<NSInteger>(core::Eol::CR) && ECEolNEL == static_cast<NSInteger>(core::Eol::NEL));
 static_assert(ECEolLineSeparator == static_cast<NSInteger>(core::Eol::LineSeparator));
@@ -303,6 +308,8 @@ bool EmulatesMSGothic(const char16_t* faceName)
 	return faceName && std::u16string_view(faceName).starts_with(u"Sarasa-Mono-");
 }
 
+void CountMissingCharacters(CTLineRef line, CFStringRef string);
+
 //! TypographicWidth の回数（EditorCore.measuredTextCount）
 std::atomic<NSInteger> g_measuredTextCount{ 0 };
 
@@ -325,6 +332,7 @@ double TypographicWidth(const char16_t* faceName, std::int32_t size, const char1
 	CFAttributedStringRef attributed = CFAttributedStringCreate(nullptr, string, attributes);
 	CTLineRef line = CTLineCreateWithAttributedString(attributed);
 	const double width = CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr);
+	CountMissingCharacters(line, string);
 	CFRelease(line);
 	CFRelease(attributed);
 	CFRelease(attributes);
@@ -333,26 +341,42 @@ double TypographicWidth(const char16_t* faceName, std::int32_t size, const char1
 	return width;
 }
 
-//! 使えるフォント（隠しフォント・App が登録したものも）のどれかにある、補助平面の字（使う側が CFRelease）
-CFCharacterSetRef CopySupplementaryCharactersOfAllFonts()
+/*!
+	Core Text が使うフォントのファイル：使えるフォントの一覧（隠しフォント・App が登録したものも）と、一覧に出ない macOS のフォント。
+	楔形文字・ヒエログリフ・ジャワ文字などの Noto Sans は、代わりのフォントとしてだけ使われ、一覧に出ない（macOS 27 で約 160 個）
+*/
+NSArray<NSURL *>* FontURLs()
 {
-	CFArrayRef urls = CTFontManagerCopyAvailableFontURLs();
-	const std::size_t count = urls ? static_cast<std::size_t>(CFArrayGetCount(urls)) : 0;
+	NSArray<NSURL *>* listed = CFBridgingRelease(CTFontManagerCopyAvailableFontURLs()) ?: @[];
+	NSMutableSet<NSString *>* paths = [NSMutableSet setWithCapacity:listed.count];
+	for (NSURL* url in listed) [paths addObject:url.URLByStandardizingPath.path ?: @""];
+	NSMutableArray<NSURL *>* urls = [listed mutableCopy];
+	NSURL* system = [NSURL fileURLWithPath:@"/System/Library/Fonts" isDirectory:YES];
+	for (NSURL* url in [NSFileManager.defaultManager enumeratorAtURL:system includingPropertiesForKeys:nil options:0 errorHandler:nil]) {
+		if ([@[ @"ttf", @"ttc", @"otf", @"otc" ] containsObject:url.pathExtension.lowercaseString]
+			&& ![paths containsObject:url.URLByStandardizingPath.path ?: @""]) [urls addObject:url];
+	}
+	return urls;
+}
+
+//! どれかのフォントにある字（使う側が CFRelease）
+CFCharacterSetRef CopyCharactersOfAllFonts()
+{
+	NSArray<NSURL *>* urls = FontURLs();
+	const std::size_t count = urls.count;
 	std::vector<CFMutableCharacterSetRef> sets(count, nullptr);
 	CFMutableCharacterSetRef* const found = sets.data();
 	dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(std::size_t i) {
-		CFArrayRef descriptors = CTFontManagerCreateFontDescriptorsFromURL(static_cast<CFURLRef>(CFArrayGetValueAtIndex(urls, static_cast<CFIndex>(i))));
+		CFArrayRef descriptors = CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)urls[i]);
 		if (!descriptors) return;
 		for (CFIndex n = 0; n < CFArrayGetCount(descriptors); ++n) {
 			const auto descriptor = static_cast<CTFontDescriptorRef>(CFArrayGetValueAtIndex(descriptors, n));
+			NSString* name = CFBridgingRelease(CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute));
+			if ([name hasSuffix:@"LastResort"]) continue;	// 全部の字の枠を持つ
 			const auto characters = static_cast<CFCharacterSetRef>(CTFontDescriptorCopyAttribute(descriptor, kCTFontCharacterSetAttribute));
 			if (!characters) continue;
-			bool supplementary = false;
-			for (CFIndex plane = 1; plane <= 16 && !supplementary; ++plane) supplementary = CFCharacterSetHasMemberInPlane(characters, plane);
-			if (supplementary) {
-				if (!found[i]) found[i] = CFCharacterSetCreateMutable(nullptr);
-				CFCharacterSetUnion(found[i], characters);
-			}
+			if (!found[i]) found[i] = CFCharacterSetCreateMutable(nullptr);
+			CFCharacterSetUnion(found[i], characters);
 			CFRelease(characters);
 		}
 		CFRelease(descriptors);
@@ -363,25 +387,31 @@ CFCharacterSetRef CopySupplementaryCharactersOfAllFonts()
 		CFCharacterSetUnion(all, characters);
 		CFRelease(characters);
 	}
-	if (urls) CFRelease(urls);
 	return all;
 }
 
 /*!
-	割り当てのない補助平面の字が、どのフォントにもないか。
-	新しい Unicode の字を持つフォントを入れていることもあるので、フォントの字を実際に調べて決める。
-	調べるのに 0.4 秒ほどかかるので、そういう字がいくつも出てきてから（少ないうちは false：1 字ずつ測る）
+	どのフォントにもない字の判定（割り当てのない補助平面の字、珍しい漢字、私用領域の字など）。
+	新しい Unicode の字や珍しい漢字を持つフォントを入れていることもあるので、フォントの字を実際に調べて決める。
+	全部のフォントの字の表を作るのに 0.6〜1 秒かかるので、そういう字がいくつも出てきてから（Found）別のスレッドで作る。
+	できるまではいままでどおり 1 字ずつ Core Text に任せ（Contains は false）、それも増えてきたら表ができるのを待つ
 */
-class UnassignedCharacters {
+class MissingCharacters {
 public:
-	bool AreInNoFont(UTF32Char c)
+	//! Core Text が LastResort で組んだ字が count 個あった
+	void Found(int count)
 	{
-		std::lock_guard lock(m_mutex);
+		if (count > 0 && !m_ready) m_found.fetch_add(count, std::memory_order_relaxed);
+	}
+	bool HasFoundMany() const { return kOneByOne <= m_found.load(std::memory_order_relaxed); }
+	//! 表がある（もう数えなくてよい）
+	bool IsReady() const { return m_ready; }
+
+	bool Contains(UTF32Char c)
+	{
+		if (!HasFoundMany()) return false;
+		std::unique_lock lock(m_mutex);
 		if (!m_observing) {
-			if (m_asked < kMeasuredOneByOne) {
-				++m_asked;
-				return false;
-			}
 			// フォントを入れた・外した（ユーザー・システムの分は分散通知、この App だけの分は App の中の通知）
 			m_observing = true;
 			for (CFNotificationCenterRef center : { CFNotificationCenterGetLocalCenter(), CFNotificationCenterGetDistributedCenter() }) {
@@ -389,27 +419,112 @@ public:
 												CFNotificationSuspensionBehaviorDeliverImmediately);
 			}
 		}
-		if (m_fontsChanged.exchange(false)) {	// 調べている間に変わったら、次にまた調べ直す
-			if (m_characters) CFRelease(m_characters);
-			m_characters = CopySupplementaryCharactersOfAllFonts();
+		if (m_fontsChanged.exchange(false)) {
+			m_ready = false;
+			m_foundBefore = m_found;
+			++m_generation;
+			if (!m_building) {
+				m_building = true;
+				std::thread([this] { Build(); }).detach();
+			}
+		}
+		if (!m_ready) {
+			if (m_found - m_foundBefore < kWhileBuilding) return false;
+			m_built.wait(lock, [this] { return m_ready.load(); });
 		}
 		return !CFCharacterSetIsLongCharacterMember(m_characters, c);
 	}
 
 private:
+	//! 表を作る（別のスレッド）。調べている間に変わって（m_generation）いたら調べ直す
+	void Build()
+	{
+		pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0);
+		for (int generation = 0;;) {
+			{
+				std::lock_guard lock(m_mutex);
+				generation = m_generation;
+			}
+			CFCharacterSetRef characters = nullptr;
+			@autoreleasepool { characters = CopyCharactersOfAllFonts(); }
+			std::lock_guard lock(m_mutex);
+			std::swap(m_characters, characters);
+			if (characters) CFRelease(characters);
+			if (generation == m_generation) {
+				m_building = false;
+				m_ready = true;
+				break;
+			}
+		}
+		m_built.notify_all();
+	}
+
 	//! 印だけ付ける：フォントの関数の中（m_mutex を持っているスレッド）から知らせが来ることがあるし、調べ終わるまでメインスレッドを待たせない
 	static void FontsChanged(CFNotificationCenterRef, void* observer, CFNotificationName, const void*, CFDictionaryRef)
 	{
-		static_cast<UnassignedCharacters*>(observer)->m_fontsChanged = true;
+		static_cast<MissingCharacters*>(observer)->m_fontsChanged = true;
 	}
 
-	static constexpr int kMeasuredOneByOne = 16;
+	static constexpr int kOneByOne = 16;		//!< 表を作り始めるまでに 1 字ずつ調べる数
+	static constexpr int kWhileBuilding = 32;	//!< 作っている間に 1 字ずつ調べる数（これを超えたら待つ）
 	std::mutex m_mutex;
-	int m_asked = 0;
+	std::condition_variable m_built;
+	std::atomic<int> m_found{ 0 };				//!< LastResort で組まれた字の数（表ができるまで）
+	int m_foundBefore = 0;						//!< 表を作り始めたときの m_found
 	bool m_observing = false;
 	std::atomic<bool> m_fontsChanged{ true };	//!< m_characters を調べ直す（まだ調べていないときも）
+	int m_generation = 0;
+	bool m_building = false;
+	std::atomic<bool> m_ready{ false };
 	CFCharacterSetRef m_characters = nullptr;
 };
+
+//! App が終わるときに表を作っていることもあるので、解放しない
+MissingCharacters& Missing()
+{
+	static MissingCharacters& missing = *new MissingCharacters;
+	return missing;
+}
+
+/*!
+	Core Text が LastResort で組んだ字を数える。string は行の文字。
+	対にならないサロゲートは数えない（App は初めから LastResort を指して組む、幅も 1 回しか測らないので、遅くない）
+*/
+void CountMissingCharacters(CTLineRef line, CFStringRef string)
+{
+	if (Missing().IsReady()) return;
+	CFArrayRef runs = CTLineGetGlyphRuns(line);
+	int count = 0;
+	for (CFIndex i = 0; i < CFArrayGetCount(runs); ++i) {
+		const auto run = static_cast<CTRunRef>(CFArrayGetValueAtIndex(runs, i));
+		const auto font = static_cast<CTFontRef>(CFDictionaryGetValue(CTRunGetAttributes(run), kCTFontAttributeName));
+		CFStringRef name = font ? CTFontCopyPostScriptName(font) : nullptr;
+		const bool lastResort = name && CFEqual(name, CFSTR("LastResort"));
+		if (name) CFRelease(name);
+		if (!lastResort) continue;
+		const CFRange range = CTRunGetStringRange(run);
+		for (CFIndex k = range.location; k < range.location + range.length; ++k) {
+			const UniChar c = CFStringGetCharacterAtIndex(string, k);
+			if (CFStringIsSurrogateLowCharacter(c)) continue;
+			if (CFStringIsSurrogateHighCharacter(c)
+				&& !(k + 1 < range.location + range.length && CFStringIsSurrogateLowCharacter(CFStringGetCharacterAtIndex(string, k + 1)))) continue;
+			++count;
+		}
+	}
+	Missing().Found(count);
+}
+
+/*!
+	どのフォントにもないことがある字か：漢字・ハングル・私用領域など、BMP の U+3400 以降と補助平面の字。
+	見えない字・結合する字（枠ではなく幅 0 になる）と、異体字セレクタなど（U+FA00〜FFFF、U+E0000〜E0FFF）は除く
+*/
+bool MayBeMissing(UTF32Char c)
+{
+	if (c < 0x3400 || (0xD800 <= c && c <= 0xDFFF) || (0xFA00 <= c && c <= 0xFFFF) || (0xE0000 <= c && c <= 0xE0FFF)) return false;
+	static const CFCharacterSetRef nonBase = CFCharacterSetGetPredefined(kCFCharacterSetNonBase);
+	static const CFCharacterSetRef control = CFCharacterSetGetPredefined(kCFCharacterSetControl);
+	return !CFCharacterSetIsLongCharacterMember(nonBase, c) && !CFCharacterSetIsLongCharacterMember(control, c);
+}
 
 //! このフォント自身に字形があるか
 bool HasGlyph(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length)
@@ -422,20 +537,22 @@ bool HasGlyph(const char16_t* faceName, std::int32_t size, const char16_t* text,
 }
 
 /*!
-	どのフォントにもない字か（Core Text は LastResort の枠で描く）。
-	対にならないサロゲート（文字コードで読めなかったバイト等）と、割り当てのない補助平面の字だけを調べる。ほかの字は false。
-	使っているフォント自身は毎回直接調べる：入れたばかりのフォントは、UnassignedCharacters への知らせがまだ来ていないことがある
+	どのフォントにもない字か（Core Text は LastResort の枠で描く）。対にならないサロゲート（文字コードで読めなかったバイト等）は true。
+	ほかの字は、そういう字が何度も出てきてから MissingCharacters で調べる（それまでは false）。
+	使っているフォント自身は毎回直接調べる：入れたばかりのフォントは、MissingCharacters への知らせがまだ来ていないことがある
 */
 bool IsInNoFont(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length)
 {
-	if (length == 1) return (text[0] & 0xF800) == 0xD800;
-	if (length != 2 || (text[0] & 0xFC00) != 0xD800 || (text[1] & 0xFC00) != 0xDC00) return false;
-	const UTF32Char c = 0x10000 + ((static_cast<UTF32Char>(text[0]) & 0x3FF) << 10) + (static_cast<UTF32Char>(text[1]) & 0x3FF);
-	if (0xE0000 <= c && c <= 0xE0FFF) return false;	// 異体字セレクタなど：割り当てがなくても見えない字（枠ではなく幅 0）
-	static const CFCharacterSetRef unassigned = CFCharacterSetGetPredefined(kCFCharacterSetIllegal);
-	if (!CFCharacterSetIsLongCharacterMember(unassigned, c) || HasGlyph(faceName, size, text, length)) return false;
-	static UnassignedCharacters characters;
-	return characters.AreInNoFont(c);
+	UTF32Char c;
+	if (length == 1) {
+		if ((text[0] & 0xF800) == 0xD800) return true;
+		c = text[0];
+	} else if (length == 2 && (text[0] & 0xFC00) == 0xD800 && (text[1] & 0xFC00) == 0xDC00) {
+		c = 0x10000 + ((static_cast<UTF32Char>(text[0]) & 0x3FF) << 10) + (static_cast<UTF32Char>(text[1]) & 0x3FF);
+	} else {
+		return false;
+	}
+	return Missing().HasFoundMany() && MayBeMissing(c) && !HasGlyph(faceName, size, text, length) && Missing().Contains(c);
 }
 
 //! どのフォントにもない字の幅（点）。LastResort の枠はどの字も同じ幅なので、フォントと大きさごとに 1 回だけ測る
@@ -493,6 +610,7 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 - (instancetype)initWithStatus:(core::SearchStatus)status next:(core::SearchStatus)next count:(std::int32_t)count
 						  view:(const core::SearchView&)view error:(const core::Text&)error;
 @property (readwrite) BOOL canceled;
+@property (readwrite) BOOL timedOut;
 @property (readwrite) ECReplaceLayoutView layoutView;
 @property (readwrite) ECPosition searchedFrom;
 @property (readwrite) ECPosition searchedAgainFrom;
@@ -982,6 +1100,16 @@ static NSInteger g_commonSettingsGeneration = 0;
 	core::Document::SetProgressIntervalForTest(static_cast<std::int32_t>(milliseconds));
 }
 
++ (void)setRegexTimeLimitForTesting:(NSInteger)milliseconds
+{
+	core::Document::SetRegexTimeLimitForTest(static_cast<std::int32_t>(milliseconds));
+}
+
++ (void)setMaxLineBytesForTesting:(NSInteger)bytes
+{
+	core::Document::SetMaxLineBytesForTest(bytes);
+}
+
 + (void)setSettingsChangeHandler:(nullable void (^)(void))handler
 {
 	g_settingsChangeHandler = [handler copy];
@@ -1328,6 +1456,11 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 	return static_cast<ECProfileNameResult>(core::CheckProfileName(ToText(name), ToTexts(names), skip));
 }
 
++ (BOOL)isProfileNameTooLong:(NSString *)name
+{
+	return core::IsProfileNameTooLong(ToText(name)) ? YES : NO;
+}
+
 + (ECProfileNameResult)renameProfile:(NSString *)oldName to:(NSString *)newName names:(NSArray<NSString *> *)names index:(NSInteger)index
 {
 	const auto i = FitsInt32(index) ? static_cast<std::int32_t>(index) : -1;
@@ -1337,6 +1470,21 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 + (void)useCoreTextMeasurement
 {
 	core::SetTextMeasureFunction(&MeasureWithCoreText);
+}
+
++ (BOOL)hasFoundMissingCharacters
+{
+	return Missing().HasFoundMany() ? YES : NO;
+}
+
++ (BOOL)isMissingCharacter:(uint32_t)character
+{
+	return Missing().HasFoundMany() && MayBeMissing(character) && Missing().Contains(character) ? YES : NO;
+}
+
++ (void)countMissingCharactersInLine:(CTLineRef)line string:(NSString *)string
+{
+	CountMissingCharacters(line, (__bridge CFStringRef)string);
 }
 
 + (void)setMessageBoxHandler:(nullable NSInteger (^)(NSString *, NSString *, NSUInteger))handler
@@ -1943,6 +2091,7 @@ static_assert(ECOutlineSortZtoA == static_cast<NSInteger>(core::OutlineSort::Zto
 - (NSInteger)sortColumn { return _result.sortColumn; }
 - (BOOL)sortDescending { return _result.sortDescending ? YES : NO; }
 - (BOOL)lineNumIsCRLF { return _result.lineNumIsCRLF ? YES : NO; }
+- (BOOL)timedOut { return _result.timedOut ? YES : NO; }
 
 - (void)sortTree:(ECOutlineSort)sort
 {
@@ -2854,6 +3003,7 @@ static NSInteger g_backgroundSaveAfterMs = 50;
 }
 
 - (NSString *)lastSearchError { return ToNSString(_doc->GetLastSearchError()); }
+- (BOOL)lastSearchTimedOut { return _doc->LastSearchTimedOut() ? YES : NO; }
 
 static ECSearchResult *MakeResult(const core::SearchResult& r)
 {
@@ -2864,6 +3014,7 @@ static ECSearchResult *MakeResult(const core::ReplaceResult& r)
 {
 	ECSearchResult *result = [[ECSearchResult alloc] initWithStatus:r.status next:r.next count:r.count view:r.view error:r.error];
 	result.canceled = r.canceled;
+	result.timedOut = r.timedOut;
 	return result;
 }
 
@@ -2956,6 +3107,7 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	view.caret = r.view.caretLogic;
 	ECSearchResult *result = [[ECSearchResult alloc] initWithStatus:r.status next:r.next count:r.count view:view error:r.error];
 	result.canceled = r.canceled;
+	result.timedOut = r.timedOut;
 	result.layoutView = FromCore(r.view);
 	result.searchedFrom = FromCore(r.searchedFrom);
 	result.searchedAgainFrom = FromCore(r.searchedAgainFrom);
@@ -3104,6 +3256,10 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 	for (const auto& run : runs) [r addObject:[[ECSyntaxColorRun alloc] initWithRun:run]];
 	return r;
 }
+
+- (void)beginColoring { _doc->BeginColoring(); }
+
+- (BOOL)hasSlowRegexKeyword { return _doc->HasSlowRegexKeyword() ? YES : NO; }
 
 // ----- 命令 -----
 
@@ -4232,6 +4388,7 @@ core::PrintSettingField ToCoreField(ECPrintSettingField f)
 // ----- 第 63 步：プロファイルの設定・履歴 -----
 
 static_assert(ECProfileNameResultRenameFailed == static_cast<NSInteger>(core::ProfileNameResult::RenameFailed));
+static_assert(ECProfileNameResultTooLong == static_cast<NSInteger>(core::ProfileNameResult::TooLong));
 static_assert(ECHistoryKindCurrentDir == static_cast<NSInteger>(core::HistoryKind::CurrentDir));
 
 @implementation ECProfileSettings

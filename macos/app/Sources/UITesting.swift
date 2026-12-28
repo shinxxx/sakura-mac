@@ -32,6 +32,12 @@ import EditorBridge
 ///   （等测试那边的启动处理做完再开始。启动的途中 App 就退出的话，XCUITest 会一直等）
 /// - `-SakuraUITestingCancelOpen YES`：读文件的途中取消（和上面的一起用）
 ///
+/// 1.0.2（保存的途中 App 结束，下次启动时恢复原来的内容。SaveProtection.swift）的测试另外用：
+/// - `-SakuraUITestingQuitWhileSaving YES`：保存时，文件写到一半（原来的大小的一半）App 就结束
+///
+/// 1.0.2（一行太长的文件打不开的说明）的测试另外用：
+/// - `-SakuraUITestingMaxLineBytes 字节数`：一行的上限（平时 512 MB）
+///
 /// 第 8 次全面测试（D5。连续启动失败时问要不要恢复默认设置）的测试另外用：
 /// - `-SakuraUITestingFailedStarts 次数`（和 `-SakuraUITestingHome` 一起用）：当作前面已经连续失败了这么多次。
 ///   没有这个参数时测试模式不数启动失败的次数（测试常常在启动途中就结束 App）
@@ -142,6 +148,15 @@ enum UITesting {
                 LongOperationProgress.onUpdate = { $0.cancel() }
             }
         }
+        if UserDefaults.standard.bool(forKey: "SakuraUITestingQuitWhileSaving") {
+            SaveProtection.afterCopying = { url in
+                let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? Int64 ?? 0
+                truncate(url.path, size / 2)
+                _exit(0)
+            }
+        }
+        let maxLineBytes = UserDefaults.standard.integer(forKey: "SakuraUITestingMaxLineBytes")
+        if maxLineBytes > 0 { EditorCore.setMaxLineBytesForTesting(maxLineBytes) }
         // 第 34 步：键位方案每次从默认（Mac 方案）开始（测试里切换过也不留到下一次）
         UserDefaults.standard.removeObject(forKey: KeyScheme.defaultsKey)
     }
@@ -261,9 +276,12 @@ enum UITesting {
     /// - `away`：全部の編集窓口を別のデスクトップへ移す
     /// - `terminate`：App を終了する（Dock の「終了」と同じ。キーを送ると App が手前に来て条件が変わる）
     /// - `close`：手前の編集窓口を閉じる（赤いボタンと同じ performClose）
+    /// - `tab <番号>`：手前の窓口のタブバーの、左から 0・1・2…番目のタブを押す（1.0.2：シートが出ていても移れる。ウィンドウ一覧・Finder と同じ）
+    /// - `open <名前>`：設定フォルダーにこの名前のファイルを作って（あれば作らない）開く（Finder でダブルクリックしたのと同じ。1.0.2）
     /// - `status`：今の様子を返すだけ
     /// 返事は「DONE active=1 windows=… alert=…」。windows は窓口ごとに「題名|今のデスクトップか|表示中か|シート（なし -、今のデスクトップ 1、ほか 0）」を `;` で区切る。
     /// alert は App 全体のモーダル（複数の書類の「変更を確認」の問い合わせ）が今のデスクトップにあるか（なし -）。
+    /// key はキーボードの入力先（シート sheet、編集窓口 editor、ほか other、なし none。1.0.2）。
     /// 確認のシート・問い合わせが出ている間も返事ができるように、タイマーは common モード（モーダルの間も動く）
     static let spacePasteboardName = NSPasteboard.Name("jp.sakura-editor.uitesting.space")
     private static var spaceChangeCount = 0
@@ -284,10 +302,25 @@ enum UITesting {
     private static func pollSpacePasteboard(_ board: NSPasteboard) {
         guard let command = TestCommandBoard.nextCommand(board, seen: &spaceChangeCount) else { return }
         var result = ""
-        switch command {
+        let words = command.split(separator: " ", maxSplits: 1).map(String.init), argument = words.count > 1 ? words[1] : ""
+        switch words.first {
         case "away": result = moveWindowsAway()
         case "terminate": DispatchQueue.main.async { NSApp.terminate(nil) }
         case "close": DispatchQueue.main.async { (AppDelegate.editorWindows().first { $0.isKeyWindow || $0.isMainWindow } ?? AppDelegate.editorWindows().first)?.performClose(nil) }
+        case "tab":
+            if let bar = frontController?.tabBarView, let index = Int(argument), bar.tabs.indices.contains(index) {
+                bar.onSelect?(bar.tabs[index].id)
+            } else {
+                result = "error=notab "
+            }
+        case "open":
+            if let url = testFile(argument) {
+                DispatchQueue.main.async {
+                    NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in if let error { NSApp.presentError(error) } }
+                }
+            } else {
+                result = "error=nofile "
+            }
         case "status": break
         default: result = "error=unknown "
         }
@@ -328,13 +361,18 @@ enum UITesting {
             return [window.title.replacingOccurrences(of: " ", with: "_"), flag(window.isOnActiveSpace), flag(window.isVisible), sheet].joined(separator: "|")
         }
         let modal = NSApp.modalWindow.map { flag($0.isOnActiveSpace && $0.isVisible) } ?? "-"
+        let key = NSApp.keyWindow.map { $0.sheetParent != nil ? "sheet" : $0.windowController is EditorWindowController ? "editor" : "other" } ?? "none"
         // 第 61 步：手前の編集窓口のタブバー（タブの数・選んでいるタブ。なし -1）と見えている編集窓口の数
-        let front = (AppDelegate.editorWindows().first { $0.isKeyWindow } ?? AppDelegate.editorWindows().first { $0.isMainWindow })?
-            .windowController as? EditorWindowController
-        let tabBar = front?.tabBarView
+        let tabBar = frontController?.tabBarView
         let selected = tabBar.flatMap { bar in bar.tabs.firstIndex { $0.id == bar.selectedID } } ?? -1
         let tabs = "tabs=\(tabBar?.tabs.count ?? -1) selected=\(selected) visible=\(AppDelegate.editorWindows().filter(\.isVisible).count) "
-        return tabs + "brought=\(NSWindow.bringToUserCount) pid=\(ProcessInfo.processInfo.processIdentifier) active=\(flag(NSApp.isActive)) windows=\(windows.joined(separator: ";")) alert=\(modal)"
+        return tabs + "brought=\(NSWindow.bringToUserCount) pid=\(ProcessInfo.processInfo.processIdentifier) active=\(flag(NSApp.isActive)) key=\(key) windows=\(windows.joined(separator: ";")) alert=\(modal)"
+    }
+
+    /// 手前の編集窓口
+    private static var frontController: EditorWindowController? {
+        (AppDelegate.editorWindows().first { $0.isKeyWindow } ?? AppDelegate.editorWindows().first { $0.isMainWindow })?
+            .windowController as? EditorWindowController
     }
 #endif
 
@@ -509,14 +547,19 @@ enum UITesting {
             }
             return
         }
-        guard let home, let name = UserDefaults.standard.string(forKey: "SakuraUITestingOpenFile") else { return }
-        let url = home.appendingPathComponent(name)
+        guard let name = UserDefaults.standard.string(forKey: "SakuraUITestingOpenFile"), let url = testFile(name) else { return }
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+    }
+
+    /// 设置文件夹里的测试用的文件（没有时做一个）
+    private static func testFile(_ name: String) -> URL? {
+        guard let url = home?.appendingPathComponent(name) else { return nil }
         if !FileManager.default.fileExists(atPath: url.path) {
             // 「a/b/c.txt」のようにフォルダーも付けられる（集中确认の長いパス・testManualCheck）
             try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? testFileContent.write(to: url, atomically: true, encoding: .utf8)
         }
-        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, _ in }
+        return url
     }
 
     // MARK: - 第 53 步：商店的截图

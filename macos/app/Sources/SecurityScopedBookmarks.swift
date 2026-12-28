@@ -47,14 +47,17 @@ final class BookmarkStore {
 
     func bookmark(forPath path: String) -> Data? { bookmarks[path] }
 
-    /// 给这个文件建书签（现在能访问时才建得了：打开、保存成功后调用）。
-    /// 先用安全书签，建不了时（沙盒外运行的单元测试等）用普通书签
+    /// 建书签（现在能访问时才建得了）。先用安全书签，建不了时（沙盒外运行的单元测试等）用普通书签
+    static func create(_ url: URL) -> Data? {
+        guard url.isFileURL else { return nil }
+        return (try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil))
+            ?? (try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
+    }
+
+    /// 给这个文件建书签、记下来（打开、保存成功后调用）
     @discardableResult
     func remember(_ url: URL) -> Bool {
-        guard url.isFileURL else { return false }
-        let data = (try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil))
-            ?? (try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
-        guard let data else { return false }
+        guard let data = Self.create(url) else { return false }
         bookmarks[url.path] = data
         Self.generation += 1
         save()
@@ -62,10 +65,12 @@ final class BookmarkStore {
     }
 
     /// 书签 → URL（可以 startAccessingSecurityScopedResource 的）和书签是不是旧了。文件不在了时是 nil
-    static func resolve(_ data: Data) -> (url: URL, stale: Bool)? {
+    static func resolve(_ data: Data) -> (url: URL, stale: Bool)? { resolve(data, options: []) }
+
+    static func resolve(_ data: Data, options: URL.BookmarkResolutionOptions) -> (url: URL, stale: Bool)? {
         var stale = false
-        let url = (try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &stale))
-            ?? (try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale))
+        let url = (try? URL(resolvingBookmarkData: data, options: options.union(.withSecurityScope), relativeTo: nil, bookmarkDataIsStale: &stale))
+            ?? (try? URL(resolvingBookmarkData: data, options: options, relativeTo: nil, bookmarkDataIsStale: &stale))
         return url.map { ($0, stale) }
     }
 

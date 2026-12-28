@@ -105,6 +105,17 @@ TEST(MacIo, WfopenIgnoresWindowsOnlyModes)
 	std::filesystem::remove(p);
 }
 
+//! 1.0.2：フォルダーは開けない（Windows と同じ）。macOS の fopen は読み込みならフォルダーも開けて、読むと失敗し続けるので、読み終わらなかった
+TEST(MacIo, WfopenDoesNotOpenFolders)
+{
+	const auto folder = sakura::path_to_wstring(std::filesystem::temp_directory_path());
+	for (const WCHAR* mode : { LTEXT("r"), LTEXT("rb"), LTEXT("rt, ccs=UTF-8"), LTEXT("wb"), LTEXT("ab") }) {
+		FILE* fp = _wfopen(folder.c_str(), mode);
+		EXPECT_EQ(fp, nullptr);
+		if (fp) fclose(fp);
+	}
+}
+
 TEST_F(MacIoTest, TextStreamUtf8WithBom)
 {
 	const auto path = wpath(u8"テキスト_utf8.txt");

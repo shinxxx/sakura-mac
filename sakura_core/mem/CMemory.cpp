@@ -115,6 +115,29 @@ void CMemory::SwapHLByte( void ) noexcept
 	std::for_each(p0, p1, []( auto& w ) { w = ::_byteswap_ushort( w ); } );
 }
 
+#if defined(_WIN32)
+static constexpr size_t	s_nMaxBufferSize = INT_MAX;	//!< 確保できるバッファの大きさ
+#else
+// Mac 版（1.0.2、卡死测试）
+static size_t			s_nMaxBufferSize = INT_MAX;	//!< 確保できるバッファの大きさ
+static thread_local int	s_nAllocFailureCount = 0;	//!< 確保に失敗した回数
+
+int CMemory::GetAllocFailureCount() noexcept
+{
+	return s_nAllocFailureCount;
+}
+
+size_t CMemory::GetMaxBufferSize() noexcept
+{
+	return s_nMaxBufferSize;
+}
+
+void CMemory::SetMaxBufferSizeForTest( size_t nMaxSize ) noexcept
+{
+	s_nMaxBufferSize = nMaxSize == 0 ? size_t(INT_MAX) : std::min<size_t>( nMaxSize, INT_MAX );
+}
+#endif
+
 /*!
 	バッファサイズの調整
 
@@ -139,9 +162,9 @@ void CMemory::AllocBuffer( size_t nNewDataLen )
 
 	void* pAllocated = nullptr;
 
-	if( m_nDataBufSize == 0 && nAllocSize <= INT_MAX ){
+	if( m_nDataBufSize == 0 && nAllocSize <= s_nMaxBufferSize ){
 		pAllocated = ::malloc( nAllocSize );
-	}else if( nAllocSize <= INT_MAX ){
+	}else if( nAllocSize <= s_nMaxBufferSize ){
 		pAllocated = ::realloc( m_pRawData, nAllocSize );
 	}
 
@@ -149,6 +172,9 @@ void CMemory::AllocBuffer( size_t nNewDataLen )
 		m_pRawData = static_cast<std::byte*>(pAllocated);
 		m_nDataBufSize = static_cast<decltype(m_nDataBufSize)>(nAllocSize);
 	}else{
+#if !defined(_WIN32)
+		++s_nAllocFailureCount;
+#endif
 		// "CMemory::AllocBuffer(nNewDataLen==%d)\nメモリ確保に失敗しました。\n"
 		TopCustomMessage(
 			nullptr,

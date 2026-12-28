@@ -155,7 +155,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 键盘的设置：关掉「按住字母键弹出重音字符」（ApplePressAndHoldEnabled），按住键时连续输入（原版相同）。
     /// 放在注册域里：用户在终端里明确设置过时，按用户的设置
     static func registerInputDefaults() {
-        UserDefaults.standard.register(defaults: ["ApplePressAndHoldEnabled": false])
+        UserDefaults.standard.register(defaults: ["ApplePressAndHoldEnabled": false,
+                                                  // 編集メニューに「音声入力を開始…」を足させない（MainMenuBuilder.swift の InjectedMenuItemFilter。1.0.2）
+                                                  "NSDisabledDictationMenuItem": true])
     }
 
     /// 以前的默认字体（Menlo 13 点）被保存成了“用户选的字体”时，换回默认（2026-12-01，只做一次）。
@@ -277,6 +279,54 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return font
     }
 
+    // MARK: - どのフォントにもない字（1.0.2，卡死测试）
+
+    /// 关掉时不先指字体、让 Core Text 自己找（测试用，同 loneSurrogateFontEnabled）
+    static var missingFontEnabled = true
+
+    /// 代用对 → 字的编号
+    static func scalar(_ lead: unichar, _ trail: unichar) -> UInt32 {
+        0x10000 + ((UInt32(lead) & 0x3FF) << 10) + (UInt32(trail) & 0x3FF)
+    }
+
+    private static var lastResortFallbacks: [NSFont: NSFont] = [:]
+
+    /// font のまま、代わりのフォントの一覧を LastResort だけにしたもの
+    private static func lastResortFallback(_ font: NSFont) -> NSFont {
+        if let made = lastResortFallbacks[font] { return made }
+        let list = [kCTFontCascadeListAttribute: [CTFontDescriptorCreateWithNameAndSize("LastResort" as CFString, 0)]] as CFDictionary
+        let made = CTFontCreateCopyWithAttributes(font as CTFont, font.pointSize, nil, CTFontDescriptorCreateWithAttributes(list)) as NSFont
+        lastResortFallbacks[font] = made
+        return made
+    }
+
+    /// text の、どのフォントにもない字（珍しい漢字など）が、すぐ LastResort になるようにした文字。そういう字がなければ nil。
+    /// Core Text は、組むたびに 1 字ずつ全部のフォントを調べる（5〜20 ms）：アウトラインの列の幅を測るだけで何秒も止まった。
+    /// LastResort を直に指すと、システムフォントのとき、漢字・仮名との間の空き（1/8 字）と行の高さが Core Text に任せたときと変わる。
+    /// フォントはそのままで、代わりのフォントの一覧だけを換える
+    static func markingMissingCharacters(_ text: String, font: NSFont) -> NSMutableAttributedString? {
+        let string = text as NSString
+        guard missingFontEnabled, (0..<string.length).contains(where: { string.character(at: $0) >= 0x3400 }) else { return nil }
+        if !EditorCore.hasFoundMissingCharacters {	// 本文を描くときには、まだ何度も出てきていない：ここで組んで数える
+            EditorCore.countMissingCharacters(in: CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font])), string: text)
+        }
+        var result: NSMutableAttributedString?
+        var i = 0
+        while i < string.length {
+            let c = string.character(at: i)
+            let paired = UTF16.isLeadSurrogate(c) && i + 1 < string.length && UTF16.isTrailSurrogate(string.character(at: i + 1))
+            let length = paired ? 2 : 1
+            let missing = paired ? EditorCore.isMissingCharacter(scalar(c, string.character(at: i + 1)))
+                : c & 0xF800 == 0xD800 || (c >= 0x3400 && EditorCore.isMissingCharacter(UInt32(c)))
+            if missing, lastResortFont(size: font.pointSize) != nil {
+                if result == nil { result = NSMutableAttributedString(string: text, attributes: [.font: font]) }
+                result?.addAttribute(.font, value: lastResortFallback(font), range: NSRange(location: i, length: length))
+            }
+            i += length
+        }
+        return result
+    }
+
     // MARK: - 排好的行的缓存（性能第 6 步）
 
     /// 关掉时每次都重新排、用原来的画法（测试用：确认画出来的每个点都和原来一样）
@@ -310,6 +360,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         } else {
             typesetCacheMisses += 1
             line = CTLineCreateWithAttributedString(key)
+            EditorCore.countMissingCharacters(in: line, string: key.string)	// 1.0.2（卡死测试）
         }
         if typesetCache.count >= typesetCacheLimit / 2 {
             let dropped = typesetCacheOld
@@ -567,6 +618,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     private var syntaxCache: [Int: (runs: [EditorSyntaxColorRun], upTo: Int)] = [:]
     /// 测试用：语法颜色算到了行内哪里（没算过是 nil）
     func syntaxScannedLimitForTesting(line: Int) -> Int? { syntaxCache[line]?.upTo }
+    /// 時間がかかりすぎる正規表現キーワードの色付けをやめたことを知らせた（1.0.2）
+    private var slowRegexKeywordNoticed = false
 
     /// 选择的起点（逻辑位置）。nil 时没有选择。普通选择是起点到光标之间（原版 CViewSelect）
     var selectionAnchor: EditorPosition? {
@@ -1784,6 +1837,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         let lineCount = displayLineCount
+        document.beginColoring()
         for r in rows.prefix(6) where r < lineCount {
             prewarmDoneRows.insert(r)
             let current = row(r)
@@ -1820,6 +1874,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         Self.isDrawingZoomed = paneZoom != 1
         defer { Self.isDrawingZoomed = false }
         Self.drawPasses &+= 1
+        document.beginColoring()
         HiddenTabImages.viewWasDrawn(in: window)
         // 整体是文字的背景色。没有行的地方（[EOF] 的下面）行号区域也是这个颜色（原版 DispLineNumber）
         Self.nsColor(textBack).setFill()
@@ -2158,6 +2213,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         let lineCount = displayLineCount
+        document.beginColoring()
         var changed = Array(drawnStaleRows)
         var away: [Int] = []
         for (r, signature) in drawnRowSignatures {
@@ -2624,6 +2680,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             let limit = syntaxCache[line] == nil ? syntaxScanLimit(row: r, line: line, needEnd: needEnd) : -1
             runs = document.syntaxColors(line: line, limit: limit, scannedTo: &scanned)
             syntaxCache[line] = (runs, scanned)
+            noticeSlowRegexKeyword()
         }
         guard !runs.isEmpty else { return [] }
         var result = [EditorColorSetting?](repeating: nil, count: current.text.length)
@@ -2637,6 +2694,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             }
         }
         return result
+    }
+
+    /// 1.0.2（卡死测试）：時間がかかりすぎる正規表現キーワードは、色を付けるのをやめる（核心库）。やめたときに 1 回だけ知らせる。
+    /// タイプ別設定を変えたら、また使ってみる
+    private func noticeSlowRegexKeyword() {
+        let slow = document.hasSlowRegexKeyword
+        guard slow != slowRegexKeywordNoticed else { return }
+        slowRegexKeywordNoticed = slow
+        guard slow else { return }
+        DispatchQueue.main.async { [weak self] in	// 今は描いている途中
+            self?.sendStatusMessage(L10n.tr("時間がかかりすぎる正規表現キーワードがあるので、その色付けをやめました", comment: "正規表現キーワード（Mac 版）"))
+        }
     }
 
     /// 行内不到这么多字的部分总是一次算完（普通的行都是整行）
@@ -2846,6 +2915,13 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 attributed.addAttribute(.font, value: info.bold ? fonts.bold : fonts.regular, range: NSRange(location: i - base, length: 1))
             }
         }
+        // 1.0.2（卡死测试）：どのフォントにもない字（珍しい漢字など）も、先に LastResort を指す。画面を描くたびに 1 字 5〜20 ms かかった
+        let marksMissing = Self.missingFontEnabled && EditorCore.hasFoundMissingCharacters
+        func useLastResort(_ i: Int, length: Int) {
+            guard let size = (attributed.attribute(.font, at: i - base, effectiveRange: nil) as? NSFont)?.pointSize,
+                  let lastResort = Self.lastResortFont(size: size) else { return }
+            attributed.addAttribute(.font, value: lastResort, range: NSRange(location: i - base, length: length))
+        }
         // 字形が桁より窄い字（更紗黒体で半角、原版ＭＳ ゴシックで全角の罫線など）：全角の字形に換える
         for i in visible {
             let c = current.text.character(at: i)
@@ -2854,14 +2930,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                 let paired = UTF16.isLeadSurrogate(c)
                     ? i + 1 < visible.upperBound && UTF16.isTrailSurrogate(current.text.character(at: i + 1))
                     : i > base && UTF16.isLeadSurrogate(current.text.character(at: i - 1))
-                if !paired, Self.loneSurrogateFontEnabled,
-                   let size = (attributed.attribute(.font, at: i - base, effectiveRange: nil) as? NSFont)?.pointSize,
-                   let lastResort = Self.lastResortFont(size: size) {
-                    attributed.addAttribute(.font, value: lastResort, range: NSRange(location: i - base, length: 1))
+                if !paired {
+                    if Self.loneSurrogateFontEnabled { useLastResort(i, length: 1) }
+                } else if marksMissing, UTF16.isLeadSurrogate(c), EditorCore.isMissingCharacter(Self.scalar(c, current.text.character(at: i + 1))) {
+                    useLastResort(i, length: 2)
                 }
                 continue
             }
             guard c >= 0x80 else { continue }
+            if marksMissing, c >= 0x3400, EditorCore.isMissingCharacter(UInt32(c)) {
+                useLastResort(i, length: 1)
+                continue
+            }
             let cell = cellWidth(row: r, index: i, next: i + 1)
             guard cell > 0 else { continue }
             let key = Int(c) << 16 | Int((cell * 4).rounded())
@@ -5381,7 +5461,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         // 终点：同一行里能到的最远的位置
         var endLocation = location
         var endX = start.x
-        let limit = min(location + max(0, range.length), virtualLength)
+        // 位置＋长度超出 Int 的范围（长度是 Int.max 等）当成到文末（卡死测试：原来在这里闪退）
+        let sum = location.addingReportingOverflow(max(0, range.length))
+        let limit = sum.overflow ? virtualLength : min(sum.partialValue, virtualLength)
         if location < limit && !hasMarkedText() && !Self.firstRectStepsEveryCharacterForTesting {
             // 卡死测试后的修正：同一行里的字是连着的，终点直接算，不一个字一个字问排版。
             // 系统的输入法界面（光标旁边的输入法标记）会问很长的范围，一行 200 万字时原来每问一次 0.3 秒、连问 5 次

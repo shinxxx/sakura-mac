@@ -12,6 +12,9 @@
 #include "StdAfx.h"
 #include "SakuraCoreImpl.h"
 
+#include "sakura_mac_strings.h"
+#include "util/MessageBoxF.h"
+
 namespace sakura::core {
 
 // ---------------------------------------------------------------------------
@@ -559,6 +562,7 @@ Text Document::GetColorHtml(const LayoutPosition& selFrom, const LayoutPosition&
 	SFontAttr sFontAttrLast = { false, false };
 	SFontAttr sFontAttrLast2 = { false, false };
 	d.ActivateColors();
+	d.RestartColorTime(RegexOperationBudget());
 	CColorStrategyPool* pool = CColorStrategyPool::getInstance();
 	for (CLogicInt nLineNum = sSelectLogic.GetFrom().y; nLineNum <= nLineNumLast; nLineNum++, pcDocLine = pcDocLine->GetNextLine()) {
 		if (pcDocLine == nullptr || pcLayout == nullptr) break;
@@ -1549,11 +1553,17 @@ bool Document::DuplicateLayoutLine(const LayoutPosition& caret, Position* pCaret
 
 namespace {
 
-//! CConversionFacade の変換（原版 CEditView::ConvSelectedArea の中）。nStartColumn は桁（TAB の位置）
-void ConvertText(const CLayoutMgr& layout, const STypeConfig& type, EFunctionCode code, int nStartColumn, CNativeW& data)
+/*!
+	CConversionFacade の変換（原版 CEditView::ConvSelectedArea の中）。nStartColumn は桁（TAB の位置）
+	@retval false 1.0.2（卡死测试）：メモリを確保できず data が空になった（約 10 億文字を超えた。メッセージは表示済み）。
+	              data で置き換えると本文がなくなるので、何も変えないこと
+*/
+bool ConvertText(const CLayoutMgr& layout, const STypeConfig& type, EFunctionCode code, int nStartColumn, CNativeW& data)
 {
+	const int nFailures = CMemory::GetAllocFailureCount();
 	CConversionFacade(layout.GetTabSpaceKetas(), nStartColumn, ExtEolEnabled(), type.m_encoding, GetCharWidthCache())
 		.ConvMemory(code, data);
+	return CMemory::GetAllocFailureCount() == nFailures;
 }
 
 } // namespace
@@ -1566,11 +1576,16 @@ Position Document::ConvertRange(const Range& range, FunctionCode code)
 	CNativeW cmemBuf;
 	{
 		const Text text = GetText(range);
+		if (CMemory::GetMaxBufferSize() < (text.size() + 8) * sizeof(WCHAR)) {
+			// 1.0.2（卡死测试）：CNativeW に入らない（空になる）ので、何も変えない
+			WarningMessage(nullptr, LS(STR_MAC_CONVERT_TOO_LONG));
+			return range.to;
+		}
 		cmemBuf.SetString(text.data(), text.size());
 	}
 	const int nLayoutXDefault = std::max<int>(1, static_cast<int>(d.layout.GetWidthPerKeta()));
 	const int nStartColumn = LogicToLayout(range.from).x / nLayoutXDefault;
-	ConvertText(d.layout, d.typeConfig, static_cast<EFunctionCode>(code), nStartColumn, cmemBuf);
+	if (!ConvertText(d.layout, d.typeConfig, static_cast<EFunctionCode>(code), nStartColumn, cmemBuf)) return range.to;
 	BeginEdit();
 	const CLogicPoint ptNew = d.ReplaceWithUndo(CLogicRange(ToLogic(range.from), ToLogic(range.to)),
 												cmemBuf.GetStringPtr(), static_cast<int>(cmemBuf.GetStringLength()));
@@ -1589,7 +1604,7 @@ Position Document::ConvertBox(const BoxRange& box, FunctionCode code)
 		// 指定位置の指定長データ削除（DeleteData2）、変換、挿入（InsertData_CEditView）
 		const CLogicPoint from = row.range.GetFrom();
 		CNativeW cmemBuf(d.lines.GetLine(from.GetY2())->GetPtr() + from.x, row.range.GetTo().GetX2() - from.GetX2());
-		ConvertText(d.layout, d.typeConfig, static_cast<EFunctionCode>(code), static_cast<int>(row.column) / nLayoutXDefault, cmemBuf);
+		if (!ConvertText(d.layout, d.typeConfig, static_cast<EFunctionCode>(code), static_cast<int>(row.column) / nLayoutXDefault, cmemBuf)) return;
 		d.ReplaceWithUndo(row.range, cmemBuf.GetStringPtr(), static_cast<int>(cmemBuf.GetStringLength()));
 	});
 	EndEdit();

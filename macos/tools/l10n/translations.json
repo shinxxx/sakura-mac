@@ -506,5 +506,81 @@
   "そのまま起動": {
     "en": "Open Normally",
     "zh": "照常启动"
+  },
+  "ファイルは、保存を始める前の内容に戻しました。": {
+    "en": "The file has been put back to its contents from before the save.",
+    "zh": "文件已恢复到开始保存之前的内容。"
+  },
+  "ファイルには途中までしか書かれていない可能性があります。保存を始める前の内容は残してあり、次に起動したときに戻せます。": {
+    "en": "The file may be only partially written. Its contents from before the save have been kept, and you can restore them the next time you open Sakura Note.",
+    "zh": "文件可能只写了一部分。开始保存之前的内容已经保留，下次启动时可以恢复。"
+  },
+  "前回、「%@」の保存が途中で止まりました。保存を始める前の内容に戻しますか?": {
+    "en": "Saving \"%@\" was interrupted last time. Do you want to restore the contents from before the save?",
+    "zh": "上次保存“%@”时中途停止了。要恢复到开始保存之前的内容吗？"
+  },
+  "ファイルには途中までしか書かれていない可能性があります。\n\n場所：%@\n保存を始める前：%@\n今のファイル：%@": {
+    "en": "The file may be only partially written.\n\nWhere: %@\nBefore the save: %@\nCurrent file: %@",
+    "zh": "文件可能只写了一部分。\n\n位置：%@\n开始保存之前：%@\n现在的文件：%@"
+  },
+  "「%@」の、保存が途中で止まる前の内容が残してあります。その内容に戻しますか?": {
+    "en": "The contents of \"%@\" from before a save was interrupted have been kept. Do you want to restore them?",
+    "zh": "“%@”在保存中途停止之前的内容还留着。要恢复到那时的内容吗？"
+  },
+  "ファイルは、そのあとで変更されています。戻すと、今の内容はなくなります。\n\n場所：%@\n保存が途中で止まる前：%@\n今のファイル：%@": {
+    "en": "The file has been changed since then. Restoring will discard its current contents.\n\nWhere: %@\nBefore the interrupted save: %@\nCurrent file: %@",
+    "zh": "文件在那之后有过改动。恢复的话，现在的内容就没有了。\n\n位置：%@\n保存中途停止之前：%@\n现在的文件：%@"
+  },
+  "保存を始める前に戻す": {
+    "en": "Restore Previous Contents",
+    "zh": "恢复到保存之前"
+  },
+  "あとで決める": {
+    "en": "Decide Later",
+    "zh": "以后再说"
+  },
+  "今のファイルのままにする": {
+    "en": "Keep Current File",
+    "zh": "保留现在的文件"
+  },
+  "元のファイルに書き込めません。保存を始める前の内容を書く場所を選んでください。": {
+    "en": "The original file can't be written to. Choose where to write the contents from before the save.",
+    "zh": "无法写入原来的文件。请选择把开始保存之前的内容写到哪里。"
+  },
+  "検索に時間がかかりすぎるため、途中でやめました。": {
+    "en": "The search was stopped because it was taking too long.",
+    "zh": "搜索耗时太长，已中途停止。"
+  },
+  "(a+)+ のように繰り返しを重ねた正規表現は、行の中身によってはとても時間がかかります。検索文字列を見直してください。": {
+    "en": "Regular expressions with a repetition inside a repetition, such as (a+)+, can take a very long time on some lines. Please check the search text.",
+    "zh": "像 (a+)+ 这样在重复里面又有重复的正则表达式，遇到某些内容的行会非常慢。请检查搜索的内容。"
+  },
+  " (時間がかかりすぎるため、途中でやめました)": {
+    "en": " (stopped because it was taking too long)",
+    "zh": "（耗时太长，已中途停止）"
+  },
+  "ルールファイルの正規表現に時間がかかりすぎるため、アウトライン解析を途中でやめました": {
+    "en": "Outline analysis was stopped because a regular expression in the rule file was taking too long",
+    "zh": "规则文件里的正则表达式耗时太长，已中途停止大纲分析"
+  },
+  "時間がかかりすぎる正規表現キーワードがあるので、その色付けをやめました": {
+    "en": "Coloring of a regular expression keyword was turned off because it was taking too long",
+    "zh": "有的正则表达式关键字耗时太长，已停止它的着色"
+  },
+  "フォルダーのパスが長すぎます。もっと浅い場所のフォルダーを選んでください。": {
+    "en": "The path of the folder is too long. Please choose a folder with a shorter path.",
+    "zh": "文件夹的路径太长。请选择路径较短的文件夹。"
+  },
+  "名前が長すぎます。もっと短い名前にしてください。": {
+    "en": "The name is too long. Please use a shorter name.",
+    "zh": "名称太长。请换一个较短的名称。"
+  },
+  "改行のない部分が長すぎます（1 行は 512 MB まで）。": {
+    "en": "A line in the file is too long (up to 512 MB per line).",
+    "zh": "没有换行的部分太长（一行最多 512 MB）。"
+  },
+  "マクロの中から実行したマクロの入れ子が深すぎるため、マクロの実行をやめました。\nマクロが自分自身を実行していないか確認してください。\n\n%@": {
+    "en": "The macro was stopped because macros were run from within macros too many levels deep.\nPlease check that the macro does not run itself.\n\n%@",
+    "zh": "在宏里执行宏的层数太多，已停止执行宏。\n请检查宏有没有执行它自己。\n\n%@"
   }
 }

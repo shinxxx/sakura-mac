@@ -1099,9 +1099,8 @@ void CLayoutMgr::LogicToLayout(
 				nCaretPosX += nCharKetas;
 
 				//ロジック加算
-				if( pData[i] ==	WCODE::TAB ){
-					nCharChars = CLogicInt(1);
-				}
+				// 1.0.2：TAB だけ 1 文字と決めていたので、直後に異体字セレクタがあると CLayout::CalcLayoutWidth・レイアウト・描画と
+				// 数え方が食い違い、行末の位置が手前に戻って、すべて置換が終わらないことがあった。ほかの文字と同じに数える（卡死测试）
 				i += nCharChars - CLogicInt(1);
 			}
 			if( i < nDataLen ){
@@ -1233,10 +1232,7 @@ checkloop:;
 		}
 		nX += nCharKetas;
 
-		//ロジック加算
-		if( pData[i] ==	WCODE::TAB ){
-			nCharChars = CLogicInt(1);
-		}
+		//ロジック加算（TAB の直後の異体字セレクタも一緒に進む。LogicToLayout と同じ）
 		i += nCharChars - CLogicInt(1);
 	}
 	i += pcLayout->GetLogicOffset();

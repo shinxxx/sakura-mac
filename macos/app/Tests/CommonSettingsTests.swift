@@ -428,6 +428,32 @@ final class CommonSettingsTests: XCTestCase {
         XCTAssertEqual(store.values["Common/bBackUpType2_Opt2"], String((0x62 << 16) | 99))
     }
 
+    /// バックアップ：フォルダー名・ファイル名は 258 文字（UTF-16）まで（原版 EditCtl_LimitText）。1.0.2：もっと長いものを保存すると、
+    /// 次の保存で App が終了した（卡死测试）
+    func testBackupPathLengthIsLimited() throws {
+        store.values["Common/bBackUp"] = "1"
+        store.values["Common/bBackUpFolder"] = "1"
+        store.values["Common/bBackUpPathAdvanced"] = "1"
+        let (controller, page) = try open("バックアップ")
+        let name = String(repeating: "a", count: 300)
+        type(page, "IDC_EDIT_BACKUPFILE", name)
+        XCTAssertEqual(page.text("IDC_EDIT_BACKUPFILE"), String(name.prefix(258)))
+        // 上限が絵文字の途中のときは、その前まで
+        let folder = "/" + String(repeating: "あ", count: 256)
+        type(page, "IDC_EDIT_BACKUPFOLDER", folder + "😀いろは")
+        XCTAssertEqual(page.text("IDC_EDIT_BACKUPFOLDER"), folder)
+        // 打っているときは、欄の文字も切る
+        let field = try XCTUnwrap(page.control("IDC_EDIT_BACKUPFOLDER") as? NSTextField)
+        page.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+        XCTAssertEqual(field.stringValue, folder)
+        // ほかの欄は切らない
+        type(page, "IDC_EDIT_BACKUP_3", "12")
+        XCTAssertEqual(page.text("IDC_EDIT_BACKUP_3"), "12")
+        controller.ok(nil)
+        XCTAssertEqual(store.values["Common/szBackUpFolder"], folder)
+        XCTAssertEqual(store.values["Common/szBackUpPathAdvanced"], String(name.prefix(258)))
+    }
+
     /// 書式：表示例（原版 ChangeDateExample）、カスタム のときだけ書式
     func testFormatPage() throws {
         store.values["Common/nDateFormatType"] = "0"

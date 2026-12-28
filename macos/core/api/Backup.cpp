@@ -269,32 +269,34 @@ std::optional<Text> FormatBackupPath(const Text& target, const BackupTime* now)
 		{
 			// $0-$9を置換
 			const Text q(formatString.c_str());
+			// * → 拡張子（'.' なし）、? → '_'
+			// 1.0.2（卡死测试）：書式の文字だけを置き換える。Mac ではファイル名・フォルダー名にも * と ? が使えるので、
+			// 出来上がったパス全体を置き換えると別の場所になり、拡張子が「*」だけのファイルでは終わらなかった
+			const Text ep = szExt.empty() ? Text() : szExt.substr(1);
+			const auto appendFormat = [&](size_t from, size_t to) {
+				for (size_t i = from; i < to; ++i) {
+					if (q[i] == u'*') {
+						szNewPath += ep;
+					} else {
+						szNewPath += (q[i] == u'?') ? u'_' : q[i];
+					}
+				}
+			};
 			size_t q2 = 0;
 			for (size_t q1 = 0; q1 < q.size(); ++q1) {
 				if (q[q1] == u'$') {
 					++q1;
 					if (q1 >= q.size()) break;
 					if (u'0' <= q[q1] && q[q1] <= u'9') {
-						szNewPath += q.substr(q2, q1 - 1 - q2);
+						appendFormat(q2, q1 - 1);
 						const int n = q[q1] - u'0';
 						if (hasFolder[n]) szNewPath += folders[n];
 						q2 = q1 + 1;
 					}
 				}
 			}
-			szNewPath += q.substr(std::min(q2, q.size()));
+			appendFormat(q2, q.size());
 			if (szNewPath.size() >= kMaxPath) return std::nullopt;
-		}
-		{
-			// * → 拡張子（'.' なし）、? → '_'
-			const Text ep = szExt.empty() ? Text() : szExt.substr(1);
-			for (size_t cp; (cp = szNewPath.find(u'*')) != Text::npos;) {
-				szNewPath = szNewPath.substr(0, cp) + ep + szNewPath.substr(cp + 1);
-				if (szNewPath.size() >= kMaxPath) return std::nullopt;
-			}
-			for (auto& c : szNewPath) {
-				if (c == u'?') c = u'_';
-			}
 		}
 		if (bup_setting.GetBackupType() != 3 && bup_setting.GetBackupType() != 6) {
 			// Windows では OS がファイル名の最後の「.」と空白を消す（拡張子のない Makefile を「$0.*」にすると「Makefile.」になる）。

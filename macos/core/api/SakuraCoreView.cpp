@@ -369,6 +369,7 @@ OutlineResult Document::AnalyzeOutline(OutlineType requested)
 	const Text& path = d.info.path;
 	CFuncInfoArr cFuncInfoArr;
 	sakura::wstring sTitleOverride;	// ルールファイルによるダイアログタイトル上書き
+	const CRegexTimeLimit limit;	// 1.0.2（卡死测试）：ルールファイルの正規表現
 
 	// 以下与 Command_FUNCLIST 相同
 	EOutlineType nOutlineType = EOutlineType(ResolveOutlineType(requested));
@@ -412,9 +413,6 @@ OutlineResult Document::AnalyzeOutline(OutlineType requested)
 		cDocOutline.MakeTopicList_txt(&cFuncInfoArr);
 		break;
 	}
-	/* 解析対象ファイル名 */
-	cFuncInfoArr.m_szFilePath = path.c_str();
-
 	// 関数リストマーク（CDlgFuncList::SetDocLineFuncList）
 	if (nOutlineType != OUTLINE_BOOKMARK && nOutlineType != OUTLINE_FILETREE) {
 		CFuncListManager().ResetAllFucListMark(&d.lines, false);
@@ -432,8 +430,10 @@ OutlineResult Document::AnalyzeOutline(OutlineType requested)
 	if (!CDocTypeManager().GetTypeConfig(CTypeConfig(d.info.typeIndex), *type)) {
 		*type = d.typeConfig;
 	}
-	return BuildOutlineView(cFuncInfoArr, nOutlineType, nListType, Text(sTitleOverride.c_str()),
+	OutlineResult result = BuildOutlineView(cFuncInfoArr, path, nOutlineType, nListType, Text(sTitleOverride.c_str()),
 		d.typeConfig.m_bLineNumIsCRLF, type->m_nOutlineSortType, type->m_nOutlineSortCol, type->m_bOutlineSortDesc);
+	result.timedOut = limit.IsTimedOut();
+	return result;
 }
 
 OutlineType Document::ResolveOutlineType(OutlineType requested) const
@@ -656,12 +656,15 @@ bool Document::MarkPattern(const Text& key, const SearchOptions& options)
 	// 原版 Command_BOOKMARK_PATTERN → CBookmarkManager::MarkSearchWord
 	auto& d = *m_impl;
 	d.lastSearchError.clear();
+	d.lastSearchTimedOut = false;
 	PreparedPattern prepared(key, options);
 	if (!prepared.ok) {
 		d.lastSearchError = prepared.error;
 		return false;
 	}
+	const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
 	CBookmarkManager(&d.lines).MarkSearchWord(prepared.pattern);
+	d.lastSearchTimedOut = limit.IsTimedOut();
 	return true;
 }
 
@@ -700,6 +703,7 @@ std::optional<Range> Document::ISearchFind(const Text& key, const Position& from
 	// 原版 ISearchWordMake + CLayoutMgr::SearchWord（開始位置はそのまま CSearchAgent::SearchWord に渡す）
 	auto& d = *m_impl;
 	d.lastSearchError.clear();
+	d.lastSearchTimedOut = false;
 	if (from.line < 0 || from.line >= d.lines.GetLineCount() || from.column < 0) return std::nullopt;
 	const Text pattern = migemo ? MigemoQuery(key) : key;
 	PreparedPattern prepared(pattern, options);
@@ -709,7 +713,10 @@ std::optional<Range> Document::ISearchFind(const Text& key, const Position& from
 	}
 	CLogicRange match;
 	const ESearchDirection eDir = (direction == SearchDirection::Forward) ? SEARCH_FORWARD : SEARCH_BACKWARD;
-	if (!CSearchAgent(&d.lines).SearchWord(ToLogic(from), eDir, &match, prepared.pattern)) return std::nullopt;
+	const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
+	const bool bFound = CSearchAgent(&d.lines).SearchWord(ToLogic(from), eDir, &match, prepared.pattern);
+	d.lastSearchTimedOut = limit.IsTimedOut();
+	if (!bFound || d.lastSearchTimedOut) return std::nullopt;
 	return Range{ d.NormalizePosition(match.GetFrom()), d.NormalizePosition(match.GetTo()) };
 }
 
@@ -1420,7 +1427,10 @@ std::unique_ptr<PrintLayout> Document::CreatePrintLayout(const PrintSetting& set
 	source.tsvMode = d.layout.m_tsvInfo.m_nTsvMode;
 	source.changeCount = &d.changeCount;
 	Impl* impl = m_impl.get();
-	source.activateColors = [impl] { impl->ActivateColors(); };
+	source.activateColors = [impl] {
+		impl->ActivateColors();
+		impl->RestartColorTime(RegexOperationBudget());
+	};
 	return CreatePrintLayoutMac(source, setting);
 }
 
@@ -1457,7 +1467,7 @@ Result Document::PutFile(const Text& path, Encoding encoding, const std::optiona
 			if (0 < cDst.GetRawLength()) {
 				CBinaryOutputStream out(path.c_str(), true);
 				out.Write(cDst.GetRawPtr(), cDst.GetRawLength());
-				out.Close();
+				FinishWriting(out);
 			}
 		}
 		catch (const CError_FileOpen&) {
@@ -1488,7 +1498,7 @@ Result Document::PutFile(const Text& path, Encoding encoding, const std::optiona
 			out.Write(cmemOutputBuffer.GetRawPtr(), cmemOutputBuffer.GetRawLength());
 			if (pcDocLine) pcDocLine = pcDocLine->GetNextLine();
 		}
-		out.Close();
+		FinishWriting(out);
 	}
 	catch (const CError_FileOpen&) {
 		return Result::Failed;

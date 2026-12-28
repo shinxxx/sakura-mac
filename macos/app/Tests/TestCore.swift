@@ -26,7 +26,7 @@ enum TestCore {
         // 核心库のメッセージ（第 58 步）：テストが messageHandler を置いているときだけ App と同じく渡す。
         // 置いていないときは runModal でテストが止まらないよう、標準エラー出力に書いて既定の答えを返す
         EditorCore.setMessageBoxHandler { text, caption, type in
-            MainActor.assumeIsolated {
+            EditorTextView.receiveCoreMessage(text, caption: caption, type: type) { text, caption, type in
                 if EditorTextView.messageHandler != nil {
                     return EditorTextView.showCoreMessage(text, caption: caption, type: type)
                 }
@@ -48,10 +48,21 @@ enum TestCore {
     }
 }
 
-/// 进程结束前先结束核心库（不结束就退出，全局对象的析构顺序会出问题）
+extension XCTestCase {
+    /// メインスレッドに頼んだこと（DispatchQueue.main.async）が全部終わるまで待つ。
+    /// 決まった時間だけ待つと、機械が忙しいとき、順番が回ってこないことがある
+    func waitForMainQueue() {
+        let done = expectation(description: "メインスレッドの順番")
+        DispatchQueue.main.async { done.fulfill() }
+        wait(for: [done], timeout: 10)
+    }
+}
+
+/// 全部测试结束时，和 App 一样只做结束的准备，不收拾核心库的共通设置：
+/// 之后测试进程还会转一会儿 run loop，这时没做完的事用到已经收拾掉的共通设置，进程就会异常结束（留下崩溃报告）
 final class TestCoreObserver: NSObject, XCTestObservation {
     func testBundleDidFinish(_ testBundle: Bundle) {
-        EditorCore.shutdown(savingSettings: false)
+        EditorCore.prepareForExit(savingSettings: false)
         try? FileManager.default.removeItem(at: TestCore.home)
     }
 }

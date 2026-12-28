@@ -154,10 +154,9 @@ CLayoutInt CLayoutMgr::getIndentOffset_LeftSpace( CLayout* pLayoutPrev )
 		}
 		//	Jul. 20, 2003 genta インデント対象文字
 		else if( szSpecialIndentChar[0] != LCHAR('\0') ){
-			WCHAR buf[3]; // 文字の長さは1 or 2
-			wmemcpy( buf, it.getCurrentPos(), it.getIndexDelta() );
-			buf[ it.getIndexDelta() ] = LCHAR('\0');
-			if( nullptr != wcsstr( szSpecialIndentChar, buf )){
+			// 1.0.2：文字の長さは 1 か 2 とは限らない（異体字セレクタの付いた字は 3 以上。WCHAR buf[3] の外に書いていた。卡死测试）
+			const sakura::wstring buf( it.getCurrentPos(), size_t(static_cast<int>(it.getIndexDelta())) );
+			if( nullptr != wcsstr( szSpecialIndentChar, buf.c_str() )){
 				//	インデントのカウントを継続する
 			}
 			else {

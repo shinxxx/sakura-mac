@@ -30,11 +30,29 @@
 
 | 库 | 源码 | Mac 版补充的文件 | 编译 |
 | --- | --- | --- | --- |
-| Onigmo | `externals/Onigmo`（子模块） | `macos/thirdparty/onigmo/config.h`（只支持 64 位） | C，`onigmo` 静态库 |
-| bregonig | `externals/bregonig`（子模块） | `macos/thirdparty/bregonig/bregonig_mac.h`（编译时强制包含，补上 TCHAR 等 Windows 定义） | C++17，与原版 DLL 一样每个文件编译 UNICODE 版和多字节版两次，`bregonig` 静态库 |
+| Onigmo | `externals/Onigmo`（子模块） | `macos/thirdparty/onigmo/config.h`（只支持 64 位）、`utf_16le_mac.c`（没配对的代用对）、`onig_time_limit.c`・`time_limit/onig_time_limit.h`（时限，见下面） | C，`onigmo` 静态库 |
+| bregonig | `externals/bregonig`（子模块） | `macos/thirdparty/bregonig/bregonig_mac.h`（编译时强制包含，补上 TCHAR 等 Windows 定义）、`subst_mac.cpp`（做置換结果的函数，见下面） | C++17，与原版 DLL 一样每个文件编译 UNICODE 版和多字节版两次，`bregonig` 静态库 |
 | C/Migemo | `externals/cmigemo`（子模块） | 无 | C，`cmigemo` 静态库 |
 
 构建前要取得子模块：`git submodule update --init externals/Onigmo externals/bregonig externals/cmigemo`。CI（`build-macos.yml` 的 core-tests-macos）也加了这一步。
+
+### 正则的时限（1.0.2，卡死测试）
+
+Onigmo 一边往回退一边找，`(a+)+b` 这样的式子在几十个字的一行上也要花「字数的指数」的时间，App 就一直停着。Mac 版在找的途中看时间：
+
+- 子模块不改。`macos/core/CMakeLists.txt` 在构建文件夹里做一份 `regexec.c`・`regint.h` 的拷贝，在往回退和重复的地方加上看时间的一行再编译（`sakura_patch`：要改的地方找不到、数目不对时停下来，更新子模块时会发现）。
+- 一次 `onig_search` 最多 3 秒，超长的行每 20 MB 加 1 秒；一次操作（查找一次、全部替换的一处等）的合计也是 3 秒。超过时返回 `ONIGERR_SAKURA_TIME_LIMIT`。
+  每隔一些步数才看时间，普通的查找速度不变。
+- 只数「进得太慢」的时间：每秒前进 50 KB 以上时，从那里重新计时。普通的式子每秒 100 MB 以上，排着三千个词的式子也有 0.1 MB 左右，所以在大文件里找得再久也不会停；`(a+)+b` 这样停在同一个地方的才会停。
+- `sakura_core` 里用 `CRegexTimeLimit`（一次操作）、`CRegexTimeScope`（自己记着的时间：正規表現キーワード、查找文字的颜色）（`time_limit/onig_time_limit.h`，只在 Mac 版）。
+  颜色每画一次都要等，所以严一些：画一次画面，一个式子最多 1 秒，每秒 2 MB 以上才重新计时。画之前用 `Document::BeginColoring` 重新开始；用完了的，改设置、换查找文字之前不再用。
+  各个功能停下以后怎么做，见各自的文档。
+
+### 做置換结果的函数（1.0.2，卡死测试）
+
+bregonig 的 `subst_onig` 每次不够时只加 256 个字，然后把前面的全部重抄：没有换行的 32 MB 的 JSON 把 `,` 换成 `,\n` 要 15 秒，64 MB 要 80 秒。
+Mac 版换成自己写的 `macos/thirdparty/bregonig/subst_mac.cpp`（每次加到 1.5 倍），结果相同（随机的式子和文字比较过 1000 万次以上）。
+bregonig 的源码仍然不改（「ライセンス情報」里也这样写）：`subst.cpp` 的函数用 `subst_onig_original` 这个名字编译，不使用。
 
 ## 测试
 

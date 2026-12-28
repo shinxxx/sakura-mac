@@ -76,6 +76,9 @@ extension EditorTextView {
         if repeatX && left > area.minX { left = area.minX + (left - area.minX).truncatingRemainder(dividingBy: w) - w }
         if repeatY && top > area.minY { top = area.minY + (top - area.minY).truncatingRemainder(dividingBy: h) - h }
         let stepX = w * CGFloat(tileX), stepY = h * CGFloat(tileY)
+        // 1.0.2：領域より前の見えない分は飛ばす（位置のずれが大きな負の数だと、1 回描くのに何億回も回って止まった。卡死测试）
+        if repeatX && left + stepX <= area.minX { left += ((area.minX - left) / stepX).rounded(.down) * stepX }
+        if repeatY && top + stepY <= area.minY { top += ((area.minY - top) / stepY).rounded(.down) * stepY }
         var result: [NSPoint] = []
         var y = top
         repeat {

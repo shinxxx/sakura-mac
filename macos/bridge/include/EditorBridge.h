@@ -29,6 +29,7 @@ typedef NS_ENUM(NSInteger, ECResult) {
 	ECResultNotFound NS_SWIFT_NAME(notFound),
 	ECResultNotSupported NS_SWIFT_NAME(notSupported),			//!< 这个功能在 Mac 版还没有移植
 	ECResultCanceled NS_SWIFT_NAME(canceled),					//!< 中途取消了（性能第 5 步：progressHandler 返回了 NO）
+	ECResultLineTooLong NS_SWIFT_NAME(lineTooLong),				//!< 1.0.2：有的行太长（文件里一行超过 512 MB），打不开
 } NS_SWIFT_NAME(EditorResult);
 
 //! 时间长的操作进行到哪一步（性能第 5 步，sakura::core::ProgressPhase）
@@ -247,6 +248,7 @@ typedef NS_ENUM(NSInteger, ECSearchStatus) {
 	ECSearchStatusWrapped NS_SWIFT_NAME(wrapped) = 1,					//!< 找到了，是从先頭（末尾）再查找的
 	ECSearchStatusNotFound NS_SWIFT_NAME(notFound) = 2,					//!< 没有找到
 	ECSearchStatusInvalidPattern NS_SWIFT_NAME(invalidPattern) = 3,		//!< 正则表达式有错误
+	ECSearchStatusTimedOut NS_SWIFT_NAME(timedOut) = 4,					//!< 1.0.2：正規表現の検索に時間がかかりすぎて、途中でやめた（ふつうは 3 秒）
 } NS_SWIFT_NAME(EditorSearchStatus);
 
 //! 置換対象（数值与原版的 m_nReplaceTarget 相同）
@@ -316,6 +318,8 @@ NS_SWIFT_NAME(EditorSearchResult)
 @property (readonly, copy) NSString *error;
 //! すべて置換：途中で中止した（第 76 步）
 @property (readonly) BOOL canceled;
+//! すべて置換：時間がかかりすぎて途中でやめた（1.0.2）。それまでに置換した count 個は残る
+@property (readonly) BOOL timedOut;
 //! 第 87 步：レイアウト位置での置換（replaceAllLayout・replaceNextLayout）の後の画面の状態
 @property (readonly) ECReplaceLayoutView layoutView;
 //! replaceNextLayout：検索を始めたキャレットの位置（1 回目と、置換した後の 2 回目。見つかったときに移動履歴に入れる）
@@ -629,7 +633,7 @@ NS_SWIFT_NAME(EditorTypeSettingImportResult)
 
 /*!
 	核心库的启动和结束、名字的查询。
-	App 启动时调用一次 +startup，结束时调用 +prepareForExitSavingSettings:（单元测试用 +shutdownSavingSettings:）。
+	App 启动时调用一次 +startup，结束时调用 +prepareForExitSavingSettings:（单元测试也一样）。
 */
 //! DIFF差分表示の結果（sakura::core::Document::DiffResult）
 typedef NS_ENUM(NSInteger, ECDiffResult) {
@@ -660,6 +664,7 @@ typedef NS_ENUM(NSInteger, ECProfileNameResult) {
 	ECProfileNameResultAlready,
 	ECProfileNameResultFileExists,
 	ECProfileNameResultRenameFailed,
+	ECProfileNameResultTooLong,		//!< 長すぎて使えない（1.0.2、isProfileNameTooLong）
 } NS_SWIFT_NAME(ProfileNameResult);
 
 //! プロファイルマネージャの設定（第 63 步。sakura::core::ProfileSettings：sakura_prof.ini）
@@ -770,6 +775,10 @@ NS_SWIFT_NAME(EditorCore)
 @property (class, readonly) NSInteger measuredTextCount;
 //! 1.0.2：時間のかかる処理（開く・保存・折り返し等）の進捗を知らせる間隔（ミリ秒。ふだんは 16）。単体テストが、短い処理の途中でも知らせるように変える
 + (void)setProgressIntervalForTesting:(NSInteger)milliseconds NS_SWIFT_NAME(setProgressIntervalForTesting(_:));
+//! 1.0.2：正規表現の検索をやめるまでの時間（ミリ秒。0 はふだんの 3 秒）。単体テストが短くする
++ (void)setRegexTimeLimitForTesting:(NSInteger)milliseconds NS_SWIFT_NAME(setRegexTimeLimitForTesting(_:));
+//! 1.0.2：開けるファイルの 1 行の長さの上限（バイト。0 はふだんの 512 MB）。テストが小さくする
++ (void)setMaxLineBytesForTesting:(NSInteger)bytes NS_SWIFT_NAME(setMaxLineBytesForTesting(_:));
 //! 现在的设置写进 sakura.ini。导入设置以后、重新启动之前不写，返回 NO
 + (BOOL)saveSettings;
 /*!
@@ -874,6 +883,8 @@ NS_SWIFT_NAME(EditorCore)
 + (nullable NSString *)selectStartupProfileShowingManager:(BOOL)showManager profileArgument:(nullable NSString *)profileArgument NS_SWIFT_NAME(selectStartupProfile(showManager:profileArgument:));
 //! 新しい名前の確認。names は一覧の全部（先頭が "(default)"）、skipIndex は名前変更の元の行（新規は -1）
 + (ECProfileNameResult)checkProfileName:(NSString *)name names:(NSArray<NSString *> *)names skipIndex:(NSInteger)skipIndex NS_SWIFT_NAME(checkProfileName(_:names:skipIndex:));
+//! 名前が長すぎて使えないか（1.0.2。設定ファイルのパスが原版の上限を超える）
++ (BOOL)isProfileNameTooLong:(NSString *)name NS_SWIFT_NAME(isProfileNameTooLong(_:));
 //! 名前変更（設定フォルダーの名前も変える）
 + (ECProfileNameResult)renameProfile:(NSString *)oldName to:(NSString *)newName names:(NSArray<NSString *> *)names index:(NSInteger)index NS_SWIFT_NAME(renameProfile(_:to:names:index:));
 
@@ -882,6 +893,17 @@ NS_SWIFT_NAME(EditorCore)
 	不调用时用简单的估算（单元测试用）。
 */
 + (void)useCoreTextMeasurement NS_SWIFT_NAME(useCoreTextMeasurement());
+
+// 1.0.2（卡死测试）：どのフォントにもない字。Core Text は LastResort の枠で描くが、組むたびに入っているフォントを全部調べるので
+// 1 字に 5〜20 ms かかる。そういう字が何度も出てきたら、全部のフォントの字を調べた表で判断し、App は先に LastResort を指して組む
+
+//! そういう字が何度も出てきたか（安い）。NO の間は isMissingCharacter: もいつも NO
+@property (class, readonly) BOOL hasFoundMissingCharacters;
+//! どのフォントにもない字か。まだ分からないときは NO
++ (BOOL)isMissingCharacter:(uint32_t)character NS_SWIFT_NAME(isMissingCharacter(_:));
+//! Core Text が組んだ行の中の、LastResort になった字を数える。string は行の文字
++ (void)countMissingCharactersInLine:(CTLineRef)line string:(NSString *)string NS_SWIFT_NAME(countMissingCharacters(in:string:));
+
 /*!
 	核心库的消息框（第 58 步。原版 ErrorMessage・WarningMessage 等，例如コード変換の失敗）を表示する block。
 	引数は文字・タイトル・種類（MB_OK・MB_ICONxxx 等），戻り値は IDOK（1）・IDYES（6）等。
@@ -1154,6 +1176,8 @@ NS_SWIFT_NAME(OutlineResult)
 @property (readonly) NSInteger sortColumn;
 @property (readonly) BOOL sortDescending;
 @property (readonly) BOOL lineNumIsCRLF;		//!< 行番号は改行単位
+//! 1.0.2：ルールファイルの正規表現に時間がかかりすぎて、途中までしか調べていない
+@property (readonly) BOOL timedOut;
 - (instancetype)init NS_UNAVAILABLE;
 //! ツリーの順序を変える（原版 SortTree）
 - (void)sortTree:(ECOutlineSort)sort NS_SWIFT_NAME(sortTree(_:));
@@ -1844,6 +1868,8 @@ NS_SWIFT_NAME(EditorDocument)
 //! 全部替换。返回替换的个数，正则表达式有错误时是 -1
 - (NSInteger)replaceAllPattern:(NSString *)pattern with:(NSString *)replacement options:(ECSearchOptions)options NS_SWIFT_NAME(replaceAll(_:with:options:));
 @property (readonly, copy) NSString *lastSearchError;
+//! 1.0.2：最後の find・markPattern・isearchFind 等が、時間がかかりすぎて途中でやめたか（ECSearchStatusTimedOut）
+@property (readonly) BOOL lastSearchTimedOut;
 
 //! 次を検索（原版 Command_SEARCH_NEXT）：从选择的末尾（没有选择时从光标）往后找
 - (ECSearchResult *)searchNext:(NSString *)key options:(ECSearchOptions)options view:(ECSearchView)view searchAll:(BOOL)searchAll NS_SWIFT_NAME(searchNext(_:options:view:searchAll:));
@@ -1914,6 +1940,10 @@ NS_SWIFT_NAME(EditorDocument)
 /// 同上，只算到行内第 limit 个字（性能第 5 步：超长的一行只算画面用到的部分。结果和算整行的那一部分相同）。
 /// scannedTo：实际算到的位置；整行都算了时是 NSIntegerMax
 - (NSArray<ECSyntaxColorRun *> *)syntaxColorsInLine:(NSInteger)line limit:(NSInteger)limit scannedTo:(NSInteger *)scannedTo NS_SWIFT_NAME(syntaxColors(line:limit:scannedTo:));
+//! 1.0.2：画面を 1 回描くはじめに呼ぶ（色を付けるための正規表現は、1 回描く間に 1 つ 1 秒まで）
+- (void)beginColoring;
+//! 1.0.2：時間がかかりすぎて使うのをやめた正規表現キーワードがあるか（タイプ別設定を変えるまで、その色は付かない）
+@property (readonly) BOOL hasSlowRegexKeyword;
 
 // ----- 命令 -----
 

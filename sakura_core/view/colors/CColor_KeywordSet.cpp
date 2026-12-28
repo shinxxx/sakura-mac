@@ -55,7 +55,11 @@ bool CColor_KeywordSet::BeginColor(const CStringRef& cStr, int nPos)
 		}
 	}
 
-	const int posNextWordHead = NextWordBreak( cStr, nPos );
+	// 1.0.2（卡死测试）：キーワードは MAX_KEYWORDLEN 文字までなので、それより長い単語の終わりは探さない（どのキーワードとも一致しない）。
+	// 絵文字は 1 文字ごとに単語の先頭として扱われるので、行の終わりまで見ると、絵文字が続く長い行で文字数の 2 乗の時間がかかった。
+	// 切った所の文字（サロゲートペア・異体字で 3 文字まで）の種類が変わらないように、少し多めに見る
+	const CStringRef cWord( cStr.GetPtr(), t_min( cStr.GetLength(), nPos + MAX_KEYWORDLEN + 3 ) );
+	const int posNextWordHead = NextWordBreak( cWord, nPos );
 	for( int i = 0; i < MAX_KEYWORDSET_PER_TYPE; ++i ) {
 		if( ! m_pTypeData->m_ColorInfoArr[ COLORIDX_KEYWORD1 + i ].m_bDisp ) {
 			continue; // 色設定が非表示なのでスキップ。
@@ -87,7 +91,7 @@ bool CColor_KeywordSet::BeginColor(const CStringRef& cStr, int nPos)
 				// CKeyWordSetMgr::SearchKeyWord2()から想定外の戻り値。
 				break;
 			}
-		} while( posWordEndCandidate < cStr.GetLength() && ((posWordEndCandidate = NextWordBreak( cStr, posWordEndCandidate )) != 0) );
+		} while( posWordEndCandidate < cWord.GetLength() && ((posWordEndCandidate = NextWordBreak( cWord, posWordEndCandidate )) != 0) );
 
 		// nPos...posWordEnd がキーワード。
 		if( nPos < posWordEnd ) {

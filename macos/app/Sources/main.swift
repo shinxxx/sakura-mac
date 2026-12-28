@@ -14,7 +14,7 @@ EditorTextView.registerInputDefaults()
 LaunchOptions.registerDefaults()
 // 性能第 6 步：等系统准备 App 的时间里，另一个线程先读字体和工具栏的图标
 LaunchPrewarm.start()
-let app = NSApplication.shared
+let app = SakuraApplication.shared
 // 打开对话框加编码选择（第 30 步）：最先建立的实例成为 NSDocumentController.shared
 _ = SakuraDocumentController()
 let delegate = AppDelegate()

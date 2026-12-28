@@ -167,6 +167,7 @@ final class ProfileManagerDialog: NSObject, NSWindowDelegate {
         case "IDC_BUTTON_PROF_RENAME": renameProfile()
         case "IDC_BUTTON_PROF_DELETE": deleteProfile()
         case "IDC_BUTTON_PROF_DEFSET":
+            guard !refusesTooLongName() else { return }
             let index = selectedIndex
             setDefault(index)
             updateIni()
@@ -181,6 +182,7 @@ final class ProfileManagerDialog: NSObject, NSWindowDelegate {
         case "IDC_BUTTON_HELP":
             _ = HelpViewer.show(dialog: page.definition.dialog)
         case "IDOK":
+            guard !refusesTooLongName() else { return }
             getData(start: true)
             finish(true)
         case "IDCANCEL":
@@ -191,9 +193,20 @@ final class ProfileManagerDialog: NSObject, NSWindowDelegate {
         }
     }
 
+    /// 選んでいるプロファイルの名前が長すぎて使えない（前の版で作ったもの。1.0.2，卡死测试）：知らせて true
+    private func refusesTooLongName() -> Bool {
+        let index = selectedIndex
+        guard index > 0, items.indices.contains(index), EditorCore.isProfileNameTooLong(Self.name(of: items[index]).name) else { return false }
+        showResultError(.tooLong)
+        return true
+    }
+
     private func showResultError(_ result: ProfileNameResult) {
         let id: Int
         switch result {
+        case .tooLong:	// 1.0.2（卡死测试）：設定ファイルのパスが長すぎて、使うと終了した
+            Self.showError(L10n.tr("名前が長すぎます。もっと短い名前にしてください。", comment: "プロファイルマネージャ（Mac 版）"), window)
+            return
         case .invalidChar: id = Str.errInvalidChar
         case .already: id = Str.errAlready
         case .fileExists: id = Str.errFile

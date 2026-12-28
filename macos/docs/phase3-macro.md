@@ -67,6 +67,9 @@ IsTextSelectingLock、GetViewLines、GetViewColumns、GetViewTop、MacroSleep；
 **第 55 步补上了**：命令 FileSaveAs、PutFile、InsFile、FileOpen、SetFontSize、SelectCountMode、ReDraw；函数 IsCurTypeExt・IsSameTypeExt、
 GetStrWidth・GetStrLayoutLength・GetDefaultCharLength、GetLineAttribute、ChangeInsertSpace（见 [phase5-step55.md](phase5-step55.md)）。
 
+**数字的范围和宏的嵌套（1.0.2，卡死测试）**：参数的数字超出 Int32 时失败，与原版的 VariantChangeType（DISP_E_OVERFLOW）相同；以前 `-9223372036854775808` 会让 App 结束。
+宏里执行宏（ExecExternalMacro）最多 50 层：执行自己的宏以前会用完栈、App 结束。超过时提示一次，直到最外面的宏为止，每一层都不再往下执行。原版没有这个上限。
+
 **函数：还没有的（失败）**：ChangeTabWidth（核心库还没有临时改 TAB 幅的接口）：以后。CreateMenu（宏里的弹出菜单）第 62 步已移植。
 IsIncludeClipboardFormat・GetClipboardByFormat・SetClipboardByFormat：不支持（Windows 剪贴板格式的名字）。
 

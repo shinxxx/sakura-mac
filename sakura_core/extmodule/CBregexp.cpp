@@ -34,6 +34,8 @@
 #if defined(_WIN32)	// Mac 版: ダイアログ部品（CheckRegexpVersion）は設定画面の移植時に使う
 #include "env/CShareData.h"
 #include "apiwrap/StdControl.h"
+#else
+#include "onig_time_limit.h"
 #endif
 
 // Compile時、行頭置換(len=0)の時にダミー文字列(１つに統一) by かろと
@@ -446,6 +448,14 @@ bool CBregexp::Compile( const WCHAR *szPattern0, const WCHAR *szPattern1, int nO
 	return true;
 }
 
+#if !defined(_WIN32)
+bool CBregexp::IsTimedOut() noexcept
+{
+	const sakura_regex_budget* const pBudget = sakura_regex_get_budget();
+	return pBudget && pBudget->timed_out;
+}
+#endif
+
 /*!
 	JRE32のエミュレーション関数．既にあるコンパイル構造体を利用して検索（1行）を
 	行う．
@@ -468,6 +478,10 @@ bool CBregexp::Match( const WCHAR* target, int len, int nStart )
 	}
 
 	m_szMsg[0] = '\0';		//!< エラー解除
+#if !defined(_WIN32)
+	if( IsTimedOut() ) return false;
+	sakura_regex_add_scanned( std::max( 0, len - nStart ) );
+#endif
 	// 拡張関数がない場合は、行の先頭("^")の検索時の特別処理 by かろと
 	if (!ExistBMatchEx()) {
 		/*
@@ -494,6 +508,9 @@ bool CBregexp::Match( const WCHAR* target, int len, int nStart )
 		// 一致しなかった
 		return false;
 	}
+#if !defined(_WIN32)
+	sakura_regex_add_scanned( -std::clamp( len - int(GetLastIndex()), 0, len - nStart ) );	// 一致の後ろはまだ調べていない
+#endif
 
 	return true;
 }
@@ -535,6 +552,10 @@ int CBregexp::Replace(const WCHAR *szTarget, int nLen, int nStart)
 	//	To Here 2003.05.03 かろと
 
 	m_szMsg[0] = '\0';		//!< エラー解除
+#if !defined(_WIN32)
+	if( IsTimedOut() ) return 0;
+	sakura_regex_add_scanned( std::max( 0, nLen - nStart ) );
+#endif
 	if (!ExistBSubstEx()) {
 		result = BSubst( nullptr, szTarget + nStart, szTarget + nLen, &m_pRegExp, m_szMsg );
 	} else {

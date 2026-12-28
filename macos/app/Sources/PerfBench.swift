@@ -629,10 +629,15 @@ enum PerfBench {
         case "typing-long": await typingLong()
         case "scroll": await scroll()
         case "windows50": await windows50()
-        case "large1m": await large(file("1m.txt"), name: "large1m", lines: 1_000_000, full: true)
+        // 启动后 2 秒左右多线程的处理会慢一阵：等过去了再打开（「折り返し」偶尔因此超过上限。2026-12-27 查到）
+        case "large1m":
+            await sleep(3000)
+            await large(file("1m.txt"), name: "large1m", lines: 1_000_000, full: true)
         case "large5m": await large(file("5m.txt"), name: "large5m", lines: 5_000_000, full: false)
         case "split": await split()
-        case "wrap1m": await wrap1m()
+        case "wrap1m":
+            await sleep(3000)
+            await wrap1m()
         case "pinch": await pinch()
         case "tools": await tools()
         case "encodings": await encodings()

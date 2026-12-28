@@ -21,7 +21,7 @@ enum MainMenuBuilder {
     static func build(installingAppMenus: Bool = true) -> NSMenu {
         installing = installingAppMenus
         defer { installing = true }
-        let mainMenu = NSMenu()
+        let mainMenu = MainMenu()
         mainMenu.addItem(submenuItem(appMenu()))
         var stack: [NSMenu] = [mainMenu]		// stack[level] 是 level 这一层的项目放进去的菜单
         var skipDeeperThan: Int?				// 换成 Mac 的菜单的子菜单：原版的子项目不要
@@ -267,6 +267,23 @@ enum MainMenuBuilder {
     }
 }
 
+/// 菜单栏的菜单。文字のキーだけ（⌘・⌃・⌥・fn なし）ではメニューの項目を実行しない（1.0.2，卡死测试）。
+///
+/// アウトライン・印刷プレビューなど、文字を打てない所で文字のキーを押すと、AppKit はそのキーをメニューのキーと比べる。このとき fn（🌐）が
+/// 違っていても一致とみなすので、macOS が「編集」メニューに足す「絵文字と記号」（🌐E）が E だけで、「音声入力を開始…」（🌐D）が D だけで動いた
+final class MainMenu: NSMenu {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        !Self.isPlainCharacter(event) && super.performKeyEquivalent(with: event)
+    }
+
+    /// 修飾キー（⇧ は別）を押していない、文字のキーか。機能キー・矢印等（U+F700〜F8FF）と、Tab・Return・Esc 等の制御文字は文字ではない
+    static func isPlainCharacter(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, event.modifierFlags.isDisjoint(with: [.command, .control, .option, .function]),
+              let c = event.charactersIgnoringModifiers?.unicodeScalars.first?.value else { return false }
+        return c >= 0x20 && c != 0x7F && !(0xF700...0xF8FF).contains(c)
+    }
+}
+
 /// 設定 >「Windows のキー割り当てを使う」：打勾时用原版的 Windows 键位（⌃ 是 Ctrl），否则 ⌘ 当作 Ctrl
 final class KeySchemeToggle: NSObject, NSMenuItemValidation {
     static let shared = KeySchemeToggle()
@@ -284,7 +301,9 @@ final class KeySchemeToggle: NSObject, NSMenuItemValidation {
 /// 第 112 步（全面重测）：macOS が ファイル・編集 メニューに自分で足す項目を外す。原版になく、サクラの項目と重なるか使えないもの：
 /// - ファイル：「最近使った項目を開く」（NSDocumentController。サクラの「最近使ったファイル」と重なる）・「すべてを閉じる」
 /// - 編集：「自動入力」（連絡先・パスワード・クレジットカード。押すと Touch ID を求められる）・「音声入力を開始…」
-/// 「絵文字と記号」は文字の入力に使えるので残す。サクラが作った項目は作ったときに覚えておき、それ以外を外す
+/// 「絵文字と記号」は文字の入力に使えるので残す。サクラが作った項目は作ったときに覚えておき、それ以外を外す。
+/// 「音声入力を開始…」は、キーを押したときなど、外したあとにまた足されることがあるので、AppKit に足させない
+/// （EditorTextView.registerInputDefaults の NSDisabledDictationMenuItem。1.0.2）
 final class InjectedMenuItemFilter: NSObject {
     static let shared = InjectedMenuItemFilter()
     /// 残す macOS の項目

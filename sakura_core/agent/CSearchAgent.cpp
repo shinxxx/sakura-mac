@@ -727,6 +727,11 @@ void CSearchAgent::ReplaceData( DocLineReplaceArg* pArg, bool bEnableExtEol )
 	HWND		hwndCancel = nullptr;	//	初期化
 	HWND		hwndProgress = nullptr;	//	初期化
 
+	// 1.0.2：幅の数え方が食い違う行（TAB の直後に異体字セレクタ等）では、範囲の終わりが始めより前になることがある。何も消さない（卡死测试）
+	if( PointCompare( pArg->sDelRange.GetTo(), pArg->sDelRange.GetFrom() ) < 0 ){
+		pArg->sDelRange.SetTo( pArg->sDelRange.GetFrom() );
+	}
+
 	pArg->ptNewPos = pArg->sDelRange.GetFrom();
 
 	/* 大量のデータを操作するとき */
@@ -960,6 +965,7 @@ void CSearchAgent::ReplaceData( DocLineReplaceArg* pArg, bool bEnableExtEol )
 					}
 					wmemcpy(&pBuf[nWorkPos], pInsData, nInsLen);
 					ref._SetStringLength(nNewLen);
+					pCDocLine->SetEol(bEnableExtEol);	// 1.0.2：行の途中の CR の後ろを消すと、改行が LF から CRLF に変わる（卡死测试）
 				}else{
 					int nBufferSize = 16;
 					if( 1000 < nNewLen ){

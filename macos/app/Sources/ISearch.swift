@@ -188,7 +188,9 @@ extension EditorTextView {
             isearch.wrap = false
             isearch.history[isearch.historyCount] = match
         } else {
-            message += L10n.tr(" (見つかりません)", comment: "STR_EDITVWISRCH_NOMATCH")
+            message += document.lastSearchTimedOut
+                ? L10n.tr(" (時間がかかりすぎるため、途中でやめました)", comment: "正規表現の検索（Mac 版）")	// 1.0.2（卡死测试）
+                : L10n.tr(" (見つかりません)", comment: "STR_EDITVWISRCH_NOMATCH")
             if next { isearch.wrap = true }
             isearch.history[isearch.historyCount] = selection ?? EditorRange(from: caret, to: caret)
         }

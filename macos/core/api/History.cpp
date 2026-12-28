@@ -207,7 +207,8 @@ Text HistoryList::ColumnLabel(std::int32_t index, bool view)
 
 void SetProfileName(const Text& name)
 {
-	::SetProfileName(name.c_str());
+	// 1.0.2：長すぎる名前は使わない（設定ファイルのパスを覚えるところで例外になり、App ごと終了した。卡死测试）
+	::SetProfileName(IsProfileNameTooLong(name) ? LTEXT("") : name.c_str());
 }
 
 Text ProfileName()
@@ -257,6 +258,7 @@ bool IOProfileSettings(ProfileSettings& settings, bool write)
 	int count = static_cast<int>(settings.profiles.size());
 	const WCHAR* const pSection = LTEXT("Profile");
 	prof.IOProfileData(pSection, LTEXT("nCount"), count);
+	if (!write) count = std::clamp(count, 0, 10000);	// 1.0.2：壊れたファイルのとてつもない数で起動が終わらないのを防ぐ（卡死测试）
 	for (int i = 0; i < count; ++i) {
 		const auto number = std::to_string(i + 1);	// 1開始
 		const sakura::wstring szKey = LTEXT("P[") + sakura::wstring(number.begin(), number.end()) + LTEXT("]");
@@ -303,6 +305,16 @@ bool HasReservedChar(const Text& name)
 
 } // namespace
 
+bool IsProfileNameTooLong(const Text& name)
+{
+	if (name.empty()) return false;
+	constexpr size_t nMaxNameBytes = 255;	// macOS の 1 つの名前の上限（UTF-8）
+	constexpr size_t nReserve = 16;			// 設定ファイルの隣に作るファイルの分（sakura.ini.starting など）
+	if (nMaxNameBytes < sakura::wstring_to_path(name).native().size()) return true;
+	const Text iniPath = ProfileDirectory(name) + Text(sakura::path_to_wstring(GetIniFileName().filename()));
+	return _MAX_PATH <= iniPath.size() + nReserve;
+}
+
 std::optional<ProfileSettings> ReadProfileSettings()
 {
 	// 原版 ReadProfSettings（読む前の既定値：nDefaultIndex 0）
@@ -322,11 +334,13 @@ std::optional<Text> SelectStartupProfile(bool showManager, const std::optional<T
 {
 	// 原版 CDlgProfileMgr::TrySelectProfile
 	if (showManager) return std::nullopt;
-	if (profileArgument) return *profileArgument;
+	// 1.0.2：長すぎて使えない名前のときは、選び直せるようにマネージャを表示する（卡死测试）
+	const auto usable = [](const Text& name) { return IsProfileNameTooLong(name) ? std::nullopt : std::optional<Text>(name); };
+	if (profileArgument) return usable(*profileArgument);
 	const auto settings = ReadProfileSettings();
 	if (!settings) return Text();
 	if (0 < settings->defaultIndex && settings->defaultIndex <= static_cast<std::int32_t>(settings->profiles.size())) {
-		return settings->profiles[settings->defaultIndex - 1];
+		return usable(settings->profiles[settings->defaultIndex - 1]);
 	}
 	// Mac 版：デフォルトが (default) のときはそのまま起動する（原版はマネージャを表示する）
 	if (settings->defaultIndex == 0) return Text();
@@ -338,6 +352,7 @@ ProfileNameResult CheckProfileName(const Text& name, const std::vector<Text>& na
 	// 原版 CreateProf・RenameProf の確認
 	if (name.empty()) return ProfileNameResult::Unchanged;
 	if (HasReservedChar(name)) return ProfileNameResult::InvalidChar;
+	if (IsProfileNameTooLong(name)) return ProfileNameResult::TooLong;
 	for (std::int32_t i = 0; i < static_cast<std::int32_t>(names.size()); ++i) {
 		if (i == skipIndex) continue;
 		if (0 == wmemicmp(name.c_str(), names[i].c_str())) return ProfileNameResult::Already;
@@ -352,6 +367,7 @@ ProfileNameResult RenameProfile(const Text& oldName, const Text& newName, const 
 	// 原版 RenameProf
 	if (newName.empty() || oldName == newName) return ProfileNameResult::Unchanged;
 	if (HasReservedChar(newName)) return ProfileNameResult::InvalidChar;
+	if (IsProfileNameTooLong(newName)) return ProfileNameResult::TooLong;
 	for (std::int32_t i = 0; i < static_cast<std::int32_t>(names.size()); ++i) {
 		if (i == index) continue;
 		if (0 == wmemicmp(newName.c_str(), names[i].c_str())) return ProfileNameResult::Already;

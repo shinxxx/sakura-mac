@@ -735,6 +735,9 @@ struct BackupPage: CommonSettingsPageLogic {
 
     var ranges: [String: ClosedRange<Int>] { [idc("EDIT_BACKUP_3"): 1...99] }
 
+    /// フォルダー名・ファイル名の長さの上限（原版 CPropComBackup：m_szBackUpFolder の大きさ − 2。1.0.2）
+    static let maxPathLength = 258
+
     func setData(_ page: PropPage, _ values: CommonSettingsValues) {
         page.loadChecks(checks, values)
         // バックアップファイル名のタイプ 1=.bak 2=日付(現時刻) 3=.b?? 4=日付(前回) 5=.*.bak 6=.*.b??
@@ -748,6 +751,7 @@ struct BackupPage: CommonSettingsPageLogic {
         page.setChecked(idc("CHECK_BACKUP_RETAINEXT"), type == 5 || type == 6)
         let opt1 = values.int("bBackUpType2_Opt1")
         for item in backupDateBits { page.setChecked(item.id, opt1 & item.bit == item.bit) }
+        for id in [idc("EDIT_BACKUPFOLDER"), idc("EDIT_BACKUPFILE")] { page.setTextLimit(id, Self.maxPathLength) }
         page.setText(idc("EDIT_BACKUPFOLDER"), values.string("szBackUpFolder"))
         page.setText(idc("EDIT_BACKUPFILE"), values.string("szBackUpPathAdvanced"))
         page.setChecked(values.int("bBackUpType2_Opt4") == 4 ? idc("RADIO_BACKUP_DATETYPE2A") : idc("RADIO_BACKUP_DATETYPE1A"), true)
@@ -785,6 +789,10 @@ struct BackupPage: CommonSettingsPageLogic {
         guard id == idc("BUTTON_BACKUP_FOLDER_REF") else { return }
         if let folder = CommonSettingsPages.chooseFolder(L10n.tr("バックアップを作成するフォルダーを選んでください", comment: "STR_PROPCOMBK_SEL_FOLDER"),
                                                          page.text(idc("EDIT_BACKUPFOLDER"))) {
+            guard folder.utf16.count <= Self.maxPathLength else {
+                EditorTextView.showMessage(L10n.tr("フォルダーのパスが長すぎます。もっと浅い場所のフォルダーを選んでください。", comment: "バックアップ（Mac 版）"), style: .warning)
+                return
+            }
             page.setText(idc("EDIT_BACKUPFOLDER"), folder)
         }
         getData(page, values)

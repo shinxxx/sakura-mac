@@ -143,7 +143,7 @@ int CDocOutline::ReadRuleFile( const WCHAR* pszFilename, SOneRule* pcOneRule, in
 			if( p ){
 				nLv = _wtoi( p + 4 );
 			}
-			while( nullptr != pszToken ){
+			while( nullptr != pszToken && nCount < nMaxCount ){	// 1.0.2：1 行に上限より多いキーワードがあると、配列の外に書いて異常終了した（卡死测试）
 				wcsncpy( pcOneRule[nCount].szMatch, pszToken, 255 );
 				wcsncpy_s( pcOneRule[nCount].szText, _countof(pcOneRule[0].szText), pszTextReplace, _TRUNCATE );
 				wcsncpy( pcOneRule[nCount].szGroupName, pszWork, 255 );
@@ -344,6 +344,11 @@ void CDocOutline::MakeFuncList_RuleFile( CFuncInfoArr* pcFuncInfoArr, sakura::ws
 				}
 			}
 		}
+#if !defined(_WIN32)
+		if( CBregexp::IsTimedOut() ){
+			break;	// Mac 版（1.0.2）：正規表現に時間がかかりすぎた。ここまでの一覧にする
+		}
+#endif
 		if( j >= nCount ){
 			continue;
 		}

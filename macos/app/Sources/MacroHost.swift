@@ -18,11 +18,12 @@ enum MacroValue: Equatable {
         }
     }
 
-    /// VT_I4 として。数字でない文字列は変換できない（VariantChangeType の失敗）
+    /// VT_I4 として。数字でない文字列は変換できない（VariantChangeType の失敗）。
+    /// 1.0.2：Int32 に入らない数も原版と同じく失敗（DISP_E_OVERFLOW）。Int で読むと、-9223372036854775808 から 1 を引く関数で App が終了した（卡死测试）
     var intValue: Int? {
         switch self {
         case .int(let n): return n
-        case .string(let s): return Int(s.trimmingCharacters(in: .whitespaces))
+        case .string(let s): return Int32(s.trimmingCharacters(in: .whitespaces)).map(Int.init)
         }
     }
 }
@@ -215,9 +216,26 @@ enum MacroHost {
         didSet {
             // 第 81 步：実行中に後回しにした窓口のタイトル（「(更新)」）を終わったら直す
             if runningMacroDepth == 0 && oldValue > 0 { SakuraDocument.flushDeferredTitles() }
+            if runningMacroDepth == 0 { nestedTooDeep = false }
         }
     }
     static var isRunningMacro: Bool { runningMacroDepth > 0 }
+
+    /// マクロの入れ子の上限（1.0.2，卡死测试）。自分自身を実行するマクロは、スタックを使い切って App が終了した
+    static let maxMacroDepth = 50
+    /// 入れ子が上限を超えた：一番外のマクロまで、どの段のマクロも続きを実行しない
+    /// （いちばん内側だけ止めると、自分を 2 回ずつ実行するマクロはいつまでも終わらない）
+    private(set) static var nestedTooDeep = false
+
+    /// マクロを始めてよいか。入れ子が深すぎれば一度だけ知らせて false
+    static func canStartMacro(path: String) -> Bool {
+        if nestedTooDeep { return false }
+        if runningMacroDepth < maxMacroDepth { return true }
+        nestedTooDeep = true
+        showError(AboutPanel.appName, String(format: L10n.tr(
+            "マクロの中から実行したマクロの入れ子が深すぎるため、マクロの実行をやめました。\nマクロが自分自身を実行していないか確認してください。\n\n%@", comment: "マクロの入れ子の上限（Mac 版）"), path))
+        return false
+    }
 
     /// マクロの実行の前後（原版 CMacroBeforeAfter::ExecKeyMacroBefore・After）。
     /// 第 65 步：原版と同じくマクロの中の命令はそれぞれ一つの取り消し単位（マクロ全体をまとめない）。

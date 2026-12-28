@@ -55,7 +55,7 @@ final class PrivacyManifestTests: XCTestCase {
 
     /// 扫描的源代码（编进 App 的代码。sakura_core 里只在 Windows 编的部分也一起扫，宁可多报）
     static let sourceFolders = ["macos/app/Sources", "macos/bridge/src", "macos/bridge/include", "macos/platform/src",
-                                "macos/platform/include", "macos/core/src", "sakura_core",
+                                "macos/platform/include", "macos/core/src", "macos/core/api", "macos/thirdparty", "sakura_core",
                                 "externals/Onigmo", "externals/bregonig/src", "externals/cmigemo/src"]
 
     /// 去掉注释（// 和 /* */）。字符串里的 // 后面也去掉了，只会少报 URL 后面的代码，可以接受

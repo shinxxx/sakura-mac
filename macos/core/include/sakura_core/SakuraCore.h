@@ -486,6 +486,7 @@ enum class Result {
 	NotFound,			//!< 查找没有找到
 	NotSupported,		//!< 这个功能在 Mac 版还没有移植
 	Canceled,			//!< 中途取消了（性能第 5 步：打开大文件时的进度回调返回了 false）
+	LineTooLong,		//!< 1.0.2：有的行太长（文件里一行超过 512 MB），打不开。现在的内容不变
 };
 
 //! 时间长的操作进行到哪一步（性能第 5 步。原版先读文件、再排版，状态栏的进度条各走一遍）
@@ -596,7 +597,8 @@ struct CharCodes {
 
 /*!
 	起動するプロファイルの名前（原版のコマンドライン -PROF="名前"）。空は (default)。
-	Startup の前に呼ぶ。設定ファイルは ~/Library/Application Support/sakura/<名前>/sakura.ini になる（原版と同じく設定フォルダーの下のフォルダー）
+	Startup の前に呼ぶ。設定ファイルは ~/Library/Application Support/sakura/<名前>/sakura.ini になる（原版と同じく設定フォルダーの下のフォルダー）。
+	長すぎて使えない名前（IsProfileNameTooLong）のときは (default) のまま
 */
 void SetProfileName(const Text& name);
 //! 今のプロファイルの名前（空は (default)。原版 GetProfileName。$<profile> の展開も同じ）
@@ -634,7 +636,14 @@ enum class ProfileNameResult : std::int32_t {
 	Already,		//!< STR_DLGPROFILE_ERR_ALREADY（大文字小文字を区別しない。"(default)" も）
 	FileExists,		//!< STR_DLGPROFILE_ERR_FILE（その名前のファイルがある）
 	RenameFailed,	//!< STR_DLGPROFILE_ERR_RENAME（フォルダーの名前を変えられない）
+	TooLong,		//!< 名前が長すぎて使えない（IsProfileNameTooLong。Mac 版独有）
 };
+/*!
+	名前が長すぎて使えないか（1.0.2、卡死测试）。設定ファイルのパスが原版の上限（_MAX_PATH）を超えるか、フォルダーの名前が
+	macOS の上限（UTF-8 で 255 バイト）を超えるとき。前は、使うと設定を読むところで App ごと終了した
+	（「デフォルト設定」にしていると起動のたびに）。SelectStartupProfile はこの名前のときマネージャを表示する（nullopt）
+*/
+bool IsProfileNameTooLong(const Text& name);
 /*!
 	新しいプロファイル名の確認（原版 CreateProf）。names は一覧の全部（先頭が "(default)"）、skipIndex は名前変更のときの元の行（新規は -1）
 */
@@ -844,6 +853,11 @@ enum class SearchStatus : std::uint8_t {
 	Wrapped,		//!< 找到了，是从先頭（末尾）再查找的（原版状态栏的「▼先頭から再検索しました」）
 	NotFound,		//!< 没有找到
 	InvalidPattern,	//!< 正则表达式有错误（error 是原因）
+	/*!
+		1.0.2（卡死测试）：正規表現の検索に時間がかかりすぎて、途中でやめた。(a+)+b のような式は、一致しないと分かるまでに文字数の指数の
+		時間がかかる。3 秒でやめる（ふつうの速さで進む大きな文書では、その分だけ延びる）。view は「見つからない」ときと同じ
+	*/
+	TimedOut,
 };
 
 struct SearchResult {
@@ -889,6 +903,7 @@ struct ReplaceResult {
 	SearchStatus next = SearchStatus::NotFound;
 	std::int32_t count = 0;		//!< 换了的个数
 	bool canceled = false;		//!< すべて置換：途中で中止した（第 76 步）
+	bool timedOut = false;		//!< 1.0.2：時間がかかりすぎて途中でやめた（SearchStatus::TimedOut）。それまでに置換した分は残る
 	SearchView view;			//!< 之后的光标和选择
 	Text error;
 };
@@ -1063,6 +1078,7 @@ struct ReplaceLayoutResult {
 	SearchStatus next = SearchStatus::NotFound;		//!< 置換：置換後の次の検索の結果
 	std::int32_t count = 0;
 	bool canceled = false;
+	bool timedOut = false;	//!< ReplaceResult::timedOut と同じ
 	ReplaceLayoutView view;
 	Text error;
 	//! 置換：検索を始めたキャレットの位置（1 回目と、置換した後の 2 回目）。見つかったとき、原版は移動履歴に入れる
@@ -1510,6 +1526,7 @@ struct OutlineResult {
 	std::int32_t sortColumn = 0;				//!< リスト的排序列（nOutlineSortCol）
 	bool sortDescending = false;				//!< リスト的降順（bOutlineSortDesc）
 	bool lineNumIsCRLF = true;					//!< 行番号は改行単位（タイプ別設定 bLineNumIsCRLF）
+	bool timedOut = false;						//!< 1.0.2：ルールファイルの正規表現に時間がかかりすぎて、途中までしか調べていない
 };
 
 /*!
@@ -2534,6 +2551,8 @@ public:
 
 	//! 最近一次查找、替换的正则表达式错误（没有错误时是空）
 	Text GetLastSearchError() const;
+	//! 1.0.2：Find・FindAll・MarkPattern・ISearchFind の最後の検索が、時間がかかりすぎて途中でやめたか（SearchStatus::TimedOut）
+	bool LastSearchTimedOut() const;
 
 	// ----- 查找、替换命令（第 32 步） -----
 	//
@@ -2590,6 +2609,10 @@ public:
 	static ParallelCounts LastParallelForTest();
 	//! 1.0.2（テスト用）：ファイルを読む・書くときの進み具合を、何ミリ秒ごとに知らせるか（ふだんは 16。0：毎回）
 	static void SetProgressIntervalForTest(std::int32_t ms);
+	//! 1.0.2（テスト用）：正規表現の検索をやめるまでの時間（ミリ秒。0：ふだんの値、3 秒）
+	static void SetRegexTimeLimitForTest(std::int32_t ms);
+	//! 1.0.2（テスト用）：開けるファイルの 1 行の長さの上限（バイト。0：ふだんの値、512 MB）
+	static void SetMaxLineBytesForTest(std::int64_t bytes);
 	/*!
 		テスト用：レイアウトの全部の行（論理行・位置・長さ・字下げ・改行・行頭の色分けの状態・幅）と
 		テキストの最大幅を文字列にする
@@ -2655,6 +2678,13 @@ public:
 		@param[out] pScannedTo 实际算到的位置（整行都算了时是行长，不含换行符）。返回的段不超过这里太多（最后一个字可能跨过）
 	*/
 	std::vector<SyntaxColorRun> SyntaxColors(std::int32_t line, std::int32_t limit, std::int32_t* pScannedTo);
+	/*!
+		1.0.2：画面を 1 回描くはじめに呼ぶ。色を付けるための正規表現（正規表現キーワード・検索文字列）は、1 回描く間に 1 つ 1 秒まで。
+		使い切ったものは、タイプ別設定・検索文字列を変えるまで色が付かない
+	*/
+	void BeginColoring();
+	//! 1.0.2：時間がかかりすぎて使うのをやめた正規表現キーワードがあるか
+	bool HasSlowRegexKeyword() const;
 
 	/*!
 		光标所在的单词的范围（原版 CSearchAgent::WhereCurrentWord：查找对话框的初始文字、检索マークの切替え用）。

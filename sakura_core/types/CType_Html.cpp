@@ -133,6 +133,10 @@ void CDocOutline::MakeTopicList_html(CFuncInfoArr* pcFuncInfoArr, bool bXml)
 					break;
 				}
 				int nCharSize = CNativeW::GetSizeOfChar(pLine, nLineLen-i, j);
+				if( int(std::size(szTitle)) - 1 < j + nCharSize )
+				{
+					break;	// 1.0.2：サロゲートペア・異体字の途中で配列がいっぱいになる（はみ出して書いていた。卡死测试）
+				}
 				memcpy(szTitle + j, pLine + j, nCharSize * sizeof(WCHAR));
 				j += nCharSize;
 			}

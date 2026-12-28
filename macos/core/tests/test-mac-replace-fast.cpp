@@ -403,7 +403,7 @@ TEST_F(MacReplaceFastTest, SafePositionsSurviveTheLayoutRoundTrip)
 		Apply(v);
 		for (int withLastEol = 0; withLastEol < 2; ++withLastEol) {
 			std::vector<Text> lines = kLines;
-			// TAB の直後の異体字セレクタ：行末の位置だけ、行の幅の数え方が食い違って手前に戻る
+			// TAB の直後の異体字セレクタ（前は、行末の位置だけ行の幅の数え方が食い違って手前に戻った。1.0.2 で直した）
 			lines.insert(lines.begin() + 7, u"tab\t\U000E0100abc\tabc\r\n");
 			lines.back() += u"\t\U000E0100";
 			if (withLastEol) lines.back() += u"\r\n";

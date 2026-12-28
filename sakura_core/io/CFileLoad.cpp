@@ -388,6 +388,11 @@ EConvertResult CFileLoad::ReadLine_core(
 		pcEol,
 		&nEolLen
 	);
+#if !defined(_WIN32)
+	if( m_nMaxLineBytes < nBufLineLen ){
+		throw CError_FileRead();	// Mac 版（1.0.2）：1 行が長すぎる
+	}
+#endif
 	if( pLine != nullptr ){
 		m_cLineBuffer.AppendRawData( pLine, nBufLineLen + nEolLen );
 	}
@@ -463,6 +468,38 @@ size_t CFileLoad::GetNextLineOffset( size_t nOffset )
 
 	return nOffsetBegin;
 }
+
+#if !defined(_WIN32)
+bool CFileLoad::HasTooLongLine()
+{
+	// 上限より長い行は、上限の半分ごとの位置のどれかから、少なくとも上限の半分は続く。ふつうのファイルでは、どの位置でもすぐ改行が見つかる
+	const size_t nFileSize = static_cast<size_t>(m_nFileSize);
+	const size_t nStep = m_nMaxLineBytes / 2 & ~static_cast<size_t>(3);	// UTF-16・UTF-32 の文字の途中にならないように
+	size_t nLineTop = 0;	// nOffset か、それより前の行の行頭
+	size_t nLineLen = 0;
+	size_t nEolLen = 0;
+	CEol cEol;
+	for( size_t nOffset = 0; nOffset < nFileSize; nOffset += nStep ){
+		if( nOffset < nLineTop ){
+			continue;
+		}
+		size_t nNext = nOffset;
+		GetNextLineCharCode( m_pReadBufTop, nFileSize, &nLineLen, &nNext, &cEol, &nEolLen );
+		if( nLineLen < nStep ){
+			nLineTop = nNext;
+			continue;
+		}
+		// nOffset を含む行の長さを、行頭から数える
+		while( nLineTop <= nOffset && nLineTop < nFileSize ){
+			GetNextLineCharCode( m_pReadBufTop, nFileSize, &nLineLen, &nLineTop, &cEol, &nEolLen );
+			if( m_nMaxLineBytes < nLineLen ){
+				return true;
+			}
+		}
+	}
+	return false;
+}
+#endif
 
 /*!
 	GetNextLineの汎用文字コード版

@@ -79,6 +79,7 @@ add_custom_command(
   COMMAND Python3::Interpreter "${SAKURA_ROOT}/macos/tools/rc_strings.py"
     "${SAKURA_CORE}/sakura_rc.rc" "${GEN_DIR}/sakura_rc_strings.cpp"
     "${SAKURA_ROOT}/src/main/resources/sakura_rc.h" "${GEN_DIR}/Funccode_define.h"
+    "${SAKURA_ROOT}/macos/platform/include/sakura_mac_strings.h"   # 1.0.2：Mac 版だけの文字列
     --lang "en=${SAKURA_ROOT}/sakura_lang/sakura_rc_en-US.rc"
     --lang "zh=${SAKURA_ROOT}/sakura_lang/sakura_rc_zh-CN.rc"
     --supplement "${SAKURA_ROOT}/macos/tools/l10n/rc_supplement.json"
@@ -86,6 +87,7 @@ add_custom_command(
     "${SAKURA_ROOT}/sakura_lang/sakura_rc_en-US.rc" "${SAKURA_ROOT}/sakura_lang/sakura_rc_zh-CN.rc"
     "${SAKURA_ROOT}/macos/tools/l10n/rc_supplement.json"
     "${SAKURA_ROOT}/src/main/resources/sakura_rc.h" "${GEN_DIR}/Funccode_define.h"
+    "${SAKURA_ROOT}/macos/platform/include/sakura_mac_strings.h"
     "${SAKURA_ROOT}/src/main/resources/MainMenu.ini"   # 第 21 步：用户定义资源（主菜单的默认设置）也嵌入
   VERBATIM)
 
@@ -190,8 +192,28 @@ if(NOT EXISTS "${ONIGMO_DIR}/onigmo.h" OR NOT EXISTS "${BREGONIG_DIR}/bregonig.c
   message(FATAL_ERROR "缺少子模块，请先运行：git submodule update --init externals/Onigmo externals/bregonig")
 endif()
 
-# Onigmo（正则引擎，BSD 许可证）
-set(ONIGMO_SOURCES regcomp regenc regerror regext regexec reggnu regparse regposerr regposix
+# 1.0.2：externals（submodule）里要改的文件，在生成目录里做一份改好的拷贝来编译，submodule 不动。
+# sakura_patch(变量 几处 原来的文字 改成的文字)：找不到、或者数目不对（submodule 更新了等）时停下来
+function(sakura_patch _var _count _from _to)
+  string(LENGTH "${${_var}}" _before)
+  string(REPLACE "${_from}" "" _without "${${_var}}")
+  string(LENGTH "${_without}" _after)
+  string(LENGTH "${_from}" _length)
+  math(EXPR _found "(${_before} - ${_after}) / ${_length}")
+  if(NOT _found EQUAL _count)
+    message(FATAL_ERROR "externals 的拷贝：要改的地方应该有 ${_count} 处，实际有 ${_found} 处：\n${_from}")
+  endif()
+  string(REPLACE "${_from}" "${_to}" _result "${${_var}}")
+  set(${_var} "${_result}" PARENT_SCOPE)
+endfunction()
+# 写出改好的拷贝（内容没变时不动，免得每次都重新编译）
+function(sakura_write_patched _path _text)
+  file(WRITE "${_path}.in" "${_text}")
+  configure_file("${_path}.in" "${_path}" COPYONLY)
+endfunction()
+
+# Onigmo（正则引擎，BSD 许可证）。regexec.c 用改好的拷贝（检索的途中看时间。见 macos/thirdparty/onigmo/time_limit/onig_time_limit.h）
+set(ONIGMO_SOURCES regcomp regenc regerror regext reggnu regparse regposerr regposix
   regsyntax regtrav regversion st
   enc/ascii enc/big5 enc/euc_jp enc/euc_kr enc/euc_tw enc/gb18030 enc/koi8_r enc/koi8_u
   enc/iso_8859_1 enc/iso_8859_2 enc/iso_8859_3 enc/iso_8859_4 enc/iso_8859_5 enc/iso_8859_6
@@ -201,20 +223,65 @@ set(ONIGMO_SOURCES regcomp regenc regerror regext regexec reggnu regparse regpos
   enc/windows_1251 enc/windows_1252 enc/windows_1253 enc/windows_1254 enc/windows_1257)
 list(TRANSFORM ONIGMO_SOURCES PREPEND "${ONIGMO_DIR}/")
 list(TRANSFORM ONIGMO_SOURCES APPEND ".c")
+set(ONIGMO_PATCHED_DIR "${GEN_DIR}/onigmo")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  "${ONIGMO_DIR}/regint.h" "${ONIGMO_DIR}/regexec.c")
+file(READ "${ONIGMO_DIR}/regint.h" _regint)
+sakura_patch(_regint 1 "#else /* RUBY */
+
+# define CHECK_INTERRUPT_IN_MATCH_AT
+" "#else /* RUBY */
+
+/* Mac 版の変更：検索の途中で時刻を見る */
+# include \"onig_time_limit.h\"
+# define CHECK_INTERRUPT_IN_MATCH_AT  SAKURA_REGEX_CHECK_TIME(msa, sstart - str)
+")
+sakura_patch(_regint 1 [=[  const UChar* gpos;    /* global position (for \G: BEGIN_POSITION) */
+]=] [=[  const UChar* gpos;    /* global position (for \G: BEGIN_POSITION) */
+  sakura_regex_clock time_limit;  /* Mac 版の変更 */
+]=])
+file(READ "${ONIGMO_DIR}/regexec.c" _regexec)
+sakura_patch(_regexec 2 [=[  (msa).gpos     = (arg_gpos);\
+]=] [=[  (msa).gpos     = (arg_gpos);\
+  sakura_regex_clock_init(&(msa).time_limit, (size_t )(end - str));  /* Mac 版の変更 */\
+]=])
+# 「.*」等は後戻り（OP_FAIL）だけで進み、もとからある CHECK_INTERRUPT_IN_MATCH_AT（OP_JUMP・OP_REPEAT_INC）を通らない
+sakura_patch(_regexec 1 [=[      STACK_POP;
+      p     = stk->u.state.pcode;
+]=] [=[      STACK_POP;
+      CHECK_INTERRUPT_IN_MATCH_AT;  /* Mac 版の変更 */
+      p     = stk->u.state.pcode;
+]=])
+sakura_patch(_regexec 1 [=[
+ bytecode_error:
+]=] [=[
+ time_limit_error:  /* Mac 版の変更 */
+  STACK_SAVE;
+  if (xmalloc_base) xfree(xmalloc_base);
+  return ONIGERR_SAKURA_TIME_LIMIT;
+
+ bytecode_error:
+]=])
+sakura_write_patched("${ONIGMO_PATCHED_DIR}/regint.h" "${_regint}")
+sakura_write_patched("${ONIGMO_PATCHED_DIR}/regexec.c" "${_regexec}")
 # UTF-16LE は、対になっていないサロゲート（文字化けのバイト）を正しく扱うように 3 つの関数を替えたもの（中で enc/utf_16le.c を取り込む）
-add_library(onigmo STATIC ${ONIGMO_SOURCES} "${SAKURA_ROOT}/macos/thirdparty/onigmo/utf_16le_mac.c")
+add_library(onigmo STATIC ${ONIGMO_SOURCES} "${ONIGMO_PATCHED_DIR}/regexec.c"
+  "${SAKURA_ROOT}/macos/thirdparty/onigmo/utf_16le_mac.c" "${SAKURA_ROOT}/macos/thirdparty/onigmo/onig_time_limit.c")
 target_compile_definitions(onigmo PRIVATE HAVE_CONFIG_H)
 target_include_directories(onigmo PRIVATE
   "${SAKURA_ROOT}/macos/thirdparty/onigmo"   # config.h
   "${ONIGMO_DIR}/enc/unicode")
-target_include_directories(onigmo PUBLIC "${ONIGMO_DIR}")
+target_include_directories(onigmo PUBLIC "${ONIGMO_DIR}" "${SAKURA_ROOT}/macos/thirdparty/onigmo/time_limit")
 target_compile_options(onigmo PRIVATE -w)
 
 # bregonig（BREGEXP 兼容的接口，Perl 许可证：GPL 或 Artistic）。
 # 原版 DLL 把每个源文件编译两次（UNICODE 版和多字节版），这里也一样，用两个 OBJECT 库
+# 源代码不改（App 的「ライセンス情報」里也这样写）。1.0.2：subst.cpp 的 subst_onig 改名编译、不使用，换成 subst_mac.cpp 里自己写的
 set(BREGONIG_SOURCES bregonig bsplit btrans subst sv)
 list(TRANSFORM BREGONIG_SOURCES PREPEND "${BREGONIG_DIR}/")
 list(TRANSFORM BREGONIG_SOURCES APPEND ".cpp")
+list(APPEND BREGONIG_SOURCES "${SAKURA_ROOT}/macos/thirdparty/bregonig/subst_mac.cpp")
+set_source_files_properties("${BREGONIG_DIR}/subst.cpp" PROPERTIES COMPILE_DEFINITIONS subst_onig=subst_onig_original)
 foreach(variant unicode ansi)
   add_library(bregonig_${variant} OBJECT ${BREGONIG_SOURCES})
   set_target_properties(bregonig_${variant} PROPERTIES CXX_STANDARD 17)  # 用了 register 关键字
@@ -223,7 +290,7 @@ foreach(variant unicode ansi)
     $<$<STREQUAL:${variant},ansi>:BREGONIG_MAC_ANSI>)
   target_compile_options(bregonig_${variant} PRIVATE
     -include "${SAKURA_ROOT}/macos/thirdparty/bregonig/bregonig_mac.h" -Wno-register -w)
-  target_include_directories(bregonig_${variant} PRIVATE "${ONIGMO_DIR}")
+  target_include_directories(bregonig_${variant} PRIVATE "${BREGONIG_DIR}" "${ONIGMO_DIR}")
   target_include_directories(bregonig_${variant} SYSTEM PRIVATE "${STUB_DIR}")  # 空的 windows.h、tchar.h、mbstring.h
 endforeach()
 add_library(bregonig STATIC $<TARGET_OBJECTS:bregonig_unicode> $<TARGET_OBJECTS:bregonig_ansi>)

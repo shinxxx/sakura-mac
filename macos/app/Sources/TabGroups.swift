@@ -329,6 +329,7 @@ enum TabGroup {
     static func windowBecameKey(_ controller: EditorWindowController) {
         sync()
         model.activate(ObjectIdentifier(controller))
+        focusSheetShownAgain(controller)
         guard isGrouping, let window = controller.window, let group = model.group(of: ObjectIdentifier(controller)) else { return }
         if let frame = frames[group], window.frame != frame {
             window.setFrame(frame, display: true)
@@ -342,8 +343,25 @@ enum TabGroup {
 
     private static func hide(_ controller: EditorWindowController) {
         guard let window = controller.window, window.isVisible else { return }
+        // 1.0.2（卡死测试）：保存・開くのパネルを出したままほかのタブに移った：パネルをキャンセルしてから隠す。
+        // 隠すと AppKit がパネルを窓口から外してしまい、戻ってきても出てこない。答えようがないので、その文書は保存も
+        // 閉じることもできず、App も終了できなかった（もう一度シートとして付けても、答えは待っている所に届かない）
+        if let panel = window.attachedSheet as? NSSavePanel { panel.cancel(nil) }
+        controller.sheetBeforeHiding = window.attachedSheet
         window.orderOut(nil)
         HiddenTabImages.tabWasHidden()	// 1.0.2：手が空いたら隠れた窓口の絵を手放す
+    }
+
+    /// 1.0.2（卡死测试）：確認（「変更を保存しますか？」など）を出したまま隠れていた窓口がまた見えた：確認は AppKit が出し直すが、
+    /// キーボードの入力先は窓口のまま（Esc・Return が効かない）。確認へ移す。
+    /// 隠す前に出ていたものを一度だけ（今 attachedSheet があるかでは決めない：答え終わって閉じていく途中の確認も、まだ付いている）
+    private static func focusSheetShownAgain(_ controller: EditorWindowController) {
+        guard let sheet = controller.sheetBeforeHiding else { return }
+        controller.sheetBeforeHiding = nil
+        DispatchQueue.main.async { [weak controller] in
+            guard let window = controller?.window, sheet.sheetParent === window else { return }
+            sheet.makeKeyAndOrderFront(nil)
+        }
     }
 
     /// 見えている窓口が動いた・大きさが変わった：そのグループの位置
@@ -645,7 +663,8 @@ final class SequentialCloser: NSObject {
 
     @objc private func document(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
         guard shouldClose else { finish(false); return }
-        document.close()
+        // 同じ確認の答えを先に待っていた所（⌘W など）が、もう閉じている（1.0.2。SakuraDocument.canClose）
+        if !document.windowControllers.isEmpty { document.close() }
         DispatchQueue.main.async { self.next() }
     }
 }

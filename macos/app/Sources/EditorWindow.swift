@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Zlib
 
 import AppKit
+import Carbon.HIToolbox
 
 /// 編集の窓口（1.0.2）。絵のメモリを減らす：
 /// - 描いた絵は 1 色 8 ビット（depthLimit）。既定ではディスプレイに合わせて 16 ビットになり、800×632 の窓口で文字の絵が
@@ -91,6 +92,25 @@ final class EditorWindow: NSWindow {
     override func performClose(_ sender: Any?) {
         (windowController as? EditorWindowController)?.closingByCommand = true
         super.performClose(sender)
+    }
+
+    // MARK: - キー
+
+    /// ⌃ を付けると NSWindow.sendEvent が入力先を移すキーとして自分で使うキー：Tab・矢印
+    private static let focusKeys: Set<Int> = [kVK_Tab, kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow]
+
+    /// ⌃Tab・⌃⇧Tab：NSWindow.sendEvent は「次・前の入力先へ移る」キー（selectNextKeyView・selectPreviousKeyView）として自分で使い、
+    /// 編集画面の keyDown に渡さない（⌃＋矢印も同じ。⌃⌥→ などは 1 字動くだけだった）。キー割り当てに機能があるときだけ
+    /// （「Windows」方式：次・前のウィンドウ、（矩形選択）単語の右端に移動 等）、ほかのキーと同じ道（KeyInput.swift）へ渡す。
+    /// 割り当てがない・変換の途中・入力先が編集画面でないときは macOS のまま。
+    /// メニューのキー（macOS のタブを使っているときの「次のタブを表示」等）はここより先に調べられるので変わらない
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.modifierFlags.contains(.control), Self.focusKeys.contains(Int(event.keyCode)),
+           let view = firstResponder as? EditorTextView, !view.hasMarkedText(), KeyCommands.command(for: event) != 0 {
+            view.keyDown(with: event)
+            return
+        }
+        super.sendEvent(event)
     }
 
     // MARK: - 出す・隠す

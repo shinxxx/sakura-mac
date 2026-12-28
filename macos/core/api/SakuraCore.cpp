@@ -179,6 +179,12 @@ void StringToOpeLineData(const WCHAR* pLineData, int nLineDataLen, COpeLineData&
 	}
 }
 
+void FinishWriting(CBinaryOutputStream& out)
+{
+	if (std::fflush(out.GetFp()) != 0 || std::ferror(out.GetFp()) != 0) throw CError_FileWrite();
+	out.Close();
+}
+
 Result FromConvertResult(EConvertResult r)
 {
 	switch (r) {
@@ -857,6 +863,11 @@ void Document::SetProgressIntervalForTest(std::int32_t ms)
 	g_progressInterval = std::chrono::milliseconds(ms);
 }
 
+void Document::SetMaxLineBytesForTest(std::int64_t bytes)
+{
+	CFileLoad::SetMaxLineBytesForTest(0 < bytes ? static_cast<size_t>(bytes) : CFileLoad::MAX_LINE_BYTES);
+}
+
 Document::ParallelCounts Document::LastParallelForTest()
 {
 	return ParallelCounts{ g_parallelRule.openedParts, g_parallelRule.savedBlocks, g_parallelRule.checkedBlocks };
@@ -1078,6 +1089,7 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 		catch (const CError_FileOpen&) {
 			return bCanceled ? cancelOpen() : Result::Failed;	// Failed：现在的内容还没有动
 		}
+		if (cfl.HasTooLongLine()) return Result::LineTooLong;	// 1.0.2（卡死测试）：同上
 		d.ClearDocument();
 		d.info = FileInfo{};
 		d.restoredView.reset();
@@ -1129,6 +1141,8 @@ Result Document::Open(const Text& path, const OpenOptions& options)
 		if (bInMRU && GetDllShareData().m_Common.m_sFile.GetRestoreCurPosition()) {
 			RestoredView view;
 			CLayoutPoint ptCaretPos;
+			// 1.0.2：履歴の位置が負の数（壊れた sakura.ini）なら 0 にする（換算で範囲外を読んで終了した。卡死测试）
+			fiPrev.m_ptCursor.Set(std::max(CLogicInt(0), fiPrev.m_ptCursor.GetX2()), std::max(CLogicInt(0), fiPrev.m_ptCursor.GetY2()));
 			d.layout.LogicToLayout(fiPrev.m_ptCursor, &ptCaretPos);
 			if (ptCaretPos.GetY2() >= d.layout.GetLineCount()) {
 				// 超过文件末尾时移到文件末尾
@@ -1373,7 +1387,7 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 						++nLineNumber;
 						if ((nLineNumber & 0x3FF) == 0) percent->store(static_cast<int>(nLineNumber * 100 / nLineCount), std::memory_order_relaxed);
 					}
-					out.Close();
+					FinishWriting(out);
 					percent->store(100, std::memory_order_relaxed);
 				}
 				catch (const CError_FileOpen&) { bWriteFailed = true; }
@@ -1406,7 +1420,7 @@ Result Document::SaveAs(const Text& path, const SaveOptions& options)
 			bClearedWhileWriting = nClearCount != d.clearCount;
 			if (bWriteFailed) throw CError_FileWrite();
 		} else {
-			out.Close();
+			FinishWriting(out);
 		}
 	}
 	catch (const CError_FileOpen&) {
@@ -2010,6 +2024,7 @@ std::optional<Range> Document::Find(const Text& pattern, const Position& from, S
 {
 	auto& d = *m_impl;
 	d.lastSearchError.clear();
+	d.lastSearchTimedOut = false;
 	if (!d.IsValidPosition(from)) return std::nullopt;
 	PreparedPattern prepared(pattern, options);
 	if (!prepared.ok) {
@@ -2018,7 +2033,10 @@ std::optional<Range> Document::Find(const Text& pattern, const Position& from, S
 	}
 	CLogicRange match;
 	const ESearchDirection eDir = (direction == SearchDirection::Forward) ? SEARCH_FORWARD : SEARCH_BACKWARD;
-	if (!CSearchAgent(&d.lines).SearchWord(ToLogic(from), eDir, &match, prepared.pattern)) {
+	const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
+	const bool bFound = CSearchAgent(&d.lines).SearchWord(ToLogic(from), eDir, &match, prepared.pattern);
+	d.lastSearchTimedOut = limit.IsTimedOut();
+	if (!bFound || d.lastSearchTimedOut) {
 		return std::nullopt;
 	}
 	return Range{ d.NormalizePosition(match.GetFrom()), d.NormalizePosition(match.GetTo()) };
@@ -2028,6 +2046,7 @@ std::vector<Range> Document::FindAll(const Text& pattern, const SearchOptions& o
 {
 	auto& d = *m_impl;
 	d.lastSearchError.clear();
+	d.lastSearchTimedOut = false;
 	std::vector<Range> result;
 	PreparedPattern prepared(pattern, options);
 	if (!prepared.ok) {
@@ -2035,6 +2054,7 @@ std::vector<Range> Document::FindAll(const Text& pattern, const SearchOptions& o
 		return result;
 	}
 	// 逐行从前往后找（与 CSearchAgent::SearchWord 相同，用 CLineMatchFinder）
+	const CRegexTimeLimit limit;	// 1.0.2（卡死测试）
 	const CLineMatchFinder finder(prepared.pattern, prepared.pattern.GetRegexp());
 	int nLine = 0;
 	for (const CDocLine* p = d.lines.GetDocLineTop(); p; p = p->GetNextLine(), nLine++) {
@@ -2049,6 +2069,7 @@ std::vector<Range> Document::FindAll(const Text& pattern, const SearchOptions& o
 			nStart = CLineMatchFinder::GetNextStart(pLine, nLen, *m);
 		}
 	}
+	d.lastSearchTimedOut = limit.IsTimedOut();
 	return result;
 }
 
@@ -2072,6 +2093,7 @@ std::int32_t Document::ReplaceAll(const Text& pattern, const Text& replacement, 
 }
 
 Text Document::GetLastSearchError() const { return m_impl->lastSearchError; }
+bool Document::LastSearchTimedOut() const { return m_impl->lastSearchTimedOut; }
 
 // ----- 命令 -----
 

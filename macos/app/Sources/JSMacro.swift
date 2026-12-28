@@ -111,6 +111,7 @@ final class JSMacroRunner {
     /// 実行してエラーがなければ true（メインスレッドで呼ぶ）
     @discardableResult
     func run() -> Bool {
+        guard MacroHost.canStartMacro(path: path) else { return false }
         let prepared = MacroCore.prepareJScript(source)
         let thread = Thread { [self] in
             Self.lastScriptQualityOfService = Self.currentQualityOfService()
@@ -146,7 +147,9 @@ final class JSMacroRunner {
         MacroHost.currentMacroPath = previousPath
         view.endMacroBatch()
         view.contentDidChange(keepCaches: true)
+        let nestedTooDeep = MacroHost.nestedTooDeep
         MacroHost.runningMacroDepth -= 1	// 第 81 步：エラーの窓口の前に（後回しにしたタイトルを先に直す）
+        if nestedTooDeep { return false }	// もう知らせた（1.0.2）
         if let error {
             MacroHost.showError(error.title, error.message)
             return false
@@ -459,9 +462,11 @@ final class JSMacroRunner {
             }
         }
         let strings = args.map(Self.commandArgument)
-        if onMain({ [view] in MacroHost.handleCommand(code, strings, view: view) }) == nil {
-            Self.throwError(Self.abortMessage)
+        let done: Void? = onMain { [self] in
+            MacroHost.handleCommand(code, strings, view: view)
+            if MacroHost.nestedTooDeep { cancel() }	// 入れ子が深すぎた：このマクロも続きを実行しない（1.0.2）
         }
+        if done == nil { Self.throwError(Self.abortMessage) }
         return nil
     }
 
