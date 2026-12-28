@@ -11,7 +11,8 @@ import XCTest
 ///
 /// macOS の窓口（NSWindow.sendEvent）はこれを「次・前の入力先へ移る」等のキーとして自分で使い、編集画面の keyDown に渡さないので、
 /// 割り当てがあっても何も起きなかった（矢印は 1 字動くだけだった）。割り当てがあるときだけ EditorWindow が編集画面へ渡すこと、割り当てがないとき・変換の途中・
-/// 入力先が編集画面ではないときは macOS のままのことを、本当に窓口へキーのイベントを送って確かめる
+/// 入力先が編集画面ではないときは macOS のまま（NSWindow.sendEvent に渡す）のことを、本当に窓口へキーのイベントを送って確かめる。
+/// 渡したあとの macOS の動きは確かめない：環境によって違う（GitHub の機械では selectNextKeyView を送らない）
 final class ControlTabTests: XCTestCase {
     /// AppDelegate の代わり（単体テストには入っていない）：次・前のウィンドウの命令を受けて、手前の窓口から移る
     private final class WindowCommands: NSObject, NSApplicationDelegate {
@@ -33,6 +34,8 @@ final class ControlTabTests: XCTestCase {
     private var savedKeys: [String: String] = [:]
     /// 最後の press で送られた動作（NSApplication.sendAction）
     private var sent: [String] = []
+    /// 最後の press で macOS（NSWindow.sendEvent）に渡したか。渡していなければ、EditorWindow が編集画面へ直接渡した
+    private var isLeftToMacOS = false
 
     override func setUpWithError() throws {
         _ = TestCore.home
@@ -118,7 +121,18 @@ final class ControlTabTests: XCTestCase {
             }
             return CallSpy.block(block)
         }
+        let sendEvent = #selector(NSWindow.sendEvent(_:))
+        typealias SendEvent = @convention(c) (AnyObject, Selector, NSEvent) -> Void
+        isLeftToMacOS = false
+        let windowSpy = CallSpy(NSWindow.self, sendEvent) { original in
+            let block: @convention(block) (AnyObject, NSEvent) -> Void = { [unowned self] receiver, received in
+                if received === event { isLeftToMacOS = true }
+                unsafeBitCast(original, to: SendEvent.self)(receiver, sendEvent, received)
+            }
+            return CallSpy.block(block)
+        }
         window.sendEvent(event)
+        windowSpy.stop()
         spy.stop()
         let shown = try XCTUnwrap(Self.front)
         TabGroup.windowBecameKey(shown)
@@ -203,17 +217,18 @@ final class ControlTabTests: XCTestCase {
         _ = try openTabs("AB")
         KeyScheme.current = .mac
         XCTAssertEqual(try press(.control), "A", "Mac 方式")
-        XCTAssertEqual(sent, ["selectNextKeyView:"], "Mac 方式")
+        XCTAssertTrue(isLeftToMacOS, "Mac 方式")
         XCTAssertEqual(try press([.control, .shift]), "A", "Mac 方式")
-        XCTAssertEqual(sent, ["selectPreviousKeyView:"], "Mac 方式")
+        XCTAssertTrue(isLeftToMacOS, "Mac 方式")
 
         KeyScheme.current = .windows
         try assignControlTab(0)
         XCTAssertEqual(try press(.control), "A", "割り当てなし")
-        XCTAssertEqual(sent, ["selectNextKeyView:"], "割り当てなし")
+        XCTAssertTrue(isLeftToMacOS, "割り当てなし")
 
         try assignControlTab(Self.nextWindow)
         XCTAssertEqual(try press(.control), "B", "割り当てあり")
+        XCTAssertFalse(isLeftToMacOS, "割り当てあり")
         XCTAssertEqual(sent, ["activateNextWindow:"], "割り当てあり")
     }
 
@@ -222,12 +237,13 @@ final class ControlTabTests: XCTestCase {
         let view = try openTabs("AB")[0].textView
         view.setMarkedText("かな", selectedRange: NSRange(location: 2, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
         XCTAssertEqual(try press(.control), "A")
-        XCTAssertEqual(sent, ["selectNextKeyView:"])
+        XCTAssertTrue(isLeftToMacOS)
         XCTAssertEqual(try press([.control, .shift]), "A")
-        XCTAssertEqual(sent, ["selectPreviousKeyView:"])
+        XCTAssertTrue(isLeftToMacOS)
         XCTAssertTrue(view.hasMarkedText())
         view.unmarkText()
         XCTAssertEqual(try press(.control), "B", "確定したあとは切り替わる")
+        XCTAssertFalse(isLeftToMacOS)
     }
 
     /// 入力先が編集画面ではないとき（ツールバーの検索ボックス等の文字の欄）：キーはその欄に届き、タブは変わらない

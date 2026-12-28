@@ -227,7 +227,7 @@ final class RegexTimeLimitTests: XCTestCase {
             view.needsDisplay = true
             if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.visibleRect) { view.cacheDisplay(in: view.visibleRect, to: bitmap) }
         }
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))	// 知らせるのは描き終わってから
+        waitForMainQueue()	// 知らせるのは描き終わってから
     }
 
     /// slowPattern の正規表現キーワード。色が「表示しない」のキーワードは調べない
