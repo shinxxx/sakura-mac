@@ -93,11 +93,14 @@ void CStream::Open(const WCHAR* pszPath, const WCHAR* pszMode)
 	}
 }
 
-void CStream::Close()
+bool CStream::Close()
 {
+	bool bWritten = true;
+
 	//クローズ
 	if(m_fp){
-		fclose(m_fp);
+		bWritten = 0 == ferror(m_fp);
+		if(0 != fclose(m_fp))bWritten = false;
 		m_fp=nullptr;
 	}
 
@@ -106,6 +109,8 @@ void CStream::Close()
 		m_pcFileAttribute->RestoreAttribute();
 		SAFE_DELETE(m_pcFileAttribute);
 	}
+
+	return bWritten;
 }
 
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //

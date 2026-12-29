@@ -518,8 +518,7 @@ bool SaveKeyMacroFile(const Text& path, const std::vector<MacroCall>& calls)
 	if (!out) return false;
 	const Text text = FormatKeyMacro(calls);
 	out.WriteString(text.c_str(), int(text.size()));
-	out.Close();
-	return true;
+	return out.Close();	// 原版は書き切れたかを見ない（第 9 次全面测试 D41：ディスクの空きがないと、途中までのマクロを残して成功したことにしていた）
 }
 
 MacroSourceResult LoadMacroSourceFile(const Text& path)

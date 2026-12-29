@@ -517,7 +517,7 @@ bool CImpExpType::Export( const sakura::wstring& sFileName, sakura::wstring& sEr
 	// 強調キーワード
 	CKeyWordSetMgr&	cKeyWordSetMgr = common.m_sSpecialKeyword.m_CKeyWordSetMgr;
 	for (i=0; i < MAX_KEYWORDSET_PER_TYPE; i++) {
-		if (m_Types.m_nKeyWordSetIdx[i] >= 0) {
+		if (m_Types.m_nKeyWordSetIdx[i] >= 0 && m_Types.m_nKeyWordSetIdx[i] < cKeyWordSetMgr.m_nKeyWordSetNum) {	// もうない組を指していることがある
 			nIdx = m_Types.m_nKeyWordSetIdx[i];
 			auto_sprintf( szKeyName, szKeyKeywordTemp, i+1 );
 			wcscpy( buff, cKeyWordSetMgr.GetTypeName( nIdx ));
@@ -765,7 +765,11 @@ bool CImpExpRegex::Export( const sakura::wstring& sFileName, sakura::wstring& sE
 		regex++;
 	}
 
-	out.Close();
+	if (!out.Close()) {	// 書き切れなかった（ディスクの空きがないなど）
+		sErrMsg = LS(STR_IMPEXP_ERR_EXPORT);
+		sErrMsg += sFileName;
+		return false;
+	}
 
 	return true;
 }
@@ -928,7 +932,11 @@ bool CImpExpKeyHelp::Export( const sakura::wstring& sFileName, sakura::wstring& 
 			m_Types.m_KeyHelpArr[i].m_szPath.c_str()
 		);
 	}
-	out.Close();
+	if (!out.Close()) {	// 書き切れなかった（ディスクの空きがないなど）
+		sErrMsg = LS(STR_IMPEXP_ERR_EXPORT);
+		sErrMsg += sFileName;
+		return false;
+	}
 
 	return true;
 }
@@ -1286,7 +1294,11 @@ bool CImpExpKeyWord::Export( const sakura::wstring& sFileName, sakura::wstring& 
 		out.WriteString( m_Common.m_sSpecialKeyword.m_CKeyWordSetMgr.GetKeyWord( m_nIdx, i ) );
 		out.WriteF( LTEXT("\n") );
 	}
-	out.Close();
+	if (!out.Close()) {	// 書き切れなかった（ディスクの空きがないなど）
+		sErrMsg = LS(STR_IMPEXP_ERR_EXPORT);
+		sErrMsg += sFileName;
+		return false;
+	}
 
 	return true;
 }

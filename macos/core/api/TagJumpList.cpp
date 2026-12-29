@@ -311,7 +311,20 @@ struct TagJumpList::Impl {
 		curr_offset = low_offset + ((high_offset - low_offset) / 2);
 		fsetpos(fp, &curr_offset);
 		fgets(szLineData, int(std::size(szLineData)), fp);	// 改行コードまでを捨てる
-		while (fgets(szLineData, int(std::size(szLineData)), fp)) {
+		while (true) {
+			if (!fgets(szLineData, int(std::size(szLineData)), fp)) {
+				// 最後の行の途中に当たると、後ろにもう行がない。原版はここで探すのをやめるので、最後の行が長いと終わりのほうの名前が
+				// 見つからない（第 9 次全面测试 D46）。探している名前より後ろの行に当たったのと同じにして、前のほうを続けて探す
+				if (eSearchState != STATE_BINARY) break;
+				high_offset = curr_offset;
+				const fpos_t temp = low_offset + ((high_offset - low_offset) / 2);
+				if (temp == curr_offset) break;
+				curr_offset = temp;
+				fsetpos(fp, &curr_offset);
+				fgets(szLineData, int(std::size(szLineData)), fp);
+				szLineData[nLINEDATA_LAST_CHAR] = '\0';
+				continue;
+			}
 			if ('\0' != szLineData[nLINEDATA_LAST_CHAR] && '\n' != szLineData[nLINEDATA_LAST_CHAR]) SkipLine(fp);
 			if (parseTagsLine(s, szLineData, &n2, nTagFormat)) {
 				const int cmp = strcmp(s[0], paszKeyword);

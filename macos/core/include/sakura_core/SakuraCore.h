@@ -2850,6 +2850,10 @@ public:
 	*/
 	bool ChangeTypeTemporarily(std::int32_t typeIndex);
 
+	//! まだ何も入っていない新しい文書の文字コードを決める（原版 CEditWnd::SetDocumentTypeWhenCreate）：
+	//! タイプの既定と同じなら BOM・改行コードもタイプの既定、違えばその文字コードの既定の BOM と CRLF
+	void SetEncodingWhenCreate(Encoding encoding);
+
 	//! 排版行数。空文档是 0 行（与原版 CLayoutMgr 相同）
 	std::int32_t LayoutLineCount() const;
 

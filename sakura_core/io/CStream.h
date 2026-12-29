@@ -47,7 +47,7 @@ public:
 
 	//オープン・クローズ
 	void Open(const WCHAR* pszPath, const WCHAR* pszMode);
-	void Close();
+	bool Close();	//!< 書き込みのとき、書き切れていれば true（ディスクの空きがないと、fwrite は成功しても、ここで失敗することがある）
 
 	//操作
 	void SeekSet(	//!< シーク

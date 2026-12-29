@@ -87,6 +87,7 @@ list(APPEND SAKURA_CORE_TEST_SOURCES
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-retest4.cpp"         # 第 4 次全面重测の補测：フォルダーの履歴MAX・MIME デコード・CESU-8 優先
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-reset.cpp"           # 共通設定の「すべて初期設定に戻す…」：設定を全部初期値に戻す
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-retest8.cpp"         # 第 8 次全面重测で見つけた問題（終了・BOM のない UTF-8・F12・ソート・HTML・エクスポート）
+  "${CMAKE_CURRENT_LIST_DIR}/test-mac-retest9.cpp"    # 第 9 次全面测试で見つけた問題
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-parallel.cpp"        # 1.0.2：いくつかのスレッドに分ける処理（開く・保存・保存できない文字の検査。1 つのスレッドの結果と同じ）
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-words.cpp"           # 1.0.2：単語単位の検索・補完の候補・単語ファイル・大きすぎるコピー（速くする前のやり方と同じ結果）
   "${CMAKE_CURRENT_LIST_DIR}/test-mac-hang.cpp"            # 1.0.2：卡死测试で見つけた問題（正規表現の時間の上限、CRLF の置換、長い行・パス・名前、壊れた設定）

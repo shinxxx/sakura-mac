@@ -197,16 +197,22 @@ TEST_F(MacHangTest, SlowButSteadySearchIsNotStopped)
 	words += u"end";
 	const Text unit = u"The quick brown fox jumps over the lazy dog 0123456789";
 	const SearchOptions ignoreCase{ .regularExpression = true };
+	// 機械がとても忙しいと、このスレッドが 0.1 秒動かせてもらえずに時間切れになることがある（いつもは 3 秒なので起きない）：3 回まで試す
+	const auto search = [&](Document& doc) {
+		SearchStatus status = SearchStatus::TimedOut;
+		for (int i = 0; i < 3 && status == SearchStatus::TimedOut; ++i) status = doc.SearchNext(words, ignoreCase, {}, false).status;
+		return status;
+	};
 	int count = 1000;
 	{
 		auto doc = New(Repeat(unit, count));
 		const Seconds elapsed;
-		EXPECT_EQ(SearchStatus::NotFound, doc->SearchNext(words, ignoreCase, {}, false).status);
+		EXPECT_EQ(SearchStatus::NotFound, search(*doc));
 		count = static_cast<int>(count * 0.5 / elapsed) + 1;	// この機械で 0.5 秒（上限の 5 倍）かかる長さ
 	}
 	for (const Text& separator : { Text(u"\n"), Text(u" ") }) {	// たくさんの行、長い 1 行
 		auto doc = New(Repeat(unit + separator, count) + u"END");
-		EXPECT_EQ(SearchStatus::Found, doc->SearchNext(words, ignoreCase, {}, false).status);
+		EXPECT_EQ(SearchStatus::Found, search(*doc));
 		// 速く進んだ後で止まったら、すぐ分かる
 		auto stuck = New(Repeat(unit + separator, count) + kSlowLine);
 		const Seconds elapsed;

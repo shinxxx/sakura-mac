@@ -1985,6 +1985,8 @@ NS_SWIFT_NAME(EditorDocument)
 - (BOOL)applyTypeListChange;
 //! タイプ別設定一覧 的「一時適用」（原版 F_CHANGETYPE）
 - (BOOL)changeTypeTemporarily:(NSInteger)typeIndex NS_SWIFT_NAME(changeTypeTemporarily(_:));
+//! まだ何も入っていない新しい文書の文字コードを決める（原版 CEditWnd::SetDocumentTypeWhenCreate。BOM・改行コードも既定に）
+- (void)setEncodingWhenCreate:(ECEncoding)encoding NS_SWIFT_NAME(setEncodingWhenCreate(_:));
 
 //! 排版行数（空文档是 0）
 @property (readonly) NSInteger layoutLineCount;
