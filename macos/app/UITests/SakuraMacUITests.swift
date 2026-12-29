@@ -594,6 +594,7 @@ final class SakuraMacUITests: XCTestCase {
             name.click()
             name.typeKey("a", modifierFlags: .command)
             name.typeText(title)
+            sleep(2)    // 日本語を打つと XCTest が入力ソースを切り替え、macOS の「U+」の小さな窓が下のパスの欄に重なる。消えるのを待つ
             let path = window.comboBoxes["IDC_MACROPATH"]
             path.click()
             path.typeKey("a", modifierFlags: .command)
@@ -2589,6 +2590,7 @@ final class SakuraMacUITests: XCTestCase {
         let window = app.windows.firstMatch
 
         // ドラッグ
+        let began = Date()
         let start = middleButton("down 0 80")
         XCTAssertEqual(start["mode"], "2", "動かしたらオートスクロール")
         XCTAssertEqual(start["drag"], "1")
@@ -2601,7 +2603,7 @@ final class SakuraMacUITests: XCTestCase {
         let ticks = Int(during["ticks"] ?? "") ?? 0
         let top = Int(during["top"] ?? "") ?? -1
         XCTAssertGreaterThanOrEqual(ticks, 2, "0.2 秒ごと")
-        XCTAssertLessThanOrEqual(ticks, 7, "0.2 秒ごと（1 秒ちょっと）")
+        XCTAssertLessThanOrEqual(ticks, Int(Date().timeIntervalSince(began) / 0.2) + 1, "0.2 秒ごと（遅い機械では、ここまでに 2 秒近くかかる）")
         XCTAssertEqual(top, ticks * 9, "1 回 9 行")
         let released = middleButton("up")
         XCTAssertEqual(released["mode"], "0", "ドラッグは放すと終わる")

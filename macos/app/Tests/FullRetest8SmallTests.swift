@@ -850,6 +850,7 @@ extension FullRetest8Tests {
         }
         // 折り返し桁より右へは行かない
         wrap(view, 20)
+        view.clearSelection()	// 選択範囲の中から始めると、⌥ を押していても文字のドラッグになる（原版と同じ）
         dragBox(view, from: point(view, 1, 1), to: point(view, 2, 60))
         XCTAssertEqual(box(view), [1, 2, 1, 20])
         // 動かさずに離したら選択なし

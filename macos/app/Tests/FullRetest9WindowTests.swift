@@ -1,0 +1,346 @@
+// Copyright (C) 2026, Sakura Editor Organization
+//
+// SPDX-License-Identifier: Zlib
+
+import AppKit
+import EditorBridge
+import ObjectiveC
+import XCTest
+
+/// 第 9 次全面测试：窓口・タブ・フルスクリーン・手前に表示
+/// （本当のフルスクリーンの切り替えは UITests/FullRetest9UITests.swift）
+final class FullRetest9WindowTests: FullRetest9TestCase {
+    // MARK: - B30：各種コードの小さい窓口（macOS 15 では横に長く広がった）
+
+    func testCodeBoxIsNarrow() throws {
+        let alert = EditorTextView.makeCodeBox("文字:\t\tl (U+006C)\n\nSJIS:\t\t6C\nJIS:\t\t6C\nEUC:\t\t6C\nLatin1:\t\t6C\nUTF-16:\t\t006C\nUTF-8:\t\t6C\nUTF-7:\t\t6C\nCESU-8:\t\t6C")
+        let label = try XCTUnwrap(alert.accessoryView as? NSTextField)
+        XCTAssertLessThan(label.frame.width, 400)
+        XCTAssertLessThan(alert.window.frame.width, 600)
+        let style = try XCTUnwrap(label.attributedStringValue.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+        XCTAssertTrue(style.alignment == .left || style.alignment == .natural, "中央寄せだと値がそろわない")
+    }
+
+    // MARK: - B33・D53：タブを替える・閉じるときに窓口の動き（拡大・フェード）を付けない
+
+    func testNoWindowAnimationWhileGrouping() throws {
+        let window = try XCTUnwrap(controller(open("a.txt", "a\n").0).window)
+        set(["bDispTabWnd": "0"])
+        XCTAssertEqual(window.animationBehavior, .default, "タブなしのときは今までどおり")
+        useTabs(grouping: false)
+        XCTAssertEqual(window.animationBehavior, .default, "タブバーだけのときも")
+        useTabs()
+        XCTAssertEqual(window.animationBehavior, .none)
+    }
+
+    // MARK: - B34：何個かのファイルを一度に開いても、見える窓口は一つ
+
+    func testOpeningSeveralFilesShowsOneWindow() throws {
+        useTabs()
+        for round in 0 ..< 3 {
+            var controllers: [EditorWindowController] = []
+            for i in 0 ..< 4 { controllers.append(try controller(open("many\(round)-\(i).txt", "\(i)\n").0)) }	// 手前（キー）にはならないまま、次々に出る
+            XCTAssertTrue(waitUntil(2) { self.visible(controllers).count == 1 }, "\(visible(controllers))")
+            for c in controllers { if let d = c.document as? SakuraDocument { close(d) } }
+        }
+        // まとめないときは全部見える
+        useTabs(grouping: false)
+        var controllers: [EditorWindowController] = []
+        for i in 0 ..< 3 { controllers.append(try controller(open("apart\(i).txt", "\(i)\n").0)) }
+        XCTAssertEqual(visible(controllers).count, 3)
+    }
+
+    // MARK: - B37：フルスクリーンだったタブが隠れている間は、絵を手放すための出し入れをしない
+
+    func testHiddenTabImagesLeaveFullScreenGroupsAlone() throws {
+        let savedDelay = HiddenTabImages.delay
+        HiddenTabImages.delay = 1000
+        defer { HiddenTabImages.delay = savedDelay }
+        useTabs()
+        let tabs = try openTabs((0 ..< 7).map { "t\($0)" })
+        HiddenTabImages.tabWasHidden()
+        var before = HiddenTabImages.examinedCount
+        _ = HiddenTabImages.targets()
+        XCTAssertGreaterThan(HiddenTabImages.examinedCount, before, "ふだんは隠れているタブを調べる")
+        WindowStub.fullScreen = [try XCTUnwrap(tabs[0].window)]
+        defer { WindowStub.reset() }
+        HiddenTabImages.tabWasHidden()
+        before = HiddenTabImages.examinedCount
+        XCTAssertTrue(HiddenTabImages.targets().isEmpty)
+        XCTAssertEqual(HiddenTabImages.examinedCount, before)
+    }
+
+    // MARK: - B38：「常に手前に表示」の窓口から開いたダイアログ・ヘルプは、その上に出る
+
+    func testDialogsAreAboveTopMostWindow() throws {
+        let editor = try controller(open("top.txt", "a\n").0), window = try XCTUnwrap(editor.window)
+        func dialog(_ level: NSWindow.Level = .normal) -> NSWindow {
+            let w = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 300, height: 200), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            w.isReleasedWhenClosed = false
+            w.level = level
+            w.orderFront(nil)
+            NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: w)
+            return w
+        }
+        let early = dialog()
+        editor.setTopMost(1)
+        XCTAssertEqual(window.level, .floating)
+        XCTAssertGreaterThan(early.level.rawValue, window.level.rawValue, "もう開いていたダイアログ")
+        let late = dialog(), high = dialog(.modalPanel)
+        XCTAssertGreaterThan(late.level.rawValue, window.level.rawValue, "後から開いたダイアログ")
+        XCTAssertEqual(high.level, .modalPanel, "もっと上の窓口はそのまま")
+        // 編集の窓口を押しても、下がらない
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        XCTAssertGreaterThan(late.level.rawValue, window.level.rawValue)
+        // ほかの、ふつうの編集の窓口は上げない
+        let other = try controller(open("other.txt", "b\n").0)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: other.window)
+        XCTAssertEqual(other.window?.level, .normal)
+        editor.setTopMost(2)
+        XCTAssertEqual(window.level, .normal)
+        XCTAssertEqual([early.level, late.level, high.level], [.normal, .normal, .modalPanel], "やめたら元の段に戻る")
+        // 「常に手前」の窓口を閉じたときも戻る
+        editor.setTopMost(1)
+        XCTAssertGreaterThan(early.level.rawValue, NSWindow.Level.floating.rawValue)
+        if let document = editor.document as? SakuraDocument { close(document) }
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: early)
+        XCTAssertEqual(early.level, .normal)
+        for w in [early, late, high] { w.close() }
+    }
+
+    // MARK: - B40・D70：タブを押して少し動いた・外へドラッグしたときのマウスの形
+
+    func testPressingTabsAndDragCursors() throws {
+        useTabs()
+        let savedWindowAt = TabGroup.windowAt
+        defer { TabGroup.windowAt = savedWindowAt }
+        let tabs = try openTabs(["a", "b", "c"])
+        TabGroup.separate(tabs[2])
+        bringToFront(tabs[1])
+        let front = tabs[1], window = try XCTUnwrap(front.window), away = try XCTUnwrap(tabs[2].window)
+        window.setFrame(NSRect(x: 100, y: 300, width: 600, height: 300), display: false)
+        away.setFrame(NSRect(x: 800, y: 300, width: 500, height: 300), display: false)
+        window.layoutIfNeeded()
+        spin(0.05)
+        let bar = try XCTUnwrap(front.tabBarView)
+        XCTAssertEqual(bar.tabRects.count, 2)
+        TabGroup.windowAt = { point in [window, away].first { $0.frame.contains(point) } }	// 画面に出ているほかの App に左右されない
+        func event(_ type: NSEvent.EventType, _ point: NSPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                               eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        let other = try XCTUnwrap(bar.tabs.firstIndex { $0.id == ObjectIdentifier(tabs[0]) }), rect = bar.tabRects[other]
+        let start = bar.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
+        // 押したタブの上なら、少し動いても（4 点以上）放したときに切り替わる
+        let saved = bar.onSelect
+        var picked: [ObjectIdentifier] = []
+        bar.onSelect = { picked.append($0) }
+        for (dx, dy) in [(0, 0), (3, 0), (6, 0), (-9, 0), (0, -5), (0, 5)] as [(CGFloat, CGFloat)] {
+            picked = []
+            let end = NSPoint(x: start.x + dx, y: start.y + dy)
+            bar.mouseDown(with: event(.leftMouseDown, start))
+            for step in 1 ... 3 { bar.mouseDragged(with: event(.leftMouseDragged, NSPoint(x: start.x + dx * CGFloat(step) / 3, y: start.y + dy * CGFloat(step) / 3))) }
+            bar.mouseUp(with: event(.leftMouseUp, end))
+            XCTAssertEqual(picked, [ObjectIdentifier(tabs[0])], "(\(dx), \(dy)) 動いて放す")
+        }
+        bar.onSelect = saved
+        // ドラッグしている間のマウスの形（原版：外は分離、ほかの窓口の上は結合、自分の窓口の中は禁止）
+        func cursor(at point: NSPoint) -> NSCursor {
+            NSCursor.iBeam.set()
+            bar.mouseDown(with: event(.leftMouseDown, start))
+            bar.mouseDragged(with: event(.leftMouseDragged, NSPoint(x: start.x + 6, y: start.y)))
+            bar.mouseDragged(with: event(.leftMouseDragged, point))
+            defer { bar.mouseUp(with: event(.leftMouseUp, start)) }	// 元の所で放す：何も起きない
+            return NSCursor.current
+        }
+        let selfRect = bar.tabRects[1 - other]
+        XCTAssertEqual(cursor(at: bar.convert(NSPoint(x: selfRect.midX, y: selfRect.midY), to: nil)), .arrow, "ほかのタブの上")
+        XCTAssertEqual(cursor(at: NSPoint(x: 300, y: 80)), .operationNotAllowed, "自分の窓口の本文の上")
+        let outside = cursor(at: NSPoint(x: 300, y: -120)), over = cursor(at: window.convertPoint(fromScreen: NSPoint(x: away.frame.midX, y: away.frame.midY)))
+        XCTAssertEqual(outside, EditorTextView.originalCursor("cursor_tab_separate"), "窓口の外")
+        XCTAssertEqual(over, EditorTextView.originalCursor("cursor_tab_join"), "ほかの編集の窓口の上")
+        XCTAssertNotNil(EditorTextView.originalCursor("cursor_tab_separate"))
+        XCTAssertNotNil(EditorTextView.originalCursor("cursor_tab_join"))
+    }
+
+    // MARK: - C40：しまった（最小化した）グループの手前のタブを一覧から閉じる
+
+    func testClosingAMinimizedTabShowsTheNextOne() throws {
+        useTabs()
+        for minimized in [false, true] {
+            let tabs = try openTabs(["a", "b", "c", "d"].map { $0 + (minimized ? "2" : "1") })
+            TabGroup.separate(tabs[3])
+            bringToFront(tabs[3])
+            bringToFront(tabs[0])
+            if minimized {
+                let window = try XCTUnwrap(tabs[0].window)
+                WindowStub.miniaturized = [window]
+                window.orderOut(nil)
+            }
+            XCTAssertFalse([tabs[1], tabs[2]].contains { $0.window?.isVisible == true })
+            TabGroup.requestClose([ObjectIdentifier(tabs[0])], checkConfirm: false) { _ in }
+            XCTAssertTrue(waitUntil(2) { [tabs[1], tabs[2]].contains { $0.window?.isVisible == true } }, "同じグループの次のタブが見える（\(minimized ? "しまっていた" : "見えていた")）")
+            WindowStub.reset()
+            documents.removeAll { $0 === tabs[0].document }
+            for c in tabs[1...] { if let d = c.document as? SakuraDocument { close(d) } }
+        }
+    }
+
+    // MARK: - C42：しまった窓口が最後に閉じても、App が終わる
+
+    func testClosingTheLastMiniaturizedWindowTerminates() throws {
+        let saved = (LastWindowCheck.terminate, LastWindowCheck.hasWindows, LastWindowCheck.hasDocuments, LastWindowCheck.isBusy)
+        defer { (LastWindowCheck.terminate, LastWindowCheck.hasWindows, LastWindowCheck.hasDocuments, LastWindowCheck.isBusy) = saved }
+        spin(0.05)
+        try XCTSkipIf(LastWindowCheck.openingCount != 0, "ほかのテストの「開く」がまだ終わっていない")
+        for grouping in [false, true] {
+            if grouping { useTabs() }
+            let (document, _) = try open("min\(grouping).txt", "a\n"), window = try XCTUnwrap(document.editorWindowController?.window)
+            // 前のテストの「聞かれた」が残っていれば、先に済ませる
+            var ended = 0
+            (LastWindowCheck.terminate, LastWindowCheck.hasWindows, LastWindowCheck.hasDocuments, LastWindowCheck.isBusy) = ({ ended += 1 }, { false }, { false }, { false })
+            LastWindowCheck.documentRemoved()
+            spin(0.05)
+            ended = 0
+            WindowStub.miniaturized = [window]
+            defer { WindowStub.reset() }
+            window.orderOut(nil)
+            close(document)
+            LastWindowCheck.documentRemoved()	// SakuraDocumentController.removeDocument
+            spin(0.05)
+            XCTAssertEqual(ended, 1, "AppKit は聞きに来ないので、自分で終わる（グループ化 \(grouping)）")
+        }
+    }
+
+    // MARK: - C46：フルスクリーンの大きさ・位置を「前回の大きさ」として覚えない
+
+    func testFullScreenSizeIsNotRemembered() throws {
+        let enabled = WindowSizeMemory.isEnabled
+        defer { WindowSizeMemory.isEnabled = enabled }
+        set(["bSaveWindowSize": "1", "nWinSizeType": "0", "nWinSizeCX": "777", "nWinSizeCY": "555", "nSaveWindowPos": "1", "nWinPosX": "33", "nWinPosY": "44"])
+        let editor = try controller(open("size.txt", "a\n").0), window = try XCTUnwrap(editor.window)
+        WindowSizeMemory.isEnabled = true
+        func values() -> [String] { ["nWinSizeCX", "nWinSizeCY", "nWinPosX", "nWinPosY"].map { Ini.common.string($0) ?? "" } }
+        Ini.common.set(["nWinSizeCX": "777", "nWinSizeCY": "555", "nWinPosX": "33", "nWinPosY": "44"])
+        WindowStub.fullScreen = [window]
+        defer { WindowStub.reset() }
+        window.setFrame(NSRect(x: 0, y: 0, width: 1200, height: 800), display: false)
+        editor.rememberWindowSize()
+        NotificationCenter.default.post(name: NSWindow.didMoveNotification, object: window)
+        NotificationCenter.default.post(name: NSWindow.didEndLiveResizeNotification, object: window)
+        spin(0.05)
+        XCTAssertEqual(values(), ["777", "555", "33", "44"])
+        // ふつうの窓口は覚える
+        WindowStub.reset()
+        window.setFrame(NSRect(x: 50, y: 100, width: 640, height: 480), display: false)
+        editor.rememberWindowSize()
+        XCTAssertEqual(Array(values().prefix(2)), ["640", "480"])
+    }
+
+    // MARK: - C51・B39：フルスクリーンの中でタブを替える・閉じる（状態だけ。本当の切り替えは UI テスト）
+
+    func testSwitchingTabsOverAFullScreenTab() throws {
+        useTabs()
+        let tabs = try openTabs(["f1", "f2", "f3"]), windows = try tabs.map { try XCTUnwrap($0.window) }
+        let normal = NSRect(x: 120, y: 160, width: 700, height: 500), big = NSRect(x: 0, y: 0, width: 1300, height: 780)
+        windows[2].setFrame(normal, display: false)
+        TabGroup.windowMoved(tabs[2])
+        bringToFront(tabs[0])
+        XCTAssertEqual(windows[0].frame, normal)
+        // f1 がフルスクリーンになった
+        WindowStub.fullScreen = [windows[0]]
+        defer { WindowStub.reset() }
+        windows[0].setFrame(big, display: false)
+        TabGroup.windowMoved(tabs[0])
+        for i in [1, 2, 1] {
+            bringToFront(tabs[i])
+            XCTAssertTrue(windows[0].isVisible, "フルスクリーンのタブは隠さない（隠すと黒い画面が残る）")
+            XCTAssertEqual(windows[0].frame, big, "フルスクリーンの窓口の大きさは変えない（上に黒い帯が出る）")
+            XCTAssertTrue(windows[i].isVisible)
+            XCTAssertEqual(windows[i].frame, big, "上にぴったり重ねる")
+            XCTAssertFalse(windows[3 - i].isVisible)
+        }
+        bringToFront(tabs[0])
+        XCTAssertEqual(visible(tabs), ["f1.txt"].map { name in windows[0].title.contains("f1") ? windows[0].title : name })
+        // フルスクリーンをやめたら、ほかのタブも元の大きさ
+        WindowStub.reset()
+        windows[0].setFrame(normal, display: false)
+        TabGroup.windowMoved(tabs[0])
+        for i in [1, 2, 0] {
+            bringToFront(tabs[i])
+            XCTAssertEqual(windows[i].frame, normal, "\(i)：ほかのタブが画面いっぱいにならない")
+            XCTAssertEqual(visible(tabs).count, 1)
+        }
+    }
+
+    // MARK: - D94：ほかのペインのスクロールバー・ルーラーを押したら、そのペインに切り替わる
+
+    func testPressingScrollersActivatesThePane() throws {
+        let (document, view) = try open("split.txt", lines(300))
+        let ruler = EditorCore.commonSetting(section: "Types(\(document.editor.typeIndex))", key: "C[RUL]") ?? "1,0,000000,ffffff,0"
+        setType(view, ["C[RUL]": "1" + ruler.drop(while: { $0 != "," })])
+        let editor = try controller(document), window = try XCTUnwrap(editor.window)
+        window.setFrame(NSRect(x: 100, y: 200, width: 700, height: 520), display: false)
+        CommandTable.perform(31310, from: view)	// 上下に分割
+        spin(0.1)
+        let shown = Array(editor.splitState.visiblePanes)
+        XCTAssertEqual(shown.count, 2)
+        func press(_ part: NSView, _ point: NSPoint, _ type: NSEvent.EventType = .leftMouseDown) {
+            let at = part.convert(point, to: nil)
+            func make(_ type: NSEvent.EventType) -> NSEvent {
+                NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                   eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)!
+            }
+            if type == .leftMouseDown { NSApp.postEvent(make(.leftMouseUp), atStart: false) }	// スクロールバーは放すまで戻ってこない
+            window.sendEvent(make(type))
+            spin(0.02)
+        }
+        for (from, to) in [(shown[0], shown[1]), (shown[1], shown[0])] {
+            let pane = editor.panes[to], scroll = try XCTUnwrap(pane.enclosingScrollView)
+            scroll.scrollerStyle = .legacy
+            scroll.tile()
+            for part in ["本文", "縦のスクロールバー", "ルーラー", "本文を中ボタンで"] {
+                editor.setActivePane(from, focus: true)
+                XCTAssertEqual(editor.activePaneIndex, from)
+                switch part {
+                case "本文": press(pane, NSPoint(x: pane.textOriginX + 20, y: pane.visibleRect.minY + 30))
+                case "本文を中ボタンで": press(pane, NSPoint(x: pane.textOriginX + 20, y: pane.visibleRect.minY + 30), .otherMouseDown)
+                case "ルーラー":
+                    guard let ruler = pane.rulerView else { XCTFail("ルーラーがない"); continue }
+                    press(ruler, NSPoint(x: ruler.bounds.midX, y: ruler.bounds.midY))
+                default:
+                    let bar = try XCTUnwrap(scroll.verticalScroller)
+                    press(bar, NSPoint(x: bar.bounds.midX, y: bar.isFlipped ? bar.bounds.maxY - 20 : 20))
+                }
+                XCTAssertEqual(editor.activePaneIndex, to, "\(part)")
+                XCTAssertTrue(window.firstResponder === pane, "\(part)：打つ字もそのペインへ")
+            }
+        }
+    }
+}
+
+/// 窓口の状態（フルスクリーン・しまってある）を真似る。本当にすると、画面の全部を使う・Dock に出る
+enum WindowStub {
+    static var fullScreen: [NSWindow] = [] { didSet { update() } }
+    static var miniaturized: [NSWindow] = [] { didSet { update() } }
+    private static var isOn = false
+
+    static func reset() { fullScreen = []; miniaturized = [] }
+
+    private static func update() {
+        let needed = !fullScreen.isEmpty || !miniaturized.isEmpty
+        guard needed != isOn else { return }
+        isOn = needed
+        for (original, stub) in [(#selector(getter: NSWindow.styleMask), #selector(NSWindow.retest9_styleMask)), (#selector(getter: NSWindow.isMiniaturized), #selector(NSWindow.retest9_isMiniaturized))] {
+            method_exchangeImplementations(class_getInstanceMethod(NSWindow.self, original)!, class_getInstanceMethod(NSWindow.self, stub)!)
+        }
+    }
+}
+
+private extension NSWindow {
+    @objc dynamic func retest9_styleMask() -> NSWindow.StyleMask {
+        let own = retest9_styleMask()
+        return WindowStub.fullScreen.contains { $0 === self } ? own.union(.fullScreen) : own
+    }
+    @objc dynamic func retest9_isMiniaturized() -> Bool { WindowStub.miniaturized.contains { $0 === self } || retest9_isMiniaturized() }
+}
