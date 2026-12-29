@@ -567,6 +567,10 @@
     "en": "Coloring of a regular expression keyword was turned off because it was taking too long",
     "zh": "有的正则表达式关键字耗时太长，已停止它的着色"
   },
+  "ファイルのパスが長すぎます。もっと浅い場所のファイルを選んでください。": {
+    "en": "The path of the file is too long. Please choose a file with a shorter path.",
+    "zh": "文件的路径太长。请选择路径较短的文件。"
+  },
   "フォルダーのパスが長すぎます。もっと浅い場所のフォルダーを選んでください。": {
     "en": "The path of the folder is too long. Please choose a folder with a shorter path.",
     "zh": "文件夹的路径太长。请选择路径较短的文件夹。"

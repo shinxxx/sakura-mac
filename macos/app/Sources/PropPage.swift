@@ -803,6 +803,16 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
         (controls[id] as? NSTextField)?.stringValue = text
     }
 
+    /// 「参照」で選んだファイル・フォルダー。長すぎて欄に入らなければ、知らせて前のまま（切れたパスを書かない）
+    func setPath(_ id: String, _ path: String, isFolder: Bool = false) {
+        if let limit = textLimits[id], path.utf16.count > limit {
+            EditorTextView.showMessage(isFolder ? L10n.tr("フォルダーのパスが長すぎます。もっと浅い場所のフォルダーを選んでください。", comment: "バックアップ（Mac 版）")
+                                                : L10n.tr("ファイルのパスが長すぎます。もっと浅い場所のファイルを選んでください。", comment: "設定の「参照」（Mac 版）"), style: .warning)
+            return
+        }
+        setText(id, path)
+    }
+
     /// GetDlgItemInt(…, TRUE)：有符号的数字。数字以外的文字时是 0
     func signedInt(_ id: String) -> Int {
         let text = Self.halfWidth(self.text(id)).trimmingCharacters(in: .whitespaces)

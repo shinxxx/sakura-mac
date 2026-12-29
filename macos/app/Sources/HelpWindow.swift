@@ -77,6 +77,7 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         window.setAccessibilityIdentifier("HelpWindow")
         super.init(window: window)
         window.delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(windowResignedKey(_:)), name: NSWindow.didResignKeyNotification, object: nil)
         build(in: window)
     }
 
@@ -663,13 +664,19 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
 
     func windowWillClose(_ notification: Notification) {
         onPageLoad = nil
-        // ヘルプを開いたダイアログ（履歴の管理など）を手前に戻す。戻さないと AppKit が編集の窓口を手前に出す
-        if window?.isKeyWindow == true, let before = windowBefore, before.isVisible {
+        // ヘルプのすぐ前に使っていたダイアログ（履歴の管理など）を手前に戻す。戻さないと AppKit が編集の窓口を手前に出す。
+        // 編集の窓口を使っていたなら AppKit に任せる（重なりの順で、最後に使った窓口が手前になる）
+        if window?.isKeyWindow == true, let before = windowBefore, !(before is EditorWindow), before.isVisible {
             DispatchQueue.main.async { before.makeKeyAndOrderFront(nil) }
         }
         windowBefore = nil
     }
+    /// ヘルプのすぐ前に使っていた窓口（ヘルプを開いた後で、ほかの窓口を使って戻ってきたときはその窓口）
     private weak var windowBefore: NSWindow?
+    @objc private func windowResignedKey(_ notification: Notification) {
+        guard let other = notification.object as? NSWindow, other !== window else { return }
+        windowBefore = other
+    }
 
     // MARK: Mac 版の注記
 

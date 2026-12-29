@@ -154,7 +154,16 @@ extension SakuraDocument {
             // 他のファイルは新規ウィンドウ
             for url in closed ? urls : Array(urls.dropFirst()) { Self.openInNewWindow(url) }
         }
-        if windowControllers.isEmpty || editor.changeCount == confirmed { open() } else { confirmClose(then: open) }
+        guard !windowControllers.isEmpty, editor.changeCount != confirmed else { return open() }
+        // もう一度聞いて「キャンセル」なら開かない：「開く」で選んだ文字コード・「読み取り専用」を残さない（次に Finder から開いたときに使われる）
+        let keys = urls.map(Self.encodingKey), viewModes = keys.filter { Self.requestedViewModes.contains($0) }
+        let encodings = keys.compactMap { key in Self.requestedEncodings[key].map { (key, $0) } }
+        keys.forEach(Self.clearRequests)
+        confirmClose {
+            for (key, encoding) in encodings { Self.requestedEncodings[key] = encoding }
+            Self.requestedViewModes.formUnion(viewModes)
+            open()
+        }
     }
 
     /// 新しい窓口に開く（単体テストで差し替える）
@@ -249,6 +258,7 @@ extension SakuraDocument {
         isGrepMode = false
         grepKey = ""
         editor.unwritable = false	// 第 7 次全面重测（S7）：原版 CDocLocker（ファイルがない）
+        editor.viewMode = false	// 原版 CEditDoc::InitDoc。残すと、次に開いた文書にも打てない（字が失われたとき・「読み取り専用」で開いたあと）
         fileURL = nil
         refreshFilePresenter()
         loadedInPlaceURL = nil

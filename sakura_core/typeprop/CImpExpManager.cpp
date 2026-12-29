@@ -976,8 +976,11 @@ bool CImpExpKeybind::Import( const sakura::wstring& sFileName, sakura::wstring& 
 	//int	nKeyNameArrNum;			// キー割り当て表の有効データ数
 	if ( bVer3 || bVer4 ) {
 		//Count取得 -> nKeyNameArrNum
-		in.IOProfileData(szSecInfo, LTEXT("KEYBIND_COUNT"), sKeyBind.m_nKeyNameArrNum);
-		if (sKeyBind.m_nKeyNameArrNum < 0 || sKeyBind.m_nKeyNameArrNum > KEYNAME_SIZE){	bVer3=false; bVer4=false; } //範囲チェック
+		// 範囲を確かめるだけ：行は今の表のキーの場所に読むので、表の数は変えない（古い版のファイルは行が少なく、
+		// 表の数を減らすと後ろのキー「/」「_」「アプリキー」などを取り込まない）
+		int nKeyNameArrNum = sKeyBind.m_nKeyNameArrNum;
+		in.IOProfileData(szSecInfo, LTEXT("KEYBIND_COUNT"), nKeyNameArrNum);
+		if (nKeyNameArrNum < 0 || nKeyNameArrNum > KEYNAME_SIZE){	bVer3=false; bVer4=false; } //範囲チェック
 		else ShareData_IO_KeyBind(in, sKeyBind, true);	// 2008/5/25 Uchi（範囲の外なら読まない：表の後ろまで読んでしまう）
 	}
 

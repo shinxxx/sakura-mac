@@ -295,6 +295,81 @@ final class FullRetest9FileTests: FullRetest9TestCase {
         try check("閉じて開く", blank, true)
     }
 
+    /// ビューモードは、その文書を閉じるまで（原版 CEditDoc::InitDoc）：同じ窓口に次のファイルを開いたら打てる
+    func testViewModeEndsWithTheDocument() throws {
+        let hook = SakuraDocument.lostSomeMessageHook
+        defer { SakuraDocument.lostSomeMessageHook = hook }
+        SakuraDocument.lostSomeMessageHook = { _ in }
+        let utf8 = try write("utf8.txt", "UTF-8 の文章、漢字、カタカナ\r\n")
+        let next = try write("next.txt", "plain\n"), last = try write("last.txt", "plain\n")	// 別のファイル：前にいた位置が履歴から戻る
+        func check(_ name: String, _ document: SakuraDocument, _ text: String) throws {
+            XCTAssertFalse(document.editor.viewMode, name)
+            type(try XCTUnwrap(document.editorWindowController?.textView), "x")
+            XCTAssertEqual(document.editor.text, "x" + text, "\(name)：打てる")
+            document.updateChangeCount(.changeCleared)
+            close(document)
+        }
+        func lossy() throws -> SakuraDocument {
+            let document = try openLikeApp(utf8).document
+            document.reopen(encoding: 1, confirm: false)	// JIS：字が失われる
+            XCTAssertTrue(document.editor.viewMode)
+            return document
+        }
+        let first = try lossy()
+        first.closeToUntitled(nil)
+        try check("閉じて(無題)", first, "")
+        let second = try lossy()
+        second.closeAndOpenChosen([next], confirmed: second.editor.changeCount)
+        try check("閉じて開く", second, "plain\n")
+        let third = try untitled().0
+        SakuraDocument.requestedViewModes.insert(SakuraDocument.encodingKey(utf8))	// 「開く」の「読み取り専用ファイルとして開く」
+        third.replace(with: utf8)
+        XCTAssertTrue(third.editor.viewMode)
+        third.closeAndOpenChosen([last], confirmed: third.editor.changeCount)
+        try check("読み取り専用で開いた後", third, "plain\n")
+        // マクロの FileReopenJIS(1)・FileClose()・InsText()
+        let (fourth, view, _) = try openLikeApp(utf8)
+        call(view, 30112, "1")
+        XCTAssertTrue(fourth.editor.viewMode)
+        call(view, 30105)
+        call(view, 30606, "macro")
+        XCTAssertEqual(fourth.editor.text, "macro")
+        fourth.updateChangeCount(.changeCleared)
+    }
+
+    /// 「閉じて開く」の間に打って、もう一度の確認で「キャンセル」：選んだ文字コードと「読み取り専用」を残さない
+    func testCancelledCloseAndOpenForgetsTheChoices() throws {
+        let (document, view) = try open("first.txt", "first"), second = try write("second.txt", "second"), key = SakuraDocument.encodingKey(second)
+        func choose() throws -> NSWindow {
+            SakuraDocument.requestedViewModes.insert(key)
+            SakuraDocument.requestedEncodings[key] = 0
+            let confirmed = document.editor.changeCount
+            type(view, "a")
+            document.closeAndOpenChosen([second], confirmed: confirmed)
+            XCTAssertTrue(waitUntil { document.editorWindowController?.window?.attachedSheet != nil })
+            return try XCTUnwrap(document.editorWindowController?.window?.attachedSheet, "もう一度の確認")
+        }
+        func buttons(_ view: NSView?) -> [NSButton] { (view?.subviews ?? []).flatMap { ($0 as? NSButton).map { [$0] } ?? buttons($0) } }
+        func answer(_ sheet: NSWindow, cancel: Bool) throws {
+            let all = buttons(sheet.contentView).filter { !$0.isHidden && $0.bezelStyle != .helpButton && !$0.title.isEmpty }
+            let escape = try XCTUnwrap(all.first { $0.keyEquivalent == "\u{1b}" })
+            (cancel ? escape : try XCTUnwrap(all.first { $0 !== escape && $0.keyEquivalent != "\r" })).performClick(nil)
+            XCTAssertTrue(waitUntil { document.editorWindowController?.window?.attachedSheet == nil })
+            spin(0.1)
+        }
+        try answer(choose(), cancel: true)
+        XCTAssertEqual(document.fileURL?.lastPathComponent, "first.txt")
+        XCTAssertFalse(SakuraDocument.requestedViewModes.contains(key))
+        XCTAssertNil(SakuraDocument.requestedEncodings[key])
+        // 閉じてよければ、選んだとおりに開く
+        try answer(choose(), cancel: false)
+        XCTAssertEqual(document.fileURL?.lastPathComponent, "second.txt")
+        XCTAssertTrue(document.editor.viewMode, "読み取り専用")
+        XCTAssertEqual(document.editor.encoding, 0, "選んだ文字コード")
+        XCTAssertFalse(SakuraDocument.requestedViewModes.contains(key))
+        XCTAssertNil(SakuraDocument.requestedEncodings[key])
+    }
+
     // MARK: - D41：キーマクロを書けなかったら、知らせて、前のファイルを残す
 
     func testKeyMacroOnAFullDisk() throws {

@@ -62,9 +62,14 @@ final class EditorWindow: NSWindow {
     /// 下のフルスクリーンの窓口を閉じると、macOS は重ねていた窓口をフルスクリーンにする：そのときはもう重ねたものではない
     var coversFullScreen: Bool {
         get { isCovering && !isFullScreen }
-        set { isCovering = newValue }
+        set {
+            if newValue, !isCovering { frameBeforeCovering = frame }
+            isCovering = newValue
+        }
     }
     private var isCovering = false
+    /// 重ねる前の大きさ・位置（グループの位置を覚えていないときに戻す）
+    private(set) var frameBeforeCovering = NSRect.zero
 
     private func largeViews(_ view: NSView) -> [NSView] {
         // macOS 14 から visibleRect は視図の外も含む（clipsToBounds が false のとき）

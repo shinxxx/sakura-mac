@@ -65,6 +65,76 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         XCTAssertTrue(words().contains("retest9_word"), "先に足した語が消えない")
     }
 
+    /// 見る組を選んだだけなら、その番号だけを書く（開いている間に足した組は残る）
+    func testLookingAtAnotherKeywordSetKeepsSetsAddedElsewhere() throws {
+        keepSettings()
+        func names() -> [String] { EditorKeywordSetEditor().map { e in (0 ..< e.setCount).map { e.name(ofSet: $0) } } ?? [] }
+        let before = names()
+        XCTAssertGreaterThan(before.count, 3)
+        let (settings, page) = try common("IDD_PROP_KEYWORD")
+        try choose(2, in: "IDC_COMBO_SET", page)
+        let dialog = try XCTUnwrap(KeywordSettingsDialog(tempSets: Array(repeating: -1, count: 10), typeIndex: 1, typeName: "C/C++", typeExts: "c,cpp"))
+        XCTAssertEqual(dialog.logic.editor?.addSet("retest9_set"), true)
+        dialog.apply()
+        XCTAssertEqual(names(), before + ["retest9_set"])
+        settings.ok(nil)
+        XCTAssertEqual(names(), before + ["retest9_set"], "先に足した組が消えない")
+        XCTAssertEqual(EditorKeywordSetEditor()?.currentSet, 2, "選んだ組は覚える")
+    }
+
+    /// 変えて、別のページを見て、戻ってから元に戻した変更は、書かない
+    func testUndoneKeywordChangeIsNotSaved() throws {
+        keepSettings()
+        func state() -> [String: String] { EditorKeywordSetEditor()?.iniValues ?? [:] }
+        let before = state()
+        let (settings, page) = try common("IDD_PROP_KEYWORD"), index = settings.currentIndex, id = "IDC_CHECK_KEYWORDCASE"
+        let button = try XCTUnwrap(page.control(id) as? NSButton), old = button.state
+        button.performClick(nil)
+        XCTAssertNotEqual(button.state, old)
+        settings.showPage(0)
+        settings.showPage(index)
+        button.performClick(nil)
+        XCTAssertEqual(button.state, old)
+        settings.ok(nil)
+        XCTAssertEqual(state(), before, "元に戻したので、変わらない")
+        // 戻さなければ、別のページを見てから OK しても残る
+        let (again, second) = try common("IDD_PROP_KEYWORD")
+        try XCTUnwrap(second.control(id) as? NSButton).performClick(nil)
+        again.showPage(0)
+        again.ok(nil)
+        XCTAssertNotEqual(state(), before)
+    }
+
+    // MARK: - D78：「参照」で選んだ、欄に入らない長さのパス
+
+    func testLongPathsAreRefusedNotCut() throws {
+        let long = "/" + Array(repeating: String(repeating: "深", count: 60), count: 5).joined(separator: "/") + "/words.kwd"
+        XCTAssertGreaterThan(long.utf16.count, 259)
+        let saved = (TypeSettingsPages.chooseFile, CommonSettingsPages.chooseFolder)
+        defer { (TypeSettingsPages.chooseFile, CommonSettingsPages.chooseFolder) = saved }
+        var path = long
+        TypeSettingsPages.chooseFile = { _, _, _ in path }
+        CommonSettingsPages.chooseFolder = { _, _ in path }
+        func check(_ page: PropPage, _ button: String, _ field: String) {
+            page.setText(field, "/old/file")
+            messages = []
+            path = long
+            page.onButton?(button)
+            XCTAssertEqual(messages.count, 1, "\(field)：知らせる \(messages)")
+            XCTAssertEqual(page.text(field), "/old/file", "\(field)：切れたパスにしない")
+            messages = []
+            path = "/new/file"
+            page.onButton?(button)
+            XCTAssertEqual(messages, [])
+            XCTAssertEqual(page.text(field), "/new/file", field)
+        }
+        check(try type("IDD_PROP_SUPPORT").page, "IDC_BUTTON_HOKANFILE_REF", "IDC_EDIT_HOKANFILE")
+        check(try type("IDD_PROP_SCREEN").page, "IDC_BUTTON_RULEFILE_REF", "IDC_EDIT_OUTLINERULEFILE")
+        check(try type("IDD_PROP_WINDOW").page, "IDC_BUTTON_BACKIMG_PATH_SEL", "IDC_EDIT_BACKIMG_PATH")
+        check(try common("IDD_PROP_EDIT").page, "IDC_BUTTON_FILEOPENDIR", "IDC_EDIT_FILEOPENDIR")
+        check(try common("IDD_PROP_HELPER").page, "IDC_BUTTON_OPENMDICT", "IDC_EDIT_MIGEMO_DICT")
+    }
+
     // MARK: - B29：「マクロ」のページの変更が全部残る
 
     func testMacroPageKeepsEveryChange() throws {
@@ -168,6 +238,30 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         help.window?.performClose(nil)
         spin(0.05)
         XCTAssertEqual(dialog.shown, 1, "ヘルプを閉じたら、開いたダイアログを手前に")
+        // ヘルプを開いた後でほかの窓口を使って、ヘルプに戻ってから閉じた：そのとき使っていた窓口のまま
+        let other = Dialog(contentRect: NSRect(x: 150, y: 150, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        other.orderFront(nil)
+        defer { other.orderOut(nil) }
+        KeyWindowStub.start(dialog)
+        help.show(path: "HLP000001.html")
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: other)
+        KeyWindowStub.start(try XCTUnwrap(help.window))
+        (dialog.shown, other.shown) = (0, 0)
+        help.window?.performClose(nil)
+        spin(0.05)
+        XCTAssertEqual([dialog.shown, other.shown], [0, 1], "最後に使っていたダイアログ")
+        // 編集の窓口を使っていたなら、AppKit に任せる（前に使っていた窓口を手前に出さない）
+        let first = try XCTUnwrap(controller(open("first.txt", "1\n").0).window), second = try XCTUnwrap(controller(open("second.txt", "2\n").0).window)
+        KeyWindowStub.start(first)
+        help.show(path: "HLP000001.html")
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: second)
+        KeyWindowStub.start(try XCTUnwrap(help.window))
+        second.orderFront(nil)
+        help.window?.orderFront(nil)
+        help.window?.performClose(nil)
+        spin(0.05)
+        XCTAssertTrue(NSApp.orderedWindows.first { $0 is EditorWindow } === second, "開いた窓口（1 つ目）が手前に出ない")
         // ダイアログがもう閉じていれば何もしない
         KeyWindowStub.start(dialog)
         help.show(path: "HLP000001.html")

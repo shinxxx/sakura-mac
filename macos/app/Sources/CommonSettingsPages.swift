@@ -476,7 +476,7 @@ struct EditPage: CommonSettingsPageLogic {
         guard id == idc("BUTTON_FILEOPENDIR") else { return }
         if let folder = CommonSettingsPages.chooseFolder(L10n.tr("ファイルダイアログの指定フォルダーの選択", comment: "STR_PROPEDIT_SELECT_DIR（第 67 步：原版と同じ文字）"),
                                                          page.text(idc("EDIT_FILEOPENDIR"))) {
-            page.setText(idc("EDIT_FILEOPENDIR"), folder)
+            page.setPath(idc("EDIT_FILEOPENDIR"), folder, isFolder: true)
         }
     }
 }
@@ -1009,7 +1009,7 @@ struct HelperPage: CommonSettingsPageLogic {
                 let normalized = FolderAccess.normalized(folder)
                 let relative = FolderAccess.contains(iniFolder, normalized) && normalized != FolderAccess.normalized(iniFolder)
                     ? String(normalized.dropFirst(FolderAccess.normalized(iniFolder).count + 1)) : normalized
-                page.setText(idc("EDIT_MIGEMO_DICT"), relative)
+                page.setPath(idc("EDIT_MIGEMO_DICT"), relative, isFolder: true)
             }
         }
     }

@@ -101,6 +101,12 @@ final class CommonSettingsValues {
         if !order.contains(item) { order.append(item) }
     }
 
+    /// まだ書いていない変更をやめる（読んだときの値のまま。書かない）
+    func revert(_ key: String, section: String? = nil) {
+        let item = Item(section: section ?? defaultSection, key: key)
+        if let value = original[item] { current[item] = value }
+    }
+
     /// 元の値（なし・空）と同じでも書く
     func setAlways(_ value: String, _ key: String, section: String? = nil) {
         set(value, key, section: section)

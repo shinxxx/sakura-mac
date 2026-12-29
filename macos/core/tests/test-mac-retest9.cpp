@@ -300,6 +300,43 @@ TEST_F(MacRetest9Test, KeyBindLinesInOldOrder)
 	}
 }
 
+//! 古い版が書き出した .key（ホイールの 4 行がなく、96 行）も、後ろのキー（「/」「_」「アプリキー」など）まで全部取り込む
+TEST_F(MacRetest9Test, ImportKeyFileOfAnOldVersion)
+{
+	constexpr int kMark = 31603, kMouse = 11, kWheelFrom = 7, kWheelTo = 10;
+	const auto source = CommandSettingsEditor::Create();
+	const int count = source->KeyCount();
+	ASSERT_LT(90, count);
+	for (int key = kMouse; key < count; ++key) source->SetKeyFunction(key, 0, kMark);
+	Text message;
+	const auto exported = m_dir / "now.key";
+	ASSERT_TRUE(source->ExportKeyBind(exported.u16string(), message)) << Str(message);
+	std::string text = ReadBytes(exported), old;
+	int rows = 0;
+	for (size_t pos = 0; pos < text.size();) {
+		const size_t end = std::min(text.find("\r\n", pos), text.size());
+		std::string line = text.substr(pos, end - pos);
+		pos = end + 2;
+		if (line.find("KEYBIND_COUNT=") != std::string::npos) line = "KEYBIND_COUNT=" + std::to_string(count - (kWheelTo - kWheelFrom + 1));
+		if (line.starts_with("KeyBind[")) {
+			const int row = std::stoi(line.substr(8));
+			if (kWheelFrom <= row && row <= kWheelTo) continue;
+			char name[32];
+			std::snprintf(name, sizeof(name), "KeyBind[%03d]=", rows++);
+			line = name + (row < kWheelFrom ? "0000" + line.substr(line.find('=') + 5) : line.substr(line.find('=') + 1));
+		}
+		old += line + "\r\n";
+	}
+	ASSERT_EQ(count - (kWheelTo - kWheelFrom + 1), rows);
+	const auto editor = CommandSettingsEditor::Create();
+	std::vector<int> mouse;
+	for (int key = 0; key < kMouse; ++key) mouse.push_back(editor->KeyFunction(key, 0));
+	ASSERT_TRUE(editor->ImportKeyBind(File("old.key", old).u16string(), message)) << Str(message);
+	EXPECT_EQ(count, editor->KeyCount());
+	for (int key = kMouse; key < count; ++key) EXPECT_EQ(kMark, editor->KeyFunction(key, 0)) << key << " 番目のキー";
+	for (int key = 0; key < kMouse; ++key) EXPECT_EQ(mouse[key], editor->KeyFunction(key, 0)) << "マウス " << key;
+}
+
 // ---------------------------------------------------------------------------
 // D41：ディスクの空きがないとき、書き切れなかったのに成功したことにしない
 // ---------------------------------------------------------------------------

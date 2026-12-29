@@ -92,18 +92,21 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
         for i in 3...10 { values.set(sets[i - 1], "nKeywordSelect\(i)", section: section) }
     }
 
-    /// 開いたときの強調キーワード
+    /// 開いたときの強調キーワードと、getData で values に入れた項目
     private var originalKeywords: [String: String] = [:]
+    private var storedKeys: Set<String> = []
 
     func getData(_ page: PropPage, _ values: CommonSettingsValues) {
         guard let editor else { return }
         values.removedKeywordSets = removedSets
-        // このページで何も変えていなければ書かない（開いている間に、ほかの設定の窓口で足した組を消さない）
-        let now = editor.iniValues
-        if now != originalKeywords {
-            for (key, value) in now.sorted(by: { $0.key < $1.key }) where values.string(key, section: "KeyWords") != value {
-                values.set(value, key, section: "KeyWords")
-            }
+        // このページで何も変えていなければ書かない（開いている間に、ほかの設定の窓口で足した組を消さない）。
+        // 見る組を選んだだけなら、その番号だけ。変えてから元に戻したときは、前のページ替えで入れた分も取り消す
+        let now = editor.iniValues, changed = Set(now.keys.filter { now[$0] != originalKeywords[$0] })
+        let keys = changed.isSubset(of: ["nCurrentKeyWordSetIdx"]) ? changed : Set(now.keys)
+        for key in storedKeys.subtracting(keys) { values.revert(key, section: "KeyWords") }
+        storedKeys = keys
+        for key in keys.sorted() {
+            if let value = now[key], values.string(key, section: "KeyWords") != value { values.set(value, key, section: "KeyWords") }
         }
         for type in typeSets where originalTypeSets[type.index] != type.sets {
             Self.storeKeywordSets(type.sets, values, section: "Types(\(type.index))")

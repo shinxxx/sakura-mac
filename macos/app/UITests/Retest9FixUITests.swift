@@ -42,8 +42,9 @@ final class Retest9FixUITests: XCTestCase {
     }
 
     private struct Window: Equatable, CustomStringConvertible {
-        let layer: Int, box: CGRect
-        var description: String { "段 \(layer) \(Int(box.minX)),\(Int(box.minY)) \(Int(box.width))×\(Int(box.height))" }
+        let number: Int, layer: Int, box: CGRect
+        var description: String { "#\(number) 段 \(layer) \(Int(box.minX)),\(Int(box.minY)) \(Int(box.width))×\(Int(box.height))" }
+        static func == (a: Window, b: Window) -> Bool { a.layer == b.layer && a.box == b.box }
     }
 
     /// 画面に出ている、この App の編集画面（手前から）
@@ -54,7 +55,7 @@ final class Retest9FixUITests: XCTestCase {
         return all.compactMap { info in
             guard let pid = info[kCGWindowOwnerPID as String] as? Int, tested.contains(pid), ((info[kCGWindowAlpha as String] as? Double) ?? 1) > 0.05, let layer = info[kCGWindowLayer as String] as? Int, layer < 20,
                   let box = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }), box.width > 200, box.height > 100 else { return nil }
-            return Window(layer: layer, box: box)
+            return Window(number: info[kCGWindowNumber as String] as? Int ?? 0, layer: layer, box: box)
         }
     }
 
@@ -127,6 +128,96 @@ final class Retest9FixUITests: XCTestCase {
         XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "もとの大きさに戻る：\(normal) → \(windows)")
     }
 
+    // MARK: - 下にフルスクリーンのタブ、その上に重ねたタブを見ているとき
+
+    /// 新しいタブを作って打つ。はじめのタブは空のまま（閉じるときに確認が出ない）
+    private func openTabs(_ texts: [String]) {
+        for text in texts {
+            app.typeKey("n", modifierFlags: .command)
+            usleep(700_000)
+            app.typeText(text)
+        }
+    }
+    private var texts: [String] { app.textViews.matching(identifier: "editor").allElementsBoundByIndex.map { $0.value as? String ?? "" } }
+    private func typing(_ letter: String, goesTo text: String, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        app.typeText(letter)
+        XCTAssertTrue(waitFor { self.texts.contains { $0.contains(text) && $0.contains(letter) } }, "\(name)：「\(letter)」が「\(text)」に入る \(texts)", file: file, line: line)
+    }
+    private func nextTab() {
+        app.typeKey(.tab, modifierFlags: .control)
+        sleep(1)
+    }
+
+    /// ツールバーを切り替えても画面いっぱい。下のフルスクリーンのタブを、タブの × で閉じても、見ているタブのまま
+    func testClosingTheFullScreenTabBelow() throws {
+        launch(Self.tabs + ";Common/bDispTabClose=1;KeyBind/KeyBind[019]#1=31100")	// F9＝ツールバーの表示
+        let normal = windows
+        openTabs(["two", "three"])
+        nextTab()	// 1 番目
+        toggleFullScreen(true)
+        nextTab()	// 2 番目
+        check("2 番目を重ねた", types: "a")
+        for letter in ["b", "c"] {
+            app.typeKey(.F9, modifierFlags: [])
+            sleep(1)
+            check("ツールバーの表示を切り替えた", types: letter)
+        }
+        let shown = try XCTUnwrap(windows.first).number
+        // 重ねたタブの窓口にはタイトルバーがあるので、タブバーは下のフルスクリーンのタブのものより下にある
+        let first = try XCTUnwrap(app.descendants(matching: .any).matching(identifier: "tabBar.tab.0").allElementsBoundByIndex.filter { $0.frame.minX < 100 && $0.frame.minY < 200 }.max { $0.frame.minY < $1.frame.minY })
+        first.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -10, dy: 0)).click()
+        sleep(3)
+        XCTAssertEqual(windows.map(\.number), [shown], "見ていたタブだけが見える：\(windows)")
+        typing("d", goesTo: "two", "閉じた後")
+        if isFull { toggleFullScreen(false) }	// macOS は、重ねていた窓口をフルスクリーンにする
+        XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "もとの大きさ：\(normal) → \(windows)")
+        nextTab()
+        XCTAssertEqual(windows.map(\.box.size), normal.map(\.box.size), "次のタブも")
+        typing("e", goesTo: "three", "次のタブ")
+    }
+
+    /// ほかのタブも見てから、フルスクリーンのタブに戻って閉じる：残りのタブはもとの大きさ
+    func testClosingTheFullScreenTabAfterLookingAtOthers() {
+        launch(Self.tabs)
+        let normal = windows
+        openTabs(["two", "three"])
+        nextTab()
+        toggleFullScreen(true)
+        for _ in 0 ..< 3 { nextTab() }	// 2 番目・3 番目・1 番目
+        app.typeKey("w", modifierFlags: .command)
+        sleep(3)
+        XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "残りのタブはもとの大きさ：\(normal) → \(windows)")
+        typing("a", goesTo: "three", "一つ前に見ていたタブ")
+        nextTab()
+        XCTAssertEqual(windows.map(\.box.size), normal.map(\.box.size))
+        typing("b", goesTo: "two", "もう一つのタブ")
+    }
+
+    /// タブの表示をやめる：打っていた窓口が手前のまま。フルスクリーンの上に重ねていたタブも、もとの大きさ
+    func testHidingTheTabBar() throws {
+        launch(Self.tabs + ";KeyBind/KeyBind[019]#1=31103")	// F9＝タブの表示
+        let normal = windows
+        openTabs(["two", "three"])
+        for (count, letter) in [(3, "a"), (1, "b")] {
+            let front = try XCTUnwrap(windows.first).number
+            app.typeKey(.F9, modifierFlags: [])
+            XCTAssertTrue(waitFor { self.windows.count == count }, "\(count) 個見える：\(windows)")
+            sleep(1)
+            XCTAssertEqual(windows.first?.number, front, "打っていた窓口が手前のまま")
+            typing(letter, goesTo: "three", "タブの表示を切り替えた後")
+        }
+        nextTab()
+        toggleFullScreen(true)
+        nextTab()
+        nextTab()	// 3 番目を重ねた
+        let front = try XCTUnwrap(windows.first).number
+        app.typeKey(.F9, modifierFlags: [])
+        sleep(3)
+        XCTAssertEqual(windows.first?.number, front, "\(windows)")
+        XCTAssertEqual(windows.filter { $0.box.size != normal[0].box.size }.map(\.box.width), [screen.width], "画面いっぱいなのは、フルスクリーンの窓口だけ：\(windows)")
+        typing("c", goesTo: "three", "フルスクリーンでタブの表示をやめた後")
+    }
+
     // MARK: - D67：「常に手前に表示」とフルスクリーン
 
     func testTopMostWindowInFullScreen() {
@@ -138,7 +229,7 @@ final class Retest9FixUITests: XCTestCase {
         toggleFullScreen(true)
         check("常に手前に表示のままフルスクリーン", types: "a")
         toggleFullScreen(false)
-        XCTAssertTrue(waitFor { self.windows == [Window(layer: 3, box: normal[0].box)] }, "はじめの大きさ、「常に手前」のまま：\(normal) → \(windows)")
+        XCTAssertTrue(waitFor { self.windows == [Window(number: 0, layer: 3, box: normal[0].box)] }, "はじめの大きさ、「常に手前」のまま：\(normal) → \(windows)")
         app.typeKey(.F9, modifierFlags: [])
         XCTAssertTrue(waitFor { self.windows == normal }, "\(windows)")
         // フルスクリーンの中でオンにする

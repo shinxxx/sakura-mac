@@ -430,7 +430,7 @@ extension EditorTextView {
         var mine = EditorPosition(), theirs = EditorPosition()
         let different = document.compare(with: target.document, from: caret, otherFrom: target.view.caret, mine: &mine, theirs: &theirs)
         // 比較後、左右に並べて表示
-        if dialog.tileHorizontally, let left = window, let right = target.view.window, !left.isFullScreen, !right.isFullScreen, let screen = left.screen ?? NSScreen.main {
+        if dialog.tileHorizontally, let left = window, let right = target.view.window, !left.fillsScreen, !right.fillsScreen, let screen = left.screen ?? NSScreen.main {
             // 第 7 次全面重测（S43）：同じ窓口のタブどうしなら、相手を別の窓口に出してから並べる（隠れたままだった。
             // 原版はタブをまとめているとき並べられない）
             if let other = right.windowController as? EditorWindowController, let mine = left.windowController as? EditorWindowController,

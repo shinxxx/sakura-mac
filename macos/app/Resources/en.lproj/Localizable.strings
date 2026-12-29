@@ -374,6 +374,8 @@
 "ファイルには途中までしか書かれていない可能性があります。\n\n場所：%@\n保存を始める前：%@\n今のファイル：%@" = "The file may be only partially written.\n\nWhere: %@\nBefore the save: %@\nCurrent file: %@";
 /* 保存できなかったとき（Mac 版） */
 "ファイルには途中までしか書かれていない可能性があります。保存を始める前の内容は残してあり、次に起動したときに戻せます。" = "The file may be only partially written. Its contents from before the save have been kept, and you can restore them the next time you open Sakura Note.";
+/* 設定の「参照」（Mac 版） */
+"ファイルのパスが長すぎます。もっと浅い場所のファイルを選んでください。" = "The path of the file is too long. Please choose a file with a shorter path.";
 /* 共通設定 > ファイル：排他制御を隠した组框の題（Mac 版） */
 "ファイルの監視" = "File Monitoring";
 /* 保存が途中で止まったとき（Mac 版） */
