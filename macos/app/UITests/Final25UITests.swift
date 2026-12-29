@@ -398,6 +398,9 @@ final class Final25UITests: XCTestCase {
     // 19（編集窓口へのドロップ）は Step72Tests の dropFiles の単元テストで確かめている。
 
     func testOpenDocumentsEventLikeDockDrop() throws {
+        if #unavailable(macOS 26) {
+            throw XCTSkip("macOS 15 では、サンドボックスの中のテストから送った「書類を開く」が App に届かない（Finder や open -a からは届くことを別に確かめた）")
+        }
         let dir = try makeFolder(["dropped-dock.txt": "dropped onto the Dock icon\n"])
         defer { try? FileManager.default.removeItem(at: dir) }
         launch()

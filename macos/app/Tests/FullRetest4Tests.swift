@@ -14,6 +14,13 @@ final class FullRetest4Tests: XCTestCase {
     private var workDir: URL!
     private var documents: [SakuraDocument] = []
 
+    /// いちばん先に作ったものが NSDocumentController.shared になる（App は main.swift で作る）。この組だけを動かすとき、ほかのものが先にできるのを防ぐ
+    override class func setUp() {
+        super.setUp()
+        _ = TestCore.home
+        _ = SakuraDocumentController()
+    }
+
     override func setUpWithError() throws {
         _ = TestCore.home
         _ = NSApplication.shared

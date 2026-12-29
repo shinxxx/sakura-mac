@@ -2212,7 +2212,9 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(waitFor { !self.helpWindow.outlines["HelpContents"].isHittable }, "目次を隠す")
         helpWindow.buttons["HelpHide"].click()
 
-        // 検索ダイアログ：項目の右クリックで説明
+        // 検索ダイアログ：項目の右クリックで説明。画面が狭いと（1024×768 など）ヘルプの窓が編集画面を隠して押せないので、閉じてから
+        helpWindow.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(waitFor { !self.helpWindow.exists }, "ヘルプの窓を閉じる")
         editor.click()
         key("f", .command)
         let combo = app.comboBoxes["findText"]
@@ -3140,7 +3142,11 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(folderWindow.waitForExistence(timeout: 15), "访达にフォルダーの窓口")
         if folderWindow.exists {
             keepScreenshot(folderWindow, "reveal-1-finder")
-            folderWindow.typeKey("w", modifierFlags: .command)
+            // 閉じるまで：⌘W が届かないと、フォルダーを消した後も、上のフォルダーの窓口がユーザーの画面に残る
+            for _ in 0 ..< 3 where folderWindow.exists {
+                folderWindow.typeKey("w", modifierFlags: .command)
+                _ = waitFor(timeout: 3) { !folderWindow.exists }
+            }
         }
 
         // 編集の全終了：窓口は全部閉じる（確認は「すべて閉じる」の確認の設定が既定でオフ）。最後の窓口を閉じたときと同じく App も終わる
