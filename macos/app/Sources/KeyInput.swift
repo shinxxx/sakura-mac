@@ -190,7 +190,10 @@ extension EditorTextView {
             return
         }
         if hokanActive { hokanHide() }	// 原版 PreprocessCommand_hokan
-        if isModificationForbidden(MacroHost.Code.wchar) { return }
+        if isModificationForbidden(MacroHost.Code.wchar) {
+            if isMouseSelecting { Self.beep() }	// 原版 Command_WCHAR の ErrorBeep（D80）
+            return
+        }
         document.commandExecCount += 1	// 原版 F_WCHAR も HandleCommand で ++m_nCommandExecNum（insertText と同じ）
         KeyMacroRecorder.shared.record(MacroHost.Code.wchar, view: self, lParam: 0x0D)	// 第 45 步：キーマクロの記録
         insertNewline(nil)

@@ -38,8 +38,10 @@ final class KeywordTipWindow: NSPanel {
         return LogFontSetting.font(face: face, pointSize: points, bold: false, italic: false)
     }
 
-    /// 文字を入れて、左上が point（画面座標，原版 Show の x, y）になるように出す
-    func show(_ text: String, at point: NSPoint, parent: NSWindow?) {
+    /// 文字を入れて、左上が point（画面座標，原版 Show の x, y）になるように出す。
+    /// beside：補完の一覧の範囲。右に入らなければ左に出して、一覧に重ねない（原版 CEditView::ShowKeywordHelp。第 9 次全面测试 D84）。
+    /// alignRight：point が右上になるように出す（原版 m_bAlignLeft。ミニマップの説明。D87）
+    func show(_ text: String, at point: NSPoint, parent: NSWindow?, beside list: NSRect? = nil, alignRight: Bool = false) {
         label.font = Self.font
         label.stringValue = text
         let maxWidth: CGFloat = 480
@@ -47,7 +49,12 @@ final class KeywordTipWindow: NSPanel {
         let size = label.sizeThatFits(NSSize(width: maxWidth, height: .greatestFiniteMagnitude))
         label.frame = NSRect(x: 4, y: 3, width: ceil(size.width), height: ceil(size.height))
         var frame = NSRect(x: point.x, y: point.y - (ceil(size.height) + 6), width: ceil(size.width) + 8, height: ceil(size.height) + 6)
+        if alignRight { frame.origin.x -= frame.width }
         if let screen = (parent?.screen ?? NSScreen.main)?.visibleFrame {
+            if let list, list.maxX + frame.width >= screen.maxX,
+               list.minX - frame.width > screen.minX || screen.maxX - list.maxX <= list.minX - screen.minX {
+                frame.origin.x = max(screen.minX, list.minX - frame.width)
+            }
             if frame.maxX > screen.maxX { frame.origin.x = max(screen.minX, screen.maxX - frame.width) }
             if frame.minY < screen.minY { frame.origin.y = screen.minY }
         }
@@ -73,7 +80,12 @@ extension EditorTextView {
 
     /// 支援 > キーワードヘルプ自動表示（F_TOGGLE_KEY_SEARCH，原版 Command_ToggleKeySearch）
     @objc func toggleKeySearch(_ sender: Any?) {
-        Self.useCaretKeyWord.toggle()
+        switch (sender as? CommandSender)?.option ?? 0 {	// 原版 Command_ToggleKeySearch( option )
+        case 0: Self.useCaretKeyWord.toggle()
+        case 1: Self.useCaretKeyWord = true
+        case 2: Self.useCaretKeyWord = false
+        default: break
+        }
     }
 
     func validateKeywordHelpMenuItem(_ menuItem: NSMenuItem) -> Bool? {
@@ -126,7 +138,7 @@ extension EditorTextView {
 
     /// 辞書 Tip を出す。ヒットしなければ false（原版：既に検索済みで該当キーがなかったときは探さない）
     @discardableResult
-    func showKeywordTip(_ key: String, at point: NSPoint) -> Bool {
+    func showKeywordTip(_ key: String, at point: NSPoint, beside list: NSRect? = nil) -> Bool {
         if key == keywordTipKey && !keywordTipHit { return false }
         keywordTipKey = key
         let help = withSupportFileAccess { document.lookupKeywordHelp(key) }
@@ -135,7 +147,7 @@ extension EditorTextView {
         let tip = keywordTip ?? KeywordTipWindow()
         keywordTip = tip
         tip.onDoubleClick = { [weak self] in self?.openKeywordDictionary(help) }
-        tip.show(help.info, at: point, parent: window)
+        tip.show(help.info, at: point, parent: window, beside: list)
         return true
     }
 
@@ -161,6 +173,6 @@ extension EditorTextView {
         let inPanel = controller.table.convert(rowRect, to: nil)
         let screen = controller.panel.convertToScreen(inPanel)
         let point = NSPoint(x: controller.panel.frame.maxX, y: screen.maxY)
-        if !showKeywordTip(word, at: point) { hideKeywordTip() }
+        if !showKeywordTip(word, at: point, beside: controller.panel.frame) { hideKeywordTip() }
     }
 }

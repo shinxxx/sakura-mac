@@ -126,6 +126,7 @@ extension EditorTextView {
     /// インクリメンタルサーチモードから抜ける（原版 ISearchExit）
     func isearchExit() {
         guard isearch.isActive else { return }
+        discardMarkedTextForISearch()	// まだ確定していない文字は検索の文字：残すと、確定したときに見つけた語が書き換わる
         // シーケンスを上書きして現在の検索キーを維持する
         if !searchState.key.isEmpty && (searchState.key as NSString).length < 260 {
             EditorCore.addSearchKey(searchState.key)

@@ -342,7 +342,7 @@ extension EditorTextView {
         let font = original?.font ?? .systemFont(ofSize: NSFont.systemFontSize)
         let label = NSTextField(labelWithAttributedString: alignedCodeBoxText(message, font: font,
                                                                              color: original?.textColor ?? .labelColor,
-                                                                             alignment: original?.alignment ?? .natural))
+                                                                             alignment: .left))
         label.identifier = codeBoxTextIdentifier
         // 説明の文字欄と同じ幅にする（NSAlert は accessoryView を真ん中に置くので、狭いと文字が右に寄る）
         let fitting = label.fittingSize
