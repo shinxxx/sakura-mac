@@ -33,11 +33,52 @@ func keepBrowserAway() {
     EditorTextView.openURL = { _ in true }; AboutPanel.openURL = { _ in }; HelpWindowController.openExternal = { _ in }
     EditorTextView.openFileWithApplication = { _, _ in }; EditorTextView.revealInFinder = { _ in }
 }
+/// macOS の「開く」「保存」パネルと、その場に出るメニューを出さない（どちらも別のプロセスが描くので、透明にしても画面に出る。待ち続けて止まり、
+/// 動いている UI テストのじゃまにもなる。12/28 に気づいた：でたらめな操作で、フォルダーの許可のパネルが 3 回出た）。パネルは「キャンセル」、メニューは「何も選ばない」になる
+/// 出すはずだったパネルを調べたいとき（キャンセルにする前に呼ぶ）
+var panelSeen: ((NSSavePanel) -> Void)?
+extension NSSavePanel {
+    @objc dynamic func probe_noPanelRun() -> Int { panelSeen?(self); print("（パネルを出さずにキャンセル：\(Swift.type(of: self))）"); return NSApplication.ModalResponse.cancel.rawValue }
+    @objc dynamic func probe_noPanelBegin(_ done: @escaping (Int) -> Void) { panelSeen?(self); print("（パネルを出さずにキャンセル：\(Swift.type(of: self))）"); done(NSApplication.ModalResponse.cancel.rawValue) }
+    @objc dynamic func probe_noPanelSheet(_ w: NSWindow, done: @escaping (Int) -> Void) { probe_noPanelBegin(done) }
+}
+/// その場に出るはずだったメニューを調べたいとき（出す代わりに呼ぶ）
+var menuShown: ((NSMenu) -> Void)?
+var menuPlace: (NSPoint, NSView?)?	// 最後にメニューを出そうとした所（出す相手の座標）
+extension NSMenu {
+    @objc dynamic func probe_noMenuPopUp(_ item: NSMenuItem?, at: NSPoint, in view: NSView?) -> Bool { menuPlace = (at, view); menuShown?(self); return false }
+    @objc dynamic class func probe_noMenuContext(_ menu: NSMenu, with event: NSEvent, for view: NSView) { menuShown?(menu) }
+}
+func keepPanelsAway() {
+    func swap(_ c: AnyClass, _ old: String, _ new: Selector, owner: AnyClass) {
+        guard let a = class_getInstanceMethod(c, NSSelectorFromString(old)), let b = class_getInstanceMethod(owner, new) else { print("！\(old) が見つからない"); exit(9) }
+        // 上のクラスの実装を NSOpenPanel が自分でも持っているときのために、クラスごとに置きかえる
+        class_replaceMethod(c, NSSelectorFromString(old), method_getImplementation(b), method_getTypeEncoding(a))
+    }
+    for c in [NSSavePanel.self, NSOpenPanel.self] as [AnyClass] {
+        swap(c, "runModal", #selector(NSSavePanel.probe_noPanelRun), owner: NSSavePanel.self)
+        swap(c, "beginWithCompletionHandler:", #selector(NSSavePanel.probe_noPanelBegin(_:)), owner: NSSavePanel.self)
+        swap(c, "beginSheetModalForWindow:completionHandler:", #selector(NSSavePanel.probe_noPanelSheet(_:done:)), owner: NSSavePanel.self)
+    }
+    swap(NSMenu.self, "popUpMenuPositioningItem:atLocation:inView:", #selector(NSMenu.probe_noMenuPopUp(_:at:in:)), owner: NSMenu.self)
+    if let m = object_getClass(NSMenu.self) { swap(m, "popUpContextMenu:withEvent:forView:", #selector(NSMenu.probe_noMenuContext(_:with:for:)), owner: m) }
+}
+/// スクロールバーの出し方（macOS の「スクロールバーを表示」。マウスをつなぐと「自動」でも「常に」と同じになる）を、このプログラムの中だけで変える。
+/// 新しく作るものは preferredScrollerStyle を見る。もう出ている窓口には、マウスを抜き差ししたときに macOS が出すのと同じ知らせ（中に新しい形が入っている）を出す。環境変数 PROBE8_SCROLLBARS=1：はじめから「常に」
+var forcedScrollers: NSScroller.Style?
+extension NSScroller { @objc dynamic class func probe_preferred() -> NSScroller.Style { forcedScrollers ?? probe_preferred() } }
+func forceScrollers(_ style: NSScroller.Style) {
+    if forcedScrollers == nil, let a = class_getClassMethod(NSScroller.self, #selector(getter: NSScroller.preferredScrollerStyle)), let b = class_getClassMethod(NSScroller.self, #selector(NSScroller.probe_preferred)) { method_exchangeImplementations(a, b) }
+    forcedScrollers = style
+    NotificationCenter.default.post(name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil, userInfo: ["NSScrollerStyle": NSNumber(value: style.rawValue)])
+    precondition(NSScroller.preferredScrollerStyle == style, "スクロールバーの出し方を変えられない")
+}
 func startHost() {
-    keepKeyFocusAway(); keepClipboardAway(); keepBrowserAway()
+    keepKeyFocusAway(); keepClipboardAway(); keepBrowserAway(); keepPanelsAway()
     if let a = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.order(_:relativeTo:))), let b = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.probe_order(_:relativeTo:))) { method_exchangeImplementations(a, b) }
     let home = FileManager.default.temporaryDirectory.appendingPathComponent("probe8-inproc-\(getpid())"); try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
     setenv("HOME", home.path, 1); _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited)
+    if ProcessInfo.processInfo.environment["PROBE8_SCROLLBARS"] != nil { forceScrollers(.legacy) }
     precondition(EditorCore.startup(), "核心库启动失败"); EditorCore.useCoreTextMeasurement(); EditorTextView.messageHandler = { t in out("［消息］\(t ?? "beep")") }
     _ = BundledFonts.register(); EditorTextView.resetFont(); SakuraDocument.askUsePreviousEncoding = { _, _, _ in false }; WindowSizeMemory.isEnabled = false
 }

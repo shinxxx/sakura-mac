@@ -1,4 +1,5 @@
 // colors：タイプ別設定『カラー』の全部の項目が、本文・ミニマップ・行番号などの絵に効いているか（項目ごとに色・太字・下線を変えて、絵が変わるかを見る）
+// SCALE=1：Retina でない画面の細かさで同じことを見る。ITEMS=TXT,UND,…：項目を選ぶ
 import AppKit
 import EditorBridge
 import Darwin
@@ -25,6 +26,7 @@ modified line
 bookmark line
 diff same 1
 diff changed line
+diff same 2
 diff only here
 long long long long long long long long long long long long long long long long long long long long long long
 last
@@ -38,7 +40,16 @@ func apply() { NotificationCenter.default.post(name: TypeSettingsWindowControlle
 typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
 let capture = unsafeBitCast(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage")!, to: Capture.self)
 struct Shot { var p: [UInt32]; var W, H: Int }
+/// SCALE=1：外付けの普通のモニター（Retina でない画面）と同じ細かさで描かせる。画面の絵を取るのでなく、同じ部品にその細かさの絵を描かせる
+let scale = ProcessInfo.processInfo.environment["SCALE"].flatMap(Double.init)
+func drawn(_ scale: Double) -> Shot? {
+    let view = w.contentView!.superview!, r = view.bounds, W = Int(r.width * scale), H = Int(r.height * scale)
+    guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: W, pixelsHigh: H, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: W * 4, bitsPerPixel: 32) else { return nil }
+    rep.size = r.size; view.cacheDisplay(in: r, to: rep); guard let data = rep.bitmapData else { return nil }
+    return Shot(p: Array(UnsafeBufferPointer(start: UnsafeRawPointer(data).assumingMemoryBound(to: UInt32.self), count: W * H)), W: W, H: H)
+}
 func shot() -> Shot? {
+    if let scale { return drawn(scale) }
     guard let i = capture(.null, 8, UInt32(w.windowNumber), 1 | 8)?.takeRetainedValue(), i.width > 1 else { return nil }
     var p = [UInt32](repeating: 0, count: i.width * i.height)
     p.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: i.width, height: i.height, bitsPerComponent: 8, bytesPerRow: i.width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height)) }
@@ -50,7 +61,7 @@ func redraw(_ x: NSView) { x.needsDisplay = true; x.subviews.forEach(redraw) }
 func scrollers(_ x: NSView) -> [NSRect] { (x is NSScroller ? [{ let r = x.convert(x.bounds, to: nil); return NSRect(x: r.minX, y: w.frame.height - r.maxY, width: r.width, height: r.height) }()] : []) + x.subviews.flatMap(scrollers) }
 
 let names = ["TXT","RUL","CAR","IME","CBK","UND","CVL","NOT","LNO","MOD","EBK","TAB","SPC","ZEN","CTL","EOL","RAP","VER","EOF","NUM","BRC","SEL","FND","FN2","FN3","FN4","FN5","CMT","SQT","WQT","HDC","URL","KW1","KW2","KW3","KW4","KW5","KW6","KW7","KW8","KW9","KWA","RK1","RK2","RK3","RK4","RK5","RK6","RK7","RK8","RK9","RKA","DFA","DFC","DFD","MRK","PGV"]
-let noBack: Set = ["CAR","IME","UND","CVL","NOT"], noText: Set = ["CBK","EBK","PGV"], noFx: Set = ["TXT","RUL","CAR","IME","CBK","UND","CVL","NOT","EBK","PGV"]
+let noBack: Set = ["CAR","IME","UND","CVL","NOT","VER"], noText: Set = ["CBK","EBK","PGV"], noFx: Set = ["TXT","RUL","CAR","IME","CBK","UND","CVL","NOT","EBK","PGV"]
 out("默认 C[TAB]=\(sec.string("C[TAB]") ?? "nil") nInts=\(sec.string("nInts") ?? "nil")")
 // 用意：折り返し 60 桁、縦線 30 桁、正規表現キーワード、変更行、ブックマーク、差分
 var ints = (sec.string("nInts") ?? "").split(separator: ",").map(String.init); out("项数 \(ints.count)")

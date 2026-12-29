@@ -112,6 +112,7 @@ extension R6UITests {
         rec("S25 全选后分割，在新窗格复制", "aaa bbb⏎ccc⏎ddd", copied(), nil, shot: true)
         // S15
         p = start(Self.wide); guard p.count >= 2 else { return }
+        p[0].click(); goLine(1)	// 分割した直後の下の窓は 1 行ぶんほどスクロールしている（原版と同じ）。先頭に戻さないと、放す所がルーラーの上になる
         p[1].click(); let g = grid(p[1]); goLine(1)
         at(g, 1, 7, p[1]).click(); sleep(1); goLine(1)
         for _ in 0..<5 { key(XCUIKeyboardKey.rightArrow.rawValue, .shift) }  // 选中 "line1"
@@ -121,7 +122,7 @@ extension R6UITests {
         src.click(forDuration: 0.6, thenDragTo: dst); sleep(1)
         let t = text
         let occ = t.components(separatedBy: "line1 ").count - 1
-        rec("S15 把 line1 从下窗格拖到上窗格第 1 行后面（移动）", "移动 1 次：总字数不变", "选中=\(sel) 字数 \(before.count)→\(t.count) 第1行=\(t.prefix(60)) line1出现=\(occ)", t.count == before.count, shot: true)
+        rec("S15 把 line1 从下窗格拖到上窗格第 1 行后面（移动）", "移动 1 次：总字数不变", "选中=\(sel) 字数 \(before.count)→\(t.count) 第1行=\(t.prefix(60)) line1出现=\(occ)", t.count == before.count && t != before && occ == 0, shot: true)
         key("z", .command); usleep(400_000)
         rec("S15 元に戻す", "一次撤销全部恢复", text == before ? "相同" : String(text.prefix(60)), text == before)
     }
@@ -599,6 +600,7 @@ extension R6UITests {
         _ = openPathLaunch(u); _ = menu(["ウィンドウ", "上下に分割"]); sleep(1)
         let p = app.textViews.matching(identifier: "editor").allElementsBoundByIndex
         if p.count == 2 {
+            p[0].click(); goLine(1)	// 下の窓を先頭に（上の testT02 と同じ）
             p[1].click(); goLine(1); for _ in 0..<6 { key(XCUIKeyboardKey.rightArrow.rawValue) }; for _ in 0..<5 { key(XCUIKeyboardKey.rightArrow.rawValue, .shift) }; let sel = copied(), b = text // alpha
             let src = p[1].coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: g0.x0 + 8 * g0.w, dy: g0.y0 + 0.5 * g0.h))
             let dst = p[0].coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: g0.x0 + 1, dy: g0.y0 + 0.5 * g0.h))
@@ -807,11 +809,15 @@ extension R6UITests {
         rec("S49 6000 个类的アウトライン解析", "几秒内", "显示=\(shown) \(String(format: "%.1f", t1.timeIntervalSince(t0))) 秒 行=\(outlineRows)", shown && t1.timeIntervalSince(t0) < 15, shot: true)
         for n in ["すべて縮小", "すべて展開"] {
             let o = app.outlines.firstMatch; guard o.exists else { break }
-            o.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).rightClick(); usleep(500_000)
-            let m = app.menuItems[n].firstMatch; let e = m.exists; let s0 = Date()
-            if e { m.click() } else { esc() }
-            _ = outlineRows; let s1 = Date()
-            rec("S49 \(n)", "几秒内", "有菜单=\(e) \(String(format: "%.1f", s1.timeIntervalSince(s0))) 秒 行=\(outlineRows)", e ? s1.timeIntervalSince(s0) < 20 : nil, shot: true)
+            // 一覧の枠は 12,000 行の全部の高さ：割合で取ると画面の外になる（第 9 次まで Dock の上で右クリックしていた）→ 左上からの点数で
+            o.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 80, dy: 40)).rightClick(); usleep(500_000)
+            // 項目の名前は「すべて縮小(O)」「すべて展開(E)」。行を数えるだけで 10 秒かかる（テストの道具が遅い）ので、時間は次の問い合わせに答えるまでで量る
+            let m = app.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", n)).firstMatch; let e = m.waitForExistence(timeout: 5)
+            // 行がとても多いと m.click() は「メニューの項目が見つからない」で落ちる（XCTest の都合）→ 位置で押す
+            let at = m.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)); if e { at.hover(); usleep(300_000) }
+            let s0 = Date(); if e { at.click(); _ = app.outlines.firstMatch.exists } else { esc() }; let s1 = Date(); usleep(500_000)
+            let first = app.outlines.firstMatch.outlineRows.element(boundBy: 1).staticTexts.firstMatch, second = (first.value as? String) ?? ""	// 2 行め：縮小＝C1、展開＝m0
+            rec("S49 \(n)", "几秒内。第 2 行：縮小＝C1、展開＝m0", "有菜单=\(e) \(String(format: "%.1f", s1.timeIntervalSince(s0))) 秒 第 2 行=\(second)", e && s1.timeIntervalSince(s0) < 20 && second.hasPrefix(n == "すべて縮小" ? "C1" : "m0"), shot: true)
         }
     }
 }
@@ -998,10 +1004,8 @@ extension R6UITests {
         if has { if cb.exists, (cb.value as? Int) != 1 { cb.click() }; app.typeKey(.return, modifierFlags: []); sleep(2) }
         rec("S43 和隐藏标签里的文件比较（左右に並べて表示）", "两个窗口并排都看得见", "菜单=\(o) 框=\(has) \(info) 提示=\(message() ?? "无") 屏幕上的窗口=\(app.windows.allElementsBoundByIndex.map { "\($0.title) \($0.frame) 可点=\($0.isHittable)" })", nil, shot: true)
         _ = screenShotCropped("s34-并排", CGRect(x: 0, y: 30, width: 1680, height: 1000)); app.terminate()
-        // S73：-GREPMODE でフォルダーの許可を取り消す
-        launch(["-GREPMODE", "-GKEY=needle", "-GFILE=*.txt", "-GFOLDER=/usr/share", "-GOPT=U"], newHome: true, click: false); sleep(3)
-        let ask = app.dialogs.firstMatch.exists || app.windows.matching(NSPredicate(format: "identifier == 'open-panel'")).firstMatch.exists; let t0 = titles; esc(); sleep(3)
-        rec("S73 -GREPMODE -GOPT=U，取消文件夹授权", "有说明，或 App 结束", "出授权面板=\(ask) \(t0) 取消后：状态=\(app.state.rawValue) 窗口=\(app.state == .runningForeground ? titles : []) 提示=\(app.state == .runningForeground ? (message() ?? "无") : "-")", nil, shot: true); app.terminate()
+        // S73（-GREPMODE -GOPT=U でフォルダーの許可を取り消す）はここでは見られない：起動の途中で許可のパネルが出ると、
+        // XCUITest が App に繋がらない（「has not loaded accessibility」。第 7・8・9 次で毎回）。単体テスト FullRetest8SmallTests の D6 で見る
     }
 
     /// S46：マクロの FileSaveAs の確認を 60 秒以上放っておく

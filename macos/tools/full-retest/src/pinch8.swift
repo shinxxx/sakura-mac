@@ -5,6 +5,12 @@ extension R6UITests {
     private func openZ(_ name: String, _ body: String, _ more: String = "") -> XCUIElement {
         let u = write(name, Data(body.utf8)); launch(more.isEmpty ? [] : ["-SakuraUITestingSettings", more], newHome: true); _ = openViaPanel(u); editor.click(); top(); return editor
     }
+    /// 窗格下边的外面还要在屏幕里（离屏幕下边 60 点以上）：不够就先把窗口往上拖。不然 Dock 的看守会把拖动的终点移回窗格里面，「拖到外面停住」就测不到
+    private func roomBelow8(_ need: CGFloat = 25) {
+        let over = app.scrollViews["editorPane"].firstMatch.frame.maxY + need + 4 - (EdgeGuard.screens.maxY - 60); guard over > 0 else { return }
+        let w = app.windows.firstMatch, bar = w.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: w.frame.width / 2, dy: 10))
+        bar.click(forDuration: 0.3, thenDragTo: bar.withOffset(CGVector(dx: 0, dy: -over))); sleep(1)
+    }
     /// 放大后回到左上角（grid 从左上角量）
     private func home8() { key(XCUIKeyboardKey.rightArrow.rawValue); key(XCUIKeyboardKey.downArrow.rawValue); top(); usleep(500_000) }
     /// 放大时量格子：只点窗格里看得见的地方（正文的左上角可能滚到外面）
@@ -196,7 +202,7 @@ extension R6UITests {
             if pc > 100 { _ = zoomIn(pc) }; editor.click(); top(); usleep(300_000)
             let d = mouse("down 0 80"); _ = d; sleep(2); let s = shot("z11-\(pc)-中键", app.windows.firstMatch); let u = mouse("up"); rec("\(pc) %：中键向下拖 80 点，2 秒", "每 0.2 秒滚几行，标记在按下的地方（看图）", "\(d) → \(u) 图=\(s)", (Int(u["top"] ?? "") ?? 0) > 10)
             top(); usleep(300_000); let t0 = top8(); editor.scroll(byDeltaX: 0, deltaY: -30); usleep(800_000); rec("\(pc) %：滚轮 -30", "记录：滚过的行数", "top \(t0)→\(top8())", top8() > t0)
-            top(); usleep(300_000); let p = app.scrollViews["editorPane"].firstMatch, from = p.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: 40)), to = p.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 200, dy: 25))
+            roomBelow8(); top(); usleep(300_000); let p = app.scrollViews["editorPane"].firstMatch, from = p.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: 40)), to = p.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 200, dy: 25))
             var tops: [Int] = []	// 停 0.3 秒和停 3 秒比：原版在外面停住时用计时器一直滚（CEditView::OnTimer → OnMOUSEMOVE）
             for hold in [0.3, 3.0] { editor.click(); top(); usleep(300_000); from.click(forDuration: 0.2, thenDragTo: to, withVelocity: .default, thenHoldForDuration: hold); usleep(500_000); tops.append(top8()) }
             let sel = copied().components(separatedBy: "\n").count

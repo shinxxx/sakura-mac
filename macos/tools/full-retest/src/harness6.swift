@@ -12,6 +12,7 @@ final class R6UITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = true
+        EdgeGuard.test = self; EdgeGuard.install	// 画面の下の端（Dock）を押さないように見張る
         try FileManager.default.createDirectory(at: Self.shotDir, withIntermediateDirectories: true)
     }
 
@@ -193,8 +194,10 @@ final class R6UITests: XCTestCase {
 
     func clickButton(_ names: [String]) -> Bool {
         for n in names {
-            let b = app.buttons[n].firstMatch
-            if b.exists && b.isHittable { b.click(); return true }
+            // Touch Bar のある（ことになっている）機械では、同じ名前のボタンが Touch Bar にもある（押せない）：窓口の中のものから探す
+            for b in [app.sheets.buttons[n].firstMatch, app.dialogs.buttons[n].firstMatch, app.windows.buttons[n].firstMatch, app.buttons[n].firstMatch] where b.exists && b.isHittable {
+                b.click(); return true
+            }
         }
         return false
     }
@@ -371,11 +374,11 @@ final class R6UITests: XCTestCase {
     }
 
     /// 逐项执行（叶子命令）。range：要做的顶层菜单
-    func sweep(_ tops: [String], from start: Int = 0) {
+    func sweep(_ tops: [String], from start: Int = 0, to end: Int = .max) {
         launch(newHome: true)
         let tree = menuTree().filter { !$0.sub && $0.path.count >= 2 && tops.contains($0.path[0]) }
         let skip: [String] = ["終了", "Sakura Note を終了", "Sakura Note の全終了", "編集の全終了", "印刷...", "しまう", "最小化", "ズーム", "終了（ほかのウインドウは保持）"]
-        for (i, e) in tree.enumerated() where i >= start {
+        for (i, e) in tree.enumerated() where i >= start && i <= end {
             let name = e.path.joined(separator: " > ")
             if skip.contains(e.path.last!) && !name.contains("印刷プレビュー") {
                 line([String(i), name, "跳过", "-", "-", "-", "结束/打印/最小化：另外单独测"]); continue
@@ -449,7 +452,8 @@ final class R6UITests: XCTestCase {
 
     func menuEnabledPath(_ path: [String]) -> Bool? { menuEnabled(path) }
 
-    func testSweep1_File() { area = "sweep-ファイル"; sweep(["ファイル"]) }
+    /// 「保存して閉じる」の手前まで（最後のウィンドウを閉じると App が終わり、テストが止まる。残りは testSweep1c・testSweep1d）
+    func testSweep1_File() { area = "sweep-ファイル"; sweep(["ファイル"], to: 5) }
     func testSweep2_Edit() { area = "sweep-編集"; sweep(["編集"]) }
     func testSweep3_Convert() { area = "sweep-変換"; sweep(["変換"]) }
     func testSweep3b_ConvertRest() { area = "sweep-変換-2"; sweep(["変換"], from: 23) }
@@ -491,7 +495,7 @@ extension R6UITests {
     func openSettings(_ kind: String) -> XCUIElement {
         let window = app.windows[kind]
         if kind == "CommonSettings" { key(",", .command) }
-        else {
+        else if !window.exists {	// 開いている間は「タイプ別設定...」が押せない（メニューが開いたままになる）
             let s = app.menuBars.menuBarItems["設定"]; s.click()
             let item = s.menuItems.matching(NSPredicate(format: "title BEGINSWITH 'タイプ別設定' AND NOT (title CONTAINS '一覧')")).firstMatch
             if item.waitForExistence(timeout: 3) { item.click() } else { esc() }
@@ -535,7 +539,8 @@ extension R6UITests {
             let e = w.radioButtons[c.id]; e.click(); usleep(150_000)
             return "\(e.value as? Int ?? -1)"
         case "popup":
-            let e = w.popUpButtons[c.id]; e.click(); usleep(300_000)
+            // 前に変えたラジオなどで灰になった一覧は押さない（一覧が開かないので、閉じるための Esc で設定の窓口が閉じてしまう。第 9 次のスクリーンのページ）
+            let e = w.popUpButtons[c.id]; guard e.isEnabled else { return nil }; e.click(); usleep(300_000)
             let items = e.menuItems.allElementsBoundByIndex.filter { $0.isEnabled && !$0.title.isEmpty }
             if let next = items.first(where: { $0.title != c.value }) { next.click(); usleep(200_000); return (e.value as? String) ?? next.title }
             esc(); return nil
@@ -565,21 +570,21 @@ extension R6UITests {
     }
 
     /// 页面里的值逐个改 → OK → 再打开核对 → 重启核对
-    func settingsSweep(_ kind: String, prefix: String, okID: String, from start: Int = 0) {
+    func settingsSweep(_ kind: String, prefix: String, okID: String, from start: Int = 0, only: [String] = [], skip: Set<String> = [], extra: [String] = []) {
         let homeName = "r5set-\(UUID().uuidString.prefix(6))"
         home = homeName
-        launch()
+        launch(extra)
         var w = openSettings(kind)
         let allPages = pages(w, prefix)
         line(["页列表", allPages.joined(separator: ","), "\(allPages.count) 页"])
         w.buttons[okID].click(); usleep(500_000)
-        for p in allPages.dropFirst(start) {
+        for p in allPages.dropFirst(start) where only.isEmpty || only.contains(p) {
             w = openSettings(kind)
             w.staticTexts[prefix + p].click(); usleep(600_000)
             let ctls = controls(w)
             let pageShot = shot("set-\(kind)-\(p)", w)
             var changed: [(Ctl, String)] = []
-            for c in ctls where ["check", "radio", "popup", "text"].contains(c.kind) {
+            for c in ctls where ["check", "radio", "popup", "text"].contains(c.kind) && !skip.contains(c.id) {
                 if let nv = change(w, c) { changed.append((c, nv)) }
                 else { line([p, c.kind, c.id, c.value, c.enabled ? "可用" : "灰", "没改（灰/已选中/非数字栏）", "", pageShot]) }
             }
@@ -599,6 +604,8 @@ extension R6UITests {
             }
             if !btnInfo.isEmpty { line([p, "buttons", btnInfo.joined(separator: " | ")]) }
             if !w.exists { line([p, "!", "设定窗口被关掉了"]); continue }
+            // 同じ組のラジオボタンは最後に押したものだけが残る：OK を押す前の画面の値と比べる
+            changed = changed.map { $0.0.kind == "radio" ? ($0.0, value(w, $0.0)) : $0 }
             w.buttons[okID].click(); usleep(600_000)
             // 再打开
             w = openSettings(kind); w.staticTexts[prefix + p].click(); usleep(500_000)
@@ -622,6 +629,27 @@ extension R6UITests {
     func testSet2_Type() { area = "settings-type"; settingsSweep("TypeSettings", prefix: "TypeSettingsPage_", okID: "TypeSettingsOK") }
     func testSet2c_TypeKeywordHelp() { area = "settings-type-3"; settingsSweep("TypeSettings", prefix: "TypeSettingsPage_", okID: "TypeSettingsOK", from: 5) }
     func testSet2b_TypeRest() { area = "settings-type-2"; settingsSweep("TypeSettings", prefix: "TypeSettingsPage_", okID: "TypeSettingsOK", from: 4) }
+    /// スクリーンのページだけ（一覧に入れない。単独で動かし直すとき用）
+    func testSet2d_TypeScreen() { area = "settings-type-4"; settingsSweep("TypeSettings", prefix: "TypeSettingsPage_", okID: "TypeSettingsOK", only: ["スクリーン"]) }
+    /// 「バックアップファイルを作成する」を押してある状態から（押していないと、このページのほかの項目は灰のまま：第 9 次）。詳細設定でないとき・詳細設定のとき
+    func testSet1c_CommonBackup() {
+        area = "settings-common-3"
+        for more in ["", ";Common/bBackUpPathAdvanced=1"] {
+            settingsSweep("CommonSettings", prefix: "CommonSettingsPage_", okID: "CommonSettingsOK", only: ["バックアップ"], skip: ["IDC_CHECK_BACKUP", "IDC_CHECK_BACKUP_ADVANCED", "IDC_CHECK_BACKUPFOLDER"],
+                          extra: ["-SakuraUITestingSettings", "Common/bBackUp=1" + more])
+        }
+        // ファイル名の付け方は 4 つで 1 組：1 つずつ選んで確かめる
+        launch(["-SakuraUITestingSettings", "Common/bBackUp=1"], newHome: true)
+        func open() -> XCUIElement { let w = openSettings("CommonSettings"); w.staticTexts["CommonSettingsPage_バックアップ"].click(); usleep(500_000); return w }
+        func on(_ w: XCUIElement, _ id: String) -> String { "\(w.radioButtons[id].value as? Int ?? -1)" }
+        for id in ["IDC_RADIO_BACKUP_TYPE1", "IDC_RADIO_BACKUP_TYPE3", "IDC_RADIO_BACKUP_DATETYPE2", "IDC_RADIO_BACKUP_DATETYPE1"] {
+            var w = open(); let first = on(w, id); w.radioButtons[id].click(); usleep(200_000); w.buttons["CommonSettingsOK"].click(); usleep(500_000)
+            w = open(); let again = on(w, id); w.buttons["CommonSettingsOK"].click(); usleep(400_000)
+            quit(); launch(["-SakuraUITestingSettings", "Common/bBackUp=1"]); w = open(); let r = on(w, id); w.buttons["CommonSettingsOK"].click(); usleep(400_000)
+            line(["バックアップ", "radio", id, first, "可用", "改为 1", "OK 后再开=\(again)；重启后=\(r)", again == "1" && r == "1" ? "OK" : "NG", ""])
+        }
+        app.terminate()
+    }
     func testSet1b_CommonRest() { area = "settings-common-2"; settingsSweep("CommonSettings", prefix: "CommonSettingsPage_", okID: "CommonSettingsOK", from: 7) }
 }
 
@@ -653,12 +681,15 @@ extension R6UITests {
     /// 第 5 次：macOS のファイルパネル（開く・保存・インポート・マクロ）は、一覧の行（ユーザーのフォルダー名）を控件として点かない。
     /// 本 App が足した付属ビューの控件（文字コード・CP・BOM・改行など）と名前のあるボタンだけ
     static var panelMode = false
-    func dialogSweep(_ name: String, open: () -> Void) {
+    /// 第 9 次：find を渡すと、ダイアログの中から開くダイアログ（下のダイアログと取りちがえないように名前で探す。本文は作り直さない。open は下のダイアログから開く）
+    func dialogSweep(_ name: String, find: (() -> XCUIElement?)? = nil, open: () -> Void) {
         let base = app.windows.allElementsBoundByIndex.map(\.title)
+        func current() -> XCUIElement? { if let find { return find() }; return topDialog(excluding: base) }
         func reopen() -> XCUIElement? {
-            if let d = topDialog(excluding: base), d.exists { return d }
-            resetSel(); open(); usleep(900_000)
-            return topDialog(excluding: base)
+            if let d = current(), d.exists { return d }
+            if find == nil { resetSel() }
+            open(); usleep(900_000)
+            return current()
         }
         /// 第 8 次：ボタンで開いた別の窓口（フォント・ライセンス情報など）を閉じる。残っていると、あとのボタン・Esc が効かない（第 7 次までの印刷ページ設定・バージョン情報）
         func closeExtra(_ before: [String]) {
@@ -676,12 +707,12 @@ extension R6UITests {
         }
         func closeAll() {
             for _ in 0..<4 {
-                guard let d = topDialog(excluding: base), d.exists else { return }
+                guard let d = current(), d.exists else { return }
                 esc(); usleep(400_000)
                 if d.exists { for b in ["キャンセル", "Cancel", "IDCANCEL", "閉じる", "閉じる(C)", "キャンセル(X)", "OK"] where d.buttons[b].exists { d.buttons[b].firstMatch.click(); usleep(300_000); break } }
             }
         }
-        closeAll(); resetSel()
+        closeAll(); if find == nil { resetSel() }
         guard let d0 = reopen(), d0.exists else { line([name, "-", "打开", "对话框没出现", "NG"]); return }
         _ = shot("dlg-\(name)", d0)
         // 清单
@@ -791,6 +822,23 @@ extension R6UITests {
         closeAll()
     }
 
+    /// 「フルスクリーンのタイル表示」だけ（全画面の切り替えの間は窓口が見つからないことがある：ほかの項目を巻き込まないように分けた。第 9 次）
+    func testSys0b_FullScreenTile() {
+        area = "sysmenu"
+        setState("plain")
+        let w = { self.documentWindow("sweep4.cpp") }
+        func frame() -> String { guard waitFor(timeout: 12, { w().exists }) else { return "窓口なし" }; let f = w().frame; return "\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))" }
+        // フルスクリーンのタイル表示 > 画面左側（もう一つの窓口を選ぶ画面になる。Esc で取消）
+        key("n", .command); usleep(600_000); w().click()
+        let enT = menuEnabled(["ウィンドウ", "フルスクリーンのタイル表示", "画面左側"])
+        if enT == true { _ = menu(["ウィンドウ", "フルスクリーンのタイル表示", "画面左側"]); sleep(3); _ = shot("sysmenu-tile-left", nil); esc(); sleep(1); sleep(2); key("f", [.command, .control]); sleep(3); app.activate(); sleep(1) }
+        line(["ウィンドウ > フルスクリーンのタイル表示 > 画面左側", enT == true ? "可用" : "灰/?", "执行后=\(frame())", ""])
+        let enR = menuEnabled(["ウィンドウ", "フルスクリーンのタイル表示", "画面右側"])
+        line(["ウィンドウ > フルスクリーンのタイル表示 > 画面右側", enR == true ? "可用" : "灰/?", "和左側同样（只确认可用）", ""])
+        line(["ウィンドウ > ウインドウをセットから削除", menuEnabled(["ウィンドウ", "ウインドウをセットから削除"]) == true ? "可用" : "灰", "只在 Stage Manager 等的组里有效", ""])
+        app.terminate()
+    }
+
     func testD01() { area = "dlg"; setState("sel"); dialogSweep("検索") { _ = menu(["検索", "検索..."]) }; app.terminate() }
     func testD02() { area = "dlg"; setState("sel"); dialogSweep("置換") { _ = menu(["検索", "置換..."]) }; app.terminate() }
     func testD03() { area = "dlg"; setState("sel"); dialogSweep("Grep") { _ = menu(["検索", "Grep..."]) }; app.terminate() }
@@ -892,14 +940,6 @@ extension R6UITests {
         _ = shot("sysmenu-fullscreen", nil)
         key("f", [.command, .control]); sleep(3)
         line(["ウィンドウ > フルスクリーンにする", "全屏，⌃⌘F 退出", "全屏=\(fs) 退出后=\(frame())", fs ? "OK" : "NG"])
-        // フルスクリーンのタイル表示 > 画面左側（もう一つの窓口を選ぶ画面になる。Esc で取消）
-        key("n", .command); usleep(600_000); w().click()
-        let enT = menuEnabled(["ウィンドウ", "フルスクリーンのタイル表示", "画面左側"])
-        if enT == true { _ = menu(["ウィンドウ", "フルスクリーンのタイル表示", "画面左側"]); sleep(3); _ = shot("sysmenu-tile-left", nil); esc(); sleep(1); key("f", [.command, .control]); sleep(3) }
-        line(["ウィンドウ > フルスクリーンのタイル表示 > 画面左側", enT == true ? "可用" : "灰/?", "执行后=\(frame())", ""])
-        let enR = menuEnabled(["ウィンドウ", "フルスクリーンのタイル表示", "画面右側"])
-        line(["ウィンドウ > フルスクリーンのタイル表示 > 画面右側", enR == true ? "可用" : "灰/?", "和左側同样（只确认可用）", ""])
-        line(["ウィンドウ > ウインドウをセットから削除", menuEnabled(["ウィンドウ", "ウインドウをセットから削除"]) == true ? "可用" : "灰", "只在 Stage Manager 等的组里有效", ""])
         // しまう・すべてをしまう
         _ = menu(["ウィンドウ", "しまう"]); sleep(2)
         let mini = !w().isHittable
@@ -993,7 +1033,7 @@ extension R6UITests {
             let eol = sheet.popUpButtons["eol"]; eol.click(); let li = eol.menuItems[c.1]; if li.exists { li.click() } else { esc() }
             _ = shot("另存为面板-\(c.0)", sheet)
             sheet.buttons["保存"].firstMatch.click(); usleep(800_000)
-            _ = clickButton(["はい", "OK", "置き換える", "保存"])
+            _ = clickButton(["はい", "OK", "置き換え", "置き換える", "保存"])
             usleep(600_000)
             let d = (try? Data(contentsOf: src.deletingLastPathComponent().appendingPathComponent(name))) ?? Data()
             rec("另存为 \(c.0) + \(c.1)", "字节对", "\(hex(d))", c.2(d), shot: !c.2(d))
@@ -2448,17 +2488,19 @@ extension R6UITests {
         for modified in [false, true] {
             setState("plain")
             if modified { editor.typeText("Q") }
-            let w0 = app.windows.count
+            let w0 = app.windows.count, pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.hanagumo.texteditor.autotest").first { !$0.isTerminated }?.processIdentifier ?? 0
             _ = menu(["ファイル", "編集の全終了"]); sleep(2)
             let asked = app.sheets.firstMatch.exists || app.dialogs.firstMatch.exists
             if asked { _ = shot("exitall-ask-\(modified)", nil); _ = clickButton(["保存しない", "いいえ", "削除", "変更を破棄", "いいえ(N)"]) }
-            var st = app.state
-            for _ in 0..<8 { sleep(1); st = app.state; if st == .notRunning { break } }
+            // App が終わったあとに XCTest で App を調べると、テストがそこで止まる：終わったかどうかはプロセスで見る（第 9 次全面测试）
+            func alive() -> Bool { pid > 0 && (kill(pid, 0) == 0 || errno == EPERM) }
+            for _ in 0..<40 where alive() { usleep(250_000) }
+            let st: XCUIApplication.State = alive() ? app.state : .notRunning
             let wins = st == .notRunning ? -1 : app.windows.count
             let titles = st == .notRunning ? [] : app.windows.allElementsBoundByIndex.map(\.title)
             let s = st == .notRunning ? "" : shot("exitall-after-\(modified)", nil)
             _ = rec("編集の全終了（\(modified ? "已修改→保存しない" : "未修改")）", "全部窗口关闭后 App 结束（FileOperationCommands.exitAllEditors 的说明；原版不常驻时控制进程也结束）", "问了=\(asked) 窗口 \(w0)→\(wins) \(titles) App 状态=\(st.rawValue) \(s)", st == .notRunning, shot: false)
-            if app.state != .notRunning { app.terminate() }
+            if alive() { app.terminate() }
         }
     }
 }

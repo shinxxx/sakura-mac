@@ -5,6 +5,8 @@ Sakura Note 的全面重测（菜单・对话框・设定画面・系统相关�
 
 平时的 GitHub CI 和 `macos/tools/run-tests.sh` 不编也不跑这里的测试：`src/*.swift` 不在 Xcode 工程里，只有 `run-full-retest.sh` 在编译前临时接到 `macos/app/UITests/SakuraMacUITests.swift` 末尾，编完马上还原。
 
+想知道旧版 macOS 上怎么样时，用 GitHub 的「Old macOS」（`.github/workflows/old-macos.yml`，Run workflow 手动启动，默认 macOS 15）：核心库、App 单元测试、界面测试全部跑一遍，截图和记录在产物里。产物 `old-macos-shots` 是 `unit/LayoutShotsTests.swift` 拍的：全部设定页・对话框・窗口的日文・英文・中文画面（174 张），和自动写出的「放不下的字・重叠」一览（`problems.txt`）。以前的 macOS 按钮的余白比较宽，和现在的 macOS 上拍的比较着看（第 9 次的 S375・S378 就是这样找到的）。App 支持 13.3 以后，更旧的机器 GitHub 已经没有了。
+
 ## 怎么跑
 
 ```bash
@@ -39,6 +41,7 @@ macos/tools/full-retest/run-full-retest.sh --report-only      # 只出清单和�
 
 `--groups suspects`（第 7 次全面重测时，看代码找出的可疑点的实测，大约 1〜2 小时）不在上面的「全部」里，要单独指定。多数项目只记下实际情况（结果是「?」），要看记录和截图判断。
 第 8 次加的 `suspects8`（可疑清单 S101〜，约 1.5 小时）、`pinch`（捏合放大和其他功能的配合，约 20 分钟）、`effect`（改了设定以后是不是真的起作用，约 40 分钟）也要单独指定。
+第 9 次加的 `suspects9`（可疑清单 S286〜 里要占屏幕的 42 个测试：全屏时的窗口・标签・文件比较、对话框关掉以后的焦点、设定里第二层的对话框、只用键盘操作一览、macOS 自带的辅助功能检查、「絵文字と記号」的面板、别的语言的 Mac、设定里的字体面板、退出要多久、macOS 恢复以前的窗口（重新登录以后）、「常に手前に表示」时的对话框、从 Finder 印刷、保存等面板开着时的快捷键等，约 3 小时）也要单独指定。
 testT16（磁盘写满）和 testT22 的 S20 要先准备，没准备时自动跳过并写进记录：
 
 ```bash
@@ -59,7 +62,9 @@ mkdir -p /tmp/s8ro && echo readme > /tmp/s8ro/readme.txt && hdiutil create -ov -
 - `fix6.swift`：补测（关于窗口、备份的许可面板、卡顿对照组、ファイル 菜单后半、「閉じる」类）。
 - `suspects7.swift`：第 7 次的可疑清单（S 编号）的实测，testT01〜testT36。改好的 bug 也用它确认。
 - `helpers8.swift`：第 8 次加的共用函数（捏合・中键的命令、按控件编号改设定、画面的像素比较）。
-- `suspects8.swift`（分组 `suspects8`）：第 8 次的可疑清单（S101〜S283）的实测，testU01〜testU78（带 b 的是改了方法重测的）。
+- `suspects8.swift`（分组 `suspects8`）：第 8 次的可疑清单（S101〜S283）的实测，testU01〜testU78（带 b 的是改了方法重测的）。testU75（对话框的 3 种关法）只想重测几个时用 `TEST_RUNNER_U75_ONLY=印刷,バージョン情報`。
+- `edgeguard.swift`：Dock 看守。测试算出来的位置在屏幕外面、或者贴着屏幕最下边时，macOS 会把鼠标停在屏幕边上，藏着的 Dock 就出来，点击会落在用户的图标上（第 8 次动到过图标；第 9 次发现 testT24 从第 7 次起一直在 Dock 上按右键）。所有用坐标的点击・拖动・移动都先在这里检查：移动改到屏幕里面，点击和拖动不做，并在结果里记一行 NG（testU121 确认它有效）。**文字很多的编辑区、行数很多的一览，框的高度是全部内容的高度，不要按比例取位置**：用 `app.scrollViews["editorPane"]`，或者从左上角算几点
+- `suspects9.swift`（分组 `suspects9`）：第 9 次的可疑清单（S286〜）里要占屏幕的实测，testU79〜testU129（testU100 是随机操作，没有放进 `lists/`；testU126・testU128 只在 GitHub 上跑：会切换输入源、打开保存面板，在平时用的 Mac 上直接结束；种子和秒数用 `TEST_RUNNER_U100_SEED`・`TEST_RUNNER_U100_SECONDS` 指定。testU109 只想反复跑其中几组步骤时，用 `TEST_RUNNER_U109_ONLY='⌘N のあと履歴の管理,タブ 5 つで切り替える'`・`TEST_RUNNER_U109_ROUNDS=3`；testU115 同样可以用 `TEST_RUNNER_U115_ONLY=印刷` 只跑一种面板。testU129 反复 5 分钟确认「共通設定」的下拉选单选完以后不会跑到编辑窗口后面）。不用占屏幕的在 `probes/`。
 - `pinch8.swift`（分组 `pinch`）：捏合放大和其他功能的配合，testZ01〜testZ12。
 - `effect8.swift`（分组 `effect`）：以前没有真正改过的设定，从设定画面改、核对存住、再看是不是真的起作用，testE01〜testE14。
 - `../unit/*.swift`：不用鼠标键盘的测量（App 单元测试）。编译时临时放进 `app/Tests`，编完删掉。跑法 `--tests SakuraMacTests/Round8ProbeTests`，结果在 `unit.tsv`。不想占用鼠标键盘时用 `probes/host.sh`（见下）。
@@ -71,6 +76,17 @@ mkdir -p /tmp/s8ro && echo readme > /tmp/s8ro/readme.txt && hdiutil create -ov -
 
 第 8 次加的。随机操作、奇怪的输入、内存和线程的检查、控件能不能点到、Tab 键的顺序等，界面测试跑着的时候也能跑。用法和一览见 `probes/README.md`。
 和 Windows 原版的随机对照在 `macos/tools/compare-random`・`compare-more`・`compare-mouse`・`compare-color`・`compare-files`・`compare-work`（各有 README）。
+
+## 只在 GitHub 的一次性 Mac 上跑的（`ci-only/`）
+
+第 9 次加的。要改系统的设定、屏幕、Dock，或者要真的跨 App 拖文件的测试。**在平时用的 Mac 上会自己拒绝运行**（看 `GITHUB_ACTIONS=true`）。不用 XCTest，直接用系统的鼠标・键盘事件和辅助功能（GitHub 的 Mac 上 bash 有这些权限）。
+
+- `run.sh dragtest <App 的路径> <结果的文件夹> [场面名的一部分,…]`：把文件从 Finder 拖到窗口・行号・工具栏・Dock 图标、Dock 图标的菜单、标题栏的文件图标、和 TextEdit 之间拖文字。
+- `run.sh envtest …`：两个屏幕（1 倍・2 倍，中途拔掉）、台前调度、「コントラストを上げる」等 3 种显示辅助、网络上的文件夹（NFS）、真的印刷、「絵文字と記号」、换标签时窗口有没有一瞬间不见（全屏・台前调度・两个屏幕・两个桌面）。虚拟的屏幕由 `vdisplay.m` 做；打印机（`ippeveprinter`）和 NFS 要由工作流先准备好（写法在 `envtest.swift` 的开头）。
+- `run.sh mousetest …`：真的鼠标中键・侧键・按着按钮滚轮・⌥ 拖动（XCTest 的「中键」是直接送给编辑画面的，中间有别的部件时看不出来；小程序里直接调用部件的 `otherMouseDown` 也会报出假的问题）。
+- `autocorr.swift`：macOS 在输入框里自动改字的功能，读的是哪个设定名（单独的小程序；只有「K」可以在平时用的 Mac 上跑）。
+
+写新的场面时：`common.swift` 里有共用的函数（`rec`・`shot`・`mouse`・`key`・`wait` 等）；最前面的 App 用 `lsappinfo` 问（没有 run loop 的程序里 `NSWorkspace` 的值不会更新）；鼠标事件的 `flags` 要清空（不清的话会带着前面按过的 ⌘）；印刷的面板放到最后（打开以后 macOS 会问「要不要允许找本地网络上的设备」，那个窗口会一直留着挡住别的）。
 
 ## 改测试时要注意的（踩过的坑）
 
@@ -107,14 +123,15 @@ App 里的名字都应是 Sakura Note：菜单（含「Sakura Note の全終了�
 和 Windows 原版的菜单对照（`tools/cmpmenu.py`）时，「Sakura Note の全終了」当作原版的「サクラエディタの全終了」比较。
 「Windows 版の設定をインポート」的确认框要先在文件面板里选文件，界面测试不做；它的文字由 `macos/tools/store/test_check_store.py`（test_restart_messages_use_the_app_name，查源代码和日英中的字符串）检查。
 
-## 只能手动确认的项目
+## 不能自动测的项目
 
-- 从 Finder 拖文件到窗口、拖到 Dock 图标（测试程序不能跨 App 拖文件；放下以后的处理由单元测试和 `probes/app/dropf`・`dropg` 覆盖）
-- 日语输入法的输入（不切换用户的输入法）
-- 真实打印机（打印成 PDF 是自动的）
-- 关于窗口的网址链接（不开浏览器）
+- 关于窗口的网址链接（不开浏览器，只核对网址）
 - 列表的表头（只看截图）
-- 两个屏幕、iCloud 里还没下载的文件、网络共享文件夹
+- iCloud 里还没下载的文件、SMB 的共享文件夹（网络上的文件夹用 NFS 测）
+- 真实的打印机（GitHub 上用虚拟的打印机，见 `ci-only/`）
+- 真的重启 Mac（用「退出・强制结束以后让 macOS 恢复窗口」代替：testU108）
+
+从 Finder 拖文件、两个屏幕、台前调度，用真的鼠标（中键・侧键・滚轮・⌥ 拖动。XCTest 按不了中键）在 `ci-only/`；日文、中文输入法的随机操作在 `probes/app/realime`（也只在 GitHub 上跑，平时的界面测试里有 3 个固定步骤的）。
 
 ## 截图上传前（必须）
 

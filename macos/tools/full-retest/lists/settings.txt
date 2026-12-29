@@ -3,6 +3,7 @@ testSet2_Type
 testSet2c_TypeKeywordHelp
 testSet2b_TypeRest
 testSet1b_CommonRest
+testSet1c_CommonBackup
 testFollow3_SettingsToggles
 testP18_RemainingSettings
 testV5_TabBarRemaining

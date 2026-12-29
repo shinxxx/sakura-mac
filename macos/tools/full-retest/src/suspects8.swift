@@ -738,7 +738,7 @@ extension R6UITests {
             let nf = sheet.textFields["saveAsNameTextField"]; nf.click(); nf.typeKey("a", modifierFlags: .command); nf.typeText(name)
             let pop = sheet.popUpButtons["encoding"]; pop.click(); let it = pop.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@", c.2)).firstMatch; if it.exists { it.click() } else { esc() }
             let chosen = "\(pop.value ?? "")"; if i == 0 { _ = shot("u33-另存为", sheet) }
-            sheet.buttons["保存"].firstMatch.click(); sleep(2); if alive { _ = clickButton(["はい", "OK", "置き換える"]); sleep(1) }
+            sheet.buttons["保存"].firstMatch.click(); sleep(2); if alive { _ = clickButton(["はい", "OK", "置き換え", "置き換える"]); sleep(1) }
             let size = (try? Data(contentsOf: out))?.count
             rec("S182 \(c.0) → 名前を付けて保存（\(c.2)）", "能保存，不闪退", alive ? "没有闪退 编码=\(chosen) 文件=\(size.map { "\($0) 字节" } ?? "没有")" : "App 闪退（编码=\(chosen) 文件=\(size.map { "\($0) 字节" } ?? "没有")）", alive && size != nil); if alive { app.terminate() }
         }
@@ -822,7 +822,9 @@ extension R6UITests {
             for name in ["もう一度開く", "再度開く", "開き直す", "OK"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.click(); sleep(2); rec("S196 \(how) 按「\(name)」以后", "文件恢复", state(), nil, shot: true); break }
             let w = app.windows.matching(NSPredicate(format: "title CONTAINS 'u8rst-a'")).firstMatch
             if w.exists {
-                w.click(); usleep(500_000); let rc0 = rowCol; top(); editor.typeText("Z"); key("s", .command); sleep(2)
+                // 窓口がぴったり重なっていて押せないので、⌃Tab で SJIS の窓口まで移る
+                w.click(); for _ in 0..<6 where !encodingLabel.contains("SJIS") { app.typeKey(.tab, modifierFlags: .control); usleep(600_000) }
+                usleep(300_000); let rc0 = rowCol; top(); editor.typeText("Z"); key("s", .command); sleep(2)
                 let disk = (try? Data(contentsOf: a)).flatMap { String(data: $0, encoding: .shiftJIS) } ?? "读不出来"
                 rec("S196 \(how) 恢复的文件能不能保存", "存得下，编码还是 SJIS", "点之后的光标=\(rc0) \(encodingLabel) 磁盘上的开头=\(disk.prefix(6).replacingOccurrences(of: "\r\n", with: "⏎")) 提示=\(message() ?? "无")", disk.hasPrefix("Z1"), shot: true)
                 esc()
@@ -1757,7 +1759,7 @@ extension R6UITests {
     func testU62_KeypadEnter() {
         area = "u62-テンキーの Enter"
         launch(newHome: true); editor.click()
-        for (name, flags, want) in [("Enter", [], "a⏎b"), ("⇧Enter", .shift, "a⏎b"), ("⌥Enter", .option, "ab"), ("⌃Enter", .control, "ab"), ("⌘Enter", .command, "ab")] as [(String, XCUIElement.KeyModifierFlags, String)] {
+        for (name, flags, want) in [("Enter", [], "a⏎b"), ("⇧Enter", .shift, "a⏎b"), ("⌥Enter", .option, "a⏎b"), ("⌃Enter", .control, "a⏎b"), ("⌘Enter", .command, "ab")]	/* ⌥・⌃ は本体の Return と同じ（macOS の決まり） */ as [(String, XCUIElement.KeyModifierFlags, String)] {
             app.typeKey("a", modifierFlags: .command); app.typeKey(.delete, modifierFlags: []); app.typeText("a"); app.typeKey(.enter, modifierFlags: flags); usleep(400_000); app.typeText("b"); usleep(400_000)
             let got = text.replacingOccurrences(of: "\r\n", with: "⏎").replacingOccurrences(of: "\n", with: "⏎").replacingOccurrences(of: "\r", with: "⏎").unicodeScalars.map { $0.value < 0x20 ? "<\(String($0.value, radix: 16))>" : String($0) }.joined()
             rec("S277 テンキーの \(name)", want, "\(got)\(app.dialogs.count + app.sheets.count > 0 ? "（出了对话框）" : "")", got == want); if app.dialogs.count + app.sheets.count > 0 { esc() }
@@ -2039,13 +2041,14 @@ extension R6UITests {
 
     func closeEvery8(_ items: [(name: String, path: [String], panel: Bool)], grepReturn: Bool = false) {
         area = "u75-対話框の閉じ方"
+        let only = ProcessInfo.processInfo.environment["U75_ONLY"]?.split(separator: ",").map(String.init) ?? []	// TEST_RUNNER_U75_ONLY=印刷,バージョン情報：一部だけ測り直す
         let f = write("u75/main.c", Data("int main(void)\n{\n\treturn 0;\n}\n".utf8))
         func list() -> [String] { (app.windows.allElementsBoundByIndex + app.dialogs.allElementsBoundByIndex + app.sheets.allElementsBoundByIndex).map { "\($0.identifier)|\($0.title)" }.sorted() }
         func fresh() -> [String] { app?.terminate(); launch(newHome: true); _ = openViaPanel(f); editor.click(); editor.doubleClick(); sleep(1); return list() }
         var base = fresh()
-        for it in items {
+        for it in items where only.isEmpty || only.contains(it.name) {
             for way in ["Esc", "キャンセルのボタン", "⌘W"] where !((it.panel || it.name == "フォント設定") && way == "⌘W") {
-                if !alive || list() != base { base = fresh() }
+                if !alive || list() != base || app.buttons["IDCANCEL"].firstMatch.exists { base = fresh() }	// IDCANCEL：「印刷」のあとの印刷プレビューの「戻る」
                 guard menu(it.path) else { rec("\(it.name)", "メニューから開く", "メニューが押せない", nil, shot: true); break }
                 _ = waitFor(timeout: 6) { list() != base }; usleep(700_000)
                 let opened = list().filter { !base.contains($0) }; if opened.isEmpty { rec("\(it.name)：\(way)", "開く", "窓口は開かない（メニューが出るだけの項目もある）", nil, shot: true); esc(); break }
@@ -2065,7 +2068,7 @@ extension R6UITests {
                 rec("\(it.name)：\(way)", "閉じて、編集の窓口はそのまま", "開いたもの \(opened) → \(closed ? "閉じた" : "残り \(now.filter { !base.contains($0) }) 編集の窓口=\(doc)")", closed ? true : (doc && way != "キャンセルのボタン" ? nil : false))
             }
         }
-        guard grepReturn else { app.terminate(); return }
+        guard grepReturn, only.isEmpty else { app.terminate(); return }
         // Grep置換 の Return（置換後の欄から）：一覧の測定では、前の Grep の結果の窓口が残っていて測れていなかった（Grep は testGrepReturnRunsSearch が見ている）
         _ = fresh(); let g = write("u75r/b.c", Data("return 1;\nreturn 2;\n".utf8))
         if menu(["検索", "Grep置換..."]) {

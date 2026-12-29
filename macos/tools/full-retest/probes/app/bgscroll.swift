@@ -2,11 +2,13 @@
 // 位置 9 種 × 繰り返し × 「スクロールに合わせて動かす」の組み合わせ。違った絵は一時フォルダーの bgscroll-N-a（そのまま）・-b（描き直し）
 // bgscroll [位置,…] [flags,…]   flags は 繰返X・繰返Y・動かすX・動かすY を並べた 4 桁（例 0011 が初期値）
 // bgscroll guides [線の名前の始め]   背景画像の代わりに、ノート線・指定桁縦線・折り返し桁縦線（窓口より右にあるとき）を横にスクロールして比べる（S283）
+// bgscroll short   文書が窓口より数行だけ長いとき、ホイールで動かすと見えてくる行にも背景画像があるか（第 9 次の S386）。wide は横（文書が窓口より数桁だけ広いとき）
+// bgscroll back [操作の名前] [桁数,…]   右へスクロールして何かしたあと左へ戻ると、行の始めの字があるか（第 9 次の S388。背景画像なし）。LINES＝行数（初期値 60。窓口より少ないと起きる）。PLAIN=1 は short・wide を背景画像なしで
 // 環境変数 ROWS（行数。初期値 300）・WIDE（長い行の桁数。初期値 330）・COLUMN（縦線の桁。初期値 150）。文書の幅が窓口より少しだけ広いとき、macOS は見えていない右の端も先に描く
 import AppKit
 import EditorBridge
 import Darwin
-startHost(); LaunchOptions.registerDefaults(); EditorTextView.selectImeTarget = { _ in }; EditorTextView.caretBlinks = { _ in false }
+setvbuf(stdout, nil, _IOLBF, 0); startHost(); LaunchOptions.registerDefaults(); EditorTextView.selectImeTarget = { _ in }; EditorTextView.caretBlinks = { _ in false }
 _ = SakuraDocumentController(); LastWindowCheck.terminate = { }
 let env = { (k: String, d: Int) in Int(ProcessInfo.processInfo.environment[k] ?? "") ?? d }, column = env("COLUMN", 150)
 let args = CommandLine.arguments, guides = args.count > 1 && args[1] == "guides"
@@ -38,6 +40,106 @@ func settled(_ w: NSWindow) -> Shot? { var last: Shot?; for _ in 0..<30 { w.disp
 func save(_ s: Shot, _ name: String) { var p = s.p; p.withUnsafeMutableBytes { let i = CGContext(data: $0.baseAddress, width: s.W, height: s.H, bitsPerComponent: 8, bytesPerRow: s.W * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!; try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])!.write(to: tmp.appendingPathComponent(name + ".png")) } }
 func redraw(_ x: NSView) { x.needsDisplay = true; x.subviews.forEach(redraw) }
 func scrollers(_ x: NSView, _ w: NSWindow) -> [NSRect] { (x is NSScroller ? [{ let r = x.convert(x.bounds, to: nil); return NSRect(x: r.minX, y: w.frame.height - r.maxY, width: r.width, height: r.height) }()] : []) + x.subviews.flatMap { scrollers($0, w) } }
+if args.count > 1 && (args[1] == "short" || args[1] == "wide") {	// 文書が窓口より数行だけ長いとき（第 9 次の S386：macOS は見えていない行も先に描くので、そこに背景画像がなかった）
+    for (key, v) in ["bgImgPath": env("PLAIN", 0) == 1 ? "" : picture.path, "bgImgPos": "0", "bgImgRepeartX": "1", "bgImgRepeartY": "1", "bgImgScrollX": "1", "bgImgScrollY": "1"] { Ini.type(1).set(key, v) }
+    let none = NSRange(location: NSNotFound, length: 0), sideways = args[1] == "wide"; var bad = 0, all = 0, saved = 0
+    for width in [500, 900, 1200] { for height in [350, 500, 800] { var cells: [String] = []
+        for extra in sideways ? [1, 3, 6, 12, 25, 40, 120] : [1, 2, 3, 5, 8, 12, 40] { autoreleasepool {
+            let src = tmp.appendingPathComponent("bgshort-\(getpid()).txt"); try! "x".write(to: src, atomically: true, encoding: .utf8)
+            let d = try! SakuraDocument(contentsOf: src, ofType: "public.plain-text"); NSDocumentController.shared.addDocument(d); d.makeWindowControllers(); d.showWindows()
+            let v = d.editorWindowController!.textView, w = v.window!; w.level = under; w.alphaValue = 1; w.setFrame(NSRect(x: 60, y: 60, width: width, height: height), display: true); spin(0.05)
+            let rows = sideways ? 9 : Int(v.visibleRect.height / v.lineHeight) + extra - 1, wide = sideways ? Int(v.visibleRect.width / v.charWidth) + extra - 8 : 0
+            v.insertText((0..<rows).map { "\($0) 行目の文章です" + ($0 == 3 ? String(repeating: "a", count: max(0, wide - 17)) : "") }.joined(separator: "\n"), replacementRange: none); w.level = under; w.alphaValue = 1; var marks = ""
+            for down in [true, false] {
+                let far = max(0, sideways ? v.frame.width - v.visibleRect.width : v.frame.height - v.visibleRect.height); v.setCaret(EditorPosition(line: rows / 2, column: 0)); v.scroll(sideways ? NSPoint(x: down ? 0 : far, y: 0) : NSPoint(x: 0, y: down ? 0 : far)); redraw(w.contentView!); _ = settled(w)
+                if let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: sideways ? 0 : Int32(down ? -min(far, 200) : min(far, 200)), wheel2: sideways ? Int32(down ? -min(far, 200) : min(far, 200)) : 0, wheel3: 0), let e = NSEvent(cgEvent: cg) { v.scrollWheel(with: e) }
+                guard let a = settled(w) else { marks += "?"; continue }; if far > 20, abs((sideways ? v.visibleRect.minX : v.visibleRect.minY) - (down ? 0 : far)) < 1 { marks += "（動いていない）" }
+                redraw(w.contentView!); guard let b = settled(w), a.W == b.W, a.H == b.H else { marks += "?"; continue }
+                let s = CGFloat(a.W) / w.frame.width, mask = scrollers(w.contentView!, w); var count = 0; all += 1
+                for y in 0..<a.H { for x in 0..<a.W where a.p[y * a.W + x] != b.p[y * a.W + x] {
+                    let p = a.p[y * a.W + x], q = b.p[y * a.W + x], far = max(abs(Int(p & 255) - Int(q & 255)), abs(Int(p >> 8 & 255) - Int(q >> 8 & 255)), abs(Int(p >> 16 & 255) - Int(q >> 16 & 255))), pt = NSPoint(x: CGFloat(x) / s, y: CGFloat(y) / s)
+                    if far > 24, !mask.contains(where: { $0.contains(pt) }) { count += 1 }
+                } }
+                marks += count > 30 ? "×" : "○"; if count > 30 { bad += 1; if saved < 4 { save(a, "bgshort-\(saved)-a"); save(b, "bgshort-\(saved)-b"); saved += 1 } }
+            }
+            cells.append("\(extra) \(sideways ? "桁" : "行")\(marks)"); d.editor.setUnmodified(); w.close(); d.close(); try? FileManager.default.removeItem(at: src)
+        } }
+        print("窓口 \(width)×\(height)、\(sideways ? "文書が広い桁数（右へ・左へ）" : "文書が長い行数（下へ・上へ）")：" + cells.joined(separator: "  "))
+    } }
+    out("\(bad == 0 ? "OK" : "NG") 比べた \(all)、違う \(bad)"); try? FileManager.default.removeItem(at: picture); try? FileManager.default.removeItem(at: file); finishHost()
+}
+if args.count > 1 && args[1] == "size" {	// 背景画像があるとき、分割・ピンチのあとで窓口の大きさを変えると、画像の位置も付いて変わるか（第 9 次の S393）。bgscroll size [位置,…] [動かすX動かすY]
+    let where_ = (args.count > 2 ? args[2] : "0,2,3,4").split(separator: ",").map(String.init), move = Array(args.count > 3 ? args[3] : "00").map { String($0) }, short = env("ROWS", 14)
+    let sizes = [(517, 582), (467, 538), (640, 420), (900, 700), (467, 538), (460, 538), (460, 520), (700, 520)]; var bad = 0, all = 0, saved = 0
+    for place in where_ { for split in [0, 31310, 31312] { for zoom in [100, 218, 287] { autoreleasepool {
+        for (key, v) in ["bgImgPath": picture.path, "bgImgPos": place, "bgImgRepeartX": "0", "bgImgRepeartY": "0", "bgImgScrollX": move[0], "bgImgScrollY": move[1]] { Ini.type(1).set(key, v) }
+        let src = tmp.appendingPathComponent("bgsize-\(getpid()).txt"); try! (0..<short).map { "\($0) 行目の文章です" + ($0 == 3 ? String(repeating: "a", count: env("WIDE", 60)) : "") }.joined(separator: "\n").write(to: src, atomically: true, encoding: .utf8)
+        let d = try! SakuraDocument(contentsOf: src, ofType: "public.plain-text"); NSDocumentController.shared.addDocument(d); d.makeWindowControllers(); d.showWindows()
+        let c = d.editorWindowController!, v = c.textView, w = v.window!; w.level = under; w.alphaValue = 1; w.setFrame(NSRect(x: 60, y: 60, width: 640, height: 500), display: true); spin(0.05); w.level = under; w.alphaValue = 1
+        if split != 0 { c.toggleSplit(split) }
+        func pinch(_ to: Int) { let now = c.pinchZoom.zoom * 100; guard abs(now - CGFloat(to)) > 1 else { return }; c.pinch(in: v, by: CGFloat(to) / now - 1, phase: .began, at: NSPoint(x: 100, y: 200)); c.pinch(in: v, by: 0, phase: .ended, at: NSPoint(x: 100, y: 200)) }
+        var marks = ""
+        func check() {
+            guard let a = settled(w) else { marks += "?"; return }; redraw(w.contentView!); guard let b = settled(w), a.W == b.W, a.H == b.H else { marks += "?"; return }
+            let s = CGFloat(a.W) / w.frame.width, mask = scrollers(w.contentView!, w); var count = 0; all += 1
+            for y in 0..<a.H { for x in 0..<a.W where a.p[y * a.W + x] != b.p[y * a.W + x] {
+                let p = a.p[y * a.W + x], q = b.p[y * a.W + x], far = max(abs(Int(p & 255) - Int(q & 255)), abs(Int(p >> 8 & 255) - Int(q >> 8 & 255)), abs(Int(p >> 16 & 255) - Int(q >> 16 & 255))), pt = NSPoint(x: CGFloat(x) / s, y: CGFloat(y) / s)
+                if far > 24, !mask.contains(where: { $0.contains(pt) }) { count += 1 }
+            } }
+            marks += count > 30 ? "×" : "○"; if count > 30 { bad += 1; if saved < 6 { save(a, "bgsize-\(saved)-a"); save(b, "bgsize-\(saved)-b"); marks += "図\(saved)"; saved += 1 } }
+        }
+        if zoom != 100 { pinch(287); pinch(zoom) }; check(); marks += " "
+        for (k, z) in sizes.enumerated() { if k == 4 { v.scroll(NSPoint(x: 0, y: 500)) }; w.setFrame(NSRect(x: 60, y: 60, width: z.0, height: z.1), display: true); check() }
+        print("位置 \(place) 分割 \(split) \(zoom) %：\(marks)"); d.editor.setUnmodified(); w.close(); d.close(); try? FileManager.default.removeItem(at: src)
+    } } } }
+    out("\(bad == 0 ? "OK" : "NG") 比べた \(all)、違う \(bad)"); try? FileManager.default.removeItem(at: picture); try? FileManager.default.removeItem(at: file); finishHost()
+}
+if args.count > 1 && args[1] == "back" {	// 右へスクロールして何かしたあと、左へ戻ると行の始めの字があるか（第 9 次の S388）。背景画像なし・初期値の設定
+    try? FileManager.default.removeItem(at: picture); try? FileManager.default.removeItem(at: file)
+    let none = NSRange(location: NSNotFound, length: 0), extras = [2, 4, 8, 16, 30, 60, 120]; var bad = 0, all = 0, saved = 0
+    var trail: CGFloat = 0
+    func wheel(_ v: EditorTextView, _ x: Int32, _ y: Int32) { if let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0), let e = NSEvent(cgEvent: cg) { v.scrollWheel(with: e) }; _ = settled(v.window!); trail = max(trail, v.visibleRect.minX) }
+    let ways: [(String, (EditorTextView) -> Void)] = [
+        ("右へ→左へ", { v in wheel(v, -2000, 0); wheel(v, 2000, 0) }),
+        ("右へ→下へ→左へ", { v in wheel(v, -2000, 0); for _ in 0..<6 { wheel(v, 0, -60) }; wheel(v, 2000, 0) }),
+        ("下へ→右へ→上へ→左へ", { v in wheel(v, 0, -900); wheel(v, -2000, 0); wheel(v, 0, 900); wheel(v, 2000, 0) }),
+        ("右へ→1 字打つ→左へ", { v in v.setCaret(EditorPosition(line: 5, column: 0)); v.moveToEndOfLine(nil); _ = settled(v.window!); v.insertText("x", replacementRange: none); _ = settled(v.window!); wheel(v, 2000, 0) }),
+        ("End→1 字打つ→Home", { v in v.setCaret(EditorPosition(line: 3, column: 0)); v.moveToEndOfLine(nil); _ = settled(v.window!); v.insertText("x", replacementRange: none); _ = settled(v.window!); v.moveToBeginningOfLine(nil) }),
+        ("End→改行→上へ", { v in v.setCaret(EditorPosition(line: 3, column: 0)); v.moveToEndOfLine(nil); _ = settled(v.window!); v.insertNewline(nil); _ = settled(v.window!); v.moveUp(nil) }),
+        ("End→↓ 3 回→Home", { v in v.setCaret(EditorPosition(line: 3, column: 0)); v.moveToEndOfLine(nil); _ = settled(v.window!); for _ in 0..<3 { v.moveDown(nil); _ = settled(v.window!) }; v.moveToBeginningOfLine(nil) }),
+        ("右へ→全部選ぶ→左へ", { v in wheel(v, -2000, 0); v.selectAll(nil); _ = settled(v.window!); wheel(v, 2000, 0) }),
+        ("右へ→クリック→左へ", { v in wheel(v, -2000, 0); let r = Int(v.visibleRect.minY / v.lineHeight) + 4; v.setCaret(EditorPosition(line: r, column: 12)); _ = settled(v.window!); wheel(v, 2000, 0) }),
+        ("右へ→窓口を少し大きく→左へ", { v in wheel(v, -2000, 0); let w = v.window!; w.setFrame(w.frame.insetBy(dx: 0, dy: -20), display: true); _ = settled(w); wheel(v, 2000, 0) }),
+        ("右へ→元に戻す→左へ", { v in v.setCaret(EditorPosition(line: 6, column: 0)); v.insertText("x", replacementRange: none); wheel(v, -2000, 0); _ = v.undoCommand(nil); _ = settled(v.window!); wheel(v, 2000, 0) }),
+        ("右へ→ピンチ→左へ", { v in wheel(v, -2000, 0); let c = v.window!.windowController as! EditorWindowController; c.pinch(in: v, by: 0.2, phase: .began, at: v.visibleRect.origin); c.pinch(in: v, by: 0, phase: .ended, at: v.visibleRect.origin); _ = settled(v.window!); wheel(v, 2000, 0) }),
+    ]
+    let only = args.count > 2 ? args[2] : "", chosen = ways.filter { only.isEmpty || $0.0 == only }, widths = args.count > 3 ? args[3].split(separator: ",").compactMap { Int($0) } : extras
+    for (name, act) in chosen { var cells: [String] = []
+        for extra in widths { autoreleasepool {
+            let src = tmp.appendingPathComponent("bgback-\(getpid()).txt"); try! "x".write(to: src, atomically: true, encoding: .utf8)
+            let d = try! SakuraDocument(contentsOf: src, ofType: "public.plain-text"); NSDocumentController.shared.addDocument(d); d.makeWindowControllers(); d.showWindows()
+            let v = d.editorWindowController!.textView, w = v.window!; w.level = under; w.alphaValue = 1; w.setFrame(NSRect(x: 60, y: 60, width: 900, height: 500), display: true); spin(0.05)
+            let wide = Int(v.visibleRect.width / v.charWidth) + extra - 8
+            v.insertText((0..<env("LINES", 60)).map { "\($0 % 10) 行目の文章です" + ($0 % 7 == 3 ? String(repeating: "a", count: max(0, wide - 17)) : "") }.joined(separator: "\n"), replacementRange: none); w.level = under; w.alphaValue = 1
+            v.setCaret(EditorPosition(line: 0, column: 0)); v.scroll(.zero); w.displayIfNeeded(); _ = settled(w)
+            trail = 0; act(v); all += 1; var mark = "?"
+            if env("TRACE", 0) == 1 { print("  \(name) \(extra)：見えている \(v.visibleRect)、先に描いてある \(v.preparedContentRect)、文書 \(v.frame.size)、いちばん右 \(trail)") }
+            if let a = settled(w) { let left = v.visibleRect.minX; redraw(w.contentView!)
+                if let b = settled(w), a.W == b.W, a.H == b.H {
+                    let s = CGFloat(a.W) / w.frame.width, mask = scrollers(w.contentView!, w); var count = 0
+                    for y in 0..<a.H { for x in 0..<a.W where a.p[y * a.W + x] != b.p[y * a.W + x] {
+                        let p = a.p[y * a.W + x], q = b.p[y * a.W + x], far = max(abs(Int(p & 255) - Int(q & 255)), abs(Int(p >> 8 & 255) - Int(q >> 8 & 255)), abs(Int(p >> 16 & 255) - Int(q >> 16 & 255))), pt = NSPoint(x: CGFloat(x) / s, y: CGFloat(y) / s)
+                        if far > 24, !mask.contains(where: { $0.contains(pt) }) { count += 1 }
+                    } }
+                    mark = (count > 30 ? "×" : "○") + (left > 1 ? "（左端でない \(Int(left))）" : ""); if count > 30 { bad += 1; if saved < 12 { save(a, "bgback-\(saved)-a"); save(b, "bgback-\(saved)-b"); mark += "図\(saved)"; saved += 1 } }
+                }
+            }
+            cells.append("\(extra) 桁\(mark)"); d.editor.setUnmodified(); w.close(); d.close(); try? FileManager.default.removeItem(at: src)
+        } }
+        print("\(name)：" + cells.joined(separator: "  "))
+    }
+    out("\(bad == 0 ? "OK" : "NG") 比べた \(all)、違う \(bad)"); finishHost()
+}
 var n = 0, ng = 0, ok = 0, blank = 0
 for place in places { for f in flags { autoreleasepool {
     if guides { for (key, v) in lines.first(where: { $0.0 == place })!.1 { Ini.type(1).set(key, v) } } else {
