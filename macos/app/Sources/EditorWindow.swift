@@ -184,6 +184,20 @@ final class EditorWindow: NSWindow {
         set { super.animationBehavior = newValue }
     }
 
+    /// macOS の動きが終わったはずの時間（秒。動きは 0.4 秒ほど。単体テストで短くする）
+    static var openingAnimationLimit: TimeInterval = 2
+
+    /// 「開く」のパネルから開いたとき、macOS（QuickLook）は窓口が項目から広がる動きを付け、その間だけ窓口を一つ上の段（level）にする。
+    /// 終わると元の段に戻すが、機械が忙しいとまれに戻さず、その窓口がいつもほかの窓口やパネルの前に残った（第 9 次）。残っていれば戻す。
+    /// level：出す前の段。その後で変わっていれば（macOS が戻した・「常に手前に表示」にした）何もしない
+    func endOpeningAnimation(restoring level: NSWindow.Level) {
+        let raised = self.level
+        guard raised != level else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.openingAnimationLimit) { [weak self] in
+            if let self, self.level == raised { self.level = level }
+        }
+    }
+
     override func orderFront(_ sender: Any?) {
         prepareToShow()
         super.orderFront(sender)

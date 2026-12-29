@@ -657,6 +657,44 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         XCTAssertEqual(marked(), [])
     }
 
+    // MARK: - 「開く」のパネルから開いた窓口が、いつもほかの窓口の前に残らない
+
+    /// macOS は、動きの間だけ窓口を一つ上の段にする。まれに戻さないので、残っていれば戻す（可疑清单の testU108 で一度、修正の前の testU06 でも一度）
+    func testWindowDoesNotStayAboveAfterTheOpeningAnimation() throws {
+        let saved = EditorWindow.openingAnimationLimit
+        EditorWindow.openingAnimationLimit = 0.5
+        OpeningAnimationStub.isOn = true
+        defer { OpeningAnimationStub.isOn = false; EditorWindow.openingAnimationLimit = saved }
+        set(["bDispTabWnd": "0"])
+        let documents = try ["before", "opened"].map { try open("\($0).txt", "\($0)\n").0 }, opened = try XCTUnwrap(controller(documents[1]).window)
+        XCTAssertEqual(opened.level.rawValue, 1, "動きの間")
+        var windows = try documents.map { try XCTUnwrap(controller($0).window) }
+        func order() -> [Int] {	// 本当に画面に出ている順（手前から）
+            let numbers = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { $0[kCGWindowNumber as String] as? Int }
+            return numbers.compactMap { n in windows.firstIndex { $0.windowNumber == n } }
+        }
+        func settle() {
+            XCTAssertTrue(waitUntil(2) { windows.allSatisfy { $0.level == .normal } }, "\(windows.map(\.level.rawValue))")
+            spin(0.1)
+        }
+        settle()
+        XCTAssertEqual(order(), [1, 0], "ほかに何も開かなければ、開いた窓口が手前のまま")
+        // 戻る前に次の窓口を開いた
+        windows.append(try XCTUnwrap(controller(open("third.txt", "third\n").0).window))
+        OpeningAnimationStub.isOn = false
+        windows.append(try XCTUnwrap(controller(open("fourth.txt", "fourth\n").0).window))
+        XCTAssertEqual(order(), [2, 3, 1, 0], "上の段に残っている間は、後から開いた窓口が隠れる")
+        settle()
+        XCTAssertEqual(order(), [3, 2, 1, 0], "後から開いた窓口が手前に")
+        // その間に「常に手前に表示」にした・macOS が自分で戻した：そのまま
+        OpeningAnimationStub.isOn = true
+        let top = try controller(open("top.txt", "top\n").0), usual = try controller(open("usual.txt", "usual\n").0)
+        top.setTopMost(1)
+        usual.window?.level = .normal
+        spin(0.8)
+        XCTAssertEqual([top.window?.level, usual.window?.level], [.floating, .normal])
+    }
+
     // MARK: - D94：ほかのペインのスクロールバー・ルーラーを押したら、そのペインに切り替わる
 
     func testPressingScrollersActivatesThePane() throws {
@@ -718,6 +756,24 @@ enum WindowStub {
         for (original, stub) in [(#selector(getter: NSWindow.styleMask), #selector(NSWindow.retest9_styleMask)), (#selector(getter: NSWindow.isMiniaturized), #selector(NSWindow.retest9_isMiniaturized))] {
             method_exchangeImplementations(class_getInstanceMethod(NSWindow.self, original)!, class_getInstanceMethod(NSWindow.self, stub)!)
         }
+    }
+}
+
+/// 「開く」のパネルから開いたとき、macOS は窓口を出しながら一つ上の段にする。その代わり（戻さない）
+enum OpeningAnimationStub {
+    static var isOn = false {
+        didSet {
+            guard isOn != oldValue else { return }
+            method_exchangeImplementations(class_getInstanceMethod(NSWindowController.self, #selector(NSWindowController.showWindow(_:)))!,
+                                           class_getInstanceMethod(NSWindowController.self, #selector(NSWindowController.retest9_showWindow(_:)))!)
+        }
+    }
+}
+
+private extension NSWindowController {
+    @objc dynamic func retest9_showWindow(_ sender: Any?) {
+        retest9_showWindow(sender)
+        if let window { window.level = NSWindow.Level(rawValue: window.level.rawValue + 1) }
     }
 }
 

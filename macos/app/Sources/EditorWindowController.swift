@@ -155,7 +155,9 @@ final class EditorWindowController: NSWindowController {
         let firstShow = window?.isVisible == false && !didShowOnce
         didShowOnce = true
         if firstShow { TabGroup.windowCreated(self) }
+        let level = window?.level
         super.showWindow(sender)
+        if let level { (window as? EditorWindow)?.endOpeningAnimation(restoring: level) }
         if firstShow { TabGroup.windowShown(self) }
         if firstShow, WindowSizeMemory.opensMaximized() {
             maximizeWindow()
