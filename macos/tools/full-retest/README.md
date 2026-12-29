@@ -75,6 +75,11 @@ mkdir -p /tmp/s8ro && echo readme > /tmp/s8ro/readme.txt && hdiutil create -ov -
 ## 不占用鼠标键盘的检查（`probes/`）
 
 第 8 次加的。随机操作、奇怪的输入、内存和线程的检查、控件能不能点到、Tab 键的顺序等，界面测试跑着的时候也能跑。用法和一览见 `probes/README.md`。
+## 在 GitHub 的机器上跑（几台同时）
+
+占不了自己的 Mac 的屏幕、或者想早点跑完时，用 GitHub 的「Full retest」（`.github/workflows/retest-ci.yml`，Run workflow 手动启动）：写上组（`suspects8` 等）和分成几台机器，`tools/shard.py` 按上次的用时（`lists/minutes.tsv`）平均分开。结果和截图在产物 `retest-<番号>` 里。
+机器的 macOS 版本、屏幕大小和自己的 Mac 不同，有些项目会因此变成 NG：和以前在 GitHub 上跑的结果比，不要直接看 NG 的个数。
+
 ## 改之前和改之后的比较（`compare/`）
 
 第 9 次加的。一次改了很多地方以后，找「有没有新带来的问题」：让改之前和改之后的 App 做**同样的**随机操作，每一步都记下字、光标和选择的位置、窗口的画面、没画好的点数，再逐步比较。不一样的地方，必须能用这次改的内容说明。不占屏幕・鼠标・键盘。

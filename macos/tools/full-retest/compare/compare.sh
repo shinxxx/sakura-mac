@@ -2,7 +2,7 @@
 # 「改之前」和「改之后」的 App 做同样的随机操作，一步一步比较字・位置・画面，找有没有新带来的问题（第 9 次全面测试以后用的）。
 # 不占屏幕・鼠标・键盘；HOME・剪贴板・Bundle ID 都是专用的，不碰平时用的设定。
 #
-#   compare.sh make <改之前的提交>     两份都编译。改之前的代码放在 macos/app/build/compare/repo（第一次约 5 分钟，以后只编译变了的文件，约 30 秒）
+#   compare.sh make <改之前的提交>     两份都编译。改之前的代码放在 macos/app/build/compare/repo（第一次约 5 分钟，以后只编译变了的文件，约 30 秒）。WHO=base 或 after：只编译一份
 #   compare.sh run <测试> [最初的种子＝1] [秒＝50] [同时几份＝2]
 #                                      两份都跑，再比较。测试：events macros tabs settings panels files prints analyses menus
 #                                      SHOT=1：每一步存图（多占磁盘，给 pair 用）。WHO="base base"：改之前和改之前比，看测试本身的误差（应该 0 处不同）
@@ -50,7 +50,7 @@ case "${1:-}" in
         [ -d "$W/repo/.git" ] || git clone -q --shared --no-checkout "$ROOT" "$W/repo" || exit 1
         git -C "$W/repo" checkout -q -f "$commit" || exit 1
         [ -e "$W/repo/externals/Onigmo/configure.ac" ] || cp -Rc "$ROOT/externals/." "$W/repo/externals/"	# 子模块
-        build after; a=$?; build base; exit $((a + $?)) ;;
+        r=0; for w in ${WHO:-after base}; do build "$w" || r=1; done; exit $r ;;
     run)
         test="${2:?测试}"; first="${3:-1}"; sec="${4:-50}"; n="${5:-2}"; who=(${WHO:-base after}); T="test$(tr '[:lower:]' '[:upper:]' <<< "${test:0:1}")${test:1}"
         for k in 0 1; do for i in $(seq 0 $((n - 1))); do

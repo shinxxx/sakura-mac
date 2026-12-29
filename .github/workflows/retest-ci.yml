@@ -1,0 +1,94 @@
+name: Full retest
+
+# 全面重測（macos/tools/full-retest）の一部を GitHub の機械で動かす。手元の Mac の画面が使えないとき・早く終わらせたいときに、
+# Actions の画面から Run workflow で動かす（push では動かない）。結果（results.tsv・截图）は artifact の retest-<番号>
+on:
+  workflow_dispatch:
+    inputs:
+      groups:
+        description: '組（lists/ の名前。コンマ区切り）'
+        type: string
+        default: suspects8
+      tests:
+        description: 'テストの名前（空白区切り。書くと組は見ない）'
+        type: string
+        default: ''
+      shards:
+        description: 'いくつの機械に分けるか（1〜5）'
+        type: string
+        default: '2'
+      runner:
+        description: '動かす機械'
+        type: string
+        default: macos-latest
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.plan.outputs.list }}
+    steps:
+      - id: plan
+        env:
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          case "$SHARDS" in [1-5]) ;; *) echo "shards は 1〜5"; exit 1 ;; esac
+          echo "list=[$(seq -s, 0 $((SHARDS - 1)))]" >> "$GITHUB_OUTPUT"
+
+  retest:
+    needs: plan
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.list) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+      - name: Versions
+        run: sw_vers; xcodebuild -version; brew install xcodegen
+      # 画面をできるだけ大きくする（初めは 1024×768）
+      - name: Display
+        run: |
+          cat > "$RUNNER_TEMP/mode.swift" <<'E'
+          import CoreGraphics
+          let d = CGMainDisplayID(), all = (CGDisplayCopyAllDisplayModes(d, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode]) ?? []
+          if let m = all.filter({ $0.isUsableForDesktopGUI() && $0.width >= 1280 && $0.width <= 1920 && $0.pixelWidth == $0.width }).max(by: { $0.width * $0.height < $1.width * $1.height }) {
+              var c: CGDisplayConfigRef?; CGBeginDisplayConfiguration(&c); CGConfigureDisplayWithDisplayMode(c, d, m, nil); print("set", m.width, m.height, CGCompleteDisplayConfiguration(c, .permanently).rawValue)
+          }
+          print("now", CGDisplayBounds(d))
+          E
+          xcrun swift "$RUNNER_TEMP/mode.swift" || true
+      # うまくいかなかったテストがあっても、結果は必ず残す（OK かどうかは results.tsv と截图で判断する）
+      - name: Run
+        env:
+          GROUPS_IN: ${{ inputs.groups }}
+          TESTS_IN: ${{ inputs.tests }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          rm -f macos/tools/full-retest/unit/Round8ProbeTests.swift	# 画面のテストには要らない
+          if [ -n "$TESTS_IN" ]; then tests="$TESTS_IN"; else tests="$(python3 macos/tools/full-retest/tools/shard.py "$GROUPS_IN" "$SHARD" "$SHARDS")"; fi
+          read -r -a list <<< "$tests"
+          FULL_RETEST_CONFIG=Release macos/tools/full-retest/run-full-retest.sh --tests "${list[@]}" || true
+          D=$(ls -d macos/app/build/test-results/full-retest-* | tail -1); cat "$D/progress.log"; tail -5 "$D/build.log" || true
+          echo; cut -c1-600 "$D/data/results.tsv" || true
+      - name: Collect
+        if: always()
+        run: |
+          D=$(ls -d macos/app/build/test-results/full-retest-* | tail -1); mkdir -p out/crash
+          cp -R "$D/data" "$D/logs" "$D/progress.log" out/ || true; grep -E "error:" "$D/build.log" > out/build-errors.txt || true
+          cp ~/Library/Logs/DiagnosticReports/*.ips out/crash/ 2>/dev/null || true; du -sh out
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: retest-${{ matrix.shard }}
+          path: out/
+          retention-days: 7
