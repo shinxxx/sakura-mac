@@ -219,6 +219,7 @@ final class ColorPicker: NSObject {
     }
 
     @objc private func okClicked(_ sender: Any?) {
+        (sender as? NSView)?.window?.makeFirstResponder(nil)	// 打ちかけの数値を確定する
         color = NSColorPanel.shared.color
         NSApp.stopModal(withCode: .OK)
     }

@@ -102,8 +102,18 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
     private var groups: [String: NSBox] = [:]
     /// 数值框 → 旁边的上下按钮（原版 UDS_AUTOBUDDY 的 Spin）
     private var steppers: [String: NSStepper] = [:]
-    /// 入力できる文字数（UTF-16）の上限（1.0.2）
-    private var textLimits: [String: Int] = [:]
+    /// 入力できる文字数（UTF-16）の上限（1.0.2）。初めの値は原版 EditCtl_LimitText（設定の欄の大きさ − 1）：
+    /// これより長い字は sakura.ini から読むときに捨てられて、何も知らせずに前の値のまま（コメントの記号は空）になる
+    private var textLimits: [String: Int] = [
+        "IDC_WINCAPTION_ACTIVE": 255, "IDC_WINCAPTION_INACTIVE": 255, "IDC_TABWND_CAPTION": 255, "IDC_EDIT_FILEOPENDIR": 259,
+        "IDC_EDIT_DFORM": 99, "IDC_EDIT_TFORM": 99, "IDC_EDIT_MIDASHIKIGOU": 255, "IDC_EDIT_INYOUKIGOU": 31, "IDC_EDIT_MIGEMO_DICT": 259,
+        "IDC_EDIT_TYPENAME": 63, "IDC_EDIT_TYPEEXTS": 63, "IDC_EDIT_INDENTCHARS": 63, "IDC_EDIT_OUTLINERULEFILE": 259,
+        "IDC_EDIT_KINSOKUKUTO": 199, "IDC_EDIT_KINSOKUHEAD": 199, "IDC_EDIT_KINSOKUTAIL": 199, "IDC_EDIT_BACKIMG_PATH": 259, "IDC_EDIT_HOKANFILE": 259,
+        "IDC_EDIT_BLOCKCOMMENT_FROM": 15, "IDC_EDIT_BLOCKCOMMENT_TO": 15, "IDC_EDIT_BLOCKCOMMENT_FROM2": 15, "IDC_EDIT_BLOCKCOMMENT_TO2": 15,
+        "IDC_EDIT_LINECOMMENT": 15, "IDC_EDIT_LINECOMMENT2": 15, "IDC_EDIT_LINECOMMENT3": 15,
+    ]
+    /// 数字だけの欄（原版 ES_NUMBER）
+    private var numberFields: Set<String> = []
     private var stepperBuddies: [ObjectIdentifier: String] = [:]
     /// Mac 版不能用的控件（一直变灰）
     private var unavailable: Set<String> = []
@@ -118,6 +128,8 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
     var onChange: ((String) -> Void)?
     /// 按钮按了
     var onButton: ((String) -> Void)?
+    /// 欄を離れた（原版 EN_KILLFOCUS）
+    var onEndEditing: ((String) -> Void)?
 
     init(definition: PropDialogs.Page) {
         self.definition = definition
@@ -293,6 +305,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 field.controlSize = .small
                 field.delegate = self
                 field.isEditable = !control.has("readonly")
+                if control.has("number") { numberFields.insert(control.id) }
                 if control.has("readonly") { field.drawsBackground = false }
                 if control.has("right") { field.alignment = .right }
                 if control.has("multiline") {
@@ -367,11 +380,12 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
                 register(scroll, control)
                 tree.outline.setAccessibilityIdentifier(control.id + "_outline")
             case "list", "listview":
-                let scroll = NSScrollView(frame: frame)
+                let scroll = PropListScrollView(frame: frame)
                 scroll.borderType = .bezelBorder
                 scroll.hasVerticalScroller = true
                 let list = PropList(header: control.kind == "listview")
                 if control.kind == "list" { list.table.tableColumns.first?.width = frame.width - 4 }	// ListBox の列は枠の幅いっぱい
+                list.keepsSelection = control.kind == "list"
                 list.onSelect = { [weak self] in self?.onChange?(control.id) }
                 lists[control.id] = list
                 scroll.documentView = list.table
@@ -472,6 +486,12 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
             }
         }
 
+        // 場所を作り終わっても字が切れるボタン（途中で見ると、後で広がる「(1)...」なども小さくしてしまう）
+        for case let button as NSButton in view.subviews where button.bezelStyle == .rounded && !(button is NSPopUpButton)
+            && button.fittingSize.width > button.frame.width {
+            Self.shrinkCutTitle(button)
+        }
+
         alignLabels()
 
         // 模板里的初始状态
@@ -488,6 +508,19 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
     private func widened(_ frame: NSRect, for control: NSControl, multiline: Bool) -> NSRect {
         guard !multiline else { return frame }
         return widened(frame, original: frame, needed: ceil(control.fittingSize.width))
+    }
+
+    /// 広げる所がなくて字が切れるボタンは、字を少し小さくする（第 9 次全面测试 D52：macOS 15 のボタンは左右の余白が広く、中国語の
+    /// 「底部添加(B)」が切れた）。ボタンがほしがる幅（fittingSize。余白も入る）ではなく、字を描く所の幅で見る：余白が狭いだけのボタンはそのまま
+    static func shrinkCutTitle(_ button: NSButton) {
+        guard let cell = button.cell as? NSButtonCell else { return }
+        let room = cell.titleRect(forBounds: button.bounds).width	// 切れているときは、字を描ける幅いっぱい
+        guard cell.attributedTitle.size().width > room + 0.5 else { return }	// 入っている（切れているときは 2 点以上足りない）
+        var size = font.pointSize
+        while size > 9, cell.attributedTitle.size().width > room {
+            size -= 0.5
+            button.font = NSFont(descriptor: font.fontDescriptor, size: size) ?? font
+        }
     }
 
     /// frame（original は原版の枠）を needed の幅まで広げる。右は同じ高さの右隣の控件の手前・ページの右端まで。
@@ -674,9 +707,23 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
             let limited = text(id)
             if limited != field.stringValue { field.stringValue = limited }
         }
+        if numberFields.contains(id) { Self.keepDigits(field, signed: signedFields.contains(id)) }
         if let stepper = steppers[id] { stepper.integerValue = stepperValue(id) }
         onChange?(id)
     }
+
+    func controlTextDidEndEditing(_ notification: Notification) {
+        if let id = (notification.object as? NSTextField)?.identifier?.rawValue { onEndEditing?(id) }
+    }
+
+    /// 数字の欄（原版 ES_NUMBER。欄に入ると IME も閉じる）：日本語入力のまま打った全角の数字は半角に、ほかの字は捨てる
+    static func keepDigits(_ field: NSTextField, signed: Bool = false) {
+        guard (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
+        let digits = halfWidth(field.stringValue).filter { ($0.isASCII && $0.isNumber) || (signed && $0 == "-") }
+        if digits != field.stringValue { field.stringValue = digits }
+    }
+
+    static func halfWidth(_ text: String) -> String { text.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? text }
 
     /// 入力できる文字数（UTF-16）の上限（原版 EditCtl_LimitText。1.0.2）
     func setTextLimit(_ id: String, _ limit: Int) {
@@ -732,7 +779,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
 
     /// GetDlgItemInt(…, FALSE)：没有符号的数字。数字以外的文字时是 0
     func int(_ id: String) -> Int {
-        let text = self.text(id).trimmingCharacters(in: .whitespaces)
+        let text = Self.halfWidth(self.text(id)).trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty, text.allSatisfy({ $0.isASCII && $0.isNumber }), let value = UInt32(text) else { return 0 }
         return Int(value)
     }
@@ -758,7 +805,7 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
 
     /// GetDlgItemInt(…, TRUE)：有符号的数字。数字以外的文字时是 0
     func signedInt(_ id: String) -> Int {
-        let text = self.text(id).trimmingCharacters(in: .whitespaces)
+        let text = Self.halfWidth(self.text(id)).trimmingCharacters(in: .whitespaces)
         let digits = text.hasPrefix("-") ? String(text.dropFirst()) : text
         guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }), let value = Int32(text) else { return 0 }
         return Int(value)
@@ -1033,6 +1080,8 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     var onRightClick: ((_ row: Int, _ column: Int) -> Void)?
     /// 列の文字の寄せ（原版 LVCFMT_LEFT・CENTER・RIGHT。指定のない列は左）
     var columnAlignments: [NSTextAlignment] = []
+    /// 空いた所を押しても選択を残す（原版の ListBox。ListView は選択がなくなる）
+    var keepsSelection = false
     private var notifying = true
 
     init(header: Bool) {
@@ -1130,14 +1179,7 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         table.enclosingScrollView?.autohidesScrollers = true
         // 第 74 步（第 73 步差異表 8）：列が入りきらないときの横のスクロールバーはいつも出す形（原版 LVS_LIST。
         // 重ねて出す形だとスクロール中しか出ず、右にまだ列があることが分からない）。マウスをつなぐ・外すと macOS が戻すので、そのたびに入れ直す
-        table.enclosingScrollView?.scrollerStyle = .legacy
-        scrollerStyleObserver = NotificationCenter.default.addObserver(
-            forName: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let scroll = self?.table.enclosingScrollView else { return }
-                DispatchQueue.main.async { scroll.scrollerStyle = .legacy }	// NSScrollView が既定に戻した後
-            }
-        }
+        (table.enclosingScrollView as? PropListScrollView)?.keepsLegacyScrollers = true
         layoutColumns()
     }
 
@@ -1156,21 +1198,20 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         guard isMultiColumn else { return }
         let rowHeight = table.rowHeight + table.intercellSpacing.height
         // 横のスクロールバーの分を除いた高さ（バーが出ているかどうかに関係なく同じ行数）
-        let height: CGFloat
+        var area = NSSize(width: 0, height: 200)
         if let scroll = table.enclosingScrollView {
-            height = NSScrollView.contentSize(forFrameSize: scroll.frame.size, horizontalScrollerClass: NSScroller.self,
-                                              verticalScrollerClass: nil, borderType: scroll.borderType,
-                                              controlSize: .regular, scrollerStyle: .legacy).height
-        } else {
-            height = 200
+            area = NSScrollView.contentSize(forFrameSize: scroll.frame.size, horizontalScrollerClass: NSScroller.self,
+                                            verticalScrollerClass: nil, borderType: scroll.borderType,
+                                            controlSize: .regular, scrollerStyle: .legacy)
         }
+        let height = area.height
         rowsPerColumn = max(1, Int(height / rowHeight))
         let font = PropPage.font
         var width: CGFloat = 60
         for row in rows { width = max(width, ceil(((row.first ?? "") as NSString).size(withAttributes: [.font: font]).width) + 16) }
         let count = max(1, (rows.count + rowsPerColumn - 1) / rowsPerColumn)
         // 第 72 步（差異表 40）：見えている幅に入る列は切れずに出るように、見える列の数で幅を割り振る（右端で列が途中で切れない）
-        let visibleWidth = (table.enclosingScrollView?.contentSize.width ?? 0) - table.intercellSpacing.width
+        let visibleWidth = area.width - table.intercellSpacing.width
         let spacing = table.intercellSpacing.width
         if visibleWidth > width {
             let fit = max(1, Int((visibleWidth + spacing) / (width + spacing)))
@@ -1184,6 +1225,11 @@ final class PropList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
             column.resizingMask = []
             table.addTableColumn(column)
         }
+    }
+
+    func tableView(_ tableView: NSTableView, selectionIndexesForProposedSelection proposed: IndexSet) -> IndexSet {
+        // これがあると shouldSelectRow は呼ばれない（macOS の決まり）ので、isMultiColumn もここで見る
+        isMultiColumn || (keepsSelection && proposed.isEmpty) ? tableView.selectedRowIndexes : proposed
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
@@ -1454,6 +1500,8 @@ final class PropTableView: NSTableView {
     var onCharacter: ((String) -> Bool)?
     /// Delete キー（第 63 步：履歴とお気に入りの管理の「選択項目削除」。原版 LVN_KEYDOWN の VK_DELETE）。処理したら true
     var onDeleteKey: (() -> Bool)?
+    /// Space キー（原版 LVN_KEYDOWN・WM_KEYUP の VK_SPACE：強調キーワードの編集、文字色統一のチェック）。処理したら true
+    var onSpaceKey: (() -> Bool)?
     /// 矢印・Home・End・Page Up・Page Down（第 7 次全面重测 S60：LVS_LIST の一覧）。処理したら true
     var onMoveKey: ((NSEvent.SpecialKey) -> Bool)?
 
@@ -1462,6 +1510,7 @@ final class PropTableView: NSTableView {
            let key = event.specialKey, let onMoveKey, onMoveKey(key) { return }
         // ⌫（51）・⌦（117）
         if event.keyCode == 51 || event.keyCode == 117, let onDeleteKey, onDeleteKey() { return }
+        if event.keyCode == 49, event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]), let onSpaceKey, onSpaceKey() { return }
         let flags = event.modifierFlags.intersection([.command, .control, .option])
         if flags.isEmpty, let onCharacter, let chars = event.charactersIgnoringModifiers, let scalar = chars.unicodeScalars.first,
            scalar.value > 0x20 && scalar.value < 0x7F, onCharacter(String(scalar).uppercased()) {
@@ -1480,5 +1529,16 @@ final class PropTableView: NSTableView {
         } else {
             super.rightMouseDown(with: event)
         }
+    }
+}
+
+/// スクロールバーをいつも出す形に固定できる一覧：マウスをつなぐ・外すときに macOS が形を変えようとしても受けつけない
+final class PropListScrollView: NSScrollView {
+    var keepsLegacyScrollers = false {
+        didSet { if keepsLegacyScrollers { super.scrollerStyle = .legacy } }
+    }
+    override var scrollerStyle: NSScroller.Style {
+        get { super.scrollerStyle }
+        set { super.scrollerStyle = keepsLegacyScrollers ? .legacy : newValue }
     }
 }

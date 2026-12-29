@@ -336,9 +336,13 @@ final class FileTreeDialogController: NSObject {
             setData()
         case "IDC_BUTTON_EXPORT":
             guard let path = TypeSettingsPages.chooseExportFile("", ["ini"], page.view.window) else { return }
-            let error = FileTreeCore.exportItems(treeItems(), path: path)
-            TypeSettingsPages.showMessage(error.isEmpty
-                ? L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path : error)
+            var error = ""
+            let (ok, note) = SaveProtection.guarding(path) {
+                error = FileTreeCore.exportItems(treeItems(), path: path)
+                return error.isEmpty
+            }
+            TypeSettingsPages.showMessage(ok
+                ? L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path : error + note)
         case "IDOK":
             getData()
             onClose?(true)
@@ -453,6 +457,10 @@ final class FileTreeDialogController: NSObject {
         (L10n.tr("sakura(S)", comment: "STR_FILETREE_MENU_SAKURA"), "%SAKURA%"),
         (L10n.tr("sakuraデータ(A)", comment: "STR_FILETREE_MENU_SAKURADATA"), "%SAKURADATA%"),
     ] }
+
+    /// モーダルのダイアログ（NSApp.runModal）が出ている間も、このクラスに送るメニューの項目を選べるようにする
+    /// （答えないと、macOS が「▼」の項目を全部灰色にする）
+    @objc func worksWhenModal() -> Bool { true }
 
     func makePathMenu() -> NSMenu {
         let menu = NSMenu()

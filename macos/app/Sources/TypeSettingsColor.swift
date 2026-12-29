@@ -196,9 +196,17 @@ final class TypeColorPage: CommonSettingsPageLogic {
         (from: idc("EDIT_BLOCKCOMMENT_FROM2"), to: idc("EDIT_BLOCKCOMMENT_TO2"), suffix: "2"),
     ]
 
+    private var scrollerStyleObserver: NSObjectProtocol? {
+        didSet { if let oldValue { NotificationCenter.default.removeObserver(oldValue) } }
+    }
+
     init(typeIndex: Int) {
         self.typeIndex = typeIndex
         items = EditorCore.colorItems
+    }
+
+    deinit {
+        if let scrollerStyleObserver { NotificationCenter.default.removeObserver(scrollerStyleObserver) }
     }
 
     var ranges: [String: ClosedRange<Int>] {
@@ -354,6 +362,10 @@ final class TypeColorPage: CommonSettingsPageLogic {
         list.setColumns(["", "", "", ""], widths: [18, width - 18 - 22 - 22 - spacing - 2, 22, 22])
         list.table.rowHeight = 18
         list.setRows(items.map { [$0.name] })
+        // マウスをつなぐ・外すなどでスクロールバーの形が変わったら、見える幅に合わせ直す（第 9 次全面测试 D56）
+        scrollerStyleObserver = NotificationCenter.default.addObserver(forName: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil, queue: .main) { [weak list] _ in
+            DispatchQueue.main.async { if let list, let width = list.table.enclosingScrollView?.contentSize.width { list.table.tableColumns[1].width = width - 18 - 22 - 22 - spacing - 2 } }
+        }
     }
 
     /// 0: ✓、1: 名前、2: 文字色、3: 背景色
@@ -559,6 +571,11 @@ final class SameColorDialog: NSObject {
             list.setColumns(["", ""], widths: [20, 120])
             list.cellView = { [weak self] row, column in self?.cell(row: row, column: column) }
             list.onClick = { [weak self] row, column in if column == 0 { self?.toggle(row) } }
+            list.table.onSpaceKey = { [weak self, weak list] in	// 原版 ColorList_SubclassProc の VK_SPACE
+                guard let self, let list else { return false }
+                self.toggle(list.selectedRow)
+                return true
+            }
             list.onSelect = { [weak self] in self?.showItems() }
             list.setRows(candidates.map { [String(format: "%06x", $0)] })
             if !candidates.isEmpty { list.select(0) }

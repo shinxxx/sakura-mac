@@ -229,6 +229,13 @@ struct GeneralPage: CommonSettingsPageLogic {
         page.setEnabled(idc("CHECK_STAYTASKTRAY"), page.isChecked(idc("CHECK_USETRAYICON")))
     }
 
+    /// ページスクロールと横スクロールに同じ組み合わせは選べない：もう片方を「組み合わせなし」に戻す（原版 CBN_SELENDOK）
+    func changed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues) {
+        let pair = [idc("COMBO_WHEEL_PAGESCROLL"), idc("COMBO_WHEEL_HSCROLL")]
+        guard let i = pair.firstIndex(of: id), page.selectedIndex(id) != 0, page.selectedIndex(id) == page.selectedIndex(pair[1 - i]) else { return }
+        page.select(pair[1 - i], 0)
+    }
+
     func buttonPressed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues, window: NSWindow?) {
         switch id {
         case idc("BUTTON_CLEAR_MRU_FILE"):
@@ -1123,12 +1130,16 @@ final class FontPicker: NSObject {
         return response == .OK ? font : nil
     }
 
+    /// モーダルの間も changeFont を受け取る（これに答えないと、macOS はモーダルの間 changeFont を送らない）
+    @objc func worksWhenModal() -> Bool { true }
+
     /// 字体面板で選んだ（NSFontManager が target に送る）
     @objc func changeFont(_ sender: Any?) {
         font = NSFontManager.shared.convert(font)
     }
 
     @objc private func okClicked(_ sender: Any?) {
+        (sender as? NSView)?.window?.makeFirstResponder(nil)	// 打ちかけの大きさを確定する（Return で OK を押したとき）
         NSApp.stopModal(withCode: .OK)
     }
 
@@ -1193,9 +1204,15 @@ final class MacroPage: CommonSettingsPageLogic {
         guard let rows = page.list(list)?.rows else { return }
         var opened = -1, typeChanged = -1, onSave = -1
         for (i, row) in rows.enumerated() where i < MacroCommands.maxCount {
-            values.set(row[1], MacroCommands.key("Name", i), section: "Macro")
-            values.set(row[2], MacroCommands.key("File", i), section: "Macro")
-            values.set(row[3] == "on", MacroCommands.key("ReloadWhenExecute", i), section: "Macro")
+            // 空の番号は sakura.ini に何も書かない（ShareData_IO_Macro）。書くと「読んだあとにない項目」になり、このページの変更が全部取り消される。
+            // 名前かファイルの片方だけの登録もできる（原版はファイル名を見せる）。核心は Name・File が両方ないとその番号を読まないので、変えた番号は空でも両方書く
+            let used = !row[1].isEmpty || !row[2].isEmpty, on = used ? (row[3] == "on" ? "1" : "0") : ""
+            let items = [("Name", row[1]), ("File", row[2]), ("ReloadWhenExecute", on)].map { (MacroCommands.key($0.0, i), $0.1) }
+            if used, items.contains(where: { values.string($0.0, section: "Macro") != $0.1 }) {
+                for (key, value) in items { values.setAlways(value, key, section: "Macro") }
+            } else if !used {
+                for (key, _) in items { values.set("", key, section: "Macro") }
+            }
             if row[4].contains("O") { opened = i }
             if row[4].contains("T") { typeChanged = i }
             if row[4].contains("S") { onSave = i }

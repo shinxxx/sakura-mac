@@ -421,9 +421,12 @@ extension TypeSettingsPages {
     static func exportFile(_ kind: EditorTypeSettingFile, typeIndex: Int, values: CommonSettingsValues,
                            extensions: [String], window: NSWindow?) {
         guard let path = chooseExportFile("", extensions, window) else { return }
-        let result = EditorCore.exportTypeSettingFile(kind, typeIndex: typeIndex, pending: values.pending, path: path)
-        showMessage(result.succeeded
-            ? L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path
-            : result.message)
+        var message = ""
+        let (ok, note) = SaveProtection.guarding(path) {
+            let result = EditorCore.exportTypeSettingFile(kind, typeIndex: typeIndex, pending: values.pending, path: path)
+            message = result.message
+            return result.succeeded
+        }
+        showMessage(ok ? L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path : message + note)
     }
 }

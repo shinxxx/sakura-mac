@@ -25,8 +25,9 @@ final class RecentMenu: NSObject, NSMenuDelegate {
     /// 最上位に置いたとき（第 8 次全面测试 C10）：履歴がなくても子菜单のまま（メニューバーから消えないように）
     private let alwaysSubmenu: Bool
 
-    /// 菜单的 delegate 是弱引用，这里拿着
-    private static var instances: [RecentMenu] = []
+    /// 今あるもの（updateAll 用）。弱く持つ：持ち主は、メニューバー（MainMenu.companions）とツールバー（EditorToolbar.fileMenus）。
+    /// NSMenu の delegate は弱い参照なので、持ち主がいないとすぐになくなる
+    private static let instances = NSHashTable<RecentMenu>.weakObjects()
 
     init(kind: Kind, title: String? = nil, alwaysSubmenu: Bool = false) {
         self.kind = kind
@@ -39,7 +40,7 @@ final class RecentMenu: NSObject, NSMenuDelegate {
         super.init()
         menu.delegate = self
         menu.autoenablesItems = false
-        Self.instances.append(self)
+        Self.instances.add(self)
         update()
     }
 
@@ -49,7 +50,7 @@ final class RecentMenu: NSObject, NSMenuDelegate {
 
     /// 全部的历史菜单按现在的历史更新（「ファイル」菜单打开时）
     static func updateAll() {
-        instances.forEach { $0.update() }
+        instances.allObjects.forEach { $0.update() }
     }
 
     /// 按现在的历史重新做菜单项

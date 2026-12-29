@@ -239,7 +239,7 @@ extension EditorTextView {
     @objc func tagJumpKeyword(_ sender: Any?) {
         guard !hasMarkedText(), let base = tagJumpBaseFile() else { return }
         let search = TagJumpSearch(baseFilePath: base, direct: false)
-        guard let dialog = TagJumpListDialogController(search: search, direct: false, keyword: nil),
+        guard let dialog = TagJumpListDialogController(search: search, direct: false, keyword: (sender as? CommandSender)?.text),
               dialog.run(parent: window), let path = dialog.selectedPath else { return }
         tagJumpTo(path: path, line: dialog.selectedLine, close: false)
     }

@@ -20,7 +20,7 @@ enum MainMenuBuilder {
     /// installingAppMenus：false 时不设 NSApp 的 windowsMenu・helpMenu・servicesMenu（测试只看菜单的内容时）
     static func build(installingAppMenus: Bool = true) -> NSMenu {
         installing = installingAppMenus
-        defer { installing = true }
+        defer { (installing, recentMenus) = (true, []) }
         let mainMenu = MainMenu()
         mainMenu.addItem(submenuItem(appMenu()))
         var stack: [NSMenu] = [mainMenu]		// stack[level] 是 level 这一层的项目放进去的菜单
@@ -72,14 +72,35 @@ enum MainMenuBuilder {
         for item in mainMenu.items where [MenuCode.file, MenuCode.edit].contains(item.tag) {
             if let menu = item.submenu { InjectedMenuItemFilter.shared.watch(menu) }
         }
-        // 全面重测 4 の差 ④：Ctrl+F4・Alt+F4 のデフォルト機能はタブバーの設定で変わる（原版 GetDefFuncCode）ので、共通設定・まとめて表示が変わったときも
-        for name in [KeyScheme.didChangeNotification, keyBindingsDidChangeNotification, WindowBarSettings.didChangeNotification,
-                     EditorTextView.commonSettingsDidChangeNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                applyKeyEquivalents(mainMenu)
+        mainMenu.companions = recentMenus + [KeyEquivalentUpdater(mainMenu)]
+        return mainMenu
+    }
+
+    /// キーの割り当てが変わったら、メニューの快捷键を付け直す。メニューが持つ（MainMenu.companions）：共通設定 > メインメニュー で
+    /// OK を押すたびにメニューを作り直すので、前のメニューの分が残ると、そのたびに遅くなる（第 9 次全面测试 D42）
+    private final class KeyEquivalentUpdater {
+        private var tokens: [NSObjectProtocol] = []
+
+        init(_ menu: NSMenu) {
+            // 全面重测 4 の差 ④：Ctrl+F4・Alt+F4 のデフォルト機能はタブバーの設定で変わる（原版 GetDefFuncCode）ので、共通設定・まとめて表示が変わったときも
+            for name in [KeyScheme.didChangeNotification, keyBindingsDidChangeNotification, WindowBarSettings.didChangeNotification,
+                         EditorTextView.commonSettingsDidChangeNotification] {
+                tokens.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak menu] _ in
+                    if let menu { applyKeyEquivalents(menu) }
+                })
             }
         }
-        return mainMenu
+
+        deinit { tokens.forEach(NotificationCenter.default.removeObserver) }
+    }
+
+    /// 作っているメニューの「最近使った…」（build の間だけ。メニューができたら、メニューが持つ）
+    private static var recentMenus: [RecentMenu] = []
+
+    private static func recentItem(_ kind: RecentMenu.Kind, title: String? = nil, alwaysSubmenu: Bool = false) -> NSMenuItem {
+        let recent = RecentMenu(kind: kind, title: title, alwaysSubmenu: alwaysSubmenu)
+        recentMenus.append(recent)
+        return recent.item
     }
 
     /// 共通設定 > キー割り当て を OK した（第 41 步）：菜单的快捷键按新的分配
@@ -106,9 +127,9 @@ enum MainMenuBuilder {
         switch entry.command {
         case MenuCode.recentFiles:
             // 第 31 步：最近使ったファイル（29002）
-            item = RecentMenu(kind: .files).item
+            item = recentItem(.files)
         case MenuCode.recentFolders:
-            item = RecentMenu(kind: .folders).item
+            item = recentItem(.folders)
         case MenuCode.windowList:
             let menu = NSMenu(title: title)
             // 第 61 步：編集窓口は原版 WinListMenu と同じ「1 パス」で並べる（まとめて隠れているタブも。TabGroups.swift）
@@ -165,7 +186,7 @@ enum MainMenuBuilder {
         let item: NSMenuItem
         switch entry.command {
         case Special.recentFiles, Special.recentFolders:
-            item = RecentMenu(kind: entry.command == Special.recentFiles ? .files : .folders, title: title, alwaysSubmenu: true).item
+            item = recentItem(entry.command == Special.recentFiles ? .files : .folders, title: title, alwaysSubmenu: true)
         case Special.windowList, Special.customMenuList, Special.userMacroList:
             let menu = NSMenu(title: title)
             item = submenuItem(menu)
@@ -272,6 +293,9 @@ enum MainMenuBuilder {
 /// アウトライン・印刷プレビューなど、文字を打てない所で文字のキーを押すと、AppKit はそのキーをメニューのキーと比べる。このとき fn（🌐）が
 /// 違っていても一致とみなすので、macOS が「編集」メニューに足す「絵文字と記号」（🌐E）が E だけで、「音声入力を開始…」（🌐D）が D だけで動いた
 final class MainMenu: NSMenu {
+    /// メニューがなくなるまで残すもの（MainMenuBuilder.build）
+    var companions: [AnyObject] = []
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         !Self.isPlainCharacter(event) && super.performKeyEquivalent(with: event)
     }

@@ -182,8 +182,8 @@ final class KeyBindPage: CommonSettingsPageLogic {
         case idc("BUTTON_EXPORT"):
             guard let path = TypeSettingsPages.chooseExportFile("", ["key"], window) else { return }
             var message: NSString?
-            let ok = editor.exportKeyBind(path: path, message: &message)
-            let text = message as String? ?? ""
+            let (ok, note) = SaveProtection.guarding(path) { editor.exportKeyBind(path: path, message: &message) }
+            let text = (message as String? ?? "") + note
             TypeSettingsPages.showMessage(!ok || !text.isEmpty ? text
                                           : L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path)
         default:

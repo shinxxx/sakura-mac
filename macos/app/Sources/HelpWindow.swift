@@ -272,6 +272,7 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     /// 显示窗口和这一页
     func show(path: String, tab: Tab? = nil) {
         if let tab { selectTab(tab) }
+        if NSApp.keyWindow !== window { windowBefore = NSApp.keyWindow }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         load(path)
@@ -614,7 +615,13 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
             item.target = picker
             item.action = #selector(HelpTopicPicker.pick(_:))
         }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.minY), in: view)
+        // 選んだ行のすぐ下に出す（一覧の一番上は、下へスクロールしていると窓口のずっと上になる）
+        var place = view.visibleRect.origin
+        if let table = view as? NSTableView, table.selectedRow >= 0 {
+            let row = table.rect(ofRow: table.selectedRow)
+            if row.intersects(table.visibleRect) { place.y = row.maxY }
+        }
+        menu.popUp(positioning: nil, at: place, in: view)
         return picker.picked.map { topics[$0] }
     }
 
@@ -656,7 +663,13 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
 
     func windowWillClose(_ notification: Notification) {
         onPageLoad = nil
+        // ヘルプを開いたダイアログ（履歴の管理など）を手前に戻す。戻さないと AppKit が編集の窓口を手前に出す
+        if window?.isKeyWindow == true, let before = windowBefore, before.isVisible {
+            DispatchQueue.main.async { before.makeKeyAndOrderFront(nil) }
+        }
+        windowBefore = nil
     }
+    private weak var windowBefore: NSWindow?
 
     // MARK: Mac 版の注記
 
@@ -704,6 +717,8 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
 private final class HelpTopicPicker: NSObject {
     var picked: Int?
     @objc func pick(_ sender: NSMenuItem) { picked = sender.tag }
+    /// ダイアログの「ヘルプ」で開いたとき（モーダルの間）も選べるように
+    @objc func worksWhenModal() -> Bool { true }
 }
 
 // MARK: - 命令（ヘルプ メニュー）

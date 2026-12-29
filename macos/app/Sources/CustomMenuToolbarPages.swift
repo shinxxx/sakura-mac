@@ -157,8 +157,8 @@ final class CustomMenuPage: CommonSettingsPageLogic {
         case idc("BUTTON_EXPORT"):
             guard let path = TypeSettingsPages.chooseExportFile("", ["mnu"], window) else { return }
             var message: NSString?
-            let ok = editor.exportCustomMenu(path: path, message: &message)
-            let text = message as String? ?? ""
+            let (ok, note) = SaveProtection.guarding(path) { editor.exportCustomMenu(path: path, message: &message) }
+            let text = (message as String? ?? "") + note
             TypeSettingsPages.showMessage(!ok || !text.isEmpty ? text
                                           : L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path)
             return

@@ -105,8 +105,13 @@ final class TypeListDialog: NSObject {
             if EditorCore.typeSettingHasKeywordFiles(index), !FolderAccess.shared.ensureAccess(
                 paths: [(path as NSString).deletingLastPathComponent], parent: page.view.window, message: L10n.tr(
                     "「%@」に強調キーワードのファイル（.kwd）も書き出すには、このフォルダーへのアクセスを許可してください。", comment: "タイプ別設定のエクスポートのフォルダーの許可")) { return }
-            let result = EditorCore.exportTypeSetting(index, path: path)
-            TypeSettingsPages.showMessage(result.message)
+            var message = ""
+            let note = SaveProtection.guarding(path) {
+                let result = EditorCore.exportTypeSetting(index, path: path)
+                message = result.message
+                return result.succeeded
+            }.note
+            TypeSettingsPages.showMessage(message + note)
         case idc("BUTTON_INITIALIZE"):
             guard types.indices.contains(index) else { return }
             // 拡張子のないタイプ（追加したばかり等）は確認しない（原版）

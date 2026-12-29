@@ -58,10 +58,18 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
             return (type.index, Self.keywordSets(values, section: "Types(\(type.index))"))
         }
         originalTypeSets = Dictionary(uniqueKeysWithValues: typeSets.map { ($0.index, $0.sets) })
+        originalKeywords = editor?.iniValues ?? [:]
         if let tempSets, let first = tempSets.first, first >= 0 { editor?.currentSet = first }	// 原版：強調キーワード 1 のセットから
         page.list(idc("LIST_KEYWORD"))?.onDoubleClick = { [weak self, weak page] _, _ in
             guard let self, let page else { return }
             self.editKeyword(page)
+        }
+        // 原版 LVN_KEYDOWN：Delete は削除、Space は編集
+        page.list(idc("LIST_KEYWORD"))?.table.onDeleteKey = { [weak page] in page?.onButton?(idc("BUTTON_DELKEYWORD")); return true }
+        page.list(idc("LIST_KEYWORD"))?.table.onSpaceKey = { [weak self, weak page] in
+            guard let self, let page else { return false }
+            self.editKeyword(page)
+            return true
         }
         loadSets(page)
     }
@@ -84,11 +92,18 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
         for i in 3...10 { values.set(sets[i - 1], "nKeywordSelect\(i)", section: section) }
     }
 
+    /// 開いたときの強調キーワード
+    private var originalKeywords: [String: String] = [:]
+
     func getData(_ page: PropPage, _ values: CommonSettingsValues) {
         guard let editor else { return }
         values.removedKeywordSets = removedSets
-        for (key, value) in editor.iniValues.sorted(by: { $0.key < $1.key }) where values.string(key, section: "KeyWords") != value {
-            values.set(value, key, section: "KeyWords")
+        // このページで何も変えていなければ書かない（開いている間に、ほかの設定の窓口で足した組を消さない）
+        let now = editor.iniValues
+        if now != originalKeywords {
+            for (key, value) in now.sorted(by: { $0.key < $1.key }) where values.string(key, section: "KeyWords") != value {
+                values.set(value, key, section: "KeyWords")
+            }
         }
         for type in typeSets where originalTypeSets[type.index] != type.sets {
             Self.storeKeywordSets(type.sets, values, section: "Types(\(type.index))")
@@ -213,9 +228,9 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
         case idc("BUTTON_EXPORT"):
             guard currentSet >= 0, let path = TypeSettingsPages.chooseExportFile(editor.name(ofSet: currentSet), ["kwd"], window) else { return }
             var message: NSString?
-            let ok = editor.exportFile(set: currentSet, path: path, message: &message)
+            let (ok, note) = SaveProtection.guarding(path) { editor.exportFile(set: currentSet, path: path, message: &message) }
             TypeSettingsPages.showMessage(ok ? L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path
-                                             : message as String? ?? "")
+                                             : (message as String? ?? "") + note)
         default:
             break
         }
