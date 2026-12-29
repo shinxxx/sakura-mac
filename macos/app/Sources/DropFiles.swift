@@ -62,6 +62,7 @@ extension EditorTextView {
         guard document.replace(EditorRange(from: at, to: at), with: text, newEnd: &end) == .success else { return }
         textChanged()
         setSelection(from: at, to: end)
+        window?.bringToUser()	// 続けて打てるように手前へ（原版 CEditWnd::OnDropFiles）
     }
 
     /// ファイルを開く（原版 CEditWnd::OnDropFiles）
@@ -71,7 +72,7 @@ extension EditorTextView {
         if closeAndOpen { files = Array(files.prefix(1)) }	// ファイルをドロップしたときは閉じて開く
         let maxCount = Ini.common.int("nDropFileNumMax", default: 0)
         if maxCount > 0 && files.count > maxCount { files = Array(files.prefix(maxCount)) }	// 一度にドロップ可能なファイル数
-        window?.makeKeyAndOrderFront(nil)
+        window?.bringToUser()	// Finder が手前のままだと「開く」ダイアログが後ろに隠れる（原版も先に無条件でアクティブ化する）
         openDropped(files[...], closeAndOpen: closeAndOpen)
     }
 
@@ -124,8 +125,16 @@ extension EditorTextView {
 
     /// フォルダーを開いた「開く」ダイアログでファイルを選ぶ（やめたら nil）。単体テストで差し替える
     static var chooseFilesInFolder: (URL, @escaping ([URL]?) -> Void) -> Void = { folder, completion in
-        let controller = NSDocumentController.shared
-        (controller as? SakuraDocumentController)?.nextOpenPanelDirectory = folder
-        controller.beginOpenPanel(completionHandler: completion)
+        whenActive(deadline: Date().addingTimeInterval(1)) {
+            let controller = NSDocumentController.shared
+            (controller as? SakuraDocumentController)?.nextOpenPanelDirectory = folder
+            controller.beginOpenPanel(completionHandler: completion)
+        }
+    }
+
+    /// App が手前に来てから action（deadline を過ぎたら待たない）。来る前にダイアログを出すと、前に使っていた窓口がその上に重なる
+    private static func whenActive(deadline: Date, _ action: @escaping () -> Void) {
+        if NSApp.isActive || Date() >= deadline { return DispatchQueue.main.async(execute: action) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { whenActive(deadline: deadline, action) }
     }
 }

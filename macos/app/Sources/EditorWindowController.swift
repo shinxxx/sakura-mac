@@ -156,6 +156,7 @@ final class EditorWindowController: NSWindowController {
         didShowOnce = true
         if firstShow { TabGroup.windowCreated(self) }
         super.showWindow(sender)
+        if firstShow { TabGroup.windowShown(self) }
         if firstShow, WindowSizeMemory.opensMaximized() {
             maximizeWindow()
         }

@@ -16,7 +16,7 @@ import EditorBridge
 ///   「検索(ボックス)」は検索文字列のコンボボックス（Enter で次を検索。原版 ProcSearchBox）。
 /// - 「フラットツールバーにする」がオフのときはボタンの枠をいつも描く。
 /// - 表示するかは共通設定『ウィンドウ』「ツールバーを表示する」（bDispTOOLBAR）と 設定 > ツールバーの表示（F_SHOWTOOLBAR）。
-final class EditorToolbarView: NSView, WindowBarSizing {
+final class EditorToolbarView: NSView, WindowBarSizing, NSComboBoxDelegate {
     /// ボタンの大きさ（原版 cxToolButton・cyToolButton = 枠 1 + 縁 1 + 16 + 縁 1 + 枠 1）
     static let buttonSize: CGFloat = 22
     /// 区切りの幅（Windows のツールバーの TBSTYLE_SEP の既定の幅）
@@ -59,6 +59,7 @@ final class EditorToolbarView: NSView, WindowBarSizing {
                 combo.completes = false
                 combo.target = self
                 combo.action = #selector(searchBoxEntered(_:))
+                combo.delegate = self
                 combo.setAccessibilityIdentifier("toolbar.searchBox")
                 addSubview(combo)
                 searchBox = combo
@@ -92,11 +93,10 @@ final class EditorToolbarView: NSView, WindowBarSizing {
             case 2: item = .wrap
             default: continue
             }
-            // 区切り・折返が続くときは後のもので置き換える（原版：TBSTYLE_SEP が続いたら前のを上書き）
-            if item == .separator || item == .wrap, let last = items.last, last == .separator || last == .wrap {
-                items[items.count - 1] = item
-                continue
-            }
+            // 区切りの後に区切り・折返が続くときは後のもので置き換える（原版：TBSTYLE_SEP が続いたら前のを上書き）。
+            // 折返は前のボタンの印（TBSTATE_WRAP）：後に区切りが続いても残り、前にボタンがないときは何もしない
+            if item == .separator || item == .wrap, items.last == .separator { items.removeLast() }
+            if item == .wrap, items.isEmpty || items.last == .wrap { continue }
             items.append(item)
         }
         return (items, editor.toolbarIsFlat)
@@ -248,11 +248,33 @@ final class EditorToolbarView: NSView, WindowBarSizing {
         if (text as NSString).length < 260 { EditorCore.addSearchKey(text) }
         textView.setSearchKey(text, options: options)
         textView.window?.makeFirstResponder(textView)
+        textView.searchState.startPosition = textView.caret	// 「検索開始位置へ戻る」用（原版 m_ptSrchStartPos_PHY）
         textView.searchNextCommand()
         updateSearchHistory()
     }
 
-    /// 検索(ボックス) の履歴（原版 AcceptSharedSearchKey）
+    /// 欄からほかへ移ったとき：打った字を検索文字列にする（原版 CEditWnd::OnCommand の CBN_KILLFOCUS。検索はしない）
+    func controlTextDidEndEditing(_ notification: Notification) {
+        guard let searchBox, notification.object as? NSComboBox === searchBox, let textView,
+              notification.userInfo?["NSTextMovement"] as? Int != NSTextMovement.return.rawValue else { return }
+        let text = searchBox.stringValue
+        guard !text.isEmpty, text != textView.searchState.key else { return }
+        if (text as NSString).length < 260 { EditorCore.addSearchKey(text) }
+        let options = EditorCore.searchSettings.options
+        textView.setSearchKey(text, options: options)
+        // 正規表現の誤りは、次に検索したときに知らせる（ほかの所を押している途中でメッセージを出さない）
+        if !options.contains(.regularExpression) || EditorCore.regexpSyntaxError(text, matchCase: options.contains(.matchCase)) == nil {
+            textView.changeCurrentRegexp()
+        }
+    }
+
+    /// 欄で Tab：編集画面へ戻る（原版 ProcSearchBox の VK_TAB）
+    func control(_ control: NSControl, textView editor: NSTextView, doCommandBy selector: Selector) -> Bool {
+        guard selector == #selector(insertTab(_:)) || selector == #selector(insertBacktab(_:)), let textView else { return false }
+        return window?.makeFirstResponder(textView) ?? false
+    }
+
+    /// 検索(ボックス) の履歴と、欄の字（今の検索文字列。原版 AcceptSharedSearchKey）
     func updateSearchHistory() {
         guard let searchBox else { return }
         let history = EditorCore.searchKeyHistory
@@ -260,6 +282,10 @@ final class EditorToolbarView: NSView, WindowBarSizing {
             searchBox.removeAllItems()
             searchBox.addItems(withObjectValues: history)
         }
+        guard searchBox.currentEditor() == nil, let first = history.first, let state = textView?.searchState else { return }	// 打っている間は変えない
+        let shared = EditorCore.searchSettings.inheritKeyOtherView && state.sequence < EditorCore.searchKeySequence
+        let key = state.key.isEmpty || shared ? first : state.key
+        if searchBox.stringValue != key { searchBox.stringValue = key }
     }
 }
 

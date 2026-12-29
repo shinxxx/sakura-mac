@@ -130,6 +130,8 @@ final class TabBarView: NSView, WindowBarSizing {
     var onReorderEnd: (() -> Void)?
     /// タブを窓口の外に落とした（タブ・押した位置・離した位置。画面の座標。原版 SeparateGroup）
     var onDropOutside: ((ObjectIdentifier, NSPoint, NSPoint) -> Void)?
+    /// ドラッグしていてタブの上にないときのマウスの形（画面の位置から）
+    var dragCursor: (NSPoint) -> NSCursor = { _ in .operationNotAllowed }
     /// タブのない所をダブルクリックした（原版 OnLButtonDblClk：新規作成）
     var onNewFile: (() -> Void)?
 
@@ -438,12 +440,14 @@ final class TabBarView: NSView, WindowBarSizing {
     override func mouseDragged(with event: NSEvent) {
         guard var press, !press.closing else { return }
         let screen = screenPoint(event)
+        let point = convert(event.locationInWindow, from: nil)
         if !press.dragging {
-            guard abs(screen.x - press.start.x) >= 4 || abs(screen.y - press.start.y) >= 4 else { return }
+            // 押したタブの上にいる間は、まだドラッグにしない（原版 DRAG_CHECK）。そのまま放すと切り替わる
+            guard abs(screen.x - press.start.x) >= 4 || abs(screen.y - press.start.y) >= 4,
+                  tabIndex(at: point).flatMap({ $0 < tabs.count ? tabs[$0].id : nil }) != press.id else { return }
             press.dragging = true
             press.rects = tabRects
         }
-        let point = convert(event.locationInWindow, from: nil)
         if let source = tabs.firstIndex(where: { $0.id == press.id }), let target = dropIndex(at: point, rects: press.rects) {
             NSCursor.arrow.set()
             if source != target {
@@ -452,7 +456,7 @@ final class TabBarView: NSView, WindowBarSizing {
                 onReorder?(press.id, tabs[target].id)
             }
         } else {
-            NSCursor.operationNotAllowed.set()
+            dragCursor(screen).set()
         }
         self.press = press
     }

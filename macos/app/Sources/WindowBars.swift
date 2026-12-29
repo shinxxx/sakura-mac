@@ -199,6 +199,9 @@ extension EditorWindowController {
                     tabBar.onDropOutside = { [weak self] id, start, end in
                         self.map { TabGroup.drop(id, from: $0, start: start, end: end) }
                     }
+                    tabBar.dragCursor = { [weak self] point in
+                        self.map { TabGroup.dragCursor(from: $0, at: point) } ?? .operationNotAllowed
+                    }
                     tabBar.onNewFile = { [weak self] in
                         guard let self else { return }
                         CommandTable.perform(30101, from: textView)	// F_FILENEW

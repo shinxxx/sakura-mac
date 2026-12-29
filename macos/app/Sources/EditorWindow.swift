@@ -55,8 +55,16 @@ final class EditorWindow: NSWindow {
 
     /// 出している間に AppKit が画面の中へ動かさないように（動くと、グループの位置として覚えてしまう）
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        isReleasingImages ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+        isReleasingImages || coversFullScreen ? frameRect : super.constrainFrameRect(frameRect, to: screen)
     }
+
+    /// 同じグループのフルスクリーンのタブの上に、ぴったり重ねて出している（TabGroup.cover）。
+    /// 下のフルスクリーンの窓口を閉じると、macOS は重ねていた窓口をフルスクリーンにする：そのときはもう重ねたものではない
+    var coversFullScreen: Bool {
+        get { isCovering && !isFullScreen }
+        set { isCovering = newValue }
+    }
+    private var isCovering = false
 
     private func largeViews(_ view: NSView) -> [NSView] {
         // macOS 14 から visibleRect は視図の外も含む（clipsToBounds が false のとき）
@@ -110,7 +118,42 @@ final class EditorWindow: NSWindow {
             view.keyDown(with: event)
             return
         }
+        if event.type == .leftMouseDown || event.type == .otherMouseDown { activatePane(under: event) }
         super.sendEvent(event)
+    }
+
+    /// 第 9 次全面测试（D94）：押したペインを作業中のペインにする。本文だけでなく、スクロールバー・ルーラー・中ボタンでも
+    /// （原版 CEditView の WM_MOUSEACTIVATE → SetActivePane。ミニマップは除く）
+    private func activatePane(under event: NSEvent) {
+        guard attachedSheet == nil else { return }
+        var view = contentView?.superview?.hitTest(event.locationInWindow)
+        while let current = view, !(current is EditorPaneScrollView) { view = current.superview }
+        if let pane = (view as? EditorPaneScrollView)?.documentView as? EditorTextView, firstResponder !== pane { makeFirstResponder(pane) }
+    }
+
+    // MARK: - フルスクリーン
+
+    /// 「常に手前に表示」（段 .floating）の窓口を、macOS はフルスクリーンにしない・フルスクリーンから出さない（⌃⌘F が効かない）。
+    /// 切り替える間だけ普通の段にして、終わったら戻す
+    override func toggleFullScreen(_ sender: Any?) {
+        if coversFullScreen, TabGroup.leaveFullScreen(showing: self) { return }
+        coversFullScreen = false
+        guard level == .floating else { return super.toggleFullScreen(sender) }
+        level = .normal
+        let center = NotificationCenter.default
+        var observers: [NSObjectProtocol] = []
+        for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            observers.append(center.addObserver(forName: name, object: self, queue: .main) { [weak self] _ in
+                observers.forEach(center.removeObserver)
+                self?.level = .floating
+            })
+        }
+        super.toggleFullScreen(sender)
+    }
+
+    /// 同じ理由で、「フルスクリーンにする」「フルスクリーンをやめる」のメニューも灰色になる
+    override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        super.validateMenuItem(menuItem) || (level == .floating && menuItem.action == #selector(toggleFullScreen(_:)))
     }
 
     // MARK: - 出す・隠す
@@ -119,6 +162,11 @@ final class EditorWindow: NSWindow {
         if place != .out { prepareToShow() }
         super.order(place, relativeTo: otherWin)
         ownedPanelsFollow()
+    }
+
+    override var animationBehavior: NSWindow.AnimationBehavior {
+        get { TabGroup.isGrouping ? .none : super.animationBehavior }
+        set { super.animationBehavior = newValue }
     }
 
     override func orderFront(_ sender: Any?) {
@@ -207,6 +255,7 @@ enum HiddenTabImages {
         // タブが 200 個なら 1 個手放すたびに 0.2 秒近く画面が止まっていた
         let entries = TabGroup.model.entries
         let controllers = TabGroup.controllers(entries.map(\.id))
+        guard !controllers.contains(where: { $0.window?.isFullScreen == true }) else { return [] }	// フルスクリーンだったタブが隠れているときに窓口を出し入れすると、macOS がだれもいないフルスクリーンの操作スペースで止まる（画面が真っ黒になる）
         let groups = Dictionary(entries.map { ($0.id, $0.group) }, uniquingKeysWith: { first, _ in first })
         var covers: [Int: NSWindow] = [:]
         for controller in controllers {

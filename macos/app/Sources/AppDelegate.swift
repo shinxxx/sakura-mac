@@ -103,6 +103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return EditorTextView.confirmCloseAll(EditorCore.resourceString(34305)) ? .terminateNow : .terminateCancel
     }
 
+    // macOS の窓口の復元：まとめて隠れているタブのファイルも（TabGroups.swift の HiddenTabs）
+    func application(_ app: NSApplication, willEncodeRestorableState coder: NSCoder) { HiddenTabs.encode(with: coder) }
+    func application(_ app: NSApplication, didDecodeRestorableState coder: NSCoder) { HiddenTabs.restore(from: coder) }
+
     // 原版在控制进程结束时写出 sakura.ini（导入了设置、重新启动之前不写出：核心库判断）
     func applicationWillTerminate(_ notification: Notification) {
         SettingsSaver.stop()	// ここで全部書く
