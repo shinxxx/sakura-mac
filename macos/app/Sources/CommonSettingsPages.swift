@@ -1241,7 +1241,7 @@ final class MacroPage: CommonSettingsPageLogic {
             let initial = current.hasPrefix("/") ? current
                 : ((EditorCore.settingsFilePath as NSString).deletingLastPathComponent as NSString).appendingPathComponent(current)
             if let folder = CommonSettingsPages.chooseFolder(L10n.tr("Macroディレクトリの選択", comment: "STR_PROPCOMMACR_SEL_DIR"), initial) {
-                page.setText(idc("MACRODIR"), folder.hasSuffix("/") ? folder : folder + "/")
+                page.setPath(idc("MACRODIR"), folder.hasSuffix("/") ? folder : folder + "/", isFolder: true)
                 FolderAccess.shared.remember(URL(fileURLWithPath: folder, isDirectory: true))	// 沙盒：一覧を読めるように
             }
         case idc("MACRO_REG"):	// 設定（原版 SetMacro2List_Macro）

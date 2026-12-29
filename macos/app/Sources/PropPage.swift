@@ -111,6 +111,9 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
         "IDC_EDIT_KINSOKUKUTO": 199, "IDC_EDIT_KINSOKUHEAD": 199, "IDC_EDIT_KINSOKUTAIL": 199, "IDC_EDIT_BACKIMG_PATH": 259, "IDC_EDIT_HOKANFILE": 259,
         "IDC_EDIT_BLOCKCOMMENT_FROM": 15, "IDC_EDIT_BLOCKCOMMENT_TO": 15, "IDC_EDIT_BLOCKCOMMENT_FROM2": 15, "IDC_EDIT_BLOCKCOMMENT_TO2": 15,
         "IDC_EDIT_LINECOMMENT": 15, "IDC_EDIT_LINECOMMENT2": 15, "IDC_EDIT_LINECOMMENT3": 15,
+        "IDC_EDIT_FNAME_FROM": 259, "IDC_EDIT_FNAME_TO": 259, "IDC_MACRONAME": 63, "IDC_MACROPATH": 259, "IDC_MACRODIR": 258 /* 最後に「/」を付ける */,
+        "IDC_EDIT_REGEX": 999, "IDC_EDIT_KEYHELP": 259,
+        "IDC_EDIT_DEFINI": 259, "IDC_EDIT_PATH": 259, "IDC_EDIT_LABEL": 259, "IDC_EDIT_FILE": 259,	// ファイルツリー設定
     ]
     /// 数字だけの欄（原版 ES_NUMBER）
     private var numberFields: Set<String> = []
@@ -805,12 +808,17 @@ final class PropPage: NSObject, NSTextFieldDelegate, NSComboBoxDelegate {
 
     /// 「参照」で選んだファイル・フォルダー。長すぎて欄に入らなければ、知らせて前のまま（切れたパスを書かない）
     func setPath(_ id: String, _ path: String, isFolder: Bool = false) {
+        if fits(id, path, isFolder: isFolder) { setText(id, path) }
+    }
+
+    /// 選んだパスが欄に入るか。長すぎれば知らせる
+    func fits(_ id: String, _ path: String, isFolder: Bool = false) -> Bool {
         if let limit = textLimits[id], path.utf16.count > limit {
             EditorTextView.showMessage(isFolder ? L10n.tr("フォルダーのパスが長すぎます。もっと浅い場所のフォルダーを選んでください。", comment: "バックアップ（Mac 版）")
                                                 : L10n.tr("ファイルのパスが長すぎます。もっと浅い場所のファイルを選んでください。", comment: "設定の「参照」（Mac 版）"), style: .warning)
-            return
+            return false
         }
-        setText(id, path)
+        return true
     }
 
     /// GetDlgItemInt(…, TRUE)：有符号的数字。数字以外的文字时是 0

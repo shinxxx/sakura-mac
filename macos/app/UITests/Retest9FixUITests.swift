@@ -23,7 +23,8 @@ final class Retest9FixUITests: XCTestCase {
 
     private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))") {
         app = XCUIApplication()
-        app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", home] + (settings.isEmpty ? [] : ["-SakuraUITestingSettings", settings])
+        app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", home,
+                               "-SakuraUITestingSettings", "KeyBind/KeyBind[018]#1=31340" + (settings.isEmpty ? "" : ";" + settings)]	// F8＝次のウィンドウ（⌃Tab は「Windows」方式だけ）
         app.launch()
         XCTAssertTrue(editor.waitForExistence(timeout: 15))
         XCTAssertTrue(waitFor { self.windows.count == 1 }, "\(windows)")
@@ -93,18 +94,17 @@ final class Retest9FixUITests: XCTestCase {
         check("タブ 4 つでフルスクリーンにして ⌘N", types: "a")
         // C51：タブを替えても、画面いっぱいのまま
         let full = windows.first { $0.box.width == screen.width }?.box
-        for time in 1 ... 5 {
-            app.typeKey(.tab, modifierFlags: .control)
-            XCTAssertTrue(waitFor { self.windows.first?.box == full }, "⌃Tab \(time) 回目：\(windows)、はじめは \(String(describing: full))")
+        for time in 1 ... 6 {
+            nextTab()
+            XCTAssertTrue(waitFor { self.windows.first?.box == full }, "タブの切り替え \(time) 回目：\(windows)、はじめは \(String(describing: full))")
         }
         sleep(3)
-        check("⌃Tab の後", types: "b")
+        check("タブを替えた後", types: "b")
         toggleFullScreen(false)
         XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "もとの大きさに戻る：\(normal) → \(windows)")
-        for time in 1 ... 5 {
-            app.typeKey(.tab, modifierFlags: .control)
-            usleep(600_000)
-            XCTAssertEqual(windows.map(\.box.size), normal.map(\.box.size), "フルスクリーンをやめた後の ⌃Tab \(time) 回目")
+        for time in 1 ... 6 {
+            nextTab()
+            XCTAssertEqual(windows.map(\.box.size), normal.map(\.box.size), "フルスクリーンをやめた後の切り替え \(time) 回目")
         }
     }
 
@@ -143,8 +143,11 @@ final class Retest9FixUITests: XCTestCase {
         app.typeText(letter)
         XCTAssertTrue(waitFor { self.texts.contains { $0.contains(text) && $0.contains(letter) } }, "\(name)：「\(letter)」が「\(text)」に入る \(texts)", file: file, line: line)
     }
-    private func nextTab() {
-        app.typeKey(.tab, modifierFlags: .control)
+    /// 次のタブへ。手前の窓口が本当に替わる（フルスクリーンでは、重ねたタブが手前）
+    private func nextTab(file: StaticString = #filePath, line: UInt = #line) {
+        let front = windows.first?.number
+        app.typeKey(.F8, modifierFlags: [])
+        XCTAssertTrue(waitFor { self.windows.first.map { $0.number != front } == true }, "次のタブ：\(windows)", file: file, line: line)
         sleep(1)
     }
 
@@ -184,13 +187,18 @@ final class Retest9FixUITests: XCTestCase {
         nextTab()
         toggleFullScreen(true)
         for _ in 0 ..< 3 { nextTab() }	// 2 番目・3 番目・1 番目
+        closeFullScreenTab(normal)
+    }
+    private func closeFullScreenTab(_ normal: [Window], file: StaticString = #filePath, line: UInt = #line) {
         app.typeKey("w", modifierFlags: .command)
         sleep(3)
-        XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "残りのタブはもとの大きさ：\(normal) → \(windows)")
-        typing("a", goesTo: "three", "一つ前に見ていたタブ")
+        typing("x", goesTo: "three", "一つ前に見ていたタブ", file: file, line: line)
+        XCTAssertEqual(windows.count, 1, "\(windows)", file: file, line: line)
+        if isFull { toggleFullScreen(false) }	// macOS は、フルスクリーンの中で出した次のタブもフルスクリーンにする
+        XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "残りのタブはもとの大きさ：\(normal) → \(windows)", file: file, line: line)
         nextTab()
-        XCTAssertEqual(windows.map(\.box.size), normal.map(\.box.size))
-        typing("b", goesTo: "two", "もう一つのタブ")
+        XCTAssertEqual(windows.map(\.box.size), normal.map(\.box.size), file: file, line: line)
+        typing("y", goesTo: "two", "もう一つのタブ", file: file, line: line)
     }
 
     /// タブの表示をやめる：打っていた窓口が手前のまま。フルスクリーンの上に重ねていたタブも、もとの大きさ
@@ -216,6 +224,64 @@ final class Retest9FixUITests: XCTestCase {
         XCTAssertEqual(windows.first?.number, front, "\(windows)")
         XCTAssertEqual(windows.filter { $0.box.size != normal[0].box.size }.map(\.box.width), [screen.width], "画面いっぱいなのは、フルスクリーンの窓口だけ：\(windows)")
         typing("c", goesTo: "three", "フルスクリーンでタブの表示をやめた後")
+        // また表示すると、もう一度重なる。フルスクリーンのタブに戻って閉じても、残りはもとの大きさ
+        app.typeKey(.F9, modifierFlags: [])
+        sleep(1)
+        XCTAssertEqual(windows.map(\.box.width), [screen.width, screen.width], "\(windows)")
+        XCTAssertEqual(windows.first?.number, front, "\(windows)")
+        typing("d", goesTo: "three", "フルスクリーンでまた表示した後")
+        nextTab()
+        closeFullScreenTab(normal)
+    }
+
+    /// フルスクリーンのタブそのものを見ているときに、タブの表示をやめる・また表示する
+    func testHidingTheTabBarOfTheFullScreenTab() throws {
+        launch(Self.tabs + ";KeyBind/KeyBind[019]#1=31103")	// F9＝タブの表示
+        let normal = windows
+        openTabs(["two", "three"])
+        toggleFullScreen(true)	// 3 番目
+        let front = try XCTUnwrap(windows.first).number
+        for letter in ["a", "b"] {
+            app.typeKey(.F9, modifierFlags: [])
+            sleep(3)
+            XCTAssertEqual(windows.first?.number, front, "\(windows)")
+            typing(letter, goesTo: "three", "タブの表示を切り替えた後")
+        }
+        toggleFullScreen(false)
+        XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "もとの大きさ：\(normal) → \(windows)")
+        nextTab()
+        nextTab()
+        XCTAssertEqual(windows.map(\.box.size), normal.map(\.box.size))
+        typing("c", goesTo: "two", "2 番目のタブ")
+    }
+
+    /// フルスクリーンのタブを新しいグループに・元のグループに：見ているのはそのまま
+    func testSeparatingTheFullScreenTab() throws {
+        launch(Self.tabs + ";KeyBind/KeyBind[019]#1=31385;KeyBind/KeyBind[020]#1=31386")	// F9＝新規グループ、F10＝次のグループに移動
+        let normal = windows
+        openTabs(["two", "three"])
+        toggleFullScreen(true)	// 3 番目
+        let front = try XCTUnwrap(windows.first).number
+        app.typeKey(.F9, modifierFlags: [])
+        sleep(3)
+        XCTAssertEqual(windows.first?.number, front, "\(windows)")
+        typing("a", goesTo: "three", "新しいグループ")
+        toggleFullScreen(false)
+        sleep(1)
+        XCTAssertEqual(windows.map(\.box.size), [normal[0].box.size, normal[0].box.size], "それぞれのグループで 1 つずつ：\(windows)")
+        XCTAssertEqual(windows.first?.number, front, "\(windows)")
+        typing("b", goesTo: "three", "フルスクリーンをやめた後")
+        toggleFullScreen(true)
+        app.typeKey(.F10, modifierFlags: [])
+        sleep(3)
+        XCTAssertEqual(windows.first?.number, front, "\(windows)")
+        typing("c", goesTo: "three", "元のグループ")
+        toggleFullScreen(false)
+        sleep(1)
+        XCTAssertEqual(windows.map(\.box.size), [normal[0].box.size], "\(windows)")
+        typing("d", goesTo: "three", "またフルスクリーンをやめた後")
+        nextTab()
+        XCTAssertEqual(windows.map(\.box.size), [normal[0].box.size], "\(windows)")
     }
 
     // MARK: - D67：「常に手前に表示」とフルスクリーン

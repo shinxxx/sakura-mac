@@ -82,6 +82,30 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         XCTAssertEqual(EditorKeywordSetEditor()?.currentSet, 2, "選んだ組は覚える")
     }
 
+    /// 足した組をすぐ消した（何も書かない）：開いているタイプ別設定の、ほかの窓口が足した同じ番号の組の指定はそのまま
+    func testRemovedKeywordSetsOnlyWhenTheyAreWritten() throws {
+        keepSettings()
+        let saved = (CommonSettingsPages.input, CommonSettingsPages.confirm)
+        defer { (CommonSettingsPages.input, CommonSettingsPages.confirm) = saved }
+        CommonSettingsPages.input = { _, _, _, _ in "retest9_new" }
+        CommonSettingsPages.confirm = { _ in true }
+        let count = try XCTUnwrap(EditorKeywordSetEditor()).setCount
+        let (settings, page) = try common("IDD_PROP_KEYWORD"), logic = try XCTUnwrap(settings.loadedPages.lazy.compactMap { $0.logic as? KeywordSettingsPage }.first)
+        func removed() -> [Int] {
+            logic.getData(page, settings.values)
+            return settings.values.removedKeywordSets
+        }
+        page.onButton?("IDC_BUTTON_ADDSET")
+        XCTAssertEqual(logic.editor?.setCount, count + 1)
+        page.onButton?("IDC_BUTTON_DELSET")
+        XCTAssertEqual(logic.editor?.setCount, count)
+        XCTAssertEqual(removed(), [], "足して消しただけなら、番号は変わらない")
+        try choose(1, in: "IDC_COMBO_SET", page)
+        page.onButton?("IDC_BUTTON_DELSET")
+        XCTAssertEqual(removed(), [count, 1], "消した組を書くときは、消した順に全部")
+        settings.cancel(nil)
+    }
+
     /// 変えて、別のページを見て、戻ってから元に戻した変更は、書かない
     func testUndoneKeywordChangeIsNotSaved() throws {
         keepSettings()
@@ -115,7 +139,7 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         var path = long
         TypeSettingsPages.chooseFile = { _, _, _ in path }
         CommonSettingsPages.chooseFolder = { _, _ in path }
-        func check(_ page: PropPage, _ button: String, _ field: String) {
+        func check(_ page: PropPage, _ button: String, _ field: String, folder: Bool = false) {
             page.setText(field, "/old/file")
             messages = []
             path = long
@@ -126,13 +150,37 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
             path = "/new/file"
             page.onButton?(button)
             XCTAssertEqual(messages, [])
-            XCTAssertEqual(page.text(field), "/new/file", field)
+            XCTAssertEqual(page.text(field), folder ? "/new/file/" : "/new/file", field)
         }
         check(try type("IDD_PROP_SUPPORT").page, "IDC_BUTTON_HOKANFILE_REF", "IDC_EDIT_HOKANFILE")
         check(try type("IDD_PROP_SCREEN").page, "IDC_BUTTON_RULEFILE_REF", "IDC_EDIT_OUTLINERULEFILE")
         check(try type("IDD_PROP_WINDOW").page, "IDC_BUTTON_BACKIMG_PATH_SEL", "IDC_EDIT_BACKIMG_PATH")
         check(try common("IDD_PROP_EDIT").page, "IDC_BUTTON_FILEOPENDIR", "IDC_EDIT_FILEOPENDIR")
         check(try common("IDD_PROP_HELPER").page, "IDC_BUTTON_OPENMDICT", "IDC_EDIT_MIGEMO_DICT")
+        check(try type("IDD_PROP_KEYHELP").page, "IDC_BUTTON_KEYHELP_REF", "IDC_EDIT_KEYHELP")
+        check(try common("IDD_PROP_MACRO").page, "IDC_MACRODIRREF", "IDC_MACRODIR", folder: true)
+        // ファイルツリー設定
+        let tree = try XCTUnwrap(FileTreeDialogController(typeIndex: 0, folder: workDir.path)), page = tree.page
+        let savedPanels = (GrepDialogController.chooseFolderPanel, FileTreeDialogController.chooseFiles)
+        defer { (GrepDialogController.chooseFolderPanel, FileTreeDialogController.chooseFiles) = savedPanels }
+        GrepDialogController.chooseFolderPanel = { _, _ in URL(fileURLWithPath: path) }
+        check(page, "IDC_BUTTON_REF1", "IDC_EDIT_DEFINI")
+        for kind in ["IDC_RADIO_GREP", "IDC_RADIO_FILE"] {
+            for id in ["IDC_RADIO_GREP", "IDC_RADIO_FILE", "IDC_RADIO_FOLDER"] { page.setChecked(id, id == kind) }
+            check(page, "IDC_BUTTON_REF2", "IDC_EDIT_PATH")
+        }
+        path = "/" + String(repeating: "%", count: 140)	// 「%%」にすると入らない
+        messages = []
+        page.onButton?("IDC_BUTTON_REF2")
+        XCTAssertEqual([messages.count, page.text("IDC_EDIT_PATH").count], [1, 9])
+        let count = tree.treeItems().count
+        FileTreeDialogController.chooseFiles = { _ in ["/ok.txt", long] }
+        page.onButton?("IDC_BUTTON_FILEADD")
+        XCTAssertEqual([messages.count, tree.treeItems().count], [2, count], "ファイル挿入：切れたパスを入れない")
+        FileTreeDialogController.chooseFiles = { _ in ["/ok.txt", "/100%.txt"] }
+        page.onButton?("IDC_BUTTON_FILEADD")
+        XCTAssertEqual(tree.treeItems().map(\.path).filter { $0.hasSuffix(".txt") }, ["/ok.txt", "/100%%.txt"])
+        XCTAssertEqual(messages.count, 2)
     }
 
     // MARK: - B29：「マクロ」のページの変更が全部残る
@@ -262,6 +310,16 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         help.window?.performClose(nil)
         spin(0.05)
         XCTAssertTrue(NSApp.orderedWindows.first { $0 is EditorWindow } === second, "開いた窓口（1 つ目）が手前に出ない")
+        // ヘルプから印刷した（シートは、閉じるときにはもうない）：開いたダイアログを手前に
+        let sheet = Dialog(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+        KeyWindowStub.start(dialog)
+        help.show(path: "HLP000001.html")
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: sheet)
+        KeyWindowStub.start(try XCTUnwrap(help.window))
+        (dialog.shown, sheet.shown) = (0, 0)
+        help.window?.performClose(nil)
+        spin(0.05)
+        XCTAssertEqual([dialog.shown, sheet.shown], [1, 0], "印刷した後も、開いたダイアログを手前に")
         // ダイアログがもう閉じていれば何もしない
         KeyWindowStub.start(dialog)
         help.show(path: "HLP000001.html")
@@ -726,6 +784,36 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         try check(false, "IDD_PROP_FORMAT", ["IDC_EDIT_DFORM": 99, "IDC_EDIT_TFORM": 99, "IDC_EDIT_MIDASHIKIGOU": 255, "IDC_EDIT_INYOUKIGOU": 31])
         try check(false, "IDD_PROP_WIN", ["IDC_WINCAPTION_ACTIVE": 255, "IDC_WINCAPTION_INACTIVE": 255])
         try check(false, "IDD_PROP_TAB", ["IDC_TABWND_CAPTION": 255])
+        // 一覧に登録する欄・ファイルツリー設定（最後に「/」を付けるマクロのフォルダーは 1 字少ない）
+        func stops(_ page: PropPage, _ limits: [String: Int]) throws {
+            for (id, limit) in limits {
+                try write(String(repeating: "x", count: limit + 1), in: id, page)
+                XCTAssertEqual(page.text(id).count, limit, id)
+                XCTAssertEqual((page.control(id) as? NSTextField)?.stringValue.count, limit, id)
+            }
+        }
+        let (macros, macro) = try common("IDD_PROP_MACRO")
+        try stops(macro, ["IDC_MACRONAME": 63, "IDC_MACROPATH": 259, "IDC_MACRODIR": 258])
+        macro.onButton?("IDC_MACRO_REG")
+        macros.ok(nil)
+        let (againMacros, againMacro) = try common("IDD_PROP_MACRO"), row = try XCTUnwrap(againMacro.list("IDC_MACROLIST")?.rows.first)
+        XCTAssertEqual([row[1].count, row[2].count], [63, 259], "全部残る")
+        XCTAssertEqual(Ini.folders.string("szMACROFOLDER"), String(repeating: "x", count: 258) + "/")
+        againMacros.cancel(nil)
+        let (names, name) = try common("IDD_PROP_FNAME")
+        try stops(name, ["IDC_EDIT_FNAME_FROM": 259, "IDC_EDIT_FNAME_TO": 259])
+        name.onButton?("IDC_BUTTON_FNAME_UPD")
+        names.ok(nil)
+        let (againNames, againName) = try common("IDD_PROP_FNAME")
+        XCTAssertEqual(againName.list("IDC_LIST_FNAME")?.rows.first?.map(\.count), [259, 259], "全部残る")
+        againNames.cancel(nil)
+        let (help, helpPage) = try type("IDD_PROP_KEYHELP"), (regex, regexPage) = try type("IDD_PROP_REGEX")
+        try stops(helpPage, ["IDC_EDIT_KEYHELP": 259])
+        try stops(regexPage, ["IDC_EDIT_REGEX": 999])
+        help.cancel(nil)
+        regex.cancel(nil)
+        let tree = try XCTUnwrap(FileTreeDialogController(typeIndex: 0, folder: workDir.path))
+        try stops(tree.page, ["IDC_EDIT_DEFINI": 259, "IDC_EDIT_PATH": 259, "IDC_EDIT_LABEL": 259, "IDC_EDIT_FILE": 259])
     }
 
     // MARK: - D79：ホイールの 2 つの組み合わせは同じにできない

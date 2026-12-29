@@ -369,7 +369,7 @@ final class TypeKeyHelpPage: CommonSettingsPageLogic {
         case idc("BUTTON_KEYHELP_LAST"): select = ListEditing.move(&dictionaries, from: index, to: dictionaries.count - 1)
         case idc("BUTTON_KEYHELP_REF"):
             if let path = TypeSettingsPages.chooseFile(page.text(idc("EDIT_KEYHELP")), ["khp"], window) {
-                page.setText(idc("EDIT_KEYHELP"), path)
+                page.setPath(idc("EDIT_KEYHELP"), path)
             }
             return
         case idc("BUTTON_KEYHELP_IMPORT"):

@@ -263,7 +263,7 @@ final class FileTreeDialogController: NSObject {
         case "IDC_BUTTON_REF1":
             // 原版 CDlgOpenFile::SelectFile（*.ini）
             if let path = TypeSettingsPages.chooseFile(page.text("IDC_EDIT_DEFINI"), ["ini"], page.view.window) {
-                page.setText("IDC_EDIT_DEFINI", path)
+                page.setPath("IDC_EDIT_DEFINI", path)
             }
         case "IDC_BUTTON_LOAD":
             let path = page.text("IDC_EDIT_DEFINI")
@@ -292,6 +292,7 @@ final class FileTreeDialogController: NSObject {
                 item.label = (path as NSString).lastPathComponent
                 return item
             }
+            guard items.allSatisfy({ page.fits("IDC_EDIT_PATH", $0.path) }) else { return }
             insert(items, id)
         case "IDC_BUTTON_REPLACE":
             replacePaths()
@@ -439,10 +440,10 @@ final class FileTreeDialogController: NSObject {
             if start.isEmpty || !start.hasPrefix("/") { start = folder }
             guard let url = GrepDialogController.chooseFolderPanel(start, page.view.window) else { return }
             FolderAccess.shared.remember(url)
-            page.setText("IDC_EDIT_PATH", url.path)
+            page.setPath("IDC_EDIT_PATH", url.path, isFolder: true)
         } else {
             guard let path = TypeSettingsPages.chooseFile("", [], page.view.window) else { return }
-            page.setText("IDC_EDIT_PATH", path.replacingOccurrences(of: "%", with: "%%"))
+            page.setPath("IDC_EDIT_PATH", path.replacingOccurrences(of: "%", with: "%%"))
         }
     }
 

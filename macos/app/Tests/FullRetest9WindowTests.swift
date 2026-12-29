@@ -282,6 +282,7 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         bringToFront(tabs[0])
         full.setFrame(normal, display: false)
         TabGroup.windowMoved(tabs[0])
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: full)
         WindowStub.fullScreen = [full]
         restore { WindowStub.reset() }
         full.setFrame(big, display: false)
@@ -413,6 +414,222 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         TabGroup.separate(tabs[0])
         XCTAssertFalse(covers(tabs[1]))
         XCTAssertEqual(tabs[1].window?.frame, normal)
+    }
+
+    // 2 回目の代码审查：フルスクリーンの大きさを、タブの「もとの大きさ」にしない
+
+    private func closeTab(_ tab: EditorWindowController) throws {
+        let document = try XCTUnwrap(tab.document as? SakuraDocument)
+        TabGroup.close(ObjectIdentifier(tab))
+        XCTAssertTrue(waitUntil(2) { document.windowControllers.isEmpty })
+        documents.removeAll { $0 === document }
+    }
+    private func checkNormal(_ tabs: [EditorWindowController], _ name: String, line: UInt = #line) {
+        for tab in tabs {
+            XCTAssertFalse(covers(tab), "\(name)：\(tab.window?.title ?? "")", line: line)
+            XCTAssertEqual(tab.window?.frame, normal, "\(name)：\(tab.window?.title ?? "")", line: line)
+        }
+    }
+    private func setTabs(_ key: String, _ value: String) {
+        Ini.common.set(key, value)
+        Self.tabSettingsChanged()
+        spin(0.02)
+    }
+
+    /// タブバーの表示・グループ化を切り替えると、グループの位置を忘れる。そのあとでフルスクリーンが終わっても、残りはもとの大きさ
+    func testSizesAfterTogglingTheTabBarOverAFullScreenTab() throws {
+        for (name, end) in [("× で閉じた", 0), ("手前にして閉じた", 1), ("フルスクリーンをやめた", 2)] {
+            let tabs = try openOverFullScreen((1 ... 4).map { "toggle\(end)\($0)" }), full = try XCTUnwrap(tabs[0].window)
+            KeyWindowStub.start(try XCTUnwrap(tabs[3].window))
+            defer { KeyWindowStub.stop() }
+            for key in ["bDispTabWnd", "bDispTabWndMultiWin"] {
+                let old = Ini.common.string(key) ?? ""
+                setTabs(key, old == "1" ? "0" : "1")
+                checkNormal(Array(tabs[1...]), "\(name)・まとめない \(key)")
+                XCTAssertEqual(visible(tabs).count, 4)
+                setTabs(key, old)
+                XCTAssertEqual(Set(visible(tabs)), Set([tabs[0], tabs[3]].map { $0.window?.title ?? "" }), "\(name)・またまとめる \(key)")
+            }
+            for tab in [tabs[1], tabs[3]] {
+                KeyWindowStub.start(try XCTUnwrap(tab.window))
+                bringToFront(tab)
+                XCTAssertEqual(tab.window?.frame, big, name)
+            }
+            if end > 0 {
+                KeyWindowStub.start(full)
+                bringToFront(tabs[0])
+            }
+            if end < 2 {
+                try closeTab(tabs[0])
+                WindowStub.reset()
+            } else {
+                WindowStub.reset()
+                full.setFrame(normal, display: false)
+                NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: full)
+            }
+            spin(0.1)
+            for tab in [tabs[3], tabs[1], tabs[2]] {	// 見えているタブから
+                KeyWindowStub.start(try XCTUnwrap(tab.window))
+                bringToFront(tab)
+            }
+            checkNormal(Array(tabs[1...]), name)
+            for c in tabs { if let d = c.document as? SakuraDocument, documents.contains(d) { close(d) } }
+        }
+    }
+
+    /// その起動で初めて設定を変えたとき：グループは一つに戻り、画面いっぱいの窓口も残らない
+    func testFirstSettingsChangeResetsTheGroups() throws {
+        useTabs()
+        TabGroup.lastGrouping = nil	// 起動した直後
+        let tabs = try openTabs(["first1", "first2"])
+        XCTAssertEqual(TabGroup.lastGrouping, true)
+        TabGroup.separate(tabs[1])
+        XCTAssertNotEqual(TabGroup.group(of: tabs[0]), TabGroup.group(of: tabs[1]))
+        setTabs("bDispTabWndMultiWin", "1")
+        XCTAssertEqual(TabGroup.group(of: tabs[0]), TabGroup.group(of: tabs[1]), "グループは一つに")
+        let more = try openOverFullScreen(["first3", "first4", "first5"])
+        TabGroup.lastGrouping = nil
+        setTabs("bDispTabWnd", "0")
+        checkNormal(Array(more[1...]), "まとめない")
+    }
+
+    /// macOS がフルスクリーンのまま復元した窓口（もとの大きさがわからない）を閉じる：ほかのタブは自分の大きさ
+    func testClosingARestoredFullScreenTab() throws {
+        useTabs()
+        let tabs = try openTabs(["restored1", "restored2", "restored3"]), full = try XCTUnwrap(tabs[0].window)
+        TabGroup.resetGroups()	// 位置をまだ覚えていない
+        for tab in tabs { tab.window?.setFrame(normal, display: false) }
+        TabGroup.frames = [:]
+        WindowStub.fullScreen = [full]
+        restore { WindowStub.reset() }
+        full.setFrame(big, display: false)
+        for tab in [tabs[1], tabs[0]] { bringToFront(tab) }
+        XCTAssertTrue(covers(tabs[1]))
+        try closeTab(tabs[0])
+        spin(0.1)
+        for tab in tabs[1...] { bringToFront(tab) }
+        checkNormal(Array(tabs[1...]), "閉じた後")
+    }
+
+    /// ウィンドウ一覧（手前は対話框）からタブを閉じる
+    func testClosingFromTheWindowListOverAFullScreenTab() throws {
+        let tabs = try openOverFullScreen((1 ... 5).map { "list\($0)" })
+        let dialog = NSPanel(contentRect: NSRect(x: 100, y: 100, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        KeyWindowStub.start(dialog)
+        defer { KeyWindowStub.stop() }
+        // フルスクリーンのタブを見ていて、しまってあるタブを閉じる：見ているタブのまま（前は、3 番目がその上に出た）
+        bringToFront(tabs[0])
+        for tab in tabs[1...] { tab.window?.orderOut(nil) }
+        WindowStub.miniaturized = [try XCTUnwrap(tabs[1].window)]
+        for i in [4, 0, 2, 1] { TabGroup.model.activate(ObjectIdentifier(tabs[i])) }
+        try closeTab(tabs[1])
+        spin(0.1)
+        XCTAssertEqual(visible(tabs), [tabs[0].window?.title ?? ""])
+        // 重ねたタブを見ていて、それを閉じる：その前に見ていたタブ（下にいつも見えているフルスクリーンのタブではなく）
+        WindowStub.miniaturized = []
+        bringToFront(tabs[4])
+        bringToFront(tabs[3])
+        try closeTab(tabs[3])
+        spin(0.1)
+        XCTAssertEqual(visible(tabs), [tabs[0], tabs[4]].map { $0.window?.title ?? "" })
+        XCTAssertEqual(tabs[4].window?.frame, big)
+        XCTAssertTrue(covers(tabs[4]))
+    }
+
+    /// フルスクリーンのタブがほかのグループへ移った：隠れているタブも、もとの大きさ（残ると「ファイル内容比較」で左右に並ばない）
+    func testHiddenTabsAfterTheFullScreenTabMovedAway() throws {
+        let tabs = try openOverFullScreen((1 ... 4).map { "away\($0)" })
+        TabGroup.separate(tabs[0])
+        checkNormal(Array(tabs[1...]), "新しいグループ")
+        XCTAssertEqual(tabs[0].window?.frame, big)
+        for tab in tabs[1...] { bringToFront(tab) }
+        checkNormal(Array(tabs[1...]), "見た後も")
+        XCTAssertEqual(visible(Array(tabs[1...])).count, 1)
+    }
+
+    /// 重ねたタブを見ている間にフルスクリーンが終わった（Mission Control の縮小図から）：見ているタブだけがもとの大きさで見える
+    func testFullScreenEndedWhileLookingAtATabOverIt() throws {
+        let tabs = try openOverFullScreen(["mission1", "mission2", "mission3"]), full = try XCTUnwrap(tabs[0].window)
+        KeyWindowStub.start(try XCTUnwrap(tabs[2].window))
+        defer { KeyWindowStub.stop() }
+        WindowStub.reset()
+        full.setFrame(normal, display: false)
+        NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: full)
+        spin(0.05)
+        XCTAssertEqual(visible(tabs), [tabs[2].window?.title ?? ""])
+        checkNormal(tabs, "終わった後")
+    }
+
+    /// 下のフルスクリーンの窓口を閉じると、macOS は重ねていた窓口をフルスクリーンにする。それをやめたら、もとの大きさ
+    /// （macOS は、重ねていたときの画面いっぱいの大きさに戻す）
+    func testTabThatMacOSMadeFullScreen() throws {
+        for known in [true, false] {
+            let name = known ? "グループの位置を覚えている" : "忘れた", tabs = try openOverFullScreen((1 ... 3).map { "taken\(known)\($0)" })
+            let full = try XCTUnwrap(tabs[0].window), next = try XCTUnwrap(tabs[2].window)
+            KeyWindowStub.start(next)
+            defer { KeyWindowStub.stop() }
+            if !known {
+                setTabs("bDispTabWnd", "0")
+                setTabs("bDispTabWnd", "1")
+                bringToFront(tabs[2])
+                XCTAssertEqual(next.frame, big)
+            }
+            WindowStub.fullScreen = [full, next]
+            try closeTab(tabs[0])
+            spin(0.1)
+            XCTAssertEqual(next.frame, big, name)
+            XCTAssertEqual(visible(tabs), [next.title], name)
+            WindowStub.reset()
+            NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: next)
+            spin(0.05)
+            checkNormal([tabs[2]], name)
+            KeyWindowStub.start(try XCTUnwrap(tabs[1].window))
+            bringToFront(tabs[1])
+            checkNormal(Array(tabs[1...]), name)
+            for c in tabs { if let d = c.document as? SakuraDocument, documents.contains(d) { close(d) } }
+        }
+    }
+
+    /// まとめるのをやめる・タブバーを消す：使っていた窓口が手前のまま、隠れていたタブはその後ろに（前は、打った字が見えない窓口に入った）
+    func testHiddenTabsComeOutBehindTheFrontWindow() throws {
+        useTabs()
+        let tabs = try openTabs(["behind1", "behind2", "behind3", "behind4"])
+        bringToFront(tabs[1])
+        setTabs("bDispTabWnd", "0")
+        XCTAssertEqual(visible(tabs).count, 4)
+        XCTAssertEqual(NSApp.orderedWindows.compactMap { window in tabs.firstIndex { $0.window === window } }, [1, 3, 2, 0], "見ていたタブ、あとは最近見た順")
+    }
+
+    /// フルスクリーンの操作スペースにいる間に、隠れていたタブを後ろに出す：macOS がフルスクリーンにしてそちらへ移らないように、
+    /// 出す間だけ印（.fullScreenNone）を付ける。印は残さない（実際の画面では Retest9FixUITests）
+    func testTabsShownBehindAFullScreenTabStayOnTheDesktop() throws {
+        let tabs = try openOverFullScreen((1 ... 4).map { "desktop\($0)" }), before = tabs.map { $0.window?.collectionBehavior }
+        func marked() -> [Int] { tabs.indices.filter { tabs[$0].window?.collectionBehavior.contains(.fullScreenNone) == true } }
+        KeyWindowStub.start(try XCTUnwrap(tabs[3].window))
+        defer { KeyWindowStub.stop() }
+        XCTAssertEqual(marked(), [])
+        setTabs("bDispTabWnd", "0")
+        XCTAssertEqual(marked(), [1, 2], "タブバーを消す：隠れていたタブだけ")
+        spin(0.6)
+        XCTAssertEqual(tabs.map { $0.window?.collectionBehavior }, before, "印は残さない")
+        setTabs("bDispTabWnd", "1")
+        XCTAssertEqual(marked(), [], "またまとめる")
+        // フルスクリーンのタブを新しいグループに：残ったグループの次のタブが後ろに出る
+        KeyWindowStub.start(try XCTUnwrap(tabs[0].window))
+        bringToFront(tabs[0])
+        TabGroup.separate(tabs[0])
+        XCTAssertEqual(marked().count, 1)
+        // すぐ後で今の操作スペースへ移す（保存の確認など）：印は外して、元に戻すときにも付けない
+        let shown = try XCTUnwrap(marked().first.flatMap { tabs[$0].window })
+        shown.moveToActiveSpaceWhenShown()
+        XCTAssertEqual(marked(), [])
+        XCTAssertTrue(shown.collectionBehavior.contains(.moveToActiveSpace))
+        spin(0.7)
+        XCTAssertEqual(tabs.map { $0.window?.collectionBehavior }, before, "どちらの印も残さない")
+        // フルスクリーンのタブがなければ、印は付けない
+        WindowStub.reset()
+        shown.stayOutOfFullScreenWhenShown()
+        XCTAssertEqual(marked(), [])
     }
 
     // MARK: - D94：ほかのペインのスクロールバー・ルーラーを押したら、そのペインに切り替わる

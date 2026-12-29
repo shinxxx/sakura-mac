@@ -98,13 +98,14 @@ final class KeywordSettingsPage: CommonSettingsPageLogic {
 
     func getData(_ page: PropPage, _ values: CommonSettingsValues) {
         guard let editor else { return }
-        values.removedKeywordSets = removedSets
         // このページで何も変えていなければ書かない（開いている間に、ほかの設定の窓口で足した組を消さない）。
         // 見る組を選んだだけなら、その番号だけ。変えてから元に戻したときは、前のページ替えで入れた分も取り消す
         let now = editor.iniValues, changed = Set(now.keys.filter { now[$0] != originalKeywords[$0] })
         let keys = changed.isSubset(of: ["nCurrentKeyWordSetIdx"]) ? changed : Set(now.keys)
         for key in storedKeys.subtracting(keys) { values.revert(key, section: "KeyWords") }
         storedKeys = keys
+        // 書かなければ、消したセットは残っている（ほかの設定の窓口が足した、同じ番号のセットのこともある）：開いているタイプ別設定の番号は変えない
+        values.removedKeywordSets = keys.count == now.count ? removedSets : []
         for key in keys.sorted() {
             if let value = now[key], values.string(key, section: "KeyWords") != value { values.set(value, key, section: "KeyWords") }
         }

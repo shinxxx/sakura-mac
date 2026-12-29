@@ -141,6 +141,9 @@ extension EditorWindowController {
                 TabGroup.windowMoved(self)	// 第 61 步：グループごとの位置（TabGroups.swift）
             })
         }
+        barObservers.append(center.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: window, queue: .main) { [weak self] _ in
+            (self?.window as? EditorWindow)?.willEnterFullScreen()
+        })
         barObservers.append(center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
             if let self { TabGroup.fullScreenEnded(self) }
         })

@@ -39,11 +39,20 @@ extension NSWindow {
 
     /// この後で手前に出すと、今の操作スペースへ移る
     func moveToActiveSpaceWhenShown() {
+        collectionBehavior.remove(.fullScreenNone)	// stayOutOfFullScreenWhenShown のすぐ後なら、もう要らない（元に戻すときに残さない）
         guard !collectionBehavior.contains(.moveToActiveSpace) else { return }
         let old = collectionBehavior
         collectionBehavior.remove(.canJoinAllSpaces)
         collectionBehavior.insert(.moveToActiveSpace)
         restoreCollectionBehavior(old, deadline: Date().addingTimeInterval(2))
+    }
+
+    /// この後で後ろに出す：フルスクリーンの操作スペースにいるとき普通に出すと、macOS はその窓口もフルスクリーンにして、
+    /// 見ていた窓口からそちらの操作スペースへ移ってしまう。フルスクリーンにしないで、デスクトップのほうに出す
+    func stayOutOfFullScreenWhenShown() {
+        guard NSApp.windows.contains(where: { $0.isFullScreen && $0.isOnActiveSpace }) else { return }
+        collectionBehavior.insert(.fullScreenNone)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in _ = self?.collectionBehavior.remove(.fullScreenNone) }
     }
 
     private func restoreCollectionBehavior(_ old: NSWindow.CollectionBehavior, deadline: Date) {

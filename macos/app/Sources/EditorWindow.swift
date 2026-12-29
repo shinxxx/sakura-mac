@@ -59,17 +59,25 @@ final class EditorWindow: NSWindow {
     }
 
     /// 同じグループのフルスクリーンのタブの上に、ぴったり重ねて出している（TabGroup.cover）。
-    /// 下のフルスクリーンの窓口を閉じると、macOS は重ねていた窓口をフルスクリーンにする：そのときはもう重ねたものではない
+    /// 下のフルスクリーンの窓口を閉じると、macOS は重ねていた窓口をフルスクリーンにする：その間は false。
+    /// それをやめても macOS は画面いっぱいのままにするので、また true になって、もとの大きさに戻す（TabGroup.fullScreenEnded）
     var coversFullScreen: Bool {
         get { isCovering && !isFullScreen }
         set {
-            if newValue, !isCovering { frameBeforeCovering = frame }
+            if newValue, !isCovering { frameBeforeFilling = frame }
             isCovering = newValue
         }
     }
     private var isCovering = false
-    /// 重ねる前の大きさ・位置（グループの位置を覚えていないときに戻す）
-    private(set) var frameBeforeCovering = NSRect.zero
+    /// 画面いっぱい（フルスクリーン・重ねる）になる前の大きさ・位置
+    private var frameBeforeFilling: NSRect?
+    /// もとの（ふつうの窓口のときの）大きさ・位置。画面いっぱいの間は、その前のもの（macOS がフルスクリーンのまま復元した窓口ではわからない：nil）
+    var normalFrame: NSRect? { isCovering || isFullScreen ? frameBeforeFilling : frame }
+
+    /// フルスクリーンになるところ（NSWindow.willEnterFullScreenNotification）
+    func willEnterFullScreen() {
+        if !isCovering { frameBeforeFilling = frame }
+    }
 
     private func largeViews(_ view: NSView) -> [NSView] {
         // macOS 14 から visibleRect は視図の外も含む（clipsToBounds が false のとき）
@@ -141,8 +149,10 @@ final class EditorWindow: NSWindow {
     /// 「常に手前に表示」（段 .floating）の窓口を、macOS はフルスクリーンにしない・フルスクリーンから出さない（⌃⌘F が効かない）。
     /// 切り替える間だけ普通の段にして、終わったら戻す
     override func toggleFullScreen(_ sender: Any?) {
-        if coversFullScreen, TabGroup.leaveFullScreen(showing: self) { return }
-        coversFullScreen = false
+        if coversFullScreen {
+            if TabGroup.leaveFullScreen(showing: self) { return }
+            if let controller = windowController as? EditorWindowController { TabGroup.uncover(controller) }	// 下のフルスクリーンがもうない：もとの大きさから
+        }
         guard level == .floating else { return super.toggleFullScreen(sender) }
         level = .normal
         let center = NotificationCenter.default
