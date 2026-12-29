@@ -1,7 +1,7 @@
 #!/bin/bash
 # 対照のマクロを Mac 版で、画面に何も出さずに動かす（マウスもキーボードも使わない）。先にテストの束を作っておく：macos/tools/full-retest/probes/bundle.sh make debug
 #   run_mac.sh <マクロのフォルダー> <マクロの名前の頭> <出力フォルダー> [同時に動かす数（ふつうは 4）]
-# 結果は <出力フォルダー>/macros/<マクロの名前>/。環境変数 PROBE_WORK：テストの束のあるフォルダー（直す前の版と比べるときに、その版の束のフォルダーを書く）
+# 結果は <出力フォルダー>/macros/<マクロの名前>/。環境変数 PROBE_WORK：テストの束のあるフォルダー（直す前の版と比べるときに、その版の束のフォルダーを書く）、COMPARE_ID：2 つの版を同時に動かすときの区別（base・after など）
 set -uo pipefail
 [ $# -ge 3 ] || { sed -n '2,4p' "$0"; exit 1; }
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"; W="${PROBE_WORK:-$ROOT/macos/app/build/probes}"
@@ -10,7 +10,7 @@ T="$(mktemp -d "$W/compare-XXXXXX")" || exit 1
 P="Build/Products/Debug"; pids=()
 i=0; for f in "$IN/$PREFIX"*.js; do mkdir -p "$T/$((i % N))"; cp "$f" "$T/$((i % N))/"; i=$((i + 1)); done
 for p in $(seq 0 $((N - 1))); do
-    H="$T/host$p"; id="com.hanagumo.texteditor.autotest.compare$p"	# 番号（Bundle ID）が同じだと、フォントの設定を変え合ってしまう
+    H="$T/host$p"; id="com.hanagumo.texteditor.autotest.compare${COMPARE_ID:-}$p"	# 番号（Bundle ID）が同じだと、フォントの設定を変え合ってしまう
     mkdir -p "$H/bundle-debug/Build/Products" "$T/$p"; cp -Rc "$W/bundle-debug.app" "$H/"; cp -Rc "$W/bundle-debug/$P" "$H/bundle-debug/Build/Products/"
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $id" "$H/bundle-debug.app/Contents/Info.plist"; codesign -f -s - "$H/bundle-debug.app" 2> /dev/null
     cp "$T/$p/"*.js "$H/bundle-debug/$P/SakuraMacTests.xctest/Contents/Resources/MacroSamples/" 2> /dev/null

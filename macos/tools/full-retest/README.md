@@ -75,6 +75,33 @@ mkdir -p /tmp/s8ro && echo readme > /tmp/s8ro/readme.txt && hdiutil create -ov -
 ## 不占用鼠标键盘的检查（`probes/`）
 
 第 8 次加的。随机操作、奇怪的输入、内存和线程的检查、控件能不能点到、Tab 键的顺序等，界面测试跑着的时候也能跑。用法和一览见 `probes/README.md`。
+## 改之前和改之后的比较（`compare/`）
+
+第 9 次加的。一次改了很多地方以后，找「有没有新带来的问题」：让改之前和改之后的 App 做**同样的**随机操作，每一步都记下字、光标和选择的位置、窗口的画面、没画好的点数，再逐步比较。不一样的地方，必须能用这次改的内容说明。不占屏幕・鼠标・键盘。
+
+```bash
+macos/tools/full-retest/compare/compare.sh make origin/macos       # 两份都编译（改之前＝origin/macos，改之后＝现在的工作文件夹）
+macos/tools/full-retest/compare/compare.sh run events 1 50 3       # 编辑操作：种子 1〜、1000001〜、2000001〜 各 50 秒
+SHOT=1 macos/tools/full-retest/compare/compare.sh run events 1 50 1 && macos/tools/full-retest/compare/compare.sh pair events 12-7	# 看种子 12 第 7 步的画面
+macos/tools/full-retest/compare/compare.sh dialogs                 # 设定页・对话框・窗口的图（日・英・中）
+```
+
+| 测试 | 内容 |
+|---|---|
+| events | 键盘・鼠标・滚轮・捏合・输入法・命令・改设定。除了和改之前比，还比「只重画变了的地方」和「全部重画」（「残り」栏：没画好的点数，应该一直是 0） |
+| macros | 随机的宏（各种参数） |
+| tabs | 打开・关闭・移动标签，标签合在一起・分开 |
+| settings | 设定画面的每一页随机改，看画面和存下的 sakura.ini |
+| panels | 检索・置换・跳转、アウトライン（停靠）、入力補完、工具栏的检索框 |
+| files | 各种编码・坏掉的字节：打开 → 换编码・BOM・换行保存 → 重新打开 |
+| prints | 随机的文书和印刷设定：每页的字・位置・图、预览 |
+| analyses | アウトライン解析（全部种类）、DIFF、Grep |
+| menus | 主菜单・右键菜单・自定义菜单（3 种语言）：标题・按键・能不能用・打勾 |
+
+- 先用 `WHO="base base" compare.sh run …` 看测试本身有没有误差（应该 0 处不同）。不是 0 时，多半是时刻、临时文件夹的名字、还没停下来的动画。
+- 已经知道的差别太多、挡住别的差别时：把工作文件夹复制一份，在那里把已知的改法一个一个改回去再比（第 9 次就是这样，剩下的差别才看得清）。
+- 加新的测试时，只能用改之前也有的函数（同一份 `CompareTests.swift` 要在两边都能编译）。
+
 和 Windows 原版的随机对照在 `macos/tools/compare-random`・`compare-more`・`compare-mouse`・`compare-color`・`compare-files`・`compare-work`（各有 README）。
 
 ## 只在 GitHub 的一次性 Mac 上跑的（`ci-only/`）
