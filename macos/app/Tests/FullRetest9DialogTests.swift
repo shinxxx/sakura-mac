@@ -158,7 +158,16 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         check(try common("IDD_PROP_EDIT").page, "IDC_BUTTON_FILEOPENDIR", "IDC_EDIT_FILEOPENDIR")
         check(try common("IDD_PROP_HELPER").page, "IDC_BUTTON_OPENMDICT", "IDC_EDIT_MIGEMO_DICT")
         check(try type("IDD_PROP_KEYHELP").page, "IDC_BUTTON_KEYHELP_REF", "IDC_EDIT_KEYHELP")
-        check(try common("IDD_PROP_MACRO").page, "IDC_MACRODIRREF", "IDC_MACRODIR", folder: true)
+        let macro = try common("IDD_PROP_MACRO").page
+        check(macro, "IDC_MACRODIRREF", "IDC_MACRODIR", folder: true)
+        for (count, fits) in [(258, true), (259, false)] {	// 最後の「/」も入れて 259 字まで（原版 szDir[_MAX_PATH]）
+            messages = []
+            macro.setText("IDC_MACRODIR", "/old")
+            path = "/" + String(repeating: "m", count: count - 1)
+            macro.onButton?("IDC_MACRODIRREF")
+            XCTAssertEqual(macro.text("IDC_MACRODIR"), fits ? path : "/old", "\(count) 字（最後の「/」は、258 字まで読む欄の外。設定に書くときに付く）")
+            XCTAssertEqual(messages.count, fits ? 0 : 1, "\(count) 字")
+        }
         // ファイルツリー設定
         let tree = try XCTUnwrap(FileTreeDialogController(typeIndex: 0, folder: workDir.path)), page = tree.page
         let savedPanels = (GrepDialogController.chooseFolderPanel, FileTreeDialogController.chooseFiles)

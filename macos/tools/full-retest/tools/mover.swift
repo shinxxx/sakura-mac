@@ -5,6 +5,7 @@
 //   请求：<数据文件夹>/mover/request（第 1 行编号，第 2 行做什么，第 3 行、第 4 行是路径或文字）
 //   回答：<数据文件夹>/mover/reply-<编号>
 //   run-full-retest.sh 会启动它，结束时关掉。只动「允许动的文件夹」里面的文件。
+//   launch 是例外：在后台启动测试用的 App（testU108。和重新登录时一样，不跑到前面。沙盒里的测试程序不能给别的 App 启动参数）。
 import Foundation
 
 guard CommandLine.arguments.count == 3 else { print("用法: mover <数据文件夹> <允许动的文件夹>"); exit(2) }
@@ -37,7 +38,18 @@ func stat8(_ folder: String) -> String {
     }.joined(separator: "；")
 }
 
+/// 在后台启动测试用的 App（编号和正式版不同的）。参数用 Tab 隔开
+func launch(_ app: String, _ arguments: String) -> String {
+    guard Bundle(path: app)?.bundleIdentifier?.hasPrefix("com.hanagumo.texteditor.") == true else { return "不允许启动：\(app)" }
+    let open = Process(); open.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    open.arguments = ["-g", "-a", app, "--args"] + arguments.components(separatedBy: "\t")
+    do { try open.run() } catch { return error.localizedDescription }
+    open.waitUntilExit()
+    return open.terminationStatus == 0 ? "OK" : "open \(open.terminationStatus)"
+}
+
 func act(_ what: String, _ a: String, _ b: String) -> String {
+    if what == "launch" { return launch(a, b) }
     guard plain(a).hasPrefix(allowed) else { return "不允许动：\(a)" }
     let u = URL(fileURLWithPath: a), c = NSFileCoordinator(filePresenter: nil); var error: NSError?, result = "没有做"
     func done(_ body: () throws -> Void) { do { try body(); result = "OK" } catch { result = error.localizedDescription } }

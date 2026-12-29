@@ -908,12 +908,36 @@ extension R6UITests {
                 rec("\(name)：クリックしないで打つ", "手前の窓口に 1 字入る", typed.count == old.count + 1 ? "入った" : "\(old.count) 字 → \(typed.count) 字、窓口 \(look())", typed.count == old.count + 1, shot: true)
                 key("s", .command); sleep(1); let title = window.title, saved = files.map { ((try? String(contentsOf: $0, encoding: .utf8)) ?? "").contains("Z") }
                 rec("\(name)：⌘S", "ファイルに入る", "ファイル \(saved)、題名「\(title)」、出た窓口 \(app.dialogs.count + app.sheets.count)", saved.contains(true) && app.sheets.count == 0, shot: true); esc()
-                for f in files { try? Data((1...60).map { "\(f.lastPathComponent.prefix(6).suffix(1)) \($0)\n" }.joined().utf8).write(to: f) }
                 // ⌘N・⌘W がふつうに使えるか
                 let n = editorWindows9().count, m = tabCount(); key("n", .command); sleep(2); let plus = editorWindows9().count, plusTabs = tabCount(); key("w", .command); sleep(2)
                 rec("\(name)：⌘N → ⌘W", "1 つ増えて、元に戻る", "窓口 \(n) → \(plus)（タブ \(plusTabs)）→ \(editorWindows9().count)（タブ \(tabCount())）", tabs ? plusTabs == m + 1 && tabCount() == m : plus == n + 1 && editorWindows9().count == n, shot: true)
                 app.terminate()
+                // 次の場面のためにファイルを元に戻す（App が終わってから：開いている間に書き換えると「外部で変更されています」の確認が出て、⌘N が効かない）
+                for f in files { try? Data((1...60).map { "\(f.lastPathComponent.prefix(6).suffix(1)) \($0)\n" }.joined().utf8).write(to: f) }
             }
+        }
+        // 再ログインのとき：macOS が App を後ろで起動する。窓口は動かしておく（初めの位置のままだと、位置を忘れてもわからない）
+        for tabs in [false, true] {
+            fresh(); let name = "\(tabs ? "タブ" : "窓")・後ろで起動", extra = tabs ? ["-SakuraUITestingSettings", Self.tabs8 + ";KeyBind/KeyBind[018]#1=31340"] : []	// F8＝次のウィンドウ
+            start(extra); for f in files { _ = openViaPanel(f); usleep(500_000) }
+            let bar = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 14))
+            bar.press(forDuration: 0.2, thenDragTo: bar.withOffset(CGVector(dx: 170, dy: -60))); sleep(1)
+            let before = look(), tabsBefore = tabCount(), front = window.title; _ = shot("u108-\(name)-1-前")
+            rec("\(name)：窓口を動かした", "ほかと違う位置", "\(before)", before.contains { $0.contains("170,") })
+            guard let path = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { !$0.isTerminated })?.bundleURL?.path else { rec("\(name)：測試版の場所", "分かる", "分からない", false); continue }
+            guard end("⌘Q") else { rec("\(name)：終わる", "終わる", "10 秒たっても終わらない", false, shot: true); app.terminate(); continue }
+            let reply = mover8("launch", path, app.launchArguments.joined(separator: "\t"))
+            guard reply == "OK", waitFor(timeout: 15, { NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { !$0.isTerminated && $0.isFinishedLaunching } }) else { rec("\(name)：起動", "起動する", reply, nil); continue }
+            sleep(5)
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: id).first { !$0.isTerminated }, pid = running.map { Int($0.processIdentifier) }, active = running?.isActive == true
+            let boxes = ((CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).filter { ($0[kCGWindowOwnerPID as String] as? Int) == pid && (($0[kCGWindowLayer as String] as? Int) ?? 99) < 20 }
+                .compactMap { ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }.filter { $0.width > 200 && $0.height > 100 }.map { "〔\(box9($0))〕" }.sorted()
+            rec("\(name)：画面に出ている窓口", "前と同じ所：\(before)", "\(boxes)（App は\(active ? "手前" : "後ろ")）", boxes == before.map { "〔" + $0.components(separatedBy: "〔").last! }.sorted())
+            app.activate(); sleep(2); let after = look()
+            rec("\(name)：窓口", "前と同じ \(before)（タブ \(tabsBefore)）", "\(after)（タブ \(tabCount())）、手前「\(window.title)」、ほかの窓口 \(others())", after == before && tabCount() == tabsBefore && window.title == front, shot: true)
+            var places: [String] = []; for _ in 0..<(tabs ? 3 : 0) { key(XCUIKeyboardKey.F8.rawValue); sleep(1); places += look() }
+            if tabs { rec("\(name)：タブを替える", "3 つとも同じ所", "\(places)", places.count == 3 && Set(places.map { $0.components(separatedBy: "〔").last! }) == Set(before.map { $0.components(separatedBy: "〔").last! })) }
+            app.terminate()
         }
         // 復元と同時にファイルを開く（保存された窓口があるときに、そのファイルをもう 1 度開く）
         fresh(); start([]); for f in files { _ = openViaPanel(f); usleep(500_000) }

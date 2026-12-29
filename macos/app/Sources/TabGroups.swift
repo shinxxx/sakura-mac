@@ -200,6 +200,7 @@ enum TabGroup {
 
     /// 開いている窓口と合わせる（閉じたものを除き、まだないものを最後に足す）
     static func sync() {
+        if lastGrouping == nil { lastGrouping = isGrouping }	// 最初の設定の変更でも、変わったかどうかがわかるように（settingsChanged）
         let all = EditorWindowController.allControllers
         model.retain(Set(all.map { ObjectIdentifier($0) }))
         // 窓口ごとに model を端から探すと窓口の数の二乗になる（この関数はタブを並べ直すたびに何度も呼ばれる）
@@ -283,6 +284,12 @@ enum TabGroup {
         return (windows.filter(\.isVisible) + windows).lazy.compactMap(\.normalFrame).first
     }
 
+    /// グループの位置をまだ覚えていなければ、この窓口の位置にする
+    static func rememberFrame(of controller: EditorWindowController) {
+        guard isGrouping, let group = group(of: controller), frames[group] == nil else { return }
+        frames[group] = (controller.window as? EditorWindow)?.normalFrame
+    }
+
     /// タブを押した：その窓口へ（まとめるときはそのグループの位置で見せる）
     static func activate(_ id: ObjectIdentifier) {
         guard let controller = controller(id), let window = controller.window else { return }
@@ -331,7 +338,6 @@ enum TabGroup {
     /// 最後の窓口しか windowBecameKey が来ないので、ここで並べておく（閉じると、一つ前に開いたファイルに戻る）
     static func windowCreated(_ controller: EditorWindowController) {
         sync()
-        if lastGrouping == nil { lastGrouping = isGrouping }	// 最初の設定の変更でも、変わったかどうかがわかるように（settingsChanged）
         model.activate(ObjectIdentifier(controller))
     }
 
@@ -345,15 +351,14 @@ enum TabGroup {
     }
 
     /// まとめて隠れているタブのファイル（タブの順）。macOS の窓口の復元は見えている窓口しか覚えないので、App の状態として一緒に残す（HiddenTabs）
-    static var hiddenFilePaths: [String] {
-        guard isGrouping else { return [] }
-        return controllers(model.allByTabOrder).filter { $0.window.map { !$0.isVisible && !$0.isMiniaturized } ?? false }
-            .compactMap { ($0.document as? NSDocument)?.fileURL?.path }
-    }
+    static var hiddenFilePaths: [String] { isGrouping ? hiddenFiles(controllers(model.allByTabOrder)) : [] }
 
     /// 見えているタブより左にある、隠れているファイルの数（戻したあとで同じ順に並べる）
-    static var hiddenFilesBeforeFront: Int {
-        controllers(model.allByTabOrder).prefix { $0.window?.isVisible != true }.filter { ($0.document as? NSDocument)?.fileURL != nil }.count
+    static var hiddenFilesBeforeFront: Int { hiddenFiles(controllers(model.allByTabOrder).prefix { $0.window?.isVisible != true }).count }
+
+    /// Dock にしまった窓口は macOS が戻すので入れない
+    private static func hiddenFiles(_ controllers: some Sequence<EditorWindowController>) -> [String] {
+        controllers.filter { $0.window.map { !$0.isVisible && !$0.isMiniaturized } ?? false }.compactMap { ($0.document as? NSDocument)?.fileURL?.path }
     }
 
     /// 窓口が手前に来た：いちばん手前に。まとめるときは同じグループのほかを隠す（原版 ShowHideWindow）
@@ -561,8 +566,9 @@ enum TabGroup {
             all.forEach(uncover)
             frames = [:]
             // 使っている窓口は手前のまま、隠れていたタブはその後ろに（最近見た順）。前に出すと、打った字が見えない窓口に入る。
-            let hidden = controllers(model.allByRecent).compactMap(\.window).filter { !$0.isVisible && !$0.isMiniaturized }
-            let front = NSApp.orderedWindows.first { $0 is EditorWindow && $0.isVisible }
+            // 基準は最近使った窓口。いちばん手前の窓口だと、ほかのグループの「常に手前に表示」の窓口のことがあり、その後ろのどこに入るかは macOS 次第
+            let windows = controllers(model.allByRecent).compactMap(\.window)
+            let hidden = windows.filter { !$0.isVisible && !$0.isMiniaturized }, front = windows.first(where: \.isVisible)
             for window in hidden.reversed() {
                 window.stayOutOfFullScreenWhenShown()
                 if let front { window.order(.below, relativeTo: front.windowNumber) } else { window.orderFront(nil) }
@@ -800,6 +806,7 @@ enum HiddenTabs {
         let before = Set(paths.prefix(max(0, coder.decodeInteger(forKey: beforeKey))))
         DispatchQueue.main.async {
             let front = NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first
+            if let front { TabGroup.rememberFrame(of: front) }	// 後ろにいて windowBecameKey が来ていないと、見ていた窓口が今開いたタブの所へ動く
             controller.reopenHiddenTabs(paths) { opened in
                 guard let front else { return }
                 for path in opened where before.contains(path) { TabGroup.model.moveTab(ObjectIdentifier(front), by: 1) }

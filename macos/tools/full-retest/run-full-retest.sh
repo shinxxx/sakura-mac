@@ -239,7 +239,7 @@ if [ "$RUN" = 1 ]; then
         say "START $t"
         # 「クラス/テスト」も指定できる（@2 等で繰り返し）。SakuraMacTests/クラス は unit/ の測定（App 单元测试）
         case "$t" in SakuraMacTests/*) id="${t%@*}" ;; */*) id="SakuraMacUITests/${t%@*}" ;; *) id="SakuraMacUITests/R6UITests/${t%@*}" ;; esac
-        case "$t" in testN2b*) unmark_loop & UNMARK=$! ;; testU64*|testU65*|testU74*) start_mover ;; esac
+        case "$t" in testN2b*) unmark_loop & UNMARK=$! ;; testU64*|testU65*|testU74*|testU108*) start_mover ;; esac
         run_child "${X[@]}" test-without-building -only-testing:"$id" \
             -resultBundlePath "$OUT/xc/${t//\//.}-$(date +%H%M%S).xcresult" > "$OUT/logs/${t//\//.}.log" 2>&1
         rc=$?

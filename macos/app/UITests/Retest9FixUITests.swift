@@ -166,9 +166,7 @@ final class Retest9FixUITests: XCTestCase {
             check("ツールバーの表示を切り替えた", types: letter)
         }
         let shown = try XCTUnwrap(windows.first).number
-        // 重ねたタブの窓口にはタイトルバーがあるので、タブバーは下のフルスクリーンのタブのものより下にある
-        let first = try XCTUnwrap(app.descendants(matching: .any).matching(identifier: "tabBar.tab.0").allElementsBoundByIndex.filter { $0.frame.minX < 100 && $0.frame.minY < 200 }.max { $0.frame.minY < $1.frame.minY })
-        first.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -10, dy: 0)).click()
+        try closeTab(0)
         sleep(3)
         XCTAssertEqual(windows.map(\.number), [shown], "見ていたタブだけが見える：\(windows)")
         typing("d", goesTo: "two", "閉じた後")
@@ -177,6 +175,34 @@ final class Retest9FixUITests: XCTestCase {
         nextTab()
         XCTAssertEqual(windows.map(\.box.size), normal.map(\.box.size), "次のタブも")
         typing("e", goesTo: "three", "次のタブ")
+    }
+
+    /// 重ねたタブを見ているときに、タブの × で閉じる。重ねたタブの窓口にはタイトルバーがあるので、タブバーは下のフルスクリーンのタブのものより下にある
+    private func closeTab(_ index: Int) throws {
+        let tab = try XCTUnwrap(app.descendants(matching: .any).matching(identifier: "tabBar.tab.\(index)").allElementsBoundByIndex.filter { $0.frame.minX < 600 && $0.frame.minY < 200 }.max { $0.frame.minY < $1.frame.minY })
+        tab.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -10, dy: 0)).click()
+    }
+
+    /// 下のフルスクリーンのタブを閉じて、すぐ（macOS が操作スペースを替えている途中でも）フルスクリーンをやめる：見ていたタブはもとの大きさ
+    func testLeavingFullScreenRightAfterClosingTheTabBelow() throws {
+        launch(Self.tabs + ";Common/bDispTabClose=1")
+        let normal = windows, waits: [UInt32] = [0, 500_000, 1_000_000, 2_000_000]
+        openTabs(["two", "three"])
+        for (time, wait) in waits.enumerated() {
+            if time > 0 { app.typeKey("n", modifierFlags: .command) } else { nextTab() }	// 空のタブ（1 回目は 1 番目、あとは最後）
+            sleep(1)
+            toggleFullScreen(true)
+            nextTab()
+            check("\(time) 回目：重ねた", types: "\(time)")
+            try closeTab(time > 0 ? 2 : 0)
+            usleep(wait)
+            app.typeKey("f", modifierFlags: [.command, .control])
+            sleep(5)
+            if isFull { toggleFullScreen(false) }	// 切り替えの途中で、macOS が聞かなかったとき
+            XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "\(time) 回目：もとの大きさ：\(normal) → \(windows)")
+            nextTab()
+            XCTAssertEqual(windows.map(\.box.size), normal.map(\.box.size), "\(time) 回目：もう一つのタブ")
+        }
     }
 
     /// ほかのタブも見てから、フルスクリーンのタブに戻って閉じる：残りのタブはもとの大きさ
@@ -232,6 +258,28 @@ final class Retest9FixUITests: XCTestCase {
         typing("d", goesTo: "three", "フルスクリーンでまた表示した後")
         nextTab()
         closeFullScreenTab(normal)
+    }
+
+    /// ほかのグループが「常に手前に表示」のときに、タブの表示をやめる：隠れていたタブは、打っていた窓口の後ろに
+    func testHidingTheTabBarWithATopMostGroup() throws {
+        // ⌘⌥⇧ と F6＝常に手前に表示、F7＝次のグループ、F9＝タブの表示、F10＝新規グループ
+        let all: XCUIElement.KeyModifierFlags = [.command, .option, .shift]
+        launch(Self.tabs + ";KeyBind/KeyBind[016]#8=31334;KeyBind/KeyBind[017]#8=31381;KeyBind/KeyBind[019]#8=31103;KeyBind/KeyBind[020]#8=31385")
+        openTabs(["two", "three"])
+        app.typeKey(.F10, modifierFlags: all)
+        XCTAssertTrue(waitFor { self.windows.count == 2 }, "\(windows)")
+        app.typeKey(.F6, modifierFlags: all)
+        XCTAssertTrue(waitFor { self.windows.first.map { $0.layer > 0 } == true }, "\(windows)")
+        app.typeKey(.F7, modifierFlags: all)
+        sleep(1)
+        typing("a", goesTo: "two", "前のグループへ")
+        let front = try XCTUnwrap(windows.first { $0.layer == 0 }).number
+        app.typeKey(.F9, modifierFlags: all)
+        XCTAssertTrue(waitFor { self.windows.count == 3 }, "\(windows)")
+        sleep(1)
+        XCTAssertEqual(windows.map { $0.layer > 0 }, [true, false, false], "\(windows)")
+        XCTAssertEqual(windows.first { $0.layer == 0 }?.number, front, "打っていた窓口が、ふつうの窓口の中で手前：\(windows)")
+        typing("b", goesTo: "two", "タブの表示をやめた後")
     }
 
     /// フルスクリーンのタブそのものを見ているときに、タブの表示をやめる・また表示する

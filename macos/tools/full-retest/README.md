@@ -144,7 +144,7 @@ macos/tools/full-retest/compare/compare.sh dialogs                 # 设定页�
   - `flags.tsv`、`masked/`：遮好用户名的截图（见下）
 - `data/`：原始截图和逐项记录的副本（含用户名，不上传）。跑测试时写在测试程序的容器里：`~/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6/`（新开始时上次的移到旁边的 `r6.prev-<时间>`，不删）。**平时的界面测试（`run-tests.sh`）会把容器里的 `SakuraMacUITest/` 整个删掉**，所以跑完一定以 `data/` 为准，全面重测进行中也不要同时跑 `run-tests.sh`。
 - `tools/outside-files.py`：沙盒测试（testU59・testU60）用的文件。放在 App 的容器外面（测试程序自己写不了那里），`run-full-retest.sh` 每次先做好，结束时和沙盒副本一起删掉
-- `tools/mover.swift`：testU64・testU65・testU74 用的小程序，在沙盒外面给打开着的文件改名・移动・替换・删除（像 Finder 那样）。界面测试的运行程序自己也在沙盒里，它改名时 App 收不到通知，所以要请这个程序来做。只动测试用的文件夹，`run-full-retest.sh` 会自动编译、启动和结束它
+- `tools/mover.swift`：testU64・testU65・testU74 用的小程序，在沙盒外面给打开着的文件改名・移动・替换・删除（像 Finder 那样）；testU108 用它在后台启动测试版（像重新登录那样）。界面测试的运行程序自己也在沙盒里，它改名时 App 收不到通知，所以要请这个程序来做。只动测试用的文件夹，`run-full-retest.sh` 会自动编译、启动和结束它
 - 整理用的脚本（`tools/`）：`behmap.py`（菜单逐项行为对照）、`build_inventory.py`（清单和计数；判定规则在脚本里的 OVERRIDE・COVER 表）、`build_new.py`（新加检查的清单）、`cmpmenu.py`（和仓库里保存的 Windows 原版菜单对照）、`sheet.py`（截图拼图：源文件夹 输出文件夹 [前缀]）。
 
 ## 名字的检查（PR 163 以后）

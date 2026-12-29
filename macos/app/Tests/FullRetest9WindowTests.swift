@@ -493,6 +493,18 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         checkNormal(Array(more[1...]), "まとめない")
     }
 
+    /// macOS が復元した窓口だけのとき（showWindow を通らない）も、初めて設定を変えたときからグループは一つに戻る
+    func testFirstSettingsChangeWithRestoredWindows() throws {
+        useTabs()
+        let tabs = try openTabs(["back1", "back2"])
+        TabGroup.lastGrouping = nil	// 起動した直後
+        bringToFront(tabs[0])
+        TabGroup.separate(tabs[1])
+        XCTAssertNotEqual(TabGroup.group(of: tabs[0]), TabGroup.group(of: tabs[1]))
+        setTabs("bDispTabWndMultiWin", "1")
+        XCTAssertEqual(TabGroup.group(of: tabs[0]), TabGroup.group(of: tabs[1]))
+    }
+
     /// macOS がフルスクリーンのまま復元した窓口（もとの大きさがわからない）を閉じる：ほかのタブは自分の大きさ
     func testClosingARestoredFullScreenTab() throws {
         useTabs()
@@ -598,6 +610,19 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         setTabs("bDispTabWnd", "0")
         XCTAssertEqual(visible(tabs).count, 4)
         XCTAssertEqual(NSApp.orderedWindows.compactMap { window in tabs.firstIndex { $0.window === window } }, [1, 3, 2, 0], "見ていたタブ、あとは最近見た順")
+    }
+
+    /// ほかのグループに「常に手前に表示」の窓口がある：隠れていたタブは、いちばん手前のその窓口ではなく、使っていた窓口の後ろに
+    func testHiddenTabsComeOutBehindTheWindowInUse() throws {
+        useTabs()
+        let tabs = try openTabs(["always1", "inuse1", "inuse2", "inuse3"])
+        TabGroup.separate(tabs[0])
+        tabs[0].setTopMost(1)
+        XCTAssertEqual(tabs.map(\.isTopMost), [true, false, false, false])
+        for tab in [tabs[0], tabs[3], tabs[2], tabs[1]] { bringToFront(tab) }
+        XCTAssertEqual(visible(tabs), [tabs[0], tabs[1]].compactMap { $0.window?.title })
+        setTabs("bDispTabWnd", "0")
+        XCTAssertEqual(NSApp.orderedWindows.compactMap { window in tabs.firstIndex { $0.window === window } }, [0, 1, 2, 3], "常に手前の窓口、使っていた窓口、隠れていたタブ")
     }
 
     /// フルスクリーンの操作スペースにいる間に、隠れていたタブを後ろに出す：macOS がフルスクリーンにしてそちらへ移らないように、
