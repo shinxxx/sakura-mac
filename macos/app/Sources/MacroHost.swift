@@ -343,7 +343,7 @@ enum MacroHost {
         case Code.chgCharset:
             // 文字コードセット指定：引数がないか CODE_NONE（-1）ならダイアログ
             let charset = arg(0).flatMap { $0.isEmpty ? nil : wtoi($0) } ?? -1
-            if charset == -1 {
+            if charset == -1 || charset == Int(ECEncodingAutoDetect) {	// 原版 Command_CHG_CHARSET：自動選択もダイアログ
                 _ = CommandTable.perform(code, from: view)
             } else {
                 view.document.setEncoding(EditorEncoding(charset), bom: int(1) != 0)
@@ -358,7 +358,7 @@ enum MacroHost {
             settings.jumpLineNumIsCRLF = flag & 0x01 != 0	// 原版 m_bLineNumIsCRLF_ForJump
             EditorCore.searchSettings = settings
             view.jumpCommand(EditorJumpOptions(lineNumber: wtoi(a), lineNumIsCRLF: flag & 0x01 != 0,
-                                               plsql: flag & 0x02 != 0, plsqlBlockFirstLine: JumpDialogController.shared.plsqlFirstLine))
+                                               plsql: flag & 0x02 != 0, plsqlBlockFirstLine: JumpDialogController.plsqlState(of: view.window).firstLine))
         case Code.bookmarkPattern, Code.searchNext, Code.searchPrev:
             if code == Code.bookmarkPattern && arg(0) == nil {
                 return error(L10n.tr("マーク行のパターンが指定されていません．", comment: "STR_ERR_DLGMACRO06"))
@@ -498,9 +498,27 @@ enum MacroHost {
             view.macroGoLineTop(lparam: int(0), select: code == Code.goLineTopSel)
         case Code.goLineEnd, Code.goLineEndSel:
             view.macroGoLineEnd(lparam: int(0), select: code == Code.goLineEndSel)
+        case 30511...30516, 30520, 30521, 30530, 30532, 30533, 30540...30543, 30550, 30551:
+            // (矩形選択) の移動：最後の引数は選択のロック（原版 Sub_BoxSelectLock：0 共通設定、1 する＝省略時、2 しない）
+            let hasNumber = (30530...30543).contains(code), lock = int(hasNumber ? 1 : 0, 1)
+            if !view.isBoxSelection { view.beginBoxSelection(lock: lock == 0 ? view.document.editSettings.boxSelectLock : lock == 1) }
+            if hasNumber && code < 30540 && int(0) != 0 {	// 行頭・行末の種類（GoLineTop・GoLineEnd と同じ）
+                if code == 30533 { view.macroGoLineEnd(lparam: int(0), select: true) } else { view.macroGoLineTop(lparam: int(0) | (code == 30530 ? 8 : 0), select: true) }
+                break
+            }
+            view.macroPageRows = hasNumber ? int(0) : 0
+            defer { view.macroPageRows = 0 }
+            _ = CommandTable.perform(code, from: view)
+        case 30340...30343, 30440...30443:	// 半ページ・１ページの移動の行数
+            view.macroPageRows = int(0)
+            defer { view.macroPageRows = 0 }
+            _ = CommandTable.perform(code, from: view)
+        case 30104:	// F_FILESAVEAS_DIALOG
+            view.sakuraDocument?.saveAsDefaults = arg(0).map { ($0, arg(1).map(wtoi) ?? -1, int(2)) }
+            _ = CommandTable.perform(code, from: view)
         default:
             // 引数が一つ目だけの命令・引数なしの命令（原版：HandleCommand( Index, true, 0 or Argument[0] )）
-            _ = CommandTable.perform(code, from: view)
+            _ = CommandTable.perform(code, from: view, argument: arg(0))
         }
         return true
     }
@@ -852,7 +870,7 @@ enum MacroHost {
             return [.string(text ?? "")]
         case Code.jump:
             let options = jump ?? EditorJumpOptions(lineNumber: 0, lineNumIsCRLF: EditorCore.searchSettings.jumpLineNumIsCRLF,
-                                                    plsql: JumpDialogController.shared.plsql, plsqlBlockFirstLine: 1)
+                                                    plsql: JumpDialogController.plsqlState(of: view.window).on, plsqlBlockFirstLine: 1)
             return [.int(options.lineNumber), .int((options.lineNumIsCRLF ? 0x01 : 0) | (options.plsql ? 0x02 : 0))]
         case Code.bookmarkPattern, Code.searchNext, Code.searchPrev:
             return [.string(view.searchState.key), .int(searchFlags(view.searchState.options))]

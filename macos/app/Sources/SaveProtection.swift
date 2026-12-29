@@ -131,6 +131,18 @@ final class SaveProtection {
         return .restored
     }
 
+    /// 文書でないファイル（設定のエクスポート・キーマクロ）を書く。書けなかったら、書く前の中身に戻す（第 9 次全面测试 D41）。
+    /// 戻り値：書けたか。書けなかったとき、エラーの文の後ろに足す説明（なければ空）
+    static func guarding(_ path: String, _ write: () -> Bool) -> (written: Bool, note: String) {
+        let url = URL(fileURLWithPath: path)
+        let protection = start(url, bookmark: BookmarkStore.create(url))
+        if write() {
+            saved(url, protection)
+            return (true, "")
+        }
+        return (false, (protection?.failed().message).map { "\n\n" + $0 } ?? "")
+    }
+
     private func discard() {
         unlink(copy.path)
         Self.damaged.removeAll { $0 === self }

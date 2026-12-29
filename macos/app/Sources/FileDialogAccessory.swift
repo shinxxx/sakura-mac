@@ -7,13 +7,13 @@ import EditorBridge
 
 /// 打开、保存对话框下面追加的部分（第 30 步。原版 CDlgOpenFile_CommonItemDialog::Customize）。
 ///
-/// - 打开：「文字コードセット」（最初是「自動選択」）、「CP」
+/// - 打开：「文字コードセット」（最初是「自動選択」）、「CP」、「読み取り専用ファイルとして開く」（ビューモード。第 9 次全面测试 D82）
 /// - 保存：「文字コードセット」（没有「自動選択」）、「CP」、「BOM」，「改行コード」
 /// - 文字コードセット指定（第 34 步）：「文字コードセット」（没有「自動選択」）、「CP」、「BOM」
 ///
 /// 「CP」勾选后列表里追加代码页，之后不能取消（与原版相同）。
 /// 现在的编码是代码页时，一开始就追加并勾选。
-/// 原版打开对话框的「読み取り専用」和最近的文件、文件夹的列表以后与这些功能一起移植。
+/// 原版打开对话框的最近的文件、文件夹的列表：Mac 版用「ファイル」菜单的「最近使ったファイル」「最近使ったフォルダー」。
 final class FileDialogAccessory: NSObject {
     enum Mode {
         case open
@@ -29,6 +29,9 @@ final class FileDialogAccessory: NSObject {
     private let codePageCheck: NSButton
     private let bomCheck: NSButton
     private let eolPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    /// 「読み取り専用ファイルとして開く」（原版 CHECK_READONLY。アクセスキーの「(&R)」は付けない）
+    private let viewModeCheck = NSButton(checkboxWithTitle: EditorCore.resourceString(35037)
+        .replacingOccurrences(of: "\\(&.\\)|&", with: "", options: .regularExpression), target: nil, action: nil)
 
     /// 文档现在的编码和 BOM：保存时换回这个编码，BOM 也回到现在的状态（与原版相同）
     private let currentEncoding: EditorEncoding
@@ -45,7 +48,8 @@ final class FileDialogAccessory: NSObject {
     /// - Parameters:
     ///   - encoding: 一开始选的编码（打开时是 ECEncodingAutoDetect）
     ///   - bom: 一开始的 BOM（保存时）
-    init(mode: Mode, encoding: EditorEncoding, bom: Bool = false) {
+    ///   - viewMode: 一开始的「読み取り専用ファイルとして開く」（打开时。宏 FileOpen の 3 つ目）
+    init(mode: Mode, encoding: EditorEncoding, bom: Bool = false, viewMode: Bool = false) {
         self.mode = mode
         currentEncoding = encoding
         currentBOM = bom
@@ -66,6 +70,9 @@ final class FileDialogAccessory: NSObject {
         if mode == .save {
             let eolLabel = NSTextField(labelWithString: L10n.tr("改行コード:", comment: "保存ダイアログ"))
             grid.addRow(with: [eolLabel, eolPopUp])
+        } else if mode == .open {
+            viewModeCheck.state = viewMode ? .on : .off
+            grid.addRow(with: [NSGridCell.emptyContentView, viewModeCheck])
         }
         grid.rowSpacing = 8
         grid.columnSpacing = 8
@@ -87,6 +94,7 @@ final class FileDialogAccessory: NSObject {
         codePageCheck.setAccessibilityIdentifier("codePage")
         bomCheck.setAccessibilityIdentifier("bom")
         eolPopUp.setAccessibilityIdentifier("eol")
+        viewModeCheck.setAccessibilityIdentifier("readOnly")
         encodingPopUp.target = self
         encodingPopUp.action = #selector(encodingChanged(_:))
         codePageCheck.target = self
@@ -126,6 +134,8 @@ final class FileDialogAccessory: NSObject {
 
     var codePagesShown: Bool { codePageCheck.state == .on }
 
+    var viewMode: Bool { mode == .open && viewModeCheck.state == .on }
+
     // MARK: - 操作（测试也用）
 
     @discardableResult
@@ -142,6 +152,8 @@ final class FileDialogAccessory: NSObject {
     func showCodePages() {
         codePageToggled(nil)
     }
+
+    func setViewMode(_ on: Bool) { viewModeCheck.state = on ? .on : .off }
 
     func setBOM(_ on: Bool) {
         if bomCheck.isEnabled { bomCheck.state = on ? .on : .off }

@@ -67,10 +67,11 @@ extension SakuraDocument {
     /// ○○で開き直す（F_FILE_REOPEN_*）：功能编号从菜单项的 tag、CommandSender 取得
     @objc func reopenWithEncoding(_ sender: Any?) {
         guard let code = EditorTextView.commandCode(of: sender) else { return }
+        let confirm = (sender as? CommandSender)?.option ?? 0 == 0	// マクロの FileReopen(1)：確認しない（原版 bNoConfirm）
         if code == Self.reopenCurrent {
-            reopen(encoding: editor.encoding)
+            reopen(encoding: editor.encoding, confirm: confirm)
         } else if let encoding = Self.reopenEncodings[code] {
-            reopen(encoding: encoding)
+            reopen(encoding: encoding, confirm: confirm)
         }
     }
 
@@ -84,6 +85,9 @@ extension SakuraDocument {
         }
         if confirm && editor.isModified && !Self.confirmReload(url.path) { return }
         guard let view = editorWindowController?.textView else { return }
+        // 第 9 次全面测试（B42）：今のブックマークとタイプを履歴に入れてから読み直す（読んだ後に核心库が履歴から戻す。
+        // 原版 CMruListener::OnBeforeLoad「再ロード用に現在ファイルをMRU登録しておく」）。前は開き直すとブックマークが全部消えていた
+        addToRecent()
         // カーソル位置と表示域を保存して、読み直した後で戻す
         let caret = view.caret
         let top = view.topVisibleRow
@@ -96,11 +100,13 @@ extension SakuraDocument {
             Self.presentReadError(Self.readError(url, result))
             return
         }
+        if result == .lostSome { editor.viewMode = true }	// 第 9 次全面测试（C53）：原版 CLoadAgent::OnFinalLoad の LOADED_LOSESOME
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
         editor.unwritable = Self.isUnwritable(url.path)	// 第 7 次全面重测（S7）：権限が変わっていたら
         // 第 46 步：更新の監視。読み込むと更新監視方法は既定に戻る（原版 CLoadAgent::OnLoad → CEditDoc::InitDoc）
         fileSafety.watchUpdate = .query
         fileSafety.storeFileTime(url)
+        forgetPreviousText()
         view.textChanged()
         view.restoreView(caret: caret, topRow: top, toEnd: false)	// 范围外时 setCaret 收到范围内
         view.refreshOutline()	// 第 42 步：アウトラインを再解析（原版 CLoadAgent → Refresh）
@@ -115,7 +121,10 @@ extension SakuraDocument {
 
     /// 閉じて(無題)（F_FILECLOSE）
     @objc func closeToUntitled(_ sender: Any?) {
-        confirmClose { [weak self] in self?.resetToUntitled() }
+        confirmClose { [weak self] in
+            self?.resetToUntitled()
+            self?.runOpenedMacro()	// 第 9 次全面测试（D83）：原版 CDocFileOperation::FileClose も「オープン後自動実行マクロ」を実行する
+        }
     }
 
     /// 閉じて開く（F_FILECLOSE_OPEN）：「開く」で取消したときは元のファイルが残る（原版も同じ）
@@ -246,6 +255,7 @@ extension SakuraDocument {
         fileModificationDate = nil
         fileSafety.watchUpdate = .query	// 第 46 步（原版 CEditDoc::InitDoc）
         fileSafety.storeFileTime(nil)
+        forgetPreviousText()
         updateChangeCount(.changeCleared)
         if let view = editorWindowController?.textView {
             view.textChanged()
@@ -255,6 +265,14 @@ extension SakuraDocument {
             view.refreshOutline()
         }
         contentDidChange()
+    }
+
+    /// 第 9 次全面测试（D93）：前の文書の移動履歴と上書きモードを残さない
+    /// （原版 CEditView::OnAfterLoad・CEditWnd::InitAllViews の m_cHistory->Flush()、CEditDoc::InitDoc の SetInsMode。
+    /// 初めのモードは原版も sakura.ini に入れないので、いつも挿入）
+    private func forgetPreviousText() {
+        editor.insertMode = true
+        for pane in editorWindowController?.panes ?? [] { pane.jumpHistory = JumpHistory() }
     }
 
     /// シンボリックリンクを全部解決した実体のパス（realpath(3)）。URL.resolvingSymlinksInPath は「/private」を外すので
@@ -309,12 +327,14 @@ extension SakuraDocument {
         let key = Self.encodingKey(url)
         // 指定された文字コードは、開かずに戻るときも残さない（第 8 次全面测试 C3）
         let encoding = Self.requestedEncodings.removeValue(forKey: key) ?? ECEncodingAutoDetect
+        let viewMode = Self.requestedViewModes.remove(key) != nil || viewMode	// 第 9 次全面测试（D82）：「開く」の「読み取り専用」
         // 性能第 5 步：别的窗口正在读这个文件（大文件读的期间别的窗口照常可用）：不重复打开（SakuraDocumentController.openDocument 相同）
         if LongOperationProgress.loadingPaths.contains(key) { return }
         if NSDocumentController.shared.document(for: url) == nil, !Self.confirmOpenLargeFile(url) { return }	// 第 72 步（差異表 26）
         resetToUntitled()
         if let other = NSDocumentController.shared.document(for: url) {
             other.showWindows()
+            (other as? SakuraDocument)?.warnOtherEncoding(encoding)	// 第 9 次全面测试（D81）
             return
         }
         let path = url.path
@@ -337,7 +357,7 @@ extension SakuraDocument {
         fileURL = url
         refreshFilePresenter()
         loadedInPlaceURL = url
-        if viewMode { editor.viewMode = true }	// 第 8 次全面测试（C14）：宏 FileOpen の 3 つ目（原版 SLoadInfo::bViewMode）
+        if viewMode || result == .lostSome { editor.viewMode = true }	// 第 8 次全面测试（C14）：宏 FileOpen の 3 つ目（原版 SLoadInfo::bViewMode）。第 9 次（C53）：字が失われたときも
         editor.unwritable = Self.isUnwritable(path)	// 第 7 次全面重测（S7）：タイトルの「(上書き禁止)」（原版 CDocLocker::CheckWritable）
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
         fileSafety.storeFileTime(url)	// 第 46 步：更新の監視

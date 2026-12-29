@@ -50,9 +50,9 @@ extension EditorTextView {
         31001, 31430,							// F_CHGMOD_INS・F_HOKAN
     ]
 
-    /// 書き換えが禁止された機能か（原版 IsModificationForbidden：編集できないとき）
+    /// 書き換えが禁止された機能か（原版 IsModificationForbidden：編集できないとき。マウスで選んでいる途中も：D80）
     func isModificationForbidden(_ code: Int) -> Bool {
-        !isDocumentEditable && Self.modificationForbiddenCodes.contains(code)
+        (!isDocumentEditable || isMouseSelecting) && Self.modificationForbiddenCodes.contains(code)
     }
 
     /// 第 72 步（差異表 10）：編集できるか（原版 CEditDoc::IsEditable）。ビューモードでなく、
@@ -178,7 +178,7 @@ extension EditorTextView {
         }
         text += lsf(34270, "")													// STR_DLGFLPROP_DOS_NAME（Mac にはない）
         let size = (attributes[.size] as? NSNumber)?.uint64Value ?? 0
-        text += lsf(34271, Int(Int32(truncatingIfNeeded: size)))				// STR_DLGFLPROP_FILE_SIZE（原版 nFileSizeLow を %d）
+        text += lsf(34271, Int(clamping: size))									// STR_DLGFLPROP_FILE_SIZE（原版は nFileSizeLow を %d。2 GB 以上は開けない）
         return text
     }
 

@@ -87,10 +87,29 @@ final class PrintPageRenderer {
         var start = x
         // フォントごとにまとめて描く（ないグリフは代わりのフォント。原版のフォントリンク）
         var batches: [(CTFont, [CGGlyph], [CGPoint])] = []
+        var clusters: [(String, CGPoint)] = []
         var index = 0
+        let whole = run.text as NSString
         while index < units.count {
             let count = UTF16.isLeadSurrogate(units[index]) && index + 1 < units.count && UTF16.isTrailSurrogate(units[index + 1]) ? 2 : 1
+            // 濁点・異体字・絵文字の組み合わせなど：ひとまとまりで描く（送り幅の合計は変えない）
+            let cluster = run.tab ? NSRange(location: index, length: count) : whole.rangeOfComposedCharacterSequence(at: index)
+            if cluster.location == index, cluster.length > count {
+                let text = whole.substring(with: cluster)
+                // 分けて書いたハングル（Mac のファイル名など）は 1 字に直してから：明朝の代わりの字体は、分けたままだと 1 字に組み立てない
+                clusters.append(((0x1100 ... 0x11FF).contains(units[index]) ? text.precomposedStringWithCanonicalMapping : text, CGPoint(x: x, y: baseline)))
+                if index == 0 { start = x }
+                x += (index ..< NSMaxRange(cluster)).reduce(CGFloat(0)) { $0 + (dx.indices.contains($1) ? dx[$1] : 0) }
+                index = NSMaxRange(cluster)
+                continue
+            }
             let advance = (index ..< index + count).reduce(CGFloat(0)) { $0 + (dx.indices.contains($1) ? dx[$1] : 0) }
+            // 見えない制御の文字（書字方向・結合子など）は描かない
+            if count == 1, let scalar = UnicodeScalar(units[index]), scalar.properties.generalCategory == .format {
+                if index == 0 { start = x }
+                x += advance; index += count
+                continue
+            }
             if !run.tab, let (glyphFont, glyph) = glyph(for: Array(units[index ..< index + count]), font: font) {
                 if let last = batches.indices.last, CFEqual(batches[last].0, glyphFont) {
                     batches[last].1.append(glyph)
@@ -115,6 +134,17 @@ final class PrintPageRenderer {
             context.textMatrix = .identity
             context.scaleBy(x: 1, y: -1)
             CTFontDrawGlyphs(glyphFont, glyphs, flipped, glyphs.count, context)
+            context.restoreGState()
+        }
+        for (text, position) in clusters {
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): color]))
+            context.saveGState()
+            context.textMatrix = .identity
+            context.translateBy(x: position.x, y: position.y)
+            context.scaleBy(x: 1, y: -1)
+            context.textPosition = .zero
+            CTLineDraw(line, context)
             context.restoreGState()
         }
         if fakeBold { context.setTextDrawingMode(.fill) }
@@ -453,6 +483,13 @@ final class PrintPreviewController: NSObject {
         setUpBar()
         NotificationCenter.default.addObserver(self, selector: #selector(settingsDidChange(_:)),
                                                name: Self.settingsDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(scrollerStyleDidChange(_:)),
+                                               name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+    }
+
+    /// マウスをつなぐ・外すなどでスクロールバーの形が変わった：バーの分だけ見える所が変わる（第 9 次全面测试 D56）
+    @objc private func scrollerStyleDidChange(_ notification: Notification) {
+        DispatchQueue.main.async { [weak previewView] in previewView?.updateSize() }
     }
 
     deinit {
@@ -492,6 +529,7 @@ final class PrintPreviewController: NSObject {
         var x = columns.first?.compactMap { page.control($0)?.frame.minX }.min() ?? gap
         for column in columns {
             let views = column.compactMap { page.control($0) }
+            for case let button as NSButton in views { button.font = PropPage.font }	// 広げるので、原版の枠に合わせて小さくした字は元に戻す
             let width = views.map { max($0.frame.width, ceil($0.fittingSize.width)) }.max() ?? 0
             for view in views {
                 view.frame.origin.x = x

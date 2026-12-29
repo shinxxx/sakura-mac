@@ -70,6 +70,10 @@ final class PrintSettingDialog: NSObject {
         (page.control("IDOK") as? NSButton)?.keyEquivalent = "\r"
         page.onChange = { [weak self] id in self?.changed(id) }
         page.onButton = { [weak self] id in self?.buttonPressed(id) }
+        // フォント高は 1 桁のとき打っている間は計算しないので、欄を離れたときに（原版 OnEnKillFocus）
+        page.onEndEditing = { [weak self] id in
+            if id == "IDC_EDIT_FONTHEIGHT", let self, !settingData { calcPrintable() }
+        }
         for id in Self.headerIDs + Self.footerIDs {
             (page.control(id) as? NSTextField)?.delegate = self
         }
