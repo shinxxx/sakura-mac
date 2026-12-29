@@ -1166,10 +1166,12 @@ extension R6UITests {
             ("全画面で開いて閉じたあとの上の端", ["全画面", "上を撮る", "⌘N", "上を撮る", "⌘W", "上を撮る", "次", "上を撮る"]), ("全画面でタブを替えたときの上の端", ["⌘N", "⌘N", "全画面", "上を撮る", "次", "上を撮る", "次", "上を撮る", "次", "上を撮る"])]
         // U109_ONLY（名前。コンマで区切っていくつか）・U109_ROUNDS（回数）：一つの手順を何回もくり返す（出たり出なかったりするので、版どうしを比べるとき）
         let env = ProcessInfo.processInfo.environment, only = (env["U109_ONLY"] ?? "").split(separator: ",").map(String.init), rounds = Int(env["U109_ROUNDS"] ?? "") ?? 1
-        // U109_RANDOM＝「種:回数」：タブとグループの操作を乱数で 10～16 手（はじめの 3 手のどこかで全画面にする）
-        let random = (env["U109_RANDOM"] ?? "").split(separator: ":").compactMap { UInt64($0) }
-        if random.count == 2 {
+        // U109_RANDOM＝「種:回数」：タブとグループの操作を乱数で 10～16 手（はじめの 3 手のどこかで全画面にする）。
+        // 「種:回数:1」：ツールバー・タブの表示の切り替えと、見ていないタブを × で閉じるのも混ぜて、窓口の大きさも見る（もとの大きさか、画面いっぱいか）
+        let random = (env["U109_RANDOM"] ?? "").split(separator: ":").compactMap { UInt64($0) }, sizes = random.count == 3
+        if random.count >= 2 {
             let pool = ["⌘N", "⌘N", "⌘N", "⌘N", "⌘W", "⌘W", "⌘W", "次", "次", "前", "全画面", "新しいグループ", "新しいグループ", "次のグループへ移す", "次のグループへ移す", "前のグループへ移す", "次のグループ", "次のグループ", "前のグループ", "グループを閉じる", "ほかを閉じる", "左を閉じる", "右を閉じる", "隠す", "Finder"]
+                + (sizes ? ["ツールバー", "ツールバー", "タブの表示", "1 番目を × で閉じる", "1 番目を × で閉じる", "次", "次", "次", "⌘N"] : [])
             plans = (0..<random[1]).map { i in
                 var x = (random[0] &* 1000 &+ i &+ 1) &* 0x9E37_79B9_7F4A_7C15
                 func next(_ n: Int) -> Int { x ^= x << 13; x ^= x >> 7; x ^= x << 17; return Int(x >> 33) % n }
@@ -1177,10 +1179,10 @@ extension R6UITests {
                 steps.insert("全画面", at: next(3)); return ("乱数 \(random[0] * 1000 + i)", steps)
             }
         }
-        for (round, slow) in (1...rounds).flatMap({ random.count == 2 ? [($0, false)] : [($0, false), ($0, true)] }) {
+        for (round, slow) in (1...rounds).flatMap({ random.count >= 2 ? [($0, false)] : [($0, false), ($0, true)] }) {
             let speed = (slow ? "ゆっくり" : "速く") + (rounds > 1 ? "、\(round) 回目" : "")
             for (name, steps) in plans where only.isEmpty || only.contains(name) {
-                launch(["-SakuraUITestingSettings", (name.hasPrefix("タブなし") ? "Common/bDispTabWnd=0" : Self.tabs8) + binds], newHome: true); editor.click()
+                launch(["-SakuraUITestingSettings", (name.hasPrefix("タブなし") ? "Common/bDispTabWnd=0" : Self.tabs8) + (sizes ? ";Common/bDispTabClose=1;KeyBind/KeyBind[014]#8=31100;KeyBind/KeyBind[015]#8=31103" : "") + binds], newHome: true); editor.click()
                 let pid = Int(NSRunningApplication.runningApplications(withBundleIdentifier: "com.hanagumo.texteditor.autotest").first { !$0.isTerminated }?.processIdentifier ?? 0)
                 func shown() -> [CGRect] {
                     ((CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? [])
@@ -1202,6 +1204,17 @@ extension R6UITests {
                 }
                 func now() -> String { "\(shown().map { box9($0) })／全 \(count())\(app.state == .runningForeground ? "" : "（手前は \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "なし")）")" }
                 var log: [String] = [], gone: [String] = [], ended = false
+                /// 大きさ：もとの大きさか、画面いっぱい（フルスクリーンと、その上に重ねたタブ）だけのはず
+                let normal = shown().first?.size ?? .zero, screen = NSScreen.main?.frame.size ?? .zero
+                func isWhole(_ r: CGRect) -> Bool { r.width == screen.width && r.height > screen.height - 100 }
+                var odd: [String] = []
+                func look(_ name: String) { let bad = sizes ? shown().filter { $0.size != normal && !isWhole($0) } : []; if !bad.isEmpty { odd.append("\(name)：\(bad.map { box9($0) })") } }
+                does["ツールバー"] = { self.key(XCUIKeyboardKey.F4.rawValue, all) }; does["タブの表示"] = { self.key(XCUIKeyboardKey.F5.rawValue, all); sleep(1) }
+                does["1 番目を × で閉じる"] = {
+                    // 手前の窓口のタブバー：重ねたタブの窓口にはタイトルバーがあるので、下のフルスクリーンのタブのものより 30 点ほど下にある
+                    let titled = self.app.windows.firstMatch, tab = titled.descendants(matching: .any)["tabBar.tab.0"].firstMatch
+                    if tab.exists { tab.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -10, dy: 0)).click(); sleep(1) }
+                }
                 for (i, step) in steps.enumerated() {
                     if step == "上を撮る" { _ = screenShotCropped("u109-\(name)-\(speed)-\(i)-\(steps[i - 1])-上の端", CGRect(x: 0, y: 0, width: NSScreen.main?.frame.width ?? 1280, height: whole ? NSScreen.main?.frame.height ?? 800 : 90)); continue }
                     does[step]!(); usleep(slow ? 2_500_000 : 700_000)
@@ -1213,7 +1226,15 @@ extension R6UITests {
                         if shown().isEmpty { esc(); sleep(1); line += " → Esc \(now())" }
                         if shown().isEmpty { app.activate(); sleep(2); line += " → Dock から手前に \(now())" }
                     }
-                    log.append(line); if shown().isEmpty { break }
+                    log.append(line); look("\(i + 1) 手目 \(step)"); if shown().isEmpty { break }
+                }
+                // 終わりに：フルスクリーンをやめながら全部のタブを見る。どれももとの大きさに戻る
+                if sizes, gone.isEmpty, !ended {
+                    for i in 1...6 {
+                        if shown().contains(where: isWhole) { does["全画面"]!(); if shown().contains(where: isWhole) { odd.append("終わりの \(i) 回目：⌃⌘F を押しても画面いっぱい \(now())") } }
+                        look("終わりの \(i) 回目"); does["次"]!(); usleep(700_000)
+                    }
+                    rec("S409 \(name)（\(speed)）：大きさ", "もとの大きさか、画面いっぱい", odd.isEmpty ? "そのとおり。最後 \(now())" : "ちがう \(odd)。" + log.joined(separator: "；"), odd.isEmpty, shot: false)
                 }
                 rec("S409 \(name)（\(speed)）", "窓口がいつも見える", gone.isEmpty ? "いつも見える。" + log.joined(separator: "；") : "見えなくなった \(gone)。" + log.joined(separator: "；"), gone.isEmpty, shot: false)
                 // 打った字が手前の窓口に入るか

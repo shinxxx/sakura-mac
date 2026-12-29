@@ -426,8 +426,9 @@ final class CompareTests: FullRetest9TestCase {
             let made: PropSheetWindowController? = type == nil ? CommonSettingsWindowController(store: CoreCommonSettingsStore(), page: 0) : TypeSettingsWindowController(typeIndex: type!, page: 0)
             let sheet = try XCTUnwrap(made), before = ini()
             func record(_ i: Int, _ what: String, _ page: PropPage? = nil) {
-                // 「書式」ページの見本は今の日付・時刻：写すときだけ隠す
-                let clocks = page?.definition.name == "書式" ? ["IDC_EDIT_DFORM_EX", "IDC_EDIT_TFORM_EX"].compactMap { page?.control($0) } : []
+                // 「書式」ページの見本は今の日付・時刻、「マクロ」ページのフォルダーは名前にこのプロセスの番号が入る：写すときだけ隠す
+                let clocks = ["IDC_EDIT_DFORM_EX", "IDC_EDIT_TFORM_EX"].compactMap { page?.definition.name == "書式" ? page?.control($0) : nil }
+                    + (page?.definition.controls ?? []).filter { $0.kind == "edit" }.compactMap { page?.control($0.id) as? NSTextField }.filter { $0.stringValue.contains("sakura-mac-tests-") }
                 for c in clocks { c.isHidden = true }
                 defer { for c in clocks { c.isHidden = false } }
                 let rep = sheet.window.flatMap(picture)
@@ -456,7 +457,9 @@ final class CompareTests: FullRetest9TestCase {
             sheet.ok(nil)
             spin(0.02)
             let after = ini(), changed = after.filter { before[$0.key] != $0.value && !$0.key.contains("nWin") }
-            put("\(seed)\t9000\tOK\t\(changed.count) \(changed.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.prefix(40))" }.joined(separator: " ").replacingOccurrences(of: "\t", with: " ").prefix(3000))\t-\t" + digest(picture(controller.window!)) + "\t-\t")
+            let shown = picture(controller.window!)
+            if let folder = env["CMP_SHOT"], let shown { try? shown.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(seed)-9000.png")) }
+            put("\(seed)\t9000\tOK\t\(changed.count) \(changed.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.prefix(40))" }.joined(separator: " ").replacingOccurrences(of: "\t", with: " ").prefix(3000))\t-\t" + digest(shown) + "\t-\t")
             _ = EditorCore.setCommonSettings(Dictionary(uniqueKeysWithValues: before.filter { $0.key.hasPrefix("[Common]") && after[$0.key] != $0.value }.map { (String($0.key.dropFirst(8)), $0.value) }), section: "Common")
             for i in 0 ... 15 {
                 let head = "[Types(\(i))]", old = before.filter { $0.key.hasPrefix(head) && after[$0.key] != $0.value }
@@ -508,7 +511,9 @@ final class CompareTests: FullRetest9TestCase {
                     let w = c.window
                     return "\(c.document?.displayName ?? "?"):\(TabGroup.group(of: c).map { "\($0)" } ?? "-")\(w?.isVisible == true ? "見" : "")\(w.map { "\(Int($0.frame.width))×\(Int($0.frame.height))@\(Int($0.frame.minX)),\(Int($0.frame.minY))" } ?? "")\(w?.isVisible == true ? "タブ\(c.tabBarView?.tabs.count ?? 0)" : "")"
                 }.sorted()
-                put("\(seed)\t\(i)\t\(what)\t\(list.joined(separator: " "))\t\(front()?.document?.displayName ?? "なし")\t\(front()?.window.map { digest(picture($0)) } ?? "-")\t-\t\(messages)")
+                let rep = front()?.window.flatMap(picture)
+                if let folder = env["CMP_SHOT"], let rep { try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(seed)-\(i).png")) }
+                put("\(seed)\t\(i)\t\(what)\t\(list.joined(separator: " "))\t\(front()?.document?.displayName ?? "なし")\t\(digest(rep))\t-\t\(messages)")
                 messages = []
             }
             for _ in 0 ..< Int.random(in: 1 ... 4, using: &r) { try new() }
