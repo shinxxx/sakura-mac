@@ -659,15 +659,14 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: windows[0])
         spin(0.05)
         checkNormal(Array(tabs[1...]), "やめた後")
-        // macOS が画面の様子の変化を窓口に知らせるところ（公開されていないので、あるときだけ）
-        let changed = NSSelectorFromString("_displayChanged")
-        for window in windows where window.responds(to: changed) { window.perform(changed) }
+        // macOS が画面の様子の変化を窓口に知らせるところ（公開されていないので、あるときだけ）。隠れている窓口だけ：
+        // 見えている窓口は macOS がその場で動かす（macOS 26 では、はじめに出した位置へ。App が決めた位置は覚えていない）
+        let changed = NSSelectorFromString("_displayChanged"), hidden = windows.filter { !$0.isVisible }
+        XCTAssertEqual(hidden.count, 2)
+        for window in hidden where window.responds(to: changed) { window.perform(changed) }
         setTabs("bDispTabWnd", "0")
         XCTAssertEqual(visible(tabs).count, 4)
         checkNormal(Array(tabs[1...]), "まとめるのをやめた")
-        // もう一度変わっても
-        for window in windows where window.responds(to: changed) { window.perform(changed) }
-        checkNormal(Array(tabs[1...]), "見えている間に変わった")
     }
 
     /// ディスプレイが 2 つ、同じグループのフルスクリーンのタブも 2 つ：重ねた相手の大きさが変わったときだけ合わせる
