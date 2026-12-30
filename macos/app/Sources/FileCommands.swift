@@ -100,7 +100,7 @@ extension SakuraDocument {
             Self.presentReadError(Self.readError(url, result))
             return
         }
-        if result == .lostSome { editor.viewMode = true }	// 第 9 次全面测试（C53）：原版 CLoadAgent::OnFinalLoad の LOADED_LOSESOME
+        applyLostSome(result == .lostSome, to: editor)	// 第 9 次全面测试（C53）
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
         editor.unwritable = Self.isUnwritable(url.path)	// 第 7 次全面重测（S7）：権限が変わっていたら
         // 第 46 步：更新の監視。読み込むと更新監視方法は既定に戻る（原版 CLoadAgent::OnLoad → CEditDoc::InitDoc）
@@ -258,6 +258,7 @@ extension SakuraDocument {
         isGrepMode = false
         grepKey = ""
         editor.unwritable = false	// 第 7 次全面重测（S7）：原版 CDocLocker（ファイルがない）
+        viewModeForLostSome = false
         editor.viewMode = false	// 原版 CEditDoc::InitDoc。残すと、次に開いた文書にも打てない（字が失われたとき・「読み取り専用」で開いたあと）
         fileURL = nil
         refreshFilePresenter()
@@ -367,7 +368,8 @@ extension SakuraDocument {
         fileURL = url
         refreshFilePresenter()
         loadedInPlaceURL = url
-        if viewMode || result == .lostSome { editor.viewMode = true }	// 第 8 次全面测试（C14）：宏 FileOpen の 3 つ目（原版 SLoadInfo::bViewMode）。第 9 次（C53）：字が失われたときも
+        if viewMode { editor.viewMode = true }	// 第 8 次全面测试（C14）：宏 FileOpen の 3 つ目（原版 SLoadInfo::bViewMode）
+        applyLostSome(result == .lostSome, to: editor)	// 第 9 次全面测试（C53）
         editor.unwritable = Self.isUnwritable(path)	// 第 7 次全面重测（S7）：タイトルの「(上書き禁止)」（原版 CDocLocker::CheckWritable）
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
         fileSafety.storeFileTime(url)	// 第 46 步：更新の監視

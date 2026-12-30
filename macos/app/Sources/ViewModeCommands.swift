@@ -64,6 +64,7 @@ extension EditorTextView {
     /// ビューモード（F_VIEWMODE。原版 Command_VIEWMODE）：反転してタイトルを更新。Mac 版はファイルをロックしないので排他制御はない
     @objc func toggleViewMode(_ sender: Any?) {
         document.viewMode.toggle()
+        sakuraDocument?.viewModeForLostSome = false	// 自分で決めた：開き直してもそのまま
         window?.windowController?.synchronizeWindowTitleWithDocumentName()
     }
 

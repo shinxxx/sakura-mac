@@ -286,13 +286,53 @@ final class FullRetest9FileTests: FullRetest9TestCase {
         let again = try openLikeApp(utf8).document
         again.reopen(encoding: 1, confirm: false)
         try check("違う文字コードで開き直す", again, true)
+        again.reopen(encoding: 1, confirm: false)
+        try check("もう一度（ファイルが変わったときの再読込なども同じ）", again, true)
         again.reopen(encoding: 4, confirm: false)
-        XCTAssertEqual(lost, 0, "正しい文字コードなら、知らせない")
-        XCTAssertTrue(again.editor.viewMode, "開き直してもビューモードのまま（原版 ReloadCurrentFile）。メニューでやめられる")
         XCTAssertEqual(again.editor.text, "UTF-8 の文章、漢字、カタカナ\r\n")
+        try check("正しい文字コードで開き直したら打てる（知らせもない）", again, false)
         let blank = try untitled().0
         blank.replace(with: cut)
         try check("閉じて開く", blank, true)
+    }
+
+    /// 自分で決めた・頼んだビューモードは、開き直してもそのまま（原版 ReloadCurrentFile）
+    func testChosenViewModeStaysAfterReopening() throws {
+        let hook = SakuraDocument.lostSomeMessageHook
+        defer { SakuraDocument.lostSomeMessageHook = hook }
+        SakuraDocument.lostSomeMessageHook = { _ in }
+        let utf8 = try write("utf8.txt", "UTF-8 の文章、漢字、カタカナ\r\n"), key = SakuraDocument.encodingKey(utf8)
+        func reopen(_ document: SakuraDocument, lossy: Bool) { document.reopen(encoding: lossy ? 1 : 4, confirm: false) }
+        let (document, view, _) = try openLikeApp(utf8)
+        view.toggleViewMode(nil)
+        reopen(document, lossy: false)
+        XCTAssertTrue(document.editor.viewMode, "メニューで入れた")
+        reopen(document, lossy: true)
+        reopen(document, lossy: false)
+        XCTAssertTrue(document.editor.viewMode, "その後で字が失われて、直った")
+        view.toggleViewMode(nil)
+        reopen(document, lossy: false)
+        XCTAssertFalse(document.editor.viewMode, "メニューでやめた")
+        reopen(document, lossy: true)
+        view.toggleViewMode(nil)
+        view.toggleViewMode(nil)
+        reopen(document, lossy: false)
+        XCTAssertTrue(document.editor.viewMode, "字が失われてから、自分で入れ直した")
+        // 「読み取り専用ファイルとして開く」・コマンドラインの -R で、字が失われた
+        let asked = try untitled().0
+        close(document)
+        SakuraDocument.requestedViewModes.insert(key)
+        SakuraDocument.requestedEncodings[key] = 1
+        asked.replace(with: utf8)
+        XCTAssertTrue(asked.editor.viewMode)
+        reopen(asked, lossy: false)
+        XCTAssertTrue(asked.editor.viewMode, "読み取り専用で開いた")
+        asked.closeToUntitled(nil)
+        asked.replace(with: utf8)
+        reopen(asked, lossy: true)
+        LaunchOptions.apply(to: try XCTUnwrap(asked.editorWindowController?.textView), isNew: true, options: CommandLineOptions.parse(["-R"]))
+        reopen(asked, lossy: false)
+        XCTAssertTrue(asked.editor.viewMode, "-R")
     }
 
     /// ビューモードは、その文書を閉じるまで（原版 CEditDoc::InitDoc）：同じ窓口に次のファイルを開いたら打てる
@@ -804,7 +844,9 @@ final class FullRetest9FileTests: FullRetest9TestCase {
         defer { (recorder.keyMacroFileName, recorder.calls, recorder.loadedKeyMacro, MacroHost.showError) = saved }
         var shown: [String] = []
         MacroHost.showError = { shown.append($1) }
-        for (url, want) in [(mac, "from mac"), (js, "from js"), (mac, "from mac")] {
+        // 知らない拡張子・拡張子なし：前からできたとおり、キーマクロとして読む
+        let text = try write("load.txt", "InsText('from txt');\r\n"), bare = try write("load", "InsText('from bare');\r\n")
+        for (url, want) in [(mac, "from mac"), (js, "from js"), (mac, "from mac"), (text, "from txt"), (bare, "from bare")] {
             view.selectAll(nil)
             view.deleteBackward(nil)
             recorder.keyMacroFileName = url.path

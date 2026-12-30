@@ -488,7 +488,10 @@ enum LaunchOptions {
             }
             // 第 9 次全面测试（D85）：まだ中身のない文書の文字コード（原版 CEditWnd::SetDocumentTypeWhenCreate・CLoadAgent::OnLoad の「存在しないとき」）
             if o.charCode != 99 { view.document.setEncodingWhenCreate(EditorEncoding(o.charCode)) }
-            if o.viewMode && !view.document.viewMode { view.document.viewMode = true; view.sakuraDocument?.contentDidChange() }
+            if o.viewMode {
+                view.sakuraDocument?.viewModeForLostSome = false	// 頼まれたビューモード：開き直してもそのまま
+                if !view.document.viewMode { view.document.viewMode = true; view.sakuraDocument?.contentDidChange() }
+            }
             applyWindowFrame(view.window, options: o)
         }
         // 原版：表示位置は -VX・-VY の両方があって行が範囲内のとき

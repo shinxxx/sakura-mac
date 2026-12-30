@@ -76,6 +76,22 @@ final class SakuraDocument: NSDocument {
 
     /// 打开时有的字符不能用这个编码表示（窗口显示后告诉用户，原版 CCodeChecker::OnFinalLoad）
     private(set) var lostSomeOnLoad = false
+
+    /// 字が失われたので、App がビューモードにした（applyLostSome）。利用者がビューモードを切り替えた・頼んだときは false
+    var viewModeForLostSome = false
+
+    /// 読み込んだ後：字が失われたらビューモード（第 9 次全面测试 C53。原版 CLoadAgent::OnFinalLoad の LOADED_LOSESOME）。
+    /// そのためにビューモードにした文書を、字を失わずに開き直せたら、もとに戻す（原版はビューモードのまま。1.0.2 までの Mac 版は、
+    /// 正しい文字コードで開き直せばすぐ打てた）。利用者のビューモードは、原版と同じく開き直してもそのまま
+    func applyLostSome(_ lostSome: Bool, to editor: EditorDocument) {
+        if lostSome, !editor.viewMode {
+            editor.viewMode = true
+            viewModeForLostSome = true
+        } else if !lostSome, viewModeForLostSome {
+            editor.viewMode = false
+            viewModeForLostSome = false
+        }
+    }
     /// 第 65 步：同じ窓口に読んだ（replace(with:)）ファイル。上書き保存で NSDocument の「移動されました」の確認を通らない
     var loadedInPlaceURL: URL?
     /// マクロの FileSaveAsDialog の引数（ファイル名・文字コード・改行コード 0〜3）。次の保存パネルの初めの値（原版 CDocFileOperation::FileSaveAs）
@@ -119,13 +135,10 @@ final class SakuraDocument: NSDocument {
         editor.viewMode = self.editor.viewMode || Self.requestedViewModes.contains(loadingKey)
         editor.unwritable = Self.isUnwritable(path)	// 第 72 步（差異表 10）：原版 CDocLocker::CheckWritable
         switch result {
-        case .success:
+        case .success, .lostSome:
+            applyLostSome(result == .lostSome, to: editor)
             self.editor = editor
-            lostSomeOnLoad = false
-        case .lostSome:
-            editor.viewMode = true	// 第 9 次全面测试（C53）：字が失われたらビューモード（原版 CLoadAgent::OnFinalLoad の LOADED_LOSESOME）
-            self.editor = editor
-            lostSomeOnLoad = true
+            lostSomeOnLoad = result == .lostSome
         case .canceled:
             throw CocoaError(.userCancelled)	// 进度的小窗口里按了取消（不出错误的对话框）
         case .failed, .lineTooLong:

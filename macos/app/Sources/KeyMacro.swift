@@ -197,8 +197,9 @@ extension EditorTextView {
         if recorder.isRecording { recKeyMacro(sender) }	// 記録中は終了してから実行
         let path = recorder.keyMacroFileName
         guard !path.isEmpty else { return }
-        // 種類は拡張子で決める（キーマクロ以外も実行できる。原版 CSMacroMgr::Load）
-        switch MacroCommands.load(path: path) {
+        // 種類は拡張子で決める（キーマクロ以外も実行できる。原版 CSMacroMgr::Load）。
+        // 知らない拡張子・拡張子なしは、原版では「ファイルを開けませんでした」。Mac 版は前からキーマクロとして読めたので、そのまま
+        switch MacroCommands.load(path: path, type: MacroCore.kind(ofPath: path) == .unknown ? "mac" : nil) {
         case .success(let macro):
             if case .key(let calls) = macro {
                 recorder.calls = calls
