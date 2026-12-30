@@ -12,7 +12,7 @@ final class FullRetest9FileTests: FullRetest9TestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        try XCTSkipUnless(NSDocumentController.shared is SakuraDocumentController, "先にふつうの NSDocumentController が作られている")
+        try XCTSkipUnless(NSDocumentController.shared is SakuraDocumentController, "先にふつうの NSDocumentController が作られている：macos/tools/alone-tests.sh で動かす")
     }
 
     /// App の「開く」と同じ道（SakuraDocumentController）で開く

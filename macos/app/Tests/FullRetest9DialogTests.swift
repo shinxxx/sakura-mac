@@ -893,7 +893,7 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
     // MARK: - D93：開き直す・閉じて開く・閉じて(無題)
 
     func testReloadForgetsMarksAndOverwriteMode() throws {
-        try XCTSkipUnless(NSDocumentController.shared is SakuraDocumentController, "先にふつうの NSDocumentController が作られている")
+        try XCTSkipUnless(NSDocumentController.shared is SakuraDocumentController, "先にふつうの NSDocumentController が作られている：macos/tools/alone-tests.sh で動かす")
         let other = try write("other.txt", "b\n"), standard = Ini.common.string("bIsINSMode") ?? "1"
         for (name, action) in [("開き直す", { $0.reopen(encoding: $0.editor.encoding, confirm: false) }), ("閉じて開く", { $0.replace(with: other) }), ("閉じて(無題)", { $0.closeToUntitled(nil) })] as [(String, (SakuraDocument) -> Void)] {
             let (document, view) = try open("marks.txt", lines(50))

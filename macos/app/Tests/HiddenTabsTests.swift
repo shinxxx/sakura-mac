@@ -10,7 +10,7 @@ import XCTest
 final class HiddenTabsTests: FullRetest9TestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
-        try XCTSkipUnless(NSDocumentController.shared is SakuraDocumentController, "先にふつうの NSDocumentController が作られている")
+        try XCTSkipUnless(NSDocumentController.shared is SakuraDocumentController, "先にふつうの NSDocumentController が作られている：macos/tools/alone-tests.sh で動かす")
     }
     private func title(_ c: EditorWindowController) -> String { (c.document as? NSDocument)?.fileURL?.lastPathComponent ?? "-" }
     private func order() -> [String] { TabGroup.controllers(TabGroup.model.allByTabOrder).map(title) }

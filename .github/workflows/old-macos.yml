@@ -14,7 +14,7 @@ on:
         type: string
         default: '26.3'
       tests:
-        description: 'このテストだけ動かす（空白区切り。例：SakuraMacUITests/Retest9FixUITests/testHidingTheTabBar）。空なら全部'
+        description: 'このテストだけ動かす（空白区切り。例：SakuraMacUITests/Retest9FixUITests/testHidingTheTabBar）。空なら全部。alone を足すと alone-tests.sh の組も'
         type: string
         default: ''
       times:
@@ -110,10 +110,12 @@ jobs:
           TEST_RUNNER_SAKURA_MANUAL_CHECK: "1"
         run: |
           set -o pipefail
-          only=(); for name in $TESTS; do only+=("-only-testing:$name"); done
+          only=(); alone=0
+          for name in $TESTS; do if [ "$name" = alone ]; then alone=1; else only+=("-only-testing:$name"); fi; done
           if [ "$TIMES" -gt 1 ]; then only+=(-test-iterations "$TIMES"); fi
           xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result.xcresult \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "${only[@]}" test | tee build-some.log | grep -E "error:|failed|passed|Executed|\*\* |skipped" || true
+          [ $alone = 0 ] || ../tools/alone-tests.sh build build-some-alone.log
           grep -q "\*\* TEST SUCCEEDED" build-some.log
 
       - name: Unit tests
@@ -123,11 +125,10 @@ jobs:
           set -o pipefail
           xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result.xcresult \
             CODE_SIGNING_ALLOWED=NO -only-testing:SakuraMacTests test | tee build-unit.log | grep -E "error:|failed|Executed|\*\* |SKIP|Restarting" || true
-          # この組は、macOS 15 ではほかの組のあとだと飛ばすテストがある（SakuraDocumentController をいちばん先に作れない）。この組だけでもう一度
-          xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result-alone.xcresult \
-            CODE_SIGNING_ALLOWED=NO -only-testing:SakuraMacTests/FullRetest4Tests test-without-building | tee build-unit-alone.log | grep -E "error:|failed|Executed|\*\* |SKIP|Restarting" || true
+          # App 自身の文書の管理が要る組は、上では飛ばされる：App の入れ物に入れて動かす
+          alone=0; ../tools/alone-tests.sh build build-unit-alone.log || alone=1
           grep -q "\*\* TEST SUCCEEDED" build-unit.log
-          grep -q "\*\* TEST EXECUTE SUCCEEDED" build-unit-alone.log
+          [ $alone = 0 ]
 
       - name: UI tests
         if: matrix.kind == 'ui'

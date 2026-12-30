@@ -62,7 +62,7 @@ final class FullRetest4Tests: XCTestCase {
     private func makeController() throws -> SakuraDocumentController {
         let controller = (NSDocumentController.shared as? SakuraDocumentController) ?? SakuraDocumentController()
         guard (controller as NSObject).isKind(of: SakuraDocumentController.self) else {
-            throw XCTSkip("ほかの組のテストが先に普通の NSDocumentController を作った。この組だけを動かして確かめる（old-macos.yml）")
+            throw XCTSkip("ほかの組のテストが先に普通の NSDocumentController を作った。macos/tools/alone-tests.sh で動かす")
         }
         addTeardownBlock {
             for document in controller.documents {

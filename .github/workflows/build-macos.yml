@@ -4189,6 +4189,11 @@ jobs:
             -only-testing:SakuraMacTests \
             test
 
+      # App 自身の文書の管理（SakuraDocumentController）が要る組は、上では飛ばされる：App の入れ物に入れて動かす
+      - name: Unit tests in the app shell (Debug)
+        working-directory: macos/app
+        run: ../tools/alone-tests.sh build build/alone-tests.log
+
       # 第 66 步：単体テストの進程が落ちたとき（Restarting after unexpected exit）、崩溃报告の要点をログに出す
       - name: Show crash reports
         if: failure()

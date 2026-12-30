@@ -219,6 +219,7 @@ if "${XCODEBUILD[@]}" build-for-testing > "$OUT/app-build.log" 2>&1; then
     if [ "$RUN_UI" = 1 ]; then
         prepare_sandbox_app
     fi
+    APP_BUILT=1
     if ! "${XCODEBUILD[@]}" -resultBundlePath "$RESULT" "${ONLY[@]}" \
         test-without-building > "$OUT/app-tests.log" 2>&1; then
         FAILED=1
@@ -291,6 +292,12 @@ else
     say "App 的测试没有运行起来（多半是编译失败），日志的最后部分："
     grep -E 'error:' "$OUT/app-tests.log" | head -20 | tee -a "$SUMMARY"
     tail -15 "$OUT/app-tests.log" | tee -a "$SUMMARY"
+fi
+
+# 上面会被跳过的几组单元测试（要 App 自己的文档管理），放进 App 的外壳里跑
+if [ "$MANUAL_CHECK" = 0 ] && [ "${APP_BUILT:-0}" = 1 ]; then
+    ALONE="$("$ROOT/macos/tools/alone-tests.sh" "$ROOT/macos/app/build" "$OUT/alone-tests.log")" || FAILED=1
+    say "$ALONE"
 fi
 
 restore_input
