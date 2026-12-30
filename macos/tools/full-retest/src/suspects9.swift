@@ -952,8 +952,10 @@ extension R6UITests {
             func seen(_ reply: [String: String]) -> [String] { (reply["windows"] ?? "").components(separatedBy: ";").map { $0.components(separatedBy: "|") }.filter { $0.count > 2 && $0[2] == "1" }.map { $0[0].replacingOccurrences(of: "_", with: " ") }.sorted() }
             let places = before.map { "〔" + $0.components(separatedBy: "〔").last! }.sorted(), now = ask9("status")
             rec("\(name)：画面に出ている窓口", "前と同じ所：\(before)", "\(boxes())（App は\(now["active"] == "1" ? "手前" : "後ろ")）", boxes() == places)
-            rec("\(name)：窓口とタブ", "前と同じ：タブ \(tabsBefore)、見えているのは \(before.map { $0.components(separatedBy: " 〔").first! })", "タブ \(now["tabs"] ?? "?")、見えているのは \(seen(now))",
-                seen(now) == before.map { $0.components(separatedBy: " 〔").first! }.sorted() && (!tabs || now["tabs"] == "\(tabsBefore)") && seen(now).contains(front))
+            // App の返事の題名には、macOS がアクセシビリティの題名に足す副題（ – UTF-8）が付かない。タブを使わないときのタブの数は -1
+            let names = before.map { $0.components(separatedBy: " 〔").first!.components(separatedBy: " – ").first! }.sorted()
+            rec("\(name)：窓口とタブ", "前と同じ：タブ \(tabs ? "\(tabsBefore)" : "なし")、見えているのは \(names)", "タブ \(now["tabs"] ?? "?")、見えているのは \(seen(now))",
+                seen(now) == names && (!tabs || now["tabs"] == "\(tabsBefore)") && seen(now).contains(front.components(separatedBy: " – ").first!))
             if tabs {
                 var got: [String] = []; for i in 0..<3 { let r = ask9("tab \(i)"); sleep(1); got += [(r["error"] ?? ""), seen(ask9("status")).joined(separator: "・"), boxes().joined()].filter { !$0.isEmpty } }
                 rec("\(name)：タブを替える", "3 つとも同じ所に 1 つずつ", "\(got)", got.count == 6 && Set(got.enumerated().filter { $0.offset % 2 == 1 }.map(\.element)) == Set(places) && Set(got.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)).count == 3)
@@ -1249,11 +1251,14 @@ extension R6UITests {
                 }
                 func now() -> String { "\(shown().map { box9($0) })／全 \(count())\(app.state == .runningForeground ? "" : "（手前は \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "なし")）")" }
                 var log: [String] = [], gone: [String] = [], ended = false
+                let extra = max(0, count() - 1)	// 文書でない、見えない窓（はじめから 1 つある）
                 /// 大きさ：もとの大きさか、画面いっぱい（フルスクリーンと、その上に重ねたタブ）だけのはず
                 let normal = shown().first?.size ?? .zero, screen = NSScreen.main?.frame.size ?? .zero
                 func isWhole(_ r: CGRect) -> Bool { r.width == screen.width && r.height > screen.height - 100 }
+                // メニューバーのすぐ下から画面いっぱいなのは、フルスクリーンではないのに大きくなった窓口（macOS のタブが付いたフルスクリーンの窓口は、上がもう少しあく）
+                let menuBar = NSScreen.main.map { $0.frame.maxY - $0.visibleFrame.maxY } ?? 0
                 var odd: [String] = []
-                func look(_ name: String) { let bad = sizes ? shown().filter { $0.size != normal && !isWhole($0) } : []; if !bad.isEmpty { odd.append("\(name)：\(bad.map { box9($0) })") } }
+                func look(_ name: String) { let bad = sizes ? shown().filter { ($0.size != normal && !isWhole($0)) || (isWhole($0) && menuBar > 0 && $0.minY == menuBar) } : []; if !bad.isEmpty { odd.append("\(name)：\(bad.map { box9($0) })") } }
                 does["ツールバー"] = { self.key(XCUIKeyboardKey.F4.rawValue, all) }; does["タブの表示"] = { self.key(XCUIKeyboardKey.F5.rawValue, all); sleep(1) }
                 does["1 番目を × で閉じる"] = {
                     // 手前の窓口のタブバー：重ねたタブの窓口にはタイトルバーがあるので、下のフルスクリーンのタブのものより 30 点ほど下にある
@@ -1266,7 +1271,7 @@ extension R6UITests {
                     // 最後の窓口を閉じると App も終わる（原版と同じ）。まだほかに窓口があったのに終わったら、だめ
                     if !((CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]]) ?? []).contains(where: { ($0[kCGWindowOwnerPID as String] as? Int) == pid }) {
                         log.append("\(step)：App が終わった（その前の窓口 \(before)）"); ended = true
-                        if before > 1, step != "グループを閉じる" { gone.append("\(i + 1) 手目 \(step)：窓口が \(before) つあるのに App が終わった") }
+                        if before - extra > 1, step != "グループを閉じる" { gone.append("\(i + 1) 手目 \(step)：窓口が \(before - extra) つあるのに App が終わった") }
                         break
                     }
                     var line = "\(step)：\(now())"
@@ -1281,7 +1286,8 @@ extension R6UITests {
                 // 終わりに：フルスクリーンをやめながら全部のタブを見る。どれももとの大きさに戻る
                 if sizes, gone.isEmpty {
                     if !ended { for i in 1...6 {
-                        if shown().contains(where: isWhole) { does["全画面"]!(); if shown().contains(where: isWhole) { odd.append("終わりの \(i) 回目：⌃⌘F を押しても画面いっぱい \(now())") } }
+                        // いちばん手前がフルスクリーンのとき（タブバーを消した後は、フルスクリーンのタブの前にふつうの窓口が出ている。そこで ⌃⌘F を押すと、その窓口がフルスクリーンになる）
+                        if shown().first.map(isWhole) == true { does["全画面"]!(); if shown().first.map(isWhole) == true { odd.append("終わりの \(i) 回目：⌃⌘F を押しても画面いっぱい \(now())") } }
                         look("終わりの \(i) 回目"); does["次"]!(); usleep(700_000)
                     } }
                     rec("S409 \(name)（\(speed)）：大きさ", "もとの大きさか、画面いっぱい", odd.isEmpty ? "そのとおり。最後 \(now())" : "ちがう \(odd)。" + log.joined(separator: "；"), odd.isEmpty, shot: false)

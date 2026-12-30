@@ -251,30 +251,37 @@ scene("隠れたタブの絵：画面 2 つ") {
     menu("ウィンドウ", "フルスクリーンにする"); sleep(4); rec("画面 2 でフルスクリーン", text(two), text(editorRect()), nil); for i in 1...2 { watchTabs("画面 2 のフルスクリーン \(i)") }; quit(); unplug(); ini(["bDispTabWnd": "0"])
 }
 /// 見えている編集の窓口が全部、その範囲とぴったり同じ（フルスクリーンのタブと、上に重ねたタブ）。打った字は手前のタブに入る
-func allCover(_ name: String, _ want: CGRect) {
+/// other：どれも want でなくてもよいとき（macOS しだいのところ）の条件
+func allCover(_ name: String, _ want: CGRect, or other: ([CGRect]) -> Bool = { _ in false }) {
     func rects() -> [CGRect] { shown().filter { $0.layer == 0 && $0.rect.width > 200 && $0.rect.height > 100 }.map(\.rect) }
-    let ok = wait(6) { !rects().isEmpty && rects().allSatisfy { $0 == want } }; if !ok { screens(name) }
+    let ok = wait(6) { (!rects().isEmpty && rects().allSatisfy { $0 == want }) || other(rects()) }; if !ok { screens(name) }
     rec(name, "どれも \(text(want))", "\(rects().map(text))、\(titles().first ?? "")", ok)
     let old = text(front()).filter { $0 == "z" }.count; key(kZ); usleep(500_000); let now = text(front()).filter { $0 == "z" }.count; rec("\(name)：z を打つ", "手前のタブに 1 字入る", "\(old) → \(now)", now == old + 1)
 }
 func mainBounds() -> CGRect { CGDisplayBounds(CGMainDisplayID()) }
 func nextTab() { activate(); menu("ウィンドウ", "次のウィンドウ"); sleep(1) }
-/// 主の画面の解像度を変える（変える前のモードを返す）
-func resolution(_ mode: CGDisplayMode?) -> CGDisplayMode? {
-    let d = CGMainDisplayID(), old = CGDisplayCopyDisplayMode(d); guard let mode else { return nil }
-    var c: CGDisplayConfigRef?; CGBeginDisplayConfiguration(&c); CGConfigureDisplayWithDisplayMode(c, d, mode, nil); CGCompleteDisplayConfiguration(c, .forSession); sleep(4); return old
+/// 主の画面の解像度を変える
+func resolution(_ size: CGSize) {
+    shell(URL(fileURLWithPath: ProcessInfo.processInfo.environment["CI_TOOLS"] ?? "/tmp").appendingPathComponent("vdisplay").path, ["mode", "\(Int(size.width))", "\(Int(size.height))"]); sleep(4)
+}
+/// 窓口を本当のマウスで動かして、大きさも変える（アクセシビリティで置いただけだと、画面が変わったときに macOS 26 は、その窓口が初めに出た所と大きさに戻す）
+func dragWindow() {
+    guard let w = front() else { return }; place(w, CGRect(x: 240, y: 120, width: 900, height: 560)); sleep(1)
+    var f = frame(w); drag(CGPoint(x: f.midX, y: f.minY + 14), CGPoint(x: f.midX + 60, y: f.minY + 54)); sleep(1)
+    f = frame(w); drag(CGPoint(x: f.maxX - 2, y: f.maxY - 2), CGPoint(x: f.maxX + 58, y: f.maxY + 38)); sleep(1)
 }
 scene("フルスクリーンのタブ：解像度を変える・ほかの App へ行く") {
     let all = (CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as? [CGDisplayMode]) ?? [], now = mainBounds().size
-    let small = all.filter { $0.isUsableForDesktopGUI() && $0.pixelWidth == $0.width && $0.width >= 1024 && CGFloat($0.width) < now.width && CGFloat($0.height) < now.height }.max { $0.width * $0.height < $1.width * $1.height }
+    let smaller = all.filter { $0.isUsableForDesktopGUI() && $0.pixelWidth == $0.width && $0.width >= 1024 && CGFloat($0.width) < now.width && CGFloat($0.height) < now.height }.max { $0.width * $0.height < $1.width * $1.height }
+    guard let small = smaller.map({ CGSize(width: $0.width, height: $0.height) }) else { rec("解像度", "変えられる", "\(text(mainBounds()))", nil); return }
     // 比べる相手：タブ 1 つ（重ねない）で同じことをしたとき、macOS がどこへ戻すか
-    ini(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0"]); openFiles("d.txt"); if let w = front() { place(w, CGRect(x: 240, y: 120, width: 900, height: 560)) }; sleep(1)
-    menu("ウィンドウ", "フルスクリーンにする"); sleep(4); _ = resolution(resolution(small)); running("com.apple.finder")?.activate(options: [.activateAllWindows]); sleep(3); activate(); sleep(2)
-    key(3, [.maskCommand, .maskControl]); sleep(4); let normal = editorRect(); rec("タブ 1 つで同じことをした後の位置", "240,120 900×560", text(normal), nil)
-    openSix(); menu("ウィンドウ", "フルスクリーンにする"); sleep(4); allCover("フルスクリーン", mainBounds()); nextTab(); allCover("重ねた", mainBounds())
-    let old = resolution(small); rec("解像度を下げる", "変わる", "\(text(CGRect(origin: .zero, size: now))) → \(text(mainBounds()))", mainBounds().size != now)
+    ini(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0"]); openFiles("d.txt"); dragWindow(); let alone = editorRect()
+    menu("ウィンドウ", "フルスクリーンにする"); sleep(4); resolution(small); resolution(now); running("com.apple.finder")?.activate(options: [.activateAllWindows]); sleep(3); activate(); sleep(2)
+    key(3, [.maskCommand, .maskControl]); sleep(4); rec("タブ 1 つで同じことをした後の位置（macOS しだい）", text(alone), text(editorRect()), nil)
+    openSix(); dragWindow(); let normal = editorRect(); menu("ウィンドウ", "フルスクリーンにする"); sleep(4); allCover("フルスクリーン", mainBounds()); nextTab(); allCover("重ねた", mainBounds())
+    resolution(small); rec("解像度を下げる", "変わる", "\(text(CGRect(origin: .zero, size: now))) → \(text(mainBounds()))", mainBounds().size == small)
     allCover("解像度を下げた後", mainBounds()); for i in 1...2 { nextTab(); allCover("解像度を下げた後の次のタブ \(i)", mainBounds()) }
-    _ = resolution(old); allCover("解像度を戻した後", mainBounds()); for i in 1...2 { nextTab(); allCover("解像度を戻した後の次のタブ \(i)", mainBounds()) }
+    resolution(now); allCover("解像度を戻した後", mainBounds()); for i in 1...2 { nextTab(); allCover("解像度を戻した後の次のタブ \(i)", mainBounds()) }
     for i in 1...4 {
         running("com.apple.finder")?.activate(options: [.activateAllWindows]); sleep(3); activate(); sleep(2); allCover("Finder へ行って戻った \(i)", mainBounds())
         for j in 1...3 { nextTab(); allCover("Finder から戻った後の次のタブ \(i)-\(j)", mainBounds()) }
@@ -289,7 +296,9 @@ scene("フルスクリーンのタブ：画面を外す") {
         openSix(); guard let two = plug(1600, 900, 1) else { rec("2 つ目の画面", "足せる", "\(displays().count) 個", nil); unplug(); return }
         if let w = front() { place(w, CGRect(x: two.minX + 300, y: two.minY + 160, width: 900, height: 560)) }; sleep(1); click(middle(front()))
         menu("ウィンドウ", "フルスクリーンにする"); sleep(4); allCover("\(what)：画面 2 でフルスクリーン", two); nextTab(); allCover("\(what)：重ねた", two)
-        unplug(); sleep(2); activate(); sleep(1); allCover("\(what)：画面を外した", mainBounds()); nextTab(); allCover("\(what)：外した後の次のタブ", mainBounds())
+        // 外すと、フルスクリーンの操作スペースは残った画面へ移るが、macOS はデスクトップを見せたままのことがある（何も見えない）。そこでタブを替えると、ふつうの大きさでデスクトップに出る
+        unplug(); sleep(2); activate(); sleep(1); allCover("\(what)：画面を外した", mainBounds(), or: \.isEmpty)
+        nextTab(); allCover("\(what)：外した後の次のタブ", mainBounds(), or: { $0.count == 1 && $0[0].size == CGSize(width: 900, height: 560) && mainBounds().contains($0[0]) })
         if close {	// 重ねたタブを見たまま、下のフルスクリーンのタブを閉じる：一つずつ戻って、下のタブ（重なっていない 1 個だけ）を閉じる
             for _ in 0..<6 where shown().filter({ $0.layer == 0 && $0.rect.width > 200 }).count != 1 { nextTab() }
             key(kS, .maskCommand); sleep(1); key(kW, .maskCommand); sleep(4)
