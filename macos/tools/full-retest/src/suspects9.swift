@@ -541,11 +541,15 @@ extension R6UITests {
                     .compactMap { ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }
                 return shown.compactMap { r in editors.contains { same($0, r) } ? (true, r) : others.contains { same($0, r) } ? (false, r) : nil }
             }
+            /// macOS のタブも 1 つずつ数えた窓口の数（App のタブバーを出さないとき、フルスクリーンで ⌘N すると macOS のタブにまとまる）
+            func native() -> Int { editorWindows9().map { w in let g = w.tabGroups.firstMatch; return g.exists ? max(1, g.radioButtons.count, g.descendants(matching: .tab).count) : 1 }.reduce(0, +) }
             func problem() -> String? {
                 if app.state != .runningForeground { return "App が手前にない（state \(app.state.rawValue)）" }
                 let l = layers(), editors = l.filter(\.editor)
-                if grouped && editors.count != 1 { return "見えている編集の窓口が \(editors.count) 個" }
-                if !grouped && !full && editors.count != count { return "見えている編集の窓口が \(editors.count) 個（開いているのは \(count) 個）" }
+                // フルスクリーンでは、フルスクリーンのタブの上にほかのタブを重ねる（C51）：手前のが後ろのを全部おおっていれば、見えるのは 1 つ
+                let covered = full && editors.count == 2 && editors[0].frame.insetBy(dx: -1, dy: -1).contains(editors[1].frame)
+                if grouped && editors.count != 1 && !covered { return "見えている編集の窓口が \(editors.count) 個" }
+                if !grouped && !full && editors.count != count && native() != count { return "見えている編集の窓口が \(editors.count) 個（開いているのは \(count) 個）" }
                 if let d = l.lastIndex(where: { !$0.editor }), let e = l.firstIndex(where: { $0.editor }), d > e { return "対話框が編集の窓口の後ろ" }
                 if !full, let r = editors.first?.frame, r.width > normal.width + 60 || r.height > normal.height + 60 { return "窓口が大きいまま \(box9(r))（ふつうは \(box9(normal))）" }
                 return nil
@@ -871,6 +875,13 @@ extension R6UITests {
         }
     }
 
+    /// App に頼む（UITesting.swift の spacePasteboardName）。返事の値
+    private func ask9(_ command: String) -> [String: String] {
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.space")); board.clearContents(); board.setString(command, forType: .string)
+        guard waitFor(timeout: 8, { board.string(forType: .string)?.hasPrefix("DONE") == true }) else { return ["error": "返事がない"] }
+        return Dictionary((board.string(forType: .string) ?? "").split(separator: " ").dropFirst().compactMap { part in let kv = part.split(separator: "=", maxSplits: 1).map(String.init); return kv.count == 2 ? (kv[0], kv[1]) : nil }, uniquingKeysWith: { $1 })
+    }
+
     /// S408：macOS の「窓口の復元」。Mac を再起動して「再ログイン時にウインドウを再度開く」とき、システム設定で「App を終了するときにウインドウを閉じる」がオフのとき、App が落ちた後。
     /// ほかの測試はいつも -ApplePersistenceIgnoreState YES で動かすので、ここでだけ試す（-NSQuitAlwaysKeepsWindows は起動の引数なので、システムの設定は変えない）
     func testU108_WindowRestoration() {
@@ -932,18 +943,22 @@ extension R6UITests {
             let reply = mover8("launch", path, app.launchArguments.joined(separator: "\t"))
             guard reply == "OK", waitFor(timeout: 15, { NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { !$0.isTerminated && $0.isFinishedLaunching } }) else { rec("\(name)：起動", "起動する", reply, nil); continue }
             sleep(5)
-            let running = NSRunningApplication.runningApplications(withBundleIdentifier: id).first { !$0.isTerminated }, pid = running.map { Int($0.processIdentifier) }, active = running?.isActive == true
-            let boxes = ((CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).filter { ($0[kCGWindowOwnerPID as String] as? Int) == pid && (($0[kCGWindowLayer as String] as? Int) ?? 99) < 20 }
-                .compactMap { ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }.filter { $0.width > 200 && $0.height > 100 }.map { "〔\(box9($0))〕" }.sorted()
-            rec("\(name)：画面に出ている窓口", "前と同じ所：\(before)", "\(boxes)（App は\(active ? "手前" : "後ろ")）", boxes == before.map { "〔" + $0.components(separatedBy: "〔").last! }.sorted())
-            // app.activate() は使わない：launch() で起動した App でないと、もう 1 つ起動してしまう（それが後の場面まで残って、⌘Q で終わらないように見えた）
-            app = XCUIApplication(bundleIdentifier: id); if !active { window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 14)).click() }
-            sleep(2); let after = look(), copies = NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { !$0.isTerminated }.count
-            if copies != 1 { rec("\(name)：動いている App", "1 つ", "\(copies)", nil) }
-            rec("\(name)：窓口", "前と同じ \(before)（タブ \(tabsBefore)）", "\(after)（タブ \(tabCount())）、手前「\(window.title)」、ほかの窓口 \(others())", after == before && tabCount() == tabsBefore && window.title == front, shot: true)
-            var places: [String] = []; for _ in 0..<(tabs ? 3 : 0) { key(XCUIKeyboardKey.F8.rawValue); sleep(1); places += look() }
-            if tabs { rec("\(name)：タブを替える", "3 つとも同じ所", "\(places)", places.count == 3 && Set(places.map { $0.components(separatedBy: "〔").last! }) == Set(before.map { $0.components(separatedBy: "〔").last! })) }
-            if !end("⌘Q") { app.terminate() }
+            // XCUIApplication では見ない：launch() で起動した App でないと「動いていない」とされる（activate() はもう 1 つ起動してしまう）。窓口の一覧と、App の返事（UITesting.swift）で見る
+            let pid = NSRunningApplication.runningApplications(withBundleIdentifier: id).first { !$0.isTerminated }.map { Int($0.processIdentifier) }
+            func boxes() -> [String] {
+                ((CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).filter { ($0[kCGWindowOwnerPID as String] as? Int) == pid && (($0[kCGWindowLayer as String] as? Int) ?? 99) < 20 }
+                    .compactMap { ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }.filter { $0.width > 200 && $0.height > 100 }.map { "〔\(box9($0))〕" }.sorted()
+            }
+            func seen(_ reply: [String: String]) -> [String] { (reply["windows"] ?? "").components(separatedBy: ";").map { $0.components(separatedBy: "|") }.filter { $0.count > 2 && $0[2] == "1" }.map { $0[0].replacingOccurrences(of: "_", with: " ") }.sorted() }
+            let places = before.map { "〔" + $0.components(separatedBy: "〔").last! }.sorted(), now = ask9("status")
+            rec("\(name)：画面に出ている窓口", "前と同じ所：\(before)", "\(boxes())（App は\(now["active"] == "1" ? "手前" : "後ろ")）", boxes() == places)
+            rec("\(name)：窓口とタブ", "前と同じ：タブ \(tabsBefore)、見えているのは \(before.map { $0.components(separatedBy: " 〔").first! })", "タブ \(now["tabs"] ?? "?")、見えているのは \(seen(now))",
+                seen(now) == before.map { $0.components(separatedBy: " 〔").first! }.sorted() && (!tabs || now["tabs"] == "\(tabsBefore)") && seen(now).contains(front))
+            if tabs {
+                var got: [String] = []; for i in 0..<3 { let r = ask9("tab \(i)"); sleep(1); got += [(r["error"] ?? ""), seen(ask9("status")).joined(separator: "・"), boxes().joined()].filter { !$0.isEmpty } }
+                rec("\(name)：タブを替える", "3 つとも同じ所に 1 つずつ", "\(got)", got.count == 6 && Set(got.enumerated().filter { $0.offset % 2 == 1 }.map(\.element)) == Set(places) && Set(got.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)).count == 3)
+            }
+            _ = ask9("terminate"); _ = waitFor(timeout: 10) { pid.map { kill(pid_t($0), 0) != 0 && errno != EPERM } ?? true }
         }
         // 復元と同時にファイルを開く（保存された窓口があるときに、そのファイルをもう 1 度開く）
         fresh(); start([]); for f in files { _ = openViaPanel(f); usleep(500_000) }
@@ -1247,8 +1262,13 @@ extension R6UITests {
                 }
                 for (i, step) in steps.enumerated() {
                     if step == "上を撮る" { _ = screenShotCropped("u109-\(name)-\(speed)-\(i)-\(steps[i - 1])-上の端", CGRect(x: 0, y: 0, width: NSScreen.main?.frame.width ?? 1280, height: whole ? NSScreen.main?.frame.height ?? 800 : 90)); continue }
-                    does[step]!(); usleep(slow ? 2_500_000 : 700_000)
-                    if step == "グループを閉じる", !((CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]]) ?? []).contains(where: { ($0[kCGWindowOwnerPID as String] as? Int) == pid }) { log.append("\(step)：App が終わった（グループが一つだけ）"); ended = true; break }
+                    let before = count(); does[step]!(); usleep(slow ? 2_500_000 : 700_000)
+                    // 最後の窓口を閉じると App も終わる（原版と同じ）。まだほかに窓口があったのに終わったら、だめ
+                    if !((CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]]) ?? []).contains(where: { ($0[kCGWindowOwnerPID as String] as? Int) == pid }) {
+                        log.append("\(step)：App が終わった（その前の窓口 \(before)）"); ended = true
+                        if before > 1, step != "グループを閉じる" { gone.append("\(i + 1) 手目 \(step)：窓口が \(before) つあるのに App が終わった") }
+                        break
+                    }
                     var line = "\(step)：\(now())"
                     if shown().isEmpty || app.state != .runningForeground {
                         gone.append("\(i + 1) 手目 \(step)"); _ = screenShotCropped("u109-\(name)-\(speed)-\(i + 1)-\(step)-SCREEN", CGRect(origin: .zero, size: NSScreen.main?.frame.size ?? .zero))
@@ -1259,11 +1279,11 @@ extension R6UITests {
                     log.append(line); look("\(i + 1) 手目 \(step)"); if shown().isEmpty { break }
                 }
                 // 終わりに：フルスクリーンをやめながら全部のタブを見る。どれももとの大きさに戻る
-                if sizes, gone.isEmpty, !ended {
-                    for i in 1...6 {
+                if sizes, gone.isEmpty {
+                    if !ended { for i in 1...6 {
                         if shown().contains(where: isWhole) { does["全画面"]!(); if shown().contains(where: isWhole) { odd.append("終わりの \(i) 回目：⌃⌘F を押しても画面いっぱい \(now())") } }
                         look("終わりの \(i) 回目"); does["次"]!(); usleep(700_000)
-                    }
+                    } }
                     rec("S409 \(name)（\(speed)）：大きさ", "もとの大きさか、画面いっぱい", odd.isEmpty ? "そのとおり。最後 \(now())" : "ちがう \(odd)。" + log.joined(separator: "；"), odd.isEmpty, shot: false)
                 }
                 rec("S409 \(name)（\(speed)）", "窓口がいつも見える", gone.isEmpty ? "いつも見える。" + log.joined(separator: "；") : "見えなくなった \(gone)。" + log.joined(separator: "；"), gone.isEmpty, shot: false)

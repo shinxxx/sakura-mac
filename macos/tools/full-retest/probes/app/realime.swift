@@ -129,15 +129,17 @@ let words = zh ? ["nihao", "zhongwen", "shurufa", "jintiantianqihenhao", "wo", "
 let lines = ["apple banana", "日本語の文章です。", "\tタブのある行", "", "e\u{301}😀𠮷野家", "ｱｲｳ ABC", "最後の行", "int main() {", "    return 0;", "}"]
 /// 入力ソースが本文の位置を指定して呼んだもの（ふだんは指定しない。再変換などで使う）を手順に残す
 var calls: [String] = []
+var asked: NSRange?	// 入力ソースが指定した範囲（再変換・「かな」の二度押しは、選んでいる所の前の字を変換に戻す）
+func ask(_ r: NSRange) { asked = asked.map { NSUnionRange($0, r) } ?? r }
 do {
     let shown: (Any) -> String = { ($0 as? NSAttributedString)?.string ?? "\($0)" }
     let s1 = #selector(NSTextInputClient.insertText(_:replacementRange:)), m1 = class_getInstanceMethod(EditorTextView.self, s1)!
     let old1 = unsafeBitCast(method_getImplementation(m1), to: (@convention(c) (AnyObject, Selector, Any, NSRange) -> Void).self)
-    let new1: @convention(block) (AnyObject, Any, NSRange) -> Void = { o, t, r in if r.location != NSNotFound { calls.append("insertText「\(shown(t))」\(r)") }; old1(o, s1, t, r) }
+    let new1: @convention(block) (AnyObject, Any, NSRange) -> Void = { o, t, r in if r.location != NSNotFound { calls.append("insertText「\(shown(t))」\(r)"); ask(r) }; old1(o, s1, t, r) }
     method_setImplementation(m1, imp_implementationWithBlock(new1))
     let s2 = #selector(NSTextInputClient.setMarkedText(_:selectedRange:replacementRange:)), m2 = class_getInstanceMethod(EditorTextView.self, s2)!
     let old2 = unsafeBitCast(method_getImplementation(m2), to: (@convention(c) (AnyObject, Selector, Any, NSRange, NSRange) -> Void).self)
-    let new2: @convention(block) (AnyObject, Any, NSRange, NSRange) -> Void = { o, t, q, r in if r.location != NSNotFound { calls.append("setMarkedText「\(shown(t))」\(r)") }; old2(o, s2, t, q, r) }
+    let new2: @convention(block) (AnyObject, Any, NSRange, NSRange) -> Void = { o, t, q, r in if r.location != NSNotFound { calls.append("setMarkedText「\(shown(t))」\(r)"); ask(r) }; old2(o, s2, t, q, r) }
     method_setImplementation(m2, imp_implementationWithBlock(new2))
 }
 if lang.hasPrefix("more") {
@@ -256,16 +258,17 @@ for seed in first..<(first + count) where Date().timeIntervalSince(start) < limi
     }
     var lastMarked = "", lastSearch = false
     func check(_ op: String, free: Bool = false) {
-        if !lastMarked.isEmpty, !lastSearch, ["押す", "もう一方のペインを押す", "別の窓口へ行って戻る", "⏎", "最後の⏎"].contains(op), marked().isEmpty, doc.editor.text == base as String { fail("\(op) で、変換中の「\(lastMarked)」が消えた（本文に入っていない）") }
+        // 上書きモードで、同じ字を上書きしたときは、本文が変わらない
+        if !lastMarked.isEmpty, !lastSearch, ["押す", "もう一方のペインを押す", "別の窓口へ行って戻る", "⏎", "最後の⏎"].contains(op), marked().isEmpty, doc.editor.insertMode, doc.editor.text == base as String { fail("\(op) で、変換中の「\(lastMarked)」が消えた（本文に入っていない）") }
         if let q = controller.panes.first(where: { $0 !== view && $0.hasMarkedText() }) { fail("\(op) のあと、もう一方のペインに未確定「\(q.attributedSubstring(forProposedRange: q.markedRange(), actualRange: nil)?.string ?? "?")」が残っている") }
-        defer { lastMarked = marked(); lastSearch = view.isearch.isActive }
+        defer { lastMarked = marked(); lastSearch = view.isearch.isActive; asked = nil }
         ops += 1; let op = op + (calls.isEmpty ? "" : "《\(calls.map(vis).joined(separator: "、"))》"); calls = []; log.append(op); let t = doc.editor.text as NSString, m = marked(); seen[op.components(separatedBy: "「")[0], default: 0] += 1
         if t as String != base as String {
             if free { if !history.contains(t as String) && !op.contains("⌘Z") { fail("\(op) のあと、見たことのない本文「\(vis(t as String))」") } }
             else {
-                let a = base.substring(to: min(sel.location, base.length)), end = NSMaxRange(sel)
+                let from = min(sel.location, asked?.location ?? sel.location), a = base.substring(to: min(from, base.length)), end = max(NSMaxRange(sel), asked.map(NSMaxRange) ?? 0)
                 var ok = starts(t, a) || op.contains("⌫") && starts(t, String(a.dropLast()))
-                if ok { ok = (0...max(1, doc.editor.insertMode ? 1 : 40)).contains { k in let e = min(end + k, base.length); return ends(t, base.substring(from: e)) && t.length >= sel.location - 2 } }
+                if ok { ok = (0...max(1, doc.editor.insertMode ? 1 : 40)).contains { k in let e = min(end + k, base.length); return ends(t, base.substring(from: e)) && t.length >= from - 2 } }
                 // まだ変換中（前の方だけ確定した・確定した字を変換に戻した・再変換）：変換している所の前と後ろで比べる
                 if !ok, !m.isEmpty { let at = min(view.markedRange().location, t.length), front = t.substring(to: at), rest = t.substring(from: at); ok = (starts(front as NSString, a) || starts(a as NSString, front)) && ends(base.substring(from: min(end, base.length)) as NSString, rest) }
                 if !ok && view.boxSelection == nil && !boxed { fail("選んでいた所の外が変わった。前「\(vis(base as String))」選択 \(sel)、後「\(vis(t as String))」") }

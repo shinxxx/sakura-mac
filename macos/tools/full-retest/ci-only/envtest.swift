@@ -14,7 +14,8 @@ func shown() -> [Shown] {
         return Shown(id: w[kCGWindowNumber as String] as? CGWindowID ?? 0, name: w[kCGWindowName as String] as? String ?? "", layer: w[kCGWindowLayer as String] as? Int ?? 0, rect: r)
     }
 }
-func displays() -> [CGDirectDisplayID] { var ids = [CGDirectDisplayID](repeating: 0, count: 8), n: UInt32 = 0; CGGetActiveDisplayList(8, &ids, &n); return Array(ids.prefix(Int(n))) }
+CGDisplayRegisterReconfigurationCallback({ _, _, _ in }, nil)	// 画面が増えた・減ったことを、このプロセスにも知らせてもらう（RunLoop が動いたときに届く）
+func displays() -> [CGDirectDisplayID] { RunLoop.main.run(mode: .default, before: Date()); var ids = [CGDirectDisplayID](repeating: 0, count: 8), n: UInt32 = 0; CGGetActiveDisplayList(8, &ids, &n); return Array(ids.prefix(Int(n))) }
 /// どの画面にあるか（重なりがいちばん大きいもの）と、その画面からはみ出した長さ
 func place(of r: CGRect) -> (display: Int, outside: CGFloat) {
     let all = displays().map(CGDisplayBounds), areas = all.map { let i = $0.intersection(r); return i.isNull ? 0 : i.width * i.height }
@@ -80,9 +81,14 @@ func press(_ names: [String], panel: Bool = false) -> Bool {
 
 var virtual: Process?
 func plug(_ w: Int, _ h: Int, _ scale: Int) -> CGRect? {
-    let n = displays().count, p = Process(); p.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CI_TOOLS"] ?? "/tmp").appendingPathComponent("vdisplay"); p.arguments = ["\(w)", "\(h)", "\(scale)", "1500"]
-    try? p.run(); virtual = p; guard wait(12, { displays().count > n }) else { return nil }; sleep(3)
-    let main = CGMainDisplayID(); return displays().first { $0 != main }.map(CGDisplayBounds)
+    for time in 1...3 {
+        let n = displays().count, p = Process(); p.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CI_TOOLS"] ?? "/tmp").appendingPathComponent("vdisplay"); p.arguments = ["\(w)", "\(h)", "\(scale)", "1500"]
+        try? p.run(); virtual = p
+        if wait(12, { displays().count > n }) { sleep(3); let main = CGMainDisplayID(); return displays().first { $0 != main }.map(CGDisplayBounds) }
+        var ids = [CGDirectDisplayID](repeating: 0, count: 8), m: UInt32 = 0; CGGetOnlineDisplayList(8, &ids, &m)
+        print("画面を足せない \(time) 回目：" + ids.prefix(Int(m)).map { "[\($0)] \(text(CGDisplayBounds($0))) 使える \(CGDisplayIsActive($0)) 眠っている \(CGDisplayIsAsleep($0)) 写し \(CGDisplayIsInMirrorSet($0))" }.joined(separator: "、")); unplug()
+    }
+    return nil
 }
 func unplug() { virtual?.terminate(); virtual?.waitUntilExit(); virtual = nil; _ = wait(10) { displays().count == 1 }; sleep(3) }
 
@@ -221,7 +227,9 @@ func watchTabs(_ name: String, seconds: Double = 7) {
         if r.isEmpty { blank += 1; if gone == nil { gone = Date().timeIntervalSince(start) } }; for t in r where !places.contains(t) { places.append(t) }
         if Date().timeIntervalSince(last) > 0.5 { last = Date(); fronts.insert(running(bundleID)?.isActive == true ? "Sakura Note" : "ほか") }; usleep(40_000)
     }
-    let ok = blank == 0 && most == 1 && places.count <= 2; if !ok { screens(name) }
+    // フルスクリーンでは、下のフルスクリーンのタブの上に、見ているタブをぴったり重ねる（2 個で、どちらも画面いっぱい）
+    let full = places.count == 1 && displays().map(CGDisplayBounds).map(text).contains(places[0])
+    let ok = blank == 0 && most <= (full ? 2 : 1) && places.count <= 2; if !ok { screens(name) }
     rec("\(name)：タブを替えて \(Int(seconds)) 秒見る", "いつも窓口が 1 個見える", "\(total) 回のうち見えなかった \(blank) 回\(gone.map { String(format: "（%.1f 秒から）", $0) } ?? "")、いちばん多くて \(most) 個、位置 \(places)（前は \(text(was))）、手前 \(fronts.sorted())", ok)
     if blank > 0 { shell("/usr/bin/open", ["-a", appURL.path]); sleep(2); rec("\(name)：Dock から手前に出す", "戻る", "\(shown().filter { $0.layer == 0 }.map { text($0.rect) })", nil) }
     let old = text(front()).filter { $0 == "z" }.count; key(kZ); usleep(500_000); let now = text(front()).filter { $0 == "z" }.count; rec("\(name)：そのあと z を打つ", "手前のタブに 1 字入る", "\(old) → \(now)、\(titles().first ?? "")", now == old + 1)
@@ -241,6 +249,58 @@ scene("隠れたタブの絵：画面 2 つ") {
     openSix(); guard let two = plug(1600, 900, 1) else { rec("2 つ目の画面", "足せる", "\(displays().count) 個", nil); unplug(); return }
     if let w = front() { place(w, CGRect(x: two.minX + 300, y: two.minY + 160, width: 900, height: 560)) }; sleep(1); click(middle(front())); for i in 1...2 { watchTabs("画面 2 \(i)") }
     menu("ウィンドウ", "フルスクリーンにする"); sleep(4); rec("画面 2 でフルスクリーン", text(two), text(editorRect()), nil); for i in 1...2 { watchTabs("画面 2 のフルスクリーン \(i)") }; quit(); unplug(); ini(["bDispTabWnd": "0"])
+}
+/// 見えている編集の窓口が全部、その範囲とぴったり同じ（フルスクリーンのタブと、上に重ねたタブ）。打った字は手前のタブに入る
+func allCover(_ name: String, _ want: CGRect) {
+    func rects() -> [CGRect] { shown().filter { $0.layer == 0 && $0.rect.width > 200 && $0.rect.height > 100 }.map(\.rect) }
+    let ok = wait(6) { !rects().isEmpty && rects().allSatisfy { $0 == want } }; if !ok { screens(name) }
+    rec(name, "どれも \(text(want))", "\(rects().map(text))、\(titles().first ?? "")", ok)
+    let old = text(front()).filter { $0 == "z" }.count; key(kZ); usleep(500_000); let now = text(front()).filter { $0 == "z" }.count; rec("\(name)：z を打つ", "手前のタブに 1 字入る", "\(old) → \(now)", now == old + 1)
+}
+func mainBounds() -> CGRect { CGDisplayBounds(CGMainDisplayID()) }
+func nextTab() { activate(); menu("ウィンドウ", "次のウィンドウ"); sleep(1) }
+/// 主の画面の解像度を変える（変える前のモードを返す）
+func resolution(_ mode: CGDisplayMode?) -> CGDisplayMode? {
+    let d = CGMainDisplayID(), old = CGDisplayCopyDisplayMode(d); guard let mode else { return nil }
+    var c: CGDisplayConfigRef?; CGBeginDisplayConfiguration(&c); CGConfigureDisplayWithDisplayMode(c, d, mode, nil); CGCompleteDisplayConfiguration(c, .forSession); sleep(4); return old
+}
+scene("フルスクリーンのタブ：解像度を変える・ほかの App へ行く") {
+    let all = (CGDisplayCopyAllDisplayModes(CGMainDisplayID(), nil) as? [CGDisplayMode]) ?? [], now = mainBounds().size
+    let small = all.filter { $0.isUsableForDesktopGUI() && $0.pixelWidth == $0.width && $0.width >= 1024 && CGFloat($0.width) < now.width && CGFloat($0.height) < now.height }.max { $0.width * $0.height < $1.width * $1.height }
+    // 比べる相手：タブ 1 つ（重ねない）で同じことをしたとき、macOS がどこへ戻すか
+    ini(["bDispTabWnd": "1", "bDispTabWndMultiWin": "0"]); openFiles("d.txt"); if let w = front() { place(w, CGRect(x: 240, y: 120, width: 900, height: 560)) }; sleep(1)
+    menu("ウィンドウ", "フルスクリーンにする"); sleep(4); _ = resolution(resolution(small)); running("com.apple.finder")?.activate(options: [.activateAllWindows]); sleep(3); activate(); sleep(2)
+    key(3, [.maskCommand, .maskControl]); sleep(4); let normal = editorRect(); rec("タブ 1 つで同じことをした後の位置", "240,120 900×560", text(normal), nil)
+    openSix(); menu("ウィンドウ", "フルスクリーンにする"); sleep(4); allCover("フルスクリーン", mainBounds()); nextTab(); allCover("重ねた", mainBounds())
+    let old = resolution(small); rec("解像度を下げる", "変わる", "\(text(CGRect(origin: .zero, size: now))) → \(text(mainBounds()))", mainBounds().size != now)
+    allCover("解像度を下げた後", mainBounds()); for i in 1...2 { nextTab(); allCover("解像度を下げた後の次のタブ \(i)", mainBounds()) }
+    _ = resolution(old); allCover("解像度を戻した後", mainBounds()); for i in 1...2 { nextTab(); allCover("解像度を戻した後の次のタブ \(i)", mainBounds()) }
+    for i in 1...4 {
+        running("com.apple.finder")?.activate(options: [.activateAllWindows]); sleep(3); activate(); sleep(2); allCover("Finder へ行って戻った \(i)", mainBounds())
+        for j in 1...3 { nextTab(); allCover("Finder から戻った後の次のタブ \(i)-\(j)", mainBounds()) }
+    }
+    activate(); key(3, [.maskCommand, .maskControl]); sleep(4); rec("フルスクリーンをやめる", text(normal), "\(text(editorRect()))、見えている \(shown().filter { $0.layer == 0 }.map { text($0.rect) })", editorRect() == normal)
+    for i in 1...3 { nextTab(); rec("やめた後の次のタブ \(i)", text(normal), text(editorRect()), editorRect() == normal) }
+    quit(); ini(["bDispTabWnd": "0"])
+}
+scene("フルスクリーンのタブ：画面を外す") {
+    for close in [false, true] {
+        let what = close ? "下のタブを閉じる" : "フルスクリーンをやめる"
+        openSix(); guard let two = plug(1600, 900, 1) else { rec("2 つ目の画面", "足せる", "\(displays().count) 個", nil); unplug(); return }
+        if let w = front() { place(w, CGRect(x: two.minX + 300, y: two.minY + 160, width: 900, height: 560)) }; sleep(1); click(middle(front()))
+        menu("ウィンドウ", "フルスクリーンにする"); sleep(4); allCover("\(what)：画面 2 でフルスクリーン", two); nextTab(); allCover("\(what)：重ねた", two)
+        unplug(); sleep(2); activate(); sleep(1); allCover("\(what)：画面を外した", mainBounds()); nextTab(); allCover("\(what)：外した後の次のタブ", mainBounds())
+        if close {	// 重ねたタブを見たまま、下のフルスクリーンのタブを閉じる：一つずつ戻って、下のタブ（重なっていない 1 個だけ）を閉じる
+            for _ in 0..<6 where shown().filter({ $0.layer == 0 && $0.rect.width > 200 }).count != 1 { nextTab() }
+            key(kS, .maskCommand); sleep(1); key(kW, .maskCommand); sleep(4)
+        }
+        if editorRect().size == mainBounds().size { activate(); key(3, [.maskCommand, .maskControl]); sleep(4) }
+        for i in 0...3 {
+            if i > 0 { nextTab() }; let at = place(of: editorRect()); if at.display != 0 || at.outside >= 1 { screens("\(what)-\(i)") }
+            rec("\(what)：その後のタブ \(i)", "残った画面の中、900×560", "\(text(editorRect()))、はみ出し \(Int(at.outside))", at.display == 0 && at.outside < 1 && editorRect().size == CGSize(width: 900, height: 560))
+        }
+        quit(); ini(["bDispTabWnd": "0"])
+    }
 }
 /// デスクトップ（操作スペース）を足す：Mission Control の上の「＋」
 func addDesktop() -> Bool {
@@ -267,7 +327,7 @@ scene("絵文字と記号") {
     rec("パネル", "出る", c.map { "\($0.0) \(text($0.1))" }.joined(separator: "、"), nil)
     let r = c.first { $0.0.contains("Character") || $0.0.contains("文字") || $0.0.contains("Emoji") || $0.0.contains("絵") }?.1 ?? c.first?.1
     if let r { for q in [CGPoint(x: r.minX + r.width * 0.3, y: r.minY + r.height * 0.45), CGPoint(x: r.minX + r.width * 0.5, y: r.minY + r.height * 0.6)] where text(front()) == was { click(q); usleep(900_000); if text(front()) == was { click(q, count: 2); usleep(900_000) } }; screens("押した後") }
-    let now = text(front()); rec("表情を 1 つ選ぶ", "本文に入る", "「\(was.prefix(10))」→「\(now.prefix(14))」", now == was ? nil : now.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value > 0x2190 }); key(kEsc); activate(); key(kS, .maskCommand); sleep(1); let saved = (try? String(contentsOf: files.appendingPathComponent("a.txt"), encoding: .utf8)) ?? ""; rec("⌘S", "ファイルも同じ", String(saved.prefix(14)), saved == now); quit()
+    let now = text(front()); rec("表情を 1 つ選ぶ", "本文に入る", "「\(was.prefix(10))」→「\(now.prefix(14))」", now == was ? nil : now.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value > 0x2190 }); key(kEsc); activate(); key(kS, .maskCommand); sleep(1); let name = String(string(front()!, kAXTitleAttribute).prefix { $0 != " " }), saved = (try? String(contentsOf: files.appendingPathComponent(name), encoding: .utf8)) ?? ""; rec("⌘S", "ファイルも同じ", "\(name) \(saved.prefix(14))", saved == now); quit()
 }
 scene("画面 2 つ：印刷") {
     quit(); guard let two = plug(1600, 900, 1) else { rec("2 つ目の画面", "足せる", "\(displays().count) 個", nil); unplug(); return }

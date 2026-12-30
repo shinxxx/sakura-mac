@@ -111,7 +111,12 @@ func resetFinder() {
 func icon(_ name: String) -> CGPoint? { guard let w = finderWindow(), let e = named(w, name) else { return nil }; let f = frame(e); return CGPoint(x: f.midX, y: f.midY) }
 func launch() { if running(bundleID) == nil { shell("/usr/bin/open", ["-a", appURL.path]); _ = wait(15) { !windows(bundleID).isEmpty }; sleep(1) }; if let w = windows(bundleID).first { place(w, right); usleep(500_000) } }
 func front() -> AXUIElement? { ax(bundleID).flatMap { attr($0, kAXMainWindowAttribute) }.map { $0 as! AXUIElement } ?? windows(bundleID).first }
-func quit() { guard let a = running(bundleID) else { return }; a.terminate(); if !wait(4, { running(bundleID) == nil }) { a.forceTerminate(); _ = wait(4) { running(bundleID) == nil } } }
+/// 終わらせる。保存の確認などで止まったら強制終了（次の起動で macOS がフルスクリーンの窓口などを戻すと、次の場面が変わるので、戻さない設定にする）
+var ignoresState = false
+func quit() {
+    guard let a = running(bundleID) else { return }; a.terminate(); if !wait(4, { running(bundleID) == nil }) { a.forceTerminate(); _ = wait(4) { running(bundleID) == nil } }
+    if !ignoresState { ignoresState = true; shell("/usr/bin/defaults", ["write", bundleID, "ApplePersistenceIgnoreState", "-bool", "YES"]) }
+}
 /// 編集画面の見えている部分（編集画面の枠は文書全体の大きさなので、窓口の枠と重ねる）
 func visible(_ w: AXUIElement?) -> CGRect { guard let w, let e = editor(w) else { return right }; let f = frame(e).intersection(frame(w)); return f.isNull || f.height < 20 ? frame(w) : f }
 func middle(_ w: AXUIElement?) -> CGPoint { let f = visible(w); return CGPoint(x: f.midX, y: f.minY + min(120, f.height / 2)) }
