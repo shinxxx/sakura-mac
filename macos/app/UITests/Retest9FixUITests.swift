@@ -29,6 +29,9 @@ final class Retest9FixUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 15))
         XCTAssertTrue(waitFor { self.windows.count == 1 }, "\(windows)")
         editor.click()
+        // macOS 15：前のテストがフルスクリーンの窓口を閉じていると、起動したすぐ後はキーの行き先がまだ App になく、押したのが届くまで 0.6 秒ほどかかる。
+        // それより先に打ったキー（⌘N）は、App に届かないで消える
+        sleep(1)
     }
 
     private var editor: XCUIElement { app.textViews.matching(identifier: "editor").firstMatch }
@@ -140,23 +143,26 @@ final class Retest9FixUITests: XCTestCase {
     // MARK: - 下にフルスクリーンのタブ、その上に重ねたタブを見ているとき
 
     /// 新しいタブを作って打つ。はじめのタブは空のまま（閉じるときに確認が出ない）
-    private func openTabs(_ texts: [String]) {
+    private func openTabs(_ texts: [String], file: StaticString = #filePath, line: UInt = #line) {
         for text in texts {
-            app.typeKey("n", modifierFlags: .command)
+            changesFront("⌘N", file: file, line: line) { app.typeKey("n", modifierFlags: .command) }
             usleep(700_000)
             app.typeText(text)
         }
+    }
+    /// 手前の窓口が本当に替わるまで待つ（フルスクリーンでは、重ねたタブが手前）
+    private func changesFront(_ name: String, file: StaticString, line: UInt, _ action: () -> Void) {
+        let front = windows.first?.number
+        action()
+        XCTAssertTrue(waitFor { self.windows.first.map { $0.number != front } == true }, "\(name)：\(windows)", file: file, line: line)
     }
     private var texts: [String] { app.textViews.matching(identifier: "editor").allElementsBoundByIndex.map { $0.value as? String ?? "" } }
     private func typing(_ letter: String, goesTo text: String, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
         app.typeText(letter)
         XCTAssertTrue(waitFor { self.texts.contains { $0.contains(text) && $0.contains(letter) } }, "\(name)：「\(letter)」が「\(text)」に入る \(texts)", file: file, line: line)
     }
-    /// 次のタブへ。手前の窓口が本当に替わる（フルスクリーンでは、重ねたタブが手前）
     private func nextTab(file: StaticString = #filePath, line: UInt = #line) {
-        let front = windows.first?.number
-        app.typeKey(.F8, modifierFlags: [])
-        XCTAssertTrue(waitFor { self.windows.first.map { $0.number != front } == true }, "次のタブ：\(windows)", file: file, line: line)
+        changesFront("次のタブ", file: file, line: line) { app.typeKey(.F8, modifierFlags: []) }
         sleep(1)
     }
 

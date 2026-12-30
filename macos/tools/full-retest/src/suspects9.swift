@@ -1495,7 +1495,7 @@ extension R6UITests {
         // 引っぱっている間の形：止めている間に別のスレッドで見る
         func pull(_ name: String, _ to: XCUICoordinate) -> (size: String, same: Bool) {
             var last: NSCursor?, on = true; let done = DispatchSemaphore(value: 0)
-            DispatchQueue.global().async { while on { if let c = NSCursor.currentSystem { last = c }; usleep(40_000) }; done.signal() }
+            DispatchQueue.global().async { while on { if NSEvent.pressedMouseButtons & 1 != 0, let c = NSCursor.currentSystem { last = c }; usleep(40_000) }; done.signal() }	// 放した後の矢印は見ない
             DispatchQueue.global().asyncAfter(deadline: .now() + 60) { on = false }
             at(24).click(forDuration: 0.15, thenDragTo: to, withVelocity: 500, thenHoldForDuration: 1.5); let held = last; on = false; done.wait()
             guard let held, let tiff = held.image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return ("見えない", false) }
