@@ -21,6 +21,14 @@ on:
         description: '動かす機械'
         type: string
         default: macos-latest
+      real:
+        description: '本物のマウス（mouse）・本物の入力メソッド（ime）で確かめるもの（空白区切り。書くと組とテストは見ない）'
+        type: string
+        default: ''
+      seed:
+        description: 'ime の乱数の最初の種'
+        type: string
+        default: '1'
 
 permissions:
   contents: read
@@ -30,16 +38,54 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       list: ${{ steps.plan.outputs.list }}
+      real: ${{ steps.plan.outputs.real }}
     steps:
       - id: plan
         env:
           SHARDS: ${{ inputs.shards }}
+          REAL: ${{ inputs.real }}
         run: |
           case "$SHARDS" in [1-5]) ;; *) echo "shards は 1〜5"; exit 1 ;; esac
           echo "list=[$(seq -s, 0 $((SHARDS - 1)))]" >> "$GITHUB_OUTPUT"
+          echo "real=$(jq -cn --arg r "$REAL" '$r | split(" ") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+
+  # 使い捨ての Mac でしかできないもの（ci-only/）：Dock・画面・システムの設定を変える、本物の入力メソッドに覚えさせる
+  real:
+    needs: plan
+    if: inputs.real != ''
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(needs.plan.outputs.real) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+      - name: Versions
+        run: sw_vers; xcodebuild -version; brew install xcodegen
+      # だめなものがあっても、結果は必ず残す（OK かどうかは記録と截图で判断する）
+      - name: Run
+        env:
+          KIND: ${{ matrix.kind }}
+          REAL_SEED: ${{ inputs.seed }}
+        run: macos/tools/full-retest/ci-only/real.sh "$KIND" "$PWD/out"
+      - name: Collect
+        if: always()
+        run: mkdir -p out/crash; cp ~/Library/Logs/DiagnosticReports/*.ips out/crash/ 2>/dev/null || true; du -sh out
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: retest-real-${{ matrix.kind }}
+          path: out/
+          retention-days: 7
 
   retest:
     needs: plan
+    if: inputs.real == ''
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 330
     strategy:

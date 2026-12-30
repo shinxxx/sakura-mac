@@ -113,6 +113,7 @@ macos/tools/full-retest/compare/compare.sh dialogs                 # 设定页�
 
 第 9 次加的。要改系统的设定、屏幕、Dock，或者要真的跨 App 拖文件的测试。**在平时用的 Mac 上会自己拒绝运行**（看 `GITHUB_ACTIONS=true`）。不用 XCTest，直接用系统的鼠标・键盘事件和辅助功能（GitHub 的 Mac 上 bash 有这些权限）。
 
+- **一起跑**：GitHub 的「Full retest」（`.github/workflows/retest-ci.yml`，Run workflow）的 `real` 里写 `mouse ime`（两台机器，各约 1 小时）。`real.sh mouse` 编译 App、准备打印机和 NFS，跑下面 3 个；`real.sh ime` 跑 `probes/app/realime`（真的日文・中文输入法随机打字，种用 `seed` 换）。
 - `run.sh dragtest <App 的路径> <结果的文件夹> [场面名的一部分,…]`：把文件从 Finder 拖到窗口・行号・工具栏・Dock 图标、Dock 图标的菜单、标题栏的文件图标、和 TextEdit 之间拖文字。
 - `run.sh envtest …`：两个屏幕（1 倍・2 倍，中途拔掉）、台前调度、「コントラストを上げる」等 3 种显示辅助、网络上的文件夹（NFS）、真的印刷、「絵文字と記号」、换标签时窗口有没有一瞬间不见（全屏・台前调度・两个屏幕・两个桌面）。虚拟的屏幕由 `vdisplay.m` 做；打印机（`ippeveprinter`）和 NFS 要由工作流先准备好（写法在 `envtest.swift` 的开头）。
 - `run.sh mousetest …`：真的鼠标中键・侧键・按着按钮滚轮・⌥ 拖动（XCTest 的「中键」是直接送给编辑画面的，中间有别的部件时看不出来；小程序里直接调用部件的 `otherMouseDown` 也会报出假的问题）。
