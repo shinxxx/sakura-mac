@@ -759,20 +759,51 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         XCTAssertNotEqual((window as? EditorWindow)?.normalFrame, big, "もとの大きさは、重ねる前のもの")
     }
 
+    /// 窓口の復元をまねる：encode が書いた状態を、新しい窓口に読ませる
+    private func restored(_ encode: (NSKeyedArchiver) -> Void) throws -> NSRect {
+        let archiver = NSKeyedArchiver(requiringSecureCoding: true), filter = NoResponders()
+        archiver.delegate = filter
+        encode(archiver)
+        archiver.finishEncoding()
+        let coder = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+        let other = EditorWindow(contentRect: NSRect(x: 10, y: 20, width: 300, height: 200), styleMask: [.titled, .resizable], backing: .buffered, defer: true)
+        other.isReleasedWhenClosed = false
+        other.restoreState(with: coder)
+        return other.frame
+    }
+
+    /// 窓口の復元：App が変えた大きさ（最大化・並べて表示など）でも、終わったときの所に戻す（macOS 26 までは、macOS が変える前の所へ動かす）
+    func testRestoredWindowKeepsTheSizeTheAppSet() throws {
+        let before = EditorWindow.restoresFrameAgain
+        EditorWindow.restoresFrameAgain = true
+        defer { EditorWindow.restoresFrameAgain = before; WindowStub.reset() }
+        let window = try XCTUnwrap(try open("restored.txt", "a").0.editorWindowController?.window as? EditorWindow), screen = try XCTUnwrap(window.screen).frame
+        let first = NSRect(x: 60, y: 200, width: 500, height: 300), last = NSRect(x: 90, y: 160, width: 640, height: 420)
+        window.setFrame(first, display: false)
+        window.orderFront(nil)		// macOS が「画面ごとの窓口の位置」に覚える
+        window.orderOut(nil)
+        window.setFrame(last, display: false)	// 見えない間に変えた大きさは、macOS 27 も覚えない（26 までの、見えている間に変えたときと同じになる）
+        XCTAssertEqual(try restored(window.encodeRestorableState), last)
+        func state(_ screen: NSRect) -> (NSKeyedArchiver) -> Void {
+            { $0.encode(last, forKey: "SakuraFrame"); $0.encode(screen, forKey: "SakuraScreen") }
+        }
+        let untouched = try restored { _ in }
+        XCTAssertEqual(try restored(state(screen)), last)
+        XCTAssertEqual(try restored(state(screen.offsetBy(dx: 5000, dy: 0))), untouched, "ディスプレイが変わった：macOS にまかせる")
+        // フルスクリーンの大きさは、もとの大きさとして戻さない
+        window.setFrame(screen, display: false)
+        WindowStub.fullScreen = [window]
+        XCTAssertNotEqual(try restored(window.encodeRestorableState).size, screen.size)
+        WindowStub.fullScreen = []
+        // macOS 27 からは何もしない
+        window.setFrame(last, display: false)
+        EditorWindow.restoresFrameAgain = false
+        XCTAssertEqual(try restored(state(screen)), untouched)
+    }
+
     /// 重ねたタブを見たまま再ログインした（macOS の窓口の復元）：その窓口はもとの大きさ・位置で戻す。フルスクリーンは macOS が戻す
     func testTabOverAFullScreenTabIsRestoredInItsNormalSize() throws {
         let tabs = try openOverFullScreen(["login1", "login2"]), over = try XCTUnwrap(tabs[1].window)
-        func restored(_ encode: (NSKeyedArchiver) -> Void) throws -> NSRect {
-            let archiver = NSKeyedArchiver(requiringSecureCoding: true), filter = NoResponders()
-            archiver.delegate = filter
-            encode(archiver)
-            archiver.finishEncoding()
-            let coder = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
-            let other = EditorWindow(contentRect: NSRect(x: 10, y: 20, width: 300, height: 200), styleMask: [.titled, .resizable], backing: .buffered, defer: true)
-            other.isReleasedWhenClosed = false
-            other.restoreState(with: coder)
-            return other.frame
-        }
         XCTAssertEqual(over.frame, big)
         XCTAssertEqual(try restored(over.encodeRestorableState), normal)
         // その位置のディスプレイを、終わる前・後に外した

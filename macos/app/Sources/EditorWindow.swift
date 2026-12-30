@@ -97,19 +97,34 @@ final class EditorWindow: NSWindow {
     /// フルスクリーンになった（NSWindow.didEnterFullScreenNotification）。なる途中にまた手前に来て、もう一つのフルスクリーンのタブに重ねたことになっていても、macOS にまかせる
     func didEnterFullScreen() { keepsFrame = false }
 
-    private static let normalFrameKey = "SakuraNormalFrame"
+    private static let normalFrameKey = "SakuraNormalFrame", frameKey = "SakuraFrame", screenKey = "SakuraScreen"
+
+    /// macOS 26 までは、App が変えた大きさ・位置（最大化・並べて表示など。マウスで変えたものは別）を「画面ごとの窓口の位置」に覚えないので、
+    /// 窓口の復元のとき、いったん正しい所に置いてから、変える前の所へ動かしてしまう。もう一度置き直す（macOS 27 では要らない）
+    static var restoresFrameAgain: Bool = { if #available(macOS 27, *) { return false } else { return true } }()
 
     /// macOS の窓口の復元（再ログイン・⌥「終了（ほかのウインドウは保持）」）：重ねている窓口は、もとの大きさ・位置で戻す。
     /// 画面いっぱいのまま戻すと、それがグループの位置になって、ほかのタブも画面いっぱいのふつうの窓口になる
     override func encodeRestorableState(with coder: NSCoder) {
         super.encodeRestorableState(with: coder)
-        if coversFullScreen, let frame = TabGroup.frameUnderCover(of: self) { coder.encode(frame, forKey: Self.normalFrameKey) }
+        if coversFullScreen {
+            if let frame = TabGroup.frameUnderCover(of: self) { coder.encode(frame, forKey: Self.normalFrameKey) }
+        } else if Self.restoresFrameAgain, !isFullScreen, let screen {
+            coder.encode(frame, forKey: Self.frameKey)
+            coder.encode(screen.frame, forKey: Self.screenKey)
+        }
     }
 
     override func restoreState(with coder: NSCoder) {
         super.restoreState(with: coder)
-        guard !isFullScreen, coder.containsValue(forKey: Self.normalFrameKey) else { return }
-        setFrame(WindowArrange.onScreen(coder.decodeRect(forKey: Self.normalFrameKey)), display: false)
+        guard !isFullScreen else { return }
+        if coder.containsValue(forKey: Self.normalFrameKey) {
+            setFrame(WindowArrange.onScreen(coder.decodeRect(forKey: Self.normalFrameKey)), display: false)
+        } else if Self.restoresFrameAgain, coder.containsValue(forKey: Self.frameKey) {
+            let saved = coder.decodeRect(forKey: Self.frameKey), old = coder.decodeRect(forKey: Self.screenKey)
+            // ディスプレイの大きさ・並びが変わっていたら、macOS の決めた所のまま
+            if frame != saved, NSScreen.screens.contains(where: { $0.frame == old }) { setFrame(saved, display: false) }
+        }
     }
 
     private func largeViews(_ view: NSView) -> [NSView] {

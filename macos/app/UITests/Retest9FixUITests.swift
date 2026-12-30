@@ -237,7 +237,7 @@ final class Retest9FixUITests: XCTestCase {
         nextTab()
         nextTab()
         XCTAssertEqual(tabs.dropFirst(), ["one.txt", "[two.txt]", "three.txt"], "(無題)の右：\(tabs)")
-        // 新しい窓口とは違う大きさ・位置に。見えているタブで：macOS 15 は、隠れている間に（タブを替えるときに）変わった大きさを記録しない
+        // 新しい窓口とは違う大きさ・位置に（App が変えた大きさは、macOS 26 までは App も覚えて戻す：EditorWindow.restoresFrameAgain）
         app.typeKey(.F10, modifierFlags: [])
         XCTAssertTrue(waitFor { self.windows.first?.box.width == self.screen.width }, "最大化：\(windows)")
         app.typeKey("q", modifierFlags: .command)
