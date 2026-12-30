@@ -112,11 +112,12 @@ jobs:
           set -o pipefail
           only=(); alone=0
           for name in $TESTS; do if [ "$name" = alone ]; then alone=1; else only+=("-only-testing:$name"); fi; done
-          if [ "$TIMES" -gt 1 ]; then only+=(-test-iterations "$TIMES"); fi
+          action=test; [ ${#only[@]} -gt 0 ] || action=build-for-testing	# alone だけのとき（そのまま test にすると全部動く）
+          if [ "$TIMES" -gt 1 ] && [ $action = test ]; then only+=(-test-iterations "$TIMES"); fi
           xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result.xcresult \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "${only[@]}" test | tee build-some.log | grep -E "error:|failed|passed|Executed|\*\* |skipped" || true
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "${only[@]}" $action | tee build-some.log | grep -E "error:|failed|passed|Executed|\*\* |skipped" || true
           [ $alone = 0 ] || ../tools/alone-tests.sh build build-some-alone.log
-          grep -q "\*\* TEST SUCCEEDED" build-some.log
+          grep -q "\*\* TEST \(BUILD \)*SUCCEEDED" build-some.log
 
       - name: Unit tests
         if: matrix.kind == 'unit'
