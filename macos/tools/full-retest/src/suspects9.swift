@@ -512,10 +512,12 @@ extension R6UITests {
     }
 
     /// 窓口に関係する操作を、種を決めて乱数で続ける（本物の App・本物のキー）：タブでまとめているとき見える編集の窓口は 1 つ、対話框は編集の窓口より手前、
-    /// 打った字は手前の窓口に入る、フルスクリーンでないときの大きさはふつう。種と秒数は TEST_RUNNER_U100_SEED・TEST_RUNNER_U100_SECONDS で変える
+    /// 打った字は手前の窓口に入る、フルスクリーンでないときの大きさはふつう。種と秒数は TEST_RUNNER_U100_SEED・TEST_RUNNER_U100_SECONDS で変える。
+    /// TEST_RUNNER_U100_ONLY（記録に出る種。コンマ区切り）：その回だけもう一度
     func testU100_RandomWindows() {
         area = "u100-随机窗口操作"
         let env = ProcessInfo.processInfo.environment, first = UInt64(env["U100_SEED"] ?? "") ?? 1, seconds = Double(env["U100_SECONDS"] ?? "") ?? 900
+        let only = (env["U100_ONLY"] ?? "").split(separator: ",").compactMap { UInt64($0) }
         let end = Date().addingTimeInterval(seconds)
         // 起動の引数で割り当てを変えても、メニューのキー表示は前のまま（読み直さない）で、メニューにある F キーはメニューが先に取る。
         // だからメニューに出ない組み合わせ（⇧⌥⌘F2・F3・F10、F9）を使う。検索 ⌘F・置換 ⌘R・共通設定 ⌘,・分割 F4 はもとからある
@@ -525,8 +527,8 @@ extension R6UITests {
         func push(_ n: Int) { key(keys[n].0, keys[n].1) }
         func same(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) < 3 && abs(a.minY - b.minY) < 3 && abs(a.width - b.width) < 3 && abs(a.height - b.height) < 3 }
         var round = 0, steps = 0, kinds: [String: Int] = [:]
-        while Date() < end {
-            let seed = first &* 1000 &+ UInt64(round); round += 1; var x = (seed &* 0x9E37_79B9_7F4A_7C15) | 1
+        while Date() < end, only.isEmpty || round < only.count {
+            let seed = only.isEmpty ? first &* 1000 &+ UInt64(round) : only[round]; round += 1; var x = (seed &* 0x9E37_79B9_7F4A_7C15) | 1
             func roll(_ n: Int) -> Int { x ^= x << 13; x ^= x >> 7; x ^= x << 17; return Int(x % UInt64(n)) }
             let grouped = seed % 2 == 0
             launch(["-SakuraUITestingSettings", (grouped ? Self.tabs8 : "Common/bDispTabWnd=0") + binds], newHome: true); editor.click()
@@ -541,15 +543,29 @@ extension R6UITests {
                     .compactMap { ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }
                 return shown.compactMap { r in editors.contains { same($0, r) } ? (true, r) : others.contains { same($0, r) } ? (false, r) : nil }
             }
-            /// macOS のタブも 1 つずつ数えた窓口の数（App のタブバーを出さないとき、フルスクリーンで ⌘N すると macOS のタブにまとまる）
-            func native() -> Int { editorWindows9().map { w in let g = w.tabGroups.firstMatch; return g.exists ? max(1, g.radioButtons.count, g.descendants(matching: .tab).count) : 1 }.reduce(0, +) }
+            /// macOS のタブにまとまった窓口があるか（App のタブバーを出さないとき、フルスクリーンで ⌘N すると macOS のタブになる）。中のタブの数は数えない：
+            /// 同じ位置に別の窓口があると、XCTest はその窓口にも同じタブの組があると答える（App に聞くと、窓口は全部ある）
+            func native() -> Bool { editorWindows9().contains { $0.tabGroups.firstMatch.exists } }
+            /// フルスクリーンの窓口がほかの操作スペースにあるか（Finder から戻ると、デスクトップにも窓口があれば macOS はそちらを見せる）
+            func elsewhere() -> Bool {
+                guard let screen = NSScreen.main?.frame.size else { return false }
+                let list = (CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]]) ?? []
+                return list.contains { w in
+                    guard (w[kCGWindowOwnerPID as String] as? Int) == pid, (w[kCGWindowIsOnscreen as String] as? Bool) != true,
+                          let r = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }) else { return false }
+                    return r.width >= screen.width && r.height > screen.height - 100
+                }
+            }
             func problem() -> String? {
                 if app.state != .runningForeground { return "App が手前にない（state \(app.state.rawValue)）" }
                 let l = layers(), editors = l.filter(\.editor)
+                // 手前の窓口が本当にフルスクリーンか。⌃⌘F を押した回数では決めない：タブを使わないと「前の窓口」「⌘W」でほかの操作スペースの窓口に移り、
+                // 次の ⌃⌘F はその窓口をフルスクリーンにする。メニューバーのすぐ下から画面いっぱいなのは、大きくなっただけのふつうの窓口
+                if let r = editors.first?.frame, let screen = NSScreen.main { full = r.width >= screen.frame.width && r.height > screen.frame.height - 100 && r.minY != screen.frame.maxY - screen.visibleFrame.maxY }
                 // フルスクリーンでは、フルスクリーンのタブの上にほかのタブを重ねる（C51）：手前のが後ろのを全部おおっていれば、見えるのは 1 つ
                 let covered = full && editors.count == 2 && editors[0].frame.insetBy(dx: -1, dy: -1).contains(editors[1].frame)
                 if grouped && editors.count != 1 && !covered { return "見えている編集の窓口が \(editors.count) 個" }
-                if !grouped && !full && editors.count != count && native() != count { return "見えている編集の窓口が \(editors.count) 個（開いているのは \(count) 個）" }
+                if !grouped && !full && editors.count != count && !(editors.count < count && (native() || elsewhere())) { return "見えている編集の窓口が \(editors.count) 個（開いているのは \(count) 個）" }
                 if let d = l.lastIndex(where: { !$0.editor }), let e = l.firstIndex(where: { $0.editor }), d > e { return "対話框が編集の窓口の後ろ" }
                 if !full, let r = editors.first?.frame, r.width > normal.width + 60 || r.height > normal.height + 60 { return "窓口が大きいまま \(box9(r))（ふつうは \(box9(normal))）" }
                 return nil
