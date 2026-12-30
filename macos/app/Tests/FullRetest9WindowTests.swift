@@ -650,6 +650,26 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         }
     }
 
+    /// 隠れているタブの重なりを解いた後に、画面の様子が変わった（フルスクリーンの出入り・ディスプレイの付け外し）：macOS はその窓口を次に見せるときに、
+    /// 前に見えていたときの大きさ（画面いっぱい）へ戻そうとする。まとめるのをやめて一度に出しても、もとの大きさのまま
+    func testHiddenTabsKeepTheirSizeWhenTheScreenChangedBeforeTheyAreShown() throws {
+        let tabs = try openOverFullScreen(["stale1", "stale2", "stale3", "stale4"]), windows = try tabs.map { try XCTUnwrap($0.window) }
+        WindowStub.reset()
+        windows[0].setFrame(normal, display: false)
+        NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: windows[0])
+        spin(0.05)
+        checkNormal(Array(tabs[1...]), "やめた後")
+        // macOS が画面の様子の変化を窓口に知らせるところ（公開されていないので、あるときだけ）
+        let changed = NSSelectorFromString("_displayChanged")
+        for window in windows where window.responds(to: changed) { window.perform(changed) }
+        setTabs("bDispTabWnd", "0")
+        XCTAssertEqual(visible(tabs).count, 4)
+        checkNormal(Array(tabs[1...]), "まとめるのをやめた")
+        // もう一度変わっても
+        for window in windows where window.responds(to: changed) { window.perform(changed) }
+        checkNormal(Array(tabs[1...]), "見えている間に変わった")
+    }
+
     /// ディスプレイが 2 つ、同じグループのフルスクリーンのタブも 2 つ：重ねた相手の大きさが変わったときだけ合わせる
     func testTabOverOneOfTwoFullScreenTabs() throws {
         let tabs = try openOverFullScreen(["pair1", "pair2", "pair3"]), windows = try tabs.map { try XCTUnwrap($0.window) }

@@ -591,6 +591,9 @@ enum TabGroup {
             EditorWindow.isShowingHiddenTabs = true
             defer { EditorWindow.isShowingHiddenTabs = false }
             for window in hidden.reversed() {
+                // 隠れている間に画面の様子が変わった窓口（フルスクリーンの出入りなど）を、macOS は見せるときに、前に見えていた大きさ・位置に戻す：
+                // フルスクリーンのタブに重ねて見たタブは、画面いっぱいのふつうの窓口になっていた。大きさを決め直すと、そのまま出る
+                window.setFrame(window.frame, display: false)
                 window.stayOutOfFullScreenWhenShown()
                 if let front { window.order(.below, relativeTo: front.windowNumber) } else { window.orderFront(nil) }
             }

@@ -418,6 +418,22 @@ final class Retest9FixUITests: XCTestCase {
         typing("c", goesTo: "two", "2 番目のタブ")
     }
 
+    /// 前のフルスクリーンで重ねて見たタブが隠れたまま、もう一度フルスクリーンにしてからタブの表示をやめる：全部もとの大きさで出る
+    /// （隠れている間に画面の様子が変わった窓口を、macOS は見せるときに、前に見えていた大きさに戻す：画面いっぱいの、ふつうの窓口になっていた）
+    func testHidingTheTabBarAfterAnEarlierFullScreen() {
+        launch(Self.tabs + ";KeyBind/KeyBind[019]#1=31103")	// F9＝タブの表示
+        let normal = windows
+        toggleFullScreen(true)
+        openTabs(["two", "three"])
+        toggleFullScreen(false)
+        toggleFullScreen(true)
+        app.typeKey(.F9, modifierFlags: [])
+        sleep(2)
+        toggleFullScreen(false)
+        XCTAssertTrue(waitFor { self.windows.count == 3 && self.windows.allSatisfy { $0.box.size == normal.first?.box.size } }, "どれももとの大きさ：\(normal) → \(windows)")
+        typing("c", goesTo: "three", "フルスクリーンをやめた後")
+    }
+
     /// フルスクリーンのタブを新しいグループに・元のグループに：見ているのはそのまま
     func testSeparatingTheFullScreenTab() throws {
         launch(Self.tabs + ";KeyBind/KeyBind[019]#1=31385;KeyBind/KeyBind[020]#1=31386")	// F9＝新規グループ、F10＝次のグループに移動
