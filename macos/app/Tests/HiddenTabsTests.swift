@@ -15,20 +15,28 @@ final class HiddenTabsTests: FullRetest9TestCase {
     private func title(_ c: EditorWindowController) -> String { (c.document as? NSDocument)?.fileURL?.lastPathComponent ?? "-" }
     private func order() -> [String] { TabGroup.controllers(TabGroup.model.allByTabOrder).map(title) }
 
-    /// App を終えて（見えていた窓口 shown だけが残る）、macOS がその窓口を戻したところまで。prepare の後で HiddenTabs が残りを開く
-    private func restart(showing shown: EditorWindowController, expecting count: Int, prepare: () throws -> Void = {}) throws -> Bool {
+    /// App を終えて（見えていた窓口 shown だけが残る）、macOS がその窓口を戻したところまで。prepare の後で HiddenTabs が残りを開く。
+    /// meanwhile：残りを開くより先に来たこと（同時に開いたファイルなど）
+    private func restart(showing shown: EditorWindowController?, expecting count: Int, prepare: () throws -> Void = {}, meanwhile: () -> Void = {}) throws -> Bool {
         let archiver = NSKeyedArchiver(requiringSecureCoding: true)
         HiddenTabs.encode(with: archiver)
         archiver.finishEncoding()
-        for document in documents where document !== shown.document { close(document) }
-        XCTAssertEqual(order(), [title(shown)])
+        for document in documents where shown == nil || document !== shown?.document { close(document) }
+        XCTAssertEqual(order(), shown.map { [title($0)] } ?? [])
         try prepare()
         HiddenTabs.restore(from: try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData))
-        let done = waitUntil(5) { order().count == count }
+        meanwhile()
+        let done = waitUntil(5) { order().count == count && LastWindowCheck.openingCount == 0 }
         spin(0.1)
         for case let document as SakuraDocument in NSDocumentController.shared.documents where !documents.contains(where: { $0 === document }) { documents.append(document) }
         return done
     }
+    /// Finder などからファイルを開いた
+    private func open(_ name: String) {
+        NSDocumentController.shared.openDocument(withContentsOf: workDir.appendingPathComponent(name), display: true) { _, _, _ in }
+    }
+    /// 見えている編集画面のファイル
+    private var shownFiles: [String] { EditorWindowController.allControllers.filter { $0.window?.isVisible == true }.map(title) }
 
     func testHiddenTabsAreRestored() throws {
         useTabs()
@@ -44,6 +52,198 @@ final class HiddenTabsTests: FullRetest9TestCase {
         XCTAssertEqual(visible(documents.compactMap(\.editorWindowController)).count, 1)
         XCTAssertEqual(tabs[2].window?.isVisible, true, "見ていたタブが手前のまま")
         XCTAssertEqual(messages, [])
+    }
+
+    /// 戻している間、隠れているタブは画面に出さない：出すと、そのとき打った字がそのファイルに入る
+    func testHiddenTabsAreNeverShownWhileRestoring() throws {
+        useTabs()
+        let tabs = try openTabs(["q1", "q2", "q3", "q4"])
+        bringToFront(tabs[1])
+        defer { OrderStub.isOn = false }
+        let done = try restart(showing: tabs[1], expecting: 4) { OrderStub.isOn = true }
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(OrderStub.shown.compactMap { ($0.window.windowController as? EditorWindowController).map(title) }, [], "出した窓口")
+        XCTAssertEqual(order(), ["q1.txt", "q2.txt", "q3.txt", "q4.txt"])
+        // 選ぶと、ふつうのタブと同じ
+        for controller in EditorWindowController.allControllers {
+            bringToFront(controller)
+            XCTAssertEqual(shownFiles, [title(controller)])
+            XCTAssertEqual((controller.document as? SakuraDocument)?.editor.text, String(title(controller).prefix(2)) + "\n")
+        }
+    }
+
+    /// ファイルをダブルクリックして起動した（復元と同時）：そのファイルが手前のまま。前は、見ていたタブが手前に戻って、開いたファイルは隠れていた
+    func testFileOpenedWhileRestoringStaysInFront() throws {
+        useTabs()
+        let tabs = try openTabs(["s1", "s2", "s3"])
+        bringToFront(tabs[1])
+        _ = try write("other.txt", "other\n")
+        let done = try restart(showing: tabs[1], expecting: 4, meanwhile: { open("other.txt") })
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(shownFiles, ["other.txt"])
+        XCTAssertEqual(order().filter { $0 != "other.txt" }, ["s1.txt", "s2.txt", "s3.txt"], "ほかのタブの順は同じ \(order())")
+        XCTAssertLessThan(try XCTUnwrap(order().firstIndex(of: "s2.txt")), try XCTUnwrap(order().firstIndex(of: "other.txt")), "\(order())")
+    }
+
+    /// 隠れているタブのファイルをダブルクリックして起動した：二重に開かないで、そのタブが手前
+    func testHiddenTabOpenedWhileRestoringIsShown() throws {
+        useTabs()
+        let tabs = try openTabs(["t1", "t2", "t3"])
+        bringToFront(tabs[0])
+        let done = try restart(showing: tabs[0], expecting: 3, meanwhile: { open("t3.txt") })
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(shownFiles, ["t3.txt"])
+        XCTAssertEqual(order().sorted(), ["t1.txt", "t2.txt", "t3.txt"])
+    }
+
+    /// 「外部から起動するときは新しいウインドウで開く」：新しいグループになるのは開いたファイル。隠れているタブは、見ていたタブのグループのまま
+    func testNewGroupIsForTheOpenedFile() throws {
+        useTabs()
+        let tabs = try openTabs(["g1", "g2"])
+        let done = try restart(showing: tabs[1], expecting: 2) { TabGroup.model.newGroupForNextWindow = true }
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertTrue(TabGroup.model.newGroupForNextWindow, "外から開いている途中のファイルのための印")
+        TabGroup.model.newGroupForNextWindow = false
+        XCTAssertEqual(TabGroup.model.groupsByRecent.count, 1)
+        XCTAssertEqual(order(), ["g1.txt", "g2.txt"])
+    }
+
+    /// 起動の途中・見ていたファイルをまだ読んでいる（大きいファイルは、読んでいる間もイベントが届く）：終わって窓口が出てから、残りを開く
+    func testWaitsForTheFileBeingOpened() throws {
+        useTabs()
+        let tabs = try openTabs(["f1", "f2", "f3"])
+        bringToFront(tabs[1])
+        defer { LaunchOptions.isLaunching = false }
+        let done = try restart(showing: tabs[1], expecting: 3, meanwhile: {
+            LaunchOptions.isLaunching = true
+            spin(0.3)
+            XCTAssertEqual(order(), ["f2.txt"], "起動の途中")
+            LastWindowCheck.beginOpening()
+            LaunchOptions.isLaunching = false
+            spin(0.3)
+            XCTAssertEqual(order(), ["f2.txt"], "読んでいる途中")
+            LastWindowCheck.endOpening()
+        })
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(order(), ["f1.txt", "f2.txt", "f3.txt"])
+        XCTAssertEqual(shownFiles, ["f2.txt"])
+    }
+
+    /// 戻している途中で終わっても、まだ開いていないタブを忘れない
+    func testTabsNotReopenedYetAreNotForgotten() throws {
+        useTabs()
+        let tabs = try openTabs(["v1", "v2", "v3"])
+        func recorded() throws -> [String] {
+            let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+            HiddenTabs.encode(with: archiver)
+            archiver.finishEncoding()
+            let files = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData).decodeObject(of: [NSArray.self, NSString.self], forKey: "SakuraHiddenTabs") as? [String]
+            return (files ?? []).map { ($0 as NSString).lastPathComponent }
+        }
+        var early: [String]?
+        let done = try restart(showing: tabs[2], expecting: 3, meanwhile: { early = try? recorded() })
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(early, ["v1.txt", "v2.txt"], "まだ一つも開いていない")
+        XCTAssertEqual(try recorded(), ["v1.txt", "v2.txt"])
+        XCTAssertEqual(HiddenTabs.waiting, [])
+    }
+
+    /// 見ていたファイルがなくなって、macOS が窓口を一つも戻さなかった：戻したタブを一つ見せる（何も見えないまま動いていない）
+    func testATabIsShownWhenNoWindowCameBack() throws {
+        useTabs()
+        _ = try openTabs(["n1", "n2", "n3"])
+        let done = try restart(showing: nil, expecting: 2) { try FileManager.default.removeItem(at: workDir.appendingPathComponent("n3.txt")) }
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(shownFiles, ["n1.txt"])
+        XCTAssertEqual(order(), ["n1.txt", "n2.txt"])
+    }
+
+    /// 終わったあとで「タブをまとめない」にしていた：隠れたままにしないで、全部見せる（見ていた窓口が手前）
+    func testAllTabsAreShownWhenNotGroupedAnyMore() throws {
+        useTabs()
+        let tabs = try openTabs(["u1", "u2", "u3"])
+        let done = try restart(showing: tabs[2], expecting: 3) {
+            set(["bDispTabWndMultiWin": "1"])
+            Self.tabSettingsChanged()
+        }
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(shownFiles.sorted(), ["u1.txt", "u2.txt", "u3.txt"])
+        XCTAssertTrue(NSApp.orderedWindows.first { $0.windowController is EditorWindowController } === tabs[2].window)
+    }
+
+    /// ⌘H で App を隠している間に終わった：どの窓口も isVisible が偽だが、見ていたタブと順は同じ
+    func testTabsWhileTheAppIsHidden() throws {
+        useTabs()
+        let tabs = try openTabs(["h1", "h2", "h3"])
+        bringToFront(tabs[1])
+        let hidden = TabGroup.isAppHidden
+        defer { TabGroup.isAppHidden = hidden }
+        TabGroup.isAppHidden = { true }
+        tabs[1].window?.orderOut(nil)
+        XCTAssertEqual(TabGroup.hiddenFilePaths.map { ($0 as NSString).lastPathComponent }, ["h1.txt", "h3.txt"])
+        XCTAssertEqual(TabGroup.hiddenFilesBeforeFront, 1)
+        XCTAssertTrue(TabGroup.restoredFront === tabs[1])
+        let done = try restart(showing: tabs[1], expecting: 3) {
+            TabGroup.isAppHidden = hidden
+            tabs[1].window?.orderFront(nil)
+        }
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(order(), ["h1.txt", "h2.txt", "h3.txt"])
+        XCTAssertEqual(shownFiles, ["h2.txt"])
+    }
+
+    /// 見ていたタブを Dock にしまって終わった：ほかのタブは隠れたまま
+    func testFrontTabInTheDock() throws {
+        defer { WindowStub.reset() }
+        useTabs()
+        let tabs = try openTabs(["d1", "d2", "d3"])
+        bringToFront(tabs[1])
+        tabs[1].window?.orderOut(nil)
+        WindowStub.miniaturized = [try XCTUnwrap(tabs[1].window)]
+        XCTAssertEqual(TabGroup.hiddenFilesBeforeFront, 1)
+        let done = try restart(showing: tabs[1], expecting: 3)
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(shownFiles, [])
+        XCTAssertEqual(order(), ["d1.txt", "d2.txt", "d3.txt"])
+    }
+
+    /// 隠れているファイルが一度もなければ、App の状態を残さない（窓口の記録がないのに App の状態があると、起動しても窓口が出ないことがある）
+    func testNothingIsRecordedWithoutHiddenFiles() throws {
+        var count = 0
+        let record = HiddenTabs.record
+        HiddenTabs.isRecorded = false
+        HiddenTabs.record = { count += 1 }
+        defer { HiddenTabs.record = record }
+        useTabs(grouping: false)
+        for document in try [open("x1.txt", "x\n").0, open("x2.txt", "x\n").0] { bringToFront(try controller(document)) }
+        for document in documents { close(document) }
+        XCTAssertEqual(count, 0, "まとめていない")
+        useTabs()
+        for _ in 0 ..< 3 { bringToFront(try controller(untitled("字").0)) }
+        XCTAssertEqual(count, 0, "(無題)だけ（見えているのは 1 つ）")
+        let tab = try controller(open("x3.txt", "x\n").0)
+        bringToFront(tab)
+        bringToFront(try controller(documents[0]))
+        XCTAssertGreaterThan(count, 0, "x3.txt が隠れた")
+        count = 0
+        close(try XCTUnwrap(tab.document as? SakuraDocument))
+        XCTAssertGreaterThan(count, 0, "なくなったことも残す")
+    }
+
+    /// 後ろで起動して（再ログイン）、触らないまままた終わっても、隠れているタブを忘れない
+    func testRestoredTabsAreRecordedAgain() throws {
+        useTabs()
+        let tabs = try openTabs(["w1", "w2"])
+        let record = HiddenTabs.record
+        defer { HiddenTabs.record = record }
+        var count = 0
+        let done = try restart(showing: tabs[1], expecting: 2) {
+            HiddenTabs.isRecorded = false
+            HiddenTabs.record = { count += 1 }
+        }
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertGreaterThan(count, 0)
+        XCTAssertEqual(TabGroup.hiddenFilePaths.map { ($0 as NSString).lastPathComponent }, ["w1.txt"])
     }
 
     /// Dock にしまったタブは macOS が戻すので、一覧にも、見えているタブより左の数にも入れない（数だけに入れると、戻した後の順が変わる）

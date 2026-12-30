@@ -165,6 +165,8 @@ final class EditorWindowController: NSWindowController {
         rememberWindowSize()
     }
     private var didShowOnce = false
+    /// 窓口の復元で、隠れたままのタブとして作った（TabGroup.makeHiddenTab）：あとで出すときは、はじめて出すときのこと（最大化など）をしない
+    func createdHidden() { didShowOnce = true }
 
     deinit {
         barObservers.forEach { NotificationCenter.default.removeObserver($0) }

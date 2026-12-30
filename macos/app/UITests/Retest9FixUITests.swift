@@ -11,6 +11,8 @@ import XCTest
 final class Retest9FixUITests: XCTestCase {
     private var app: XCUIApplication!
     private static let tabs = "Common/bDispTabWnd=1;Common/bDispTabWndMultiWin=0"
+    /// App に頼むための剪贴板（UITesting.swift）
+    private static let commands = NSPasteboard.Name("jp.sakura-editor.uitesting.space")
 
     override func setUpWithError() throws { continueAfterFailure = false }
 
@@ -22,9 +24,9 @@ final class Retest9FixUITests: XCTestCase {
     // MARK: - 共通の操作
 
     /// restoring：前に終わったときの窓口を macOS が戻す（⌥「終了（ほかのウインドウは保持）」と同じ）
-    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))", restoring: Bool? = nil, extra: [String] = []) {
+    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))", restoring: Bool = false, extra: [String] = []) {
         app = XCUIApplication()
-        let state = restoring.map { ["-NSQuitAlwaysKeepsWindows", $0 ? "YES" : "NO"] } ?? ["-ApplePersistenceIgnoreState", "YES"]
+        let state = restoring ? ["-NSQuitAlwaysKeepsWindows", "YES"] : ["-ApplePersistenceIgnoreState", "YES"]
         app.launchArguments = ["-SakuraUITesting", "YES"] + state + ["-AppleLanguages", "(ja)", "-SakuraUITestingHome", home,
                                "-SakuraUITestingSettings", "KeyBind/KeyBind[018]#1=31340" + (settings.isEmpty ? "" : ";" + settings)] + extra	// F8＝次のウィンドウ（⌃Tab は「Windows」方式だけ）
         app.launch()
@@ -184,9 +186,7 @@ final class Retest9FixUITests: XCTestCase {
     /// 重ねたタブを見ながら終わって、開き直す（macOS の窓口の復元）：フルスクリーンのまま戻り、タブバーを消しても、ほかの窓口はふつうの大きさ
     func testReopeningWithATabOverTheFullScreenTab() {
         let home = "fix9-\(UUID().uuidString.prefix(8))", settings = Self.tabs + ";KeyBind/KeyBind[019]#1=31103"	// F9＝タブバーの表示
-        launch(settings, restoring: false)	// 前のテストの窓口を忘れる（その大きさも覚えないように、別の設定フォルダーで）
-        app.typeKey("q", modifierFlags: .command)
-        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        forgetWindows()
         launch(settings, home: home, restoring: true)
         let normal = windows
         XCTAssertFalse(isFull, "\(normal)")
@@ -205,6 +205,61 @@ final class Retest9FixUITests: XCTestCase {
         sleep(2)
         XCTAssertFalse(windows.isEmpty)
         XCTAssertTrue(windows.allSatisfy { $0.box.size == normal.first?.box.size }, "ほかの窓口はもとの大きさ：\(normal) → \(windows)")
+    }
+
+    /// 前のテストの窓口を忘れる（その大きさも覚えないように、別の設定フォルダーで）。前のテストは App を強制終了するので、しばらく動いていると macOS に記録が残る
+    /// （窓口がなくて App の状態だけのこともある：そのまま戻すと、App が手前でなければ AppKit は無題の窓口も開かない）。
+    /// -ApplePersistenceIgnoreState では読まないだけで、消えない。ふつうの設定（終了時に窓口を閉じる）で起動して、終わると消える
+    private func forgetWindows() {
+        app = XCUIApplication()
+        app.launchArguments = ["-SakuraUITesting", "YES", "-NSQuitAlwaysKeepsWindows", "NO", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "fix9-\(UUID().uuidString.prefix(8))"]
+        app.launch()
+        quitWithoutKeys()
+    }
+
+    /// キーを使わないで終わる（App が手前にいないとき、⌘Q はほかの App に届く）
+    private func quitWithoutKeys(file: StaticString = #filePath, line: UInt = #line) {
+        sleep(1)
+        let board = NSPasteboard(name: Self.commands)
+        board.clearContents()
+        board.setString("terminate", forType: .string)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "終わる", file: file, line: line)
+    }
+
+    /// C49：まとめて隠れているタブも、終わって開き直すと戻る。⌘H で隠したまま終わっても、順は同じ。ファイルをダブルクリックして起動したときは、そのファイルが手前
+    func testReopeningHiddenTabs() {
+        let home = "fix9-\(UUID().uuidString.prefix(8))", files = ["one.txt", "two.txt", "three.txt"]
+        forgetWindows()
+        launch(Self.tabs, home: home, restoring: true)
+        for name in files { openFile(name) }
+        nextTab()	// (無題)
+        nextTab()
+        nextTab()
+        XCTAssertEqual(tabs.dropFirst(), ["one.txt", "[two.txt]", "three.txt"], "(無題)の右：\(tabs)")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+
+        launch(Self.tabs, home: home, restoring: true)	// 何も入れていない(無題)は、macOS の決まりで戻らない
+        XCTAssertTrue(waitFor { self.tabs == ["one.txt", "[two.txt]", "three.txt"] }, "開き直した：\(tabs)")
+        app.typeKey("h", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.windows.isEmpty }, "⌘H：\(windows)")
+        quitWithoutKeys()
+
+        launch(Self.tabs, home: home, restoring: true, extra: ["-SakuraUITestingOpenFile", "other.txt"])
+        XCTAssertTrue(waitFor { self.tabs.count == 4 }, "\(tabs)")
+        sleep(1)
+        XCTAssertEqual(tabs.filter { $0.hasPrefix("[") }, ["[other.txt]"], "開いたファイルが手前：\(tabs)")
+        XCTAssertEqual(tabs.filter { !$0.hasPrefix("[") }, files, "ほかのタブの順：\(tabs)")
+        XCTAssertEqual(windows.count, 1, "\(windows)")
+        for _ in 0 ..< 4 { nextTab() }	// どのタブも、選ぶと見える
+        XCTAssertEqual(tabs.filter { $0.hasPrefix("[") }, ["[other.txt]"], "一回りした：\(tabs)")
+    }
+
+    /// 手前の窓口のタブ（左から。[ ] は見ているタブ）
+    private var tabs: [String] {
+        func find(_ element: XCUIElementSnapshot) -> [XCUIElementSnapshot] { element.identifier.hasPrefix("tabBar.tab.") ? [element] : element.children.flatMap(find) }
+        guard let window = try? app.windows.firstMatch.snapshot() else { return [] }
+        return find(window).map { "\($0.value ?? "")" == "1" ? "[\($0.label)]" : $0.label }
     }
 
     /// B39：フルスクリーンの中で作ったタブを閉じていっても、残りのタブが見える
@@ -245,7 +300,7 @@ final class Retest9FixUITests: XCTestCase {
     }
     /// 設定フォルダーにファイルを作って開く（Finder でダブルクリックしたのと同じ。UITesting.swift）
     private func openFile(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.space"))
+        let board = NSPasteboard(name: Self.commands)
         changesFront(name, file: file, line: line) {
             board.clearContents()
             board.setString("open \(name)", forType: .string)

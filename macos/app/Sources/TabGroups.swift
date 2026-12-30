@@ -351,17 +351,49 @@ enum TabGroup {
         let members = controllers(model.recent(inGroup: group))
         let front = members.first { $0.window?.isKeyWindow == true } ?? controller
         for other in members where other !== front { hide(other) }
+        HiddenTabs.changed()
     }
 
     /// まとめて隠れているタブのファイル（タブの順）。macOS の窓口の復元は見えている窓口しか覚えないので、App の状態として一緒に残す（HiddenTabs）
     static var hiddenFilePaths: [String] { isGrouping ? hiddenFiles(controllers(model.allByTabOrder)) : [] }
 
-    /// 見えているタブより左にある、隠れているファイルの数（戻したあとで同じ順に並べる）
-    static var hiddenFilesBeforeFront: Int { hiddenFiles(controllers(model.allByTabOrder).prefix { $0.window?.isVisible != true }).count }
+    /// 見ているタブより左にある、隠れているファイルの数（戻したあとで同じ順に並べる）
+    static var hiddenFilesBeforeFront: Int {
+        let front = restoredFront
+        return hiddenFiles(controllers(model.allByTabOrder).prefix { $0 !== front }).count
+    }
 
-    /// Dock にしまった窓口は macOS が戻すので入れない
+    /// 見ているタブ：macOS が戻す窓口のうち、いちばん最近のもの
+    static var restoredFront: EditorWindowController? { controllers(model.entries.map(\.id)).first(where: isRestored) }
+
     private static func hiddenFiles(_ controllers: some Sequence<EditorWindowController>) -> [String] {
-        controllers.filter { $0.window.map { !$0.isVisible && !$0.isMiniaturized } ?? false }.compactMap { ($0.document as? NSDocument)?.fileURL?.path }
+        controllers.filter { !isRestored($0) }.compactMap { ($0.document as? NSDocument)?.fileURL?.path }
+    }
+
+    /// macOS が戻す窓口か：見えているか、Dock にしまってある。⌘H で App を隠している間はどの窓口も見えない（isVisible が偽）ので、グループの先頭
+    private static func isRestored(_ controller: EditorWindowController) -> Bool {
+        guard let window = controller.window else { return false }
+        if window.isVisible || window.isMiniaturized { return true }
+        let id = ObjectIdentifier(controller)
+        return isAppHidden() && model.group(of: id).flatMap(model.top) == id
+    }
+    /// 単体テストで差し替える
+    static var isAppHidden: () -> Bool = { NSApp.isHidden }
+
+    /// 窓口の復元で開き直した、隠れたままのタブ：窓口を作るだけで出さない（出すのは、そのタブを選んだとき）。front のすぐ左か、グループの最後に
+    static func makeHiddenTab(_ document: SakuraDocument, besides front: EditorWindowController?, onLeft: Bool) {
+        guard document.windowControllers.isEmpty else { return }	// 戻している間に、ユーザーが開いた
+        // 外から開いている途中のファイルのための印（新しいグループで開く）は、使わないで残す
+        let newGroup = model.newGroupForNextWindow
+        model.newGroupForNextWindow = false
+        document.makeWindowControllers()
+        sync()
+        model.newGroupForNextWindow = newGroup
+        guard let tab = document.editorWindowController else { return }
+        tab.createdHidden()
+        guard let front else { return }
+        model.join(ObjectIdentifier(tab), toGroupOf: ObjectIdentifier(front))
+        if onLeft { model.reorder(ObjectIdentifier(tab), to: ObjectIdentifier(front)) }
     }
 
     /// 窓口が手前に来た：いちばん手前に。まとめるときは同じグループのほかを隠す（原版 ShowHideWindow）
@@ -380,7 +412,7 @@ enum TabGroup {
         for other in controllers(model.recent(inGroup: group)) where other !== controller {
             hide(other)
         }
-        NSApp.invalidateRestorableState()	// 隠れているタブ（hiddenFilePaths）が変わった
+        HiddenTabs.changed()
     }
 
     /// 同じグループのフルスクリーンのタブを見ている間は、ほかのタブもその操作スペースへ移して、上にぴったり重ねる
@@ -535,7 +567,7 @@ enum TabGroup {
             if controller.window?.isFullScreen == true { activateAfterSpaceChange(next) }
             DispatchQueue.main.async { activate(next) }
         }
-        NSApp.invalidateRestorableState()
+        HiddenTabs.changed()
         refreshAllSoon()
     }
 
@@ -597,6 +629,7 @@ enum TabGroup {
                 window.stayOutOfFullScreenWhenShown()
                 if let front { window.order(.below, relativeTo: front.windowNumber) } else { window.orderFront(nil) }
             }
+            HiddenTabs.changed()
         }
     }
 
@@ -611,7 +644,7 @@ enum TabGroup {
         for other in controllers(model.recent(inGroup: group)) where other !== controller {
             hide(other)
         }
-        NSApp.invalidateRestorableState()	// 隠れているタブ（hiddenFilePaths）が変わった
+        HiddenTabs.changed()
     }
 
     /// グループ化を切り替えた・タブバーの表示を変えた（原版 ResetGroupId）：全部を一つのグループに
@@ -815,29 +848,62 @@ enum TabGroup {
 }
 
 /// macOS の窓口の復元（再ログイン・⌥「終了（ほかのウインドウは保持）」）：見えている窓口しか戻らないので、まとめて隠れているタブのファイルを
-/// App の状態として一緒に残し、窓口が戻ったあとで開く（第 9 次全面测试 C49）。手前の窓口・タブの順は変えない
+/// App の状態として一緒に残し、窓口が戻ったあとで開く（第 9 次全面测试 C49）。開いたタブは隠れたまま：出すと、戻している間に打った字がそこに入り、
+/// 同時に開いたファイル（Finder でダブルクリックして起動したとき）がその後ろに隠れる
 enum HiddenTabs {
-    private static let filesKey = "SakuraHiddenTabs", beforeKey = "SakuraTabsBeforeFront"
+    private static let filesKey = "SakuraHiddenTabs", beforeKey = "SakuraTabsBeforeFront", frontKey = "SakuraFrontTab"
+
+    /// まだ開き直していないファイル（戻している途中で終わっても忘れない）
+    static var waiting: [String] = []
+    /// 隠れているファイルがあった（App の状態を残した）
+    static var isRecorded = false
+    /// 単体テストで差し替える
+    static var record: () -> Void = { NSApp.invalidateRestorableState() }
+
+    /// 隠れているタブ（TabGroup.hiddenFilePaths）が変わったかもしれない。一度も隠れたことがなければ何も残さない：窓口の記録がなくて App の状態だけが
+    /// あると、AppKit は起動のときに（App が後ろなら）(無題)の窓口も開かない
+    static func changed() {
+        if !isRecorded { isRecorded = !TabGroup.hiddenFilePaths.isEmpty || !waiting.isEmpty }
+        if isRecorded { record() }
+    }
 
     static func encode(with coder: NSCoder) {
-        coder.encode(TabGroup.hiddenFilePaths as NSArray, forKey: filesKey)
+        coder.encode((TabGroup.hiddenFilePaths + waiting) as NSArray, forKey: filesKey)
         coder.encode(TabGroup.hiddenFilesBeforeFront, forKey: beforeKey)
+        coder.encode(path(TabGroup.restoredFront) as NSString?, forKey: frontKey)
     }
+    private static func path(_ tab: EditorWindowController?) -> String? { (tab?.document as? NSDocument)?.fileURL?.path }
 
     static func restore(from coder: NSCoder) {
         guard let paths = coder.decodeObject(of: [NSArray.self, NSString.self], forKey: filesKey) as? [String], !paths.isEmpty,
               let controller = NSDocumentController.shared as? SakuraDocumentController else { return }
         let before = Set(paths.prefix(max(0, coder.decodeInteger(forKey: beforeKey))))
-        DispatchQueue.main.async {
-            let front = NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first
-            if let front { TabGroup.rememberFrame(of: front) }	// 後ろにいて windowBecameKey が来ていないと、見ていた窓口が今開いたタブの所へ動く
-            controller.reopenHiddenTabs(paths) { opened in
-                guard let front else { return }
-                for path in opened where before.contains(path) { TabGroup.model.moveTab(ObjectIdentifier(front), by: 1) }
+        let frontPath = coder.decodeObject(of: NSString.self, forKey: frontKey) as String?
+        waiting = paths
+        changed()
+        whenNothingIsOpening {
+            // 見ていたタブ。同時に開いたファイルが手前にいることがあるので、ファイルで探す（(無題)なら、手前の窓口）
+            let all = EditorWindowController.allControllers
+            let front = all.first { frontPath != nil && path($0) == frontPath }
+                ?? NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first { $0.window?.isVisible == true } ?? all.first
+            if let front { TabGroup.rememberFrame(of: front) }	// 後ろにいて windowBecameKey が来ていないと、次に選んだタブの所へ動く
+            controller.reopenHiddenTabs { path, document in
+                TabGroup.makeHiddenTab(document, besides: front, onLeft: before.contains(path))
+            } completion: {
+                if !TabGroup.isGrouping { TabGroup.settingsChanged() }	// まとめない設定に変わっていた：全部見せる
+                // 見ていたファイルがなくなっていた：何も見えないままにしない
+                if TabGroup.restoredFront == nil, let first = TabGroup.model.allByTabOrder.first { TabGroup.activate(first) }
                 TabGroup.refreshAll()
-                TabGroup.activate(ObjectIdentifier(front))
-                TabGroup.windowShown(front)	// ログインのときなど App が後ろにいると windowBecameKey が来ない：今開いたタブを隠す
+                changed()
             }
+        }
+    }
+
+    /// 起動が終わって、開いている途中のファイルもなくなったら。AppKit が窓口を戻すのは restore の後で、大きいファイルを読んでいる間にもここへ来る
+    static func whenNothingIsOpening(_ body: @escaping () -> Void) {
+        DispatchQueue.main.async {
+            if !LaunchOptions.isLaunching, LastWindowCheck.openingCount == 0 { return body() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { whenNothingIsOpening(body) }
         }
     }
 }

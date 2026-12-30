@@ -200,8 +200,8 @@ final class SakuraDocumentController: NSDocumentController {
     var nextOpenViewMode = false
 
     /// 从历史打开文件：用上次的编码（原版 SLoadInfo(m_szPath, m_nCharCode)），用书签取回沙盒的访问权限
-    /// quiet：開けなくてもエラーを出さない（窓口の復元。macOS も、開けない窓口は何も言わずに飛ばす）
-    func openRecentFile(path: String, quiet: Bool = false, completion: ((Bool) -> Void)? = nil) {
+    /// quiet：窓口の復元。窓口を作らないで開き、開けなくてもエラーを出さない（macOS も、開けない窓口は何も言わずに飛ばす）
+    func openRecentFile(path: String, quiet: Bool = false, completion: ((SakuraDocument?) -> Void)? = nil) {
         let original = URL(fileURLWithPath: path)
         let scoped = BookmarkStore.shared.resolve(path: path)
         let accessing = scoped?.startAccessingSecurityScopedResource() ?? false
@@ -216,7 +216,7 @@ final class SakuraDocumentController: NSDocumentController {
         if let recent = EditorCore.recentFile(path: path) {
             SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = recent.encoding
         }
-        openDocument(withContentsOf: url, display: true) { document, alreadyOpen, error in
+        openDocument(withContentsOf: url, display: !quiet) { document, alreadyOpen, error in
             if accessing, let scoped {
                 if let document = document as? SakuraDocument, !alreadyOpen {
                     document.holdSecurityScope(scoped)	// 关闭时还回去
@@ -227,18 +227,24 @@ final class SakuraDocumentController: NSDocumentController {
             if let error, !quiet {
                 NSApp.presentError(error)
             }
-            completion?(document != nil)
+            completion?(document as? SakuraDocument)
         }
     }
 
-    /// 窓口の復元で、まとめて隠れていたタブのファイルを順に開く。なくなった・開けないファイルは飛ばす。completion には開いたファイル
-    func reopenHiddenTabs(_ paths: [String], opened: [String] = [], completion: @escaping ([String]) -> Void) {
-        guard let path = paths.first else { return completion(opened) }
-        let rest = Array(paths.dropFirst())
-        guard FileManager.default.fileExists(atPath: path) || BookmarkStore.shared.bookmark(forPath: path) != nil else {
-            return reopenHiddenTabs(rest, opened: opened, completion: completion)
+    /// 窓口の復元で、まとめて隠れていたタブのファイル（HiddenTabs.waiting）を順に開く。窓口は opened で作る。
+    /// なくなった・開けないファイルと、戻している間にユーザーが開いたファイルは飛ばす
+    func reopenHiddenTabs(opened: @escaping (String, SakuraDocument) -> Void, completion: @escaping () -> Void) {
+        guard let path = HiddenTabs.waiting.first else { return completion() }
+        let next = {
+            HiddenTabs.waiting = Array(HiddenTabs.waiting.dropFirst())
+            HiddenTabs.whenNothingIsOpening { self.reopenHiddenTabs(opened: opened, completion: completion) }	// 間に届いた入力・開くファイルが先
         }
-        openRecentFile(path: path, quiet: true) { self.reopenHiddenTabs(rest, opened: $0 ? opened + [path] : opened, completion: completion) }
+        guard document(for: URL(fileURLWithPath: path)) == nil,
+              FileManager.default.fileExists(atPath: path) || BookmarkStore.shared.bookmark(forPath: path) != nil else { return next() }
+        openRecentFile(path: path, quiet: true) { document in
+            if let document { opened(path, document) }
+            next()
+        }
     }
 
     /// 从历史的文件夹打开：在那个文件夹打开「開く」对话框
