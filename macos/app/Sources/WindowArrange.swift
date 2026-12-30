@@ -130,6 +130,13 @@ enum WindowArrange {
         return NSRect(x: left, y: bottom, width: right - left, height: top - bottom)
     }
 
+    /// 覚えていた位置が、どの画面にも掛からなくなっていれば（ディスプレイを外した）、いちばん近い画面の中へ
+    static func onScreen(_ frame: NSRect,
+                         screens: [(frame: NSRect, visible: NSRect)] = NSScreen.screens.map { ($0.frame, $0.visibleFrame) }) -> NSRect {
+        guard !screens.contains(where: { $0.frame.intersects(frame) }), let work = nearestWorkArea(to: frame, screens: screens) else { return frame }
+        return adjustedInWorkArea(frame, work: work)
+    }
+
     /// 作業領域（原版 GetMonitorWorkRect：今の窓口のある画面の、Dock・メニューバーを除いた範囲）
     static func workArea(for window: NSWindow?) -> NSRect {
         (window?.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)

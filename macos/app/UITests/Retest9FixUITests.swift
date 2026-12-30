@@ -21,9 +21,11 @@ final class Retest9FixUITests: XCTestCase {
 
     // MARK: - 共通の操作
 
-    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))", extra: [String] = []) {
+    /// restoring：前に終わったときの窓口を macOS が戻す（⌥「終了（ほかのウインドウは保持）」と同じ）
+    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))", restoring: Bool? = nil, extra: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", home,
+        let state = restoring.map { ["-NSQuitAlwaysKeepsWindows", $0 ? "YES" : "NO"] } ?? ["-ApplePersistenceIgnoreState", "YES"]
+        app.launchArguments = ["-SakuraUITesting", "YES"] + state + ["-AppleLanguages", "(ja)", "-SakuraUITestingHome", home,
                                "-SakuraUITestingSettings", "KeyBind/KeyBind[018]#1=31340" + (settings.isEmpty ? "" : ";" + settings)] + extra	// F8＝次のウィンドウ（⌃Tab は「Windows」方式だけ）
         app.launch()
         XCTAssertTrue(editor.waitForExistence(timeout: 15))
@@ -120,6 +122,91 @@ final class Retest9FixUITests: XCTestCase {
         }
     }
 
+    /// ほかの App へ行って戻っても、重ねたタブは画面いっぱいのまま（macOS 26 は、戻ったときに、動かせる窓口を重ねる前の大きさに戻してしまう。
+    /// その後のタブの切り替えでは、小さい窓口がフルスクリーンのタブの上に出ていた）
+    func testTabsInFullScreenAfterVisitingAnotherApp() {
+        launch(Self.tabs)
+        let normal = windows
+        openTabs(["two", "three"])
+        toggleFullScreen(true)
+        let full = windows.first?.box, finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+        nextTab()
+        for time in 1 ... 3 {
+            finder.activate()
+            XCTAssertTrue(waitFor { !self.isFull }, "\(time) 回目：Finder へ \(windows)")
+            sleep(1)
+            app.activate()
+            XCTAssertTrue(waitFor { self.windows.first?.box == full }, "\(time) 回目：戻った \(windows)")
+            sleep(1)
+            for tab in 1 ... 3 {
+                nextTab()
+                XCTAssertTrue(waitFor { self.windows.allSatisfy { $0.box == full } }, "\(time) 回目：次のタブ \(tab)：\(windows)")
+            }
+        }
+        check("戻った後", types: "a")
+        toggleFullScreen(false)
+        // 位置は macOS しだい（GitHub の macOS 15 は、Dock の大きさが変わって 3 点ずれる）
+        XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "もとの大きさに戻る：\(normal) → \(windows)")
+    }
+
+    /// 重ねたタブのタイトルバーを引く・ダブルクリックする・角を引く：下のフルスクリーンのタブからずれない
+    func testDraggingATabOverTheFullScreenTab() throws {
+        launch(Self.tabs, extra: ["-AppleActionOnDoubleClick", "Maximize"])
+        openTabs(["two"])
+        toggleFullScreen(true)
+        let full = try XCTUnwrap(windows.first).box
+        nextTab()
+        XCTAssertEqual(windows.map(\.box), [full, full], "\(windows)")
+        let window = app.windows.firstMatch, title = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 14))
+        let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -2, dy: -2))
+        for (name, act) in [("タイトルバーを引いた", { title.click(forDuration: 0.3, thenDragTo: title.withOffset(CGVector(dx: 160, dy: 220))) }),
+                            ("ダブルクリックした", { title.doubleClick() }),
+                            ("角を引いた", { corner.click(forDuration: 0.3, thenDragTo: corner.withOffset(CGVector(dx: -200, dy: -150))) })] as [(String, () -> Void)] {
+            act()
+            sleep(1)
+            XCTAssertEqual(windows.map(\.box), [full, full], "\(name)：\(windows)")
+        }
+        check("その後", types: "a")
+        // 閉じるときの保存の確認は、ふつうの窓口と同じに出る
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 5), "保存の確認：\(windows)")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitFor { !self.app.sheets.firstMatch.exists }, "\(windows)")
+        check("確認をやめた後", types: "b")
+        toggleFullScreen(false)
+        // ふつうの窓口に戻ったら動かせる
+        let normal = try XCTUnwrap(windows.first).box
+        let bar = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 14))
+        bar.click(forDuration: 0.3, thenDragTo: bar.withOffset(CGVector(dx: 90, dy: -40)))
+        XCTAssertTrue(waitFor { self.windows.first.map { $0.box.size == normal.size && $0.box.minX > normal.minX + 50 } == true }, "\(normal) → \(windows)")
+    }
+
+    /// 重ねたタブを見ながら終わって、開き直す（macOS の窓口の復元）：フルスクリーンのまま戻り、タブバーを消しても、ほかの窓口はふつうの大きさ
+    func testReopeningWithATabOverTheFullScreenTab() {
+        let home = "fix9-\(UUID().uuidString.prefix(8))", settings = Self.tabs + ";KeyBind/KeyBind[019]#1=31103"	// F9＝タブバーの表示
+        launch(settings, restoring: false)	// 前のテストの窓口を忘れる（その大きさも覚えないように、別の設定フォルダーで）
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        launch(settings, home: home, restoring: true)
+        let normal = windows
+        XCTAssertFalse(isFull, "\(normal)")
+        for name in ["one.txt", "two.txt"] { openFile(name) }
+        toggleFullScreen(true)
+        nextTab()	// (無題)
+        XCTAssertEqual(windows.count, 2, "重ねた：\(windows)")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        launch(settings, home: home, restoring: true)
+        XCTAssertTrue(waitFor { self.isFull }, "フルスクリーンで戻る：\(windows)")
+        sleep(2)
+        app.typeKey(.F9, modifierFlags: [])	// まとめない：全部の窓口が見える
+        sleep(2)
+        changesFront("次のウィンドウ", file: #filePath, line: #line) { app.typeKey(.F8, modifierFlags: []) }
+        sleep(2)
+        XCTAssertFalse(windows.isEmpty)
+        XCTAssertTrue(windows.allSatisfy { $0.box.size == normal.first?.box.size }, "ほかの窓口はもとの大きさ：\(normal) → \(windows)")
+    }
+
     /// B39：フルスクリーンの中で作ったタブを閉じていっても、残りのタブが見える
     func testClosingTabsInFullScreen() {
         launch(Self.tabs)
@@ -155,6 +242,14 @@ final class Retest9FixUITests: XCTestCase {
         let front = windows.first?.number
         action()
         XCTAssertTrue(waitFor { self.windows.first.map { $0.number != front } == true }, "\(name)：\(windows)", file: file, line: line)
+    }
+    /// 設定フォルダーにファイルを作って開く（Finder でダブルクリックしたのと同じ。UITesting.swift）
+    private func openFile(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let board = NSPasteboard(name: NSPasteboard.Name("jp.sakura-editor.uitesting.space"))
+        changesFront(name, file: file, line: line) {
+            board.clearContents()
+            board.setString("open \(name)", forType: .string)
+        }
     }
     private var texts: [String] { app.textViews.matching(identifier: "editor").allElementsBoundByIndex.map { $0.value as? String ?? "" } }
     private func typing(_ letter: String, goesTo text: String, _ name: String, file: StaticString = #filePath, line: UInt = #line) {

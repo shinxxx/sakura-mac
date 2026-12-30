@@ -606,6 +606,170 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         }
     }
 
+    /// 重ねている間は、マウスでも macOS の位置直しでも、下のフルスクリーンの窓口とずれない（macOS 26 は、ほかの App から戻ったときに、
+    /// 動かせる窓口を重ねる前の大きさに戻してしまう）。画面の大きさが変わったら、下の窓口に合わせる。終わったらふつうの窓口
+    func testTabsOverAFullScreenTabStayInPlace() throws {
+        func isFixed(_ tab: EditorWindowController) -> Bool { tab.window?.isMovable == false && tab.window?.delegate != nil }
+        for (name, end) in [("フルスクリーンをやめた", 0), ("新しいグループにした", 1), ("まとめるのをやめた", 2), ("下のタブを閉じた", 3)] {
+            let tabs = try openOverFullScreen((1 ... 3).map { "fixed\(end)\($0)" }), full = try XCTUnwrap(tabs[0].window), window = try XCTUnwrap(tabs[2].window)
+            XCTAssertEqual(tabs.map(isFixed), [false, true, true], "\(name)：フルスクリーンの窓口は macOS にまかせる")
+            window.zoom(nil)	// タイトルバーのダブルクリック
+            spin(0.05)
+            XCTAssertEqual(window.frame, big, name)
+            // ディスプレイの解像度が変わった：macOS はフルスクリーンの窓口だけを直す
+            let small = NSRect(x: 0, y: 0, width: big.width - 120, height: big.height - 90)
+            full.setFrame(small, display: false)
+            XCTAssertEqual(window.frame, small, name)
+            bringToFront(tabs[1])
+            XCTAssertEqual(tabs[1].window?.frame, small, name)
+            bringToFront(tabs[2])
+            switch end {
+            case 0:
+                WindowStub.reset()
+                full.setFrame(normal, display: false)	// 縮んでいく途中
+                NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: full)
+            case 1: for tab in [tabs[1], tabs[2]] { TabGroup.separate(tab) }
+            case 2: setTabs("bDispTabWndMultiWin", "1")
+            default:
+                try closeTab(tabs[0])
+                WindowStub.reset()
+            }
+            spin(0.1)
+            for tab in tabs[1...] {
+                if end != 2 { bringToFront(tab) }
+                XCTAssertFalse(isFixed(tab), name)
+                XCTAssertTrue(tab.window?.isMovable == true && tab.window?.delegate == nil, name)
+                XCTAssertEqual(tab.window?.frame.size, normal.size, name)
+            }
+            window.setFrame(NSRect(x: 60, y: 90, width: 640, height: 420), display: false)
+            window.zoom(nil)
+            XCTAssertNotEqual(window.frame.size, NSSize(width: 640, height: 420), "\(name)：ふつうに最大化できる")
+            WindowStub.reset()
+            setTabs("bDispTabWndMultiWin", "0")
+            for c in tabs { if let d = c.document as? SakuraDocument, documents.contains(d) { close(d) } }
+        }
+    }
+
+    /// ディスプレイが 2 つ、同じグループのフルスクリーンのタブも 2 つ：重ねた相手の大きさが変わったときだけ合わせる
+    func testTabOverOneOfTwoFullScreenTabs() throws {
+        let tabs = try openOverFullScreen(["pair1", "pair2", "pair3"]), windows = try tabs.map { try XCTUnwrap($0.window) }
+        WindowStub.fullScreen = [windows[0], windows[1]]
+        for i in [1, 0, 2] { bringToFront(tabs[i]) }	// 1 番目の上に 3 番目
+        windows[1].setFrame(big.insetBy(dx: 50, dy: 40), display: false)
+        XCTAssertEqual(windows[2].frame, big)
+        // ディスプレイを外した・足したとき、macOS が操作スペースを並べ直している途中でも合わせる
+        for (i, elsewhere) in [[], [windows[0]], [windows[2]], [windows[0], windows[2]]].enumerated() {
+            WindowStub.elsewhere = elsewhere
+            let size = big.insetBy(dx: CGFloat(70 + i * 10), dy: 60)
+            windows[0].setFrame(size, display: false)
+            XCTAssertEqual(windows[2].frame, size, "\(i)")
+            XCTAssertTrue(covers(tabs[2]), "\(i)")
+        }
+    }
+
+    /// 重ねていた窓口を macOS がフルスクリーンにする途中に、その窓口がまた手前に来た（もう一つのディスプレイに、同じグループのフルスクリーンのタブがある）：
+    /// なった後は macOS にまかせる（動かせないままだと、画面の大きさが変わっても合わない）
+    func testTabBecomingFullScreenWhileAnotherFullScreenTabExists() throws {
+        let tabs = try openOverFullScreen(["both1", "both2", "both3"]), windows = try tabs.map { try XCTUnwrap($0.window) }
+        WindowStub.fullScreen = [windows[0], windows[1]]
+        bringToFront(tabs[2])
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: windows[2])
+        bringToFront(tabs[2])
+        WindowStub.fullScreen = windows
+        NotificationCenter.default.post(name: NSWindow.didEnterFullScreenNotification, object: windows[2])
+        XCTAssertTrue(windows[2].isMovable)
+        XCTAssertNil(windows[2].delegate)
+        XCTAssertFalse(covers(tabs[2]))
+        // やめたら、もとの大きさ
+        WindowStub.fullScreen = [windows[0], windows[1]]
+        NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: windows[2])
+        WindowStub.reset()
+        for tab in tabs { bringToFront(tab) }
+        checkNormal([tabs[2]], "やめた後")
+    }
+
+    /// フルスクリーンの間に、もとの位置のディスプレイを外した：下のタブを閉じたら、残っている画面の中に出る
+    func testTabOverAFullScreenTabAfterItsDisplayIsGone() throws {
+        let tabs = try openOverFullScreen(["gone1", "gone2"]), window = try XCTUnwrap(tabs[1].window)
+        TabGroup.frames[try XCTUnwrap(TabGroup.group(of: tabs[0]))] = normal.offsetBy(dx: 9000, dy: 4000)
+        try closeTab(tabs[0])
+        WindowStub.reset()
+        spin(0.1)
+        XCTAssertFalse(covers(tabs[1]))
+        XCTAssertEqual(window.frame.size, normal.size)
+        XCTAssertTrue(NSScreen.screens.contains { $0.frame.contains(window.frame) }, "\(window.frame)")
+    }
+
+    /// グループの位置をまだ覚えていなくて（タブバーの表示を切り替えた後など）、フルスクリーンにする前の位置を使うときも
+    func testGroupFrameFromAFullScreenTabAfterItsDisplayIsGone() throws {
+        let tabs = try openOverFullScreen(["lost1", "lost2"]), full = try XCTUnwrap(tabs[0].window)
+        WindowStub.reset()
+        full.orderOut(nil)	// 見えている窓口は、画面の外へ動かしても macOS が少し戻す
+        full.setFrame(normal.offsetBy(dx: 9000, dy: 4000), display: false)
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: full)
+        WindowStub.fullScreen = [full]
+        full.setFrame(big, display: false)
+        bringToFront(tabs[0])
+        TabGroup.frames = [:]
+        let frame = try XCTUnwrap(TabGroup.frame(ofGroup: XCTUnwrap(TabGroup.group(of: tabs[0]))))
+        XCTAssertEqual(frame.size, normal.size)
+        XCTAssertTrue(NSScreen.screens.contains { $0.frame.contains(frame) }, "\(frame)")
+    }
+
+    /// 覚えていた位置：どこかの画面に掛かっていればそのまま。掛かっていなければ、いちばん近い画面の作業領域の中（大きすぎれば縮める）
+    func testRememberedFrameOnMissingDisplay() {
+        let left = (frame: NSRect(x: 0, y: 0, width: 1680, height: 1050), visible: NSRect(x: 0, y: 70, width: 1680, height: 950))
+        let right = (frame: NSRect(x: 1680, y: 0, width: 1920, height: 1080), visible: NSRect(x: 1680, y: 0, width: 1920, height: 1055))
+        for (frame, screens, want) in [
+            (NSRect(x: 2000, y: 300, width: 900, height: 560), [left, right], NSRect(x: 2000, y: 300, width: 900, height: 560)),
+            (NSRect(x: 1600, y: 300, width: 900, height: 560), [left], NSRect(x: 1600, y: 300, width: 900, height: 560)),
+            (NSRect(x: 2000, y: 300, width: 900, height: 560), [left], NSRect(x: 780, y: 300, width: 900, height: 560)),
+            (NSRect(x: -900, y: -700, width: 800, height: 600), [left], NSRect(x: 0, y: 70, width: 800, height: 600)),
+            (NSRect(x: 1700, y: 0, width: 1900, height: 1055), [left], NSRect(x: 0, y: 70, width: 1680, height: 950)),
+            (NSRect(x: 2000, y: 300, width: 900, height: 560), [], NSRect(x: 2000, y: 300, width: 900, height: 560)),
+        ] { XCTAssertEqual(WindowArrange.onScreen(frame, screens: screens), want, "\(frame) \(screens.count)") }
+    }
+
+    /// 重ねていた窓口を macOS がフルスクリーンにした：その間は、画面の大きさが変わったときなど macOS が動かせる
+    func testTabThatMacOSMadeFullScreenIsMovable() throws {
+        let tabs = try openOverFullScreen(["movable1", "movable2"]), window = try XCTUnwrap(tabs[1].window)
+        XCTAssertFalse(window.isMovable)
+        NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: window)
+        XCTAssertTrue(window.isMovable)
+        XCTAssertNil(window.delegate)
+        XCTAssertNotEqual((window as? EditorWindow)?.normalFrame, big, "もとの大きさは、重ねる前のもの")
+    }
+
+    /// 重ねたタブを見たまま再ログインした（macOS の窓口の復元）：その窓口はもとの大きさ・位置で戻す。フルスクリーンは macOS が戻す
+    func testTabOverAFullScreenTabIsRestoredInItsNormalSize() throws {
+        let tabs = try openOverFullScreen(["login1", "login2"]), over = try XCTUnwrap(tabs[1].window)
+        func restored(_ encode: (NSKeyedArchiver) -> Void) throws -> NSRect {
+            let archiver = NSKeyedArchiver(requiringSecureCoding: true), filter = NoResponders()
+            archiver.delegate = filter
+            encode(archiver)
+            archiver.finishEncoding()
+            let coder = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+            let other = EditorWindow(contentRect: NSRect(x: 10, y: 20, width: 300, height: 200), styleMask: [.titled, .resizable], backing: .buffered, defer: true)
+            other.isReleasedWhenClosed = false
+            other.restoreState(with: coder)
+            return other.frame
+        }
+        XCTAssertEqual(over.frame, big)
+        XCTAssertEqual(try restored(over.encodeRestorableState), normal)
+        // その位置のディスプレイを、終わる前・後に外した
+        let gone = normal.offsetBy(dx: 9000, dy: 4000)
+        TabGroup.frames[try XCTUnwrap(TabGroup.group(of: tabs[1]))] = gone
+        for (name, encode) in [("前", over.encodeRestorableState), ("後", { $0.encode(gone, forKey: "SakuraNormalFrame") })] as [(String, (NSKeyedArchiver) -> Void)] {
+            let frame = try restored(encode)
+            XCTAssertEqual(frame.size, normal.size, name)
+            XCTAssertTrue(NSScreen.screens.contains { $0.frame.contains(frame) }, "\(name)：\(frame)")
+        }
+        // 重ねていない窓口は macOS のまま
+        TabGroup.separate(tabs[1])
+        over.setFrame(normal.offsetBy(dx: 30, dy: 40), display: false)
+        XCTAssertNotEqual(try restored(over.encodeRestorableState), normal)
+    }
+
     /// まとめるのをやめる・タブバーを消す：使っていた窓口が手前のまま、隠れていたタブはその後ろに（前は、打った字が見えない窓口に入った）
     func testHiddenTabsComeOutBehindTheFrontWindow() throws {
         useTabs()
@@ -786,19 +950,27 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
     }
 }
 
+/// 窓口の復元の状態から、入力先の視図への参照を除く（macOS は自分の方法で残す。普通の NSKeyedArchiver では読み戻せない）
+private final class NoResponders: NSObject, NSKeyedArchiverDelegate {
+    func archiver(_ archiver: NSKeyedArchiver, willEncode object: Any) -> Any? { object is NSResponder ? nil : object }
+}
+
 /// 窓口の状態（フルスクリーン・しまってある）を真似る。本当にすると、画面の全部を使う・Dock に出る
 enum WindowStub {
     static var fullScreen: [NSWindow] = [] { didSet { update() } }
     static var miniaturized: [NSWindow] = [] { didSet { update() } }
+    /// 今見えていない操作スペースにいる（isOnActiveSpace が偽）
+    static var elsewhere: [NSWindow] = [] { didSet { update() } }
     private static var isOn = false
 
-    static func reset() { fullScreen = []; miniaturized = [] }
+    static func reset() { fullScreen = []; miniaturized = []; elsewhere = [] }
 
     private static func update() {
-        let needed = !fullScreen.isEmpty || !miniaturized.isEmpty
+        let needed = !fullScreen.isEmpty || !miniaturized.isEmpty || !elsewhere.isEmpty
         guard needed != isOn else { return }
         isOn = needed
-        for (original, stub) in [(#selector(getter: NSWindow.styleMask), #selector(NSWindow.retest9_styleMask)), (#selector(getter: NSWindow.isMiniaturized), #selector(NSWindow.retest9_isMiniaturized))] {
+        for (original, stub) in [(#selector(getter: NSWindow.styleMask), #selector(NSWindow.retest9_styleMask)), (#selector(getter: NSWindow.isMiniaturized), #selector(NSWindow.retest9_isMiniaturized)),
+                                 (#selector(getter: NSWindow.isOnActiveSpace), #selector(NSWindow.retest9_isOnActiveSpace))] {
             method_exchangeImplementations(class_getInstanceMethod(NSWindow.self, original)!, class_getInstanceMethod(NSWindow.self, stub)!)
         }
     }
@@ -844,4 +1016,5 @@ private extension NSWindow {
         return WindowStub.fullScreen.contains { $0 === self } ? own.union(.fullScreen) : own
     }
     @objc dynamic func retest9_isMiniaturized() -> Bool { WindowStub.miniaturized.contains { $0 === self } || retest9_isMiniaturized() }
+    @objc dynamic func retest9_isOnActiveSpace() -> Bool { !WindowStub.elsewhere.contains { $0 === self } && retest9_isOnActiveSpace() }
 }

@@ -276,12 +276,15 @@ enum TabGroup {
         }
     }
 
+    /// 覚えているグループの位置（フルスクリーンの間に、そのディスプレイを外していることがある）
+    private static func rememberedFrame(_ group: Int) -> NSRect? { frames[group].map { WindowArrange.onScreen($0) } }
+
     /// グループの位置・大きさ。まだ覚えていなければ（タブバーの表示・グループ化を切り替えた後、macOS が窓口を復元した後など）、見えているタブのもとの大きさ。
     /// フルスクリーンの大きさは返さない：使うと、ほかのタブが画面いっぱいのふつうの窓口になって、もとの大きさがわからなくなる
-    private static func frame(ofGroup group: Int) -> NSRect? {
-        if let frame = frames[group] { return frame }
+    static func frame(ofGroup group: Int) -> NSRect? {
+        if let frame = rememberedFrame(group) { return frame }
         let windows = controllers(model.recent(inGroup: group)).compactMap { $0.window as? EditorWindow }
-        return (windows.filter(\.isVisible) + windows).lazy.compactMap(\.normalFrame).first
+        return (windows.filter(\.isVisible) + windows).lazy.compactMap(\.normalFrame).first.map { WindowArrange.onScreen($0) }
     }
 
     /// グループの位置をまだ覚えていなければ、この窓口の位置にする
@@ -369,7 +372,7 @@ enum TabGroup {
         guard isGrouping, let window = controller.window, let group = model.group(of: ObjectIdentifier(controller)) else { return }
         if cover(controller, in: group) || window.isFullScreen {
             // フルスクリーンの大きさは、ほかのタブに写さない
-        } else if let frame = frames[group], window.frame != frame {
+        } else if let frame = rememberedFrame(group), window.frame != frame {
             window.setFrame(frame, display: true)
         } else {
             frames[group] = window.frame
@@ -390,6 +393,7 @@ enum TabGroup {
         }
         guard let full else { uncover(controller); return false }	// 重ねていたフルスクリーンのタブがもうない
         window.coversFullScreen = true
+        window.windowUnderneath = full
         if full.isOnActiveSpace && !window.isOnActiveSpace { window.moveToActiveSpaceWhenShown() }
         if window.frame != full.frame { window.setFrame(full.frame, display: true) }
         return true
@@ -398,9 +402,15 @@ enum TabGroup {
     /// 重ねるのをやめて、もとの大きさへ。残すと、まとめるのをやめた後も画面いっぱいのまま出て、最大化・並べて表示なども効かない
     static func uncover(_ controller: EditorWindowController) {
         guard let window = controller.window as? EditorWindow, window.coversFullScreen else { return }
-        let frame = model.group(of: ObjectIdentifier(controller)).flatMap { frames[$0] } ?? window.normalFrame
+        let frame = frameUnderCover(of: window)
         window.coversFullScreen = false
         if let frame { window.setFrame(frame, display: window.isVisible) }
+    }
+
+    /// 重ねている窓口の、もとの大きさ・位置（グループの位置。まだ覚えていなければ、重ねる前のその窓口のもの）
+    static func frameUnderCover(of window: EditorWindow) -> NSRect? {
+        let group = (window.windowController as? EditorWindowController).flatMap { model.group(of: ObjectIdentifier($0)) }
+        return group.flatMap(rememberedFrame) ?? window.normalFrame.map { WindowArrange.onScreen($0) }
     }
 
     /// グループからフルスクリーンのタブがなくなった（やめた・閉じた・ほかのグループへ移った）：上に重ねたことのあるタブをもとの大きさへ。
@@ -464,9 +474,17 @@ enum TabGroup {
 
     /// 見えている窓口が動いた・大きさが変わった：そのグループの位置
     static func windowMoved(_ controller: EditorWindowController) {
-        guard isGrouping, let window = controller.window, window.isVisible, !window.fillsScreen,
+        guard isGrouping, let window = controller.window, window.isVisible,
               let group = model.group(of: ObjectIdentifier(controller)) else { return }
-        frames[group] = window.frame
+        if window.isFullScreen {
+            // ディスプレイの解像度を変えた・外した：上に重ねているタブも合わせる（重ねている窓口は macOS が動かさない。EditorWindow.keepsFrame）
+            for case let above as EditorWindow in controllers(model.recent(inGroup: group)).compactMap(\.window)
+            where above.isVisible && above.coversFullScreen && above.windowUnderneath === window && above.frame != window.frame {
+                above.setFrame(window.frame, display: true)
+            }
+        } else if !window.fillsScreen {
+            frames[group] = window.frame
+        }
     }
 
     /// 窓口を閉じる：まとめているときは同じグループの一つ前に見ていたタブの窓口を見せる（原版 GetNextTab）
@@ -509,7 +527,7 @@ enum TabGroup {
             // 次の窓口はすぐ見せる（見えている窓口が一つもなくなると、AppKit が最後の窓口を閉じたとみなして App を終えることがある）。
             // 手前に出す（キー）のは閉じ終わってから
             if let nextController = TabGroup.controller(next), let window = nextController.window, !window.isVisible {
-                if !window.isFullScreen, let group = TabGroup.group(of: nextController), !cover(nextController, in: group), let frame = frames[group] ?? normal {
+                if !window.isFullScreen, let group = TabGroup.group(of: nextController), !cover(nextController, in: group), let frame = rememberedFrame(group) ?? normal {
                     window.setFrame(frame, display: false)
                 }
                 window.orderFront(nil)

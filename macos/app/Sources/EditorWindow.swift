@@ -66,17 +66,50 @@ final class EditorWindow: NSWindow {
         set {
             if newValue, !isCovering { frameBeforeFilling = frame }
             isCovering = newValue
+            keepsFrame = newValue
         }
     }
-    private var isCovering = false
+    /// 重ねている相手（下のフルスクリーンの窓口）
+    weak var windowUnderneath: NSWindow?
+    private var isCovering = false {
+        didSet { if isCovering != oldValue { invalidateRestorableState() } }	// normalFrameKey
+    }
+    /// 重ねている間は、下のフルスクリーンの窓口とずれないように、動かさない・大きさを変えない：タイトルバーを引く・ダブルクリックする、端を引く、
+    /// macOS の位置直し（isMovable が真だと、macOS 26 はほかの App から戻ったときに、重ねる前の大きさに戻してしまう）
+    private var keepsFrame = false {
+        didSet {
+            guard keepsFrame != oldValue else { return }
+            isMovable = !keepsFrame
+            delegate = keepsFrame ? CoveringWindowDelegate.shared : nil
+        }
+    }
     /// 画面いっぱい（フルスクリーン・重ねる）になる前の大きさ・位置
     private var frameBeforeFilling: NSRect?
     /// もとの（ふつうの窓口のときの）大きさ・位置。画面いっぱいの間は、その前のもの（macOS がフルスクリーンのまま復元した窓口ではわからない：nil）
     var normalFrame: NSRect? { isCovering || isFullScreen ? frameBeforeFilling : frame }
 
-    /// フルスクリーンになるところ（NSWindow.willEnterFullScreenNotification）
+    /// フルスクリーンになるところ（NSWindow.willEnterFullScreenNotification）。重ねていた窓口を macOS がフルスクリーンにするときも
     func willEnterFullScreen() {
         if !isCovering { frameBeforeFilling = frame }
+        keepsFrame = false
+    }
+
+    /// フルスクリーンになった（NSWindow.didEnterFullScreenNotification）。なる途中にまた手前に来て、もう一つのフルスクリーンのタブに重ねたことになっていても、macOS にまかせる
+    func didEnterFullScreen() { keepsFrame = false }
+
+    private static let normalFrameKey = "SakuraNormalFrame"
+
+    /// macOS の窓口の復元（再ログイン・⌥「終了（ほかのウインドウは保持）」）：重ねている窓口は、もとの大きさ・位置で戻す。
+    /// 画面いっぱいのまま戻すと、それがグループの位置になって、ほかのタブも画面いっぱいのふつうの窓口になる
+    override func encodeRestorableState(with coder: NSCoder) {
+        super.encodeRestorableState(with: coder)
+        if coversFullScreen, let frame = TabGroup.frameUnderCover(of: self) { coder.encode(frame, forKey: Self.normalFrameKey) }
+    }
+
+    override func restoreState(with coder: NSCoder) {
+        super.restoreState(with: coder)
+        guard !isFullScreen, coder.containsValue(forKey: Self.normalFrameKey) else { return }
+        setFrame(WindowArrange.onScreen(coder.decodeRect(forKey: Self.normalFrameKey)), display: false)
     }
 
     private func largeViews(_ view: NSView) -> [NSView] {
@@ -236,6 +269,14 @@ final class EditorWindow: NSWindow {
         guard let shared = (windowController as? EditorWindowController)?.textView.windowShared else { return }
         if isVisible { shared.showPanelsWithWindow() } else { shared.hidePanelsWithWindow() }
     }
+}
+
+/// フルスクリーンのタブの上に重ねている間だけの、窓口の代理（EditorWindow.keepsFrame）：マウスで大きさを変えさせない
+private final class CoveringWindowDelegate: NSObject, NSWindowDelegate {
+    static let shared = CoveringWindowDelegate()
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize { sender.inLiveResize ? sender.frame.size : frameSize }
+    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { false }
 }
 
 /// 隠れているタブの窓口の絵を、手が空いたときに手放す（1.0.2）。
