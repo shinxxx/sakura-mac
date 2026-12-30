@@ -189,6 +189,7 @@ extension EditorTextView {
         let screen = window?.convertPoint(toScreen: convert(local, to: nil)) ?? .zero
         controller.show(words: sorted, below: screen, lineHeight: lineHeight * paneZoom, parent: window)
         hokanActive = true
+        hokanShowTip()	// 第 9 次全面测试（D84）：最初の候補の説明も出す（原版 CHokanMgr::Search の最後の ShowTip）
     }
 
     /// 決める（原版 DoHokan）。key は Return・Tab・→ のどれか（共通設定『支援』の補完候補決定キー）。nil はダブルクリック

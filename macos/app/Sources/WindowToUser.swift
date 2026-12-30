@@ -28,16 +28,31 @@ extension NSWindow {
         if !styleMask.contains(.fullScreen) && !isOnActiveSpace {
             // moveToActiveSpace：手前に出すと今のデスクトップへ移る。移るのは少し後（ウィンドウサーバー）なので、
             // 移ったのを見てから元に戻す（窓口はそのデスクトップに残る）。2 秒たっても移らなければそのまま戻す
-            let old = collectionBehavior
-            collectionBehavior.remove(.canJoinAllSpaces)
-            collectionBehavior.insert(.moveToActiveSpace)
+            moveToActiveSpaceWhenShown()
             makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
-            restoreCollectionBehavior(old, deadline: Date().addingTimeInterval(2))
         } else {
             makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         }
+    }
+
+    /// この後で手前に出すと、今の操作スペースへ移る
+    func moveToActiveSpaceWhenShown() {
+        collectionBehavior.remove(.fullScreenNone)	// stayOutOfFullScreenWhenShown のすぐ後なら、もう要らない（元に戻すときに残さない）
+        guard !collectionBehavior.contains(.moveToActiveSpace) else { return }
+        let old = collectionBehavior
+        collectionBehavior.remove(.canJoinAllSpaces)
+        collectionBehavior.insert(.moveToActiveSpace)
+        restoreCollectionBehavior(old, deadline: Date().addingTimeInterval(2))
+    }
+
+    /// この後で後ろに出す：フルスクリーンの操作スペースにいるとき普通に出すと、macOS はその窓口もフルスクリーンにして、
+    /// 見ていた窓口からそちらの操作スペースへ移ってしまう。フルスクリーンにしないで、デスクトップのほうに出す
+    func stayOutOfFullScreenWhenShown() {
+        guard NSApp.windows.contains(where: { $0.isFullScreen && $0.isOnActiveSpace }) else { return }
+        collectionBehavior.insert(.fullScreenNone)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in _ = self?.collectionBehavior.remove(.fullScreenNone) }
     }
 
     private func restoreCollectionBehavior(_ old: NSWindow.CollectionBehavior, deadline: Date) {

@@ -110,7 +110,7 @@ final class KeyMacroTests: XCTestCase {
         // マクロ用フォルダーの RecKey.mac（原版と同じ形式）
         let path = KeyMacroRecorder.recordFilePath
         XCTAssertEqual(path, KeyMacroRecorder.shared.keyMacroFileName)
-        let saved = try String(contentsOfFile: path, encoding: .utf8)
+        let saved = try String(contentsOfFile: path, encoding: .utf8).replacingOccurrences(of: "\u{FEFF}", with: "")	// macOS 15 は先頭の BOM を残して読む
         XCTAssertTrue(saved.hasPrefix("//キーボードマクロのファイル\r\nChar(97);\t// "), saved)
         XCTAssertTrue(saved.contains("Left(0);\t// "), saved)
         XCTAssertTrue(errors.isEmpty)

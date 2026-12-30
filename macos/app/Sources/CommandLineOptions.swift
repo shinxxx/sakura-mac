@@ -144,7 +144,10 @@ struct CommandLineOptions: Equatable {
             args.append(arg)
             i += 1
         }
-        result.parse(tokens: args, currentDirectory: currentDirectory, response: true, readFile: readFile)
+        result.parse(tokens: args, currentDirectory: currentDirectory, response: true, readFile: {
+            // 頭の BOM は中身ではない（第 9 次全面测试 D51：macOS 15 の String(contentsOfFile:) は残すので、最初のオプションがファイル名になった）
+            readFile($0).map { $0.hasPrefix("\u{FEFF}") ? String($0.unicodeScalars.dropFirst()) : $0 }
+        })
         return result
     }
 
@@ -406,7 +409,8 @@ enum LaunchOptions {
         let files = o.allFiles
         if files.isEmpty {
             // 起動時に Finder・open から開いたファイルがないとき（AppKit は無題を開かない：applicationShouldOpenUntitledFile）
-            if NSDocumentController.shared.documents.isEmpty && openingCount == 0 && (!opensUntitledByAppKit || untitledDeferred) && !opensTestFile {
+            if NSDocumentController.shared.documents.isEmpty && openingCount == 0 && LastWindowCheck.openingCount == 0
+                && (!opensUntitledByAppKit || untitledDeferred) && !opensTestFile {
                 if let document = try? NSDocumentController.shared.openUntitledDocumentAndDisplay(true) as? SakuraDocument,
                    let view = document.editorWindowController?.textView {
                     apply(to: view, isNew: true)
@@ -482,7 +486,12 @@ enum LaunchOptions {
                 let type = EditorCore.typeIndex(ofExtension: o.docType)
                 if type >= 0, view.document.changeTypeTemporarily(type) { view.typeSettingsReloaded() }
             }
-            if o.viewMode && !view.document.viewMode { view.document.viewMode = true; view.sakuraDocument?.contentDidChange() }
+            // 第 9 次全面测试（D85）：まだ中身のない文書の文字コード（原版 CEditWnd::SetDocumentTypeWhenCreate・CLoadAgent::OnLoad の「存在しないとき」）
+            if o.charCode != 99 { view.document.setEncodingWhenCreate(EditorEncoding(o.charCode)) }
+            if o.viewMode {
+                view.sakuraDocument?.viewModeForLostSome = false	// 頼まれたビューモード：開き直してもそのまま
+                if !view.document.viewMode { view.document.viewMode = true; view.sakuraDocument?.contentDidChange() }
+            }
             applyWindowFrame(view.window, options: o)
         }
         // 原版：表示位置は -VX・-VY の両方があって行が範囲内のとき
@@ -537,10 +546,11 @@ enum LaunchOptions {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             let view = (NSApp.mainWindow?.windowController as? EditorWindowController)?.textView
                 ?? EditorWindowController.allControllers.first?.textView
-            if let view, openingCount == 0 {
+            let opening = openingCount > 0 || LastWindowCheck.openingCount > 0
+            if let view, !opening {
                 runMacro(in: view)
-            } else if tries > 0 {
-                runMacroWhenOpened(tries: tries - 1)
+            } else if opening || tries > 0 {
+                runMacroWhenOpened(tries: opening ? tries : tries - 1)
             }
         }
     }

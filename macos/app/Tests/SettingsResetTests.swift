@@ -215,7 +215,7 @@ final class SettingsResetTests: XCTestCase {
 
         // sakura.ini 以外的设置也清掉
         for key in SettingsResetter.appDefaultsKeys {
-            XCTAssertNil(defaults.object(forKey: key), key)
+            XCTAssertNil(defaults.persistentDomain(forName: suiteName)?[key], key)	// App 自己的部分（object(forKey:) 也会读到系统全体的设定）
         }
         XCTAssertTrue(BookmarkStore.shared.paths.isEmpty)
         XCTAssertTrue(BookmarkStore.settingFiles.paths.isEmpty)

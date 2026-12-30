@@ -8,6 +8,7 @@ EditorTextView.caretBlinks = { _ in false }
 EditorTextView.selectImeTarget = { _ in }  // 本物の入力ソースを切り替えない
 CommonSettingsPages.confirm = { _ in true }; CommonSettingsPages.inform = { _ in }; TypeSettingsPages.showMessage = { out("   设定的提示：\($0.prefix(80))") }
 _ = SakuraDocumentController()
+EditorWindowController.barRefreshKindOverride = { _ in .now }	// 窓口はデスクトップの下にあるので「見えない窓口」とされ、バーの更新が見えるまで後回しになる（第 9 次で 2 件の誤報）
 let env = ProcessInfo.processInfo.environment, only = env["PAGES"].map { Set($0.split(separator: ",").compactMap { Int($0) }) }, tag = env["TAG"] ?? "nw"
 let under = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 8)
 _ = EditorCore.setCommonSettings(["bDispMiniMap": "1", "bDispTabWnd": env["TABS"] ?? "0"], section: "Common")

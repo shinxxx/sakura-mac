@@ -14,6 +14,13 @@ final class FullRetest4Tests: XCTestCase {
     private var workDir: URL!
     private var documents: [SakuraDocument] = []
 
+    /// いちばん先に作ったものが NSDocumentController.shared になる（App は main.swift で作る）。この組だけを動かすとき、ほかのものが先にできるのを防ぐ
+    override class func setUp() {
+        super.setUp()
+        _ = TestCore.home
+        _ = SakuraDocumentController()
+    }
+
     override func setUpWithError() throws {
         _ = TestCore.home
         _ = NSApplication.shared
@@ -51,8 +58,12 @@ final class FullRetest4Tests: XCTestCase {
     // MARK: - NG-1 開く
 
     /// 単体テストの中では NSDocumentController.shared が SakuraDocumentController ではないことがある（LongOperationTests と同じく作る）
-    private func makeController() -> SakuraDocumentController {
+    /// macOS 15 では、普通の NSDocumentController が先にできていると、作っても先の物が返ってくる（App は main.swift でいちばん先に作るので、そうならない）
+    private func makeController() throws -> SakuraDocumentController {
         let controller = (NSDocumentController.shared as? SakuraDocumentController) ?? SakuraDocumentController()
+        guard (controller as NSObject).isKind(of: SakuraDocumentController.self) else {
+            throw XCTSkip("ほかの組のテストが先に普通の NSDocumentController を作った。macos/tools/alone-tests.sh で動かす")
+        }
         addTeardownBlock {
             for document in controller.documents {
                 controller.removeDocument(document)
@@ -63,7 +74,7 @@ final class FullRetest4Tests: XCTestCase {
     }
 
     func testOpenLoadsIntoUnmodifiedUntitledWindow() throws {
-        let controller = makeController()
+        let controller = try makeController()
         let url = workDir.appendingPathComponent("reuse.txt")
         try Data("reuse me\r\n".utf8).write(to: url)
         let blank = untitled()
@@ -77,7 +88,7 @@ final class FullRetest4Tests: XCTestCase {
     }
 
     func testOpenFromModifiedUntitledWindowKeepsIt() throws {
-        let controller = makeController()
+        let controller = try makeController()
         let url = workDir.appendingPathComponent("other.txt")
         try Data("other\r\n".utf8).write(to: url)
         let edited = untitled()

@@ -19,6 +19,10 @@ final class PropLayoutTests: XCTestCase {
         store = CommonSettingsTests.FakeStore()
     }
 
+    /// ボタンの左右の余白のうち、なくても字が全部見える分（点）。macOS 15 までのボタンは余白が広いので、枠が少し狭くても字は切れない。
+    /// 本当に切れるかは、字の幅で確かめる（FullRetest9DialogTests.testNoButtonTitleIsCut。入らない字は 9 点まで小さくする）
+    static let buttonSlack: CGFloat = { if #available(macOS 26, *) { return 0.5 }; return 8 }()
+
     /// 1 行の文字が切れている控件（ID と文字と幅）
     static func truncated(_ page: PropPage) -> [String] {
         var result: [String] = []
@@ -32,10 +36,10 @@ final class PropLayoutTests: XCTestCase {
                     result.append("\(control.id) 下拉框 \(popup.itemTitles.max { $0.count < $1.count } ?? "") \(popup.fittingSize.width) > \(popup.frame.width)")
                 }
             case let button as NSButton:
-                if !text.contains("\n") && !control.has("multiline") && button.fittingSize.width > button.frame.width + 0.5 {
+                if !text.contains("\n") && !control.has("multiline") && button.fittingSize.width > button.frame.width + Self.buttonSlack {
                     result.append("\(control.id) \(text) \(button.fittingSize.width) > \(button.frame.width)")
                 }
-                if button.font?.pointSize != PropPage.font.pointSize {
+                if button.font?.pointSize != PropPage.font.pointSize, Self.buttonSlack < 1 || (button.font?.pointSize ?? 0) < 9 {
                     result.append("\(control.id) \(text) 字の大きさ \(button.font?.pointSize ?? 0)")
                 }
             default:

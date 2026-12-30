@@ -47,7 +47,13 @@ Mac 版还没有的命令与原版对不认识的功能编号相同，什么也�
 Char、CharIme、CtrlCode、InsText、AddTail、ChgmodEOL（1/3/4/5/6/7）、CHG_CHARSET（有参数时直接设置）、Jump、SearchNext、SearchPrev、
 BookmarkPattern、Replace、ReplaceAll（flags 的 0x800 不登记历史、0x1000 恢复检索条件）、MoveCursor、MoveCursorLayout、
 MessageBox・ErrorMsg・WarnMsg・InfoMsg・OkCancelBox・YesNoBox、StatusMsg（编辑区左下的标签）、MsgBeep、ClipboardEmpty、SetViewTop、SetViewLeft、MacroSleep、SetDrawSwitch。
-其它命令按功能编号执行（CommandTable：移动、选择、编辑、检索、模式、设置等已经移植的全部），参数不用。
+
+第 9 次全面测试（1.0.2，D89）补上的参数：HalfPageUp・HalfPageDown・1PageUp・1PageDown 和它们的 `_Sel`・`_BoxSel`（行数，0 是画面的行数）、
+矩形选择的移动（最后一个参数：1 锁定选择〔省略时〕、2 不锁定、0 按共通設定）、Paste（1・2 換行转换、4・8 按行贴、16・32 按矩形贴的开和关）、
+FileReopen 等重新打开（1 不确认）、ToggleKeySearch（1 开、2 关）、TagJumpKeyword（关键字）、FileSaveAsDialog（名字、文字コード、改行コード）、
+ChgCharSet（99 和不写一样，出对话框）。
+
+其它命令按功能编号执行（CommandTable：移动、选择、编辑、检索、模式、设置等已经移植的全部），只传第一个参数，用不到的命令不看。
 
 **命令：没有处理的（什么也不做，宏继续）**
 

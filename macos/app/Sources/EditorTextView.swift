@@ -118,6 +118,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             ?? NSFont.monospacedSystemFont(ofSize: CGFloat(defaultFontSize), weight: .regular)
     }
 
+    /// 拡大・縮小する前の共通のフォント（原版 Command_FONT の m_lf・m_nPointSize）
+    static var unzoomedFont: NSFont { NSFont(name: currentFont.fontName, size: CGFloat(fontSize)) ?? currentFont }
+
     /// この文書を表示するフォント（第 8 次全面测试 C9）：タイプ別設定『スクリーン』のタイプ別フォントを使うタイプならそのフォント、
     /// ほかは共通のフォント（原版 CEditWnd::GetLogfont）。拡大・縮小の倍率は全部の窓口で共通。
     /// 設定のフォントがこの Mac にないとき（Windows の設定を読み込んだ等）は、大きさだけ使う
@@ -155,6 +158,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 键盘的设置：关掉「按住字母键弹出重音字符」（ApplePressAndHoldEnabled），按住键时连续输入（原版相同）。
     /// 放在注册域里：用户在终端里明确设置过时，按用户的设置
     static func registerInputDefaults() {
+        // 検索・置換・Grep などの入力欄に打った字を macOS に変えさせない（空白 2 つ→「. 」など）。
+        // システム設定の値は register より先に使われるので、App の設定に書く
+        UserDefaults.standard.set(false, forKey: "NSAutomaticPeriodSubstitutionEnabled")
+        UserDefaults.standard.set(false, forKey: "NSUserDictionaryReplacementItemsEnabled")
+        UserDefaults.standard.set(false, forKey: "NSAutomaticSpellingCorrectionEnabled")
         UserDefaults.standard.register(defaults: ["ApplePressAndHoldEnabled": false,
                                                   // 編集メニューに「音声入力を開始…」を足させない（MainMenuBuilder.swift の InjectedMenuItemFilter。1.0.2）
                                                   "NSDisabledDictationMenuItem": true])
@@ -459,13 +467,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 这段文字用哪个地区的字形：有假名（平假名・片假名，不算「・」「ー」）就是日文，否则跟系统的语言
-    static func textLanguage(_ text: String) -> String {
-        let kana = text.unicodeScalars.contains { u in
+    static func textLanguage(_ text: String) -> String { hasKana(text) ? "ja" : defaultTextLanguage }
+
+    static func hasKana(_ text: String) -> Bool {
+        text.unicodeScalars.contains { u in
             let v = u.value
             return ((0x3041...0x309F).contains(v) || (0x30A0...0x30FF).contains(v) || (0x31F0...0x31FF).contains(v)
                     || (0xFF66...0xFF9D).contains(v)) && v != 0x30FB && v != 0x30FC && v != 0xFF70
         }
-        return kana ? "ja" : defaultTextLanguage
     }
 
     /// 没有假名的文字用的地区：系统的首选语言是中文时用那个地区的写法，韩文用韩文，其他（日文・英文等）用日文写法
@@ -689,6 +698,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
     /// 選択状態のロック（第 34 步：原版 m_bSelectingLock。範囲選択開始（F6）后光标移动扩展选择）
     var selectingLock = false
+    /// マクロの引数で渡されたページ移動の行数（0 は画面の行数から。原版 Command_HalfPageUp・1PageUp の nScrollNum）
+    var macroPageRows = 0
     /// 第 62 步：右ボタンで選択を始めた（原版 IsMouseSelecting）、⌃クリックを右クリックとして扱っている
     var controlClickAsRight = false
     /// 第 72 步（差異表 22）：選択範囲の中を押した位置（ドラッグが始まるまで。TextDragDrop.swift）
@@ -841,6 +852,9 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                                                name: NSMenu.willSendActionNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(menuWillSendActionForHokan(_:)),
                                                name: NSMenu.willSendActionNotification, object: nil)
+        // メニューを開いたとき（原版 WM_ENTERMENULOOP）
+        NotificationCenter.default.addObserver(self, selector: #selector(menuDidBeginTracking(_:)),
+                                               name: NSMenu.didBeginTrackingNotification, object: nil)
         // 第 40 步：タイプ別設定窗口按了 OK（原版 MYWM_CHANGESETTING の PM_CHANGESETTING_TYPE）
         NotificationCenter.default.addObserver(self, selector: #selector(typeSettingsDidChange(_:)),
                                                name: TypeSettingsWindowController.didChangeNotification, object: nil)
@@ -899,6 +913,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         lineNumberRightSpace = Self.readLineNumberRightSpace()
         updateFontMetrics()
         reloadColors()
+        // 行番号の幅（すき間）が変わると、右端で折り返す桁も変わる（原版 OnChangeSetting → ChangeLayoutParam）
+        if settings.wrapMethod == .windowWidth && !isMiniMapRenderer && paneForWindowWrap === self {
+            _ = changeLayout { document.setWrap(.windowWidth, columns: windowWrapColumns) }
+        }
         contentDidChange(scrollsToCaret: false)	// 第 8 次全面测试（B8）：見ている所はそのまま（原版 OnChangeSetting）
         applyHorizontalScrollerSetting()
     }
@@ -912,9 +930,24 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// メニューの機能の実行の前（第 44 步）：インクリメンタルサーチ以外の機能ならインクリメンタルサーチを抜ける
     @objc private func menuWillSendAction(_ notification: Notification) {
-        guard isearch.isActive, window?.isKeyWindow == true, window?.firstResponder === self,
+        guard isearch.isActive || mouseSelecting || pendingTextDrag != nil, window?.isKeyWindow == true, window?.firstResponder === self,
               let item = notification.userInfo?["MenuItem"] as? NSMenuItem else { return }
-        if Self.isearchCommands[item.tag] == nil { isearchExit() }
+        stopMouseSelecting(for: item.tag)	// ⌘X・⌘V・⌘Z など（D80）
+        if isearch.isActive, Self.isearchCommands[item.tag] == nil { isearchExit() }
+    }
+
+    /// メニューを開いた：オートスクロール・補完・辞書 Tip を終わる（原版 WM_ENTERMENULOOP）
+    @objc private func menuDidBeginTracking(_ notification: Notification) {
+        guard window?.isKeyWindow == true else { return }
+        endFloatingThings()
+    }
+
+    /// 画面に一時的に出しているもの（オートスクロール・補完の一覧・辞書 Tip）を終わる
+    private func endFloatingThings() {
+        if autoScroll.mode != 0 { autoScrollExit() }
+        if hokanActive { hokanHide() }
+        keywordTipTimer?.invalidate()
+        hideKeywordTip()
     }
 
     /// メニューの機能の前（第 44 步）：入力補完以外は補完ウィンドウを消す
@@ -1030,6 +1063,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// 行番号とテキストの隙間（点。共通設定が変わったら読み直す）
     var lineNumberRightSpace: CGFloat = EditorTextView.readLineNumberRightSpace()
+    /// 今の描画で背景画像を描いたか
+    var hasBackgroundImage = false
 
     /// 第 72 步（差異表 17）：窓口を有効にするクリックでもキャレットを動かす（原版の既定）。
     /// 共通設定『全般』の「マウスクリックでのアクティブ化ではカーソルを移動しない」が ON なら、そのクリックは窓口を有効にするだけ（原版 WM_MOUSEACTIVATE の MA_ACTIVATEANDEAT）
@@ -1138,6 +1173,16 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let eol: EditorEol              //!< 带的换行符（逻辑行的最后一段）
         let xs: [CGFloat]               //!< 每个字符的左端（相对文字区域的左端），最后多一个
         let isLayoutLine: Bool          //!< false：文档末尾的空行
+        private let kana = Kana()
+
+        /// 整行里有没有假名（字形的地区按整行判断）。很长的行不能每次重画都数一遍，记住
+        var hasKana: Bool {
+            if let known = kana.found { return known }
+            let found = EditorTextView.hasKana(text as String)
+            kana.found = found
+            return found
+        }
+        private final class Kana { var found: Bool? }
     }
 
     private var rowCache: [Int: Row] = [:]
@@ -1266,7 +1311,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         let logic = document.logicPosition(of: p)
         let clamped = EditorPosition(line: logic.line, column: min(logic.column, lineLength(logic.line)))
-        setCaret(clamped, keepPreferredX: keepPreferredX, atLineEnd: wrapped && p.x >= width)
+        // 第 9 次全面测试（D92）：行末に置いただけの所へはスクロールしない（横にスクロールしているとき、1 桁動くたびに画面も動いた）
+        placeCaret(clamped, keepPreferredX: keepPreferredX, atLineEnd: wrapped && p.x >= width)
         caretLayoutOverride = p
         contentDidChange(keepCaches: true)
     }
@@ -1318,8 +1364,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         refreshPointerSoon()	// PointerShape.swift
         let left = gutterLeft
         guard left != drawnGutterLeft else { return }
-        for x in [drawnGutterLeft, left] {
-            setNeedsDisplay(pixelAligned(NSRect(x: x - 1, y: 0, width: textOriginX + 2, height: bounds.height)))
+        // 左へ戻ったとき：右へ動いている間に描いた行は、行番号より左の字を描いていない。AppKit はそこも描いたものとして取っておき、
+        // 見えてきても描き直さないことがある（窓口に収まる短い文書）。見えてくる所も描き直す（S388）
+        if left < drawnGutterLeft {
+            setNeedsDisplay(pixelAligned(NSRect(x: left - 1, y: 0, width: drawnGutterLeft - left + textOriginX + 2, height: bounds.height)))
+        } else {
+            for x in [drawnGutterLeft, left] {
+                setNeedsDisplay(pixelAligned(NSRect(x: x - 1, y: 0, width: textOriginX + 2, height: bounds.height)))
+            }
         }
         drawnGutterLeft = left
     }
@@ -1882,9 +1934,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         drawBackgroundImage(dirtyRect)	// 第 72 步（差異表 14）
         if !settings.showLineNumbers {
             // 不显示行号时左边 8 点的空白：行号的背景色（原版相同）
-            let number = color(.lineNumber)
-            Self.nsColor(backColor(number, rowBack: textBack)).setFill()
-            NSRect(x: gutterLeft, y: dirtyRect.minY, width: gutterWidth, height: dirtyRect.height).fillPixels()
+            fillGutter(backColor(color(.lineNumber), rowBack: textBack), NSRect(x: gutterLeft, y: dirtyRect.minY, width: gutterWidth, height: dirtyRect.height))
         }
 
         if bracketHighlightDirty {
@@ -2778,11 +2828,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return (number, number.count)
     }
 
+    /// 行番号の所の背景。背景画像があって、本文の背景と同じ色なら塗らない（画像が見える。原版 DispLineNumber の bTrans）
+    private func fillGutter(_ back: UInt32, _ rect: NSRect) {
+        guard back != textBack || !hasBackgroundImage else { return }
+        Self.nsColor(back).setFill()
+        rect.fillPixels()
+    }
+
     private func drawLineNumber(_ current: Row, row r: Int, top: CGFloat, rowBack: UInt32) {
         let (info, markBar) = lineNumberColor(line: current.start.line)
         let fg = Self.nsColor(info.text)
-        Self.nsColor(backColor(info, rowBack: rowBack)).setFill()
-        NSRect(x: 0, y: top, width: gutterWidth, height: lineHeight).fillPixels()
+        fillGutter(backColor(info, rowBack: rowBack), NSRect(x: 0, y: top, width: gutterWidth, height: lineHeight))
         defer {
             // 「ブックマーク」を表示しないときのブックマークの縦線（原版：幅 2 のペンで x = 1）
             if markBar {
@@ -2906,8 +2962,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         let base = visible.lowerBound
         let part = current.text.substring(with: NSRange(location: base, length: visible.count))
         // 太字（第 33 步：色分けの「太字」。原版 SetCurrentColor：选择范围的文字色和背景色相同时用下面的颜色的设置）
-        // 字形的地区按画的这段判断（里面有假名时汉字也用日本写法。很长的排版行只看画的部分）
-        let language = Self.textLanguage(part)
+        // 字形的地区按整行判断（里面有假名时汉字也用日本写法）。只看画的部分的话，横向滚动时同一行里会混着两种写法（S383）
+        let language = (visible.count < current.text.length ? current.hasKana : Self.hasKana(part)) ? "ja" : Self.defaultTextLanguage
         let fonts = fontSet(language: language)
         let attributed = NSMutableAttributedString(string: part, attributes: Self.textAttributes(text.bold ? fonts.bold : fonts.regular, language: language))
         for i in visible where i < marks.count {
@@ -3361,8 +3417,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if overscrollTopRow > 0 && !keepOverscroll && !movingViewTopLine && topVisibleRow <= scrollTopLimit { overscrollTopRow = 0 }
         let visible = visibleContentSize
         // 文字部分的宽度 + 行末的记号（改行記号 1 桁 + 4 点，[EOF] 5 桁）
-        let textWidth = CGFloat(document.layoutWidth) + charWidth * 6 + markedWidth
-        let width = settings.wrapMethod == .windowWidth ? max(visible.width, pinchStartWidth) : max(visible.width, textOriginX + textWidth)
+        let width = settings.wrapMethod == .windowWidth ? max(visible.width, pinchStartWidth) : max(visible.width, scrollableWidth)
         // 縦：原版 ScrollAtV と同じく、表示の先頭はレイアウト行数 + 2 − 画面の行数まで（第 66 步）
         let rows = max(displayLineCount + 1, document.layoutLineCount + 2)
         var height = Self.documentHeight(content: topMargin * 2 + CGFloat(rows) * lineHeight, visible: visible.height, lineHeight: lineHeight)
@@ -3373,10 +3428,31 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             height = max(height, CGFloat(overscrollTopRow) * lineHeight + shown)
         }
         let size = NSSize(width: width, height: height)
-        if frame.size != size { setFrameSize(size) }
+        // ピンチで拡大しているときは visibleRect の高さが計算の誤差（1e-12 点くらい）で揺れる。完全に同じかで比べると、
+        // 大きさを変える → macOS がスクロールし直す → ここが呼ばれる、が止まらず、スタックが溢れて落ちる（S385）
+        if abs(frame.width - size.width) > 0.001 || abs(frame.height - size.height) > 0.001 { setFrameSize(size) }
         // 横のスクロールバーの溝を押したときの 1 ページ：動かない行番号の下に隠れる分と 1 桁を残す（読めない桁ができないように）
         let overlap = textOriginX + charWidth
         if !isMiniMapRenderer, let scrollView = enclosingScrollView, scrollView.horizontalPageScroll != overlap { scrollView.horizontalPageScroll = overlap }
+    }
+
+    /// 横にスクロールできる幅。「折り返さない」では、本文より右にある矩形選択・フリーカーソルのキャレットまで
+    /// （第 9 次全面测试 D92。原版 GetRightEdgeForScrollBar）。左へ戻るときは、全部が画面に収まるまで見えている所より狭くしない
+    /// （狭くすると画面が動く。原版 AdjustScrollBars）
+    private var scrollableWidth: CGFloat {
+        var right = document.layoutWidth, shown: CGFloat = 0
+        if settings.wrapMethod == .none, isFreeCursorMode || isBoxSelection {
+            right = max(right, horizontalScrollExtraRight)
+            if let limit = horizontalScrollLimit, limit > 0 { shown = visibleRect.maxX }
+        }
+        return max(shown, textOriginX + CGFloat(right) + charWidth * 6 + markedWidth)
+    }
+
+    /// キャレットや矩形選択が動いたとき、幅をそこまで広げる
+    private func widenForCaret() {
+        guard settings.wrapMethod == .none, !isMiniMapRenderer else { return }
+        let width = max(visibleContentSize.width, scrollableWidth)
+        if abs(width - frame.width) > 0.001 { setFrameSize(NSSize(width: width, height: frame.height)) }	// 拡大中の計算の誤差では変えない（fitFrameToContent と同じ）
     }
 
     /// 縦の大きさ。スクロールできる量（大きさ − 見えている高さ）を行の高さの倍数にする：いちばん下までスクロールしても
@@ -3391,21 +3467,36 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 第 66 步：以前はキャレットがちょうど見える位置までだったので、下へ動いたときの表示の先頭が原版より 2 行少なかった）。
     /// マウスで選択中は以前と同じ（見えるところまで）
     func scrollCaretToVisible(caretMarginRate: Int = 20) {
+        widenForCaret()
         let rect = caretRect.insetBy(dx: -8, dy: 0)
         let visible = visibleRect
         guard !mouseTracking, window != nil, lineHeight > 0, visible.height > 0, visible.minY.isFinite, visible.height.isFinite else {
             scrollToVisibleByLines(rect)
             return
         }
-        // 横は今までどおり
         var target = Self.lineAlignedOrigin(for: rect, visible: visibleRect, bounds: bounds.size, lineHeight: lineHeight,
                                             fixedLeft: textOriginX)
+        // 横：第 9 次全面测试（D86）。左右に 4 桁の余白を残す
+        let left = Self.caretScrollLeft(caretX: caretRect.minX - textOriginX, left: visible.minX, viewColumns: viewColumnCount,
+                                        wrapColumns: layoutWrapColumns, charWidth: charWidth)
+        if left != visible.minX { target.x = min(left, max(0, bounds.width - visible.width)) }
         let top = topVisibleRow
         let newTop = Self.caretScrollTop(caretRow: caretLayout.line, top: top, viewRows: viewRowCount,
                                          lineCount: document.layoutLineCount, marginRate: caretMarginRate)
         target.y = newTop == top ? visibleRect.minY : rowOriginY(newTop)
         if target != visibleRect.origin { scroll(target) }
         dropOverscrollIfNeeded()
+    }
+
+    /// 第 9 次全面测试（D86）：キャレットが x（本文の左端から）に移った後の表示の左端（原版 CCaret::MoveCursor の「水平スクロール量の算出」：
+    /// 左右に SCROLLMARGIN_LEFT・RIGHT の 4 桁を残す。表示の幅が狭いときは余白を減らし、2 桁も取れなければ 0）
+    static func caretScrollLeft(caretX x: CGFloat, left: CGFloat, viewColumns: Int, wrapColumns: Int, charWidth: CGFloat) -> CGFloat {
+        guard x.isFinite, left.isFinite, charWidth > 0 else { return left }
+        let half = (viewColumns - 4) / 2	// 原版 SCROLLMARGIN_NOMOVE：キャレットが真ん中にあるときに左右にぶれないように
+        let margin = CGFloat(half >= 2 ? min(4, half) : 0) * charWidth, width = CGFloat(viewColumns) * charWidth
+        if wrapColumns > viewColumns && x > left + width - margin { return x - width + margin }
+        if left > 0 && x < left + margin { return max(0, x - margin) }
+        return left
     }
 
     /// 行 r が表示の先頭になるときの表示の上端（点）。スクロールできる範囲に収める
@@ -3452,6 +3543,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// マウスのボタンを押している間（原版 IsMouseSelecting）：キャレットのスクロールは見えるところまで
     var mouseTracking = false
+    /// マウスで選んでいる途中（ボタンを押してから離すまで。原版 IsMouseSelecting）
+    private var mouseSelecting = false
+    /// 選んでいる途中に文書を変えた：離すまで、動かしても選ばない
+    private var mouseSelectingStopped = false
+
+    /// 第 9 次全面测试（D80）：マウスで選んでいる途中に、文字を打つ・切り取る・元に戻すなど：選ぶのはそこで終わり。
+    /// 前は、打った後に少し動かすとまた選ばれて、次に打つとそこが消えた（単語・行の単位なら、選択が文書の外に出ることもあった）。
+    /// 原版は、離すまで断る（ErrorBeep）。Mac では断らない：トラックパッドの「3 本指のドラッグ」は、指を離した後も 1 秒ほどボタンを
+    /// 押したままの扱いなので、断ると、選んですぐに打った字や ⌘X が消えてしまう。
+    /// code：実行する機能の番号（文書を変えない機能なら、選ぶのは続ける）
+    func stopMouseSelecting(for code: Int = MacroHost.Code.wchar) {
+        guard mouseSelecting || pendingTextDrag != nil, Self.modificationForbiddenCodes.contains(code) else { return }
+        stopDragScroll()
+        mouseSelecting = false
+        pendingTextDrag = nil	// 離したときに、押した所へキャレットを動かさない
+        mouseSelectingStopped = true
+    }
     /// 第 8 次全面测试（D7）：マウスのボタンを押した所（窓口の座標）。2 点より遠くへ動いたら nil（原版 m_cMouseDownPos）
     private var mouseDownLocation: NSPoint?
     /// 第 7 次全面重测（S28・S29）：マウスで選ぶ単位（原版 m_bBeginWordSelect・m_bBeginLineSelect。MouseSelection.swift）
@@ -3516,6 +3624,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         other.selectionAnchor = selectionAnchor
         other.selectionAnchorLayout = selectionAnchorLayout
         other.selectionBase = selectionBase
+        other.selectAllEnd = selectAllEnd
+        other.boxSelectionCleared = boxSelectionCleared
         other.emptySelectionKept = emptySelectionKept
         other.isBoxSelection = isBoxSelection
         other.boxAnchor = boxAnchor
@@ -3590,6 +3700,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     func setCaret(_ position: EditorPosition, keepPreferredX: Bool = false, atLineEnd: Bool = false) {
+        placeCaret(position, keepPreferredX: keepPreferredX, atLineEnd: atLineEnd)
+        contentDidChange(keepCaches: true, redrawAll: false)
+    }
+
+    /// キャレットの位置だけを変える（スクロール・描き直しは呼んだ側で）
+    private func placeCaret(_ position: EditorPosition, keepPreferredX: Bool, atLineEnd: Bool) {
         let end = document.endPosition
         var line = min(max(0, position.line), end.line)
         var column = max(0, position.column)
@@ -3603,7 +3719,6 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         caretAtLineEnd = atLineEnd
         if !keepPreferredX { preferredX = nil }
         if !extendingSelection { clearSelection() }
-        contentDidChange(keepCaches: true, redrawAll: false)
     }
 
     /// 选择范围扩展中（Shift+方向键等）：移动光标时不取消选择
@@ -3844,6 +3959,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         guard let window, notification.object as? NSWindow === window else { return }
         if notification.name == NSWindow.didBecomeKeyNotification {	// 第 8 次全面测试（B3）
             DispatchQueue.main.async { [weak self] in self?.refreshPointer() }
+        } else {
+            // ほかのタブ・窓口・App へ移った：原版 OnKillFocus はここでオートスクロール・補完・辞書 Tip を終わる。
+            // macOS では窓口の中の入力先（firstResponder）はそのままなので、resignFirstResponder は来ない
+            endFloatingThings()
         }
         guard window.firstResponder === self else { return }
         let wasOn = caretBlinkOn
@@ -3863,6 +3982,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if autoScroll.mode != 0 { autoScrollExit() }	// 第 55 步（原版 OnKILLFOCUS）
         if hokanActive { hokanHide() }	// 第 44 步：フォーカスを失ったら補完ウィンドウを消す（原版 OnKillFocus）
         hideKeywordTip()
+        commitMarkedText()	// 変換中に別のペイン・検索ボックスへ移ったら、そこで確定する（残すと、保存されず、次の変換で消える）
         caretBlinkTimer?.invalidate()
         caretBlinkTimer = nil
         return true
@@ -3937,6 +4057,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     override func mouseUp(with event: NSEvent) {
         stopDragScroll()
+        mouseSelecting = false
+        mouseSelectingStopped = false
         defer { updatePointer(event) }
         // ⌃クリックは右クリック（macOS の決まり）
         if controlClickAsRight {
@@ -3952,6 +4074,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     override func mouseDown(with event: NSEvent) {
         stopDragScroll()
+        mouseSelecting = false
+        mouseSelectingStopped = false
         if event.modifierFlags.contains(.control) {
             controlClickAsRight = true
             rightButtonDown()
@@ -3965,8 +4089,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         defer { mouseTracking = false }
         mouseDownLocation = event.locationInWindow	// 第 8 次全面测试（D7）
         // 第 7 次全面重测（S28）：ダブルクリック・トリプルクリック・クアドラプルクリック
-        if multiClick(event.clickCount, at: point, flags: event.modifierFlags) { return }
-        beginMouseSelection(at: point, flags: event.modifierFlags)
+        if !multiClick(event.clickCount, at: point, flags: event.modifierFlags) { beginMouseSelection(at: point, flags: event.modifierFlags) }
+        mouseSelecting = mouseSelectUnit != .none
     }
 
     /// マウスのボタンを押した位置からの選択（原版 OnLBUTTONDOWN）。selectsRow：行番号の所なら 1 行選択する
@@ -4011,8 +4135,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         if hokanActive { hokanHide() }
         window?.makeFirstResponder(self)
         if hasMarkedText() {
-            unmarkText()
-            inputContext?.discardMarkedText()
+            commitMarkedText()	// Return で確定したときと同じ所を通す（矩形選択の各行・上書きモード・行末より右）
         }
     }
 
@@ -4031,6 +4154,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func mouseDragged(with event: NSEvent) {
         if controlClickAsRight { return }	// 第 62 步：⌃クリック（右クリック）
         if inputContext?.handleEvent(event) == true { return }
+        if mouseSelectingStopped { return }	// 第 9 次全面测试（D80）
         if continueTextDrag(event) { return }	// 第 72 步（差異表 22）
         // 第 8 次全面测试（D7）：押した所から 2 点以内は、動かしたことにしない（原版 OnMOUSEMOVE の「遊びは 2px固定」。
         // 一度動いたら、戻ってきても動かしたことになる）
@@ -4487,18 +4611,21 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         let settings = document.editSettings
+        // マクロの引数（原版 Command_PASTE の option）：1・2 改行コード変換、4・8 ラインモード、16・32 矩形の有効・無効。なければ共通設定
+        let option = (sender as? CommandSender)?.option ?? 0
+        func enabled(_ setting: Bool, _ on: Int) -> Bool { option & on != 0 || setting && option & (on << 1) == 0 }
         let types = pasteboard.types ?? []
         // 矩形コピーのテキストは常に矩形貼り付け
-        if settings.autoColumnPaste && types.contains(Self.columnSelectType) {
+        if enabled(settings.autoColumnPaste, 16) && types.contains(Self.columnSelectType) {
             pasteBoxText(text)
             return
         }
         // 行コピーのテキストで末尾が改行になっていなければ改行を追加する
-        let linePaste = settings.lineModePaste && types.contains(Self.lineSelectType)
+        let linePaste = enabled(settings.lineModePaste, 4) && types.contains(Self.lineSelectType)
         if linePaste, let last = text.utf16.last, !Self.isLineDelimiter(last) {
             text = (text as NSString).appending(EditorCore.text(ofEol: document.newLineEol))	// += では読めないバイトが U+FFFD になる
         }
-        if settings.convertEolOnPaste {
+        if enabled(settings.convertEolOnPaste, 1) {
             text = document.convertEolToNewLine(text)
         }
         if text.isEmpty {
@@ -5092,8 +5219,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 変えるのは共通のフォント（原版 Command_FONT の m_sView.m_lf）。この窓口がタイプ別フォントで表示していても、そのフォントではない
     @objc func showFontPanel(_ sender: Any?) {
         let manager = NSFontManager.shared
-        manager.target = self
-        manager.setSelectedFont(Self.currentFont, isMultiple: false)
+        manager.target = FontPanelAccessory.shared
+        manager.setSelectedFont(Self.unzoomedFont, isMultiple: false)
         let panel = manager.fontPanel(true)
         panel?.appearance = NSApp.appearance	// D31：フォントのパネルは App の外観（ダークモードの設定）に自分では合わせない
         panel?.accessoryView = FontPanelAccessory.shared.view
@@ -5101,8 +5228,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     func changeFont(_ sender: NSFontManager?) {
-        guard let sender else { return }
-        Self.setFont(sender.convert(Self.currentFont))
+        FontPanelAccessory.shared.changeFont(sender)
     }
 
     // 編集 > 元に戻す / やり直し（F_UNDO / F_REDO）
@@ -5220,6 +5346,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             contentDidChange(keepCaches: true)
             return
         }
+        stopMouseSelecting()	// 第 9 次全面测试（D80）
         document.commandExecCount += 1	// 原版 F_WCHAR・F_IME_CHAR も HandleCommand で ++m_nCommandExecNum
         // 第 101 步（第 100 步差異表 1・2）：挿入モードで入力法の未確定文字を確定したら原版は F_INSTEXT_W（Command_INSTEXT）：
         // スマートインデントしない、キーマクロは確定 1 回で InsText 1 つ。上書きモードは一字ずつ WM_IME_CHAR → F_IME_CHAR（今まで通り）
@@ -5301,6 +5428,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             inputContext?.discardMarkedText()
             return
         }
+        stopMouseSelecting()	// 第 9 次全面测试（D80）
         // 第 65 步：开始输入时有选择范围：不删掉，确定时再用确定的文字替换（撤销一次就恢复）。Esc 取消转换时选择范围不变（原版相同）。
         // 未确定文字显示在选择范围的后面（光标放到选择范围的末尾）。矩形选择也保留，确定后每行插入（insertText）
         if !hasMarkedText() && replacementRange.location == NSNotFound, let selection, !Self.same(caret, selection.to) {
@@ -5361,6 +5489,30 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         clearMarkedText()
         replace(range, with: text)
         return true
+    }
+
+    /// 変換中の文字を今の形で確定する（保存の前）。再変換・「絵文字と記号」では、選んでいた文字が文書から外れているので、
+    /// そのまま保存するとファイルから消える。
+    /// endsInput：「絵文字と記号」の小さい一覧も閉じる。その一覧は、確定しただけでは残り、変換中ではなくなるので Esc でも消せなくなる
+    /// （Esc はキー割り当てのほうへ行く）。入力をいったん終わらせると、macOS が選んでいた文字を文書に戻して、一覧を閉じる
+    func commitMarkedText(endsInput: Bool = false) {
+        guard hasMarkedText() else { return }
+        if isearch.isActive { discardMarkedTextForISearch(); return }	// 検索の文字：文書には入れない
+        if endsInput, reconvertDeletion != nil, let context = inputContext, context === NSTextInputContext.current {
+            context.deactivate()
+            context.activate()
+            guard hasMarkedText() else { return }
+        }
+        insertText(markedText.string, replacementRange: NSRange(location: NSNotFound, length: 0))
+        inputContext?.discardMarkedText()
+    }
+
+    /// インクリメンタルサーチを抜けるとき：変換中の文字を捨てる
+    func discardMarkedTextForISearch() {
+        guard hasMarkedText() else { return }
+        clearMarkedText()
+        inputContext?.discardMarkedText()
+        contentDidChange(keepCaches: true)
     }
 
     private func clearMarkedText() {
@@ -5530,9 +5682,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 }
 
-/// 字体面板（設定 > フォント設定）の下の「既定のフォントに戻す」按钮（2026-12-01）
+/// 字体面板（設定 > フォント設定）の下の「既定のフォントに戻す」按钮（2026-12-01）と、パネルで選んだフォントの受け取り。
+/// 受け取るのは窓口ではなく、いつもいるこれ：パネルを出した窓口は先に閉じることがあり、macOS 15 までの NSFontManager は
+/// なくなった target を忘れない（パネルで選ぶ・設定画面の「フォント...」を押すと App が落ちた。第 9 次全面测试の修正の確認で見つけた）
 @MainActor
-final class FontPanelAccessory: NSObject {
+final class FontPanelAccessory: NSObject, NSFontChanging {
     static let shared = FontPanelAccessory()
     let view = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 40))
     let button: NSButton
@@ -5547,6 +5701,11 @@ final class FontPanelAccessory: NSObject {
         button.frame.origin = NSPoint(x: max(8, (view.frame.width - button.frame.width) / 2), y: 6)
         button.autoresizingMask = [.minXMargin, .maxXMargin]
         view.addSubview(button)
+    }
+
+    func changeFont(_ sender: NSFontManager?) {
+        guard let sender else { return }
+        EditorTextView.setFont(sender.convert(EditorTextView.unzoomedFont))
     }
 
     @objc func restoreDefault(_ sender: Any?) {

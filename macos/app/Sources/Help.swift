@@ -351,6 +351,12 @@ enum HelpTopics {
 
 // MARK: - 控件的说明（右键）
 
+/// 説明の下の色。cgColor は描画の外では macOS の外観で決まる（App だけ「ダークモード」のとき白くなる）ので、updateLayer で決める
+private final class ContextHelpBackground: NSView {
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor }
+}
+
 /// 控件的说明（原版 MyWinHelp の HELP_CONTEXTMENU：控件上右键，弹出 Cshelp.txt 的说明）。
 /// Mac 版用弹出框（NSPopover）显示。原版的标题栏的「？」按钮 Mac 没有
 enum ContextHelp {
@@ -370,10 +376,9 @@ enum ContextHelp {
         let size = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 10000))
             ?? NSSize(width: width, height: 60)
         let inset: CGFloat = 10
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: ceil(size.width) + inset * 2, height: ceil(size.height) + inset * 2))
+        let container = ContextHelpBackground(frame: NSRect(x: 0, y: 0, width: ceil(size.width) + inset * 2, height: ceil(size.height) + inset * 2))
         // 不透明（原版のポップアップヘルプと同じ。半透明だと下のダイアログの文字が透けて読みにくい）
         container.wantsLayer = true
-        container.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         label.frame = NSRect(x: inset, y: inset, width: ceil(size.width), height: ceil(size.height))
         container.addSubview(label)
         let controller = NSViewController()

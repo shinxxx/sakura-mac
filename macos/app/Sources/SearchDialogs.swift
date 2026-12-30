@@ -33,12 +33,13 @@ class DialogBuilder: NSObject {
     let content = FlippedView()
 
     static func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> NSRect {
-        NSRect(x: x * scaleX, y: y * scaleY, width: w * scaleX, height: h * scaleY)
+        // 位置と大きさは整数（半端だと字がぼやける）
+        NSRect(x: (x * scaleX).rounded(), y: (y * scaleY).rounded(), width: (w * scaleX).rounded(), height: (h * scaleY).rounded())
     }
 
     /// 对话框的大小（DLU）
     static func size(_ w: CGFloat, _ h: CGFloat) -> NSSize {
-        NSSize(width: w * scaleX, height: h * scaleY)
+        NSSize(width: (w * scaleX).rounded(), height: (h * scaleY).rounded())
     }
 
     private func place(_ control: NSView, _ frame: NSRect, id: String) {
@@ -200,12 +201,15 @@ class SearchPanelBase: NSWindowController, NSWindowDelegate {
         close()
     }
 
-    /// 显示在编辑窗口的右上（原版的对话框显示在上次的位置，初次是编辑窗口的中央附近）
+    /// 初めは編集ウィンドウの上の中央、2 回目からは前に閉じた位置（原版 CDialog の m_xPos・m_yPos）。見出しがどの画面にもないときは置き直す
+    private var placed = false
     func show() {
         guard let panel = window else { return }
-        if let owner = view?.window, !panel.isVisible {
+        let title = NSPoint(x: panel.frame.midX, y: panel.frame.maxY - 10)
+        if let owner = view?.window, !panel.isVisible, !placed || !NSScreen.screens.contains(where: { $0.visibleFrame.contains(title) }) {
             let frame = owner.frame
             panel.setFrameTopLeftPoint(NSPoint(x: frame.midX - panel.frame.width / 2, y: frame.maxY - 60))
+            placed = true
         }
         panel.makeKeyAndOrderFront(nil)
     }
@@ -688,18 +692,29 @@ final class JumpDialogController: NSObject {
 
     /// 前回の行番号（0 は空欄）と PL/SQL の設定（原版 m_nLineNum、m_bPLSQL、m_nPLSQL_E1）
     private(set) var lineNumber: Int {
-        get { Self.last.lineNumber }
-        set { Self.last.lineNumber = newValue }
+        get { Self.lastLineNumber }
+        set { Self.lastLineNumber = newValue }
     }
     private(set) var plsql: Bool {
-        get { Self.last.plsql }
-        set { Self.last.plsql = newValue }
+        get { plsqlState.on }
+        set { plsqlState.on = newValue }
     }
     private(set) var plsqlFirstLine: Int {
-        get { Self.last.plsqlFirstLine }
-        set { Self.last.plsqlFirstLine = newValue }
+        get { plsqlState.firstLine }
+        set { plsqlState.firstLine = newValue }
     }
-    private static var last = (lineNumber: 0, plsql: false, plsqlFirstLine: 1)
+    private static var lastLineNumber = 0
+    /// PL/SQL の設定は編集ウィンドウごと（.sql を開いて自動で付いた印が、ほかの文書のジャンプに残らないように）
+    final class PlsqlState { var on = false, firstLine = 1 }
+    private static let plsqlStates = NSMapTable<NSWindow, PlsqlState>.weakToStrongObjects()
+    static func plsqlState(of window: NSWindow?) -> PlsqlState {
+        guard let window else { return PlsqlState() }
+        if let state = plsqlStates.object(forKey: window) { return state }
+        let state = PlsqlState()
+        plsqlStates.setObject(state, forKey: window)
+        return state
+    }
+    private var plsqlState: PlsqlState { Self.plsqlState(of: view?.window) }
     /// 第 7 次全面重测（S32）：ほかの窓口で開いているシート（原版の CDlgJump は窓口ごとにあるので、同時に開ける）
     private(set) static var others: [JumpDialogController] = []
 
@@ -714,6 +729,7 @@ final class JumpDialogController: NSObject {
     private var plsqlField: NSTextField!
     private var plsqlLabels: [NSTextField] = []
     private var plsqlBlocks: NSComboBox!
+    private var blockLines: [Int] = []
     /// 第 68 步：行番号・PL/SQL の行目の上下ボタン（原版 IDC_SPIN_LINENUM・IDC_SPIN_PLSQL_E1。範囲 1〜INT_MAX）
     private var lineStepper: NSStepper!
     private var plsqlStepper: NSStepper!
@@ -752,8 +768,10 @@ final class JumpDialogController: NSObject {
         plsqlField.delegate = self
         plsqlLabels.append(b.label(L10n.tr("行目をブロックの1行目とする", comment: "IDD_JUMP"), 92, 66, 92))	// 原版 IDC_LABEL_PLSQL2
         plsqlLabels.append(b.label(L10n.tr("検出されたPL/SQLパッケージのブロックから選択(S)", comment: "IDD_JUMP"), 15, 82, 170))
-        // PL/SQL のブロック一覧はアウトライン解析（後のステップ）の移植まで空
         plsqlBlocks = b.combo(15, 94, 170, id: "jumpPlsqlBlocks")
+        plsqlBlocks.isEditable = false	// 原版 CBS_DROPDOWNLIST
+        plsqlBlocks.target = self
+        plsqlBlocks.action = #selector(blockChosen(_:))
         let jump = b.button(L10n.tr("ジャンプ(J)", comment: "IDD_JUMP"), 197, 5, 58, id: "jumpOK",
                             target: self, action: #selector(jump(_:)))
         jump.keyEquivalent = "\r"
@@ -771,9 +789,10 @@ final class JumpDialogController: NSObject {
         // SetData
         lineField.stringValue = lineNumber == 0 ? "" : String(lineNumber)
         plsqlField.stringValue = String(plsqlFirstLine)
+        let crlf = EditorCore.searchSettings.jumpLineNumIsCRLF
+        fillBlocks(view.document, crlf: crlf)
         plsqlCheck.state = plsql ? .on : .off
         syncSteppers()
-        let crlf = EditorCore.searchSettings.jumpLineNumIsCRLF
         crlfRadio.state = crlf ? .on : .off
         layoutRadio.state = crlf ? .off : .on
         updateEnabled()
@@ -811,6 +830,35 @@ final class JumpDialogController: NSObject {
         }
     }
 
+    /// PL/SQL のパッケージのブロック（原版 CDlgJump::SetData：タイプ別設定のアウトライン解析が PL/SQL のとき。31 仕様部、41 本体。
+    /// 本体があれば選んで、その行を「1行目」にする。ブロックがあれば「PL/SQLコンパイルエラー行を処理する」に印を付ける）
+    private func fillBlocks(_ document: EditorDocument, crlf: Bool) {
+        blockLines = []
+        plsqlBlocks.removeAllItems()
+        guard Ini.type(document.typeIndex).int("nDefaultOutline", default: -1) == OutlineType.plSql.rawValue else { return }
+        var chosen = 0, body: Int?
+        for item in document.analyzeOutline(.plSql).items where item.info == 31 || item.info == 41 {
+            let line = crlf ? item.line : item.layoutLine
+            if item.info == 41 { (chosen, body) = (blockLines.count, line) }
+            blockLines.append(line)
+            plsqlBlocks.addItem(withObjectValue: String(format: EditorTextView.printfToCocoa(EditorCore.resourceString(34228)), line, item.name))
+        }
+        guard !blockLines.isEmpty else { return }
+        plsqlBlocks.selectItem(at: chosen)
+        if let body {
+            plsqlFirstLine = body
+            plsqlField.stringValue = String(body)
+        }
+        plsql = true
+    }
+
+    /// 一覧で選んだブロックの行を「1行目」に（原版 OnCbnSelChange）
+    @objc private func blockChosen(_ sender: Any?) {
+        guard blockLines.indices.contains(plsqlBlocks.indexOfSelectedItem) else { return }
+        plsqlField.stringValue = String(blockLines[plsqlBlocks.indexOfSelectedItem])
+        syncSteppers()
+    }
+
     @objc private func unitChanged(_ sender: NSButton) {
         layoutRadio.state = sender === layoutRadio ? .on : .off
         crlfRadio.state = sender === crlfRadio ? .on : .off
@@ -837,7 +885,7 @@ final class JumpDialogController: NSObject {
 
     /// 符号なし整数（原版 GetDlgItemInt の bSigned=FALSE）。数字以外は nil
     private static func unsigned(_ text: String) -> Int? {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        let trimmed = PropPage.halfWidth(text).trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, trimmed.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
         return Int(trimmed)
     }
@@ -886,5 +934,8 @@ final class JumpDialogController: NSObject {
 }
 
 extension JumpDialogController: NSTextFieldDelegate {
-    func controlTextDidChange(_ notification: Notification) { syncSteppers() }
+    func controlTextDidChange(_ notification: Notification) {
+        if let field = notification.object as? NSTextField { PropPage.keepDigits(field) }
+        syncSteppers()
+    }
 }

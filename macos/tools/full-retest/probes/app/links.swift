@@ -24,7 +24,7 @@ for (n, u) in [("シンボリックリンク", link), ("エイリアス", alias)
     d = window(""); (NSDocumentController.shared as! SakuraDocumentController).openChosenFiles([u], from: d); result("\(n)・空の窓口から「開く」で選ぶ")
     d = window("x"); (NSDocumentController.shared as! SakuraDocumentController).openChosenFiles([u], from: d); result("\(n)・ファイルのある窓口から「開く」で選ぶ")
     d = window("\(u.path)(1,3): needle\r\n"); d.editorWindowController!.textView.setCaret(EditorPosition(line: 0, column: 0)); _ = d.editorWindowController!.textView.tagJump(close: false); result("\(n)・Grep の結果から F12")
-    d = window("x"); MacroHost.openFile(u.path, 99); result("\(n)・マクロの FileOpen")
+    d = window("x"); MacroHost.openFile(u.path, 99, false, ""); result("\(n)・マクロの FileOpen")
     d = window("x"); (NSDocumentController.shared as! SakuraDocumentController).openRecentFile(path: u.path); result("\(n)・最近使ったファイル")
     d = window("x"); var done = false; NSDocumentController.shared.openDocument(withContentsOf: u, display: true) { _, _, e in if let e { notes.append("错误（Finder から）「\(e.localizedDescription)」") }; done = true }; let t = Date(); while !done && Date().timeIntervalSince(t) < 5 { spin(0.02) }; result("\(n)・openDocument（Finder・open コマンド）")
 }

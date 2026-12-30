@@ -327,7 +327,7 @@ enum CommandTable {
     /// 按功能编号执行：先从 view 沿响应链找（单元测试里窗口不是 key 也能用），再交给 NSApp。
     /// sender 是带着功能编号的 CommandSender（几个功能共用一个动作时用来区分）。执行了时返回 true
     @discardableResult
-    static func perform(_ code: Int, from responder: NSResponder?) -> Bool {
+    static func perform(_ code: Int, from responder: NSResponder?, argument: String? = nil) -> Bool {
         guard let selector = selector(for: code) else { return false }
         // 第 58 步：ビューモードでは書き換えの機能を実行しない（原版 HandleCommand → IsFuncEnable → IsModificationForbidden。
         // 記録・実行回数の前に戻る）
@@ -337,6 +337,7 @@ enum CommandTable {
             NSSound.beep()	// 第 8 次全面测试（A4）：印刷プレビュー中は受け付けない（原版 HandleCommand の ErrorBeep）
             return true
         }
+        target?.stopMouseSelecting(for: code)	// 第 9 次全面测试（D80）
         target?.document.commandExecCount += 1	// 原版 ++m_nCommandExecNum（ファイルのプロパティ）
         // 第 55 步：F_AUTOSCROLL 以外の命令でオートスクロールを終わる（原版 CViewCommander::HandleCommand）
         if let view = responder as? EditorTextView, view.autoScroll.mode != 0, code != EditorTextView.autoScrollCode {
@@ -344,7 +345,7 @@ enum CommandTable {
         }
         // 第 45 步：キーマクロの記録中なら記録する（原版 CViewCommander::HandleCommand）
         if let view = responder as? EditorTextView { KeyMacroRecorder.shared.record(code, view: view) }
-        let sender = CommandSender(code)
+        let sender = CommandSender(code, argument: argument)
         if let responder, responder.tryToPerform(selector, with: sender) { return true }
         // 書類の命令（保存など）：マクロの取消の窓口（モーダル）が開いているときは sendAction が書類に届かない（第 63 步）
         // 印刷プレビュー中は編集画面が窓から外れているので、窓口の控えから探す

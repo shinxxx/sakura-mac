@@ -163,7 +163,11 @@ extension EditorTextView {
 
     /// 選んだまま動かした：単語・行の単位で広げる（最初に選んだ単語・行は選んだまま）
     func extendMouseSelection(to point: NSPoint) {
-        let base = mouseSelectBase
+        // 選んでいる間に文書が短くなっていたら（自動の再読み込み）、最初の単語・行を文書の中に収める（D80）
+        func fit(_ p: EditorPosition) -> EditorPosition {
+            p.line < document.lineCount ? EditorPosition(line: p.line, column: min(p.column, lineLength(p.line))) : document.endPosition
+        }
+        let base = EditorRange(from: fit(mouseSelectBase.from), to: fit(mouseSelectBase.to))
         var target: EditorRange
         switch mouseSelectUnit {
         case .word:

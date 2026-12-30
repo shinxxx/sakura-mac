@@ -80,11 +80,11 @@ extension R6UITests {
         return (n, x1 < 0 ? .zero : CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1))
     }
     /// 做 action 前后，元素的画面有多少像素不同（光标闪烁：前后各拍 3 张，取差别最小的一对）
-    func changed8(_ e: XCUIElement, _ action: () -> Void) -> (count: Int, box: CGRect) {
+    func changed8(_ e: XCUIElement, tolerance: Int = 24, _ action: () -> Void) -> (count: Int, box: CGRect) {
         func take() -> [Img8] { (0..<3).compactMap { _ in usleep(330_000); return img8(e) } }
         let a = take(); action(); let b = take()
         var best: (count: Int, box: CGRect) = (Int.max, .zero)
-        for x in a { for y in b { let d = diff8(x, y); if d.count < best.count { best = d; Self.before8 = x } } }
+        for x in a { for y in b { let d = diff8(x, y, tolerance: tolerance); if d.count < best.count { best = d; Self.before8 = x } } }
         return best
     }
     /// changed8 で比べた、前のほうの絵（差があったときに残す）

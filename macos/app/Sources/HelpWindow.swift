@@ -77,6 +77,7 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         window.setAccessibilityIdentifier("HelpWindow")
         super.init(window: window)
         window.delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(windowResignedKey(_:)), name: NSWindow.didResignKeyNotification, object: nil)
         build(in: window)
     }
 
@@ -272,6 +273,7 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     /// 显示窗口和这一页
     func show(path: String, tab: Tab? = nil) {
         if let tab { selectTab(tab) }
+        remember(NSApp.keyWindow)
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         load(path)
@@ -614,7 +616,13 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
             item.target = picker
             item.action = #selector(HelpTopicPicker.pick(_:))
         }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.minY), in: view)
+        // 選んだ行のすぐ下に出す（一覧の一番上は、下へスクロールしていると窓口のずっと上になる）
+        var place = view.visibleRect.origin
+        if let table = view as? NSTableView, table.selectedRow >= 0 {
+            let row = table.rect(ofRow: table.selectedRow)
+            if row.intersects(table.visibleRect) { place.y = row.maxY }
+        }
+        menu.popUp(positioning: nil, at: place, in: view)
         return picker.picked.map { topics[$0] }
     }
 
@@ -656,6 +664,21 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
 
     func windowWillClose(_ notification: Notification) {
         onPageLoad = nil
+        // ヘルプのすぐ前に使っていたダイアログ（履歴の管理など）を手前に戻す。戻さないと AppKit が編集の窓口を手前に出す。
+        // 編集の窓口を使っていたなら AppKit に任せる（重なりの順で、最後に使った窓口が手前になる）
+        if window?.isKeyWindow == true, let before = usedWindows.lazy.compactMap(\.window).first(where: \.isVisible), !(before is EditorWindow) {
+            DispatchQueue.main.async { before.makeKeyAndOrderFront(nil) }
+        }
+    }
+    /// ヘルプのほかに使っていた窓口（新しい順）。もう閉じたもの（ヘルプから出した「印刷」のシートなど）は、閉じるときにとばす
+    private struct UsedWindow { weak var window: NSWindow? }
+    private var usedWindows: [UsedWindow] = []
+    private func remember(_ other: NSWindow?) {
+        guard let other, other !== window else { return }
+        usedWindows = [UsedWindow(window: other)] + usedWindows.filter { $0.window != nil && $0.window !== other }.prefix(9)
+    }
+    @objc private func windowResignedKey(_ notification: Notification) {
+        remember(notification.object as? NSWindow)
     }
 
     // MARK: Mac 版の注記
@@ -704,6 +727,8 @@ final class HelpWindowController: NSWindowController, NSWindowDelegate, WKNaviga
 private final class HelpTopicPicker: NSObject {
     var picked: Int?
     @objc func pick(_ sender: NSMenuItem) { picked = sender.tag }
+    /// ダイアログの「ヘルプ」で開いたとき（モーダルの間）も選べるように
+    @objc func worksWhenModal() -> Bool { true }
 }
 
 // MARK: - 命令（ヘルプ メニュー）

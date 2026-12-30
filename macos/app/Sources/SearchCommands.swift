@@ -306,8 +306,9 @@ extension EditorTextView {
         }
         let panel = replacePanel ?? ReplacePanelController(view: self)
         replacePanel = panel
-        // 選択範囲が複数行のときは「選択範囲」（原版 Command_REPLACE_DIALOG）
-        let selected = selection.map { $0.from.line != $0.to.line } ?? false
+        // 選択範囲が複数行のときは「選択範囲」（原版 Command_REPLACE_DIALOG：IsTextSelected() && !IsLineOne()。
+        // 折り返した行・矩形選択も、画面の行で数える）
+        let selected = boxSelection.map { $0.top != $0.bottom } ?? selectionLayoutRange.map { $0.from.line != $0.to.line } ?? false
         panel.open(text: text, selected: selected)
     }
 
@@ -485,6 +486,7 @@ extension EditorTextView {
             if next {
                 lockSearchSelection = EditorRange(from: lock.select.from, to: origCaret)
                 lockSearchSelectionEndLayout = nil	// 代码审查：前の一致の終わりを残さない
+                needsDisplay = true	// 選択が変わる：描き直さないと、もうない選択の色が残る（S384）
             }
             return (result, status)
         }
@@ -882,14 +884,17 @@ final class ReplaceRunningPanel: NSObject {
             window.setFrameOrigin(NSPoint(x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
             parent.addChildWindow(window, ordered: .above)
         }
+        previousKey = NSApp.keyWindow
         window.makeKeyAndOrderFront(nil)
         return true
     }
+    /// 出す前に入力先だった窓口（置換ダイアログ）。閉じたらそこへ戻す
+    private weak var previousKey: NSWindow?
 
     func close() {
         guard let window else { return }
         parent?.removeChildWindow(window)
         window.orderOut(nil)
-        parent?.makeKey()
+        if let previousKey, previousKey.isVisible { previousKey.makeKey() } else { parent?.makeKey() }
     }
 }

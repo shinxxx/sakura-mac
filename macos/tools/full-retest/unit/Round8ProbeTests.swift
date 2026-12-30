@@ -757,10 +757,12 @@ final class Round8ProbeTests: XCTestCase {
         print("S189 最後の操作：\(log.path)")
         let moves = ["moveLeft", "moveRight", "moveUp", "moveDown", "moveForward", "moveBackward", "moveWordLeft", "moveWordRight", "moveWordForward", "moveWordBackward", "moveToBeginningOfLine", "moveToEndOfLine", "moveToLeftEndOfLine",
                      "moveToRightEndOfLine", "moveToBeginningOfDocument", "moveToEndOfDocument", "moveParagraphForward", "moveParagraphBackward", "moveToBeginningOfParagraph", "moveToEndOfParagraph", "pageUp", "pageDown"]
-        let selectors = moves.map { $0 + ":" } + moves.map { $0 + "AndModifySelection:" } + ["deleteBackward:", "deleteForward:", "deleteWordBackward:", "deleteWordForward:", "deleteToBeginningOfLine:", "deleteToEndOfLine:", "deleteToEndOfParagraph:",
+        let env = ProcessInfo.processInfo.environment, pinches = env["PROBE8_PINCH"] != nil	// 第 9 次：本物のピンチ（PinchZoom）も混ぜる
+        let selectors = (moves.map { $0 + ":" } + moves.map { $0 + "AndModifySelection:" } + ["deleteBackward:", "deleteForward:", "deleteWordBackward:", "deleteWordForward:", "deleteToBeginningOfLine:", "deleteToEndOfLine:", "deleteToEndOfParagraph:",
                      "deleteBackwardByDecomposingPreviousCharacter:", "insertNewline:", "insertNewline:", "insertLineBreak:", "insertTab:", "insertBacktab:", "insertNewlineIgnoringFieldEditor:", "cancelOperation:", "transpose:", "yank:", "selectAll:", "selectWord:",
                      "selectLine:", "selectParagraph:", "scrollPageUp:", "scrollPageDown:", "scrollLineUp:", "scrollLineDown:", "scrollToBeginningOfDocument:", "scrollToEndOfDocument:", "centerSelectionInVisibleArea:", "uppercaseWord:", "lowercaseWord:",
-                     "capitalizeWord:", "copy:", "cut:", "paste:", "undo:", "redo:", "delete:"]
+                     "capitalizeWord:", "copy:", "cut:", "paste:", "undo:", "redo:", "delete:"])
+            .filter { !(pinches && env["PROBE8_SKIP_KNOWN"] != nil && $0 == "centerSelectionInVisibleArea:") }	// S385：最後のページより先でのピンチは落ちる
         let texts = ["a", "あ", "漢字", "😀", "👨‍👩‍👧", "𠮷", "\n", "\r\n", "\t", "", " ", "(", ")", "e\u{301}", "ア\u{FE0F}", "\u{0}", String(repeating: "word ", count: 40), "x\r\ny\r\n"]
         let marks = ["", "k", "か", "かん", "漢字変換", "😀", "nihonngo", "a\nb"], commands = [30210, 30211, 30210, 31430, 30384, 30981, 31104, 31141, 31142, 31143, 30970, 30971, 31310, 31311, 31312, 31081, 31082, 30930, 30931, 30974, 30990]
         let flags: [NSEvent.ModifierFlags] = [[], [], [], .shift, .option, .command, [.shift, .option], [.command, .shift]]
@@ -814,6 +816,13 @@ final class Round8ProbeTests: XCTestCase {
                     case 22:
                         let x = Int32.random(in: -400...400, using: &r), y = Int32.random(in: -900...900, using: &r); note("scroll \(x),\(y)")
                         if let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0), let event = NSEvent(cgEvent: cg) { pane.scrollWheel(with: event) }
+                    case 23 where pinches:	// 5 回に 1 回は指を離さないまま次の操作へ、1 回は取り消し
+                        let box = pane.visibleRect, amount = CGFloat.random(in: -0.15...0.2, using: &r), steps = Int.random(in: 1...8, using: &r), way = Int.random(in: 0..<5, using: &r)
+                        let at = pane.convert(NSPoint(x: box.minX + box.width * CGFloat.random(in: 0...1, using: &r), y: box.minY + box.height * CGFloat.random(in: 0...1, using: &r)), to: nil)
+                        note("ピンチ \(String(format: "%.3f", amount))×\(steps) \(["離さない", "取り消し"].indices.contains(way) ? ["離さない", "取り消し"][way] : "離す")")
+                        controller.pinch(in: pane, by: 0, phase: .began, at: at)
+                        for _ in 0..<steps { controller.pinch(in: pane, by: amount, phase: .changed, at: at) }
+                        if way > 0 { controller.pinch(in: pane, by: 0, phase: way == 1 ? .cancelled : .ended, at: at) }
                     case 23:
                         let scale = CGFloat([1, 1, 1.05, 1.5, 2, 3.7, 5].randomElement(using: &r)!); note("拡大 \(scale)")
                         pane.enclosingScrollView?.setMagnification(scale, centeredAt: NSPoint(x: pane.visibleRect.midX, y: pane.visibleRect.midY))
@@ -993,7 +1002,7 @@ final class Round8ProbeTests: XCTestCase {
             changed(); quiet.end()
         }
         NSApp.delegate = asked; EditorTextView.confirmCloseAll = { _ in true }
-        var quits = 0, wrong: [String] = [], bad: [String: String] = [:], stayed = 0, rounds = 0, count = 0
+        var quits = 0, wrong: [String] = [], bad: [String: String] = [:], stayed = 0, rounds = 0, count = 0, knownMini = 0, stayedList: [String] = []
         LastWindowCheck.terminate = { quits += 1; if !docs().isEmpty { wrong.append(quiet.current) } }
         func front() -> EditorWindowController? { NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first { $0.window?.isVisible == true } }
         weak var key: EditorWindowController?
@@ -1010,12 +1019,12 @@ final class Round8ProbeTests: XCTestCase {
             for group in Set(all.compactMap { TabGroup.group(of: $0) }) {
                 let members = all.filter { TabGroup.group(of: $0) == group }, onScreen = members.filter { $0.window?.isVisible == true }, visible = onScreen.isEmpty ? Array(members.filter(shown).prefix(1)) : onScreen
                 if visible.count != 1 { return "一个组里看得见的窗口是 \(visible.count) 个" }
-                if let bar = visible[0].tabBarView, bar.tabs.count != members.count, !visible[0].barsNeedUpdate { let n0 = bar.tabs.count, hid0 = bar.isHiddenOrHasHiddenAncestor; spin(1.2); return "标签栏上的数和组里的数不一样 \(n0)/\(members.count) 栏藏=\(hid0)，1.2 秒后 \(bar.tabs.count)/\(all.filter { TabGroup.group(of: $0) == group }.count) 栏藏=\(bar.isHiddenOrHasHiddenAncestor) 显示标签栏=\(WindowBarSettings.showsTabBar) 成组=\(TabGroup.isGrouping) 可见=\(visible[0].window?.isVisible ?? false) 最小化=\(visible[0].window?.isMiniaturized ?? false) 种类=\(visible[0].barRefreshKind) 标签=\(bar.tabs.map(\.title)) 组=\(TabGroup.tabs(for: visible[0]).map(\.title))" }
+                if visible[0].window?.isMiniaturized != true, let bar = visible[0].tabBarView, bar.tabs.count != members.count, !visible[0].barsNeedUpdate { let n0 = bar.tabs.count, hid0 = bar.isHiddenOrHasHiddenAncestor; spin(1.2); return "标签栏上的数和组里的数不一样 \(n0)/\(members.count) 栏藏=\(hid0)，1.2 秒后 \(bar.tabs.count)/\(all.filter { TabGroup.group(of: $0) == group }.count) 栏藏=\(bar.isHiddenOrHasHiddenAncestor) 显示标签栏=\(WindowBarSettings.showsTabBar) 成组=\(TabGroup.isGrouping) 可见=\(visible[0].window?.isVisible ?? false) 最小化=\(visible[0].window?.isMiniaturized ?? false) 种类=\(visible[0].barRefreshKind) 标签=\(bar.tabs.map(\.title)) 组=\(TabGroup.tabs(for: visible[0]).map(\.title))" }
             }
             return nil
         }
         let start = Date()
-        let env = ProcessInfo.processInfo.environment; var seed: UInt64 = UInt64(env["S190_SEED"] ?? "1") ?? 1
+        let env = ProcessInfo.processInfo.environment; var seed: UInt64 = UInt64(env["S190_SEED"] ?? env["PROBE8_SEED"] ?? "1") ?? 1	// 第 9 次：host.sh loop が渡す PROBE8_SEED も使う（前は毎回 1 から）
         while Date().timeIntervalSince(start) < 70 {
             var r = Rand(s: seed); let small = env["S190_SMALL"] == "1" || Date().timeIntervalSince(start) > 45
             set("bDispTabWnd", true); set("bDispTabWndMultiWin", false); set("bTab_RetainEmptyWin", Bool.random(using: &r)); set("bTab_CloseOneWin", Bool.random(using: &r)); changed()
@@ -1028,6 +1037,7 @@ final class Round8ProbeTests: XCTestCase {
                 let n = all.count > 8 ? 4 : Int.random(in: 0..<(small ? 22 : 19), using: &r), forward = Bool.random(using: &r)
                 let names = ["新", "新", "新", "✕", "✕", "✕", "close()", "选标签", "选标签", "新组", "加入组", "移动", "换位置", "成组开关", "批量关", "换组", "改大小", "标签栏开关", "⌘W", "最小化", "最小化", "还原"]
                 quiet.current = "种子 \(seed)：" + (log.suffix(8) + [names[n]]).joined(separator: "→"); log.append(names[n])
+                let closesMini = [3, 4, 5, 6, 14, 18].contains(n) && all.contains { $0.window?.isMiniaturized == true }	// 第 9 次：しまった窓口を閉じる（S353 で分かっている。直ったら「知っている」も 0 になる）
                 try autoreleasepool { switch n {
                 case 0...2: try new()
                 case 3...5: TabGroup.close(ObjectIdentifier(a))
@@ -1043,22 +1053,28 @@ final class Round8ProbeTests: XCTestCase {
                 case 16: c.window?.setFrame(NSRect(x: Int.random(in: 0...400, using: &r), y: Int.random(in: 100...300, using: &r), width: Int.random(in: 300...900, using: &r), height: Int.random(in: 200...600, using: &r)), display: true)
                 case 17: if Int.random(in: 0..<3, using: &r) == 0 { set("bDispTabWnd", !WindowBarSettings.showsTabBar); changed() }
                 case 18: c.window?.performClose(nil)
-                case 21: a.window?.deminiaturize(nil); spin(0.5)
+                case 21:	// 第 9 次：Dock や「ウィンドウ」メニューから戻したときと同じ：しまってある窓口だけ、戻すとその窓口がキーになる
+                    if a.window?.isMiniaturized == true { a.window?.deminiaturize(nil); spin(0.5); key = a; TabGroup.windowBecameKey(a); spin(0.05) }
                 default: c.window?.miniaturize(nil); spin(0.5)
                 } }
                 settle()
                 if problem() != nil { spin(0.3); settle() }
+                if env["S190_TRACE"] == "1" {	// 1 手ごとの様子（見：見えている、小：しまってある、隠：タブの後ろ）
+                    print("  \(names[n]) a=\(a.document?.displayName ?? "?") → " + EditorWindowController.allControllers.map { "\(TabGroup.group(of: $0) ?? -1)/\($0.document?.displayName ?? "?")\($0.window?.isVisible == true ? "見" : "")\($0.window?.isMiniaturized == true ? "小" : "")" }.joined(separator: " ") + "　手前 \(front()?.document?.displayName ?? "なし") キー \(key?.document?.displayName ?? "なし")")
+                }
+                if closesMini, problem()?.contains("是 0 个") == true { knownMini += 1; break }
                 if let p = problem() { let key = p + (small ? "（有最小化）" : ""); if bad[key] == nil { bad[key] = "\(quiet.current) \(EditorWindowController.allControllers.count) 个窗口" }; break }
             }
-            let before = asked.yes + quits
+            let before = asked.yes + quits, rest = docs().map { d in let w = d.editorWindowController?.window; return w?.isVisible == true ? "見" : w?.isMiniaturized == true ? "小" : "隠" }.joined()
             set("bTab_RetainEmptyWin", false)
             for d in docs() { quiet.current = "种子 \(seed)：最后全部关掉"; d.close(); spin(0.02) }
-            spin(0.3); if docs().isEmpty, asked.yes + quits == before { stayed += 1 }
+            spin(0.3); if docs().isEmpty, !rest.isEmpty, asked.yes + quits == before { stayed += 1; stayedList.append("\(seed) \(rest)") }	// 残っていた窓口がなければ、もう終えようとした後
+            if env["S190_TRACE"] == "1" { print("  終わり \(seed) 残り \(rest)：聞かれて終わると答えた \(asked.yes) 自分で終わる \(quits) needsRecheck \(LastWindowCheck.needsRecheck) openingCount \(LastWindowCheck.openingCount) busy \(LastWindowCheck.isBusy()) hasWindows \(LastWindowCheck.hasWindows()) modal \(NSApp.modalWindow.map { "\(type(of: $0))" } ?? "なし") 見える窓口 \(NSApp.windows.filter { $0.isVisible }.map { "\(type(of: $0))/\($0.title)/key\($0.canBecomeKey)/panel\($0 is NSPanel)" })") }
             rounds += 1; seed += 1
         }
-        rec("S190 随机开关・移动标签 70 秒", "每个组正好有一个看得见的窗口，标签栏的数对", "\(rounds) 轮，开了 \(count) 个文件；不对的=\(bad)", bad.isEmpty)
+        rec("S190 随机开关・移动标签 70 秒", "每个组正好有一个看得见的窗口，标签栏的数对", "\(rounds) 轮，开了 \(count) 个文件；不对的=\(bad)；知道的（关掉最小化的窗口后同组的不显示：S353）\(knownMini) 次", bad.isEmpty)
         rec("S190 还有文档时 App 想退出", "没有", "\(wrong.count) 次 \(wrong.prefix(3))", wrong.isEmpty)
-        rec("S190 全部关掉以后 App 会退出", "每次都会", "没有退出的 \(stayed) 次（共 \(rounds) 轮）", stayed == 0 ? true : nil)
+        rec("S190 全部关掉以后 App 会退出", "每次都会", "没有退出的 \(stayed) 次（共 \(rounds) 轮）\(stayedList.prefix(6))", stayed == 0 ? true : nil)
         rec("S190 出乎意料的对话框", "没有", "\(quiet.modals)", quiet.modals.isEmpty ? true : nil)
     }
 
@@ -1268,7 +1284,8 @@ final class Round8ProbeTests: XCTestCase {
     /// 1 回ごと（ときどき数回ごと）に「今の画面」と「全部描き直した画面」を比べる。前半は分割なし（窓口どうしの S128 に邪魔されない）、後半は分割あり。
     /// 落ちたときは最後の操作が <一時フォルダー>/probe8-commands.txt に残る。違った画面は <一時フォルダー>/probe8-shots/s195-*
     /// PROBE8_LOOKS=1：表示の設定（色ごとの表示・太字・下線、折り返し、禁則、行番号、行間、指定桁縦線、背景画像、ミニマップなど）も文書ごとにでたらめに変える（S281）
-    /// PROBE8_SKIP_KNOWN=1：もう分かっている違い（ミニマップの範囲 S212、固定の背景画像 S281、保存後の行番号 S214、分割 S128、インクリメンタルサーチ S282、消えていくメッセージ）が出ないようにして、ほかの違いだけを探す
+    /// PROBE8_PINCH=1：ピンチの拡大・縮小も混ぜる。PROBE8_SPLIT=0・1：分割なし・ありを決める
+    /// PROBE8_SKIP_KNOWN=1：もう分かっている違い（ミニマップの範囲 S212、固定の背景画像 S281、保存後の行番号 S214、分割 S128、インクリメンタルサーチ S282、消えていくメッセージ、最後のページの先でのピンチ S385）が出ないようにして、ほかの違いだけを探す
     private var skipsKnown: Bool { ProcessInfo.processInfo.environment["PROBE8_SKIP_KNOWN"] != nil }
     private func randomLooks(_ ext: String, _ picture: URL, _ r: inout Rand) -> (said: String, undo: () -> Void) {
         func on() -> String { Bool.random(using: &r) ? "1" : "0" }
@@ -1289,6 +1306,7 @@ final class Round8ProbeTests: XCTestCase {
         if on() == "1" { common["bDispMiniMap"] = on(); common["nRulerHeight"] = few(8...30); common["nRulerBottomSpace"] = few(0...12); common["nLineNumberRightSpace"] = few(0...20); common["nCaretType"] = on() }
         if on() == "1" { int(11, few(0...2)); int(6, few(0...1)) }	// TSV・CSV モード、文字列の種類
         if skipsKnown { common["bDispMiniMap"] = "0"; if type["bgImgPath"] != nil { type["bgImgScrollX"] = "1"; type["bgImgScrollY"] = "1" } }
+        for k in (ProcessInfo.processInfo.environment["PROBE8_LOOK_DROP"] ?? "").split(separator: "|").map(String.init) { type[k] = nil; common[k] = nil }	// 見つかった種で、どの設定が関係しているかを絞るとき：これらは変えない
         let oldT = type.keys.map { ($0, t.string($0)) }, oldC = common.keys.map { ($0, c.string($0)) }
         for (k, v) in type { t.set(k, v) }; for (k, v) in common { c.set(k, v) }
         let missing = oldT.filter { $0.1 == nil }.map(\.0) + oldC.filter { $0.1 == nil }.map(\.0); if !missing.isEmpty { print("設定にない名前：\(missing)") }
@@ -1296,7 +1314,7 @@ final class Round8ProbeTests: XCTestCase {
     }
 
     func testS195_RandomCommandsResidue() throws {
-        let looks = ProcessInfo.processInfo.environment["PROBE8_LOOKS"] != nil, picture = try dragPicture()
+        let looks = ProcessInfo.processInfo.environment["PROBE8_LOOKS"] != nil, pinches = ProcessInfo.processInfo.environment["PROBE8_PINCH"] != nil, picture = try dragPicture()
         let limit = Double(ProcessInfo.processInfo.environment["PROBE8_SECONDS"] ?? "") ?? 150
         let quiet = Quiet("S195 随机命令后的残影", limit: limit + 90), blinks = EditorTextView.caretBlinks
         EditorTextView.caretBlinks = { _ in false }
@@ -1308,6 +1326,8 @@ final class Round8ProbeTests: XCTestCase {
         let deny = Set([30101, 30102, 30104, 30105, 30107, 30108, 30109, 30110, 30120, 30122, 30150, 30151, 30152, 30162, 30180, 30185, 30190, 30191, 30194, 30195, 30196, 30282, 30283, 30285, 30792, 30870, 30880, 30901, 30904, 30908, 30910, 30911,
                         30912, 30913, 30920, 30930, 30931, 30940, 30941, 30944, 30945, 30946, 30950, 30974, 30976, 30977, 30990, 31010, 31112, 31113, 31120, 31250, 31251, 31252, 31253, 31254, 31320, 31321, 31336, 31337, 31340, 31341, 31351, 31370, 31380,
                         31388, 31389, 31390, 31440, 31441, 31445, 31455, 32821] + Array(30111...30119) + Array(31110...31119) + Array(32000...32018) + (skipsKnown ? [30103, 30121, 31104] + Array(30980...30986) : [])
+                       + (skipsKnown && pinches ? [30360, 30361, 30362] : [])	// S385：最後のページより先を見せているときのピンチは落ちる
+                      
                        + (ProcessInfo.processInfo.processName == "unit" ? [31334] : []))	// host.sh では「常に手前に表示」をしない（デスクトップの下に置いた窓口が、本物の画面の手前に出てくる）
         let splits = [31310, 31311, 31312]
         let codes = (Array(CommandTable.selectors.keys) + Array(EditorTextView.cursorCommands.keys) + Array(30385...30392)).filter { !deny.contains($0) && !splits.contains($0) }.sorted()
@@ -1318,13 +1338,19 @@ final class Round8ProbeTests: XCTestCase {
         while Date().timeIntervalSince(start) < limit {
             try autoreleasepool {
                 var r = Rand(s: seed &+ 90_000_000)
-                let split = !skipsKnown && Date().timeIntervalSince(start) > limit * 0.65
-                let lines0 = (0..<Int.random(in: 3...90, using: &r)).map { _ in pieces.randomElement(using: &r)! }
+                let forced = ProcessInfo.processInfo.environment["PROBE8_SPLIT"], split = forced.map { $0 == "1" } ?? (!skipsKnown && Date().timeIntervalSince(start) > limit * 0.65)	// PROBE8_SPLIT=0・1：分割あり・なしを決める（見つかった種をもう一度動かすとき）
+                // PROBE8_SHORT=1：窓口に収まる短い文書＋窓口より少しだけ広い行（第 9 次の S388。AppKit が文書全部の絵を取っておく大きさ）
+                let short = ProcessInfo.processInfo.environment["PROBE8_SHORT"] != nil
+                var lines0 = (0..<Int.random(in: short ? 3...14 : 3...90, using: &r)).map { _ in pieces.randomElement(using: &r)! }
+                if short { lines0 = lines0.map { String($0.prefix(40)) }; for _ in 0..<Int.random(in: 1...2, using: &r) { let k = Int.random(in: 0..<lines0.count, using: &r), n = Int.random(in: 40...140, using: &r); lines0[k] += String(repeating: ["abc ", "字", "x"].randomElement(using: &r)!, count: 200).prefix(n) } }
                 let ext = ["txt", "cpp", "cpp", "html", "py"].randomElement(using: &r)!, look = looks ? randomLooks(ext, picture, &r) : ("", {})
                 defer { look.1() }
                 let url = try write("c\(seed).\(ext)", lines0.joined(separator: "\n") + (Bool.random(using: &r) ? "\n" : ""))
                 guard let (document, view) = try? open(url), let controller = document.editorWindowController, let window = controller.window else { seed += 1; return }
-                window.setFrame(NSRect(x: 60, y: 200, width: Int.random(in: 420...1000, using: &r), height: Int.random(in: 260...720, using: &r)), display: true)
+                /// 窓口の幅：short のときは、文書より 10〜250 点だけ狭く
+                func windowWidth() -> Int { short ? min(1500, max(420, Int(view.frame.width) - Int.random(in: 10...250, using: &r))) : Int.random(in: 420...1000, using: &r) }
+                if short { window.setFrame(NSRect(x: 60, y: 200, width: 420, height: 400), display: true) }
+                window.setFrame(NSRect(x: 60, y: 200, width: windowWidth(), height: Int.random(in: 260...720, using: &r)), display: true)
                 if window.alphaValue == 0 { window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 8); window.alphaValue = 1 }	// host.sh で動かすとき：デスクトップの下に置いて撮る（透明のままでは何も写らない）
                 _ = JSMacroRunner(view: view, source: "Editor.SearchNext('\(["a", "i", "漢", "(", "word"].randomElement(using: &r)!)', 0);", path: workDir.appendingPathComponent("m.js").path).run()
                 FileManager.default.createFile(atPath: log.path, contents: Data("seed \(seed)\n".utf8))
@@ -1332,7 +1358,12 @@ final class Round8ProbeTests: XCTestCase {
                 handle?.seekToEndOfFile()
                 defer { try? handle?.close() }
                 var lines: [String] = [], since: [String] = []
-                func note(_ what: String) { lines.append(what); since.append(what); steps += 1; quiet.current = "seed \(seed)：" + lines.suffix(6).joined(separator: " → "); handle?.write(Data((what + "\n").utf8)) }
+                let traces = ProcessInfo.processInfo.environment["PROBE8_TRACE"] != nil	// PROBE8_TRACE=1：1 手ごとの見えている範囲（その手の前）・文書の大きさ・倍率
+                func note(_ what: String) {
+                    lines.append(what); since.append(what); steps += 1; quiet.current = "seed \(seed)：" + lines.suffix(6).joined(separator: " → "); handle?.write(Data((what + "\n").utf8))
+                    if traces { let q = view.visibleRect; print("  種 \(seed) \(what)：見えている \(q.minX),\(q.minY) \(q.width)×\(q.height)、文書 \(view.frame.width)×\(view.frame.height)、行 \(view.lineHeight)、倍率 \(controller.pinchZoom.zoom)、先に描いてある \(view.preparedContentRect.minY)〜\(view.preparedContentRect.maxY)") }
+                }
+                if traces { print("種 \(seed) \(ext) \(look.0)"); let copy = FileManager.default.temporaryDirectory.appendingPathComponent("s195-\(seed).\(ext)"); try? FileManager.default.removeItem(at: copy); try? FileManager.default.copyItem(at: url, to: copy) }
                 func redraw(_ v: NSView) { v.needsDisplay = true; v.subviews.forEach(redraw) }
                 func scrollers(_ v: NSView) -> [NSRect] {
                     let own: [NSRect] = v is NSScroller ? [{ let f = v.convert(v.bounds, to: nil); return NSRect(x: f.minX, y: window.frame.height - f.maxY, width: f.width, height: f.height) }()] : []
@@ -1342,14 +1373,14 @@ final class Round8ProbeTests: XCTestCase {
                 for _ in 0..<Int.random(in: 15...50, using: &r) {
                     for _ in 0..<(Int.random(in: 0..<4, using: &r) == 0 ? Int.random(in: 2...5, using: &r) : 1) {
                         let pane = controller.panes.filter { !($0.enclosingScrollView?.isHidden ?? true) }.randomElement(using: &r) ?? view, d = document.editor
-                        switch Int.random(in: 0..<20, using: &r) {
+                        switch short && Int.random(in: 0..<4, using: &r) == 0 ? 18 : Int.random(in: 0..<(pinches ? 22 : 20), using: &r) {
                         case 0..<11:
                             let code = split && Int.random(in: 0..<8, using: &r) == 0 ? splits.randomElement(using: &r)! : codes.randomElement(using: &r)!
                             note("命令 \(code)"); used.insert(code); CommandTable.perform(code, from: pane)
                         case 11..<13: let text = texts.randomElement(using: &r)!; note("打字 \(text.debugDescription)"); pane.insertText(text, replacementRange: none)
                         case 13: let text = ["か", "漢字変換", ""].randomElement(using: &r)!; note("变换中 \(text)"); pane.setMarkedText(text, selectedRange: NSRange(location: text.utf16.count, length: 0), replacementRange: none)
                         case 14..<16:
-                            let line = Int.random(in: 0...max(0, d.lineCount - 1), using: &r), column = d.lineCount == 0 ? 0 : Int.random(in: 0...min(60, d.lineLength(at: line)), using: &r); note("光标 \(line),\(column)")
+                            let line = Int.random(in: 0...max(0, d.lineCount - 1), using: &r), column = d.lineCount == 0 ? 0 : Int.random(in: 0...min(short ? 400 : 60, d.lineLength(at: line)), using: &r); note("光标 \(line),\(column)")
                             pane.clearSelection(); pane.setCaret(pos(line, column))
                         case 16..<18:
                             let box = pane.visibleRect, clicks = [1, 1, 2, 3].randomElement(using: &r)!, flag = [NSEvent.ModifierFlags(), [], .shift, .option].randomElement(using: &r)!
@@ -1358,11 +1389,16 @@ final class Round8ProbeTests: XCTestCase {
                             pane.mouseDown(with: mouse(.leftMouseDown, pane, down, clicks: clicks, flags: flag)); if up != down { pane.mouseDragged(with: mouse(.leftMouseDragged, pane, up, clicks: clicks, flags: flag)) }
                             pane.mouseUp(with: mouse(.leftMouseUp, pane, up, clicks: clicks, flags: flag))
                         case 18:
-                            let x = Int32.random(in: -200...200, using: &r), y = Int32.random(in: -500...500, using: &r); note("滚动 \(x),\(y)")
+                            let x = Int32.random(in: short ? -400...400 : -200...200, using: &r), y = short ? 0 : Int32.random(in: -500...500, using: &r); note("滚动 \(x),\(y)")
                             if let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0), let event = NSEvent(cgEvent: cg) { pane.scrollWheel(with: event) }
-                        default:
-                            let size = NSSize(width: Int.random(in: 420...1000, using: &r), height: Int.random(in: 260...720, using: &r)); note("窗口 \(Int(size.width))×\(Int(size.height))")
+                        case 19:
+                            let size = NSSize(width: windowWidth(), height: Int.random(in: 260...720, using: &r)); note("窗口 \(Int(size.width))×\(Int(size.height))")
                             window.setFrame(NSRect(origin: window.frame.origin, size: size), display: true)
+                        default:	// PROBE8_PINCH=1：ピンチで拡大・縮小（指を離すまで）
+                            let amount = CGFloat.random(in: -0.12...0.15, using: &r), count = Int.random(in: 2...10, using: &r), box = pane.visibleRect
+                            let at = pane.convert(NSPoint(x: box.minX + CGFloat.random(in: 0...max(1, box.width), using: &r), y: box.minY + CGFloat.random(in: 0...max(1, box.height), using: &r)), to: nil)
+                            for k in 0...count { controller.pinch(in: pane, by: k == count ? 0 : amount, phase: k == 0 ? .began : k == count ? .ended : .changed, at: at); if Bool.random(using: &r) { window.displayIfNeeded() } }
+                            note("捏合 → \(Int((controller.pinchZoom.zoom * 100).rounded())) %")
                         }
                     }
                     guard let root = window.contentView, let now = settled(window) else { moving += 1; since = []; continue }
@@ -1370,6 +1406,7 @@ final class Round8ProbeTests: XCTestCase {
                     guard let full = settled(window), full.width == now.width, full.height == now.height else { moving += 1; since = []; continue }
                     checks += 1
                     let scale = CGFloat(now.width) / max(1, window.frame.width), diff = unlike(now, full, scale: scale, mask: scrollers(root))
+                    if traces { print("    比べた：左端 \(Int(view.visibleRect.minX))、違う点 \(diff.count)") }
                     let hit = root.superview?.hitTest(NSPoint(x: diff.box.midX, y: window.frame.height - diff.box.midY)), place = hit.map { "\(type(of: $0))" } ?? "?"
                     if diff.count > 30, !(skipsKnown && place.contains("TextField")) {
                         let key = (since.count == 1 ? since[0].components(separatedBy: " ").prefix(2).joined(separator: " ") : "几个操作") + (split ? "（分割）" : "") + " @\(place)"

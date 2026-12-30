@@ -556,6 +556,7 @@ int CCodePage::S_UTF32LEToUnicode( const char* pSrc, int nSrcLen, WCHAR* pDst, i
 				}else{
 					return 0;
 				}
+				i+=4;	// これがないと同じ 4 バイトを変換先がいっぱいになるまで読み続け、変換に失敗して、その行から後ろが全部なくなる
 			}
 		}else{
 			nDstUseCharLen = nSrcLen - i;

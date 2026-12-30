@@ -26,15 +26,15 @@ extension R6UITests {
         for (ids, n, exp) in [([("IDC_CHECK_SameTabWidth", "on")], "等幅", "宽度都一样（看图）"), ([("IDC_CHECK_SameTabWidth", "off"), ("IDC_CHECK_DispTabIcon", "on")], "アイコン", "标签上有图标（看图）"), ([("IDC_CHECK_DispTabIcon", "off"), ("IDC_CHECK_DispTabClose", "常に表示")], "閉じるボタン 常に", "每个标签有关闭按钮（看图）"), ([("IDC_CHECK_DispTabClose", "自動表示")], "閉じるボタン 自動", "鼠标移上去才有（看图）"), ([("IDC_COMBO_TAB_POSITION", "下")], "位置 下", "标签栏在编辑区下面")] as [([(String, String)], String, String)] {
             set8("CommonSettings", "タブバー", ids, n); again8(f); let e = app.scrollViews["editorPane"].firstMatch.frame, b = any8("tabBar").frame
             let ok: Bool? = n == "位置 下" ? b.minY > e.maxY - 5 : nil	// 左・右は原版でも選べない（CPropComTab.cpp:59 の #if 0）
-            if n == "閉じるボタン 自動" { any8("tabBar").coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 20, dy: 12)).hover(); usleep(600_000) }
+            if n == "閉じるボタン 自動" { any8("tabBar").coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 20, dy: 12)).hover(); usleep(200_000); any8("tabBar").coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 24, dy: 12)).hover(); usleep(600_000) }	// 1 回だけの hover() では「入った」しか届かない
             rec("タブバー：\(n)", exp, info(), ok, shot: true)
         }
         set8("CommonSettings", "タブバー", [("IDC_COMBO_TAB_POSITION", "上"), ("IDC_CHECK_DispTabClose", "なし"), ("IDC_TABWND_CAPTION", "TAB:$f"), ("IDC_CHECK_ChgWndByWheel", "on"), ("IDC_CHECK_SortTabList", "on")], "タイトル・ホイール・並べ替え"); again8(f); let names = tabList8()
         rec("S134 タブのタイトルの書式", "标签显示「TAB:e8-….txt」（原版 CEditWnd.cpp:325；看图）", "▼ 的一覧=\(names)", names.contains { $0.contains("TAB:") }, shot: true)
         let k = names.map { $0.components(separatedBy: "e8-").last ?? "" }; rec("タブ一覧をソート＝开", "按名字排序 apple→banana→cherry", "\(k)", k == k.sorted() && k.count == 3)
-        let t0 = text; any8("tabBar").scroll(byDeltaX: 0, deltaY: -3); usleep(800_000); rec("ホイールで切り替え", "换到别的标签", "\(t0.prefix(6))→\(text.prefix(6))", text != t0, shot: true)
+        let t0 = text; any8("tabBar").scroll(byDeltaX: 0, deltaY: -40); usleep(800_000); rec("ホイールで切り替え", "换到别的标签", "\(t0.prefix(6))→\(text.prefix(6))", text != t0, shot: true)
         set8("CommonSettings", "タブバー", [("IDC_CHECK_SortTabList", "off"), ("IDC_CHECK_ChgWndByWheel", "off")], "並べ替え・ホイール＝关"); again8(f); let k2 = tabList8().map { $0.components(separatedBy: "e8-").last ?? "" }; rec("タブ一覧をソート＝关", "按标签的顺序 banana→apple→cherry", "\(k2)", k2.first?.hasPrefix("banana") == true)
-        let t1 = text; any8("tabBar").scroll(byDeltaX: 0, deltaY: -3); usleep(800_000); rec("ホイールで切り替え＝关", "不换", "\(t1.prefix(6))→\(text.prefix(6))", text == t1); app.terminate()
+        let t1 = text; any8("tabBar").scroll(byDeltaX: 0, deltaY: -40); usleep(800_000); rec("ホイールで切り替え＝关", "不换", "\(t1.prefix(6))→\(text.prefix(6))", text == t1); app.terminate()
     }
     func testE02b_TabClose() {
         area = "e02-タブバー"
@@ -53,8 +53,9 @@ extension R6UITests {
         let a = write("e8b.txt", Data(Self.wide.utf8)), dir = Self.dir.appendingPathComponent("files/e8dir"); try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); try? Data("in dir\n".utf8).write(to: dir.appendingPathComponent("in-e8dir.txt"))
         launch(newHome: true); set8("CommonSettings", "編集", [("IDC_CHECK_DROPSOURCE", "off"), ("IDC_RADIO_SELDIR", "on"), ("IDC_EDIT_FILEOPENDIR", dir.path)], "OLE・初期フォルダー"); again8([a]); let g = grid(); at(g, 1, 9).doubleClick(); usleep(500_000); let b = text; at(g, 1, 9).click(forDuration: 0.6, thenDragTo: at(g, 2, 1)); usleep(700_000)
         rec("ドラッグ元にする＝关", "选中的文字不能拖走（内容不变）", b == text ? "内容不变 选中=\(copied().prefix(30))" : "内容变了", b == text, shot: true)
-        editor.click(); key("o", .command); sleep(2); let p = [app.windows["open-panel"].firstMatch, app.dialogs.firstMatch, app.sheets.firstMatch].first { $0.exists }; let pop = p?.popUpButtons.allElementsBoundByIndex.compactMap { $0.value as? String } ?? []; let has = p?.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS 'in-e8dir' OR title CONTAINS 'in-e8dir'")).firstMatch.exists ?? false
-        rec("ファイルダイアログの初期位置＝指定フォルダー", "面板一开始就是 e8dir", "下拉=\(pop) 看得见里面的文件=\(has)", pop.contains { $0.contains("e8dir") } || has); esc(); usleep(500_000); app.terminate()
+        editor.click(); key("o", .command); sleep(2); let p = [app.windows["open-panel"].firstMatch, app.dialogs.firstMatch, app.sheets.firstMatch].first { $0.exists }; let pop = p?.popUpButtons.allElementsBoundByIndex.compactMap { $0.value as? String } ?? []; let inside = NSPredicate(format: "value CONTAINS 'in-e8dir' OR title CONTAINS 'in-e8dir'"), has = p.map { p in [p.staticTexts, p.textFields].contains { $0.matching(inside).firstMatch.exists } } ?? false
+        // 編集中のファイルがあるときは、設定によらずそのファイルの場所（原版 CSakuraEnvironment::GetDlgInitialDir）。指定フォルダーになるのは無題のとき（testE11）
+        rec("ファイルダイアログの初期位置＝指定フォルダー（ファイルを編集中）", "编辑中的文件所在的文件夹 files（和原版一样）", "下拉=\(pop) 看得见 e8dir 里面的文件=\(has)", pop.contains("files") && !has); esc(); usleep(500_000); app.terminate()
         let big = write("e8big.txt", Data(String(repeating: "0123456789abcdef\n", count: 140_000).utf8)); launch(newHome: true); set8("CommonSettings", "ファイル", [("IDC_CHECK_ALERT_IF_LARGEFILE", "on"), ("IDC_EDIT_ALERT_FILESIZE", "1"), ("IDC_EDIT_nDropFileNumMax", "3"), ("IDC_EDIT_AUTOLOAD_DELAY", "4")], "大きいファイル・ドロップ数・遅延")
         editor.click(); key("o", .command); sleep(1); app.typeKey("g", modifierFlags: [.command, .shift]); sleep(1); app.typeText(big.path + "\r"); sleep(1); app.typeKey(.return, modifierFlags: []); sleep(2); let m = message(); rec("ファイルサイズが大きい場合に警告（1MB，打开 2.3MB）", "出警告", m ?? "没有", m != nil, shot: true); _ = clickButton(["はい", "OK"]); sleep(1); app.terminate()
         // 自動保存 1 分

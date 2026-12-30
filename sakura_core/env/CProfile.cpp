@@ -228,8 +228,8 @@ bool CProfile::WriteProfile(
 		//セクション名を書き込む
 		lines.emplace_back( LTEXT("[") + section.m_Name + LTEXT("]") );
 		for(const auto& [key, val] : section.m_Entries) {
-			//エントリを書き込む
-			lines.emplace_back(key + LTEXT("=") + val);
+			//エントリを書き込む。1 行に 1 つなので、値は最初の改行まで（続けて書くと、2 行目から後ろが別の設定やセクションとして読まれる）
+			lines.emplace_back(key + LTEXT("=") + val.substr(0, val.find_first_of(LTEXT("\r\n"))));
 		}
 		lines.emplace_back();
 	}

@@ -32,7 +32,9 @@ func keepBrowserAway() {
 }
 setvbuf(stdout, nil, _IOLBF, 0)
 keepKeyFocusAway(); keepClipboardAway(); keepBrowserAway()
+UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])	// 引数のテストの名前を、AppKit がファイルとして開こうとしない（App も同じ設定：LaunchOptions.registerDefaults）
 _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited)
+_ = SakuraDocumentController()	// 第 9 次：本物の App（main.swift）と同じものを先に作る（これがないと、文書を閉じたあとに App が自分で終わるかどうかの判断が動かない）
 if let a = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.order(_:relativeTo:))), let b = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.probe_order(_:relativeTo:))) { method_exchangeImplementations(a, b) }
 let suite = XCTestSuite(name: "probe8")
 for name in CommandLine.arguments.dropFirst() { suite.addTest(Round8ProbeTests(selector: NSSelectorFromString(name))) }

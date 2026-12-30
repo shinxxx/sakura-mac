@@ -28,6 +28,7 @@ final class SettingsResetter: NSObject {
     /// sakura.ini の外にある App の設定（UserDefaults）の項目。ここにあるものを全部消す。
     /// Sources で UserDefaults に書く項目を増やしたらここにも足す（SettingsResetTests が Sources を調べて確かめる）
     static let appDefaultsKeys = [
+        "NSAutomaticPeriodSubstitutionEnabled", "NSUserDictionaryReplacementItemsEnabled", "NSAutomaticSpellingCorrectionEnabled",
         "EditorFontName",				// 編集画面のフォント（EditorTextView）
         "EditorFontSize",
         "EditorFontMigratedFromMenlo13",	// 以前の既定のフォントからの移行の印（EditorTextView.migrateOldDefaultFont）

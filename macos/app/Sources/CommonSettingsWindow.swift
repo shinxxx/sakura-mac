@@ -63,6 +63,8 @@ final class CommonSettingsValues {
     private var original: [Item: String] = [:]
     private var current: [Item: String] = [:]
     private var order: [Item] = []
+    /// 元の値と同じでも書く項目（マクロの Name と File は、片方だけでは核心がその番号を読まない）
+    private var forced: Set<Item> = []
 
     /// 共通設定 > キー割り当て・メインメニュー・ツールバー・カスタムメニュー 共用的复制（第 41 步。原版 CPropCommon::m_Common）
     lazy var commandEditor: EditorCommandSettingsEditor? = EditorCommandSettingsEditor()
@@ -99,6 +101,18 @@ final class CommonSettingsValues {
         if !order.contains(item) { order.append(item) }
     }
 
+    /// まだ書いていない変更をやめる（読んだときの値のまま。書かない）
+    func revert(_ key: String, section: String? = nil) {
+        let item = Item(section: section ?? defaultSection, key: key)
+        if let value = original[item] { current[item] = value }
+    }
+
+    /// 元の値（なし・空）と同じでも書く
+    func setAlways(_ value: String, _ key: String, section: String? = nil) {
+        set(value, key, section: section)
+        forced.insert(Item(section: section ?? defaultSection, key: key))
+    }
+
     func set(_ value: Int, _ key: String, section: String? = nil) {
         set(String(value), key, section: section)
     }
@@ -117,7 +131,7 @@ final class CommonSettingsValues {
     /// 与打开时不同的项，按改的顺序
     var changes: [(item: Item, value: String)] {
         order.compactMap { item in
-            guard let value = current[item], value != original[item] else { return nil }
+            guard let value = current[item], value != original[item] || forced.contains(item) else { return nil }
             return (item, value)
         }
     }
@@ -151,6 +165,7 @@ final class CommonSettingsValues {
         original.removeAll()
         current.removeAll()
         order.removeAll()
+        forced.removeAll()
         return succeeded
     }
 }
@@ -397,6 +412,11 @@ class PropSheetWindowController: NSWindowController, NSWindowDelegate, NSTableVi
 
     func numberOfRows(in tableView: NSTableView) -> Int {
         pageCount
+    }
+
+    /// 一覧の下の空いた所を押しても、選んでいるページの印を残す（原版はタブ：いつもどれかが選ばれている）
+    func tableView(_ tableView: NSTableView, selectionIndexesForProposedSelection proposed: IndexSet) -> IndexSet {
+        proposed.isEmpty ? tableView.selectedRowIndexes : proposed
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {

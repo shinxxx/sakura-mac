@@ -242,6 +242,7 @@ final class EditorDrawingTests: XCTestCase {
         XCTAssertEqual(view.selection?.from.column, 2, "起点不变")
         XCTAssertEqual(view.selection?.to.line, 2)
 
+        view.clearSelection()	// 選択範囲の中から始めると、⌥ を押していても文字のドラッグになる（原版と同じ）
         mouse(.leftMouseDown, at: point(row: 0, column: 2), flags: .option)
         mouse(.leftMouseDragged, at: point(row: 2, column: 5), flags: .option)
         XCTAssertNil(view.selection)

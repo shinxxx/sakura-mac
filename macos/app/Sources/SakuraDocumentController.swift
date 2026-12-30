@@ -14,8 +14,9 @@ import EditorBridge
 final class SakuraDocumentController: NSDocumentController {
     override func beginOpenPanel(_ openPanel: NSOpenPanel, forTypes inTypes: [String]?,
                                  completionHandler: @escaping (Int) -> Void) {
-        let accessory = FileDialogAccessory(mode: .open, encoding: nextOpenPanelEncoding ?? ECEncodingAutoDetect)
+        let accessory = FileDialogAccessory(mode: .open, encoding: nextOpenPanelEncoding ?? ECEncodingAutoDetect, viewMode: nextOpenViewMode)
         nextOpenPanelEncoding = nil
+        nextOpenViewMode = false
         openPanel.accessoryView = accessory.view
         openPanel.isAccessoryViewDisclosed = true
         // 「最近使ったフォルダー」から：そのフォルダーを開いた状態で表示する（第 31 步）
@@ -26,9 +27,11 @@ final class SakuraDocumentController: NSDocumentController {
             openPanel.directoryURL = directory	// 第 72 步（差異表 25）
         }
         super.beginOpenPanel(openPanel, forTypes: inTypes) { result in
-            if result == NSApplication.ModalResponse.OK.rawValue && accessory.encoding != ECEncodingAutoDetect {
+            if result == NSApplication.ModalResponse.OK.rawValue {
                 for url in openPanel.urls {
-                    SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = accessory.encoding
+                    let key = SakuraDocument.encodingKey(url)
+                    if accessory.encoding != ECEncodingAutoDetect { SakuraDocument.requestedEncodings[key] = accessory.encoding }
+                    if accessory.viewMode { SakuraDocument.requestedViewModes.insert(key) }	// 第 9 次全面测试（D82）
                 }
             }
             completionHandler(result)
@@ -39,11 +42,9 @@ final class SakuraDocumentController: NSDocumentController {
     /// （原版 CLoadAgent::OnCheckLoad・CEditDoc::IsAcceptLoad。ドロップ・マクロ FileOpen と同じ）。ほかは新しい窓口
     override func openDocument(_ sender: Any?) {
         let origin = currentDocument as? SakuraDocument
-        let viewMode = nextOpenViewMode
-        nextOpenViewMode = false
         beginOpenPanel { [weak self] urls in
             guard let self, let urls else { return }
-            self.openChosenFiles(urls, from: origin, viewMode: viewMode)
+            self.openChosenFiles(urls, from: origin)
         }
     }
 
@@ -111,6 +112,7 @@ final class SakuraDocumentController: NSDocumentController {
         if launchFile && LaunchOptions.current.charCode != 99 && SakuraDocument.requestedEncodings[key] == nil {
             SakuraDocument.requestedEncodings[key] = EditorEncoding(LaunchOptions.current.charCode)
         }
+        let requested = SakuraDocument.requestedEncodings[key]
         super.openDocument(withContentsOf: url, display: displayDocument) { document, alreadyOpen, error in
             SakuraDocument.clearRequests(key)
             if external {
@@ -121,6 +123,8 @@ final class SakuraDocumentController: NSDocumentController {
                 LaunchOptions.apply(to: view, isNew: !alreadyOpen)
             }
             completionHandler(document, alreadyOpen, error)
+            // 第 9 次全面测试（D81）：もう開いているファイルを違う文字コードで開こうとした（原版 CShareData::ActiveAlreadyOpenedWindow）
+            if alreadyOpen, let requested { (document as? SakuraDocument)?.warnOtherEncoding(requested) }
         }
     }
 
@@ -136,6 +140,7 @@ final class SakuraDocumentController: NSDocumentController {
         LastWindowCheck.beginOpening()
         super.reopenDocument(for: urlOrNil, withContentsOf: contentsURL, display: displayDocument) { document, alreadyOpen, error in
             defer { LastWindowCheck.endOpening() }
+            if !displayDocument, !alreadyOpen, let document = document as? SakuraDocument { HiddenTabs.macOSRestored(document) }
             completionHandler(document, alreadyOpen, error)
         }
     }
@@ -196,7 +201,8 @@ final class SakuraDocumentController: NSDocumentController {
     var nextOpenViewMode = false
 
     /// 从历史打开文件：用上次的编码（原版 SLoadInfo(m_szPath, m_nCharCode)），用书签取回沙盒的访问权限
-    func openRecentFile(path: String) {
+    /// quiet：窓口の復元。窓口を作らないで開き、開けなくてもエラーを出さない（macOS も、開けない窓口は何も言わずに飛ばす）
+    func openRecentFile(path: String, quiet: Bool = false, completion: ((SakuraDocument?) -> Void)? = nil) {
         let original = URL(fileURLWithPath: path)
         let scoped = BookmarkStore.shared.resolve(path: path)
         let accessing = scoped?.startAccessingSecurityScopedResource() ?? false
@@ -211,7 +217,7 @@ final class SakuraDocumentController: NSDocumentController {
         if let recent = EditorCore.recentFile(path: path) {
             SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = recent.encoding
         }
-        openDocument(withContentsOf: url, display: true) { document, alreadyOpen, error in
+        openDocument(withContentsOf: url, display: !quiet) { document, alreadyOpen, error in
             if accessing, let scoped {
                 if let document = document as? SakuraDocument, !alreadyOpen {
                     document.holdSecurityScope(scoped)	// 关闭时还回去
@@ -219,9 +225,28 @@ final class SakuraDocumentController: NSDocumentController {
                     scoped.stopAccessingSecurityScopedResource()
                 }
             }
-            if let error {
+            if let error, !quiet {
                 NSApp.presentError(error)
             }
+            completion?(document as? SakuraDocument)
+        }
+    }
+
+    /// 窓口の復元で、まとめて隠れていたタブのファイル（HiddenTabs.waiting）を順に開く。窓口は opened で作る。
+    /// なくなった・開けないファイルと、戻している間にユーザーが開いたファイルは飛ばす
+    func reopenHiddenTabs(opened: @escaping (String, SakuraDocument) -> Void, completion: @escaping () -> Void) {
+        guard let path = HiddenTabs.waiting.first else { return completion() }
+        let next = {
+            HiddenTabs.whenNothingIsOpening {	// 間に届いた入力・開くファイルが先。読み込みの途中で終了したとき（取り消してから終わる）は、まだ waiting に残っている
+                HiddenTabs.waiting = Array(HiddenTabs.waiting.dropFirst())
+                self.reopenHiddenTabs(opened: opened, completion: completion)
+            }
+        }
+        guard document(for: URL(fileURLWithPath: path)) == nil,
+              FileManager.default.fileExists(atPath: path) || BookmarkStore.shared.bookmark(forPath: path) != nil else { return next() }
+        openRecentFile(path: path, quiet: true) { document in
+            if let document { opened(path, document) }
+            next()
         }
     }
 

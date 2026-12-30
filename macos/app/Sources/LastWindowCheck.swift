@@ -50,6 +50,9 @@ enum LastWindowCheck {
         recheckLater()
     }
 
+    /// 最小化した窓口が閉じる：見えている窓口ではないので AppKit は聞きに来ない。文書が一覧からなくなったら自分で判断する
+    static func miniaturizedWindowClosed() { needsRecheck = true }
+
     /// 文档关掉了、从列表里去掉了（SakuraDocumentController.removeDocument）
     static func documentRemoved() { recheckLater() }
 

@@ -76,8 +76,26 @@ final class SakuraDocument: NSDocument {
 
     /// 打开时有的字符不能用这个编码表示（窗口显示后告诉用户，原版 CCodeChecker::OnFinalLoad）
     private(set) var lostSomeOnLoad = false
+
+    /// 字が失われたので、App がビューモードにした（applyLostSome）。利用者がビューモードを切り替えた・頼んだときは false
+    var viewModeForLostSome = false
+
+    /// 読み込んだ後：字が失われたらビューモード（第 9 次全面测试 C53。原版 CLoadAgent::OnFinalLoad の LOADED_LOSESOME）。
+    /// そのためにビューモードにした文書を、字を失わずに開き直せたら、もとに戻す（原版はビューモードのまま。1.0.2 までの Mac 版は、
+    /// 正しい文字コードで開き直せばすぐ打てた）。利用者のビューモードは、原版と同じく開き直してもそのまま
+    func applyLostSome(_ lostSome: Bool, to editor: EditorDocument) {
+        if lostSome, !editor.viewMode {
+            editor.viewMode = true
+            viewModeForLostSome = true
+        } else if !lostSome, viewModeForLostSome {
+            editor.viewMode = false
+            viewModeForLostSome = false
+        }
+    }
     /// 第 65 步：同じ窓口に読んだ（replace(with:)）ファイル。上書き保存で NSDocument の「移動されました」の確認を通らない
     var loadedInPlaceURL: URL?
+    /// マクロの FileSaveAsDialog の引数（ファイル名・文字コード・改行コード 0〜3）。次の保存パネルの初めの値（原版 CDocFileOperation::FileSaveAs）
+    var saveAsDefaults: (path: String, charset: Int, eol: Int)?
     /// 保存对话框追加的部分（prepareSavePanel 里建立）
     private var saveAccessory: FileDialogAccessory?
     /// 下一次写出用的设置（保存前的检查之后决定）。没有时沿用现在的编码和 BOM，不转换换行符
@@ -117,12 +135,10 @@ final class SakuraDocument: NSDocument {
         editor.viewMode = self.editor.viewMode || Self.requestedViewModes.contains(loadingKey)
         editor.unwritable = Self.isUnwritable(path)	// 第 72 步（差異表 10）：原版 CDocLocker::CheckWritable
         switch result {
-        case .success:
+        case .success, .lostSome:
+            applyLostSome(result == .lostSome, to: editor)
             self.editor = editor
-            lostSomeOnLoad = false
-        case .lostSome:
-            self.editor = editor
-            lostSomeOnLoad = true
+            lostSomeOnLoad = result == .lostSome
         case .canceled:
             throw CocoaError(.userCancelled)	// 进度的小窗口里按了取消（不出错误的对话框）
         case .failed, .lineTooLong:
@@ -290,6 +306,18 @@ final class SakuraDocument: NSDocument {
             NSSound.beep()
             let message = EditorCore.resourceString(EditorTextView.ViewModeString.saveViewFile)
             if let hook = Self.viewModeSaveMessage { hook(message) } else { showMessage(message) }
+            completionHandler(CocoaError(.userCancelled))
+            return
+        }
+        // 変換中の文字があれば確定してから書く：画面に見えているとおりに保存する
+        for case let controller as EditorWindowController in windowControllers {
+            controller.panes.forEach { $0.commitMarkedText(endsInput: true) }
+        }
+        // 第 9 次全面测试（A18）：ほかのウィンドウで開いているファイルには保存しない（原版 CSaveAgent::OnCheckSave → STR_SAVEAGENT_OTHER）。
+        // 確かめないと、AppKit（NSDocument）がそのウィンドウを、保存していない変更があっても何も言わずに閉じる
+        if let other = NSDocumentController.shared.document(for: Self.realFileURL(url)), other !== self {
+            saveAccessory = nil
+            EditorTextView.showMessage(String(format: EditorTextView.printfToCocoa(EditorCore.resourceString(34310)), Self.displayPath(url.path)), style: .critical)
             completionHandler(CocoaError(.userCancelled))
             return
         }
@@ -467,6 +495,15 @@ final class SakuraDocument: NSDocument {
         let accessory = FileDialogAccessory(mode: .save, encoding: editor.encoding, bom: editor.hasBOM)
         savePanel.accessoryView = accessory.view
         saveAccessory = accessory
+        if let given = saveAsDefaults {
+            saveAsDefaults = nil
+            let url = URL(fileURLWithPath: given.path)
+            savePanel.nameFieldStringValue = given.path.isEmpty ? "" : url.lastPathComponent
+            if given.path.hasPrefix("/") { savePanel.directoryURL = url.deletingLastPathComponent() }
+            // コードページの番号（1252 など）は見ない＝今の文字コードのまま（原版 FileSaveAs の IsValidCodeType も同じ）
+            if given.charset != Int(editor.encoding) { accessory.selectEncoding(EditorEncoding(given.charset)) }
+            if FileDialogAccessory.eolChoices.indices.contains(given.eol) { accessory.selectEol(FileDialogAccessory.eolChoices[given.eol].eol) }
+        }
         return true
     }
 
@@ -838,6 +875,8 @@ final class SakuraDocument: NSDocument {
 
     /// 開いた後の自動実行マクロを実行した（第 45 步）
     private var ranOpenedMacro = false
+    /// 窓口の復元で戻した：マクロは実行しない。印がないと、あとで Finder などからこのファイルをもう一度開いたときに、編集の途中で動く
+    func restoredByMacOS() { ranOpenedMacro = true }
 
     override func showWindows() {
         if !ranOpenedMacro { editorWindowController?.inheritTopMost() }	// 第 7 次全面重测（S37）
@@ -852,6 +891,14 @@ final class SakuraDocument: NSDocument {
             lostSomeOnLoad = false
             showLostSomeMessage()
         }
+    }
+
+    /// 第 9 次全面测试（D81）：もう開いているこの文書を、違う文字コードで開こうとした（原版 ActiveAlreadyOpenedWindow の STR_ERR_CSHAREDATA20）
+    func warnOtherEncoding(_ requested: EditorEncoding) {
+        guard requested != ECEncodingAutoDetect, requested != editor.encoding else { return }
+        let format = EditorTextView.printfToCocoa(EditorCore.resourceString(34657))
+        EditorTextView.showMessage(String(format: format, fileURL.map { Self.displayPath($0.path) } ?? "",
+                                          EditorCore.name(ofEncoding: editor.encoding), EditorCore.name(ofEncoding: requested)), style: .warning)
     }
 
     /// 第 72 步：単体テストで「ロード時の変換により失われました」を受ける

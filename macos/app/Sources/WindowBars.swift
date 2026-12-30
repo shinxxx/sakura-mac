@@ -141,6 +141,15 @@ extension EditorWindowController {
                 TabGroup.windowMoved(self)	// 第 61 步：グループごとの位置（TabGroups.swift）
             })
         }
+        barObservers.append(center.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: window, queue: .main) { [weak self] _ in
+            (self?.window as? EditorWindow)?.willEnterFullScreen()
+        })
+        barObservers.append(center.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main) { [weak self] _ in
+            (self?.window as? EditorWindow)?.didEnterFullScreen()
+        })
+        barObservers.append(center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
+            if let self { TabGroup.fullScreenEnded(self) }
+        })
         applyWindowBarSettings(initial: true)
     }
 
@@ -198,6 +207,9 @@ extension EditorWindowController {
                     tabBar.onReorderEnd = { TabGroup.refreshAll() }
                     tabBar.onDropOutside = { [weak self] id, start, end in
                         self.map { TabGroup.drop(id, from: $0, start: start, end: end) }
+                    }
+                    tabBar.dragCursor = { [weak self] point in
+                        self.map { TabGroup.dragCursor(from: $0, at: point) } ?? .operationNotAllowed
                     }
                     tabBar.onNewFile = { [weak self] in
                         guard let self else { return }

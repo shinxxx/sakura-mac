@@ -3334,6 +3334,7 @@ static ECSearchResult *MakeResult(const core::ReplaceLayoutResult& r)
 - (BOOL)applyTypeSettingChange:(NSInteger)typeIndex { return _doc->ApplyTypeSettingChange(static_cast<std::int32_t>(typeIndex)) ? YES : NO; }
 - (BOOL)applyTypeListChange { return _doc->ApplyTypeListChange() ? YES : NO; }
 - (BOOL)changeTypeTemporarily:(NSInteger)typeIndex { return _doc->ChangeTypeTemporarily(static_cast<std::int32_t>(typeIndex)) ? YES : NO; }
+- (void)setEncodingWhenCreate:(ECEncoding)encoding { _doc->SetEncodingWhenCreate(encoding); }
 
 - (NSInteger)layoutLineCount { return _doc->LayoutLineCount(); }
 

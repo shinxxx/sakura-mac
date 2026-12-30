@@ -155,13 +155,18 @@ final class EditorWindowController: NSWindowController {
         let firstShow = window?.isVisible == false && !didShowOnce
         didShowOnce = true
         if firstShow { TabGroup.windowCreated(self) }
+        let level = window?.level
         super.showWindow(sender)
+        if let level { (window as? EditorWindow)?.endOpeningAnimation(restoring: level) }
+        if firstShow { TabGroup.windowShown(self) }
         if firstShow, WindowSizeMemory.opensMaximized() {
             maximizeWindow()
         }
         rememberWindowSize()
     }
     private var didShowOnce = false
+    /// 窓口の復元で、隠れたままのタブとして作った（TabGroup.makeHiddenTab）：あとで出すときは、はじめて出すときのこと（最大化など）をしない
+    func createdHidden() { didShowOnce = true }
 
     deinit {
         barObservers.forEach { NotificationCenter.default.removeObserver($0) }

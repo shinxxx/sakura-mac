@@ -117,7 +117,7 @@ final class EditorRulerView: NSView {
             let top: CGFloat
             if keta == maxKetas || keta % 10 == 0 {
                 top = 0	// 折り返し桁・10 桁ごと（大）
-                if keta != maxKetas || keta % 10 == 0 { numbers.append((x + 2, String(keta / 10))) }
+                if keta != maxKetas { numbers.append((x + 2, String(keta / 10))) }	// 折り返し桁には書かない（原版 CRuler::DrawRulerBg）
             } else if keta % 5 == 0 {
                 top = y - 6	// 5 桁ごと（中）
             } else {

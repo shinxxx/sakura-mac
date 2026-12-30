@@ -1025,6 +1025,13 @@ void CShareData_IO::IO_CustMenu( CDataProfile& cProfile, CommonSetting_CustomMen
 			auto_sprintf( szKeyName, LTEXT("nCMIK[%02d][%02d]"), i, j );
 			cProfile.IOProfileData( pszSecName, szKeyName, menu.m_nCustMenuItemKeyArr[i][j] );
 		}
+		// 項目数より後ろを消す（残っていると、項目を足したときに前の項目のアクセスキーが付く）
+		if (cProfile.IsReadingMode()) {
+			for (; j < int(_countof(menu.m_nCustMenuItemFuncArr[0])); ++j) {
+				menu.m_nCustMenuItemFuncArr[i][j] = F_0;
+				menu.m_nCustMenuItemKeyArr[i][j] = LCHAR('\0');
+			}
+		}
 	}
 }
 
@@ -1072,6 +1079,8 @@ void ShareData_IO_KeyBind(
 
 	bool bOldVer = false;
 
+	int nKeyNameArrUsed = sKeyBind.m_nKeyNameArrNum; // 使用済み領域（下で最大数に変える前の数）
+
 	if (cProfile.IsReadingMode())
 	{ 
 		if (!cProfile.IOProfileData(sectionName, LTEXT("KeyBind[000]"), buffer))
@@ -1086,11 +1095,12 @@ void ShareData_IO_KeyBind(
 		}
 	}
 
-	int nKeyNameArrUsed = sKeyBind.m_nKeyNameArrNum; // 使用済み領域
-
 	for (int i = 0; i < sKeyBind.m_nKeyNameArrNum; ++i)
 	{
-		auto& keydata = sKeyBind.m_pKeyNameArr[i];
+		// 新形式の読み込みは一時変数に読む：行の順番は版によって違うので、キーコードで場所を探す
+		KEYDATA loaded{};
+		const bool bLoadNew = cProfile.IsReadingMode() && !bOldVer;
+		auto& keydata = bLoadNew ? loaded : sKeyBind.m_pKeyNameArr[i];
 
 		bool ret = false;
 
@@ -1142,8 +1152,7 @@ void ShareData_IO_KeyBind(
 		if (cProfile.IsWritingMode() ||
 			!ret ||
 			keydata.m_nKeyCode <= 0 ||
-			std::ssize(sKeyBind.m_VKeyToKeyNameArr) <= keydata.m_nKeyCode ||	// 壊れたファイル
-			int(MAX_ENTRY) <= nKeyNameArrUsed)
+			std::ssize(sKeyBind.m_VKeyToKeyNameArr) <= keydata.m_nKeyCode)	// 壊れたファイル
 		{
 			continue;
 		}
@@ -1159,6 +1168,7 @@ void ShareData_IO_KeyBind(
 		}
 
 		// 未割り当てキーコードは末尾に追加
+		if (int(MAX_ENTRY) <= nKeyNameArrUsed) continue;
 		wcscpy_s(keydata.m_szKeyName, sKeyBind.m_pKeyNameArr[nKeyNameArrUsed].m_szKeyName );
 		sKeyBind.m_pKeyNameArr[nKeyNameArrUsed] = keydata;
 		sKeyBind.m_VKeyToKeyNameArr[keydata.m_nKeyCode] = (BYTE)nKeyNameArrUsed++;
@@ -1547,7 +1557,7 @@ void ShareData_IO_TypeInts(
 		SetValueLimit(type.m_nMaxLineKetas, MINLINEKETAS, MAXLINEKETAS);
 
 		// タブ幅は「折り返し幅 - 2」より大きくしてはならない
-		SetValueLimit(type.m_nTabSpace, 2, type.m_nMaxLineKetas - 2);
+		SetValueLimit(type.m_nTabSpace, 1, type.m_nMaxLineKetas - 2);
 	}
 }
 
@@ -1630,6 +1640,7 @@ void ShareData_IO_KeyHelpArr(
 			cProfile.IOProfileData(sectionName, LTEXT("szKeyWordHelpFile"), szKeyWordHelpFile))
 		{
 			KeyHelpArr[0].m_szPath = szKeyWordHelpFile;
+			for (int j = 1; j < std::ssize(KeyHelpArr); ++j) KeyHelpArr[j].m_szPath = LTEXT("");
 
 			nKeyHelpNum = 1;
 
@@ -1651,6 +1662,11 @@ void ShareData_IO_KeyHelpArr(
 	}
 
 	nKeyHelpNum = i;	// iniに保存せずに、読み出せたファイル分を辞書数とする
+
+	// 減った分を消す（残っていると、次に保存したときにまた書かれる。v2.4.3 は読む前に 1 つずつ空にしていた）
+	if (cProfile.IsReadingMode()) {
+		for (; i < std::ssize(KeyHelpArr); ++i) KeyHelpArr[i].m_szPath = LTEXT("");
+	}
 }
 
 // インスタンス化しておく

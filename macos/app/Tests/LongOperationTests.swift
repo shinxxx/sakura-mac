@@ -51,6 +51,13 @@ final class LongOperationTests: XCTestCase {
         LongOperationProgress.pumpDelay = 0.002
     }
 
+    /// 处理掉队列里的事件，等到 0.3 秒没有新的来为止（最多 3 秒）。窗口出来・成为 key 以后，系统的事件（窗口的激活等）
+    /// 会晚一点才来（macOS 15 的 GitHub 机器上遇到过）；有这样的事件等着时不提前处理是设计如此，测试要等它们来完再开始
+    private func settleEvents() {
+        let limit = Date().addingTimeInterval(3)
+        while Date() < limit, NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.3), inMode: .default, dequeue: true) != nil {}
+    }
+
     /// 等到现在排在主队列里的都做完（操作结束后延后的退出等）。不靠固定的时间：
     /// 排一个记号在最后，转实行循环到记号做完为止（主队列先进先出）。5 秒还没轮到算失败。
     /// （以前固定等 0.05 秒：改完折り返し后的第一轮实行循环要重画窗口，机器慢时这一轮就超过 0.05 秒，主队列还没轮到）
@@ -146,7 +153,7 @@ final class LongOperationTests: XCTestCase {
         LongOperationProgress.showDelay = 60
         reportOften()
         let url = try makeFile("early.txt", lines: 200_000)
-        while NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) != nil {}	// 前面的测试留下的事件：有按键等着就不提前处理
+        settleEvents()	// 前面的测试留下的事件：有按键等着就不提前处理
         var updates = 0
         LongOperationProgress.onUpdate = { _ in updates += 1 }
         var ran = false
@@ -480,7 +487,7 @@ final class LongOperationTests: XCTestCase {
         let otherWindow = try XCTUnwrap(other.window)
         otherWindow.makeKeyAndOrderFront(nil)
         let otherBefore = other.document.text
-        while NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) != nil {}
+        settleEvents()
         var calls = 0, movedGone = false
         LongOperationProgress.onEarlyPump = { _ in
             calls += 1
@@ -520,7 +527,7 @@ final class LongOperationTests: XCTestCase {
         let otherWindow = try XCTUnwrap(other.window)
         otherWindow.orderFront(nil)
         let otherBefore = other.document.text
-        while NSApp.nextEvent(matching: .any, until: nil, inMode: .default, dequeue: true) != nil {}
+        settleEvents()
         var calls = 0
         LongOperationProgress.onEarlyPump = { _ in
             calls += 1

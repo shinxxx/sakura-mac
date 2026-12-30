@@ -406,8 +406,11 @@ final class MiniMapView: NSView {
                     // 摘要のない行、一部だけ描いた行で覚えているのと違う：残りは古いかもしれない。次は必ず描き直す
                     drawnSignatures[r] = nil
                     drawnStaleRows.insert(r)
+                } else if drawnSignatures[r] == nil, !drawnStaleRows.contains(r), let signature {
+                    // 覚えていない行の一部だけ描いた：残りはまだ描いていない（見えたときに AppKit が描かせる）。描いた分は、変わったら描き直す
+                    // （第 9 次全面测试 D44：いちばん下の、途中までしか見えない行が古いままだった）
+                    drawnSignatures[r] = signature
                 }
-                // 覚えていない行の一部だけ描いた：残りはまだ描いていない（見えたときに AppKit が描かせる）
             }
         }
         // 表示範囲：描いたときの範囲も合わせておく（知らされないまま描いたとき）
@@ -580,7 +583,8 @@ final class MiniMapView: NSView {
         self.tip = tip
         tip.onDoubleClick = nil
         tipRow = r
-        tip.show(text, at: NSPoint(x: mouse.x, y: mouse.y - mainLineHeight), parent: window)
+        // 第 9 次全面测试（D87）：マウスの左に（原版「右側固定で表示(MiniMap)」）。前は右に出て、ミニマップを隠していた
+        tip.show(text, at: NSPoint(x: mouse.x, y: mouse.y - mainLineHeight), parent: window, alignRight: true)
     }
 
     func hideTip() {

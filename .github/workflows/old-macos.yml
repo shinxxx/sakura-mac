@@ -1,0 +1,172 @@
+name: Old macOS
+
+# 第 9 次全面测试：Mac 版の全部の自動テストを、GitHub にある一番古い macOS で動かす（App の対応は 13.3 から。今あるのは 15 まで）。
+# ふだんの CI（build-macos.yml）は macos-latest だけ。リリース前・OS による違いを疑うときに Run workflow で動かす（全面重測の道具の一つ）
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: '動かす機械（macos-15 など）'
+        type: string
+        default: macos-15
+      xcode:
+        description: 'その機械にある Xcode（/Applications/Xcode_<版>.app）'
+        type: string
+        default: '26.3'
+      tests:
+        description: 'このテストだけ動かす（空白区切り。例：SakuraMacUITests/Retest9FixUITests/testHidingTheTabBar）。空なら全部。alone を足すと alone-tests.sh の組も'
+        type: string
+        default: ''
+      times:
+        description: 'tests を何回くり返すか'
+        type: string
+        default: '1'
+      patch:
+        description: '調べるときだけ当てる変更（git diff を gzip して base64 にしたもの。ブランチには入れない）'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_${{ inputs.xcode }}.app/Contents/Developer
+
+jobs:
+  core:
+    if: inputs.tests == ''
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+      - name: Versions
+        run: sw_vers; xcodebuild -version
+      - name: Build
+        run: |
+          cmake -S macos/core -B build/mac-core -DCMAKE_BUILD_TYPE=Debug -DCMAKE_OSX_ARCHITECTURES=arm64
+          cmake --build build/mac-core -j 4
+      - name: Test
+        run: ctest --test-dir build/mac-core --output-on-failure -j 4
+
+  app:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        # unit・ui：全部の自動テスト。shots：設定画面・対話框・窓口を 3 つの言語で画像にする（OS による字の幅・余白の違いを見る）。some：書いたテストだけ
+        kind: ${{ fromJSON(inputs.tests == '' && '["unit", "ui", "shots"]' || '["some"]') }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout submodules
+        run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
+      - name: Versions
+        run: sw_vers; xcodebuild -version
+      # 画像にするテストは、ふだんのテストには入れていない。ここでだけ足す
+      - name: Add the layout shots test
+        if: matrix.kind == 'shots'
+        run: cp macos/tools/full-retest/unit/LayoutShotsTests.swift macos/app/Tests/
+      - name: Apply the patch
+        if: inputs.patch != ''
+        env:
+          PATCH: ${{ inputs.patch }}
+        run: printf '%s' "$PATCH" | base64 -d | gunzip | git apply --verbose
+      - name: Generate Xcode project
+        run: brew install xcodegen && cd macos/app && xcodegen generate
+
+      # 古い Xcode のコンパイラーには長すぎる 2 つのクロージャーを、ここでだけ中の関数に書き直す（テストの内容は同じ）
+      # 古いコンパイラーは「配列 + 配列 + …」の長い式の型を決めきれない。同じ内容の関数の呼び出しに書き直す（テストの内容は同じ）
+      - name: Rewrite two long expressions for the older compiler
+        working-directory: macos/app/Tests
+        run: |
+          cat > "$RUNNER_TEMP/split2.py" <<'PY'
+          import re, sys
+          p = sys.argv[1]; s = open(p, encoding='utf-8').read(); n = 0; out = []
+          for line in s.split('\n'):
+              m = re.match(r'^(\s*)XCTAssertEqual\(units\(view\.document\.text\), (units\("ab漢字"\) \+ .*)\)$', line)
+              if m:
+                  parts = re.split(r' \+ ', m.group(2)); n += 1
+                  line = m.group(1) + 'XCTAssertEqual(units(view.document.text), joined([' + ', '.join(parts) + ']))'
+              out.append(line)
+          s = '\n'.join(out)
+          head = '    private func units(_ text: String) -> [UInt16] {\n'
+          assert n == 2 and s.count(head) == 1, n
+          s = s.replace(head, '    private func joined(_ parts: [[UInt16]]) -> [UInt16] { parts.flatMap { $0 } }\n\n' + head)
+          s = s.replace('broken = units("漢字") + [0xDC97] + units("c")', 'broken = joined([units("漢字"), [0xDC97], units("c")])')
+          open(sys.argv[2], 'w', encoding='utf-8').write(s); print('ok', n)
+          PY
+          python3 "$RUNNER_TEMP/split2.py" FullRetest8SmallTests.swift FullRetest8SmallTests.swift
+
+      - name: Some tests
+        if: matrix.kind == 'some'
+        working-directory: macos/app
+        env:
+          TESTS: ${{ inputs.tests }}
+          TIMES: ${{ inputs.times }}
+          TEST_RUNNER_SAKURA_MANUAL_CHECK: "1"
+        run: |
+          set -o pipefail
+          only=(); alone=0
+          for name in $TESTS; do if [ "$name" = alone ]; then alone=1; else only+=("-only-testing:$name"); fi; done
+          action=test; [ ${#only[@]} -gt 0 ] || action=build-for-testing	# alone だけのとき（そのまま test にすると全部動く）
+          if [ "$TIMES" -gt 1 ] && [ $action = test ]; then only+=(-test-iterations "$TIMES"); fi
+          xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result.xcresult \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "${only[@]}" $action | tee build-some.log | grep -E "error:|failed|passed|Executed|\*\* |skipped" || true
+          [ $alone = 0 ] || ../tools/alone-tests.sh build build-some-alone.log
+          grep -q "\*\* TEST \(BUILD \)*SUCCEEDED" build-some.log
+
+      - name: Unit tests
+        if: matrix.kind == 'unit'
+        working-directory: macos/app
+        run: |
+          set -o pipefail
+          xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result.xcresult \
+            CODE_SIGNING_ALLOWED=NO -only-testing:SakuraMacTests test | tee build-unit.log | grep -E "error:|failed|Executed|\*\* |SKIP|Restarting" || true
+          # App 自身の文書の管理が要る組は、上では飛ばされる：App の入れ物に入れて動かす
+          alone=0; ../tools/alone-tests.sh build build-unit-alone.log || alone=1
+          grep -q "\*\* TEST SUCCEEDED" build-unit.log
+          [ $alone = 0 ]
+
+      - name: UI tests
+        if: matrix.kind == 'ui'
+        working-directory: macos/app
+        env:
+          TEST_RUNNER_SAKURA_MANUAL_CHECK: "1"
+        run: |
+          set -o pipefail
+          xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result.xcresult \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= -only-testing:SakuraMacUITests test | tee build-ui.log | grep -E "error:|failed|passed|Executed|\*\* |skipped" || true
+          grep -q "\*\* TEST SUCCEEDED" build-ui.log
+
+      - name: Layout shots
+        if: matrix.kind == 'shots'
+        working-directory: macos/app
+        env:
+          TEST_RUNNER_SAKURA_SHOT_DIR: ${{ github.workspace }}/macos/app/out/layout
+        run: |
+          set -o pipefail
+          xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result.xcresult \
+            CODE_SIGNING_ALLOWED=NO -only-testing:SakuraMacTests/LayoutShotsTests test | tee build-shots.log | grep -E "error:|LayoutShots|Executed|\*\* " || true
+          grep -q "\*\* TEST SUCCEEDED" build-shots.log
+
+      # 失敗しても、記録・スクリーンショット・崩溃报告は必ず残す
+      - name: Collect
+        if: always()
+        working-directory: macos/app
+        run: |
+          mkdir -p out/crash; cp build-*.log out/ 2>/dev/null || true
+          xcrun xcresulttool export attachments --path build/result.xcresult --output-path out/shots || true
+          cp ~/Library/Logs/DiagnosticReports/*.ips out/crash/ 2>/dev/null || true
+          cp ~/Library/Containers/com.hanagumo.texteditor*/Data/*.log out/ 2>/dev/null || true  # patch で足した記録
+          ls -R out | head -50
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: old-macos-${{ matrix.kind }}
+          path: macos/app/out/
+          retention-days: 7

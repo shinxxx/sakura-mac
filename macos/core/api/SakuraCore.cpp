@@ -2294,7 +2294,23 @@ bool Document::ChangeTypeTemporarily(std::int32_t typeIndex)
 	d.typeLocked = true;
 	d.ResetWrap();
 	d.DoLayout();
+	// 原版 CEditDoc::OnChangeType「新規で無変更ならデフォルト文字コードを適用する」（第 9 次全面测试 D85）
+	SetEncodingWhenCreate(static_cast<Encoding>(mini->m_encoding.m_eDefaultCodetype));
 	return true;
+}
+
+void Document::SetEncodingWhenCreate(Encoding encoding)
+{
+	// 原版 CEditWnd::SetDocumentTypeWhenCreate：タイプの既定と同じ文字コードなら BOM・改行コードも既定に、違えばその文字コードの既定の BOM と CRLF
+	auto& d = *m_impl;
+	const auto eCharSet = static_cast<ECodeType>(encoding);
+	if (!d.info.path.empty() || d.modified || d.lines.GetLineCount() != 0 || !IsValidCodeOrCPType(eCharSet)) return;
+	const STypeConfigMini* mini = d.TypeMini();
+	d.info.encoding = encoding;
+	d.info.bom = mini && eCharSet == mini->m_encoding.m_eDefaultCodetype ? mini->m_encoding.m_bDefaultBom : CCodeTypeName(eCharSet).IsBomDefOn();
+	d.loadedEncoding = d.info.encoding;
+	d.loadedBom = d.info.bom;
+	d.ResetNewLineEol();
 }
 
 std::int32_t Document::WrapOverhang() const

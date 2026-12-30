@@ -219,6 +219,7 @@ final class ColorPicker: NSObject {
     }
 
     @objc private func okClicked(_ sender: Any?) {
+        (sender as? NSView)?.window?.makeFirstResponder(nil)	// 打ちかけの数値を確定する
         color = NSColorPanel.shared.color
         NSApp.stopModal(withCode: .OK)
     }
@@ -471,7 +472,7 @@ struct TypeScreenPage: CommonSettingsPageLogic {
         switch id {
         case idc("BUTTON_RULEFILE_REF"):
             if let path = TypeSettingsPages.chooseFile(page.text(idc("EDIT_OUTLINERULEFILE")), ["rul", "rule", "txt"], window) {
-                page.setText(idc("EDIT_OUTLINERULEFILE"), path)
+                page.setPath(idc("EDIT_OUTLINERULEFILE"), path)
             }
         case idc("BUTTON_TYPEFONT"):
             // タイプ別フォントを使っていればそのフォント、使っていなければ編集画面のフォントから選ぶ
@@ -649,7 +650,7 @@ struct TypeWindowPage: CommonSettingsPageLogic {
     func buttonPressed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues, window: NSWindow?) {
         if id == idc("BUTTON_BACKIMG_PATH_SEL"),
            let path = TypeSettingsPages.chooseFile(page.text(idc("EDIT_BACKIMG_PATH")), ["bmp", "jpg", "jpeg", "png"], window) {
-            page.setText(idc("EDIT_BACKIMG_PATH"), path)
+            page.setPath(idc("EDIT_BACKIMG_PATH"), path)
         }
     }
 }
@@ -699,7 +700,7 @@ struct TypeSupportPage: CommonSettingsPageLogic {
     func buttonPressed(_ id: String, _ page: PropPage, _ values: CommonSettingsValues, window: NSWindow?) {
         if id == idc("BUTTON_HOKANFILE_REF"),
            let path = TypeSettingsPages.chooseFile(page.text(idc("EDIT_HOKANFILE")), ["kwd"], window) {
-            page.setText(idc("EDIT_HOKANFILE"), path)
+            page.setPath(idc("EDIT_HOKANFILE"), path)
         }
     }
 }

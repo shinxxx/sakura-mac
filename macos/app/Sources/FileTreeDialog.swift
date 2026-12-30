@@ -263,7 +263,7 @@ final class FileTreeDialogController: NSObject {
         case "IDC_BUTTON_REF1":
             // 原版 CDlgOpenFile::SelectFile（*.ini）
             if let path = TypeSettingsPages.chooseFile(page.text("IDC_EDIT_DEFINI"), ["ini"], page.view.window) {
-                page.setText("IDC_EDIT_DEFINI", path)
+                page.setPath("IDC_EDIT_DEFINI", path)
             }
         case "IDC_BUTTON_LOAD":
             let path = page.text("IDC_EDIT_DEFINI")
@@ -292,6 +292,7 @@ final class FileTreeDialogController: NSObject {
                 item.label = (path as NSString).lastPathComponent
                 return item
             }
+            guard items.allSatisfy({ page.fits("IDC_EDIT_PATH", $0.path) }) else { return }
             insert(items, id)
         case "IDC_BUTTON_REPLACE":
             replacePaths()
@@ -336,9 +337,13 @@ final class FileTreeDialogController: NSObject {
             setData()
         case "IDC_BUTTON_EXPORT":
             guard let path = TypeSettingsPages.chooseExportFile("", ["ini"], page.view.window) else { return }
-            let error = FileTreeCore.exportItems(treeItems(), path: path)
-            TypeSettingsPages.showMessage(error.isEmpty
-                ? L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path : error)
+            var error = ""
+            let (ok, note) = SaveProtection.guarding(path) {
+                error = FileTreeCore.exportItems(treeItems(), path: path)
+                return error.isEmpty
+            }
+            TypeSettingsPages.showMessage(ok
+                ? L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path : error + note)
         case "IDOK":
             getData()
             onClose?(true)
@@ -435,10 +440,10 @@ final class FileTreeDialogController: NSObject {
             if start.isEmpty || !start.hasPrefix("/") { start = folder }
             guard let url = GrepDialogController.chooseFolderPanel(start, page.view.window) else { return }
             FolderAccess.shared.remember(url)
-            page.setText("IDC_EDIT_PATH", url.path)
+            page.setPath("IDC_EDIT_PATH", url.path, isFolder: true)
         } else {
             guard let path = TypeSettingsPages.chooseFile("", [], page.view.window) else { return }
-            page.setText("IDC_EDIT_PATH", path.replacingOccurrences(of: "%", with: "%%"))
+            page.setPath("IDC_EDIT_PATH", path.replacingOccurrences(of: "%", with: "%%"))
         }
     }
 
@@ -453,6 +458,10 @@ final class FileTreeDialogController: NSObject {
         (L10n.tr("sakura(S)", comment: "STR_FILETREE_MENU_SAKURA"), "%SAKURA%"),
         (L10n.tr("sakuraデータ(A)", comment: "STR_FILETREE_MENU_SAKURADATA"), "%SAKURADATA%"),
     ] }
+
+    /// モーダルのダイアログ（NSApp.runModal）が出ている間も、このクラスに送るメニューの項目を選べるようにする
+    /// （答えないと、macOS が「▼」の項目を全部灰色にする）
+    @objc func worksWhenModal() -> Bool { true }
 
     func makePathMenu() -> NSMenu {
         let menu = NSMenu()

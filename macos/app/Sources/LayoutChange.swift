@@ -150,7 +150,7 @@ extension EditorTextView {
     }
 
     /// 折り返さないときの右端に足すもの（原版 GetRightEdgeForScrollBar：選択範囲の右端、フリーカーソルモードのキャレット）
-    private var horizontalScrollExtraRight: Int {
+    var horizontalScrollExtraRight: Int {
         var extra = 0
         if isBoxSelection {
             extra = max(Int(boxAnchor.x), Int(boxEnd.x))

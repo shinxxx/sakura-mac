@@ -594,6 +594,7 @@ final class SakuraMacUITests: XCTestCase {
             name.click()
             name.typeKey("a", modifierFlags: .command)
             name.typeText(title)
+            sleep(2)    // 日本語を打つと XCTest が入力ソースを切り替え、macOS の「U+」の小さな窓が下のパスの欄に重なる。消えるのを待つ
             let path = window.comboBoxes["IDC_MACROPATH"]
             path.click()
             path.typeKey("a", modifierFlags: .command)
@@ -2211,7 +2212,9 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(waitFor { !self.helpWindow.outlines["HelpContents"].isHittable }, "目次を隠す")
         helpWindow.buttons["HelpHide"].click()
 
-        // 検索ダイアログ：項目の右クリックで説明
+        // 検索ダイアログ：項目の右クリックで説明。画面が狭いと（1024×768 など）ヘルプの窓が編集画面を隠して押せないので、閉じてから
+        helpWindow.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(waitFor { !self.helpWindow.exists }, "ヘルプの窓を閉じる")
         editor.click()
         key("f", .command)
         let combo = app.comboBoxes["findText"]
@@ -2589,6 +2592,7 @@ final class SakuraMacUITests: XCTestCase {
         let window = app.windows.firstMatch
 
         // ドラッグ
+        let began = Date()
         let start = middleButton("down 0 80")
         XCTAssertEqual(start["mode"], "2", "動かしたらオートスクロール")
         XCTAssertEqual(start["drag"], "1")
@@ -2601,7 +2605,7 @@ final class SakuraMacUITests: XCTestCase {
         let ticks = Int(during["ticks"] ?? "") ?? 0
         let top = Int(during["top"] ?? "") ?? -1
         XCTAssertGreaterThanOrEqual(ticks, 2, "0.2 秒ごと")
-        XCTAssertLessThanOrEqual(ticks, 7, "0.2 秒ごと（1 秒ちょっと）")
+        XCTAssertLessThanOrEqual(ticks, Int(Date().timeIntervalSince(began) / 0.2) + 1, "0.2 秒ごと（遅い機械では、ここまでに 2 秒近くかかる）")
         XCTAssertEqual(top, ticks * 9, "1 回 9 行")
         let released = middleButton("up")
         XCTAssertEqual(released["mode"], "0", "ドラッグは放すと終わる")
@@ -3138,7 +3142,11 @@ final class SakuraMacUITests: XCTestCase {
         XCTAssertTrue(folderWindow.waitForExistence(timeout: 15), "访达にフォルダーの窓口")
         if folderWindow.exists {
             keepScreenshot(folderWindow, "reveal-1-finder")
-            folderWindow.typeKey("w", modifierFlags: .command)
+            // 閉じるまで：⌘W が届かないと、フォルダーを消した後も、上のフォルダーの窓口がユーザーの画面に残る
+            for _ in 0 ..< 3 where folderWindow.exists {
+                folderWindow.typeKey("w", modifierFlags: .command)
+                _ = waitFor(timeout: 3) { !folderWindow.exists }
+            }
         }
 
         // 編集の全終了：窓口は全部閉じる（確認は「すべて閉じる」の確認の設定が既定でオフ）。最後の窓口を閉じたときと同じく App も終わる

@@ -266,10 +266,11 @@ final class LicenseTests: XCTestCase {
         var frames: [(String, NSRect)] = []
         for control in controls {
             let name: String
-            let frame = control.convert(control.bounds, to: root)
+            // 見える形（macOS 15 までのボタンの枠は、見えない影の分だけ外に広い）
+            let frame = control.superview?.convert(control.alignmentRect(forFrame: control.frame), to: root) ?? control.frame
             if let button = control as? NSButton {
                 name = button.title
-                if button.fittingSize.width > button.frame.width + 0.5 { problems.append("ボタンが切れている：\(name)") }
+                if button.fittingSize.width > button.frame.width + PropLayoutTests.buttonSlack { problems.append("ボタンが切れている：\(name)") }
             } else if let label = control as? NSTextField {
                 name = label.stringValue
                 if !label.stringValue.contains("\n") && label.cell?.wraps == false && label.fittingSize.width > label.frame.width + 0.5 {

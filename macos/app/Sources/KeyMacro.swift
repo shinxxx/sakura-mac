@@ -161,8 +161,9 @@ extension EditorTextView {
             let path = KeyMacroRecorder.recordFilePath
             recorder.keyMacroFileName = path
             FolderAccess.shared.startAccess(file: path)	// 沙盒：再起動のあとも選んだフォルダーに書けるように
-            if !MacroCore.saveKeyMacroFile(path, calls: recorder.calls) {
-                Self.keyMacroError(String(format: L10n.tr("マクロファイルを作成できませんでした。\n\n%@", comment: "STR_ERR_CEDITVIEW_CMD25"), path))
+            let result = SaveProtection.guarding(path) { MacroCore.saveKeyMacroFile(path, calls: recorder.calls) }
+            if !result.written {
+                Self.keyMacroError(String(format: L10n.tr("マクロファイルを作成できませんでした。\n\n%@", comment: "STR_ERR_CEDITVIEW_CMD25"), path) + result.note)
             }
         } else {
             recorder.start(in: window)
@@ -175,8 +176,9 @@ extension EditorTextView {
         if recorder.isRecording { recorder.stop() }
         guard let url = Self.chooseKeyMacroSaveURL(KeyMacroRecorder.macroFolder, window) else { return }
         BookmarkStore.settingFiles.remember(url)
-        if !MacroCore.saveKeyMacroFile(url.path, calls: recorder.calls) {
-            Self.keyMacroError(String(format: L10n.tr("マクロファイルを作成できませんでした。\n\n%@", comment: "STR_ERR_CEDITVIEW_CMD27"), url.path))
+        let result = SaveProtection.guarding(url.path) { MacroCore.saveKeyMacroFile(url.path, calls: recorder.calls) }
+        if !result.written {
+            Self.keyMacroError(String(format: L10n.tr("マクロファイルを作成できませんでした。\n\n%@", comment: "STR_ERR_CEDITVIEW_CMD27"), url.path) + result.note)
         }
     }
 
@@ -195,20 +197,25 @@ extension EditorTextView {
         if recorder.isRecording { recKeyMacro(sender) }	// 記録中は終了してから実行
         let path = recorder.keyMacroFileName
         guard !path.isEmpty else { return }
-        FolderAccess.shared.startAccess(file: path)
-        let result = BookmarkStore.settingFiles.withAccess(path: path) { MacroCore.loadKeyMacroFile(path) }
-        guard result.result == .success else {
-            // 文法の誤り（原版 LoadKeyMacro のメッセージボックス）のあと、読み込めなかったこと
-            if !result.errorMessage.isEmpty { MacroHost.showError(result.errorTitle, result.errorMessage) }
-            let format = result.result == .encodingError
-                ? L10n.tr("文字コードの変換に失敗しました。\nBOM付きUTF-8またはShift_JIS等で保存されているか確認してください。\n\n%@", comment: "STR_ERR_MACRO_ENCODING")
-                : L10n.tr("ファイルを開けませんでした。\n\n%@", comment: "STR_ERR_CEDITVIEW_CMD28")
-            Self.keyMacroError(String(format: format, path))
-            return
+        // 種類は拡張子で決める（キーマクロ以外も実行できる。原版 CSMacroMgr::Load）。
+        // 知らない拡張子・拡張子なしは、原版では「ファイルを開けませんでした」。Mac 版は前からキーマクロとして読めたので、そのまま
+        switch MacroCommands.load(path: path, type: MacroCore.kind(ofPath: path) == .unknown ? "mac" : nil) {
+        case .success(let macro):
+            if case .key(let calls) = macro {
+                recorder.calls = calls
+                recorder.loadedKeyMacro = true
+            } else {	// キーマクロのバッファではなくなる（保存できない）
+                recorder.calls = []
+                recorder.loadedKeyMacro = false
+            }
+            MacroCommands.run(macro, path: path, view: self)
+        case .unsupported(let ext):
+            MacroCommands.showUnsupported(ext, path: path)
+        case .encodingError:
+            Self.keyMacroError(String(format: L10n.tr("文字コードの変換に失敗しました。\nBOM付きUTF-8またはShift_JIS等で保存されているか確認してください。\n\n%@", comment: "STR_ERR_MACRO_ENCODING"), path))
+        case .failure:
+            Self.keyMacroError(String(format: L10n.tr("ファイルを開けませんでした。\n\n%@", comment: "STR_ERR_CEDITVIEW_CMD28"), path))
         }
-        recorder.calls = result.calls
-        recorder.loadedKeyMacro = true
-        runKeyMacro(result.calls, path: path)
     }
 
     /// キーマクロを実行する（原版 CKeyMacroMgr::ExecKeyMacro2）：全体を一つの取り消し単位にする。途中で失敗したらそこでやめる

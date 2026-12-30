@@ -330,6 +330,8 @@ final class FileSafetyAgent: NSObject {
         // （終わった後の次の機会に確かめる）。保存の中でもう一つの保存を始めない：後に回した入力の順番を守る
         // 保存の後始末がまだ終わっていない間・後に回した入力を配っている途中も同じ
         if LongOperationProgress.isWritingInBackground || LongOperationProgress.isHoldingInput { return }
+        // 変換中は待つ（保存すると変換中の文字が確定してしまう）。確定した後の次の機会に保存する
+        if (document.windowControllers.first as? EditorWindowController)?.panes.contains(where: { $0.hasMarkedText() }) == true { return }
         guard autoSaveTimer.checkAction() else { return }
         guard document.editor.isModified else { return }	// ここでは，「無変更でも保存」は無視する
         guard document.fileURL != nil else { return }		// まだファイル名が設定されていなければ保存しない

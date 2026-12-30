@@ -188,8 +188,8 @@ final class MainMenuPage: CommonSettingsPageLogic {
             storeTree(page)	// 原版：GetData してから
             guard let path = TypeSettingsPages.chooseExportFile("", ["ini"], window) else { return }
             var message: NSString?
-            let ok = editor.exportMainMenu(path: path, message: &message)
-            let text = message as String? ?? ""
+            let (ok, note) = SaveProtection.guarding(path) { editor.exportMainMenu(path: path, message: &message) }
+            let text = (message as String? ?? "") + note
             TypeSettingsPages.showMessage(!ok || !text.isEmpty ? text
                                           : L10n.tr("ファイルをエクスポートしました。\n\n", comment: "STR_IMPEXP_OK_EXPORT") + path)
         case idc("BUTTON_CLEAR"):

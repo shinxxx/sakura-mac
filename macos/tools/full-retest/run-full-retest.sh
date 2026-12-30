@@ -25,8 +25,11 @@ UIT="$APP/UITests/SakuraMacUITests.swift"
 DATA="$HOME/Library/Containers/com.hanagumo.texteditor.uitests.xctrunner/Data/SakuraMacUITest/r6"
 
 DATA_READY=0  # 1＝容器里的数据已经是这次的
-# 容器里的数据是哪一次的（结果文件夹的路径）。没有记录时（以前的版本跑的），当作最新那次的
-OWNER_FILE="$APP/build/test-results/.full-retest-data-owner"
+# 容器里的数据是哪一次的（结果文件夹的路径）。没有记录时（以前的版本跑的），当作最新那次的。
+# 记录和数据放在一起：从别的代码拷贝里跑过时也知道，不会把那次的数据存进这里的结果文件夹（第 9 次就这样盖掉过，后来从 r6.prev-* 找回来）
+OWNER_FILE="$(dirname "$DATA")/.full-retest-data-owner"
+OLD_OWNER="$APP/build/test-results/.full-retest-data-owner"	# 以前的位置；容器还没有时（第一次跑）也先写在这里
+if [ ! -d "$(dirname "$DATA")" ]; then OWNER_FILE="$OLD_OWNER"; elif [ ! -f "$OWNER_FILE" ] && [ -f "$OLD_OWNER" ]; then cp "$OLD_OWNER" "$OWNER_FILE"; fi
 owns_data() {
     [ -d "$DATA" ] || return 1
     if [ -f "$OWNER_FILE" ]; then [ "$(cat "$OWNER_FILE")" = "$OUT" ]; else [ -z "${FULL_RETEST_DIR:-}" ]; fi
@@ -236,7 +239,7 @@ if [ "$RUN" = 1 ]; then
         say "START $t"
         # 「クラス/テスト」も指定できる（@2 等で繰り返し）。SakuraMacTests/クラス は unit/ の測定（App 单元测试）
         case "$t" in SakuraMacTests/*) id="${t%@*}" ;; */*) id="SakuraMacUITests/${t%@*}" ;; *) id="SakuraMacUITests/R6UITests/${t%@*}" ;; esac
-        case "$t" in testN2b*) unmark_loop & UNMARK=$! ;; testU64*|testU65*|testU74*) start_mover ;; esac
+        case "$t" in testN2b*) unmark_loop & UNMARK=$! ;; testU64*|testU65*|testU74*|testU108*) start_mover ;; esac
         run_child "${X[@]}" test-without-building -only-testing:"$id" \
             -resultBundlePath "$OUT/xc/${t//\//.}-$(date +%H%M%S).xcresult" > "$OUT/logs/${t//\//.}.log" 2>&1
         rc=$?

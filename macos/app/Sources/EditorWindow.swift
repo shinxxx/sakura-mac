@@ -55,7 +55,76 @@ final class EditorWindow: NSWindow {
 
     /// 出している間に AppKit が画面の中へ動かさないように（動くと、グループの位置として覚えてしまう）
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        isReleasingImages ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+        isReleasingImages || coversFullScreen ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+    }
+
+    /// 同じグループのフルスクリーンのタブの上に、ぴったり重ねて出している（TabGroup.cover）。
+    /// 下のフルスクリーンの窓口を閉じると、macOS は重ねていた窓口をフルスクリーンにする：その間は false。
+    /// それをやめても macOS は画面いっぱいのままにするので、また true になって、もとの大きさに戻す（TabGroup.fullScreenEnded）
+    var coversFullScreen: Bool {
+        get { isCovering && !isFullScreen }
+        set {
+            if newValue, !isCovering { frameBeforeFilling = frame }
+            isCovering = newValue
+            keepsFrame = newValue
+        }
+    }
+    /// 重ねている相手（下のフルスクリーンの窓口）
+    weak var windowUnderneath: NSWindow?
+    private var isCovering = false {
+        didSet { if isCovering != oldValue { invalidateRestorableState() } }	// normalFrameKey
+    }
+    /// 重ねている間は、下のフルスクリーンの窓口とずれないように、動かさない・大きさを変えない：タイトルバーを引く・ダブルクリックする、端を引く、
+    /// macOS の位置直し（isMovable が真だと、macOS 26 はほかの App から戻ったときに、重ねる前の大きさに戻してしまう）
+    private var keepsFrame = false {
+        didSet {
+            guard keepsFrame != oldValue else { return }
+            isMovable = !keepsFrame
+            delegate = keepsFrame ? CoveringWindowDelegate.shared : nil
+        }
+    }
+    /// 画面いっぱい（フルスクリーン・重ねる）になる前の大きさ・位置
+    private var frameBeforeFilling: NSRect?
+    /// もとの（ふつうの窓口のときの）大きさ・位置。画面いっぱいの間は、その前のもの（macOS がフルスクリーンのまま復元した窓口ではわからない：nil）
+    var normalFrame: NSRect? { isCovering || isFullScreen ? frameBeforeFilling : frame }
+
+    /// フルスクリーンになるところ（NSWindow.willEnterFullScreenNotification）。重ねていた窓口を macOS がフルスクリーンにするときも
+    func willEnterFullScreen() {
+        if !isCovering { frameBeforeFilling = frame }
+        keepsFrame = false
+    }
+
+    /// フルスクリーンになった（NSWindow.didEnterFullScreenNotification）。なる途中にまた手前に来て、もう一つのフルスクリーンのタブに重ねたことになっていても、macOS にまかせる
+    func didEnterFullScreen() { keepsFrame = false }
+
+    private static let normalFrameKey = "SakuraNormalFrame", frameKey = "SakuraFrame", screenKey = "SakuraScreen"
+
+    /// macOS 26 までは、App が変えた大きさ・位置（最大化・並べて表示など。マウスで変えたものは別）を「画面ごとの窓口の位置」に覚えないので、
+    /// 窓口の復元のとき、いったん正しい所に置いてから、変える前の所へ動かしてしまう。もう一度置き直す（macOS 27 では要らない）
+    static var restoresFrameAgain: Bool = { if #available(macOS 27, *) { return false } else { return true } }()
+
+    /// macOS の窓口の復元（再ログイン・⌥「終了（ほかのウインドウは保持）」）：重ねている窓口は、もとの大きさ・位置で戻す。
+    /// 画面いっぱいのまま戻すと、それがグループの位置になって、ほかのタブも画面いっぱいのふつうの窓口になる
+    override func encodeRestorableState(with coder: NSCoder) {
+        super.encodeRestorableState(with: coder)
+        if coversFullScreen {
+            if let frame = TabGroup.frameUnderCover(of: self) { coder.encode(frame, forKey: Self.normalFrameKey) }
+        } else if Self.restoresFrameAgain, !isFullScreen, let screen {
+            coder.encode(frame, forKey: Self.frameKey)
+            coder.encode(screen.frame, forKey: Self.screenKey)
+        }
+    }
+
+    override func restoreState(with coder: NSCoder) {
+        super.restoreState(with: coder)
+        guard !isFullScreen else { return }
+        if coder.containsValue(forKey: Self.normalFrameKey) {
+            setFrame(WindowArrange.onScreen(coder.decodeRect(forKey: Self.normalFrameKey)), display: false)
+        } else if Self.restoresFrameAgain, coder.containsValue(forKey: Self.frameKey) {
+            let saved = coder.decodeRect(forKey: Self.frameKey), old = coder.decodeRect(forKey: Self.screenKey)
+            // ディスプレイの大きさ・並びが変わっていたら、macOS の決めた所のまま
+            if frame != saved, NSScreen.screens.contains(where: { $0.frame == old }) { setFrame(saved, display: false) }
+        }
     }
 
     private func largeViews(_ view: NSView) -> [NSView] {
@@ -110,7 +179,44 @@ final class EditorWindow: NSWindow {
             view.keyDown(with: event)
             return
         }
+        if event.type == .leftMouseDown || event.type == .otherMouseDown { activatePane(under: event) }
         super.sendEvent(event)
+    }
+
+    /// 第 9 次全面测试（D94）：押したペインを作業中のペインにする。本文だけでなく、スクロールバー・ルーラー・中ボタンでも
+    /// （原版 CEditView の WM_MOUSEACTIVATE → SetActivePane。ミニマップは除く）
+    private func activatePane(under event: NSEvent) {
+        guard attachedSheet == nil else { return }
+        var view = contentView?.superview?.hitTest(event.locationInWindow)
+        while let current = view, !(current is EditorPaneScrollView) { view = current.superview }
+        if let pane = (view as? EditorPaneScrollView)?.documentView as? EditorTextView, firstResponder !== pane { makeFirstResponder(pane) }
+    }
+
+    // MARK: - フルスクリーン
+
+    /// 「常に手前に表示」（段 .floating）の窓口を、macOS はフルスクリーンにしない・フルスクリーンから出さない（⌃⌘F が効かない）。
+    /// 切り替える間だけ普通の段にして、終わったら戻す
+    override func toggleFullScreen(_ sender: Any?) {
+        if coversFullScreen {
+            if TabGroup.leaveFullScreen(showing: self) { return }
+            if let controller = windowController as? EditorWindowController { TabGroup.uncover(controller) }	// 下のフルスクリーンがもうない：もとの大きさから
+        }
+        guard level == .floating else { return super.toggleFullScreen(sender) }
+        level = .normal
+        let center = NotificationCenter.default
+        var observers: [NSObjectProtocol] = []
+        for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            observers.append(center.addObserver(forName: name, object: self, queue: .main) { [weak self] _ in
+                observers.forEach(center.removeObserver)
+                self?.level = .floating
+            })
+        }
+        super.toggleFullScreen(sender)
+    }
+
+    /// 同じ理由で、「フルスクリーンにする」「フルスクリーンをやめる」のメニューも灰色になる
+    override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        super.validateMenuItem(menuItem) || (level == .floating && menuItem.action == #selector(toggleFullScreen(_:)))
     }
 
     // MARK: - 出す・隠す
@@ -119,6 +225,28 @@ final class EditorWindow: NSWindow {
         if place != .out { prepareToShow() }
         super.order(place, relativeTo: otherWin)
         ownedPanelsFollow()
+    }
+
+    /// タブをまとめるのをやめて、隠れていた窓口を一度に出しているところ（TabGroup.settingsChanged）
+    static var isShowingHiddenTabs = false
+
+    override var animationBehavior: NSWindow.AnimationBehavior {
+        get { TabGroup.isGrouping || Self.isShowingHiddenTabs ? .none : super.animationBehavior }
+        set { super.animationBehavior = newValue }
+    }
+
+    /// macOS の動きが終わったはずの時間（秒。動きは 0.4 秒ほど。単体テストで短くする）
+    static var openingAnimationLimit: TimeInterval = 2
+
+    /// 「開く」のパネルから開いたとき、macOS（QuickLook）は窓口が項目から広がる動きを付け、その間だけ窓口を一つ上の段（level）にする。
+    /// 終わると元の段に戻すが、機械が忙しいとまれに戻さず、その窓口がいつもほかの窓口やパネルの前に残った（第 9 次）。残っていれば戻す。
+    /// level：出す前の段。その後で変わっていれば（macOS が戻した・「常に手前に表示」にした）何もしない
+    func endOpeningAnimation(restoring level: NSWindow.Level) {
+        let raised = self.level
+        guard raised != level else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.openingAnimationLimit) { [weak self] in
+            if let self, self.level == raised { self.level = level }
+        }
     }
 
     override func orderFront(_ sender: Any?) {
@@ -156,6 +284,14 @@ final class EditorWindow: NSWindow {
         guard let shared = (windowController as? EditorWindowController)?.textView.windowShared else { return }
         if isVisible { shared.showPanelsWithWindow() } else { shared.hidePanelsWithWindow() }
     }
+}
+
+/// フルスクリーンのタブの上に重ねている間だけの、窓口の代理（EditorWindow.keepsFrame）：マウスで大きさを変えさせない
+private final class CoveringWindowDelegate: NSObject, NSWindowDelegate {
+    static let shared = CoveringWindowDelegate()
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize { sender.inLiveResize ? sender.frame.size : frameSize }
+    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { false }
 }
 
 /// 隠れているタブの窓口の絵を、手が空いたときに手放す（1.0.2）。
@@ -207,6 +343,7 @@ enum HiddenTabImages {
         // タブが 200 個なら 1 個手放すたびに 0.2 秒近く画面が止まっていた
         let entries = TabGroup.model.entries
         let controllers = TabGroup.controllers(entries.map(\.id))
+        guard !controllers.contains(where: { $0.window?.isFullScreen == true }) else { return [] }	// フルスクリーンだったタブが隠れているときに窓口を出し入れすると、macOS がだれもいないフルスクリーンの操作スペースで止まる（画面が真っ黒になる）
         let groups = Dictionary(entries.map { ($0.id, $0.group) }, uniquingKeysWith: { first, _ in first })
         var covers: [Int: NSWindow] = [:]
         for controller in controllers {

@@ -64,6 +64,7 @@ extension EditorTextView {
     /// ビューモード（F_VIEWMODE。原版 Command_VIEWMODE）：反転してタイトルを更新。Mac 版はファイルをロックしないので排他制御はない
     @objc func toggleViewMode(_ sender: Any?) {
         document.viewMode.toggle()
+        sakuraDocument?.viewModeForLostSome = false	// 自分で決めた：開き直してもそのまま
         window?.windowController?.synchronizeWindowTitleWithDocumentName()
     }
 
@@ -178,7 +179,7 @@ extension EditorTextView {
         }
         text += lsf(34270, "")													// STR_DLGFLPROP_DOS_NAME（Mac にはない）
         let size = (attributes[.size] as? NSNumber)?.uint64Value ?? 0
-        text += lsf(34271, Int(Int32(truncatingIfNeeded: size)))				// STR_DLGFLPROP_FILE_SIZE（原版 nFileSizeLow を %d）
+        text += lsf(34271, Int(clamping: size))									// STR_DLGFLPROP_FILE_SIZE（原版は nFileSizeLow を %d。2 GB 以上は開けない）
         return text
     }
 

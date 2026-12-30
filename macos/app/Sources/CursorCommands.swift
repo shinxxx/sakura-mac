@@ -267,11 +267,11 @@ extension EditorTextView {
         case .logicalLineTop: goLogicalLineTop()
         case .logicalLineEnd:
             setCaret(EditorPosition(line: caret.line, column: lineLength(caret.line)))
-        case .halfPageUp: moveVertically(-viewRowCount / 2, box: box)
-        case .halfPageDown: moveVertically(viewRowCount / 2, box: box)
+        case .halfPageUp: moveVertically(-(macroPageRows > 0 ? macroPageRows : viewRowCount / 2), box: box)
+        case .halfPageDown: moveVertically(macroPageRows > 0 ? macroPageRows : viewRowCount / 2, box: box)
         case .pageUp, .pageDown:
             // 原版 Command_1PageUp / Down：画面上的光标位置不变，翻一页（画面行数 - 1）
-            let n = max(1, viewRowCount - 1) * (move == .pageUp ? -1 : 1)
+            let n = (macroPageRows > 0 ? macroPageRows : max(1, viewRowCount - 1)) * (move == .pageUp ? -1 : 1)
             let top = topVisibleRow
             moveVertically(n, box: box)
             scrollRow(toTop: top + n)
@@ -976,7 +976,12 @@ extension EditorTextView {
 /// 按键执行命令时的 sender：带着功能编号（菜单是 NSMenuItem.tag）
 final class CommandSender: NSObject {
     let code: Int
-    init(_ code: Int) {
+    /// マクロの一つ目の引数（数値・文字列。キー・メニューからは 0・nil）
+    let option: Int
+    let text: String?
+    init(_ code: Int, argument: String? = nil) {
         self.code = code
+        text = argument
+        option = argument.map(MacroHost.wtoi) ?? 0
     }
 }

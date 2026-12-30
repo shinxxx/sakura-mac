@@ -538,7 +538,7 @@ final class OutlineDockCaption: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         // 原版：フォーカスがあるときは強調の色、ないときは背景の色。上に線
-        (isActive ? NSColor.controlAccentColor : NSColor.windowBackgroundColor).setFill()
+        (isActive ? NSColor.selectedContentBackgroundColor : NSColor.windowBackgroundColor).setFill()
         bounds.fill()
         NSColor.separatorColor.setFill()
         NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill()
@@ -1011,7 +1011,7 @@ final class CaptionButton: NSButton {
     /// ハイライトの色（キャプションが強調の色のときは少し濃く）
     var hoverColor: NSColor {
         let active = (superview as? OutlineDockCaption)?.isActive ?? false
-        return active ? NSColor.controlAccentColor.blended(withFraction: 0.35, of: .black) ?? .controlAccentColor : .controlAccentColor
+        return active ? NSColor.selectedContentBackgroundColor.blended(withFraction: 0.35, of: .black) ?? .selectedContentBackgroundColor : .selectedContentBackgroundColor
     }
 
     override func updateTrackingAreas() {

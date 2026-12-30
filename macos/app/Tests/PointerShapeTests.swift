@@ -432,6 +432,8 @@ final class PointerShapeTests: XCTestCase {
         view.enclosingScrollView?.removeFromSuperview()	// 已经不在窗口里
         XCTAssertNil(view.window)
         settle()
+        let limit = Date(timeIntervalSinceNow: 5)
+        while Date() < limit, view.pointerTimer != nil { spin(0.02) }	// settle は開いている文書しか見ない：閉じた文書のタイマーが鳴るまで待つ
         XCTAssertEqual(NSCursor.current, .crosshair)
         XCTAssertEqual(asked, 0)
         view.refreshPointerSoon()

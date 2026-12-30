@@ -60,9 +60,18 @@ make_host() {
     echo "$(date +%T) 完了：$H"
 }
 
+# ライブラリを作ったときと同じ SDK を使う（環境変数 SDKROOT の有無で、Xcode のものとコマンドラインツールのものに分かれる。違うと「built with SDK …」で読めない）
+same_sdk() {
+    local v d
+    for v in $({ strings "$L/SakuraMac.swiftmodule" || true; } | grep -o 'macosx[0-9][0-9.]*' | sed 's/macosx//' | sort -u -t. -k1,1nr -k2,2nr); do	# 13.3（動かせる一番古い macOS）も入っているので、SDK があるものを選ぶ
+        for d in "$PL/SDKs" /Library/Developer/CommandLineTools/SDKs; do [ ! -d "$d/MacOSX$v.sdk" ] || { export SDKROOT="$d/MacOSX$v.sdk"; return 0; }; done
+    done
+}
+
 build_probe() {
     local name="$1"; kind "${2:-}"; local q="$W/src-$name$K"; rm -rf "$q"; mkdir -p "$q"
     [ -f "$H/Contents/Frameworks/libSakuraMac.dylib" ] || { echo "先に host.sh make ${2:-} を実行してください"; exit 1; }
+    same_sdk
     local extra=()
     if [ "$name" = unit ]; then
         { echo "@testable import SakuraMac"; cat "$HERE/app/unit.swift"; } > "$q/main.swift"
@@ -72,6 +81,11 @@ build_probe() {
     else
         { echo "@testable import SakuraMac"; cat "$HERE/app/$name.swift"; } > "$q/main.swift"
         { echo "@testable import SakuraMac"; cat "$HERE/app/host.swift"; } > "$q/host.swift"
+        if [ -f "$HERE/app/$name.c" ]; then	# システムコールを差しかえるもの（faultfs）：dylib にしてつなぐ（起動のときに読まれるので __interpose が効く）
+            nice -n 5 clang -arch arm64 -dynamiclib -O1 -Wall -Wno-deprecated-declarations -mmacosx-version-min=13.3 -install_name "@rpath/lib$name.dylib" \
+                -o "$H/Contents/Frameworks/lib$name.dylib" "$HERE/app/$name.c" || exit 1
+            codesign -f -s - "$H/Contents/Frameworks/lib$name.dylib" 2> /dev/null; extra=("$H/Contents/Frameworks/lib$name.dylib")
+        fi
     fi
     if ! nice -n 5 xcrun swiftc -swift-version 5 -target $T "${SAN[@]}" -module-name Probe -I "$L" -L "$L" -lSakuraMac \
         -F "$H/Contents/Frameworks" -framework EditorBridge -Xlinker -rpath -Xlinker @executable_path/../Frameworks ${extra[@]+"${extra[@]}"} \

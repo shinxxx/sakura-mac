@@ -9,7 +9,7 @@
 name: SakuraMac
 options:
   createIntermediateGroups: true
-  developmentLanguage: ja   # 第 48 步：开发语言是日文（原版），另有英文、简体中文（Resources/*.lproj）
+  developmentLanguage: en   # 第 48 步：开发语言是日文（原版），另有英文、简体中文（Resources/*.lproj）
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig

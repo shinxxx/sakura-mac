@@ -37,10 +37,12 @@ extension EditorTextView: NSDraggingSource {
     /// マウスを押したとき：選択範囲の中ならドラッグの準備（離したら選択をやめてそこへキャレット）
     func beginTextDragIfNeeded(_ event: NSEvent) -> Bool {
         let point = convert(event.locationInWindow, from: nil)
-        guard event.clickCount == 1, event.modifierFlags.intersection([.shift, .option, .command]).isEmpty,
+        // ⌥ は先に押していても、ドラッグ（複写）になる：原版は選択範囲の中かどうかを、Alt（矩形選択）より先に見る
+        guard event.clickCount == 1, event.modifierFlags.intersection([.shift, .command]).isEmpty,
               canDragSelection(from: point) else { return false }
         window?.makeFirstResponder(self)
         pendingTextDrag = point
+        mouseSelectUnit = .none	// 途中で選択が消えて（自動の再読み込み）ドラッグにならなかったとき、前の単位で選び始めない（D80）
         return true
     }
 
