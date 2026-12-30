@@ -924,9 +924,9 @@ extension R6UITests {
             fresh(); let name = "\(tabs ? "タブ" : "窓")・後ろで起動", extra = tabs ? ["-SakuraUITestingSettings", Self.tabs8 + ";KeyBind/KeyBind[018]#1=31340"] : []	// F8＝次のウィンドウ
             start(extra); for f in files { _ = openViaPanel(f); usleep(500_000) }
             let bar = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 14))
-            bar.click(forDuration: 0.3, thenDragTo: bar.withOffset(CGVector(dx: 170, dy: -60))); sleep(1)	// macOS の press(forDuration:thenDragTo:) はマウスの事件を送らない
+            let still = look(); bar.click(forDuration: 0.3, thenDragTo: bar.withOffset(CGVector(dx: 170, dy: -60))); sleep(1)	// macOS の press(forDuration:thenDragTo:) はマウスの事件を送らない
             let before = look(), tabsBefore = tabCount(), front = window.title; _ = shot("u108-\(name)-1-前")
-            rec("\(name)：窓口を動かした", "ほかと違う位置", "\(before)", before.contains { $0.contains("170,") })
+            rec("\(name)：窓口を動かした", "\(still) と違う位置", "\(before)", before != still)
             guard let path = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { !$0.isTerminated })?.bundleURL?.path else { rec("\(name)：測試版の場所", "分かる", "分からない", false); continue }
             guard end("⌘Q") else { rec("\(name)：終わる", "終わる", "10 秒たっても終わらない", false, shot: true); app.terminate(); continue }
             let reply = mover8("launch", path, app.launchArguments.joined(separator: "\t"))
@@ -936,13 +936,14 @@ extension R6UITests {
             let boxes = ((CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).filter { ($0[kCGWindowOwnerPID as String] as? Int) == pid && (($0[kCGWindowLayer as String] as? Int) ?? 99) < 20 }
                 .compactMap { ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } }.filter { $0.width > 200 && $0.height > 100 }.map { "〔\(box9($0))〕" }.sorted()
             rec("\(name)：画面に出ている窓口", "前と同じ所：\(before)", "\(boxes)（App は\(active ? "手前" : "後ろ")）", boxes == before.map { "〔" + $0.components(separatedBy: "〔").last! }.sorted())
-            // 上で終わらせた app のままだと、activate() がもう 1 つ起動してしまう（それが後の場面まで残って、⌘Q で終わらないように見えた）
-            app = XCUIApplication(bundleIdentifier: id); app.activate(); sleep(2); let after = look(), copies = NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { !$0.isTerminated }.count
+            // app.activate() は使わない：launch() で起動した App でないと、もう 1 つ起動してしまう（それが後の場面まで残って、⌘Q で終わらないように見えた）
+            app = XCUIApplication(bundleIdentifier: id); if !active { window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 14)).click() }
+            sleep(2); let after = look(), copies = NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { !$0.isTerminated }.count
             if copies != 1 { rec("\(name)：動いている App", "1 つ", "\(copies)", nil) }
             rec("\(name)：窓口", "前と同じ \(before)（タブ \(tabsBefore)）", "\(after)（タブ \(tabCount())）、手前「\(window.title)」、ほかの窓口 \(others())", after == before && tabCount() == tabsBefore && window.title == front, shot: true)
             var places: [String] = []; for _ in 0..<(tabs ? 3 : 0) { key(XCUIKeyboardKey.F8.rawValue); sleep(1); places += look() }
             if tabs { rec("\(name)：タブを替える", "3 つとも同じ所", "\(places)", places.count == 3 && Set(places.map { $0.components(separatedBy: "〔").last! }) == Set(before.map { $0.components(separatedBy: "〔").last! })) }
-            app.terminate()
+            if !end("⌘Q") { app.terminate() }
         }
         // 復元と同時にファイルを開く（保存された窓口があるときに、そのファイルをもう 1 度開く）
         fresh(); start([]); for f in files { _ = openViaPanel(f); usleep(500_000) }

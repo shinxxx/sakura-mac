@@ -60,6 +60,15 @@ final class Retest9FixUITests: XCTestCase {
         }
     }
 
+    /// 失敗したときの説明用：画面に出ていない窓口も
+    private var allWindows: String {
+        let all = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]]) ?? []
+        return all.compactMap { info in
+            guard let pid = info[kCGWindowOwnerPID as String] as? Int, pid == testedPID, let box = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }), box.width > 200, box.height > 100 else { return nil }
+            return "#\(info[kCGWindowNumber as String] ?? 0) \((info[kCGWindowIsOnscreen as String] as? Bool) == true ? "出ている" : "出ていない") 段 \(info[kCGWindowLayer as String] ?? 0) 濃さ \(info[kCGWindowAlpha as String] ?? 1) \(Int(box.minX)),\(Int(box.minY)) \(Int(box.width))×\(Int(box.height))"
+        }.joined(separator: "｜")
+    }
+
     /// テストの App のプロセス（同じ名前の App がもう一つ動いていても、取り違えない）
     private var testedPID: Int? { (app.value(forKey: "processID") as? NSNumber).map(\.intValue).flatMap { $0 > 0 ? $0 : nil } }
 
@@ -235,7 +244,12 @@ final class Retest9FixUITests: XCTestCase {
         for (count, letter) in [(3, "a"), (1, "b")] {
             let front = try XCTUnwrap(windows.first).number
             app.typeKey(.F9, modifierFlags: [])
-            XCTAssertTrue(waitFor { self.windows.count == count }, "\(count) 個見える：\(windows)")
+            var seen: [String] = []
+            XCTAssertTrue(waitFor {
+                let now = self.windows
+                if seen.last != "\(now)" { seen.append("\(now)") }
+                return now.count == count
+            }, "\(count) 個見える：\(seen.joined(separator: " → "))。全部：\(allWindows)")
             sleep(1)
             XCTAssertEqual(windows.first?.number, front, "打っていた窓口が手前のまま")
             typing(letter, goesTo: "three", "タブの表示を切り替えた後")

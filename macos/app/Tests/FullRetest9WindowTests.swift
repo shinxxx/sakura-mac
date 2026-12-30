@@ -612,6 +612,35 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         XCTAssertEqual(NSApp.orderedWindows.compactMap { window in tabs.firstIndex { $0.window === window } }, [1, 3, 2, 0], "見ていたタブ、あとは最近見た順")
     }
 
+    /// 同じことを、本当に画面に出ている窓口で（NSWindow.isVisible ではなく、ウィンドウサーバーの一覧）。出たまま、消えない
+    func testHiddenTabsAreReallyOnTheScreen() throws {
+        useTabs()
+        let tabs = try openTabs(["real1", "real2", "real3"]), numbers = tabs.map { $0.window?.windowNumber }
+        func onScreen() -> [Int] {	// 手前から
+            (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { info in numbers.firstIndex(of: info[kCGWindowNumber as String] as? Int) }
+        }
+        func watch(_ seconds: TimeInterval) -> [String] {
+            var seen: [String] = []
+            let start = Date()
+            while Date().timeIntervalSince(start) < seconds {
+                let now = "\(onScreen())"
+                if seen.last?.hasSuffix(now) != true { seen.append("\(Int(Date().timeIntervalSince(start) * 1000)) ミリ秒 \(now)") }
+                spin(0.02)
+            }
+            return seen
+        }
+        _ = watch(0.5)
+        XCTAssertEqual(onScreen(), [2])
+        for time in 1 ... 2 {
+            setTabs("bDispTabWnd", "0")
+            let shown = watch(1.5)
+            XCTAssertEqual(onScreen(), [2, 1, 0], "\(time) 回目に消した：\(shown)")
+            setTabs("bDispTabWnd", "1")
+            let hidden = watch(1)
+            XCTAssertEqual(onScreen(), [2], "\(time) 回目にまた出した：\(hidden)")
+        }
+    }
+
     /// ほかのグループに「常に手前に表示」の窓口がある：隠れていたタブは、いちばん手前のその窓口ではなく、使っていた窓口の後ろに
     func testHiddenTabsComeOutBehindTheWindowInUse() throws {
         useTabs()
