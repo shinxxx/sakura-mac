@@ -19,7 +19,10 @@ TESTS=("$HERE/CompareTests.swift" "$HERE/../unit/LayoutShotsTests.swift")
 
 build() {	# after|base
     local R P T log r; R="$(repo "$1")"; P="$R/macos/app/build/probes"; T="$R/macos/app/Tests"; log="$OUT/make-$1.log"; echo "$(date +%T) 编译 $1"
-    cp "${TESTS[@]}" "$T/"; [ "$1" = after ] || cp "$ROOT/macos/app/Tests/FullRetest9Support.swift" "$T/"
+    cp "${TESTS[@]}" "$T/"; [ "$1" = after ] || { cp "$ROOT/macos/app/Tests/FullRetest9Support.swift" "$T/"; rm -f "$T/CompareStubs.swift"
+        # 第 9 次以前的代码里没有 ScrollerStub（在 FullRetest9DialogTests.swift 里）：只拿出那一段
+        grep -q "^enum ScrollerStub" "$T"/*.swift || { echo "import AppKit"; awk '/^enum ScrollerStub/ { p = 1 } p; /^private extension NSScroller/ { q = 1 } q && /^}/ { exit }' "$ROOT/macos/app/Tests/FullRetest9DialogTests.swift"; } > "$T/CompareStubs.swift"
+        [ -s "$T/CompareStubs.swift" ] || rm -f "$T/CompareStubs.swift"; }
     if [ -d "$P/bundle-debug.app" ]; then
         (cd "$R/macos/app" && xcodegen generate > /dev/null && xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath "$P/bundle-debug" -jobs 6 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= ENABLE_HARDENED_RUNTIME=NO SAKURA_APP_ID=com.hanagumo.texteditor.autotest SAKURA_CORE_BUILD_DIR="$P/bundle-core-debug" build-for-testing \

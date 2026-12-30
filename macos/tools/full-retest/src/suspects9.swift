@@ -596,6 +596,8 @@ extension R6UITests {
                     case 19: log.append("隠す・戻す"); key("h", .command); usleep(700_000); app.activate(); wait = 1_200_000
                     case 20: log.append("Finder へ行って戻る"); away()
                     default:
+                        // ほかの窓口が全画面のとき、デスクトップの最後の窓口を閉じると、手前に窓口がないまま（macOS の動き。種 30105005）：打つ所がない
+                        guard !editorWindows9().isEmpty else { log.append("k は打たない（この操作スペースに窓口がない）"); break }
                         let before = text; key("k", []); usleep(300_000); let after = text; log.append("k を打つ")
                         if after.filter({ $0 == "k" }).count != before.filter({ $0 == "k" }).count + 1 { found = "打った字が手前の窓口に入らない" }
                     }
@@ -607,6 +609,7 @@ extension R6UITests {
                     case 5: log.append("ヘルプ → ×"); help(true)
                     case 6: log.append("隠す・戻す"); key("h", .command); usleep(700_000); app.activate(); wait = 1_200_000
                     case 7: log.append("Finder へ行って戻る"); away()
+                    case 8 where editorWindows9().isEmpty: log.append("Esc"); esc(); dialog = ""	// 押す所がない（上の k と同じ）
                     case 8: log.append("編集画面を押して Esc"); window.textViews["editor"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).click(); let d = app.dialogs.firstMatch; if d.exists { d.click() } else { found = "編集画面を押したら対話框が消えた" }; esc(); dialog = ""
                     default: log.append("次の窓口（対話框を開いたまま）"); push(7); usleep(500_000); push(8)
                     }
