@@ -568,43 +568,103 @@ final class FullRetest9EditorTests: FullRetest9TestCase {
 
     // MARK: - D80：マウスで選んでいる途中のキー
 
-    func testKeysAreRefusedWhileSelectingWithTheMouse() throws {
-        var down = true
-        EditorTextView.isMouseButtonDown = { down }
-        let (document, view) = try open("press.txt", lines(30))
-        document.editor.insert("ZZ", at: pos(2, 0))
-        view.contentDidChange()
-        let text = document.editor.text
-        let operations: [(String, () -> Void)] = [
-            ("打つ", { self.type(view, "x") }), ("変換を始める", { self.mark(view, "かな") }), ("元に戻す", { CommandTable.perform(30210, from: view) }), ("やり直し", { CommandTable.perform(30211, from: view) }),
-            ("切り取り", { CommandTable.perform(30601, from: view) }), ("貼り付け", { CommandTable.perform(30603, from: view) }), ("カーソルの前を削除", { CommandTable.perform(30222, from: view) }),
-            ("削除", { CommandTable.perform(30221, from: view) }), ("行切り取り", { CommandTable.perform(30244, from: view) }), ("改行", { view.doCommand(by: #selector(NSResponder.insertNewline(_:))) }),
+    /// 打った字・切り取りなどはすぐに効いて、選ぶのはそこで終わり（離すまでに動かしても選ばない）。
+    /// 断ってはいけない：トラックパッドの「3 本指のドラッグ」は、指を離した後も 1 秒ほどボタンを押したままの扱い
+    func testKeysEndTheSelectionByTheMouse() throws {
+        EditorTextView.isMouseButtonDown = { true }
+        let menu = NSMenu(), item = NSMenuItem(title: "切り取り", action: CommandTable.selector(for: 30601), keyEquivalent: "")
+        item.tag = 30601
+        menu.autoenablesItems = false
+        menu.addItem(item)
+        defer { KeyWindowStub.stop() }
+        let operations: [(String, (EditorTextView) -> Void)] = [
+            ("打つ", { self.type($0, "x") }), ("変換を始める", { self.mark($0, "かな") }), ("改行", { $0.doCommand(by: #selector(NSResponder.insertNewline(_:))) }),
+            ("元に戻す", { CommandTable.perform(30210, from: $0) }), ("切り取り", { CommandTable.perform(30601, from: $0) }), ("貼り付け", { CommandTable.perform(30604, from: $0) }),
+            ("削除", { CommandTable.perform(30221, from: $0) }), ("カーソルの前を削除", { CommandTable.perform(30222, from: $0) }), ("大文字", { CommandTable.perform(30801, from: $0) }),
+            ("マクロの InsText", { MacroHost.handleCommand(30606, ["m"], view: $0) }), ("メニューの切り取り（⌘X）", { item.target = $0; menu.performActionForItem(at: 0) }),
         ]
-        view.pasteboard.clearContents()
-        view.pasteboard.setString("PASTE", forType: .string)
         for (name, operate) in operations {
-            down = true
-            view.clearSelection()
+            let (document, view) = try open("press.txt", lines(30))
+            KeyWindowStub.start(try XCTUnwrap(view.window))
+            view.pasteboard.clearContents()
+            view.pasteboard.setString("PASTE", forType: .string)
+            document.editor.insert("ZZ", at: pos(2, 0))
+            view.contentDidChange()
+            let text = document.editor.text
+            func drag(_ line: Int, _ column: CGFloat) { view.mouseDragged(with: mouse(.leftMouseDragged, view, middle(view, line, column))) }
             view.mouseDown(with: mouse(.leftMouseDown, view, middle(view, 1, 5)))
-            view.mouseDragged(with: mouse(.leftMouseDragged, view, middle(view, 1, 9)))
-            XCTAssertFalse(selected(view).isEmpty)
-            operate()
-            XCTAssertEqual(document.editor.text, text, "\(name)：ボタンを押している間は変わらない")
-            XCTAssertFalse(view.hasMarkedText(), name)
-            view.mouseDragged(with: mouse(.leftMouseDragged, view, middle(view, 1, 14)))
-            view.mouseUp(with: mouse(.leftMouseUp, view, middle(view, 1, 14)))
-            down = false
-            XCTAssertGreaterThan(selected(view).count, 5, "\(name)：続けて選べる")
+            drag(1, 9)
+            XCTAssertFalse(selected(view).isEmpty, name)
+            operate(view)
+            XCTAssertTrue(document.editor.text != text || view.hasMarkedText(), "\(name)：すぐに効く")
+            let after = (document.editor.text, view.caret, view.markedRange(), selected(view))
+            if !["変換を始める", "大文字"].contains(name) { XCTAssertEqual(after.3, "", name) }	// この 2 つは選択を残す
+            func unchanged(_ what: String) {
+                XCTAssertEqual(selected(view), after.3, "\(name)：\(what)")
+                XCTAssertEqual(document.editor.text, after.0, "\(name)：\(what)")
+                XCTAssertTrue(same(view.caret, after.1), "\(name)：\(what) \(view.caret)")
+                XCTAssertEqual(view.markedRange(), after.2, "\(name)：\(what)")
+            }
+            drag(1, 14)
+            drag(6, 3)
+            unchanged("続けて動かしても選ばない")
+            view.mouseUp(with: mouse(.leftMouseUp, view, middle(view, 6, 3)))
+            unchanged("離した")
+            view.mouseDown(with: mouse(.leftMouseDown, view, middle(view, 8, 1)))
+            drag(8, 6)
+            XCTAssertGreaterThan(selected(view).count, 3, "\(name)：次に押したら、また選べる")
+            view.mouseUp(with: mouse(.leftMouseUp, view, middle(view, 8, 6)))
+            close(document)
         }
-        // 離したら入力できる。離したのが届かなかったときも、ボタンの状態を見る
+    }
+
+    /// 文書を変えない機能・書き換えられないときの入力では、選ぶのを続ける。選択の中を押したまま打ったら、ドラッグにもしない
+    func testOnlyChangesEndTheSelectionByTheMouse() throws {
+        EditorTextView.isMouseButtonDown = { true }
+        var drags = 0
+        EditorTextView.startDrag = { _, _, _ in drags += 1 }
+        let (document, view) = try open("press.txt", lines(200))
+        let text = document.editor.text
+        func press(_ line: Int, _ column: CGFloat) { view.mouseDown(with: mouse(.leftMouseDown, view, middle(view, line, column))) }
+        func drag(_ line: Int, _ column: CGFloat) { view.mouseDragged(with: mouse(.leftMouseDragged, view, middle(view, line, column))) }
+        func release(_ line: Int, _ column: CGFloat) { view.mouseUp(with: mouse(.leftMouseUp, view, middle(view, line, column))) }
+        press(1, 5)
+        drag(1, 9)
+        CommandTable.perform(30602, from: view)	// コピー
+        drag(1, 14)
+        XCTAssertEqual(selected(view).count, 9, "コピーした後も続けて選べる")
+        document.editor.viewMode = true
+        type(view, "x")
+        mark(view, "か")
+        drag(1, 16)
+        XCTAssertEqual(selected(view).count, 11, "ビューモードで打っても、続けて選べる")
+        document.editor.viewMode = false
+        release(1, 16)
+        XCTAssertEqual(document.editor.text, text)
+        // 選択の中を押したまま
+        view.setSelection(from: pos(1, 4), to: pos(1, 12))
+        press(1, 6)
         type(view, "x")
         XCTAssertNotEqual(document.editor.text, text)
+        drag(3, 10)
+        release(3, 10)
+        XCTAssertEqual(drags, 0, "打った後はドラッグにならない")
+        XCTAssertTrue(same(view.caret, pos(1, 5)), "\(view.caret)")
         view.undo(nil)
-        down = true
-        view.mouseDown(with: mouse(.leftMouseDown, view, middle(view, 1, 5)))
-        down = false	// mouseUp は来ない
-        type(view, "y")
-        XCTAssertNotEqual(document.editor.text, text, "ボタンは離れている")
+        // 窗格の外で止めている間（選びながらスクロールしている）に打った
+        view.clearSelection()
+        press(3, 2)
+        let below = NSPoint(x: middle(view, 3, 2).x, y: view.visibleRect.maxY + 30)
+        view.mouseDragged(with: mouse(.leftMouseDragged, view, below))
+        let top = view.visibleRect.minY
+        XCTAssertTrue(waitUntil { view.visibleRect.minY > top }, "スクロールする")
+        type(view, "x")
+        let typed = (document.editor.text, view.caret)
+        spin(0.15)
+        XCTAssertEqual(selected(view), "")
+        XCTAssertEqual(document.editor.text, typed.0)
+        XCTAssertTrue(same(view.caret, typed.1), "打ったらスクロールも止まる：\(view.caret)")
+        view.mouseUp(with: mouse(.leftMouseUp, view, below))
     }
 
     /// 単語・行の単位で選んでいる途中に文書が短くなっても、選択は文書の中

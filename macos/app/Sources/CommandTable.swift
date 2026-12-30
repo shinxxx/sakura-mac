@@ -332,14 +332,12 @@ enum CommandTable {
         // 第 58 步：ビューモードでは書き換えの機能を実行しない（原版 HandleCommand → IsFuncEnable → IsModificationForbidden。
         // 記録・実行回数の前に戻る）
         let target = (responder as? EditorTextView) ?? (NSApp.keyWindow?.firstResponder as? EditorTextView)
-        if let target, target.isModificationForbidden(code) {
-            if target.isMouseSelecting { EditorTextView.beep() }	// D80
-            return true
-        }
+        if let target, target.isModificationForbidden(code) { return true }
         if let target, target.isPrintPreview, !acceptedInPrintPreview.contains(code) {
             NSSound.beep()	// 第 8 次全面测试（A4）：印刷プレビュー中は受け付けない（原版 HandleCommand の ErrorBeep）
             return true
         }
+        target?.stopMouseSelecting(for: code)	// 第 9 次全面测试（D80）
         target?.document.commandExecCount += 1	// 原版 ++m_nCommandExecNum（ファイルのプロパティ）
         // 第 55 步：F_AUTOSCROLL 以外の命令でオートスクロールを終わる（原版 CViewCommander::HandleCommand）
         if let view = responder as? EditorTextView, view.autoScroll.mode != 0, code != EditorTextView.autoScrollCode {

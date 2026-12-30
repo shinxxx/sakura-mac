@@ -930,9 +930,10 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// メニューの機能の実行の前（第 44 步）：インクリメンタルサーチ以外の機能ならインクリメンタルサーチを抜ける
     @objc private func menuWillSendAction(_ notification: Notification) {
-        guard isearch.isActive, window?.isKeyWindow == true, window?.firstResponder === self,
+        guard isearch.isActive || mouseSelecting || pendingTextDrag != nil, window?.isKeyWindow == true, window?.firstResponder === self,
               let item = notification.userInfo?["MenuItem"] as? NSMenuItem else { return }
-        if Self.isearchCommands[item.tag] == nil { isearchExit() }
+        stopMouseSelecting(for: item.tag)	// ⌘X・⌘V・⌘Z など（D80）
+        if isearch.isActive, Self.isearchCommands[item.tag] == nil { isearchExit() }
     }
 
     /// メニューを開いた：オートスクロール・補完・辞書 Tip を終わる（原版 WM_ENTERMENULOOP）
@@ -3542,10 +3543,23 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     /// マウスのボタンを押している間（原版 IsMouseSelecting）：キャレットのスクロールは見えるところまで
     var mouseTracking = false
-    /// 第 9 次全面测试（D80）：マウスで選んでいる途中（ボタンを押したまま。原版 IsMouseSelecting）。文字の入力・切り取り・元に戻すなどは断る。
-    /// 離したのが届かないことがあるので、ボタンの状態も見る
+    /// マウスで選んでいる途中（ボタンを押してから離すまで。原版 IsMouseSelecting）
     private var mouseSelecting = false
-    var isMouseSelecting: Bool { (mouseSelecting || pendingTextDrag != nil) && Self.isMouseButtonDown() }
+    /// 選んでいる途中に文書を変えた：離すまで、動かしても選ばない
+    private var mouseSelectingStopped = false
+
+    /// 第 9 次全面测试（D80）：マウスで選んでいる途中に、文字を打つ・切り取る・元に戻すなど：選ぶのはそこで終わり。
+    /// 前は、打った後に少し動かすとまた選ばれて、次に打つとそこが消えた（単語・行の単位なら、選択が文書の外に出ることもあった）。
+    /// 原版は、離すまで断る（ErrorBeep）。Mac では断らない：トラックパッドの「3 本指のドラッグ」は、指を離した後も 1 秒ほどボタンを
+    /// 押したままの扱いなので、断ると、選んですぐに打った字や ⌘X が消えてしまう。
+    /// code：実行する機能の番号（文書を変えない機能なら、選ぶのは続ける）
+    func stopMouseSelecting(for code: Int = MacroHost.Code.wchar) {
+        guard mouseSelecting || pendingTextDrag != nil, Self.modificationForbiddenCodes.contains(code) else { return }
+        stopDragScroll()
+        mouseSelecting = false
+        pendingTextDrag = nil	// 離したときに、押した所へキャレットを動かさない
+        mouseSelectingStopped = true
+    }
     /// 第 8 次全面测试（D7）：マウスのボタンを押した所（窓口の座標）。2 点より遠くへ動いたら nil（原版 m_cMouseDownPos）
     private var mouseDownLocation: NSPoint?
     /// 第 7 次全面重测（S28・S29）：マウスで選ぶ単位（原版 m_bBeginWordSelect・m_bBeginLineSelect。MouseSelection.swift）
@@ -4044,6 +4058,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func mouseUp(with event: NSEvent) {
         stopDragScroll()
         mouseSelecting = false
+        mouseSelectingStopped = false
         defer { updatePointer(event) }
         // ⌃クリックは右クリック（macOS の決まり）
         if controlClickAsRight {
@@ -4060,6 +4075,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func mouseDown(with event: NSEvent) {
         stopDragScroll()
         mouseSelecting = false
+        mouseSelectingStopped = false
         if event.modifierFlags.contains(.control) {
             controlClickAsRight = true
             rightButtonDown()
@@ -4138,6 +4154,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     override func mouseDragged(with event: NSEvent) {
         if controlClickAsRight { return }	// 第 62 步：⌃クリック（右クリック）
         if inputContext?.handleEvent(event) == true { return }
+        if mouseSelectingStopped { return }	// 第 9 次全面测试（D80）
         if continueTextDrag(event) { return }	// 第 72 步（差異表 22）
         // 第 8 次全面测试（D7）：押した所から 2 点以内は、動かしたことにしない（原版 OnMOUSEMOVE の「遊びは 2px固定」。
         // 一度動いたら、戻ってきても動かしたことになる）
@@ -5317,8 +5334,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return
         }
         // 第 58 步：ビューモードでは入力しない（原版 F_WCHAR・F_IME_CHAR は IsModificationForbidden）。入力法の未確定文字も捨てる
-        if (!isDocumentEditable || isMouseSelecting) && !isearch.isActive && !viewModeInputAllowed {
-            if isMouseSelecting { Self.beep() }	// 原版 Command_WCHAR の ErrorBeep
+        if !isDocumentEditable && !isearch.isActive && !viewModeInputAllowed {
             clearMarkedText()
             contentDidChange(keepCaches: true)
             return
@@ -5331,6 +5347,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             contentDidChange(keepCaches: true)
             return
         }
+        stopMouseSelecting()	// 第 9 次全面测试（D80）
         document.commandExecCount += 1	// 原版 F_WCHAR・F_IME_CHAR も HandleCommand で ++m_nCommandExecNum
         // 第 101 步（第 100 步差異表 1・2）：挿入モードで入力法の未確定文字を確定したら原版は F_INSTEXT_W（Command_INSTEXT）：
         // スマートインデントしない、キーマクロは確定 1 回で InsText 1 つ。上書きモードは一字ずつ WM_IME_CHAR → F_IME_CHAR（今まで通り）
@@ -5408,10 +5425,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
 
     func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
         // 第 58 步：ビューモードでは入力しない（確定しても入らない文字を未確定で見せない。再変換も文書を変えない）
-        if (!isDocumentEditable || isMouseSelecting) && !isearch.isActive {
+        if !isDocumentEditable && !isearch.isActive {
             inputContext?.discardMarkedText()
             return
         }
+        stopMouseSelecting()	// 第 9 次全面测试（D80）
         // 第 65 步：开始输入时有选择范围：不删掉，确定时再用确定的文字替换（撤销一次就恢复）。Esc 取消转换时选择范围不变（原版相同）。
         // 未确定文字显示在选择范围的后面（光标放到选择范围的末尾）。矩形选择也保留，确定后每行插入（insertText）
         if !hasMarkedText() && replacementRange.location == NSNotFound, let selection, !Self.same(caret, selection.to) {

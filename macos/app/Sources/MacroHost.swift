@@ -293,6 +293,7 @@ enum MacroHost {
             NSSound.beep()
             return true
         }
+        view.stopMouseSelecting(for: code)	// 第 9 次全面测试（D80）
 
         switch code {
         case Code.wchar, Code.imeChar, Code.ctrlCode:

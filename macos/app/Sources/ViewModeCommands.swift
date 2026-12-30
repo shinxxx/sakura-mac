@@ -50,9 +50,9 @@ extension EditorTextView {
         31001, 31430,							// F_CHGMOD_INS・F_HOKAN
     ]
 
-    /// 書き換えが禁止された機能か（原版 IsModificationForbidden：編集できないとき。マウスで選んでいる途中も：D80）
+    /// 書き換えが禁止された機能か（原版 IsModificationForbidden：編集できないとき）
     func isModificationForbidden(_ code: Int) -> Bool {
-        (!isDocumentEditable || isMouseSelecting) && Self.modificationForbiddenCodes.contains(code)
+        !isDocumentEditable && Self.modificationForbiddenCodes.contains(code)
     }
 
     /// 第 72 步（差異表 10）：編集できるか（原版 CEditDoc::IsEditable）。ビューモードでなく、

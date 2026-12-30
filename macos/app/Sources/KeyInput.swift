@@ -154,6 +154,7 @@ extension EditorTextView {
         guard let text = Self.killed?.text else { return }
         if hokanActive { hokanHide() }
         if isModificationForbidden(MacroHost.Code.insText) { return }
+        stopMouseSelecting()	// 第 9 次全面测试（D80）
         document.commandExecCount += 1
         KeyMacroRecorder.shared.record(MacroHost.Code.insText, view: self, text: text)
         macroInsertText(text)
@@ -171,6 +172,7 @@ extension EditorTextView {
         guard second.location > 0 else { return }
         let first = text.rangeOfComposedCharacterSequence(at: second.location - 1)
         let moved = text.substring(with: second)
+        stopMouseSelecting()	// 第 9 次全面测试（D80）
         document.commandExecCount += 1
         // キーマクロには、同じ結果になる機能で記録する（後ろの字を消す → 左へ → その字を入れる → 右へ）
         let recorder = KeyMacroRecorder.shared
@@ -190,10 +192,8 @@ extension EditorTextView {
             return
         }
         if hokanActive { hokanHide() }	// 原版 PreprocessCommand_hokan
-        if isModificationForbidden(MacroHost.Code.wchar) {
-            if isMouseSelecting { Self.beep() }	// 原版 Command_WCHAR の ErrorBeep（D80）
-            return
-        }
+        if isModificationForbidden(MacroHost.Code.wchar) { return }
+        stopMouseSelecting()	// 第 9 次全面测试（D80）
         document.commandExecCount += 1	// 原版 F_WCHAR も HandleCommand で ++m_nCommandExecNum（insertText と同じ）
         KeyMacroRecorder.shared.record(MacroHost.Code.wchar, view: self, lParam: 0x0D)	// 第 45 步：キーマクロの記録
         insertNewline(nil)
