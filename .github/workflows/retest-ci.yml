@@ -29,6 +29,14 @@ on:
         description: 'ime の乱数の最初の種'
         type: string
         default: '1'
+      only:
+        description: 'mouse のうち、これだけ動かす（例：envtest 隠れたタブの絵,絵文字）。空なら全部'
+        type: string
+        default: ''
+      patch:
+        description: '調べるときだけ当てる変更（git diff を gzip して base64 にしたもの。ブランチには入れない）'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -66,15 +74,24 @@ jobs:
         run: git submodule update --init --depth 1 externals/Onigmo externals/bregonig externals/cmigemo
       - name: Versions
         run: sw_vers; xcodebuild -version; brew install xcodegen
+      - name: Apply the patch
+        if: inputs.patch != ''
+        env:
+          PATCH: ${{ inputs.patch }}
+        run: printf '%s' "$PATCH" | base64 -d | gunzip | git apply --verbose
       # だめなものがあっても、結果は必ず残す（OK かどうかは記録と截图で判断する）
       - name: Run
         env:
           KIND: ${{ matrix.kind }}
           REAL_SEED: ${{ inputs.seed }}
+          REAL_ONLY: ${{ inputs.only }}
         run: macos/tools/full-retest/ci-only/real.sh "$KIND" "$PWD/out"
       - name: Collect
         if: always()
-        run: mkdir -p out/crash; cp ~/Library/Logs/DiagnosticReports/*.ips out/crash/ 2>/dev/null || true; du -sh out
+        run: |
+          mkdir -p out/crash; cp ~/Library/Logs/DiagnosticReports/*.ips out/crash/ 2>/dev/null || true
+          cp ~/Library/Containers/com.hanagumo.texteditor*/Data/tmp/*.log out/ 2>/dev/null || true  # patch で足した記録
+          du -sh out
       - name: Upload
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

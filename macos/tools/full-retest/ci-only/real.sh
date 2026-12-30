@@ -45,8 +45,10 @@ mouse)
     lpadmin -p TestPrinter -E -v ipp://localhost:8631/ipp/print -m everywhere; lpoptions -d TestPrinter; lpstat -p -d -v
     echo "$HOME/share -mapall=$(id -u):$(id -g) localhost" | sudo tee /etc/exports; sudo nfsd enable; sudo nfsd start; sleep 3
     sudo mount -t nfs -o resvport,nolocks localhost:"$HOME/share" "$HOME/nfs"; mount | grep nfs
-    for n in mousetest dragtest envtest; do
-        date +%T; mkdir -p "$out/$n"; "$root/macos/tools/full-retest/ci-only/run.sh" $n "$app" "$out/$n" > "$out/$n/log.txt" 2>&1 || echo "$n rc $?"
+    # REAL_ONLY：「<mousetest・dragtest・envtest> [場面の名前の一部]」だけ動かす
+    tool=${REAL_ONLY%% *}; scenes=; case "$REAL_ONLY" in *" "*) scenes=${REAL_ONLY#* } ;; esac
+    for n in ${tool:-mousetest dragtest envtest}; do
+        date +%T; mkdir -p "$out/$n"; "$root/macos/tools/full-retest/ci-only/run.sh" $n "$app" "$out/$n" ${scenes:+"$scenes"} > "$out/$n/log.txt" 2>&1 || echo "$n rc $?"
         cut -c1-300 "$out/$n/log.txt"; pkill -x "Sakura Note"; sleep 2
     done
     tail -20 "$HOME/ipp.txt" > "$out/ipp.txt" || true ;;
