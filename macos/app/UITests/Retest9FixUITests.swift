@@ -229,9 +229,12 @@ final class Retest9FixUITests: XCTestCase {
     /// C49：まとめて隠れているタブも、終わって開き直すと戻る。⌘H で隠したまま終わっても、順は同じ。ファイルをダブルクリックして起動したときは、そのファイルが手前
     func testReopeningHiddenTabs() {
         let home = "fix9-\(UUID().uuidString.prefix(8))", files = ["one.txt", "two.txt", "three.txt"]
+        let settings = Self.tabs + ";KeyBind/KeyBind[019]#1=31103;KeyBind/KeyBind[020]#1=32820"	// F9＝タブの表示、F10＝最大化
         forgetWindows()
-        launch(Self.tabs, home: home, restoring: true)
+        launch(settings, home: home, restoring: true)
         for name in files { openFile(name) }
+        app.typeKey(.F10, modifierFlags: [])	// 新しい窓口とは違う大きさ・位置に
+        XCTAssertTrue(waitFor { self.windows.first?.box.width == self.screen.width }, "最大化：\(windows)")
         nextTab()	// (無題)
         nextTab()
         nextTab()
@@ -239,13 +242,19 @@ final class Retest9FixUITests: XCTestCase {
         app.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
 
-        launch(Self.tabs, home: home, restoring: true)	// 何も入れていない(無題)は、macOS の決まりで戻らない
+        launch(settings, home: home, restoring: true)	// 何も入れていない(無題)は、macOS の決まりで戻らない
         XCTAssertTrue(waitFor { self.tabs == ["one.txt", "[two.txt]", "three.txt"] }, "開き直した：\(tabs)")
+        let place = windows.map(\.box)
+        XCTAssertEqual(place.map(\.width), [screen.width], "\(windows)")
+        app.typeKey(.F9, modifierFlags: [])	// 一度も見ていないタブも、同じ所に出る
+        XCTAssertTrue(waitFor { self.windows.map(\.box) == Array(repeating: place[0], count: 3) }, "タブの表示をやめた：\(windows)")
+        app.typeKey(.F9, modifierFlags: [])
+        XCTAssertTrue(waitFor { self.windows.count == 1 && self.tabs == ["one.txt", "[two.txt]", "three.txt"] }, "また表示した：\(tabs)")
         app.typeKey("h", modifierFlags: .command)
         XCTAssertTrue(waitFor { self.windows.isEmpty }, "⌘H：\(windows)")
         quitWithoutKeys()
 
-        launch(Self.tabs, home: home, restoring: true, extra: ["-SakuraUITestingOpenFile", "other.txt"])
+        launch(settings, home: home, restoring: true, extra: ["-SakuraUITestingOpenFile", "other.txt"])
         XCTAssertTrue(waitFor { self.tabs.count == 4 }, "\(tabs)")
         sleep(1)
         XCTAssertEqual(tabs.filter { $0.hasPrefix("[") }, ["[other.txt]"], "開いたファイルが手前：\(tabs)")

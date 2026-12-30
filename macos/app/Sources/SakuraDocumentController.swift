@@ -140,6 +140,7 @@ final class SakuraDocumentController: NSDocumentController {
         LastWindowCheck.beginOpening()
         super.reopenDocument(for: urlOrNil, withContentsOf: contentsURL, display: displayDocument) { document, alreadyOpen, error in
             defer { LastWindowCheck.endOpening() }
+            if !displayDocument, !alreadyOpen { (document as? SakuraDocument)?.restoredByMacOS() }	// 窓口は AppKit が出す（showWindows は呼ばない）
             completionHandler(document, alreadyOpen, error)
         }
     }
@@ -236,8 +237,10 @@ final class SakuraDocumentController: NSDocumentController {
     func reopenHiddenTabs(opened: @escaping (String, SakuraDocument) -> Void, completion: @escaping () -> Void) {
         guard let path = HiddenTabs.waiting.first else { return completion() }
         let next = {
-            HiddenTabs.waiting = Array(HiddenTabs.waiting.dropFirst())
-            HiddenTabs.whenNothingIsOpening { self.reopenHiddenTabs(opened: opened, completion: completion) }	// 間に届いた入力・開くファイルが先
+            HiddenTabs.whenNothingIsOpening {	// 間に届いた入力・開くファイルが先。読み込みの途中で終了したとき（取り消してから終わる）は、まだ waiting に残っている
+                HiddenTabs.waiting = Array(HiddenTabs.waiting.dropFirst())
+                self.reopenHiddenTabs(opened: opened, completion: completion)
+            }
         }
         guard document(for: URL(fileURLWithPath: path)) == nil,
               FileManager.default.fileExists(atPath: path) || BookmarkStore.shared.bookmark(forPath: path) != nil else { return next() }

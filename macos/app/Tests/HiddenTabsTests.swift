@@ -35,6 +35,16 @@ final class HiddenTabsTests: FullRetest9TestCase {
     private func open(_ name: String) {
         NSDocumentController.shared.openDocument(withContentsOf: workDir.appendingPathComponent(name), display: true) { _, _, _ in }
     }
+    /// 残す記録：見ていたタブより左・右のファイル
+    private func recorded() throws -> [[String]] {
+        let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+        HiddenTabs.encode(with: archiver)
+        archiver.finishEncoding()
+        let coder = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData)
+        let files = (coder.decodeObject(of: [NSArray.self, NSString.self], forKey: "SakuraHiddenTabs") as? [String] ?? []).map { ($0 as NSString).lastPathComponent }
+        let left = coder.decodeInteger(forKey: "SakuraTabsBeforeFront")
+        return [Array(files.prefix(left)), Array(files.dropFirst(left))]
+    }
     /// 見えている編集画面のファイル
     private var shownFiles: [String] { EditorWindowController.allControllers.filter { $0.window?.isVisible == true }.map(title) }
 
@@ -133,19 +143,62 @@ final class HiddenTabsTests: FullRetest9TestCase {
     func testTabsNotReopenedYetAreNotForgotten() throws {
         useTabs()
         let tabs = try openTabs(["v1", "v2", "v3"])
-        func recorded() throws -> [String] {
-            let archiver = NSKeyedArchiver(requiringSecureCoding: true)
-            HiddenTabs.encode(with: archiver)
-            archiver.finishEncoding()
-            let files = try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData).decodeObject(of: [NSArray.self, NSString.self], forKey: "SakuraHiddenTabs") as? [String]
-            return (files ?? []).map { ($0 as NSString).lastPathComponent }
-        }
-        var early: [String]?
-        let done = try restart(showing: tabs[2], expecting: 3, meanwhile: { early = try? recorded() })
+        bringToFront(tabs[1])
+        var early: [[String]]?
+        let done = try restart(showing: tabs[1], expecting: 3, meanwhile: { early = try? recorded() })
         XCTAssertTrue(done, "\(order())")
-        XCTAssertEqual(early, ["v1.txt", "v2.txt"], "まだ一つも開いていない")
-        XCTAssertEqual(try recorded(), ["v1.txt", "v2.txt"])
+        XCTAssertEqual(early, [["v1.txt"], ["v3.txt"]], "まだ一つも開いていない")
+        XCTAssertEqual(try recorded(), [["v1.txt"], ["v3.txt"]])
         XCTAssertEqual(HiddenTabs.waiting, [])
+    }
+
+    /// 大きいファイルを読んでいる途中で終了した：App は読み込みを取り消してから終わる。取り消したファイルも記録に残っている
+    func testFileBeingReadWhenQuittingIsNotForgotten() throws {
+        useTabs()
+        let tabs = try openTabs(["b1", "b2", "b3"])
+        bringToFront(tabs[1])
+        set(["bAlertIfLargeFile": "1", "nAlertFileSize": "1"])
+        let ask = SakuraDocument.askOpenLargeFile
+        defer { SakuraDocument.askOpenLargeFile = ask }
+        var quitting: [[String]]?
+        SakuraDocument.askOpenLargeFile = { _ in	// 読むのをやめるのは同じ（取り消し）。終了はその後の順番
+            DispatchQueue.main.async { quitting = try? self.recorded() }
+            return false
+        }
+        let done = try restart(showing: tabs[1], expecting: 2) {
+            _ = try write("b1.txt", String(repeating: "a", count: 1 << 20))
+        }
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(quitting, [["b1.txt"], ["b3.txt"]])
+        XCTAssertEqual(order(), ["b2.txt", "b3.txt"], "終わらなければ、取り消したファイルは飛ばす")
+        XCTAssertEqual(try recorded(), [[], ["b3.txt"]])
+    }
+
+    /// 開いた後の自動実行マクロは、戻した窓口では実行しない（macOS は showWindows を呼ばない）。あとで同じファイルをもう一度開いたときにも：編集の途中で動いた
+    func testOpenedMacroDoesNotRunWhileEditingARestoredFile() throws {
+        useTabs()
+        restore { MacroCommands.forgetLoaded() }
+        let macro = try write("opened.js", "SetCookie('window', 'n', 'ran');"), tabs = try openTabs(["o1", "o2"])
+        set(["Name[011]": "", "File[011]": macro.path, "ReloadWhenExecute[011]": "1", "nMacroOnOpened": "11"], section: "Macro")
+        XCTAssertTrue(try restart(showing: tabs[1], expecting: 2), "\(order())")
+        // macOS が戻した窓口
+        let url = try write("o3.txt", "o3\n")
+        NSDocumentController.shared.reopenDocument(for: url, withContentsOf: url, display: false) { document, _, _ in
+            guard let document = document as? SakuraDocument else { return XCTFail("開けない") }
+            document.makeWindowControllers()
+            document.editorWindowController?.window?.orderFront(nil)
+            self.documents.append(document)
+        }
+        XCTAssertTrue(waitUntil(5) { order().count == 3 }, "\(order())")
+        // もう一度開く。はじめて開くファイルでは実行する
+        for (name, runs) in [("o1.txt", false), ("o3.txt", false), ("new.txt", true)] {
+            if runs { _ = try write(name, "new\n") }
+            open(name)
+            func document() -> SakuraDocument? { NSDocumentController.shared.document(for: workDir.appendingPathComponent(name)) as? SakuraDocument }
+            XCTAssertTrue(waitUntil(5) { document()?.editorWindowController?.window?.isVisible == true }, name)
+            if runs, let new = document() { documents.append(new) }
+            XCTAssertEqual(waitUntil(runs ? 5 : 0.5) { document()?.editor.cookie(scope: "window", name: "n") == "ran" }, runs, name)
+        }
     }
 
     /// 見ていたファイルがなくなって、macOS が窓口を一つも戻さなかった：戻したタブを一つ見せる（何も見えないまま動いていない）
@@ -168,6 +221,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
         }
         XCTAssertTrue(done, "\(order())")
         XCTAssertEqual(shownFiles.sorted(), ["u1.txt", "u2.txt", "u3.txt"])
+        XCTAssertEqual(documents.compactMap { $0.editorWindowController?.window?.frame }, Array(repeating: try XCTUnwrap(tabs[2].window?.frame), count: 3))
         XCTAssertTrue(NSApp.orderedWindows.first { $0.windowController is EditorWindowController } === tabs[2].window)
     }
 
@@ -275,6 +329,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
         XCTAssertTrue(done, "\(order())")
         XCTAssertEqual(shown.frame, place, "見ていた窓口")
         XCTAssertEqual(visible(documents.compactMap(\.editorWindowController)), [shown.title])
+        XCTAssertEqual(documents.compactMap { $0.editorWindowController?.window?.frame }, [place, place, place], "まだ見ていないタブも")
         for controller in documents.compactMap(\.editorWindowController) {
             bringToFront(controller)
             XCTAssertEqual(controller.window?.frame, place, title(controller))

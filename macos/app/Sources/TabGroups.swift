@@ -391,9 +391,12 @@ enum TabGroup {
         model.newGroupForNextWindow = newGroup
         guard let tab = document.editorWindowController else { return }
         tab.createdHidden()
+        document.restoredByMacOS()
         guard let front else { return }
         model.join(ObjectIdentifier(tab), toGroupOf: ObjectIdentifier(front))
         if onLeft { model.reorder(ObjectIdentifier(tab), to: ObjectIdentifier(front)) }
+        // 位置・大きさも同じに：一度も選ばないうちにタブをまとめなくすると、そのまま出る
+        if let group = model.group(of: ObjectIdentifier(front)), let frame = frame(ofGroup: group) { tab.window?.setFrame(frame, display: false) }
     }
 
     /// 窓口が手前に来た：いちばん手前に。まとめるときは同じグループのほかを隠す（原版 ShowHideWindow）
@@ -855,6 +858,8 @@ enum HiddenTabs {
 
     /// まだ開き直していないファイル（戻している途中で終わっても忘れない）
     static var waiting: [String] = []
+    /// 見ていたタブより左にあったファイル
+    private static var onLeft: Set<String> = []
     /// 隠れているファイルがあった（App の状態を残した）
     static var isRecorded = false
     /// 単体テストで差し替える
@@ -869,7 +874,7 @@ enum HiddenTabs {
 
     static func encode(with coder: NSCoder) {
         coder.encode((TabGroup.hiddenFilePaths + waiting) as NSArray, forKey: filesKey)
-        coder.encode(TabGroup.hiddenFilesBeforeFront, forKey: beforeKey)
+        coder.encode(TabGroup.hiddenFilesBeforeFront + waiting.filter(onLeft.contains).count, forKey: beforeKey)
         coder.encode(path(TabGroup.restoredFront) as NSString?, forKey: frontKey)
     }
     private static func path(_ tab: EditorWindowController?) -> String? { (tab?.document as? NSDocument)?.fileURL?.path }
@@ -877,7 +882,7 @@ enum HiddenTabs {
     static func restore(from coder: NSCoder) {
         guard let paths = coder.decodeObject(of: [NSArray.self, NSString.self], forKey: filesKey) as? [String], !paths.isEmpty,
               let controller = NSDocumentController.shared as? SakuraDocumentController else { return }
-        let before = Set(paths.prefix(max(0, coder.decodeInteger(forKey: beforeKey))))
+        onLeft = Set(paths.prefix(max(0, coder.decodeInteger(forKey: beforeKey))))
         let frontPath = coder.decodeObject(of: NSString.self, forKey: frontKey) as String?
         waiting = paths
         changed()
@@ -888,7 +893,7 @@ enum HiddenTabs {
                 ?? NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first { $0.window?.isVisible == true } ?? all.first
             if let front { TabGroup.rememberFrame(of: front) }	// 後ろにいて windowBecameKey が来ていないと、次に選んだタブの所へ動く
             controller.reopenHiddenTabs { path, document in
-                TabGroup.makeHiddenTab(document, besides: front, onLeft: before.contains(path))
+                TabGroup.makeHiddenTab(document, besides: front, onLeft: onLeft.contains(path))
             } completion: {
                 if !TabGroup.isGrouping { TabGroup.settingsChanged() }	// まとめない設定に変わっていた：全部見せる
                 // 見ていたファイルがなくなっていた：何も見えないままにしない

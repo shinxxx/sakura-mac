@@ -875,6 +875,8 @@ final class SakuraDocument: NSDocument {
 
     /// 開いた後の自動実行マクロを実行した（第 45 步）
     private var ranOpenedMacro = false
+    /// 窓口の復元で戻した：マクロは実行しない。印がないと、あとで Finder などからこのファイルをもう一度開いたときに、編集の途中で動く
+    func restoredByMacOS() { ranOpenedMacro = true }
 
     override func showWindows() {
         if !ranOpenedMacro { editorWindowController?.inheritTopMost() }	// 第 7 次全面重测（S37）
