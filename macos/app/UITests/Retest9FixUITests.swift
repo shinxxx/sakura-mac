@@ -409,6 +409,59 @@ final class Retest9FixUITests: XCTestCase {
         XCTAssertTrue(waitFor { self.texts == ["apple banana xcherry\nsecond line\n"] }, "続けて打てる：\(texts)")
     }
 
+    // MARK: - フォントのパネル
+
+    /// 「フォント設定」を出した窓口を閉じた後も、開いたままのパネルで選んだ大きさは残りの窓口に効き、設定画面の「フォント...」も開ける。
+    /// macOS 15 までの NSFontManager は、なくなった窓口を忘れない：前は、どちらも App が落ちた
+    func testFontPanelAfterClosingItsWindow() {
+        launch()
+        app.typeText(String(repeating: "\n", count: 60))
+        app.typeKey(.upArrow, modifierFlags: .command)
+        /// 編集画面の上から 300 の所の行番号（字が大きいほど小さい）
+        func row() -> Int {
+            editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 80, dy: 300)).click()
+            usleep(300_000)
+            return (app.staticTexts["statusBar.rowCol"].firstMatch.value as? String ?? "").split { !$0.isNumber }.first.flatMap { Int($0) } ?? 0
+        }
+        func choose(_ title: String) {
+            let menu = app.menuBars.menuBarItems["設定"]
+            menu.click()
+            menu.menuItems.matching(NSPredicate(format: "title BEGINSWITH %@ AND NOT (title CONTAINS '一覧')", title)).firstMatch.click()
+        }
+        var panel: XCUIElement { app.dialogs["フォント"].exists ? app.dialogs["フォント"].firstMatch : app.windows["フォント"].firstMatch }
+        let small = row()
+        XCTAssertGreaterThan(small, 10)
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.windows.filter { $0.layer == 0 }.count == 2 }, "\(windows)")
+        choose("フォント設定")
+        XCTAssertTrue(waitFor { panel.exists }, "フォントのパネル")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.windows.filter { $0.layer == 0 }.count == 1 }, "出した窓口を閉じた：\(windows)")
+        XCTAssertTrue(panel.exists, "パネルは開いたまま")
+        let size = panel.comboBoxes.firstMatch.exists ? panel.comboBoxes.firstMatch : panel.textFields.firstMatch
+        size.click()
+        size.typeKey("a", modifierFlags: .command)
+        size.typeText("30")
+        size.typeKey(.tab, modifierFlags: [])
+        usleep(700_000)
+        panel.buttons[XCUIIdentifierCloseWindow].firstMatch.click()
+        XCTAssertTrue(waitFor { !panel.exists })
+        let large = row()
+        XCTAssertTrue(large > 0 && large * 3 < small * 2, "残りの窓口の字が大きくなる：\(small) 行 → \(large) 行")
+
+        choose("タイプ別設定")
+        let settings = app.windows["TypeSettings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.staticTexts["TypeSettingsPage_スクリーン"].click()
+        settings.buttons["IDC_BUTTON_TYPEFONT"].firstMatch.click()
+        XCTAssertTrue(waitFor { panel.exists }, "設定画面からフォントのパネル")
+        panel.buttons["キャンセル"].firstMatch.click()
+        XCTAssertTrue(waitFor { !panel.exists })
+        settings.buttons["TypeSettingsCancel"].click()
+        XCTAssertTrue(waitFor { !settings.exists })
+        XCTAssertEqual(row(), large, "閉じただけでは変わらない")
+    }
+
     // MARK: - C46：フルスクリーンのまま終わった後の、次の窓口の大きさ
 
     func testSizeAfterQuittingInFullScreen() {
