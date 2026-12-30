@@ -7,7 +7,7 @@ from collections import defaultdict
 
 def load(path):
     rows = {}
-    for line in open(path, encoding='utf-8', errors='replace'):
+    for line in open(path, encoding='utf-8', errors='replace', newline='\n'):
         p = line.rstrip('\n').split('\t')
         if len(p) > 3 and p[0].isdigit() and p[1].isdigit():
             rows[(int(p[0]), int(p[1]))] = p[2:]

@@ -6,7 +6,7 @@ from collections import defaultdict
 NAMES = ['', '字', '位置', '画面', '残り', 'ほか', '返り値']
 def load(path):
     cases = defaultdict(dict)
-    for line in open(path, encoding='utf-8', errors='replace'):
+    for line in open(path, encoding='utf-8', errors='replace', newline='\n'):
         p = line.rstrip('\n').split('\t')
         if len(p) < 4: continue
         cases[int(p[0])][int(p[1])] = p[2:]
