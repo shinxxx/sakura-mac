@@ -500,6 +500,7 @@ final class SakuraDocument: NSDocument {
             let url = URL(fileURLWithPath: given.path)
             savePanel.nameFieldStringValue = given.path.isEmpty ? "" : url.lastPathComponent
             if given.path.hasPrefix("/") { savePanel.directoryURL = url.deletingLastPathComponent() }
+            // コードページの番号（1252 など）は見ない＝今の文字コードのまま（原版 FileSaveAs の IsValidCodeType も同じ）
             if given.charset != Int(editor.encoding) { accessory.selectEncoding(EditorEncoding(given.charset)) }
             if FileDialogAccessory.eolChoices.indices.contains(given.eol) { accessory.selectEol(FileDialogAccessory.eolChoices[given.eol].eol) }
         }

@@ -1102,7 +1102,6 @@ final class FontPicker: NSObject {
         let manager = NSFontManager.shared
         let panel = manager.fontPanel(true)!
         panel.appearance = NSApp.appearance	// 第 8 次全面测试（D31）：App のダークモードの設定に合わせる
-        let oldTarget = manager.target
         manager.target = self
         manager.setSelectedFont(font, isMultiple: false)
 
@@ -1126,7 +1125,7 @@ final class FontPicker: NSObject {
         NotificationCenter.default.removeObserver(observer)
         panel.accessoryView = oldAccessory
         panel.orderOut(nil)
-        manager.target = oldTarget
+        manager.target = nil	// 前の target は読まない・戻さない：macOS 15 までは、なくなった物のことがある。フォント設定は出すたびに決める
         return response == .OK ? font : nil
     }
 

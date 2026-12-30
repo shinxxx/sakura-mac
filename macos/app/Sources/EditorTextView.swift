@@ -5219,7 +5219,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     /// 変えるのは共通のフォント（原版 Command_FONT の m_sView.m_lf）。この窓口がタイプ別フォントで表示していても、そのフォントではない
     @objc func showFontPanel(_ sender: Any?) {
         let manager = NSFontManager.shared
-        manager.target = self
+        manager.target = FontPanelAccessory.shared
         manager.setSelectedFont(Self.unzoomedFont, isMultiple: false)
         let panel = manager.fontPanel(true)
         panel?.appearance = NSApp.appearance	// D31：フォントのパネルは App の外観（ダークモードの設定）に自分では合わせない
@@ -5228,8 +5228,7 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     func changeFont(_ sender: NSFontManager?) {
-        guard let sender else { return }
-        Self.setFont(sender.convert(Self.unzoomedFont))
+        FontPanelAccessory.shared.changeFont(sender)
     }
 
     // 編集 > 元に戻す / やり直し（F_UNDO / F_REDO）
@@ -5683,9 +5682,11 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 }
 
-/// 字体面板（設定 > フォント設定）の下の「既定のフォントに戻す」按钮（2026-12-01）
+/// 字体面板（設定 > フォント設定）の下の「既定のフォントに戻す」按钮（2026-12-01）と、パネルで選んだフォントの受け取り。
+/// 受け取るのは窓口ではなく、いつもいるこれ：パネルを出した窓口は先に閉じることがあり、macOS 15 までの NSFontManager は
+/// なくなった target を忘れない（パネルで選ぶ・設定画面の「フォント...」を押すと App が落ちた。第 9 次全面测试の修正の確認で見つけた）
 @MainActor
-final class FontPanelAccessory: NSObject {
+final class FontPanelAccessory: NSObject, NSFontChanging {
     static let shared = FontPanelAccessory()
     let view = NSView(frame: NSRect(x: 0, y: 0, width: 260, height: 40))
     let button: NSButton
@@ -5700,6 +5701,11 @@ final class FontPanelAccessory: NSObject {
         button.frame.origin = NSPoint(x: max(8, (view.frame.width - button.frame.width) / 2), y: 6)
         button.autoresizingMask = [.minXMargin, .maxXMargin]
         view.addSubview(button)
+    }
+
+    func changeFont(_ sender: NSFontManager?) {
+        guard let sender else { return }
+        EditorTextView.setFont(sender.convert(EditorTextView.unzoomedFont))
     }
 
     @objc func restoreDefault(_ sender: Any?) {

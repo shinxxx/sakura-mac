@@ -123,7 +123,11 @@ jobs:
           set -o pipefail
           xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result.xcresult \
             CODE_SIGNING_ALLOWED=NO -only-testing:SakuraMacTests test | tee build-unit.log | grep -E "error:|failed|Executed|\*\* |SKIP|Restarting" || true
+          # この組は、macOS 15 ではほかの組のあとだと飛ばすテストがある（SakuraDocumentController をいちばん先に作れない）。この組だけでもう一度
+          xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result-alone.xcresult \
+            CODE_SIGNING_ALLOWED=NO -only-testing:SakuraMacTests/FullRetest4Tests test-without-building | tee build-unit-alone.log | grep -E "error:|failed|Executed|\*\* |SKIP|Restarting" || true
           grep -q "\*\* TEST SUCCEEDED" build-unit.log
+          grep -q "\*\* TEST EXECUTE SUCCEEDED" build-unit-alone.log
 
       - name: UI tests
         if: matrix.kind == 'ui'

@@ -62,7 +62,10 @@ final class FileDialogAccessory: NSObject {
         let codeRow: [NSView]
         switch mode {
         case .open:
-            codeRow = [codeLabel, encodingPopUp, codePageCheck]
+            // 「CP」は選ぶ欄のすぐ右に置く（格子の列に分けると、下の行の「読み取り専用…」の幅だけ離れる）
+            let codes = NSStackView(views: [encodingPopUp, codePageCheck])
+            codes.alignment = .firstBaseline
+            codeRow = [codeLabel, codes]
         case .save, .charset:
             codeRow = [codeLabel, encodingPopUp, codePageCheck, bomCheck]
         }

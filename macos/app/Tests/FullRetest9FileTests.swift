@@ -580,27 +580,40 @@ final class FullRetest9FileTests: FullRetest9TestCase {
 
     // MARK: - D82：「開く」の「読み取り専用ファイルとして開く」
 
+    private func outermost(_ view: NSView) -> NSView { view.superview.map(outermost) ?? view }
+
     func testOpenPanelHasReadOnlyCheck() throws {
         let language = L10n.language
         defer { L10n.language = language; EditorCore.uiLanguage = L10n.coreLanguage }
         for (name, word) in [("ja", "読み取り専用"), ("en", "read-only"), ("zh-Hans", "只读")] {
             L10n.language = name
             EditorCore.uiLanguage = L10n.coreLanguage
-            func checks(_ mode: FileDialogAccessory.Mode) -> [NSButton] {
+            var boxes: [NSView] = []	// 部品は上の view を持っていないので、比べ終わるまで残しておく
+            func buttons(_ mode: FileDialogAccessory.Mode) -> [NSButton] {
                 let accessory = FileDialogAccessory(mode: mode, encoding: mode == .open ? ECEncodingAutoDetect : 4), box = NSView(frame: NSRect(x: 0, y: 0, width: 700, height: 140))
+                boxes.append(box)
                 accessory.view.translatesAutoresizingMaskIntoConstraints = false
                 box.addSubview(accessory.view)
                 NSLayoutConstraint.activate([accessory.view.leadingAnchor.constraint(equalTo: box.leadingAnchor), accessory.view.trailingAnchor.constraint(equalTo: box.trailingAnchor),
                                              accessory.view.topAnchor.constraint(equalTo: box.topAnchor)])
                 box.layoutSubtreeIfNeeded()
                 func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
-                return all(accessory.view).compactMap { $0 as? NSButton }.filter { !($0 is NSPopUpButton) }
+                return all(accessory.view).compactMap { $0 as? NSButton }
             }
+            func checks(_ mode: FileDialogAccessory.Mode) -> [NSButton] { buttons(mode).filter { !($0 is NSPopUpButton) } }
             let open = checks(.open)
             XCTAssertTrue(open.contains { $0.title.contains(word) }, "\(name)：\(open.map(\.title))")
             for button in open { XCTAssertGreaterThanOrEqual(button.frame.width + 0.5, button.fittingSize.width, "\(name)「\(button.title)」が切れない") }
             XCTAssertFalse(open.contains { $0.title.contains("&") || $0.title.contains("(R)") }, "\(open.map(\.title))")
             XCTAssertFalse(checks(.save).contains { $0.title.contains(word) }, "\(name)：保存のパネルには出ない")
+            // 「CP」は文字コードの欄のすぐ右、「読み取り専用…」は欄の下
+            let all = buttons(.open), code = try XCTUnwrap(all.first { $0 is NSPopUpButton }), top = outermost(code)
+            let popup = code.convert(code.bounds, to: top), cp = try XCTUnwrap(all.first { $0.title == "CP" }), only = try XCTUnwrap(all.first { $0.title.contains(word) })
+            let cpFrame = cp.convert(cp.bounds, to: top), onlyFrame = only.convert(only.bounds, to: top)
+            XCTAssertLessThan(abs(cpFrame.minX - popup.maxX), 14, "\(name)：欄 \(popup)、CP \(cpFrame)")
+            XCTAssertEqual(cpFrame.midY, popup.midY, accuracy: 4, name)
+            XCTAssertEqual(onlyFrame.minX, popup.minX, accuracy: 6, name)
+            XCTAssertFalse(onlyFrame.insetBy(dx: 0, dy: 1).intersects(popup), "\(name)：重ならない")
         }
     }
 

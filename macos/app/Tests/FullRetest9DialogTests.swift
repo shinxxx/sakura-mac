@@ -420,7 +420,9 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
                 let dialogs = try XCTUnwrap(PropDialogs.load(file), file)
                 for definition in dialogs.pages + (dialogs.dialogs ?? []) where definition.name != "IDD_PRINTPREVIEWBAR" {	// 印刷プレビューは下で
                     let page = PropPage(definition: definition)
-                    for case let button as NSButton in page.view.subviews where button.bezelStyle == .rounded && !(button is NSPopUpButton) {
+                    // アウトラインの「▼」（IDC_BUTTON_MENU）は除く：OutlineWindow が余白のない四角いボタンに作り直す
+                    for case let button as NSButton in page.view.subviews
+                    where button.bezelStyle == .rounded && !(button is NSPopUpButton) && button !== page.control("IDC_BUTTON_MENU") {
                         guard let cell = button.cell as? NSButtonCell else { continue }
                         count += 1
                         let width = cell.attributedTitle.size().width, room = cell.titleRect(forBounds: button.bounds).width
@@ -646,6 +648,30 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         RunLoop.main.add(timer, forMode: .modalPanel)
         defer { NSFontPanel.shared.contentView?.subviews.filter { ($0 as? NSTextField)?.delegate === typed }.forEach { $0.removeFromSuperview() } }
         XCTAssertEqual(FontPicker.choose(try XCTUnwrap(NSFont(name: "Menlo", size: 12)), window: nil)?.pointSize, 23, "打ちかけの大きさも使う")
+    }
+
+    /// 設定 > フォント設定 のパネルを出した窓口を閉じても、パネルで選んだフォントは使われ、設定画面の「フォント...」も開ける
+    /// （前は選んだフォントを窓口が受けていた。macOS 15 の NSFontManager は、なくなった窓口を覚えたままで、App が落ちた）
+    func testFontPanelOutlivesTheWindowThatShowedIt() throws {
+        let manager = NSFontManager.shared, common = EditorTextView.currentFont, order = EditorTextView.orderFrontFontPanel
+        restore { EditorTextView.setFont(common); EditorTextView.orderFrontFontPanel = order; manager.target = nil }
+        EditorTextView.orderFrontFontPanel = { _, _ in }	// 画面には出さない
+        try autoreleasepool {
+            let (document, view) = try open("panel.txt", "abc\n")
+            view.showFontPanel(nil)
+            XCTAssertTrue(manager.target === FontPanelAccessory.shared, "受けるのは窓口ではない：\(String(describing: manager.target))")
+            close(document)
+        }
+        spin(0.3)
+        let bigger = NSMenuItem()	// パネルで 1 つ大きくする
+        bigger.tag = Int(NSFontAction.sizeUpFontAction.rawValue)
+        manager.modifyFont(bigger)
+        XCTAssertEqual(EditorTextView.currentFont.pointSize, common.pointSize + 1, "閉じたあとも、選んだフォントを使う")
+
+        let timer = Timer(timeInterval: 0.1, repeats: false) { _ in NSApp.stopModal(withCode: .cancel) }
+        RunLoop.main.add(timer, forMode: .modalPanel)
+        XCTAssertNil(FontPicker.choose(common, window: nil), "設定画面の「フォント...」：キャンセル")
+        XCTAssertNil(manager.target, "閉じたパネルの受け手は残さない")
     }
 
     // MARK: - D69：ツールバーの「検索(ボックス)」
