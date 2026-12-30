@@ -233,12 +233,13 @@ final class Retest9FixUITests: XCTestCase {
         forgetWindows()
         launch(settings, home: home, restoring: true)
         for name in files { openFile(name) }
-        app.typeKey(.F10, modifierFlags: [])	// 新しい窓口とは違う大きさ・位置に
-        XCTAssertTrue(waitFor { self.windows.first?.box.width == self.screen.width }, "最大化：\(windows)")
         nextTab()	// (無題)
         nextTab()
         nextTab()
         XCTAssertEqual(tabs.dropFirst(), ["one.txt", "[two.txt]", "three.txt"], "(無題)の右：\(tabs)")
+        // 新しい窓口とは違う大きさ・位置に。見えているタブで：macOS 15 は、隠れている間に（タブを替えるときに）変わった大きさを記録しない
+        app.typeKey(.F10, modifierFlags: [])
+        XCTAssertTrue(waitFor { self.windows.first?.box.width == self.screen.width }, "最大化：\(windows)")
         app.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
 
