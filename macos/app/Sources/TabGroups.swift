@@ -887,6 +887,7 @@ enum HiddenTabs {
         waiting = paths
         changed()
         whenNothingIsOpening {
+            markRestored()
             // 見ていたタブ。同時に開いたファイルが手前にいることがあるので、ファイルで探す（(無題)なら、手前の窓口）
             let all = EditorWindowController.allControllers
             let front = all.first { frontPath != nil && path($0) == frontPath }
@@ -902,6 +903,18 @@ enum HiddenTabs {
                 changed()
             }
         }
+    }
+
+    /// macOS が戻した文書（窓口は AppKit が出して、showWindows は呼ばない）。このファイルをダブルクリックして起動したときは、戻した後で開く：
+    /// 印を付けるのは、それまで待ってから（ふつうに開いたのと同じになる）。隠れているタブを読んでいる間には待たない
+    private static var restored: [SakuraDocument] = []
+    static func macOSRestored(_ document: SakuraDocument) {
+        restored.append(document)
+        whenNothingIsOpening(markRestored)
+    }
+    private static func markRestored() {
+        restored.forEach { $0.restoredByMacOS() }
+        restored = []
     }
 
     /// 起動が終わって、開いている途中のファイルもなくなったら。AppKit が窓口を戻すのは restore の後で、大きいファイルを読んでいる間にもここへ来る

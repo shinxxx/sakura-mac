@@ -174,45 +174,67 @@ final class HiddenTabsTests: FullRetest9TestCase {
         XCTAssertEqual(try recorded(), [[], ["b3.txt"]])
     }
 
+    private func document(_ name: String) -> SakuraDocument? { NSDocumentController.shared.document(for: workDir.appendingPathComponent(name)) as? SakuraDocument }
+    /// 開いた後の自動実行マクロ（動いたら Cookie に残す）
+    private func useOpenedMacro() throws {
+        restore { MacroCommands.forgetLoaded() }
+        let macro = try write("opened.js", "SetCookie('window', 'n', 'ran');")
+        set(["Name[011]": "", "File[011]": macro.path, "ReloadWhenExecute[011]": "1", "nMacroOnOpened": "11"], section: "Macro")
+    }
+    /// macOS が窓口を戻した
+    private func reopen(_ name: String, line: UInt = #line) {
+        let url = workDir.appendingPathComponent(name)
+        NSDocumentController.shared.reopenDocument(for: url, withContentsOf: url, display: false) { document, _, _ in
+            guard let document = document as? SakuraDocument else { return XCTFail("開けない", line: line) }
+            document.makeWindowControllers()
+            document.editorWindowController?.window?.orderFront(nil)
+            self.documents.append(document)
+        }
+        XCTAssertTrue(waitUntil(5) { document(name)?.editorWindowController?.window?.isVisible == true }, name, line: line)
+    }
+    private func open(_ name: String, runs: Bool, line: UInt = #line) {
+        open(name)
+        XCTAssertTrue(waitUntil(5) { document(name)?.editorWindowController?.window?.isVisible == true }, name, line: line)
+        XCTAssertEqual(waitUntil(runs ? 5 : 0.5) { document(name)?.editor.cookie(scope: "window", name: "n") == "ran" }, runs, name, line: line)
+    }
+
     /// 開いた後の自動実行マクロは、戻した窓口では実行しない（macOS は showWindows を呼ばない）。あとで同じファイルをもう一度開いたときにも：編集の途中で動いた。
     /// ただし、そのファイルをダブルクリックして起動したとき（戻した後で開く）は、ふつうに開いたのと同じ
     func testOpenedMacroDoesNotRunWhileEditingARestoredFile() throws {
         useTabs()
-        restore { MacroCommands.forgetLoaded() }
-        let macro = try write("opened.js", "SetCookie('window', 'n', 'ran');"), tabs = try openTabs(["o1", "o2"])
-        set(["Name[011]": "", "File[011]": macro.path, "ReloadWhenExecute[011]": "1", "nMacroOnOpened": "11"], section: "Macro")
+        try useOpenedMacro()
+        let tabs = try openTabs(["o1", "o2"])
         XCTAssertTrue(try restart(showing: tabs[1], expecting: 2), "\(order())")
-
-        func document(_ name: String) -> SakuraDocument? { NSDocumentController.shared.document(for: workDir.appendingPathComponent(name)) as? SakuraDocument }
-        /// macOS が戻した窓口
-        func reopen(_ name: String) throws {
-            let url = try write(name, "x\n")
-            NSDocumentController.shared.reopenDocument(for: url, withContentsOf: url, display: false) { document, _, _ in
-                guard let document = document as? SakuraDocument else { return XCTFail("開けない") }
-                document.makeWindowControllers()
-                document.editorWindowController?.window?.orderFront(nil)
-                self.documents.append(document)
-            }
-            XCTAssertTrue(waitUntil(5) { document(name)?.editorWindowController?.window?.isVisible == true }, name)
-        }
-        func opening(_ name: String, runs: Bool, line: UInt = #line) {
-            open(name)
-            XCTAssertTrue(waitUntil(5) { document(name)?.editorWindowController?.window?.isVisible == true }, name, line: line)
-            XCTAssertEqual(waitUntil(runs ? 5 : 0.5) { document(name)?.editor.cookie(scope: "window", name: "n") == "ran" }, runs, name, line: line)
-        }
-        try reopen("o3.txt")
+        for name in ["o3.txt", "o4.txt", "new.txt"] { _ = try write(name, "x\n") }
+        reopen("o3.txt")
         spin(0.1)
-        opening("o1.txt", runs: false)
-        opening("o3.txt", runs: false)
-        _ = try write("new.txt", "new\n")
-        opening("new.txt", runs: true)
+        open("o1.txt", runs: false)
+        open("o3.txt", runs: false)
+        open("new.txt", runs: true)
         documents.append(try XCTUnwrap(document("new.txt")))
         // 起動の途中
         defer { LaunchOptions.isLaunching = false }
         LaunchOptions.isLaunching = true
-        try reopen("o4.txt")
+        reopen("o4.txt")
         spin(0.3)
-        opening("o4.txt", runs: true)
+        open("o4.txt", runs: true)
+    }
+
+    /// 隠れているタブを戻している間（大きいファイルを読んでいるときなど）に、見ているファイルをもう一度開いても、マクロは実行しない
+    func testOpenedMacroDoesNotRunWhileHiddenTabsAreRestored() throws {
+        useTabs()
+        let tabs = try openTabs(["w1", "w2", "w3", "w4"])
+        bringToFront(tabs[0])
+        try useOpenedMacro()
+        defer { LaunchOptions.isLaunching = false }
+        let done = try restart(showing: nil, expecting: 4, prepare: { LaunchOptions.isLaunching = true }, meanwhile: {
+            reopen("w1.txt")	// macOS が窓口を戻すのは、restore の後
+            LaunchOptions.isLaunching = false
+            XCTAssertTrue(waitUntil(5) { order().count > 1 }, "\(order())")
+            open("w1.txt", runs: false)
+        })
+        XCTAssertTrue(done, "\(order())")
+        XCTAssertEqual(order(), ["w1.txt", "w2.txt", "w3.txt", "w4.txt"])
     }
 
     /// 見ていたファイルがなくなって、macOS が窓口を一つも戻さなかった：戻したタブを一つ見せる（何も見えないまま動いていない）

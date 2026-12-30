@@ -140,8 +140,7 @@ final class SakuraDocumentController: NSDocumentController {
         LastWindowCheck.beginOpening()
         super.reopenDocument(for: urlOrNil, withContentsOf: contentsURL, display: displayDocument) { document, alreadyOpen, error in
             defer { LastWindowCheck.endOpening() }
-            // 窓口は AppKit が出す（showWindows は呼ばない）。このファイルをダブルクリックして起動したときは、戻した後で開く：それまで待つ（開いたのと同じ）
-            if !displayDocument, !alreadyOpen, let document = document as? SakuraDocument { HiddenTabs.whenNothingIsOpening { document.restoredByMacOS() } }
+            if !displayDocument, !alreadyOpen, let document = document as? SakuraDocument { HiddenTabs.macOSRestored(document) }
             completionHandler(document, alreadyOpen, error)
         }
     }
