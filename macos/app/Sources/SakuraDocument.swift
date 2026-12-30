@@ -298,7 +298,7 @@ final class SakuraDocument: NSDocument {
         }
         // 変換中の文字があれば確定してから書く：画面に見えているとおりに保存する
         for case let controller as EditorWindowController in windowControllers {
-            controller.panes.forEach { $0.commitMarkedText() }
+            controller.panes.forEach { $0.commitMarkedText(endsInput: true) }
         }
         // 第 9 次全面测试（A18）：ほかのウィンドウで開いているファイルには保存しない（原版 CSaveAgent::OnCheckSave → STR_SAVEAGENT_OTHER）。
         // 確かめないと、AppKit（NSDocument）がそのウィンドウを、保存していない変更があっても何も言わずに閉じる

@@ -242,7 +242,6 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
     func testSwitchingTabsOverAFullScreenTab() throws {
         useTabs()
         let tabs = try openTabs(["f1", "f2", "f3"]), windows = try tabs.map { try XCTUnwrap($0.window) }
-        let normal = NSRect(x: 120, y: 160, width: 700, height: 500), big = NSRect(x: 0, y: 0, width: 1300, height: 780)
         windows[2].setFrame(normal, display: false)
         TabGroup.windowMoved(tabs[2])
         bringToFront(tabs[0])
@@ -273,7 +272,12 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         }
     }
 
-    private let normal = NSRect(x: 120, y: 160, width: 700, height: 500), big = NSRect(x: 0, y: 0, width: 1300, height: 780)
+    private let normal = NSRect(x: 120, y: 160, width: 700, height: 500)
+    /// 「画面いっぱい」。フルスクリーンの窓口が画面より大きいと、macOS が画面の大きさに直す（GitHub の画面は 1024×768）
+    private let big: NSRect = {
+        let screen = NSScreen.main?.frame.size ?? NSSize(width: 1024, height: 768)
+        return NSRect(x: 0, y: 0, width: min(1300, screen.width), height: min(780, screen.height))
+    }()
 
     /// names[0] がフルスクリーンで、最後のタブが上に重なって見えている（ほかも一度ずつ重ねた）
     private func openOverFullScreen(_ names: [String]) throws -> [EditorWindowController] {
@@ -612,6 +616,18 @@ final class FullRetest9WindowTests: FullRetest9TestCase {
         XCTAssertEqual(NSApp.orderedWindows.compactMap { window in tabs.firstIndex { $0.window === window } }, [1, 3, 2, 0], "見ていたタブ、あとは最近見た順")
     }
 
+    /// 隠れていたタブを出すときも、窓口の動き（拡大・フェード）を付けない。その後で新しく開く窓口は、今までどおり
+    func testHiddenTabsComeOutWithoutAnimation() throws {
+        useTabs()
+        let tabs = try openTabs(["still1", "still2", "still3"])
+        OrderStub.isOn = true
+        defer { OrderStub.isOn = false }
+        setTabs("bDispTabWnd", "0")
+        XCTAssertEqual(OrderStub.shown.compactMap { window, behavior in tabs.firstIndex { $0.window === window }.map { "\($0) \(behavior.rawValue)" } },
+                       ["0 \(NSWindow.AnimationBehavior.none.rawValue)", "1 \(NSWindow.AnimationBehavior.none.rawValue)"])
+        XCTAssertEqual(tabs.map { $0.window?.animationBehavior }, [.default, .default, .default])
+    }
+
     /// 同じことを、本当に画面に出ている窓口で（NSWindow.isVisible ではなく、ウィンドウサーバーの一覧）。出たまま、消えない
     func testHiddenTabsAreReallyOnTheScreen() throws {
         useTabs()
@@ -788,6 +804,18 @@ enum WindowStub {
     }
 }
 
+/// 画面に出した窓口と、そのときの動きの付け方を記録する
+enum OrderStub {
+    static var shown: [(window: NSWindow, behavior: NSWindow.AnimationBehavior)] = []
+    static var isOn = false {
+        didSet {
+            guard isOn != oldValue else { return }
+            shown = []
+            method_exchangeImplementations(class_getInstanceMethod(NSWindow.self, #selector(NSWindow.order(_:relativeTo:)))!, class_getInstanceMethod(NSWindow.self, #selector(NSWindow.retest9_order(_:relativeTo:)))!)
+        }
+    }
+}
+
 /// 「開く」のパネルから開いたとき、macOS は窓口を出しながら一つ上の段にする。その代わり（戻さない）
 enum OpeningAnimationStub {
     static var isOn = false {
@@ -807,6 +835,10 @@ private extension NSWindowController {
 }
 
 private extension NSWindow {
+    @objc dynamic func retest9_order(_ place: NSWindow.OrderingMode, relativeTo other: Int) {
+        if place != .out { OrderStub.shown.append((self, animationBehavior)) }
+        retest9_order(place, relativeTo: other)
+    }
     @objc dynamic func retest9_styleMask() -> NSWindow.StyleMask {
         let own = retest9_styleMask()
         return WindowStub.fullScreen.contains { $0 === self } ? own.union(.fullScreen) : own

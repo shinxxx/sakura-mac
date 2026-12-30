@@ -107,9 +107,12 @@ class FullRetest9TestCase: XCTestCase {
 
     // MARK: - 待つ
 
+    /// seconds 秒待つ。その前に頼んであった「あとでする」（DispatchQueue.main.async）が終わるまでは、遅い機械でも待つ
     func spin(_ seconds: TimeInterval) {
         let end = Date().addingTimeInterval(seconds)
-        while Date() < end { RunLoop.main.run(mode: .default, before: min(end, Date().addingTimeInterval(0.02))) }
+        var done = false
+        DispatchQueue.main.async { done = true }
+        while Date() < end || (!done && Date() < end.addingTimeInterval(5)) { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02)) }
     }
 
     /// 条件が成り立つまで（最大 timeout 秒）待つ

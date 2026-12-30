@@ -489,9 +489,11 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         let list = try XCTUnwrap(page.list("IDC_LIST_COLORS")), scroll = try XCTUnwrap(list.table.enclosingScrollView)
         func total() -> CGFloat { list.table.tableColumns.reduce(0) { $0 + $1.width + list.table.intercellSpacing.width } }
         XCTAssertLessThanOrEqual(total(), scroll.contentSize.width)
+        let wide = scroll.contentSize.width
         for style in [NSScroller.Style.legacy, .overlay, .legacy] {
             ScrollerStub.start(style)
             scroll.scrollerStyle = style
+            XCTAssertTrue(waitUntil(2) { (scroll.contentSize.width < wide) == (style == .legacy) }, "見える幅が変わる（macOS によっては少しあと）")
             spin(0.05)
             XCTAssertLessThanOrEqual(total(), scroll.contentSize.width, "右の端の色の見本が隠れない（\(style == .legacy ? "常に表示" : "スクロール中だけ")）")
             XCTAssertGreaterThan(total(), scroll.contentSize.width - 12, "幅をいっぱいに使う")
@@ -506,11 +508,11 @@ final class FullRetest9DialogTests: FullRetest9TestCase {
         editor.togglePrintPreview()
         spin(0.05)
         defer { if editor.printPreview != nil { editor.togglePrintPreview() } }
-        let preview = try XCTUnwrap(editor.printPreview), scroll = preview.scrollView
+        let preview = try XCTUnwrap(editor.printPreview), scroll = preview.scrollView, wide = scroll.contentSize.width
         for style in [NSScroller.Style.legacy, .overlay, .legacy] {
             ScrollerStub.start(style)
             scroll.scrollerStyle = style
-            scroll.tile()
+            XCTAssertTrue(waitUntil(2) { (scroll.contentSize.width < wide) == (style == .legacy) }, "見える幅が変わる（macOS によっては少しあと）")
             spin(0.05)
             XCTAssertLessThanOrEqual(preview.previewView.frame.width, scroll.contentSize.width + 0.5, "紙は入るのに、横のスクロールバーが出る")
         }

@@ -179,8 +179,11 @@ final class EditorWindow: NSWindow {
         ownedPanelsFollow()
     }
 
+    /// タブをまとめるのをやめて、隠れていた窓口を一度に出しているところ（TabGroup.settingsChanged）
+    static var isShowingHiddenTabs = false
+
     override var animationBehavior: NSWindow.AnimationBehavior {
-        get { TabGroup.isGrouping ? .none : super.animationBehavior }
+        get { TabGroup.isGrouping || Self.isShowingHiddenTabs ? .none : super.animationBehavior }
         set { super.animationBehavior = newValue }
     }
 

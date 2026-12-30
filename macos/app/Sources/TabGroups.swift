@@ -569,6 +569,9 @@ enum TabGroup {
             // 基準は最近使った窓口。いちばん手前の窓口だと、ほかのグループの「常に手前に表示」の窓口のことがあり、その後ろのどこに入るかは macOS 次第
             let windows = controllers(model.allByRecent).compactMap(\.window)
             let hidden = windows.filter { !$0.isVisible && !$0.isMiniaturized }, front = windows.first(where: \.isVisible)
+            // 動き（拡大・フェード）は付けない（B33 と同じ）。macOS 15 で一度、3 つのうち 1 つが画面に出ないままだった
+            EditorWindow.isShowingHiddenTabs = true
+            defer { EditorWindow.isShowingHiddenTabs = false }
             for window in hidden.reversed() {
                 window.stayOutOfFullScreenWhenShown()
                 if let front { window.order(.below, relativeTo: front.windowNumber) } else { window.orderFront(nil) }

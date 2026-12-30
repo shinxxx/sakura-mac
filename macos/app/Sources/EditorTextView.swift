@@ -5475,10 +5475,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     }
 
     /// 変換中の文字を今の形で確定する（保存の前）。再変換・「絵文字と記号」では、選んでいた文字が文書から外れているので、
-    /// そのまま保存するとファイルから消える
-    func commitMarkedText() {
+    /// そのまま保存するとファイルから消える。
+    /// endsInput：「絵文字と記号」の小さい一覧も閉じる。その一覧は、確定しただけでは残り、変換中ではなくなるので Esc でも消せなくなる
+    /// （Esc はキー割り当てのほうへ行く）。入力をいったん終わらせると、macOS が選んでいた文字を文書に戻して、一覧を閉じる
+    func commitMarkedText(endsInput: Bool = false) {
         guard hasMarkedText() else { return }
         if isearch.isActive { discardMarkedTextForISearch(); return }	// 検索の文字：文書には入れない
+        if endsInput, reconvertDeletion != nil, let context = inputContext, context === NSTextInputContext.current {
+            context.deactivate()
+            context.activate()
+            guard hasMarkedText() else { return }
+        }
         insertText(markedText.string, replacementRange: NSRange(location: NSNotFound, length: 0))
         inputContext?.discardMarkedText()
     }

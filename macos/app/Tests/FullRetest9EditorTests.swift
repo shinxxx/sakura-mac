@@ -333,6 +333,47 @@ final class FullRetest9EditorTests: FullRetest9TestCase {
         XCTAssertEqual(document.editor.text, "apple かなbanana cherry\nsecond\n")
     }
 
+    /// 「絵文字と記号」の小さい一覧（macOS）は、変換中の文字を確定しただけでは閉じず、変換中でなくなると Esc も届かない：保存の前に入力をいったん終わらせて閉じる
+    func testSavingClosesTheSmallEmojiList() throws {
+        let original = "apple banana cherry\nsecond\n"
+        defer { InputContextStub.stop() }
+        func save(_ document: SakuraDocument, _ view: EditorTextView) {
+            CommandTable.perform(30103, from: view)
+            XCTAssertTrue(waitUntil { !document.isDocumentEdited })
+        }
+        // 入力を終わらせると macOS が選んでいた文字を入れる。入れない場合（ほかの版の macOS）も、文字は 1 回だけ入る
+        for puts in ["banana", nil] as [String?] {
+            let name = puts == nil ? "macOS は入れない" : "macOS が入れる", url = try write("emoji.txt", original), (document, view) = try open(url)
+            view.setSelection(from: pos(0, 6), to: pos(0, 12))
+            view.setMarkedText("banana", selectedRange: NSRange(location: 0, length: 0), replacementRange: view.selectedRange())
+            try InputContextStub.start(view, puts: puts)
+            save(document, view)
+            XCTAssertEqual(InputContextStub.calls, ["終わる", "始める"], name)
+            XCTAssertFalse(view.hasMarkedText(), name)
+            XCTAssertEqual(document.editor.text, original, name)
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), original, name)
+            type(view, "x")
+            XCTAssertEqual(document.editor.text, "apple bananax cherry\nsecond\n", "\(name)：続けて打てる")
+            close(document)
+        }
+        // ふつうの変換中は、入力を終わらせない（入力メソッドの状態に触らない）
+        let (document, view) = try open("compose2.txt", original)
+        view.setCaret(pos(0, 6))
+        mark(view, "かな")
+        try InputContextStub.start(view, puts: nil)
+        save(document, view)
+        XCTAssertEqual(InputContextStub.calls, [], "ふつうの変換")
+        XCTAssertEqual(document.editor.text, "apple かなbanana cherry\nsecond\n")
+        // 入力しているのがほかの窓口なら、その入力を横取りしない
+        let (other, _) = try open("other.txt", "1\n"), typing = try XCTUnwrap(other.editorWindowController?.textView)
+        view.setSelection(from: pos(1, 0), to: pos(1, 6))
+        view.setMarkedText("second", selectedRange: NSRange(location: 0, length: 0), replacementRange: view.selectedRange())
+        try InputContextStub.start(typing, puts: nil)
+        save(document, view)
+        XCTAssertEqual(InputContextStub.calls, [], "ほかの窓口で入力している")
+        XCTAssertEqual(document.editor.text, "apple かなbanana cherry\nsecond\n")
+    }
+
     func testComposingThenMovingToAnotherPane() throws {
         let url = try write("panes.txt", lines(60)), (document, view) = try open(url)
         let controller = try XCTUnwrap(document.editorWindowController)
@@ -697,4 +738,33 @@ enum KeyWindowStub {
 
 private extension NSWindow {
     @objc dynamic func retest9_isKeyWindow() -> Bool { KeyWindowStub.window === self || retest9_isKeyWindow() }
+}
+
+/// 一つの編集画面で入力していると見せて、入力を終わらせた・始めた順を記録する。終わらせたときに macOS が入れる文字も決められる
+enum InputContextStub {
+    fileprivate(set) static weak var context: NSTextInputContext?
+    fileprivate(set) static weak var view: EditorTextView?
+    fileprivate static var text: String?
+    static var calls: [String] = []
+    private static var isOn = false
+    static func start(_ target: EditorTextView, puts: String?) throws {
+        (context, view, text, calls) = (try XCTUnwrap(target.inputContext), target, puts, [])
+        if !isOn { isOn = true; exchange() }
+    }
+    static func stop() { (context, view, text, calls) = (nil, nil, nil, []); if isOn { isOn = false; exchange() } }
+    private static func exchange() {
+        let type = NSTextInputContext.self
+        method_exchangeImplementations(class_getClassMethod(type, #selector(getter: NSTextInputContext.current))!, class_getClassMethod(type, #selector(NSTextInputContext.retest9_current))!)
+        method_exchangeImplementations(class_getInstanceMethod(type, #selector(NSTextInputContext.deactivate))!, class_getInstanceMethod(type, #selector(NSTextInputContext.retest9_deactivate))!)
+        method_exchangeImplementations(class_getInstanceMethod(type, #selector(NSTextInputContext.activate))!, class_getInstanceMethod(type, #selector(NSTextInputContext.retest9_activate))!)
+    }
+}
+
+private extension NSTextInputContext {
+    @objc dynamic class func retest9_current() -> NSTextInputContext? { InputContextStub.context ?? retest9_current() }
+    @objc dynamic func retest9_deactivate() {
+        InputContextStub.calls.append("終わる")
+        if self === InputContextStub.context, let text = InputContextStub.text { InputContextStub.view?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+    }
+    @objc dynamic func retest9_activate() { InputContextStub.calls.append("始める") }
 }

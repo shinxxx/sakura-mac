@@ -21,10 +21,10 @@ final class Retest9FixUITests: XCTestCase {
 
     // MARK: - 共通の操作
 
-    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))") {
+    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))", extra: [String] = []) {
         app = XCUIApplication()
         app.launchArguments = ["-SakuraUITesting", "YES", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", home,
-                               "-SakuraUITestingSettings", "KeyBind/KeyBind[018]#1=31340" + (settings.isEmpty ? "" : ";" + settings)]	// F8＝次のウィンドウ（⌃Tab は「Windows」方式だけ）
+                               "-SakuraUITestingSettings", "KeyBind/KeyBind[018]#1=31340" + (settings.isEmpty ? "" : ";" + settings)] + extra	// F8＝次のウィンドウ（⌃Tab は「Windows」方式だけ）
         app.launch()
         XCTAssertTrue(editor.waitForExistence(timeout: 15))
         XCTAssertTrue(waitFor { self.windows.count == 1 }, "\(windows)")
@@ -367,6 +367,46 @@ final class Retest9FixUITests: XCTestCase {
         check("フルスクリーンの中で常に手前に表示", types: "b")
         toggleFullScreen(false)
         XCTAssertTrue(waitFor { self.windows.map(\.box) == normal.map(\.box) }, "\(normal) → \(windows)")
+    }
+
+    // MARK: - C47：「絵文字と記号」の小さい一覧を出したまま保存する
+
+    /// macOS の「絵文字と記号」（別のプロセス）が編集画面の上に出している小さい一覧の数
+    private var smallEmojiLists: Int {
+        guard let editor = windows.first?.box else { return 0 }
+        let all = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []
+        return all.filter { info in
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.CharacterPaletteIM",
+                  let box = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }) else { return false }
+            return editor.intersects(box) && box.height < 100
+        }.count
+    }
+
+    /// 語を選んで「絵文字と記号」：macOS は語を「変換中の文字」にして（文書からは外れる）、合う絵文字の小さい一覧を出す。
+    /// そのまま ⌘S：語は本文に戻り、一覧は閉じて、そのあとの矢印・打った字は本文に効く。この小さい一覧を出さない macOS では飛ばす
+    func testSavingWithTheSmallEmojiList() throws {
+        let text = "apple banana cherry\nsecond line\n"
+        launch(extra: ["-SakuraUITestingOpenFile", "emoji.txt"])
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText(text)
+        app.typeKey("s", modifierFlags: .command)
+        app.typeKey(.upArrow, modifierFlags: .command)
+        for _ in 0 ..< 6 { app.typeKey(.rightArrow, modifierFlags: []) }
+        for _ in 0 ..< 6 { app.typeKey(.rightArrow, modifierFlags: .shift) }
+        XCTAssertEqual(texts, [text])
+        app.menuBars.menuBarItems["編集"].click()
+        app.menuBars.menuItems["絵文字と記号"].firstMatch.click()
+        guard waitFor(timeout: 5, { self.smallEmojiLists > 0 && self.texts == ["apple  cherry\nsecond line\n"] }) else {
+            app.typeKey(.escape, modifierFlags: [])
+            throw XCTSkip("この macOS は、選んだ語に合う絵文字の小さい一覧を出さない：\(texts)")
+        }
+        app.typeKey("s", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.smallEmojiLists == 0 }, "保存したら一覧は閉じる")
+        XCTAssertEqual(texts, [text], "語は本文に戻る")
+        XCTAssertFalse(app.windows.firstMatch.title.contains("更新"), "保存した後に変わっていない：\(app.windows.firstMatch.title)")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeText("x")
+        XCTAssertTrue(waitFor { self.texts == ["apple banana xcherry\nsecond line\n"] }, "続けて打てる：\(texts)")
     }
 
     // MARK: - C46：フルスクリーンのまま終わった後の、次の窓口の大きさ

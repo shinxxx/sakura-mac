@@ -483,13 +483,13 @@ final class PrintPreviewController: NSObject {
         setUpBar()
         NotificationCenter.default.addObserver(self, selector: #selector(settingsDidChange(_:)),
                                                name: Self.settingsDidChangeNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(scrollerStyleDidChange(_:)),
-                                               name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(visibleAreaDidChange(_:)),
+                                               name: NSView.frameDidChangeNotification, object: scrollView.contentView)
     }
 
     /// マウスをつなぐ・外すなどでスクロールバーの形が変わった：バーの分だけ見える所が変わる（第 9 次全面测试 D56）
-    @objc private func scrollerStyleDidChange(_ notification: Notification) {
-        DispatchQueue.main.async { [weak previewView] in previewView?.updateSize() }
+    @objc private func visibleAreaDidChange(_ notification: Notification) {
+        previewView.updateSize()
     }
 
     deinit {

@@ -196,7 +196,7 @@ final class TypeColorPage: CommonSettingsPageLogic {
         (from: idc("EDIT_BLOCKCOMMENT_FROM2"), to: idc("EDIT_BLOCKCOMMENT_TO2"), suffix: "2"),
     ]
 
-    private var scrollerStyleObserver: NSObjectProtocol? {
+    private var visibleWidthObserver: NSObjectProtocol? {
         didSet { if let oldValue { NotificationCenter.default.removeObserver(oldValue) } }
     }
 
@@ -206,7 +206,7 @@ final class TypeColorPage: CommonSettingsPageLogic {
     }
 
     deinit {
-        if let scrollerStyleObserver { NotificationCenter.default.removeObserver(scrollerStyleObserver) }
+        if let visibleWidthObserver { NotificationCenter.default.removeObserver(visibleWidthObserver) }
     }
 
     var ranges: [String: ClosedRange<Int>] {
@@ -362,9 +362,11 @@ final class TypeColorPage: CommonSettingsPageLogic {
         list.setColumns(["", "", "", ""], widths: [18, width - 18 - 22 - 22 - spacing - 2, 22, 22])
         list.table.rowHeight = 18
         list.setRows(items.map { [$0.name] })
-        // マウスをつなぐ・外すなどでスクロールバーの形が変わったら、見える幅に合わせ直す（第 9 次全面测试 D56）
-        scrollerStyleObserver = NotificationCenter.default.addObserver(forName: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil, queue: .main) { [weak list] _ in
-            DispatchQueue.main.async { if let list, let width = list.table.enclosingScrollView?.contentSize.width { list.table.tableColumns[1].width = width - 18 - 22 - 22 - spacing - 2 } }
+        // マウスをつなぐ・外すなどでスクロールバーの形が変わったら、見える幅に合わせ直す（第 9 次全面测试 D56）。
+        // 形が変わった知らせのすぐ後は、見える幅がまだ前のままのことがある（macOS 26）：見える所の大きさが本当に変わったときに
+        guard let clip = list.table.enclosingScrollView?.contentView else { return }
+        visibleWidthObserver = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: clip, queue: nil) { [weak list, weak clip] _ in
+            if let list, let clip { list.table.tableColumns[1].width = clip.frame.width - 18 - 22 - 22 - spacing - 2 }
         }
     }
 
