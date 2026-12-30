@@ -5,6 +5,15 @@ import os
 import sys
 from PIL import Image, ImageChops
 
+
+def load(path):
+    """透明な地は白で塗る（そのまま RGB にすると黒い地になって、黒い字の違いを見落とす）"""
+    image = Image.open(path).convert('RGBA')
+    white = Image.new('RGBA', image.size, 'white')
+    white.alpha_composite(image)
+    return white.convert('RGB')
+
+
 before, after, out = sys.argv[1:4]
 os.makedirs(out, exist_ok=True)
 x, y = ({n for n in os.listdir(d) if n.endswith('.png')} for d in (before, after))
@@ -13,7 +22,7 @@ if len(sys.argv) == 4:
     print('絵', len(x), len(y), '片方だけ', sorted(x ^ y)[:10])
 found = 0
 for name in names:
-    p, q = (Image.open(os.path.join(d, name)).convert('RGB') for d in (before, after))
+    p, q = (load(os.path.join(d, name)) for d in (before, after))
     w, h = max(p.width, q.width), max(p.height, q.height)
     A, B = Image.new('RGB', (w, h), 'magenta'), Image.new('RGB', (w, h), 'magenta')
     A.paste(p)
