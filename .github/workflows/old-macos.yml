@@ -111,8 +111,9 @@ jobs:
         run: |
           set -o pipefail
           only=(); for name in $TESTS; do only+=("-only-testing:$name"); done
+          if [ "$TIMES" -gt 1 ]; then only+=(-test-iterations "$TIMES"); fi
           xcodebuild -project SakuraMac.xcodeproj -scheme SakuraMac -configuration Debug -derivedDataPath build -resultBundlePath build/result.xcresult \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "${only[@]}" -test-iterations "$TIMES" test | tee build-some.log | grep -E "error:|failed|passed|Executed|\*\* |skipped" || true
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= "${only[@]}" test | tee build-some.log | grep -E "error:|failed|passed|Executed|\*\* |skipped" || true
           grep -q "\*\* TEST SUCCEEDED" build-some.log
 
       - name: Unit tests
