@@ -530,7 +530,7 @@ private:
 		static_cast<MissingCharacters*>(observer)->m_fontsChanged = true;
 	}
 
-	static constexpr std::size_t kKindsBeforeTable = 8;	//!< 表を作り始めるまでに見つける種類の数
+	static constexpr std::size_t kKindsBeforeTable = 4;	//!< 表を作り始めるまでに見つける種類の数（1 種類 11〜25 ms。表は約 0.3 秒）
 	std::mutex m_mutex;
 	std::unordered_set<UTF32Char> m_found;		//!< Core Text が LastResort で組んだ字（表ができるまで）
 	std::atomic<bool> m_hasFound{ false };
@@ -552,19 +552,24 @@ MissingCharacters& Missing()
 
 /*!
 	どのフォントにもないことがある字か：漢字・ハングルなど、BMP の U+3400 以降と補助平面の字。
-	見えない字・結合する字（枠ではなく幅 0 になる）と、異体字セレクタなど（U+FA00〜FFFF、U+E0000〜E0FFF）は除く。
-	BMP の私用領域（U+E000〜F8FF）も除く：Core Text は入っているフォントを探さないので、覚えなくても速い（1 種類 0.01 ms。ほかの字は 11 ms）。
-	違う文字コードで開いたファイル（UTF-8 の日本語を UTF-16 で読むなど）にはこの字が多く、数えると要らない表を作り、その間は画面を描くのも遅くなった
+	見えない字・結合する字（枠ではなく幅 0 になる）と、異体字セレクタなど（U+FA00〜FFFF、U+E0000〜E0FFF）は除く
 */
 bool MayBeMissing(UTF32Char c)
 {
-	if (c < 0x3400 || (0xD800 <= c && c <= 0xF8FF) || (0xFA00 <= c && c <= 0xFFFF) || (0xE0000 <= c && c <= 0xE0FFF)) return false;
+	if (c < 0x3400 || (0xD800 <= c && c <= 0xDFFF) || (0xFA00 <= c && c <= 0xFFFF) || (0xE0000 <= c && c <= 0xE0FFF)) return false;
 	// 割り当てのない範囲。macOS 26 までの CFCharacterSet は、第 14 面では下の 1 バイトしか見ないで、タグ（U+E0001、U+E0020〜E007F）と同じ形の字も制御文字だと答える
 	if (0xE1000 <= c && c <= 0xEFFFF) return true;
 	static const CFCharacterSetRef nonBase = CFCharacterSetGetPredefined(kCFCharacterSetNonBase);
 	static const CFCharacterSetRef control = CFCharacterSetGetPredefined(kCFCharacterSetControl);
 	return !CFCharacterSetIsLongCharacterMember(nonBase, c) && !CFCharacterSetIsLongCharacterMember(control, c);
 }
+
+/*!
+	BMP の私用領域。Core Text は入っているフォントを探さないで LastResort にするので（1 種類 0.01〜1 ms。ほかの字は 11〜25 ms）、覚えない。
+	違う文字コードで開いたファイル（UTF-8 の日本語を UTF-16 で読むなど）にはこの字が多く、数えると要らない表を作り、その間は画面を描くのも遅くなった。
+	ほかの字のために表ができていれば、表で答える：バイナリファイルには何千種類もあって、任せると 1 秒長くかかった
+*/
+bool IsPrivateUse(UTF32Char c) { return 0xE000 <= c && c <= 0xF8FF; }
 
 bool IsLastResort(CTFontRef font)
 {
@@ -600,7 +605,7 @@ bool LearnMissingCharacters(CTLineRef line, CFAttributedStringRef attributed)
 				c = CFStringGetLongCharacterForSurrogatePair(c, CFStringGetCharacterAtIndex(string, next));
 				++next;
 			}
-			if (!MayBeMissing(c) || Missing().Contains(c)) continue;
+			if (IsPrivateUse(c) || !MayBeMissing(c) || Missing().Contains(c)) continue;
 			if (CFStringGetLength(string) != next - k) {
 				CFStringRef character = CFStringCreateWithSubstring(nullptr, string, CFRangeMake(k, next - k));
 				const void* key = kCTFontAttributeName;

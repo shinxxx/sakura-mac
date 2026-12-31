@@ -902,7 +902,7 @@ NS_SWIFT_NAME(EditorCore)
 
 // 1.0.2（卡死测试）：どのフォントにもない字。Core Text は LastResort の枠で描くが、入っているフォントを全部調べるので 1 種類に 5〜20 ms かかる。
 // 一度そうなった字は覚えておき、種類が増えたら全部のフォントの字の表を作って、App は先に LastResort を指して組む。
-// BMP の私用領域の字（U+E000〜F8FF）は、調べないですぐ LastResort になるので、入れない
+// BMP の私用領域の字（U+E000〜F8FF）は、調べないですぐ LastResort になるので、覚えない（表があれば、表で答える）
 
 //! そういう字が 1 つでもあったか（安い）。NO の間は isMissingCharacter: もいつも NO
 @property (class, readonly) BOOL hasFoundMissingCharacters;
