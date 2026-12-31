@@ -500,6 +500,8 @@ NS_SWIFT_NAME(EditorRecentFile)
 @property (readonly) ECEncoding encoding;				//!< 上次的编码
 @property (readonly) ECPosition caret;					//!< 上次的光标位置
 @property (readonly) NSInteger viewTopLine;			//!< 上次表示域的第一行
+@property (readonly) NSInteger typeId;				//!< 上次的文書タイプ（原版 m_nTypeId）
+@property (readonly, copy) NSString *bookmarks;		//!< 上次的ブックマーク（原版 m_szMarkLines）
 @property (readonly) BOOL favorite;					//!< お気に入り
 @property (readonly, copy) NSString *menuLabel;		//!< 菜单的文字（原版 GetMenuFullLabel_MRU："&1 路径  [UTF-8]"）
 - (instancetype)init NS_UNAVAILABLE;
@@ -861,6 +863,10 @@ NS_SWIFT_NAME(EditorCore)
 @property (class, readonly, copy) NSArray<ECRecentFolder *> *recentFolders;
 //! 历史里这个文件的记录（菜单里不显示的也算）
 + (nullable ECRecentFile *)recentFileForPath:(NSString *)path NS_SWIFT_NAME(recentFile(path:));
+//! 登记到历史的最前面：被挤出去的记录放回去（1.0.2）
++ (void)addRecentFileAtPath:(NSString *)path encoding:(ECEncoding)encoding typeId:(NSInteger)typeId caret:(ECPosition)caret
+	viewTopLine:(NSInteger)viewTopLine bookmarks:(NSString *)bookmarks
+	NS_SWIFT_NAME(addRecentFile(path:encoding:typeId:caret:viewTopLine:bookmarks:));
 //! 从历史里删除这个文件
 + (void)removeRecentFileAtPath:(NSString *)path NS_SWIFT_NAME(removeRecentFile(path:));
 //! 删除全部「最近使ったファイル」（共通設定 > 全般「履歴をクリア」，第 39 步）

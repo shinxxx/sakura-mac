@@ -117,9 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // 設定をインポートした・初期設定に戻したあと（再起動の前）は履歴も書かない
             if !EditorCore.isSettingsImportPending {
                 FavoriteDialog.current?.getData()	// 第 8 次全面测试（C2）：「履歴の管理」を開いたまま終了しても、チェックを書く
-                for case let document as SakuraDocument in NSDocumentController.shared.documents {
-                    document.addToRecent()
-                }
+                OpenFileRecords.save()
                 BookmarkStore.shared.pruneToRecentFiles()
             }
             // 设定只写出，不收拾：macOS 在这之后才关窗口，停靠的アウトライン收起来时正文重新排版、读设定（第 8 次全面重测 A1）

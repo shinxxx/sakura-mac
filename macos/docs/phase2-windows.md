@@ -42,7 +42,7 @@
 - 仍然按顺序一个一个拿到最前面的情况：设了「オープン後自動実行マクロ」（要在那个文件里运行）；会变成 macOS 的标签（系统设置「打开文稿时首选标签页」是「始终」，或者不合并标签、正在看全屏的窗口）。
 - 从 Finder、Dock 一次打开很多文件是 macOS 打开的，不经过这里。
 
-启动时恢复藏着的标签（`HiddenTabs`）也一样：一个一个地读，窗口和画面等切过去才做。沙盒里要有书签才读得了，所以开着的文件的书签都留着（[phase2-sandbox-files.md](phase2-sandbox-files.md)）。
+启动时恢复藏着的标签（`HiddenTabs`）也一样：一个一个地读，窗口和画面等切过去才做。沙盒里要有书签才读得了，所以开着的文件的书签都留着；超过 36 个时，光标的位置等也另外存着（[phase2-sandbox-files.md](phase2-sandbox-files.md)）。
 
 测试：App `SequentialOpenerTests.swift`・`HiddenTabsTests.swift`，界面测试 `Retest9FixUITests`（打开的途中打字、全屏、隐藏、换到别的 App・桌面，在沙盒里开着 40 个标签退出再启动）。
 

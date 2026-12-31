@@ -266,6 +266,7 @@ final class Retest9FixUITests: XCTestCase {
     }
 
     /// 沙盒では、前に開いたファイルは書签がないと読めない。隠れているタブが「最近使ったファイル」（多くて 36 個）より多いと、その分は戻らなかった。
+    /// カーソルの位置も戻る（前は、入りきらない分だけでなく、ほとんどのタブで先頭の行に戻った）。
     /// Finder からいくつも一度に開いたファイル。沙盒の App は `SAKURA_SANDBOX_APP`（ふつうのテストの App は、書签がなくても読める）
     func testReopeningManyHiddenTabsInTheSandbox() throws {
         guard let path = ProcessInfo.processInfo.environment["SAKURA_SANDBOX_APP"] else { throw XCTSkip("只在 macos/tools/run-tests.sh 里运行") }
@@ -275,15 +276,24 @@ final class Retest9FixUITests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for name in names { try "\(name)\n".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8) }
         func opened() -> Set<String> { Set(states.map(\.title)).subtracting(["(無題)1"]) }
+        let settings = Self.tabs + ";KeyBind/KeyBind[019]#1=31341"	// F9＝前のウィンドウ
+        func seen() -> String { "\(tabs.first { $0.hasPrefix("[") } ?? "") \((app.staticTexts["statusBar.rowCol"].firstMatch.value as? String ?? "").replacingOccurrences(of: " ", with: ""))" }
 
         forgetWindows(at: sandboxed)
-        launch(Self.tabs, home: home, restoring: true, at: sandboxed)
+        launch(settings, home: home, restoring: true, at: sandboxed)
         NSWorkspace.shared.open(names.map { folder.appendingPathComponent($0) }, withApplicationAt: sandboxed, configuration: NSWorkspace.OpenConfiguration())
-        XCTAssertTrue(waitFor(timeout: 30) { opened() == Set(names) }, "開いた：\(opened())")
+        XCTAssertTrue(waitFor(timeout: 30) { opened() == Set(names) && seen().hasPrefix("[h40.txt]") }, "開いた：\(opened()) \(seen())")
+        for _ in 0 ..< 2 { nextTab() }	// 最初のタブ（(無題)）、その次の h1：いちばん古くて、履歴に入りきらない
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertTrue(waitFor { seen().hasPrefix("[h1.txt] 2行") }, seen())
+        nextTab()
         quitWithoutKeys()
-        launch(Self.tabs, home: home, restoring: true, at: sandboxed)
+        launch(settings, home: home, restoring: true, at: sandboxed)
         XCTAssertTrue(waitFor(timeout: 30) { opened() == Set(names) }, "開き直した。戻らない：\(Set(names).subtracting(opened()).sorted())")
         XCTAssertEqual(windows.count, 1, "\(windows)")
+        XCTAssertTrue(seen().hasPrefix("[h2.txt]"), seen())
+        app.typeKey(.F9, modifierFlags: [])
+        XCTAssertTrue(waitFor { seen() == "[h1.txt] 2行1桁" }, "カーソルの位置も：\(seen())")
     }
 
     /// 手前の窓口のタブ（左から。[ ] は見ているタブ）

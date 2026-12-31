@@ -586,6 +586,8 @@ RecentFile ToRecentFile(const EditInfo& fi)
 	r.encoding = fi.m_nCharCode;
 	r.caret = Position{ std::max(0, static_cast<int>(fi.m_ptCursor.y)), std::max(0, static_cast<int>(fi.m_ptCursor.x)) };
 	r.viewTopLine = std::max(0, static_cast<int>(fi.m_nViewTopLine));
+	r.typeId = fi.m_nTypeId;
+	r.marks = Text(fi.m_szMarkLines);
 	return r;
 }
 
@@ -637,6 +639,20 @@ std::optional<RecentFile> FindRecentFile(const Text& path)
 	EditInfo fi;
 	if (!CMRUFile().GetEditInfo(path.c_str(), &fi)) return std::nullopt;
 	return ToRecentFile(fi);
+}
+
+void AddRecentFile(const RecentFile& file)
+{
+	if (!IsStarted() || file.path.empty() || file.path.size() >= _MAX_PATH) return;
+	EditInfo fi;
+	fi.m_szPath = file.path.c_str();
+	fi.m_nViewTopLine = CLayoutInt(file.viewTopLine);
+	fi.m_nViewLeftCol = CLayoutInt(0);
+	fi.m_ptCursor.Set(CLogicInt(file.caret.column), CLogicInt(file.caret.line));
+	fi.m_nCharCode = static_cast<ECodeType>(file.encoding);
+	fi.m_nTypeId = file.typeId;
+	fi.m_szMarkLines = file.marks.substr(0, MAX_MARKLINES_LEN).c_str();
+	CMRUFile().Add(&fi);
 }
 
 void RemoveRecentFile(const Text& path)
@@ -1661,18 +1677,14 @@ void Document::AddToRecent(const Position& caret, std::int32_t viewTopLine)
 void Document::AddToRecentWithMarks(const Position& caret, std::int32_t viewTopLine, const Text& marks)
 {
 	const auto& d = *m_impl;
-	if (d.info.path.empty() || d.info.path.size() >= _MAX_PATH) return;
-	EditInfo fi;
-	fi.m_szPath = d.info.path.c_str();
-	fi.m_nViewTopLine = CLayoutInt(viewTopLine);
-	fi.m_nViewLeftCol = CLayoutInt(0);
-	fi.m_ptCursor.Set(CLogicInt(caret.column), CLogicInt(caret.line));
-	fi.m_bIsModified = d.modified;
-	fi.m_nCharCode = static_cast<ECodeType>(d.info.encoding);
-	fi.m_bBom = d.info.bom;
-	fi.m_nTypeId = d.typeConfig.m_id;
-	fi.m_szMarkLines = marks.substr(0, MAX_MARKLINES_LEN).c_str();
-	CMRUFile().Add(&fi);
+	RecentFile file;
+	file.path = d.info.path;
+	file.encoding = d.info.encoding;
+	file.caret = caret;
+	file.viewTopLine = viewTopLine;
+	file.typeId = d.typeConfig.m_id;
+	file.marks = marks;
+	AddRecentFile(file);
 }
 
 void Document::FileMoved(const Text& path, const Position& caret, std::int32_t viewTopLine, bool updateHistory)

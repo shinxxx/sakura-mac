@@ -280,6 +280,50 @@ TEST_F(MacRecentTest, UpdatesWhenHistoryIsFull)
 	EXPECT_EQ(120, RecentFiles()[0].caret.line);
 }
 
+//! 1.0.2：被挤出历史的记录可以原样放回去（开着的文件比历史能记的多时，App 另外记着，恢复窗口时放回去）
+TEST_F(MacRecentTest, AddRecentFilePutsBackWhatWasPushedOut)
+{
+	ClearRecentFiles();
+	std::string lines = "\x82\xA0\r\n";
+	for (int i = 0; i < 50; ++i) lines += "xyz\r\n";
+	const auto a = File("a.txt", lines);
+	const auto type = TypeIndexOfExtension(u"cpp");
+	ASSERT_LT(0, type);
+	{
+		auto doc = Open(a, WithEncoding(encoding::Latin1));
+		ASSERT_TRUE(doc->ChangeTypeTemporarily(type));
+		doc->SetBookmark(7, true);
+		doc->AddToRecent(Position{ 30, 2 }, 25);
+	}
+	const auto before = FindRecentFile(ToText(a));
+	ASSERT_TRUE(before.has_value());
+	for (int i = 0; i < 36; ++i) {
+		RecentFile other;
+		other.path = ToText(m_dir / ("other" + std::to_string(i) + ".txt"));
+		AddRecentFile(other);
+	}
+	ASSERT_FALSE(FindRecentFile(ToText(a)).has_value());
+
+	AddRecentFile(*before);
+	EXPECT_EQ(ToText(a), RecentFiles()[0].path);
+	const auto doc = Open(a);
+	EXPECT_EQ(encoding::Latin1, doc->GetFileInfo().encoding);
+	EXPECT_EQ(type, doc->GetFileInfo().typeIndex);
+	ASSERT_TRUE(doc->GetRestoredView().has_value());
+	EXPECT_EQ((Position{ 30, 2 }), doc->GetRestoredView()->caret);
+	EXPECT_EQ(25, doc->GetRestoredView()->viewTopLine);
+	EXPECT_EQ(7, doc->FindBookmark(0, true, false));
+
+	// パスのないもの・長すぎるものは入れない
+	const auto count = RecentFiles().size();
+	AddRecentFile(RecentFile{});
+	RecentFile tooLong;
+	tooLong.path = Text(5000, u'x');
+	AddRecentFile(tooLong);
+	EXPECT_EQ(count, RecentFiles().size());
+	EXPECT_EQ(ToText(a), RecentFiles()[0].path);
+}
+
 //! 共通設定 > 全般「履歴をクリア」（第 39 步，原版 CMRUFile::ClearAll、CMRUFolder::ClearAll）
 TEST_F(MacRecentTest, ClearRemovesAllFilesOrFolders)
 {

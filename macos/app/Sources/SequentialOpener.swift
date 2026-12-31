@@ -299,7 +299,7 @@ final class SequentialOpener {
         // 先に出したファイルを、最後に開いたことに（文書の一覧・「最近使ったファイル」）
         if shown.count < tabs.count {
             for file in shown.sorted(by: { $0.index < $1.index }) {
-                guard let tab = file.tab, TabGroup.group(of: tab) != nil, let document = tab.document as? SakuraDocument else { continue }
+                guard let document = file.tab?.document as? SakuraDocument else { continue }	// 閉じた窓口には文書がない
                 (NSDocumentController.shared as? SakuraDocumentController)?.moveToLast(document)
                 document.addToRecent()
             }

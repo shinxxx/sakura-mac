@@ -967,6 +967,8 @@ std::int32_t MeasureWithCoreText(const char16_t* faceName, std::int32_t size, co
 		_encoding = r.encoding;
 		_caret = FromCore(r.caret);
 		_viewTopLine = r.viewTopLine;
+		_typeId = r.typeId;
+		_bookmarks = ToNSString(r.marks);
 		_favorite = r.favorite ? YES : NO;
 		_menuLabel = ToNSString(r.menuLabel);
 	}
@@ -1475,6 +1477,21 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 {
 	const auto r = core::FindRecentFile(ToText(path));
 	return r ? [[ECRecentFile alloc] initWithRecent:*r] : nil;
+}
+
++ (void)addRecentFileAtPath:(NSString *)path encoding:(ECEncoding)encoding typeId:(NSInteger)typeId caret:(ECPosition)caret
+	viewTopLine:(NSInteger)viewTopLine bookmarks:(NSString *)bookmarks
+{
+	if (!FitsInt32(encoding) || !FitsInt32(typeId) || !FitsInt32(viewTopLine)) return;
+	core::RecentFile file;
+	file.path = ToText(path);
+	file.encoding = static_cast<core::Encoding>(encoding);
+	file.typeId = static_cast<std::int32_t>(typeId);
+	file.caret = ToCore(caret);
+	file.viewTopLine = static_cast<std::int32_t>(viewTopLine);
+	file.marks = ToText(bookmarks);
+	core::AddRecentFile(file);
+	SettingsChanged();
 }
 
 + (void)removeRecentFileAtPath:(NSString *)path

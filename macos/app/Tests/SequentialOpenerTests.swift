@@ -211,10 +211,11 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         useTabs()
         _ = try openTabs(["current"])
         let names = (1 ... 6).map { "f\($0)" }, urls = try files(names)
-        var opened: [String] = []
+        var opened: [String] = [], closed: [EditorWindowController] = []
         SequentialOpener.openOne = { [savedOne] url, display, completion in
             opened.append(url.deletingPathExtension().lastPathComponent + (display ? "*" : ""))
             if opened.count == 4 {	// f6・f1・f2 が開いた後
+                closed = EditorWindowController.allControllers	// 閉じた窓口が、まだなくなっていない
                 for controller in EditorWindowController.allControllers { self.close(controller.document as! SakuraDocument) }
                 XCTAssertFalse(LastWindowCheck.shouldTerminate(), "開いている途中")
             }
@@ -224,7 +225,9 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(opened, ["f6*", "f1", "f2", "f3", "f5*", "f4"], "*：前に出す")
         XCTAssertEqual(order, ["f3", "f4", "f5"])
         XCTAssertEqual(all, order)
+        XCTAssertEqual(NSDocumentController.shared.documents.compactMap { $0.fileURL?.lastPathComponent }, ["f3.txt", "f4.txt", "f5.txt"], "閉じた文書は戻さない")
         XCTAssertEqual(shown, ["f5"])
+        XCTAssertEqual(closed.count, 4)
     }
 
     /// names のうち、at を開き始めるところ（まだ読んでいない）で body
@@ -419,6 +422,29 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         }
     }
 
+    /// 次のファイルを頼む前に閉じ始めた：答えるまでは頼みもしない（大きいファイルなら、保存の確認の上に進み具合の窓口が出る）
+    func testNothingIsReadWhileAsking() throws {
+        useTabs()
+        _ = try openTabs(["current"])
+        let names = (1 ... 5).map { "nn\($0)" }, urls = try files(names), record = HiddenTabs.record
+        restore { HiddenTabs.record = record }
+        var end: ((Bool) -> Void)?, done = false
+        HiddenTabs.record = {	// nn2 を足したところ
+            if end == nil, self.controller("nn2")?.document != nil { end = SequentialOpener.willClose(nil, from: nil) }
+        }
+        requested = []
+        whileOpening("") {}
+        SequentialOpener.open(urls) { done = true }
+        XCTAssertTrue(waitUntil(10) { end != nil })
+        spin(0.8)
+        XCTAssertEqual(requested, ["nn5*", "nn1", "nn2"])
+        end?(false)
+        XCTAssertTrue(waitUntil(10) { done })
+        spin(0.15)
+        adopt()
+        XCTAssertEqual(order, ["current"] + names)
+    }
+
     /// まとめて閉じる途中の保存の確認：答えるまで休む。「キャンセル」なら、まだ開いていなかったファイルも続けて開く。
     /// 閉じたのなら、もう開かない：「開く」で選んだ文字コード・「読み取り専用」も残さない（次に Finder から開いたときに使われる）
     func testCancellingToCloseManyMidway() throws {
@@ -571,8 +597,11 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(shown.sorted(), ["aa2", "aa6"], "それぞれのグループに一つ")
         // 元のグループがなくなった：手前のファイルと一緒に
         for name in order { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        keys = []
         whileOpening("aa1") { TabGroup.separate(self.controller("aa5")!) }
         XCTAssertTrue(open(Array(urls.prefix(5))))
+        XCTAssertEqual(Set(keys), ["aa5"], "入力先は替えない")
+        XCTAssertEqual(shown, ["aa5"])
         XCTAssertEqual(TabGroup.controllers(TabGroup.model.tabs(inGroupOf: ObjectIdentifier(try XCTUnwrap(controller("aa5"))))).map(title), ["aa1", "aa2", "aa3", "aa4", "aa5"])
     }
 

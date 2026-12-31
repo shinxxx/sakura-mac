@@ -21,6 +21,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
         let archiver = NSKeyedArchiver(requiringSecureCoding: true)
         HiddenTabs.encode(with: archiver)
         archiver.finishEncoding()
+        OpenFileRecords.save()
         for document in documents where shown == nil || document !== shown?.document { close(document) }
         XCTAssertEqual(order(), shown.map { [title($0)] } ?? [])
         try prepare()
@@ -114,6 +115,78 @@ final class HiddenTabsTests: FullRetest9TestCase {
             XCTAssertTrue(window.isVisible)
             XCTAssertGreaterThan(window.windowNumber, 0)
             XCTAssertTrue(waitUntil(5) { window.holdsImages }, window.title)
+        }
+    }
+
+    /// 「最近使ったファイル」（36 個）を、消えない「お気に入り」で埋めて、空きを room 個だけにする：それより多く開いていると入りきらない
+    private func fillHistory(room: Int) {
+        set(["nMRUArrNum_MAX": "36"])	// 「お気に入り」は、メニューに出す数（既定 15）まで
+        restore { EditorCore.clearRecentFiles() }
+        EditorCore.clearRecentFiles()
+        let history = HistoryList(kind: .file)
+        for number in 0 ..< history.arrayCount - room {
+            EditorCore.addRecentFile(path: "/fill/\(number)", encoding: 4, typeId: -1, caret: pos(0, 0), viewTopLine: 0, bookmarks: "")
+            XCTAssertTrue(history.setFavorite(true, at: 0))
+        }
+    }
+    /// 別に残したファイル（なければ nil）
+    private var savedRecords: [String]? {
+        guard let data = try? Data(contentsOf: OpenFileRecords.fileURL) else { return nil }
+        return (try? PropertyListSerialization.propertyList(from: data, format: nil) as? [[String: Any]])?.map { (($0["path"] as? String ?? "") as NSString).lastPathComponent }
+    }
+
+    /// 「最近使ったファイル」に入りきらないほど開いていても、カーソルの位置・文字コード・タイプ・ブックマークが戻る：
+    /// 前は、一つ戻すたびに、次に戻すファイルが履歴から押し出されて、ほとんどのタブが先頭の行に戻り、選んだ文字コードも忘れた
+    func testPlacesAreKeptWhenTheHistoryIsFull() throws {
+        useTabs()
+        fillHistory(room: 2)
+        let names = (1 ... 6).map { "p\($0).txt" }, type = EditorCore.typeIndex(ofExtension: "cpp")
+        for (index, name) in names.enumerated() {
+            let url = try write(name, "")
+            try (Data([0x82, 0xA0, 0x0A]) + Data(lines(300).utf8)).write(to: url)	// 自動では SJIS の「あ」
+            SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = 1252
+            let (document, view) = try open(url)
+            XCTAssertTrue(document.editor.changeTypeTemporarily(type))
+            document.editor.setBookmark(true, line: index + 5)
+            view.setCaret(pos(100 + index, 3))
+            view.scrollRow(toTop: 90 + index)
+        }
+        let front = try XCTUnwrap(document("p6.txt")?.editorWindowController), tops = try names.map { try XCTUnwrap(document($0)?.editorWindowController).textView.topVisibleRow }
+        XCTAssertGreaterThan(tops[0], 80)
+        XCTAssertTrue(try restart(showing: front, expecting: 6, meanwhile: {
+            XCTAssertNil(savedRecords, "読んだら消す")
+            OpenFileRecords.save()	// 一つも戻さないうちに、また終わる
+            XCTAssertEqual(savedRecords?.sorted(), names)
+        }), "\(order())")
+        for (index, name) in names.enumerated() {
+            let document = try XCTUnwrap(document(name)), view = try XCTUnwrap(document.editorWindowController?.textView)
+            XCTAssertEqual(document.editor.encoding, 1252, name)
+            XCTAssertEqual(document.editor.typeIndex, type, name)
+            XCTAssertTrue(document.editor.isBookmarked(index + 5), name)
+            XCTAssertTrue(same(view.caret, pos(100 + index, 3)), "\(name) \(view.caret)")
+            XCTAssertEqual(view.topVisibleRow, tops[index], name)
+        }
+        XCTAssertNil(savedRecords)
+        // 入りきるときは残さない（前のものも消す）
+        OpenFileRecords.save()
+        XCTAssertNotNil(savedRecords)
+        EditorCore.clearRecentFiles()
+        OpenFileRecords.save()
+        XCTAssertNil(savedRecords)
+    }
+
+    /// 窓口を別々に開いているとき（macOS が全部戻す）も同じ
+    func testPlacesOfWindowsAreKeptWhenTheHistoryIsFull() throws {
+        useTabs(grouping: false)
+        fillHistory(room: 2)
+        let names = (1 ... 4).map { "q\($0).txt" }
+        for (index, name) in names.enumerated() { try open(name, lines(50)).1.setCaret(pos(20 + index, 3)) }
+        OpenFileRecords.save()
+        for document in documents { close(document) }
+        names.forEach { reopen($0) }
+        for (index, name) in names.enumerated() {
+            let caret = try XCTUnwrap(document(name)?.editorWindowController).textView.caret
+            XCTAssertTrue(same(caret, pos(20 + index, 3)), "\(name) \(caret)")
         }
     }
 

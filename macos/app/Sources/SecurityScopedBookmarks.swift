@@ -130,6 +130,69 @@ final class BookmarkStore {
     }
 }
 
+/// 終了したときに開いていたファイルの文字コード・カーソルの位置など（1.0.2）。ふつうは「最近使ったファイル」から戻る。
+///
+/// 履歴は 36 個までなので、もっと多く開いていると入りきらない。しかも、入っていなかったファイルを戻すと、次に戻すファイルが
+/// 履歴から押し出され、それを戻すとまた次が……で、ほとんどのタブが先頭の行に戻り、選んだ文字コードも忘れていた。
+/// 入りきらないときは sakura.ini の隣の open-files.plist にも残して、開き直す直前に履歴へ戻す
+enum OpenFileRecords {
+    private struct Record: Codable {
+        let path: String, encoding: Int, typeId: Int, line: Int, column: Int, topLine: Int, bookmarks: String
+
+        /// 今の履歴にあるもの
+        init?(_ path: String) {
+            guard let file = EditorCore.recentFile(path: path) else { return nil }
+            self.path = path
+            (encoding, typeId, topLine, bookmarks) = (file.encoding, file.typeId, file.viewTopLine, file.bookmarks)
+            (line, column) = (file.caret.line, file.caret.column)
+        }
+
+        func addToRecent() {
+            EditorCore.addRecentFile(path: path, encoding: encoding, typeId: typeId, caret: EditorPosition(line: line, column: column),
+                                     viewTopLine: topLine, bookmarks: bookmarks)
+        }
+    }
+
+    static let fileURL = BookmarkStore.shared.fileURL.deletingLastPathComponent().appendingPathComponent("open-files.plist")
+    /// これから開き直すファイル
+    private static var records: [String: Record] = [:]
+
+    /// 終了するとき：開いているファイルを「最近使ったファイル」に登録する（原版は窓口を閉じるとき。第 31 步）
+    static func save() {
+        var files = HiddenTabs.waiting.compactMap { records[$0] }	// 戻している途中で終わる
+        for case let document as SakuraDocument in NSDocumentController.shared.documents {
+            document.addToRecent()
+            if let file = document.fileURL.flatMap({ Record($0.path) }) { files.append(file) }
+        }
+        if files.contains(where: { EditorCore.recentFile(path: $0.path) == nil }), let data = try? PropertyListEncoder().encode(files) {
+            try? data.write(to: fileURL, options: .atomic)
+        } else {
+            remove()
+        }
+    }
+
+    static func remove() { try? FileManager.default.removeItem(at: fileURL) }
+
+    /// 読んだら消す：次に終了するまでに落ちたとき、古いものを使わない
+    private static func load() {
+        guard let data = try? Data(contentsOf: fileURL) else { return }
+        remove()
+        for file in (try? PropertyListDecoder().decode([Record].self, from: data)) ?? [] { records[file.path] = file }
+    }
+
+    /// これから順に開き直すファイル：開き直す前に履歴から押し出されても忘れない
+    static func keep(_ paths: [String]) {
+        load()
+        for file in paths.compactMap(Record.init) { records[file.path] = file }
+    }
+
+    /// 開き直す直前に
+    static func putBack(_ path: String) {
+        load()
+        records[path]?.addToRecent()
+    }
+}
+
 /// 文件夹的访问权限（第 43 步：Grep 的検索場所、ファイルツリー）。
 ///
 /// 沙盒里的 App 只能读用户在对话框里选的文件夹。Grep 的検索場所 由用户用「...」选，

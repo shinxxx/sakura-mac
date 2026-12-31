@@ -899,6 +899,7 @@ enum HiddenTabs {
         onLeft = Set(paths.prefix(max(0, coder.decodeInteger(forKey: beforeKey))))
         let frontPath = coder.decodeObject(of: NSString.self, forKey: frontKey) as String?
         waiting = paths
+        OpenFileRecords.keep(paths)
         changed()
         whenNothingIsOpening {
             markRestored()
