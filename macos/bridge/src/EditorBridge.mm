@@ -17,20 +17,24 @@
 #include "sakura_core/SakuraCore.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
-#include <condition_variable>
 #include <cstdint>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <tuple>
 #include <string_view>
 #include <thread>
 #include <type_traits>
+#include <unordered_set>
 #include <vector>
+#include <CommonCrypto/CommonDigest.h>
 #include <pthread.h>
 
 namespace core = sakura::core;
@@ -308,7 +312,7 @@ bool EmulatesMSGothic(const char16_t* faceName)
 	return faceName && std::u16string_view(faceName).starts_with(u"Sarasa-Mono-");
 }
 
-void CountMissingCharacters(CTLineRef line, CFStringRef string);
+bool LearnMissingCharacters(CTLineRef line, CFAttributedStringRef attributed);
 
 //! TypographicWidth の回数（EditorCore.measuredTextCount）
 std::atomic<NSInteger> g_measuredTextCount{ 0 };
@@ -332,7 +336,7 @@ double TypographicWidth(const char16_t* faceName, std::int32_t size, const char1
 	CFAttributedStringRef attributed = CFAttributedStringCreate(nullptr, string, attributes);
 	CTLineRef line = CTLineCreateWithAttributedString(attributed);
 	const double width = CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr);
-	CountMissingCharacters(line, string);
+	LearnMissingCharacters(line, attributed);
 	CFRelease(line);
 	CFRelease(attributed);
 	CFRelease(attributes);
@@ -359,13 +363,22 @@ NSArray<NSURL *>* FontURLs()
 	return urls;
 }
 
-//! どれかのフォントにある字（使う側が CFRelease）
+/*!
+	どれかのフォントにある字（使う側が CFRelease）。
+	字の一覧を取り出すのに 1 つ平均 1 ms（漢字のフォントは 40 ms）かかるので、文字と字形の対応表（cmap）が同じ分は 1 回だけにする：
+	可変フォントの太さなどの違い（SFNS.ttf は 369 個）、1 つずつ一覧に出る同じファイルの中の書体など。macOS 27 の 2,773 個のうち、違うのは 548 個
+*/
 CFCharacterSetRef CopyCharactersOfAllFonts()
 {
+	using Digest = std::array<unsigned char, CC_SHA256_DIGEST_LENGTH>;
 	NSArray<NSURL *>* urls = FontURLs();
 	const std::size_t count = urls.count;
 	std::vector<CFMutableCharacterSetRef> sets(count, nullptr);
 	CFMutableCharacterSetRef* const found = sets.data();
+	std::mutex mutex;
+	std::set<Digest> digests;
+	std::mutex* const pMutex = &mutex;
+	std::set<Digest>* const pDigests = &digests;
 	dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(std::size_t i) {
 		CFArrayRef descriptors = CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)urls[i]);
 		if (!descriptors) return;
@@ -373,11 +386,23 @@ CFCharacterSetRef CopyCharactersOfAllFonts()
 			const auto descriptor = static_cast<CTFontDescriptorRef>(CFArrayGetValueAtIndex(descriptors, n));
 			NSString* name = CFBridgingRelease(CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute));
 			if ([name hasSuffix:@"LastResort"]) continue;	// 全部の字の枠を持つ
-			const auto characters = static_cast<CFCharacterSetRef>(CTFontDescriptorCopyAttribute(descriptor, kCTFontCharacterSetAttribute));
-			if (!characters) continue;
-			if (!found[i]) found[i] = CFCharacterSetCreateMutable(nullptr);
-			CFCharacterSetUnion(found[i], characters);
-			CFRelease(characters);
+			CTFontRef font = CTFontCreateWithFontDescriptor(descriptor, 0, nullptr);
+			bool same = false;
+			if (CFDataRef cmap = CTFontCopyTable(font, kCTFontTableCmap, kCTFontTableOptionNoOptions)) {
+				Digest digest;
+				CC_SHA256(CFDataGetBytePtr(cmap), static_cast<CC_LONG>(CFDataGetLength(cmap)), digest.data());
+				CFRelease(cmap);
+				std::lock_guard lock(*pMutex);
+				same = !pDigests->insert(digest).second;
+			}
+			if (!same) {
+				if (CFCharacterSetRef characters = CTFontCopyCharacterSet(font)) {
+					if (!found[i]) found[i] = CFCharacterSetCreateMutable(nullptr);
+					CFCharacterSetUnion(found[i], characters);
+					CFRelease(characters);
+				}
+			}
+			CFRelease(font);
 		}
 		CFRelease(descriptors);
 	});
@@ -393,24 +418,52 @@ CFCharacterSetRef CopyCharactersOfAllFonts()
 /*!
 	どのフォントにもない字の判定（割り当てのない補助平面の字、珍しい漢字、私用領域の字など）。
 	新しい Unicode の字や珍しい漢字を持つフォントを入れていることもあるので、フォントの字を実際に調べて決める。
-	全部のフォントの字の表を作るのに 0.6〜1 秒かかるので、そういう字がいくつも出てきてから（Found）別のスレッドで作る。
-	できるまではいままでどおり 1 字ずつ Core Text に任せ（Contains は false）、それも増えてきたら表ができるのを待つ
+	Core Text が 1 度 LastResort で組んだ字は覚えておく（1 種類につき 1 回しか探させない）。種類が増えてきたら、全部のフォントの字の表を
+	別のスレッドで作る（0.2〜0.3 秒）。できるまでは、まだ覚えていない字は Core Text に任せる。
+	表を待つことはしない：1 種類ずつ任せていても、種類が多ければ表ができた所で終わり、少なければその前に終わる
+	（前は同じ字の繰り返しも数えて表を作り始め、要らないときも主スレッドが 1 秒待っていた）
 */
 class MissingCharacters {
 public:
-	//! Core Text が LastResort で組んだ字が count 個あった
-	void Found(int count)
+	//! Core Text が c を LastResort で組んだ
+	void Found(UTF32Char c)
 	{
-		if (count > 0 && !m_ready) m_found.fetch_add(count, std::memory_order_relaxed);
+		std::lock_guard lock(m_mutex);
+		CheckFonts();
+		if (m_ready || !m_found.insert(c).second) return;
+		m_hasFound = true;
+		if (m_fontsWereChanged || kKindsBeforeTable <= m_found.size()) StartBuilding();
 	}
-	bool HasFoundMany() const { return kOneByOne <= m_found.load(std::memory_order_relaxed); }
-	//! 表がある（もう数えなくてよい）
+	//! そういう字が 1 つでもあったか（安い）
+	bool HasFound() const { return m_hasFound.load(std::memory_order_relaxed); }
+	//! 表がある（もう覚えなくてよい）
 	bool IsReady() const { return m_ready; }
 
 	bool Contains(UTF32Char c)
 	{
-		if (!HasFoundMany()) return false;
-		std::unique_lock lock(m_mutex);
+		if (!HasFound()) return false;
+		std::lock_guard lock(m_mutex);
+		CheckFonts();
+		return m_ready ? !CFCharacterSetIsLongCharacterMember(m_characters, c) : m_found.contains(c);
+	}
+
+	//! テスト用：何も見つけていないところからやり直す
+	void Reset()
+	{
+		std::lock_guard lock(m_mutex);
+		m_ready = false;
+		m_hasFound = false;
+		m_fontsChanged = false;
+		m_fontsWereChanged = false;
+		m_found.clear();
+		++m_generation;
+	}
+	std::atomic<bool> m_holdsTable{ false };	//!< テスト用：true の間は表を作り終えない（作っている途中の動きを確かめる）
+
+private:
+	//! フォントを入れた・外した知らせが来ていたら、覚えた字を捨てて、表があれば作り直す（m_mutex を持って呼ぶ）
+	void CheckFonts()
+	{
 		if (!m_observing) {
 			// フォントを入れた・外した（ユーザー・システムの分は分散通知、この App だけの分は App の中の通知）
 			m_observing = true;
@@ -419,23 +472,23 @@ public:
 												CFNotificationSuspensionBehaviorDeliverImmediately);
 			}
 		}
-		if (m_fontsChanged.exchange(false)) {
-			m_ready = false;
-			m_foundBefore = m_found;
-			++m_generation;
-			if (!m_building) {
-				m_building = true;
-				std::thread([this] { Build(); }).detach();
-			}
-		}
-		if (!m_ready) {
-			if (m_found - m_foundBefore < kWhileBuilding) return false;
-			m_built.wait(lock, [this] { return m_ready.load(); });
-		}
-		return !CFCharacterSetIsLongCharacterMember(m_characters, c);
+		if (!m_fontsChanged.exchange(false)) return;
+		const bool hadTable = m_ready;
+		m_fontsWereChanged = true;
+		m_ready = false;
+		m_found.clear();
+		++m_generation;		// 作っている途中なら、調べ直す
+		if (hadTable) StartBuilding();
 	}
 
-private:
+	//! m_mutex を持って呼ぶ
+	void StartBuilding()
+	{
+		if (m_building) return;
+		m_building = true;
+		std::thread([this] { Build(); }).detach();
+	}
+
 	//! 表を作る（別のスレッド）。調べている間に変わって（m_generation）いたら調べ直す
 	void Build()
 	{
@@ -447,16 +500,18 @@ private:
 			}
 			CFCharacterSetRef characters = nullptr;
 			@autoreleasepool { characters = CopyCharactersOfAllFonts(); }
+			while (m_holdsTable) std::this_thread::sleep_for(std::chrono::milliseconds(1));
 			std::lock_guard lock(m_mutex);
 			std::swap(m_characters, characters);
 			if (characters) CFRelease(characters);
 			if (generation == m_generation) {
 				m_building = false;
 				m_ready = true;
+				m_hasFound = true;
+				m_found.clear();
 				break;
 			}
 		}
-		m_built.notify_all();
 	}
 
 	//! 印だけ付ける：フォントの関数の中（m_mutex を持っているスレッド）から知らせが来ることがあるし、調べ終わるまでメインスレッドを待たせない
@@ -465,14 +520,14 @@ private:
 		static_cast<MissingCharacters*>(observer)->m_fontsChanged = true;
 	}
 
-	static constexpr int kOneByOne = 16;		//!< 表を作り始めるまでに 1 字ずつ調べる数
-	static constexpr int kWhileBuilding = 32;	//!< 作っている間に 1 字ずつ調べる数（これを超えたら待つ）
+	static constexpr std::size_t kKindsBeforeTable = 8;	//!< 表を作り始めるまでに見つける種類の数
 	std::mutex m_mutex;
-	std::condition_variable m_built;
-	std::atomic<int> m_found{ 0 };				//!< LastResort で組まれた字の数（表ができるまで）
-	int m_foundBefore = 0;						//!< 表を作り始めたときの m_found
+	std::unordered_set<UTF32Char> m_found;		//!< Core Text が LastResort で組んだ字（表ができるまで）
+	std::atomic<bool> m_hasFound{ false };
 	bool m_observing = false;
-	std::atomic<bool> m_fontsChanged{ true };	//!< m_characters を調べ直す（まだ調べていないときも）
+	std::atomic<bool> m_fontsChanged{ false };
+	//! 起動してからフォントが変わったことがある。Core Text は入れたばかりのフォントをすぐには見つけないことがあるので、覚えた字だけに頼らないで、1 種類でも表を作る
+	bool m_fontsWereChanged = false;
 	int m_generation = 0;
 	bool m_building = false;
 	std::atomic<bool> m_ready{ false };
@@ -487,34 +542,6 @@ MissingCharacters& Missing()
 }
 
 /*!
-	Core Text が LastResort で組んだ字を数える。string は行の文字。
-	対にならないサロゲートは数えない（App は初めから LastResort を指して組む、幅も 1 回しか測らないので、遅くない）
-*/
-void CountMissingCharacters(CTLineRef line, CFStringRef string)
-{
-	if (Missing().IsReady()) return;
-	CFArrayRef runs = CTLineGetGlyphRuns(line);
-	int count = 0;
-	for (CFIndex i = 0; i < CFArrayGetCount(runs); ++i) {
-		const auto run = static_cast<CTRunRef>(CFArrayGetValueAtIndex(runs, i));
-		const auto font = static_cast<CTFontRef>(CFDictionaryGetValue(CTRunGetAttributes(run), kCTFontAttributeName));
-		CFStringRef name = font ? CTFontCopyPostScriptName(font) : nullptr;
-		const bool lastResort = name && CFEqual(name, CFSTR("LastResort"));
-		if (name) CFRelease(name);
-		if (!lastResort) continue;
-		const CFRange range = CTRunGetStringRange(run);
-		for (CFIndex k = range.location; k < range.location + range.length; ++k) {
-			const UniChar c = CFStringGetCharacterAtIndex(string, k);
-			if (CFStringIsSurrogateLowCharacter(c)) continue;
-			if (CFStringIsSurrogateHighCharacter(c)
-				&& !(k + 1 < range.location + range.length && CFStringIsSurrogateLowCharacter(CFStringGetCharacterAtIndex(string, k + 1)))) continue;
-			++count;
-		}
-	}
-	Missing().Found(count);
-}
-
-/*!
 	どのフォントにもないことがある字か：漢字・ハングル・私用領域など、BMP の U+3400 以降と補助平面の字。
 	見えない字・結合する字（枠ではなく幅 0 になる）と、異体字セレクタなど（U+FA00〜FFFF、U+E0000〜E0FFF）は除く
 */
@@ -524,6 +551,55 @@ bool MayBeMissing(UTF32Char c)
 	static const CFCharacterSetRef nonBase = CFCharacterSetGetPredefined(kCFCharacterSetNonBase);
 	static const CFCharacterSetRef control = CFCharacterSetGetPredefined(kCFCharacterSetControl);
 	return !CFCharacterSetIsLongCharacterMember(nonBase, c) && !CFCharacterSetIsLongCharacterMember(control, c);
+}
+
+bool IsLastResort(CTFontRef font)
+{
+	CFStringRef name = CTFontCopyPostScriptName(font);
+	const bool same = name && CFEqual(name, CFSTR("LastResort"));
+	if (name) CFRelease(name);
+	return same;
+}
+
+/*!
+	Core Text が LastResort で組んだ字を覚える（MissingCharacters）。line は attributed を組んだ行。
+	ほかの字と一緒に組んだときは、その字だけでもう一度確かめる：つながったまとまりは、フォントにある字もまとめて LastResort になるかもしれない。
+	対にならないサロゲートは覚えない（App は初めから LastResort を指して組む、幅も 1 回しか測らないので、遅くない）
+	@return 新しく覚えた字がある
+*/
+bool LearnMissingCharacters(CTLineRef line, CFAttributedStringRef attributed)
+{
+	if (Missing().IsReady()) return false;
+	CFStringRef string = CFAttributedStringGetString(attributed);
+	CFArrayRef runs = CTLineGetGlyphRuns(line);
+	bool learned = false;
+	for (CFIndex i = 0; i < CFArrayGetCount(runs); ++i) {
+		const auto run = static_cast<CTRunRef>(CFArrayGetValueAtIndex(runs, i));
+		const auto font = static_cast<CTFontRef>(CFDictionaryGetValue(CTRunGetAttributes(run), kCTFontAttributeName));
+		if (!font || !IsLastResort(font)) continue;
+		const CFRange range = CTRunGetStringRange(run);
+		const CFIndex end = range.location + range.length;
+		for (CFIndex k = range.location, next; k < end; k = next) {
+			UTF32Char c = CFStringGetCharacterAtIndex(string, k);
+			next = k + 1;
+			if (CFStringIsSurrogateHighCharacter(c) && next < end && CFStringIsSurrogateLowCharacter(CFStringGetCharacterAtIndex(string, next))) {
+				c = CFStringGetLongCharacterForSurrogatePair(c, CFStringGetCharacterAtIndex(string, next));
+				++next;
+			}
+			if (!MayBeMissing(c) || Missing().Contains(c)) continue;
+			if (CFStringGetLength(string) != next - k) {
+				CFAttributedStringRef alone = CFAttributedStringCreateWithSubstring(nullptr, attributed, CFRangeMake(k, next - k));
+				CTLineRef lineAlone = CTLineCreateWithAttributedString(alone);
+				if (LearnMissingCharacters(lineAlone, alone)) learned = true;
+				CFRelease(lineAlone);
+				CFRelease(alone);
+				continue;
+			}
+			Missing().Found(c);
+			learned = true;
+		}
+	}
+	return learned;
 }
 
 //! このフォント自身に字形があるか
@@ -538,7 +614,7 @@ bool HasGlyph(const char16_t* faceName, std::int32_t size, const char16_t* text,
 
 /*!
 	どのフォントにもない字か（Core Text は LastResort の枠で描く）。対にならないサロゲート（文字コードで読めなかったバイト等）は true。
-	ほかの字は、そういう字が何度も出てきてから MissingCharacters で調べる（それまでは false）。
+	ほかの字は MissingCharacters で調べる（まだ分からないときは false）。
 	使っているフォント自身は毎回直接調べる：入れたばかりのフォントは、MissingCharacters への知らせがまだ来ていないことがある
 */
 bool IsInNoFont(const char16_t* faceName, std::int32_t size, const char16_t* text, std::size_t length)
@@ -552,7 +628,7 @@ bool IsInNoFont(const char16_t* faceName, std::int32_t size, const char16_t* tex
 	} else {
 		return false;
 	}
-	return Missing().HasFoundMany() && MayBeMissing(c) && !HasGlyph(faceName, size, text, length) && Missing().Contains(c);
+	return Missing().HasFound() && MayBeMissing(c) && !HasGlyph(faceName, size, text, length) && Missing().Contains(c);
 }
 
 //! どのフォントにもない字の幅（点）。LastResort の枠はどの字も同じ幅なので、フォントと大きさごとに 1 回だけ測る
@@ -1474,17 +1550,37 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 
 + (BOOL)hasFoundMissingCharacters
 {
-	return Missing().HasFoundMany() ? YES : NO;
+	return Missing().HasFound() ? YES : NO;
 }
 
 + (BOOL)isMissingCharacter:(uint32_t)character
 {
-	return Missing().HasFoundMany() && MayBeMissing(character) && Missing().Contains(character) ? YES : NO;
+	return Missing().HasFound() && MayBeMissing(character) && Missing().Contains(character) ? YES : NO;
 }
 
-+ (void)countMissingCharactersInLine:(CTLineRef)line string:(NSString *)string
++ (BOOL)learnMissingCharactersInLine:(CTLineRef)line text:(NSAttributedString *)text
 {
-	CountMissingCharacters(line, (__bridge CFStringRef)string);
+	return LearnMissingCharacters(line, (__bridge CFAttributedStringRef)text) ? YES : NO;
+}
+
++ (void)resetMissingCharactersForTesting
+{
+	Missing().Reset();
+}
+
++ (BOOL)holdsMissingCharacterTableForTesting
+{
+	return Missing().m_holdsTable ? YES : NO;
+}
+
++ (void)setHoldsMissingCharacterTableForTesting:(BOOL)holds
+{
+	Missing().m_holdsTable = holds;
+}
+
++ (BOOL)hasMissingCharacterTable
+{
+	return Missing().IsReady() ? YES : NO;
 }
 
 + (void)setMessageBoxHandler:(nullable NSInteger (^)(NSString *, NSString *, NSUInteger))handler

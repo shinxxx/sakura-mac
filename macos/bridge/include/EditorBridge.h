@@ -895,14 +895,20 @@ NS_SWIFT_NAME(EditorCore)
 + (void)useCoreTextMeasurement NS_SWIFT_NAME(useCoreTextMeasurement());
 
 // 1.0.2（卡死测试）：どのフォントにもない字。Core Text は LastResort の枠で描くが、組むたびに入っているフォントを全部調べるので
-// 1 字に 5〜20 ms かかる。そういう字が何度も出てきたら、全部のフォントの字を調べた表で判断し、App は先に LastResort を指して組む
+// 1 字に 5〜20 ms かかる。一度そうなった字は覚えておき、種類が増えたら全部のフォントの字の表を作って、App は先に LastResort を指して組む
 
-//! そういう字が何度も出てきたか（安い）。NO の間は isMissingCharacter: もいつも NO
+//! そういう字が 1 つでもあったか（安い）。NO の間は isMissingCharacter: もいつも NO
 @property (class, readonly) BOOL hasFoundMissingCharacters;
-//! どのフォントにもない字か。まだ分からないときは NO
+//! どのフォントにもない字か。まだ分からないときは NO。使うフォント自身にその字がないことは、呼ぶ側で確かめる（入れたばかりのフォントなど）
 + (BOOL)isMissingCharacter:(uint32_t)character NS_SWIFT_NAME(isMissingCharacter(_:));
-//! Core Text が組んだ行の中の、LastResort になった字を数える。string は行の文字
-+ (void)countMissingCharactersInLine:(CTLineRef)line string:(NSString *)string NS_SWIFT_NAME(countMissingCharacters(in:string:));
+//! 全部のフォントの字の表があるか。まだなら、組んだ行を learnMissingCharacters に見せる
+@property (class, readonly) BOOL hasMissingCharacterTable;
+//! Core Text が text を組んだ行の中の、LastResort になった字を覚える。新しく覚えた字があれば YES
++ (BOOL)learnMissingCharactersInLine:(CTLineRef)line text:(NSAttributedString *)text NS_SWIFT_NAME(learnMissingCharacters(in:text:));
+//! テスト用：何も見つけていないところからやり直す
++ (void)resetMissingCharactersForTesting NS_SWIFT_NAME(resetMissingCharactersForTesting());
+//! テスト用：YES の間は表を作り終えない
+@property (class) BOOL holdsMissingCharacterTableForTesting;
 
 /*!
 	核心库的消息框（第 58 步。原版 ErrorMessage・WarningMessage 等，例如コード変換の失敗）を表示する block。
