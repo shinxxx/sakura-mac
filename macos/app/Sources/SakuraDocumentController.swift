@@ -209,8 +209,8 @@ final class SakuraDocumentController: NSDocumentController {
         } else {
             url = original
         }
-        if let recent = EditorCore.recentFile(path: path) {
-            SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = recent.encoding
+        if let encoding = OpenFileRecords.encoding(path) ?? EditorCore.recentFile(path: path)?.encoding {
+            SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = encoding
         }
         openDocument(withContentsOf: url, display: !quiet) { document, alreadyOpen, error in
             if accessing, let scoped {
@@ -243,7 +243,6 @@ final class SakuraDocumentController: NSDocumentController {
         }
         guard document(for: URL(fileURLWithPath: path)) == nil,
               FileManager.default.fileExists(atPath: path) || BookmarkStore.shared.bookmark(forPath: path) != nil else { return next() }
-        OpenFileRecords.putBack(path)	// 履歴の文字コードで開く
         openRecentFile(path: path, quiet: true) { document in
             if let document { opened(path, document) }
             next()

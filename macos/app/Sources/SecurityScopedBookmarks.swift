@@ -103,6 +103,7 @@ final class BookmarkStore {
 
     /// 只留核心库的历史里还有的文件，和现在开着的。历史最多 36 个：开着的更多时，不留的话，退出再启动以后，藏着的标签（HiddenTabs）读不了、回不来（1.0.2）
     func pruneToRecentFiles() {
+        guard !LaunchOptions.current.quitsAfterGrep else { return }	// 别的进程：正在用的 App 开着哪些文件，这里不知道
         let open = Set(NSDocumentController.shared.documents.compactMap { $0.fileURL?.path } + HiddenTabs.waiting)
         prune { open.contains($0) || EditorCore.recentFile(path: $0) != nil }
     }
@@ -156,7 +157,7 @@ enum OpenFileRecords {
 
     /// 起動したとき：入りきらなかったものと、今の履歴（戻す前に、ほかのファイルを開いて押し出されるかもしれない。両方にあれば、履歴のほうが新しい）。
     /// 履歴は 36 個全部：EditorCore.recentFiles は、メニューに出す数（既定 15）まで。
-    /// ファイルは、次に終了するまで残しておく：戻している途中で落ちても、その次にまた戻せる
+    /// ファイルは、全部戻すまで残しておく：途中で落ちても、次にまた戻せる
     static func load() {
         let saved = (try? Data(contentsOf: fileURL)).flatMap { try? PropertyListDecoder().decode([Record].self, from: $0) } ?? []
         let history = HistoryList(kind: .file)
@@ -167,19 +168,21 @@ enum OpenFileRecords {
 
     /// 読む直前に。macOS は、読み終わるのを待たずに全部の窓口を頼むので、頼まれたときでは早すぎる
     static func putBack(_ path: String) { records[SakuraDocument.displayPath(path)]?.addToRecent() }
+    static func encoding(_ path: String) -> EditorEncoding? { records[SakuraDocument.displayPath(path)]?.encoding }
 
     /// 戻している間に、ユーザーが保存した・閉じた：もう一度開いたら、新しいほうを使う
     static func refresh(_ path: String) {
         if let file = EditorCore.recentFile(path: path), records[file.path] != nil { records[file.path] = Record(file) }
     }
 
-    /// 全部戻した
-    static func finish() { records = [:] }
+    /// 全部戻した。残しておいたファイルも消す：この後で文字コードを変えて保存しても、そこには前のものしかない
+    static func finish() {
+        records = [:]
+        remove()
+    }
 
-    /// 終了するとき：開いているファイルを「最近使ったファイル」に登録する（原版は窓口を閉じるとき。第 31 步）。
-    /// 結果を出して終わるコマンドラインの Grep ではしない：窓口を戻し終わる前に終わるので、次に戻すファイルの記録と書签を捨ててしまう
+    /// 終了するとき：開いているファイルを「最近使ったファイル」に登録する（原版は窓口を閉じるとき。第 31 步）
     static func save() {
-        guard !LaunchOptions.current.quitsAfterGrep else { return }
         var files = records	// 戻している途中で終わる：まだ戻していないファイルの分
         for case let document as SakuraDocument in NSDocumentController.shared.documents {
             document.addToRecent()

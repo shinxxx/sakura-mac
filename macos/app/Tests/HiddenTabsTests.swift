@@ -156,15 +156,25 @@ final class HiddenTabsTests: FullRetest9TestCase {
         }
         let front = try XCTUnwrap(document("p6.txt")?.editorWindowController), tops = try names.map { try XCTUnwrap(document($0)?.editorWindowController).textView.topVisibleRow }
         XCTAssertGreaterThan(tops[0], 80)
-        XCTAssertTrue(try restart(showing: front, expecting: 6, meanwhile: {
-            XCTAssertEqual(savedRecords, names, "戻している途中で落ちても、次にまた戻せる")
+        let gone = try write("p7.txt", "p7\n")
+        _ = try open(gone)
+        bringToFront(front)
+        XCTAssertTrue(try restart(showing: front, expecting: 6, prepare: {
+            // 終了した後で消したファイル（履歴からは押し出されている）
+            try FileManager.default.removeItem(at: gone)
+            EditorCore.removeRecentFile(path: gone.path)
+            // 前に起動したとき、p5 を動かして閉じて、その後で落ちた：履歴のほうが新しい
+            let p5 = try XCTUnwrap(EditorCore.recentFile(path: workDir.appendingPathComponent("p5.txt").path))
+            EditorCore.addRecentFile(path: p5.path, encoding: p5.encoding, typeId: p5.typeId, caret: pos(120, 3), viewTopLine: p5.viewTopLine, bookmarks: p5.bookmarks)
+        }, meanwhile: {
+            XCTAssertEqual(savedRecords, names + ["p7.txt"], "戻している途中で落ちても、次にまた戻せる")
             // p1 を読んでいる途中で、また終わる
             OpenFileRecords.putBack(workDir.appendingPathComponent("p1.txt").path)
             OpenFileRecords.save()
-            XCTAssertEqual(savedRecords, names)
+            XCTAssertEqual(savedRecords, names + ["p7.txt"])
             // 戻している間に、ユーザーが p5 を開いて（前の位置で開く）、別の行へ移って閉じた。その後で履歴から押し出されても、新しいほうを使う
             let (document, view) = try open(workDir.appendingPathComponent("p5.txt"))
-            XCTAssertTrue(same(view.caret, pos(104, 3)), "\(view.caret)")
+            XCTAssertTrue(same(view.caret, pos(120, 3)), "\(view.caret)")
             view.setCaret(pos(200, 0))
             close(document)
         }), "\(order())")
@@ -176,10 +186,12 @@ final class HiddenTabsTests: FullRetest9TestCase {
             XCTAssertTrue(same(view.caret, index == 4 ? pos(200, 0) : pos(100 + index, 3)), "\(name) \(view.caret)")
             if index != 4 { XCTAssertEqual(view.topVisibleRow, tops[index], name) }
         }
+        XCTAssertNil(EditorCore.recentFile(path: gone.path), "開けないものは履歴に入れない（ほかのファイルを押し出さない）")
         try assertOnlyTheHistoryIsUsed("p1.txt")
     }
     /// 戻し終わったら、いつもの通り履歴だけを使う：履歴を消した後は、先頭から開く。入りきるときは別に残さない
     private func assertOnlyTheHistoryIsUsed(_ name: String, line: UInt = #line) throws {
+        XCTAssertNil(savedRecords, "この後で文字コードを変えて保存して、落ちても、前の文字コードで開かない", line: line)
         close(try XCTUnwrap(document(name)))
         EditorCore.clearRecentFiles()
         let caret = try open(workDir.appendingPathComponent(name)).1.caret
@@ -224,27 +236,26 @@ final class HiddenTabsTests: FullRetest9TestCase {
             XCTAssertTrue(same(caret, pos(20 + index, 3)), "\(name) \(caret)")
         }
         XCTAssertTrue(document("q1.txt")?.fileURL?.path.hasPrefix("/private/") == true, "履歴の書き方（/var/…）とは違う")
+        spin(0.3)
+        try assertOnlyTheHistoryIsUsed("q2.txt")
+        fillHistory(room: 2)	// もう一度終わる
         OpenFileRecords.save()
         XCTAssertEqual(savedRecords, names)
-        spin(0.3)
-        try assertOnlyTheHistoryIsUsed("q1.txt")
     }
 
-    /// 結果を出して終わるコマンドラインの Grep（-GOPT=U）は、窓口を戻し終わる前に終わる：次に戻すファイルの記録と書签を捨てない。
-    /// ほかのとき（ダイアログを出す Grep など）はふつうに使い続けるので、ふつうの終了と同じ
-    func testGrepFromTheCommandLineKeepsTheRecords() throws {
+    /// 結果を出して終わるコマンドラインの Grep（-GOPT=U）は別のプロセス：使っている App が開いているファイルの書签を捨てない。
+    /// ほかのとき（ダイアログを出す Grep など）は、ふつうに使い続ける
+    func testGrepFromTheCommandLineKeepsTheBookmarks() throws {
         useTabs()
-        fillHistory(room: 1)
-        let names = ["g1.txt", "g2.txt"], path = workDir.appendingPathComponent("g1.txt").path, options = LaunchOptions.current
+        let path = workDir.appendingPathComponent("g1.txt").path, options = LaunchOptions.current
         restore { LaunchOptions.current = options }
         for (arguments, quits) in [("-GREPMODE -GKEY=x -GOPT=U", true), ("-GREPMODE -GREPDLG -GOPT=U", false), ("-GREPMODE -GKEY=x", false), ("-GOPT=U", false)] {
             LaunchOptions.current = options
-            _ = try openTabs(["g1", "g2"])
-            OpenFileRecords.save()
+            _ = try openTabs(["g1"])
             for document in documents { close(document) }
+            EditorCore.removeRecentFile(path: path)
             LaunchOptions.current = CommandLineOptions.parse(arguments.components(separatedBy: " "))
             OpenFileRecords.save()
-            XCTAssertEqual(savedRecords, quits ? names : nil, arguments)
             XCTAssertEqual(BookmarkStore.shared.hasBookmark(forPath: path), quits, arguments)
         }
     }
