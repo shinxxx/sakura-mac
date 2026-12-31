@@ -293,6 +293,50 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         }
     }
 
+    /// 左にある窓口はまだ一つもないときに「左をすべて閉じる」：これから開くものは、もう開かない
+    func testClosingTheLeftBeforeAnythingIsThere() throws {
+        useTabs()
+        let names = (1 ... 4).map { "ee\($0)" }, urls = try files(names)
+        whileOpening("ee1") { CommandTable.perform(EditorTextView.TabCommandCode.tabCloseLeft, from: self.controller("ee4")!.textView) }
+        XCTAssertTrue(open(urls))
+        XCTAssertEqual(requested, ["ee4*", "ee1"])
+        XCTAssertEqual(all, ["ee4"])
+    }
+
+    /// App を隠している間に読み終わって、出すのを待っているファイル。「編集の全終了」が、保存の確認の前にそれを閉じていた：
+    /// 「キャンセル」の後で、閉じた文書の窓口を出さない。残りは続けて開く
+    func testFileWaitingToBeShownIsClosedWithTheOthers() throws {
+        useWindows()
+        let question = SakuraDocument.viewModeCloseQuestion, hidden = TabGroup.isAppHidden
+        restore {
+            SakuraDocument.viewModeCloseQuestion = question
+            TabGroup.isAppHidden = hidden
+        }
+        let names = (1 ... 4).map { "ff\($0)" }, urls = try files(names)
+        whileOpening("ff2") { TabGroup.isAppHidden = { true } }
+        var done = false, answers: [(NSApplication.ModalResponse) -> Void] = []
+        SakuraDocument.viewModeCloseQuestion = { _, _, answer in answers.append(answer) }
+        SequentialOpener.open(urls) { done = true }
+        let waiting = { NSDocumentController.shared.document(for: urls[1]) as? SakuraDocument }
+        XCTAssertTrue(waitUntil(10) { waiting() != nil })
+        spin(0.4)
+        XCTAssertNil(controller("ff2"))
+        let front = try XCTUnwrap(controller("ff4"))
+        front.textView.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        front.textView.document.viewMode = true
+        CommandTable.perform(30194, from: front.textView)	// F_EXITALLEDITORS
+        XCTAssertTrue(waitUntil(10) { !answers.isEmpty })
+        let isClosed = waiting() == nil
+        answers.first?(.alertThirdButtonReturn)	// キャンセル
+        TabGroup.isAppHidden = hidden
+        XCTAssertTrue(waitUntil(10) { done })
+        adopt()
+        XCTAssertEqual(all.contains("ff2"), !isClosed)
+        XCTAssertEqual(shown.sorted(), all.sorted(), "窓口だけ残っていない")
+        XCTAssertEqual(order.suffix(2), ["ff3", "ff4"])
+        XCTAssertEqual(NSApp.windows.filter { $0.isVisible && $0 is EditorWindow }.count, all.count)
+    }
+
     /// 別のグループをまとめて閉じても、開いている途中のファイルには関係がない。「編集の全終了」なら全部
     func testClosingAnotherGroupMidway() throws {
         useTabs()
@@ -474,6 +518,54 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(stack, names.reversed() + ["current"])
     }
 
+    /// 開き始めたときに App が隠れている：出てくるまで何も出さない
+    func testOpeningWhileTheAppIsHidden() throws {
+        let hidden = TabGroup.isAppHidden
+        restore { TabGroup.isAppHidden = hidden }
+        useTabs()
+        _ = try openTabs(["current"])
+        let names = (1 ... 3).map { "gg\($0)" }, urls = try files(names)
+        whileOpening("") {}
+        TabGroup.isAppHidden = { true }
+        var done = false
+        SequentialOpener.open(urls) { done = true }
+        spin(0.8)
+        XCTAssertEqual(requested, [])
+        TabGroup.isAppHidden = hidden
+        XCTAssertTrue(waitUntil(10) { done })
+        spin(0.15)
+        adopt()
+        XCTAssertEqual(requested, ["gg3*", "gg1", "gg2"])
+        XCTAssertEqual(shown, ["gg3"])
+        XCTAssertEqual(order, ["current"] + names)
+    }
+
+    /// フルスクリーンにした最後のファイルから、デスクトップへ戻ってきた：残りはそこに出る（App が手前にある間だけ）
+    func testReturningToTheDesktopMidway() throws {
+        useWindows()
+        _ = try openTabs(["current"])
+        let names = (1 ... 4).map { "hh\($0)" }, urls = try files(names)
+        restore {
+            WindowStub.reset()
+            ActiveStub.isActive = nil
+        }
+        ActiveStub.isActive = false
+        whileOpening("hh2") {
+            let window = self.controller("hh4")!.window!
+            WindowStub.fullScreen = [window]
+            WindowStub.elsewhere = [window]
+        }
+        var done = false
+        SequentialOpener.open(urls) { done = true }
+        spin(0.8)
+        XCTAssertFalse(done, "ほかの App のフルスクリーンかもしれない")
+        XCTAssertNil(controller("hh2"))
+        ActiveStub.isActive = true
+        XCTAssertTrue(waitUntil(10) { done })
+        adopt()
+        XCTAssertEqual(order, ["current"] + names)
+    }
+
     /// 開けないファイルの知らせも、App を隠している間は待つ
     func testErrorsWaitWhileTheAppIsHidden() throws {
         useTabs()
@@ -515,8 +607,9 @@ final class SequentialOpenerTests: FullRetest9TestCase {
             XCTAssertEqual(shown, ["current", "v6", "v1", "v2", "v3"])
             XCTAssertEqual(controller("v3")?.window?.collectionBehavior.contains(.fullScreenNone), false, "後でフルスクリーンにできる")
             center.post(name: end, object: front)
-            XCTAssertTrue(waitUntil(10) { controller("v4") != nil })
+            XCTAssertTrue(waitUntil(1) { controller("v4") != nil }, "すぐ続ける")
             XCTAssertEqual(controller("v4")?.window?.collectionBehavior.contains(.fullScreenNone), true, "出すとき、フルスクリーンにもタブにもしない")
+            XCTAssertEqual(controller("v4")?.window?.tabbingMode, .disallowed)
             XCTAssertTrue(waitUntil(10) { done })
             adopt()
             XCTAssertEqual(stack, names.reversed() + ["current"])
@@ -762,4 +855,19 @@ private extension NSWindow {
         sequential_makeKeyAndOrderFront(sender)
         KeyStub.made(self)
     }
+}
+
+/// App が手前にあるか（NSApp.isActive）
+private enum ActiveStub {
+    static var isActive: Bool? {
+        didSet {
+            guard (isActive == nil) != (oldValue == nil) else { return }
+            method_exchangeImplementations(class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isActive))!,
+                                           class_getInstanceMethod(NSApplication.self, #selector(NSApplication.sequential_isActive))!)
+        }
+    }
+}
+
+private extension NSApplication {
+    @objc dynamic func sequential_isActive() -> Bool { ActiveStub.isActive ?? false }
 }

@@ -241,18 +241,16 @@ final class SequentialOpener {
                 document.showWindows()
             }
         }
-        guard !alreadyOpen, let tab = document.editorWindowController, let group = TabGroup.group(of: tab) else { return }
+        guard !alreadyOpen, let tab = document.editorWindowController else { return }
         let id = ObjectIdentifier(tab)
         // タブの順・最近手前に来た順は、一つずつ手前に出したときと同じに
         if let next = opened(after: file) { TabGroup.model.reorder(id, to: ObjectIdentifier(next)) }
-        if isBehind, let anchor, !TabGroup.isGrouping || TabGroup.group(of: anchor) == group {
-            TabGroup.model.placeNext(id, to: ObjectIdentifier(anchor))
-        }
+        if isBehind, let anchor { TabGroup.model.placeNext(id, to: ObjectIdentifier(anchor)) }
         let new = Opened(index: file.index, tab: tab)
         tabs.append(new)
         guard shows else { return }
         shown.append(new)
-        if file.index > front?.index ?? -1 { (front, isUsingFront, self.group) = (new, true, group) }
+        (front, isUsingFront, group) = (new, true, TabGroup.group(of: tab))
     }
 
     /// 入力先を替えずに足す：隠れたままのタブか、front の後ろの窓口
