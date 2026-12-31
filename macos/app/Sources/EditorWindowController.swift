@@ -58,13 +58,16 @@ final class EditorWindowController: NSWindowController {
     /// 中身が変わったのに、まだ窓口の更新が来ていない（windowBarsAreStale。第 8 次全面测试 D37）
     var barsStale = false
 
-    init(document: EditorDocument) {
+    /// hidden：窓口の復元で、隠れたままのタブとして作る（TabGroup.makeHiddenTab）。あとで出すときは、はじめて出すときのこと（最大化など）をしない。
+    /// 画面側の窓口（defer）は、出すまで作らない：作ると、隠れていても中身を描いて、200 個で絵のメモリを 2.9 GB 使った（1.0.2）
+    init(document: EditorDocument, hidden: Bool = false) {
         editorDocument = document
+        didShowOnce = hidden
         let window = EditorWindow(
             contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
-            defer: false
+            defer: hidden
         )
         // 按系统设置（「打开文稿时首选标签页」）决定新窗口是否作为标签打开。
         // 原版对应的设置（共通設定 > タブバー）在第 39 步接上
@@ -164,9 +167,7 @@ final class EditorWindowController: NSWindowController {
         }
         rememberWindowSize()
     }
-    private var didShowOnce = false
-    /// 窓口の復元で、隠れたままのタブとして作った（TabGroup.makeHiddenTab）：あとで出すときは、はじめて出すときのこと（最大化など）をしない
-    func createdHidden() { didShowOnce = true }
+    private var didShowOnce: Bool
 
     deinit {
         barObservers.forEach { NotificationCenter.default.removeObserver($0) }

@@ -78,43 +78,31 @@ extension EditorTextView {
 
     /// 落とされたものを順に開く。フォルダーなら、そこを開いた「開く」ダイアログで選んだファイル（最初の 1 つはファイルを落としたのと同じ、
     /// ほかは新しい窓口。原版 CLoadAgent::OnCheckLoad。第 8 次全面测试 D29）。残りはダイアログが閉じてから
-    private func openDropped(_ files: ArraySlice<URL>, closeAndOpen: Bool) {
-        var rest = files
-        while let url = rest.popFirst() {
-            guard Self.isDroppedFolder(url) else {
-                openDroppedFile(url, closeAndOpen: closeAndOpen)
-                continue
+    private func openDropped(_ items: ArraySlice<URL>, closeAndOpen: Bool) {
+        let files = items.prefix { !Self.isDroppedFolder($0) }, rest = items.dropFirst(files.count)
+        var others: [URL] = []
+        for url in files where !openHere(url, closeAndOpen: closeAndOpen) { others.append(url) }
+        SequentialOpener.open(others) { [weak self] in
+            guard let folder = rest.first else { return }
+            Self.chooseFilesInFolder(folder) { chosen in
+                var chosen = chosen ?? []
+                if let first = chosen.first, self?.openHere(first, closeAndOpen: closeAndOpen) == true { chosen.removeFirst() }
+                SequentialOpener.open(chosen) { self?.openDropped(rest.dropFirst(), closeAndOpen: closeAndOpen) }
             }
-            Self.chooseFilesInFolder(url) { [weak self] chosen in
-                guard let self else { return }
-                for (index, file) in (chosen ?? []).enumerated() {
-                    if index == 0 { self.openDroppedFile(file, closeAndOpen: closeAndOpen) } else { Self.openInNewWindow(file) }
-                }
-                self.openDropped(rest, closeAndOpen: closeAndOpen)
-            }
-            return
         }
     }
 
-    private func openDroppedFile(_ url: URL, closeAndOpen: Bool) {
-        if NSDocumentController.shared.document(for: SakuraDocument.realFileURL(url)) == nil, let document = sakuraDocument {
-            if document.isAcceptLoad {
-                document.replace(with: url)	// 変更がなく読み込んでいない窓口には読む
-                return
-            }
-            if closeAndOpen {
-                document.confirmClose { document.replace(with: url) }
-                return
-            }
+    /// この窓口に読む。もう開いているファイル・この窓口には読めないときは false（新しい窓口に開く。もう開いていればその窓口を出す）
+    private func openHere(_ url: URL, closeAndOpen: Bool) -> Bool {
+        guard NSDocumentController.shared.document(for: SakuraDocument.realFileURL(url)) == nil, let document = sakuraDocument else { return false }
+        if document.isAcceptLoad {
+            document.replace(with: url)	// 変更がなく読み込んでいない窓口には読む
+        } else if closeAndOpen {
+            document.confirmClose { document.replace(with: url) }
+        } else {
+            return false
         }
-        Self.openInNewWindow(url)
-    }
-
-    /// 新しい窓口に開く（もう開いていればその窓口を出す）。単体テストで差し替える
-    static var openInNewWindow: (URL) -> Void = { url in
-        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
-            if let error { NSApp.presentError(error) }
-        }
+        return true
     }
 
     /// フォルダーか（.app や .rtfd のようなパッケージは Finder でファイルに見えるので、フォルダーにはしない）

@@ -858,9 +858,12 @@ final class SakuraDocument: NSDocument {
 
     // MARK: - 窗口
 
-    override func makeWindowControllers() {
+    override func makeWindowControllers() { makeWindowController(hidden: false) }
+
+    /// hidden：隠れたままのタブの窓口（EditorWindowController）
+    func makeWindowController(hidden: Bool) {
         LaunchTrace.mark("window_begin")
-        let controller = EditorWindowController(document: editor)
+        let controller = EditorWindowController(document: editor, hidden: hidden)
         addWindowController(controller)
         LaunchTrace.mark("window_built")
         // 上次的光标位置和表示域（原版 CMruListener::OnAfterLoad。第 31 步）

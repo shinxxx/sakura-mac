@@ -151,8 +151,7 @@ extension SakuraDocument {
             // （前は閉じた文書に読み込んで、画面には何も出なかった）
             let closed = windowControllers.isEmpty
             if !closed { replace(with: first) }
-            // 他のファイルは新規ウィンドウ
-            for url in closed ? urls : Array(urls.dropFirst()) { Self.openInNewWindow(url) }
+            SequentialOpener.open(closed ? urls : Array(urls.dropFirst())) {}	// 他のファイルは新規ウィンドウ
         }
         guard !windowControllers.isEmpty, editor.changeCount != confirmed else { return open() }
         // もう一度聞いて「キャンセル」なら開かない：「開く」で選んだ文字コード・「読み取り専用」を残さない（次に Finder から開いたときに使われる）
@@ -163,13 +162,6 @@ extension SakuraDocument {
             for (key, encoding) in encodings { Self.requestedEncodings[key] = encoding }
             Self.requestedViewModes.formUnion(viewModes)
             open()
-        }
-    }
-
-    /// 新しい窓口に開く（単体テストで差し替える）
-    static var openInNewWindow: (URL) -> Void = { url in
-        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
-            if let error, (error as? CocoaError)?.code != .userCancelled { NSApp.presentError(error) }
         }
     }
 

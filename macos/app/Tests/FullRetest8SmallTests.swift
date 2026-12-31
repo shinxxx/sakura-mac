@@ -2000,12 +2000,12 @@ extension FullRetest8Tests {
     // MARK: - D29：ファイル・フォルダーのドロップ
 
     func testDroppedFoldersOpenTheOpenPanelThere() throws {
-        let saved = (EditorTextView.chooseDropFileAction, EditorTextView.chooseFilesInFolder, EditorTextView.openInNewWindow)
-        defer { (EditorTextView.chooseDropFileAction, EditorTextView.chooseFilesInFolder, EditorTextView.openInNewWindow) = saved }
+        let saved = (EditorTextView.chooseDropFileAction, EditorTextView.chooseFilesInFolder, SequentialOpener.open)
+        defer { (EditorTextView.chooseDropFileAction, EditorTextView.chooseFilesInFolder, SequentialOpener.open) = saved }
         var asked: [String] = [], opened: [String] = [], answer: [URL]? = nil
         EditorTextView.chooseDropFileAction = { _, _ in .open }
         EditorTextView.chooseFilesInFolder = { folder, completion in asked.append(folder.lastPathComponent); completion(answer) }
-        EditorTextView.openInNewWindow = { opened.append($0.lastPathComponent) }
+        SequentialOpener.open = { urls, completion in opened += urls.map(\.lastPathComponent); completion() }
         let folder = workDir.appendingPathComponent("folder"), bundle = workDir.appendingPathComponent("Something.rtfd")
         for url in [folder, bundle] { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
         let a = try write("folder/a.txt", "a\n"), b = try write("folder/b.txt", "b\n"), after = try write("after.txt", "z\n")

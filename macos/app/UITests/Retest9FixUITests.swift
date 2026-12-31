@@ -528,6 +528,70 @@ final class Retest9FixUITests: XCTestCase {
         XCTAssertEqual(windows.map(\.box.size), [normal[0].box.size], "\(windows)")
     }
 
+    // MARK: - 1.0.2：いくつものファイルを一度に開く（SequentialOpener.swift）
+
+    /// 「開く」でこれらのファイルを選んだのと同じ（UITesting.swift）
+    private func openMany(_ names: [String]) {
+        let board = NSPasteboard(name: Self.commands)
+        board.clearContents()
+        board.setString("openmany " + names.joined(separator: " "), forType: .string)
+    }
+    private var frontTitle: String { app.windows.firstMatch.title }
+
+    /// 最後のファイルが先に出て、すぐ打てる：開いている途中に打った字は、全部そのファイルに入る。終わった後の重なりの順は、一つずつ開いたときと同じ
+    func testTypingWhileOpeningManyFiles() {
+        launch("Common/bDispTabWnd=0")
+        let names = (1 ... 30).map { "m\($0).txt" }
+        openMany(names)
+        XCTAssertTrue(waitFor { self.frontTitle.contains("m30.txt") }, "最後のファイルが出る：\(frontTitle)")
+        for letter in ["a", "b", "c", "d", "e", "f"] { app.typeText(letter) }
+        XCTAssertTrue(waitFor(timeout: 20) { self.windows.count == 31 }, "\(windows.count)")
+        sleep(1)
+        XCTAssertEqual(texts.filter { $0.hasPrefix("abcdef") }.count, 1, "\(texts.map { $0.prefix(12) })")
+        XCTAssertTrue(frontTitle.contains("m30.txt"), frontTitle)
+        XCTAssertEqual(Set(windows.map(\.box.size.width)).count, 1, "\(windows)")
+        app.typeKey("s", modifierFlags: .command)
+        for name in ["m29.txt", "m28.txt", "m27.txt"] {
+            sleep(1)
+            app.typeKey("w", modifierFlags: .command)
+            XCTAssertTrue(waitFor { self.frontTitle.contains(name) }, "閉じると \(name)：\(frontTitle)")
+        }
+    }
+
+    /// フルスクリーンのタブを見ながら：画面いっぱいのまま。ほかのタブも、選ぶと画面いっぱい。やめたら、どのタブももとの大きさ
+    func testOpeningManyFilesInFullScreen() {
+        launch(Self.tabs)
+        let normal = windows, names = ["one.txt", "two.txt", "three.txt", "four.txt"]
+        toggleFullScreen(true)
+        let full = windows.first { $0.box.width == screen.width }?.box
+        openMany(names)
+        XCTAssertTrue(waitFor { self.tabs.dropFirst() == ["one.txt", "two.txt", "three.txt", "[four.txt]"] }, "\(tabs)")
+        XCTAssertTrue(waitFor { self.windows.allSatisfy { $0.box == full } }, "\(windows)、はじめは \(String(describing: full))")
+        check("開いた後", types: "a")
+        for time in 1 ... 5 {
+            nextTab()
+            XCTAssertTrue(waitFor { self.windows.allSatisfy { $0.box == full } }, "\(time) 回目：\(windows)")
+        }
+        XCTAssertEqual(tabs.last, "[four.txt (更新)]", "一回りした：\(tabs)")
+        toggleFullScreen(false)
+        for time in 1 ... 5 {
+            XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "やめた後 \(time) 回目：\(normal) → \(windows)")
+            nextTab()
+        }
+    }
+
+    /// タブを使わないで、フルスクリーンの窓口を見ながら（macOS のタブになる）：前と同じく、最後のファイルが手前で、画面いっぱい
+    func testOpeningManyFilesInFullScreenWithoutTabs() {
+        launch("Common/bDispTabWnd=0")
+        toggleFullScreen(true)
+        openMany(["one.txt", "two.txt", "three.txt"])
+        XCTAssertTrue(waitFor { self.frontTitle.contains("three.txt") }, frontTitle)
+        sleep(2)
+        check("開いた後", types: "a")
+        XCTAssertTrue(frontTitle.contains("three.txt"), frontTitle)
+        XCTAssertEqual(texts.filter { $0.hasPrefix("a") }.count, 1, "\(texts)")
+    }
+
     // MARK: - D67：「常に手前に表示」とフルスクリーン
 
     func testTopMostWindowInFullScreen() {

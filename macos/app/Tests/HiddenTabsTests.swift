@@ -82,6 +82,59 @@ final class HiddenTabsTests: FullRetest9TestCase {
         }
     }
 
+    /// 一つ開くたびに、画面を描いて、届いた入力を処理する：前は続けて開いていて、読み込みの途中でしか眠らず（画面の更新は眠る前）、
+    /// 200 個あると、打った字が 2 秒以上画面に出なかった
+    func testScreenIsUpdatedBetweenTheFiles() throws {
+        useTabs()
+        let names = (1 ... 8).map { "z\($0)" }, tabs = try openTabs(names)
+        bringToFront(tabs[3])
+        var seen: Set<Int> = []	// 何も開いていないときに、実行ループが眠った（画面を描くのはその前）：そのときのタブの数
+        let watcher = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { _, _ in
+            if LastWindowCheck.openingCount == 0 { seen.insert(EditorWindowController.allControllers.count) }
+        }
+        defer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), watcher, .commonModes) }
+        XCTAssertTrue(try restart(showing: tabs[3], expecting: 8, meanwhile: { CFRunLoopAddObserver(CFRunLoopGetMain(), watcher, .commonModes) }), "\(order())")
+        XCTAssertEqual(order(), names.map { "\($0).txt" })
+        XCTAssertTrue(seen.isSuperset(of: 2 ... 7), "一つ開くたびに眠る：\(seen.sorted())")
+    }
+
+    /// 隠れたまま開いたタブは、選ぶまで描かない（絵のメモリも使わない。200 個で 2.9 GB だった）。選んだら、ふつうのタブと同じ
+    func testHiddenTabsAreNotDrawnUntilShown() throws {
+        useTabs()
+        let tabs = try openTabs(["y1", "y2", "y3"])
+        XCTAssertTrue(try restart(showing: tabs[2], expecting: 3), "\(order())")
+        spin(0.3)
+        let restored = try ["y1.txt", "y2.txt"].map { try XCTUnwrap(document($0)?.editorWindowController?.window as? EditorWindow) }
+        for window in restored {
+            XCTAssertFalse(window.holdsImages, window.title)
+            XCTAssertLessThanOrEqual(window.windowNumber, 0, "画面側の窓口もまだない")
+        }
+        for window in restored {
+            bringToFront(try XCTUnwrap(window.windowController as? EditorWindowController))
+            XCTAssertTrue(window.isVisible)
+            XCTAssertGreaterThan(window.windowNumber, 0)
+            XCTAssertTrue(waitUntil(5) { window.holdsImages }, window.title)
+        }
+    }
+
+    /// 終了したときのカーソル・スクロールの位置も戻る（ふつうに開いたファイルと同じ）
+    func testRestoredTabsKeepTheirPlaceInTheFile() throws {
+        useTabs()
+        let (_, view) = try open("w1.txt", lines(400)), (front, _) = try open("w2.txt", lines(400))
+        view.setCaret(pos(200, 3))
+        view.scrollRow(toTop: 185)
+        let top = view.topVisibleRow
+        XCTAssertGreaterThan(top, 150)
+        XCTAssertTrue(try restart(showing: front.editorWindowController, expecting: 2), "\(order())")
+        let restored = try XCTUnwrap(document("w1.txt")?.editorWindowController)
+        for _ in 0 ..< 2 {	// 出す前・出した後
+            XCTAssertTrue(same(restored.textView.caret, pos(200, 3)), "\(restored.textView.caret)")
+            XCTAssertEqual(restored.textView.topVisibleRow, top)
+            bringToFront(restored)
+            spin(0.1)
+        }
+    }
+
     /// ファイルをダブルクリックして起動した（復元と同時）：そのファイルが手前のまま。前は、見ていたタブが手前に戻って、開いたファイルは隠れていた
     func testFileOpenedWhileRestoringStaysInFront() throws {
         useTabs()

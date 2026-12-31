@@ -13,6 +13,7 @@ NAMES=(
     FullRetest9FileTests
     FullRetest9DialogTests/testReloadForgetsMarksAndOverwriteMode
     HiddenTabsTests
+    SequentialOpenerTests
 )
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; DATA="$(cd "$1" && pwd)" || exit 1; LOG="$2"

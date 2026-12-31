@@ -278,6 +278,7 @@ enum UITesting {
     /// - `close`：手前の編集窓口を閉じる（赤いボタンと同じ performClose）
     /// - `tab <番号>`：手前の窓口のタブバーの、左から 0・1・2…番目のタブを押す（1.0.2：シートが出ていても移れる。ウィンドウ一覧・Finder と同じ）
     /// - `open <名前>`：設定フォルダーにこの名前のファイルを作って（あれば作らない）開く（Finder でダブルクリックしたのと同じ。1.0.2）
+    /// - `openmany <名前> <名前>…`：「開く」でこれらのファイルを選んだのと同じ（いくつものファイルを一度に。1.0.2）
     /// - `status`：今の様子を返すだけ
     /// 返事は「DONE active=1 windows=… alert=…」。windows は窓口ごとに「題名|今のデスクトップか|表示中か|シート（なし -、今のデスクトップ 1、ほか 0）」を `;` で区切る。
     /// alert は App 全体のモーダル（複数の書類の「変更を確認」の問い合わせ）が今のデスクトップにあるか（なし -）。
@@ -321,6 +322,9 @@ enum UITesting {
             } else {
                 result = "error=nofile "
             }
+        case "openmany":
+            let urls = argument.split(separator: " ").compactMap { testFile(String($0)) }
+            DispatchQueue.main.async { (NSDocumentController.shared as? SakuraDocumentController)?.openChosenFiles(urls, from: nil) }
         case "status": break
         default: result = "error=unknown "
         }

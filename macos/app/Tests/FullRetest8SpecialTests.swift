@@ -81,10 +81,10 @@ extension FullRetest8Tests {
     // MARK: - C4：「閉じて開く」の「開く」が出ている間に窓口が閉じられた
 
     func testCloseAndOpenAfterTheWindowWasClosed() throws {
-        let saved = SakuraDocument.openInNewWindow
-        defer { SakuraDocument.openInNewWindow = saved }
+        let saved = SequentialOpener.open
+        defer { SequentialOpener.open = saved }
         var opened: [String] = []
-        SakuraDocument.openInNewWindow = { opened.append($0.lastPathComponent) }
+        SequentialOpener.open = { urls, _ in opened += urls.map(\.lastPathComponent) }
         let first = try write("next1.txt", "1\n"), second = try write("next2.txt", "2\n")
         let (document, view) = try open("closing.txt", "before\n")
         document.closeAndOpenChosen([first, second], confirmed: document.editor.changeCount)

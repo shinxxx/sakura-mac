@@ -24,8 +24,9 @@ final class EditorWindow: NSWindow {
     /// releaseImages の途中（透明にして一度出している間）
     private(set) var isReleasingImages = false
 
-    /// 大きな絵を持っているか。手放した後でも、隠れたまま描き直された（入力ソース・フォント・設定の変更）ら true
-    var holdsImages: Bool { contentView.map { root in largeViews(root).contains { Self.hasContents($0.layer) } } ?? false }
+    /// 大きな絵を持っているか。手放した後でも、隠れたまま描き直された（入力ソース・フォント・設定の変更）ら true。
+    /// 隠れたまま作ってまだ出していない窓口（EditorWindowController の hidden）は、画面側の窓口がないので描かれない
+    var holdsImages: Bool { windowNumber > 0 && contentView.map { root in largeViews(root).contains { Self.hasContents($0.layer) } } == true }
 
     /// 隠れている窓口の絵を手放す。cover：同じグループの見えている窓口。
     ///
@@ -267,7 +268,11 @@ final class EditorWindow: NSWindow {
         ownedPanelsFollow()
     }
 
+    /// 今出す窓口を、入力先にしないで、この窓口のすぐ後ろに（SequentialOpener）
+    static weak var showsBehind: NSWindow?
+
     override func makeKeyAndOrderFront(_ sender: Any?) {
+        if let front = Self.showsBehind, front.isVisible { return order(.below, relativeTo: front.windowNumber) }
         prepareToShow()
         super.makeKeyAndOrderFront(sender)
         ownedPanelsFollow()
