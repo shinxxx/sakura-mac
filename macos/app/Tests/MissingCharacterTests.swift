@@ -438,6 +438,31 @@ final class MissingCharacterTests: XCTestCase {
         XCTAssertEqual(assertSameAsCoreText("外したあと"), 1)
     }
 
+    /// まだ何も見つけていないうちに入れたフォントも同じ：Core Text がもう探していて（ほかの App の部品など）見つけない字を、1 種類でも表で確かめる
+    func testInstallingAFontBeforeAnyCharacterIsFound() throws {
+        startWithoutTable()
+        let code: UInt32 = 0x4ABD7
+        XCTAssertEqual(fallbackName(code, try menlo), "LastResort")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("SakuraTestFont6-\(UUID().uuidString).ttf")
+        try TinyFont.data(name: "SakuraTestFont6", characters: [code], advance: 270).write(to: url)
+        defer {
+            CTFontManagerUnregisterFontsForURL(url as CFURL, .process, nil)
+            try? FileManager.default.removeItem(at: url)
+        }
+        XCTAssertTrue(CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil))
+        _ = spin(0.3) { false }	// 知らせは後から来る
+        XCTAssertFalse(EditorCore.hasFoundMissingCharacters)
+        try open("a\(Self.string(code))b\n")
+        assertSameAsCoreText("入れたあと")
+        // Core Text がすぐ見つけたのなら、表も要らない
+        guard EditorCore.hasFoundMissingCharacters else { return XCTAssertNotEqual(fallbackName(code, try menlo), "LastResort") }
+        XCTAssertTrue(EditorCore.isBuildingMissingCharacterTableForTesting, "1 種類でも表を作る")
+        EditorCore.holdsMissingCharacterTableForTesting = false
+        XCTAssertTrue(spin(20) { EditorCore.hasMissingCharacterTable })
+        XCTAssertFalse(EditorCore.isMissingCharacter(code))
+        XCTAssertEqual(assertSameAsCoreText("表ができたあと"), 0)
+    }
+
     // MARK: - 本文
 
     /// 珍しい字だけの行、ふつうの字と混ざった行、色分け（太字）、別のフォントと大きさ

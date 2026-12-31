@@ -425,6 +425,19 @@ CFCharacterSetRef CopyCharactersOfAllFonts()
 */
 class MissingCharacters {
 public:
+	/*!
+		フォントを入れた・外した知らせを聞く（ユーザー・システムの分は分散通知、この App だけの分は App の中の通知）。
+		起動したときに作る（useCoreTextMeasurement）：初めてこういう字が出てきたときからでは、その前に入れたフォントを知らないまま、
+		Core Text がまだ見つけない字を覚えてしまうことがある
+	*/
+	MissingCharacters()
+	{
+		for (CFNotificationCenterRef center : { CFNotificationCenterGetLocalCenter(), CFNotificationCenterGetDistributedCenter() }) {
+			CFNotificationCenterAddObserver(center, this, &FontsChanged, kCTFontManagerRegisteredFontsChangedNotification, nullptr,
+											CFNotificationSuspensionBehaviorDeliverImmediately);
+		}
+	}
+
 	//! Core Text が c を LastResort で組んだ
 	void Found(UTF32Char c)
 	{
@@ -469,14 +482,6 @@ private:
 	//! フォントを入れた・外した知らせが来ていたら、覚えた字を捨てて、表があれば作り直す（m_mutex を持って呼ぶ）
 	void CheckFonts()
 	{
-		if (!m_observing) {
-			// フォントを入れた・外した（ユーザー・システムの分は分散通知、この App だけの分は App の中の通知）
-			m_observing = true;
-			for (CFNotificationCenterRef center : { CFNotificationCenterGetLocalCenter(), CFNotificationCenterGetDistributedCenter() }) {
-				CFNotificationCenterAddObserver(center, this, &FontsChanged, kCTFontManagerRegisteredFontsChangedNotification, nullptr,
-												CFNotificationSuspensionBehaviorDeliverImmediately);
-			}
-		}
 		if (!m_fontsChanged.exchange(false)) return;
 		const bool hadTable = m_ready;
 		m_fontsWereChanged = true;
@@ -529,7 +534,6 @@ private:
 	std::mutex m_mutex;
 	std::unordered_set<UTF32Char> m_found;		//!< Core Text が LastResort で組んだ字（表ができるまで）
 	std::atomic<bool> m_hasFound{ false };
-	bool m_observing = false;
 	std::atomic<bool> m_fontsChanged{ false };
 	//! 起動してからフォントが変わったことがある。Core Text は入れたばかりのフォントをすぐには見つけないことがあるので、覚えた字だけに頼らないで、1 種類でも表を作る
 	bool m_fontsWereChanged = false;
@@ -555,6 +559,8 @@ MissingCharacters& Missing()
 bool MayBeMissing(UTF32Char c)
 {
 	if (c < 0x3400 || (0xD800 <= c && c <= 0xF8FF) || (0xFA00 <= c && c <= 0xFFFF) || (0xE0000 <= c && c <= 0xE0FFF)) return false;
+	// 割り当てのない範囲。macOS 26 までの CFCharacterSet は、第 14 面では下の 1 バイトしか見ないで、タグ（U+E0001、U+E0020〜E007F）と同じ形の字も制御文字だと答える
+	if (0xE1000 <= c && c <= 0xEFFFF) return true;
 	static const CFCharacterSetRef nonBase = CFCharacterSetGetPredefined(kCFCharacterSetNonBase);
 	static const CFCharacterSetRef control = CFCharacterSetGetPredefined(kCFCharacterSetControl);
 	return !CFCharacterSetIsLongCharacterMember(nonBase, c) && !CFCharacterSetIsLongCharacterMember(control, c);
@@ -1560,6 +1566,7 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 + (void)useCoreTextMeasurement
 {
 	core::SetTextMeasureFunction(&MeasureWithCoreText);
+	Missing();	// フォントを入れた・外した知らせを、ここから聞く
 }
 
 + (BOOL)hasFoundMissingCharacters
