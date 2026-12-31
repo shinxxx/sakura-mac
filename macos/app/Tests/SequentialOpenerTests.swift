@@ -423,6 +423,116 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         }
     }
 
+    /// 保存の確認が出たのは、手前に出したファイルではない窓口：手前のファイルはもう閉じている。「キャンセル」の後は、その窓口から引き離さない
+    func testCancellingKeepsTheWindowThatAsked() throws {
+        let question = SakuraDocument.viewModeCloseQuestion, closeAll = EditorTextView.closeAllDocuments
+        restore {
+            SakuraDocument.viewModeCloseQuestion = question
+            EditorTextView.closeAllDocuments = closeAll
+        }
+        let names = (1 ... 6).map { "jj\($0)" }
+        for grouping in [true, false] {
+            for command in ["すべて閉じる", "このタブ以外を閉じる", "編集の全終了"] {
+                useTabs(grouping: grouping)
+                _ = try openTabs(["other", "current"])
+                let urls = try files(names), what = "\(grouping ? "まとめる" : "まとめない") \(command)"
+                var answers: [(NSApplication.ModalResponse) -> Void] = []
+                SakuraDocument.viewModeCloseQuestion = { document, _, answer in
+                    XCTAssertEqual(self.title(document.editorWindowController), "other", what)
+                    answers.append(answer)
+                }
+                requested = []
+                whileOpening("jj4") {
+                    let other = self.controller("other")!, from = self.controller(command == "このタブ以外を閉じる" ? "current" : "jj6")!
+                    other.textView.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+                    other.textView.document.viewMode = true
+                    TabGroup.activate(ObjectIdentifier(from))
+                    CommandTable.perform(command == "すべて閉じる" ? EditorTextView.TabCommandCode.winCloseAll : command == "編集の全終了" ? 30194 : EditorTextView.TabCommandCode.tabCloseOther,
+                                         from: from.textView)
+                }
+                var done = false
+                SequentialOpener.open(urls) { done = true }
+                XCTAssertTrue(waitUntil(10) { !answers.isEmpty }, what)
+                TabGroup.activate(ObjectIdentifier(controller("other")!))	// 確認はこの窓口に出ている
+                keys = []
+                answers.first?(.alertThirdButtonReturn)	// キャンセル
+                XCTAssertTrue(waitUntil(10) { done }, what)
+                spin(0.15)
+                adopt()
+                XCTAssertEqual(keys.filter { $0 != "other" }, [], "\(what)：入力先は替わらない")
+                XCTAssertEqual(requested, ["jj6*", "jj1", "jj2", "jj3", "jj4", "jj5"], "\(what)：残りは後ろに")
+                XCTAssertEqual(stack.first, "other", what)
+                XCTAssertEqual(recent.first, "other", what)
+                XCTAssertEqual(order.filter { ["jj4", "jj5"].contains($0) }, ["jj4", "jj5"], what)
+                XCTAssertEqual(shown.sorted(), grouping ? ["other"] : order.sorted(), what)
+                SequentialOpener.openOne = savedOne
+                for case let document as SakuraDocument in NSDocumentController.shared.documents { close(document) }
+            }
+        }
+    }
+
+    /// 読んでいる途中でまとめて閉じたファイルを、「オープン後自動実行マクロ」が変えた：ユーザーが打ったのではないので、残さない
+    func testFilesChangedByTheMacroAreNotKept() throws {
+        useTabs()
+        _ = try openTabs(["current"])
+        restore { MacroCommands.forgetLoaded() }
+        let macro = try write("insert.js", "InsText('z');")
+        set(["Name[012]": "", "File[012]": macro.path, "ReloadWhenExecute[012]": "1", "nMacroOnOpened": "12"], section: "Macro")
+        for closes in [false, true] {
+            let names = (1 ... 3).map { "kk\($0)" }, urls = try files(names)
+            var late: [() -> Void] = [], done = false
+            SequentialOpener.openOne = { [savedOne] url, display, completion in late.append { savedOne!(url, display, completion) } }
+            SequentialOpener.open(urls) { done = true }
+            XCTAssertEqual(late.count, 3)
+            if closes { SequentialOpener.willClose(nil, from: nil)(true) }
+            late.forEach { $0() }
+            XCTAssertTrue(waitUntil(10) { done })
+            adopt()
+            XCTAssertEqual(all, ["current"] + (closes ? [] : names))
+            XCTAssertEqual(names.compactMap { controller($0)?.textView.document.text }, closes ? [] : names.map { "z\($0)\n" })
+            for name in names { if let document = controller(name)?.document as? SakuraDocument { close(document) } }
+        }
+    }
+
+    /// 設定のインポートで全部閉じる：保存の確認を出している間に読み終わったファイルに打った文字も、確認してから。いいえなら続ける、キャンセルなら続けない
+    func testImportingAsksAboutTheFileTypedMeanwhile() throws {
+        let question = SakuraDocument.viewModeCloseQuestion
+        restore { SakuraDocument.viewModeCloseQuestion = question }
+        for cancels in [true, false] {
+            useTabs()
+            let current = try openTabs(["current"])[0]
+            var asked: [String] = [], answers: [(NSApplication.ModalResponse) -> Void] = [], imported: Bool?, late: (() -> Void)?
+            SakuraDocument.viewModeCloseQuestion = { document, _, answer in
+                asked.append(self.title(document.editorWindowController))
+                answers.append(answer)
+            }
+            func type(_ controller: EditorWindowController) {
+                controller.textView.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+                controller.textView.document.viewMode = true	// ビューモードの確認は差し替えられる
+            }
+            SequentialOpener.openOne = { [savedOne] url, display, completion in late = { savedOne!(url, display, completion) } }
+            var done = false
+            SequentialOpener.open(try files(["ll1"])) { done = true }
+            type(current)
+            SettingsImporter.closeAllDocuments { imported = $0 }
+            XCTAssertTrue(waitUntil(10) { asked == ["current"] })
+            try XCTUnwrap(late)()
+            XCTAssertTrue(waitUntil(10) { self.controller("ll1")?.window?.isVisible == true })
+            type(controller("ll1")!)
+            answers[0](.alertSecondButtonReturn)	// いいえ
+            XCTAssertTrue(waitUntil(10) { asked == ["current", "ll1"] }, "\(asked)")
+            XCTAssertNil(imported)
+            answers.last?(cancels ? .alertThirdButtonReturn : .alertSecondButtonReturn)
+            XCTAssertTrue(waitUntil(10) { imported != nil && done })
+            spin(0.4)
+            adopt()
+            XCTAssertEqual(imported, !cancels)
+            XCTAssertEqual(all, cancels ? ["ll1"] : [])
+            XCTAssertEqual(asked, ["current", "ll1"])
+            for case let document as SakuraDocument in NSDocumentController.shared.documents { close(document) }
+        }
+    }
+
     /// まとめて閉じている間に開いた文書に、もう文字を打っていた：黙って閉じない
     func testTypingWhileClosingMany() throws {
         useTabs()
@@ -674,6 +784,33 @@ final class SequentialOpenerTests: FullRetest9TestCase {
             XCTAssertEqual(order, ["current"] + names)
             XCTAssertEqual(shown, ["h5"], "最後のファイルが手前")
             for name in names { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        }
+    }
+
+    /// 遅いファイルが二つ：最後のファイルが出た後で、その前のファイルも手前に出てくる。残りは最後のファイルの後ろに（前と同じ順）
+    func testTwoSlowFilesAreShown() throws {
+        for grouping in [true, false] {
+            if grouping { useTabs() } else { useWindows() }
+            _ = try openTabs(["current"])
+            let names = (1 ... 5).map { "mm\($0)" }, urls = try files(names)
+            requested = []
+            var late: (() -> Void)?
+            SequentialOpener.openOne = { [savedOne] url, display, completion in
+                self.requested.append(url.deletingPathExtension().lastPathComponent + (display ? "*" : ""))
+                if url.lastPathComponent == "mm5.txt" { return late = { savedOne!(url, display, completion) } }
+                if url.lastPathComponent == "mm4.txt" {	// これも手前に出すことにした後で、mm5 が先に、すぐ続いて mm4
+                    late?()
+                    XCTAssertTrue(self.waitUntil { self.controller("mm5")?.window?.isVisible == true })
+                }
+                savedOne!(url, display, completion)
+            }
+            XCTAssertTrue(open(urls))
+            XCTAssertEqual(requested, ["mm5*", "mm4*", "mm1", "mm2", "mm3"])
+            XCTAssertEqual(order, ["current"] + names)
+            XCTAssertEqual(recent, ["mm4", "mm5", "mm3", "mm2", "mm1", "current"])
+            if !grouping { XCTAssertEqual(stack, recent) }
+            SequentialOpener.openOne = savedOne
+            for name in order { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
         }
     }
 

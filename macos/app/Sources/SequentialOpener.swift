@@ -98,9 +98,11 @@ final class SequentialOpener {
     }
 
     /// 手前に出したファイルを、その間に閉じた：残りの最後のファイルをまた手前に出す（nil）。
-    /// ただし、もうほかの窓口を使っていたなら、そこから引き離さない：ほかのファイルの後ろに足していく
+    /// ただし、もうほかの窓口を使っていたなら、そこから引き離さない：ほかのファイル（どれも残っていなければ、使っている窓口）の後ろに足していく
     private func checkFront() {
-        if front?.isOpen == false { front = isUsingFront ? nil : tabs.last(where: \.isOpen) }
+        if front?.isOpen == false {
+            front = isUsingFront ? nil : tabs.last(where: \.isOpen) ?? Self.current.map { Opened(index: -1, tab: $0) }
+        }
         isUsingFront = front?.tab === Self.current
     }
 
@@ -124,7 +126,11 @@ final class SequentialOpener {
         pauses += 1
         return { [self] closed in
             pauses -= 1
-            guard closed else { return }
+            guard closed else {
+                // front を閉じたのはこのコマンドで、ユーザーは保存の確認が出た窓口にいる：そこから引き離さない
+                if front?.isOpen == false { isUsingFront = false }
+                return
+            }
             dropped.formUnion(files.map(\.index))
             // 「開く」で選んだ文字コード・「読み取り専用」を残さない（次に Finder から開いたときに使われる）
             for file in rest where dropped.contains(file.index) { SakuraDocument.clearRequests(SakuraDocument.encodingKey(file.url)) }
@@ -202,10 +208,12 @@ final class SequentialOpener {
         for file in files {
             Self.openOne(file.url, shows) { [self] document, alreadyOpen, error in
                 let document = document as? SakuraDocument, error = (error as? CocoaError)?.code == .userCancelled ? nil : error
+                let changes = document?.editor.changeCount	// 「オープン後自動実行マクロ」が変えた分は、もう入っている
                 when({ self.pauses == 0 && (self.dropped.contains(file.index) || self.canShow(document, error)) }) { [self] in
                     reading.removeAll { $0.index == file.index }
                     let isOpen = document.map(NSDocumentController.shared.documents.contains) == true	// 休んでいる間に、ほかの文書と一緒に閉じたかもしれない
-                    if dropped.contains(file.index), document?.isDocumentEdited != true {
+                    // もう開かない。ただし、待っている間に打った文字があれば、黙って捨てない
+                    if dropped.contains(file.index), document?.isDocumentEdited != true || document?.editor.changeCount == changes {
                         if isOpen, !alreadyOpen { document?.close() }
                     } else if let error {
                         NSApp.presentError(error)
@@ -250,7 +258,8 @@ final class SequentialOpener {
         tabs.append(new)
         guard shows else { return }
         shown.append(new)
-        (front, isUsingFront, group) = (new, true, TabGroup.group(of: tab))
+        // 遅いファイルがいくつもあると、後のファイルを先に出していることがある
+        if file.index > front?.index ?? -1 { (front, isUsingFront, group) = (new, true, TabGroup.group(of: tab)) }
     }
 
     /// 入力先を替えずに足す：隠れたままのタブか、front の後ろの窓口

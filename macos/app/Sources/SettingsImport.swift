@@ -54,9 +54,13 @@ final class SettingsImporter: NSObject, NSMenuItemValidation {
         alert.runModal()
     }
 
-    /// 关闭所有的文档（修改过的确认保存）。全部关闭了 true，取消了 false
+    /// 关闭所有的文档（修改过的确认保存）。全部关闭了 true，取消了 false。
+    /// 出着确认的时候才读完的文件（SequentialOpener），用户已经在里面打了字的话会留着：那个也确认了再继续（不然重新启动会停在那里）
     static var closeAllDocuments: (@escaping (Bool) -> Void) -> Void = { completion in
-        CloseAllDocuments(completion: completion).run()
+        CloseAllDocuments { closedAll in
+            guard closedAll, NSDocumentController.shared.documents.contains(where: \.isDocumentEdited) else { return completion(closedAll) }
+            SettingsImporter.closeAllDocuments(completion)
+        }.run()
     }
 
     /// 重新启动 App：新的 App 启动以后，这个结束（设置已经导入，结束时不写出）
