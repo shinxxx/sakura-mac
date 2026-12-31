@@ -314,6 +314,96 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         }
     }
 
+    /// まとめて閉じる途中の保存の確認：答えるまで休む。「キャンセル」なら、まだ開いていなかったファイルも続けて開く。
+    /// 閉じたのなら、もう開かない：「開く」で選んだ文字コード・「読み取り専用」も残さない（次に Finder から開いたときに使われる）
+    func testCancellingToCloseManyMidway() throws {
+        let question = SakuraDocument.viewModeCloseQuestion, closeAll = EditorTextView.closeAllDocuments
+        restore {
+            SakuraDocument.viewModeCloseQuestion = question
+            EditorTextView.closeAllDocuments = closeAll
+        }
+        let names = (1 ... 6).map { "cc\($0)" }, keys = names.map { SakuraDocument.encodingKey(url($0)) }
+        for grouping in [true, false] {
+            for command in ["すべて閉じる", "左をすべて閉じる", "編集の全終了", "設定のインポート"] {
+                for cancels in [true, false] {
+                    useTabs(grouping: grouping)
+                    _ = try openTabs(["other", "current"])
+                    let urls = try files(names), what = "\(grouping ? "まとめる" : "まとめない") \(command) \(cancels ? "キャンセル" : "いいえ")"
+                    SakuraDocument.requestedEncodings[keys[4]] = ECEncodingUTF8
+                    SakuraDocument.requestedViewModes.insert(keys[4])
+                    var answers: [(NSApplication.ModalResponse) -> Void] = [], importing: Bool?
+                    SakuraDocument.viewModeCloseQuestion = { _, _, answer in answers.append(answer) }
+                    requested = []
+                    whileOpening("cc4") {
+                        let front = self.controller("cc6")!, changed = command == "左をすべて閉じる" ? self.controller("cc2")! : front
+                        TabGroup.activate(ObjectIdentifier(front))
+                        changed.textView.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+                        changed.textView.document.viewMode = true	// ビューモードの確認は差し替えられる
+                        switch command {
+                        case "すべて閉じる": CommandTable.perform(EditorTextView.TabCommandCode.winCloseAll, from: front.textView)
+                        case "左をすべて閉じる": CommandTable.perform(EditorTextView.TabCommandCode.tabCloseLeft, from: front.textView)
+                        case "編集の全終了": CommandTable.perform(30194, from: front.textView)	// F_EXITALLEDITORS
+                        default: SettingsImporter.closeAllDocuments { importing = $0 }
+                        }
+                    }
+                    var done = false
+                    SequentialOpener.open(urls) { done = true }
+                    XCTAssertTrue(waitUntil(10) { !answers.isEmpty }, what)
+                    spin(0.8)
+                    XCTAssertEqual(requested, ["cc6*", "cc1", "cc2", "cc3", "cc4"], "\(what)：答えるまで休む")
+                    XCTAssertNil(controller("cc4"), what)
+                    XCTAssertFalse(done, what)
+                    XCTAssertEqual(answers.count, 1, what)
+                    answers.first?(cancels ? .alertThirdButtonReturn : .alertSecondButtonReturn)
+                    XCTAssertTrue(waitUntil(10) { done }, what)
+                    spin(0.15)
+                    adopt()
+                    if cancels {
+                        XCTAssertEqual(requested.last, "cc5", what)
+                        XCTAssertEqual(order.suffix(3), ["cc4", "cc5", "cc6"], what)
+                        XCTAssertEqual(order.sorted(), all.sorted(), what)
+                        XCTAssertEqual(controller("cc5")?.textView.document.viewMode, true, "\(what)：「開く」で選んだとおりに")
+                    } else {
+                        XCTAssertEqual(order, command == "左をすべて閉じる" ? ["cc6"] : [], what)
+                        XCTAssertEqual(all, order, "\(what)：読んでいる途中だったものも残っていない")
+                        XCTAssertEqual(requested.last, "cc4", what)
+                    }
+                    XCTAssertEqual(importing, command == "設定のインポート" ? !cancels : nil, what)
+                    XCTAssertNil(SakuraDocument.requestedEncodings[keys[4]], what)
+                    XCTAssertFalse(SakuraDocument.requestedViewModes.contains(keys[4]), what)
+                    XCTAssertFalse(TabGroup.suppressRetainEmpty, what)
+                    SequentialOpener.openOne = savedOne
+                    for case let document as SakuraDocument in NSDocumentController.shared.documents { close(document) }
+                }
+            }
+        }
+    }
+
+    /// まとめて閉じている間に開いた文書に、もう文字を打っていた：黙って閉じない
+    func testTypingWhileClosingMany() throws {
+        useTabs()
+        _ = try openTabs(["current"])
+        let urls = try files(["dd1", "dd2"])
+        var ended: ((Bool) -> Void)?
+        SequentialOpener.openOne = { [savedOne] url, display, completion in
+            guard url.lastPathComponent == "dd2.txt" else { return savedOne!(url, display, completion) }
+            ended = SequentialOpener.willClose(nil, from: self.controller("current"))	// まだ何も出ていない
+            savedOne!(url, display) { document, alreadyOpen, error in
+                completion(document, alreadyOpen, error)
+                (document as? SakuraDocument)?.editorWindowController?.textView.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+        }
+        var done = false
+        SequentialOpener.open(urls) { done = true }
+        XCTAssertTrue(waitUntil(10) { self.controller("dd2")?.textView.document.text == "xdd2\n" })
+        close(try XCTUnwrap(controller("current")?.document as? SakuraDocument))
+        ended?(true)
+        XCTAssertTrue(waitUntil(10) { done })
+        adopt()
+        XCTAssertEqual(all, ["dd2"])
+        XCTAssertEqual(order, ["dd2"])
+    }
+
     /// 途中で、手前に出したファイルだけを「新規グループ」に：残りは元のグループに
     func testSeparatingTheFrontFileMidway() throws {
         useTabs()

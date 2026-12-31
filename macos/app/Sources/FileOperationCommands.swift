@@ -142,9 +142,7 @@ extension EditorTextView {
     static var closeAllDocuments: () -> Void = {
         // 第 72 步（差異表 28）：全終了では最後のタブを閉じても(無題)を残さない（原版 PM_CLOSE_EXIT）
         TabGroup.suppressRetainEmpty = true
-        NSDocumentController.shared.closeAllDocuments(withDelegate: CloseAllDone.shared,
-                                                      didCloseAllSelector: #selector(CloseAllDone.documentController(_:didCloseAll:contextInfo:)),
-                                                      contextInfo: nil)
+        CloseAllDocuments { _ in TabGroup.suppressRetainEmpty = false }.run()	// キャンセルを含む
     }
 
     /// ファイル > 編集の全終了（F_EXITALLEDITORS）：全部の窓口を閉じる。
@@ -157,7 +155,6 @@ extension EditorTextView {
         if count > 1, Ini.common.bool("bCloseAllConfirm") {
             guard Self.confirmCloseAll(EditorCore.resourceString(34656)) else { return }	// STR_ERR_CSHAREDATA19
         }
-        SequentialOpener.willClose(nil, from: nil)
         Self.closeAllDocuments()
     }
 
@@ -180,13 +177,5 @@ extension EditorTextView {
         default:
             return nil
         }
-    }
-}
-
-/// 全部の文書を閉じ終わった（キャンセルを含む）
-final class CloseAllDone: NSObject {
-    static let shared = CloseAllDone()
-    @objc func documentController(_ controller: NSDocumentController, didCloseAll: Bool, contextInfo: UnsafeMutableRawPointer?) {
-        TabGroup.suppressRetainEmpty = false
     }
 }

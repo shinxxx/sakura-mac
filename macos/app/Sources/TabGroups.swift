@@ -844,17 +844,20 @@ enum TabGroup {
     }
 
     /// 窓口をまとめて閉じる。checkConfirm：2 つ以上閉じるときは「すべて閉じる」の確認（共通設定『全般』bCloseAllConfirm）。
-    /// exiting：グループの最後のタブを閉じても(無題)を残さない（原版 PM_CLOSE_EXIT）。willClose：確認の後、閉じ始める前に
-    static func requestClose(_ ids: [ObjectIdentifier], checkConfirm: Bool, exiting: Bool = false, willClose: () -> Void = {}, completion: ((Bool) -> Void)? = nil) {
+    /// exiting：グループの最後のタブを閉じても(無題)を残さない（原版 PM_CLOSE_EXIT）。
+    /// unopened：開いている途中のファイルも、このタブから見て range のほうなら（SequentialOpener.willClose）
+    static func requestClose(_ ids: [ObjectIdentifier], checkConfirm: Bool, exiting: Bool = false,
+                             unopened: (range: TabGroupModel.CloseRange?, tab: EditorWindowController)? = nil, completion: ((Bool) -> Void)? = nil) {
         let targets = controllers(ids)
         if checkConfirm, targets.count > 1, Ini.common.bool("bCloseAllConfirm") {
             guard EditorTextView.confirmCloseAll(EditorCore.resourceString(34656)) else { completion?(false); return }	// STR_ERR_CSHAREDATA19
         }
-        willClose()
-        guard !targets.isEmpty else { completion?(true); return }
+        let ended = unopened.map { SequentialOpener.willClose($0.range, from: $0.tab) }
+        guard !targets.isEmpty else { ended?(true); completion?(true); return }
         for controller in targets { controller.closingByCommand = !exiting }
         closeControllers(targets) { done in
             for controller in targets { controller.closingByCommand = false }	// 途中でやめたとき
+            ended?(done)
             refreshAll()
             completion?(done)
         }
@@ -1017,7 +1020,7 @@ extension EditorTextView {
     private func closeOwnGroup(exiting: Bool) {
         guard let controller = tabController, let group = TabGroup.group(of: controller) else { return }
         let ids = TabGroup.model.allByRecent.filter { TabGroup.model.group(of: $0) == group }
-        TabGroup.requestClose(ids, checkConfirm: true, exiting: exiting, willClose: { SequentialOpener.willClose(nil, from: controller) })
+        TabGroup.requestClose(ids, checkConfirm: true, exiting: exiting, unopened: (nil, controller))
     }
 
     /// このタブ以外を閉じる（F_TAB_CLOSEOTHER）・左をすべて閉じる（F_TAB_CLOSELEFT）・右をすべて閉じる（F_TAB_CLOSERIGHT）
@@ -1032,8 +1035,7 @@ extension EditorTextView {
         // 左・右はタブバーを表示しているときだけ（原版：m_bDispTabWnd）
         if range != .others && !WindowBarSettings.showsTabBar { return }
         TabGroup.sync()
-        TabGroup.requestClose(TabGroup.model.tabsToClose(range, from: ObjectIdentifier(controller)), checkConfirm: true,
-                              willClose: { SequentialOpener.willClose(range, from: controller) })
+        TabGroup.requestClose(TabGroup.model.tabsToClose(range, from: ObjectIdentifier(controller)), checkConfirm: true, unopened: (range, controller))
     }
 
     /// 次のグループ（F_NEXTGROUP）・前のグループ（F_PREVGROUP）

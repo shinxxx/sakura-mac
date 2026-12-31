@@ -56,7 +56,6 @@ final class SettingsImporter: NSObject, NSMenuItemValidation {
 
     /// 关闭所有的文档（修改过的确认保存）。全部关闭了 true，取消了 false
     static var closeAllDocuments: (@escaping (Bool) -> Void) -> Void = { completion in
-        SequentialOpener.willClose(nil, from: nil)
         CloseAllDocuments(completion: completion).run()
     }
 
@@ -119,10 +118,10 @@ final class SettingsImporter: NSObject, NSMenuItemValidation {
     }
 }
 
-/// NSDocumentController.closeAllDocuments 的回调要 Objective-C 的选择子
-private final class CloseAllDocuments: NSObject {
-    let completion: (Bool) -> Void
-    private var keep: CloseAllDocuments?
+/// 关闭所有的文档（NSDocumentController.closeAllDocuments 的回调要 Objective-C 的选择子）。还没打开的文件（SequentialOpener）也不再打开
+final class CloseAllDocuments: NSObject {
+    private let completion: (Bool) -> Void
+    private var keep: CloseAllDocuments?, ended: ((Bool) -> Void)?
 
     init(completion: @escaping (Bool) -> Void) {
         self.completion = completion
@@ -130,12 +129,14 @@ private final class CloseAllDocuments: NSObject {
 
     func run() {
         keep = self		// 回调之前不释放
+        ended = SequentialOpener.willClose(nil, from: nil)
         NSDocumentController.shared.closeAllDocuments(withDelegate: self,
                                                       didCloseAllSelector: #selector(documentController(_:didCloseAll:contextInfo:)),
                                                       contextInfo: nil)
     }
 
     @objc private func documentController(_ controller: NSDocumentController, didCloseAll: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        ended?(didCloseAll)
         completion(didCloseAll)
         keep = nil
     }

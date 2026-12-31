@@ -59,6 +59,8 @@ final class SequentialOpener {
     private var group: Int?
     /// もう開かないファイル（willClose）
     private var dropped: Set<Int> = []
+    /// 窓口をまとめて閉じている間は休む（willClose）：いくつ閉じているか
+    private var pauses = 0
     private let completion: () -> Void
     /// 時間のかかるファイル（iCloud からのダウンロード・遅いネットワークのディスク）は、これだけ待ったら次へ進む（前は全部同時に頼んでいた）。
     /// 遅いものがあれば、その次からはあまり待たない
@@ -110,25 +112,35 @@ final class SequentialOpener {
     }
 
     /// 窓口をまとめて閉じる（range：tab から見て閉じるほう。nil なら tab のグループを全部。tab が nil なら全部のグループ）：
-    /// まだ開いていないファイルも、先に開いていたら閉じるものは、もう開かない
-    static func willClose(_ range: TabGroupModel.CloseRange?, from tab: EditorWindowController?) {
+    /// まだ開いていないファイルも、先に開いていたら閉じるものは、もう開かない。
+    /// 閉じ終わったら true、途中でやめた（保存の確認で「キャンセル」）ら false で、返すものを呼ぶ。それまでは休んで、やめたときは続きを開く
+    static func willClose(_ range: TabGroupModel.CloseRange?, from tab: EditorWindowController?) -> (_ closed: Bool) -> Void {
         TabGroup.sync()
-        running.forEach { $0.drop(range, from: tab) }
+        let ends = running.compactMap { $0.pause($0.unopened(range, from: tab)) }
+        return { closed in ends.forEach { $0(closed) } }
     }
-    private func drop(_ range: TabGroupModel.CloseRange?, from tab: EditorWindowController?) {
-        var all = rest + reading
-        if let tab {
-            if let anchor, TabGroup.group(of: anchor) != TabGroup.group(of: tab) { return }
-            if range == .left || range == .right {
-                let order = TabGroup.model.tabs(inGroupOf: ObjectIdentifier(tab)), here = order.firstIndex(of: ObjectIdentifier(tab)) ?? 0
-                all = all.filter { file in
-                    let next = opened(after: file).flatMap { order.firstIndex(of: ObjectIdentifier($0)) } ?? order.count
-                    return (next <= here) == (range == .left)
-                }
-            }
+    private func pause(_ files: [File]) -> ((_ closed: Bool) -> Void)? {
+        guard !files.isEmpty else { return nil }
+        pauses += 1
+        return { [self] closed in
+            pauses -= 1
+            guard closed else { return }
+            dropped.formUnion(files.map(\.index))
+            // 「開く」で選んだ文字コード・「読み取り専用」を残さない（次に Finder から開いたときに使われる）
+            for file in rest where dropped.contains(file.index) { SakuraDocument.clearRequests(SakuraDocument.encodingKey(file.url)) }
+            rest.removeAll { dropped.contains($0.index) }
         }
-        dropped.formUnion(all.map(\.index))
-        rest.removeAll { dropped.contains($0.index) }
+    }
+    private func unopened(_ range: TabGroupModel.CloseRange?, from tab: EditorWindowController?) -> [File] {
+        let all = rest + reading
+        guard let tab else { return all }
+        if let anchor, TabGroup.group(of: anchor) != TabGroup.group(of: tab) { return [] }
+        guard range == .left || range == .right else { return all }
+        let order = TabGroup.model.tabs(inGroupOf: ObjectIdentifier(tab)), here = order.firstIndex(of: ObjectIdentifier(tab)) ?? 0
+        return all.filter { file in
+            let next = opened(after: file).flatMap { order.firstIndex(of: ObjectIdentifier($0)) } ?? order.count
+            return (next <= here) == (range == .left)
+        }
     }
 
     /// 開いた後、この左に並べるタブ
@@ -168,6 +180,7 @@ final class SequentialOpener {
     // MARK: - 開く
 
     private func next() {
+        guard pauses == 0 else { return when({ self.pauses == 0 }, next) }
         guard !rest.isEmpty else { return finish() }
         checkFront()
         if front != nil { return open([rest.removeFirst()], shows: false) }
@@ -189,13 +202,14 @@ final class SequentialOpener {
         for file in files {
             Self.openOne(file.url, shows) { [self] document, alreadyOpen, error in
                 let document = document as? SakuraDocument, error = (error as? CocoaError)?.code == .userCancelled ? nil : error
-                when({ self.dropped.contains(file.index) || self.canShow(document, error) }) { [self] in
+                when({ self.pauses == 0 && (self.dropped.contains(file.index) || self.canShow(document, error)) }) { [self] in
                     reading.removeAll { $0.index == file.index }
-                    if dropped.contains(file.index) {
-                        if !alreadyOpen { document?.close() }
+                    let isOpen = document.map(NSDocumentController.shared.documents.contains) == true	// 休んでいる間に、ほかの文書と一緒に閉じたかもしれない
+                    if dropped.contains(file.index), document?.isDocumentEdited != true {
+                        if isOpen, !alreadyOpen { document?.close() }
                     } else if let error {
                         NSApp.presentError(error)
-                    } else if let document {
+                    } else if isOpen, let document {
                         opened(document, file, shows: shows, alreadyOpen: alreadyOpen)
                     }
                     waiting -= 1
