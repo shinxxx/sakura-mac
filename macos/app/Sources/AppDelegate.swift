@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LaunchTrace.mark("core_end")
         // 第 8 次全面测试（D4）：履歴・設定が変わったら、少しあとに書く
         if UITesting.savesSettings { SettingsSaver.start() }
+        OpenFileRecords.load()
         // 排版的文字宽度用 Core Text 测，字体与绘制相同（第 27 步）
         EditorCore.useCoreTextMeasurement()
         // 核心库のエラーメッセージ（コード変換の失敗など）を NSAlert で（第 58 步）

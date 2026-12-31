@@ -42,7 +42,7 @@
 
 自动测试（见[自动测试](testing.md)）：
 
-- `macos/core/tests/test-mac-recent.cpp`（核心库，10 个）：登记、上次的编码和类型、询问、光标恢复、超过末尾、挤出去的记录放回去、**核心库重启（Shutdown → Startup）后历史还在**。
+- `macos/core/tests/test-mac-recent.cpp`（核心库，12 个）：登记、上次的编码和类型、询问、光标恢复、超过末尾、挤出去的记录放回去、**核心库重启（Shutdown → Startup）后历史还在**。
 - `macos/app/Tests/HiddenTabsTests.swift`（App）：开着的文件比历史多时，书签、编码、光标的位置等都留着。
 - `macos/app/Tests/RecentFilesTests.swift`（App）：**书签存进文件、新的实例（相当于重启）读回来能打开**、移动后的文件也找得到、整理、打开时记下书签和历史、光标和表示域的恢复、编码的询问、菜单的内容和变灰、拖放。
 - `macos/app/UITests/SakuraMacUITests.swift` 的 `testReopenFromRecentFilesAfterRestart`：**真的结束 App 再启动，从「最近使ったファイル」打开，光标在上次的位置**。

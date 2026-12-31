@@ -154,7 +154,7 @@ enum OpenFileRecords {
     }
 
     static let fileURL = BookmarkStore.shared.fileURL.deletingLastPathComponent().appendingPathComponent("open-files.plist")
-    /// これから開き直すファイル
+    /// 前に終了したときのもの
     private static var records: [String: Record] = [:]
 
     /// 終了するとき：開いているファイルを「最近使ったファイル」に登録する（原版は窓口を閉じるとき。第 31 步）
@@ -164,32 +164,25 @@ enum OpenFileRecords {
             document.addToRecent()
             if let file = document.fileURL.flatMap({ Record($0.path) }) { files.append(file) }
         }
-        if files.contains(where: { EditorCore.recentFile(path: $0.path) == nil }), let data = try? PropertyListEncoder().encode(files) {
-            try? data.write(to: fileURL, options: .atomic)
-        } else {
-            remove()
-        }
+        guard files.contains(where: { EditorCore.recentFile(path: $0.path) == nil }) else { return }
+        try? PropertyListEncoder().encode(files).write(to: fileURL, options: .atomic)
     }
 
-    static func remove() { try? FileManager.default.removeItem(at: fileURL) }
-
-    /// 読んだら消す：次に終了するまでに落ちたとき、古いものを使わない
-    private static func load() {
+    /// 起動したとき。読んだら消す：次に終了するまでに落ちたとき、古いものを使わない
+    static func load() {
         guard let data = try? Data(contentsOf: fileURL) else { return }
-        remove()
+        try? FileManager.default.removeItem(at: fileURL)
         for file in (try? PropertyListDecoder().decode([Record].self, from: data)) ?? [] { records[file.path] = file }
     }
 
     /// これから順に開き直すファイル：開き直す前に履歴から押し出されても忘れない
     static func keep(_ paths: [String]) {
-        load()
         for file in paths.compactMap(Record.init) { records[file.path] = file }
     }
 
-    /// 開き直す直前に
+    /// 開き直す直前に。履歴にあれば、そのほうが新しい（戻している間に、ユーザーが開いて閉じた）
     static func putBack(_ path: String) {
-        load()
-        records[path]?.addToRecent()
+        if EditorCore.recentFile(path: path) == nil { records[path]?.addToRecent() }
     }
 }
 

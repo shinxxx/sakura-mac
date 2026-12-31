@@ -284,7 +284,7 @@ final class EditorWindow: NSWindow {
     static weak var showsBehind: NSWindow?
 
     override func makeKeyAndOrderFront(_ sender: Any?) {
-        if let front = Self.showsBehind, front.isVisible { return order(.below, relativeTo: front.windowNumber) }
+        if let front = Self.showsBehind { return order(.below, relativeTo: front.windowNumber) }
         prepareToShow()
         super.makeKeyAndOrderFront(sender)
         ownedPanelsFollow()

@@ -25,6 +25,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
         for document in documents where shown == nil || document !== shown?.document { close(document) }
         XCTAssertEqual(order(), shown.map { [title($0)] } ?? [])
         try prepare()
+        OpenFileRecords.load()
         HiddenTabs.restore(from: try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData))
         meanwhile()
         let done = waitUntil(5) { order().count == count && LastWindowCheck.openingCount == 0 }
@@ -157,8 +158,13 @@ final class HiddenTabsTests: FullRetest9TestCase {
             XCTAssertNil(savedRecords, "読んだら消す")
             OpenFileRecords.save()	// 一つも戻さないうちに、また終わる
             XCTAssertEqual(savedRecords?.sorted(), names)
+            OpenFileRecords.load()
+            // 戻している間に、ユーザーが p1 を開いて閉じた：新しいほうを使う
+            EditorCore.addRecentFile(path: workDir.appendingPathComponent("p1.txt").path, encoding: 1252, typeId: 0, caret: pos(200, 0), viewTopLine: 180, bookmarks: "")
         }), "\(order())")
-        for (index, name) in names.enumerated() {
+        let newer = try XCTUnwrap(document("p1.txt")?.editorWindowController).textView
+        XCTAssertTrue(same(newer.caret, pos(200, 0)), "\(newer.caret)")
+        for (index, name) in names.enumerated().dropFirst() {
             let document = try XCTUnwrap(document(name)), view = try XCTUnwrap(document.editorWindowController?.textView)
             XCTAssertEqual(document.editor.encoding, 1252, name)
             XCTAssertEqual(document.editor.typeIndex, type, name)
@@ -167,12 +173,18 @@ final class HiddenTabsTests: FullRetest9TestCase {
             XCTAssertEqual(view.topVisibleRow, tops[index], name)
         }
         XCTAssertNil(savedRecords)
-        // 入りきるときは残さない（前のものも消す）
-        OpenFileRecords.save()
-        XCTAssertNotNil(savedRecords)
-        EditorCore.clearRecentFiles()
-        OpenFileRecords.save()
-        XCTAssertNil(savedRecords)
+    }
+
+    /// ちょうど入りきっていても、戻す前にほかのファイルを開く（ファイルをダブルクリックして起動した）と、次に戻すファイルが押し出される
+    func testPlacesAreKeptWhenAnotherFileIsOpenedAtLaunch() throws {
+        useTabs()
+        fillHistory(room: 3)
+        let tabs = try openTabs(["k1", "k2", "k3"])
+        for tab in tabs { tab.textView.setCaret(pos(1, 0)) }
+        XCTAssertTrue(try restart(showing: tabs[2], expecting: 3, prepare: { XCTAssertNil(savedRecords) }, meanwhile: {
+            EditorCore.addRecentFile(path: "/new", encoding: 4, typeId: -1, caret: pos(0, 0), viewTopLine: 0, bookmarks: "")
+        }), "\(order())")
+        XCTAssertEqual(["k1.txt", "k2.txt"].map { document($0)?.editorWindowController?.textView.caret.line }, [1, 1])
     }
 
     /// 窓口を別々に開いているとき（macOS が全部戻す）も同じ
@@ -183,6 +195,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
         for (index, name) in names.enumerated() { try open(name, lines(50)).1.setCaret(pos(20 + index, 3)) }
         OpenFileRecords.save()
         for document in documents { close(document) }
+        OpenFileRecords.load()
         names.forEach { reopen($0) }
         for (index, name) in names.enumerated() {
             let caret = try XCTUnwrap(document(name)?.editorWindowController).textView.caret
