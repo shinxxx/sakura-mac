@@ -243,19 +243,24 @@ final class HiddenTabsTests: FullRetest9TestCase {
         XCTAssertEqual(savedRecords, names)
     }
 
-    /// 結果を出して終わるコマンドラインの Grep（-GOPT=U）は別のプロセス：使っている App が開いているファイルの書签を捨てない。
+    /// 結果を出して終わるコマンドラインの Grep（-GOPT=U）は別のプロセス：使っている App が残した記録と、開いているファイルの書签を捨てない。
     /// ほかのとき（ダイアログを出す Grep など）は、ふつうに使い続ける
-    func testGrepFromTheCommandLineKeepsTheBookmarks() throws {
+    func testGrepFromTheCommandLineKeepsTheRecords() throws {
         useTabs()
-        let path = workDir.appendingPathComponent("g1.txt").path, options = LaunchOptions.current
+        fillHistory(room: 1)
+        let names = ["g1.txt", "g2.txt"], path = workDir.appendingPathComponent("g1.txt").path, options = LaunchOptions.current
         restore { LaunchOptions.current = options }
         for (arguments, quits) in [("-GREPMODE -GKEY=x -GOPT=U", true), ("-GREPMODE -GREPDLG -GOPT=U", false), ("-GREPMODE -GKEY=x", false), ("-GOPT=U", false)] {
-            LaunchOptions.current = options
-            _ = try openTabs(["g1"])
-            for document in documents { close(document) }
-            EditorCore.removeRecentFile(path: path)
-            LaunchOptions.current = CommandLineOptions.parse(arguments.components(separatedBy: " "))
-            OpenFileRecords.save()
+            for ending in [OpenFileRecords.finish, OpenFileRecords.save] {
+                LaunchOptions.current = options
+                _ = try openTabs(["g1", "g2"])
+                OpenFileRecords.save()
+                XCTAssertEqual(savedRecords, names)
+                for document in documents { close(document) }
+                LaunchOptions.current = CommandLineOptions.parse(arguments.components(separatedBy: " "))
+                ending()
+                XCTAssertEqual(savedRecords, quits ? names : nil, arguments)
+            }
             XCTAssertEqual(BookmarkStore.shared.hasBookmark(forPath: path), quits, arguments)
         }
     }

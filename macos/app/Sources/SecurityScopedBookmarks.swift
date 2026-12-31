@@ -188,14 +188,18 @@ enum OpenFileRecords {
             document.addToRecent()
             if let file = document.fileURL.flatMap({ EditorCore.recentFile(path: $0.path) }) { files[file.path] = Record(file) }
         }
-        remove()
-        if files.keys.contains(where: { EditorCore.recentFile(path: $0) == nil }) {
-            try? PropertyListEncoder().encode(Array(files.values)).write(to: fileURL, options: .atomic)
-        }
+        write(files.keys.contains { EditorCore.recentFile(path: $0) == nil } ? Array(files.values) : [])
         BookmarkStore.shared.pruneToRecentFiles()
     }
 
-    static func remove() { try? FileManager.default.removeItem(at: fileURL) }
+    static func remove() { write([]) }
+
+    /// なければ消す。結果を出して終わるコマンドラインの Grep は別のプロセスなので触らない：使っている App が残したものを消してしまう
+    private static func write(_ files: [Record]) {
+        guard !LaunchOptions.current.quitsAfterGrep else { return }
+        try? FileManager.default.removeItem(at: fileURL)
+        if !files.isEmpty { try? PropertyListEncoder().encode(files).write(to: fileURL, options: .atomic) }
+    }
 }
 
 /// 文件夹的访问权限（第 43 步：Grep 的検索場所、ファイルツリー）。
