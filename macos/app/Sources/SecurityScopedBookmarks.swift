@@ -155,19 +155,20 @@ enum OpenFileRecords {
     private static var records: [String: Record] = [:]
 
     /// 起動したとき：入りきらなかったものと、今の履歴（戻す前に、ほかのファイルを開いて押し出されるかもしれない。両方にあれば、履歴のほうが新しい）。
+    /// 履歴は 36 個全部：EditorCore.recentFiles は、メニューに出す数（既定 15）まで。
     /// ファイルは、次に終了するまで残しておく：戻している途中で落ちても、その次にまた戻せる
     static func load() {
         let saved = (try? Data(contentsOf: fileURL)).flatMap { try? PropertyListDecoder().decode([Record].self, from: $0) } ?? []
-        for file in saved + EditorCore.recentFiles.map(Record.init) { records[file.path] = file }
+        let history = HistoryList(kind: .file)
+        let recent = (0 ..< history.itemCount).compactMap { EditorCore.recentFile(path: history.itemText($0)) }
+        for file in saved + recent.map(Record.init) { records[file.path] = file }
         HiddenTabs.whenNothingIsOpening { if HiddenTabs.waiting.isEmpty { finish() } }
     }
 
-    /// 読む直前に。履歴にあれば、そのほうが新しい。macOS は、読み終わるのを待たずに全部の窓口を頼むので、頼まれたときでは早すぎる
-    static func putBack(_ path: String) {
-        if !records.isEmpty, EditorCore.recentFile(path: path) == nil { records[SakuraDocument.displayPath(path)]?.addToRecent() }
-    }
+    /// 読む直前に。macOS は、読み終わるのを待たずに全部の窓口を頼むので、頼まれたときでは早すぎる
+    static func putBack(_ path: String) { records[SakuraDocument.displayPath(path)]?.addToRecent() }
 
-    /// 戻している間に、ユーザーが保存した・閉じた：この後で履歴から押し出されても、新しいほうを使う
+    /// 戻している間に、ユーザーが保存した・閉じた：もう一度開いたら、新しいほうを使う
     static func refresh(_ path: String) {
         if let file = EditorCore.recentFile(path: path), records[file.path] != nil { records[file.path] = Record(file) }
     }
@@ -176,17 +177,17 @@ enum OpenFileRecords {
     static func finish() { records = [:] }
 
     /// 終了するとき：開いているファイルを「最近使ったファイル」に登録する（原版は窓口を閉じるとき。第 31 步）。
-    /// コマンドラインの Grep（-GOPT=U）ではしない：窓口を戻し終わる前に終わるので、次に戻すファイルの記録と書签を捨ててしまう
+    /// 結果を出して終わるコマンドラインの Grep ではしない：窓口を戻し終わる前に終わるので、次に戻すファイルの記録と書签を捨ててしまう
     static func save() {
-        guard !LaunchOptions.current.grepStdout else { return }
-        var files = HiddenTabs.waiting.compactMap { records[SakuraDocument.displayPath($0)] }	// 戻している途中で終わる
+        guard !LaunchOptions.current.quitsAfterGrep else { return }
+        var files = records	// 戻している途中で終わる：まだ戻していないファイルの分
         for case let document as SakuraDocument in NSDocumentController.shared.documents {
             document.addToRecent()
-            if let file = document.fileURL.flatMap({ EditorCore.recentFile(path: $0.path) }) { files.append(Record(file)) }
+            if let file = document.fileURL.flatMap({ EditorCore.recentFile(path: $0.path) }) { files[file.path] = Record(file) }
         }
         remove()
-        if files.contains(where: { EditorCore.recentFile(path: $0.path) == nil }) {
-            try? PropertyListEncoder().encode(files).write(to: fileURL, options: .atomic)
+        if files.keys.contains(where: { EditorCore.recentFile(path: $0) == nil }) {
+            try? PropertyListEncoder().encode(Array(files.values)).write(to: fileURL, options: .atomic)
         }
         BookmarkStore.shared.pruneToRecentFiles()
     }

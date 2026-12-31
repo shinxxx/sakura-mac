@@ -627,6 +627,17 @@ final class MissingCharacterTests: XCTestCase {
         }
     }
 
+    /// 画面にまだ出ていない字も、幅を測るときに覚える：印刷・印刷プレビューでも、フォントを探し直さない
+    func testCharactersAreLearnedBeforeTheyAreShown() throws {
+        startWithoutTable()
+        let codes = (0..<12).map { UInt32(0x4C000 + $0 * 17) }
+        let document = try XCTUnwrap(EditorDocument())
+        XCTAssertEqual(document.insert(codes.map(Self.string).joined() + "\n", at: EditorPosition(line: 0, column: 0)), .success)
+        XCTAssertGreaterThan(document.layoutLineCount, 0)
+        XCTAssertEqual(codes.filter { !EditorCore.isMissingCharacter($0) }, [])
+        XCTAssertTrue(EditorCore.isBuildingMissingCharacterTableForTesting)
+    }
+
     // MARK: - フォントを入れた・外した
 
     /// その字のあるフォントを入れたら、そのフォントで描く。外したらまた枠
