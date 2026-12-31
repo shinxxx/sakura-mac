@@ -208,12 +208,11 @@ final class SequentialOpener {
         for file in files {
             Self.openOne(file.url, shows) { [self] document, alreadyOpen, error in
                 let document = document as? SakuraDocument, error = (error as? CocoaError)?.code == .userCancelled ? nil : error
-                let changes = document?.editor.changeCount	// 「オープン後自動実行マクロ」が変えた分は、もう入っている
                 when({ self.pauses == 0 && (self.dropped.contains(file.index) || self.canShow(document, error)) }) { [self] in
                     reading.removeAll { $0.index == file.index }
                     let isOpen = document.map(NSDocumentController.shared.documents.contains) == true	// 休んでいる間に、ほかの文書と一緒に閉じたかもしれない
-                    // もう開かない。ただし、待っている間に打った文字があれば、黙って捨てない
-                    if dropped.contains(file.index), document?.isDocumentEdited != true || document?.editor.changeCount == changes {
+                    // もう開かない。ただし、変わっていれば黙って捨てない：手前に出すファイルは、休んでいる間にも読み終わると出て、もう打っているかもしれない
+                    if dropped.contains(file.index), document?.isDocumentEdited != true {
                         if isOpen, !alreadyOpen { document?.close() }
                     } else if let error {
                         NSApp.presentError(error)
