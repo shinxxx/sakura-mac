@@ -24,8 +24,8 @@ final class Retest9FixUITests: XCTestCase {
     // MARK: - 共通の操作
 
     /// restoring：前に終わったときの窓口を macOS が戻す（⌥「終了（ほかのウインドウは保持）」と同じ）
-    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))", restoring: Bool = false, extra: [String] = []) {
-        app = XCUIApplication()
+    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))", restoring: Bool = false, extra: [String] = [], at url: URL? = nil) {
+        app = url.map { XCUIApplication(url: $0) } ?? XCUIApplication()
         let state = restoring ? ["-NSQuitAlwaysKeepsWindows", "YES"] : ["-ApplePersistenceIgnoreState", "YES"]
         app.launchArguments = ["-SakuraUITesting", "YES"] + state + ["-AppleLanguages", "(ja)", "-SakuraUITestingHome", home,
                                "-SakuraUITestingSettings", "KeyBind/KeyBind[018]#1=31340" + (settings.isEmpty ? "" : ";" + settings)] + extra	// F8＝次のウィンドウ（⌃Tab は「Windows」方式だけ）
@@ -210,8 +210,8 @@ final class Retest9FixUITests: XCTestCase {
     /// 前のテストの窓口を忘れる（その大きさも覚えないように、別の設定フォルダーで）。前のテストは App を強制終了するので、しばらく動いていると macOS に記録が残る
     /// （窓口がなくて App の状態だけのこともある：そのまま戻すと、App が手前でなければ AppKit は無題の窓口も開かない）。
     /// -ApplePersistenceIgnoreState では読まないだけで、消えない。ふつうの設定（終了時に窓口を閉じる）で起動して、終わると消える
-    private func forgetWindows() {
-        app = XCUIApplication()
+    private func forgetWindows(at url: URL? = nil) {
+        app = url.map { XCUIApplication(url: $0) } ?? XCUIApplication()
         app.launchArguments = ["-SakuraUITesting", "YES", "-NSQuitAlwaysKeepsWindows", "NO", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "fix9-\(UUID().uuidString.prefix(8))"]
         app.launch()
         quitWithoutKeys()
@@ -263,6 +263,27 @@ final class Retest9FixUITests: XCTestCase {
         XCTAssertEqual(windows.count, 1, "\(windows)")
         for _ in 0 ..< 4 { nextTab() }	// どのタブも、選ぶと見える
         XCTAssertEqual(tabs.filter { $0.hasPrefix("[") }, ["[other.txt]"], "一回りした：\(tabs)")
+    }
+
+    /// 沙盒では、前に開いたファイルは書签がないと読めない。隠れているタブが「最近使ったファイル」（多くて 36 個）より多いと、その分は戻らなかった。
+    /// Finder からいくつも一度に開いたファイル。沙盒の App は `SAKURA_SANDBOX_APP`（ふつうのテストの App は、書签がなくても読める）
+    func testReopeningManyHiddenTabsInTheSandbox() throws {
+        guard let path = ProcessInfo.processInfo.environment["SAKURA_SANDBOX_APP"] else { throw XCTSkip("只在 macos/tools/run-tests.sh 里运行") }
+        let sandboxed = URL(fileURLWithPath: path), home = "fix9-\(UUID().uuidString.prefix(8))", names = (1 ... 40).map { "h\($0).txt" }
+        let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("SakuraMacUITest9-\(UUID().uuidString.prefix(8))")
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in names { try "\(name)\n".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8) }
+        func opened() -> Set<String> { Set(states.map(\.title)).subtracting(["(無題)1"]) }
+
+        forgetWindows(at: sandboxed)
+        launch(Self.tabs, home: home, restoring: true, at: sandboxed)
+        NSWorkspace.shared.open(names.map { folder.appendingPathComponent($0) }, withApplicationAt: sandboxed, configuration: NSWorkspace.OpenConfiguration())
+        XCTAssertTrue(waitFor(timeout: 30) { opened() == Set(names) }, "開いた：\(opened())")
+        quitWithoutKeys()
+        launch(Self.tabs, home: home, restoring: true, at: sandboxed)
+        XCTAssertTrue(waitFor(timeout: 30) { opened() == Set(names) }, "開き直した。戻らない：\(Set(names).subtracting(opened()).sorted())")
+        XCTAssertEqual(windows.count, 1, "\(windows)")
     }
 
     /// 手前の窓口のタブ（左から。[ ] は見ているタブ）

@@ -107,6 +107,33 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(messages, [])
     }
 
+    /// 終わって開き直すと戻るように、足したタブも App の状態に残す（HiddenTabs）。足した後に何もしないで終わっても
+    func testAddedTabsAreRecorded() throws {
+        useTabs()
+        _ = try openTabs(["current"])
+        let record = HiddenTabs.record
+        var recorded: [String] = []
+        HiddenTabs.record = { recorded = TabGroup.hiddenFilePaths.map { (($0 as NSString).lastPathComponent as NSString).deletingPathExtension } }
+        restore { HiddenTabs.record = record }
+        XCTAssertTrue(open(try files(["rr1", "rr2", "rr3"])))
+        XCTAssertEqual(recorded, ["current", "rr1", "rr2"])
+    }
+
+    /// 「起動時の IME」は、手前に出すファイルでだけ：後から足すファイルのたびに、打っている途中の入力法を替えない
+    func testStartupImeIsForTheFrontFileOnly() throws {
+        var count = 0
+        for grouping in [true, false] {
+            if grouping { useTabs() } else { useWindows() }
+            setType(try openTabs(["current"])[0].textView, ["nImeState": "1"])	// 常に ON
+            EditorTextView.selectImeTarget = { _ in count += 1 }
+            count = 0
+            let names = ["im1", "im2", "im3"]
+            XCTAssertTrue(open(try files(names)))
+            XCTAssertEqual(count, 1)
+            for name in ["current"] + names { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        }
+    }
+
     /// 開けないファイル：知らせて、ほかは開く。最後のファイルなら、その前のファイルが手前
     func testFilesThatCannotBeOpened() throws {
         useTabs()
@@ -263,6 +290,40 @@ final class SequentialOpenerTests: FullRetest9TestCase {
             }
             SequentialOpener.openOne = savedOne
             for name in ["other", "current"] + names { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        }
+    }
+
+    /// 検索ダイアログなどで打っている間に、読むときに文字が失われたファイル：知らせたら、またそこで打てる。
+    /// まとめないときは、知らせる窓口もほかと同じくデスクトップに出す（フルスクリーンのタブにならない）
+    func testLostCharactersWhileUsingADialog() throws {
+        final class Dialog: NSPanel {
+            var made = 0
+            override func makeKey() { made += 1 }
+        }
+        let hook = SakuraDocument.lostSomeMessageHook
+        var onDesktop: [Bool?] = []
+        SakuraDocument.lostSomeMessageHook = { onDesktop.append($0.editorWindowController?.window?.collectionBehavior.contains(.fullScreenNone)) }
+        restore { SakuraDocument.lostSomeMessageHook = hook }
+        restore { AppKeyStub.window = nil }
+        for grouping in [true, false] {
+            if grouping { useTabs() } else { useWindows() }
+            _ = try openTabs(["current"])
+            let names = (1 ... 3).map { "ld\($0)" }, urls = try files(names)
+            try (Data([0xFF, 0xFE]) + "途中で切れた UTF-16".data(using: .utf16LittleEndian)!.dropLast()).write(to: urls[1])
+            let dialog = Dialog(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: true)
+            dialog.isReleasedWhenClosed = false
+            defer { dialog.close() }
+            onDesktop = []
+            whileOpening("ld2") {
+                dialog.orderFront(nil)
+                AppKeyStub.window = dialog
+            }
+            XCTAssertTrue(open(urls))
+            XCTAssertEqual(onDesktop, [!grouping])
+            XCTAssertEqual(dialog.made, 1)
+            AppKeyStub.window = nil
+            SequentialOpener.openOne = savedOne
+            for name in ["current"] + names { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
         }
     }
 
@@ -725,6 +786,29 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         }
     }
 
+    /// 大きいファイルを読んでいる途中（進捗の小窗口が出ている）：どれだけかかっても、読み終わってから次へ（進捗がいくつも重ならない）
+    func testLargeFilesAreReadOneByOne() throws {
+        useTabs()
+        _ = try openTabs(["current"])
+        let names = (1 ... 3).map { "lf\($0)" }
+        var during: [String] = []
+        whileOpening("lf1") {}
+        let ask = SequentialOpener.openOne
+        SequentialOpener.openOne = { url, display, completion in
+            guard url.lastPathComponent == "lf1.txt" else { return ask(url, display, completion) }
+            LongOperationProgress.loadingPaths.insert("lf1")
+            Timer.scheduledTimer(withTimeInterval: 1.3, repeats: false) { _ in
+                during = self.requested
+                LongOperationProgress.loadingPaths.remove("lf1")
+                ask(url, display, completion)
+            }
+        }
+        XCTAssertTrue(open(try files(names)))
+        XCTAssertEqual(during, ["lf3*"], "待っている間、ほかを頼まない")
+        XCTAssertEqual(requested, ["lf3*", "lf1", "lf2"])
+        XCTAssertEqual(order, ["current"] + names)
+    }
+
     /// 遅いファイルが二つ：最後のファイルが出た後で、その前のファイルも手前に出てくる。残りは最後のファイルの後ろに（前と同じ順）
     func testTwoSlowFilesAreShown() throws {
         for grouping in [true, false] {
@@ -831,6 +915,18 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(order, ["current"] + names)
     }
 
+    /// macOS の設定「書類をタブで開く」が「常に」：手前に出した窓口のタブになるので、これも順に
+    func testMacOSTabsAreShownInOrder() throws {
+        useWindows()
+        _ = try openTabs(["current"])
+        restore { TabbingStub.isAlways = false }
+        TabbingStub.isAlways = true
+        whileOpening("") {}
+        XCTAssertTrue(open(try files(["nn1", "nn2", "nn3"])))
+        XCTAssertEqual(requested, ["nn1*", "nn2*", "nn3*"])
+        XCTAssertEqual(order, ["current", "nn1", "nn2", "nn3"])
+    }
+
     // MARK: - 使う所
 
     /// ドロップ：変更がなく読み込んでいない窓口には最初のファイル。ほかは新しい窓口に
@@ -932,6 +1028,17 @@ private extension NSWindow {
     }
 }
 
+/// 打っている窓口（NSApp.keyWindow）
+private enum AppKeyStub {
+    static var window: NSWindow? {
+        didSet {
+            guard (window == nil) != (oldValue == nil) else { return }
+            method_exchangeImplementations(class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.keyWindow))!,
+                                           class_getInstanceMethod(NSApplication.self, #selector(NSApplication.sequential_keyWindow))!)
+        }
+    }
+}
+
 /// App が手前にあるか（NSApp.isActive）
 private enum ActiveStub {
     static var isActive: Bool? {
@@ -945,4 +1052,20 @@ private enum ActiveStub {
 
 private extension NSApplication {
     @objc dynamic func sequential_isActive() -> Bool { ActiveStub.isActive ?? false }
+    @objc dynamic func sequential_keyWindow() -> NSWindow? { AppKeyStub.window }
+}
+
+/// macOS の設定「書類をタブで開く」を「常に」に
+private enum TabbingStub {
+    static var isAlways = false {
+        didSet {
+            guard isAlways != oldValue else { return }
+            method_exchangeImplementations(class_getClassMethod(NSWindow.self, #selector(getter: NSWindow.userTabbingPreference))!,
+                                           class_getClassMethod(NSWindow.self, #selector(NSWindow.sequential_userTabbingPreference))!)
+        }
+    }
+}
+
+private extension NSWindow {
+    @objc dynamic class func sequential_userTabbingPreference() -> NSWindow.UserTabbingPreference { .always }
 }

@@ -13,7 +13,7 @@ import EditorBridge
 /// （security-scoped bookmark）记下权限，从历史打开时用书签取回权限。
 ///
 /// 书签存在 sakura.ini 旁边的 bookmarks.plist（路径 → 书签数据）。
-/// 只留「最近使ったファイル」里还有的文件（与原版的历史一起变化，不会越来越多）。
+/// 只留「最近使ったファイル」里还有的文件（与原版的历史一起变化，不会越来越多）和开着的文件。
 final class BookmarkStore {
     /// App 用的：sakura.ini 旁边的 bookmarks.plist（核心库启动后才能用）
     static let shared = BookmarkStore(fileURL: URL(fileURLWithPath: EditorCore.settingsFilePath)
@@ -101,10 +101,22 @@ final class BookmarkStore {
         if bookmarks.count != before { save() }
     }
 
-    /// 只留核心库的历史里还有的文件
+    /// 只留核心库的历史里还有的文件，和现在开着的。历史最多 36 个：开着的更多时，不留的话，退出再启动以后，藏着的标签（HiddenTabs）读不了、回不来（1.0.2）
     func pruneToRecentFiles() {
-        prune { EditorCore.recentFile(path: $0) != nil }
+        let open = Set(NSDocumentController.shared.documents.compactMap { $0.fileURL?.path } + HiddenTabs.waiting)
+        prune { open.contains($0) || EditorCore.recentFile(path: $0) != nil }
     }
+
+    /// 打开、保存以后整理。等到没有正在打开的文件：从 Finder 一次打开很多时，AppKit 先全部读完，再放进文档的一览
+    func pruneLater() {
+        guard !isPruneScheduled else { return }
+        isPruneScheduled = true
+        HiddenTabs.whenNothingIsOpening { [self] in
+            isPruneScheduled = false
+            pruneToRecentFiles()
+        }
+    }
+    private var isPruneScheduled = false
 
     func removeAll() {
         bookmarks.removeAll()

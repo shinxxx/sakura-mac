@@ -149,7 +149,6 @@ final class SakuraDocument: NSDocument {
         // 第 46 步：更新の監視のためにファイルの更新日時を覚える
         fileSafety.storeFileTime(url)
         rememberAccess(url)
-        BookmarkStore.shared.pruneToRecentFiles()
     }
 
     /// 第 72 步（差異表 10）：上書き禁止か（原版 CDocLocker::CheckWritable：ファイルがあって書き込めない。
@@ -192,7 +191,6 @@ final class SakuraDocument: NSDocument {
         editor.fileMoved(to: url.path, caret: view.caret, viewTopLine: view.topVisibleRow, updateHistory: !trashed)
         if !trashed {
             rememberAccess(url)
-            BookmarkStore.shared.pruneToRecentFiles()
         }
         contentDidChange()
     }
@@ -244,6 +242,7 @@ final class SakuraDocument: NSDocument {
     /// 记下访问权限，重启后从「最近使ったファイル」打开时用（第 31 步）
     func rememberAccess(_ url: URL) {
         if BookmarkStore.shared.remember(url), let bookmark = BookmarkStore.shared.bookmark(forPath: url.path) { access = (url, bookmark) }
+        BookmarkStore.shared.pruneLater()
     }
 
     /// これから書くファイルの書签。「名前を付けて保存」で別のファイルに上書きするときは、開いているファイルのものではない
@@ -372,7 +371,6 @@ final class SakuraDocument: NSDocument {
                     // 原版 CMruListener::OnAfterSave。另存为的新文件也记下访问权限（第 31 步）
                     addToRecent()
                     rememberAccess(url)
-                    BookmarkStore.shared.pruneToRecentFiles()
                     // 第 8 次全面测试（B1）：閉じるボタンの「変更あり」の点も消す（NSDocument は isDocumentEdited が変わったことを知らない）
                     contentDidChange()
                     // 第 8 次全面测试（C22）：変更行の行番号の色・太字を元に戻す（どのペインも。原版 CEditDoc::OnAfterSave → Views_RedrawAll）

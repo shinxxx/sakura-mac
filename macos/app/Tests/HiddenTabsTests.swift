@@ -117,6 +117,47 @@ final class HiddenTabsTests: FullRetest9TestCase {
         }
     }
 
+    /// 沙盒では、前に開いたファイルは書签がないと読めない。書签は「最近使ったファイル」の分（多くて 36 個）しか残していなかったので、
+    /// それより多いタブは、終わって開き直すと戻らなかった（テストの App は書签がなくても読めるので、書签があるかで見る。
+    /// 本当の沙盒では Retest9FixUITests.testReopeningManyHiddenTabsInTheSandbox）
+    func testOpenFilesKeepTheirBookmarks() throws {
+        useTabs()
+        let names = ["b1", "b2", "b3"], paths = names.map { workDir.appendingPathComponent("\($0).txt").path }
+        func kept() -> [String] { zip(names, paths).filter { BookmarkStore.shared.hasBookmark(forPath: $1) }.map(\.0) }
+        let tabs = try openTabs(names)
+        paths.forEach(EditorCore.removeRecentFile)	// もっと後に開いたファイルに押し出された
+        BookmarkStore.shared.pruneToRecentFiles()	// 終了するとき
+        XCTAssertEqual(kept(), names)
+        // 戻している途中で終わっても、まだ開いていないものを忘れない。閉じたものは「最近使ったファイル」にあるものだけ（増え続けない）
+        for tab in tabs { close(try XCTUnwrap(tab.document as? SakuraDocument)) }
+        paths.prefix(2).forEach(EditorCore.removeRecentFile)
+        let waiting = HiddenTabs.waiting
+        defer { HiddenTabs.waiting = waiting }
+        HiddenTabs.waiting = [paths[0]]
+        BookmarkStore.shared.pruneToRecentFiles()
+        XCTAssertEqual(kept(), ["b1", "b3"])
+    }
+
+    /// Finder からいくつものファイルを一度に開くと、AppKit は全部読んでから文書の一覧に入れる：その間に、先に読んだものの書签を捨てない
+    func testFilesOpenedTogetherKeepTheirBookmarks() throws {
+        useTabs()
+        let except = HistoryList(kind: .exceptMRU)	// 「最近使ったファイル」に載せないフォルダー
+        XCTAssertTrue(except.appendItem(workDir.path))
+        defer { XCTAssertTrue(except.deleteItem(except.findItem(workDir.path))) }
+        let files = try (1 ... 4).map { try write("e\($0).txt", "e\n") }
+        for file in files { open(file.lastPathComponent) }
+        XCTAssertTrue(waitUntil(5) { files.allSatisfy { document($0.lastPathComponent) != nil } && LastWindowCheck.openingCount == 0 })
+        spin(0.2)
+        for file in files { documents.append(try XCTUnwrap(document(file.lastPathComponent))) }
+        XCTAssertNil(EditorCore.recentFile(path: files[0].path))
+        func kept() -> [String] { files.filter { BookmarkStore.shared.hasBookmark(forPath: $0.path) }.map(\.lastPathComponent) }
+        XCTAssertEqual(kept(), files.map(\.lastPathComponent))
+        // 閉じたものは、次にファイルを開いたときに捨てる
+        for document in documents { close(document) }
+        _ = try openTabs(["e5"])
+        XCTAssertTrue(waitUntil { kept().isEmpty }, "\(kept())")
+    }
+
     /// 終了したときのカーソル・スクロールの位置も戻る（ふつうに開いたファイルと同じ）
     func testRestoredTabsKeepTheirPlaceInTheFile() throws {
         useTabs()
