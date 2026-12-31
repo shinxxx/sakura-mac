@@ -209,7 +209,7 @@ final class SakuraDocumentController: NSDocumentController {
         } else {
             url = original
         }
-        if let encoding = OpenFileRecords.encoding(path) ?? EditorCore.recentFile(path: path)?.encoding {
+        if let encoding = EditorCore.recentFile(path: path)?.encoding ?? OpenFileRecords.encoding(path) {
             SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = encoding
         }
         openDocument(withContentsOf: url, display: !quiet) { document, alreadyOpen, error in

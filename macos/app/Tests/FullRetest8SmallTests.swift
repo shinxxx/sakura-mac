@@ -473,7 +473,9 @@ extension FullRetest8Tests {
         XCTAssertEqual(errors, "フォルダーを読む許可がないので、Grep をしないで終わりました。\n")
         XCTAssertEqual(output, "")
         XCTAssertEqual(documents.last?.isDocumentEdited, false, "終わるときに保存を聞かない")
+        XCTAssertFalse(LaunchOptions.current.quitsAfterGrep, "確認でキャンセルして終わらなかったら、ふつうの App として使い続ける")
         // 許可したら結果を書いて終わる
+        LaunchOptions.current = CommandLineOptions.parse(arguments + ["-GOPT=U"])
         withPermissionPanel(allow: true) { _ in
             LaunchOptions.runGrep()
             XCTAssertTrue(waitUntil(15) { ended == 2 })
