@@ -7,7 +7,7 @@ import CoreText
 import EditorBridge
 import XCTest
 
-/// どのフォントにもない字（珍しい漢字・割り当てのない番号・私用領域の字。1.0.2，卡死测试）。
+/// どのフォントにもない字（珍しい漢字・割り当てのない番号の字など。1.0.2，卡死测试）。
 ///
 /// Core Text はそういう字を LastResort の枠で描くが、組むたびに 1 字ごとに全部のフォントを調べる（5〜20 ms）：
 /// 珍しい漢字が何千字もある文書では、スクロールするたびに何秒も、アウトラインの一覧を出すだけで何十秒も止まった。
@@ -24,9 +24,9 @@ final class MissingCharacterTests: XCTestCase {
     private var document: EditorDocument { view.document }
     private var overrides: [TypeColorOverride] = []
 
-    /// 珍しい字の範囲：BMP の漢字（拡張 A・追加分）・ハングル・私用領域、拡張 B〜J、割り当てのない面、第 15・16 面の私用領域
+    /// 珍しい字の範囲：BMP の漢字（拡張 A・追加分）・ハングル、拡張 B〜J、割り当てのない面、第 15・16 面の私用領域
     private static let ranges: [ClosedRange<UInt32>] = [
-        0x3400...0x4DBF, 0x9FA6...0x9FFF, 0xA000...0xABFF, 0xD7A4...0xD7FF, 0xE000...0xF8FF,
+        0x3400...0x4DBF, 0x9FA6...0x9FFF, 0xA000...0xABFF, 0xD7A4...0xD7FF,
         0x10000...0x1FFFF, 0x20000...0x2A6DF, 0x2A700...0x2B73F, 0x2B740...0x2B81D, 0x2B820...0x2CEAD, 0x2CEB0...0x2EBE0, 0x2EBF0...0x2EE5D,
         0x30000...0x3134A, 0x31350...0x323AF, 0x323B0...0x33479, 0x40000...0x4FFFF, 0xDFFFF...0xDFFFF, 0xE1000...0xEFFFD,
         0xF0000...0xFFFFD, 0x100000...0x10FFFD,
@@ -76,6 +76,7 @@ final class MissingCharacterTests: XCTestCase {
     /// まだ何も見つけていないところから始める。表は作り始めても、テストの終わりまでできない
     private func startWithoutTable() {
         _ = spin(0.1) { false }	// 前のテストのフォントの知らせ
+        XCTAssertTrue(spin(20) { !EditorCore.isBuildingMissingCharacterTableForTesting })
         EditorCore.holdsMissingCharacterTableForTesting = true
         EditorCore.resetMissingCharactersForTesting()
         addTeardownBlock {
@@ -298,6 +299,7 @@ final class MissingCharacterTests: XCTestCase {
         XCTAssertEqual(markedCount(text), 40)
         assertSameAsCoreText("5 種類")
         XCTAssertNotNil(EditorTextView.markingMissingCharacters(line, font: PropPage.font))
+        XCTAssertFalse(EditorCore.isBuildingMissingCharacterTableForTesting)
         XCTAssertFalse(EditorCore.hasMissingCharacterTable)
     }
 
@@ -306,6 +308,7 @@ final class MissingCharacterTests: XCTestCase {
         startWithoutTable()
         let codes = (0..<60).map { UInt32(0x47000 + $0 * 41) }
         try open(stride(from: 0, to: 60, by: 12).map { codes[$0 ..< $0 + 12].map(Self.string).joined() + "漢字" }.joined(separator: "\n") + "\n")
+        XCTAssertTrue(EditorCore.isBuildingMissingCharacterTableForTesting)
         XCTAssertFalse(EditorCore.hasMissingCharacterTable)
         XCTAssertEqual(codes.filter { !EditorCore.isMissingCharacter($0) }, [])
         XCTAssertEqual(assertSameAsCoreText("表を作っている間"), 60)
@@ -319,6 +322,53 @@ final class MissingCharacterTests: XCTestCase {
         XCTAssertTrue(spin(20) { EditorCore.hasMissingCharacterTable })
         XCTAssertEqual((codes + [0x48123, 0x48124]).filter { !EditorCore.isMissingCharacter($0) }, [])
         XCTAssertEqual(assertSameAsCoreText("表ができたあと"), 60)
+    }
+
+    /// BMP の私用領域の字（違う文字コードで開いたファイルに多い）は、Core Text がすぐ LastResort に決めるので任せておく：何百種類あっても、覚えず、表も作らない
+    func testPrivateUseCharactersAreLeftToCoreText() throws {
+        startWithoutTable()
+        let codes = (0..<600).map { UInt32(0xE000 + $0 * 10) }
+        let start = Date()
+        try open(stride(from: 0, to: codes.count, by: 40).map { codes[$0 ..< $0 + 40].map(Self.string).joined() }.joined(separator: "\n") + "\n")
+        for r in 0..<document.layoutLineCount {
+            let text = view.attributedTextForTesting(row: r)
+            let line = EditorTextView.typesetLine(text)
+            if r == 0 { XCTAssertTrue(describe(line).contains { $0.hasPrefix("LastResort") }) }
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3)	// ほかの字は 1 種類 11 ms かかる（600 種類で 6.6 秒）
+        XCTAssertFalse(EditorCore.hasFoundMissingCharacters)
+        XCTAssertNil(EditorTextView.markingMissingCharacters(codes.map(Self.string).joined(), font: try menlo))
+        // 本当にどこにもない字が見つかったあとも、表ができたあとも、同じ
+        _ = EditorTextView.markingMissingCharacters(Self.string(0x4ABD3), font: try menlo)
+        XCTAssertTrue(EditorCore.isMissingCharacter(0x4ABD3))
+        for code: UInt32 in [0xE000, 0xE001, 0xF000, 0xF8FF] { XCTAssertFalse(EditorCore.isMissingCharacter(code)) }
+        EditorCore.resetMissingCharactersForTesting()
+        EditorCore.holdsMissingCharacterTableForTesting = false
+        try prepareTable()
+        for code: UInt32 in [0xE000, 0xE001, 0xF000, 0xF8FF] { XCTAssertFalse(EditorCore.isMissingCharacter(code)) }
+        XCTAssertTrue(EditorCore.isMissingCharacter(0xF1234))	// 補助平面の私用領域は、ほかの字と同じだけかかる
+    }
+
+    /// 新しく見つけた字を 1 字ずつ確かめるのは速い：言語も付けて組むと、Core Text は 1 行ごとに代わりのフォントの一覧を作り直す（2.5 ms）
+    func testCheckingEachNewCharacterIsFast() throws {
+        startWithoutTable()
+        let characters = (0..<60).map { Self.string(UInt32(0x4B000 + $0 * 13)) }
+        let attributes = EditorTextView.textAttributes(try menlo, language: "ja")
+        let text = NSAttributedString(string: characters.joined(), attributes: attributes)
+        let line = CTLineCreateWithAttributedString(text)
+        XCTAssertTrue(EditorCore.learnMissingCharacters(in: line, text: text))	// 初めての字は、フォントを全部探す（1 種類 11 ms）
+        for c in characters { XCTAssertTrue(EditorCore.isMissingCharacter(c.unicodeScalars.first!.value)) }
+        var learning = TimeInterval.infinity, withLanguage = TimeInterval.infinity
+        for _ in 0..<3 {
+            EditorCore.resetMissingCharactersForTesting()
+            var start = Date()
+            XCTAssertTrue(EditorCore.learnMissingCharacters(in: line, text: text))
+            learning = min(learning, Date().timeIntervalSince(start))
+            start = Date()
+            for c in characters { _ = CTLineCreateWithAttributedString(NSAttributedString(string: c, attributes: attributes)) }
+            withLanguage = min(withLanguage, Date().timeIntervalSince(start))
+        }
+        XCTAssertLessThan(learning, withLanguage / 3)
     }
 
     /// 初めて出てきたときも、次に描くときと同じ絵になる：後ろに結合文字が付いていると、Core Text に任せたときと違う（testCombiningCharactersAfterMissingCharacters）

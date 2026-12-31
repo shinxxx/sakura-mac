@@ -416,7 +416,7 @@ CFCharacterSetRef CopyCharactersOfAllFonts()
 }
 
 /*!
-	どのフォントにもない字の判定（割り当てのない補助平面の字、珍しい漢字、私用領域の字など）。
+	どのフォントにもない字の判定（割り当てのない補助平面の字、珍しい漢字など）。
 	新しい Unicode の字や珍しい漢字を持つフォントを入れていることもあるので、フォントの字を実際に調べて決める。
 	Core Text が 1 度 LastResort で組んだ字は覚えておく（1 種類につき 1 回しか探させない）。種類が増えてきたら、全部のフォントの字の表を
 	別のスレッドで作る（0.2〜0.3 秒）。できるまでは、まだ覚えていない字は Core Text に任せる。
@@ -459,6 +459,11 @@ public:
 		++m_generation;
 	}
 	std::atomic<bool> m_holdsTable{ false };	//!< テスト用：true の間は表を作り終えない（作っている途中の動きを確かめる）
+	bool IsBuildingForTesting()
+	{
+		std::lock_guard lock(m_mutex);
+		return m_building;
+	}
 
 private:
 	//! フォントを入れた・外した知らせが来ていたら、覚えた字を捨てて、表があれば作り直す（m_mutex を持って呼ぶ）
@@ -542,12 +547,14 @@ MissingCharacters& Missing()
 }
 
 /*!
-	どのフォントにもないことがある字か：漢字・ハングル・私用領域など、BMP の U+3400 以降と補助平面の字。
-	見えない字・結合する字（枠ではなく幅 0 になる）と、異体字セレクタなど（U+FA00〜FFFF、U+E0000〜E0FFF）は除く
+	どのフォントにもないことがある字か：漢字・ハングルなど、BMP の U+3400 以降と補助平面の字。
+	見えない字・結合する字（枠ではなく幅 0 になる）と、異体字セレクタなど（U+FA00〜FFFF、U+E0000〜E0FFF）は除く。
+	BMP の私用領域（U+E000〜F8FF）も除く：Core Text は入っているフォントを探さないので、覚えなくても速い（1 種類 0.01 ms。ほかの字は 11 ms）。
+	違う文字コードで開いたファイル（UTF-8 の日本語を UTF-16 で読むなど）にはこの字が多く、数えると要らない表を作り、その間は画面を描くのも遅くなった
 */
 bool MayBeMissing(UTF32Char c)
 {
-	if (c < 0x3400 || (0xD800 <= c && c <= 0xDFFF) || (0xFA00 <= c && c <= 0xFFFF) || (0xE0000 <= c && c <= 0xE0FFF)) return false;
+	if (c < 0x3400 || (0xD800 <= c && c <= 0xF8FF) || (0xFA00 <= c && c <= 0xFFFF) || (0xE0000 <= c && c <= 0xE0FFF)) return false;
 	static const CFCharacterSetRef nonBase = CFCharacterSetGetPredefined(kCFCharacterSetNonBase);
 	static const CFCharacterSetRef control = CFCharacterSetGetPredefined(kCFCharacterSetControl);
 	return !CFCharacterSetIsLongCharacterMember(nonBase, c) && !CFCharacterSetIsLongCharacterMember(control, c);
@@ -564,6 +571,7 @@ bool IsLastResort(CTFontRef font)
 /*!
 	Core Text が LastResort で組んだ字を覚える（MissingCharacters）。line は attributed を組んだ行。
 	ほかの字と一緒に組んだときは、その字だけでもう一度確かめる：つながったまとまりは、フォントにある字もまとめて LastResort になるかもしれない。
+	そのときはフォントだけを指す：言語（kCTLanguageAttributeName）も付けると、Core Text は行ごとに代わりのフォントの一覧を作り直す（1 字 2.5 ms。付けなければ 0.03 ms）
 	対にならないサロゲートは覚えない（App は初めから LastResort を指して組む、幅も 1 回しか測らないので、遅くない）
 	@return 新しく覚えた字がある
 */
@@ -588,11 +596,17 @@ bool LearnMissingCharacters(CTLineRef line, CFAttributedStringRef attributed)
 			}
 			if (!MayBeMissing(c) || Missing().Contains(c)) continue;
 			if (CFStringGetLength(string) != next - k) {
-				CFAttributedStringRef alone = CFAttributedStringCreateWithSubstring(nullptr, attributed, CFRangeMake(k, next - k));
+				CFStringRef character = CFStringCreateWithSubstring(nullptr, string, CFRangeMake(k, next - k));
+				const void* key = kCTFontAttributeName;
+				const void* value = CFAttributedStringGetAttribute(attributed, k, kCTFontAttributeName, nullptr);
+				CFDictionaryRef attributes = CFDictionaryCreate(nullptr, &key, &value, value ? 1 : 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+				CFAttributedStringRef alone = CFAttributedStringCreate(nullptr, character, attributes);
 				CTLineRef lineAlone = CTLineCreateWithAttributedString(alone);
 				if (LearnMissingCharacters(lineAlone, alone)) learned = true;
 				CFRelease(lineAlone);
 				CFRelease(alone);
+				CFRelease(attributes);
+				CFRelease(character);
 				continue;
 			}
 			Missing().Found(c);
@@ -1576,6 +1590,11 @@ static std::vector<core::Text> ToTexts(NSArray<NSString *> *names)
 + (void)setHoldsMissingCharacterTableForTesting:(BOOL)holds
 {
 	Missing().m_holdsTable = holds;
+}
+
++ (BOOL)isBuildingMissingCharacterTableForTesting
+{
+	return Missing().IsBuildingForTesting() ? YES : NO;
 }
 
 + (BOOL)hasMissingCharacterTable

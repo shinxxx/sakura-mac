@@ -894,8 +894,9 @@ NS_SWIFT_NAME(EditorCore)
 */
 + (void)useCoreTextMeasurement NS_SWIFT_NAME(useCoreTextMeasurement());
 
-// 1.0.2（卡死测试）：どのフォントにもない字。Core Text は LastResort の枠で描くが、組むたびに入っているフォントを全部調べるので
-// 1 字に 5〜20 ms かかる。一度そうなった字は覚えておき、種類が増えたら全部のフォントの字の表を作って、App は先に LastResort を指して組む
+// 1.0.2（卡死测试）：どのフォントにもない字。Core Text は LastResort の枠で描くが、入っているフォントを全部調べるので 1 種類に 5〜20 ms かかる。
+// 一度そうなった字は覚えておき、種類が増えたら全部のフォントの字の表を作って、App は先に LastResort を指して組む。
+// BMP の私用領域の字（U+E000〜F8FF）は、調べないですぐ LastResort になるので、入れない
 
 //! そういう字が 1 つでもあったか（安い）。NO の間は isMissingCharacter: もいつも NO
 @property (class, readonly) BOOL hasFoundMissingCharacters;
@@ -909,6 +910,8 @@ NS_SWIFT_NAME(EditorCore)
 + (void)resetMissingCharactersForTesting NS_SWIFT_NAME(resetMissingCharactersForTesting());
 //! テスト用：YES の間は表を作り終えない
 @property (class) BOOL holdsMissingCharacterTableForTesting;
+//! テスト用：表を作り始めて、まだ終わっていない
+@property (class, readonly) BOOL isBuildingMissingCharacterTableForTesting;
 
 /*!
 	核心库的消息框（第 58 步。原版 ErrorMessage・WarningMessage 等，例如コード変換の失敗）を表示する block。
