@@ -111,6 +111,14 @@ final class SakuraDocument: NSDocument {
     /// 1.0.2：読み終わって進捗の小窗口が閉じた直後に呼ぶ（界面测试用：編集の窓口が出るまでの間を長くする。UITesting.swift）
     static var afterReadHook: (() -> Void)?
 
+    /// 用「最近使ったファイル」的历史：上次的编码、类型，打开后恢复光标（第 31 步。原版 CMruListener）
+    static func load(_ path: String, into editor: EditorDocument, encoding: EditorEncoding) -> EditorResult {
+        OpenFileRecords.putBack(path)
+        return editor.open(path: path, encoding: encoding) { current, previous in
+            askUsePreviousEncoding(displayPath(path), current, previous)	// 第 74 步：/private/var → /var
+        }
+    }
+
     override func read(from url: URL, ofType typeName: String) throws {
         guard let editor = EditorDocument() else {
             throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: url])
@@ -121,12 +129,7 @@ final class SakuraDocument: NSDocument {
         let loadingKey = Self.encodingKey(url)
         LongOperationProgress.loadingPaths.insert(loadingKey)
         defer { LongOperationProgress.loadingPaths.remove(loadingKey) }
-        // 用「最近使ったファイル」的历史：上次的编码、类型，打开后恢复光标（第 31 步。原版 CMruListener）
-        let open = {
-            editor.open(path: path, encoding: encoding) { current, previous in
-                Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
-            }
-        }
+        let open = { Self.load(path, into: editor, encoding: encoding) }
         let result = Thread.isMainThread
             ? editor.withProgress(LongOperationProgress(title: url.lastPathComponent, cancellable: true, policy: .allWindows), open)
             : open()
@@ -260,9 +263,10 @@ final class SakuraDocument: NSDocument {
     /// 现在的光标和表示域的第一行登记到「最近使ったファイル」（原版：保存后、关闭前）。无题时什么也不做
     func addToRecent() {
         // 窗口已经没有了时不登记（关闭中 AppKit 会再调用一次 close，那时光标是 0 会盖掉刚登记的位置）
-        guard fileURL != nil,
+        guard let path = fileURL?.path,
               let controller = windowControllers.lazy.compactMap({ $0 as? EditorWindowController }).first else { return }
         editor.addToRecent(caret: controller.textView.caret, viewTopLine: controller.textView.topVisibleRow)
+        if HiddenTabs.waiting.contains(path) { OpenFileRecords.keep([path]) }	// 隠れていたタブを戻している間に閉じた：この後でまた開き直す
     }
 
     private var isClosing = false

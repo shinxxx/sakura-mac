@@ -133,7 +133,6 @@ final class SakuraDocumentController: NSDocumentController {
     override func reopenDocument(for urlOrNil: URL?, withContentsOf contentsURL: URL, display displayDocument: Bool,
                                  completionHandler: @escaping (NSDocument?, Bool, Error?) -> Void) {
         LastWindowCheck.beginOpening()
-        OpenFileRecords.putBack((urlOrNil ?? contentsURL).path)
         super.reopenDocument(for: urlOrNil, withContentsOf: contentsURL, display: displayDocument) { document, alreadyOpen, error in
             defer { LastWindowCheck.endOpening() }
             if !displayDocument, !alreadyOpen, let document = document as? SakuraDocument { HiddenTabs.macOSRestored(document) }
@@ -244,7 +243,7 @@ final class SakuraDocumentController: NSDocumentController {
         }
         guard document(for: URL(fileURLWithPath: path)) == nil,
               FileManager.default.fileExists(atPath: path) || BookmarkStore.shared.bookmark(forPath: path) != nil else { return next() }
-        OpenFileRecords.putBack(path)
+        OpenFileRecords.putBack(path)	// 履歴の文字コードで開く
         openRecentFile(path: path, quiet: true) { document in
             if let document { opened(path, document) }
             next()

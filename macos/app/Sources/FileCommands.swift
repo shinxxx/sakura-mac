@@ -343,9 +343,7 @@ extension SakuraDocument {
         let path = url.path
         // 性能第 5 步：大文件有进度、可以取消（取消了就留着空的无题文档）
         let result = editor.withProgress(progress(url.lastPathComponent, cancellable: true)) {
-            editor.open(path: path, encoding: encoding) { current, previous in
-                Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
-            }
+            Self.load(path, into: editor, encoding: encoding)
         }
         if result == .canceled {
             editor.closeToUntitled()

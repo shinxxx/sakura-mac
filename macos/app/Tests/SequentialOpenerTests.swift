@@ -1036,6 +1036,37 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(order, ["m1", "m2", "m3"] + next)
         XCTAssertEqual(shown, ["n3"])
     }
+
+    /// 今の窓口に読む最初のファイルが開けなかった：知らせるのは一度だけ（ほかのファイルと一緒に、もう一度は開かない）
+    func testFirstChosenFileThatCannotBeOpened() throws {
+        useTabs()
+        let (document, _) = try untitled(), missing = workDir.appendingPathComponent("missing.txt")
+        for (choice, names) in [["v1", "v2"], ["w1", "w2"]].enumerated() {
+            let urls = [missing] + (try files(names))
+            let errors = closingModals {
+                if choice == 0 {
+                    (NSDocumentController.shared as? SakuraDocumentController)?.openChosenFiles(urls, from: document)
+                } else {
+                    document.closeAndOpenChosen(urls, confirmed: document.editor.changeCount)
+                }
+                XCTAssertTrue(waitUntil { !SequentialOpener.isRunning })
+                spin(0.05)
+            }
+            adopt()
+            XCTAssertEqual(errors.count, 1, "\(errors)")
+            XCTAssertEqual(shown, [names[1]])
+            XCTAssertNil(document.fileURL)
+        }
+        XCTAssertEqual(order.suffix(4), ["v1", "v2", "w1", "w2"])
+        // 「開く」のダイアログが出ている間に、その窓口が閉じた：最初のファイルも新しく開く
+        close(document)
+        document.closeAndOpenChosen(try files(["x1", "x2"]), confirmed: document.editor.changeCount)
+        XCTAssertTrue(waitUntil { !SequentialOpener.isRunning })
+        spin(0.05)
+        adopt()
+        XCTAssertEqual(order.suffix(2), ["x1", "x2"])
+        XCTAssertEqual(shown, ["x2"])
+    }
 }
 
 /// makeKeyAndOrderFront（NSWindow のほう）で手前に出した窓口

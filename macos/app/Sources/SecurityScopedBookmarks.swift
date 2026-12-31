@@ -134,7 +134,7 @@ final class BookmarkStore {
 ///
 /// 履歴は 36 個までなので、もっと多く開いていると入りきらない。しかも、入っていなかったファイルを戻すと、次に戻すファイルが
 /// 履歴から押し出され、それを戻すとまた次が……で、ほとんどのタブが先頭の行に戻り、選んだ文字コードも忘れていた。
-/// 入りきらないときは sakura.ini の隣の open-files.plist にも残して、開き直す直前に履歴へ戻す
+/// 入りきらないときは sakura.ini の隣の open-files.plist にも残して、そのファイルを読む直前に履歴へ戻す
 enum OpenFileRecords {
     private struct Record: Codable {
         let path: String, encoding: Int, typeId: Int, line: Int, column: Int, topLine: Int, bookmarks: String
@@ -142,7 +142,7 @@ enum OpenFileRecords {
         /// 今の履歴にあるもの
         init?(_ path: String) {
             guard let file = EditorCore.recentFile(path: path) else { return nil }
-            self.path = path
+            self.path = SakuraDocument.displayPath(path)	// 履歴と同じ（/private/var → /var）
             (encoding, typeId, topLine, bookmarks) = (file.encoding, file.typeId, file.viewTopLine, file.bookmarks)
             (line, column) = (file.caret.line, file.caret.column)
         }
@@ -154,12 +154,12 @@ enum OpenFileRecords {
     }
 
     static let fileURL = BookmarkStore.shared.fileURL.deletingLastPathComponent().appendingPathComponent("open-files.plist")
-    /// 前に終了したときのもの
+    /// 前に終了したときのもの。読んだら除く
     private static var records: [String: Record] = [:]
 
     /// 終了するとき：開いているファイルを「最近使ったファイル」に登録する（原版は窓口を閉じるとき。第 31 步）
     static func save() {
-        var files = HiddenTabs.waiting.compactMap { records[$0] }	// 戻している途中で終わる
+        var files = HiddenTabs.waiting.compactMap { records[SakuraDocument.displayPath($0)] }	// 戻している途中で終わる
         for case let document as SakuraDocument in NSDocumentController.shared.documents {
             document.addToRecent()
             if let file = document.fileURL.flatMap({ Record($0.path) }) { files.append(file) }
@@ -175,15 +175,13 @@ enum OpenFileRecords {
         for file in (try? PropertyListDecoder().decode([Record].self, from: data)) ?? [] { records[file.path] = file }
     }
 
-    /// これから順に開き直すファイル：開き直す前に履歴から押し出されても忘れない
+    /// これから順に開き直すファイル（今の履歴にあるもの）：開き直す前に履歴から押し出されても忘れない
     static func keep(_ paths: [String]) {
         for file in paths.compactMap(Record.init) { records[file.path] = file }
     }
 
-    /// 開き直す直前に。履歴にあれば、そのほうが新しい（戻している間に、ユーザーが開いて閉じた）
-    static func putBack(_ path: String) {
-        if EditorCore.recentFile(path: path) == nil { records[path]?.addToRecent() }
-    }
+    /// 読む直前に（macOS は、読み終わるのを待たずに全部の窓口を頼むので、頼まれたときでは早すぎる）。一度だけ：その後は履歴のほうが新しい
+    static func putBack(_ path: String) { records.removeValue(forKey: SakuraDocument.displayPath(path))?.addToRecent() }
 }
 
 /// 文件夹的访问权限（第 43 步：Grep 的検索場所、ファイルツリー）。
