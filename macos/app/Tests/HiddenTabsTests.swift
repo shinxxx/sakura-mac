@@ -149,6 +149,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
             try (Data([0x82, 0xA0, 0x0A]) + Data(lines(300).utf8)).write(to: url)	// 自動では SJIS の「あ」
             SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = 1252
             let (document, view) = try open(url)
+            SakuraDocument.requestedEncodings.removeAll()	// 戻すときは、記録の文字コードで（前回と違うと聞かない。テストでは「いいえ」）
             XCTAssertTrue(document.editor.changeTypeTemporarily(type))
             document.editor.setBookmark(true, line: index + 5)
             view.setCaret(pos(100 + index, 3))
@@ -172,7 +173,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
             OpenFileRecords.putBack(workDir.appendingPathComponent("p1.txt").path)
             OpenFileRecords.save()
             XCTAssertEqual(savedRecords, names + ["p7.txt"])
-            // 戻している間に、ユーザーが p5 を開いて（前の位置で開く）、別の行へ移って閉じた。その後で履歴から押し出されても、新しいほうを使う
+            // 戻している間に、ユーザーが p5 を開いて（前の位置で開く。文字コードは SJIS にした）、別の行へ移って閉じた。その後で履歴から押し出されても、新しいほうを使う
             let (document, view) = try open(workDir.appendingPathComponent("p5.txt"))
             XCTAssertTrue(same(view.caret, pos(120, 3)), "\(view.caret)")
             view.setCaret(pos(200, 0))
@@ -180,7 +181,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
         }), "\(order())")
         for (index, name) in names.enumerated() {
             let document = try XCTUnwrap(document(name)), view = try XCTUnwrap(document.editorWindowController?.textView)
-            XCTAssertEqual(document.editor.encoding, 1252, name)
+            XCTAssertEqual(document.editor.encoding, index == 4 ? 0 : 1252, name)
             XCTAssertEqual(document.editor.typeIndex, type, name)
             XCTAssertTrue(document.editor.isBookmarked(index + 5), name)
             XCTAssertTrue(same(view.caret, index == 4 ? pos(200, 0) : pos(100 + index, 3)), "\(name) \(view.caret)")

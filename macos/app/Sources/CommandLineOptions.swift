@@ -360,11 +360,6 @@ enum LaunchOptions {
         FileHandle.standardError.write(text.data(using: .utf8) ?? Data())
     }
     static var terminate: () -> Void = { NSApp.terminate(nil) }
-    /// 結果を出した：終わる。「終了時の確認をする」でキャンセルしたら、ふつうの App として使い続ける
-    private static func quitAfterGrep() {
-        terminate()
-        current.grepStdout = false
-    }
 
     /// AppKit に引数のファイルを開かせない（自分で開く。-X=… などを AppKit がファイル名とみなさないように）
     static func registerDefaults() {
@@ -601,7 +596,7 @@ enum LaunchOptions {
             if o.grepStdout {
                 writeStandardError(L10n.tr("フォルダーを読む許可がないので、Grep をしないで終わりました。", comment: "コマンドラインの Grep（標準エラー出力）") + "\n")
                 view.sakuraDocument?.updateChangeCount(.changeCleared)
-                quitAfterGrep()
+                terminate()
             }
             return
         }
@@ -612,7 +607,7 @@ enum LaunchOptions {
             runner.onFinish = { [weak view] _ in
                 writeStandardOutput(view?.document.text ?? "")
                 view?.sakuraDocument?.updateChangeCount(.changeCleared)
-                quitAfterGrep()
+                terminate()
             }
         }
         runner.start()
