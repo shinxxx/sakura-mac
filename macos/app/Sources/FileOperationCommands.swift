@@ -157,6 +157,7 @@ extension EditorTextView {
         if count > 1, Ini.common.bool("bCloseAllConfirm") {
             guard Self.confirmCloseAll(EditorCore.resourceString(34656)) else { return }	// STR_ERR_CSHAREDATA19
         }
+        SequentialOpener.willClose(nil, from: nil)
         Self.closeAllDocuments()
     }
 

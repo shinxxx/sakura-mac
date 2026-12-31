@@ -55,6 +55,16 @@ extension NSWindow {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in _ = self?.collectionBehavior.remove(.fullScreenNone) }
     }
 
+    /// この後で、ほかの窓口の後ろに出す（SequentialOpener）：その窓口がフルスクリーンでも、フルスクリーンにも macOS のタブにもしないで、デスクトップに出す
+    func stayOnDesktopWhenShown() {
+        collectionBehavior.insert(.fullScreenNone)
+        tabbingMode = .disallowed
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.collectionBehavior.remove(.fullScreenNone)
+            self?.tabbingMode = WindowBarSettings.showsTabBar ? .disallowed : .automatic
+        }
+    }
+
     private func restoreCollectionBehavior(_ old: NSWindow.CollectionBehavior, deadline: Date) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self else { return }

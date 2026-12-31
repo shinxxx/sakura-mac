@@ -56,6 +56,7 @@ final class SettingsImporter: NSObject, NSMenuItemValidation {
 
     /// 关闭所有的文档（修改过的确认保存）。全部关闭了 true，取消了 false
     static var closeAllDocuments: (@escaping (Bool) -> Void) -> Void = { completion in
+        SequentialOpener.willClose(nil, from: nil)
         CloseAllDocuments(completion: completion).run()
     }
 

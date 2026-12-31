@@ -147,7 +147,11 @@ extension EditorWindowController {
         barObservers.append(center.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main) { [weak self] _ in
             (self?.window as? EditorWindow)?.didEnterFullScreen()
         })
+        barObservers.append(center.addObserver(forName: NSWindow.willExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
+            (self?.window as? EditorWindow)?.willExitFullScreen()
+        })
         barObservers.append(center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
+            (self?.window as? EditorWindow)?.didExitFullScreen()
             if let self { TabGroup.fullScreenEnded(self) }
         })
         applyWindowBarSettings(initial: true)

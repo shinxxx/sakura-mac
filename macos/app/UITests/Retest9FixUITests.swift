@@ -558,6 +558,90 @@ final class Retest9FixUITests: XCTestCase {
         }
     }
 
+    /// App に頼んで、返事（UITesting の status と同じ形）を待つ
+    @discardableResult
+    private func ask(_ command: String) -> String {
+        let board = NSPasteboard(name: Self.commands)
+        board.clearContents()
+        board.setString(command, forType: .string)
+        for _ in 0 ..< 100 {
+            usleep(100_000)
+            if let answer = board.string(forType: .string), answer.hasPrefix("DONE") { return answer }
+        }
+        XCTFail("返事がない：\(command)")
+        return ""
+    }
+    /// 編集窓口の題名と、今の操作スペースで見えているか
+    private var states: [(title: String, isHere: Bool)] {
+        (ask("status").components(separatedBy: "windows=").last?.components(separatedBy: " alert").first?.components(separatedBy: ";") ?? []).map {
+            let parts = $0.components(separatedBy: "|")
+            return (parts[0], parts.count > 2 && parts[1] == "1" && parts[2] == "1")
+        }
+    }
+
+    /// まとめないで 30 個のファイルを開いている途中で action。中ほどのファイルを開く前に終わっていることも確かめる
+    private func whileOpeningManyFiles(_ settings: String, _ action: () -> Void) {
+        launch(settings)
+        openMany(manyNames)
+        XCTAssertTrue(waitFor { self.frontTitle.contains("p30.txt") }, frontTitle)
+        action()
+    }
+    private let manyNames = (1 ... 30).map { "p\($0).txt" }
+    /// 全部の窓口がふつうの大きさで見えていて、重なりの順は一つずつ開いたときと同じ（最後のファイルが手前）
+    private func checkManyFiles(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(waitFor(timeout: 30) { self.windows.count == 31 }, "\(name)：\(windows.count) 個", file: file, line: line)
+        XCTAssertTrue(waitFor { Set(self.windows.map { "\($0.box.size)" }).count == 1 }, "\(name)：\(windows)", file: file, line: line)	// 出てくる動きが終わるまで
+        let titles = app.windows.allElementsBoundByIndex.map { $0.title.components(separatedBy: " ")[0] }
+        XCTAssertEqual(titles, manyNames.reversed() + ["(無題)1"], name, file: file, line: line)
+    }
+    private static let separate = ["Common/bDispTabWnd=0", "Common/bDispTabWnd=1;Common/bDispTabWndMultiWin=1"]
+
+    /// 途中で最後のファイルをフルスクリーンに：ほかはデスクトップの窓口（macOS のタブになったり、一つずつ全部フルスクリーンになったりしない）
+    func testFullScreenWhileOpeningManyFiles() {
+        for settings in Self.separate {
+            whileOpeningManyFiles(settings) { app.typeKey("f", modifierFlags: [.command, .control]) }
+            XCTAssertTrue(waitFor(timeout: 30) { self.isFull && self.states.count == 31 }, "\(windows)")
+            sleep(2)
+            XCTAssertEqual(states.filter(\.isHere).map(\.title), ["p30.txt"], "\(settings)：ほかはデスクトップ")
+            check(settings, types: "a")
+            toggleFullScreen(false)
+            checkManyFiles(settings)
+            app.terminate()
+        }
+    }
+
+    /// 途中で App を隠した：また現れない。出したら続き
+    func testHidingTheAppWhileOpeningManyFiles() {
+        whileOpeningManyFiles(Self.separate[0]) { app.typeKey("h", modifierFlags: .command) }
+        XCTAssertTrue(waitFor { self.windows.isEmpty }, "\(windows)")
+        sleep(3)
+        XCTAssertEqual(windows, [], "また現れた")
+        app.activate()
+        checkManyFiles("出した後")
+    }
+
+    /// 途中で Finder へ：手前に来ない。後ろで全部開いて、順は同じ
+    func testVisitingAnotherAppWhileOpeningManyFiles() {
+        let finder = "com.apple.finder"
+        whileOpeningManyFiles(Self.separate[1]) { XCUIApplication(bundleIdentifier: finder).activate() }
+        XCTAssertTrue(waitFor(timeout: 30) { self.states.count == 31 })
+        sleep(1)
+        XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.bundleIdentifier, finder)
+        app.activate()
+        checkManyFiles("戻った後")
+    }
+
+    /// 途中でほかの操作スペースへ：そこには出てこない。戻ったら続き
+    func testVisitingAnotherSpaceWhileOpeningManyFiles() {
+        whileOpeningManyFiles(Self.separate[0]) { XCTAssertTrue(ask("away").contains("away=")) }
+        sleep(3)
+        XCTAssertEqual(states.filter(\.isHere).map(\.title), [])
+        XCTAssertLessThan(states.count, 31, "出すのを待っている")
+        XCTAssertTrue(ask("back").contains("back="))
+        app.activate()
+        checkManyFiles("戻った後")
+    }
+
     /// フルスクリーンのタブを見ながら：画面いっぱいのまま。ほかのタブも、選ぶと画面いっぱい。やめたら、どのタブももとの大きさ
     func testOpeningManyFilesInFullScreen() {
         launch(Self.tabs)

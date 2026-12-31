@@ -28,6 +28,8 @@ final class SequentialOpenerTests: FullRetest9TestCase {
     }
     /// 入力先にした窓口
     private var keys: [String] = []
+    /// 開くように頼んだファイル。*：手前に出す
+    private var requested: [String] = []
 
     private func title(_ c: EditorWindowController?) -> String { (c?.document as? NSDocument)?.fileURL?.deletingPathExtension().lastPathComponent ?? "-" }
     private func titles(_ ids: [ObjectIdentifier]) -> [String] { TabGroup.controllers(ids).map(title) }
@@ -198,6 +200,258 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(shown, ["f5"])
     }
 
+    /// names のうち、at を開き始めるところ（まだ読んでいない）で body
+    private func whileOpening(_ at: String, _ body: @escaping () -> Void) {
+        SequentialOpener.openOne = { [savedOne] url, display, completion in
+            self.requested.append(url.deletingPathExtension().lastPathComponent + (display ? "*" : ""))
+            if url.lastPathComponent == "\(at).txt" { body() }
+            savedOne!(url, display, completion)
+        }
+    }
+
+    /// 開いている途中で、ほかの窓口に移って、手前に出したファイルを閉じた：移った先から引き離さない。残りは同じグループの隠れたタブ・後ろの窓口に
+    func testClosingTheFrontFileWhileUsingAnotherWindow() throws {
+        for grouping in [true, false] {
+            if grouping { useTabs() } else { useWindows() }
+            let current = try openTabs(["other", "current"])[1]
+            let names = (1 ... 6).map { "q\($0)" }, urls = try files(names)
+            (requested, keys) = ([], [])
+            whileOpening("q2") { TabGroup.activate(ObjectIdentifier(current)) }
+            let two = SequentialOpener.openOne
+            SequentialOpener.openOne = { url, display, completion in
+                if url.lastPathComponent == "q4.txt" { self.close(self.controller("q6")!.document as! SakuraDocument) }
+                two(url, display, completion)
+            }
+            XCTAssertTrue(open(urls))
+            XCTAssertEqual(requested, ["q6*", "q1", "q2", "q3", "q4", "q5"], "*：前に出す")
+            XCTAssertEqual(keys, ["q6", "current"])
+            XCTAssertEqual(order, ["other", "current", "q1", "q2", "q3", "q4", "q5"])
+            XCTAssertEqual(shown, grouping ? ["current"] : order)
+            XCTAssertEqual(stack.first, "current")
+            XCTAssertEqual(recent.first, "current")
+            XCTAssertEqual(recent.last, "other")
+            SequentialOpener.openOne = savedOne
+            for name in order { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        }
+    }
+
+    /// 途中でほかの窓口に移った後で、読むときに文字が失われたファイル：知らせたら、最後のファイルではなく、移った先へ戻る。
+    /// 移った先が別のグループでも、ファイルは初めのグループに入る
+    func testLostCharactersWhileUsingAnotherWindow() throws {
+        let hook = SakuraDocument.lostSomeMessageHook
+        var told = 0
+        SakuraDocument.lostSomeMessageHook = { _ in told += 1 }
+        restore { SakuraDocument.lostSomeMessageHook = hook }
+        for grouping in [true, false] {
+            if grouping { useTabs() } else { useWindows() }
+            let tabs = try openTabs(["other", "current"])
+            TabGroup.separate(tabs[0])
+            bringToFront(tabs[1])
+            let names = (1 ... 5).map { "r\($0)" }, urls = try files(names)
+            try (Data([0xFF, 0xFE]) + "途中で切れた UTF-16".data(using: .utf16LittleEndian)!.dropLast()).write(to: urls[2])
+            (told, keys) = (0, [])
+            whileOpening("r2") { tabs[0].window?.makeKeyAndOrderFront(nil) }
+            XCTAssertTrue(open(urls))
+            XCTAssertEqual(told, 1)
+            XCTAssertEqual(keys, ["r5", "other", "r3"] + (grouping ? ["r5"] : []) + ["other"], "グループの中で見せるのは最後のファイル")
+            XCTAssertEqual(stack.first, "other")
+            if !grouping { XCTAssertEqual(stack, ["other", "r5", "r4", "r3", "r2", "r1", "current"], "知らせがないときと同じ順") }
+            if grouping {
+                XCTAssertEqual(shown.sorted(), ["other", "r5"].sorted(), "それぞれのグループに一つ")
+                XCTAssertEqual(Set((["current"] + names).map { controller($0).flatMap(TabGroup.group) }).count, 1)
+                XCTAssertNotEqual(controller("r3").flatMap(TabGroup.group), TabGroup.group(of: tabs[0]))
+            }
+            SequentialOpener.openOne = savedOne
+            for name in ["other", "current"] + names { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        }
+    }
+
+    /// 途中で「すべて閉じる」・「このタブ以外を閉じる」・「左（右）をすべて閉じる」：まだ開いていないファイルも、先に全部開いていたら閉じるものは開かない
+    func testClosingManyMidway() throws {
+        typealias Code = EditorTextView.TabCommandCode
+        let names = (1 ... 6).map { "z\($0)" }
+        for grouping in [true, false] {
+            for (code, from, left) in [(Code.winCloseAll, "z6", []), (Code.winCloseAll, "current", []), (Code.tabCloseOther, "z6", ["z6"]), (Code.tabCloseOther, "current", ["current"]),
+                                       (Code.tabCloseLeft, "z6", ["z6"]), (Code.tabCloseLeft, "z2", ["z2", "z3", "z4", "z5", "z6"]), (Code.tabCloseLeft, "current", ["current"] + names),
+                                       (Code.tabCloseRight, "z6", ["other", "current"] + names), (Code.tabCloseRight, "z2", ["other", "current", "z1", "z2"]), (Code.tabCloseRight, "current", ["other", "current"])] {
+                useTabs(grouping: grouping)
+                _ = try openTabs(["other", "current"])
+                let urls = try files(names), what = "\(grouping ? "まとめる" : "まとめない") \(code) \(from)"
+                requested = []
+                whileOpening("z4") {
+                    TabGroup.activate(ObjectIdentifier(self.controller(from)!))
+                    CommandTable.perform(code, from: self.controller(from)!.textView)
+                }
+                XCTAssertTrue(open(urls), what)
+                spin(0.1)
+                XCTAssertEqual(order, left, what)
+                XCTAssertEqual(all.sorted(), left.sorted(), "\(what)：読んでいる途中だったものも残っていない")
+                XCTAssertEqual(requested.last, left.contains("z5") ? "z5" : "z4", what)
+                SequentialOpener.openOne = savedOne
+                for name in order { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+            }
+        }
+    }
+
+    /// 別のグループをまとめて閉じても、開いている途中のファイルには関係がない。「編集の全終了」なら全部
+    func testClosingAnotherGroupMidway() throws {
+        useTabs()
+        let closeAll = EditorTextView.closeAllDocuments
+        restore { EditorTextView.closeAllDocuments = closeAll }
+        for exits in [false, true] {
+            let other = try openTabs(["current", "other"])[1]
+            TabGroup.separate(other)
+            bringToFront(try XCTUnwrap(controller("current")))
+            let names = (1 ... 5).map { "y\($0)" }, urls = try files(names)
+            requested = []
+            whileOpening("y3") { CommandTable.perform(exits ? 30194 : EditorTextView.TabCommandCode.winCloseAll, from: other.textView) }	// 30194：F_EXITALLEDITORS
+            XCTAssertTrue(open(urls))
+            spin(0.1)
+            XCTAssertEqual(requested, ["y5*", "y1", "y2", "y3"] + (exits ? [] : ["y4"]))
+            XCTAssertEqual(order, exits ? [] : ["current"] + names)
+            SequentialOpener.openOne = savedOne
+            for name in order { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        }
+    }
+
+    /// 途中で、手前に出したファイルだけを「新規グループ」に：残りは元のグループに
+    func testSeparatingTheFrontFileMidway() throws {
+        useTabs()
+        _ = try openTabs(["current"])
+        let names = (1 ... 6).map { "aa\($0)" }, urls = try files(names)
+        whileOpening("aa3") { TabGroup.separate(self.controller("aa6")!) }
+        XCTAssertTrue(open(urls))
+        let front = try XCTUnwrap(controller("aa6")), rest = try XCTUnwrap(controller("aa1"))
+        XCTAssertEqual(TabGroup.controllers(TabGroup.model.tabs(inGroupOf: ObjectIdentifier(front))).map(title), ["aa6"])
+        XCTAssertEqual(TabGroup.controllers(TabGroup.model.tabs(inGroupOf: ObjectIdentifier(rest))).map(title), ["current", "aa1", "aa2", "aa3", "aa4", "aa5"])
+        XCTAssertEqual(stack.first, "aa6")
+        XCTAssertEqual(shown.sorted(), ["aa2", "aa6"], "それぞれのグループに一つ")
+        // 元のグループがなくなった：手前のファイルと一緒に
+        for name in order { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        whileOpening("aa1") { TabGroup.separate(self.controller("aa5")!) }
+        XCTAssertTrue(open(Array(urls.prefix(5))))
+        XCTAssertEqual(TabGroup.controllers(TabGroup.model.tabs(inGroupOf: ObjectIdentifier(try XCTUnwrap(controller("aa5"))))).map(title), ["aa1", "aa2", "aa3", "aa4", "aa5"])
+    }
+
+    /// 途中で App を隠した（⌘H）：窓口を出すと App がまた現れるので、出すのを待つ。隠れたままのタブなら待たない
+    func testHidingTheAppMidway() throws {
+        let hidden = TabGroup.isAppHidden
+        restore { TabGroup.isAppHidden = hidden }
+        for grouping in [true, false] {
+            if grouping { useTabs() } else { useWindows() }
+            _ = try openTabs(["current"])
+            let names = (1 ... 5).map { "s\($0)" }, urls = try files(names)
+            requested = []
+            whileOpening("s2") { TabGroup.isAppHidden = { true } }
+            var done = false
+            SequentialOpener.open(urls) { done = true }
+            spin(1.2)
+            adopt()
+            XCTAssertEqual(done, grouping)
+            XCTAssertEqual(requested, ["s5*", "s1", "s2"] + (grouping ? ["s3", "s4"] : []), "待っている間に、次のファイルも読まない")
+            if !grouping { XCTAssertEqual(shown, ["current", "s5", "s1"]) }
+            TabGroup.isAppHidden = hidden
+            XCTAssertTrue(waitUntil(10) { done })
+            spin(0.15)
+            adopt()
+            XCTAssertEqual(order, ["current"] + names)
+            XCTAssertEqual(recent, names.reversed() + ["current"])
+            XCTAssertEqual(shown, grouping ? ["s5"] : ["current"] + names)
+            SequentialOpener.openOne = savedOne
+            for name in ["current"] + names { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        }
+    }
+
+    /// 途中でほかの操作スペース（デスクトップ）へ移った：窓口はそこに出さない。戻ってきたら続ける
+    func testVisitingAnotherSpaceMidway() throws {
+        useWindows()
+        _ = try openTabs(["current"])
+        let names = (1 ... 5).map { "t\($0)" }, urls = try files(names)
+        restore { WindowStub.reset() }
+        whileOpening("t2") { WindowStub.elsewhere = EditorWindowController.allControllers.compactMap(\.window) }
+        var done = false
+        SequentialOpener.open(urls) { done = true }
+        spin(1.2)
+        adopt()
+        XCTAssertFalse(done)
+        XCTAssertEqual(requested, ["t5*", "t1", "t2"])
+        XCTAssertEqual(shown, ["current", "t5", "t1"])
+        WindowStub.reset()
+        XCTAssertTrue(waitUntil(10) { done })
+        spin(0.15)
+        adopt()
+        XCTAssertEqual(order, ["current"] + names)
+        XCTAssertEqual(stack, names.reversed() + ["current"])
+    }
+
+    /// 開けないファイルの知らせも、App を隠している間は待つ
+    func testErrorsWaitWhileTheAppIsHidden() throws {
+        useTabs()
+        _ = try openTabs(["current"])
+        let urls = try files(["u1", "u2", "u3"]), hidden = TabGroup.isAppHidden
+        try FileManager.default.removeItem(at: urls[1])
+        restore { TabGroup.isAppHidden = hidden }
+        whileOpening("u2") { TabGroup.isAppHidden = { true } }
+        var done = false
+        let early = closingModals { SequentialOpener.open(urls) { done = true }; spin(1.2) }
+        XCTAssertEqual(early, [])
+        XCTAssertFalse(done)
+        let errors = closingModals { TabGroup.isAppHidden = hidden; XCTAssertTrue(waitUntil(10) { done }) }
+        XCTAssertEqual(errors.count, 1)
+        adopt()
+        XCTAssertEqual(order, ["current", "u1", "u3"])
+    }
+
+    /// まとめないとき、途中で最後のファイルをフルスクリーンにした：なり終わるまで窓口を出さない（途中で出すと、macOS がやめてしまう）。
+    /// ほかは、先に全部開いていたときと同じく、デスクトップの窓口に
+    func testEnteringFullScreenMidway() throws {
+        useWindows()
+        _ = try openTabs(["current"])
+        let names = (1 ... 6).map { "v\($0)" }, urls = try files(names), center = NotificationCenter.default
+        restore { WindowStub.reset() }
+        for (change, end) in [(NSWindow.willEnterFullScreenNotification, NSWindow.didEnterFullScreenNotification), (NSWindow.willExitFullScreenNotification, NSWindow.didExitFullScreenNotification)] {
+            var done = false, front: NSWindow?
+            requested = []
+            whileOpening("v4") {
+                front = self.controller("v6")?.window
+                if change == NSWindow.willEnterFullScreenNotification { WindowStub.fullScreen = [front!] }
+                center.post(name: change, object: front)
+            }
+            SequentialOpener.open(urls) { done = true }
+            spin(1.2)
+            adopt()
+            XCTAssertFalse(done)
+            XCTAssertEqual(requested, ["v6*", "v1", "v2", "v3", "v4"])
+            XCTAssertEqual(shown, ["current", "v6", "v1", "v2", "v3"])
+            XCTAssertEqual(controller("v3")?.window?.collectionBehavior.contains(.fullScreenNone), false, "後でフルスクリーンにできる")
+            center.post(name: end, object: front)
+            XCTAssertTrue(waitUntil(10) { controller("v4") != nil })
+            XCTAssertEqual(controller("v4")?.window?.collectionBehavior.contains(.fullScreenNone), true, "出すとき、フルスクリーンにもタブにもしない")
+            XCTAssertTrue(waitUntil(10) { done })
+            adopt()
+            XCTAssertEqual(stack, names.reversed() + ["current"])
+            spin(0.6)
+            for name in names.dropLast() {
+                let window = try XCTUnwrap(controller(name)?.window)
+                XCTAssertFalse(window.collectionBehavior.contains(.fullScreenNone), name)
+                XCTAssertEqual(window.tabbingMode, .automatic, name)
+            }
+            SequentialOpener.openOne = savedOne
+            for name in names { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+            WindowStub.reset()
+        }
+    }
+
+    /// フルスクリーンになれなかった（macOS は終わった知らせを送らない）：いつまでも待たない
+    func testFullScreenThatNeverEnds() throws {
+        useWindows()
+        _ = try openTabs(["current"])
+        let names = (1 ... 3).map { "bb\($0)" }
+        whileOpening("bb1") { NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: self.controller("bb3")?.window) }
+        XCTAssertTrue(open(try files(names)))
+        XCTAssertEqual(stack, names.reversed() + ["current"])
+    }
+
     /// 途中でまとめるのをやめた：残りも全部見える
     func testGroupingIsTurnedOffMidway() throws {
         useTabs()
@@ -270,16 +524,36 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(order, ["current"] + names)
         XCTAssertEqual(EditorCore.recentFiles.prefix(8).map { ($0.path as NSString).lastPathComponent }, names.reversed().map { "\($0).txt" })
         XCTAssertEqual(Set(names.compactMap { controller($0)?.window?.frame }), [current.window!.frame])
-        // 途中で最後のファイルを Dock にしまった：残りはふつうに手前へ
+    }
+
+    /// 途中で最後のファイルを Dock にしまった：閉じたときと同じく、残りの最後のファイルが手前。ほかはその後ろ
+    func testMinimizingTheFrontFileMidway() throws {
+        useWindows()
+        _ = try openTabs(["current"])
+        restore { WindowStub.reset() }
+        let names = (1 ... 6).map { "o\($0)" }, urls = try files(names)
         keys = []
-        let more = try files(["o1", "o2", "o3"])
-        SequentialOpener.openOne = { [savedOne] url, display, completion in
-            if url.lastPathComponent == "o2.txt" { self.controller("o3")?.window?.orderOut(nil) }
-            savedOne!(url, display, completion)
+        whileOpening("o3") {
+            let window = self.controller("o6")!.window!
+            window.orderOut(nil)
+            WindowStub.miniaturized = [window]
         }
-        XCTAssertTrue(open(more))
-        XCTAssertEqual(keys, ["o3", "o2"])
-        XCTAssertEqual(stack.prefix(3), ["o2", "o1", "j8"])
+        XCTAssertTrue(open(urls))
+        XCTAssertEqual(requested, ["o6*", "o1", "o2", "o3", "o5*", "o4"])
+        XCTAssertEqual(keys, ["o6", "o3", "o5"])
+        XCTAssertEqual(stack, ["o5", "o4", "o3", "o2", "o1", "current"])
+        XCTAssertEqual(all, ["current"] + names, "開いた順")
+        XCTAssertEqual(EditorCore.recentFiles.prefix(6).map { ($0.path as NSString).lastPathComponent }, names.reversed().map { "\($0).txt" })
+    }
+
+    /// まとめないで、どの窓口にもタブバーを出しているとき：後ろに足しても、見えているタブバーに全部ある
+    func testTabBarOfTheFrontWindowIsUpdated() throws {
+        useTabs(grouping: false)
+        _ = try openTabs(["current"])
+        let names = (1 ... 8).map { "w\($0)" }
+        XCTAssertTrue(open(try files(names)))
+        XCTAssertEqual(stack, names.reversed() + ["current"])
+        XCTAssertEqual(controller("w8")?.tabBarView?.tabs.map(\.title), (["current"] + names).map { "\($0).txt" })
     }
 
     /// 一つずつ手前に出さなければならないとき（オープン後自動実行マクロ・macOS のタブになるフルスクリーン）は、前と同じく順に
@@ -321,6 +595,41 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         spin(0.05)
         adopt()
         XCTAssertEqual(order, names + ["l1", "l2"])
+    }
+
+    /// ファイルとフォルダーをいくつもドロップして、開いている途中でその窓口を閉じた：フォルダーの「開く」ダイアログも、その後のものも出る
+    func testClosingTheWindowThatReceivedTheDrop() throws {
+        useTabs()
+        let folders = try ["folder1", "folder2"].map { name in
+            let url = workDir.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            return url
+        }
+        let x = try files(["x1", "x2", "x3", "x4", "x5"]), choose = EditorTextView.chooseFilesInFolder
+        restore { EditorTextView.chooseFilesInFolder = choose }
+        var asked: [String] = []
+        weak var view: EditorTextView?
+        EditorTextView.chooseFilesInFolder = { folder, completion in
+            asked.append(folder.lastPathComponent)
+            var left = 60
+            Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
+                left -= 1
+                guard view == nil || left == 0 else { return }
+                timer.invalidate()
+                XCTAssertNil(view, "閉じた窓口がなくなった後で選ぶ")
+                completion(folder == folders[0] ? [x[2]] : [x[3]])
+            }
+        }
+        try autoreleasepool {
+            view = try open("target.txt", "target\n").1
+            ActivateStub.run { view?.openDroppedFiles([x[0], x[1], folders[0], folders[1], x[4]]) }
+            close(try XCTUnwrap(controller("target")?.document as? SakuraDocument))
+            OrderStub.isOn = false	// 記録した窓口を放す
+        }
+        for _ in 0 ..< 200 where controller("x5") == nil || SequentialOpener.isRunning { autoreleasepool { spin(0.05) } }
+        adopt()
+        XCTAssertEqual(asked, ["folder1", "folder2"])
+        XCTAssertEqual(order, ["x1", "x2", "x3", "x4", "x5"])
     }
 
     /// 「開く」・「閉じて開く」でいくつも選んだ

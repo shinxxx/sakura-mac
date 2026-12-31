@@ -41,17 +41,30 @@ final class SequentialOpener {
     private struct Opened {
         let index: Int
         weak var tab: EditorWindowController?
-        /// その間に閉じていないか
-        var isOpen: Bool { tab.map { TabGroup.group(of: $0) != nil } ?? false }
+        /// その間に閉じていないか。まとめないときは、Dock にしまってもいないか（その後ろには足せない）
+        var isOpen: Bool {
+            guard let tab, TabGroup.group(of: tab) != nil else { return false }
+            return TabGroup.isGrouping || tab.window?.isMiniaturized != true
+        }
     }
-    private var rest: [File]
-    private var tabs: [Opened] = []
-    /// 手前に出したファイル
+    /// まだ頼んでいないもの・頼んだもの（読んでいる途中）
+    private var rest: [File], reading: [File] = []
+    /// 開いたもの・そのうち手前に出したもの
+    private var tabs: [Opened] = [], shown: [Opened] = []
+    /// ほかのファイルはこの後ろに足す：手前に出したファイル
     private var front: Opened?
+    /// この前見たとき、ユーザーは front を使っていた
+    private var isUsingFront = false
+    /// front を出したときのグループ
+    private var group: Int?
+    /// もう開かないファイル（willClose）
+    private var dropped: Set<Int> = []
     private let completion: () -> Void
     /// 時間のかかるファイル（iCloud からのダウンロード・遅いネットワークのディスク）は、これだけ待ったら次へ進む（前は全部同時に頼んでいた）。
     /// 遅いものがあれば、その次からはあまり待たない
     private var patience = 0.5
+    /// when で待っている数
+    private var held = 0
 
     private init(_ urls: [URL], _ completion: @escaping () -> Void) {
         rest = urls.enumerated().map { File(index: $0, url: $1) }
@@ -74,9 +87,91 @@ final class SequentialOpener {
         open(known, shows: true)
     }
 
+    // MARK: - 開いている間に、ユーザーがしたこと
+
+    /// 今使っている編集窓口（検索ダイアログなどを使っているときは、その前の窓口）。App が後ろにあるときは、いちばん手前の窓口
+    private static var current: EditorWindowController? {
+        NSApp.mainWindow?.windowController as? EditorWindowController
+            ?? NSApp.orderedWindows.lazy.filter(\.isVisible).compactMap { $0.windowController as? EditorWindowController }.first
+    }
+
+    /// 手前に出したファイルを、その間に閉じた：残りの最後のファイルをまた手前に出す（nil）。
+    /// ただし、もうほかの窓口を使っていたなら、そこから引き離さない：ほかのファイルの後ろに足していく
+    private func checkFront() {
+        if front?.isOpen == false { front = isUsingFront ? nil : tabs.last(where: \.isOpen) }
+        isUsingFront = front?.tab === Self.current
+    }
+
+    /// 足す所：front。まとめていて、front だけをほかのグループに移した（「新規グループ」など）なら、元のグループの見えているタブ
+    private var anchor: EditorWindowController? {
+        guard let tab = front?.tab else { return nil }
+        guard TabGroup.isGrouping, let group, TabGroup.group(of: tab) != group else { return tab }
+        return TabGroup.model.top(ofGroup: group).flatMap(TabGroup.controller) ?? tab
+    }
+
+    /// 窓口をまとめて閉じる（range：tab から見て閉じるほう。nil なら tab のグループを全部。tab が nil なら全部のグループ）：
+    /// まだ開いていないファイルも、先に開いていたら閉じるものは、もう開かない
+    static func willClose(_ range: TabGroupModel.CloseRange?, from tab: EditorWindowController?) {
+        TabGroup.sync()
+        running.forEach { $0.drop(range, from: tab) }
+    }
+    private func drop(_ range: TabGroupModel.CloseRange?, from tab: EditorWindowController?) {
+        var all = rest + reading
+        if let tab {
+            if let anchor, TabGroup.group(of: anchor) != TabGroup.group(of: tab) { return }
+            if range == .left || range == .right {
+                let order = TabGroup.model.tabs(inGroupOf: ObjectIdentifier(tab)), here = order.firstIndex(of: ObjectIdentifier(tab)) ?? 0
+                all = all.filter { file in
+                    let next = opened(after: file).flatMap { order.firstIndex(of: ObjectIdentifier($0)) } ?? order.count
+                    return (next <= here) == (range == .left)
+                }
+            }
+        }
+        dropped.formUnion(all.map(\.index))
+        rest.removeAll { dropped.contains($0.index) }
+    }
+
+    /// 開いた後、この左に並べるタブ
+    private func opened(after file: File) -> EditorWindowController? {
+        tabs.filter { $0.index > file.index && $0.isOpen }.min { $0.index < $1.index }?.tab
+    }
+
+    /// 今は窓口を出せない：App を隠している間（⌘H）に出すと、App がまた現れる。フルスクリーンになる・やめる途中に出すと、それが途中で終わる
+    private static var isBusy: Bool { TabGroup.isAppHidden() || EditorWindow.isChangingFullScreen }
+
+    /// document の窓口・error の知らせを、今出してよいか。ほかの操作スペースへ移っている間は、そこに出てしまう
+    /// （フルスクリーンにした front から、デスクトップへ戻ってきているのなら出す）
+    private func canShow(_ document: SakuraDocument?, _ error: Error? = nil) -> Bool {
+        checkFront()
+        if error == nil {
+            guard let document, document.windowControllers.isEmpty else { return true }	// もう出ている
+            if TabGroup.isGrouping, front != nil, !document.lostSomeOnLoad { return true }	// 隠れたままのタブを足すだけ
+        }
+        guard !Self.isBusy else { return false }
+        guard let front = front?.tab, let window = (TabGroup.isGrouping ? Self.current ?? front : front).window else { return true }
+        return window.isOnActiveSpace || window.isFullScreen && NSApp.isActive
+    }
+
+    /// condition が成り立ってから body
+    private func when(_ condition: @escaping () -> Bool, _ body: @escaping () -> Void) {
+        if condition() { return body() }
+        held += 1
+        let timer = Timer(timeInterval: 0.3, repeats: true) { [self] timer in
+            guard condition() else { return }
+            timer.invalidate()
+            held -= 1
+            body()
+        }
+        RunLoop.main.add(timer, forMode: .default)
+    }
+
+    // MARK: - 開く
+
     private func next() {
         guard !rest.isEmpty else { return finish() }
-        if front?.isOpen == true { return open([rest.removeFirst()], shows: false) }
+        checkFront()
+        if front != nil { return open([rest.removeFirst()], shows: false) }
+        guard !Self.isBusy else { return when({ !Self.isBusy }, next) }
         // 手前に出すファイル：最後のもの。開けなかった・もう閉じたら、残りの最後のもの
         let files = Self.showsInOrder ? rest : [rest[rest.count - 1]]
         rest.removeLast(files.count)
@@ -85,6 +180,7 @@ final class SequentialOpener {
 
     private func open(_ files: [File], shows: Bool) {
         var waiting = files.count, hasMovedOn = false
+        reading += files
         let moveOn = { [self] in
             guard !hasMovedOn else { return }
             hasMovedOn = true
@@ -92,18 +188,27 @@ final class SequentialOpener {
         }
         for file in files {
             Self.openOne(file.url, shows) { [self] document, alreadyOpen, error in
-                if let error, (error as? CocoaError)?.code != .userCancelled { NSApp.presentError(error) }
-                if let document = document as? SakuraDocument { opened(document, file, shows: shows, alreadyOpen: alreadyOpen) }
-                waiting -= 1
-                guard waiting == 0 else { return }
-                if !hasMovedOn { patience = 0.5 }
-                moveOn()
+                let document = document as? SakuraDocument, error = (error as? CocoaError)?.code == .userCancelled ? nil : error
+                when({ self.dropped.contains(file.index) || self.canShow(document, error) }) { [self] in
+                    reading.removeAll { $0.index == file.index }
+                    if dropped.contains(file.index) {
+                        if !alreadyOpen { document?.close() }
+                    } else if let error {
+                        NSApp.presentError(error)
+                    } else if let document {
+                        opened(document, file, shows: shows, alreadyOpen: alreadyOpen)
+                    }
+                    waiting -= 1
+                    guard waiting == 0 else { return }
+                    if !hasMovedOn { patience = 0.5 }
+                    moveOn()
+                }
             }
         }
         var before = waiting
         let timer = Timer(timeInterval: patience, repeats: true) { [self] timer in
-            // 進んでいる間・大きいファイルを読んでいる途中は待つ
-            guard hasMovedOn || before == waiting && LongOperationProgress.loadingPaths.isEmpty else { return before = waiting }
+            // 進んでいる間・大きいファイルを読んでいる途中・窓口を出せるのを待っている間は待つ
+            guard hasMovedOn || before == waiting && held == 0 && LongOperationProgress.loadingPaths.isEmpty else { return before = waiting }
             timer.invalidate()
             if !hasMovedOn { patience = 0.05 }
             moveOn()
@@ -112,11 +217,10 @@ final class SequentialOpener {
     }
 
     private func opened(_ document: SakuraDocument, _ file: File, shows: Bool, alreadyOpen: Bool) {
-        if front?.isOpen == false { front = nil }
         var isBehind = false
         if !shows, !alreadyOpen, document.windowControllers.isEmpty {
-            if let front = front?.tab {
-                add(document, besides: front)
+            if let anchor {
+                add(document, besides: anchor)
                 isBehind = true
             } else {	// 手前に出したファイルを、その間に閉じた
                 document.makeWindowControllers()
@@ -126,41 +230,59 @@ final class SequentialOpener {
         guard !alreadyOpen, let tab = document.editorWindowController, let group = TabGroup.group(of: tab) else { return }
         let id = ObjectIdentifier(tab)
         // タブの順・最近手前に来た順は、一つずつ手前に出したときと同じに
-        if let later = tabs.filter({ $0.index > file.index && $0.isOpen }).min(by: { $0.index < $1.index })?.tab {
-            TabGroup.model.reorder(id, to: ObjectIdentifier(later))
+        if let next = opened(after: file) { TabGroup.model.reorder(id, to: ObjectIdentifier(next)) }
+        if isBehind, let anchor, !TabGroup.isGrouping || TabGroup.group(of: anchor) == group {
+            TabGroup.model.placeNext(id, to: ObjectIdentifier(anchor))
         }
-        if isBehind, let front = front?.tab, !TabGroup.isGrouping || TabGroup.group(of: front) == group {
-            TabGroup.model.placeNext(id, to: ObjectIdentifier(front))
-        }
-        tabs.append(Opened(index: file.index, tab: tab))
-        if shows, file.index > front?.index ?? -1 { front = tabs.last }
+        let new = Opened(index: file.index, tab: tab)
+        tabs.append(new)
+        guard shows else { return }
+        shown.append(new)
+        if file.index > front?.index ?? -1 { (front, isUsingFront, self.group) = (new, true, group) }
     }
 
     /// 入力先を替えずに足す：隠れたままのタブか、front の後ろの窓口
     private func add(_ document: SakuraDocument, besides front: EditorWindowController) {
-        if document.lostSomeOnLoad {	// 知らせは、隠れたままのタブには出ないし、後ろの窓口に出すとその窓口ごと手前に来る：ふつうに出してから、また front へ
+        if document.lostSomeOnLoad {	// 知らせは、隠れたままのタブには出ないし、後ろの窓口に出すとその窓口ごと手前に来る：ふつうに出してから、使っていた窓口へ戻る
+            let current = Self.current ?? front, key = NSApp.keyWindow
             document.makeWindowControllers()
+            if let tab = document.editorWindowController {	// 最近使ったグループに入る。もうほかのグループへ移っているかもしれない
+                TabGroup.sync()
+                TabGroup.model.join(ObjectIdentifier(tab), toGroupOf: ObjectIdentifier(front))
+            }
+            if !TabGroup.isGrouping { document.editorWindowController?.window?.stayOnDesktopWhenShown() }
             document.showWindows()
-            TabGroup.activate(ObjectIdentifier(front))
+            // 前後の順は、知らせがなかったときと同じに
+            if !TabGroup.isGrouping, let front = front.window, front.isVisible {
+                document.editorWindowController?.window?.order(.below, relativeTo: front.windowNumber)
+            } else if TabGroup.group(of: current) != TabGroup.group(of: front) {
+                TabGroup.activate(ObjectIdentifier(front))
+            }
+            TabGroup.activate(ObjectIdentifier(current))
+            if let key, key !== current.window, key.isVisible { key.makeKey() }	// 検索ダイアログなどで打っていた
         } else if TabGroup.isGrouping {
             TabGroup.makeHiddenTab(document, besides: front, leftOf: nil)
-            TabGroup.refreshAllSoon()
             HiddenTabs.changed()
         } else {
             document.makeWindowControllers()
             document.restoredByMacOS()	// 「起動時の IME」は front を出したときに済んでいる
+            document.editorWindowController?.window?.stayOnDesktopWhenShown()	// その間に front をフルスクリーンにしても、先に全部開いていたときと同じ所に
             EditorWindow.showsBehind = front.window
             document.showWindows()
             EditorWindow.showsBehind = nil
         }
+        if WindowBarSettings.showsTabBar { TabGroup.refreshAllSoon() }	// 入力先が替わらないので、見えているタブバーは自分からは新しくならない
     }
 
     private func finish() {
         Self.running.removeAll { $0 === self }
         // 先に出したファイルを、最後に開いたことに（文書の一覧・「最近使ったファイル」）
-        if let front, front.isOpen, front.index > tabs.last?.index ?? 0, let document = front.tab?.document as? SakuraDocument {
-            (NSDocumentController.shared as? SakuraDocumentController)?.moveToLast(document)
-            document.addToRecent()
+        if shown.count < tabs.count {
+            for file in shown.sorted(by: { $0.index < $1.index }) {
+                guard let tab = file.tab, TabGroup.group(of: tab) != nil, let document = tab.document as? SakuraDocument else { continue }
+                (NSDocumentController.shared as? SakuraDocumentController)?.moveToLast(document)
+                document.addToRecent()
+            }
         }
         LastWindowCheck.endOpening()
         completion()

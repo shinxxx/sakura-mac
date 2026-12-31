@@ -73,21 +73,22 @@ extension EditorTextView {
         let maxCount = Ini.common.int("nDropFileNumMax", default: 0)
         if maxCount > 0 && files.count > maxCount { files = Array(files.prefix(maxCount)) }	// 一度にドロップ可能なファイル数
         window?.bringToUser()	// Finder が手前のままだと「開く」ダイアログが後ろに隠れる（原版も先に無条件でアクティブ化する）
-        openDropped(files[...], closeAndOpen: closeAndOpen)
+        Self.openDropped(files[...], on: self, closeAndOpen: closeAndOpen)
     }
 
-    /// 落とされたものを順に開く。フォルダーなら、そこを開いた「開く」ダイアログで選んだファイル（最初の 1 つはファイルを落としたのと同じ、
-    /// ほかは新しい窓口。原版 CLoadAgent::OnCheckLoad。第 8 次全面测试 D29）。残りはダイアログが閉じてから
-    private func openDropped(_ items: ArraySlice<URL>, closeAndOpen: Bool) {
-        let files = items.prefix { !Self.isDroppedFolder($0) }, rest = items.dropFirst(files.count)
+    /// view に落とされたものを順に開く。フォルダーなら、そこを開いた「開く」ダイアログで選んだファイル（最初の 1 つはファイルを落としたのと同じ、
+    /// ほかは新しい窓口。原版 CLoadAgent::OnCheckLoad。第 8 次全面测试 D29）。残りはダイアログが閉じてから。
+    /// その間に view の窓口を閉じても、残りは新しい窓口に開く
+    private static func openDropped(_ items: ArraySlice<URL>, on view: EditorTextView?, closeAndOpen: Bool) {
+        let files = items.prefix { !isDroppedFolder($0) }, rest = items.dropFirst(files.count)
         var others: [URL] = []
-        for url in files where !openHere(url, closeAndOpen: closeAndOpen) { others.append(url) }
-        SequentialOpener.open(others) { [weak self] in
+        for url in files where view?.openHere(url, closeAndOpen: closeAndOpen) != true { others.append(url) }
+        SequentialOpener.open(others) { [weak view] in
             guard let folder = rest.first else { return }
-            Self.chooseFilesInFolder(folder) { chosen in
+            chooseFilesInFolder(folder) { chosen in
                 var chosen = chosen ?? []
-                if let first = chosen.first, self?.openHere(first, closeAndOpen: closeAndOpen) == true { chosen.removeFirst() }
-                SequentialOpener.open(chosen) { self?.openDropped(rest.dropFirst(), closeAndOpen: closeAndOpen) }
+                if let first = chosen.first, view?.openHere(first, closeAndOpen: closeAndOpen) == true { chosen.removeFirst() }
+                SequentialOpener.open(chosen) { openDropped(rest.dropFirst(), on: view, closeAndOpen: closeAndOpen) }
             }
         }
     }

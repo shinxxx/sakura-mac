@@ -93,10 +93,22 @@ final class EditorWindow: NSWindow {
     func willEnterFullScreen() {
         if !isCovering { frameBeforeFilling = frame }
         keepsFrame = false
+        Self.fullScreenChange = Date()
     }
 
     /// フルスクリーンになった（NSWindow.didEnterFullScreenNotification）。なる途中にまた手前に来て、もう一つのフルスクリーンのタブに重ねたことになっていても、macOS にまかせる
-    func didEnterFullScreen() { keepsFrame = false }
+    func didEnterFullScreen() {
+        keepsFrame = false
+        Self.fullScreenChange = nil
+    }
+
+    /// フルスクリーンをやめるところ・やめた（NSWindow.willExitFullScreenNotification・didExitFullScreenNotification）
+    func willExitFullScreen() { Self.fullScreenChange = Date() }
+    func didExitFullScreen() { Self.fullScreenChange = nil }
+
+    /// どれかの窓口がフルスクリーンになる・やめる途中（1 秒ほど）。その間にほかの窓口を出すと、macOS は途中でやめてしまう（SequentialOpener が待つ）
+    static var isChangingFullScreen: Bool { fullScreenChange.map { Date().timeIntervalSince($0) < 5 } ?? false }	// 失敗すると、終わった知らせが来ない
+    private static var fullScreenChange: Date?
 
     private static let normalFrameKey = "SakuraNormalFrame", frameKey = "SakuraFrame", screenKey = "SakuraScreen"
 
