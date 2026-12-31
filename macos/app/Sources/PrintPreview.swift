@@ -167,9 +167,6 @@ final class PrintPageRenderer {
         let string = String(utf16CodeUnits: units, count: units.count) as CFString
         let fallback = (missing ? EditorTextView.lastResortFont(size: CTFontGetSize(font)) : nil)
             ?? CTFontCreateForString(font, string, CFRange(location: 0, length: units.count))
-        if !missing, !EditorCore.hasMissingCharacterTable, CTFontCopyPostScriptName(fallback) as String == "LastResort" {
-            _ = EditorTextView.markingMissingCharacters(string as String, font: font as NSFont)	// 覚えておく：2 つ目からはすぐ分かる
-        }
         if CTFontGetGlyphsForCharacters(fallback, units, &glyphs, units.count), glyphs[0] != 0 {
             return (fallback, glyphs[0])
         }

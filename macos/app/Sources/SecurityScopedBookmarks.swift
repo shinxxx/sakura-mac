@@ -134,16 +134,13 @@ final class BookmarkStore {
 ///
 /// 履歴は 36 個までなので、もっと多く開いていると入りきらない。しかも、入っていなかったファイルを戻すと、次に戻すファイルが
 /// 履歴から押し出され、それを戻すとまた次が……で、ほとんどのタブが先頭の行に戻り、選んだ文字コードも忘れていた。
-/// 入りきらないときは sakura.ini の隣の open-files.plist にも残して、そのファイルを読む直前に履歴へ戻す
+/// 入りきらないときは sakura.ini の隣の open-files.plist にも残して、次に起動したとき、そのファイルを読む直前に履歴へ戻す
 enum OpenFileRecords {
     private struct Record: Codable {
         let path: String, encoding: Int, typeId: Int, line: Int, column: Int, topLine: Int, bookmarks: String
 
-        /// 今の履歴にあるもの
-        init?(_ path: String) {
-            guard let file = EditorCore.recentFile(path: path) else { return nil }
-            self.path = SakuraDocument.displayPath(path)	// 履歴と同じ（/private/var → /var）
-            (encoding, typeId, topLine, bookmarks) = (file.encoding, file.typeId, file.viewTopLine, file.bookmarks)
+        init(_ file: EditorRecentFile) {
+            (path, encoding, typeId, topLine, bookmarks) = (file.path, file.encoding, file.typeId, file.viewTopLine, file.bookmarks)
             (line, column) = (file.caret.line, file.caret.column)
         }
 
@@ -154,34 +151,47 @@ enum OpenFileRecords {
     }
 
     static let fileURL = BookmarkStore.shared.fileURL.deletingLastPathComponent().appendingPathComponent("open-files.plist")
-    /// 前に終了したときのもの。読んだら除く
+    /// 起動してから、窓口と隠れていたタブを戻し終わるまでの間だけ。その後は、いつもの通り履歴だけを使う
     private static var records: [String: Record] = [:]
 
-    /// 終了するとき：開いているファイルを「最近使ったファイル」に登録する（原版は窓口を閉じるとき。第 31 步）
+    /// 起動したとき：入りきらなかったものと、今の履歴（戻す前に、ほかのファイルを開いて押し出されるかもしれない。両方にあれば、履歴のほうが新しい）。
+    /// ファイルは、次に終了するまで残しておく：戻している途中で落ちても、その次にまた戻せる
+    static func load() {
+        let saved = (try? Data(contentsOf: fileURL)).flatMap { try? PropertyListDecoder().decode([Record].self, from: $0) } ?? []
+        for file in saved + EditorCore.recentFiles.map(Record.init) { records[file.path] = file }
+        HiddenTabs.whenNothingIsOpening { if HiddenTabs.waiting.isEmpty { finish() } }
+    }
+
+    /// 読む直前に。履歴にあれば、そのほうが新しい。macOS は、読み終わるのを待たずに全部の窓口を頼むので、頼まれたときでは早すぎる
+    static func putBack(_ path: String) {
+        if !records.isEmpty, EditorCore.recentFile(path: path) == nil { records[SakuraDocument.displayPath(path)]?.addToRecent() }
+    }
+
+    /// 戻している間に、ユーザーが保存した・閉じた：この後で履歴から押し出されても、新しいほうを使う
+    static func refresh(_ path: String) {
+        if let file = EditorCore.recentFile(path: path), records[file.path] != nil { records[file.path] = Record(file) }
+    }
+
+    /// 全部戻した
+    static func finish() { records = [:] }
+
+    /// 終了するとき：開いているファイルを「最近使ったファイル」に登録する（原版は窓口を閉じるとき。第 31 步）。
+    /// コマンドラインの Grep（-GOPT=U）ではしない：窓口を戻し終わる前に終わるので、次に戻すファイルの記録と書签を捨ててしまう
     static func save() {
+        guard !LaunchOptions.current.grepStdout else { return }
         var files = HiddenTabs.waiting.compactMap { records[SakuraDocument.displayPath($0)] }	// 戻している途中で終わる
         for case let document as SakuraDocument in NSDocumentController.shared.documents {
             document.addToRecent()
-            if let file = document.fileURL.flatMap({ Record($0.path) }) { files.append(file) }
+            if let file = document.fileURL.flatMap({ EditorCore.recentFile(path: $0.path) }) { files.append(Record(file)) }
         }
-        guard files.contains(where: { EditorCore.recentFile(path: $0.path) == nil }) else { return }
-        try? PropertyListEncoder().encode(files).write(to: fileURL, options: .atomic)
+        remove()
+        if files.contains(where: { EditorCore.recentFile(path: $0.path) == nil }) {
+            try? PropertyListEncoder().encode(files).write(to: fileURL, options: .atomic)
+        }
+        BookmarkStore.shared.pruneToRecentFiles()
     }
 
-    /// 起動したとき。読んだら消す：次に終了するまでに落ちたとき、古いものを使わない
-    static func load() {
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        try? FileManager.default.removeItem(at: fileURL)
-        for file in (try? PropertyListDecoder().decode([Record].self, from: data)) ?? [] { records[file.path] = file }
-    }
-
-    /// これから順に開き直すファイル（今の履歴にあるもの）：開き直す前に履歴から押し出されても忘れない
-    static func keep(_ paths: [String]) {
-        for file in paths.compactMap(Record.init) { records[file.path] = file }
-    }
-
-    /// 読む直前に（macOS は、読み終わるのを待たずに全部の窓口を頼むので、頼まれたときでは早すぎる）。一度だけ：その後は履歴のほうが新しい
-    static func putBack(_ path: String) { records.removeValue(forKey: SakuraDocument.displayPath(path))?.addToRecent() }
+    static func remove() { try? FileManager.default.removeItem(at: fileURL) }
 }
 
 /// 文件夹的访问权限（第 43 步：Grep 的検索場所、ファイルツリー）。

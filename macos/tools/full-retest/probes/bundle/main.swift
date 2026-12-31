@@ -10,6 +10,8 @@ extension NSApplication {
     /// 前の App からキーボードの持ち主を奪わない（奪うと、動いているUI テストのポップアップが閉じてしまう。12/25 に確認）
     @objc dynamic func probe_steal(_ o: UInt32) -> Int32 { 0 }
     @objc dynamic func probe_release() -> Int32 { 0 }
+    /// ダイアログを出すと、macOS がこの「画面に出ない App」を隠すことがある（10 回に 1 回ほど）。隠れている間は App が窓口を出さずに待つので、テストが進まなくなる（1/1 に確認）
+    @objc dynamic func probe_isHidden() -> Bool { false }
 }
 func keepKeyFocusAway() {
     for (n, s) in [("_stealKeyFocusWithOptions:", #selector(NSApplication.probe_steal(_:))), ("_releaseKeyFocus", #selector(NSApplication.probe_release))] {
@@ -21,6 +23,7 @@ setvbuf(stdout, nil, _IOLBF, 0)
 // この道具の引数（束のパスなど）を「開くファイル」と思わせない（App の CommandLineOptions と同じ）。思われると、AppKit が先にふつうの NSDocumentController を作ってしまう
 UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
 _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited); keepKeyFocusAway()
+if let a = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isHidden)), let b = class_getInstanceMethod(NSApplication.self, #selector(NSApplication.probe_isHidden)) { method_exchangeImplementations(a, b) }
 if let a = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.order(_:relativeTo:))), let b = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.probe_order(_:relativeTo:))) { method_exchangeImplementations(a, b) }
 
 // RELRUN_DARK=1：全部を暗い外観で動かす（App が nil に戻そうとしても暗いまま）

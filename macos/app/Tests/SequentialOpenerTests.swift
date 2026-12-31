@@ -107,6 +107,22 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(messages, [])
     }
 
+    /// 足したタブを、同じファイルをもう一度開いて手前に出す：新しい窓口の扱い（いちばん右のタブに・前回が最大化なら最大化）はしない
+    func testOpeningAnAddedTabAgain() throws {
+        useTabs()
+        _ = try openTabs(["current"])
+        XCTAssertTrue(open(try files(["o1", "o2", "o3"])))
+        let frame = try XCTUnwrap(controller("o3")?.window).frame, enabled = WindowSizeMemory.isEnabled
+        restore { WindowSizeMemory.isEnabled = enabled }
+        WindowSizeMemory.isEnabled = true
+        set(["bSaveWindowSize": "2", "nWinSizeType": "2"], section: "Common")
+        XCTAssertTrue(open([url("o1")]))
+        XCTAssertEqual(shown, ["o1"])
+        XCTAssertEqual(controller("o1")?.window?.frame, frame)
+        XCTAssertEqual(order, ["current", "o1", "o2", "o3"])
+        XCTAssertEqual(recent, ["o1", "o3", "o2", "current"])
+    }
+
     /// 終わって開き直すと戻るように、足したタブも App の状態に残す（HiddenTabs）。足した後に何もしないで終わっても
     func testAddedTabsAreRecorded() throws {
         useTabs()
@@ -717,7 +733,7 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(early, [])
         XCTAssertFalse(done)
         let errors = closingModals { TabGroup.isAppHidden = hidden; XCTAssertTrue(waitUntil(10) { done }) }
-        XCTAssertEqual(errors.count, 1)
+        XCTAssertEqual(errors.count, 1, "\(errors)")
         adopt()
         XCTAssertEqual(order, ["current", "u1", "u3"])
     }
@@ -1013,6 +1029,23 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         adopt()
         XCTAssertEqual(asked, ["folder1", "folder2"])
         XCTAssertEqual(order, ["x1", "x2", "x3", "x4", "x5"])
+    }
+
+    /// 無題の窓口に落としたフォルダー：「開く」で選んだ最初のファイルは、その窓口に読む
+    func testFolderDroppedOnTheUntitledWindow() throws {
+        useTabs()
+        let folder = workDir.appendingPathComponent("folder"), u = try files(["u1", "u2"]), choose = EditorTextView.chooseFilesInFolder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        restore { EditorTextView.chooseFilesInFolder = choose }
+        EditorTextView.chooseFilesInFolder = { _, completion in completion(u) }
+        let (document, view) = try untitled()
+        ActivateStub.run { view.openDroppedFiles([folder]) }
+        XCTAssertTrue(waitUntil { controller("u2") != nil && !SequentialOpener.isRunning })
+        spin(0.05)
+        adopt()
+        XCTAssertEqual(document.fileURL?.lastPathComponent, "u1.txt")
+        XCTAssertEqual(order, ["u1", "u2"])
+        XCTAssertEqual(shown, ["u2"])
     }
 
     /// 「開く」・「閉じて開く」でいくつも選んだ

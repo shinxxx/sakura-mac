@@ -119,7 +119,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !EditorCore.isSettingsImportPending {
                 FavoriteDialog.current?.getData()	// 第 8 次全面测试（C2）：「履歴の管理」を開いたまま終了しても、チェックを書く
                 OpenFileRecords.save()
-                BookmarkStore.shared.pruneToRecentFiles()
             }
             // 设定只写出，不收拾：macOS 在这之后才关窗口，停靠的アウトライン收起来时正文重新排版、读设定（第 8 次全面重测 A1）
             EditorCore.prepareForExit(savingSettings: UITesting.savesSettings)

@@ -899,7 +899,6 @@ enum HiddenTabs {
         onLeft = Set(paths.prefix(max(0, coder.decodeInteger(forKey: beforeKey))))
         let frontPath = coder.decodeObject(of: NSString.self, forKey: frontKey) as String?
         waiting = paths
-        OpenFileRecords.keep(paths)
         changed()
         whenNothingIsOpening {
             markRestored()
@@ -916,6 +915,7 @@ enum HiddenTabs {
                 if TabGroup.restoredFront == nil, let first = TabGroup.model.allByTabOrder.first { TabGroup.activate(first) }
                 TabGroup.refreshAll()
                 changed()
+                OpenFileRecords.finish()
             }
         }
     }

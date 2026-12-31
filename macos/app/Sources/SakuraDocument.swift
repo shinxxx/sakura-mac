@@ -266,7 +266,7 @@ final class SakuraDocument: NSDocument {
         guard let path = fileURL?.path,
               let controller = windowControllers.lazy.compactMap({ $0 as? EditorWindowController }).first else { return }
         editor.addToRecent(caret: controller.textView.caret, viewTopLine: controller.textView.topVisibleRow)
-        if HiddenTabs.waiting.contains(path) { OpenFileRecords.keep([path]) }	// 隠れていたタブを戻している間に閉じた：この後でまた開き直す
+        OpenFileRecords.refresh(path)
     }
 
     private var isClosing = false

@@ -399,6 +399,16 @@ final class MissingCharacterTests: XCTestCase {
         XCTAssertFalse(EditorCore.hasFoundMissingCharacters)
     }
 
+    /// つながったまとまりが、フォントにある字もまとめて LastResort になっても、本当にない字だけを覚える。
+    /// macOS 27 の Core Text でそうなる字は見つからなかったので、LastResort で組んだ行を渡して確かめる
+    func testOnlyMissingCharactersOfARunAreRemembered() throws {
+        startWithoutTable()
+        let text = "漢\(Self.string(0x2FA20))字", lastResort = try XCTUnwrap(EditorTextView.lastResortFont(size: 13))
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: lastResort]))
+        XCTAssertTrue(EditorCore.learnMissingCharacters(in: line, text: NSAttributedString(string: text, attributes: [.font: try menlo])))
+        XCTAssertEqual([0x6F22, 0x2FA20, 0x5B57].map(EditorCore.isMissingCharacter), [false, true, false])
+    }
+
     /// 覚えた字でも、使うフォント自身にあれば、そのフォントで組む（登録していないフォントなので、ほかのフォントで組むときは見つからない）
     func testTheFontInUseComesFirst() throws {
         startWithoutTable()
@@ -409,6 +419,19 @@ final class MissingCharacterTests: XCTestCase {
         XCTAssertNotNil(EditorTextView.markingMissingCharacters("a\(Self.string(code))", font: try menlo))
         XCTAssertTrue(EditorCore.isMissingCharacter(code))
         XCTAssertNil(EditorTextView.markingMissingCharacters("a\(Self.string(code))", font: own))
+        // 本文も。入れたばかりのフォントに替えたときは、フォントを入れた知らせがまだ来ていない
+        try open("a\(Self.string(code))\n")
+        XCTAssertEqual(markedCount(view.attributedTextForTesting(row: 0)), 1)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("SakuraTestFont4-\(UUID().uuidString).ttf")
+        try data.write(to: url)
+        defer {
+            CTFontManagerUnregisterFontsForURL(url as CFURL, .process, nil)
+            try? FileManager.default.removeItem(at: url)
+        }
+        XCTAssertTrue(CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil))
+        EditorTextView.setFont(try XCTUnwrap(NSFont(name: "SakuraTestFont4", size: 13)))
+        XCTAssertTrue(EditorCore.isMissingCharacter(code))
+        XCTAssertEqual(markedCount(view.attributedTextForTesting(row: 0)), 0)
     }
 
     /// 覚えた字のあるフォントを入れたら、覚えたことを捨てる。Core Text は、一度探して見つからなかった字は、フォントを入れたあとも（この App だけのフォントなら

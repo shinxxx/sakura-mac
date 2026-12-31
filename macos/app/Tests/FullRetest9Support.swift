@@ -258,10 +258,11 @@ class FullRetest9TestCase: XCTestCase {
 
     /// 出てきた対話框を記録して閉じる（止まらないように）。body の間だけ
     func closingModals(_ body: () throws -> Void) rethrows -> [String] {
-        var seen: [String] = []
+        var seen: [String] = [], last: NSWindow?
         let timer = Timer(timeInterval: 0.1, repeats: true) { [unowned self] _ in
             if let window = NSApp.modalWindow {
-                seen.append("\(window.title)｜\(self.words(window.contentView))")
+                if window !== last { seen.append("\(window.title)｜\(self.words(window.contentView))") }	// 閉じている途中のものを、もう一度数えない
+                last = window
                 NSApp.abortModal()
             }
         }

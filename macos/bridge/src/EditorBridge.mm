@@ -1475,7 +1475,7 @@ static std::vector<std::pair<core::Text, core::Text>> ToPairs(NSDictionary<NSStr
 
 + (nullable ECRecentFile *)recentFileForPath:(NSString *)path
 {
-	const auto r = core::FindRecentFile(ToText(path));
+	const auto r = core::FindRecentFile(ToText(DocumentPath(path)));
 	return r ? [[ECRecentFile alloc] initWithRecent:*r] : nil;
 }
 
