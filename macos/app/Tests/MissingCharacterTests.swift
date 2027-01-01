@@ -330,7 +330,7 @@ final class MissingCharacterTests: XCTestCase {
     /// ほかの字のために表ができたら、表で答える（バイナリファイルを開くと何千種類もあって、任せると 1 秒かかった）
     func testPrivateUseCharactersAreLeftToCoreText() throws {
         startWithoutTable()
-        let codes = (0..<600).map { UInt32(0xE000 + $0 * 10) }
+        let codes = (0..<640).map { UInt32(0xE000 + $0 * 10) }	// U+E000〜F8F6
         let start = Date()
         try open(stride(from: 0, to: codes.count, by: 40).map { codes[$0 ..< $0 + 40].map(Self.string).joined() }.joined(separator: "\n") + "\n")
         for r in 0..<document.layoutLineCount {
@@ -338,7 +338,7 @@ final class MissingCharacterTests: XCTestCase {
             let line = EditorTextView.typesetLine(text)
             if r == 0 { XCTAssertTrue(describe(line).contains { $0.hasPrefix("LastResort") }) }
         }
-        XCTAssertLessThan(Date().timeIntervalSince(start), 3)	// ほかの字は 1 種類 11 ms かかる（600 種類で 6.6 秒）
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3)	// ほかの字は 1 種類 11 ms かかる（640 種類で 7 秒）
         XCTAssertFalse(EditorCore.hasFoundMissingCharacters)
         XCTAssertNil(EditorTextView.markingMissingCharacters(codes.map(Self.string).joined(), font: try menlo))
         // 本当にどこにもない字が見つかったあとも同じ
