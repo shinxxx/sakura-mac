@@ -96,6 +96,15 @@ final class CharacterWidthTests: XCTestCase {
         return codes
     }
 
+    /// 等「哪个字体里都没有的字」的表做好（找到几种这样的字以后，在别的线程里做；做好以前，新的一种字还是量一次）
+    private func waitForTable() throws {
+        let text = String(String.UnicodeScalarView(unassigned(from: 0x50000, step: 101, count: 40).compactMap(UnicodeScalar.init)))
+        _ = EditorTextView.markingMissingCharacters(text, font: try font("Menlo-Regular", 12))
+        let limit = Date(timeIntervalSinceNow: 20)
+        while !EditorCore.hasMissingCharacterTable && Date() < limit { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+        XCTAssertTrue(EditorCore.hasMissingCharacterTable)
+    }
+
     // MARK: - 量几次
 
     /// 表里有的字（ＭＳ ゴシック的宽度）：不量
@@ -107,8 +116,9 @@ final class CharacterWidthTests: XCTestCase {
         XCTAssertEqual(Set(widths), [32], "都是一格全角")
     }
 
-    /// 哪个字体里都没有的字：几百种，只量十几次
+    /// 哪个字体里都没有的字：表做好以后，几百种只量十几次
     func testCharactersInNoFontAreMeasuredOnce() throws {
+        try waitForTable()
         for (name, size) in [(EditorTextView.defaultFontName, CGFloat(33)), ("Menlo-Regular", 33)] {
             let font = try font(name, size)
             let codes = unassigned(from: 0x40000, step: 37, count: 300) + (0..<300).map { 0xD800 + UInt32($0) * 6 }	// 后一半是不成对的代理
@@ -125,8 +135,7 @@ final class CharacterWidthTests: XCTestCase {
 
     /// 有代表性的字 × 几种字体：和直接量的一样
     func testWidthsAreWhatCoreTextMeasures() throws {
-        // 先出现过很多没有分配的字（之后用查好的表来判断）
-        _ = try widths(unassigned(from: 0x50000, step: 101, count: 40), font("Menlo-Regular", 12))
+        try waitForTable()	// 之后用查好的表来判断
         let codes: [UInt32] = [
             0xD800, 0xD8FF, 0xDBFF, 0xDC00, 0xDFFF,	// 不成对的代理
             0x10000, 0x10400, 0x12000, 0x13000, 0x1B000, 0x1D400, 0x1F1E6, 0x1F3FB, 0x1F600, 0x1F9D1, 0x1E900, 0x20000, 0x2A6DF, 0x30000,	// 分配了的

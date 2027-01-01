@@ -273,11 +273,12 @@ enum UITesting {
     /// 窓口は今のデスクトップから消え（isOnActiveSpace = false）、別のデスクトップにあるのと同じになる（2026-12-03 に実機で確認）。
     /// 非公開 API はテスト用の Debug ビルドだけ（Release・App Store 版には入らない）。dlsym で探すのでリンクもしない。
     /// 測試那边は `jp.sakura-editor.uitesting.space` 剪贴板に命令を書く：
-    /// - `away`：全部の編集窓口を別のデスクトップへ移す
+    /// - `away`：全部の編集窓口を別のデスクトップへ移す。`back`：今のデスクトップへ戻す（1.0.2）
     /// - `terminate`：App を終了する（Dock の「終了」と同じ。キーを送ると App が手前に来て条件が変わる）
     /// - `close`：手前の編集窓口を閉じる（赤いボタンと同じ performClose）
     /// - `tab <番号>`：手前の窓口のタブバーの、左から 0・1・2…番目のタブを押す（1.0.2：シートが出ていても移れる。ウィンドウ一覧・Finder と同じ）
     /// - `open <名前>`：設定フォルダーにこの名前のファイルを作って（あれば作らない）開く（Finder でダブルクリックしたのと同じ。1.0.2）
+    /// - `openmany <名前> <名前>…`：「開く」でこれらのファイルを選んだのと同じ（いくつものファイルを一度に。1.0.2）
     /// - `status`：今の様子を返すだけ
     /// 返事は「DONE active=1 windows=… alert=…」。windows は窓口ごとに「題名|今のデスクトップか|表示中か|シート（なし -、今のデスクトップ 1、ほか 0）」を `;` で区切る。
     /// alert は App 全体のモーダル（複数の書類の「変更を確認」の問い合わせ）が今のデスクトップにあるか（なし -）。
@@ -304,7 +305,8 @@ enum UITesting {
         var result = ""
         let words = command.split(separator: " ", maxSplits: 1).map(String.init), argument = words.count > 1 ? words[1] : ""
         switch words.first {
-        case "away": result = moveWindowsAway()
+        case "away": result = moveWindows(away: true)
+        case "back": result = moveWindows(away: false)
         case "terminate": DispatchQueue.main.async { NSApp.terminate(nil) }
         case "close": DispatchQueue.main.async { (AppDelegate.editorWindows().first { $0.isKeyWindow || $0.isMainWindow } ?? AppDelegate.editorWindows().first)?.performClose(nil) }
         case "tab":
@@ -321,6 +323,9 @@ enum UITesting {
             } else {
                 result = "error=nofile "
             }
+        case "openmany":
+            let urls = argument.split(separator: " ").compactMap { testFile(String($0)) }
+            DispatchQueue.main.async { (NSDocumentController.shared as? SakuraDocumentController)?.openChosenFiles(urls, from: nil) }
         case "status": break
         default: result = "error=unknown "
         }
@@ -341,17 +346,17 @@ enum UITesting {
         }
     }
 
-    private static func moveWindowsAway() -> String {
+    private static func moveWindows(away: Bool) -> String {
         guard let main = cgs("CGSMainConnectionID", MainConnection.self), let create = cgs("CGSSpaceCreate", SpaceCreate.self),
               let add = cgs("CGSAddWindowsToSpaces", WindowsSpaces.self), let remove = cgs("CGSRemoveWindowsFromSpaces", WindowsSpaces.self),
               let active = cgs("CGSGetActiveSpace", ActiveSpace.self) else { return "error=nocgs " }
         let connection = main()
         let space = otherSpace ?? create(connection, 1, nil)
         otherSpace = space
-        let numbers = AppDelegate.editorWindows().filter(\.isVisible).map(\.windowNumber)
-        add(connection, numbers as CFArray, [space] as CFArray)
-        remove(connection, numbers as CFArray, [active(connection)] as CFArray)
-        return "away=\(numbers.count) "
+        let numbers = AppDelegate.editorWindows().filter(\.isVisible).map(\.windowNumber), here = active(connection)
+        add(connection, numbers as CFArray, [away ? space : here] as CFArray)
+        remove(connection, numbers as CFArray, [away ? here : space] as CFArray)
+        return "\(away ? "away" : "back")=\(numbers.count) "
     }
 
     private static func spaceStatus() -> String {

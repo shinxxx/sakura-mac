@@ -729,6 +729,8 @@ struct RecentFile {
 	Encoding encoding = encoding::None;		//!< 上次的编码
 	Position caret;							//!< 上次的光标位置
 	std::int32_t viewTopLine = 0;			//!< 上次表示域的第一行（排版行）
+	std::int32_t typeId = -1;				//!< 上次的文書タイプ（原版 m_nTypeId）
+	Text marks;								//!< 上次的ブックマーク（原版 m_szMarkLines）
 	bool favorite = false;					//!< お気に入り
 	//! 菜单里显示的文字（原版 GetMenuFullLabel_MRU。开头是快捷键 "&1 " 这样的部分，编码不是 SJIS 时后面加 "  [UTF-8]"）
 	Text menuLabel;
@@ -746,6 +748,8 @@ std::vector<RecentFile> RecentFiles();
 std::vector<RecentFolder> RecentFolders();
 //! 历史里这个文件的记录（菜单里不显示的也算）
 std::optional<RecentFile> FindRecentFile(const Text& path);
+//! 登记到历史的最前面。FindRecentFile 的结果可以原样放回去（历史只有 36 个，被挤出去以后，1.0.2）
+void AddRecentFile(const RecentFile& file);
 //! 删除这个文件的历史（打不开的文件，原版 F_FILE_USED_RECENTLY 打开失败时）
 void RemoveRecentFile(const Text& path);
 //! 删除全部「最近使ったファイル」（共通設定 > 全般「履歴をクリア」，原版 CMRUFile::ClearAll。お気に入り也删除，第 39 步）

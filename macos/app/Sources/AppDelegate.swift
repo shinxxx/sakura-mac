@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LaunchTrace.mark("core_end")
         // 第 8 次全面测试（D4）：履歴・設定が変わったら、少しあとに書く
         if UITesting.savesSettings { SettingsSaver.start() }
+        OpenFileRecords.load()
         // 排版的文字宽度用 Core Text 测，字体与绘制相同（第 27 步）
         EditorCore.useCoreTextMeasurement()
         // 核心库のエラーメッセージ（コード変換の失敗など）を NSAlert で（第 58 步）
@@ -117,10 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // 設定をインポートした・初期設定に戻したあと（再起動の前）は履歴も書かない
             if !EditorCore.isSettingsImportPending {
                 FavoriteDialog.current?.getData()	// 第 8 次全面测试（C2）：「履歴の管理」を開いたまま終了しても、チェックを書く
-                for case let document as SakuraDocument in NSDocumentController.shared.documents {
-                    document.addToRecent()
-                }
-                BookmarkStore.shared.pruneToRecentFiles()
+                OpenFileRecords.save()
             }
             // 设定只写出，不收拾：macOS 在这之后才关窗口，停靠的アウトライン收起来时正文重新排版、读设定（第 8 次全面重测 A1）
             EditorCore.prepareForExit(savingSettings: UITesting.savesSettings)

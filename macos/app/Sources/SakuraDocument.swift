@@ -111,6 +111,14 @@ final class SakuraDocument: NSDocument {
     /// 1.0.2：読み終わって進捗の小窗口が閉じた直後に呼ぶ（界面测试用：編集の窓口が出るまでの間を長くする。UITesting.swift）
     static var afterReadHook: (() -> Void)?
 
+    /// 用「最近使ったファイル」的历史：上次的编码、类型，打开后恢复光标（第 31 步。原版 CMruListener）
+    static func load(_ path: String, into editor: EditorDocument, encoding: EditorEncoding) -> EditorResult {
+        OpenFileRecords.putBack(path)
+        return editor.open(path: path, encoding: encoding) { current, previous in
+            askUsePreviousEncoding(displayPath(path), current, previous)	// 第 74 步：/private/var → /var
+        }
+    }
+
     override func read(from url: URL, ofType typeName: String) throws {
         guard let editor = EditorDocument() else {
             throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: url])
@@ -121,12 +129,7 @@ final class SakuraDocument: NSDocument {
         let loadingKey = Self.encodingKey(url)
         LongOperationProgress.loadingPaths.insert(loadingKey)
         defer { LongOperationProgress.loadingPaths.remove(loadingKey) }
-        // 用「最近使ったファイル」的历史：上次的编码、类型，打开后恢复光标（第 31 步。原版 CMruListener）
-        let open = {
-            editor.open(path: path, encoding: encoding) { current, previous in
-                Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
-            }
-        }
+        let open = { Self.load(path, into: editor, encoding: encoding) }
         let result = Thread.isMainThread
             ? editor.withProgress(LongOperationProgress(title: url.lastPathComponent, cancellable: true, policy: .allWindows), open)
             : open()
@@ -149,7 +152,6 @@ final class SakuraDocument: NSDocument {
         // 第 46 步：更新の監視のためにファイルの更新日時を覚える
         fileSafety.storeFileTime(url)
         rememberAccess(url)
-        BookmarkStore.shared.pruneToRecentFiles()
     }
 
     /// 第 72 步（差異表 10）：上書き禁止か（原版 CDocLocker::CheckWritable：ファイルがあって書き込めない。
@@ -192,7 +194,6 @@ final class SakuraDocument: NSDocument {
         editor.fileMoved(to: url.path, caret: view.caret, viewTopLine: view.topVisibleRow, updateHistory: !trashed)
         if !trashed {
             rememberAccess(url)
-            BookmarkStore.shared.pruneToRecentFiles()
         }
         contentDidChange()
     }
@@ -244,6 +245,7 @@ final class SakuraDocument: NSDocument {
     /// 记下访问权限，重启后从「最近使ったファイル」打开时用（第 31 步）
     func rememberAccess(_ url: URL) {
         if BookmarkStore.shared.remember(url), let bookmark = BookmarkStore.shared.bookmark(forPath: url.path) { access = (url, bookmark) }
+        BookmarkStore.shared.pruneLater()
     }
 
     /// これから書くファイルの書签。「名前を付けて保存」で別のファイルに上書きするときは、開いているファイルのものではない
@@ -261,9 +263,10 @@ final class SakuraDocument: NSDocument {
     /// 现在的光标和表示域的第一行登记到「最近使ったファイル」（原版：保存后、关闭前）。无题时什么也不做
     func addToRecent() {
         // 窗口已经没有了时不登记（关闭中 AppKit 会再调用一次 close，那时光标是 0 会盖掉刚登记的位置）
-        guard fileURL != nil,
+        guard let path = fileURL?.path,
               let controller = windowControllers.lazy.compactMap({ $0 as? EditorWindowController }).first else { return }
         editor.addToRecent(caret: controller.textView.caret, viewTopLine: controller.textView.topVisibleRow)
+        OpenFileRecords.refresh(path)
     }
 
     private var isClosing = false
@@ -372,7 +375,6 @@ final class SakuraDocument: NSDocument {
                     // 原版 CMruListener::OnAfterSave。另存为的新文件也记下访问权限（第 31 步）
                     addToRecent()
                     rememberAccess(url)
-                    BookmarkStore.shared.pruneToRecentFiles()
                     // 第 8 次全面测试（B1）：閉じるボタンの「変更あり」の点も消す（NSDocument は isDocumentEdited が変わったことを知らない）
                     contentDidChange()
                     // 第 8 次全面测试（C22）：変更行の行番号の色・太字を元に戻す（どのペインも。原版 CEditDoc::OnAfterSave → Views_RedrawAll）
@@ -858,9 +860,12 @@ final class SakuraDocument: NSDocument {
 
     // MARK: - 窗口
 
-    override func makeWindowControllers() {
+    override func makeWindowControllers() { makeWindowController(hidden: false) }
+
+    /// hidden：隠れたままのタブの窓口（EditorWindowController）
+    func makeWindowController(hidden: Bool) {
         LaunchTrace.mark("window_begin")
-        let controller = EditorWindowController(document: editor)
+        let controller = EditorWindowController(document: editor, hidden: hidden)
         addWindowController(controller)
         LaunchTrace.mark("window_built")
         // 上次的光标位置和表示域（原版 CMruListener::OnAfterLoad。第 31 步）

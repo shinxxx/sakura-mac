@@ -500,6 +500,8 @@ NS_SWIFT_NAME(EditorRecentFile)
 @property (readonly) ECEncoding encoding;				//!< 上次的编码
 @property (readonly) ECPosition caret;					//!< 上次的光标位置
 @property (readonly) NSInteger viewTopLine;			//!< 上次表示域的第一行
+@property (readonly) NSInteger typeId;				//!< 上次的文書タイプ（原版 m_nTypeId）
+@property (readonly, copy) NSString *bookmarks;		//!< 上次的ブックマーク（原版 m_szMarkLines）
 @property (readonly) BOOL favorite;					//!< お気に入り
 @property (readonly, copy) NSString *menuLabel;		//!< 菜单的文字（原版 GetMenuFullLabel_MRU："&1 路径  [UTF-8]"）
 - (instancetype)init NS_UNAVAILABLE;
@@ -861,6 +863,10 @@ NS_SWIFT_NAME(EditorCore)
 @property (class, readonly, copy) NSArray<ECRecentFolder *> *recentFolders;
 //! 历史里这个文件的记录（菜单里不显示的也算）
 + (nullable ECRecentFile *)recentFileForPath:(NSString *)path NS_SWIFT_NAME(recentFile(path:));
+//! 登记到历史的最前面：被挤出去的记录放回去（1.0.2）
++ (void)addRecentFileAtPath:(NSString *)path encoding:(ECEncoding)encoding typeId:(NSInteger)typeId caret:(ECPosition)caret
+	viewTopLine:(NSInteger)viewTopLine bookmarks:(NSString *)bookmarks
+	NS_SWIFT_NAME(addRecentFile(path:encoding:typeId:caret:viewTopLine:bookmarks:));
 //! 从历史里删除这个文件
 + (void)removeRecentFileAtPath:(NSString *)path NS_SWIFT_NAME(removeRecentFile(path:));
 //! 删除全部「最近使ったファイル」（共通設定 > 全般「履歴をクリア」，第 39 步）
@@ -894,15 +900,24 @@ NS_SWIFT_NAME(EditorCore)
 */
 + (void)useCoreTextMeasurement NS_SWIFT_NAME(useCoreTextMeasurement());
 
-// 1.0.2（卡死测试）：どのフォントにもない字。Core Text は LastResort の枠で描くが、組むたびに入っているフォントを全部調べるので
-// 1 字に 5〜20 ms かかる。そういう字が何度も出てきたら、全部のフォントの字を調べた表で判断し、App は先に LastResort を指して組む
+// 1.0.2（卡死测试）：どのフォントにもない字。Core Text は LastResort の枠で描くが、入っているフォントを全部調べるので 1 種類に 5〜20 ms かかる。
+// 一度そうなった字は覚えておき、種類が増えたら全部のフォントの字の表を作って、App は先に LastResort を指して組む。
+// BMP の私用領域の字（U+E000〜F8FF）は、調べないですぐ LastResort になるので、覚えない（表があれば、表で答える）
 
-//! そういう字が何度も出てきたか（安い）。NO の間は isMissingCharacter: もいつも NO
+//! そういう字が 1 つでもあったか（安い）。NO の間は isMissingCharacter: もいつも NO
 @property (class, readonly) BOOL hasFoundMissingCharacters;
-//! どのフォントにもない字か。まだ分からないときは NO
+//! どのフォントにもない字か。まだ分からないときは NO。使うフォント自身にその字がないことは、呼ぶ側で確かめる（入れたばかりのフォントなど）
 + (BOOL)isMissingCharacter:(uint32_t)character NS_SWIFT_NAME(isMissingCharacter(_:));
-//! Core Text が組んだ行の中の、LastResort になった字を数える。string は行の文字
-+ (void)countMissingCharactersInLine:(CTLineRef)line string:(NSString *)string NS_SWIFT_NAME(countMissingCharacters(in:string:));
+//! 全部のフォントの字の表があるか。まだなら、組んだ行を learnMissingCharacters に見せる
+@property (class, readonly) BOOL hasMissingCharacterTable;
+//! Core Text が text を組んだ行の中の、LastResort になった字を覚える。新しく覚えた字があれば YES
++ (BOOL)learnMissingCharactersInLine:(CTLineRef)line text:(NSAttributedString *)text NS_SWIFT_NAME(learnMissingCharacters(in:text:));
+//! テスト用：何も見つけていないところからやり直す
++ (void)resetMissingCharactersForTesting NS_SWIFT_NAME(resetMissingCharactersForTesting());
+//! テスト用：YES の間は表を作り終えない
+@property (class) BOOL holdsMissingCharacterTableForTesting;
+//! テスト用：表を作り始めて、まだ終わっていない
+@property (class, readonly) BOOL isBuildingMissingCharacterTableForTesting;
 
 /*!
 	核心库的消息框（第 58 步。原版 ErrorMessage・WarningMessage 等，例如コード変換の失敗）を表示する block。

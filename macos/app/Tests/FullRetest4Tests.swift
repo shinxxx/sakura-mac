@@ -96,8 +96,9 @@ final class FullRetest4Tests: XCTestCase {
         try view(edited).insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
         XCTAssertFalse(edited.isAcceptLoad)
         var newWindow: [URL] = []
-        controller.openInNewWindowHook = { newWindow.append($0) }
-        defer { controller.openInNewWindowHook = nil }
+        let opener = SequentialOpener.open
+        SequentialOpener.open = { urls, _ in newWindow += urls }
+        defer { SequentialOpener.open = opener }
         controller.openChosenFiles([url], from: edited)
         XCTAssertNil(edited.fileURL, "変更した無題はそのまま")
         XCTAssertEqual(try view(edited).document.text, "x")

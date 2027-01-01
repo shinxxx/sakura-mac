@@ -181,6 +181,7 @@ final class SettingsResetTests: XCTestCase {
     /// 确认 → 设置窗口和全部文档关闭 → 恢复（sakura.ini、App 的设置、文件的权限）→ 重新启动
     func testResetThenRelaunch() throws {
         try fillAppState()
+        try Data().write(to: OpenFileRecords.fileURL)
         SettingsResetter.now = { Date(timeIntervalSince1970: 1_797_412_852) }
         CommonSettingsWindowController.show(page: 0)
         XCTAssertNotNil(CommonSettingsWindowController.shared)
@@ -220,6 +221,7 @@ final class SettingsResetTests: XCTestCase {
         XCTAssertTrue(BookmarkStore.shared.paths.isEmpty)
         XCTAssertTrue(BookmarkStore.settingFiles.paths.isEmpty)
         XCTAssertTrue(FolderAccess.shared.store.paths.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: OpenFileRecords.fileURL.path), "上次开着的文件的位置")
         // 写到文件里的也是空的（重新启动后读的是文件）
         for store in [BookmarkStore.shared, BookmarkStore.settingFiles, FolderAccess.shared.store] {
             XCTAssertTrue(BookmarkStore(fileURL: store.fileURL).paths.isEmpty, store.fileURL.lastPathComponent)

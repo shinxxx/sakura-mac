@@ -24,7 +24,8 @@ final class EditorWindow: NSWindow {
     /// releaseImages の途中（透明にして一度出している間）
     private(set) var isReleasingImages = false
 
-    /// 大きな絵を持っているか。手放した後でも、隠れたまま描き直された（入力ソース・フォント・設定の変更）ら true
+    /// 大きな絵を持っているか。手放した後でも、隠れたまま描き直された（入力ソース・フォント・設定の変更）ら true。
+    /// 隠れたまま作ってまだ出していない窓口（EditorWindowController の hidden）は、描かれないので false
     var holdsImages: Bool { contentView.map { root in largeViews(root).contains { Self.hasContents($0.layer) } } ?? false }
 
     /// 隠れている窓口の絵を手放す。cover：同じグループの見えている窓口。
@@ -92,10 +93,22 @@ final class EditorWindow: NSWindow {
     func willEnterFullScreen() {
         if !isCovering { frameBeforeFilling = frame }
         keepsFrame = false
+        Self.fullScreenChange = Date()
     }
 
     /// フルスクリーンになった（NSWindow.didEnterFullScreenNotification）。なる途中にまた手前に来て、もう一つのフルスクリーンのタブに重ねたことになっていても、macOS にまかせる
-    func didEnterFullScreen() { keepsFrame = false }
+    func didEnterFullScreen() {
+        keepsFrame = false
+        Self.fullScreenChange = nil
+    }
+
+    /// フルスクリーンをやめるところ・やめた（NSWindow.willExitFullScreenNotification・didExitFullScreenNotification）
+    func willExitFullScreen() { Self.fullScreenChange = Date() }
+    func didExitFullScreen() { Self.fullScreenChange = nil }
+
+    /// どれかの窓口がフルスクリーンになる・やめる途中（1 秒ほど）。その間にほかの窓口を出すと、macOS は途中でやめてしまう（SequentialOpener が待つ）
+    static var isChangingFullScreen: Bool { fullScreenChange.map { Date().timeIntervalSince($0) < 5 } ?? false }	// 失敗すると、終わった知らせが来ない
+    private static var fullScreenChange: Date?
 
     private static let normalFrameKey = "SakuraNormalFrame", frameKey = "SakuraFrame", screenKey = "SakuraScreen"
 
@@ -267,7 +280,11 @@ final class EditorWindow: NSWindow {
         ownedPanelsFollow()
     }
 
+    /// 今出す窓口を、入力先にしないで、この窓口のすぐ後ろに（SequentialOpener）
+    static weak var showsBehind: NSWindow?
+
     override func makeKeyAndOrderFront(_ sender: Any?) {
+        if let front = Self.showsBehind { return order(.below, relativeTo: front.windowNumber) }
         prepareToShow()
         super.makeKeyAndOrderFront(sender)
         ownedPanelsFollow()

@@ -59,6 +59,13 @@ struct TabGroupModel {
     /// 手前に来た（原版 AddEditWndList の TWNT_ORDER）
     mutating func activate(_ id: ObjectIdentifier) { add(id) }
 
+    /// 手前に来た順で、target のすぐ次にする（一度に開いたファイル：前に出さないで足したもの）
+    mutating func placeNext(_ id: ObjectIdentifier, to target: ObjectIdentifier) {
+        guard id != target, let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        let entry = entries.remove(at: index)
+        entries.insert(entry, at: entries.firstIndex { $0.id == target }.map { $0 + 1 } ?? entries.count)
+    }
+
     mutating func remove(_ id: ObjectIdentifier) { entries.removeAll { $0.id == id } }
 
     /// ないものを除く
@@ -255,21 +262,23 @@ enum TabGroup {
     }
 
     private static var refreshAllScheduled = false
-    /// まとめて閉じている間に残りのタブを並べ直す間隔（秒）
+    /// まとめて閉じて（開いて）いる間に残りのタブを並べ直す間隔（秒）
     static let refreshIntervalWhileClosing: TimeInterval = 0.1
 
-    /// 窓口が閉じた後：今の処理が終わったら全部のタブを並べ直す。続けて呼ばれた分は 1 回にまとめる。
+    /// 窓口が閉じた後・隠れたままのタブを足した後：今の処理が終わったら全部のタブを並べ直す。続けて呼ばれた分は 1 回にまとめる。
     /// いくつもまとめて閉じている間（SequentialCloser）は 0.1 秒に 1 回だけ：一つ閉じるたびに並べ直していたので、
     /// 200 個のうち 100 個を閉じるのに 1 分以上かかっていた。閉じ終わったら requestClose がすぐ並べ直す。
     /// 間に合っていないタブを押しても、タブは窓口の id で選ぶので、別の窓口には行かない（もう閉じた窓口のタブなら何も起きない）
-    private static func refreshAllSoon() {
+    static func refreshAllSoon() {
         guard !refreshAllScheduled else { return }
         refreshAllScheduled = true
+        let isOpening = SequentialOpener.isRunning
         let refresh = {
             refreshAllScheduled = false
-            refreshAll()
+            // まとめないで開いている間は、どの窓口も見えている：使っている窓口だけすぐ、ほかは後で少しずつ
+            if isOpening { EditorWindowController.allControllers.forEach { $0.windowBarsMayHaveChanged() } } else { refreshAll() }
         }
-        if SequentialCloser.isRunning {
+        if SequentialCloser.isRunning || SequentialOpener.isRunning {
             DispatchQueue.main.asyncAfter(deadline: .now() + refreshIntervalWhileClosing, execute: refresh)
         } else {
             DispatchQueue.main.async(execute: refresh)
@@ -380,21 +389,22 @@ enum TabGroup {
     /// 単体テストで差し替える
     static var isAppHidden: () -> Bool = { NSApp.isHidden }
 
-    /// 窓口の復元で開き直した、隠れたままのタブ：窓口を作るだけで出さない（出すのは、そのタブを選んだとき）。front のすぐ左か、グループの最後に
-    static func makeHiddenTab(_ document: SakuraDocument, besides front: EditorWindowController?, onLeft: Bool) {
-        guard document.windowControllers.isEmpty else { return }	// 戻している間に、ユーザーが開いた
+    /// 隠れたままのタブ：窓口を作るだけで出さない（出すのは、そのタブを選んだとき）。窓口の復元で開き直したもの（HiddenTabs）と、
+    /// 一度に開いたファイル（SequentialOpener）。front のグループの next のすぐ左か、最後に
+    static func makeHiddenTab(_ document: SakuraDocument, besides front: EditorWindowController?, leftOf next: EditorWindowController?) {
+        guard document.windowControllers.isEmpty else { return }	// その間に、ユーザーが開いた
         // 外から開いている途中のファイルのための印（新しいグループで開く）は、使わないで残す
         let newGroup = model.newGroupForNextWindow
         model.newGroupForNextWindow = false
-        document.makeWindowControllers()
+        document.makeWindowController(hidden: true)
         sync()
         model.newGroupForNextWindow = newGroup
         guard let tab = document.editorWindowController else { return }
-        tab.createdHidden()
         document.restoredByMacOS()
         guard let front else { return }
         model.join(ObjectIdentifier(tab), toGroupOf: ObjectIdentifier(front))
-        if onLeft { model.reorder(ObjectIdentifier(tab), to: ObjectIdentifier(front)) }
+        if let next { model.reorder(ObjectIdentifier(tab), to: ObjectIdentifier(next)) }
+        tab.inheritTopMost()
         // 位置・大きさも同じに：一度も選ばないうちにタブをまとめなくすると、そのまま出る
         if let group = model.group(of: ObjectIdentifier(front)), let frame = frame(ofGroup: group) { tab.window?.setFrame(frame, display: false) }
     }
@@ -834,16 +844,20 @@ enum TabGroup {
     }
 
     /// 窓口をまとめて閉じる。checkConfirm：2 つ以上閉じるときは「すべて閉じる」の確認（共通設定『全般』bCloseAllConfirm）。
-    /// exiting：グループの最後のタブを閉じても(無題)を残さない（原版 PM_CLOSE_EXIT）
-    static func requestClose(_ ids: [ObjectIdentifier], checkConfirm: Bool, exiting: Bool = false, completion: ((Bool) -> Void)? = nil) {
+    /// exiting：グループの最後のタブを閉じても(無題)を残さない（原版 PM_CLOSE_EXIT）。
+    /// unopened：開いている途中のファイルも、このタブから見て range のほうなら（SequentialOpener.willClose）
+    static func requestClose(_ ids: [ObjectIdentifier], checkConfirm: Bool, exiting: Bool = false,
+                             unopened: (range: TabGroupModel.CloseRange?, tab: EditorWindowController)? = nil, completion: ((Bool) -> Void)? = nil) {
         let targets = controllers(ids)
-        guard !targets.isEmpty else { completion?(true); return }
         if checkConfirm, targets.count > 1, Ini.common.bool("bCloseAllConfirm") {
             guard EditorTextView.confirmCloseAll(EditorCore.resourceString(34656)) else { completion?(false); return }	// STR_ERR_CSHAREDATA19
         }
+        let ended = unopened.map { SequentialOpener.willClose($0.range, from: $0.tab) }
+        guard !targets.isEmpty else { ended?(true); completion?(true); return }
         for controller in targets { controller.closingByCommand = !exiting }
         closeControllers(targets) { done in
             for controller in targets { controller.closingByCommand = false }	// 途中でやめたとき
+            ended?(done)
             refreshAll()
             completion?(done)
         }
@@ -894,13 +908,14 @@ enum HiddenTabs {
                 ?? NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first { $0.window?.isVisible == true } ?? all.first
             if let front { TabGroup.rememberFrame(of: front) }	// 後ろにいて windowBecameKey が来ていないと、次に選んだタブの所へ動く
             controller.reopenHiddenTabs { path, document in
-                TabGroup.makeHiddenTab(document, besides: front, onLeft: onLeft.contains(path))
+                TabGroup.makeHiddenTab(document, besides: front, leftOf: onLeft.contains(path) ? front : nil)
             } completion: {
                 if !TabGroup.isGrouping { TabGroup.settingsChanged() }	// まとめない設定に変わっていた：全部見せる
                 // 見ていたファイルがなくなっていた：何も見えないままにしない
                 if TabGroup.restoredFront == nil, let first = TabGroup.model.allByTabOrder.first { TabGroup.activate(first) }
                 TabGroup.refreshAll()
                 changed()
+                OpenFileRecords.finish()
             }
         }
     }
@@ -1006,7 +1021,7 @@ extension EditorTextView {
     private func closeOwnGroup(exiting: Bool) {
         guard let controller = tabController, let group = TabGroup.group(of: controller) else { return }
         let ids = TabGroup.model.allByRecent.filter { TabGroup.model.group(of: $0) == group }
-        TabGroup.requestClose(ids, checkConfirm: true, exiting: exiting)
+        TabGroup.requestClose(ids, checkConfirm: true, exiting: exiting, unopened: (nil, controller))
     }
 
     /// このタブ以外を閉じる（F_TAB_CLOSEOTHER）・左をすべて閉じる（F_TAB_CLOSELEFT）・右をすべて閉じる（F_TAB_CLOSERIGHT）
@@ -1021,7 +1036,7 @@ extension EditorTextView {
         // 左・右はタブバーを表示しているときだけ（原版：m_bDispTabWnd）
         if range != .others && !WindowBarSettings.showsTabBar { return }
         TabGroup.sync()
-        TabGroup.requestClose(TabGroup.model.tabsToClose(range, from: ObjectIdentifier(controller)), checkConfirm: true)
+        TabGroup.requestClose(TabGroup.model.tabsToClose(range, from: ObjectIdentifier(controller)), checkConfirm: true, unopened: (range, controller))
     }
 
     /// 次のグループ（F_NEXTGROUP）・前のグループ（F_PREVGROUP）

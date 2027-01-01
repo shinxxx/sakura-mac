@@ -92,6 +92,18 @@ final class TabGroupTests: XCTestCase {
         XCTAssertFalse(model.reorder(id(3), to: id(1)), "別のグループのタブとは入れ替えない")
     }
 
+    /// 1.0.2：手前に出さないで足したファイル（SequentialOpener）は、手前のもののすぐ次に。タブの並びはそのまま
+    func testModelPlaceNext() {
+        var model = TabGroupModel()
+        for i in 0..<4 { model.add(id(i)) }
+        model.placeNext(id(0), to: id(3))
+        XCTAssertEqual(model.allByRecent, [id(3), id(0), id(2), id(1)])
+        model.placeNext(id(3), to: id(3))
+        model.placeNext(id(5), to: id(3))	// 一覧にない
+        XCTAssertEqual(model.allByRecent, [id(3), id(0), id(2), id(1)])
+        XCTAssertEqual(model.tabs(inGroupOf: id(0)), (0..<4).map(id))
+    }
+
     /// タブバーのマウス
     private func mouse(_ bar: TabBarView, _ type: NSEvent.EventType, _ point: NSPoint, clicks: Int = 1) throws {
         let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: bar.convert(point, to: nil), modifierFlags: [], timestamp: 0,

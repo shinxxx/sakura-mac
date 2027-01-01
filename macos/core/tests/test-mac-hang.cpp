@@ -533,6 +533,41 @@ TEST_F(MacHangTest, ReplacingHalfOfCrLf)
 	EXPECT_EQ(u"aa\r\n,bb\r\n,cc\r\n,dd", (plain[{ Way::LayoutPaste, 2, u"," }]));
 }
 
+//! 文字と CRLF の片方を続けて探したときも、改行全体を置き換える（検索文字列に改行の文字がないときだけ、この確認を省く）
+TEST_F(MacHangTest, ReplacingTextAndHalfOfCrLf)
+{
+	const Text text = u"aa\r\nbb\r\nAa\r\ndd";
+	struct Case { const char16_t* key; Text expected[3]; };	// 選択文字・選択始点挿入・選択終点挿入
+	const Case cases[] = {
+		{ u"a\r", { u"axbb\r\nAxdd", u"axa\r\nbb\r\nAxa\r\ndd", u"aa\r\nxbb\r\nAa\r\nxdd" } },
+		{ u"a\r\n", { u"axbb\r\nAxdd", u"axa\r\nbb\r\nAxa\r\ndd", u"aa\r\nxbb\r\nAa\r\nxdd" } },
+		{ u"a", { u"xx\r\nbb\r\nxx\r\ndd", u"xaxa\r\nbb\r\nxAxa\r\ndd", u"axax\r\nbb\r\nAxax\r\ndd" } },
+	};
+	for (const auto& [key, expected] : cases) {
+		for (int target = 0; target < 3; ++target) {
+			for (int way = 0; way < 6; ++way) {	// 0・1 文書全体、2・3 レイアウト位置、4 選択範囲、5 矩形。奇数は貼り付け（矩形を除く）
+				SCOPED_TRACE(::testing::Message() << "key " << Text(key).size() << " target " << target << " way " << way);
+				auto doc = New(text);
+				ReplaceOptions options;
+				options.target = static_cast<ReplaceTarget>(target);
+				options.paste = way == 1 || way == 3;
+				options.selectedArea = 4 <= way;
+				int calls = 0;
+				options.progress = [&calls](int, int, int) { return ++calls <= 20; };
+				ReplaceLayoutView view;
+				view.selected = options.selectedArea;
+				view.box = way == 5;
+				view.selectTo = view.box ? LayoutPosition{ 3, 30 } : doc->LogicToLayout(doc->EndPosition());
+				if (way < 2) EXPECT_FALSE(doc->ReplaceAll(key, u"x", options, {}).canceled);
+				else EXPECT_FALSE(doc->ReplaceAllLayout(key, u"x", options, view, ClipboardKind::Normal).canceled);
+				EXPECT_EQ(expected[target], doc->GetText());
+				doc->Undo();
+				EXPECT_EQ(text, doc->GetText());
+			}
+		}
+	}
+}
+
 //! TAB の直後に異体字セレクタがある行：行末の位置が手前に戻って、置換したばかりの文字がまた見つかった
 TEST_F(MacHangTest, ReplacingInLinesWithTabAndVariationSelector)
 {

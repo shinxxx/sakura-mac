@@ -24,8 +24,8 @@ final class Retest9FixUITests: XCTestCase {
     // MARK: - 共通の操作
 
     /// restoring：前に終わったときの窓口を macOS が戻す（⌥「終了（ほかのウインドウは保持）」と同じ）
-    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))", restoring: Bool = false, extra: [String] = []) {
-        app = XCUIApplication()
+    private func launch(_ settings: String = "", home: String = "fix9-\(UUID().uuidString.prefix(8))", restoring: Bool = false, extra: [String] = [], at url: URL? = nil) {
+        app = url.map { XCUIApplication(url: $0) } ?? XCUIApplication()
         let state = restoring ? ["-NSQuitAlwaysKeepsWindows", "YES"] : ["-ApplePersistenceIgnoreState", "YES"]
         app.launchArguments = ["-SakuraUITesting", "YES"] + state + ["-AppleLanguages", "(ja)", "-SakuraUITestingHome", home,
                                "-SakuraUITestingSettings", "KeyBind/KeyBind[018]#1=31340" + (settings.isEmpty ? "" : ";" + settings)] + extra	// F8＝次のウィンドウ（⌃Tab は「Windows」方式だけ）
@@ -210,8 +210,8 @@ final class Retest9FixUITests: XCTestCase {
     /// 前のテストの窓口を忘れる（その大きさも覚えないように、別の設定フォルダーで）。前のテストは App を強制終了するので、しばらく動いていると macOS に記録が残る
     /// （窓口がなくて App の状態だけのこともある：そのまま戻すと、App が手前でなければ AppKit は無題の窓口も開かない）。
     /// -ApplePersistenceIgnoreState では読まないだけで、消えない。ふつうの設定（終了時に窓口を閉じる）で起動して、終わると消える
-    private func forgetWindows() {
-        app = XCUIApplication()
+    private func forgetWindows(at url: URL? = nil) {
+        app = url.map { XCUIApplication(url: $0) } ?? XCUIApplication()
         app.launchArguments = ["-SakuraUITesting", "YES", "-NSQuitAlwaysKeepsWindows", "NO", "-AppleLanguages", "(ja)", "-SakuraUITestingHome", "fix9-\(UUID().uuidString.prefix(8))"]
         app.launch()
         quitWithoutKeys()
@@ -263,6 +263,37 @@ final class Retest9FixUITests: XCTestCase {
         XCTAssertEqual(windows.count, 1, "\(windows)")
         for _ in 0 ..< 4 { nextTab() }	// どのタブも、選ぶと見える
         XCTAssertEqual(tabs.filter { $0.hasPrefix("[") }, ["[other.txt]"], "一回りした：\(tabs)")
+    }
+
+    /// 沙盒では、前に開いたファイルは書签がないと読めない。隠れているタブが「最近使ったファイル」（多くて 36 個）より多いと、その分は戻らなかった。
+    /// カーソルの位置も戻る（前は、入りきらない分だけでなく、ほとんどのタブで先頭の行に戻った）。
+    /// Finder からいくつも一度に開いたファイル。沙盒の App は `SAKURA_SANDBOX_APP`（ふつうのテストの App は、書签がなくても読める）
+    func testReopeningManyHiddenTabsInTheSandbox() throws {
+        guard let path = ProcessInfo.processInfo.environment["SAKURA_SANDBOX_APP"] else { throw XCTSkip("只在 macos/tools/run-tests.sh 里运行") }
+        let sandboxed = URL(fileURLWithPath: path), home = "fix9-\(UUID().uuidString.prefix(8))", names = (1 ... 40).map { "h\($0).txt" }
+        let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("SakuraMacUITest9-\(UUID().uuidString.prefix(8))")
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in names { try "\(name)\n".write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8) }
+        func opened() -> Set<String> { Set(states.map(\.title)).subtracting(["(無題)1"]) }
+        let settings = Self.tabs + ";KeyBind/KeyBind[019]#1=31341"	// F9＝前のウィンドウ
+        func seen() -> String { "\(tabs.first { $0.hasPrefix("[") } ?? "") \((app.staticTexts["statusBar.rowCol"].firstMatch.value as? String ?? "").replacingOccurrences(of: " ", with: ""))" }
+
+        forgetWindows(at: sandboxed)
+        launch(settings, home: home, restoring: true, at: sandboxed)
+        NSWorkspace.shared.open(names.map { folder.appendingPathComponent($0) }, withApplicationAt: sandboxed, configuration: NSWorkspace.OpenConfiguration())
+        XCTAssertTrue(waitFor(timeout: 30) { opened() == Set(names) && seen().hasPrefix("[h40.txt]") }, "開いた：\(opened()) \(seen())")
+        for _ in 0 ..< 2 { nextTab() }	// 最初のタブ（(無題)）、その次の h1：いちばん古くて、履歴に入りきらない
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertTrue(waitFor { seen().hasPrefix("[h1.txt] 2行") }, seen())
+        nextTab()
+        quitWithoutKeys()
+        launch(settings, home: home, restoring: true, at: sandboxed)
+        XCTAssertTrue(waitFor(timeout: 30) { opened() == Set(names) }, "開き直した。戻らない：\(Set(names).subtracting(opened()).sorted())")
+        XCTAssertEqual(windows.count, 1, "\(windows)")
+        XCTAssertTrue(seen().hasPrefix("[h2.txt]"), seen())
+        app.typeKey(.F9, modifierFlags: [])
+        XCTAssertTrue(waitFor { seen() == "[h1.txt] 2行1桁" }, "カーソルの位置も：\(seen())")
     }
 
     /// 手前の窓口のタブ（左から。[ ] は見ているタブ）
@@ -526,6 +557,154 @@ final class Retest9FixUITests: XCTestCase {
         typing("d", goesTo: "three", "またフルスクリーンをやめた後")
         nextTab()
         XCTAssertEqual(windows.map(\.box.size), [normal[0].box.size], "\(windows)")
+    }
+
+    // MARK: - 1.0.2：いくつものファイルを一度に開く（SequentialOpener.swift）
+
+    /// 「開く」でこれらのファイルを選んだのと同じ（UITesting.swift）
+    private func openMany(_ names: [String]) {
+        let board = NSPasteboard(name: Self.commands)
+        board.clearContents()
+        board.setString("openmany " + names.joined(separator: " "), forType: .string)
+    }
+    private var frontTitle: String { app.windows.firstMatch.title }
+
+    /// 最後のファイルが先に出て、すぐ打てる：開いている途中に打った字は、全部そのファイルに入る。終わった後の重なりの順は、一つずつ開いたときと同じ
+    func testTypingWhileOpeningManyFiles() {
+        launch("Common/bDispTabWnd=0")
+        let names = (1 ... 30).map { "m\($0).txt" }
+        openMany(names)
+        XCTAssertTrue(waitFor { self.frontTitle.contains("m30.txt") }, "最後のファイルが出る：\(frontTitle)")
+        for letter in ["a", "b", "c", "d", "e", "f"] { app.typeText(letter) }
+        XCTAssertTrue(waitFor(timeout: 20) { self.windows.count == 31 }, "\(windows.count)")
+        sleep(1)
+        XCTAssertEqual(texts.filter { $0.hasPrefix("abcdef") }.count, 1, "\(texts.map { $0.prefix(12) })")
+        XCTAssertTrue(frontTitle.contains("m30.txt"), frontTitle)
+        XCTAssertEqual(Set(windows.map(\.box.size.width)).count, 1, "\(windows)")
+        app.typeKey("s", modifierFlags: .command)
+        for name in ["m29.txt", "m28.txt", "m27.txt"] {
+            sleep(1)
+            app.typeKey("w", modifierFlags: .command)
+            XCTAssertTrue(waitFor { self.frontTitle.contains(name) }, "閉じると \(name)：\(frontTitle)")
+        }
+    }
+
+    /// App に頼んで、返事（UITesting の status と同じ形）を待つ
+    @discardableResult
+    private func ask(_ command: String) -> String {
+        let board = NSPasteboard(name: Self.commands)
+        board.clearContents()
+        board.setString(command, forType: .string)
+        for _ in 0 ..< 100 {
+            usleep(100_000)
+            if let answer = board.string(forType: .string), answer.hasPrefix("DONE") { return answer }
+        }
+        XCTFail("返事がない：\(command)")
+        return ""
+    }
+    /// 編集窓口の題名と、今の操作スペースで見えているか
+    private var states: [(title: String, isHere: Bool)] {
+        (ask("status").components(separatedBy: "windows=").last?.components(separatedBy: " alert").first?.components(separatedBy: ";") ?? []).map {
+            let parts = $0.components(separatedBy: "|")
+            return (parts[0], parts.count > 2 && parts[1] == "1" && parts[2] == "1")
+        }
+    }
+
+    /// まとめないで 30 個のファイルを開いている途中で action。中ほどのファイルを開く前に終わっていることも確かめる
+    private func whileOpeningManyFiles(_ settings: String, _ action: () -> Void) {
+        launch(settings)
+        openMany(manyNames)
+        XCTAssertTrue(waitFor { self.frontTitle.contains("p30.txt") }, frontTitle)
+        action()
+    }
+    private let manyNames = (1 ... 30).map { "p\($0).txt" }
+    /// 全部の窓口がふつうの大きさで見えていて、重なりの順は一つずつ開いたときと同じ（最後のファイルが手前）
+    private func checkManyFiles(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(waitFor(timeout: 30) { self.windows.count == 31 }, "\(name)：\(windows.count) 個", file: file, line: line)
+        XCTAssertTrue(waitFor { Set(self.windows.map { "\($0.box.size)" }).count == 1 }, "\(name)：\(windows)", file: file, line: line)	// 出てくる動きが終わるまで
+        let titles = app.windows.allElementsBoundByIndex.map { $0.title.components(separatedBy: " ")[0] }
+        XCTAssertEqual(titles, manyNames.reversed() + ["(無題)1"], name, file: file, line: line)
+    }
+    private static let separate = ["Common/bDispTabWnd=0", "Common/bDispTabWnd=1;Common/bDispTabWndMultiWin=1"]
+
+    /// 途中で最後のファイルをフルスクリーンに：ほかはデスクトップの窓口（macOS のタブになったり、一つずつ全部フルスクリーンになったりしない）
+    func testFullScreenWhileOpeningManyFiles() {
+        for settings in Self.separate {
+            whileOpeningManyFiles(settings) { app.typeKey("f", modifierFlags: [.command, .control]) }
+            XCTAssertTrue(waitFor(timeout: 30) { self.isFull && self.states.count == 31 }, "\(windows)")
+            sleep(2)
+            XCTAssertEqual(states.filter(\.isHere).map(\.title), ["p30.txt"], "\(settings)：ほかはデスクトップ")
+            check(settings, types: "a")
+            toggleFullScreen(false)
+            checkManyFiles(settings)
+            app.terminate()
+        }
+    }
+
+    /// 途中で App を隠した：また現れない。出したら続き
+    func testHidingTheAppWhileOpeningManyFiles() {
+        whileOpeningManyFiles(Self.separate[0]) { app.typeKey("h", modifierFlags: .command) }
+        XCTAssertTrue(waitFor { self.windows.isEmpty }, "\(windows)")
+        sleep(3)
+        XCTAssertEqual(windows, [], "また現れた")
+        app.activate()
+        checkManyFiles("出した後")
+    }
+
+    /// 途中で Finder へ：手前に来ない。後ろで全部開いて、順は同じ
+    func testVisitingAnotherAppWhileOpeningManyFiles() {
+        let finder = "com.apple.finder"
+        whileOpeningManyFiles(Self.separate[1]) { XCUIApplication(bundleIdentifier: finder).activate() }
+        XCTAssertTrue(waitFor(timeout: 30) { self.states.count == 31 })
+        sleep(1)
+        XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.bundleIdentifier, finder)
+        app.activate()
+        checkManyFiles("戻った後")
+    }
+
+    /// 途中でほかの操作スペースへ：そこには出てこない。戻ったら続き
+    func testVisitingAnotherSpaceWhileOpeningManyFiles() {
+        whileOpeningManyFiles(Self.separate[0]) { XCTAssertTrue(ask("away").contains("away=")) }
+        sleep(3)
+        XCTAssertEqual(states.filter(\.isHere).map(\.title), [])
+        XCTAssertLessThan(states.count, 31, "出すのを待っている")
+        XCTAssertTrue(ask("back").contains("back="))
+        app.activate()
+        checkManyFiles("戻った後")
+    }
+
+    /// フルスクリーンのタブを見ながら：画面いっぱいのまま。ほかのタブも、選ぶと画面いっぱい。やめたら、どのタブももとの大きさ
+    func testOpeningManyFilesInFullScreen() {
+        launch(Self.tabs)
+        let normal = windows, names = ["one.txt", "two.txt", "three.txt", "four.txt"]
+        toggleFullScreen(true)
+        let full = windows.first { $0.box.width == screen.width }?.box
+        openMany(names)
+        XCTAssertTrue(waitFor { self.tabs.dropFirst() == ["one.txt", "two.txt", "three.txt", "[four.txt]"] }, "\(tabs)")
+        XCTAssertTrue(waitFor { self.windows.allSatisfy { $0.box == full } }, "\(windows)、はじめは \(String(describing: full))")
+        check("開いた後", types: "a")
+        for time in 1 ... 5 {
+            nextTab()
+            XCTAssertTrue(waitFor { self.windows.allSatisfy { $0.box == full } }, "\(time) 回目：\(windows)")
+        }
+        XCTAssertEqual(tabs.last, "[four.txt (更新)]", "一回りした：\(tabs)")
+        toggleFullScreen(false)
+        for time in 1 ... 5 {
+            XCTAssertTrue(waitFor { self.windows.map(\.box.size) == normal.map(\.box.size) }, "やめた後 \(time) 回目：\(normal) → \(windows)")
+            nextTab()
+        }
+    }
+
+    /// タブを使わないで、フルスクリーンの窓口を見ながら（macOS のタブになる）：前と同じく、最後のファイルが手前で、画面いっぱい
+    func testOpeningManyFilesInFullScreenWithoutTabs() {
+        launch("Common/bDispTabWnd=0")
+        toggleFullScreen(true)
+        openMany(["one.txt", "two.txt", "three.txt"])
+        XCTAssertTrue(waitFor { self.frontTitle.contains("three.txt") }, frontTitle)
+        sleep(2)
+        check("開いた後", types: "a")
+        XCTAssertTrue(frontTitle.contains("three.txt"), frontTitle)
+        XCTAssertEqual(texts.filter { $0.hasPrefix("a") }.count, 1, "\(texts)")
     }
 
     // MARK: - D67：「常に手前に表示」とフルスクリーン

@@ -151,8 +151,7 @@ extension SakuraDocument {
             // （前は閉じた文書に読み込んで、画面には何も出なかった）
             let closed = windowControllers.isEmpty
             if !closed { replace(with: first) }
-            // 他のファイルは新規ウィンドウ
-            for url in closed ? urls : Array(urls.dropFirst()) { Self.openInNewWindow(url) }
+            SequentialOpener.open(closed ? urls : Array(urls.dropFirst())) {}	// 他のファイルは新規ウィンドウ
         }
         guard !windowControllers.isEmpty, editor.changeCount != confirmed else { return open() }
         // もう一度聞いて「キャンセル」なら開かない：「開く」で選んだ文字コード・「読み取り専用」を残さない（次に Finder から開いたときに使われる）
@@ -163,13 +162,6 @@ extension SakuraDocument {
             for (key, encoding) in encodings { Self.requestedEncodings[key] = encoding }
             Self.requestedViewModes.formUnion(viewModes)
             open()
-        }
-    }
-
-    /// 新しい窓口に開く（単体テストで差し替える）
-    static var openInNewWindow: (URL) -> Void = { url in
-        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
-            if let error, (error as? CocoaError)?.code != .userCancelled { NSApp.presentError(error) }
         }
     }
 
@@ -351,9 +343,7 @@ extension SakuraDocument {
         let path = url.path
         // 性能第 5 步：大文件有进度、可以取消（取消了就留着空的无题文档）
         let result = editor.withProgress(progress(url.lastPathComponent, cancellable: true)) {
-            editor.open(path: path, encoding: encoding) { current, previous in
-                Self.askUsePreviousEncoding(Self.displayPath(path), current, previous)	// 第 74 步：/private/var → /var
-            }
+            Self.load(path, into: editor, encoding: encoding)
         }
         if result == .canceled {
             editor.closeToUntitled()

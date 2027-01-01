@@ -49,6 +49,8 @@ struct CommandLineOptions: Equatable {
     var noWindow = false				// -NOWIN
     var grepMode = false				// -GREPMODE
     var grepDialog = false				// -GREPDLG
+    /// -GOPT=U：結果を標準出力に出したら終わる（ダイアログを出すときは、ふつうに使い続ける）
+    var quitsAfterGrep: Bool { grepMode && grepStdout && !grepDialog }
     var debugMode = false				// -DEBUGMODE
     var profileManager = false			// -PROFMGR
     var profileName: String?			// -PROF（なしは nil）

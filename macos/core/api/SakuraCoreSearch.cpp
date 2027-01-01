@@ -474,6 +474,15 @@ int CountMatchesAhead(CDocLineMgr& lines, const CSearchStringPattern& pattern, C
 	return n;
 }
 
+/*!
+	一致が改行にかかる（CRLF の片方だけになる）ことがあるか。普通の検索の一致は検索文字列と同じ文字の並びなので、
+	検索文字列に改行の文字がなければ、改行にはかからない。1.0.2：すべて置換で、一致ごとに行末を調べなくて済む
+*/
+bool CanMatchEol(const Text& key, bool bRegularExp)
+{
+	return bRegularExp || std::any_of(key.begin(), key.end(), [](WCHAR c) { return WCODE::IsLineDelimiter(c, true); });
+}
+
 } // namespace
 
 void Document::SetRegexTimeLimitForTest(std::int32_t ms)
@@ -668,6 +677,7 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 	const bool bPaste = options.paste && target != ReplaceTarget::DeleteLine;
 	const bool bConsecutiveAll = options.consecutiveAll;
 	const bool bSelectedArea = options.selectedArea && view.selection && !view.selection->IsEmpty();
+	const bool bWholeEol = (bPaste || !bRegularExp) && CanMatchEol(key, bRegularExp);	// 一致が改行にかかったら、改行全体にする
 
 	// 置換後文字列（原版：「改行コードを変換して貼り付ける」のときは、貼り付けでなくても変換する）
 	Text repKey = replacement;
@@ -774,7 +784,7 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		}
 		bPrevEmpty = bEmpty;
 
-		if (bPaste || !bRegularExp) cSelectLogic = d.WholeEol(cSelectLogic);
+		if (bWholeEol) cSelectLogic = d.WholeEol(cSelectLogic);
 
 		/* 検索後の位置を確認 */
 		if (bSelectedArea) {
@@ -1264,6 +1274,7 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 	const bool bConsecutiveAll = options.consecutiveAll;
 	const bool bColumnSelect = nPaste && clip == ClipboardKind::Box;
 	const bool bLineSelect = nPaste && clip == ClipboardKind::Line;
+	const bool bWholeEol = (nPaste || !bRegularExp) && CanMatchEol(key, bRegularExp);	// 一致が改行にかかったら、改行全体にする
 	bool bSelectedArea = options.selectedArea;
 	bool bBeginBoxSelect = false;
 	if (viewIn.selected) {
@@ -1317,7 +1328,7 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 
 	BeginEdit();
 	const auto findNext = [&] {
-		if (v.SearchNext(true, false, nPaste || !bRegularExp) == SearchStatus::TimedOut) r.timedOut = true;	// 1.0.2：それまでに置換した分は残してやめる
+		if (v.SearchNext(true, false, bWholeEol) == SearchStatus::TimedOut) r.timedOut = true;	// 1.0.2：それまでに置換した分は残してやめる
 	};
 	findNext();
 

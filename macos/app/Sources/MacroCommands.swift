@@ -154,10 +154,14 @@ enum MacroCommands {
 
     static func forgetLoaded() { loaded.removeAll() }
 
+    /// 自動実行マクロの番号（決めていない・使えないなら nil）
+    static func autoMacro(_ key: String) -> Int? {
+        Ini.macro.int(key).flatMap { (0..<maxCount).contains($0) && entry($0).isEnabled ? $0 : nil }
+    }
+
     /// 自動実行マクロ（原版 CEditDoc::RunAutoMacro）。key は nMacroOnOpened・nMacroOnTypeChanged・nMacroOnSave
     static func runAuto(_ key: String, view: EditorTextView, savePath: String? = nil) {
-        guard !runningAuto, let index = Ini.macro.int(key),
-              (0..<maxCount).contains(index), entry(index).isEnabled,
+        guard !runningAuto, let index = autoMacro(key),
               !NSEvent.modifierFlags.contains(.shift) else { return }	// Shift キーが押されていなければ実行
         runningAuto = true
         saveFilePath = savePath

@@ -128,6 +128,7 @@ final class SettingsResetter: NSObject {
         guard resetCore(backup) else { return false }
         // 履歴・設定で選んだファイル・フォルダーの権限（履歴も設定もなくなる）
         BookmarkStore.shared.removeAll()
+        OpenFileRecords.remove()
         BookmarkStore.settingFiles.removeAll()
         FolderAccess.shared.store.removeAll()
         // App の設定

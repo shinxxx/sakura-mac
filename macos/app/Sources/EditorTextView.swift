@@ -308,6 +308,17 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         return made
     }
 
+    /// font 自身に、string の range の 1 字（代用对は 2 つ）の字形があるか（代わりのフォントは見ない）。
+    /// 覚えた字（表ができるまで）は、別のフォントで組んだときに見つけたものかもしれないので、先に LastResort を指す前に確かめる
+    private static func hasOwnGlyph(_ font: NSFont, _ string: NSString, _ range: NSRange) -> Bool {
+        withUnsafeTemporaryAllocation(of: unichar.self, capacity: range.length) { units in
+            withUnsafeTemporaryAllocation(of: CGGlyph.self, capacity: range.length) { glyphs in
+                string.getCharacters(units.baseAddress!, range: range)
+                return CTFontGetGlyphsForCharacters(font, units.baseAddress!, glyphs.baseAddress!, range.length)
+            }
+        }
+    }
+
     /// text の、どのフォントにもない字（珍しい漢字など）が、すぐ LastResort になるようにした文字。そういう字がなければ nil。
     /// Core Text は、組むたびに 1 字ずつ全部のフォントを調べる（5〜20 ms）：アウトラインの列の幅を測るだけで何秒も止まった。
     /// LastResort を直に指すと、システムフォントのとき、漢字・仮名との間の空き（1/8 字）と行の高さが Core Text に任せたときと変わる。
@@ -315,22 +326,31 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
     static func markingMissingCharacters(_ text: String, font: NSFont) -> NSMutableAttributedString? {
         let string = text as NSString
         guard missingFontEnabled, (0..<string.length).contains(where: { string.character(at: $0) >= 0x3400 }) else { return nil }
-        if !EditorCore.hasFoundMissingCharacters {	// 本文を描くときには、まだ何度も出てきていない：ここで組んで数える
-            EditorCore.countMissingCharacters(in: CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font])), string: text)
-        }
+        let plain = NSAttributedString(string: text, attributes: [.font: font])
+        let marked = pointingAtLastResort(plain, fallbackOnly: true)
+        // 全部のフォントの字の表ができるまでは、組んでみて、本文にまだ出てきていない字があれば覚える
+        let typeset = marked ?? plain
+        guard !EditorCore.hasMissingCharacterTable, EditorCore.learnMissingCharacters(in: CTLineCreateWithAttributedString(typeset), text: typeset) else { return marked }
+        return pointingAtLastResort(plain, fallbackOnly: true)
+    }
+
+    /// text の中の、どのフォントにもないと分かっている字（と、対にならない代用对）に、先に LastResort を指したもの。そういう字がなければ nil。
+    /// fallbackOnly：フォントはそのままで、代わりのフォントの一覧だけを換える
+    private static func pointingAtLastResort(_ text: NSAttributedString, fallbackOnly: Bool) -> NSMutableAttributedString? {
+        let string = text.string as NSString
         var result: NSMutableAttributedString?
         var i = 0
         while i < string.length {
             let c = string.character(at: i)
             let paired = UTF16.isLeadSurrogate(c) && i + 1 < string.length && UTF16.isTrailSurrogate(string.character(at: i + 1))
-            let length = paired ? 2 : 1
-            let missing = paired ? EditorCore.isMissingCharacter(scalar(c, string.character(at: i + 1)))
+            let range = NSRange(location: i, length: paired ? 2 : 1)
+            i += range.length
+            let missing = paired ? EditorCore.isMissingCharacter(scalar(c, string.character(at: range.location + 1)))
                 : c & 0xF800 == 0xD800 || (c >= 0x3400 && EditorCore.isMissingCharacter(UInt32(c)))
-            if missing, lastResortFont(size: font.pointSize) != nil {
-                if result == nil { result = NSMutableAttributedString(string: text, attributes: [.font: font]) }
-                result?.addAttribute(.font, value: lastResortFallback(font), range: NSRange(location: i, length: length))
-            }
-            i += length
+            guard missing, let font = text.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont,
+                  let lastResort = lastResortFont(size: font.pointSize), !hasOwnGlyph(font, string, range) else { continue }
+            if result == nil { result = NSMutableAttributedString(attributedString: text) }
+            result?.addAttribute(.font, value: fallbackOnly ? lastResortFallback(font) : lastResort, range: range)
         }
         return result
     }
@@ -361,14 +381,18 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
             return line
         }
         let key = attributed.copy() as! NSAttributedString	// 调用方的是可变的
-        let line: CTLine
+        var line: CTLine
         if let old = typesetCacheOld[key] {
             typesetCacheHits += 1
             line = old
         } else {
             typesetCacheMisses += 1
             line = CTLineCreateWithAttributedString(key)
-            EditorCore.countMissingCharacters(in: line, string: key.string)	// 1.0.2（卡死测试）
+            // 1.0.2（卡死测试）：初めて出てきた、どのフォントにもない字を覚える。次に描くときは LastResort を指して組むので、今回もそうする
+            // （後ろに結合文字が付いていると、Core Text に任せたときと絵が違う：phase2-drawing.md）
+            if EditorCore.learnMissingCharacters(in: line, text: key), missingFontEnabled, let marked = pointingAtLastResort(key, fallbackOnly: false) {
+                line = CTLineCreateWithAttributedString(marked)
+            }
         }
         if typesetCache.count >= typesetCacheLimit / 2 {
             let dropped = typesetCacheOld
@@ -2973,10 +2997,12 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
         }
         // 1.0.2（卡死测试）：どのフォントにもない字（珍しい漢字など）も、先に LastResort を指す。画面を描くたびに 1 字 5〜20 ms かかった
         let marksMissing = Self.missingFontEnabled && EditorCore.hasFoundMissingCharacters
-        func useLastResort(_ i: Int, length: Int) {
-            guard let size = (attributed.attribute(.font, at: i - base, effectiveRange: nil) as? NSFont)?.pointSize,
-                  let lastResort = Self.lastResortFont(size: size) else { return }
+        func useLastResort(_ i: Int, length: Int, unlessInFont: Bool = true) -> Bool {
+            guard let own = attributed.attribute(.font, at: i - base, effectiveRange: nil) as? NSFont,
+                  let lastResort = Self.lastResortFont(size: own.pointSize) else { return false }
+            if unlessInFont, Self.hasOwnGlyph(own, current.text, NSRange(location: i, length: length)) { return false }
             attributed.addAttribute(.font, value: lastResort, range: NSRange(location: i - base, length: length))
+            return true
         }
         // 字形が桁より窄い字（更紗黒体で半角、原版ＭＳ ゴシックで全角の罫線など）：全角の字形に換える
         for i in visible {
@@ -2987,17 +3013,14 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                     ? i + 1 < visible.upperBound && UTF16.isTrailSurrogate(current.text.character(at: i + 1))
                     : i > base && UTF16.isLeadSurrogate(current.text.character(at: i - 1))
                 if !paired {
-                    if Self.loneSurrogateFontEnabled { useLastResort(i, length: 1) }
+                    if Self.loneSurrogateFontEnabled { _ = useLastResort(i, length: 1, unlessInFont: false) }
                 } else if marksMissing, UTF16.isLeadSurrogate(c), EditorCore.isMissingCharacter(Self.scalar(c, current.text.character(at: i + 1))) {
-                    useLastResort(i, length: 2)
+                    _ = useLastResort(i, length: 2)
                 }
                 continue
             }
             guard c >= 0x80 else { continue }
-            if marksMissing, c >= 0x3400, EditorCore.isMissingCharacter(UInt32(c)) {
-                useLastResort(i, length: 1)
-                continue
-            }
+            if marksMissing, c >= 0x3400, EditorCore.isMissingCharacter(UInt32(c)), useLastResort(i, length: 1) { continue }
             let cell = cellWidth(row: r, index: i, next: i + 1)
             guard cell > 0 else { continue }
             let key = Int(c) << 16 | Int((cell * 4).rounded())

@@ -48,28 +48,16 @@ final class SakuraDocumentController: NSDocumentController {
         }
     }
 
-    /// 単体テスト用：新しい窓口に開く代わりに呼ぶ
-    var openInNewWindowHook: ((URL) -> Void)?
-
     /// 「開く」で選んだファイルを開く。origin は「開く」を選んだときの窓口の文書。viewMode：ビューモードで開く（宏 FileOpen）
     func openChosenFiles(_ urls: [URL], from origin: SakuraDocument?, viewMode: Bool = false) {
-        var reusable = origin
-        for url in urls {
-            if let document = reusable, documents.contains(document), document.isAcceptLoad,
-               self.document(for: SakuraDocument.realFileURL(url)) == nil {
-                reusable = nil
-                document.replace(with: url, viewMode: viewMode)
-                document.showWindows()
-                continue
-            }
-            if viewMode { SakuraDocument.requestedViewModes.insert(SakuraDocument.encodingKey(url)) }
-            if let hook = openInNewWindowHook { hook(url); continue }
-            openDocument(withContentsOf: url, display: true) { [weak self] _, _, error in
-                guard let error else { return }
-                if (error as? CocoaError)?.code == .userCancelled { return }
-                self?.presentError(error)
-            }
+        var others = urls
+        if let document = origin, documents.contains(document), document.isAcceptLoad,
+           let index = urls.firstIndex(where: { self.document(for: SakuraDocument.realFileURL($0)) == nil }) {
+            document.replace(with: others.remove(at: index), viewMode: viewMode)
+            document.showWindows()
         }
+        if viewMode { SakuraDocument.requestedViewModes.formUnion(others.map(SakuraDocument.encodingKey)) }
+        SequentialOpener.open(others) {}
     }
 
     /// 打开以后（已经打开的文件只是显示出来）去掉指定的编码，之后从别处打开时自动识别
@@ -96,7 +84,8 @@ final class SakuraDocumentController: NSDocumentController {
             return
         }
         // 第 72 步（差異表 26）：大きいファイルの警告（原版 CLoadAgent::OnCheckLoad。既に開いているファイルは聞かない）
-        if document(for: url) == nil, !SakuraDocument.confirmOpenLargeFile(url) {
+        // 設定を先に見る：document(for:) は、開いている文書を全部調べる（1.0.2）
+        if Ini.common.bool("bAlertIfLargeFile"), document(for: url) == nil, !SakuraDocument.confirmOpenLargeFile(url) {
             // 第 8 次全面测试（C3）：「開く」で指定した文字コードを残さない（次に Finder から開くと、前の指定で文字化けした）
             SakuraDocument.clearRequests(SakuraDocument.encodingKey(url))
             completionHandler(nil, false, CocoaError(.userCancelled))
@@ -132,6 +121,12 @@ final class SakuraDocumentController: NSDocumentController {
     override func removeDocument(_ document: NSDocument) {
         super.removeDocument(document)
         LastWindowCheck.documentRemoved()
+    }
+
+    /// 文書の一覧（開いた順：並べて表示する順、終了したときに「最近使ったファイル」に書く順）の最後へ（SequentialOpener が先に出した最後のファイル）
+    func moveToLast(_ document: NSDocument) {
+        super.removeDocument(document)
+        addDocument(document)
     }
 
     /// 前回の窓口の復元（システム設定で「App を終了するときにウインドウを閉じる」がオフのとき）も同じ（1.0.2）
@@ -214,8 +209,8 @@ final class SakuraDocumentController: NSDocumentController {
         } else {
             url = original
         }
-        if let recent = EditorCore.recentFile(path: path) {
-            SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = recent.encoding
+        if let encoding = EditorCore.recentFile(path: path)?.encoding ?? OpenFileRecords.encoding(path) {
+            SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = encoding
         }
         openDocument(withContentsOf: url, display: !quiet) { document, alreadyOpen, error in
             if accessing, let scoped {
@@ -237,9 +232,13 @@ final class SakuraDocumentController: NSDocumentController {
     func reopenHiddenTabs(opened: @escaping (String, SakuraDocument) -> Void, completion: @escaping () -> Void) {
         guard let path = HiddenTabs.waiting.first else { return completion() }
         let next = {
-            HiddenTabs.whenNothingIsOpening {	// 間に届いた入力・開くファイルが先。読み込みの途中で終了したとき（取り消してから終わる）は、まだ waiting に残っている
-                HiddenTabs.waiting = Array(HiddenTabs.waiting.dropFirst())
-                self.reopenHiddenTabs(opened: opened, completion: completion)
+            // 間に画面を描いて、届いた入力・開くファイルを先に：続けて開くと、200 個を戻す間、打った字が 2 秒以上出なかった。
+            // 読み込みの途中で終了したとき（取り消してから終わる）は、まだ waiting に残っている
+            afterDrawing {
+                HiddenTabs.whenNothingIsOpening {
+                    HiddenTabs.waiting = Array(HiddenTabs.waiting.dropFirst())
+                    self.reopenHiddenTabs(opened: opened, completion: completion)
+                }
             }
         }
         guard document(for: URL(fileURLWithPath: path)) == nil,

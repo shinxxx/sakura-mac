@@ -17,16 +17,19 @@ final class HiddenTabsTests: FullRetest9TestCase {
 
     /// App を終えて（見えていた窓口 shown だけが残る）、macOS がその窓口を戻したところまで。prepare の後で HiddenTabs が残りを開く。
     /// meanwhile：残りを開くより先に来たこと（同時に開いたファイルなど）
-    private func restart(showing shown: EditorWindowController?, expecting count: Int, prepare: () throws -> Void = {}, meanwhile: () -> Void = {}) throws -> Bool {
+    private func restart(showing shown: EditorWindowController?, expecting count: Int, prepare: () throws -> Void = {}, meanwhile: () throws -> Void = {}) throws -> Bool {
         let archiver = NSKeyedArchiver(requiringSecureCoding: true)
         HiddenTabs.encode(with: archiver)
         archiver.finishEncoding()
+        OpenFileRecords.save()
         for document in documents where shown == nil || document !== shown?.document { close(document) }
         XCTAssertEqual(order(), shown.map { [title($0)] } ?? [])
         try prepare()
+        OpenFileRecords.load()
         HiddenTabs.restore(from: try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData))
-        meanwhile()
-        let done = waitUntil(5) { order().count == count && LastWindowCheck.openingCount == 0 }
+        try meanwhile()
+        // 最後のファイルを開いた後で、画面を描いてから終わる（waiting が空になる）：遅い機械では、窓口がそろってから 0.1 秒以上かかる
+        let done = waitUntil(10) { order().count == count && LastWindowCheck.openingCount == 0 && HiddenTabs.waiting.isEmpty }
         spin(0.1)
         for case let document as SakuraDocument in NSDocumentController.shared.documents where !documents.contains(where: { $0 === document }) { documents.append(document) }
         return done
@@ -79,6 +82,251 @@ final class HiddenTabsTests: FullRetest9TestCase {
             bringToFront(controller)
             XCTAssertEqual(shownFiles, [title(controller)])
             XCTAssertEqual((controller.document as? SakuraDocument)?.editor.text, String(title(controller).prefix(2)) + "\n")
+        }
+    }
+
+    /// 一つ開くたびに、画面を描いて、届いた入力を処理する：前は続けて開いていて、読み込みの途中でしか眠らず（画面の更新は眠る前）、
+    /// 200 個あると、打った字が 2 秒以上画面に出なかった
+    func testScreenIsUpdatedBetweenTheFiles() throws {
+        useTabs()
+        let names = (1 ... 8).map { "z\($0)" }, tabs = try openTabs(names)
+        bringToFront(tabs[3])
+        var seen: Set<Int> = []	// 何も開いていないときに、実行ループが眠った（画面を描くのはその前）：そのときのタブの数
+        let watcher = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { _, _ in
+            if LastWindowCheck.openingCount == 0 { seen.insert(EditorWindowController.allControllers.count) }
+        }
+        defer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), watcher, .commonModes) }
+        XCTAssertTrue(try restart(showing: tabs[3], expecting: 8, meanwhile: { CFRunLoopAddObserver(CFRunLoopGetMain(), watcher, .commonModes) }), "\(order())")
+        XCTAssertEqual(order(), names.map { "\($0).txt" })
+        XCTAssertTrue(seen.isSuperset(of: 2 ... 7), "一つ開くたびに眠る：\(seen.sorted())")
+    }
+
+    /// 隠れたまま開いたタブは、選ぶまで描かない（絵のメモリも使わない。200 個で 2.9 GB だった）。選んだら、ふつうのタブと同じ
+    func testHiddenTabsAreNotDrawnUntilShown() throws {
+        useTabs()
+        let tabs = try openTabs(["y1", "y2", "y3"])
+        XCTAssertTrue(try restart(showing: tabs[2], expecting: 3), "\(order())")
+        spin(0.3)
+        let restored = try ["y1.txt", "y2.txt"].map { try XCTUnwrap(document($0)?.editorWindowController?.window as? EditorWindow) }
+        for window in restored {
+            XCTAssertFalse(window.holdsImages, window.title)
+            XCTAssertLessThanOrEqual(window.windowNumber, 0, "画面側の窓口もまだない")
+        }
+        for window in restored {
+            bringToFront(try XCTUnwrap(window.windowController as? EditorWindowController))
+            XCTAssertTrue(window.isVisible)
+            XCTAssertGreaterThan(window.windowNumber, 0)
+            XCTAssertTrue(waitUntil(5) { window.holdsImages }, window.title)
+        }
+    }
+
+    /// 「最近使ったファイル」（36 個）を、消えない「お気に入り」で埋めて、空きを room 個だけにする：それより多く開いていると入りきらない
+    private func fillHistory(room: Int) {
+        set(["nMRUArrNum_MAX": "36"])	// 「お気に入り」は、メニューに出す数（既定 15）まで
+        restore { EditorCore.clearRecentFiles() }
+        EditorCore.clearRecentFiles()
+        let history = HistoryList(kind: .file)
+        for number in 0 ..< history.arrayCount - room {
+            EditorCore.addRecentFile(path: "/fill/\(number)", encoding: 4, typeId: -1, caret: pos(0, 0), viewTopLine: 0, bookmarks: "")
+            XCTAssertTrue(history.setFavorite(true, at: 0))
+        }
+        set(["nMRUArrNum_MAX": "15"])	// 既定に戻す：「お気に入り」でないものは、メニューに出ない所にある
+    }
+    /// 別に残した、このテストのファイル（残していなければ nil）
+    private var savedRecords: [String]? {
+        guard let data = try? Data(contentsOf: OpenFileRecords.fileURL) else { return nil }
+        let paths = (try? PropertyListSerialization.propertyList(from: data, format: nil) as? [[String: Any]])?.compactMap { $0["path"] as? String }
+        return paths?.filter { !$0.hasPrefix("/fill/") }.map { ($0 as NSString).lastPathComponent }.sorted()
+    }
+
+    /// 「最近使ったファイル」に入りきらないほど開いていても、カーソルの位置・文字コード・タイプ・ブックマークが戻る：
+    /// 前は、一つ戻すたびに、次に戻すファイルが履歴から押し出されて、ほとんどのタブが先頭の行に戻り、選んだ文字コードも忘れた
+    func testPlacesAreKeptWhenTheHistoryIsFull() throws {
+        useTabs()
+        fillHistory(room: 2)
+        let names = (1 ... 6).map { "p\($0).txt" }, type = EditorCore.typeIndex(ofExtension: "cpp")
+        for (index, name) in names.enumerated() {
+            let url = try write(name, "")
+            try (Data([0x82, 0xA0, 0x0A]) + Data(lines(300).utf8)).write(to: url)	// 自動では SJIS の「あ」
+            SakuraDocument.requestedEncodings[SakuraDocument.encodingKey(url)] = 1252
+            let (document, view) = try open(url)
+            SakuraDocument.requestedEncodings.removeAll()	// 戻すときは、記録の文字コードで（前回と違うと聞かない。テストでは「いいえ」）
+            XCTAssertTrue(document.editor.changeTypeTemporarily(type))
+            document.editor.setBookmark(true, line: index + 5)
+            view.setCaret(pos(100 + index, 3))
+            view.scrollRow(toTop: 90 + index)
+        }
+        let front = try XCTUnwrap(document("p6.txt")?.editorWindowController), tops = try names.map { try XCTUnwrap(document($0)?.editorWindowController).textView.topVisibleRow }
+        XCTAssertGreaterThan(tops[0], 80)
+        let gone = try write("p7.txt", "p7\n")
+        _ = try open(gone)
+        bringToFront(front)
+        XCTAssertTrue(try restart(showing: front, expecting: 6, prepare: {
+            // 終了した後で消したファイル（履歴からは押し出されている）
+            try FileManager.default.removeItem(at: gone)
+            EditorCore.removeRecentFile(path: gone.path)
+            // 前に起動したとき、p5 を動かして閉じて、その後で落ちた：履歴のほうが新しい
+            let p5 = try XCTUnwrap(EditorCore.recentFile(path: workDir.appendingPathComponent("p5.txt").path))
+            EditorCore.addRecentFile(path: p5.path, encoding: p5.encoding, typeId: p5.typeId, caret: pos(120, 3), viewTopLine: p5.viewTopLine, bookmarks: p5.bookmarks)
+        }, meanwhile: {
+            XCTAssertEqual(savedRecords, names + ["p7.txt"], "戻している途中で落ちても、次にまた戻せる")
+            // p1 を読んでいる途中で、また終わる
+            OpenFileRecords.putBack(workDir.appendingPathComponent("p1.txt").path)
+            OpenFileRecords.save()
+            XCTAssertEqual(savedRecords, names + ["p7.txt"])
+            // 戻している間に、ユーザーが p5 を開いて（前の位置で開く。文字コードは SJIS にした）、別の行へ移って閉じた。その後で履歴から押し出されても、新しいほうを使う
+            let (document, view) = try open(workDir.appendingPathComponent("p5.txt"))
+            XCTAssertTrue(same(view.caret, pos(120, 3)), "\(view.caret)")
+            view.setCaret(pos(200, 0))
+            close(document)
+        }), "\(order())")
+        for (index, name) in names.enumerated() {
+            let document = try XCTUnwrap(document(name)), view = try XCTUnwrap(document.editorWindowController?.textView)
+            XCTAssertEqual(document.editor.encoding, index == 4 ? 0 : 1252, name)
+            XCTAssertEqual(document.editor.typeIndex, type, name)
+            XCTAssertTrue(document.editor.isBookmarked(index + 5), name)
+            XCTAssertTrue(same(view.caret, index == 4 ? pos(200, 0) : pos(100 + index, 3)), "\(name) \(view.caret)")
+            if index != 4 { XCTAssertEqual(view.topVisibleRow, tops[index], name) }
+        }
+        XCTAssertNil(EditorCore.recentFile(path: gone.path), "開けないものは履歴に入れない（ほかのファイルを押し出さない）")
+        try assertOnlyTheHistoryIsUsed("p1.txt")
+    }
+    /// 戻し終わったら、いつもの通り履歴だけを使う：履歴を消した後は、先頭から開く。入りきるときは別に残さない
+    private func assertOnlyTheHistoryIsUsed(_ name: String, line: UInt = #line) throws {
+        XCTAssertNil(savedRecords, "この後で文字コードを変えて保存して、落ちても、前の文字コードで開かない", line: line)
+        close(try XCTUnwrap(document(name)))
+        EditorCore.clearRecentFiles()
+        let caret = try open(workDir.appendingPathComponent(name)).1.caret
+        XCTAssertTrue(same(caret, pos(0, 0)), "\(caret)", line: line)
+        OpenFileRecords.save()
+        XCTAssertNil(savedRecords, line: line)
+    }
+
+    /// ちょうど入りきっていても、戻す前にほかのファイルを開く（ファイルをダブルクリックして起動した）と、次に戻すファイルが押し出される
+    func testPlacesAreKeptWhenAnotherFileIsOpenedAtLaunch() throws {
+        useTabs()
+        fillHistory(room: 3)
+        let tabs = try openTabs(["k1", "k2", "k3"])
+        for tab in tabs { tab.textView.setCaret(pos(1, 0)) }
+        XCTAssertTrue(try restart(showing: tabs[2], expecting: 3, prepare: { XCTAssertNil(savedRecords) }, meanwhile: {
+            for number in 1 ... 3 {
+                EditorCore.addRecentFile(path: "/new/\(number)", encoding: 4, typeId: -1, caret: pos(0, 0), viewTopLine: 0, bookmarks: "")
+            }
+            for name in ["k1.txt", "k2.txt"] { XCTAssertNil(EditorCore.recentFile(path: workDir.appendingPathComponent(name).path)) }
+        }), "\(order())")
+        XCTAssertEqual(["k1.txt", "k2.txt"].map { document($0)?.editorWindowController?.textView.caret.line }, [1, 1])
+    }
+
+    /// 窓口を別々に開いているとき（macOS が全部戻す）も同じ
+    func testPlacesOfWindowsAreKeptWhenTheHistoryIsFull() throws {
+        useTabs(grouping: false)
+        fillHistory(room: 2)
+        let names = (1 ... 5).map { "q\($0).txt" }
+        for (index, name) in names.enumerated() { try open(name, lines(50)).1.setCaret(pos(20 + index, 3)) }
+        OpenFileRecords.save()
+        for document in documents { close(document) }
+        let (blank, _) = try untitled()
+        OpenFileRecords.load()
+        OpenFileRecords.save()
+        XCTAssertEqual(savedRecords, names, "まだ戻していないうちに終わっても、次にまた戻せる")
+        names.dropFirst().forEach { requestReopening($0) }	// macOS は、読み終わるのを待たずに全部頼む
+        XCTAssertNil(EditorCore.recentFile(path: workDir.appendingPathComponent("q1.txt").path))
+        blank.replace(with: workDir.appendingPathComponent("q1.txt"))	// その間に、ユーザーが無題の窓口に開いた
+        XCTAssertTrue(waitUntil(5) { names.allSatisfy { document($0)?.editorWindowController != nil } })
+        for (index, name) in names.enumerated() {
+            let caret = try XCTUnwrap(document(name)?.editorWindowController).textView.caret
+            XCTAssertTrue(same(caret, pos(20 + index, 3)), "\(name) \(caret)")
+        }
+        XCTAssertTrue(document("q1.txt")?.fileURL?.path.hasPrefix("/private/") == true, "履歴の書き方（/var/…）とは違う")
+        XCTAssertTrue(waitUntil(5) { savedRecords == nil })
+        try assertOnlyTheHistoryIsUsed("q2.txt")
+        fillHistory(room: 2)	// もう一度終わる
+        OpenFileRecords.save()
+        XCTAssertEqual(savedRecords, names)
+    }
+
+    /// 結果を出して終わるコマンドラインの Grep（-GOPT=U）は別のプロセス：使っている App が残した記録と、開いているファイルの書签を捨てない。
+    /// ほかのとき（ダイアログを出す Grep など）は、ふつうに使い続ける
+    func testGrepFromTheCommandLineKeepsTheRecords() throws {
+        useTabs()
+        fillHistory(room: 1)
+        let names = ["g1.txt", "g2.txt"], path = workDir.appendingPathComponent("g1.txt").path, options = LaunchOptions.current
+        restore { LaunchOptions.current = options }
+        for (arguments, quits) in [("-GREPMODE -GKEY=x -GOPT=U", true), ("-GREPMODE -GREPDLG -GOPT=U", false), ("-GREPMODE -GKEY=x", false), ("-GOPT=U", false)] {
+            for ending in [OpenFileRecords.finish, OpenFileRecords.save] {
+                LaunchOptions.current = options
+                _ = try openTabs(["g1", "g2"])
+                OpenFileRecords.save()
+                XCTAssertEqual(savedRecords, names)
+                for document in documents { close(document) }
+                LaunchOptions.current = CommandLineOptions.parse(arguments.components(separatedBy: " "))
+                ending()
+                XCTAssertEqual(savedRecords, quits ? names : nil, arguments)
+            }
+            XCTAssertEqual(BookmarkStore.shared.hasBookmark(forPath: path), quits, arguments)
+        }
+    }
+
+    /// 沙盒では、前に開いたファイルは書签がないと読めない。書签は「最近使ったファイル」の分（多くて 36 個）しか残していなかったので、
+    /// それより多いタブは、終わって開き直すと戻らなかった（テストの App は書签がなくても読めるので、書签があるかで見る。
+    /// 本当の沙盒では Retest9FixUITests.testReopeningManyHiddenTabsInTheSandbox）
+    func testOpenFilesKeepTheirBookmarks() throws {
+        useTabs()
+        let names = ["b1", "b2", "b3"], paths = names.map { workDir.appendingPathComponent("\($0).txt").path }
+        func kept() -> [String] { zip(names, paths).filter { BookmarkStore.shared.hasBookmark(forPath: $1) }.map(\.0) }
+        let tabs = try openTabs(names)
+        paths.forEach(EditorCore.removeRecentFile)	// もっと後に開いたファイルに押し出された
+        BookmarkStore.shared.pruneToRecentFiles()
+        XCTAssertEqual(kept(), names)
+        // 戻している途中で終わっても、まだ開いていないものを忘れない。閉じたものは「最近使ったファイル」にあるものだけ（増え続けない）
+        for tab in tabs { close(try XCTUnwrap(tab.document as? SakuraDocument)) }
+        paths.prefix(2).forEach(EditorCore.removeRecentFile)
+        let waiting = HiddenTabs.waiting
+        defer { HiddenTabs.waiting = waiting }
+        HiddenTabs.waiting = [paths[0]]
+        BookmarkStore.shared.pruneToRecentFiles()
+        XCTAssertEqual(kept(), ["b1", "b3"])
+    }
+
+    /// Finder からいくつものファイルを一度に開くと、AppKit は全部読んでから文書の一覧に入れる：その間に、先に読んだものの書签を捨てない
+    func testFilesOpenedTogetherKeepTheirBookmarks() throws {
+        useTabs()
+        let except = HistoryList(kind: .exceptMRU)	// 「最近使ったファイル」に載せないフォルダー
+        XCTAssertTrue(except.appendItem(workDir.path))
+        defer { XCTAssertTrue(except.deleteItem(except.findItem(workDir.path))) }
+        let files = try (1 ... 4).map { try write("e\($0).txt", "e\n") }
+        for file in files { open(file.lastPathComponent) }
+        XCTAssertTrue(waitUntil(5) { files.allSatisfy { document($0.lastPathComponent) != nil } && LastWindowCheck.openingCount == 0 })
+        spin(0.2)
+        for file in files { documents.append(try XCTUnwrap(document(file.lastPathComponent))) }
+        XCTAssertNil(EditorCore.recentFile(path: files[0].path))
+        func kept() -> [String] { files.filter { BookmarkStore.shared.hasBookmark(forPath: $0.path) }.map(\.lastPathComponent) }
+        XCTAssertEqual(kept(), files.map(\.lastPathComponent))
+        // 閉じたものは、次にファイルを開いたときに捨てる。ただし、ほかのファイルを開いている途中なら、それが終わってから
+        for document in documents { close(document) }
+        LastWindowCheck.beginOpening()
+        _ = try openTabs(["e5"])
+        spin(0.3)
+        XCTAssertEqual(kept(), files.map(\.lastPathComponent))
+        LastWindowCheck.endOpening()
+        XCTAssertTrue(waitUntil { kept().isEmpty }, "\(kept())")
+    }
+
+    /// 終了したときのカーソル・スクロールの位置も戻る（ふつうに開いたファイルと同じ）
+    func testRestoredTabsKeepTheirPlaceInTheFile() throws {
+        useTabs()
+        let (_, view) = try open("w1.txt", lines(400)), (front, _) = try open("w2.txt", lines(400))
+        view.setCaret(pos(200, 3))
+        view.scrollRow(toTop: 185)
+        let top = view.topVisibleRow
+        XCTAssertGreaterThan(top, 150)
+        XCTAssertTrue(try restart(showing: front.editorWindowController, expecting: 2), "\(order())")
+        let restored = try XCTUnwrap(document("w1.txt")?.editorWindowController)
+        for _ in 0 ..< 2 {	// 出す前・出した後
+            XCTAssertTrue(same(restored.textView.caret, pos(200, 3)), "\(restored.textView.caret)")
+            XCTAssertEqual(restored.textView.topVisibleRow, top)
+            bringToFront(restored)
+            spin(0.1)
         }
     }
 
@@ -183,6 +431,10 @@ final class HiddenTabsTests: FullRetest9TestCase {
     }
     /// macOS が窓口を戻した
     private func reopen(_ name: String, line: UInt = #line) {
+        requestReopening(name, line: line)
+        XCTAssertTrue(waitUntil(5) { document(name)?.editorWindowController?.window?.isVisible == true }, name, line: line)
+    }
+    private func requestReopening(_ name: String, line: UInt = #line) {
         let url = workDir.appendingPathComponent(name)
         NSDocumentController.shared.reopenDocument(for: url, withContentsOf: url, display: false) { document, _, _ in
             guard let document = document as? SakuraDocument else { return XCTFail("開けない", line: line) }
@@ -190,7 +442,6 @@ final class HiddenTabsTests: FullRetest9TestCase {
             document.editorWindowController?.window?.orderFront(nil)
             self.documents.append(document)
         }
-        XCTAssertTrue(waitUntil(5) { document(name)?.editorWindowController?.window?.isVisible == true }, name, line: line)
     }
     private func open(_ name: String, runs: Bool, line: UInt = #line) {
         open(name)
@@ -207,7 +458,8 @@ final class HiddenTabsTests: FullRetest9TestCase {
         XCTAssertTrue(try restart(showing: tabs[1], expecting: 2), "\(order())")
         for name in ["o3.txt", "o4.txt", "new.txt"] { _ = try write(name, "x\n") }
         reopen("o3.txt")
-        spin(0.1)
+        XCTAssertTrue(waitUntil { LastWindowCheck.openingCount == 0 })
+        spin(0.3)	// 印を付けるのは、開いている途中のファイルがなくなってから（0.1 秒ごとに見る）
         open("o1.txt", runs: false)
         open("o3.txt", runs: false)
         open("new.txt", runs: true)

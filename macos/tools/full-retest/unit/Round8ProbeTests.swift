@@ -241,10 +241,10 @@ final class Round8ProbeTests: XCTestCase {
         documents.removeAll { $0 === document }
         spin(0.3)
         // 这里没有文档的种类，真的打开会失败、弹出错误的对话框（会一直停在那里）：只记录要在新窗口打开的文件
-        let saved = SakuraDocument.openInNewWindow
+        let saved = SequentialOpener.open
         var opened: [URL] = []
-        SakuraDocument.openInNewWindow = { opened.append($0) }
-        defer { SakuraDocument.openInNewWindow = saved }
+        SequentialOpener.open = { urls, completion in opened += urls; completion() }
+        defer { SequentialOpener.open = saved }
         document.closeAndOpenChosen([second], confirmed: confirmed)
         spin(0.5)
         rec("S108 面板开着时原窗口关掉、再选文件", "second.txt 在新窗口打开", "在新窗口打开=\(opened.map(\.lastPathComponent)) 旧文档的内容=\(document.editor.text)",
