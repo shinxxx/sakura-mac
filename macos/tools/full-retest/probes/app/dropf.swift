@@ -16,7 +16,7 @@ final class FakeDrag: NSObject, NSDraggingInfo {
     func enumerateDraggingItems(options enumOpts: NSDraggingItemEnumerationOptions, for view: NSView?, classes classArray: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any], using block: @escaping (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
     var springLoadingHighlight: NSSpringLoadingHighlight { .none }; func resetSpringLoading() {}
 }
-final class Controller: NSDocumentController {}; _ = Controller()
+_ = SakuraDocumentController(); LastWindowCheck.terminate = { }
 let folder = URL(fileURLWithPath: FileManager.default.temporaryDirectory.path).appendingPathComponent("probe8-dropf-\(getpid())").resolvingSymlinksInPath(); try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 let board = NSPasteboard(name: NSPasteboard.Name("probe8-dropf-\(getpid())"))
 func file(_ n: String, _ t: String = "内容\n") -> URL { let u = folder.appendingPathComponent(n); try! Data(t.utf8).write(to: u); return u }
