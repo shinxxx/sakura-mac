@@ -28,7 +28,8 @@ final class HiddenTabsTests: FullRetest9TestCase {
         OpenFileRecords.load()
         HiddenTabs.restore(from: try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData))
         try meanwhile()
-        let done = waitUntil(5) { order().count == count && LastWindowCheck.openingCount == 0 }
+        // 最後のファイルを開いた後で、画面を描いてから終わる（waiting が空になる）：遅い機械では、窓口がそろってから 0.1 秒以上かかる
+        let done = waitUntil(10) { order().count == count && LastWindowCheck.openingCount == 0 && HiddenTabs.waiting.isEmpty }
         spin(0.1)
         for case let document as SakuraDocument in NSDocumentController.shared.documents where !documents.contains(where: { $0 === document }) { documents.append(document) }
         return done
@@ -237,7 +238,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
             XCTAssertTrue(same(caret, pos(20 + index, 3)), "\(name) \(caret)")
         }
         XCTAssertTrue(document("q1.txt")?.fileURL?.path.hasPrefix("/private/") == true, "履歴の書き方（/var/…）とは違う")
-        spin(0.3)
+        XCTAssertTrue(waitUntil(5) { savedRecords == nil })
         try assertOnlyTheHistoryIsUsed("q2.txt")
         fillHistory(room: 2)	// もう一度終わる
         OpenFileRecords.save()
@@ -457,7 +458,8 @@ final class HiddenTabsTests: FullRetest9TestCase {
         XCTAssertTrue(try restart(showing: tabs[1], expecting: 2), "\(order())")
         for name in ["o3.txt", "o4.txt", "new.txt"] { _ = try write(name, "x\n") }
         reopen("o3.txt")
-        spin(0.1)
+        XCTAssertTrue(waitUntil { LastWindowCheck.openingCount == 0 })
+        spin(0.3)	// 印を付けるのは、開いている途中のファイルがなくなってから（0.1 秒ごとに見る）
         open("o1.txt", runs: false)
         open("o3.txt", runs: false)
         open("new.txt", runs: true)
