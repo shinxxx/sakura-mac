@@ -74,19 +74,20 @@ final class CloseQuestionTests: XCTestCase {
 
     /// A.txt・B.txt…（中身は名前と同じ 1 文字）を開いて、A を手前にする
     private func openTabs(_ names: String) throws -> [EditorWindowController] {
-        let controllers = try names.map { name -> EditorWindowController in
-            let url = folder.appendingPathComponent("\(name).txt")
-            try Data("\(name)\n".utf8).write(to: url)
-            let document = try SakuraDocument(contentsOf: url, ofType: "public.plain-text")
-            NSDocumentController.shared.addDocument(document)
-            document.makeWindowControllers()
-            documents.append(document)
-            document.showWindows()
-            return try XCTUnwrap(document.editorWindowController)
-        }
+        let controllers = try names.map(open)
         TabGroup.resetGroups()
         show(controllers[0])
         return controllers
+    }
+    private func open(_ name: Character) throws -> EditorWindowController {
+        let url = folder.appendingPathComponent("\(name).txt")
+        try Data("\(name)\n".utf8).write(to: url)
+        let document = try SakuraDocument(contentsOf: url, ofType: "public.plain-text")
+        NSDocumentController.shared.addDocument(document)
+        document.makeWindowControllers()
+        documents.append(document)
+        document.showWindows()
+        return try XCTUnwrap(document.editorWindowController)
     }
 
     private func show(_ controller: EditorWindowController) {
@@ -388,6 +389,31 @@ final class CloseQuestionTests: XCTestCase {
         questions.answers[0](.alertThirdButtonReturn)
         XCTAssertEqual(requester.answers, [false])
         XCTAssertFalse(SakuraDocument.isAskingToClose(since: time))
+    }
+
+    /// 確認が出ている間に、ユーザーが開いたファイル（もう開いているものも）は手前に出る。まだ何も閉じていないときも、ほかのタブを閉じたすぐ後も。
+    /// 確認はそのタブと一緒に隠れて、タブへ戻ると答えられる
+    func testOpenedFileIsShownOverTheQuestion() throws {
+        let tabs = try openTabs("ABC")
+        let document = try type("x", in: tabs[1]), questions = watchQuestions(of: document), requester = Requester()
+        let names: [Character?] = ["D", "E", nil]	// 最後は、もう開いている C
+        for (i, name) in names.enumerated() {
+            if i == 1 {
+                show(tabs[0])
+                documents[0].close()
+            }
+            show(tabs[1])
+            requester.ask(document)
+            XCTAssertEqual(questions.count, i + 1)
+            let opened = try name.map(open) ?? tabs[2]
+            if name == nil { documents[2].showWindows() }
+            TabGroup.windowBecameKey(opened)
+            spin(0.3) { opened.window?.isVisible != true }
+            XCTAssertEqual(opened.window?.isVisible, true, "\(i)")
+            XCTAssertEqual(tabs[1].window?.isVisible, false, "\(i)")
+            questions.answers[i](.alertThirdButtonReturn)	// キャンセル
+        }
+        XCTAssertEqual(requester.answers, [false, false, false])
     }
 
     /// 続けて聞くものがなければ、今までどおり、次のタブを手前に出す

@@ -347,8 +347,14 @@ final class SakuraDocument: NSDocument {
             }
             nextSaveSettings = confirmed
             // 第 45 步：保存前の自動実行マクロ（原版 CDocFileOperation::DoSaveFlow → RunAutoMacro(nMacroOnSave)）
-            let typeBefore = editor.typeIndex
+            let typeBefore = editor.typeIndex, resets = resetCount
             runAutoWhileSaving("nMacroOnSave", savePath: url.path)
+            // 1.0.2（卡死测试）：マクロがこのファイルを閉じた（FileClose の確認に「いいえ」など）：空になった文書で、元のファイルを上書きしない
+            guard resetCount == resets else {
+                nextSaveSettings = nil
+                completionHandler(CocoaError(.userCancelled))
+                return
+            }
             // 第 46 步：保存中は更新の監視を止める（原版 CAutoReloadAgent::OnBeforeSave）。
             // NSDocument の「ほかのアプリケーションで変更されました」を出さない（原版は保存のときに確かめない）
             let overwrite = fileURL.map { Self.encodingKey($0) == Self.encodingKey(url) } ?? false
@@ -361,12 +367,14 @@ final class SakuraDocument: NSDocument {
                 defer { LongOperationProgress.endHold() }
                 nextSaveSettings = nil
                 fileSafety.afterSave(succeeded: error == nil, overwrite: overwrite, url: url)
+                var savesAgain = false
                 if error == nil {
                     editor.unwritable = false	// 第 72 步：保存できたら書き込める（原版 CDocLocker::OnAfterSave）
                     // タイプが変わったら（名前を付けて保存で拡張子が変わった等）タイプ変更後の自動実行マクロ（原版 CEditDoc::OnChangeType）
                     if editor.typeIndex != typeBefore, let view = (windowControllers.first as? EditorWindowController)?.textView {
                         view.typeSettingsReloaded(keepSelection: true)	// 行間・フォントなども新しいタイプの設定に
                         runAutoWhileSaving("nMacroOnTypeChanged")
+                        savesAgain = isSaveRequested
                     }
                     // 第 43 步：保存すると Grep の窓口ではなくなる（原版 CGrepAgent::OnAfterSave）
                     if isGrepMode {
@@ -387,10 +395,14 @@ final class SakuraDocument: NSDocument {
                     // 第 8 次全面测试（C22）：変更行の行番号の色・太字を元に戻す（どのペインも。原版 CEditDoc::OnAfterSave → Views_RedrawAll）
                     editorWindowController?.redrawAllPanes()
                 }
-                completionHandler(error)
-                // 第 7 次全面重测（S17）：名前を付けて保存した後も「開いた後」の自動実行マクロ（原版 CDocFileOperation::FileSaveAs。
-                // 上書き保存では実行しない）。保存してから閉じたときは、もう窓口がないので実行しない
-                if error == nil && saveOperation == .saveAsOperation { runOpenedMacro() }
+                let finish: (Error?) -> Void = { [self] error in
+                    completionHandler(error)
+                    // 第 7 次全面重测（S17）：名前を付けて保存した後も「開いた後」の自動実行マクロ（原版 CDocFileOperation::FileSaveAs。
+                    // 上書き保存では実行しない）。保存してから閉じたときは、もう窓口がないので実行しない
+                    if error == nil && saveOperation == .saveAsOperation { runOpenedMacro() }
+                }
+                // 1.0.2（卡死测试）：タイプ変更後のマクロが保存しようとした：もう書いた後なので、マクロの後の内容を、終わる前にもう一度書く
+                if savesAgain, canSaveInPlace { save(to: url, ofType: typeName, for: .saveOperation, completionHandler: finish) } else { finish(error) }
             }
         }
     }
@@ -398,6 +410,7 @@ final class SakuraDocument: NSDocument {
     /// 保存の途中の自動実行マクロ（保存前・タイプ変更後）
     private func runAutoWhileSaving(_ key: String, savePath: String? = nil) {
         guard let view = (windowControllers.first as? EditorWindowController)?.textView else { return }
+        isSaveRequested = false
         isRunningSaveMacro = true
         defer { isRunningSaveMacro = false }
         MacroCommands.runAuto(key, view: view, savePath: savePath)
@@ -405,6 +418,15 @@ final class SakuraDocument: NSDocument {
     /// 1.0.2（卡死测试）：保存の途中の自動実行マクロの中か。その中でこの文書をまた保存しようとしても、今の保存が終わるまで始まらないので、待つと終わらない
     /// （前は、無題の文書でマクロが FileClose して「はい」と答えると、止まったままになった）
     private(set) var isRunningSaveMacro = false
+    /// そのマクロがこの文書を保存しようとしたか。保存前のマクロなら、今の保存がマクロの後の内容を書く
+    private var isSaveRequested = false
+    /// 保存の途中の自動実行マクロの中なら true（保存しようとしたことを覚えておく）：今の保存に任せて、ここでは保存しない
+    func leavesToCurrentSave() -> Bool {
+        if isRunningSaveMacro { isSaveRequested = true }
+        return isRunningSaveMacro
+    }
+    /// ファイルを閉じた（中身を空にした）回数
+    var resetCount = 0
 
     /// 第 46 步：上書き保存の前に、NSDocument の覚えている更新日時を今のファイルのものにする
     /// （NSDocument の「ほかのアプリケーションで変更されました」の確認を出さない。原版は保存のときに確かめない）
@@ -810,7 +832,7 @@ final class SakuraDocument: NSDocument {
 
     /// 第 58 步：ビューモードでは上書き保存は何もしない（原版 HandleCommand → IsFuncEnable の F_FILESAVE）
     override func save(_ sender: Any?) {
-        if editor.viewMode || isRunningSaveMacro { return }	// 今、保存している：マクロの終わった後の内容で書く
+        if editor.viewMode || leavesToCurrentSave() { return }
         // 1.0.2（卡死测试）：マクロの中では、保存のパネルに答えてから次の命令へ（原版の FileSave・FileSaveAsDialog もダイアログが閉じるまで戻らない）。
         // 先に進むと、次の FileClose が、パネルが出ている文書に「変更を保存しますか？」を聞いて、二つ目のパネルをいつまでも待った
         if MacroHost.isRunningMacro, fileURL == nil { _ = saveAndWait(); return }
@@ -827,7 +849,11 @@ final class SakuraDocument: NSDocument {
     /// 上書き保存（⌘S と同じ。無題なら保存のパネル）。終わったら（やめた・保存できなかったときは、メッセージに答えた後で）then。
     /// いくつもの文書を続けて保存するとき（「すべて上書き保存」・ウィンドウ一覧）に、一つずつ答えてもらうため
     func save(then: @escaping () -> Void) {
-        guard !editor.viewMode, savingThen == nil, !isRunningSaveMacro else { return then() }	// 前のパネル・メッセージがまだ出ている文書は飛ばす
+        guard !editor.viewMode, !leavesToCurrentSave() else { return then() }
+        guard savingThen == nil else {	// 前のパネル・メッセージにまだ答えていない：見せて、飛ばす
+            windowForSheet?.bringToUser()
+            return then()
+        }
         saveAllowsOtherWindowInput = true
         let callback = SaveCallback { [self] _ in
             savingThen = nil

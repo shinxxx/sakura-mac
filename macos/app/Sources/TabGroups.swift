@@ -410,17 +410,17 @@ enum TabGroup {
         if let group = model.group(of: ObjectIdentifier(front)), let frame = frame(ofGroup: group) { tab.window?.setFrame(frame, display: false) }
     }
 
-    /// いちばん後に、この App が自分で手前に出した編集の窓口（activate・bringToUser）。macOS が出したものは入れない
+    /// いちばん後に、この App が自分で手前に出した編集の窓口（activate・bringToUser・開いたファイル）。macOS が出したものは入れない
     static weak var lastShown: NSWindow?
-    /// 見えている窓口を閉じた時刻
-    private static var closedAt = DispatchTime(uptimeNanoseconds: 0)
+    /// 見えている窓口を閉じた時刻（まだなければ nil。DispatchTime の 0 は「今」の意味なので、印には使えない）
+    private static var closedAt: DispatchTime?
 
     /// 窓口が手前に来た：いちばん手前に。まとめるときは同じグループのほかを隠す（原版 ShowHideWindow）
     static func windowBecameKey(_ controller: EditorWindowController) {
         sync()
         // 1.0.2（卡死测试）：フルスクリーンの窓口を閉じると、macOS が少し後で、自分で次の窓口をキーにする。その間に別のタブに「変更を保存しますか？」を
-        // 出していたら、それを隠さないで、もう一度見せる（ユーザーがタブを選んだときは lastShown が替わるので、ここへは来ない）
-        if isGrouping, .now() < closedAt + 3, let asking = lastShown, asking !== controller.window, SakuraDocument.isAskingToClose(asking),
+        // 出していたら、それを隠さないで、もう一度見せる（ユーザーがタブを選んだ・ファイルを開いたときは lastShown が替わるので、ここへは来ない）
+        if isGrouping, let closedAt, .now() < closedAt + 3, let asking = lastShown, asking !== controller.window, SakuraDocument.isAskingToClose(asking),
            let other = asking.windowController as? EditorWindowController, model.group(of: ObjectIdentifier(other)) == model.group(of: ObjectIdentifier(controller)) {
             DispatchQueue.main.async {
                 guard lastShown === asking, SakuraDocument.isAskingToClose(asking) else {	// その間に答え終わった・ユーザーがほかのタブを選んだ

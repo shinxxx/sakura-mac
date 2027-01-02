@@ -80,22 +80,30 @@ final class JSMacroRunner {
     private var cancelSession: NSApplication.ModalSession?
     /// 今スクリプトの終わりを待っているもの（いちばん内側）
     private static weak var waiting: JSMacroRunner?
+    /// このスクリプトを始めたスクリプト（ExecExternalMacro など）
+    private weak var outer: JSMacroRunner?
+    /// 待っているもの全部（内側から）。1.0.2（卡死测试）：キャンセルの窓口は、外側のスクリプトのものが出ていることもある
+    private static var allWaiting: [JSMacroRunner] { waiting.map { Array(sequence(first: $0) { $0.outer }) } ?? [] }
 
-    /// 今出ているキャンセルの窓口
-    static var cancelPanelWindow: NSWindow? { waiting?.cancelSession == nil ? nil : waiting?.cancelPanel?.window }
+    /// 今出ているキャンセルの窓口（いくつもあれば、いちばん手前のもの）
+    static var cancelPanelWindow: NSWindow? { allWaiting.first { $0.cancelSession != nil }?.cancelPanel?.window }
 
     /// スクリプトの頼んだ操作が文書のシートで返事を待つとき：キャンセルの窓口がモーダルのままだとシートを押せないので、しまう
     static func suspendCancelPanel() {
-        guard let runner = waiting, let session = runner.cancelSession else { return }
-        NSApp.endModalSession(session)
-        runner.cancelSession = nil
-        runner.cancelPanel?.close()
+        for runner in allWaiting {
+            guard let session = runner.cancelSession else { continue }
+            NSApp.endModalSession(session)
+            runner.cancelSession = nil
+            runner.cancelPanel?.close()
+        }
     }
 
-    /// しまったキャンセルの窓口をまた出す
+    /// しまったキャンセルの窓口をまた出す（外側から：モーダルのセッションは、後に始めたものから終える）
     static func resumeCancelPanel() {
-        guard let runner = waiting, runner.cancelSession == nil, let panel = runner.cancelPanel, !runner.isCanceled else { return }
-        runner.cancelSession = NSApp.beginModalSession(for: panel.window)
+        for runner in allWaiting.reversed() {
+            guard runner.cancelSession == nil, let panel = runner.cancelPanel, !runner.isCanceled else { continue }
+            runner.cancelSession = NSApp.beginModalSession(for: panel.window)
+        }
     }
     /// 第 70 步：スクリプトの頼みでメインスレッドの実行ループをすぐ戻らせる入力元（version 0 の source）。
     /// 以前は CFRunLoopPerformBlock＋CFRunLoopWakeUp で起こしていたが、ブロックは「入力元を処理した」に数えられないので
@@ -181,6 +189,7 @@ final class JSMacroRunner {
         var lastModalRun = Date.distantPast
         let timer = max(0, Ini.macro.int("nMacroCancelTimer", default: 0))
         let outer = Self.waiting
+        self.outer = outer
         Self.waiting = self
         defer { Self.waiting = outer }
         var canceledAt: Date?

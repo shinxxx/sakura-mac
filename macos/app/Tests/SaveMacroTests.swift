@@ -9,14 +9,23 @@ import XCTest
 /// 1.0.2（第 4 次卡死测试）：マクロの中では、保存のパネル・確認に答えてもらうまで待つ。その待ち方が、ほかの所で止まらないこと：
 /// - ファイルを開いた後・名前を付けて保存した後の自動実行マクロや起動の引数（-M）のマクロは、メインキュー（DispatchQueue.main）の処理の中で動くことがある。
 ///   待っている間、メインキューのほかの処理は動かないが、シートの答えは来る
-/// - 保存前の自動実行マクロの中で、同じ文書をまた保存する・閉じる：今の保存が終わるまで始まらないので、待つと終わらない
+/// - 保存の途中の自動実行マクロ（保存前・タイプ変更後）の中で、同じ文書をまた保存する・閉じる：今の保存が終わるまで始まらないので、待つと終わらない
+/// - スクリプトが始めた別のスクリプトの中では、外側の「マクロ実行中・・・」の窓口もしまわないと、シートに答えられない
+/// - 「すべて上書き保存」は、前のメッセージにまだ答えていない文書で止まらないで、ほかの文書を先に保存する
 ///
 /// シートのボタンは、本当のキー・クリックと同じく、メインキューの外（タイマー）から押す
 final class SaveMacroTests: FullRetest9TestCase {
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        try XCTSkipUnless(NSDocumentController.shared is SakuraDocumentController, "先にふつうの NSDocumentController が作られている：macos/tools/alone-tests.sh で動かす")
+    }
+
     /// 文書に出たシートに、出た順に少し待ってから答える
     private final class Answers {
         /// 出たシート
         private(set) var sheets: [NSWindow] = []
+        /// 押すとき、モーダルの窓口が出ていた（本当のクリックは届かない）
+        private(set) var blocked = 0
         private var answers: [Bool]
         private let onShow: (NSWindow) -> Void
         private var timer: Timer?
@@ -44,11 +53,14 @@ final class SaveMacroTests: FullRetest9TestCase {
                 sheets.append(sheet)
                 onShow(sheet)
                 let ok = answers.isEmpty ? false : answers.removeFirst()
-                RunLoop.main.add(Timer(timeInterval: 0.5, repeats: false) { _ in Self.press(sheet, ok: ok) }, forMode: .common)
+                RunLoop.main.add(Timer(timeInterval: 0.5, repeats: false) { [weak self] _ in
+                    if NSApp.modalWindow != nil { self?.blocked += 1 }
+                    Self.press(sheet, ok: ok)
+                }, forMode: .common)
             }
         }
 
-        private static func press(_ sheet: NSWindow, ok: Bool) {
+        static func press(_ sheet: NSWindow, ok: Bool) {
             if let panel = sheet as? NSSavePanel {
                 if ok { panel.sheetParent?.endSheet(panel, returnCode: .OK) } else { panel.cancel(nil) }
                 return
@@ -59,16 +71,27 @@ final class SaveMacroTests: FullRetest9TestCase {
         }
     }
 
+    private let yes = 6, no = 7
+    /// 閉じる確認への答え
+    private var closeAnswer = 6
     private var questions = 0, errors: [String] = []
 
-    /// 自動実行マクロにする（nMacroOnSave：保存前、nMacroOnOpened：開いた後）。閉じる確認には「はい」
-    private func setMacro(_ code: String, on key: String) throws {
+    /// 閉じる確認に答える
+    private func answerQuestions() {
         let saved = (SakuraDocument.macroCloseQuestion, MacroHost.showError)
         restore { (SakuraDocument.macroCloseQuestion, MacroHost.showError) = saved }
-        SakuraDocument.macroCloseQuestion = { [unowned self] _ in questions += 1; return 6 }
+        SakuraDocument.macroCloseQuestion = { [unowned self] _ in questions += 1; return closeAnswer }
         MacroHost.showError = { [unowned self] in errors.append("\($0)：\($1)") }
+    }
+    private func script(_ code: String) throws -> URL {
         let url = workDir.appendingPathComponent("macro-\(UUID().uuidString.prefix(8)).js")
         try code.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+    /// 自動実行マクロにする（nMacroOnSave：保存前、nMacroOnTypeChanged：タイプ変更後、nMacroOnOpened：開いた後）
+    private func setMacro(_ code: String, on key: String) throws {
+        answerQuestions()
+        let url = try script(code)
         var values = ["Name[009]": "", "File[009]": url.path, "ReloadWhenExecute[009]": "1", "nMacroOnSave": "-1", "nMacroOnOpened": "-1", "nMacroOnTypeChanged": "-1"]
         values[key] = "9"
         set(values, section: "Macro")
@@ -205,5 +228,141 @@ final class SaveMacroTests: FullRetest9TestCase {
             }
         }
         XCTAssertEqual(errors, [])
+    }
+
+    /// 保存前の自動実行マクロの中で、ファイルを閉じて「いいえ」と答えた（その後で別のファイルを読んだ）：今の保存はやめる。
+    /// 前は、空になった（別のファイルの）中身で、元のファイルを上書きした
+    func testClosingWithoutSavingInsideTheMacroBeforeSaving() throws {
+        useTabs()
+        let other = try write("other.txt", "b\n")
+        for named in [true, false] {
+            for (i, code) in ["FileClose();", "FileClose();FileOpen('\(other.path)');"].enumerated() {
+                let name = "\(named ? "named" : "untitled") \(code)", url = named ? try write("closed\(i).txt", "a\n") : workDir.appendingPathComponent("unsaved\(i).txt")
+                let (document, view) = named ? try open(url) : try untitled(savingTo: url)
+                if named { type(view, "x") }
+                try setMacro(code, on: "nMacroOnSave")
+                (questions, closeAnswer) = (0, no)
+                let answers = Answers([true])
+                save(view)
+                XCTAssertTrue(waitUntil(25) { questions > 0 }, name)
+                spin(1)
+                answers.stop()
+                XCTAssertEqual(questions, 1, name)
+                XCTAssertEqual(contents(url), named ? "a\n" : "（ない）", name)
+                XCTAssertEqual(text(view), i == 0 ? "" : "b\n", name)
+                XCTAssertEqual(document.fileURL?.lastPathComponent, i == 0 ? nil : "other.txt", name)
+                XCTAssertFalse(document.isDocumentEdited, name)
+                XCTAssertEqual(contents(other), "b\n", name)
+                XCTAssertEqual(answers.sheets.count, named ? 0 : 1, name)
+                // その後も、ふつうに打って保存できる
+                set(["nMacroOnSave": "-1"], section: "Macro")
+                if i == 1 {
+                    type(view, "y")
+                    save(view)
+                    XCTAssertTrue(waitUntil { contents(other) == "yb\n" }, name)
+                    try Data("b\n".utf8).write(to: other)
+                }
+                for document in documents { close(document) }
+            }
+        }
+        XCTAssertEqual(errors, [])
+    }
+
+    /// 名前を付けて保存でタイプが変わったときの自動実行マクロ（nMacroOnTypeChanged）は、書いた後に動く。その中で保存・閉じるを頼んだら、
+    /// マクロの後の内容ももう一度書く（保存して閉じるときは、閉じる前に）。「いいえ」と答えて閉じたら、保存したファイルはそのまま
+    func testSavingInsideTheMacroAfterTheTypeChanged() throws {
+        useTabs()
+        for (i, (code, answer, file)) in [("FileSave();", yes, "xm"), ("FileSaveAll();", yes, "xm"), ("FileClose();", yes, "xm"), ("FileClose();", no, "x")].enumerated() {
+            for closes in [false, true] {
+                let name = "\(code) \(answer) \(closes ? "保存して閉じる" : "保存")", url = workDir.appendingPathComponent("type\(i)-\(closes).cpp")
+                let (document, view) = try untitled(savingTo: url)
+                try setMacro("InsText('m');" + code, on: "nMacroOnTypeChanged")
+                (questions, closeAnswer) = (0, answer)
+                let answers = Answers([true])
+                CommandTable.perform(closes ? 30109 : 30103, from: view)
+                XCTAssertTrue(waitUntil(25) { contents(url) == file && document.windowControllers.isEmpty == closes }, "\(name) \(contents(url))")
+                spin(0.5)
+                answers.stop()
+                XCTAssertEqual(contents(url), file, name)
+                XCTAssertEqual(answers.sheets.count, 1, name)
+                XCTAssertEqual(questions, code == "FileClose();" ? 1 : 0, name)
+                XCTAssertEqual(document.windowControllers.isEmpty, closes, name)
+                if !closes {
+                    XCTAssertEqual(text(view), answer == no ? "" : file, name)
+                    XCTAssertFalse(document.isDocumentEdited, name)
+                }
+                set(["nMacroOnTypeChanged": "-1"], section: "Macro")
+                for document in documents { close(document) }
+            }
+        }
+        XCTAssertEqual(errors, [])
+    }
+
+    /// スクリプトが始めた別のスクリプトの中で、保存のパネル・保存できないというメッセージが出る：外側の「マクロ実行中・・・」の窓口もしまって、答えられるようにする。
+    /// 前は、モーダルのままの窓口の後ろで、いつまでも待った
+    func testSheetsInsideANestedScript() throws {
+        answerQuestions()
+        set(["nMacroCancelTimer": "1"], section: "Macro")
+        var shown = 0
+        JSMacroRunner.cancelPanelDidShow = { _ in shown += 1 }
+        restore { JSMacroRunner.cancelPanelDidShow = nil }
+        func run(_ inner: String, _ view: EditorTextView) throws -> Answers {
+            shown = 0
+            var before = 0
+            let path = try script(inner).path
+            let source = "var t = new Date().getTime(); while (new Date().getTime() - t < 1500) { GetLineCount(0); }\nExecExternalMacro('\(path)');InsText('o');"
+            let answers = Answers([true]) { _ in before = shown }
+            XCTAssertTrue(JSMacroRunner(view: view, source: source, path: workDir.appendingPathComponent("outer.js").path).run(), "\(errors)")
+            answers.stop()
+            XCTAssertEqual(before, 1, "シートが出たとき、外側の窓口が出ていた")
+            XCTAssertEqual(answers.sheets.count, 1, inner)
+            XCTAssertEqual(answers.blocked, 0, inner)
+            XCTAssertNil(NSApp.modalWindow, inner)
+            XCTAssertNil(JSMacroRunner.cancelPanelWindow, inner)
+            return answers
+        }
+        for (i, code) in ["FileSave();", "FileSaveAsDialog();"].enumerated() {
+            let target = workDir.appendingPathComponent("nested\(i).txt"), (_, view) = try untitled(savingTo: target)
+            let answers = try run(code + "InsText('i');", view)
+            XCTAssertTrue(answers.sheets.first is NSSavePanel, code)
+            XCTAssertEqual(contents(target), "x", code)
+            XCTAssertEqual(text(view), "xio", code)
+        }
+        let (document, view) = try open("locked.txt", "a\n"), url = workDir.appendingPathComponent("locked.txt")
+        type(view, "x")
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: url.path)
+        _ = try run("FileClose();InsText('i');", view)
+        XCTAssertEqual(questions, 1)
+        XCTAssertEqual(contents(url), "a\n")
+        XCTAssertEqual(text(view), "xioa\n")
+        XCTAssertTrue(document.isDocumentEdited)
+        XCTAssertEqual(errors, [])
+    }
+
+    /// 「すべて上書き保存」：前の保存（⌘S）のメッセージにまだ答えていない文書があっても、ほかの文書はすぐ保存する。答えを待つ文書は見せる。
+    /// 前は、その文書の後ろのものが、答えるまで保存されなかった（隠れているタブなら、だれも気づかない）
+    func testSaveAllDoesNotStopAtAnUnansweredMessage() throws {
+        useTabs()
+        let urls = try ["a", "b", "c"].map { try write("all-\($0).txt", "\($0)\n") }
+        let tabs = try urls.map { try open($0) }
+        for (_, view) in tabs { type(view, "x") }
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: urls[0].path)
+        bringToFront(try controller(tabs[0].0))
+        save(tabs[0].1)
+        let window = try XCTUnwrap(tabs[0].1.window)
+        XCTAssertTrue(waitUntil { window.attachedSheet != nil })
+        let message = window.attachedSheet
+        bringToFront(try controller(tabs[2].0))
+        XCTAssertFalse(window.isVisible)
+        try XCTUnwrap(NSDocumentController.shared as? SakuraDocumentController).saveAllQuietly(nil)
+        XCTAssertTrue(waitUntil { urls.dropFirst().map(contents) == ["xb\n", "xc\n"] }, "\(urls.map(contents))")
+        XCTAssertTrue(waitUntil { window.isVisible }, "答えを待っている文書を見せる")
+        XCTAssertTrue(window.attachedSheet === message)
+        XCTAssertEqual(contents(urls[0]), "a\n")
+        // 書けるようにしてから答える：その文書も保存する
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: urls[0].path)
+        Answers.press(try XCTUnwrap(message), ok: true)
+        XCTAssertTrue(waitUntil { contents(urls[0]) == "xa\n" }, contents(urls[0]))
+        XCTAssertTrue(waitUntil { tabs.allSatisfy { !$0.0.isDocumentEdited } })
     }
 }

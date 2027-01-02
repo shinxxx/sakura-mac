@@ -222,7 +222,7 @@ extension SakuraDocument {
     /// 第 103 步：上書き保存（無題は名前を付けて保存）して、終わるまで待つ（保存前の確認・保存のダイアログのイベントも配る）。保存できたら true。
     /// panel：名前のある文書でも保存のパネルを出す（名前を付けて保存）
     func saveAndWait(panel: Bool = false) -> Bool {
-        guard !isRunningSaveMacro else { return false }	// 今の保存が終わらないと始まらない
+        guard !leavesToCurrentSave() else { return false }	// 今の保存が終わらないと始まらない
         let hadWindow = !windowControllers.isEmpty
         var finished = false
         var saved = false
@@ -261,6 +261,7 @@ extension SakuraDocument {
 
     /// 内容、文件名都清除，同一个窗口变成新文档（原版 CDocFileOperation::FileClose）
     func resetToUntitled() {
+        resetCount += 1
         addToRecent()		// ファイルを閉じるときのMRU登録
         editor.closeToUntitled()
         isOutputMode = false	// 第 63 步：アウトプットウィンドウで「閉じて(無題)」すると普通の窓口（原版 CEditDoc::InitDoc）
@@ -505,19 +506,23 @@ extension SakuraDocumentController {
     /// SendMessage で保存する）。続けて頼むと、前の文書のパネルが出る前に次の文書のタブに替わって、だれも答えられないパネルが残った。
     /// quietly：「上書き保存(限定動作)」＝無題は保存しない、窓口も手前に出さない
     static func saveOneByOne(_ documents: [SakuraDocument], quietly: Bool, completion: @escaping () -> Void = {}) {
-        var rest = documents[...]
+        // シートの出ている文書は最後に：前の保存のメッセージ・閉じる確認などに答えるまで、保存が始まらないことがある。その間、ほかの文書も保存されないままになる
+        let sheet = { (document: SakuraDocument) in document.windowForSheet?.attachedSheet }
+        var rest = (documents.filter { sheet($0) == nil } + documents.filter { sheet($0) != nil })[...]
         func next() {
             while let document = rest.popFirst() {
                 // 前の文書の答えを待っている間に閉じたものは飛ばす（「保存しない」と答えたかもしれない）
                 guard shared.documents.contains(document), !quietly || document.canSaveInPlace else { continue }
                 if !quietly, document.isDocumentEdited || document.fileURL == nil { document.windowForSheet?.bringToUser() }
                 var finished = false, isWaiting = false
+                let before = sheet(document)
                 document.save {
                     finished = true
                     if isWaiting { next() }
                 }
                 guard finished else {
                     isWaiting = true
+                    if let before, sheet(document) === before { document.windowForSheet?.bringToUser() }	// それに答えるまで進まない：見せる
                     return
                 }
             }

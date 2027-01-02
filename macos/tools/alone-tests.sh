@@ -13,6 +13,7 @@ NAMES=(
     FullRetest9FileTests
     FullRetest9DialogTests/testReloadForgetsMarksAndOverwriteMode
     HiddenTabsTests
+    SaveMacroTests
     SequentialOpenerTests
 )
 
