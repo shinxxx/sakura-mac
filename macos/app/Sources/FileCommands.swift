@@ -222,7 +222,7 @@ extension SakuraDocument {
     /// 第 103 步：上書き保存（無題は名前を付けて保存）して、終わるまで待つ（保存前の確認・保存のダイアログのイベントも配る）。保存できたら true。
     /// panel：名前のある文書でも保存のパネルを出す（名前を付けて保存）
     func saveAndWait(panel: Bool = false) -> Bool {
-        guard !leavesToCurrentSave() else { return false }	// 今の保存が終わらないと始まらない
+        guard !isRunningSaveMacro else { return false }	// 保存前の自動実行マクロの FileClose：今の保存に任せて、閉じない
         let hadWindow = !windowControllers.isEmpty
         var finished = false
         var saved = false

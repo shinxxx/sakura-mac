@@ -340,6 +340,7 @@ void CRegexKeyword::GiveUp( int nIndex )
 /*!
 	画面を 1 回描く間の、全部のキーワードの時間の合計が上限を超えていたら、いちばん時間のかかったものから順に使うのをやめる。
 	（1 つずつは上限までいかなくても、いくつもあると、1 文字打つたびに何秒も止まった）
+	遅いものが 1 つだけなら、合計は見ない：そのキーワードの持ち時間（sTime）だけで決まる
 */
 void CRegexKeyword::LimitTotalTime()
 {
@@ -349,7 +350,7 @@ void CRegexKeyword::LimitTotalTime()
 			if( m_sInfo[i].sTime.timed_out ) continue;
 			if( nWorst < 0 || m_sInfo[nWorst].nSlowTime < m_sInfo[i].nSlowTime ) nWorst = i;
 		}
-		if( nWorst < 0 ) break;
+		if( nWorst < 0 || m_sInfo[nWorst].nSlowTime == m_nTotalTime ) break;
 		GiveUp( nWorst );
 	}
 }

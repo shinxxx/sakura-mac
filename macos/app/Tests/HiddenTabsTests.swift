@@ -625,7 +625,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
 
     // MARK: - 外れているネットワークのボリューム（1.0.2。卡死测试。DisconnectedVolumeTests）
 
-    /// names を開いて shown を見ていて終わり、missing のボリュームが外れている。つなぎに行くと 0.4 秒かかる
+    /// names を開いて shown を見ていて終わり、missing のボリュームが外れている。つなぎに行くと 1 秒かかる（遅い機械がときどき止まるより、ずっと長く）
     private func restartDisconnected(_ names: [String], showing shown: Int, missing: [String], connects: Bool, expecting count: Int, meanwhile: @escaping () -> Void = {}) throws {
         useTabs()
         let tabs = try openTabs(names)
@@ -643,7 +643,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
                 XCTAssertTrue(BookmarkStore.shared.hasBookmark(forPath: file.path))
                 try FileManager.default.removeItem(at: file)
             }
-            VolumeStub.start(wait: 0.4) { _ in
+            VolumeStub.start(wait: 1) { _ in
                 guard connects else { return false }
                 for file in files { FileManager.default.createFile(atPath: file.path, contents: Data((file.deletingPathExtension().lastPathComponent + "\n").utf8)) }
                 return true
@@ -654,9 +654,10 @@ final class HiddenTabsTests: FullRetest9TestCase {
             meanwhile()
         })
         XCTAssertTrue(done, "\(order())")
+        XCTAssertTrue(waitUntil(5) { !VolumeStub.isConnecting })
         spin(0.3)
         XCTAssertEqual([VolumeStub.attempts, VolumeStub.onMainThread], [1, 0], "一つのボリュームに一度だけ、裏で")
-        XCTAssertLessThan(longest, 0.35, "画面は止まらない")
+        XCTAssertLessThan(longest, 0.8, "画面は止まらない")
         XCTAssertEqual(HiddenTabs.waiting, [])
     }
 

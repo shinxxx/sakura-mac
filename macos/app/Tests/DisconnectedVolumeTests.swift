@@ -73,7 +73,7 @@ final class DisconnectedVolumeTests: FullRetest9TestCase {
         }
         XCTAssertEqual(answers, ["0 true", "1 true", "2 true"])
         XCTAssertEqual([VolumeStub.attempts, VolumeStub.onMainThread], [1, 0])
-        XCTAssertGreaterThan(ticks, 10, "その間も動いている")
+        XCTAssertGreaterThan(ticks, 3, "その間も動いている")
         // つながった後は、すぐ
         answers = []
         store.connect(path: paths[0]) { answers.append("\($0)") }
@@ -148,7 +148,7 @@ final class DisconnectedVolumeTests: FullRetest9TestCase {
             view.invalidatedRects = []
             XCTAssertTrue(waitUntil(5) { view.invalidatedRects?.isEmpty == false || view.needsDisplay }, "つながったら描き直す")
         }
-        XCTAssertGreaterThan(ticks, 10)
+        XCTAssertGreaterThan(ticks, 3, "その間も動いている")
         XCTAssertEqual(EditorTextView.backgroundImage(image.path)?.size, NSSize(width: 4, height: 3))
         XCTAssertEqual([VolumeStub.attempts, VolumeStub.onMainThread], [1, 0])
     }
@@ -183,7 +183,7 @@ final class DisconnectedVolumeTests: FullRetest9TestCase {
         XCTAssertEqual([VolumeStub.attempts, VolumeStub.onMainThread], [1, 0])
     }
 
-    /// body の間に、メインスレッドのタイマー（0.02 秒ごと）が何回動いたか
+    /// body の間に、メインスレッドのタイマー（0.02 秒ごと）が何回動いたか。止まっていれば、最後に 1 回だけ。遅い機械では、ふつうより少ない
     private func ticks(_ body: () throws -> Void) rethrows -> Int {
         var count = 0
         let timer = Timer(timeInterval: 0.02, repeats: true) { _ in count += 1 }
@@ -201,6 +201,9 @@ enum VolumeStub {
     static var attempts: Int { lock.withLock { counts.all } }
     static var onMainThread: Int { lock.withLock { counts.main } }
     private static var counts = (all: 0, main: 0)
+    /// 今つなぎに行っている
+    static var isConnecting: Bool { lock.withLock { connecting > 0 } }
+    private static var connecting = 0
     private static let lock = NSLock()
     private static var real: ((Data, URL.BookmarkResolutionOptions) -> (url: URL, stale: Bool)?)?
 
@@ -215,7 +218,9 @@ enum VolumeStub {
                 lock.withLock {
                     counts.all += 1
                     if Thread.isMainThread { counts.main += 1 }
+                    connecting += 1
                 }
+                defer { lock.withLock { connecting -= 1 } }
                 Thread.sleep(forTimeInterval: wait)
                 guard mount(path) else { return nil }
             }

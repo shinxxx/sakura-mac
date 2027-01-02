@@ -9,7 +9,7 @@ import XCTest
 /// 1.0.2（第 4 次卡死测试）：マクロの中では、保存のパネル・確認に答えてもらうまで待つ。その待ち方が、ほかの所で止まらないこと：
 /// - ファイルを開いた後・名前を付けて保存した後の自動実行マクロや起動の引数（-M）のマクロは、メインキュー（DispatchQueue.main）の処理の中で動くことがある。
 ///   待っている間、メインキューのほかの処理は動かないが、シートの答えは来る
-/// - 保存の途中の自動実行マクロ（保存前・タイプ変更後）の中で、同じ文書をまた保存する・閉じる：今の保存が終わるまで始まらないので、待つと終わらない
+/// - 保存前の自動実行マクロの中で、同じ文書をまた保存する・閉じる：保存のパネルは今の保存が終わるまで出ないので、待つと終わらない
 /// - スクリプトが始めた別のスクリプトの中では、外側の「マクロ実行中・・・」の窓口もしまわないと、シートに答えられない
 /// - 「すべて上書き保存」は、前のメッセージにまだ答えていない文書で止まらないで、ほかの文書を先に保存する
 ///
@@ -270,46 +270,127 @@ final class SaveMacroTests: FullRetest9TestCase {
         XCTAssertEqual(errors, [])
     }
 
-    /// 名前を付けて保存でタイプが変わったときの自動実行マクロ（nMacroOnTypeChanged）は、書いた後に動く。その中で保存・閉じるを頼んだら、
-    /// マクロの後の内容ももう一度書く（保存して閉じるときは、閉じる前に）。「いいえ」と答えて閉じたら、保存したファイルはそのまま
-    func testSavingInsideTheMacroAfterTheTypeChanged() throws {
+    /// 名前のある文書では、保存前の自動実行マクロの中の FileSave・FileSaveAs は、その場で書く（前と同じ）：後の命令が、保存したファイルを使える。
+    /// 名前を付けて保存のときの FileSave は、今のファイルに書く。パネルの出る FileSaveAsDialog は待たない：FileSaveAs で一度保存した後も
+    func testSavingToDiskInsideTheMacroBeforeSaving() throws {
         useTabs()
-        for (i, (code, answer, file)) in [("FileSave();", yes, "xm"), ("FileSaveAll();", yes, "xm"), ("FileClose();", yes, "xm"), ("FileClose();", no, "x")].enumerated() {
-            for closes in [false, true] {
-                let name = "\(code) \(answer) \(closes ? "保存して閉じる" : "保存")", url = workDir.appendingPathComponent("type\(i)-\(closes).cpp")
-                let (document, view) = try untitled(savingTo: url)
-                try setMacro("InsText('m');" + code, on: "nMacroOnTypeChanged")
-                (questions, closeAnswer) = (0, answer)
-                let answers = Answers([true])
-                CommandTable.perform(closes ? 30109 : 30103, from: view)
-                XCTAssertTrue(waitUntil(25) { contents(url) == file && document.windowControllers.isEmpty == closes }, "\(name) \(contents(url))")
+        let copy = "FileSaveAs('COPY', 4, 0);", third = workDir.appendingPathComponent("third.txt")
+        // マクロ（この前に InsText('m')。FILE は開いているファイル、COPY は写し）、開いているファイル・写し・新しい名前のファイルの中身、画面、閉じる確認の数、シートの数
+        struct Case { let code: String, file: String, copy: String?, named: String?, text: String, questions: Int, sheets: Int }
+        let cases = [
+            Case(code: "FileSave();InsFile('FILE');", file: "xmxm", copy: nil, named: nil, text: "xmxm", questions: 0, sheets: 0),
+            Case(code: "FileSaveAll();InsFile('FILE');", file: "xmxm", copy: nil, named: nil, text: "xmxm", questions: 0, sheets: 0),
+            Case(code: "FileSave();FileClose();", file: "xm", copy: nil, named: nil, text: "", questions: 0, sheets: 0),
+            Case(code: "FileSave();InsText('n');", file: "xm", copy: nil, named: "xmn", text: "xmn", questions: 0, sheets: 1),
+            Case(code: copy + "FileSaveAsDialog('\(third.path)');InsText('n');", file: "xmn", copy: "xm", named: nil, text: "xmn", questions: 0, sheets: 1),
+            Case(code: copy + "InsText('n');FileSave();InsText('o');", file: "xmno", copy: "xmn", named: nil, text: "xmno", questions: 0, sheets: 0),
+            Case(code: copy + "InsText('n');FileClose();", file: "xmn", copy: "xm", named: nil, text: "xmn", questions: 1, sheets: 0),
+        ]
+        for (i, c) in cases.enumerated() {
+            for untitled in (c.copy == nil ? [false] : [false, true]) {	// 無題の文書のパネルで選んだファイルも「開いているファイル」
+                let name = "\(c.code) \(untitled ? "無題" : "")", stem = "disk\(i)-\(untitled)"
+                let url = untitled ? workDir.appendingPathComponent("\(stem).txt") : try write("\(stem).txt", "")
+                let copied = workDir.appendingPathComponent("\(stem)-copy.txt"), renamed = workDir.appendingPathComponent("\(stem)-new.txt")
+                let (document, view) = untitled ? try self.untitled(savingTo: url) : try open(url)
+                if !untitled { type(view, "x") }
+                try setMacro("InsText('m');" + c.code.replacingOccurrences(of: "FILE", with: url.path).replacingOccurrences(of: "COPY", with: copied.path), on: "nMacroOnSave")
+                (questions, closeAnswer) = (0, yes)
+                let answers = Answers(untitled || c.named != nil ? [true] : [])
+                if c.named == nil {
+                    save(view)
+                } else {
+                    document.saveAsDefaults = (path: renamed.path, charset: Int(document.editor.encoding), eol: 0)
+                    document.saveAs(nil)
+                }
+                XCTAssertTrue(waitUntil(25) { contents(c.named == nil ? url : renamed) == c.named ?? c.file }, "\(name) \(contents(url)) \(contents(renamed))")
+                XCTAssertTrue(waitUntil(25) { answers.sheets.count == (untitled ? 1 : c.sheets) && document.windowForSheet?.attachedSheet == nil }, "\(name) \(answers.sheets.count)")
                 spin(0.5)
                 answers.stop()
-                XCTAssertEqual(contents(url), file, name)
-                XCTAssertEqual(answers.sheets.count, 1, name)
-                XCTAssertEqual(questions, code == "FileClose();" ? 1 : 0, name)
-                XCTAssertEqual(document.windowControllers.isEmpty, closes, name)
-                if !closes {
-                    XCTAssertEqual(text(view), answer == no ? "" : file, name)
-                    XCTAssertFalse(document.isDocumentEdited, name)
-                }
-                set(["nMacroOnTypeChanged": "-1"], section: "Macro")
+                XCTAssertEqual([url, copied, renamed, third].map(contents), [c.file, c.copy ?? "（ない）", c.named ?? "（ない）", "（ない）"], name)
+                XCTAssertEqual(text(view), c.text, name)
+                XCTAssertFalse(document.isDocumentEdited, name)
+                XCTAssertEqual(questions, c.questions, name)
+                XCTAssertEqual(answers.sheets.count, untitled ? 1 : c.sheets, name)
+                set(["nMacroOnSave": "-1"], section: "Macro")
                 for document in documents { close(document) }
             }
         }
-        // 保存を頼んだ後で、閉じて（「いいえ」）、別のファイルを読んだ：その中身を、保存したファイルに書かない
-        let other = try write("type-other.txt", "b\n"), url = workDir.appendingPathComponent("type-other.cpp"), (document, view) = try untitled(savingTo: url)
-        try setMacro("InsText('m');FileSave();FileClose();FileOpen('\(other.path)');InsText('z');", on: "nMacroOnTypeChanged")
-        (questions, closeAnswer) = (0, no)
-        let answers = Answers([true])
-        save(view)
-        XCTAssertTrue(waitUntil(25) { text(view) == "zb\n" }, text(view))
-        spin(0.5)
-        answers.stop()
-        XCTAssertEqual(questions, 1)
-        XCTAssertEqual([url, other].map(contents), ["x", "b\n"])
-        XCTAssertEqual(document.fileURL?.lastPathComponent, other.lastPathComponent)
-        XCTAssertTrue(document.isDocumentEdited)
+        XCTAssertEqual(errors, [])
+    }
+
+    /// 名前を付けて保存でタイプが変わったときの自動実行マクロ（nMacroOnTypeChanged）は、書き終わった後に動く：その中の保存・閉じる・保存のパネルは、
+    /// ふつうのマクロと同じに、その場で終わってから次の命令へ進む。マクロの後の変更は、保存していないまま残る
+    func testMacroAfterTheTypeChanged() throws {
+        useTabs()
+        let second = workDir.appendingPathComponent("second.cpp"), none = "（ない）"
+        let opens = "FileOpen('ANOTHER');InsText('z');", dialog = "FileSaveAsDialog('\(second.path)');InsText('n');"
+        /// マクロ（この前に InsText('m')。ANOTHER は別のファイル）、閉じる確認への答え、シートへの答え（初めは保存のパネル）、保存したファイルと second.cpp の中身、画面、閉じる確認の数
+        struct Case { let code: String, answer: Int, sheets: [Bool], file: String, second: String, text: String, questions: Int }
+        let cases = [
+            Case(code: "", answer: yes, sheets: [true], file: "x", second: none, text: "xm", questions: 0),
+            Case(code: "FileSave();", answer: yes, sheets: [true], file: "xm", second: none, text: "xm", questions: 0),
+            Case(code: "FileSave();InsText('n');", answer: yes, sheets: [true], file: "xm", second: none, text: "xmn", questions: 0),
+            Case(code: "FileSaveAll();InsText('n');", answer: yes, sheets: [true], file: "xm", second: none, text: "xmn", questions: 0),
+            Case(code: "FileClose();", answer: yes, sheets: [true], file: "xm", second: none, text: "", questions: 1),
+            Case(code: "FileClose();", answer: no, sheets: [true], file: "x", second: none, text: "", questions: 1),
+            Case(code: "FileClose();" + opens, answer: yes, sheets: [true], file: "xm", second: none, text: "zb\n", questions: 1),
+            Case(code: "FileClose();" + opens, answer: no, sheets: [true], file: "x", second: none, text: "zb\n", questions: 1),
+            Case(code: "FileSave();FileClose();" + opens, answer: no, sheets: [true], file: "xm", second: none, text: "zb\n", questions: 0),
+            Case(code: dialog, answer: yes, sheets: [true, true], file: "x", second: "xm", text: "xmn", questions: 0),
+            Case(code: dialog, answer: yes, sheets: [true, false], file: "x", second: none, text: "xmn", questions: 0),
+            Case(code: "FileClose();InsText('z');FileClose();", answer: yes, sheets: [true, false], file: "xm", second: none, text: "z", questions: 2),
+        ]
+        for (i, c) in cases.enumerated() {
+            let name = "\(i) \(c.code) \(c.answer) \(c.sheets)", url = workDir.appendingPathComponent("type\(i).cpp")
+            let another = try write("another\(i).txt", "b\n")	// 二度目に開くと、前のカーソルの位置に戻る
+            try? FileManager.default.removeItem(at: second)
+            let (document, view) = try untitled(savingTo: url)
+            try setMacro("InsText('m');" + c.code.replacingOccurrences(of: "ANOTHER", with: another.path), on: "nMacroOnTypeChanged")
+            (questions, closeAnswer) = (0, c.answer)
+            let answers = Answers(c.sheets)
+            save(view)
+            XCTAssertTrue(waitUntil(25) { contents(url) == c.file && text(view) == c.text && answers.sheets.count == c.sheets.count }, "\(name) \(contents(url)) \(text(view))")
+            XCTAssertTrue(waitUntil(5) { document.windowForSheet?.attachedSheet == nil }, name)
+            spin(0.5)
+            answers.stop()
+            XCTAssertEqual([url, second, another].map(contents), [c.file, c.second, "b\n"], name)
+            XCTAssertEqual(text(view), c.text, name)
+            XCTAssertEqual(document.isDocumentEdited, !c.text.isEmpty && c.text != c.file, name)
+            XCTAssertEqual(questions, c.questions, name)
+            XCTAssertEqual(answers.sheets.count, c.sheets.count, name)
+            // その後も、ふつうに保存できる（前の保存がまだ終わっていないと見て、飛ばさない）
+            set(["nMacroOnTypeChanged": "-1"], section: "Macro")
+            if let file = document.fileURL, document.isDocumentEdited {
+                save(view)
+                XCTAssertTrue(waitUntil { contents(file) == c.text }, "\(name) \(contents(file))")
+            }
+            for document in documents { close(document) }
+        }
+        XCTAssertEqual(errors, [])
+    }
+
+    /// 保存して閉じる：タイプ変更後のマクロが、また保存した・閉じた後でも、閉じる。保存した後でまた変えたら、閉じる前に聞く
+    func testSavingAndClosingWithTheMacroAfterTheTypeChanged() throws {
+        useTabs()
+        for (i, (code, answer, file, closes)) in [("FileSave();", yes, "xm", true), ("FileClose();", yes, "xm", true), ("FileClose();", no, "x", true),
+                                                  ("FileSave();InsText('n');", yes, "xm", false)].enumerated() {
+            let name = "\(code) \(answer)", url = workDir.appendingPathComponent("close\(i).cpp"), (document, view) = try untitled(savingTo: url)
+            try setMacro("InsText('m');" + code, on: "nMacroOnTypeChanged")
+            (questions, closeAnswer) = (0, answer)
+            let answers = Answers([true, false])	// 保存のパネル、閉じる確認（キャンセル）
+            CommandTable.perform(30109, from: view)
+            XCTAssertTrue(waitUntil(25) { contents(url) == file && (closes ? document.windowControllers.isEmpty : answers.sheets.count == 2) }, "\(name) \(contents(url))")
+            XCTAssertTrue(waitUntil(5) { closes || document.windowForSheet?.attachedSheet == nil }, name)
+            spin(0.5)
+            answers.stop()
+            XCTAssertEqual(contents(url), file, name)
+            XCTAssertEqual(answers.sheets.count, closes ? 1 : 2, name)
+            XCTAssertEqual(document.windowControllers.isEmpty, closes, name)
+            XCTAssertEqual(questions, code == "FileClose();" ? 1 : 0, name)
+            if !closes { XCTAssertEqual(text(view), "xmn", name) }
+            set(["nMacroOnTypeChanged": "-1"], section: "Macro")
+            for document in documents { close(document) }
+        }
         XCTAssertEqual(errors, [])
     }
 

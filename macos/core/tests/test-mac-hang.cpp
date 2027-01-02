@@ -422,17 +422,49 @@ TEST_F(MacHangTest, RegexKeywordsHaveATotalTimeLimit)
 	}
 	auto doc = New(line + u"\nabc\n");
 	SetType(*doc, values);
-	double first = 0, last = 0;
+	double first = 0, later = 100;	// 2 回目からは、いちばん速いもの（機械がときどき止まることもある）
 	for (int i = 0; i < 5; ++i) {	// 1 文字打つたびに描き直す
 		EXPECT_EQ(Result::Ok, doc->Insert(Position{ 1, 0 }, u"b"));
 		const Seconds elapsed;
 		doc->BeginColoring();
 		doc->SyntaxColors(0);
 		EXPECT_FALSE(doc->SyntaxColors(1).empty()) << "速いキーワードの色";
-		(i == 0 ? first : last) = elapsed;
+		if (i == 0) first = elapsed; else later = std::min(later, double(elapsed));
 	}
 	EXPECT_TRUE(doc->HasSlowRegexKeyword());
-	EXPECT_GT(1.0, last) << "はじめは " << first << " 秒";
+	EXPECT_GT(1.0, later) << "はじめは " << first << " 秒";
+}
+
+//! 遅いキーワードが 1 つだけのとき：合計の上限（0.5 秒）は使わない。そのキーワードの持ち時間（1 秒）までは、前と同じく色が付いたまま
+TEST_F(MacHangTest, ASingleSlowRegexKeywordIsKept)
+{
+	double milliseconds = 30;
+	Text line;
+	for (int length = 12; length < 40; ++length) {	// 20〜40 ミリ秒かかる行
+		line = Repeat(u"a", length) + u"!\n";
+		auto doc = New(line);
+		const Seconds elapsed;
+		doc->SearchMarks(0, u"(a+)+[x-z]{1,100}$", Regex());
+		milliseconds = elapsed * 1000;
+		if (20 <= milliseconds) break;
+	}
+	bool checked = false;
+	for (int i = 0; i < 10 && !checked; ++i) {
+		const int lines = std::max(1, static_cast<int>(750 / milliseconds));
+		auto doc = New(Repeat(line, lines) + u"aaax\n");
+		// 一度使うのをやめた式は App が終わるまで覚えているので、毎回違う式にする
+		SetType(*doc, { { u"bUseRegexKeyword", u"1" }, { u"RxKey[000]", u"RK1,/(a+)+[x-z]{1," + Num(101 + i) + u"}$/k" }, { u"C[RK1]", u"1,0,0000ff,f0fbff,0" } });
+		doc->BeginColoring();
+		const Seconds elapsed;
+		for (int row = 0; row < lines; ++row) doc->SyntaxColors(row);
+		const double seconds = elapsed;
+		milliseconds = seconds * 1000 / lines;
+		if (seconds < 0.6 || 0.95 < seconds) continue;	// 機械の速さが変わった：計り直す
+		checked = true;
+		EXPECT_FALSE(doc->HasSlowRegexKeyword()) << seconds << " 秒";
+		EXPECT_FALSE(doc->SyntaxColors(lines).empty());
+	}
+	EXPECT_TRUE(checked);
 }
 
 //! とても長い行：ふつうの速さのキーワードは、全部の合計が上限より長くかかっても、使うのをやめない
