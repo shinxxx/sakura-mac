@@ -78,6 +78,7 @@ GetStrWidth・GetStrLayoutLength・GetDefaultCharLength、GetLineAttribute、Cha
 
 **保存的面板答完再往下走（1.0.2，第 4 次卡死测试）**：没存过的文件 `FileSave()`、`FileSaveAsDialog()` 出面板时，和原版一样，面板关掉以后才做下一个命令。以前面板开着就往下走，`FileSave();FileClose();` 的确认选「はい」时要再出一个面板，macOS 不出第二个，宏就一直不结束。`FileSaveAll()` 也等全部存完（没存进去的提示也答完）再做下一个命令。
 「マクロ実行中・・・」的窗口（10 秒以后出来）开着时，保存的面板也能用鼠标点了（`saveAndWait` 里先把它收起来）。
+自動実行 的宏里也一样等。只有「ファイル保存前」「タイプ変更後」的宏在保存的途中运行时，里面再保存、关闭同一个文件（`FileSave()`、`FileClose()` 选「はい」）什么也不做：现在的保存没做完，下一个不会开始。宏结束以后用那时的内容保存一次，文件还开着（`isRunningSaveMacro`）。以前没存过的文件会再出一个面板，`FileClose()` 选「はい」时宏不结束；有名字的文件会先关掉，再存成空的。
 
 **函数：还没有的（失败）**：ChangeTabWidth（核心库还没有临时改 TAB 幅的接口）：以后。CreateMenu（宏里的弹出菜单）第 62 步已移植。
 IsIncludeClipboardFormat・GetClipboardByFormat・SetClipboardByFormat：不支持（Windows 剪贴板格式的名字）。

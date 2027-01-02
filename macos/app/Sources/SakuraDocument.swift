@@ -402,8 +402,8 @@ final class SakuraDocument: NSDocument {
         defer { isRunningSaveMacro = false }
         MacroCommands.runAuto(key, view: view, savePath: savePath)
     }
-    /// 1.0.2（卡死测试）：保存の途中の自動実行マクロの中か。NSDocument は、今の保存が終わるまで次の保存を始めない：その中でこの文書の保存を頼んで
-    /// 待つと、いつまでも終わらない。待たなくても、次の保存でマクロがまた保存を頼んで、いつまでも保存し続ける
+    /// 1.0.2（卡死测试）：保存の途中の自動実行マクロの中か。その中でこの文書をまた保存しようとしても、今の保存が終わるまで始まらないので、待つと終わらない
+    /// （前は、無題の文書でマクロが FileClose して「はい」と答えると、止まったままになった）
     private(set) var isRunningSaveMacro = false
 
     /// 第 46 步：上書き保存の前に、NSDocument の覚えている更新日時を今のファイルのものにする

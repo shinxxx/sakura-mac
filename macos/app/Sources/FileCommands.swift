@@ -247,18 +247,11 @@ extension SakuraDocument {
         return saved
     }
 
-    /// done になるまで、イベントを配りながら待つ（マクロの中で、保存のパネル・確認に答えてもらう）。
-    /// メインキューの処理の中から動いたマクロ（ファイルを開いた後・名前を付けて保存した後の自動実行マクロなど）では待たない：パネルの答えもメインキューに入り、
-    /// 今の処理が終わるまで順番が来ないので、いつまでも待つことになる
+    /// done になるまで、イベントを配りながら待つ（マクロの中で、保存のパネル・確認に答えてもらう）
     static func sendEvents(until done: () -> Bool) {
-        var queueMoves = false, idle = 0
-        DispatchQueue.main.async { queueMoves = true }
         while !done() {
             if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
                 NSApp.sendEvent(event)
-            } else if !queueMoves {	// 何も来ないのに、上の一行の順番も来ない
-                idle += 1
-                if idle == 5 { break }
             }
             // 1.0.2（卡死测试）：「マクロ実行中・・・」の窓口がモーダルで出ていると、保存のパネル・確認を押せない（macroSave と同じ）
             if EditorWindowController.allControllers.contains(where: { $0.window?.attachedSheet != nil }) { JSMacroRunner.suspendCancelPanel() }

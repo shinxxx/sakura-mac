@@ -130,7 +130,7 @@
 ## 自动测试
 
 - 核心库 `test-mac-hang.cpp`（停不下来的、正規表現キーワード 的合计、TAB 宽度 0）、`test-mac-replace-fast.cpp`（快的和慢的结果一样、时间）、`test-mac-step72.cpp`。
-- App `CloseQuestionTests`（开着别的小窗口时关、⌘Q 的询问）、`TabGroupTests`（最后关的先拿到前面、关掉的马上放手、macOS 的标签）、`HiddenTabsTests`（恢复途中关、网络盘）、`DisconnectedVolumeTests`（网络盘）、`SequentialOpenerTests`（全屏）、`HangFix4Tests`（一个一个保存、提示、折行、面板）、`SaveProtectionTests`、`FileSafetyTests`（读的途中被改）。
+- App `CloseQuestionTests`（开着别的小窗口时关、⌘Q 的询问）、`TabGroupTests`（最后关的先拿到前面、关掉的马上放手、macOS 的标签）、`HiddenTabsTests`（恢复途中关、网络盘）、`DisconnectedVolumeTests`（网络盘）、`SequentialOpenerTests`（全屏）、`HangFix4Tests`（一个一个保存、提示、折行、面板）、`SaveMacroTests`（宏里的保存面板，自動実行 的宏里再保存・关闭）、`SaveProtectionTests`、`FileSafetyTests`（读的途中被改）。
 - 界面测试 `HangFixUITests`（后面的 6 个：真的保存面板、⌘Q、宏、ウィンドウ一覧）。
 
 ## 知道但先不改的
