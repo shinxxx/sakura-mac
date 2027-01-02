@@ -3910,7 +3910,8 @@ final class EditorTextView: NSView, NSTextInputClient, NSMenuItemValidation, NSF
                                                    name: NSView.frameDidChangeNotification, object: clipView)
         }
         // 类型别设置是「右端で折り返す」时，按现在的宽度排版（分割で増えたペインは、左上のペインの折り返しのまま）
-        if settings.wrapMethod == .windowWidth && paneForWindowWrap === self {
+        // 1.0.2（卡死测试）：外れたとき（窓口を閉じた）は折り返し直さない：捨てる文書を全部並べ直して、大きいファイルを閉じると少し止まった
+        if superview != nil, settings.wrapMethod == .windowWidth, paneForWindowWrap === self {
             _ = document.setWrap(.windowWidth, columns: windowWrapColumns)
             contentDidChange()
         }

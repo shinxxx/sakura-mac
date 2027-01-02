@@ -1108,15 +1108,19 @@ void CLayoutMgr::LogicToLayout(
 				break;
 			}
 
+			// 1.0.2（卡死测试）：改行の幅を 1 文字分の間隔と決めていたので、全角の幅で数える LS・PS・NEL では、文字の間隔があると
+			// LayoutToLogic と食い違った（改行の後ろが改行の前に戻って、すべて置換が終わらなかった）。同じに数える
+			const CLayoutInt nEolWidth = pLayout->GetLayoutEol().GetLen() > 0
+				? GetLayoutXOfChar( pData, nDataLen, pLayout->GetLengthWithoutEOL() ) : CLayoutInt(0);
 			if( !pLayout->GetNextLayout() ){
 				//	当該位置に達していなくても，レイアウト末尾ならデータ末尾のレイアウト位置を返す．
-				nCaretPosX = pLayout->CalcLayoutWidth(*this) + CLayoutInt(pLayout->GetLayoutEol().GetLen()>0?1+m_nSpacing:0);
+				nCaretPosX = pLayout->CalcLayoutWidth(*this) + nEolWidth;
 				break;
 			}
 
 			if( ptLogic.y < pLayout->m_pNext->GetLogicLineNo() ){
 				//	次のLayoutが当該物理行を過ぎてしまう場合はデータ末尾のレイアウト位置を返す．
-				nCaretPosX = pLayout->CalcLayoutWidth(*this) + CLayoutInt(pLayout->GetLayoutEol().GetLen()>0?1+m_nSpacing:0);
+				nCaretPosX = pLayout->CalcLayoutWidth(*this) + nEolWidth;
 				break;
 			}
 		}

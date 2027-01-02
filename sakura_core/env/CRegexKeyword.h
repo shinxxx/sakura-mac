@@ -47,6 +47,8 @@ typedef struct RegexInfo_t {
 	int    nFlag;           //色指定のチェックが入っているか？ YES=RK_EMPTY, NO=RK_NOMATCH
 #if !defined(_WIN32)
 	sakura_regex_budget	sTime;	//1.0.2：このキーワードの検索に使ってよい時間
+	bool	bSlow;			//1.0.2：時間がかかりすぎて使うのをやめたことのある式（ほかの文書等で）。長くは待たない
+	int64_t	nSlowTime;		//1.0.2：全部のキーワードの合計（m_nTotalTime）に入れた時間
 #endif
 } REGEX_INFO;
 
@@ -84,8 +86,10 @@ public:
 	{
 		if( !m_bUseRegexKeyword ) return;
 		for( int i = 0; i < m_nRegexKeyCount; i++ ){
-			if( !m_sInfo[i].sTime.timed_out ) m_sInfo[i].sTime = sTime;
+			if( !m_sInfo[i].sTime.timed_out ) SetTime( m_sInfo[i], sTime );
 		}
+		m_nTotalTime = 0;
+		m_nTotalLimit = static_cast<int64_t>( sTime.limit_ns / 2 );
 	}
 #endif
 
@@ -106,6 +110,27 @@ private:
 	int				m_nRegexKeyCount;			//!< 現在のキーワード数
 	REGEX_INFO		m_sInfo[MAX_REGEX_KEYWORD];	//!< キーワード一覧(BREGEXPコンパイル対象)
 	WCHAR			m_szMsg[256];				//!< BREGEXP_Wからのメッセージを保持する
+#if !defined(_WIN32)
+	// 1.0.2（卡死测试）、Mac 版：時間がかかりすぎるキーワードを使うのをやめる
+	static constexpr uint64_t SHORT_LIMIT_NS = UINT64_C(50000000);	//!< 短いほうの持ち時間（50 ミリ秒）
+	int64_t			m_nTotalTime = 0;			//!< 画面を 1 回描く間に、使っているキーワードの遅い検索にかかった時間の合計（ナノ秒。nSlowTime の合計）
+	int64_t			m_nTotalLimit = INT64_C(500000000);	//!< その上限
+
+	//! 持ち時間を決める。時間がかかりすぎると分かっている式は短くする
+	static void SetTime( REGEX_INFO& info, const sakura_regex_budget& sTime ) noexcept
+	{
+		info.sTime = sTime;
+		info.nSlowTime = 0;
+		if( info.bSlow ) info.sTime.limit_ns = std::min( sTime.limit_ns, SHORT_LIMIT_NS );
+	}
+	void AddSlowTime( REGEX_INFO& info, int64_t nTime ) noexcept
+	{
+		m_nTotalTime += nTime - info.nSlowTime;
+		info.nSlowTime = nTime;
+	}
+	void GiveUp( int nIndex );
+	void LimitTotalTime();
+#endif
 };
 
 //@@@ 2001.11.17 add end MIK

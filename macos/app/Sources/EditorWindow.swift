@@ -282,9 +282,16 @@ final class EditorWindow: NSWindow {
 
     /// 今出す窓口を、入力先にしないで、この窓口のすぐ後ろに（SequentialOpener）
     static weak var showsBehind: NSWindow?
+    /// 今出す窓口を、選ばないで、この窓口のすぐ左の macOS のタブに（SequentialOpener。1.0.2（卡死测试））
+    static weak var showsAsTabOf: NSWindow?
 
     override func makeKeyAndOrderFront(_ sender: Any?) {
         if let front = Self.showsBehind { return order(.below, relativeTo: front.windowNumber) }
+        if let front = Self.showsAsTabOf {
+            prepareToShow()
+            front.addTabbedWindow(self, ordered: .below)
+            return ownedPanelsFollow()
+        }
         prepareToShow()
         super.makeKeyAndOrderFront(sender)
         ownedPanelsFollow()

@@ -56,7 +56,7 @@ enum MacroCommands {
     }
 
     /// 自動実行の再入を防ぐ（原版 RunAutoMacro の bRunning）
-    private static var runningAuto = false
+    private(set) static var isRunningAuto = false
     /// 保存前の自動実行マクロの GetSaveFilename（原版 m_cDocFile.SetSaveFilePath）
     static var saveFilePath: String?
 
@@ -161,15 +161,15 @@ enum MacroCommands {
 
     /// 自動実行マクロ（原版 CEditDoc::RunAutoMacro）。key は nMacroOnOpened・nMacroOnTypeChanged・nMacroOnSave
     static func runAuto(_ key: String, view: EditorTextView, savePath: String? = nil) {
-        guard !runningAuto, let index = autoMacro(key),
+        guard !isRunningAuto, let index = autoMacro(key),
               !NSEvent.modifierFlags.contains(.shift) else { return }	// Shift キーが押されていなければ実行
-        runningAuto = true
+        isRunningAuto = true
         saveFilePath = savePath
         KeyMacroRecorder.shared.suppressed += 1	// 自動実行マクロで発行したコマンドはキーマクロに保存しない
         execUserMacro(index, view: view)
         KeyMacroRecorder.shared.suppressed -= 1
         saveFilePath = nil
-        runningAuto = false
+        isRunningAuto = false
     }
 }
 

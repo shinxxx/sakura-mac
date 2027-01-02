@@ -516,6 +516,45 @@ final class FileSafetyTests: XCTestCase {
         XCTAssertEqual(text(document), "xD")
     }
 
+    /// 読んでいる間にほかのプログラムが書いた：次に調べたときに気づく（1.0.2。卡死测试）。前は読み終わった後の日時を覚えたので、
+    /// 古い内容のまま気づかず、そのまま保存すると、ほかのプログラムが書いた分が消えた。新しく開く・開き直す・同じ窓口に開く、のどれも
+    func testChangeWhileReadingIsNoticed() throws {
+        let saved = LongOperationProgress.onFinish
+        defer { LongOperationProgress.onFinish = saved }
+        var written = 0
+        /// body が url を読み終わったところで、ほかのプログラムが書く
+        func changing(_ url: URL, _ text: String, _ body: () throws -> Void) throws {
+            let before = written
+            LongOperationProgress.onFinish = { [unowned self] _ in
+                guard written == before else { return }
+                written += 1
+                do { try modifyExternally(url, text) } catch { XCTFail("\(error)") }
+            }
+            defer { LongOperationProgress.onFinish = saved }
+            try body()
+            XCTAssertEqual(written, before + 1)
+        }
+        let url = try write("memo.txt", "A"), other = try write("other.txt", "O")
+        var document: SakuraDocument!
+        try changing(url, "B") { document = try open(url) }
+        XCTAssertEqual(text(document), "A")
+        document.fileSafety.checkFileTimeStamp()
+        XCTAssertEqual(queries.map(\.path), [url.path], "新しく開いた")
+        try changing(url, "C") { document.reopen(encoding: document.editor.encoding, confirm: false) }
+        XCTAssertEqual(text(document), "B")
+        document.fileSafety.checkFileTimeStamp()
+        XCTAssertEqual(queries.map(\.path), [url.path, url.path], "開き直した")
+        try changing(other, "P") { document.replace(with: other) }
+        XCTAssertEqual(text(document), "O")
+        document.fileSafety.checkFileTimeStamp()
+        XCTAssertEqual(queries.map { ($0.path as NSString).lastPathComponent }, ["memo.txt", "memo.txt", "other.txt"], "同じ窓口に開いた")
+        // 読んでいる間に変わらなければ、聞かない
+        document.reopen(encoding: document.editor.encoding, confirm: false)
+        XCTAssertEqual(text(document), "P")
+        document.fileSafety.checkFileTimeStamp()
+        XCTAssertEqual(queries.count, 3)
+    }
+
     /// 窓口がアクティブでないとき、設定が off のとき、無題のときは調べない
     func testWatchConditions() throws {
         let url = try write("memo.txt", "A")

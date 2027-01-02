@@ -305,6 +305,7 @@ enum TabGroup {
     /// タブを押した：その窓口へ（まとめるときはそのグループの位置で見せる）
     static func activate(_ id: ObjectIdentifier) {
         guard let controller = controller(id), let window = controller.window else { return }
+        lastShown = window
         if isGrouping, let group = group(of: controller) {
             let frame = frame(ofGroup: group)
             if !cover(controller, in: group), !window.isFullScreen, let frame { window.setFrame(frame, display: false) }
@@ -409,9 +410,28 @@ enum TabGroup {
         if let group = model.group(of: ObjectIdentifier(front)), let frame = frame(ofGroup: group) { tab.window?.setFrame(frame, display: false) }
     }
 
+    /// いちばん後に、この App が自分で手前に出した編集の窓口（activate・bringToUser・開いたファイル）。macOS が出したものは入れない
+    static weak var lastShown: NSWindow?
+    /// 見えている窓口を閉じた時刻（まだなければ nil。DispatchTime の 0 は「今」の意味なので、印には使えない）
+    private static var closedAt: DispatchTime?
+
     /// 窓口が手前に来た：いちばん手前に。まとめるときは同じグループのほかを隠す（原版 ShowHideWindow）
     static func windowBecameKey(_ controller: EditorWindowController) {
         sync()
+        // 1.0.2（卡死测试）：フルスクリーンの窓口を閉じると、macOS が少し後で、自分で次の窓口をキーにする。その間に別のタブに「変更を保存しますか？」を
+        // 出していたら、それを隠さないで、もう一度見せる（ユーザーがタブを選んだ・ファイルを開いたときは lastShown が替わるので、ここへは来ない）
+        if isGrouping, let closedAt, .now() < closedAt + 3, let asking = lastShown, asking !== controller.window, SakuraDocument.isAskingToClose(asking),
+           let other = asking.windowController as? EditorWindowController, model.group(of: ObjectIdentifier(other)) == model.group(of: ObjectIdentifier(controller)) {
+            DispatchQueue.main.async {
+                guard lastShown === asking, SakuraDocument.isAskingToClose(asking) else {	// その間に答え終わった・ユーザーがほかのタブを選んだ
+                    if controller.window?.isKeyWindow == true { windowBecameKey(controller) }
+                    return
+                }
+                asking.bringToUser()
+                hide(controller)	// キーになるのは確認（シート）なので、windowBecameKey は来ない。残すと、キャンセルした後も後ろに見えたまま
+            }
+            return
+        }
         model.activate(ObjectIdentifier(controller))
         focusSheetShownAgain(controller)
         guard isGrouping, let window = controller.window, let group = model.group(of: ObjectIdentifier(controller)) else { return }
@@ -577,8 +597,12 @@ enum TabGroup {
                 }
                 window.orderFront(nil)
             }
-            if controller.window?.isFullScreen == true { activateAfterSpaceChange(next) }
-            DispatchQueue.main.async { activate(next) }
+            // 1.0.2（卡死测试）：⌘Q・「編集の全終了」では、AppKit が同じ処理の中で続けて次の文書を閉じにいき、変更があれば「変更を保存しますか？」を出す。
+            // 下の activate はその後になるので、次のタブを手前に出すと、確認が窓口ごと隠れて、何も起きない（終了できない）ように見えた
+            let time = DispatchTime.now()
+            closedAt = time
+            if controller.window?.isFullScreen == true { activateAfterSpaceChange(next, unlessAskingSince: time) }
+            DispatchQueue.main.async { if !SakuraDocument.isAskingToClose(since: time) { activate(next) } }
         }
         HiddenTabs.changed()
         refreshAllSoon()
@@ -587,7 +611,7 @@ enum TabGroup {
     /// フルスクリーンの窓口を閉じると、macOS は自分でほかの操作スペースへ移る。次のタブが別のフルスクリーンにいると
     /// （フルスクリーンの中で ⌘N・⌘N・⌘W とすると、macOS がタブごとに別の操作スペースを作る）、移る途中で手前に出しても効かず、
     /// デスクトップだけが見えたままになる。移り終わってから、見えていなければもう一度手前に出す
-    private static func activateAfterSpaceChange(_ id: ObjectIdentifier) {
+    private static func activateAfterSpaceChange(_ id: ObjectIdentifier, unlessAskingSince time: DispatchTime) {
         let center = NSWorkspace.shared.notificationCenter
         var observer: NSObjectProtocol?
         let stop = {
@@ -596,7 +620,7 @@ enum TabGroup {
         }
         observer = center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in
             stop()
-            guard NSApp.isActive, let controller = controller(id), let window = controller.window else { return }
+            guard NSApp.isActive, !SakuraDocument.isAskingToClose(since: time), let controller = controller(id), let window = controller.window else { return }
             if !window.isOnActiveSpace { activate(id) } else if let group = group(of: controller) { _ = cover(controller, in: group) }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: stop)	// 移らなかった
@@ -845,22 +869,35 @@ enum TabGroup {
 
     /// 窓口をまとめて閉じる。checkConfirm：2 つ以上閉じるときは「すべて閉じる」の確認（共通設定『全般』bCloseAllConfirm）。
     /// exiting：グループの最後のタブを閉じても(無題)を残さない（原版 PM_CLOSE_EXIT）。
-    /// unopened：開いている途中のファイルも、このタブから見て range のほうなら（SequentialOpener.willClose）
+    /// unopened：まだ開いていない・戻していないファイルも、このタブから見て range のほうなら（SequentialOpener・HiddenTabs の willClose）
     static func requestClose(_ ids: [ObjectIdentifier], checkConfirm: Bool, exiting: Bool = false,
                              unopened: (range: TabGroupModel.CloseRange?, tab: EditorWindowController)? = nil, completion: ((Bool) -> Void)? = nil) {
         let targets = controllers(ids)
         if checkConfirm, targets.count > 1, Ini.common.bool("bCloseAllConfirm") {
             guard EditorTextView.confirmCloseAll(EditorCore.resourceString(34656)) else { completion?(false); return }	// STR_ERR_CSHAREDATA19
         }
-        let ended = unopened.map { SequentialOpener.willClose($0.range, from: $0.tab) }
-        guard !targets.isEmpty else { ended?(true); completion?(true); return }
+        let ended = unopened.map { [SequentialOpener.willClose($0.range, from: $0.tab), HiddenTabs.willClose($0.range, from: $0.tab)] } ?? []
+        guard !targets.isEmpty else { ended.forEach { $0(true) }; completion?(true); return }
         for controller in targets { controller.closingByCommand = !exiting }
+        showLastToClose(targets)
+        let isClosing = targets.map { controller in { [weak controller] in controller } }	// 1.0.2（卡死测试）：閉じた窓口を最後まで持っていない（SequentialCloser.next）
         closeControllers(targets) { done in
-            for controller in targets { controller.closingByCommand = false }	// 途中でやめたとき
-            ended?(done)
+            for controller in isClosing { controller()?.closingByCommand = false }	// 途中でやめたとき
+            ended.forEach { $0(done) }
             refreshAll()
             completion?(done)
         }
+    }
+
+    /// 1.0.2（卡死测试）：いくつものタブを閉じる前に、最後に閉じるものを先に手前へ（targets は閉じる順。原版 RequestCloseEditor の「アクティブ化制御ウィンドウ」）。
+    /// 見ているタブから閉じると、一つ閉じるたびに、次のタブの窓口を作って、描いて、すぐにまた閉じていた（300 個で 16 秒・2.2 GB）
+    static func showLastToClose(_ targets: [EditorWindowController]) {
+        guard isGrouping, targets.count > 2, targets.contains(where: { $0.window?.isVisible == true }),
+              let last = targets.last(where: { $0.window?.isMiniaturized != true }) else { return }	// Dock にしまってあるものは出さない
+        // 閉じないタブが見えていれば、そのまま：手前に出すと、それが隠れる（フルスクリーンのタブの上に重ねて見ているとき・別のグループのタブも一緒に閉じるとき）
+        let group = group(of: last).map { controllers(model.recent(inGroup: $0)) } ?? []
+        guard !group.contains(where: { tab in tab.window?.isVisible == true && tab.window?.isFullScreen != true && !targets.contains { $0 === tab } }) else { return }
+        activate(ObjectIdentifier(last))
     }
 }
 
@@ -897,6 +934,7 @@ enum HiddenTabs {
         guard let paths = coder.decodeObject(of: [NSArray.self, NSString.self], forKey: filesKey) as? [String], !paths.isEmpty,
               let controller = NSDocumentController.shared as? SakuraDocumentController else { return }
         onLeft = Set(paths.prefix(max(0, coder.decodeInteger(forKey: beforeKey))))
+        besides = nil
         let frontPath = coder.decodeObject(of: NSString.self, forKey: frontKey) as String?
         waiting = paths
         changed()
@@ -907,6 +945,7 @@ enum HiddenTabs {
             let front = all.first { frontPath != nil && path($0) == frontPath }
                 ?? NSApp.orderedWindows.lazy.compactMap { $0.windowController as? EditorWindowController }.first { $0.window?.isVisible == true } ?? all.first
             if let front { TabGroup.rememberFrame(of: front) }	// 後ろにいて windowBecameKey が来ていないと、次に選んだタブの所へ動く
+            besides = front.map(ObjectIdentifier.init)
             controller.reopenHiddenTabs { path, document in
                 TabGroup.makeHiddenTab(document, besides: front, leftOf: onLeft.contains(path) ? front : nil)
             } completion: {
@@ -932,10 +971,46 @@ enum HiddenTabs {
         restored = []
     }
 
+    // MARK: 戻している途中で、窓口をまとめて閉じる（1.0.2（卡死测试））
+
+    /// 見ていたタブ：ほかはこのすぐ左か、最後に足す（戻し始める前は nil）
+    private static var besides: ObjectIdentifier?
+    /// まとめて閉じている間は休む：いくつ閉じているか
+    private static var pauses = 0
+
+    /// 窓口をまとめて閉じる（引数と返すものは SequentialOpener.willClose と同じ）：まだ戻していないファイルも、先に戻っていたら閉じるものは、もう戻さない。
+    /// 前は、全部閉じた後に、残りのタブが次々に現れた。閉じている間は休んで、途中でやめたら続きを戻す
+    static func willClose(_ range: TabGroupModel.CloseRange?, from tab: EditorWindowController?) -> (_ closed: Bool) -> Void {
+        let files = notRestored(range, from: tab)
+        guard !files.isEmpty else { return { _ in } }
+        pauses += 1
+        return { closed in
+            pauses -= 1
+            guard closed else { return }
+            waiting.removeAll(where: files.contains)
+            changed()
+        }
+    }
+    private static func notRestored(_ range: TabGroupModel.CloseRange?, from tab: EditorWindowController?) -> [String] {
+        guard let tab, let group = TabGroup.group(of: tab) else { return waiting }
+        // 見ていたタブをもう閉じていたら、最近使ったグループの最後に足す
+        guard group == besides.flatMap(TabGroup.model.group) ?? TabGroup.model.groupsByRecent.first else { return [] }
+        guard range == .left || range == .right else { return waiting }
+        let order = TabGroup.model.tabs(inGroup: group), here = order.firstIndex(of: ObjectIdentifier(tab)) ?? 0
+        let place = besides.map { order.firstIndex(of: $0) ?? order.count } ?? here
+        return waiting.filter { (onLeft.contains($0) && place <= here) == (range == .left) }
+    }
+
+    /// まとめて閉じている途中なら、終わってから body
+    static func whenNotClosing(_ body: @escaping () -> Void) {
+        guard pauses > 0 else { return body() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { whenNotClosing(body) }
+    }
+
     /// 起動が終わって、開いている途中のファイルもなくなったら。AppKit が窓口を戻すのは restore の後で、大きいファイルを読んでいる間にもここへ来る
     static func whenNothingIsOpening(_ body: @escaping () -> Void) {
         DispatchQueue.main.async {
-            if !LaunchOptions.isLaunching, LastWindowCheck.openingCount == 0 { return body() }
+            if !LaunchOptions.isLaunching, LastWindowCheck.openingCount == 0, pauses == 0 { return body() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { whenNothingIsOpening(body) }
         }
     }
@@ -965,19 +1040,39 @@ final class SequentialCloser: NSObject {
         completion(done)
     }
 
+    /// 閉じた数
+    private var closed = 0
+
     private func next() {
         guard !queue.isEmpty else { finish(true); return }
-        let controller = queue.removeFirst()
-        guard let document = controller.document as? NSDocument else { controller.close(); next(); return }
-        if document.isDocumentEdited { controller.window?.bringToUser() }
-        document.canClose(withDelegate: self, shouldClose: #selector(document(_:shouldClose:contextInfo:)), contextInfo: nil)
+        // 1.0.2（卡死测试）：閉じた窓口はその場で手放す。最後にまとめて手放すと、その間画面が止まる（1,000 個で 13 秒）
+        autoreleasepool {
+            let controller = queue.removeFirst()
+            guard let document = controller.document as? NSDocument else { controller.close(); next(); return }
+            if document.isDocumentEdited { controller.window?.bringToUser() }
+            document.canClose(withDelegate: self, shouldClose: #selector(document(_:shouldClose:contextInfo:)), contextInfo: nil)
+        }
     }
 
     @objc private func document(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
         guard shouldClose else { finish(false); return }
         // 同じ確認の答えを先に待っていた所（⌘W など）が、もう閉じている（1.0.2。SakuraDocument.canClose）
-        if !document.windowControllers.isEmpty { document.close() }
-        DispatchQueue.main.async { self.next() }
+        if !document.windowControllers.isEmpty {
+            if let window = document.windowControllers.first?.window { selectLastMacTab(insteadOf: window) }
+            document.close()
+        }
+        closed += 1
+        // 16 個ごとに画面を描いて、届いた入力を処理する
+        if closed % 16 == 0 { afterDrawing { self.next() } } else { DispatchQueue.main.async { self.next() } }
+    }
+
+    /// 1.0.2（卡死测试）：macOS のタブ（フルスクリーンなど）を全部閉じるときも、最後に閉じるタブを先に選んでおく（TabGroup.showLastToClose と同じ）。選んでいるタブを
+    /// 閉じるたびに、macOS が隣のタブへ切り替えて並べ直していた（フルスクリーンで 100 個 16 秒）。残るタブがあるときは macOS に任せる：どれを手前に残すかは macOS が決める
+    private func selectLastMacTab(insteadOf window: NSWindow) {
+        guard !TabGroup.isGrouping, let all = window.tabbedWindows, all.count > 2, let tabs = window.tabGroup, tabs.selectedWindow === window else { return }
+        let rest = queue.compactMap(\.window), ids = Set(rest.map(ObjectIdentifier.init))
+        guard all.allSatisfy({ $0 === window || ids.contains(ObjectIdentifier($0)) }), let last = rest.last(where: all.contains) else { return }
+        tabs.selectedWindow = last
     }
 }
 

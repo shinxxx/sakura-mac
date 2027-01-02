@@ -25,6 +25,20 @@
 #include "view/colors/EColorIndexType.h"
 #include "mem/CNativeW.h"
 
+#if !defined(_WIN32)
+#include <unordered_set>
+
+/*!
+	1.0.2（卡死测试）、Mac 版：時間がかかりすぎて使うのをやめた正規表現キーワードの式。同じ種類の文書を開くたび・設定を変えるたびに
+	また長く待たないように、App が終わるまで覚えておく（画面を描くスレッドだけが使う）
+*/
+static std::unordered_set<sakura::wstring>& SlowKeywords()
+{
+	static std::unordered_set<sakura::wstring> keywords;
+	return keywords;
+}
+#endif
+
 #if 0
 #define	MYDBGMSG(s) \
 {\
@@ -234,7 +248,8 @@ BOOL CRegexKeyword::RegexKeyCompile( void )
 	{
 		rp = &m_pTypes->m_RegexKeywordArr[i];
 #if !defined(_WIN32)
-		m_sInfo[i].sTime = RegexPaintBudget();
+		m_sInfo[i].bSlow = SlowKeywords().contains( pKeyword );
+		SetTime( m_sInfo[i], RegexPaintBudget() );
 #endif
 
 		if( RegexKeyCheckSyntax( pKeyword ) != FALSE )
@@ -294,9 +309,52 @@ BOOL CRegexKeyword::RegexKeyCompile( void )
 	}
 
 	m_nCompiledMagicNumber = m_pTypes->m_nRegexKeyMagicNumber;	//Compiled.
+#if !defined(_WIN32)
+	m_nTotalTime = 0;
+#endif
 
 	return TRUE;
 }
+
+#if !defined(_WIN32)
+//! このキーワードは時間がかかりすぎるので、もう使わない（設定を変えて、コンパイルし直すまで）
+void CRegexKeyword::GiveUp( int nIndex )
+{
+	auto &info = m_sInfo[nIndex];
+	info.sTime.timed_out = 1;
+	info.nFlag = RK_NOMATCH;
+	info.nMatch = RK_NOMATCH;
+	AddSlowTime( info, 0 );
+
+	// 遅いキーワードがいくつもあると、その数だけ持ち時間いっぱい待つことになる。1 つやめるたびに、この画面を描き終わるまで、残りの持ち時間を半分にする
+	for( int i = 0; i < m_nRegexKeyCount; i++ ){
+		auto &limit_ns = m_sInfo[i].sTime.limit_ns;
+		if( SHORT_LIMIT_NS < limit_ns ) limit_ns = std::max( limit_ns / 2, SHORT_LIMIT_NS );
+	}
+
+	const WCHAR* pKeyword = &m_pTypes->m_RegexKeywordList[0];
+	for( int i = 0; i < nIndex; i++ ) pKeyword += wcslen( pKeyword ) + 1;
+	SlowKeywords().insert( pKeyword );
+}
+
+/*!
+	画面を 1 回描く間の、全部のキーワードの時間の合計が上限を超えていたら、いちばん時間のかかったものから順に使うのをやめる。
+	（1 つずつは上限までいかなくても、いくつもあると、1 文字打つたびに何秒も止まった）
+	遅いものが 1 つだけなら、合計は見ない：そのキーワードの持ち時間（sTime）だけで決まる
+*/
+void CRegexKeyword::LimitTotalTime()
+{
+	while( m_nTotalLimit < m_nTotalTime ){
+		int nWorst = -1;
+		for( int i = 0; i < m_nRegexKeyCount; i++ ){
+			if( m_sInfo[i].sTime.timed_out ) continue;
+			if( nWorst < 0 || m_sInfo[nWorst].nSlowTime < m_sInfo[i].nSlowTime ) nWorst = i;
+		}
+		if( nWorst < 0 || m_sInfo[nWorst].nSlowTime == m_nTotalTime ) break;
+		GiveUp( nWorst );
+	}
+}
+#endif
 
 //!	行検索開始処理
 /*!	@brief 行検索開始
@@ -379,6 +437,13 @@ BOOL CRegexKeyword::RegexIsKeyword(
 			/* 以前の結果はもう古いので再検索する */
 			if( info.nOffset < nPos )
 			{
+#if !defined(_WIN32)
+				if( info.sTime.timed_out )	/* この行の途中で使うのをやめた（下の LimitTotalTime） */
+				{
+					info.nMatch = RK_NOMATCH;
+					continue;
+				}
+#endif
 				const auto begp = cStr.GetPtr();			//!< 行頭位置
 				const auto endp = begp + cStr.GetLength();	//!< 行末位置
 				const auto startp = begp + nPos;			//!< 検索開始位置
@@ -392,10 +457,13 @@ BOOL CRegexKeyword::RegexIsKeyword(
 					: BMatch(nullptr,         startp, endp, &pBregexp, m_szMsg);
 #if !defined(_WIN32)
 				if( info.sTime.timed_out ){
-					info.nFlag = RK_NOMATCH;	// 設定を変える（コンパイルし直す）まで使わない
-				}else if( 0 < matched ){
-					sakura_regex_add_scanned( -std::clamp<ptrdiff_t>( endp - pBregexp->endp[0], 0, endp - startp ) );	// 一致の後ろはまだ調べていない
+					GiveUp( i );
+				}else{
+					if( 0 < matched ) sakura_regex_add_scanned( -std::clamp<ptrdiff_t>( endp - pBregexp->endp[0], 0, endp - startp ) );	// 一致の後ろはまだ調べていない
+					// 合計に入れるのも、遅いものだけ：とても長い行では、ふつうの式がいくつもあるだけで、上限より時間がかかる
+					AddSlowTime( info, sakura_regex_is_slow( &info.sTime ) ? static_cast<int64_t>( info.sTime.spent_ns ) : 0 );
 				}
+				LimitTotalTime();
 #endif
 				if( 0 < matched
 					&& pBregexp->endp[0] - pBregexp->startp[0] > 0 )

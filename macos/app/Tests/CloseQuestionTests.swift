@@ -14,6 +14,11 @@ import XCTest
 /// - 先に閉じられた文書を「すべて閉じる」がもう一度閉じない
 /// - ビューモードで変更した文書も「すべて閉じる」で閉じる
 ///
+/// 第 4 次卡死测试：
+/// - ほかのシート（「指定行へジャンプ」・保存のパネルなど）が出ている文書は、そのシートが終わってから聞く。前は確認がどこにも出ないまま、
+///   その文書はもう閉じられず、App も終わらなかった
+/// - 閉じたタブの次のタブを、続けて出した確認の上に出さない
+///
 /// ⌘Q・保存のパネル・確認の Esc は界面测试（HangFixUITests）で確かめる
 final class CloseQuestionTests: XCTestCase {
     private var folder: URL!
@@ -69,19 +74,20 @@ final class CloseQuestionTests: XCTestCase {
 
     /// A.txt・B.txt…（中身は名前と同じ 1 文字）を開いて、A を手前にする
     private func openTabs(_ names: String) throws -> [EditorWindowController] {
-        let controllers = try names.map { name -> EditorWindowController in
-            let url = folder.appendingPathComponent("\(name).txt")
-            try Data("\(name)\n".utf8).write(to: url)
-            let document = try SakuraDocument(contentsOf: url, ofType: "public.plain-text")
-            NSDocumentController.shared.addDocument(document)
-            document.makeWindowControllers()
-            documents.append(document)
-            document.showWindows()
-            return try XCTUnwrap(document.editorWindowController)
-        }
+        let controllers = try names.map(open)
         TabGroup.resetGroups()
         show(controllers[0])
         return controllers
+    }
+    private func open(_ name: Character) throws -> EditorWindowController {
+        let url = folder.appendingPathComponent("\(name).txt")
+        try Data("\(name)\n".utf8).write(to: url)
+        let document = try SakuraDocument(contentsOf: url, ofType: "public.plain-text")
+        NSDocumentController.shared.addDocument(document)
+        document.makeWindowControllers()
+        documents.append(document)
+        document.showWindows()
+        return try XCTUnwrap(document.editorWindowController)
     }
 
     private func show(_ controller: EditorWindowController) {
@@ -235,6 +241,190 @@ final class CloseQuestionTests: XCTestCase {
         show(tabs[2])
         SakuraDocument.showWaitingCloseQuestion()
         XCTAssertEqual(visible(tabs), [2])
+    }
+
+    // MARK: - ほかのシートが出ている文書（1.0.2。第 4 次卡死测试）
+
+    /// 「指定行へジャンプ」・文字コードの指定などの代わり
+    private func beginSheet(on controller: EditorWindowController) throws -> NSWindow {
+        let window = try XCTUnwrap(controller.window)
+        let sheet = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 240, height: 80), styleMask: .titled, backing: .buffered, defer: false)
+        window.beginSheet(sheet)
+        XCTAssertTrue(spin { window.attachedSheet === sheet })
+        return sheet
+    }
+
+    /// ビューモードの文書（確認を差し替えられる）。返すのは、出た確認の数と、答える方法
+    private final class Questions {
+        var answers: [(NSApplication.ModalResponse) -> Void] = []
+        var count: Int { answers.count }
+    }
+    private func watchQuestions(of document: SakuraDocument) -> Questions {
+        document.editor.viewMode = true
+        let questions = Questions()
+        SakuraDocument.viewModeCloseQuestion = { asked, _, answer in
+            if asked === document { questions.answers.append(answer) } else { XCTFail("ほかの文書に聞いた") }
+        }
+        return questions
+    }
+
+    /// シートの出ている文書を、ほかの所から閉じる：そのシートを見せて、終わってから、一度だけ聞く。待っている間にほかのタブへ移っても同じ
+    func testQuestionComesAfterAnotherSheet() throws {
+        let tabs = try openTabs("AB")
+        let document = try type("x", in: tabs[0]), questions = watchQuestions(of: document)
+        let sheet = try beginSheet(on: tabs[0])
+        show(tabs[1])
+        XCTAssertEqual(visible(tabs), [1])
+        let first = Requester(), second = Requester()
+        first.ask(document)
+        XCTAssertEqual(front(tabs), 0, "シートの出ているタブを見せる")
+        second.ask(document)
+        spin(0.4) { questions.count > 0 }
+        XCTAssertEqual(questions.count, 0, "シートが終わるまで聞かない")
+        show(tabs[1])
+        XCTAssertEqual(visible(tabs), [1])
+        spin(0.4) { questions.count > 0 }
+        XCTAssertEqual(questions.count, 0, "隠れても、シートは終わっていない")
+        show(tabs[0])
+        spin(0.4) { questions.count > 0 }
+        XCTAssertEqual(questions.count, 0)
+        XCTAssertTrue(tabs[0].window?.attachedSheet === sheet)
+        tabs[0].window?.endSheet(sheet)
+        XCTAssertTrue(spin { questions.count > 0 }, "終わったら聞く")
+        spin(0.3) { questions.count > 1 }
+        XCTAssertEqual(questions.count, 1, "一度だけ")
+        XCTAssertEqual(first.answers + second.answers, [])
+        questions.answers[0](.alertSecondButtonReturn)	// いいえ：保存しないで閉じる
+        XCTAssertEqual(first.answers, [true])
+        XCTAssertEqual(second.answers, [true])
+    }
+
+    /// 隠れている間にシートが終わった（ほかの所から閉じた）ときも、聞く
+    func testQuestionComesWhenTheSheetEndsInAHiddenTab() throws {
+        let tabs = try openTabs("AB")
+        let document = try type("x", in: tabs[0]), questions = watchQuestions(of: document)
+        let sheet = try beginSheet(on: tabs[0]), requester = Requester()
+        requester.ask(document)
+        show(tabs[1])
+        XCTAssertEqual(visible(tabs), [1])
+        tabs[0].window?.endSheet(sheet)
+        XCTAssertTrue(spin { questions.count > 0 })
+        XCTAssertEqual(front(tabs), 0, "確認のタブを見せる")
+        questions.answers[0](.alertThirdButtonReturn)	// キャンセル
+        XCTAssertEqual(requester.answers, [false])
+    }
+
+    /// シートの出ている文書でも、変更がなければすぐに閉じる。待っている間に文書が閉じたら、「閉じてよい」と答える
+    func testClosingWithASheetWithoutQuestion() throws {
+        let tabs = try openTabs("AB")
+        let plain = Requester(), waiting = Requester()
+        let sheets = try tabs.map(beginSheet)
+        plain.ask(documents[0])
+        XCTAssertTrue(spin { plain.answers == [true] })
+        let document = try type("x", in: tabs[1]), window = try XCTUnwrap(tabs[1].window)
+        waiting.ask(document)
+        spin(0.3) { !waiting.answers.isEmpty }
+        XCTAssertEqual(waiting.answers, [])
+        document.close()
+        XCTAssertTrue(spin { waiting.answers == [true] })
+        window.endSheet(sheets[1])
+    }
+
+    /// 保存のパネルも、ほかのシートが終わってから出す。一つの文書に一つだけ：二つ目は、やめたと答える（前は、パネルが出ないまま答えも返らなかった）。
+    /// パネルを待っている文書を閉じるときは、パネルが終わるまで聞かない。文書が閉じたら、やめたと答える
+    func testSavePanelWaitsForAnotherSheet() throws {
+        let tabs = try openTabs("AB")
+        let document = try type("x", in: tabs[0]), questions = watchQuestions(of: document), window = try XCTUnwrap(tabs[0].window)
+        let sheet = try beginSheet(on: tabs[0])
+        show(tabs[1])
+        var answers: [[Bool]] = [[], []]
+        let callbacks = [0, 1].map { i in SaveCallback { answers[i].append($0) } }
+        for callback in callbacks {
+            document.runModalSavePanel(for: .saveAsOperation, delegate: callback, didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
+        }
+        XCTAssertEqual(front(tabs), 0, "シートの出ているタブを見せる")
+        let closing = Requester()
+        closing.ask(document)
+        spin(0.4) { answers[0] != [] || questions.count > 0 }
+        XCTAssertEqual(answers, [[], [false]])
+        XCTAssertEqual(questions.count, 0)
+        XCTAssertEqual(closing.answers, [])
+        XCTAssertTrue(window.attachedSheet === sheet, "パネルは出ていない")
+        document.close()
+        XCTAssertTrue(spin { answers[0] != [] }, "閉じたら答える")
+        XCTAssertTrue(spin { closing.answers != [] })
+        spin(0.3) { answers[0].count > 1 || closing.answers.count > 1 }
+        XCTAssertEqual(answers, [[false], [false]], "答えるのは一度だけ")
+        XCTAssertEqual(closing.answers, [true])
+        window.endSheet(sheet)
+    }
+
+    // MARK: - 続けて閉じるとき（1.0.2。第 4 次卡死测试）
+
+    /// ⌘Q・「編集の全終了」：見ていたタブを閉じて、同じ処理の中で続けて、次の文書に聞く。閉じたタブの次のタブを、その確認の上に出さない
+    /// （前は確認が窓口ごと隠れて、何も起きないように見えた）
+    func testNextTabIsNotShownOverTheQuestion() throws {
+        let tabs = try openTabs("ABC")
+        for i in [1, 2, 0] { show(tabs[i]) }	// A を閉じると、次は C
+        let document = try type("x", in: tabs[1]), questions = watchQuestions(of: document), requester = Requester()
+        let (b, c) = (try XCTUnwrap(tabs[1].window), try XCTUnwrap(tabs[2].window)), time = DispatchTime.now()
+        XCTAssertFalse(SakuraDocument.isAskingToClose(since: time))
+        documents[0].close()
+        requester.ask(document)
+        XCTAssertEqual(questions.count, 1)
+        XCTAssertTrue(SakuraDocument.isAskingToClose(since: time))
+        XCTAssertFalse(SakuraDocument.isAskingToClose(since: .now()), "それより後には聞いていない")
+        XCTAssertTrue(SakuraDocument.isAskingToClose(b))
+        XCTAssertFalse(SakuraDocument.isAskingToClose(c))
+        spin(0.3) { front(tabs) != 1 }
+        XCTAssertEqual(front(tabs), 1)
+        // フルスクリーンの窓口を閉じると、macOS が少し後で、自分で次の窓口をキーにする：確認をもう一度見せて、その窓口は隠す
+        c.orderFront(nil)
+        TabGroup.windowBecameKey(tabs[2])
+        XCTAssertTrue(spin { front(tabs) == 1 && !c.isVisible })
+        // ユーザーが選んだときは、そのタブへ
+        show(tabs[2])
+        spin(0.3) { front(tabs) != 2 }
+        XCTAssertEqual(visible(tabs), [2])
+        questions.answers[0](.alertThirdButtonReturn)
+        XCTAssertEqual(requester.answers, [false])
+        XCTAssertFalse(SakuraDocument.isAskingToClose(since: time))
+    }
+
+    /// 確認が出ている間に、ユーザーが開いたファイル（もう開いているものも）は手前に出る。まだ何も閉じていないときも、ほかのタブを閉じたすぐ後も。
+    /// 確認はそのタブと一緒に隠れて、タブへ戻ると答えられる
+    func testOpenedFileIsShownOverTheQuestion() throws {
+        let tabs = try openTabs("ABC")
+        let document = try type("x", in: tabs[1]), questions = watchQuestions(of: document), requester = Requester()
+        let names: [Character?] = ["D", "E", nil]	// 最後は、もう開いている C
+        for (i, name) in names.enumerated() {
+            if i == 1 {
+                show(tabs[0])
+                documents[0].close()
+            }
+            show(tabs[1])
+            requester.ask(document)
+            XCTAssertEqual(questions.count, i + 1)
+            let opened = try name.map(open) ?? tabs[2]
+            if name == nil { documents[2].showWindows() }
+            TabGroup.windowBecameKey(opened)
+            spin(0.3) { opened.window?.isVisible != true }
+            XCTAssertEqual(opened.window?.isVisible, true, "\(i)")
+            XCTAssertEqual(tabs[1].window?.isVisible, false, "\(i)")
+            questions.answers[i](.alertThirdButtonReturn)	// キャンセル
+        }
+        XCTAssertEqual(requester.answers, [false, false, false])
+    }
+
+    /// 続けて聞くものがなければ、今までどおり、次のタブを手前に出す
+    func testNextTabIsShownWithoutQuestion() throws {
+        let tabs = try openTabs("ABC")
+        for i in [1, 2, 0] { show(tabs[i]) }
+        _ = try type("x", in: tabs[1])
+        documents[0].close()
+        XCTAssertTrue(spin { front(tabs) == 2 })
+        spin(0.3) { front(tabs) != 2 }
+        XCTAssertEqual(front(tabs), 2)
     }
 
     // MARK: - ビューモード

@@ -158,6 +158,7 @@ final class EditorWindowController: NSWindowController {
         let firstShow = window?.isVisible == false && !didShowOnce
         didShowOnce = true
         if firstShow { TabGroup.windowCreated(self) }
+        if EditorWindow.showsBehind == nil, EditorWindow.showsAsTabOf == nil { TabGroup.lastShown = window }	// 1.0.2（卡死测试）：ユーザーが開いた
         let level = window?.level
         super.showWindow(sender)
         if let level { (window as? EditorWindow)?.endOpeningAnimation(restoring: level) }

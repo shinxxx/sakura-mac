@@ -389,7 +389,8 @@ struct Document::Impl {
 			}
 		} else if (indentStyle.character == IndentationStyle::Character::Tabs) {
 			typeConfig.m_bInsSpace = false;
-			if (indentStyle.tabSpace != -1) {
+			// 1.0.2（卡死测试）：「tab_width = 0」も、空白のときと同じく使わない（TAB 幅 0 で、終わらない処理や異常終了になった）
+			if (indentStyle.tabSpace > 0) {
 				setTemporaryTabSpaceKetas();
 			}
 		}
@@ -554,11 +555,16 @@ struct Document::Impl {
 	//! 1.0.2：この間の ReplaceRaw はレイアウトを通さない（use が false なら何もしない）。終わりに全体のレイアウトを 1 回作り直す
 	struct BulkScope {
 		Impl& d;
-		const bool use;
-		BulkScope(Impl& impl, bool bUse) : d(impl), use(bUse)
+		bool use = false;
+		BulkScope(Impl& impl, bool bUse) : d(impl)
 		{
-			if (!use) return;
 			d.bulkReplaceCount = 0;
+			if (bUse) Begin();
+		}
+		//! ここから始める
+		void Begin()
+		{
+			use = true;
 			d.bulkGaveUp = false;
 			d.bulkTrack = true;
 			d.BeginBulkNoLayout();
@@ -576,6 +582,15 @@ struct Document::Impl {
 	int LinesPerReplace();
 	//! 1.0.2：nReplaces 個の置換を続けて取り消す・やり直すとき、レイアウトを最後に 1 回作り直すほうがよいか
 	bool WantsBulkForUndo(int nReplaces);
+	//! 1.0.2（卡死测试）：続けて置換する間の、レイアウトの仕事の量（単位：短い行の置換 1 つ）
+	struct LayoutWork {
+		long long nSpent = 0;		//!< 1 つずつレイアウトも直した分
+		long long nWhole = 0;		//!< 全体のレイアウト 1 回分
+		int nLinesPerReplace = 0;	//!< LinesPerReplace()（0：まだ調べていない）
+		bool bCounted = false;		//!< nWhole に文字数も入れた
+	};
+	//! 1.0.2（卡死测试）：これまでに 1 つずつ直した分が、全体のレイアウト 1 回分になったか（ここから先は、最後に 1 回作り直すほうがよい）。range：次に置換する所
+	bool OutweighsWholeLayout(LayoutWork& work, const CLogicRange& range);
 	//! 1.0.2：nLines 行を 1 か所ずつ直すとき（行頭のインデントを足す・消す、改行コードをそろえる）、レイアウトを最後に 1 回作り直すほうがよいか
 	bool WantsBulkForLineEdits(int nLines);
 	//! 1.0.2：この 1 回の置換で、レイアウトを全体で作り直すほうがよいか

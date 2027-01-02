@@ -25,10 +25,19 @@ extension EditorTextView {
         let date = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
         if let cached = imageCache[url.path], cached.date == date, cached.image != nil || cached.generation == BookmarkStore.generation { return cached.image }
         // 沙盒：再起動のあとは、選んだときに残した書签（またはフォルダーの許可）で権限を取り戻して読む（第 8 次全面测试 B21）
-        FolderAccess.shared.startAccess(file: url.path)
-        let image = BookmarkStore.settingFiles.withAccess(path: url.path) { (try? Data(contentsOf: url)).flatMap { NSImage(data: $0) } }
+        // 1.0.2（卡死测试）：描いている途中なので、外れているネットワークのボリュームにはつなぎに行かない（描くたびに何十秒も止まった）。
+        // 裏でつないで、つながったら描き直す
+        FolderAccess.shared.startAccess(file: url.path, mounting: false)
+        let image = BookmarkStore.settingFiles.withAccess(path: url.path, mounting: false) { (try? Data(contentsOf: url)).flatMap { NSImage(data: $0) } }
         if let image { useSizeInPixels(image) }
         imageCache[url.path] = (date, BookmarkStore.generation, image)
+        if image == nil {
+            BookmarkStore.settingFiles.connect(path: url.path) { connected in
+                guard connected else { return }
+                imageCache[url.path] = nil
+                for controller in EditorWindowController.allControllers { controller.panes.forEach { $0.needsDisplay = true } }
+            }
+        }
         return image
     }
 

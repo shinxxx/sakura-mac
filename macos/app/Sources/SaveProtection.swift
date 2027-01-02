@@ -265,7 +265,7 @@ final class SaveProtection {
                     ?? URL(fileURLWithPath: record.path)
                 let accessing = url.startAccessingSecurityScopedResource()
                 defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-                if FileManager.default.contentsEqual(atPath: copy.path, andPath: url.path) {
+                if isSame(copy.path, url.path) {
                     unlink(copy.path)
                     return nil
                 }
@@ -282,6 +282,33 @@ final class SaveProtection {
                 return Interrupted(copy: copy, url: url, date: record.date, isChangedSince: modified.map { $0 > seen } ?? false)
             }
         }.sorted { $0.date > $1.date }
+    }
+
+    /// 調べた答え（写し・元のファイルと、元のファイルの更新日時ごとに。写しは作った後で変わらない）
+    private static var compared: [String: Bool] = [:]
+
+    /// 同じ中身か。1.0.2（卡死测试）：一つ聞くたびに全部調べ直す（offerToRestore）ので、ファイルが変わっていなければ前の答えを使う
+    /// （1 GB の写しが 5 つあると、起動に 134 秒かかった）。contentsEqual は小さく読んで遅いので、4 MB ずつ読んで比べる
+    static func isSame(_ copy: String, _ path: String) -> Bool {
+        var a = stat(), b = stat()
+        guard stat(copy, &a) == 0, stat(path, &b) == 0, b.st_mode & S_IFMT == S_IFREG, a.st_size == b.st_size else { return false }
+        let key = "\(copy)\n\(path)\n\(b.st_ino) \(b.st_mtimespec.tv_sec) \(b.st_mtimespec.tv_nsec)"
+        if let same = compared[key] { return same }
+        let one = open(copy, O_RDONLY | O_CLOEXEC), other = open(path, O_RDONLY | O_CLOEXEC)
+        defer { if one >= 0 { close(one) }; if other >= 0 { close(other) } }
+        guard one >= 0, other >= 0 else { return false }
+        let size = 4 << 20
+        let x = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16384), y = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16384)
+        defer { x.deallocate(); y.deallocate() }
+        var at: off_t = 0, same = true
+        while same, at < a.st_size {
+            let n = pread(one, x, size, at)
+            guard n > 0, pread(other, y, n, at) == n else { return false }	// 読めない：中身が違うときと同じく、聞く
+            same = memcmp(x, y, n) == 0
+            at += off_t(n)
+        }
+        compared[key] = same
+        return same
     }
 
     /// 起動のとき、ファイルを開く前：保存が途中で止まったファイルがあれば、戻すかどうかを聞く。

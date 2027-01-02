@@ -93,6 +93,7 @@ extension SakuraDocument {
         let top = view.topVisibleRow
         // 性能第 5 步：大文件显示进度（读到一半停下的话现在的内容就没有了，所以没有取消）
         // 第 7 次全面重测（S5）：读不了时 editor 的内容原样留着（核心库的 Document::Open 读出来以后才清空），告诉用户原因
+        let fileTime = Self.modificationDate(url.path)	// 読む前の日時（FileSafetyAgent.storeFileTime）
         let result = editor.withProgress(progress(url.lastPathComponent, cancellable: false)) {
             editor.open(path: url.path, encoding: encoding)
         }
@@ -105,7 +106,7 @@ extension SakuraDocument {
         editor.unwritable = Self.isUnwritable(url.path)	// 第 7 次全面重测（S7）：権限が変わっていたら
         // 第 46 步：更新の監視。読み込むと更新監視方法は既定に戻る（原版 CLoadAgent::OnLoad → CEditDoc::InitDoc）
         fileSafety.watchUpdate = .query
-        fileSafety.storeFileTime(url)
+        fileSafety.storeFileTime(url, beforeReading: fileTime)
         forgetPreviousText()
         view.textChanged()
         view.restoreView(caret: caret, topRow: top, toEnd: false)	// 范围外时 setCaret 收到范围内
@@ -218,8 +219,11 @@ extension SakuraDocument {
         return box.results.indices.contains(index) ? box.results[index] : 2
     }
 
-    /// 第 103 步：上書き保存（無題は名前を付けて保存）して、終わるまで待つ（保存前の確認・保存のダイアログのイベントも配る）。保存できたら true
-    func saveAndWait() -> Bool {
+    /// 第 103 步：上書き保存（無題は名前を付けて保存）して、終わるまで待つ（保存前の確認・保存のダイアログのイベントも配る）。保存できたら true。
+    /// panel：名前のある文書でも保存のパネルを出す（名前を付けて保存）
+    func saveAndWait(panel: Bool = false) -> Bool {
+        guard !isRunningSaveMacro else { return false }	// 保存前の自動実行マクロの FileClose：今の保存に任せて、閉じない
+        let hadWindow = !windowControllers.isEmpty
         var finished = false
         var saved = false
         let callback = SaveCallback { didSave in
@@ -231,18 +235,33 @@ extension SakuraDocument {
         LongOperationProgress.exclusiveDepth += 1
         defer { LongOperationProgress.exclusiveDepth -= 1 }
         withExtendedLifetime(callback) {
-            save(withDelegate: callback, didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
-            while !finished {
-                if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
-                    NSApp.sendEvent(event)
-                }
+            let receiver = SaveCallback.receiver(for: callback), didSave = #selector(SaveCallback.document(_:didSave:contextInfo:))
+            if panel {
+                runModalSavePanel(for: .saveAsOperation, delegate: receiver, didSave: didSave, contextInfo: nil)
+            } else {
+                save(withDelegate: receiver, didSave: didSave, contextInfo: nil)
             }
+            // 待っている間にほかの窓口から閉じると、答えは来ないことがある
+            Self.sendEvents { finished || (hadWindow && windowControllers.isEmpty) }
         }
         return saved
     }
 
+    /// done になるまで、イベントを配りながら待つ（マクロの中で、保存のパネル・確認に答えてもらう）
+    static func sendEvents(until done: () -> Bool) {
+        while !done() {
+            if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
+                NSApp.sendEvent(event)
+            }
+            // 1.0.2（卡死测试）：「マクロ実行中・・・」の窓口がモーダルで出ていると、保存のパネル・確認を押せない（macroSave と同じ）
+            if EditorWindowController.allControllers.contains(where: { $0.window?.attachedSheet != nil }) { JSMacroRunner.suspendCancelPanel() }
+        }
+        JSMacroRunner.resumeCancelPanel()
+    }
+
     /// 内容、文件名都清除，同一个窗口变成新文档（原版 CDocFileOperation::FileClose）
     func resetToUntitled() {
+        resetCount += 1
         addToRecent()		// ファイルを閉じるときのMRU登録
         editor.closeToUntitled()
         isOutputMode = false	// 第 63 步：アウトプットウィンドウで「閉じて(無題)」すると普通の窓口（原版 CEditDoc::InitDoc）
@@ -342,6 +361,7 @@ extension SakuraDocument {
         }
         let path = url.path
         // 性能第 5 步：大文件有进度、可以取消（取消了就留着空的无题文档）
+        let fileTime = Self.modificationDate(path)	// 読む前の日時（FileSafetyAgent.storeFileTime）
         let result = editor.withProgress(progress(url.lastPathComponent, cancellable: true)) {
             Self.load(path, into: editor, encoding: encoding)
         }
@@ -362,7 +382,7 @@ extension SakuraDocument {
         applyLostSome(result == .lostSome, to: editor)	// 第 9 次全面测试（C53）
         editor.unwritable = Self.isUnwritable(path)	// 第 7 次全面重测（S7）：タイトルの「(上書き禁止)」（原版 CDocLocker::CheckWritable）
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
-        fileSafety.storeFileTime(url)	// 第 46 步：更新の監視
+        fileSafety.storeFileTime(url, beforeReading: fileTime)	// 第 46 步：更新の監視
         rememberAccess(url)
         if let view = editorWindowController?.textView {
             view.textChanged()
@@ -472,8 +492,44 @@ private final class CloseConfirmation: NSObject {
 extension SakuraDocumentController {
     /// すべて上書き保存（F_FILESAVEALL）：编辑中的所有窗口执行「上書き保存(限定動作)」（无题的不保存）
     @objc func saveAllQuietly(_ sender: Any?) {
-        for case let document as SakuraDocument in documents {
-            document.saveQuietly(sender)
+        let documents = documents.compactMap { $0 as? SakuraDocument }
+        guard MacroHost.isRunningMacro else { return Self.saveOneByOne(documents, quietly: true) }
+        // マクロの中では、全部保存し終わってから次の命令へ（確認・メッセージが出ていると、その後ろの文書はまだ保存していない）
+        var finished = false
+        LongOperationProgress.exclusiveDepth += 1
+        defer { LongOperationProgress.exclusiveDepth -= 1 }
+        Self.saveOneByOne(documents, quietly: true) { finished = true }
+        SakuraDocument.sendEvents { finished }
+    }
+
+    /// 1.0.2（卡死测试）：一つずつ上書き保存する。保存のパネル・確認・保存できなかったときのメッセージに答えてから、次の文書へ（原版も窓口を一つずつ
+    /// SendMessage で保存する）。続けて頼むと、前の文書のパネルが出る前に次の文書のタブに替わって、だれも答えられないパネルが残った。
+    /// quietly：「上書き保存(限定動作)」＝無題は保存しない、窓口も手前に出さない
+    static func saveOneByOne(_ documents: [SakuraDocument], quietly: Bool, completion: @escaping () -> Void = {}) {
+        // シートの出ている文書は最後に：前の保存のメッセージ・閉じる確認などに答えるまで、保存が始まらないことがある。その間、ほかの文書も保存されないままになる
+        let sheet = { (document: SakuraDocument) in document.windowForSheet?.attachedSheet }
+        var rest = (documents.filter { sheet($0) == nil } + documents.filter { sheet($0) != nil })[...]
+        func next() {
+            while let document = rest.popFirst() {
+                // 前の文書の答えを待っている間に閉じたものは飛ばす（「保存しない」と答えたかもしれない）
+                guard shared.documents.contains(document), !quietly || document.canSaveInPlace else { continue }
+                if !quietly, document.isDocumentEdited || document.fileURL == nil { document.windowForSheet?.bringToUser() }
+                var finished = false, isWaiting = false
+                let before = sheet(document)
+                document.save {
+                    finished = true
+                    // 次の文書へは、今の処理が終わってから：出したままのパネルは、ほかのタブへ移ったときにキャンセルされて（TabGroup.hide）、答えはその場で
+                    // 来る。そこで次の文書を手前に出すと、移った先の窓口がその後でまた上に出て、次の文書のパネルが後ろに隠れた（キーはパネルに届く）
+                    if isWaiting { RunLoop.main.perform(inModes: [.common]) { next() } }
+                }
+                guard finished else {
+                    isWaiting = true
+                    if let before, sheet(document) === before { document.windowForSheet?.bringToUser() }	// それに答えるまで進まない：見せる
+                    return
+                }
+            }
+            completion()
         }
+        next()
     }
 }

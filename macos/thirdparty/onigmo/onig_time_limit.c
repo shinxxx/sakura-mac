@@ -55,6 +55,12 @@ scan_ns(uint64_t bytes, uint64_t rate)
   return bytes / rate * UINT64_C(1000000000) + bytes % rate * UINT64_C(1000000000) / rate;
 }
 
+int
+sakura_regex_is_slow(const sakura_regex_budget* budget)
+{
+  return budget->spent_ns > scan_ns(budget->scanned, budget->scan_rate);
+}
+
 void
 sakura_regex_add_scanned(int64_t length)
 {
@@ -62,7 +68,7 @@ sakura_regex_add_scanned(int64_t length)
 
   if (!budget) return;
   /* ここまでは遅くない：計り直す（速く進んだ分を、この後の遅い所に回さない） */
-  if (length > 0 && budget->spent_ns <= scan_ns(budget->scanned, budget->scan_rate)) budget->spent_ns = budget->scanned = 0;
+  if (length > 0 && !sakura_regex_is_slow(budget)) budget->spent_ns = budget->scanned = 0;
   budget->scanned += (uint64_t )(length * 2);
 }
 
