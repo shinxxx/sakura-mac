@@ -394,6 +394,45 @@ final class SaveProtectionTests: XCTestCase {
         XCTAssertEqual(copies, 0)
     }
 
+    /// 写しと同じ中身か：違う所・大きさ・ないもの。ファイルが変わっていなければ、もう一度読まない
+    func testComparingWithTheCopy() throws {
+        let block = 4 << 20, size = block * 2 + 123	// 4 MB ずつ比べる
+        let bytes = Data((0..<size).map { UInt8(truncatingIfNeeded: $0 &* 31 >> 3) })
+        let copy = workDir.appendingPathComponent("copy"), file = workDir.appendingPathComponent("file")
+        try bytes.write(to: copy)
+        try bytes.write(to: file)
+        func isSame() -> Bool { SaveProtection.isSame(copy.path, file.path) }
+        XCTAssertTrue(isSame())
+        for offset in [0, block - 1, block, size - 1] {
+            var changed = bytes
+            changed[offset] ^= 1
+            try changed.write(to: file)
+            XCTAssertFalse(isSame(), "\(offset) バイト目が違う")
+        }
+        try bytes.dropLast().write(to: file)
+        XCTAssertFalse(isSame(), "短い")
+        try FileManager.default.removeItem(at: file)
+        XCTAssertFalse(isSame(), "ない")
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        XCTAssertFalse(isSame(), "フォルダー")
+        try FileManager.default.removeItem(at: file)
+        try bytes.write(to: file)
+        XCTAssertTrue(isSame())
+
+        // ファイルが変わっていなければ、もう読まない（前は一つ答えるたびに全部読み直して、起動に時間がかかった）：
+        // 中身を変えて更新日時だけ元に戻すと、前の答えのまま。更新日時も変われば読み直す
+        var before = stat()
+        XCTAssertEqual(stat(file.path, &before), 0)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.write(contentsOf: Data([bytes[0] ^ 1]))
+        try handle.close()
+        func setTimes(_ seconds: Int) { XCTAssertEqual(utimensat(AT_FDCWD, file.path, [before.st_atimespec, timespec(tv_sec: before.st_mtimespec.tv_sec + seconds, tv_nsec: before.st_mtimespec.tv_nsec)], 0), 0) }
+        setTimes(0)
+        XCTAssertTrue(isSame())
+        setTimes(1)
+        XCTAssertFalse(isSame())
+    }
+
     /// 別に起動している Sakura Note が保存している途中のものには触らない
     func testSaveInProgressIsLeftAlone() throws {
         let url = try file("saving.txt", old)

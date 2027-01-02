@@ -22,7 +22,7 @@ final class TabGroupTests: XCTestCase {
                                 "bNewWindow", "bTab_CloseOneWin", "bChgWndByWheel"]
     private var savedConfirm: ((String) -> Bool)!
     private var savedClose: (([EditorWindowController], @escaping (Bool) -> Void) -> Void)!
-    private var savedSave: ((EditorWindowController) -> Void)!
+    private var savedSave: (([EditorWindowController], @escaping () -> Void) -> Void)!
 
     override func setUpWithError() throws {
         _ = TestCore.home
@@ -707,6 +707,91 @@ final class TabGroupTests: XCTestCase {
         }
         wait(for: [done], timeout: 5)
         XCTAssertFalse(EditorWindowController.allControllers.contains { $0 === a || $0 === b })
+    }
+
+    /// 1.0.2（卡死测试）：いくつものタブを閉じる前に、最後に閉じるものを先に見せる（一つ閉じるたびに次のタブを作らない）。
+    /// 二つまで・見ているタブが入っていない・まとめていないときは、そのまま
+    func testLastTabToCloseIsShownFirst() throws {
+        let tabs = try (0..<4).map { _ in try untitled() }
+        TabGroup.sync()
+        func shown(_ body: () -> Void) -> [Int] {
+            TabGroup.activate(ObjectIdentifier(tabs[0]))
+            TabGroup.windowBecameKey(tabs[0])
+            body()
+            return tabs.indices.filter { tabs[$0].window?.isVisible == true }
+        }
+        XCTAssertEqual(shown { TabGroup.showLastToClose(Array(tabs[0...1])) }, [0])
+        XCTAssertEqual(shown { TabGroup.showLastToClose(Array(tabs[1...3])) }, [0])
+        XCTAssertTrue(shown { TabGroup.showLastToClose(Array(tabs[0...2])) }.contains(2))
+        XCTAssertTrue(shown { TabGroup.showLastToClose([tabs[3], tabs[0], tabs[1]]) }.contains(1), "閉じる順の最後")
+        _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "1"], section: "Common")
+        TabGroup.settingsChanged()
+        TabGroup.lastShown = nil
+        TabGroup.showLastToClose(tabs)
+        XCTAssertNil(TabGroup.lastShown)
+    }
+
+    /// 1.0.2（卡死测试）：閉じた窓口は、全部閉じ終わるのを待たないで手放す（前は、最後にまとめて手放す間、画面が止まった）。閉じる順は頼んだとおり
+    func testClosedTabsAreReleasedOnTheWay() throws {
+        struct Weak { weak var controller: EditorWindowController? }
+        var tabs: [Weak] = [], order: [Int] = [], left = 0
+        let count = 40
+        autoreleasepool {
+            for _ in 0..<count { if let tab = try? untitled() { tabs.append(Weak(controller: tab)) } }
+            documents = []	// 持っていない
+            TabGroup.sync()
+        }
+        XCTAssertEqual(tabs.count, count)
+        let observer = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: nil) { note in
+            guard let window = note.object as? NSWindow, let i = tabs.firstIndex(where: { $0.controller != nil && $0.controller?.window === window }) else { return }
+            order.append(i)
+            if i == count - 1 { left = tabs.filter { $0.controller != nil }.count }	// 最後の一つを閉じるとき、まだ残っている数
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        let done = expectation(description: "closed")
+        autoreleasepool {
+            TabGroup.requestClose(tabs.compactMap { $0.controller.map { ObjectIdentifier($0) } }, checkConfirm: false) { ok in
+                XCTAssertTrue(ok)
+                done.fulfill()
+            }
+        }
+        wait(for: [done], timeout: 60)
+        XCTAssertEqual(order, Array(0..<count))
+        XCTAssertLessThan(left, count / 2)
+    }
+
+    /// 1.0.2（卡死测试）：macOS のタブを全部閉じるときも、最後に閉じるタブを先に選ぶ（閉じるたびに隣のタブへ替わらない）。
+    /// 残るタブがあるときは、macOS に任せる
+    func testClosingAllMacTabsSelectsTheLastOneFirst() throws {
+        _ = EditorCore.setCommonSettings(["bDispTabWnd": "0"], section: "Common")
+        NotificationCenter.default.post(name: WindowBarSettings.didChangeNotification, object: nil)
+        TabGroup.settingsChanged()
+        XCTAssertFalse(TabGroup.isGrouping)
+        for count in [5, 4] {	// 5 つのうち閉じる数
+            let tabs = try (0..<5).map { _ in try untitled() }, windows = try tabs.map { try XCTUnwrap($0.window) }
+            windows[0].orderFront(nil)
+            for window in windows.dropFirst() { windows[0].addTabbedWindow(window, ordered: .above) }
+            let group = try XCTUnwrap(windows[0].tabGroup)
+            XCTAssertEqual(group.windows.count, 5)
+            group.selectedWindow = windows[0]
+            XCTAssertTrue(group.selectedWindow === windows[0])
+            var selected: [Int?] = []	// 閉じるときに選んでいたタブ
+            let observer = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: nil) { note in
+                guard let window = note.object as? NSWindow, windows.contains(window) else { return }
+                selected.append(windows.firstIndex { $0 === group.selectedWindow })
+            }
+            let done = expectation(description: "closed")
+            TabGroup.requestClose(tabs.prefix(count).map { ObjectIdentifier($0) }, checkConfirm: false) { ok in
+                XCTAssertTrue(ok)
+                done.fulfill()
+            }
+            wait(for: [done], timeout: 20)
+            NotificationCenter.default.removeObserver(observer)
+            XCTAssertEqual(selected.count, count)
+            if count == 5 { XCTAssertEqual(selected, [4, 4, 4, 4, 4]) } else { XCTAssertEqual(selected.first, 0) }
+            XCTAssertEqual(windows.filter(\.isVisible).count, count == 5 ? 0 : 1)
+            XCTAssertEqual(EditorWindowController.allControllers.filter { tab in tabs.contains { $0 === tab } }.count, 5 - count)
+        }
     }
 
     /// タブを右へ・左へ（命令）
