@@ -103,6 +103,7 @@
 |---|---|---|---|
 | 打开（重新读）很大的文件的途中，别的程序还在往里写 | 最后写进去的几行不显示，也不提示；再保存就没有了 | 和读以前的更新日期比，马上提示「ファイルが更新されています」 | `FileSafetyAgent.storeFileTime`・[文件的安全](phase3-file-safety.md) |
 | 「すべて上書き保存」、自动保存时，藏着的标签没存进去 | 提示出在看不见的窗口上，以为全部存好了 | 先切到那个标签再提示 | `SakuraDocument.presentError`・[打开与保存](phase2-open-save.md) |
+| 「保存できませんでした」没按 OK 就切到别的标签，再按「すべて上書き保存」（修的时候测试发现的） | 提示没有了，切回来也不出；后面的文件也都没存，什么都不说 | 切回来提示还在；别的文件先存好，再切到那个标签 | `SakuraDocument.presentError`・同上 |
 | ウィンドウ一覧 里给几个没存过的文件打勾，按「上書き保存」 | 只有最后一个出面板，前面的没存也不说 | 一个一个来，答完一个再下一个 | `SakuraDocumentController.saveOneByOne`・同上 |
 | 「ファイル保存前」的自動実行マクロ里 `FileClose()`，确认里选「いいえ」（修的时候看代码发现的，原版也一样） | 原来的文件变成空的 | 这次保存取消，文件不变 | `SakuraDocument.save(to:)`・[宏](phase3-macro.md) |
 
@@ -133,7 +134,7 @@
 
 - 核心库 `test-mac-hang.cpp`（停不下来的、正規表現キーワード 的合计、TAB 宽度 0）、`test-mac-replace-fast.cpp`（快的和慢的结果一样、时间）、`test-mac-step72.cpp`。
 - App `CloseQuestionTests`（开着别的小窗口时关、⌘Q 的询问、询问开着时打开别的文件）、`TabGroupTests`（最后关的先拿到前面、关掉的马上放手、macOS 的标签）、`HiddenTabsTests`（恢复途中关、网络盘）、`DisconnectedVolumeTests`（网络盘）、`SequentialOpenerTests`（全屏）、`HangFix4Tests`（一个一个保存、提示、折行、面板）、`SaveMacroTests`（宏里的保存面板，自動実行 的宏里再保存・关闭，宏里的宏）、`SaveProtectionTests`、`FileSafetyTests`（读的途中被改）。
-- 界面测试 `HangFixUITests`（后面的 6 个：真的保存面板、⌘Q、宏、ウィンドウ一覧）。
+- 界面测试 `HangFixUITests`（后面的 8 个：真的保存面板、⌘Q、宏、ウィンドウ一覧、没存进去的提示）。
 
 ## 知道但先不改的
 

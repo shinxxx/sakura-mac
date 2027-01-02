@@ -359,8 +359,7 @@ enum TabGroup {
     static func windowShown(_ controller: EditorWindowController) {
         guard isGrouping, controller.window?.isVisible == true, let group = model.group(of: ObjectIdentifier(controller)) else { return }
         let members = controllers(model.recent(inGroup: group))
-        let front = members.first { $0.window?.isKeyWindow == true } ?? controller
-        for other in members where other !== front { hide(other) }
+        hideOthers(than: members.first { $0.window?.isKeyWindow == true } ?? controller, in: group)
         HiddenTabs.changed()
     }
 
@@ -442,9 +441,7 @@ enum TabGroup {
         } else {
             frames[group] = window.frame
         }
-        for other in controllers(model.recent(inGroup: group)) where other !== controller {
-            hide(other)
-        }
+        hideOthers(than: controller, in: group)
         HiddenTabs.changed()
     }
 
@@ -511,6 +508,16 @@ enum TabGroup {
         full.makeKeyAndOrderFront(nil)	// 重ねていたタブは隠れる（windowBecameKey）
         full.toggleFullScreen(nil)
         return true
+    }
+
+    /// グループの、front のほかを隠す。出したままのパネル・メッセージをキャンセルした続きで（hide）、次の文書のタブが手前に来ることがある
+    /// （SakuraDocumentController.saveOneByOne）：ほかのタブは、その windowBecameKey がもう隠した。続けると、そのタブも隠れて、何も見えなくなる
+    private static func hideOthers(than front: EditorWindowController, in group: Int) {
+        let top = model.top(ofGroup: group)
+        for other in controllers(model.recent(inGroup: group)) where other !== front {
+            hide(other)
+            guard model.top(ofGroup: group) == top else { return }
+        }
     }
 
     private static func hide(_ controller: EditorWindowController) {
@@ -678,9 +685,7 @@ enum TabGroup {
             frames[group] = window.frame
         }
         if !window.isVisible && !window.isMiniaturized { window.orderFront(nil) }
-        for other in controllers(model.recent(inGroup: group)) where other !== controller {
-            hide(other)
-        }
+        hideOthers(than: controller, in: group)
         HiddenTabs.changed()
     }
 

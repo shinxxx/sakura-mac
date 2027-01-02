@@ -900,21 +900,26 @@ final class SakuraDocument: NSDocument {
             return super.presentError(error, modalFor: window, delegate: delegate, didPresent: didPresentSelector, contextInfo: contextInfo)
         }
         let hadWindow = !windowControllers.isEmpty
+        let answered = {
+            guard let object = delegate as? NSObject, let didPresentSelector else { return }
+            typealias Reply = @convention(c) (NSObject, Selector, Bool, UnsafeMutableRawPointer?) -> Void
+            unsafeBitCast(object.method(for: didPresentSelector), to: Reply.self)(object, didPresentSelector, false, contextInfo)
+        }
         Self.when {
             !Self.isAnswering(besides: window)
         } then: { [self] in
-            if hadWindow, windowControllers.isEmpty {	// 待っている間に閉じた：もう見せる窓口がない
-                guard let object = delegate as? NSObject, let didPresentSelector else { return }
-                typealias Reply = @convention(c) (NSObject, Selector, Bool, UnsafeMutableRawPointer?) -> Void
-                unsafeBitCast(object.method(for: didPresentSelector), to: Reply.self)(object, didPresentSelector, false, contextInfo)
-                return
-            }
+            if hadWindow, windowControllers.isEmpty { return answered() }	// 待っている間に閉じた：もう見せる窓口がない
             if NSApp.isActive {
                 window.bringToUser()
             } else if !window.isVisible, let controller = window.windowController as? EditorWindowController {
                 TabGroup.activate(ObjectIdentifier(controller))	// 自動保存：ほかの App を使っている間は、その App の手前には出ない
             }
-            showError(error, modalFor: window, delegate: delegate, didPresent: didPresentSelector, contextInfo: contextInfo)
+            guard (error as NSError).recoveryAttempter == nil else {	// 選べるボタンがあるものは macOS に任せる
+                return showError(error, modalFor: window, delegate: delegate, didPresent: didPresentSelector, contextInfo: contextInfo)
+            }
+            // macOS の出し方（modalDelegate）では、ほかのタブへ移って窓口を隠すと、メッセージが窓口から外れて、戻っても出てこない。答えも来ないので、
+            // 「すべて上書き保存」はそこで止まり、その文書を閉じると、ほかの窓口の上に出た。completionHandler なら、ほかの確認と同じく、隠しても残る
+            NSAlert(error: error).beginSheetModal(for: window) { _ in answered() }
         }
     }
     private func showError(_ error: Error, modalFor window: NSWindow, delegate: Any?, didPresent didPresentSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {

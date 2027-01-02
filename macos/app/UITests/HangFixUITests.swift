@@ -244,6 +244,12 @@ final class HangFixUITests: XCTestCase {
             if cancels {	// 2 回目は、もうジャンプのシートはない
                 XCTAssertTrue(app.textFields["jumpLine"].waitForExistence(timeout: 5))
                 XCTAssertFalse(question.exists, "まだ聞かない")
+                selectTab(0)	// 答えないでほかのタブへ移っても、引き戻さないし、見えないところで聞かない
+                usleep(700_000)
+                XCTAssertEqual(tabs.selected, 0)
+                selectTab(1)
+                XCTAssertTrue(app.textFields["jumpLine"].waitForExistence(timeout: 5), "ジャンプのシートがまた見える")
+                XCTAssertFalse(question.exists, "まだ聞かない")
                 app.typeKey(.escape, modifierFlags: [])
             }
             XCTAssertTrue(waitFor(timeout: 10) { self.question.exists }, "保存の確認")
@@ -259,6 +265,22 @@ final class HangFixUITests: XCTestCase {
             }
         }
         quit()
+    }
+
+    /// 「指定行へジャンプ」を出したままほかのタブへ移って ⌘Q：そのタブを見せて、終わってから聞く。それから App が終わる
+    func testQuitWithJumpSheetOnAHiddenTab() throws {
+        launchWithTwoTabs()
+        app.typeKey("j", modifierFlags: .command)
+        XCTAssertTrue(app.textFields["jumpLine"].waitForExistence(timeout: 5), "指定行へジャンプ")
+        selectTab(0)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(waitFor { self.tabs.selected == 1 }, "シートの出ているタブを見せる：\(tabs)")
+        XCTAssertTrue(app.textFields["jumpLine"].waitForExistence(timeout: 5))
+        XCTAssertFalse(question.exists, "まだ聞かない")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitFor(timeout: 10) { self.question.exists }, "保存の確認")
+        dontSave()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "終わる")
     }
 
     /// ⌘Q：見ているタブ（変更なし）を閉じて、続けて、隠れているタブに聞く。次のタブがその確認の上に出ない
@@ -286,36 +308,40 @@ final class HangFixUITests: XCTestCase {
 
     // MARK: - 続けて保存する（第 4 次卡死测试）
 
-    /// ウィンドウ一覧の「上書き保存」で無題の文書を二つ：保存のパネルに一つずつ答える（前は後ろの一つだけで、前の一つは何も言わずに保存しなかった）
+    /// ウィンドウ一覧の「上書き保存」で無題の文書を二つ：保存のパネルに一つずつ答える（前は後ろの一つだけで、前の一つは何も言わずに保存しなかった）。
+    /// 答えないでほかのタブへ移ると、そのパネルは「キャンセル」と同じで、次の文書のパネルが見える（窓口がみんな隠れない）
     func testSavingSeveralUntitledFilesFromTheWindowList() throws {
         launchWithTwoTabs()
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(waitFor { self.tabs == (2, 3) }, "3 つ目のタブ：\(tabs)")
         app.typeText("another")
         XCTAssertTrue(waitFor { self.text == "another" })
-        menu(["ウィンドウ", "ウィンドウ一覧表示"])
-        let dialog = app.dialogs["WindowListDialog"]
-        XCTAssertTrue(dialog.waitForExistence(timeout: 5))
-        var checked = 0
-        for row in 0..<3 {
-            let check = dialog.checkBoxes["WindowList.check.\(row)"]
-            XCTAssertTrue(check.waitForExistence(timeout: 5))
-            if check.title.contains("first.txt") || check.label.contains("first.txt") { continue }
-            check.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 9, dy: 0)).click()	// 行の真ん中は題の右の空いた所で、チェックは付かない
-            XCTAssertEqual(check.value as? Int, 1, check.title)
-            checked += 1
+        for switchesTab in [false, true] {
+            menu(["ウィンドウ", "ウィンドウ一覧表示"])
+            let dialog = app.dialogs["WindowListDialog"]
+            XCTAssertTrue(dialog.waitForExistence(timeout: 5))
+            var checked = 0
+            for row in 0..<3 {
+                let check = dialog.checkBoxes["WindowList.check.\(row)"]
+                XCTAssertTrue(check.waitForExistence(timeout: 5))
+                if check.title.contains("first.txt") || check.label.contains("first.txt") { continue }
+                check.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 9, dy: 0)).click()	// 行の真ん中は題の右の空いた所で、チェックは付かない
+                XCTAssertEqual(check.value as? Int, 1, check.title)
+                checked += 1
+            }
+            XCTAssertEqual(checked, 2)
+            dialog.buttons.matching(NSPredicate(format: "title BEGINSWITH '上書き保存' OR label BEGINSWITH '上書き保存'")).firstMatch.click()
+            var asked: Set<Int> = []
+            for i in 1...2 {
+                XCTAssertTrue(waitFor(timeout: 10) { self.sheet.exists && self.ask("status")["key"] == "sheet" && !asked.contains(self.tabs.selected) }, "\(i) つ目の保存パネル：\(tabs)")
+                asked.insert(tabs.selected)
+                if switchesTab && i == 1 { ask("tab 0") } else { app.typeKey(.escape, modifierFlags: []) }
+            }
+            XCTAssertEqual(asked, [1, 2])
+            XCTAssertTrue(waitFor { !self.sheet.exists }, "もう出ない")
+            XCTAssertEqual(ask("status")["visible"], "1", "見えている窓口")
+            XCTAssertEqual(tabs.count, 3)
         }
-        XCTAssertEqual(checked, 2)
-        dialog.buttons.matching(NSPredicate(format: "title BEGINSWITH '上書き保存' OR label BEGINSWITH '上書き保存'")).firstMatch.click()
-        var asked: Set<Int> = []
-        for i in 1...2 {
-            XCTAssertTrue(waitFor(timeout: 10) { self.sheet.exists && self.ask("status")["key"] == "sheet" && !asked.contains(self.tabs.selected) }, "\(i) つ目の保存パネル：\(tabs)")
-            asked.insert(tabs.selected)
-            app.typeKey(.escape, modifierFlags: [])
-        }
-        XCTAssertEqual(asked, [1, 2])
-        XCTAssertTrue(waitFor { !self.sheet.exists }, "もう出ない")
-        XCTAssertEqual(tabs.count, 3)
     }
 
     /// （無題）だけで起動して、JScript のマクロを実行する（引用符などは % で符号化して渡す。SakuraMacUITests.jsMacroArg と同じ）
@@ -362,6 +388,37 @@ final class HangFixUITests: XCTestCase {
         XCTAssertTrue(waitFor { self.text == "xylocked\n" }, "続きを実行した：\(text)")
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "locked\n")
         XCTAssertTrue(ask("status")["windows"]?.contains("(更新)") == true, "まだ保存していない")
+    }
+
+    /// 「保存できませんでした」に答えないままほかのタブへ移る：戻ると、まだ出ている（前は消えた）。答えないまま「すべて上書き保存」をすると、
+    /// ほかの文書は先に保存して、そのタブを見せる（前は、ほかの文書も保存しないで、何も見えなかった）
+    func testMessageLeftOpenWhenSwitchingTabs() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("hang-locked-\(UUID().uuidString.prefix(8)).txt")
+        try Data("locked\n".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.path)
+        defer { try? FileManager.default.removeItem(at: file) }
+        launchMacro("FileOpen('\(file.path)');InsText('x');", settings: Self.tabs + ";Common/bUneditableIfUnwritable=0")
+        XCTAssertTrue(waitFor(timeout: 20) { self.text == "xlocked\n" }, "開いて打った：\(text)")
+        ask("open second.txt")
+        XCTAssertTrue(waitFor(timeout: 10) { self.tabs == (1, 2) }, "2 つ目のタブ：\(tabs)")
+        app.typeText("y")
+        selectTab(0)
+        app.typeKey("s", modifierFlags: .command)
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "保存できないと知らせる")
+        for savesAll in [false, true] {
+            selectTab(1)
+            XCTAssertFalse(sheet.exists)
+            XCTAssertTrue(app.windows.firstMatch.title.contains("(更新)"), "まだ保存していない：\(app.windows.firstMatch.title)")
+            if savesAll { menu(["ファイル", "すべて上書き保存"]) } else { selectTab(0) }
+            XCTAssertTrue(waitFor(timeout: 10) { self.tabs.selected == 0 && self.sheet.exists && self.ask("status")["key"] == "sheet" }, "メッセージが見えて、キーが届く：\(tabs)")
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitFor { (try? String(contentsOf: file, encoding: .utf8)) == "xlocked\n" }, "答えると、その文書も保存する")
+        XCTAssertFalse(sheet.exists)
+        selectTab(1)
+        XCTAssertEqual(text, "y" + Self.content)
+        quit()	// どちらも保存した：聞かれない
     }
 
     // MARK: - 保存の途中で App が終わる

@@ -62,7 +62,10 @@ final class SaveMacroTests: FullRetest9TestCase {
 
         static func press(_ sheet: NSWindow, ok: Bool) {
             if let panel = sheet as? NSSavePanel {
-                if ok { panel.sheetParent?.endSheet(panel, returnCode: .OK) } else { panel.cancel(nil) }
+                // テストのフォルダーの外（ユーザーの「書類」など）には保存しない：saveAsDefaults がないと、パネルはいつもの場所で出る
+                let isSafe = panel.url?.path.contains("/retest9-") == true
+                if ok, !isSafe { XCTFail("保存する所がテストのフォルダーではない：\(panel.url?.path ?? "")") }
+                if ok, isSafe { panel.sheetParent?.endSheet(panel, returnCode: .OK) } else { panel.cancel(nil) }
                 return
             }
             func buttons(_ view: NSView) -> [NSButton] { view.subviews.flatMap { ($0 as? NSButton).map { [$0] } ?? buttons($0) } }
@@ -234,8 +237,8 @@ final class SaveMacroTests: FullRetest9TestCase {
     /// 前は、空になった（別のファイルの）中身で、元のファイルを上書きした
     func testClosingWithoutSavingInsideTheMacroBeforeSaving() throws {
         useTabs()
-        let other = try write("other.txt", "b\n")
         for named in [true, false] {
+            let other = try write("other-\(named).txt", "b\n")	// 二度目に開くと、前のカーソルの位置に戻る
             for (i, code) in ["FileClose();", "FileClose();FileOpen('\(other.path)');"].enumerated() {
                 let name = "\(named ? "named" : "untitled") \(code)", url = named ? try write("closed\(i).txt", "a\n") : workDir.appendingPathComponent("unsaved\(i).txt")
                 let (document, view) = named ? try open(url) : try untitled(savingTo: url)
@@ -250,7 +253,7 @@ final class SaveMacroTests: FullRetest9TestCase {
                 XCTAssertEqual(questions, 1, name)
                 XCTAssertEqual(contents(url), named ? "a\n" : "（ない）", name)
                 XCTAssertEqual(text(view), i == 0 ? "" : "b\n", name)
-                XCTAssertEqual(document.fileURL?.lastPathComponent, i == 0 ? nil : "other.txt", name)
+                XCTAssertEqual(document.fileURL?.lastPathComponent, i == 0 ? nil : other.lastPathComponent, name)
                 XCTAssertFalse(document.isDocumentEdited, name)
                 XCTAssertEqual(contents(other), "b\n", name)
                 XCTAssertEqual(answers.sheets.count, named ? 0 : 1, name)
@@ -260,7 +263,6 @@ final class SaveMacroTests: FullRetest9TestCase {
                     type(view, "y")
                     save(view)
                     XCTAssertTrue(waitUntil { contents(other) == "yb\n" }, name)
-                    try Data("b\n".utf8).write(to: other)
                 }
                 for document in documents { close(document) }
             }
@@ -334,8 +336,9 @@ final class SaveMacroTests: FullRetest9TestCase {
             XCTAssertNil(JSMacroRunner.cancelPanelWindow, inner)
             return answers
         }
-        for (i, code) in ["FileSave();", "FileSaveAsDialog();"].enumerated() {
+        for i in 0...1 {
             let target = workDir.appendingPathComponent("nested\(i).txt"), (_, view) = try untitled(savingTo: target)
+            let code = i == 0 ? "FileSave();" : "FileSaveAsDialog('\(target.path)');"	// 引数がないと、saveAsDefaults は消える
             let answers = try run(code + "InsText('i');", view)
             XCTAssertTrue(answers.sheets.first is NSSavePanel, code)
             XCTAssertEqual(contents(target), "x", code)
