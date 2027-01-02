@@ -1005,12 +1005,13 @@ final class SequentialOpenerTests: FullRetest9TestCase {
             let current = try openTabs(["current"])[0], names = (1 ... 5).map { "nn\($0)" }, urls = try files(names)
             TabbingStub.preference = isFullScreen ? .inFullScreen : .always
             if isFullScreen { WindowStub.fullScreen = [current.window!] }
+            var separate: NSWindow?
             (requested, keys) = ([], [])
             SequentialOpener.openOne = { [savedOne] url, display, completion in
                 self.requested.append(url.deletingPathExtension().lastPathComponent + (display ? "*" : ""))
                 savedOne!(url, display) { document, isOpen, error in
-                    // macOS が、手前に出した窓口を、見ていた窓口の隣のタブ（フルスクリーンならフルスクリーンの）にする。その代わり
-                    if display, let window = (document as? SakuraDocument)?.editorWindowController?.window {
+                    // macOS が、手前に出した窓口を、見ていた窓口の隣のタブ（フルスクリーンならフルスクリーンの）にする。その代わり（離した窓口は、そのまま手前に来るだけ）
+                    if display, let window = (document as? SakuraDocument)?.editorWindowController?.window, window !== separate {
                         if isFullScreen { WindowStub.fullScreen.append(window) }
                         if current.window!.tabbedWindows?.contains(window) != true { current.window!.addTabbedWindow(window, ordered: .above) }
                         window.tabGroup?.selectedWindow = window
@@ -1040,6 +1041,15 @@ final class SequentialOpenerTests: FullRetest9TestCase {
             XCTAssertEqual(keys, ["nn5"])
             XCTAssertTrue(front.tabGroup?.selectedWindow === front)
             XCTAssertEqual(recent, names.reversed() + ["current"], "一つずつ手前に出したときと同じ")
+            // 最後のファイルを見ているときに、もう一度：もうキーなので、手前に出しても知らせは来ない
+            let made = KeyStub.made
+            KeyStub.made = { if $0 !== front { made($0) } }
+            (requested, keys) = ([], [])
+            XCTAssertTrue(open(urls))
+            KeyStub.made = made
+            XCTAssertEqual(requested, ["nn1", "nn2", "nn3", "nn4", "nn5*"])
+            XCTAssertEqual(keys, [])
+            XCTAssertEqual(recent, names.reversed() + ["current"], "見ているファイルが先頭のまま")
             // 順を変えて一部だけと、まだ開いていないファイル
             let more = try files(["nn6", "nn7"])
             (requested, keys) = ([], [])
@@ -1049,8 +1059,8 @@ final class SequentialOpenerTests: FullRetest9TestCase {
             XCTAssertEqual(recent, ["nn7", "nn6", "nn2", "nn1", "nn4", "nn5", "nn3", "current"])
             XCTAssertEqual(order, ["current"] + names + ["nn6", "nn7"])
             // ほかの窓口にあるファイルは、前と同じく手前に出す
-            let separate = try XCTUnwrap(controller("nn3")?.window)
-            separate.tabGroup?.removeWindow(separate)
+            separate = try XCTUnwrap(controller("nn3")?.window)
+            separate?.tabGroup?.removeWindow(separate!)
             (requested, keys) = ([], [])
             XCTAssertTrue(open([urls[0], urls[2], urls[3]]))
             XCTAssertEqual(requested, ["nn1", "nn3*", "nn4*"])

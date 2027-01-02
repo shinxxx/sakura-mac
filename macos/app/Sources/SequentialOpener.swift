@@ -99,7 +99,9 @@ final class SequentialOpener {
         var known: [File] = [], bundles: Set<ObjectIdentifier> = []
         for var file in rest.reversed() {
             guard let document = NSDocumentController.shared.document(for: SakuraDocument.realFileURL(file.url)) else { continue }
-            if let tabs = document.windowControllers.first?.window?.tabGroup { file.isPassed = !bundles.insert(ObjectIdentifier(tabs)).inserted }
+            if let window = document.windowControllers.first?.window, window.tabbedWindows != nil, let tabs = window.tabGroup {
+                file.isPassed = !bundles.insert(ObjectIdentifier(tabs)).inserted
+            }
             known.append(file)
         }
         known.reverse()
@@ -269,8 +271,11 @@ final class SequentialOpener {
         }
         guard let tab = document.editorWindowController else { return }
         let id = ObjectIdentifier(tab)
-        if file.isPassed { TabGroup.model.activate(id) }	// 最近手前に来た順は、一つずつ手前に出したときと同じに
-        guard !alreadyOpen else { return }
+        guard !alreadyOpen else {
+            // macOS のタブ：最近手前に来た順は、一つずつ選んだときと同じに。選ばなかったもの（isPassed）と、前から見ていた最後のものには windowBecameKey が来ない
+            if shows, tab.window?.tabbedWindows != nil { TabGroup.model.activate(id) }
+            return
+        }
         // タブの順・最近手前に来た順は、一つずつ手前に出したときと同じに
         if let next = opened(after: file) { TabGroup.model.reorder(id, to: ObjectIdentifier(next)) }
         if isBehind, let anchor { TabGroup.model.placeNext(id, to: ObjectIdentifier(anchor)) }
