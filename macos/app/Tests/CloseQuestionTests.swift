@@ -350,8 +350,10 @@ final class CloseQuestionTests: XCTestCase {
         XCTAssertEqual(closing.answers, [])
         XCTAssertTrue(window.attachedSheet === sheet, "パネルは出ていない")
         document.close()
-        XCTAssertTrue(spin { answers[0] != [] && closing.answers != [] })
-        XCTAssertEqual(answers, [[false], [false]])
+        XCTAssertEqual(answers, [[false], [false]], "閉じたら、すぐに答える")
+        XCTAssertTrue(spin { closing.answers != [] })
+        spin(0.3) { answers[0].count > 1 || closing.answers.count > 1 }
+        XCTAssertEqual(answers, [[false], [false]], "答えるのは一度だけ")
         XCTAssertEqual(closing.answers, [true])
         window.endSheet(sheet)
     }
