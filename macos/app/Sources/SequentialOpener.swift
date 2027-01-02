@@ -18,7 +18,8 @@ func afterDrawing(in mode: RunLoop.Mode = .common, _ body: @escaping () -> Void)
 /// まとまって、100 個で 5 秒、画面が変わらずキーも効かなかった。一つ開くたびに画面を描いて、届いた入力を処理してから次へ。
 ///
 /// 開き終わると手前にあるのは最後のファイル：それを先に出して、ほかは入力先を替えずに足していく。まとめて表示しているとき（TabGroup.isGrouping）は
-/// 隠れたままのタブとして、まとめないときはその窓口の後ろに。順に手前へ出すと、そのたびに入力先が替わって、打った字がいくつものファイルに入る
+/// 隠れたままのタブとして、まとめないときはその窓口の後ろ（macOS のタブになるときは、選ばないタブ）に。順に手前へ出すと、そのたびに入力先が替わって、
+/// 打った字がいくつものファイルに入る
 final class SequentialOpener {
     /// 開く。completion：全部開いた後（開けなかったものも、時間がかかっていて待たなかったものもある）。単体テストで差し替える
     static var open: (_ urls: [URL], _ completion: @escaping () -> Void) -> Void = { urls, completion in
@@ -74,12 +75,17 @@ final class SequentialOpener {
     }
 
     /// 一つずつ手前に出さなければならない：「オープン後自動実行マクロ」（そのファイルを手前に出して動かす）と、
-    /// macOS のタブになるとき（タブで開く設定・フルスクリーン。手前に出した窓口に付く）。前と同じく一度に全部頼む
+    /// フルスクリーンで macOS のタブを使わないとき（タブバーを出していて、まとめない）。前と同じく一度に全部頼む
     private static var showsInOrder: Bool {
         if MacroCommands.autoMacro("nMacroOnOpened") != nil { return true }
-        guard !TabGroup.isGrouping else { return false }
-        return NSWindow.userTabbingPreference == .always || NSApp.orderedWindows.lazy.filter(\.isVisible).compactMap { $0 as? EditorWindow }.first?.isFullScreen == true
+        guard !TabGroup.isGrouping, !usesMacTabs else { return false }
+        return NSApp.orderedWindows.lazy.filter(\.isVisible).compactMap { $0 as? EditorWindow }.first?.isFullScreen == true
     }
+    /// 新しい窓口が macOS のタブになる設定か（システム設定「書類を開くときはタブで開く」：フルスクリーンのとき（既定）・常に）
+    private static var usesMacTabs: Bool { !WindowBarSettings.showsTabBar && NSWindow.userTabbingPreference != .manual }
+    /// 1.0.2（卡死测试）：front が macOS のタブになった：ほかも、選ばないで、そのタブに足す。一つずつ手前に出すと、macOS はそのたびにタブを切り替えて、
+    /// フルスクリーンの画面とタブバーを全部並べ直す（60 個で 12 秒、その間は画面もキーも動かない）
+    private var joinsMacTabs = false
 
     /// もう開いているファイルを先に手前へ（前も、読まなくてよいので、ほかのファイルより先に出ていた）
     private func start() {
@@ -258,7 +264,10 @@ final class SequentialOpener {
         guard shows else { return }
         shown.append(new)
         // 遅いファイルがいくつもあると、後のファイルを先に出していることがある
-        if file.index > front?.index ?? -1 { (front, isUsingFront, group) = (new, true, TabGroup.group(of: tab)) }
+        if file.index > front?.index ?? -1 {
+            (front, isUsingFront, group) = (new, true, TabGroup.group(of: tab))
+            joinsMacTabs = !TabGroup.isGrouping && Self.usesMacTabs && (tab.window?.isFullScreen == true || NSWindow.userTabbingPreference == .always)
+        }
     }
 
     /// 入力先を替えずに足す：隠れたままのタブか、front の後ろの窓口
@@ -270,7 +279,7 @@ final class SequentialOpener {
                 TabGroup.sync()
                 TabGroup.model.join(ObjectIdentifier(tab), toGroupOf: ObjectIdentifier(front))
             }
-            if !TabGroup.isGrouping { document.editorWindowController?.window?.stayOnDesktopWhenShown() }
+            if !TabGroup.isGrouping, !joinsMacTabs { document.editorWindowController?.window?.stayOnDesktopWhenShown() }
             document.showWindows()
             // 前後の順は、知らせがなかったときと同じに
             if !TabGroup.isGrouping, let front = front.window, front.isVisible {
@@ -283,6 +292,12 @@ final class SequentialOpener {
         } else if TabGroup.isGrouping {
             TabGroup.makeHiddenTab(document, besides: front, leftOf: nil)
             HiddenTabs.changed()
+        } else if joinsMacTabs, Self.usesMacTabs, let window = front.window {
+            document.makeWindowControllers()
+            document.restoredByMacOS()
+            EditorWindow.showsAsTabOf = window
+            document.showWindows()
+            EditorWindow.showsAsTabOf = nil
         } else {
             document.makeWindowControllers()
             document.restoredByMacOS()	// 「起動時の IME」は front を出したときに済んでいる

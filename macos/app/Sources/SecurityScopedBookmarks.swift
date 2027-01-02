@@ -68,16 +68,21 @@ final class BookmarkStore {
     static func resolve(_ data: Data) -> (url: URL, stale: Bool)? { resolve(data, options: []) }
 
     static func resolve(_ data: Data, options: URL.BookmarkResolutionOptions) -> (url: URL, stale: Bool)? {
+        // 二度目は、沙盒の外で作った普通の書签のため。サーバーにつなげなかったときに、もう一度つなぎに行かない（待つ時間が 2 倍だった。1.0.2（卡死测试））
+        resolveData(data, options.union(.withSecurityScope)) ?? resolveData(data, options.union([.withoutMounting, .withoutUI]))
+    }
+    /// 単体テストで差し替える（つながらないサーバーの代わり）
+    static var resolveData: (_ data: Data, _ options: URL.BookmarkResolutionOptions) -> (url: URL, stale: Bool)? = { data, options in
         var stale = false
-        let url = (try? URL(resolvingBookmarkData: data, options: options.union(.withSecurityScope), relativeTo: nil, bookmarkDataIsStale: &stale))
-            ?? (try? URL(resolvingBookmarkData: data, options: options, relativeTo: nil, bookmarkDataIsStale: &stale))
-        return url.map { ($0, stale) }
+        return (try? URL(resolvingBookmarkData: data, options: options, relativeTo: nil, bookmarkDataIsStale: &stale)).map { ($0, stale) }
     }
 
     /// 用书签找回文件的 URL（可以 startAccessingSecurityScopedResource 的）。没有书签、文件不在了时是 nil。
-    /// 书签旧了（文件被移动等）时重新建
-    func resolve(path: String) -> URL? {
-        guard let (url, stale) = bookmarks[path].flatMap(Self.resolve) else { return nil }
+    /// 书签旧了（文件被移动等）时重新建。
+    /// mounting：外れているネットワークのボリュームに、つなぎに行く（つながるか、macOS があきらめるまで、何十秒も戻らないことがある）。
+    /// ユーザーが頼んだのでないとき（描く・打つ・起動）は false にして、connect で裏でつなぐ
+    func resolve(path: String, mounting: Bool = true) -> URL? {
+        guard let (url, stale) = bookmarks[path].flatMap({ Self.resolve($0, options: mounting ? [] : [.withoutMounting, .withoutUI]) }) else { return nil }
         if stale {
             let accessing = url.startAccessingSecurityScopedResource()
             remember(url)
@@ -87,11 +92,41 @@ final class BookmarkStore {
     }
 
     /// 这个文件的书签があれば、権限を取り戻している間に body を実行する（書签がない・相対路径はそのまま）
-    func withAccess<T>(path: String, _ body: () -> T) -> T {
-        guard !path.isEmpty, let url = resolve(path: path) else { return body() }
+    func withAccess<T>(path: String, mounting: Bool = true, _ body: () -> T) -> T {
+        guard !path.isEmpty, let url = resolve(path: path, mounting: mounting) else { return body() }
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         return body()
+    }
+
+    // MARK: - 外れているネットワークのボリューム（1.0.2（卡死测试））
+
+    /// つないでいる途中の所（終わるのを待っているもの）と、前につなぎに行った時刻
+    private static var connecting: [String: [(Bool) -> Void]] = [:], lastAttempts: [String: DispatchTime] = [:]
+    /// 単体テストで差し替える（秒）
+    static var retryInterval = 300.0
+
+    /// path が外れているネットワークのボリュームにあれば、裏でつないでから body。つなぐものがなければ、すぐに body。つながらないサーバーに
+    /// メインスレッドでつなぎに行くと、一つのファイルごとに何十秒も画面が止まった。connected：今つながった（または、移動したファイルを書签で見つけた）。
+    /// つながらなかった所には、しばらく行かない：いくつもファイルがあると、その数だけ待つことになる
+    func connect(path: String, _ body: @escaping (_ connected: Bool) -> Void) {
+        guard let bookmark = bookmarks[path], !FileManager.default.fileExists(atPath: path) else { return body(false) }
+        let volume = Self.volume(of: path)
+        if Self.connecting[volume] != nil { Self.connecting[volume]?.append(body); return }
+        if let last = Self.lastAttempts[volume], .now() < last + Self.retryInterval { return body(false) }
+        Self.connecting[volume] = [body]
+        DispatchQueue.global(qos: .userInitiated).async {
+            let connected = Self.resolve(bookmark, options: .withoutUI) != nil
+            DispatchQueue.main.async {
+                Self.lastAttempts[volume] = .now()
+                Self.connecting.removeValue(forKey: volume)?.forEach { $0(connected) }
+            }
+        }
+    }
+    /// つなぐ単位：/Volumes の下の名前。ほかの所からたどるもの（シンボリックリンクなど）は、そのフォルダー
+    private static func volume(of path: String) -> String {
+        let parts = path.split(separator: "/", maxSplits: 2)
+        return parts.count > 2 && parts[0] == "Volumes" ? String(parts[1]) : (path as NSString).deletingLastPathComponent
     }
 
     /// 只留这些路径的书签（「最近使ったファイル」里没有了的删掉）
@@ -235,11 +270,11 @@ final class FolderAccess {
 
     /// 这个文件夹（或上层的文件夹）记着书签时取回权限。取回了、或者本来就能读时 true
     @discardableResult
-    func startAccess(path: String) -> Bool {
+    func startAccess(path: String, mounting: Bool = true) -> Bool {
         let path = Self.normalized(path)
         if accessing.keys.contains(where: { Self.contains($0, path) }) { return true }
         for saved in store.paths where Self.contains(saved, path) {
-            if let url = store.resolve(path: saved) {
+            if let url = store.resolve(path: saved, mounting: mounting) {
                 if url.startAccessingSecurityScopedResource() || Self.isReadable(path) {
                     accessing[saved] = url
                     return true
@@ -281,8 +316,8 @@ final class FolderAccess {
 
     /// 文件（Grep 的结果、タグジャンプ）所在的文件夹的权限
     @discardableResult
-    func startAccess(file: String) -> Bool {
-        startAccess(path: (file as NSString).deletingLastPathComponent)
+    func startAccess(file: String, mounting: Bool = true) -> Bool {
+        startAccess(path: (file as NSString).deletingLastPathComponent, mounting: mounting)
     }
 
     /// 無いフォルダー（沙盒で読めないだけのときは false）

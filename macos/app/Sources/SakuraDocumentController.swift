@@ -199,7 +199,7 @@ final class SakuraDocumentController: NSDocumentController {
     /// quiet：窓口の復元。窓口を作らないで開き、開けなくてもエラーを出さない（macOS も、開けない窓口は何も言わずに飛ばす）
     func openRecentFile(path: String, quiet: Bool = false, completion: ((SakuraDocument?) -> Void)? = nil) {
         let original = URL(fileURLWithPath: path)
-        let scoped = BookmarkStore.shared.resolve(path: path)
+        let scoped = BookmarkStore.shared.resolve(path: path, mounting: !quiet)
         let accessing = scoped?.startAccessingSecurityScopedResource() ?? false
         // 书签解析出来的路径可能是符号链接的另一边（/var → /private/var）。同一个文件时用历史里的路径打开，
         // 历史（上次的编码、光标）才对得上。文件被移动过时用书签找到的地方
@@ -236,16 +236,29 @@ final class SakuraDocumentController: NSDocumentController {
             // 読み込みの途中で終了したとき（取り消してから終わる）は、まだ waiting に残っている
             afterDrawing {
                 HiddenTabs.whenNothingIsOpening {
-                    HiddenTabs.waiting = Array(HiddenTabs.waiting.dropFirst())
+                    if HiddenTabs.waiting.first == path { HiddenTabs.waiting.removeFirst() }	// まとめて閉じたら、もうない（HiddenTabs.willClose）
                     self.reopenHiddenTabs(opened: opened, completion: completion)
                 }
             }
         }
         guard document(for: URL(fileURLWithPath: path)) == nil,
               FileManager.default.fileExists(atPath: path) || BookmarkStore.shared.bookmark(forPath: path) != nil else { return next() }
-        openRecentFile(path: path, quiet: true) { document in
-            if let document { opened(path, document) }
-            next()
+        // 1.0.2（卡死测试）：外れているネットワークのボリュームには、先に裏でつなぐ。openRecentFile の中でつなぎに行くと、つながらないサーバーのとき、
+        // 起動した後、1 つのファイルごとに何十秒も画面が止まった
+        BookmarkStore.shared.connect(path: path) { _ in
+            HiddenTabs.whenNotClosing {
+                guard HiddenTabs.waiting.contains(path) else { return next() }	// その間に、まとめて閉じた
+                self.openRecentFile(path: path, quiet: true) { document in
+                    HiddenTabs.whenNotClosing {
+                        if HiddenTabs.waiting.contains(path) {
+                            if let document { opened(path, document) }
+                        } else if let document, document.windowControllers.isEmpty {
+                            document.close()
+                        }
+                        next()
+                    }
+                }
+            }
         }
     }
 

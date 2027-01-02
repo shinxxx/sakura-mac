@@ -20,6 +20,7 @@ extension NSWindow {
 
     func bringToUser() {
         Self.bringToUserCount += 1
+        TabGroup.lastShown = self
         if NSApp.isHidden { NSApp.unhide(nil) }
         if isMiniaturized { deminiaturize(nil) }
         if let controller = windowController as? EditorWindowController, !isVisible, TabGroup.isGrouping {

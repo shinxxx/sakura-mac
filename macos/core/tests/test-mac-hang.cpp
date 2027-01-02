@@ -11,6 +11,11 @@
 	- バックアップの書式の「*」「?」と、名前に「*」「?」のあるファイル
 	- 保存の最後の数 KB が書けない（ディスクがいっぱい）
 	- 何万ものファイルがあるフォルダーの Grep（同じ名前の確認と、一覧を作っている間の中断）は test-mac-grep.cpp
+
+	2 回目（2027-01）：
+	- 検索文字列を含む矩形の貼り付け、単語単位の矩形の範囲の置換、LS・PS・NEL で終わる行の置換が終わらない
+	- とても長い 1 行の、普通の文字の置換と、選択範囲・貼り付けの置換
+	- .editorconfig の TAB 幅 0、遅い正規表現キーワードがいくつもあるとき
 */
 /*
 	Copyright (C) 2026, Sakura Editor Organization
@@ -20,11 +25,15 @@
 #include "pch.h"
 #include "sakura_core/SakuraCore.h"
 #include "CSelectLang.h"
+#include "env/CDocTypeManager.h"
+#include "env/DLLSHAREDATA.h"
 #include "io/CFileLoad.h"
 #include "mem/CMemory.h"
 #include "onig_time_limit.h"
 #include "sakura_mac_strings.h"
+#include "types/CType.h"
 
+#include <algorithm>
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
@@ -326,11 +335,12 @@ TEST_F(MacHangTest, SlowSearchMarksAreTurnedOff)
 */
 TEST_F(MacHangTest, UsableRegexColorsAreKept)
 {
+	const Text pattern = u"(a+)+(?:)$";	// kSlowPattern と同じ遅さ（一度使うのをやめた式は App が終わるまで覚えているので、ほかのテストと違う式にする）
 	auto doc = New({});	// 上限は本当のもの：1 回描く間に 1 秒まで
-	SetType(*doc, { { u"bUseRegexKeyword", u"1" }, { u"RxKey[000]", u"RK1,/" + kSlowPattern + u"/k" }, { u"C[RK1]", u"1,0,0000ff,f0fbff,0" } });
-	const auto draw = [&doc](int line) {
+	SetType(*doc, { { u"bUseRegexKeyword", u"1" }, { u"RxKey[000]", u"RK1,/" + pattern + u"/k" }, { u"C[RK1]", u"1,0,0000ff,f0fbff,0" } });
+	const auto draw = [&doc, &pattern](int line) {
 		const bool keyword = !doc->SyntaxColors(line).empty();
-		const bool mark = !doc->SearchMarks(line, kSlowPattern, Regex()).empty();
+		const bool mark = !doc->SearchMarks(line, pattern, Regex()).empty();
 		return std::pair(keyword, mark);
 	};
 	// 色分けと検索文字列に 20〜40 ミリ秒ずつかかる行（a が 1 つ増えると 2 倍になる）
@@ -356,6 +366,73 @@ TEST_F(MacHangTest, UsableRegexColorsAreKept)
 	doc->BeginColoring();
 	EXPECT_EQ(std::pair(false, false), draw(1)) << "使うのをやめたら、設定・検索文字列を変えるまでそのまま";
 	EXPECT_TRUE(doc->HasSlowRegexKeyword());
+}
+
+/*!
+	遅い正規表現キーワードがいくつもあるとき：その数だけ待たない。同じ種類の次の文書では、長くは待たない。ほかのキーワードの色は付く
+*/
+TEST_F(MacHangTest, SeveralSlowRegexKeywordsDoNotAddUp)
+{
+	constexpr int kSlow = 8;
+	std::vector<std::pair<Text, Text>> values{ { u"bUseRegexKeyword", u"1" }, { u"C[RK1]", u"1,0,0000ff,f0fbff,0" }, { u"C[RK2]", u"1,0,0000ff,f0fbff,0" } };
+	for (int i = 0; i <= kSlow; ++i) {	// 後ろに、速いキーワードを 1 つ
+		values.emplace_back(u"RxKey[00" + Num(i) + u"]", i < kSlow ? u"RK1,/(a+)+[x-z]{" + Num(i + 1) + u"}$/k" : Text(u"RK2,/abc/k"));
+	}
+	const auto paint = [](Document& doc) {
+		const Seconds elapsed;
+		doc.BeginColoring();
+		for (int line = 0; line < doc.LineCount(); ++line) {
+			bool fast = false;
+			for (const auto& run : doc.SyntaxColors(line)) fast |= run.color == static_cast<std::uint8_t>(ColorIndex::Regex2);
+			EXPECT_EQ(line % 2 == 1, fast) << line;
+		}
+		return double(elapsed);
+	};
+	const Text text = Repeat(kSlowLine + u"\nabc\n", 20);
+	auto doc = New(text);	// 上限は本当のもの：キーワード 1 つに 1 秒まで
+	SetType(*doc, values);
+	EXPECT_GT(4.0, paint(*doc)) << "前は 1 つに 1 秒ずつ、8 秒";
+	EXPECT_TRUE(doc->HasSlowRegexKeyword());
+	EXPECT_GT(1.0, paint(*doc));
+	auto second = New(text);
+	EXPECT_GT(2.0, paint(*second)) << "遅いと分かっている式には、1 つに 0.05 秒まで";
+	EXPECT_TRUE(second->HasSlowRegexKeyword());
+}
+
+/*!
+	1 つずつは上限までいかない遅さのキーワードがいくつもあるとき：1 回描く間の合計にも上限がある（前は 1 文字打つたびに、合計の時間だけ止まった）。
+	ほかのキーワードの色は付いたまま
+*/
+TEST_F(MacHangTest, RegexKeywordsHaveATotalTimeLimit)
+{
+	constexpr int kSlow = 30;
+	const auto pattern = [](int i) { return u"(a+)+[x-z]{1," + Num(i + 1) + u"}$"; };
+	// 1 つのキーワードに 40〜80 ミリ秒かかる行（a が 1 つ増えると 2 倍になる）。合計は 1.2 秒以上
+	Text line;
+	for (int length = 12; length < 40; ++length) {
+		line = Repeat(u"a", length) + u"!";
+		auto doc = New(line);
+		const Seconds elapsed;
+		doc->SearchMarks(0, pattern(kSlow), Regex());
+		if (0.04 <= elapsed) break;
+	}
+	std::vector<std::pair<Text, Text>> values{ { u"bUseRegexKeyword", u"1" }, { u"C[RK1]", u"1,0,0000ff,f0fbff,0" }, { u"C[RK2]", u"1,0,0000ff,f0fbff,0" } };
+	for (int i = 0; i <= kSlow; ++i) {
+		values.emplace_back((i < 10 ? u"RxKey[00" : u"RxKey[0") + Num(i) + u"]", i < kSlow ? u"RK1,/" + pattern(i) + u"/k" : Text(u"RK2,/abc/k"));
+	}
+	auto doc = New(line + u"\nabc\n");
+	SetType(*doc, values);
+	double first = 0, last = 0;
+	for (int i = 0; i < 5; ++i) {	// 1 文字打つたびに描き直す
+		EXPECT_EQ(Result::Ok, doc->Insert(Position{ 1, 0 }, u"b"));
+		const Seconds elapsed;
+		doc->BeginColoring();
+		doc->SyntaxColors(0);
+		EXPECT_FALSE(doc->SyntaxColors(1).empty()) << "速いキーワードの色";
+		(i == 0 ? first : last) = elapsed;
+	}
+	EXPECT_TRUE(doc->HasSlowRegexKeyword());
+	EXPECT_GT(1.0, last) << "はじめは " << first << " 秒";
 }
 
 TEST_F(MacHangTest, SlowRuleFileStopsTheOutline)
@@ -723,9 +800,201 @@ TEST_F(MacHangTest, RandomReplacementsCanBeUndoneAndRedone)
 	}
 }
 
+/*!
+	検索文字列を含む矩形を、クリップボードから貼り付けて置換する：貼り付けた 1 行目や、下の行に入った 2 行目からがまた一致して、終わらなかった。
+	貼り付けた 1 行目の右から探す。置換する数は、始めにあった一致の数まで
+*/
+TEST_F(MacHangTest, PastingABoxThatContainsTheKeyStops)
+{
+	struct Case { const char16_t* text; const char16_t* key; const char16_t* box; const char16_t* expected; int count; ReplaceTarget target = ReplaceTarget::Selection; bool regex = false; };
+	const Case cases[] = {
+		{ u"a,b\nc,d\n", u",", u"[,]", u"a[,]b\nc[,]d\n", 2 },
+		{ u"a,b,c\n", u",", u",,", u"a,,b,,c\n", 2 },
+		{ u"a,b\nc,d\n", u",", u"1\n2\n", u"a1b\nc21d\n  2\r\n", 2 },					// 検索文字列のない矩形は、前から終わっていた（結果は同じ）
+		{ u"word\nabc\nword\n", u"word", u"word\nword\n", u"word\nwordabc\nwordword\n", 2 },	// 2 行目の word も一致するが、始めにあった 2 つまで
+		{ u"a,b\n", u",", u"1\n2\n", u"a1,b\n 2\r\n", 1, ReplaceTarget::InsertBefore },
+		{ u"a,b\n", u",", u",1\n2\n", u"a,1,b\n 2\r\n", 1, ReplaceTarget::InsertBefore },
+		{ u"a,b\n", u",", u"1,\n2\n", u"a,1,b\n  2\r\n", 1, ReplaceTarget::InsertAfter },
+		{ u"ab\ncd\n", u"$", u"1\n2\n", u"ab1\ncd21\n   2\r\n", 2, ReplaceTarget::Selection, true },
+		{ u"ab\ncd\n", u"[a-z]", u"z", u"zz\nzz\n", 4, ReplaceTarget::Selection, true },
+	};
+	for (const Case& c : cases) {
+		for (int selection = 0; selection < 3; ++selection) {	// ファイル全体・全部を選択・矩形で全部を選択
+			auto doc = New(c.text);
+			SCOPED_TRACE(::testing::Message() << "text " << ::testing::PrintToString(Text(c.text)) << " box " << ::testing::PrintToString(Text(c.box)) << " target " << int(c.target) << " selection " << selection);
+			ReplaceOptions options;
+			options.search = { .regularExpression = c.regex, .matchCase = true };
+			options.paste = true;
+			options.target = c.target;
+			options.selectedArea = selection != 0;
+			int calls = 0;
+			options.progress = [&calls](int, int, int) { return ++calls <= 30; };
+			ReplaceLayoutView view;
+			if (selection) {
+				view.selected = true;
+				view.box = selection == 2;
+				view.selectTo = doc->LogicToLayout(doc->EndPosition());
+				if (view.box) view.selectTo = LayoutPosition{ view.selectTo.line - 1, 200 };
+				view.caret = view.selectTo;
+				view.caretLogic = doc->LayoutToLogic(view.caret);
+			}
+			const auto r = doc->ReplaceAllLayout(c.key, c.box, options, view, ClipboardKind::Box);
+			EXPECT_FALSE(r.canceled) << "終わらない";
+			EXPECT_EQ(Text(c.expected), doc->GetText());
+			EXPECT_EQ(c.count, r.count);
+			doc->Undo();
+			EXPECT_EQ(Text(c.text), doc->GetText());
+		}
+	}
+}
+
+/*!
+	矩形の範囲で、折り返しをまたぐ単語を単語単位で置換する：範囲の外の単語を飛ばして、次の行から探しても、単語の途中なのでその単語がまた見つかって、
+	終わらなかった
+*/
+TEST_F(MacHangTest, ReplacingWholeWordsInABoxStops)
+{
+	const Text text = u"int count = count + 1;\nint total = total + count;\nreturn count;\n";
+	const Text key = u"count";
+	int replaced = 0;
+	for (const int columns : { 10, 20 }) {
+		auto source = New(text);
+		source->SetWrap(WrapMethod::SettingWidth, columns);
+		const int width = source->CharWidth(), rows = source->LayoutLineCount();
+		for (int top = 0; top < rows; ++top) for (int bottom = top; bottom < rows; ++bottom) {
+			for (int left = 0; left < columns; ++left) for (const int right : { left + 1, left + 5, columns, columns * 2 }) {
+				auto doc = New(text);
+				doc->SetWrap(WrapMethod::SettingWidth, columns);
+				ReplaceOptions options;
+				options.search.wholeWord = true;
+				options.selectedArea = true;
+				int calls = 0;
+				options.progress = [&calls](int, int, int) { return ++calls <= 30; };
+				ReplaceLayoutView view;
+				view.selected = view.box = true;
+				view.selectFrom = LayoutPosition{ top, left * width };
+				view.selectTo = view.caret = LayoutPosition{ bottom, right * width };
+				view.caretLogic = doc->LayoutToLogic(view.caret);
+				const auto r = doc->ReplaceAllLayout(key, u"XY", options, view, ClipboardKind::Normal);
+				const Text result = doc->GetText();
+				SCOPED_TRACE(::testing::Message() << columns << " columns, box " << top << "," << left << "-" << bottom << "," << right);
+				ASSERT_FALSE(r.canceled) << "終わらない";
+				ASSERT_EQ(text.size() - 3 * r.count, result.size()) << "置換した数だけ短くなる";
+				replaced += r.count;
+				if (r.count) doc->Undo();
+				ASSERT_EQ(text, doc->GetText());
+			}
+		}
+	}
+	EXPECT_LT(1000, replaced) << "範囲の中の単語は置換する";
+}
+
+/*!
+	「改行コードNEL,PS,LSを有効にする」で、文字の間隔があるとき：改行の後ろのレイアウト位置が、ロジック位置に戻すと改行の前になり、
+	選択範囲の置換が終わらなかった
+*/
+TEST_F(MacHangTest, ReplacingLineSeparatorsStops)
+{
+	ASSERT_TRUE(SetCommonSetting(u"Common", u"bEnableExtEol", u"1"));
+	STypeConfig type{};
+	ASSERT_TRUE(CDocTypeManager().GetTypeConfig(CTypeConfig(0), type));
+	int replaced = 0;
+	for (const int space : { 0, 1, 3 }) {
+		type.m_nColumnSpace = space;
+		ASSERT_TRUE(CDocTypeManager().SetTypeConfig(CTypeConfig(0), type));
+		for (const Text eol : { u"\n", u"\r", u"\u0085", u"\u2028", u"\u2029" }) {
+			const Text text = u"ab\ncd\n" + Repeat(eol, 4) + u"ef" + eol + u"gh";
+			SCOPED_TRACE(::testing::Message() << "space " << space << " text " << ::testing::PrintToString(text));
+			auto source = New(text);
+			ASSERT_EQ(8, source->LineCount());
+			for (int line = 0; line < source->LineCount(); ++line) {
+				const int length = source->LineLength(line) + (line + 1 < source->LineCount() ? 1 : 0);	// 改行の後ろまで
+				for (int column = 0; column <= length; ++column) {
+					const auto moved = source->DebugLayoutRoundTrip(line, column);
+					EXPECT_EQ(std::pair(line, column), std::pair(moved.line, moved.column));
+				}
+			}
+			for (const Text key : { u"\\s+$", u"\\s", u"[\\s\\S]*" }) for (const ReplaceTarget target : { ReplaceTarget::Selection, ReplaceTarget::InsertBefore, ReplaceTarget::InsertAfter }) {
+				auto doc = New(text);
+				ReplaceOptions options;
+				options.search = Regex();
+				options.selectedArea = true;
+				options.target = target;
+				int calls = 0;
+				options.progress = [&calls](int, int, int) { return ++calls <= 50; };
+				ReplaceLayoutView view;
+				view.selected = true;
+				view.selectTo = view.caret = doc->LogicToLayout(Position{ 6, 0 });
+				view.caretLogic = Position{ 6, 0 };
+				const auto r = doc->ReplaceAllLayout(key, u"x", options, view, ClipboardKind::Normal);
+				EXPECT_FALSE(r.canceled) << "終わらない：" << ::testing::PrintToString(key) << " target " << static_cast<int>(target);
+				replaced += r.count;
+				if (r.count) doc->Undo();
+				EXPECT_EQ(text, doc->GetText());
+			}
+		}
+	}
+	EXPECT_LT(300, replaced);
+}
+
 // ---------------------------------------------------------------------------
 // とても長いもの
 // ---------------------------------------------------------------------------
+
+//! とても長い 1 行の、普通の文字の置換：1 つずつ行の残りを動かしていたので、行の長さの 2 乗の時間がかかった（置換も、取り消し・やり直しも）
+TEST_F(MacHangTest, ReplacingInALongLineIsFast)
+{
+	const Text many = Repeat(u"abc,", 400'000), few = Repeat(Repeat(u"abcd", 16) + u",", 20'000), manyReplaced = Repeat(u"abc、 ", 400'000), fewReplaced = Repeat(Repeat(u"abcd", 16) + u"、 ", 20'000);
+	const Text lines = Repeat(u"x\n", 400'000);
+	struct Case { const char* name; Text text, expected; int count; bool selected = false, paste = false; };
+	const Case cases[] = {
+		{ "1 行だけ", many, manyReplaced, 400'000 },
+		{ "短い行もたくさん", lines + few + u"\ny", lines + fewReplaced + u"\ny", 20'000 },	// 置換の数が行の数よりずっと少ない：ふだんは 1 つずつレイアウトも直す
+		{ "選択範囲", many + u"\ny", manyReplaced + u"\ny", 400'000, true },
+		{ "貼り付け", many + u"\ny", manyReplaced + u"\ny", 400'000, false, true },
+	};
+	for (const Case& c : cases) {
+		SCOPED_TRACE(c.name);
+		auto doc = New(c.text);
+		ReplaceOptions options;
+		options.paste = c.paste;
+		options.selectedArea = c.selected;
+		const Seconds elapsed;
+		int replaced = 0;
+		if (c.selected || c.paste) {
+			ReplaceLayoutView view;
+			view.selected = c.selected;
+			view.selectTo = view.caret = doc->LogicToLayout(doc->EndPosition());
+			view.caretLogic = doc->EndPosition();
+			replaced = doc->ReplaceAllLayout(u",", u"、 ", options, view, ClipboardKind::Normal).count;
+		} else {
+			replaced = doc->ReplaceAll(u",", u"、 ", options, {}).count;
+		}
+		EXPECT_EQ(c.count, replaced);
+		EXPECT_TRUE(c.expected == doc->GetText());
+		EXPECT_EQ(Result::Ok, doc->Undo());
+		EXPECT_TRUE(c.text == doc->GetText());
+		EXPECT_EQ(Result::Ok, doc->Redo());
+		EXPECT_TRUE(c.expected == doc->GetText());
+		EXPECT_GT(10.0, elapsed) << "前は 30 秒以上";
+	}
+}
+
+//! 離れた一致は、間の文字まで取り消しバッファに入れないように、分けて置き換える。結果は同じ
+TEST_F(MacHangTest, ReplacingFarApartInALongLine)
+{
+	const Text gap = Repeat(u"abcdefghij", 5000);
+	const Text text = u"," + gap + u",," + gap + u"," + Repeat(u"abc,", 1000);
+	Text expected = text;
+	for (std::size_t i = 0; (i = expected.find(u',', i)) != Text::npos; i += 2) expected.replace(i, 1, u"<>");
+	auto doc = New(text);
+	EXPECT_EQ(1004, doc->ReplaceAll(u",", u"<>", {}, {}).count);
+	EXPECT_TRUE(expected == doc->GetText());
+	EXPECT_EQ(Result::Ok, doc->Undo());
+	EXPECT_TRUE(text == doc->GetText());
+	EXPECT_EQ(Result::Ok, doc->Redo());
+	EXPECT_TRUE(expected == doc->GetText());
+}
 
 //! 1 行が長すぎるファイルは開かない。今の中身はそのまま
 TEST_F(MacHangTest, FileWithATooLongLineIsNotOpened)

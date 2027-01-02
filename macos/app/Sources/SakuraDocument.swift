@@ -129,6 +129,7 @@ final class SakuraDocument: NSDocument {
         let loadingKey = Self.encodingKey(url)
         LongOperationProgress.loadingPaths.insert(loadingKey)
         defer { LongOperationProgress.loadingPaths.remove(loadingKey) }
+        let fileTime = Self.modificationDate(path)	// 読む前の日時（FileSafetyAgent.storeFileTime）
         let open = { Self.load(path, into: editor, encoding: encoding) }
         let result = Thread.isMainThread
             ? editor.withProgress(LongOperationProgress(title: url.lastPathComponent, cancellable: true, policy: .allWindows), open)
@@ -150,7 +151,7 @@ final class SakuraDocument: NSDocument {
             throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: url])
         }
         // 第 46 步：更新の監視のためにファイルの更新日時を覚える
-        fileSafety.storeFileTime(url)
+        fileSafety.storeFileTime(url, beforeReading: fileTime)
         rememberAccess(url)
     }
 
@@ -699,14 +700,50 @@ final class SakuraDocument: NSDocument {
         }
     }
 
+    /// この文書の窓口に出ているシート（確認・「指定行へジャンプ」など。panelToo なら、保存のパネルで保存し終わるまでも）が終わってから body。
+    /// 出ていなければすぐに。終わった知らせ（didEndSheetNotification）は答えの処理より前に来ることもあって当てにできないので、0.1 秒ごとに見る
+    /// （マクロ・モーダルの入れ子の実行ループの中でも来るように、キューではなくタイマーで）。closed：待っている間に文書が閉じた
+    private func whenSheetsEnd(panelToo: Bool, _ body: @escaping (_ closed: Bool) -> Void) {
+        let ended = { [self] in !(panelToo && savePanelCallback != nil) && windowForSheet?.attachedSheet == nil }
+        guard !ended() else { return body(false) }
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [self] timer in
+            guard ended() else { return }
+            timer.invalidate()
+            body(windowControllers.isEmpty)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
     /// 答えを待っている「閉じる」の確認を見せる（終了の途中にもう一度 ⌘Q：SakuraApplication。いくつもあれば、いちばん後に聞かれたもの）
     static func showWaitingCloseQuestion() {
         NSDocumentController.shared.documents.compactMap { $0 as? SakuraDocument }.filter { !$0.closeRequests.isEmpty }
             .max { $0.lastCloseRequest < $1.lastCloseRequest }?.windowControllers.first?.window?.bringToUser()
     }
 
+    /// time より後に「閉じてよいか」を聞かれて、確認・メッセージを出している文書があるか（TabGroup：閉じた窓口の次のタブを手前に出してよいか）
+    static func isAskingToClose(since time: DispatchTime) -> Bool {
+        NSDocumentController.shared.documents.contains {
+            guard let document = $0 as? SakuraDocument, document.lastCloseRequest >= time else { return false }
+            return !document.closeRequests.isEmpty || document.windowControllers.first?.window?.attachedSheet != nil
+        }
+    }
+
+    /// この窓口の文書は「閉じてよいか」の答えを待っているか
+    static func isAskingToClose(_ window: NSWindow) -> Bool {
+        ((window.windowController as? EditorWindowController)?.document as? SakuraDocument)?.closeRequests.isEmpty == false
+    }
+
     /// 閉じてよいかを確かめる。Grep 中は閉じられない（原版 CGrepAgent::OnBeforeClose「Grepの処理中です。」）
     private func askClose(_ completion: @escaping (Bool) -> Void) {
+        // 1.0.2（卡死测试）：保存のパネル・確認・「指定行へジャンプ」などのシートが出ている文書を、ほかの所から閉じる（ほかの窓口の「すべて閉じる」・
+        // タブの ×・ウィンドウ一覧など）。ここで super.canClose を呼ぶと、無題の文書ではその確認（保存のパネルと同じもの）がどこにも出ないまま、
+        // 答えが返ってこない。後の「閉じる」はみんなその答えを待つので（closeRequests）、その文書はもう閉じられず、App も終わらなかった。
+        // 先のシートを見せて、終わってから改めて聞く
+        if isDocumentEdited, savePanelCallback != nil || windowForSheet?.attachedSheet != nil {
+            windowForSheet?.bringToUser()
+            whenSheetsEnd(panelToo: true) { [self] closed in closed ? completion(true) : askClose(completion) }
+            return
+        }
         saveAllowsOtherWindowInput = false	// 性能第 10 步：閉じる前の保存の間はほかの窓口の入力も後に回す
         // 確認・メッセージは窓口の上に出る：別のデスクトップにあっても見えるように、先に今のデスクトップへ（WindowToUser.swift）
         if grepRunner != nil || isDocumentEdited {
@@ -750,8 +787,71 @@ final class SakuraDocument: NSDocument {
     /// 第 58 步：ビューモードでは上書き保存は何もしない（原版 HandleCommand → IsFuncEnable の F_FILESAVE）
     override func save(_ sender: Any?) {
         if editor.viewMode { return }
+        // 1.0.2（卡死测试）：マクロの中では、保存のパネルに答えてから次の命令へ（原版の FileSave・FileSaveAsDialog もダイアログが閉じるまで戻らない）。
+        // 先に進むと、次の FileClose が、パネルが出ている文書に「変更を保存しますか？」を聞いて、二つ目のパネルをいつまでも待った
+        if MacroHost.isRunningMacro, fileURL == nil { _ = saveAndWait(); return }
         saveAllowsOtherWindowInput = true	// 性能第 10 步
         super.save(sender)
+    }
+
+    /// 名前を付けて保存。マクロの FileSaveAsDialog も、パネルに答えてから次の命令へ
+    override func saveAs(_ sender: Any?) {
+        if MacroHost.isRunningMacro { _ = saveAndWait(panel: true); return }
+        super.saveAs(sender)
+    }
+
+    /// 上書き保存（⌘S と同じ。無題なら保存のパネル）。終わったら（やめた・保存できなかったときは、メッセージに答えた後で）then。
+    /// いくつもの文書を続けて保存するとき（「すべて上書き保存」・ウィンドウ一覧）に、一つずつ答えてもらうため
+    func save(then: @escaping () -> Void) {
+        guard !editor.viewMode, savingThen == nil else { return then() }	// 前のパネル・メッセージがまだ出ている文書は飛ばす
+        saveAllowsOtherWindowInput = true
+        let callback = SaveCallback { [self] _ in
+            savingThen = nil
+            then()
+        }
+        savingThen = callback	// NSDocument は持っていてくれない
+        save(withDelegate: callback, didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
+    }
+    private var savingThen: SaveCallback?
+
+    /// 保存のパネル（⌘S・名前を付けて保存）が出てから、保存し終わる（やめる）まで
+    private var savePanelCallback: SaveCallback?
+
+    /// 1.0.2（卡死测试）：保存のパネルは、その文書のタブを見せてから出す。一つの文書にパネルは一つだけ：二つ目は macOS が出さないまま答えを待ち続ける
+    override func runModalSavePanel(for saveOperation: NSDocument.SaveOperationType, delegate: Any?, didSave didSaveSelector: Selector?,
+                                    contextInfo: UnsafeMutableRawPointer?) {
+        guard savePanelCallback == nil, !(windowForSheet?.attachedSheet is NSSavePanel) else {
+            windowForSheet?.bringToUser()
+            if let delegate { reply(delegate, didSaveSelector, false, contextInfo) }
+            return
+        }
+        let callback = SaveCallback { [self] saved in
+            savePanelCallback = nil
+            if let delegate { reply(delegate, didSaveSelector, saved, contextInfo) }
+        }
+        savePanelCallback = callback
+        // ほかのシート（「指定行へジャンプ」など）が出ている窓口でも、保存のパネルはどこにも出ない：見せて、終わってから
+        if let window = windowForSheet, !window.isVisible || window.attachedSheet != nil { window.bringToUser() }
+        whenSheetsEnd(panelToo: false) { [self] closed in closed ? callback.done(false) : showSavePanel(for: saveOperation, callback: callback) }
+    }
+
+    /// クロージャの中では super を直接呼べない
+    private func showSavePanel(for saveOperation: NSDocument.SaveOperationType, callback: SaveCallback) {
+        super.runModalSavePanel(for: saveOperation, delegate: callback, didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
+    }
+
+    /// 1.0.2（卡死测试）：保存できなかったときのメッセージは、その文書のタブを見せてから出す。「すべて上書き保存」・自動保存では、隠れているタブの
+    /// 保存が失敗することもある。メッセージが見えない窓口に付くと、だれも気づかない（全部保存できたように見え、その文書の自動保存もそこで止まった）
+    override func presentError(_ error: Error, modalFor window: NSWindow, delegate: Any?, didPresent didPresentSelector: Selector?,
+                               contextInfo: UnsafeMutableRawPointer?) {
+        if (error as? CocoaError)?.code != .userCancelled {
+            if NSApp.isActive {
+                window.bringToUser()
+            } else if !window.isVisible, let controller = window.windowController as? EditorWindowController {
+                TabGroup.activate(ObjectIdentifier(controller))	// 自動保存：ほかの App を使っている間は、その App の手前には出ない
+            }
+        }
+        super.presentError(error, modalFor: window, delegate: delegate, didPresent: didPresentSelector, contextInfo: contextInfo)
     }
 
     /// 第 58 步：ビューモードで同じファイルに保存しようとしたときのメッセージ。単体テストで差し替える

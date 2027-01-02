@@ -116,10 +116,7 @@ final class WindowListDialog: NSObject, NSWindowDelegate {
             }
         case "IDC_BUTTON_SAVE":
             // 原版 CommandSave：チェックした窓口へ F_FILESAVE（上書き保存）
-            for controller in checkedControllers {
-                Self.save(controller)
-            }
-            reload()
+            Self.save(checkedControllers) { [weak self] in self?.reload() }
         case "IDOK", "IDCANCEL":
             close()
         case "IDC_BUTTON_HELP":
@@ -130,10 +127,8 @@ final class WindowListDialog: NSObject, NSWindowDelegate {
     }
 
     /// 上書き保存（単体テストで差し替える）
-    static var save: (EditorWindowController) -> Void = { controller in
-        guard let document = controller.document as? NSDocument else { return }
-        if document.isDocumentEdited || document.fileURL == nil { controller.window?.bringToUser() }
-        document.save(nil)
+    static var save: ([EditorWindowController], @escaping () -> Void) -> Void = { controllers, completion in
+        SakuraDocumentController.saveOneByOne(controllers.compactMap { $0.document as? SakuraDocument }, quietly: false, completion: completion)
     }
 
     func close() {

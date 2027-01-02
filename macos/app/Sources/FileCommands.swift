@@ -93,6 +93,7 @@ extension SakuraDocument {
         let top = view.topVisibleRow
         // 性能第 5 步：大文件显示进度（读到一半停下的话现在的内容就没有了，所以没有取消）
         // 第 7 次全面重测（S5）：读不了时 editor 的内容原样留着（核心库的 Document::Open 读出来以后才清空），告诉用户原因
+        let fileTime = Self.modificationDate(url.path)	// 読む前の日時（FileSafetyAgent.storeFileTime）
         let result = editor.withProgress(progress(url.lastPathComponent, cancellable: false)) {
             editor.open(path: url.path, encoding: encoding)
         }
@@ -105,7 +106,7 @@ extension SakuraDocument {
         editor.unwritable = Self.isUnwritable(url.path)	// 第 7 次全面重测（S7）：権限が変わっていたら
         // 第 46 步：更新の監視。読み込むと更新監視方法は既定に戻る（原版 CLoadAgent::OnLoad → CEditDoc::InitDoc）
         fileSafety.watchUpdate = .query
-        fileSafety.storeFileTime(url)
+        fileSafety.storeFileTime(url, beforeReading: fileTime)
         forgetPreviousText()
         view.textChanged()
         view.restoreView(caret: caret, topRow: top, toEnd: false)	// 范围外时 setCaret 收到范围内
@@ -218,8 +219,9 @@ extension SakuraDocument {
         return box.results.indices.contains(index) ? box.results[index] : 2
     }
 
-    /// 第 103 步：上書き保存（無題は名前を付けて保存）して、終わるまで待つ（保存前の確認・保存のダイアログのイベントも配る）。保存できたら true
-    func saveAndWait() -> Bool {
+    /// 第 103 步：上書き保存（無題は名前を付けて保存）して、終わるまで待つ（保存前の確認・保存のダイアログのイベントも配る）。保存できたら true。
+    /// panel：名前のある文書でも保存のパネルを出す（名前を付けて保存）
+    func saveAndWait(panel: Bool = false) -> Bool {
         var finished = false
         var saved = false
         let callback = SaveCallback { didSave in
@@ -231,12 +233,20 @@ extension SakuraDocument {
         LongOperationProgress.exclusiveDepth += 1
         defer { LongOperationProgress.exclusiveDepth -= 1 }
         withExtendedLifetime(callback) {
-            save(withDelegate: callback, didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
+            let didSave = #selector(SaveCallback.document(_:didSave:contextInfo:))
+            if panel {
+                runModalSavePanel(for: .saveAsOperation, delegate: callback, didSave: didSave, contextInfo: nil)
+            } else {
+                save(withDelegate: callback, didSave: didSave, contextInfo: nil)
+            }
             while !finished {
                 if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
                     NSApp.sendEvent(event)
                 }
+                // 1.0.2（卡死测试）：「マクロ実行中・・・」の窓口がモーダルで出ていると、保存のパネル・確認を押せない（macroSave と同じ）
+                if hasSheet { JSMacroRunner.suspendCancelPanel() }
             }
+            JSMacroRunner.resumeCancelPanel()
         }
         return saved
     }
@@ -342,6 +352,7 @@ extension SakuraDocument {
         }
         let path = url.path
         // 性能第 5 步：大文件有进度、可以取消（取消了就留着空的无题文档）
+        let fileTime = Self.modificationDate(path)	// 読む前の日時（FileSafetyAgent.storeFileTime）
         let result = editor.withProgress(progress(url.lastPathComponent, cancellable: true)) {
             Self.load(path, into: editor, encoding: encoding)
         }
@@ -362,7 +373,7 @@ extension SakuraDocument {
         applyLostSome(result == .lostSome, to: editor)	// 第 9 次全面测试（C53）
         editor.unwritable = Self.isUnwritable(path)	// 第 7 次全面重测（S7）：タイトルの「(上書き禁止)」（原版 CDocLocker::CheckWritable）
         fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
-        fileSafety.storeFileTime(url)	// 第 46 步：更新の監視
+        fileSafety.storeFileTime(url, beforeReading: fileTime)	// 第 46 步：更新の監視
         rememberAccess(url)
         if let view = editorWindowController?.textView {
             view.textChanged()
@@ -472,8 +483,31 @@ private final class CloseConfirmation: NSObject {
 extension SakuraDocumentController {
     /// すべて上書き保存（F_FILESAVEALL）：编辑中的所有窗口执行「上書き保存(限定動作)」（无题的不保存）
     @objc func saveAllQuietly(_ sender: Any?) {
-        for case let document as SakuraDocument in documents {
-            document.saveQuietly(sender)
+        Self.saveOneByOne(documents.compactMap { $0 as? SakuraDocument }, quietly: true)
+    }
+
+    /// 1.0.2（卡死测试）：一つずつ上書き保存する。保存のパネル・確認・保存できなかったときのメッセージに答えてから、次の文書へ（原版も窓口を一つずつ
+    /// SendMessage で保存する）。続けて頼むと、前の文書のパネルが出る前に次の文書のタブに替わって、だれも答えられないパネルが残った。
+    /// quietly：「上書き保存(限定動作)」＝無題は保存しない、窓口も手前に出さない
+    static func saveOneByOne(_ documents: [SakuraDocument], quietly: Bool, completion: @escaping () -> Void = {}) {
+        var rest = documents[...]
+        func next() {
+            while let document = rest.popFirst() {
+                // 前の文書の答えを待っている間に閉じたものは飛ばす（「保存しない」と答えたかもしれない）
+                guard shared.documents.contains(document), !quietly || document.canSaveInPlace else { continue }
+                if !quietly, document.isDocumentEdited || document.fileURL == nil { document.windowForSheet?.bringToUser() }
+                var finished = false, isWaiting = false
+                document.save {
+                    finished = true
+                    if isWaiting { next() }
+                }
+                guard finished else {
+                    isWaiting = true
+                    return
+                }
+            }
+            completion()
         }
+        next()
     }
 }

@@ -283,7 +283,11 @@ extension EditorTextView {
     func withSupportFileAccess<T>(_ body: () -> T) -> T {
         var urls: [URL] = []
         for path in document.supportFilePaths {
-            if let url = BookmarkStore.settingFiles.resolve(path: path), url.startAccessingSecurityScopedResource() { urls.append(url) }
+            if let url = BookmarkStore.settingFiles.resolve(path: path, mounting: false) {
+                if url.startAccessingSecurityScopedResource() { urls.append(url) }
+            } else {	// 1.0.2（卡死测试）：打つたび・マウスを止めるたびに読むので、外れているネットワークのボリュームには裏でつなぐ（つながったら、次から使える）
+                BookmarkStore.settingFiles.connect(path: path) { _ in }
+            }
         }
         defer { for url in urls { url.stopAccessingSecurityScopedResource() } }
         return body()

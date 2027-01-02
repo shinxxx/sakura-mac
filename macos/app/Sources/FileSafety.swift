@@ -356,9 +356,11 @@ final class FileSafetyAgent: NSObject {
 
     var isPausing: Bool { pauseCount >= 1 }
 
-    /// 今のファイルの更新日時を覚える（開いた・開き直した・保存したとき）
-    func storeFileTime(_ url: URL?) {
-        fileTime = url.flatMap { SakuraDocument.modificationDate($0.path) }
+    /// 今のファイルの更新日時を覚える（開いた・開き直した・保存したとき）。
+    /// beforeReading：読み始める前の日時（原版 CReadManager はファイルを開いたときのものを覚える）。読んでいる間にほかのプログラムが書いた分は、
+    /// もう読んだ内容に入っていないことがある：読んだ後の日時を覚えると、そのことに気づかない
+    func storeFileTime(_ url: URL?, beforeReading time: Date? = nil) {
+        fileTime = time ?? url.flatMap { SakuraDocument.modificationDate($0.path) }
     }
 
     /// 調べるか（原版 _ToDoChecking）。原版の「排他制御」（nFileShareMode）は見ない：Mac 版はファイルをロックしない

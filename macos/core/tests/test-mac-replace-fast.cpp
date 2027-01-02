@@ -4,6 +4,8 @@
 	同じ入力を「1 つずつレイアウトも直す」（第 8 步までの処理）と「レイアウトを直さない」の両方に通して、
 	文書・レイアウトの全部の行・取り消しバッファの中身・キャレット・行の印・取り消した後・やり直した後が
 	1 文字も違わないことを確かめる。
+
+	1.0.2（卡死测试）：とても長い行の一致をまとめて置き換えるときと、選択範囲・貼り付けの置換（ReplaceAllLayout）も、同じように比べる。
 */
 /*
 	Copyright (C) 2026, Sakura Editor Organization
@@ -22,6 +24,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -115,6 +118,7 @@ public:
 	{
 		Document::SetReplaceAllPathForTest(Document::ReplaceAllPath::Auto);
 		Document::SetBulkReplaceMinLinesForTest(5000);
+		Document::SetLongLineForTest(0);
 		Shutdown(false);
 	}
 	void Apply(const Variant& v)
@@ -178,14 +182,13 @@ public:
 		}
 		return s;
 	}
-	static std::string Snapshot(const Document& doc, const Position& caret)
+	static std::string Snapshot(const Document& doc, const Position& caret, bool undoBuffer = true)
 	{
-		return Show(doc.GetText()) + "\n@" + Pos(caret) + "\n" + Show(doc.DebugDumpLayout()) + "\n" + Marks(doc) + "\n" + Show(doc.DebugDumpUndo());
+		return Show(doc.GetText()) + "\n@" + Pos(caret) + "\n" + Show(doc.DebugDumpLayout()) + "\n" + Marks(doc) + "\n" + (undoBuffer ? Show(doc.DebugDumpUndo()) : "");
 	}
 
-	Outcome Run(Document::ReplaceAllPath path, const Variant& v, const DocSpec& spec, const Case& c)
+	static std::unique_ptr<Document> Prepare(const Variant& v, const DocSpec& spec)
 	{
-		Outcome o;
 		auto doc = Document::Create();
 		EXPECT_EQ(Result::Ok, doc->Replace(Range{ Position{}, doc->EndPosition() }, spec.text));
 		if (spec.cpp) EXPECT_TRUE(doc->ChangeTypeTemporarily(TypeIndexOfExtension(u"cpp")));
@@ -199,7 +202,10 @@ public:
 		if (!spec.diffOther.empty()) doc->ApplyDiff(spec.diffOther, DiffOptions{}, false);
 		for (std::int32_t i = 0; i < doc->LineCount(); i += 3) doc->SetBookmark(i, true);
 		if (doc->LineCount() > 4) doc->SetBookmark(4, true);
-
+		return doc;
+	}
+	static ReplaceOptions Options(const Case& c)
+	{
 		ReplaceOptions opt;
 		opt.search.wholeWord = (c.flags & 1) != 0;
 		opt.search.matchCase = (c.flags & 2) != 0;
@@ -207,13 +213,36 @@ public:
 		opt.consecutiveAll = (c.flags & 8) != 0;
 		opt.selectedArea = (c.flags & 0x10) != 0;
 		opt.target = static_cast<ReplaceTarget>((c.flags >> 8) & 3);
-		int nCalls = 0;
-		if (c.cancelAt >= 0) {
-			opt.progress = [&](std::int32_t count, std::int32_t, std::int32_t) {
-				++nCalls;
-				return count < c.cancelAt;
-			};
+		if (c.cancelAt >= 0) opt.progress = [at = c.cancelAt](std::int32_t count, std::int32_t, std::int32_t) { return count < at; };
+		return opt;
+	}
+	//! 置換した後の文書、取り消した後、やり直した後
+	void Collect(Document& doc, Outcome& o) const
+	{
+		o.text = Show(doc.GetText());
+		o.layout = Show(doc.DebugDumpLayout());
+		if (m_compareUndoBuffer) o.undo = Show(doc.DebugDumpUndo());
+		o.marks = Marks(doc);
+		Position caret;
+		if (doc.CanUndo()) {
+			EXPECT_EQ(Result::Ok, doc.Undo(&caret));
+			o.afterUndo = Snapshot(doc, caret, m_compareUndoBuffer);
+			if (doc.CanRedo()) {
+				EXPECT_EQ(Result::Ok, doc.Redo(&caret));
+				o.afterRedo = Snapshot(doc, caret, m_compareUndoBuffer);
+			}
 		}
+		while (doc.CanUndo() && o.undoSteps < 100) {
+			EXPECT_EQ(Result::Ok, doc.Undo(&caret));
+			++o.undoSteps;
+		}
+	}
+
+	Outcome Run(Document::ReplaceAllPath path, const Variant& v, const DocSpec& spec, const Case& c)
+	{
+		Outcome o;
+		const auto doc = Prepare(v, spec);
+		const ReplaceOptions opt = Options(c);
 		SearchView view;
 		if (opt.selectedArea) {
 			const Position to{ std::min<std::int32_t>(doc->LineCount() - 1, 5), 3 };
@@ -227,25 +256,50 @@ public:
 		o.result = "status " + std::to_string(static_cast<int>(r.status)) + " count " + std::to_string(r.count)
 			+ (r.canceled ? " canceled" : "") + " caret " + Pos(r.view.caret);
 		if (r.view.selection) o.result += " sel " + Pos(r.view.selection->from) + "-" + Pos(r.view.selection->to);
-		o.text = Show(doc->GetText());
-		o.layout = Show(doc->DebugDumpLayout());
-		o.undo = Show(doc->DebugDumpUndo());
-		o.marks = Marks(*doc);
-		Position caret;
-		if (doc->CanUndo()) {
-			EXPECT_EQ(Result::Ok, doc->Undo(&caret));
-			o.afterUndo = Snapshot(*doc, caret);
-			if (doc->CanRedo()) {
-				EXPECT_EQ(Result::Ok, doc->Redo(&caret));
-				o.afterRedo = Snapshot(*doc, caret);
-			}
-		}
-		while (doc->CanUndo() && o.undoSteps < 100) {
-			EXPECT_EQ(Result::Ok, doc->Undo(&caret));
-			++o.undoSteps;
-		}
+		Collect(*doc, o);
 		Document::SetReplaceAllPathForTest(Document::ReplaceAllPath::Auto);
 		return o;
+	}
+
+	//! 画面の状態を使う置換（ReplaceAllLayout）。range がなければ、貼り付けでファイル全体を置換する
+	Outcome RunLayout(Document::ReplaceAllPath path, const Variant& v, const DocSpec& spec, const Case& c, const std::optional<Range>& range, bool paste)
+	{
+		Outcome o;
+		const auto doc = Prepare(v, spec);
+		ReplaceOptions opt = Options(c);
+		opt.paste = paste;
+		opt.selectedArea = range.has_value();
+		ReplaceLayoutView view;
+		if (range) {
+			const Position end = doc->EndPosition();
+			view.selected = true;
+			view.selectFrom = doc->LogicToLayout(std::min(range->from, end));
+			view.selectTo = view.caret = doc->LogicToLayout(std::min(range->to, end));
+			view.caretLogic = std::min(range->to, end);
+		}
+		Document::SetReplaceAllPathForTest(path);
+		const ReplaceLayoutResult r = doc->ReplaceAllLayout(c.key, c.rep, opt, view, ClipboardKind::Normal);
+		o.count = r.count;
+		o.fastCount = Document::LastReplaceAllFastCountForTest();
+		const auto at = [](const LayoutPosition& p) { return std::to_string(p.line) + ":" + std::to_string(p.x); };
+		o.result = "status " + std::to_string(static_cast<int>(r.status)) + " count " + std::to_string(r.count) + (r.canceled ? " canceled" : "")
+			+ " caret " + at(r.view.caret) + " " + Pos(r.view.caretLogic);
+		if (r.view.selected) o.result += " sel " + at(r.view.selectFrom) + "-" + at(r.view.selectTo);
+		Collect(*doc, o);
+		Document::SetReplaceAllPathForTest(Document::ReplaceAllPath::Auto);
+		return o;
+	}
+
+	static void ExpectSame(const Outcome& slow, const Outcome& o, const std::string& label)
+	{
+		EXPECT_EQ(slow.result, o.result) << label;
+		EXPECT_EQ(slow.text, o.text) << label;
+		EXPECT_EQ(slow.layout, o.layout) << label;
+		EXPECT_EQ(slow.undo, o.undo) << label;
+		EXPECT_EQ(slow.marks, o.marks) << label;
+		EXPECT_EQ(slow.afterUndo, o.afterUndo) << label;
+		EXPECT_EQ(slow.afterRedo, o.afterRedo) << label;
+		EXPECT_EQ(slow.undoSteps, o.undoSteps) << label;
 	}
 
 	//! 同じ入力を 3 つの進め方に通して比べる。@return 1 つずつ直す進め方の結果
@@ -263,14 +317,7 @@ public:
 		for (const auto path : { Document::ReplaceAllPath::Fast, Document::ReplaceAllPath::Auto }) {
 			const std::string l = label + (path == Document::ReplaceAllPath::Fast ? " (fast)" : " (auto)");
 			const Outcome o = Run(path, v, spec, c);
-			EXPECT_EQ(slow.result, o.result) << l;
-			EXPECT_EQ(slow.text, o.text) << l;
-			EXPECT_EQ(slow.layout, o.layout) << l;
-			EXPECT_EQ(slow.undo, o.undo) << l;
-			EXPECT_EQ(slow.marks, o.marks) << l;
-			EXPECT_EQ(slow.afterUndo, o.afterUndo) << l;
-			EXPECT_EQ(slow.afterRedo, o.afterRedo) << l;
-			EXPECT_EQ(slow.undoSteps, o.undoSteps) << l;
+			ExpectSame(slow, o, l);
 			if (path == Document::ReplaceAllPath::Fast) {
 				m_fastTotal += o.fastCount;
 				m_fastCases += o.fastCount > 0 ? 1 : 0;
@@ -282,6 +329,7 @@ public:
 	}
 
 	STypeConfig m_type{};
+	bool m_compareUndoBuffer = true;	//!< 取り消しバッファの中身も比べる
 	int m_cases = 0;
 	long long m_replaced = 0;
 	long long m_fastTotal = 0;
@@ -512,6 +560,110 @@ TEST_F(MacReplaceFastTest, SameResultWithBlockComments)
 	}
 	EXPECT_LT(m_cases / 2, m_fastCases);
 	std::printf("cases %d, replaced %lld, without layout %lld (in %d cases)\n", m_cases, m_replaced, m_fastTotal, m_fastCases);
+}
+
+/*!
+	1.0.2（卡死测试）：とても長い行では、行の中の一致をまとめて 1 回で置き換える。どの行も「とても長い」ことにして、1 つずつ置き換えたときと
+	比べる。取り消しバッファの中身だけは違う（1 行が 1 つの置換になる）。取り消した後・やり直した後は同じ
+*/
+TEST_F(MacReplaceFastTest, SameResultWhenALineIsReplacedAtOnce)
+{
+	m_compareUndoBuffer = false;
+	Document::SetLongLineForTest(1);
+	std::vector<Text> withoutEol = kLines;
+	withoutEol.back() += u" abc";	// 改行のない最後の行に 2 つ
+	const DocSpec docs[] = {
+		{ "mixed", Join(withoutEol) },
+		{ "mixed-diff", Join(kLines), false, false, u"abc def abc\r\nchanged\r\n\r\nlast abc" },
+		{ "many", ManyLines(150, false) },
+		{ "cpp", ManyLines(60, true), true },
+	};
+	for (const Variant& v : kVariants) {
+		Apply(v);
+		for (const DocSpec& d : docs) {
+			for (const Case& c : Cases()) {
+				if ((c.flags & (1 | 4)) != 0) continue;		// 単語単位・正規表現は 1 つずつ
+				if (0 < c.cancelAt) continue;				// 中止するかは、まとめた後に聞く（下のテスト）
+				Compare(v, d, c);
+			}
+		}
+	}
+	EXPECT_LT(m_fastTotal * 3 / 2, m_replaced) << "まとめて置き換えた";
+	std::printf("cases %d, replaced %lld in %lld edits\n", m_cases, m_replaced, m_fastTotal);
+}
+
+//! とても長い行をまとめて置き換える途中の中止：そこまでの分だけ置き換える
+TEST_F(MacReplaceFastTest, CancelWhileReplacingALongLine)
+{
+	Apply(kVariants[0]);
+	Text text;
+	for (int i = 0; i < 5000; ++i) text += u"abc,";
+	const auto doc = Make(kVariants[0], text);
+	ReplaceOptions options;
+	options.progress = [](std::int32_t count, std::int32_t, std::int32_t) { return count < 2000; };
+	const ReplaceResult r = doc->ReplaceAll(u"abc", u"x", options, SearchView{});
+	EXPECT_TRUE(r.canceled);
+	EXPECT_EQ(2048, r.count);	// 1024 個ごとに聞く
+	EXPECT_EQ(Text(u"x,x,abc,"), doc->GetText().substr(2 * 2046, 8));
+	EXPECT_EQ((Position{ 0, 2 * 2048 - 1 }), r.view.caret);	// 最後に置換した文字列の右
+	ASSERT_EQ(Result::Ok, doc->Undo());
+	EXPECT_EQ(text, doc->GetText());
+}
+
+/*!
+	1.0.2（卡死测试）：選択範囲と貼り付けの置換（原版のレイアウト位置での処理をまねたもの）は、同じ結果になると分かるところまで、
+	行のデータだけ書き換える処理に任せる。任せないとき（Slow）と何も違わないことを、いろいろな範囲で確かめる
+*/
+TEST_F(MacReplaceFastTest, SameResultInRangesAndPastes)
+{
+	const DocSpec docs[] = {
+		{ "mixed", Join(kLines) },
+		{ "many", ManyLines(70, false) },
+		{ "cpp", ManyLines(28, true), true },
+	};
+	const std::optional<Range> ranges[] = {
+		std::nullopt,
+		Range{ { 0, 0 }, { 99999, 0 } },	// 全部
+		Range{ { 0, 4 }, { 0, 9 } },		// 1 行の途中
+		Range{ { 1, 0 }, { 4, 0 } },		// 行頭まで
+		Range{ { 1, 2 }, { 7, 40 } },		// 長い行の途中まで
+		Range{ { 7, 26 }, { 7, 60 } },		// 折り返した行の途中
+		Range{ { 3, 1 }, { 3, 12 } },
+		Range{ { 4, 6 }, { 5, 7 } },
+	};
+	m_compareUndoBuffer = false;	// CRLF の後ろまでの置換の範囲を、原版の処理は CR と LF の間までと記録する。取り消し・やり直しの結果は同じ
+	int nLines = 0;
+	for (const int longLine : { 0, 1 }) {	// 1 行をまとめて置き換えるときも
+		Document::SetLongLineForTest(longLine);
+		for (const Variant& v : kVariants) {
+			Apply(v);
+			for (const DocSpec& d : docs) {
+				if (&d != &docs[0] && v.columnSpace == 0 && v.columns == 16) continue;
+				for (const Case& c : Cases()) {
+					if ((c.flags & 0x310) != 0 || (longLine && ((c.flags & (1 | 4)) != 0 || 0 < c.cancelAt))) continue;
+					for (const auto& range : ranges) {
+						for (const bool paste : { false, true }) {
+							if (!range && !paste) continue;		// ファイル全体は ReplaceAll（上のテスト）
+							const std::string label = std::string(v.name) + " / " + d.name + " / " + c.name + (paste ? " / paste" : "")
+								+ (range ? " / " + Pos(range->from) + "-" + Pos(range->to) : "") + (longLine ? " / line at once" : "");
+							const Outcome slow = RunLayout(Document::ReplaceAllPath::Slow, v, d, c, range, paste);
+							const auto path = m_cases % 2 ? Document::ReplaceAllPath::Fast : Document::ReplaceAllPath::Auto;
+							const Outcome o = RunLayout(path, v, d, c, range, paste);
+							ExpectSame(slow, o, label);
+							++m_cases;
+							m_replaced += slow.count;
+							m_fastTotal += o.fastCount;
+							m_fastCases += o.fastCount > 0 ? 1 : 0;
+							if (HasFailure()) return;	// 1 つ見つかれば十分（たくさんあるので、出力が長くなりすぎる）
+							nLines += longLine;
+						}
+					}
+				}
+			}
+		}
+	}
+	EXPECT_LT(m_cases / 4, m_fastCases);
+	std::printf("cases %d (line at once %d), replaced %lld, edits without layout %lld (in %d cases)\n", m_cases, nLines, m_replaced, m_fastTotal, m_fastCases);
 }
 
 // Auto の決め方：少なければ 1 つずつ、多いと分かったら切り替える。どの場合も結果は同じ（上のテスト）

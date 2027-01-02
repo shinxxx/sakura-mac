@@ -108,6 +108,26 @@ TEST_F(MacStep72Test, DetectEditorConfig)
 	EXPECT_EQ(3, m_doc->TabWidth());
 }
 
+TEST_F(MacStep72Test, EditorConfigWithZeroWidthIsIgnored)
+{
+	// 1.0.2（卡死测试）：「indent_style = tab」で幅が 0 のとき、TAB 幅が 0 になり、TAB を使う処理が終わらなくなったり異常終了したりした
+	for (const std::string lines : { "indent_style = tab\ntab_width = 0\n", "indent_style = tab\nindent_size = 0\n", "indent_style = tab\nindent_size = 0\ntab_width = 0\n",
+									 "indent_style = tab\nindent_size = tab\ntab_width = 0\n", "indent_style = space\nindent_size = 0\n" }) {
+		SCOPED_TRACE(lines);
+		{
+			std::ofstream out(m_dir / ".editorconfig", std::ios::binary);
+			out << "root = true\n[*.txt]\n" << lines;
+		}
+		OpenWith("ec.txt", "a\n\tb\n\tc\td\n");
+		EXPECT_FALSE(m_doc->InsertSpace());
+		EXPECT_EQ(4, m_doc->TabWidth());
+		// TAB の幅を使うもの
+		EXPECT_EQ((LayoutPosition{ 1, 4 * m_doc->CharWidth() }), m_doc->LogicToLayout(Position{ 1, 1 }));
+		m_doc->ConvertRange(Range{ Position{}, m_doc->EndPosition() }, 30830);	// TAB→空白
+		EXPECT_EQ(Text(u"a\n    b\n    c   d\n"), m_doc->GetText());
+	}
+}
+
 TEST_F(MacStep72Test, NoIndentKeepsTypeSettings)
 {
 	OpenWith("plain.txt", "a\nb\nc\n");

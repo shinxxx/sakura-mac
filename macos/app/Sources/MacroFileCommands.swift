@@ -273,7 +273,7 @@ extension SakuraDocument {
         return (modal != nil && modal !== JSMacroRunner.cancelPanelWindow) || hasSheet || !LongOperationProgress.active.isEmpty
     }
 
-    private var hasSheet: Bool { windowControllers.contains { $0.window?.attachedSheet != nil } }
+    var hasSheet: Bool { windowControllers.contains { $0.window?.attachedSheet != nil } }
 }
 
 extension MacroHost {

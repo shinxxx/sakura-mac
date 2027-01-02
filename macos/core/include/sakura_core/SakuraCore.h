@@ -2591,6 +2591,11 @@ public:
 	*/
 	enum class ReplaceAllPath { Auto, Slow, Fast };
 	static void SetReplaceAllPathForTest(ReplaceAllPath path);
+	/*!
+		1.0.2（テスト用）：すべて置換で、行の中の一致をまとめて 1 回で置き換える行の長さ（文字。0：ふだんの値、INT32_MAX：まとめない）。
+		まとめても 1 つずつでも、結果は同じ
+	*/
+	static void SetLongLineForTest(std::int32_t chars);
 	//! 1.0.2：1 回の置換で何行以上入れるとき全体のレイアウトを作り直すか（テスト用。0：いつも、INT32_MAX：しない）
 	static void SetBulkReplaceMinLinesForTest(std::int32_t lines);
 	//! 1.0.2：最後にレイアウトをまとめて作り直したとき、レイアウトを通さずに置き換えた回数（テスト用）
@@ -3356,6 +3361,11 @@ public:
 
 private:
 	Document();
+	//! ReplaceAllLayout が、普通の選択範囲・貼り付けの置換を ReplaceAll の処理に任せるときに受け取るもの（1.0.2、卡死测试）
+	struct RangeReplace;
+	//! ReplaceAll の本体。pRange は ReplaceAllLayout から呼ぶときだけ（続きをそちらでするので、画面の状態は決めない）
+	ReplaceResult ReplaceAll(const Text& key, const Text& replacement, const ReplaceOptions& options, const SearchView& view,
+							 RangeReplace* pRange);
 	//! AddToRecent 的本体。marks 是登记的ブックマーク（原版 EditInfo::m_szMarkLines）
 	void AddToRecentWithMarks(const Position& caret, std::int32_t viewTopLine, const Text& marks);
 	//! SortLines・SortBoxLines 的本体（原版 Command_SORT）。columns 是矩形的横向范围（排版单位）

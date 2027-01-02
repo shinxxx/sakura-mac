@@ -64,7 +64,7 @@ final class FileDialogAccessory: NSObject {
         case .open:
             // 「CP」は選ぶ欄のすぐ右に置く（格子の列に分けると、下の行の「読み取り専用…」の幅だけ離れる）
             let codes = NSStackView(views: [encodingPopUp, codePageCheck])
-            codes.alignment = .firstBaseline
+            codes.alignment = .centerY
             codeRow = [codeLabel, codes]
         case .save, .charset:
             codeRow = [codeLabel, encodingPopUp, codePageCheck, bomCheck]
@@ -80,7 +80,9 @@ final class FileDialogAccessory: NSObject {
         grid.rowSpacing = 8
         grid.columnSpacing = 8
         grid.column(at: 0).xPlacement = .trailing
-        grid.rowAlignment = .firstBaseline
+        // 同一行上下居中。不要用 .firstBaseline：macOS 27 里，保存・打开面板的 accessoryView 里有按基线对齐的约束时，
+        // 面板开着的期间系统会一直重新计算它的大小（CPU 20% 左右）。这里的部品居中和按基线对齐，位置一样
+        grid.yPlacement = .center
         grid.translatesAutoresizingMaskIntoConstraints = false
         let container = NSView()
         container.addSubview(grid)

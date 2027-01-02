@@ -389,7 +389,8 @@ struct Document::Impl {
 			}
 		} else if (indentStyle.character == IndentationStyle::Character::Tabs) {
 			typeConfig.m_bInsSpace = false;
-			if (indentStyle.tabSpace != -1) {
+			// 1.0.2（卡死测试）：「tab_width = 0」も、空白のときと同じく使わない（TAB 幅 0 で、終わらない処理や異常終了になった）
+			if (indentStyle.tabSpace > 0) {
 				setTemporaryTabSpaceKetas();
 			}
 		}

@@ -802,7 +802,7 @@ final class TabGroupTests: XCTestCase {
         dialog.setChecked(rowB, true)
         XCTAssertEqual(dialog.checkedControllers.map(ObjectIdentifier.init), [ObjectIdentifier(b)])
         var savedList: [EditorWindowController] = []
-        WindowListDialog.save = { savedList.append($0) }
+        WindowListDialog.save = { controllers, completion in savedList += controllers; completion() }
         dialog.buttonClicked("IDC_BUTTON_SAVE")
         XCTAssertEqual(savedList.map(ObjectIdentifier.init), [ObjectIdentifier(b)])
         var closing: [EditorWindowController] = []

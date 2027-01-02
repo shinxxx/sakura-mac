@@ -118,10 +118,11 @@ final class SettingsImporter: NSObject, NSMenuItemValidation {
     }
 }
 
-/// 关闭所有的文档（NSDocumentController.closeAllDocuments 的回调要 Objective-C 的选择子）。还没打开的文件（SequentialOpener）也不再打开
+/// 关闭所有的文档（NSDocumentController.closeAllDocuments 的回调要 Objective-C 的选择子）。还没打开的文件（SequentialOpener）、
+/// 启动后还没恢复的标签（HiddenTabs）也不再打开
 final class CloseAllDocuments: NSObject {
     private let completion: (Bool) -> Void
-    private var keep: CloseAllDocuments?, ended: ((Bool) -> Void)?
+    private var keep: CloseAllDocuments?, ended: [(Bool) -> Void] = []
 
     init(completion: @escaping (Bool) -> Void) {
         self.completion = completion
@@ -129,14 +130,15 @@ final class CloseAllDocuments: NSObject {
 
     func run() {
         keep = self		// 回调之前不释放
-        ended = SequentialOpener.willClose(nil, from: nil)
+        ended = [SequentialOpener.willClose(nil, from: nil), HiddenTabs.willClose(nil, from: nil)]
+        TabGroup.showLastToClose(EditorWindowController.allControllers.reversed())	// AppKit は後に開いたものから閉じる
         NSDocumentController.shared.closeAllDocuments(withDelegate: self,
                                                       didCloseAllSelector: #selector(documentController(_:didCloseAll:contextInfo:)),
                                                       contextInfo: nil)
     }
 
     @objc private func documentController(_ controller: NSDocumentController, didCloseAll: Bool, contextInfo: UnsafeMutableRawPointer?) {
-        ended?(didCloseAll)
+        ended.forEach { $0(didCloseAll) }
         completion(didCloseAll)
         keep = nil
     }
