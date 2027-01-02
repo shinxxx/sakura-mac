@@ -917,7 +917,7 @@ final class SakuraDocument: NSDocument {
             if NSApp.isActive {
                 window.bringToUser()
             } else if !window.isVisible, let controller = window.windowController as? EditorWindowController {
-                TabGroup.activate(ObjectIdentifier(controller))	// 自動保存：ほかの App を使っている間は、その App の手前には出ない
+                TabGroup.activate(ObjectIdentifier(controller))	// 自動保存：ほかの App を使っている間は、こちらからは手前に出さない（メッセージが出るときに macOS が出す。前も同じ）
             }
             guard (error as NSError).recoveryAttempter == nil else {	// 選べるボタンがあるものは macOS に任せる
                 return showError(error, modalFor: window, delegate: delegate, didPresent: didPresentSelector, contextInfo: contextInfo)
