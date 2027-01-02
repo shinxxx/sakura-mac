@@ -94,6 +94,7 @@
 | 没存过、改过的文档开着保存的面板或「指定行へジャンプ」等小窗口时，从别的窗口・标签关它（「すべて閉じる」「このウィンドウ以外を閉じる」、标签的 ×、ウィンドウ一覧）。1.0.2 新出 | 询问哪里都不出来，以后 ⌘W、⌘Q 都没反应，可能要强制结束 | 先把那个文档拿到前面，小窗口结束以后再问 | `SakuraDocument.askClose`・[窗口框架](phase2-windows.md) |
 | 标签放在一起、有没存的文件时按 ⌘Q | 「変更を保存しますか?」被下一个标签盖住，看起来没反应 | 询问一直看得见 | `TabGroup.windowWillClose`・同上 |
 | 宏 `FileSave();FileClose();`（没存过的文件），问要不要保存时选「はい」 | 第二个保存面板出不来，宏一直不结束 | 保存的面板答完再做下一个命令（和原版一样） | `SakuraDocument.save(_:)`・[宏](phase3-macro.md) |
+| 运行超过 10 秒的宏，用 `ExecExternalMacro` 再运行一个宏，里面出保存的面板・确认（修的时候看代码发现的） | 外面那个「マクロ実行中・・・」挡着，点不到，一直等 | 外面的也先收起来，答完再出来 | `JSMacroRunner.suspendCancelPanel`・同上 |
 | 刚启动、还在恢复标签时按「すべて閉じる」等。1.0.2 新出 | 关完以后，剩下的标签又一个一个出来 | 本来会一起关掉的不再恢复；选「キャンセル」就接着恢复 | `HiddenTabs.willClose`・[窗口框架](phase2-windows.md) |
 
 ## 内容会丢、没存进去却不知道
@@ -103,6 +104,7 @@
 | 打开（重新读）很大的文件的途中，别的程序还在往里写 | 最后写进去的几行不显示，也不提示；再保存就没有了 | 和读以前的更新日期比，马上提示「ファイルが更新されています」 | `FileSafetyAgent.storeFileTime`・[文件的安全](phase3-file-safety.md) |
 | 「すべて上書き保存」、自动保存时，藏着的标签没存进去 | 提示出在看不见的窗口上，以为全部存好了 | 先切到那个标签再提示 | `SakuraDocument.presentError`・[打开与保存](phase2-open-save.md) |
 | ウィンドウ一覧 里给几个没存过的文件打勾，按「上書き保存」 | 只有最后一个出面板，前面的没存也不说 | 一个一个来，答完一个再下一个 | `SakuraDocumentController.saveOneByOne`・同上 |
+| 「ファイル保存前」的自動実行マクロ里 `FileClose()`，确认里选「いいえ」（修的时候看代码发现的，原版也一样） | 原来的文件变成空的 | 这次保存取消，文件不变 | `SakuraDocument.save(to:)`・[宏](phase3-macro.md) |
 
 ## 很慢
 
@@ -123,14 +125,14 @@
 - 框选几列、找的词正好被折成两行，勾了「単語単位で探す」：不结束。现在从下一个字接着找。
 - 框选复制以后用「クリップボードから貼り付ける」，贴进去的字里又有要找的字：文字一直增加。现在跳过刚贴的部分。
 - 「改行コードNEL,PS,LSを有効にする」打开，有 U+2028 等的行也会像第一种那样。
-- `.editorconfig` 写着 TAB 宽度 0 时「TAB→空白」闪退：当成 4。
+- `.editorconfig` 写着 `tab_width = 0`、`indent_size = 0` 时「TAB→空白」闪退：不用这个 0，和没写时一样用タイプ別設定的 TAB 宽度。
 
 详细见[查找与替换](phase2-search.md)。
 
 ## 自动测试
 
 - 核心库 `test-mac-hang.cpp`（停不下来的、正規表現キーワード 的合计、TAB 宽度 0）、`test-mac-replace-fast.cpp`（快的和慢的结果一样、时间）、`test-mac-step72.cpp`。
-- App `CloseQuestionTests`（开着别的小窗口时关、⌘Q 的询问）、`TabGroupTests`（最后关的先拿到前面、关掉的马上放手、macOS 的标签）、`HiddenTabsTests`（恢复途中关、网络盘）、`DisconnectedVolumeTests`（网络盘）、`SequentialOpenerTests`（全屏）、`HangFix4Tests`（一个一个保存、提示、折行、面板）、`SaveMacroTests`（宏里的保存面板，自動実行 的宏里再保存・关闭）、`SaveProtectionTests`、`FileSafetyTests`（读的途中被改）。
+- App `CloseQuestionTests`（开着别的小窗口时关、⌘Q 的询问、询问开着时打开别的文件）、`TabGroupTests`（最后关的先拿到前面、关掉的马上放手、macOS 的标签）、`HiddenTabsTests`（恢复途中关、网络盘）、`DisconnectedVolumeTests`（网络盘）、`SequentialOpenerTests`（全屏）、`HangFix4Tests`（一个一个保存、提示、折行、面板）、`SaveMacroTests`（宏里的保存面板，自動実行 的宏里再保存・关闭，宏里的宏）、`SaveProtectionTests`、`FileSafetyTests`（读的途中被改）。
 - 界面测试 `HangFixUITests`（后面的 6 个：真的保存面板、⌘Q、宏、ウィンドウ一覧）。
 
 ## 知道但先不改的

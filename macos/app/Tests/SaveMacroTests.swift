@@ -295,6 +295,19 @@ final class SaveMacroTests: FullRetest9TestCase {
                 for document in documents { close(document) }
             }
         }
+        // 保存を頼んだ後で、閉じて（「いいえ」）、別のファイルを読んだ：その中身を、保存したファイルに書かない
+        let other = try write("type-other.txt", "b\n"), url = workDir.appendingPathComponent("type-other.cpp"), (document, view) = try untitled(savingTo: url)
+        try setMacro("InsText('m');FileSave();FileClose();FileOpen('\(other.path)');InsText('z');", on: "nMacroOnTypeChanged")
+        (questions, closeAnswer) = (0, no)
+        let answers = Answers([true])
+        save(view)
+        XCTAssertTrue(waitUntil(25) { text(view) == "zb\n" }, text(view))
+        spin(0.5)
+        answers.stop()
+        XCTAssertEqual(questions, 1)
+        XCTAssertEqual([url, other].map(contents), ["x", "b\n"])
+        XCTAssertEqual(document.fileURL?.lastPathComponent, other.lastPathComponent)
+        XCTAssertTrue(document.isDocumentEdited)
         XCTAssertEqual(errors, [])
     }
 

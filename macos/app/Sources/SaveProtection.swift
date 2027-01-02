@@ -284,7 +284,7 @@ final class SaveProtection {
         }.sorted { $0.date > $1.date }
     }
 
-    /// 調べた答え（写し・元のファイルと、その更新日時ごとに）
+    /// 調べた答え（写し・元のファイルと、元のファイルの更新日時ごとに。写しは作った後で変わらない）
     private static var compared: [String: Bool] = [:]
 
     /// 同じ中身か。1.0.2（卡死测试）：一つ聞くたびに全部調べ直す（offerToRestore）ので、ファイルが変わっていなければ前の答えを使う

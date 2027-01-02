@@ -374,7 +374,7 @@ final class SakuraDocument: NSDocument {
                     if editor.typeIndex != typeBefore, let view = (windowControllers.first as? EditorWindowController)?.textView {
                         view.typeSettingsReloaded(keepSelection: true)	// 行間・フォントなども新しいタイプの設定に
                         runAutoWhileSaving("nMacroOnTypeChanged")
-                        savesAgain = isSaveRequested
+                        savesAgain = isSaveRequested && resetCount == resets	// 閉じて別のファイルを読んだら、もう別の文書
                     }
                     // 第 43 步：保存すると Grep の窓口ではなくなる（原版 CGrepAgent::OnAfterSave）
                     if isGrepMode {
