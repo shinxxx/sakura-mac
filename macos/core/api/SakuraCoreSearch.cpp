@@ -1507,6 +1507,10 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 		for (CLogicRange match; IsFound(SearchNextLogic(rDocLineMgr, prepared.pattern, cur, false, true, &match)) && isInRange(match); ++nBoxPastes) {
 			const Range found{ FromLogic(match.GetFrom()), FromLogic(match.GetTo()) };
 			cur = SearchView{ found.to, found };
+			if (options.progress && !options.progress(0, found.to.line, static_cast<std::int32_t>(rDocLineMgr.GetLineCount()))) {	// 数えている間も中止できる
+				r.canceled = true;
+				break;
+			}
 		}
 	}
 
@@ -1531,7 +1535,7 @@ ReplaceLayoutResult Document::ReplaceAllLayout(const Text& key, const Text& repl
 			ptPrevEnd = v.caretP;
 		}
 		if (range.bStopped) findNext();
-	} else {
+	} else if (!r.canceled) {
 		findNext();
 	}
 

@@ -301,7 +301,8 @@ final class HangFixUITests: XCTestCase {
             let check = dialog.checkBoxes["WindowList.check.\(row)"]
             XCTAssertTrue(check.waitForExistence(timeout: 5))
             if check.title.contains("first.txt") || check.label.contains("first.txt") { continue }
-            check.click()
+            check.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 9, dy: 0)).click()	// 行の真ん中は題の右の空いた所で、チェックは付かない
+            XCTAssertEqual(check.value as? Int, 1, check.title)
             checked += 1
         }
         XCTAssertEqual(checked, 2)
@@ -341,21 +342,24 @@ final class HangFixUITests: XCTestCase {
         XCTAssertTrue(waitFor(timeout: 10) { self.text == "after" }, "閉じて（無題）にして、続きを実行した：\(text)")
     }
 
-    /// 「すべて上書き保存」で、隠れているタブのファイルを保存できなかった：そのタブを見せて知らせる（前は隠れたタブに付いて、全部保存できたように見えた）
+    /// 「すべて上書き保存」で、隠れているタブのファイルを保存できなかった：そのタブを見せて知らせる（前は隠れたタブに付いて、全部保存できたように見えた）。
+    /// マクロは、答えるまで次の命令へ進まない
     func testFailedSaveOfAHiddenTabIsShown() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("hang-locked-\(UUID().uuidString.prefix(8)).txt")
         try Data("locked\n".utf8).write(to: file)
         try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.path)
         defer { try? FileManager.default.removeItem(at: file) }
-        launchMacro("FileOpen('\(file.path)');InsText('x');FileNew();FileSaveAll();", settings: Self.tabs + ";Common/bUneditableIfUnwritable=0")
+        launchMacro("FileOpen('\(file.path)');InsText('x');FileNew();FileSaveAll();InsText('y');", settings: Self.tabs + ";Common/bUneditableIfUnwritable=0")
         XCTAssertTrue(sheet.waitForExistence(timeout: 20), "保存できないと知らせる")
         XCTAssertEqual(tabs.count, 2)
         XCTAssertEqual(tabs.selected, 0, "そのタブを見せる")
-        XCTAssertEqual(text, "xlocked\n")
+        usleep(1_000_000)
+        XCTAssertEqual(text, "xlocked\n", "答えるまで待つ")
         XCTAssertEqual(ask("status")["key"], "sheet")
         shot(app.windows.firstMatch, "5-隠れているタブの保存の失敗")
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(waitFor { !self.sheet.exists }, "OK で閉じる")
+        XCTAssertTrue(waitFor { self.text == "xylocked\n" }, "続きを実行した：\(text)")
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "locked\n")
         XCTAssertTrue(ask("status")["windows"]?.contains("(更新)") == true, "まだ保存していない")
     }

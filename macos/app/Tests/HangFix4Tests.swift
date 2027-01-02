@@ -60,7 +60,7 @@ final class HangFix4Tests: FullRetest9TestCase {
             spin(0.2)
             XCTAssertEqual(done, 1, name)
             XCTAssertEqual(names.map(contents), ["x\(names[0])\n", "\(names[1])\n", "\(names[2])\n", "x\(names[3])\n"], name)
-            XCTAssertEqual(files.map(\.isDocumentEdited), [false, true, false, false], name)
+            XCTAssertEqual([0, 1, 3].map { files[$0].isDocumentEdited }, [false, true, false], name)	// c は閉じた
             XCTAssertNil(tabs[1].window?.attachedSheet, name)
             for document in blank {
                 XCTAssertTrue(document.isDocumentEdited)
@@ -68,6 +68,67 @@ final class HangFix4Tests: FullRetest9TestCase {
             }
             for document in documents { close(document) }
         }
+    }
+
+    /// 保存できないというメッセージを出したまま、その文書が閉じた（変更を元に戻して、ほかの窓口から）：次の文書へ進む。前は、だれも答えられないまま待っていた
+    func testSavingGoesOnWhenADocumentCloses() throws {
+        useTabs()
+        let names = ["gone", "next"], tabs = try openTabs(names)
+        for tab in tabs { type(tab.textView, "x") }
+        try lock(names[0])
+        var done = 0
+        SakuraDocumentController.saveOneByOne(documents, quietly: true) { done += 1 }
+        XCTAssertTrue(waitUntil(20) { tabs[0].window?.attachedSheet != nil })
+        spin(0.3)
+        XCTAssertEqual(done, 0)
+        XCTAssertEqual(contents(names[1]), "next\n")
+        let document = documents.removeFirst(), window = try XCTUnwrap(tabs[0].window), sheet = try XCTUnwrap(window.attachedSheet)
+        document.updateChangeCount(.changeCleared)
+        document.close()
+        XCTAssertTrue(waitUntil(20) { done > 0 }, "止まったまま")
+        XCTAssertEqual(contents(names[1]), "xnext\n")
+        if window.attachedSheet === sheet { window.endSheet(sheet) }	// AppKit の答えが後から来ても、もう数えない
+        spin(0.3)
+        XCTAssertEqual(done, 1)
+    }
+
+    /// マクロの「すべて上書き保存」は、全部の文書が終わるまで（メッセージに答えるまで）戻らない。マクロの外では、すぐに戻る
+    func testMacroWaitsForSavingAll() throws {
+        useTabs()
+        let names = ["m1", "m2", "m3"], tabs = try openTabs(names)
+        for tab in tabs { type(tab.textView, "x") }
+        try lock(names[0])
+        // ほかのテストが先に NSDocumentController を作っていると、共用のものは SakuraDocumentController ではない
+        let controller = (NSDocumentController.shared as? SakuraDocumentController) ?? SakuraDocumentController(), opened = documents
+        if controller !== NSDocumentController.shared {
+            opened.forEach(controller.addDocument)
+            restore { opened.forEach(controller.removeDocument) }
+        }
+        var during: [String] = [], seen = 0, count = 0
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [self] timer in
+            count += 1
+            if tabs[0].window?.attachedSheet != nil { seen += 1 }
+            guard seen == 5 || count == 200 else { return }	// 出てから少し後。20 秒たっても出なければ閉じる（待つのをやめる）
+            timer.invalidate()
+            during = names.map(contents)
+            if let sheet = tabs[0].window?.attachedSheet { try? dismiss(sheet) } else { documents.forEach { $0.close() } }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        defer { timer.invalidate() }
+        MacroHost.runningMacroDepth += 1
+        controller.saveAllQuietly(nil)
+        MacroHost.runningMacroDepth -= 1
+        XCTAssertEqual(during, ["m1\n", "m2\n", "m3\n"], "答えるまで待つ")
+        XCTAssertEqual(names.map(contents), ["m1\n", "xm2\n", "xm3\n"])
+        XCTAssertNil(tabs[0].window?.attachedSheet)
+
+        type(tabs[1].textView, "z")
+        controller.saveAllQuietly(nil)
+        XCTAssertEqual(contents(names[1]), "xm2\n", "マクロの外では待たない")
+        XCTAssertTrue(waitUntil(20) { tabs[0].window?.attachedSheet != nil })
+        spin(0.3)
+        try dismiss(try XCTUnwrap(tabs[0].window?.attachedSheet))
+        XCTAssertTrue(waitUntil(20) { contents(names[1]) == "xzm2\n" }, contents(names[1]))
     }
 
     /// 保存できるものだけなら、何も出ないで全部保存する。保存しないもの（変更なし・ビューモード）が混じっていても、最後まで進む
@@ -101,6 +162,44 @@ final class HangFix4Tests: FullRetest9TestCase {
         XCTAssertTrue(window.isVisible)
         try dismiss(try XCTUnwrap(window.attachedSheet))
         XCTAssertTrue(waitUntil { window.attachedSheet == nil })
+    }
+
+    /// presentError の答え
+    private final class ErrorReply: NSObject {
+        private(set) var answers: [Bool] = []
+        @objc func didPresent(_ recovered: Bool, contextInfo: UnsafeMutableRawPointer?) { answers.append(recovered) }
+    }
+
+    /// ほかのタブで保存のパネル・確認などに答えている途中なら、それが終わってから、一つずつ出す（自動保存の失敗）。前は、タブが替わって、答えている途中の
+    /// パネルが消えた。待っている間に閉じた文書のものは出さない
+    func testErrorWaitsWhileAnsweringInAnotherTab() throws {
+        useTabs()
+        let tabs = try openTabs(["hidden1", "hidden2", "hidden3", "front"]), windows = try tabs.map { try XCTUnwrap($0.window) }, replies = (0..<3).map { _ in ErrorReply() }
+        let sheet = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 240, height: 80), styleMask: .titled, backing: .buffered, defer: false)
+        windows[3].beginSheet(sheet)
+        XCTAssertTrue(waitUntil { windows[3].attachedSheet === sheet })
+        for i in 0..<3 {
+            documents[i].presentError(CocoaError(.fileWriteNoPermission), modalFor: windows[i], delegate: replies[i], didPresent: #selector(ErrorReply.didPresent(_:contextInfo:)), contextInfo: nil)
+        }
+        spin(0.5)
+        XCTAssertEqual(windows.map(\.isVisible), [false, false, false, true])
+        XCTAssertTrue(windows[3].attachedSheet === sheet)
+        XCTAssertEqual(windows.prefix(3).compactMap(\.attachedSheet), [])
+        close(documents[0])
+        windows[3].endSheet(sheet)
+        for i in 1...2 {
+            XCTAssertTrue(waitUntil { windows[i].attachedSheet != nil }, "\(i)")
+            XCTAssertTrue(windows[i].isVisible)
+            if i == 1 {
+                spin(0.3)
+                XCTAssertNil(windows[2].attachedSheet, "一つずつ")
+            }
+            XCTAssertEqual(replies[i].answers, [])
+            try dismiss(try XCTUnwrap(windows[i].attachedSheet))
+            XCTAssertTrue(waitUntil { !replies[i].answers.isEmpty })
+        }
+        XCTAssertNil(windows[0].attachedSheet)
+        XCTAssertEqual(replies.map(\.answers), [[false], [false], [false]])
     }
 
     // MARK: - 閉じるときの折り返し

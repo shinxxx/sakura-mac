@@ -324,7 +324,7 @@ void CRegexKeyword::GiveUp( int nIndex )
 	info.sTime.timed_out = 1;
 	info.nFlag = RK_NOMATCH;
 	info.nMatch = RK_NOMATCH;
-	m_nTotalTime -= static_cast<int64_t>( info.sTime.spent_ns );
+	AddSlowTime( info, 0 );
 
 	// 遅いキーワードがいくつもあると、その数だけ持ち時間いっぱい待つことになる。1 つやめるたびに、この画面を描き終わるまで、残りの持ち時間を半分にする
 	for( int i = 0; i < m_nRegexKeyCount; i++ ){
@@ -347,9 +347,9 @@ void CRegexKeyword::LimitTotalTime()
 		int nWorst = -1;
 		for( int i = 0; i < m_nRegexKeyCount; i++ ){
 			if( m_sInfo[i].sTime.timed_out ) continue;
-			if( nWorst < 0 || m_sInfo[nWorst].sTime.spent_ns < m_sInfo[i].sTime.spent_ns ) nWorst = i;
+			if( nWorst < 0 || m_sInfo[nWorst].nSlowTime < m_sInfo[i].nSlowTime ) nWorst = i;
 		}
-		if( nWorst < 0 || m_sInfo[nWorst].sTime.spent_ns == 0 ) break;
+		if( nWorst < 0 ) break;
 		GiveUp( nWorst );
 	}
 }
@@ -449,18 +449,18 @@ BOOL CRegexKeyword::RegexIsKeyword(
 #if !defined(_WIN32)
 				// 1.0.2（卡死测试）、Mac 版：画面を描くたびに探すので、1 回描く間に 1 秒使ったキーワードは、もう使わない
 				const CRegexTimeScope cTimeScope( info.sTime );
-				m_nTotalTime -= static_cast<int64_t>( info.sTime.spent_ns );	// この検索の後で足し直す
 				sakura_regex_add_scanned( std::max<ptrdiff_t>( 0, endp - startp ) );
 #endif
 				int matched = ExistBMatchEx()
 					? BMatchEx(nullptr, begp, startp, endp, &pBregexp, m_szMsg)
 					: BMatch(nullptr,         startp, endp, &pBregexp, m_szMsg);
 #if !defined(_WIN32)
-				m_nTotalTime += static_cast<int64_t>( info.sTime.spent_ns );
 				if( info.sTime.timed_out ){
 					GiveUp( i );
-				}else if( 0 < matched ){
-					sakura_regex_add_scanned( -std::clamp<ptrdiff_t>( endp - pBregexp->endp[0], 0, endp - startp ) );	// 一致の後ろはまだ調べていない
+				}else{
+					if( 0 < matched ) sakura_regex_add_scanned( -std::clamp<ptrdiff_t>( endp - pBregexp->endp[0], 0, endp - startp ) );	// 一致の後ろはまだ調べていない
+					// 合計に入れるのも、遅いものだけ：とても長い行では、ふつうの式がいくつもあるだけで、上限より時間がかかる
+					AddSlowTime( info, sakura_regex_is_slow( &info.sTime ) ? static_cast<int64_t>( info.sTime.spent_ns ) : 0 );
 				}
 				LimitTotalTime();
 #endif

@@ -55,6 +55,8 @@ sakura_regex_budget* sakura_regex_set_budget(sakura_regex_budget* budget);
 sakura_regex_budget* sakura_regex_get_budget(void);
 /* 今の持ち時間に、これから調べる長さ（UTF-16 の文字数）を足す。一致した所の後ろは調べていないので、検索の後で引く（負の数） */
 void sakura_regex_add_scanned(int64_t length);
+/* これまでの検索は scan_rate より遅いか（長い行で時間がかかるだけの、ふつうの式は 0） */
+int sakura_regex_is_slow(const sakura_regex_budget* budget);
 
 /* --- 以下は書き換えた regexec.c から使う --- */
 

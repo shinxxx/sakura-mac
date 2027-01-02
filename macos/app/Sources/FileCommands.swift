@@ -222,6 +222,8 @@ extension SakuraDocument {
     /// 第 103 步：上書き保存（無題は名前を付けて保存）して、終わるまで待つ（保存前の確認・保存のダイアログのイベントも配る）。保存できたら true。
     /// panel：名前のある文書でも保存のパネルを出す（名前を付けて保存）
     func saveAndWait(panel: Bool = false) -> Bool {
+        guard !isRunningSaveMacro else { return false }	// 今の保存が終わらないと始まらない
+        let hadWindow = !windowControllers.isEmpty
         var finished = false
         var saved = false
         let callback = SaveCallback { didSave in
@@ -233,22 +235,28 @@ extension SakuraDocument {
         LongOperationProgress.exclusiveDepth += 1
         defer { LongOperationProgress.exclusiveDepth -= 1 }
         withExtendedLifetime(callback) {
-            let didSave = #selector(SaveCallback.document(_:didSave:contextInfo:))
+            let receiver = SaveCallback.receiver(for: callback), didSave = #selector(SaveCallback.document(_:didSave:contextInfo:))
             if panel {
-                runModalSavePanel(for: .saveAsOperation, delegate: callback, didSave: didSave, contextInfo: nil)
+                runModalSavePanel(for: .saveAsOperation, delegate: receiver, didSave: didSave, contextInfo: nil)
             } else {
-                save(withDelegate: callback, didSave: didSave, contextInfo: nil)
+                save(withDelegate: receiver, didSave: didSave, contextInfo: nil)
             }
-            while !finished {
-                if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
-                    NSApp.sendEvent(event)
-                }
-                // 1.0.2（卡死测试）：「マクロ実行中・・・」の窓口がモーダルで出ていると、保存のパネル・確認を押せない（macroSave と同じ）
-                if hasSheet { JSMacroRunner.suspendCancelPanel() }
-            }
-            JSMacroRunner.resumeCancelPanel()
+            // 待っている間にほかの窓口から閉じると、答えは来ないことがある
+            Self.sendEvents { finished || (hadWindow && windowControllers.isEmpty) }
         }
         return saved
+    }
+
+    /// done になるまで、イベントを配りながら待つ（マクロの中で、保存のパネル・確認に答えてもらう）
+    static func sendEvents(until done: () -> Bool) {
+        while !done() {
+            if let event = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
+                NSApp.sendEvent(event)
+            }
+            // 1.0.2（卡死测试）：「マクロ実行中・・・」の窓口がモーダルで出ていると、保存のパネル・確認を押せない（macroSave と同じ）
+            if EditorWindowController.allControllers.contains(where: { $0.window?.attachedSheet != nil }) { JSMacroRunner.suspendCancelPanel() }
+        }
+        JSMacroRunner.resumeCancelPanel()
     }
 
     /// 内容、文件名都清除，同一个窗口变成新文档（原版 CDocFileOperation::FileClose）
@@ -483,7 +491,14 @@ private final class CloseConfirmation: NSObject {
 extension SakuraDocumentController {
     /// すべて上書き保存（F_FILESAVEALL）：编辑中的所有窗口执行「上書き保存(限定動作)」（无题的不保存）
     @objc func saveAllQuietly(_ sender: Any?) {
-        Self.saveOneByOne(documents.compactMap { $0 as? SakuraDocument }, quietly: true)
+        let documents = documents.compactMap { $0 as? SakuraDocument }
+        guard MacroHost.isRunningMacro else { return Self.saveOneByOne(documents, quietly: true) }
+        // マクロの中では、全部保存し終わってから次の命令へ（確認・メッセージが出ていると、その後ろの文書はまだ保存していない）
+        var finished = false
+        LongOperationProgress.exclusiveDepth += 1
+        defer { LongOperationProgress.exclusiveDepth -= 1 }
+        Self.saveOneByOne(documents, quietly: true) { finished = true }
+        SakuraDocument.sendEvents { finished }
     }
 
     /// 1.0.2（卡死测试）：一つずつ上書き保存する。保存のパネル・確認・保存できなかったときのメッセージに答えてから、次の文書へ（原版も窓口を一つずつ

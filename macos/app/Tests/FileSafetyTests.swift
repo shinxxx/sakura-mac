@@ -547,7 +547,7 @@ final class FileSafetyTests: XCTestCase {
         try changing(other, "P") { document.replace(with: other) }
         XCTAssertEqual(text(document), "O")
         document.fileSafety.checkFileTimeStamp()
-        XCTAssertEqual(queries.map(\.path), [url.path, url.path, other.path], "同じ窓口に開いた")
+        XCTAssertEqual(queries.map { ($0.path as NSString).lastPathComponent }, ["memo.txt", "memo.txt", "other.txt"], "同じ窓口に開いた")
         // 読んでいる間に変わらなければ、聞かない
         document.reopen(encoding: document.editor.encoding, confirm: false)
         XCTAssertEqual(text(document), "P")

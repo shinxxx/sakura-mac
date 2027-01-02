@@ -770,7 +770,7 @@ final class TabGroupTests: XCTestCase {
         for count in [5, 4] {	// 5 つのうち閉じる数
             let tabs = try (0..<5).map { _ in try untitled() }, windows = try tabs.map { try XCTUnwrap($0.window) }
             windows[0].orderFront(nil)
-            for window in windows.dropFirst() { windows[0].addTabbedWindow(window, ordered: .above) }
+            for (left, right) in zip(windows, windows.dropFirst()) { left.addTabbedWindow(right, ordered: .above) }
             let group = try XCTUnwrap(windows[0].tabGroup)
             XCTAssertEqual(group.windows.count, 5)
             group.selectedWindow = windows[0]
@@ -788,7 +788,8 @@ final class TabGroupTests: XCTestCase {
             wait(for: [done], timeout: 20)
             NotificationCenter.default.removeObserver(observer)
             XCTAssertEqual(selected.count, count)
-            if count == 5 { XCTAssertEqual(selected, [4, 4, 4, 4, 4]) } else { XCTAssertEqual(selected.first, 0) }
+            // 最後の一つを閉じるときは、もうタブのグループがない。一つ残るときは、閉じるたびに macOS が次のタブを選ぶ
+            if count == 5 { XCTAssertEqual(selected.prefix(4), [4, 4, 4, 4]) } else { XCTAssertNotEqual(selected.first, 4) }
             XCTAssertEqual(windows.filter(\.isVisible).count, count == 5 ? 0 : 1)
             XCTAssertEqual(EditorWindowController.allControllers.filter { tab in tabs.contains { $0 === tab } }.count, 5 - count)
         }

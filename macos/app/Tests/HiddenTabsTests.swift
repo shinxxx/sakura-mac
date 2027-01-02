@@ -588,7 +588,7 @@ final class HiddenTabsTests: FullRetest9TestCase {
                 self.type(tabs[2].textView, "x")
                 tabs[2].textView.document.viewMode = true	// ビューモードの確認は差し替えられる
                 let other = loaded ? HiddenTabs.willClose(nil, from: nil) : { _ in }
-                self.when({ !loaded || NSDocumentController.shared.documents.contains { $0.fileURL?.lastPathComponent == "c4.txt" } }) {
+                func closeAll() {
                     self.run(code, from: tabs[2])
                     self.when({ !answers.isEmpty }) {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -597,6 +597,11 @@ final class HiddenTabsTests: FullRetest9TestCase {
                             other(false)
                         }
                     }
+                }
+                if loaded {
+                    self.when({ NSDocumentController.shared.documents.contains { $0.fileURL?.lastPathComponent == "c4.txt" } }, closeAll)
+                } else {
+                    closeAll()	// c4 を読む前に
                 }
             }
             XCTAssertEqual(answers.count, 1)

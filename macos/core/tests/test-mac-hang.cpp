@@ -435,6 +435,24 @@ TEST_F(MacHangTest, RegexKeywordsHaveATotalTimeLimit)
 	EXPECT_GT(1.0, last) << "はじめは " << first << " 秒";
 }
 
+//! とても長い行：ふつうの速さのキーワードは、全部の合計が上限より長くかかっても、使うのをやめない
+TEST_F(MacHangTest, OrdinaryRegexKeywordsAreKeptOnALongLine)
+{
+	const ShortRegexLimit limit;
+	constexpr int kKeywords = 10;
+	std::vector<std::pair<Text, Text>> values{ { u"bUseRegexKeyword", u"1" }, { u"C[RK1]", u"1,0,0000ff,f0fbff,0" } };
+	// 数字ごとに調べる式（決まった文字があると、Onigmo はそれだけを探すので、時間に数えるほどかからない）
+	for (int i = 0; i < kKeywords; ++i) values.emplace_back(u"RxKey[00" + Num(i) + u"]", u"RK1,/[0-9]+[A-" + Text(1, char16_t(u'B' + i)) + u"]/k");
+	auto doc = New(Repeat(u"abc 123, ", 200000) + u"\n1A 2B\n");
+	SetType(*doc, values);
+	doc->BeginColoring();
+	const Seconds elapsed;
+	doc->SyntaxColors(0);
+	RecordProperty("milliseconds", static_cast<int>(elapsed * 1000));
+	EXPECT_FALSE(doc->HasSlowRegexKeyword());
+	EXPECT_EQ(2, std::ranges::count_if(doc->SyntaxColors(1), [](const auto& run) { return run.color == static_cast<std::uint8_t>(ColorIndex::Regex1); }));
+}
+
 TEST_F(MacHangTest, SlowRuleFileStopsTheOutline)
 {
 	const ShortRegexLimit limit;
@@ -846,6 +864,20 @@ TEST_F(MacHangTest, PastingABoxThatContainsTheKeyStops)
 			EXPECT_EQ(Text(c.text), doc->GetText());
 		}
 	}
+	// 始めに一致を数えている間も、中止できる（時間のかかる正規表現）
+	auto doc = New(Repeat(u"a,b\n", 100));
+	ReplaceOptions options;
+	options.paste = true;
+	int calls = 0;
+	options.progress = [&calls](int count, int line, int lines) {
+		EXPECT_EQ(std::tuple(0, calls, 100), std::tuple(count, line, lines));
+		return ++calls < 50;
+	};
+	const auto r = doc->ReplaceAllLayout(u",", u"[,]", options, {}, ClipboardKind::Box);
+	EXPECT_TRUE(r.canceled);
+	EXPECT_EQ(50, calls);
+	EXPECT_EQ(0, r.count);
+	EXPECT_EQ(Repeat(u"a,b\n", 100), doc->GetText());
 }
 
 /*!
