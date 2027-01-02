@@ -1187,6 +1187,25 @@ TEST_F(MacHangTest, JoiningSelectedLinesOfALargeFileIsFast)
 	EXPECT_GT(15.0, elapsed) << "前は 90 秒以上";
 }
 
+//! 大きいファイルの中の長い行を、たくさんの行に分ける置換の取り消し（短い行と長い残りをつなぐので、1 つごとに残り全部のレイアウトを直していた）
+TEST_F(MacHangTest, UndoOfSplittingALongLineIsFast)
+{
+	const Text text = Repeat(u"short line\n", 60'000) + Repeat(Text(126, u'-') + u" abc ", 5'000) + u"\n";
+	auto doc = New(text);
+	ReplaceOptions options;
+	options.search = Regex();
+	options.consecutiveAll = true;	// 一致を 1 つずつ置き換える
+	const Seconds elapsed;
+	EXPECT_EQ(5'000, doc->ReplaceAll(u"abc", u"abc\\n", options, {}).count);
+	const Text split = doc->GetText();
+	EXPECT_EQ(65'001, doc->LineCount());
+	EXPECT_EQ(Result::Ok, doc->Undo());
+	EXPECT_TRUE(text == doc->GetText());
+	EXPECT_EQ(Result::Ok, doc->Redo());
+	EXPECT_TRUE(split == doc->GetText());
+	EXPECT_GT(8.0, elapsed) << "前は 15 秒以上";
+}
+
 //! 改行をなくして 1 行につなぐ置換と、そのやり直し（同じく）
 TEST_F(MacHangTest, RedoOfJoiningManyLinesIsFast)
 {

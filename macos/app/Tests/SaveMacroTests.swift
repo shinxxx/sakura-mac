@@ -73,7 +73,7 @@ final class SaveMacroTests: FullRetest9TestCase {
             let all = (sheet.contentView.map(buttons) ?? []).filter { !$0.isHidden && $0.bezelStyle != .helpButton && !$0.title.isEmpty }
             if let ok {
                 (all.first { $0.keyEquivalent == (ok ? "\r" : "\u{1b}") } ?? all.first)?.performClick(nil)
-            } else if let button = all.first(where: { !["\r", "\u{1b}"].contains($0.keyEquivalent) }) {
+            } else if let button = all.first(where: { $0.cell !== sheet.defaultButtonCell && !["\r", "\u{1b}"].contains($0.keyEquivalent) }) {	// 出すと、既定のボタンの keyEquivalent は空になる
                 button.performClick(nil)
             } else {
                 XCTFail("「いいえ」「保存しない」がない：\(all.map(\.title))")
@@ -418,7 +418,7 @@ final class SaveMacroTests: FullRetest9TestCase {
             var unanswered = 0, before = "a\r\nb\n"
         }
         let cases = [
-            // 名前のある文書の上書き保存。マクロの FileSaveAll は FileSave と同じ：答えは待たないで、今の保存が書いた後でもう一度聞く（ここでは「キャンセル」）
+            // 名前のある文書の上書き保存。マクロの FileSaveAll は FileSave と同じ：その場でもう一度聞いて、答えは待たない（ここでは、今の保存が書いた後で「キャンセル」）
             Case(start: .save, key: "nMacroOnSave", code: "FileSaveAll();InsText('n');", answers: [no, false], file: "xmna\nb\n", second: none, text: "xmna\nb\n"),
             Case(start: .save, key: "nMacroOnSave", code: "FileSaveAll();InsText('n');", answers: [true, false], file: "xmna\nb\n", second: none, text: "xmna\nb\n"),
             Case(start: .save, key: "nMacroOnSave", code: "FileSave();InsText('n');", answers: [no, false], file: "xmna\nb\n", second: none, text: "xmna\nb\n"),
@@ -490,6 +490,42 @@ final class SaveMacroTests: FullRetest9TestCase {
                 NSApp.windows.filter { window in window.isVisible && !windows.contains { $0 === window } }.map { "\(Swift.type(of: $0)) \($0.title)" }
             }
             XCTAssertTrue(waitUntil { left().isEmpty }, "\(name) 閉じた後に残っている窓口 \(left())")
+        }
+        XCTAssertEqual(errors, [])
+    }
+
+    /// 保存前の自動実行マクロの FileSave がもう一度聞いた確認が残ったまま、「閉じて(無題)」「閉じて開く」が終わった：
+    /// 後で答えても、空の・ほかのファイルの中身で、保存したばかりのファイルを上書きしない
+    func testAQuestionLeftAfterClosingDoesNotOverwriteTheFile() throws {
+        useTabs()
+        let cases: [(Bool, Bool?)] = [(false, nil), (false, true), (false, false), (true, nil), (true, true)]
+        for (i, (opensOther, answer)) in cases.enumerated() {
+            let name = "\(i) \(opensOther) \(String(describing: answer))", other = try write("other\(i).txt", "c\n")
+            let (document, view) = try open("left\(i).txt", "a\r\nb\n"), url = workDir.appendingPathComponent("left\(i).txt")
+            view.setCaret(pos(0, 0))
+            type(view, "x")
+            try setMacro("InsText('m');FileSave();", on: "nMacroOnSave")
+            var shown = 0
+            // 閉じる確認に「保存」、改行コードの混在に「いいえ」。マクロの FileSave の確認には、閉じ終わってから答える
+            let answers = Answers([true, nil, answer]) { [unowned self] _ in
+                shown += 1
+                if shown == 3 { waitUntil { document.fileURL?.lastPathComponent != url.lastPathComponent } }
+            }
+            if opensOther {
+                document.confirmClose { document.replace(with: other) }
+            } else {
+                CommandTable.perform(30105, from: view)
+            }
+            XCTAssertTrue(waitUntil(25) { answers.sheets.count == 3 && document.windowForSheet?.attachedSheet == nil }, "\(name) シート \(answers.sheets.count)")
+            spin(0.5)
+            answers.stop()
+            XCTAssertEqual(answers.sheets.count, 3, name)
+            XCTAssertEqual([url, other].map(contents), ["xma\nb\n", "c\n"], name)
+            XCTAssertEqual(document.fileURL?.lastPathComponent, opensOther ? other.lastPathComponent : nil, name)
+            XCTAssertEqual(text(view), opensOther ? "c\n" : "", name)
+            XCTAssertFalse(document.isDocumentEdited, name)
+            set(["nMacroOnSave": "-1"], section: "Macro")
+            for document in documents { close(document) }
         }
         XCTAssertEqual(errors, [])
     }

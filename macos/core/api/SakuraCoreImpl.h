@@ -556,12 +556,15 @@ struct Document::Impl {
 	struct BulkScope {
 		Impl& d;
 		bool use = false;
-		BulkScope(Impl& impl, bool bUse) : d(impl) { if (bUse) Begin(); }
+		BulkScope(Impl& impl, bool bUse) : d(impl)
+		{
+			d.bulkReplaceCount = 0;
+			if (bUse) Begin();
+		}
 		//! ここから始める
 		void Begin()
 		{
 			use = true;
-			d.bulkReplaceCount = 0;
 			d.bulkGaveUp = false;
 			d.bulkTrack = true;
 			d.BeginBulkNoLayout();

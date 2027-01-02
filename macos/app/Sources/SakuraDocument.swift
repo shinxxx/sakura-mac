@@ -336,8 +336,11 @@ final class SakuraDocument: NSDocument {
         let settings = saveSettings(for: saveOperation)
         saveAccessory = nil
         macroSaveSettings = nil	// この後の自動実行マクロの中の保存は、そこで選んだ設定で
+        let resets = resetCount
         confirmSave(settings) { [self] confirmed in
-            guard let confirmed else {
+            // 1.0.2（卡死测试）：答えを待っている間に、このファイルを閉じた（保存前のマクロの FileSave がもう一度聞いた確認は、「閉じて(無題)」の後にも残る）：
+            // 空になった文書で、保存したばかりのファイルを上書きしない。下のマクロの中で閉じたとき（FileClose の確認に「いいえ」など）も同じ
+            guard let confirmed, resetCount == resets else {
                 completionHandler(CocoaError(.userCancelled))
                 return
             }
@@ -347,9 +350,8 @@ final class SakuraDocument: NSDocument {
                 return
             }
             // 第 45 步：保存前の自動実行マクロ（原版 CDocFileOperation::DoSaveFlow → RunAutoMacro(nMacroOnSave)）
-            let typeBefore = editor.typeIndex, resets = resetCount
+            let typeBefore = editor.typeIndex
             runAutoWhileSaving("nMacroOnSave", savePath: url.path)
-            // 1.0.2（卡死测试）：マクロがこのファイルを閉じた（FileClose の確認に「いいえ」など）：空になった文書で、元のファイルを上書きしない
             guard resetCount == resets else {
                 completionHandler(CocoaError(.userCancelled))
                 return

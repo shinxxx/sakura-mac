@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -678,13 +679,18 @@ TEST_F(MacReplaceFastTest, SameResultWhenSwitchingInTheMiddle)
 {
 	const std::vector<std::string> names = {
 		"plain", "plain-delete", "plain-newline", "plain-two-newlines", "plain-make-pair", "re", "re-line-head", "re-line-end", "re-eol-to-lf",
-		"re-join-lines", "re-join-any", "re-delete-lines", "re-split", "re-alt-end", "rec", "rec-join-lines", "rec-lookahead", "cancel-400",
+		"re-join-lines", "re-join-any", "re-delete-lines", "re-split", "re-alt-end", "rec", "rec-join-lines", "rec-lookahead", "rec-split", "cancel-400",
 	};
+	Text longLine;	// 長い行は 1 つ直すのにも時間がかかるので、置換が少なくても途中で切り替わる（取り消し・やり直しも）
+	for (int i = 0; i < 40; ++i) longLine += Text(130, u'-') + u"\t\u3042\u3044\u3046\U0001F600 abc";
+	longLine += u"\r\n";
 	const DocSpec docs[] = {
 		{ "many", ManyLines(1100, false) },
 		{ "cpp", ManyLines(400, true), true },
+		{ "many-long", longLine + ManyLines(1100, false) },
+		{ "cpp-long", longLine + ManyLines(400, true), true },
 	};
-	const Range ranges[] = { { { 10, 2 }, { 390, 3 } }, { { 5, 0 }, { 95, 0 } } };
+	const std::vector<Range> ranges = { { { 10, 2 }, { 390, 3 } }, { { 5, 0 }, { 95, 0 } } }, longRanges = { { { 0, 5 }, { 4, 0 } } };
 	m_compareUndoBuffer = false;	// CRLF の後ろまでの置換の範囲の書き方だけが違う（上のテストと同じ）
 	int nReplace = 0, nUndo = 0, nRedo = 0;	// 途中で切り替わった数
 	for (const Variant& v : { kVariants[0], kVariants[2] }) {
@@ -692,26 +698,29 @@ TEST_F(MacReplaceFastTest, SameResultWhenSwitchingInTheMiddle)
 		for (const DocSpec& d : docs) {
 			for (const Case& c : Cases()) {
 				if (std::find(names.begin(), names.end(), c.name) == names.end()) continue;
-				for (const Range& range : ranges) {
+				for (const Range& range : std::strstr(d.name, "long") ? longRanges : ranges) {
 					const std::string label = std::string(v.name) + " / " + d.name + " / " + c.name + " / " + Pos(range.to);
 					const Outcome slow = RunLayout(Document::ReplaceAllPath::Slow, v, d, c, range, false);
+					const Outcome fast = RunLayout(Document::ReplaceAllPath::Fast, v, d, c, range, false);	// 全部を、レイアウトを直さずに
 					const Outcome o = RunLayout(Document::ReplaceAllPath::Auto, v, d, c, range, false);
+					ExpectSame(slow, fast, label + " (fast)");
 					ExpectSame(slow, o, label);
 					EXPECT_LT(0, slow.count) << label;
+					EXPECT_EQ(0, slow.undoFastCount + slow.redoFastCount) << label;
 					++m_cases;
-					const auto inTheMiddle = [&](int n) { return 0 < n && n < slow.count ? 1 : 0; };
-					nReplace += inTheMiddle(o.fastCount);
-					nUndo += inTheMiddle(o.undoFastCount);
-					nRedo += inTheMiddle(o.redoFastCount);
+					const auto inTheMiddle = [](int n, int all) { return 0 < n && n < all ? 1 : 0; };	// 一度の編集で一致をいくつも置き換えることもあるので、一致の数とは比べない
+					nReplace += inTheMiddle(o.fastCount, fast.fastCount);
+					nUndo += inTheMiddle(o.undoFastCount, fast.undoFastCount);
+					nRedo += inTheMiddle(o.redoFastCount, fast.redoFastCount);
 				}
 			}
 		}
 	}
 	std::printf("cases %d, switched in the middle: replace %d, undo %d, redo %d\n", m_cases, nReplace, nUndo, nRedo);
-	EXPECT_EQ(static_cast<int>(names.size()) * 8, m_cases);
+	EXPECT_EQ(static_cast<int>(names.size()) * 12, m_cases);
 	EXPECT_LT(m_cases / 3, nReplace);
-	EXPECT_LT(4, nUndo);
-	EXPECT_LT(4, nRedo);
+	EXPECT_LT(30, nUndo);
+	EXPECT_LT(30, nRedo);
 }
 
 // Auto の決め方：少なければ 1 つずつ、多いと分かったら切り替える。どの場合も結果は同じ（上のテスト）
@@ -795,9 +804,8 @@ TEST_F(MacReplaceFastTest, UndoAndRedoOfManyReplacesSkipTheLayout)
 	EXPECT_EQ(after, doc->GetText());
 	// 1 回の小さい編集の取り消しは、いつもどおりその行だけ直す
 	ASSERT_EQ(Result::Ok, doc->Replace(Range{ Position{ 3, 0 }, Position{ 3, 1 } }, u"q"));
-	const auto last = doc->LastBulkReplaceCountForTest();
 	ASSERT_EQ(Result::Ok, doc->Undo());
-	EXPECT_EQ(last, doc->LastBulkReplaceCountForTest());
+	EXPECT_EQ(0, doc->LastBulkReplaceCountForTest());
 }
 
 // 1.0.2：文書の大部分を入れ替える 1 回の置換（全文の変換・ソート・大きな貼り付け等）とその取り消し・やり直し：

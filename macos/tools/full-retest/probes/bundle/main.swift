@@ -12,6 +12,9 @@ extension NSApplication {
     @objc dynamic func probe_release() -> Int32 { 0 }
     /// ダイアログを出すと、macOS がこの「画面に出ない App」を隠すことがある（10 回に 1 回ほど）。隠れている間は App が窓口を出さずに待つので、テストが進まなくなる（1/1 に確認）
     @objc dynamic func probe_isHidden() -> Bool { false }
+    /// macOS の「隠せ」という知らせ（_hideShowHandler）も聞かない：隠れると窓口の isVisible が false になり、確認がシートでなくダイアログで出たり、
+    /// シートのガラスの窓口（_NSGlassEffectWindow）が残ったりして、テストの結果が変わる
+    @objc dynamic func probe_doHide(_ faking: Bool) {}
 }
 func keepKeyFocusAway() {
     for (n, s) in [("_stealKeyFocusWithOptions:", #selector(NSApplication.probe_steal(_:))), ("_releaseKeyFocus", #selector(NSApplication.probe_release))] {
@@ -24,6 +27,8 @@ setvbuf(stdout, nil, _IOLBF, 0)
 UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
 _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited); keepKeyFocusAway()
 if let a = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isHidden)), let b = class_getInstanceMethod(NSApplication.self, #selector(NSApplication.probe_isHidden)) { method_exchangeImplementations(a, b) }
+if let a = class_getInstanceMethod(NSApplication.self, NSSelectorFromString("_doHideMaybeFakingIt:")), let b = class_getInstanceMethod(NSApplication.self, #selector(NSApplication.probe_doHide(_:))) { method_exchangeImplementations(a, b) }
+else { print("！_doHideMaybeFakingIt: が見つからない") }
 if let a = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.order(_:relativeTo:))), let b = class_getInstanceMethod(NSWindow.self, #selector(NSWindow.probe_order(_:relativeTo:))) { method_exchangeImplementations(a, b) }
 
 // RELRUN_DARK=1：全部を暗い外観で動かす（App が nil に戻そうとしても暗いまま）

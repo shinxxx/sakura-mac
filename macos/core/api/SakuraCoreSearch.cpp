@@ -519,7 +519,7 @@ bool Document::Impl::WantsBulkForUndo(int nReplaces)
 
 /*!
 	先にある一致は数えない：選択範囲の後ろに文書がどれだけ続いていても、待たせない。1 つずつ直すほうが速いままならそれだけで終わり、
-	途中で切り替えても、かかる時間は速いほうの 2 倍くらいまで。行をつないでいく置換とその取り消し（行がどんどん長くなる）でも、長さの 2 乗にならない
+	途中で切り替えても、かかる時間は速いほうの 2 倍くらいまで。行をつなぐ置換・長い行を分けた置換の取り消し（行がどんどん長くなる）でも、長さの 2 乗にならない
 */
 bool Document::Impl::OutweighsWholeLayout(LayoutWork& work, const CLogicRange& range)
 {
@@ -530,11 +530,14 @@ bool Document::Impl::OutweighsWholeLayout(LayoutWork& work, const CLogicRange& r
 	}
 	if (work.nWhole <= work.nSpent && !work.bCounted) {	// 行を全部たどるので、始めには調べない
 		work.bCounted = true;
-		work.nWhole = std::max(work.nWhole, TextLengthOutside(0, 0) / (kCharsPerLine * work.nLinesPerReplace));
+		const int nPerReplace = lines.GetLineCount() < 1000 ? kLinesPerReplaceSingle : work.nLinesPerReplace;	// 少ない行は 1 つのスレッドで（CLayoutMgr::_DoLayout）
+		work.nWhole = std::max(work.nWhole, TextLengthOutside(0, 0) / (kCharsPerLine * nPerReplace));
 	}
 	if (work.nWhole <= work.nSpent) return true;
-	const CDocLine* pLine = lines.GetLine(range.GetFrom().GetY2());
-	work.nSpent += 1 + (pLine ? pLine->GetLengthWithEOL() / (kCharsPerLine * 3) : 0);	// 長い行に 1 つずつだけなら、最後まで 1 つずつ直せるように（全体を 1 回作るのと同じくらい）
+	const auto nLength = [&](CLogicInt y) { const CDocLine* p = lines.GetLine(y); return p ? static_cast<long long>(p->GetLengthWithEOL()) : 0; };
+	const CLogicInt nFrom = range.GetFrom().GetY2(), nTo = range.GetTo().GetY2();
+	// 改行を消すと（行を分けた置換の取り消しも）、後ろの行もつながる。3 倍：長い行に 1 つずつだけなら、最後まで 1 つずつ直せるように（全体を 1 回作るのと同じくらい）
+	work.nSpent += 1 + (nLength(nFrom) + (nTo == nFrom ? 0 : nLength(nTo))) / (kCharsPerLine * 3);
 	return false;
 }
 
