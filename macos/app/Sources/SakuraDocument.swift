@@ -925,6 +925,8 @@ final class SakuraDocument: NSDocument {
             // macOS の出し方（modalDelegate）では、ほかのタブへ移って窓口を隠すと、メッセージが窓口から外れて、戻っても出てこない（答えも来ない。
             // その文書を閉じると、ほかの窓口の上に出た）。completionHandler なら、ほかの確認と同じく、隠しても残る
             let alert = NSAlert(error: error)
+            // macOS の出し方と同じ見た目に：三角の右下の App のアイコンは、icon を設定したときだけ付く（既定のものと同じオブジェクトでは付かない）
+            alert.icon = NSImage(named: NSImage.applicationIconName)?.copy() as? NSImage
             alert.beginSheetModal(for: window) { _ in answered() }
             errorSheet = alert.window
         }
