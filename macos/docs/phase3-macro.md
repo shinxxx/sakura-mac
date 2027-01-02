@@ -83,10 +83,14 @@ GetStrWidth・GetStrLayoutLength・GetDefaultCharLength、GetLineAttribute、Cha
 
 - `FileSave()`、`FileSaveAll()`：有名字的文件当场写（以前也这样：后面的命令可以用刚存的文件）。没存过的文件，面板刚答过，不再出第二个，宏结束以后由现在的保存写，是宏改过的内容。
 - `FileClose()` 选「はい」：文件不关，也由现在的保存写。以前没存过的文件在这里宏不结束；有名字的文件先关掉，再存成空的。
-- `FileSaveAsDialog()`：不等，直接做下一个命令。有名字的文件，存完以后再出面板（以前也这样）；正在用面板保存的文件，不再出第二个。
-- `FileClose()` 选「いいえ」，或者 `FileSave()` 以后再 `FileClose()`：文件关掉，现在的保存到此为止，不再写（`resetCount`）。以前（原版也是）用空的内容盖掉原来的文件。
+- `FileSaveAsDialog()`：不等，直接做下一个命令。有名字的文件，存完以后再出面板（以前也这样）；正在用面板保存的文件，不再出第二个（以前存完再出一个，答完又运行这个宏、又出一个，按 Esc 才停）。
+- `FileClose()` 选「いいえ」，或者有名字的文件 `FileSave()` 以后再 `FileClose()`：文件关掉，现在的保存到此为止，不再写（`resetCount`）。以前（原版也是）用空的内容盖掉原来的文件。
 
 「タイプ変更後」的宏运行时已经写完了，里面的保存、关闭、保存的面板和普通的宏一样，都当场做。
+
+保存前的询问（改行コードが混在しています 等）答完以后，宏里又要问、又要出面板时：macOS 等答案的处理全部做完才收起询问，不先收起来，下一个哪里都不出来，等它的宏就不结束
+（`FileSaveAs()` 以前就会这样）。所以 `SakuraDocument.show(_:on:completion:)` 先收起答完的询问，再往下走。
+自動実行 的宏等面板的期间，别的窗口的 自動実行 的宏不运行（不能套着运行，和以前一样）；「タイプ変更後」的宏等的期间，自動保存 也推迟到答完以后。
 
 **函数：还没有的（失败）**：ChangeTabWidth（核心库还没有临时改 TAB 幅的接口）：以后。CreateMenu（宏里的弹出菜单）第 62 步已移植。
 IsIncludeClipboardFormat・GetClipboardByFormat・SetClipboardByFormat：不支持（Windows 剪贴板格式的名字）。

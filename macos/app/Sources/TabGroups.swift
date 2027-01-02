@@ -894,6 +894,9 @@ enum TabGroup {
     static func showLastToClose(_ targets: [EditorWindowController]) {
         guard isGrouping, targets.count > 2, targets.contains(where: { $0.window?.isVisible == true }),
               let last = targets.last(where: { $0.window?.isMiniaturized != true }) else { return }	// Dock にしまってあるものは出さない
+        // 閉じないタブが見えていれば、そのまま：手前に出すと、それが隠れる（フルスクリーンのタブの上に重ねて見ているとき・別のグループのタブも一緒に閉じるとき）
+        let group = group(of: last).map { controllers(model.recent(inGroup: $0)) } ?? []
+        guard !group.contains(where: { tab in tab.window?.isVisible == true && tab.window?.isFullScreen != true && !targets.contains { $0 === tab } }) else { return }
         activate(ObjectIdentifier(last))
     }
 }

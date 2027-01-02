@@ -724,6 +724,12 @@ final class TabGroupTests: XCTestCase {
         XCTAssertEqual(shown { TabGroup.showLastToClose(Array(tabs[1...3])) }, [0])
         XCTAssertTrue(shown { TabGroup.showLastToClose(Array(tabs[0...2])) }.contains(2))
         XCTAssertTrue(shown { TabGroup.showLastToClose([tabs[3], tabs[0], tabs[1]]) }.contains(1), "閉じる順の最後")
+        // 閉じないタブも見えている（フルスクリーンのタブの上に重ねて見ているときなど）：その上に出さない
+        XCTAssertEqual(shown {
+            tabs.dropFirst().forEach { $0.window?.orderOut(nil) }
+            tabs[3].window?.orderFront(nil)
+            TabGroup.showLastToClose(Array(tabs[0...2]))
+        }, [0, 3])
         _ = EditorCore.setCommonSettings(["bDispTabWndMultiWin": "1"], section: "Common")
         TabGroup.settingsChanged()
         TabGroup.lastShown = nil

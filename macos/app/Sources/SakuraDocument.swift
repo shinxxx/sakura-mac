@@ -335,6 +335,7 @@ final class SakuraDocument: NSDocument {
         }
         let settings = saveSettings(for: saveOperation)
         saveAccessory = nil
+        macroSaveSettings = nil	// この後の自動実行マクロの中の保存は、そこで選んだ設定で
         confirmSave(settings) { [self] confirmed in
             guard let confirmed else {
                 completionHandler(CocoaError(.userCancelled))
@@ -368,6 +369,7 @@ final class SakuraDocument: NSDocument {
                 fileSafety.afterSave(succeeded: error == nil, overwrite: overwrite, url: url)
                 if error == nil {
                     editor.unwritable = false	// 第 72 步：保存できたら書き込める（原版 CDocLocker::OnAfterSave）
+                    rememberAccess(url)	// 另存为的新文件也记下访问权限（第 31 步）。下のマクロが別のファイルを開くこともあるので、その前に
                     // タイプが変わったら（名前を付けて保存で拡張子が変わった等）タイプ変更後の自動実行マクロ（原版 CEditDoc::OnChangeType）
                     if editor.typeIndex != typeBefore, let view = (windowControllers.first as? EditorWindowController)?.textView {
                         view.typeSettingsReloaded(keepSelection: true)	// 行間・フォントなども新しいタイプの設定に
@@ -384,9 +386,7 @@ final class SakuraDocument: NSDocument {
                         isOutputMode = false
                         contentDidChange()
                     }
-                    // 原版 CMruListener::OnAfterSave。另存为的新文件也记下访问权限（第 31 步）
-                    addToRecent()
-                    rememberAccess(url)
+                    addToRecent()	// 原版 CMruListener::OnAfterSave
                     // 第 8 次全面测试（B1）：閉じるボタンの「変更あり」の点も消す（NSDocument は isDocumentEdited が変わったことを知らない）
                     contentDidChange()
                     // 第 8 次全面测试（C22）：変更行の行番号の色・太字を元に戻す（どのペインも。原版 CEditDoc::OnAfterSave → Views_RedrawAll）
@@ -404,15 +404,13 @@ final class SakuraDocument: NSDocument {
     private func runAutoWhileSaving(_ key: String, savePath: String? = nil) {
         // マクロの中の保存（FileSaveAs など）も、ここを通る。自動実行マクロの中では、ほかの自動実行マクロは動かない
         guard !MacroCommands.isRunningAuto, let view = (windowControllers.first as? EditorWindowController)?.textView else { return }
-        // 今の保存を「前の保存にまだ答えていない」と見て、マクロの中の保存（save(then:)）・保存のパネル（書き終わった後だけ）を飛ばさないように、脇に置く
+        // 書き終わった後のマクロ：今の保存を「前の保存にまだ答えていない」と見て、マクロの中の保存・保存のパネルを飛ばさないように、脇に置く
         let isWritten = savePath == nil, saving = savingThen, panel = savePanelCallback
-        savingThen = nil
-        if isWritten { savePanelCallback = nil }
+        if isWritten { (savingThen, savePanelCallback) = (nil, nil) }
         isRunningSaveMacro = !isWritten
         MacroCommands.runAuto(key, view: view, savePath: savePath)
         isRunningSaveMacro = false
-        savingThen = saving
-        if isWritten { savePanelCallback = panel }
+        if isWritten { (savingThen, savePanelCallback) = (saving, panel) }
     }
     /// 1.0.2（卡死测试）：保存前の自動実行マクロの中か。この文書の保存のパネルは、今の保存が終わるまで出ないので、待つと終わらない
     /// （前は、無題の文書でマクロが FileClose して「はい」と答えると、止まったままになった）。今の保存が、マクロの後の内容を書く
@@ -665,9 +663,18 @@ final class SakuraDocument: NSDocument {
     /// 有窗口时作为窗口的表单显示，没有时作为对话框
     private func present(_ alert: NSAlert, completion: @escaping (NSApplication.ModalResponse) -> Void) {
         if let window = windowControllers.first?.window, window.isVisible {
-            alert.beginSheetModal(for: window, completionHandler: completion)
+            Self.show(alert, on: window, completion: completion)
         } else {
             completion(alert.runModal())
+        }
+    }
+
+    /// 1.0.2（卡死测试）：シートで出す。答えたら、先にシートをしまってから completion へ：macOS は completion が終わるまで窓口に付けたままにするので、
+    /// その中で（保存の途中の自動実行マクロなど）次のシート（確認・保存のパネル）の答えを待つと、そのシートはいつまでも出ない
+    private static func show(_ alert: NSAlert, on window: NSWindow, completion: @escaping (NSApplication.ModalResponse) -> Void) {
+        alert.beginSheetModal(for: window) { response in
+            alert.window.orderOut(nil)
+            completion(response)
         }
     }
 
@@ -716,6 +723,8 @@ final class SakuraDocument: NSDocument {
     private var lastCloseRequest = DispatchTime(uptimeNanoseconds: 0)
     /// AppKit の確認が終わるまで持っておく
     private var pendingCloseCallback: CloseCallback?
+    /// AppKit の確認
+    private weak var closeQuestion: NSWindow?
 
     override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
         closeRequests.append((delegate, shouldCloseSelector, contextInfo))
@@ -816,10 +825,12 @@ final class SakuraDocument: NSDocument {
         }
         let callback = CloseCallback { [self] shouldClose in
             pendingCloseCallback = nil
+            closeQuestion?.orderOut(nil)	// show(_:on:completion:) と同じ（「閉じて(無題)」などの後には、開いた後の自動実行マクロが動く）
             completion(shouldClose)
         }
         pendingCloseCallback = callback
         super.canClose(withDelegate: callback, shouldClose: #selector(CloseCallback.document(_:shouldClose:contextInfo:)), contextInfo: nil)
+        if pendingCloseCallback === callback { closeQuestion = windowForSheet?.attachedSheet }
     }
 
     /// 第 58 步：ビューモードでは上書き保存は何もしない（原版 HandleCommand → IsFuncEnable の F_FILESAVE）
@@ -841,7 +852,10 @@ final class SakuraDocument: NSDocument {
     /// 上書き保存（⌘S と同じ。無題なら保存のパネル）。終わったら（やめた・保存できなかったときは、メッセージに答えた後で）then。
     /// いくつもの文書を続けて保存するとき（「すべて上書き保存」・ウィンドウ一覧）に、一つずつ答えてもらうため
     func save(then: @escaping () -> Void) {
-        guard !editor.viewMode, !(isRunningSaveMacro && fileURL == nil) else { return then() }
+        guard !editor.viewMode, !isRunningSaveMacro else {	// 保存前の自動実行マクロの FileSaveAll：FileSave と同じ（答えは待たない）
+            save(nil)
+            return then()
+        }
         guard savingThen == nil else {	// 前のパネル・メッセージにまだ答えていない：見せて、飛ばす
             windowForSheet?.bringToUser()
             return then()
@@ -867,6 +881,8 @@ final class SakuraDocument: NSDocument {
     /// 1.0.2（卡死测试）：保存のパネルは、その文書のタブを見せてから出す。一つの文書にパネルは一つだけ：二つ目は macOS が出さないまま答えを待ち続ける
     override func runModalSavePanel(for saveOperation: NSDocument.SaveOperationType, delegate: Any?, didSave didSaveSelector: Selector?,
                                     contextInfo: UnsafeMutableRawPointer?) {
+        let defaults = saveAsDefaults
+        saveAsDefaults = nil	// 断ったとき・ほかのシートを待っている間に、ほかのパネルのものにならないように
         guard savePanelCallback == nil, !(windowForSheet?.attachedSheet is NSSavePanel) else {
             windowForSheet?.bringToUser()
             if let delegate { reply(delegate, didSaveSelector, false, contextInfo) }
@@ -879,7 +895,11 @@ final class SakuraDocument: NSDocument {
         savePanelCallback = callback
         // ほかのシート（「指定行へジャンプ」など）が出ている窓口でも、保存のパネルはどこにも出ない：見せて、終わってから
         if let window = windowForSheet, !window.isVisible || window.attachedSheet != nil { window.bringToUser() }
-        whenSheetsEnd(panelToo: false) { [self] closed in closed ? callback.done(false) : showSavePanel(for: saveOperation, callback: callback) }
+        whenSheetsEnd(panelToo: false) { [self] closed in
+            guard !closed else { return callback.done(false) }
+            saveAsDefaults = defaults
+            showSavePanel(for: saveOperation, callback: callback)
+        }
     }
 
     /// クロージャの中では super を直接呼べない（下の showError も）
@@ -919,7 +939,7 @@ final class SakuraDocument: NSDocument {
             let alert = NSAlert(error: error)
             // macOS の出し方と同じ見た目に：三角の右下の App のアイコンは、icon を設定したときだけ付く（既定のものと同じオブジェクトでは付かない）
             alert.icon = NSImage(named: NSImage.applicationIconName)?.copy() as? NSImage
-            alert.beginSheetModal(for: window) { _ in answered() }
+            Self.show(alert, on: window) { _ in answered() }
             errorSheet = alert.window
         }
     }
