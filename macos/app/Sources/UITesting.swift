@@ -277,6 +277,7 @@ enum UITesting {
     /// - `terminate`：App を終了する（Dock の「終了」と同じ。キーを送ると App が手前に来て条件が変わる）
     /// - `close`：手前の編集窓口を閉じる（赤いボタンと同じ performClose）
     /// - `tab <番号>`：手前の窓口のタブバーの、左から 0・1・2…番目のタブを押す（1.0.2：シートが出ていても移れる。ウィンドウ一覧・Finder と同じ）
+    /// - `window <番号>`：windows の 0・1・2…番目の編集窓口を手前に出す（タブバーがないとき、見えている窓口を押したのと同じ。1.0.2）
     /// - `open <名前>`：設定フォルダーにこの名前のファイルを作って（あれば作らない）開く（Finder でダブルクリックしたのと同じ。1.0.2）
     /// - `openmany <名前> <名前>…`：「開く」でこれらのファイルを選んだのと同じ（いくつものファイルを一度に。1.0.2）
     /// - `status`：今の様子を返すだけ
@@ -315,6 +316,9 @@ enum UITesting {
             } else {
                 result = "error=notab "
             }
+        case "window":
+            let windows = AppDelegate.editorWindows()
+            if let index = Int(argument), windows.indices.contains(index) { windows[index].makeKeyAndOrderFront(nil) } else { result = "error=nowindow " }
         case "open":
             if let url = testFile(argument) {
                 DispatchQueue.main.async {
