@@ -61,13 +61,18 @@ final class SaveMacroTests: FullRetest9TestCase {
             }
         }
 
-        static func press(_ sheet: NSWindow, ok: Bool?) {
+        static func press(_ sheet: NSWindow, ok: Bool?, until limit: Date = Date().addingTimeInterval(10)) {
             if let panel = sheet as? NSSavePanel {
-                // テストのフォルダーの外（ユーザーの「書類」など）には保存しない：saveAsDefaults がないと、パネルはいつもの場所で出る
-                let isSafe = panel.url?.path.contains("/retest9-") == true
-                if ok == true, !isSafe { XCTFail("保存する所がテストのフォルダーではない：\(panel.url?.path ?? "")") }
-                if ok == true, isSafe { panel.sheetParent?.endSheet(panel, returnCode: .OK) } else { panel.cancel(nil) }
-                return
+                guard ok == true else { return panel.cancel(nil) }
+                guard let parent = panel.sheetParent else { return }	// 待っている間に閉じた
+                // テストのフォルダーの外（ユーザーの「書類」など）には保存しない：saveAsDefaults がないと、パネルはいつもの場所で出る。
+                // 頼んだ場所に替わるのは、出てからしばらく後のことがある（GitHub の macOS 26 で、0.5 秒たってもまだ「書類」だった）：替わるまで待つ
+                if panel.url?.path.contains("/retest9-") == true { return parent.endSheet(panel, returnCode: .OK) }
+                guard Date() > limit else {
+                    return RunLoop.main.add(Timer(timeInterval: 0.1, repeats: false) { _ in press(sheet, ok: ok, until: limit) }, forMode: .common)
+                }
+                XCTFail("保存する所がテストのフォルダーではない：\(panel.url?.path ?? "")、頼んだ所 \(panel.directoryURL?.path ?? "")")
+                return panel.cancel(nil)
             }
             func buttons(_ view: NSView) -> [NSButton] { view.subviews.flatMap { ($0 as? NSButton).map { [$0] } ?? buttons($0) } }
             let all = (sheet.contentView.map(buttons) ?? []).filter { !$0.isHidden && $0.bezelStyle != .helpButton && !$0.title.isEmpty }
