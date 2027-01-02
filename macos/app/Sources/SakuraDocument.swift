@@ -854,6 +854,11 @@ final class SakuraDocument: NSDocument {
             windowForSheet?.bringToUser()
             return then()
         }
+        // ⌘S・自動保存の「保存できませんでした」にまだ答えていない：見せて、答えてから保存する。今保存すると、同じメッセージがもう一つ重なる
+        if let errorSheet, windowForSheet?.sheets.contains(errorSheet) == true {
+            windowForSheet?.bringToUser()
+            return whenSheetsEnd(panelToo: false) { [self] closed in closed ? then() : save(then: then) }
+        }
         saveAllowsOtherWindowInput = true
         let callback = SaveCallback { [self] _ in
             savingThen = nil
@@ -917,11 +922,16 @@ final class SakuraDocument: NSDocument {
             guard (error as NSError).recoveryAttempter == nil else {	// 選べるボタンがあるものは macOS に任せる
                 return showError(error, modalFor: window, delegate: delegate, didPresent: didPresentSelector, contextInfo: contextInfo)
             }
-            // macOS の出し方（modalDelegate）では、ほかのタブへ移って窓口を隠すと、メッセージが窓口から外れて、戻っても出てこない。答えも来ないので、
-            // 「すべて上書き保存」はそこで止まり、その文書を閉じると、ほかの窓口の上に出た。completionHandler なら、ほかの確認と同じく、隠しても残る
-            NSAlert(error: error).beginSheetModal(for: window) { _ in answered() }
+            // macOS の出し方（modalDelegate）では、ほかのタブへ移って窓口を隠すと、メッセージが窓口から外れて、戻っても出てこない（答えも来ない。
+            // その文書を閉じると、ほかの窓口の上に出た）。completionHandler なら、ほかの確認と同じく、隠しても残る
+            let alert = NSAlert(error: error)
+            errorSheet = alert.window
+            alert.beginSheetModal(for: window) { _ in answered() }
         }
     }
+    /// いちばん後の「保存できませんでした」。答えるまで、窓口のシート
+    private weak var errorSheet: NSWindow?
+
     private func showError(_ error: Error, modalFor window: NSWindow, delegate: Any?, didPresent didPresentSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
         super.presentError(error, modalFor: window, delegate: delegate, didPresent: didPresentSelector, contextInfo: contextInfo)
     }
