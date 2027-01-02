@@ -258,7 +258,8 @@ final class RegexTimeLimitTests: XCTestCase {
     /// 描くのに少し時間がかかるだけのキーワード・検索文字列：何度打って描いても色が付いたまま（時間は 1 回描くごとに計る）
     func testUsableRegexColorsAreKept() {
         EditorCore.setRegexTimeLimitForTesting(0)	// 本当の上限：1 回描く間に 1 秒まで
-        setType(Self.slowKeyword)
+        // slowPattern と同じ速さで、書き方の違う式：testRegexKeyword で使うのをやめた式は、App が終わるまで長くは待たない（CRegexKeyword::SetTime）
+        setType(Self.slowKeyword.merging(["RxKey[000]": "RK1,/(?:\(Self.slowPattern))/k"]) { $1 })
         // 色分けに 40〜80 ミリ秒かかる行（a が 1 つ増えると 2 倍になる）
         for length in 12..<40 {
             load(String(repeating: "a", count: length) + "!\naaa\n")
