@@ -943,33 +943,74 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(controller("w8")?.tabBarView?.tabs.map(\.title), (["current"] + names).map { "\($0).txt" })
     }
 
-    /// 一つずつ手前に出さなければならないとき（オープン後自動実行マクロ・macOS のタブになるフルスクリーン）は、前と同じく順に
+    /// フルスクリーンで、macOS のタブを使わないとき（システム設定が「しない」・どの窓口にもタブバーを出している）は、前と同じく、一つずつ順に手前へ
     func testFullScreenWindowsAreShownInOrder() throws {
-        useWindows()
-        let current = try openTabs(["current"])[0], names = (1 ... 3).map { "p\($0)" }, urls = try files(names)
-        restore { WindowStub.reset() }
-        WindowStub.fullScreen = [current.window!]
-        var opened: [String] = []
-        SequentialOpener.openOne = { [savedOne] url, display, completion in
-            opened.append(url.deletingPathExtension().lastPathComponent + (display ? "*" : ""))
-            savedOne!(url, display, completion)
+        restore {
+            WindowStub.reset()
+            TabbingStub.preference = nil
         }
-        XCTAssertTrue(open(urls))
-        XCTAssertEqual(opened, ["p1*", "p2*", "p3*"])
-        XCTAssertEqual(recent, ["p3", "p2", "p1", "current"])
-        XCTAssertEqual(order, ["current"] + names)
+        for showsTabBar in [false, true] {
+            if showsTabBar { useTabs(grouping: false) } else { useWindows() }
+            let current = try openTabs(["current"])[0], names = (1 ... 3).map { "p\($0)" }, urls = try files(names)
+            WindowStub.fullScreen = [current.window!]
+            TabbingStub.preference = showsTabBar ? .inFullScreen : .manual
+            requested = []
+            whileOpening("") {}
+            XCTAssertTrue(open(urls))
+            XCTAssertEqual(requested, ["p1*", "p2*", "p3*"])
+            XCTAssertEqual(recent, ["p3", "p2", "p1", "current"])
+            XCTAssertEqual(order, ["current"] + names)
+            SequentialOpener.openOne = savedOne
+            WindowStub.reset()
+            for name in order { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        }
     }
 
-    /// macOS の設定「書類をタブで開く」が「常に」：手前に出した窓口のタブになるので、これも順に
-    func testMacOSTabsAreShownInOrder() throws {
-        useWindows()
-        _ = try openTabs(["current"])
-        restore { TabbingStub.isAlways = false }
-        TabbingStub.isAlways = true
-        whileOpening("") {}
-        XCTAssertTrue(open(try files(["nn1", "nn2", "nn3"])))
-        XCTAssertEqual(requested, ["nn1*", "nn2*", "nn3*"])
-        XCTAssertEqual(order, ["current", "nn1", "nn2", "nn3"])
+    /// macOS のタブになるとき（フルスクリーン・システム設定「書類をタブで開く」が「常に」）：最後のファイルだけを手前に出して、ほかは選ばないで、そのすぐ左のタブに
+    /// （1.0.2。前は一つずつ手前に出していて、フルスクリーンで 60 個開くと、12 秒の間、画面もキーも動かなかった）
+    func testMacTabsAreAddedWithoutBeingSelected() throws {
+        restore {
+            WindowStub.reset()
+            TabbingStub.preference = nil
+        }
+        for isFullScreen in [true, false] {
+            useWindows()
+            let current = try openTabs(["current"])[0], names = (1 ... 5).map { "nn\($0)" }, urls = try files(names)
+            TabbingStub.preference = isFullScreen ? .inFullScreen : .always
+            if isFullScreen { WindowStub.fullScreen = [current.window!] }
+            (requested, keys) = ([], [])
+            SequentialOpener.openOne = { [savedOne] url, display, completion in
+                self.requested.append(url.deletingPathExtension().lastPathComponent + (display ? "*" : ""))
+                savedOne!(url, display) { document, isOpen, error in
+                    // macOS が、手前に出した窓口を、見ていた窓口の隣のタブ（フルスクリーンならフルスクリーンの）にする。その代わり
+                    if display, let window = (document as? SakuraDocument)?.editorWindowController?.window {
+                        if isFullScreen { WindowStub.fullScreen.append(window) }
+                        if current.window!.tabbedWindows?.contains(window) != true { current.window!.addTabbedWindow(window, ordered: .above) }
+                        window.tabGroup?.selectedWindow = window
+                    }
+                    completion(document, isOpen, error)
+                }
+            }
+            let counts = sleeps { XCTAssertTrue(open(urls)) }
+            XCTAssertTrue(counts.isSuperset(of: 2 ... 6), "一つ開くたびに画面を描く：\(counts.sorted())")
+            XCTAssertEqual(requested, ["nn5*", "nn1", "nn2", "nn3", "nn4"])
+            XCTAssertEqual(keys, ["nn5"], "入力先は最後のファイルのまま")
+            let front = try XCTUnwrap(controller("nn5")?.window)
+            XCTAssertEqual(front.tabbedWindows?.map { title($0.windowController as? EditorWindowController) }, ["current"] + names, "macOS のタブの順")
+            XCTAssertTrue(front.tabGroup?.selectedWindow === front, "選んでいるタブはそのまま")
+            XCTAssertEqual(order, ["current"] + names)
+            XCTAssertEqual(all, order, "開いた順")
+            XCTAssertEqual(recent, names.reversed() + ["current"])
+            // 選ぶと、ふつうのタブと同じ
+            let second = try XCTUnwrap(controller("nn2"))
+            second.window?.makeKeyAndOrderFront(nil)
+            XCTAssertTrue(front.tabGroup?.selectedWindow === second.window)
+            XCTAssertEqual(second.textView.document.text, "nn2\n")
+            SequentialOpener.openOne = savedOne
+            WindowStub.reset()
+            TabbingStub.preference = nil
+            for name in order { close(try XCTUnwrap(controller(name)?.document as? SakuraDocument)) }
+        }
     }
 
     // MARK: - 使う所
@@ -1148,11 +1189,11 @@ private extension NSApplication {
     @objc dynamic func sequential_keyWindow() -> NSWindow? { AppKeyStub.window }
 }
 
-/// macOS の設定「書類をタブで開く」を「常に」に
+/// macOS の設定「書類をタブで開く」（nil：この Mac の設定のまま）
 private enum TabbingStub {
-    static var isAlways = false {
+    static var preference: NSWindow.UserTabbingPreference? {
         didSet {
-            guard isAlways != oldValue else { return }
+            guard (preference == nil) != (oldValue == nil) else { return }
             method_exchangeImplementations(class_getClassMethod(NSWindow.self, #selector(getter: NSWindow.userTabbingPreference))!,
                                            class_getClassMethod(NSWindow.self, #selector(NSWindow.sequential_userTabbingPreference))!)
         }
@@ -1160,5 +1201,5 @@ private enum TabbingStub {
 }
 
 private extension NSWindow {
-    @objc dynamic class func sequential_userTabbingPreference() -> NSWindow.UserTabbingPreference { .always }
+    @objc dynamic class func sequential_userTabbingPreference() -> NSWindow.UserTabbingPreference { TabbingStub.preference ?? .inFullScreen }
 }

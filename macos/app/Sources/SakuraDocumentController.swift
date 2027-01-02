@@ -250,10 +250,9 @@ final class SakuraDocumentController: NSDocumentController {
                 guard HiddenTabs.waiting.contains(path) else { return next() }	// その間に、まとめて閉じた
                 self.openRecentFile(path: path, quiet: true) { document in
                     HiddenTabs.whenNotClosing {
-                        if HiddenTabs.waiting.contains(path) {
-                            if let document { opened(path, document) }
-                        } else if let document, document.windowControllers.isEmpty {
-                            document.close()
+                        // その間に、ほかの文書と一緒に閉じたかもしれない（「編集の全終了」。途中でやめた）
+                        if let document, self.documents.contains(document) {
+                            if HiddenTabs.waiting.contains(path) { opened(path, document) } else if document.windowControllers.isEmpty { document.close() }
                         }
                         next()
                     }

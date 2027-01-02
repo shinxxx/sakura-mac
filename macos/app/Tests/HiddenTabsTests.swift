@@ -513,6 +513,175 @@ final class HiddenTabsTests: FullRetest9TestCase {
         XCTAssertTrue(NSApp.orderedWindows.first { $0.windowController is EditorWindowController } === tabs[2].window)
     }
 
+    // MARK: - 戻している途中で、まとめて閉じる（1.0.2。卡死测试）
+
+    private func run(_ code: Int, from tab: EditorWindowController) { CommandTable.perform(code, from: tab.textView) }
+    /// names のうち shown を見ていて終わり、起動し直して、name を読み始めたところで body（name は大きいファイル：読む前に聞くので、そこで呼ぶ。
+    /// 窓口を作るのは body の後）。終わりに残るタブの数が count
+    private func whileRestoring(_ names: [String], showing shown: Int, at name: String, expecting count: Int, line: UInt = #line, _ body: @escaping ([EditorWindowController]) -> Void) throws {
+        useTabs()
+        let tabs = try openTabs(names)
+        bringToFront(tabs[shown])
+        set(["bAlertIfLargeFile": "1", "nAlertFileSize": "1"])
+        let ask = SakuraDocument.askOpenLargeFile
+        defer { SakuraDocument.askOpenLargeFile = ask }
+        var asked = 0
+        SakuraDocument.askOpenLargeFile = { _ in
+            asked += 1
+            if asked == 1 { DispatchQueue.main.async { body(tabs) } }
+            return true
+        }
+        let done = try restart(showing: tabs[shown], expecting: count) { _ = try write("\(name).txt", String(repeating: "a", count: 1 << 20)) }
+        XCTAssertEqual(asked, 1, line: line)
+        XCTAssertTrue(done, "\(order())", line: line)
+        spin(0.4)	// 後から現れない
+        XCTAssertEqual(order().count, count, "\(order())", line: line)
+        assertNothingIsLeftBehind(line: line)
+    }
+    private func assertNothingIsLeftBehind(line: UInt = #line) {
+        let all = NSDocumentController.shared.documents, mine = all.filter { $0.fileURL?.deletingLastPathComponent().lastPathComponent == workDir.lastPathComponent }
+        XCTAssertEqual(mine.filter(\.windowControllers.isEmpty).map { $0.fileURL?.lastPathComponent }, [], "窓口のない文書", line: line)
+        XCTAssertEqual(EditorWindowController.allControllers.filter { tab in !all.contains { $0 === tab.document } }.count, 0, "文書のない窓口", line: line)
+    }
+
+    /// 「すべて閉じる」・「このタブ以外を閉じる」・「左（右）をすべて閉じる」・「編集の全終了」：まだ戻していないファイルも、先に戻っていたら閉じるものは、もう戻さない。
+    /// 前は、閉じた後に、残りのタブが次々に現れた
+    func testClosingManyWhileRestoring() throws {
+        typealias Code = EditorTextView.TabCommandCode
+        let names = ["k1", "k2", "k3", "k4", "k5"]
+        for (code, at, left) in [(Code.winCloseAll, "k1", []), (Code.winCloseAll, "k4", []), (30194, "k4", []),
+                                 (Code.tabCloseOther, "k1", ["k3"]), (Code.tabCloseOther, "k4", ["k3"]),
+                                 (Code.tabCloseLeft, "k1", ["k3", "k4", "k5"]), (Code.tabCloseLeft, "k4", ["k3", "k4", "k5"]),
+                                 (Code.tabCloseRight, "k1", ["k1", "k2", "k3"]), (Code.tabCloseRight, "k4", ["k1", "k2", "k3"])] {
+            try whileRestoring(names, showing: 2, at: at, expecting: left.count) { self.run(code, from: $0[2]) }
+            XCTAssertEqual(order(), left.map { "\($0).txt" }, "\(code) \(at)")
+            XCTAssertEqual(HiddenTabs.waiting, [])
+            XCTAssertEqual(try recorded(), [left.filter { $0 < "k3" }, left.filter { $0 > "k3" }].map { $0.map { "\($0).txt" } }, "次に起動したときも")
+            for document in documents { close(document) }
+        }
+    }
+
+    /// 途中で「キャンセル」した：答えるまで休んで、残りを続けて戻す。一緒に閉じた文書の窓口は出さない
+    func testCancellingToCloseWhileRestoring() throws {
+        let question = SakuraDocument.viewModeCloseQuestion
+        restore { SakuraDocument.viewModeCloseQuestion = question }
+        let names = ["c1", "c2", "c3", "c4", "c5"]
+        // c1・c2 は、c3 に聞く前に閉じている。「編集の全終了」は後に開いたものから閉じるので、読み終わったところの c4 も
+        for (code, left) in [(EditorTextView.TabCommandCode.winCloseAll, ["c3", "c4", "c5"]), (30194, ["c3", "c5"])] {
+            var answers: [(NSApplication.ModalResponse) -> Void] = [], during: [String] = []
+            SakuraDocument.viewModeCloseQuestion = { _, _, answer in answers.append(answer) }
+            try whileRestoring(names, showing: 2, at: "c4", expecting: left.count) { tabs in
+                self.type(tabs[2].textView, "x")
+                tabs[2].textView.document.viewMode = true	// ビューモードの確認は差し替えられる
+                self.run(code, from: tabs[2])
+                let limit = Date(timeIntervalSinceNow: 5)
+                let timer = Timer(timeInterval: 0.1, repeats: true) { timer in
+                    guard !answers.isEmpty || Date() > limit else { return }
+                    timer.invalidate()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        during = self.order()
+                        answers.first?(.alertThirdButtonReturn)	// キャンセル
+                    }
+                }
+                RunLoop.main.add(timer, forMode: .common)
+            }
+            XCTAssertEqual(answers.count, 1)
+            XCTAssertEqual(during.filter { $0 > "c3.txt" }, [], "聞いている間は戻さない")
+            XCTAssertEqual(order(), left.map { "\($0).txt" }, "\(code)")
+            XCTAssertEqual(shownFiles, ["c3.txt"])
+            XCTAssertEqual(HiddenTabs.waiting, [])
+            for document in documents { close(document) }
+        }
+    }
+
+    /// 別のグループを閉じても、戻している途中のタブには関係がない
+    func testClosingAnotherGroupWhileRestoring() throws {
+        try whileRestoring(["o1", "o2", "o3", "o4"], showing: 1, at: "o3", expecting: 4) { _ in
+            guard let other = try? self.controller(self.untitled().0) else { return XCTFail("無題") }
+            TabGroup.separate(other)
+            self.run(EditorTextView.TabCommandCode.winCloseAll, from: other)
+        }
+        XCTAssertEqual(order(), ["o1.txt", "o2.txt", "o3.txt", "o4.txt"])
+    }
+
+    // MARK: - 外れているネットワークのボリューム（1.0.2。卡死测试。DisconnectedVolumeTests）
+
+    /// names を開いて shown を見ていて終わり、missing のボリュームが外れている。つなぎに行くと 0.4 秒かかる
+    private func restartDisconnected(_ names: [String], showing shown: Int, missing: [String], connects: Bool, expecting count: Int, meanwhile: @escaping () -> Void = {}) throws {
+        useTabs()
+        let tabs = try openTabs(names)
+        bringToFront(tabs[shown])
+        defer { VolumeStub.stop() }
+        var longest = 0.0, last = Date()	// メインスレッドが止まった長さ
+        let timer = Timer(timeInterval: 0.02, repeats: true) { _ in
+            longest = max(longest, Date().timeIntervalSince(last))
+            last = Date()
+        }
+        defer { timer.invalidate() }
+        let done = try restart(showing: tabs[shown], expecting: count, prepare: {
+            let files = missing.map { workDir.appendingPathComponent("\($0).txt") }
+            for file in files {
+                XCTAssertTrue(BookmarkStore.shared.hasBookmark(forPath: file.path))
+                try FileManager.default.removeItem(at: file)
+            }
+            VolumeStub.start(wait: 0.4) { _ in
+                guard connects else { return false }
+                for file in files { FileManager.default.createFile(atPath: file.path, contents: Data((file.deletingPathExtension().lastPathComponent + "\n").utf8)) }
+                return true
+            }
+        }, meanwhile: {
+            last = Date()
+            RunLoop.main.add(timer, forMode: .common)
+            meanwhile()
+        })
+        XCTAssertTrue(done, "\(order())")
+        spin(0.3)
+        XCTAssertEqual([VolumeStub.attempts, VolumeStub.onMainThread], [1, 0], "一つのボリュームに一度だけ、裏で")
+        XCTAssertLessThan(longest, 0.35, "画面は止まらない")
+        XCTAssertEqual(HiddenTabs.waiting, [])
+    }
+
+    /// つながらないサーバーのファイルは飛ばして、ほかを戻す。前は、ファイルの数だけ、起動した後に何十秒も止まった
+    func testTabsOnAnUnreachableVolume() throws {
+        try restartDisconnected(["s1", "s2", "s3", "s4", "s5"], showing: 1, missing: ["s1", "s3", "s5"], connects: false, expecting: 2)
+        XCTAssertEqual(order(), ["s2.txt", "s4.txt"])
+        XCTAssertEqual(shownFiles, ["s2.txt"])
+    }
+
+    /// つながれば、全部戻る
+    func testTabsOnAVolumeThatConnects() throws {
+        try restartDisconnected(["s1", "s2", "s3", "s4"], showing: 1, missing: ["s1", "s3"], connects: true, expecting: 4)
+        XCTAssertEqual(order(), ["s1.txt", "s2.txt", "s3.txt", "s4.txt"])
+        XCTAssertEqual(document("s3.txt")?.editor.text, "s3\n")
+        XCTAssertEqual(shownFiles, ["s2.txt"])
+    }
+
+    /// つないでいる間に「すべて閉じる」：つながった後も、何も現れない
+    func testClosingAllWhileConnecting() throws {
+        try restartDisconnected(["s1", "s2", "s3"], showing: 1, missing: ["s1"], connects: true, expecting: 0) { [self] in
+            XCTAssertTrue(waitUntil(5) { VolumeStub.attempts == 1 })
+            run(EditorTextView.TabCommandCode.winCloseAll, from: document("s2.txt")!.editorWindowController!)
+        }
+        assertNothingIsLeftBehind()
+    }
+
+    /// 「最近使ったファイル」から選んだときは、前と同じくつなぎに行く（一度だけ）
+    func testRecentFileIsConnectedWhenChosen() throws {
+        useTabs()
+        let url = try write("recent.txt", "recent\n"), controller = try XCTUnwrap(NSDocumentController.shared as? SakuraDocumentController)
+        close(try open(url).0)
+        XCTAssertTrue(BookmarkStore.shared.remember(url))
+        try FileManager.default.removeItem(at: url)
+        defer { VolumeStub.stop() }
+        VolumeStub.start { _ in FileManager.default.createFile(atPath: url.path, contents: Data("recent\n".utf8)) }
+        var opened: SakuraDocument?
+        controller.openRecentFile(path: url.path) { opened = $0 }
+        XCTAssertTrue(waitUntil(5) { opened != nil })
+        documents.append(try XCTUnwrap(opened))
+        XCTAssertEqual(opened?.editor.text, "recent\n")
+        XCTAssertEqual([VolumeStub.attempts, VolumeStub.onMainThread], [1, 1])
+    }
+
     /// ⌘H で App を隠している間に終わった：どの窓口も isVisible が偽だが、見ていたタブと順は同じ
     func testTabsWhileTheAppIsHidden() throws {
         useTabs()
