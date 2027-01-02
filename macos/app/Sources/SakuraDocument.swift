@@ -279,12 +279,12 @@ final class SakuraDocument: NSDocument {
         addToRecent()
         fileSafety.stop()
         super.close()
-        // 1.0.2（卡死测试）：保存のパネルを出したまま閉じた（変更のない文書をほかの窓口から）：パネルは窓口と一緒に消える。
-        // 待っている所（マクロ・続けて保存する文書）が先へ進めるように、やめたと答える
-        savePanelCallback?.done(false)
         EditorTextView.releaseTypesetCache()	// 性能第 11 步：关掉的文档的行不留在排版缓存里
         securityScopedURL?.stopAccessingSecurityScopedResource()
         securityScopedURL = nil
+        // 1.0.2（卡死测试）：保存のパネルを出したまま閉じた（変更のない文書をほかの窓口から）：パネルは窓口と一緒に消える。
+        // 待っている所（マクロ・続けて保存する文書）が先へ進めるように、やめたと答える
+        savePanelCallback?.done(false)
     }
 
     /// 现在的编码和 BOM，不转换换行符（上書き保存）
@@ -707,7 +707,7 @@ final class SakuraDocument: NSDocument {
     /// 出ていなければすぐに。終わった知らせ（didEndSheetNotification）は答えの処理より前に来ることもあって当てにできないので、0.1 秒ごとに見る
     /// （マクロ・モーダルの入れ子の実行ループの中でも来るように、キューではなくタイマーで）。closed：待っている間に文書が閉じた
     private func whenSheetsEnd(panelToo: Bool, _ body: @escaping (_ closed: Bool) -> Void) {
-        let ended = { [self] in windowControllers.isEmpty || (!(panelToo && savePanelCallback != nil) && windowForSheet?.attachedSheet == nil) }
+        let ended = { [self] in !(panelToo && savePanelCallback != nil) && windowForSheet?.attachedSheet == nil }
         guard !ended() else { return body(false) }
         let timer = Timer(timeInterval: 0.1, repeats: true) { [self] timer in
             guard ended() else { return }
@@ -830,7 +830,7 @@ final class SakuraDocument: NSDocument {
         }
         var answered = false
         let callback = SaveCallback { [self] saved in
-            guard !answered else { return }	// 閉じたときに、もう答えた（close）
+            guard !answered else { return }	// パネルを出す前に閉じて、もう答えた（close）
             answered = true
             savePanelCallback = nil
             if let delegate { reply(delegate, didSaveSelector, saved, contextInfo) }
@@ -841,9 +841,15 @@ final class SakuraDocument: NSDocument {
         whenSheetsEnd(panelToo: false) { [self] closed in closed ? callback.done(false) : showSavePanel(for: saveOperation, callback: callback) }
     }
 
-    /// クロージャの中では super を直接呼べない
+    /// クロージャの中では super を直接呼べない。AppKit は delegate を持っていてくれないので、答えが来るまで放さない（パネルを出したまま閉じた後に
+    /// 来るかもしれない）
     private func showSavePanel(for saveOperation: NSDocument.SaveOperationType, callback: SaveCallback) {
-        super.runModalSavePanel(for: saveOperation, delegate: callback, didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
+        var receiver: SaveCallback?
+        receiver = SaveCallback { [weak callback] saved in
+            callback?.done(saved)
+            receiver = nil
+        }
+        super.runModalSavePanel(for: saveOperation, delegate: receiver, didSave: #selector(SaveCallback.document(_:didSave:contextInfo:)), contextInfo: nil)
     }
 
     /// 1.0.2（卡死测试）：保存できなかったときのメッセージは、その文書のタブを見せてから出す。「すべて上書き保存」・自動保存では、隠れているタブの
