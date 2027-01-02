@@ -76,6 +76,9 @@ GetStrWidth・GetStrLayoutLength・GetDefaultCharLength、GetLineAttribute、Cha
 **数字的范围和宏的嵌套（1.0.2，卡死测试）**：参数的数字超出 Int32 时失败，与原版的 VariantChangeType（DISP_E_OVERFLOW）相同；以前 `-9223372036854775808` 会让 App 结束。
 宏里执行宏（ExecExternalMacro）最多 50 层：执行自己的宏以前会用完栈、App 结束。超过时提示一次，直到最外面的宏为止，每一层都不再往下执行。原版没有这个上限。
 
+**保存的面板答完再往下走（1.0.2，第 4 次卡死测试）**：没存过的文件 `FileSave()`、`FileSaveAsDialog()` 出面板时，和原版一样，面板关掉以后才做下一个命令。以前面板开着就往下走，`FileSave();FileClose();` 的确认选「はい」时要再出一个面板，macOS 不出第二个，宏就一直不结束。
+「マクロ実行中・・・」的窗口（10 秒以后出来）开着时，保存的面板也能用鼠标点了（`saveAndWait` 里先把它收起来）。
+
 **函数：还没有的（失败）**：ChangeTabWidth（核心库还没有临时改 TAB 幅的接口）：以后。CreateMenu（宏里的弹出菜单）第 62 步已移植。
 IsIncludeClipboardFormat・GetClipboardByFormat・SetClipboardByFormat：不支持（Windows 剪贴板格式的名字）。
 
