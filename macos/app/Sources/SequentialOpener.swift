@@ -37,7 +37,11 @@ final class SequentialOpener {
     private static var running: [SequentialOpener] = []
     static var isRunning: Bool { !running.isEmpty }
 
-    private struct File { let index: Int, url: URL }
+    private struct File {
+        let index: Int, url: URL
+        /// もう開いている macOS のタブで、選んでも、すぐ同じ束の後のファイルに替わる（start）
+        var isPassed = false
+    }
     /// 開いた窓口。index：一覧の何番目のファイルか
     private struct Opened {
         let index: Int
@@ -88,8 +92,17 @@ final class SequentialOpener {
     private var joinsMacTabs = false
 
     /// もう開いているファイルを先に手前へ（前も、読まなくてよいので、ほかのファイルより先に出ていた）
+    ///
+    /// macOS のタブは、束（窓口）ごとに最後のものだけ：一つずつ選ぶと、まだ選んだことのないタブ（joinsMacTabs）のたびに、macOS が画面いっぱいにして描いて、
+    /// タブバーも並べ直す（フルスクリーンで 60 個開いて、同じ 60 個をもう一度「開く」と、28 秒、画面もキーも動かなかった）
     private func start() {
-        let known = rest.filter { NSDocumentController.shared.document(for: SakuraDocument.realFileURL($0.url)) != nil }
+        var known: [File] = [], bundles: Set<ObjectIdentifier> = []
+        for var file in rest.reversed() {
+            guard let document = NSDocumentController.shared.document(for: SakuraDocument.realFileURL(file.url)) else { continue }
+            if let tabs = document.windowControllers.first?.window?.tabGroup { file.isPassed = !bundles.insert(ObjectIdentifier(tabs)).inserted }
+            known.append(file)
+        }
+        known.reverse()
         guard !known.isEmpty else { return next() }
         rest.removeAll { file in known.contains { $0.index == file.index } }
         open(known, shows: true)
@@ -212,7 +225,7 @@ final class SequentialOpener {
             afterDrawing(in: .default) { self.next() }	// .default：メニューやダイアログを出している間は待つ
         }
         for file in files {
-            Self.openOne(file.url, shows) { [self] document, alreadyOpen, error in
+            Self.openOne(file.url, shows && !file.isPassed) { [self] document, alreadyOpen, error in
                 let document = document as? SakuraDocument, error = (error as? CocoaError)?.code == .userCancelled ? nil : error
                 when({ self.pauses == 0 && (self.dropped.contains(file.index) || self.canShow(document, error)) }) { [self] in
                     reading.removeAll { $0.index == file.index }
@@ -245,7 +258,7 @@ final class SequentialOpener {
 
     private func opened(_ document: SakuraDocument, _ file: File, shows: Bool, alreadyOpen: Bool) {
         var isBehind = false
-        if !shows, !alreadyOpen, document.windowControllers.isEmpty {
+        if !shows || file.isPassed, !alreadyOpen, document.windowControllers.isEmpty {
             if let anchor {
                 add(document, besides: anchor)
                 isBehind = true
@@ -254,8 +267,10 @@ final class SequentialOpener {
                 document.showWindows()
             }
         }
-        guard !alreadyOpen, let tab = document.editorWindowController else { return }
+        guard let tab = document.editorWindowController else { return }
         let id = ObjectIdentifier(tab)
+        if file.isPassed { TabGroup.model.activate(id) }	// 最近手前に来た順は、一つずつ手前に出したときと同じに
+        guard !alreadyOpen else { return }
         // タブの順・最近手前に来た順は、一つずつ手前に出したときと同じに
         if let next = opened(after: file) { TabGroup.model.reorder(id, to: ObjectIdentifier(next)) }
         if isBehind, let anchor { TabGroup.model.placeNext(id, to: ObjectIdentifier(anchor)) }

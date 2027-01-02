@@ -1033,6 +1033,29 @@ final class SequentialOpenerTests: FullRetest9TestCase {
             second.window?.makeKeyAndOrderFront(nil)
             XCTAssertTrue(front.tabGroup?.selectedWindow === second.window)
             XCTAssertEqual(second.textView.document.text, "nn2\n")
+            // 同じファイルをもう一度開く：最後のものだけを選ぶ（一つずつ選ぶと、まだ選んだことのないタブのたびに macOS が並べ直して、60 個で 28 秒止まった）
+            (requested, keys) = ([], [])
+            XCTAssertTrue(open(urls))
+            XCTAssertEqual(requested, ["nn1", "nn2", "nn3", "nn4", "nn5*"])
+            XCTAssertEqual(keys, ["nn5"])
+            XCTAssertTrue(front.tabGroup?.selectedWindow === front)
+            XCTAssertEqual(recent, names.reversed() + ["current"], "一つずつ手前に出したときと同じ")
+            // 順を変えて一部だけと、まだ開いていないファイル
+            let more = try files(["nn6", "nn7"])
+            (requested, keys) = ([], [])
+            XCTAssertTrue(open([urls[3], urls[0], more[0], urls[1], more[1]]))
+            XCTAssertEqual(requested, ["nn4", "nn1", "nn2*", "nn7*", "nn6"])
+            XCTAssertEqual(keys, ["nn2", "nn7"])
+            XCTAssertEqual(recent, ["nn7", "nn6", "nn2", "nn1", "nn4", "nn5", "nn3", "current"])
+            XCTAssertEqual(order, ["current"] + names + ["nn6", "nn7"])
+            // ほかの窓口にあるファイルは、前と同じく手前に出す
+            let separate = try XCTUnwrap(controller("nn3")?.window)
+            separate.tabGroup?.removeWindow(separate)
+            (requested, keys) = ([], [])
+            XCTAssertTrue(open([urls[0], urls[2], urls[3]]))
+            XCTAssertEqual(requested, ["nn1", "nn3*", "nn4*"])
+            XCTAssertEqual(keys, ["nn3", "nn4"])
+            XCTAssertEqual(recent.prefix(3), ["nn4", "nn3", "nn1"])
             SequentialOpener.openOne = savedOne
             WindowStub.reset()
             TabbingStub.preference = nil
