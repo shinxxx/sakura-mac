@@ -925,8 +925,8 @@ final class SakuraDocument: NSDocument {
             // macOS の出し方（modalDelegate）では、ほかのタブへ移って窓口を隠すと、メッセージが窓口から外れて、戻っても出てこない（答えも来ない。
             // その文書を閉じると、ほかの窓口の上に出た）。completionHandler なら、ほかの確認と同じく、隠しても残る
             let alert = NSAlert(error: error)
-            errorSheet = alert.window
             alert.beginSheetModal(for: window) { _ in answered() }
+            errorSheet = alert.window
         }
     }
     /// いちばん後の「保存できませんでした」。答えるまで、窓口のシート

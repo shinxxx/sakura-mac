@@ -325,7 +325,9 @@ final class HangFixUITests: XCTestCase {
                 let check = dialog.checkBoxes["WindowList.check.\(row)"]
                 XCTAssertTrue(check.waitForExistence(timeout: 5))
                 if check.title.contains("first.txt") || check.label.contains("first.txt") { continue }
-                check.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 9, dy: 0)).click()	// 行の真ん中は題の右の空いた所で、チェックは付かない
+                if check.value as? Int != 1 {	// 一覧は開いたままなので、2 回目はもう付いている
+                    check.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 9, dy: 0)).click()	// 行の真ん中は題の右の空いた所で、チェックは付かない
+                }
                 XCTAssertEqual(check.value as? Int, 1, check.title)
                 checked += 1
             }
@@ -335,6 +337,7 @@ final class HangFixUITests: XCTestCase {
             for i in 1...2 {
                 XCTAssertTrue(waitFor(timeout: 10) { self.sheet.exists && self.ask("status")["key"] == "sheet" && !asked.contains(self.tabs.selected) }, "\(i) つ目の保存パネル：\(tabs)")
                 asked.insert(tabs.selected)
+                XCTAssertEqual(ask("status")["visible"], "1", "パネルの出ている窓口だけが見えている（移った先のタブが、その上に残らない）")
                 if switchesTab && i == 1 { ask("tab 0") } else { app.typeKey(.escape, modifierFlags: []) }
             }
             XCTAssertEqual(asked, [1, 2])
@@ -391,7 +394,7 @@ final class HangFixUITests: XCTestCase {
     }
 
     /// 「保存できませんでした」に答えないままほかのタブへ移る：戻ると、まだ出ている（前は消えた）。答えないまま「すべて上書き保存」をすると、
-    /// ほかの文書は先に保存して、そのタブを見せる（前は、ほかの文書も保存しないで、何も見えなかった）
+    /// ほかの文書は先に保存して、そのタブを見せる（前は、その文書だけ保存しないで、何も言わなかった）。答えると、その文書ももう一度保存する
     func testMessageLeftOpenWhenSwitchingTabs() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("hang-locked-\(UUID().uuidString.prefix(8)).txt")
         try Data("locked\n".utf8).write(to: file)
@@ -412,13 +415,25 @@ final class HangFixUITests: XCTestCase {
             if savesAll { menu(["ファイル", "すべて上書き保存"]) } else { selectTab(0) }
             XCTAssertTrue(waitFor(timeout: 10) { self.tabs.selected == 0 && self.sheet.exists && self.ask("status")["key"] == "sheet" }, "メッセージが見えて、キーが届く：\(tabs)")
         }
-        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        usleep(1_000_000)
+        XCTAssertEqual(app.sheets.count, 1, "同じメッセージは重ならない")
+        XCTAssertFalse(ask("status")["windows"]?.contains("second.txt_(更新)") == true, "ほかの文書は、もう保存した")
+        // 答えると、その文書も保存する。App は沙盒の中なので、このファイルには（書き込みの権限を付けても）書けないことがある：読み取り専用のままにして、もう一度知らせるのを見る
         app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(waitFor { (try? String(contentsOf: file, encoding: .utf8)) == "xlocked\n" }, "答えると、その文書も保存する")
-        XCTAssertFalse(sheet.exists)
+        usleep(1_500_000)
+        XCTAssertTrue(sheet.exists && ask("status")["key"] == "sheet", "答えてから、もう一度保存した")
+        XCTAssertEqual(app.sheets.count, 1)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitFor { !self.sheet.exists }, "OK で閉じる")
+        usleep(1_000_000)
+        XCTAssertFalse(sheet.exists, "もう出ない")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "locked\n")
         selectTab(1)
         XCTAssertEqual(text, "y" + Self.content)
-        quit()	// どちらも保存した：聞かれない
+        app.typeKey("q", modifierFlags: .command)	// 聞かれるのは、保存できなかった文書だけ
+        XCTAssertTrue(waitFor(timeout: 10) { self.question.exists && self.tabs.selected == 0 }, "保存の確認：\(tabs)")
+        dontSave()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "終わる")
     }
 
     // MARK: - 保存の途中で App が終わる

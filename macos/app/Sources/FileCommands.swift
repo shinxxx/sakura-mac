@@ -518,7 +518,9 @@ extension SakuraDocumentController {
                 let before = sheet(document)
                 document.save {
                     finished = true
-                    if isWaiting { next() }
+                    // 次の文書へは、今の処理が終わってから：出したままのパネルは、ほかのタブへ移ったときにキャンセルされて（TabGroup.hide）、答えはその場で
+                    // 来る。そこで次の文書を手前に出すと、移った先の窓口がその後でまた上に出て、次の文書のパネルが後ろに隠れた（キーはパネルに届く）
+                    if isWaiting { RunLoop.main.perform(inModes: [.common]) { next() } }
                 }
                 guard finished else {
                     isWaiting = true
