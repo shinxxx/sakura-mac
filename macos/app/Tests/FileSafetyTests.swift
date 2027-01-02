@@ -528,7 +528,7 @@ final class FileSafetyTests: XCTestCase {
             LongOperationProgress.onFinish = { [unowned self] _ in
                 guard written == before else { return }
                 written += 1
-                XCTAssertNoThrow(try modifyExternally(url, text))
+                do { try modifyExternally(url, text) } catch { XCTFail("\(error)") }
             }
             defer { LongOperationProgress.onFinish = saved }
             try body()

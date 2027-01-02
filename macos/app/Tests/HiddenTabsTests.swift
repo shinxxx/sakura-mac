@@ -516,6 +516,16 @@ final class HiddenTabsTests: FullRetest9TestCase {
     // MARK: - 戻している途中で、まとめて閉じる（1.0.2。卡死测试）
 
     private func run(_ code: Int, from tab: EditorWindowController) { CommandTable.perform(code, from: tab.textView) }
+    /// condition になったら（5 秒たっても）body（入れ子の実行ループの中でも）
+    private func when(_ condition: @escaping () -> Bool, _ body: @escaping () -> Void) {
+        let limit = Date(timeIntervalSinceNow: 5)
+        let timer = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard condition() || Date() > limit else { return }
+            timer.invalidate()
+            body()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+    }
     /// names のうち shown を見ていて終わり、起動し直して、name を読み始めたところで body（name は大きいファイル：読む前に聞くので、そこで呼ぶ。
     /// 窓口を作るのは body の後）。終わりに残るタブの数が count
     private func whileRestoring(_ names: [String], showing shown: Int, at name: String, expecting count: Int, line: UInt = #line, _ body: @escaping ([EditorWindowController]) -> Void) throws {
@@ -528,10 +538,10 @@ final class HiddenTabsTests: FullRetest9TestCase {
         var asked = 0
         SakuraDocument.askOpenLargeFile = { _ in
             asked += 1
-            if asked == 1 { DispatchQueue.main.async { body(tabs) } }
+            if asked == 1 { RunLoop.main.perform { body(tabs) } }	// メインキューの中では呼ばない：body の中の spin が進まない
             return true
         }
-        let done = try restart(showing: tabs[shown], expecting: count) { _ = try write("\(name).txt", String(repeating: "a", count: 1 << 20)) }
+        let done = try restart(showing: tabs[shown], expecting: count, prepare: { _ = try write("\(name).txt", String(repeating: "a", count: 1 << 20)) })
         XCTAssertEqual(asked, 1, line: line)
         XCTAssertTrue(done, "\(order())", line: line)
         spin(0.4)	// 後から現れない
@@ -566,28 +576,32 @@ final class HiddenTabsTests: FullRetest9TestCase {
         let question = SakuraDocument.viewModeCloseQuestion
         restore { SakuraDocument.viewModeCloseQuestion = question }
         let names = ["c1", "c2", "c3", "c4", "c5"]
-        // c1・c2 は、c3 に聞く前に閉じている。「編集の全終了」は後に開いたものから閉じるので、読み終わったところの c4 も
-        for (code, left) in [(EditorTextView.TabCommandCode.winCloseAll, ["c3", "c4", "c5"]), (30194, ["c3", "c5"])] {
+        // 「すべて閉じる」は見ているタブ（c3）から聞くので、やめたら何も閉じない。「編集の全終了」は後に開いたものから閉じるので、c1・c2 はもう閉じている。
+        // loaded：c4 を読み終わって、窓口を作る前（ほかでも閉じている途中）。c4 も c3 より先に閉じる
+        for (code, loaded, left) in [(EditorTextView.TabCommandCode.winCloseAll, false, names), (30194, false, ["c3", "c4", "c5"]), (30194, true, ["c3", "c5"])] {
             var answers: [(NSApplication.ModalResponse) -> Void] = [], during: [String] = []
-            SakuraDocument.viewModeCloseQuestion = { _, _, answer in answers.append(answer) }
+            SakuraDocument.viewModeCloseQuestion = { document, _, answer in
+                if let tab = document.editorWindowController { TabGroup.windowBecameKey(tab) }	// 聞く前に手前に出している。単体テストの窓口はキーにならないことがある
+                answers.append(answer)
+            }
             try whileRestoring(names, showing: 2, at: "c4", expecting: left.count) { tabs in
                 self.type(tabs[2].textView, "x")
                 tabs[2].textView.document.viewMode = true	// ビューモードの確認は差し替えられる
-                self.run(code, from: tabs[2])
-                let limit = Date(timeIntervalSinceNow: 5)
-                let timer = Timer(timeInterval: 0.1, repeats: true) { timer in
-                    guard !answers.isEmpty || Date() > limit else { return }
-                    timer.invalidate()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                        during = self.order()
-                        answers.first?(.alertThirdButtonReturn)	// キャンセル
+                let other = loaded ? HiddenTabs.willClose(nil, from: nil) : { _ in }
+                self.when({ !loaded || NSDocumentController.shared.documents.contains { $0.fileURL?.lastPathComponent == "c4.txt" } }) {
+                    self.run(code, from: tabs[2])
+                    self.when({ !answers.isEmpty }) {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            during = self.order()
+                            answers.first?(.alertThirdButtonReturn)	// キャンセル
+                            other(false)
+                        }
                     }
                 }
-                RunLoop.main.add(timer, forMode: .common)
             }
             XCTAssertEqual(answers.count, 1)
             XCTAssertEqual(during.filter { $0 > "c3.txt" }, [], "聞いている間は戻さない")
-            XCTAssertEqual(order(), left.map { "\($0).txt" }, "\(code)")
+            XCTAssertEqual(order(), left.map { "\($0).txt" }, "\(code) \(loaded)")
             XCTAssertEqual(shownFiles, ["c3.txt"])
             XCTAssertEqual(HiddenTabs.waiting, [])
             for document in documents { close(document) }

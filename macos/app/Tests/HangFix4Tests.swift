@@ -111,14 +111,14 @@ final class HangFix4Tests: FullRetest9TestCase {
         setType(view, ["nTextWrapMethod": "2"])
         XCTAssertEqual(view.settings.wrapMethod, .windowWidth)
         XCTAssertNotEqual(view.windowWrapColumns, 37)
-        XCTAssertEqual(document.editor.wrapColumns, view.windowWrapColumns)
+        XCTAssertEqual(document.editor.viewSettings.wrapColumns, view.windowWrapColumns)
         _ = document.editor.setWrap(.windowWidth, columns: 37)
         view.removeFromSuperview()
         XCTAssertNil(view.superview)
-        XCTAssertEqual(document.editor.wrapColumns, 37, "捨てる文書を並べ直さない")
+        XCTAssertEqual(document.editor.viewSettings.wrapColumns, 37, "捨てる文書を並べ直さない")
         scrollView.documentView = view
-        XCTAssertEqual(document.editor.wrapColumns, view.windowWrapColumns)
-        XCTAssertNotEqual(document.editor.wrapColumns, 37)
+        XCTAssertEqual(document.editor.viewSettings.wrapColumns, view.windowWrapColumns)
+        XCTAssertNotEqual(document.editor.viewSettings.wrapColumns, 37)
     }
 
     // MARK: - 「開く」「保存」のパネル

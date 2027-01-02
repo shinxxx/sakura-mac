@@ -612,10 +612,15 @@ TEST_F(MacReplaceFastTest, CancelWhileReplacingALongLine)
 
 /*!
 	1.0.2（卡死测试）：選択範囲と貼り付けの置換（原版のレイアウト位置での処理をまねたもの）は、同じ結果になると分かるところまで、
-	行のデータだけ書き換える処理に任せる。任せないとき（Slow）と何も違わないことを、いろいろな範囲で確かめる
+	行のデータだけ書き換える処理に任せる。任せないとき（Slow）と何も違わないことを、いろいろな範囲で確かめる。
+	時間がかかるので、折り返し方（kVariants の番号）と、1 行をまとめて置き換えるかどうかで分けて、同時に動かす
 */
-TEST_F(MacReplaceFastTest, SameResultInRangesAndPastes)
+class MacReplaceRangesTest : public MacReplaceFastTest, public ::testing::WithParamInterface<std::tuple<int, int>> {};
+
+TEST_P(MacReplaceRangesTest, SameResultInRangesAndPastes)
 {
+	const Variant& v = kVariants[std::get<0>(GetParam())];
+	const int longLine = std::get<1>(GetParam());
 	const DocSpec docs[] = {
 		{ "mixed", Join(kLines) },
 		{ "many", ManyLines(70, false) },
@@ -632,39 +637,34 @@ TEST_F(MacReplaceFastTest, SameResultInRangesAndPastes)
 		Range{ { 4, 6 }, { 5, 7 } },
 	};
 	m_compareUndoBuffer = false;	// CRLF の後ろまでの置換の範囲を、原版の処理は CR と LF の間までと記録する。取り消し・やり直しの結果は同じ
-	int nLines = 0;
-	for (const int longLine : { 0, 1 }) {	// 1 行をまとめて置き換えるときも
-		Document::SetLongLineForTest(longLine);
-		for (const Variant& v : kVariants) {
-			Apply(v);
-			for (const DocSpec& d : docs) {
-				if (&d != &docs[0] && v.columnSpace == 0 && v.columns == 16) continue;
-				for (const Case& c : Cases()) {
-					if ((c.flags & 0x310) != 0 || (longLine && ((c.flags & (1 | 4)) != 0 || 0 < c.cancelAt))) continue;
-					for (const auto& range : ranges) {
-						for (const bool paste : { false, true }) {
-							if (!range && !paste) continue;		// ファイル全体は ReplaceAll（上のテスト）
-							const std::string label = std::string(v.name) + " / " + d.name + " / " + c.name + (paste ? " / paste" : "")
-								+ (range ? " / " + Pos(range->from) + "-" + Pos(range->to) : "") + (longLine ? " / line at once" : "");
-							const Outcome slow = RunLayout(Document::ReplaceAllPath::Slow, v, d, c, range, paste);
-							const auto path = m_cases % 2 ? Document::ReplaceAllPath::Fast : Document::ReplaceAllPath::Auto;
-							const Outcome o = RunLayout(path, v, d, c, range, paste);
-							ExpectSame(slow, o, label);
-							++m_cases;
-							m_replaced += slow.count;
-							m_fastTotal += o.fastCount;
-							m_fastCases += o.fastCount > 0 ? 1 : 0;
-							if (HasFailure()) return;	// 1 つ見つかれば十分（たくさんあるので、出力が長くなりすぎる）
-							nLines += longLine;
-						}
-					}
+	Document::SetLongLineForTest(longLine);	// 1：どの行も、まとめて置き換える
+	Apply(v);
+	for (const DocSpec& d : docs) {
+		if (&d != &docs[0] && v.columnSpace == 0 && v.columns == 16) continue;
+		for (const Case& c : Cases()) {
+			if ((c.flags & 0x310) != 0 || (longLine && ((c.flags & (1 | 4)) != 0 || 0 < c.cancelAt))) continue;
+			for (const auto& range : ranges) {
+				for (const bool paste : { false, true }) {
+					if (!range && !paste) continue;		// ファイル全体は ReplaceAll（上のテスト）
+					const std::string label = std::string(v.name) + " / " + d.name + " / " + c.name + (paste ? " / paste" : "")
+						+ (range ? " / " + Pos(range->from) + "-" + Pos(range->to) : "") + (longLine ? " / line at once" : "");
+					const Outcome slow = RunLayout(Document::ReplaceAllPath::Slow, v, d, c, range, paste);
+					const auto path = m_cases % 2 ? Document::ReplaceAllPath::Fast : Document::ReplaceAllPath::Auto;
+					const Outcome o = RunLayout(path, v, d, c, range, paste);
+					ExpectSame(slow, o, label);
+					++m_cases;
+					m_replaced += slow.count;
+					m_fastTotal += o.fastCount;
+					m_fastCases += o.fastCount > 0 ? 1 : 0;
+					if (HasFailure()) return;	// 1 つ見つかれば十分（たくさんあるので、出力が長くなりすぎる）
 				}
 			}
 		}
 	}
 	EXPECT_LT(m_cases / 4, m_fastCases);
-	std::printf("cases %d (line at once %d), replaced %lld, edits without layout %lld (in %d cases)\n", m_cases, nLines, m_replaced, m_fastTotal, m_fastCases);
+	std::printf("cases %d, replaced %lld, edits without layout %lld (in %d cases)\n", m_cases, m_replaced, m_fastTotal, m_fastCases);
 }
+INSTANTIATE_TEST_SUITE_P(, MacReplaceRangesTest, ::testing::Combine(::testing::Range(0, static_cast<int>(std::size(kVariants))), ::testing::Values(0, 1)));
 
 // Auto の決め方：少なければ 1 つずつ、多いと分かったら切り替える。どの場合も結果は同じ（上のテスト）
 TEST_F(MacReplaceFastTest, AutoSwitchesOnlyWhenWorthIt)
