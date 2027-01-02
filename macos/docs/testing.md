@@ -47,7 +47,7 @@ run-tests.sh 编译的测试版用自己的 Bundle ID `com.hanagumo.texteditor.a
 开始时已经停在「Unicode 十六进制输入」（XCUITest 打字时临时切换、中断时留下来的）时先切回 ABC。不动别的输入法的设置。
 切换用 `macos/tools/inputsource.swift`（第一次运行时编译到 `build/inputsource`），结果里的「输入法：…」一行就是确认。
 有几组单元测试要 App 自己的文档管理（`SakuraDocumentController`）和文档种类，在 xctest 的进程里会被跳过。
-run-tests.sh 和 CI 在后面用 `macos/tools/alone-tests.sh` 把它们放进 App 的外壳里再跑一次（画面上什么都不出现，约 30 秒；这里有跳过的也算失败）。
+run-tests.sh 和 CI 在后面用 `macos/tools/alone-tests.sh` 把它们放进 App 的外壳里再跑一次（画面上什么都不出现，约 5 分钟；这里有跳过的也算失败）。
 新写的测试里有「先にふつうの NSDocumentController が作られている」就跳过的，要加进这个脚本的清单。
 测完删掉测试用的 App（`macos/app/build/Build/Products/Debug/` 的 App 和 `macos/app/build/sandbox-test/`，每次重新生成），免得启动台・App 搜索里多出几个「Sakura Note」。
 App 编完后还确认 App、桥接层框架、核心库只含 arm64（`macos/tools/check-arch.sh`，Mac 版只支持 Apple 芯片；结果里的「架构：只含 arm64」）。

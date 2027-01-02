@@ -1,5 +1,5 @@
 #!/bin/bash
-# 需要 App 自己的文档管理（SakuraDocumentController）和文档种类（Info.plist）的几组单元测试，放进 App 的外壳里跑（画面上什么都不出现，约 1 分钟）。
+# 需要 App 自己的文档管理（SakuraDocumentController）和文档种类（Info.plist）的几组单元测试，放进 App 的外壳里跑（画面上什么都不出现，约 5 分钟）。
 #
 # xctest 的进程里没有 App 的文档种类；NSDocumentController.shared 也是别的组先创建的普通的那一个（一个进程只有一个，后来不能换）。
 # 所以全部测试一起跑时，这几组会被跳过 → 这里单独再跑一次。这里不能有跳过的（有的话算失败）。

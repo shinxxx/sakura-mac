@@ -192,11 +192,12 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         let macro = try write("opened.js", "SetCookie('window', 'n', 'ran');")
         set(["Name[011]": "", "File[011]": macro.path, "ReloadWhenExecute[011]": "1", "nMacroOnOpened": "11"], section: "Macro")
         let names = ["d1", "d2", "d3"]
+        recordArrival()
         XCTAssertTrue(open(try files(names)))
         XCTAssertEqual(names.map { controller($0)?.editorDocument.cookie(scope: "window", name: "n") }, ["ran", "ran", "ran"])
         XCTAssertEqual(order, ["current"] + names)
-        XCTAssertEqual(recent, names.reversed() + ["current"])
-        XCTAssertEqual(shown, ["d3"])
+        XCTAssertEqual(recent, arrived.reversed() + ["current"])
+        XCTAssertEqual(shown, Array(arrived.suffix(1)))
     }
 
     /// 読むときに失われた文字がある：前と同じく知らせる。終わりは最後のファイルが手前
@@ -252,6 +253,28 @@ final class SequentialOpenerTests: FullRetest9TestCase {
             self.requested.append(url.deletingPathExtension().lastPathComponent + (display ? "*" : ""))
             if url.lastPathComponent == "\(at).txt" { body() }
             savedOne!(url, display, completion)
+        }
+    }
+
+    /// 手前に出すファイルを一度に頼んだとき、macOS が開いた順。頼んだ順とは限らない（GitHub の macOS 15 で、3 つ目が 2 つ目より先に開いた）
+    private var arrived: [String] = []
+    /// late：ほかが全部開いてから開くファイル
+    private func recordArrival(late: String? = nil) {
+        arrived = []
+        var held: (() -> Void)?
+        SequentialOpener.openOne = { [savedOne] url, display, completion in
+            let name = url.deletingPathExtension().lastPathComponent
+            self.requested.append(name + (display ? "*" : ""))
+            let open = {
+                savedOne!(url, display) { document, alreadyOpen, error in
+                    self.arrived.append(name)
+                    completion(document, alreadyOpen, error)
+                    guard self.arrived.count == self.requested.count - 1 else { return }
+                    held?()
+                    held = nil
+                }
+            }
+            if name == late { held = open } else { open() }
         }
     }
 
@@ -943,22 +966,26 @@ final class SequentialOpenerTests: FullRetest9TestCase {
         XCTAssertEqual(controller("w8")?.tabBarView?.tabs.map(\.title), (["current"] + names).map { "\($0).txt" })
     }
 
-    /// フルスクリーンで、macOS のタブを使わないとき（システム設定が「しない」・どの窓口にもタブバーを出している）は、前と同じく、一つずつ順に手前へ
+    /// フルスクリーンで、macOS のタブを使わないとき（システム設定が「しない」・どの窓口にもタブバーを出している）は、前と同じく、一つずつ手前へ。
+    /// 一度に頼むので、後から開いたものが手前に来る。どの順に開いても、タブの順は頼んだ順
     func testFullScreenWindowsAreShownInOrder() throws {
         restore {
             WindowStub.reset()
             TabbingStub.preference = nil
         }
-        for showsTabBar in [false, true] {
+        for (showsTabBar, late) in [(false, nil), (true, nil), (false, "p2"), (true, "p2")] as [(Bool, String?)] {
             if showsTabBar { useTabs(grouping: false) } else { useWindows() }
             let current = try openTabs(["current"])[0], names = (1 ... 3).map { "p\($0)" }, urls = try files(names)
             WindowStub.fullScreen = [current.window!]
             TabbingStub.preference = showsTabBar ? .inFullScreen : .manual
-            requested = []
-            whileOpening("") {}
+            (requested, keys) = ([], [])
+            recordArrival(late: late)
             XCTAssertTrue(open(urls))
             XCTAssertEqual(requested, ["p1*", "p2*", "p3*"])
-            XCTAssertEqual(recent, ["p3", "p2", "p1", "current"])
+            XCTAssertEqual(arrived.sorted(), names)
+            if let late { XCTAssertEqual(arrived.last, late) }
+            XCTAssertEqual(keys, arrived, "一つに一回ずつ")
+            XCTAssertEqual(recent, arrived.reversed() + ["current"])
             XCTAssertEqual(order, ["current"] + names)
             SequentialOpener.openOne = savedOne
             WindowStub.reset()
