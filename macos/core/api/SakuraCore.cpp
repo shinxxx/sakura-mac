@@ -1960,7 +1960,8 @@ Result Document::Undo(Position* pCaret)
 	if (!pcOpeBlk) return Result::InvalidArgument;
 	CLogicPoint ptCaret;
 	// 1.0.2：すべて置換の取り消し等、置換が多いまとまりはレイアウトを最後に 1 回だけ作り直す
-	const Impl::BulkScope bulk(d, d.WantsBulkForUndo(pcOpeBlk->GetNum()));
+	Impl::BulkScope bulk(d, d.WantsBulkForUndo(pcOpeBlk->GetNum()));
+	Impl::LayoutWork work;
 	// Command_UNDO：从后面的操作开始撤销
 	for (int i = pcOpeBlk->GetNum() - 1; i >= 0; i--) {
 		COpe* pcOpe = pcOpeBlk->GetOpe(i);
@@ -1968,6 +1969,7 @@ Result Document::Undo(Position* pCaret)
 		case OPE_REPLACE: {
 			auto* pcReplaceOpe = static_cast<CReplaceOpe*>(pcOpe);
 			const CLogicRange cSelectLogic(pcOpe->m_ptCaretPos_PHY_Before, pcOpe->m_ptCaretPos_PHY_After);
+			if (!bulk.use && d.OutweighsWholeLayout(work, cSelectLogic)) bulk.Begin();
 			d.ReplaceRaw(cSelectLogic, &pcReplaceOpe->m_pcmemDataDel, &pcReplaceOpe->m_pcmemDataIns,
 						 pcReplaceOpe->m_nOrgInsSeq, &pcReplaceOpe->m_nOrgDelSeq);
 			pcReplaceOpe->m_pcmemDataDel.clear();
@@ -1992,7 +1994,8 @@ Result Document::Redo(Position* pCaret)
 	COpeBlk* pcOpeBlk = d.opeBuf.DoRedo(&bIsModified);
 	if (!pcOpeBlk) return Result::InvalidArgument;
 	CLogicPoint ptCaret;
-	const Impl::BulkScope bulk(d, d.WantsBulkForUndo(pcOpeBlk->GetNum()));	// 1.0.2
+	Impl::BulkScope bulk(d, d.WantsBulkForUndo(pcOpeBlk->GetNum()));	// 1.0.2
+	Impl::LayoutWork work;
 	// Command_REDO：从前面的操作开始重做
 	for (int i = 0; i < pcOpeBlk->GetNum(); i++) {
 		COpe* pcOpe = pcOpeBlk->GetOpe(i);
@@ -2000,6 +2003,7 @@ Result Document::Redo(Position* pCaret)
 		case OPE_REPLACE: {
 			auto* pcReplaceOpe = static_cast<CReplaceOpe*>(pcOpe);
 			const CLogicRange cSelectLogic(pcOpe->m_ptCaretPos_PHY_Before, pcReplaceOpe->m_ptCaretPos_PHY_To);
+			if (!bulk.use && d.OutweighsWholeLayout(work, cSelectLogic)) bulk.Begin();
 			d.ReplaceRaw(cSelectLogic, &pcReplaceOpe->m_pcmemDataIns, &pcReplaceOpe->m_pcmemDataDel,
 						 pcReplaceOpe->m_nOrgDelSeq, &pcReplaceOpe->m_nOrgInsSeq);
 			pcReplaceOpe->m_pcmemDataIns.clear();

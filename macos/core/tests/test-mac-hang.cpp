@@ -449,7 +449,7 @@ TEST_F(MacHangTest, ASingleSlowRegexKeywordIsKept)
 		if (20 <= milliseconds) break;
 	}
 	bool checked = false;
-	for (int i = 0; i < 10 && !checked; ++i) {
+	for (int i = 0; i < 30 && !checked; ++i) {
 		const int lines = std::max(1, static_cast<int>(750 / milliseconds));
 		auto doc = New(Repeat(line, lines) + u"aaax\n");
 		// 一度使うのをやめた式は App が終わるまで覚えているので、毎回違う式にする
@@ -459,9 +459,10 @@ TEST_F(MacHangTest, ASingleSlowRegexKeywordIsKept)
 		for (int row = 0; row < lines; ++row) doc->SyntaxColors(row);
 		const double seconds = elapsed;
 		milliseconds = seconds * 1000 / lines;
-		if (seconds < 0.6 || 0.95 < seconds) continue;	// 機械の速さが変わった：計り直す
+		const bool isSlow = doc->HasSlowRegexKeyword();
+		if (seconds < 0.6 || (isSlow && 0.95 < seconds)) continue;	// 機械の速さが変わった・途中で止まった：計り直す
 		checked = true;
-		EXPECT_FALSE(doc->HasSlowRegexKeyword()) << seconds << " 秒";
+		EXPECT_FALSE(isSlow) << seconds << " 秒";
 		EXPECT_FALSE(doc->SyntaxColors(lines).empty());
 	}
 	EXPECT_TRUE(checked);
@@ -1132,6 +1133,58 @@ TEST_F(MacHangTest, RegexReplaceOfALongLineIsFast)
 	EXPECT_EQ(300'000, r.count);
 	EXPECT_EQ(Repeat(u"a<bbb> ", 300'000) + u"\nend", doc->GetText());
 	EXPECT_GT(20.0, elapsed);
+}
+
+//! 画面の選択範囲（行の番号）の中だけ、すべて置換する
+static int ReplaceLines(Document& doc, std::int32_t from, std::int32_t to, const Text& key, const Text& replacement)
+{
+	ReplaceOptions options;
+	options.search = Regex();
+	options.selectedArea = true;
+	ReplaceLayoutView view;
+	view.selected = true;
+	view.selectFrom = doc.LogicToLayout(Position{ from, 0 });
+	view.selectTo = view.caret = doc.LogicToLayout(Position{ to, 0 });
+	view.caretLogic = Position{ to, 0 };
+	return doc.ReplaceAllLayout(key, replacement, options, view, ClipboardKind::Normal).count;
+}
+
+//! 一部だけを選んだ置換は、選択範囲の後ろを読まない（進め方を決めるために後ろの一致を数えると、遅い式では、選んだ数十行の置換でも長く待たされる）
+TEST_F(MacHangTest, ReplacingInASelectionDoesNotReadTheRest)
+{
+	const Text key = u"(a+)+[x-z]$|key";
+	Text slowLine;
+	for (int length = 8; length < 40; ++length) {	// 1 行に 3 ミリ秒以上かかる行
+		slowLine = Repeat(u"a", length) + u"!\n";
+		auto doc = New(slowLine);
+		const Seconds elapsed;
+		doc->SearchMarks(0, key, Regex());
+		if (0.003 <= elapsed) break;
+	}
+	auto doc = New(Repeat(u"a key\n", 61) + Repeat(slowLine, 1000));
+	const Seconds elapsed;
+	EXPECT_EQ(60, ReplaceLines(*doc, 0, 60, key, u"<$&>"));
+	EXPECT_GT(1.0, elapsed) << "後ろを全部読むと 3 秒以上";
+	EXPECT_EQ(u"a <key>", doc->GetLine(59));
+	EXPECT_EQ(u"a key", doc->GetLine(60));
+}
+
+//! 大きいファイルの一部の行だけを選んで、改行をなくして 1 行につなぐ置換と、取り消し・やり直し（行が長くなるほど 1 つに時間がかかるので、つなぐ長さの 2 乗だった）
+TEST_F(MacHangTest, JoiningSelectedLinesOfALargeFileIsFast)
+{
+	const Text line = u"0123456789 The quick brown fox jumps over the lazy dog";
+	const Text text = Repeat(line + u"\n", 200'000);
+	auto doc = New(text);
+	const Seconds elapsed;
+	EXPECT_EQ(10'000, ReplaceLines(*doc, 100, 10'100, u"\\n", u","));
+	const Text joined = doc->GetText();
+	EXPECT_TRUE(Repeat(line + u"\n", 100) + Repeat(line + u",", 10'000) + Repeat(line + u"\n", 189'900) == joined);
+	EXPECT_EQ(190'000, doc->LineCount());
+	EXPECT_EQ(Result::Ok, doc->Undo());
+	EXPECT_TRUE(text == doc->GetText());
+	EXPECT_EQ(Result::Ok, doc->Redo());
+	EXPECT_TRUE(joined == doc->GetText());
+	EXPECT_GT(15.0, elapsed) << "前は 90 秒以上";
 }
 
 //! 改行をなくして 1 行につなぐ置換と、そのやり直し（同じく）

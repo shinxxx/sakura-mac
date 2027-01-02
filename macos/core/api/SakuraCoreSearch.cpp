@@ -446,6 +446,8 @@ constexpr int kLookaheadAt = 50;
 constexpr int kBulkReplaceMinLines = 5000;
 //! 1.0.2：取り消す置換 1 つにつき、文書の文字がこれより多ければ全体のレイアウトは作り直さない
 constexpr int kCharsPerReplace = 2000;
+//! 1.0.2（卡死测试）：上の「1 行」の長さ（文字）。長い行のレイアウトには、この長さの行がいくつもあるのと同じだけかかる
+constexpr int kCharsPerLine = 50;
 std::int32_t g_bulkReplaceMinLines = kBulkReplaceMinLines;
 //! 1.0.2（卡死测试）：行がこれより長ければ、行の中の一致をまとめて置き換える（文字）
 constexpr int kLongLine = 10000;
@@ -513,6 +515,27 @@ bool Document::Impl::WantsBulkForUndo(int nReplaces)
 	if (nReplaces < kLookaheadAt || nReplaces < lines.GetLineCount() / LinesPerReplace()) return false;
 	// 全体のレイアウトの時間は文字数でも決まる：長い行がある文書で、短い行だけ直した編集の取り消しが遅くならないように
 	return TextLengthOutside(0, 0) <= static_cast<long long>(nReplaces) * kCharsPerReplace;
+}
+
+/*!
+	先にある一致は数えない：選択範囲の後ろに文書がどれだけ続いていても、待たせない。1 つずつ直すほうが速いままならそれだけで終わり、
+	途中で切り替えても、かかる時間は速いほうの 2 倍くらいまで。行をつないでいく置換とその取り消し（行がどんどん長くなる）でも、長さの 2 乗にならない
+*/
+bool Document::Impl::OutweighsWholeLayout(LayoutWork& work, const CLogicRange& range)
+{
+	if (g_replaceAllPath == ReplaceAllPath::Slow || layout.m_tsvInfo.m_nTsvMode != TSV_MODE_NONE) return false;
+	if (work.nLinesPerReplace == 0) {
+		work.nLinesPerReplace = LinesPerReplace();
+		work.nWhole = std::max(lines.GetLineCount() / work.nLinesPerReplace, kLookaheadAt);
+	}
+	if (work.nWhole <= work.nSpent && !work.bCounted) {	// 行を全部たどるので、始めには調べない
+		work.bCounted = true;
+		work.nWhole = std::max(work.nWhole, TextLengthOutside(0, 0) / (kCharsPerLine * work.nLinesPerReplace));
+	}
+	if (work.nWhole <= work.nSpent) return true;
+	const CDocLine* pLine = lines.GetLine(range.GetFrom().GetY2());
+	work.nSpent += 1 + (pLine ? pLine->GetLengthWithEOL() / (kCharsPerLine * 3) : 0);	// 長い行に 1 つずつだけなら、最後まで 1 つずつ直せるように（全体を 1 回作るのと同じくらい）
+	return false;
 }
 
 bool Document::Impl::WantsBulkForLineEdits(int nLines)
@@ -804,6 +827,7 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		&& d.layout.m_tsvInfo.m_nTsvMode == TSV_MODE_NONE;
 	d.bulkTrack = bFastAllowed;
 	bool bLookedAhead = false;
+	Impl::LayoutWork work;
 	int nLinesPerReplace = kLinesPerReplaceParallel;
 	if (bFastAllowed && bFound) {
 		nLinesPerReplace = d.LinesPerReplace();
@@ -970,12 +994,15 @@ ReplaceResult Document::ReplaceAll(const Text& key, const Text& replacement, con
 		// 性能第 9 步：進め方を決める
 		// （レイアウトを見ないと分からない位置があったら bulkGaveUp：最後まで 1 つずつレイアウトを直す）
 		if (bFastAllowed && !d.bulkNoLayout && !d.bulkGaveUp) {
-			const int nBreakEven = d.lines.GetLineCount() / nLinesPerReplace;
-			bool bFast = g_replaceAllPath == ReplaceAllPath::Fast || nBreakEven <= r.count;
-			if (!bFast && !bLookedAhead && kLookaheadAt <= r.count) {
-				// 残りの一致が全体のレイアウト 1 回と釣り合う数より多いか、先を数えて決める
-				bLookedAhead = true;
-				bFast = nBreakEven <= CountMatchesAhead(d.lines, prepared.pattern, found.GetFrom(), nBreakEven);
+			bool bFast = g_replaceAllPath == ReplaceAllPath::Fast || d.OutweighsWholeLayout(work, cSelectLogic);
+			if (!bFast && !pRange) {
+				const int nBreakEven = d.lines.GetLineCount() / nLinesPerReplace;
+				bFast = nBreakEven <= r.count;
+				if (!bFast && !bLookedAhead && kLookaheadAt <= r.count) {
+					// 残りの一致が全体のレイアウト 1 回と釣り合う数より多いか、先を数えて決める
+					bLookedAhead = true;
+					bFast = nBreakEven <= CountMatchesAhead(d.lines, prepared.pattern, found.GetFrom(), nBreakEven);
+				}
 			}
 			if (bFast) d.BeginBulkNoLayout();
 		}

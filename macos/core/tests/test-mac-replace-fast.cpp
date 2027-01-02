@@ -154,6 +154,8 @@ public:
 		int undoSteps = 0;		//!< 取り消せる回数
 		int count = 0;
 		int fastCount = 0;		//!< レイアウトを直さずに置き換えた回数
+		int undoFastCount = 0;	//!< 取り消しで（同じ）
+		int redoFastCount = 0;	//!< やり直しで（同じ）
 	};
 	struct Case {
 		const char* name;
@@ -226,9 +228,11 @@ public:
 		Position caret;
 		if (doc.CanUndo()) {
 			EXPECT_EQ(Result::Ok, doc.Undo(&caret));
+			o.undoFastCount = doc.LastBulkReplaceCountForTest();
 			o.afterUndo = Snapshot(doc, caret, m_compareUndoBuffer);
 			if (doc.CanRedo()) {
 				EXPECT_EQ(Result::Ok, doc.Redo(&caret));
+				o.redoFastCount = doc.LastBulkReplaceCountForTest();
 				o.afterRedo = Snapshot(doc, caret, m_compareUndoBuffer);
 			}
 		}
@@ -649,7 +653,7 @@ TEST_P(MacReplaceRangesTest, SameResultInRangesAndPastes)
 					const std::string label = std::string(v.name) + " / " + d.name + " / " + c.name + (paste ? " / paste" : "")
 						+ (range ? " / " + Pos(range->from) + "-" + Pos(range->to) : "") + (longLine ? " / line at once" : "");
 					const Outcome slow = RunLayout(Document::ReplaceAllPath::Slow, v, d, c, range, paste);
-					const auto path = m_cases % 2 ? Document::ReplaceAllPath::Fast : Document::ReplaceAllPath::Auto;
+					const auto path = m_cases % 3 ? Document::ReplaceAllPath::Fast : Document::ReplaceAllPath::Auto;	// Auto の途中の切り替えは、下のテスト
 					const Outcome o = RunLayout(path, v, d, c, range, paste);
 					ExpectSame(slow, o, label);
 					++m_cases;
@@ -665,6 +669,50 @@ TEST_P(MacReplaceRangesTest, SameResultInRangesAndPastes)
 	std::printf("cases %d, replaced %lld, edits without layout %lld (in %d cases)\n", m_cases, m_replaced, m_fastTotal, m_fastCases);
 }
 INSTANTIATE_TEST_SUITE_P(, MacReplaceRangesTest, ::testing::Combine(::testing::Range(0, static_cast<int>(std::size(kVariants))), ::testing::Values(0, 1)));
+
+/*!
+	1.0.2（卡死测试）：選択範囲の置換と、行が長くなる置換の取り消し・やり直しは、1 つずつレイアウトも直した分が全体のレイアウト 1 回分になった
+	ところで切り替える（先にある一致は数えない）。どこで切り替わっても、最後まで 1 つずつのときと何も違わない
+*/
+TEST_F(MacReplaceFastTest, SameResultWhenSwitchingInTheMiddle)
+{
+	const std::vector<std::string> names = {
+		"plain", "plain-delete", "plain-newline", "plain-two-newlines", "plain-make-pair", "re", "re-line-head", "re-line-end", "re-eol-to-lf",
+		"re-join-lines", "re-join-any", "re-delete-lines", "re-split", "re-alt-end", "rec", "rec-join-lines", "rec-lookahead", "cancel-400",
+	};
+	const DocSpec docs[] = {
+		{ "many", ManyLines(1100, false) },
+		{ "cpp", ManyLines(400, true), true },
+	};
+	const Range ranges[] = { { { 10, 2 }, { 390, 3 } }, { { 5, 0 }, { 95, 0 } } };
+	m_compareUndoBuffer = false;	// CRLF の後ろまでの置換の範囲の書き方だけが違う（上のテストと同じ）
+	int nReplace = 0, nUndo = 0, nRedo = 0;	// 途中で切り替わった数
+	for (const Variant& v : { kVariants[0], kVariants[2] }) {
+		Apply(v);
+		for (const DocSpec& d : docs) {
+			for (const Case& c : Cases()) {
+				if (std::find(names.begin(), names.end(), c.name) == names.end()) continue;
+				for (const Range& range : ranges) {
+					const std::string label = std::string(v.name) + " / " + d.name + " / " + c.name + " / " + Pos(range.to);
+					const Outcome slow = RunLayout(Document::ReplaceAllPath::Slow, v, d, c, range, false);
+					const Outcome o = RunLayout(Document::ReplaceAllPath::Auto, v, d, c, range, false);
+					ExpectSame(slow, o, label);
+					EXPECT_LT(0, slow.count) << label;
+					++m_cases;
+					const auto inTheMiddle = [&](int n) { return 0 < n && n < slow.count ? 1 : 0; };
+					nReplace += inTheMiddle(o.fastCount);
+					nUndo += inTheMiddle(o.undoFastCount);
+					nRedo += inTheMiddle(o.redoFastCount);
+				}
+			}
+		}
+	}
+	std::printf("cases %d, switched in the middle: replace %d, undo %d, redo %d\n", m_cases, nReplace, nUndo, nRedo);
+	EXPECT_EQ(static_cast<int>(names.size()) * 8, m_cases);
+	EXPECT_LT(m_cases / 3, nReplace);
+	EXPECT_LT(4, nUndo);
+	EXPECT_LT(4, nRedo);
+}
 
 // Auto の決め方：少なければ 1 つずつ、多いと分かったら切り替える。どの場合も結果は同じ（上のテスト）
 TEST_F(MacReplaceFastTest, AutoSwitchesOnlyWhenWorthIt)
@@ -709,6 +757,20 @@ TEST_F(MacReplaceFastTest, AutoSwitchesOnlyWhenWorthIt)
 	EXPECT_EQ(150, o.fastCount);
 	// 選択範囲の置換はレイアウトを直す進め方のまま（原版と同じ）
 	o = run(many, { "selection", u"abc", u"x", 0x10 });
+	EXPECT_EQ(0, o.fastCount);
+	// 画面の選択範囲の置換：後ろにどれだけ一致があっても、選んだ分が少なければ 1 つずつ。多ければ、1 つずつの分が全体の 1 回分になってから切り替える
+	const auto inRange = [&](std::int32_t lines) { return RunLayout(Document::ReplaceAllPath::Auto, kVariants[0], many, { "range", u"abc", u"x", 0 }, Range{ { 0, 0 }, { lines, 0 } }, false); };
+	o = inRange(30);
+	EXPECT_LT(60, o.count);
+	EXPECT_GT(110, o.count);
+	EXPECT_EQ(0, o.fastCount);
+	o = inRange(900);
+	EXPECT_LT(1500, o.count);
+	EXPECT_EQ(o.count - 110, o.fastCount);
+	// 行は少なくても長い行がある文書：全体の 1 回分は文字の数でも数える
+	const DocSpec longLine{ "long", ManyLines(8, false) + Text(200000, u'x') + u"\r\n" };
+	o = RunLayout(Document::ReplaceAllPath::Auto, kVariants[0], longLine, { "range", u"b", u"y", 0 }, Range{ { 0, 0 }, { 7, 0 } }, false);
+	EXPECT_LT(4, o.count);
 	EXPECT_EQ(0, o.fastCount);
 	// 置換後の位置がレイアウトを見ないと分からない所（サロゲートペアができる）に来たら、そこでレイアウトを作り直して 1 つずつに戻る
 	o = Run(Document::ReplaceAllPath::Fast, kVariants[0], { "pair", u"a b c d \xDE00 e f g" }, { "make-pair", u" ", Text(1, char16_t(0xD83D)), 0 });
